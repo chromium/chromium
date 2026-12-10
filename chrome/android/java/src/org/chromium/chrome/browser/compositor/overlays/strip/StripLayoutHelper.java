@@ -209,8 +209,9 @@ public class StripLayoutHelper
     // Visibility Constants
     private static final float BUTTON_BACKGROUND_Y_OFFSET_DP = 3.f;
     private static final float TAB_SEARCH_BUTTON_Y_OFFSET_DP = 2.f;
-    // The gap between the tab search button and the first tab. It matches the gap between the
-    // button and the toolbar: strip height (40) - button height (32) - y offset (2).
+    // The gap between the tab search button and the first tab, and the start offset on desktop
+    // density. It matches the gap between the button and the toolbar:
+    // strip height (40) - button height (32) - y offset (2).
     private static final float TAB_SEARCH_BUTTON_GAP_DP = 6.f;
 
     // Desired spacing between new tab button and tabs when tab strip is not full.
@@ -1012,9 +1013,17 @@ public class StripLayoutHelper
     }
 
     /**
+     * Returns the start offset for the tab search button. On desktop density, the button has no
+     * horizontal touch-target slop, so add an explicit offset to keep it inset from the start edge.
+     */
+    private float getTabSearchButtonStartOffsetDp() {
+        return StyleUtils.shouldApplyDesktopDensity() ? TAB_SEARCH_BUTTON_GAP_DP : 0.f;
+    }
+
+    /**
      * Returns how far the tab search button's touch target extends past each side of the drawn
      * button, so the target is the strip button touch target size. The button is drawn this far
-     * from the start of the strip.
+     * from the start of the strip (plus any desktop start offset).
      */
     private float getTabSearchButtonSlopDp() {
         return (getButtonTouchTargetSizeDp(mContext) - mTabSearchButton.getWidth()) / 2.f;
@@ -1030,11 +1039,13 @@ public class StripLayoutHelper
         mTabSearchButton.setVisible(mTabSearchButton.getWidth() > 0.f);
         if (!mTabSearchButton.isVisible()) return;
 
+        float startOffset = getTabSearchButtonStartOffsetDp();
         float slop = getTabSearchButtonSlopDp();
         if (LocalizationUtils.isLayoutRtl()) {
-            mTabSearchButton.setDrawX(mWidth - mRightPadding - slop - mTabSearchButton.getWidth());
+            mTabSearchButton.setDrawX(
+                    mWidth - mRightPadding - startOffset - slop - mTabSearchButton.getWidth());
         } else {
-            mTabSearchButton.setDrawX(mLeftPadding + slop);
+            mTabSearchButton.setDrawX(mLeftPadding + startOffset + slop);
         }
 
         float topSlop = 0.f;
@@ -1359,7 +1370,10 @@ public class StripLayoutHelper
         // the button's touch target extends past the drawn button, leaving 2dp to the tab's touch
         // target. On desktop both gaps are 6dp, as before.
         if (mTabSearchButton.isVisible()) {
-            float buttonEnd = getTabSearchButtonSlopDp() + mTabSearchButton.getWidth();
+            float buttonEnd =
+                    getTabSearchButtonStartOffsetDp()
+                            + getTabSearchButtonSlopDp()
+                            + mTabSearchButton.getWidth();
             mReservedStartMargin = buttonEnd + TAB_SEARCH_BUTTON_GAP_DP - FOLIO_FOOT_LENGTH_DP;
         } else {
             mReservedStartMargin = 0.f;
@@ -1381,7 +1395,10 @@ public class StripLayoutHelper
         float startFadeOpaqueWidth;
         float startFadeGradientWidth;
         if (mTabSearchButton.isVisible()) {
-            startFadeOpaqueWidth = getButtonTouchTargetSizeDp(mContext) + mButtonSideFadePadding;
+            startFadeOpaqueWidth =
+                    getTabSearchButtonStartOffsetDp()
+                            + getButtonTouchTargetSizeDp(mContext)
+                            + mButtonSideFadePadding;
             startFadeGradientWidth = BUTTON_FADE_GRADIENT_SHORT_WIDTH_DP;
         } else {
             startFadeOpaqueWidth = NO_BUTTON_FADE_OPAQUE_WIDTH_DP;

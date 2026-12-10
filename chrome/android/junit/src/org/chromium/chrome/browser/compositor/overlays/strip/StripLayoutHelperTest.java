@@ -1793,8 +1793,8 @@ public class StripLayoutHelperTest {
     /**
      * On tablets the 40dp x 32dp button is centered in a 48dp slot at the start of the strip and
      * its touch target is the whole slot, the full strip height. On desktop the 32dp x 32dp button
-     * is flush with the start of the strip and is its own touch target, as before. The first tab
-     * follows the button with the same gap on both densities.
+     * is inset 6dp from the start of the strip and is its own touch target. The first tab follows
+     * the button with the same gap on both densities.
      */
     private void doTestTabSearchButtonSizingAndTouchTarget(boolean rtl, boolean desktop) {
         if (desktop) {
@@ -1809,7 +1809,11 @@ public class StripLayoutHelperTest {
 
         float buttonWidth = desktop ? 32.f : 40.f;
         float slotWidth = desktop ? 32.f : 48.f;
-        float slotStart = rtl ? STRIP_WIDTH - PADDING_RIGHT - slotWidth : PADDING_LEFT;
+        float startOffset = desktop ? 6.f : 0.f;
+        float slotStart =
+                rtl
+                        ? STRIP_WIDTH - PADDING_RIGHT - startOffset - slotWidth
+                        : PADDING_LEFT + startOffset;
         TintedCompositorButton button = mStripLayoutHelper.getTabSearchButton();
         assertEquals(slotStart + (slotWidth - buttonWidth) / 2.f, button.getDrawX(), EPSILON);
         assertEquals(2.f, button.getDrawY(), EPSILON);
@@ -1838,8 +1842,14 @@ public class StripLayoutHelperTest {
         // extends 4dp past the drawn button, leaving 2dp; on desktop it is the drawn button, so
         // 6dp.
         assertEquals(
-                desktop ? 22.f : 34.f,
+                desktop ? 28.f : 34.f,
                 mStripLayoutHelper.getReservedStartMarginForTesting(),
+                EPSILON);
+        assertEquals(
+                desktop ? 46.f : 56.f,
+                rtl
+                        ? mStripLayoutHelper.getRightFadeOpaqueWidth()
+                        : mStripLayoutHelper.getLeftFadeOpaqueWidth(),
                 EPSILON);
         RectF firstTabTarget =
                 mStripLayoutHelper.getStripLayoutTabsForTesting()[0].getTouchTargetBounds();
@@ -1848,6 +1858,90 @@ public class StripLayoutHelperTest {
             assertEquals(target.left - touchGap, firstTabTarget.right, EPSILON);
         } else {
             assertEquals(target.right + touchGap, firstTabTarget.left, EPSILON);
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_Fullscreen_Ltr() {
+        doTestTabSearchButtonDesktopWithPadding(
+                /* rtl= */ false,
+                /* leftPadding= */ 0.f,
+                /* rightPadding= */ 0.f,
+                /* topPadding= */ 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_Fullscreen_Rtl() {
+        doTestTabSearchButtonDesktopWithPadding(
+                /* rtl= */ true,
+                /* leftPadding= */ 0.f,
+                /* rightPadding= */ 0.f,
+                /* topPadding= */ 0.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_WithPadding_Ltr() {
+        doTestTabSearchButtonDesktopWithPadding(
+                /* rtl= */ false,
+                /* leftPadding= */ 10.f,
+                /* rightPadding= */ 20.f,
+                /* topPadding= */ 12.f);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_SEARCH_FOR_DESKTOP)
+    public void testTabSearchButtonSizingAndTouchTarget_Desktop_WithPadding_Rtl() {
+        doTestTabSearchButtonDesktopWithPadding(
+                /* rtl= */ true,
+                /* leftPadding= */ 10.f,
+                /* rightPadding= */ 20.f,
+                /* topPadding= */ 12.f);
+    }
+
+    private void doTestTabSearchButtonDesktopWithPadding(
+            boolean rtl, float leftPadding, float rightPadding, float topPadding) {
+        DeviceInfo.setIsDesktopForTesting(true);
+        mActivity.getTheme().applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity, true);
+        mActivity
+                .getTheme()
+                .applyStyle(R.style.ThemeOverlay_BrowserUI_DesktopDensity_TabStrip, true);
+        initializeTest(rtl, /* incognito= */ false, /* tabIndex= */ 0, /* numTabs= */ 5);
+        mStripLayoutHelper.onSizeChanged(
+                STRIP_WIDTH,
+                STRIP_HEIGHT,
+                /* orientationChanged= */ false,
+                TIMESTAMP,
+                leftPadding,
+                rightPadding,
+                topPadding);
+        mStripLayoutHelper.updateLayout(TIMESTAMP);
+
+        float expectedDrawX = rtl ? STRIP_WIDTH - rightPadding - 6.f - 32.f : leftPadding + 6.f;
+        TintedCompositorButton button = mStripLayoutHelper.getTabSearchButton();
+        assertEquals(expectedDrawX, button.getDrawX(), EPSILON);
+
+        RectF touchTarget = new RectF();
+        button.getTouchTarget(touchTarget);
+        assertEquals(
+                new RectF(expectedDrawX, topPadding + 2.f, expectedDrawX + 32.f, topPadding + 34.f),
+                touchTarget);
+        assertEquals(28.f, mStripLayoutHelper.getReservedStartMarginForTesting(), EPSILON);
+        assertEquals(
+                46.f,
+                rtl
+                        ? mStripLayoutHelper.getRightFadeOpaqueWidth()
+                        : mStripLayoutHelper.getLeftFadeOpaqueWidth(),
+                EPSILON);
+
+        RectF firstTabTarget =
+                mStripLayoutHelper.getStripLayoutTabsForTesting()[0].getTouchTargetBounds();
+        if (rtl) {
+            assertEquals(touchTarget.left - 6.f, firstTabTarget.right, EPSILON);
+        } else {
+            assertEquals(touchTarget.right + 6.f, firstTabTarget.left, EPSILON);
         }
     }
 
