@@ -38,9 +38,19 @@ proto::ExampleForTestingResponse ExtractResponseFromProtoAny(
   return *maybe_response;
 }
 
+class FieldwiseResponseParserTest : public testing::Test {
+ public:
+  void SetUp() override {
+#if defined(OFFICIAL_BUILD)
+    GTEST_SKIP() << "ExampleForTesting proto descriptors are omitted in "
+                    "official builds.";
+#endif
+  }
+};
+
 }  // namespace
 
-TEST(FieldwiseResponseParserTest, ParseWithNoOutputField) {
+TEST_F(FieldwiseResponseParserTest, ParseWithNoOutputField) {
   proto::FieldwiseParserConfig config;
   config.add_field_extractors()->set_capturing_regex("a");
 
@@ -54,7 +64,7 @@ TEST(FieldwiseResponseParserTest, ParseWithNoOutputField) {
               ErrorIs(ResponseParsingError::kInvalidConfiguration));
 }
 
-TEST(FieldwiseResponseParserTest, ParseWithNoCapturingRegex) {
+TEST_F(FieldwiseResponseParserTest, ParseWithNoCapturingRegex) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -75,7 +85,7 @@ TEST(FieldwiseResponseParserTest, ParseWithNoCapturingRegex) {
                 ->string_value());
 }
 
-TEST(FieldwiseResponseParserTest, ParseWithNonMatchingRegex) {
+TEST_F(FieldwiseResponseParserTest, ParseWithNonMatchingRegex) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -99,7 +109,7 @@ TEST(FieldwiseResponseParserTest, ParseWithNonMatchingRegex) {
                 ->string_value());
 }
 
-TEST(FieldwiseResponseParserTest, ParseString) {
+TEST_F(FieldwiseResponseParserTest, ParseString) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -122,7 +132,7 @@ TEST(FieldwiseResponseParserTest, ParseString) {
             "string_output");
 }
 
-TEST(FieldwiseResponseParserTest, ParseWithTranslation) {
+TEST_F(FieldwiseResponseParserTest, ParseWithTranslation) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -147,7 +157,7 @@ TEST(FieldwiseResponseParserTest, ParseWithTranslation) {
                 ->string_value());
 }
 
-TEST(FieldwiseResponseParserTest, MultipleExtractors) {
+TEST_F(FieldwiseResponseParserTest, MultipleExtractors) {
   const auto make_field_extractor = [](const std::string& regex) {
     proto::FieldExtractor field_extractor;
     field_extractor.mutable_output_field()
@@ -178,7 +188,7 @@ TEST(FieldwiseResponseParserTest, MultipleExtractors) {
                 ->string_value());
 }
 
-TEST(FieldwiseResponseParserTest, ParseBool) {
+TEST_F(FieldwiseResponseParserTest, ParseBool) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -213,7 +223,7 @@ TEST(FieldwiseResponseParserTest, ParseBool) {
   EXPECT_THAT(parse_async("value: FALSE"), ValueIs(false));
 }
 
-TEST(FieldwiseResponseParserTest, ParseWithFailedConversion) {
+TEST_F(FieldwiseResponseParserTest, ParseWithFailedConversion) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -234,7 +244,7 @@ TEST(FieldwiseResponseParserTest, ParseWithFailedConversion) {
               ErrorIs(ResponseParsingError::kInvalidConfiguration));
 }
 
-TEST(FieldwiseResponseParserTest, ParseFloat) {
+TEST_F(FieldwiseResponseParserTest, ParseFloat) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -268,7 +278,7 @@ TEST(FieldwiseResponseParserTest, ParseFloat) {
   EXPECT_THAT(parse_async("value: 1000.0"), ValueIs(1000.0f));
 }
 
-TEST(FieldwiseResponseParserTest, ParseDouble) {
+TEST_F(FieldwiseResponseParserTest, ParseDouble) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -302,7 +312,7 @@ TEST(FieldwiseResponseParserTest, ParseDouble) {
   EXPECT_THAT(parse_async("value: 1000.0"), ValueIs(1000.0));
 }
 
-TEST(FieldwiseResponseParserTest, ParseInt32) {
+TEST_F(FieldwiseResponseParserTest, ParseInt32) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -339,7 +349,7 @@ TEST(FieldwiseResponseParserTest, ParseInt32) {
   EXPECT_THAT(parse_async("value: 2147483647"), ValueIs(2147483647));
 }
 
-TEST(FieldwiseResponseParserTest, ParseUint32) {
+TEST_F(FieldwiseResponseParserTest, ParseUint32) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -373,7 +383,7 @@ TEST(FieldwiseResponseParserTest, ParseUint32) {
   EXPECT_THAT(parse_async("value: 4294967295"), ValueIs(4294967295));
 }
 
-TEST(FieldwiseResponseParserTest, ParseInt64) {
+TEST_F(FieldwiseResponseParserTest, ParseInt64) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
@@ -410,7 +420,7 @@ TEST(FieldwiseResponseParserTest, ParseInt64) {
   EXPECT_THAT(parse_async("value: 2147483648"), ValueIs(2147483648));
 }
 
-TEST(FieldwiseResponseParserTest, ParseUint64) {
+TEST_F(FieldwiseResponseParserTest, ParseUint64) {
   proto::FieldwiseParserConfig config;
   proto::FieldExtractor* field_extractor = config.add_field_extractors();
   field_extractor->mutable_output_field()
