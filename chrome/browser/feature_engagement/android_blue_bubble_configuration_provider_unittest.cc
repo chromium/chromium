@@ -18,8 +18,6 @@ namespace feature_engagement {
 
 namespace {
 
-using ::testing::Contains;
-using ::testing::Not;
 using ::testing::UnorderedElementsAre;
 
 BASE_FEATURE(kTestBlueBubbleFeature, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -38,6 +36,14 @@ FeatureConfig CreateBaseConfig(EventConfig trigger) {
 
 class AndroidBlueBubbleConfigurationProviderTest : public testing::Test {
  protected:
+  void SetUp() override {
+    feature_list_.InitWithFeatures(
+        {chrome::android::kUserEducationFramework,
+         chrome::android::kUserEducationBlueBubbleCooldownGroup},
+        {});
+  }
+
+  base::test::ScopedFeatureList feature_list_;
   AndroidBlueBubbleConfigurationProvider provider_ =
       AndroidBlueBubbleConfigurationProvider::CreateForTesting(
           {&kTestBlueBubbleFeature});
@@ -47,8 +53,8 @@ class AndroidBlueBubbleConfigurationProviderTest : public testing::Test {
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        FlagDisabled_CooldownGroup_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
+  feature_list_.Reset();
+  feature_list_.InitWithFeatures(
       {chrome::android::kUserEducationFramework},
       {chrome::android::kUserEducationBlueBubbleCooldownGroup});
 
@@ -65,8 +71,8 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        FlagDisabled_Framework_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
+  feature_list_.Reset();
+  feature_list_.InitWithFeatures(
       {chrome::android::kUserEducationBlueBubbleCooldownGroup},
       {chrome::android::kUserEducationFramework});
 
@@ -82,12 +88,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 // Starting config: LESS_THAN 5 in the last 360 days (feature not in allowlist).
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest, NonBlueBubbleFeature_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
@@ -100,12 +100,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest, NonBlueBubbleFeature_NoOp) {
 // Starting config: LESS_THAN 5 in the last 360 days (config.valid = false).
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest, InvalidConfig_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
@@ -119,12 +113,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest, InvalidConfig_NoOp) {
 // Starting config: LESS_THAN 5 in the last 360 days (empty trigger name).
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest, EmptyTriggerName_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "", Comparator(LESS_THAN, 5), /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
@@ -138,12 +126,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest, EmptyTriggerName_NoOp) {
 // Expected config: Unchanged (already meets both lifetime and cooldown limits).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_PreservesCooldown_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/7, /*storage=*/360));
   config.event_configs.insert(EventConfig("test_trigger",
@@ -152,19 +134,18 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
       kTestBlueBubbleFeature, config, {}, {}));
-  EXPECT_EQ(config.event_configs.size(), 1u);
+  EXPECT_EQ(config.trigger, EventConfig("test_trigger", Comparator(EQUAL, 0),
+                                        /*window=*/7, /*storage=*/360));
+  EXPECT_THAT(config.event_configs,
+              UnorderedElementsAre(EventConfig(
+                  "test_trigger", Comparator(LESS_THAN, 3), /*window=*/360,
+                  /*storage=*/360)));
 }
 
 // Starting config: EQUAL 0 in the last 360 days (satisfies both limits).
 // Expected config: Unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_PreservesCooldown_OnePerLifetime_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/360, /*storage=*/360));
   EXPECT_FALSE(provider_.MaybeProvideFeatureConfiguration(
@@ -179,12 +160,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 // Expected config: Unchanged (<= 2 allows at most 3 triggers; <= 0 allows 1).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_PreservesCooldown_LessThanOrEqual_NoOp) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(
       EventConfig("test_trigger", Comparator(LESS_THAN_OR_EQUAL, 0),
                   /*window=*/7, /*storage=*/360));
@@ -208,12 +183,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days AND LESS_THAN 2 in the last 30 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        AddsLifetime_AddsCooldown_PreservesMidWindow) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 2),
                                    /*window=*/30, /*storage=*/360));
@@ -237,12 +206,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days AND LESS_THAN_OR_EQUAL 1 in the last 7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        AddsLifetime_AddsCooldown_LessThanOrEqual) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(
       EventConfig("test_trigger", Comparator(LESS_THAN_OR_EQUAL, 1),
                   /*window=*/7, /*storage=*/360));
@@ -265,12 +228,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  last 7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        AddsLifetime_TightensCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/90));
   EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
@@ -280,8 +237,9 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
             EventConfig("test_trigger", Comparator(LESS_THAN, 1), /*window=*/7,
                         /*storage=*/360));
   EXPECT_THAT(config.event_configs,
-              Contains(EventConfig("test_trigger", Comparator(LESS_THAN, 3),
-                                   /*window=*/360, /*storage=*/360)));
+              UnorderedElementsAre(EventConfig(
+                  "test_trigger", Comparator(LESS_THAN, 3), /*window=*/360,
+                  /*storage=*/360)));
 }
 
 // Starting config: EQUAL 0 in the last 90 days (90-day storage).
@@ -289,12 +247,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  90 days (storage expanded to 360 days).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        AddsLifetime_PreservesCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/90, /*storage=*/90));
   EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
@@ -303,9 +255,9 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_EQ(config.trigger, EventConfig("test_trigger", Comparator(EQUAL, 0),
                                         /*window=*/90, /*storage=*/360));
   EXPECT_THAT(config.event_configs,
-              Contains(EventConfig("test_trigger", Comparator(LESS_THAN, 3),
-                                   /*window=*/360, /*storage=*/360)));
-  EXPECT_EQ(config.event_configs.size(), 1u);
+              UnorderedElementsAre(EventConfig(
+                  "test_trigger", Comparator(LESS_THAN, 3), /*window=*/360,
+                  /*storage=*/360)));
 }
 
 // Starting config: LESS_THAN 5 in the last 360 days.
@@ -313,12 +265,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_AddsCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
@@ -329,8 +275,9 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
             EventConfig("test_trigger", Comparator(LESS_THAN, 3),
                         /*window=*/360, /*storage=*/360));
   EXPECT_THAT(config.event_configs,
-              Contains(EventConfig("test_trigger", Comparator(EQUAL, 0),
-                                   /*window=*/7, /*storage=*/360)));
+              UnorderedElementsAre(EventConfig(
+                  "test_trigger", Comparator(EQUAL, 0), /*window=*/7,
+                  /*storage=*/360)));
 }
 
 // Starting config: LESS_THAN_OR_EQUAL 3 in the last 360 days (allows 4
@@ -339,12 +286,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_AddsCooldown_LessThanOrEqual) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(
       EventConfig("test_trigger", Comparator(LESS_THAN_OR_EQUAL, 3),
                   /*window=*/360, /*storage=*/360));
@@ -367,12 +308,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_TightensCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
@@ -397,12 +332,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  last 7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_TightensCooldown_CooldownInTrigger) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/360));
   config.event_configs.insert(EventConfig("test_trigger",
@@ -426,12 +355,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_PreservesCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/7, /*storage=*/360));
   config.event_configs.insert(EventConfig("test_trigger",
@@ -454,12 +377,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_PreservesCooldown_LifetimeInTrigger) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
                                    /*window=*/360, /*storage=*/360));
@@ -484,12 +401,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days (both non-capping lifetime rules removed).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_PreservesCooldown_RemovesUnboundedComparators) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(EQUAL, 0), /*window=*/7, /*storage=*/360));
   config.event_configs.insert(EventConfig("test_trigger", Comparator(ANY, 0),
@@ -512,12 +423,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_AddsCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 3),
                                    /*window=*/3650, /*storage=*/3650));
@@ -538,12 +443,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_AddsCooldown_StricterCap) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 2),
                                    /*window=*/360, /*storage=*/360));
@@ -565,12 +464,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_TightensCooldown) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 3),
                                    /*window=*/360, /*storage=*/360));
@@ -580,12 +473,13 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
   EXPECT_TRUE(provider_.MaybeProvideFeatureConfiguration(kTestBlueBubbleFeature,
                                                          config, {}, {}));
 
+  EXPECT_EQ(config.trigger,
+            EventConfig("test_trigger", Comparator(LESS_THAN, 3),
+                        /*window=*/360, /*storage=*/360));
   EXPECT_THAT(config.event_configs,
-              Not(Contains(EventConfig("test_trigger", Comparator(LESS_THAN, 1),
-                                       /*window=*/1, /*storage=*/360))));
-  EXPECT_THAT(config.event_configs,
-              Contains(EventConfig("test_trigger", Comparator(EQUAL, 0),
-                                   /*window=*/7, /*storage=*/360)));
+              UnorderedElementsAre(EventConfig(
+                  "test_trigger", Comparator(EQUAL, 0), /*window=*/7,
+                  /*storage=*/360)));
 }
 
 // Starting config: LESS_THAN 3 in the last 360 days AND LESS_THAN 1 in the
@@ -595,12 +489,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  last 7 days.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_TightensCooldown_CooldownInTrigger) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/360));
   config.event_configs.insert(EventConfig("test_trigger",
@@ -625,12 +513,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  7 days AND all unrelated precondition events untouched.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        TightensLifetime_AddsCooldown_PreservesUnrelatedEvents) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   const EventConfig unrelated_compliant("other_event_compliant",
                                         Comparator(EQUAL, 0), /*window=*/360,
                                         /*storage=*/360);
@@ -667,12 +549,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  last 7 days (trigger storage expanded to 360 days).
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        PreservesLifetime_TightensCooldown_ExpandsShortStorage) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   FeatureConfig config = CreateBaseConfig(EventConfig(
       "test_trigger", Comparator(LESS_THAN, 1), /*window=*/1, /*storage=*/30));
   config.event_configs.insert(EventConfig("test_trigger",
@@ -697,12 +573,6 @@ TEST_F(AndroidBlueBubbleConfigurationProviderTest,
 //                  non-allowlisted feature is unchanged.
 TEST_F(AndroidBlueBubbleConfigurationProviderTest,
        ProductionAllowlist_AppliesToRealBlueBubbleFeature) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      {chrome::android::kUserEducationFramework,
-       chrome::android::kUserEducationBlueBubbleCooldownGroup},
-      {});
-
   AndroidBlueBubbleConfigurationProvider production_provider;
   FeatureConfig config =
       CreateBaseConfig(EventConfig("test_trigger", Comparator(LESS_THAN, 5),
