@@ -11,8 +11,11 @@
 #include "base/trace_event/trace_event.h"
 #include "build/build_config.h"
 #include "components/google/core/common/google_util.h"
-#include "components/lens/lens_features.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
+#include "components/lens/lens_url_utils.h"
+#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
 
 namespace {
 
@@ -121,15 +124,12 @@ std::string SearchTermsData::GoogleBaseURLValue() const {
 }
 
 std::string SearchTermsData::GoogleBaseSearchByImageURLValue() const {
-  const std::string kGoogleHomepageURLPath = std::string("searchbyimage/");
-
 #if !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-  if (base::FeatureList::IsEnabled(lens::features::kLensStandalone)) {
-    return lens::features::GetHomepageURLForLens();
-  }
-#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
-
+  return lens::kHomepageURLForLens;
+#else
+  const std::string kGoogleHomepageURLPath = std::string("searchbyimage/");
   return google_util::kGoogleHomepageURL + kGoogleHomepageURLPath;
+#endif  // !BUILDFLAG(IS_IOS) && !BUILDFLAG(IS_ANDROID)
 }
 
 std::string SearchTermsData::GoogleBaseSuggestURLValue() const {

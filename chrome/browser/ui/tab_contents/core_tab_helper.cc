@@ -26,7 +26,6 @@
 #include "components/lens/buildflags.h"
 #include "components/lens/lens_constants.h"
 #include "components/lens/lens_entrypoints.h"
-#include "components/lens/lens_features.h"
 #include "components/lens/lens_url_utils.h"
 #include "components/search/search.h"
 #include "components/search_engines/template_url.h"
@@ -320,13 +319,9 @@ void CoreTabHelper::SearchByImageImpl(
       image_format, base::Time::Now(), encoded_size_bytes));
 
   std::string additional_query_params_modified = additional_query_params;
-  if (base::FeatureList::IsEnabled(lens::features::kLensStandalone) &&
-      search::DefaultSearchProviderIsGoogle(template_url_service)) {
+  if (search::DefaultSearchProviderIsGoogle(template_url_service)) {
     lens::AppendLogsQueryParam(&additional_query_params_modified,
                                std::move(log_data));
-  }
-
-  if (search::DefaultSearchProviderIsGoogle(template_url_service)) {
     search_args.processed_image_dimensions =
         base::NumberToString(image.Size().width()) + "," +
         base::NumberToString(image.Size().height());
@@ -525,16 +520,12 @@ void CoreTabHelper::DoSearchByImage(
       template_url_service->GetDefaultSearchProvider();
   CHECK(default_provider, base::NotFatalUntil::M162);
 
-  std::string additional_query_params_modified = additional_query_params;
-  if (base::FeatureList::IsEnabled(lens::features::kLensStandalone) &&
-      search::DefaultSearchProviderIsGoogle(template_url_service)) {
-    lens::AppendLogsQueryParam(&additional_query_params_modified,
-                               std::move(log_data));
-  }
-
   TemplateURLRef::SearchTermsArgs search_args =
       TemplateURLRef::SearchTermsArgs(std::u16string());
+  std::string additional_query_params_modified = additional_query_params;
   if (search::DefaultSearchProviderIsGoogle(template_url_service)) {
+    lens::AppendLogsQueryParam(&additional_query_params_modified,
+                               std::move(log_data));
     search_args.processed_image_dimensions =
         base::NumberToString(downscaled_size.width()) + "," +
         base::NumberToString(downscaled_size.height());

@@ -198,6 +198,7 @@
 #include "components/lens/lens_metadata.mojom.h"
 #include "components/lens/lens_metrics.h"
 #include "components/lens/lens_overlay_invocation_source.h"
+#include "components/lens/lens_url_utils.h"
 #include "components/live_caption/caption_util.h"
 #include "components/live_caption/pref_names.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
@@ -1681,11 +1682,9 @@ Profile* RenderViewContextMenu::GetProfile() const {
 }
 
 int RenderViewContextMenu::GetSearchForImageIdc() const {
-  if (base::FeatureList::IsEnabled(lens::features::kLensStandalone) &&
-      lens::IsDefaultSearchProviderGoogleForLens(GetProfile())) {
-    return IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE;
-  }
-  return IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE;
+  return lens::IsDefaultSearchProviderGoogleForLens(GetProfile())
+             ? IDC_CONTENT_CONTEXT_SEARCHLENSFORIMAGE
+             : IDC_CONTENT_CONTEXT_SEARCHWEBFORIMAGE;
 }
 
 int RenderViewContextMenu::GetRegionSearchIdc() const {
@@ -4963,8 +4962,7 @@ bool RenderViewContextMenu::IsRegionSearchEnabled() const {
   }
 #endif  // BUILDFLAG(IS_MAC)
 
-  return base::FeatureList::IsEnabled(lens::features::kLensStandalone) &&
-         GetImageSearchProvider() &&
+  return GetImageSearchProvider() &&
          !params_.frame_url.SchemeIs(content::kChromeUIScheme) &&
          GetPrefs(browser_context_)
              ->GetBoolean(prefs::kLensRegionSearchEnabled);
@@ -6302,12 +6300,9 @@ void RenderViewContextMenu::MaybePrepareForLensQuery() {
   }
 
   // Lens preparation
-  if (lens::features::GetShouldIssuePreconnectForLens()) {
-    IssuePreconnectionToUrl(lens::features::GetPreconnectKeyForLens(),
-                            lens::features::GetHomepageURLForLens());
-  }
-  if (lens::features::GetShouldIssueProcessPrewarmingForLens() &&
-      !base::SysInfo::IsLowEndDevice()) {
+  IssuePreconnectionToUrl(/*anonymization_key_url=*/"https://google.com",
+                          lens::kHomepageURLForLens);
+  if (!base::SysInfo::IsLowEndDevice()) {
     content::SpareRenderProcessHostManager::Get().WarmupSpare(browser_context_);
   }
 }

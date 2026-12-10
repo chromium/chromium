@@ -124,6 +124,7 @@
 #include "components/lens/lens_metadata.mojom.h"
 #include "components/lens/lens_overlay_permission_utils.h"
 #include "components/lens/lens_testing_utils.h"
+#include "components/lens/lens_url_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service_features.h"
 #include "components/pdf/browser/pdf_frame_util.h"
 #include "components/policy/core/browser/url_list/url_list_policy_pref_names.h"
@@ -3462,15 +3463,8 @@ IN_PROC_BROWSER_TEST_F(ContextMenuBrowserTest, OpenProfileNoneReferrer) {
 class LensBrowserBaseTest : public InProcessBrowserTest {
  protected:
   void SetUp() override {
-    // The test server must start first, so that we know the port that the test
-    // server is using.
     ASSERT_TRUE(embedded_test_server()->Start());
-    feature_list_.InitWithFeaturesAndParameters(
-        {
-            {lens::features::kLensStandalone,
-             {{lens::features::kHomepageURLForLens.name, GetLensURL().spec()}}},
-        },
-        /*disabled_features=*/{lens::features::kLensOverlay});
+    feature_list_.InitAndDisableFeature(lens::features::kLensOverlay);
     InProcessBrowserTest::SetUp();
   }
   void SetUpOnMainThread() override {
@@ -3529,7 +3523,7 @@ class LensBrowserBaseTest : public InProcessBrowserTest {
   }
 
   GURL GetLensURL() {
-    return GURL(lens::features::GetHomepageURLForLens() + "upload");
+    return GURL(std::string(lens::kHomepageURLForLens) + "upload");
   }
 
   GURL GetNonGoogleRegionSearchURL() {

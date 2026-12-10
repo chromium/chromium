@@ -33,6 +33,9 @@ inline constexpr char kDarkModeParameterDarkValue[] = "1";
 // Query parameter for the filter type.
 inline constexpr char kFilterTypeQueryParameter[] = "filtertype";
 
+// Base URL for the Lens homepage.
+inline constexpr char kHomepageURLForLens[] = "https://lens.google.com/v3/";
+
 inline constexpr char kImageVisualInputTypeQueryParameterValue[] = "img";
 
 // Query parameter for the language code.

@@ -6,13 +6,11 @@
 #include <memory>
 
 #include "base/test/metrics/histogram_tester.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/search_engines/template_url_service_test_util.h"
 #include "chrome/browser/ui/tab_contents/core_tab_helper.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/lens/lens_features.h"
 #include "components/lens/lens_metrics.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_interface.h"
@@ -25,10 +23,6 @@ namespace lens {
 
 class LensRegionSearchControllerTest : public ChromeRenderViewHostTestHarness {
  public:
-  LensRegionSearchControllerTest() {
-    scoped_feature_list_.InitAndEnableFeature(lens::features::kLensStandalone);
-  }
-
   TestingProfile::TestingFactories GetTestingFactories() const override {
     return {TestingProfile::TestingFactory{
         TemplateURLServiceFactory::GetInstance(),
@@ -56,7 +50,6 @@ class LensRegionSearchControllerTest : public ChromeRenderViewHostTestHarness {
   }
 
  protected:
-  base::test::ScopedFeatureList scoped_feature_list_;
   tabs::MockTabInterface tab_;
   std::unique_ptr<CoreTabHelper> core_tab_helper_;
   ui::UnownedUserDataHost unowned_user_data_host_;

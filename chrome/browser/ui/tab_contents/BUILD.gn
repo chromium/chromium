@@ -60,7 +60,6 @@ source_set("impl") {
     "//chrome/common:non_code_constants",
     "//components/enterprise/common:files_scan_data",
     "//components/lens:buildflags",
-    "//components/lens:features",
     "//components/search",
     "//components/strings:components_strings",
     "//components/tabs:public",

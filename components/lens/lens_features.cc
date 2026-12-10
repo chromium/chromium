@@ -16,8 +16,6 @@
 
 namespace lens::features {
 
-BASE_FEATURE(kLensStandalone, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kShowContextualTasksMenuIcon, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensOverlay,
@@ -440,21 +438,6 @@ constexpr base::FeatureParam<base::TimeDelta> kSupportedLanguagesCacheTimeoutMs{
 constexpr base::FeatureParam<int> kRecentLanguagesAmount{
     &kLensOverlayTranslateLanguages, "recent-languages-amount", 5};
 
-constexpr base::FeatureParam<std::string> kHomepageURLForLens{
-    &kLensStandalone, "lens-homepage-url", "https://lens.google.com/v3/"};
-
-constexpr base::FeatureParam<bool> kEnableLensHtmlRedirectFix{
-    &kLensStandalone, "lens-html-redirect-fix", false};
-
-constexpr base::FeatureParam<bool> kShouldIssuePreconnectForLens{
-    &kLensStandalone, "lens-issue-preconnect", true};
-
-constexpr base::FeatureParam<std::string> kPreconnectKeyForLens{
-    &kLensStandalone, "lens-preconnect-key", "https://google.com"};
-
-constexpr base::FeatureParam<bool> kShouldIssueProcessPrewarmingForLens{
-    &kLensStandalone, "lens-issue-process-prewarming", true};
-
 constexpr base::FeatureParam<size_t> kLensOverlayChunkSizeBytes{
     &kLensOverlayUploadChunking, "chunk-size-bytes", 2 * 1024 * 1024};  // 2 MiB
 
@@ -561,26 +544,6 @@ int GetLensAimSuggestionsCount() {
     return 0;
   }
   return kAimSuggestionsCount.Get();
-}
-
-std::string GetHomepageURLForLens() {
-  return kHomepageURLForLens.Get();
-}
-
-bool GetEnableLensHtmlRedirectFix() {
-  return kEnableLensHtmlRedirectFix.Get();
-}
-
-bool GetShouldIssuePreconnectForLens() {
-  return kShouldIssuePreconnectForLens.Get();
-}
-
-std::string GetPreconnectKeyForLens() {
-  return kPreconnectKeyForLens.Get();
-}
-
-bool GetShouldIssueProcessPrewarmingForLens() {
-  return kShouldIssueProcessPrewarmingForLens.Get();
 }
 
 bool IsLensOverlayEnabled() {

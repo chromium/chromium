@@ -4,13 +4,11 @@
 
 #include "chrome/browser/lens/region_search/lens_region_search_helper.h"
 
-#include "base/feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/pref_names.h"
 #include "components/lens/buildflags.h"
-#include "components/lens/lens_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/search_engines/search_engine_type.h"
 #include "components/search_engines/template_url.h"
@@ -57,8 +55,7 @@ bool IsRegionSearchEnabled(BrowserWindowInterface* browser,
   const bool provider_supports_image_search =
       provider && !provider->image_url().empty() &&
       provider->image_url_ref().IsValid(service->search_terms_data());
-  return base::FeatureList::IsEnabled(lens::features::kLensStandalone) &&
-         provider_supports_image_search &&
+  return provider_supports_image_search &&
          !url.SchemeIs(content::kChromeUIScheme) &&
          profile->GetPrefs()->GetBoolean(prefs::kLensRegionSearchEnabled);
 #else

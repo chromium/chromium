@@ -49,8 +49,8 @@ class SearchTermsData {
   virtual std::string GoogleBaseURLValue() const;
 
   // Returns the value to use for the GOOGLE_BASE_SEARCH_BY_IMAGE_URL. Points
-  // at LENS_OVERLAY if the user is enrolled in the LENS_OVERLAY experiment, and
-  // defaults to Image Search otherwise.
+  // at the Lens homepage except on Android and iOS, where it defaults to Image
+  // Search.
   virtual std::string GoogleBaseSearchByImageURLValue() const;
 
   // Returns the value for the GOOGLE_BASE_SUGGEST_URL term.  This
