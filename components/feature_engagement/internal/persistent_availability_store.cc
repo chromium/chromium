@@ -14,7 +14,6 @@
 #include "base/functional/callback.h"
 #include "base/logging.h"
 #include "components/feature_engagement/internal/proto/availability.pb.h"
-#include "components/feature_engagement/internal/stats.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "components/leveldb_proto/public/proto_database.h"
 
@@ -40,7 +39,6 @@ void OnDBLoadComplete(
     uint32_t current_day,
     bool success,
     std::unique_ptr<std::vector<Availability>> availabilities) {
-  stats::RecordAvailabilityDbLoadEvent(success);
   if (!success) {
     std::move(on_loaded_callback)
         .Run(false, std::make_unique<std::map<std::string, uint32_t>>());

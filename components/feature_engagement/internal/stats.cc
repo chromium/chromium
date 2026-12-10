@@ -10,17 +10,11 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
-#include "base/notreached.h"
 #include "components/feature_engagement/public/feature_list.h"
 
 namespace feature_engagement {
 namespace stats {
 namespace {
-
-// Histogram suffixes for database metrics, must match the ones in
-// histograms.xml.
-const char kEventStoreSuffix[] = "EventStore";
-const char kAvailabilityStoreSuffix[] = "AvailabilityStore";
 
 // A shadow histogram across all features. Also the base name for the suffix
 // based feature specific histograms; for example for IPH_MyFun, it would be:
@@ -38,17 +32,6 @@ void LogTriggerHelpUIResult(const std::string& name,
 }
 
 }  // namespace
-
-std::string ToDbHistogramSuffix(StoreType type) {
-  switch (type) {
-    case StoreType::EVENTS_STORE:
-      return std::string(kEventStoreSuffix);
-    case StoreType::AVAILABILITY_STORE:
-      return std::string(kAvailabilityStoreSuffix);
-    default:
-      NOTREACHED();
-  }
-}
 
 void RecordNotifyEvent(const std::string& event_name,
                        const Configuration* config,
@@ -182,10 +165,6 @@ void RecordUserDismiss() {
 }
 
 void RecordEventDbLoadEvent(bool success, const std::vector<Event>& events) {
-  std::string histogram_name =
-      "InProductHelp.Db.Load." + ToDbHistogramSuffix(StoreType::EVENTS_STORE);
-  base::UmaHistogramBoolean(histogram_name, success);
-
   if (!success)
     return;
 
@@ -195,13 +174,6 @@ void RecordEventDbLoadEvent(bool success, const std::vector<Event>& events) {
   for (const auto& event : events)
     event_count += event.events_size();
   UMA_HISTOGRAM_COUNTS_1000("InProductHelp.Db.TotalEvents", event_count);
-}
-
-void RecordAvailabilityDbLoadEvent(bool success) {
-  std::string histogram_name =
-      "InProductHelp.Db.Load." +
-      ToDbHistogramSuffix(StoreType::AVAILABILITY_STORE);
-  base::UmaHistogramBoolean(histogram_name, success);
 }
 
 }  // namespace stats

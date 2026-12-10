@@ -22,11 +22,6 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
-<variants name="IPHDatabase">
-  <variant name="AvailabilityStore" summary="Availability store"/>
-  <variant name="EventStore" summary="Event store"/>
-</variants>
-
 <variants name="IPHFeature">
   <variant name="IPH_AccountSettingsAvatarCustomization"
       summary="Shows the user that tapping the avatar of the Account settings
@@ -896,16 +891,6 @@ chromium-metrics-reviews@google.com.
     Records if in-product help configuration is parsed correctly, and the
     failure reasons for parsing failures.
   </summary>
-</histogram>
-
-<histogram name="InProductHelp.Db.Load.{IPHDatabase}" enum="BooleanSuccess"
-    expires_after="2024-12-22">
-  <owner>nyquist@chromium.org</owner>
-  <summary>
-    Records if {IPHDatabase} database successfully loads the data for in-product
-    help.
-  </summary>
-  <token key="IPHDatabase" variants="IPHDatabase"/>
 </histogram>
 
 <histogram name="InProductHelp.Db.TotalEvents" units="events"

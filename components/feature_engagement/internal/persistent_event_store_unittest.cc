@@ -13,7 +13,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "components/feature_engagement/internal/proto/feature_event.pb.h"
-#include "components/feature_engagement/internal/stats.h"
 #include "components/feature_engagement/internal/test/event_util.h"
 #include "components/leveldb_proto/public/proto_database.h"
 #include "components/leveldb_proto/testing/fake_db.h"
@@ -93,9 +92,6 @@ TEST_F(PersistentEventStoreTest, SuccessfulInitAndLoadEmptyStore) {
   EXPECT_TRUE(load_results_->empty());
 
   // Verify histograms.
-  std::string suffix =
-      stats::ToDbHistogramSuffix(stats::StoreType::EVENTS_STORE);
-  histogram_tester.ExpectBucketCount("InProductHelp.Db.Load." + suffix, 1, 1);
   histogram_tester.ExpectBucketCount("InProductHelp.Db.TotalEvents", 0, 1);
 }
 
@@ -131,9 +127,6 @@ TEST_F(PersistentEventStoreTest, SuccessfulInitAndLoadWithEvents) {
   VerifyEventsInListAndMap(db_events_, *load_results_);
 
   // Verify histograms.
-  std::string suffix =
-      stats::ToDbHistogramSuffix(stats::StoreType::EVENTS_STORE);
-  histogram_tester.ExpectBucketCount("InProductHelp.Db.Load." + suffix, 1, 1);
   histogram_tester.ExpectBucketCount("InProductHelp.Db.TotalEvents", 3, 1);
 }
 
@@ -153,9 +146,6 @@ TEST_F(PersistentEventStoreTest, SuccessfulInitBadLoad) {
   EXPECT_FALSE(store_->IsReady());
 
   // Histograms.
-  std::string suffix =
-      stats::ToDbHistogramSuffix(stats::StoreType::EVENTS_STORE);
-  histogram_tester.ExpectBucketCount("InProductHelp.Db.Load." + suffix, 0, 1);
   histogram_tester.ExpectTotalCount("InProductHelp.Db.TotalEvents", 0);
 }
 
@@ -171,9 +161,6 @@ TEST_F(PersistentEventStoreTest, BadInit) {
   EXPECT_FALSE(store_->IsReady());
 
   // Histograms.
-  std::string suffix =
-      stats::ToDbHistogramSuffix(stats::StoreType::EVENTS_STORE);
-  histogram_tester.ExpectTotalCount("InProductHelp.Db.Load." + suffix, 0);
   histogram_tester.ExpectTotalCount("InProductHelp.Db.TotalEvents", 0);
 }
 

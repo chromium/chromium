@@ -76,19 +76,6 @@ enum class TriggerHelpUIResult {
 };
 // LINT.ThenChange(//tools/metrics/histograms/enums.xml:TriggerHelpUIResult)
 
-// Used in metrics to track database states. Each type will match to a suffix
-// in the histograms to identify the database.
-enum class StoreType {
-  // Events store.
-  EVENTS_STORE = 0,
-
-  // Availability store.
-  AVAILABILITY_STORE = 1,
-};
-
-// Helper function that converts a store type to histogram suffix string.
-std::string ToDbHistogramSuffix(StoreType type);
-
 // Records the feature engagement events. Used event will be tracked
 // separately.
 void RecordNotifyEvent(const std::string& event,
@@ -104,11 +91,8 @@ void RecordShouldTriggerHelpUI(const base::Feature& feature,
 // Records when the user dismisses the in-product help UI.
 void RecordUserDismiss();
 
-// Records events database load event.
+// Records the total number of events loaded from the events database.
 void RecordEventDbLoadEvent(bool success, const std::vector<Event>& events);
-
-// Records availability database load event.
-void RecordAvailabilityDbLoadEvent(bool success);
 
 }  // namespace stats
 }  // namespace feature_engagement
