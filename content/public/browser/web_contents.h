@@ -1231,8 +1231,9 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
                                                 int end_adjust,
                                                 bool show_selection_menu) = 0;
 
-  // Returns the bounds of the text selection in global screen coordinates in
-  // DIPs.
+  // Returns the bounds of the text selection clipped to the visible viewport in
+  // global screen coordinates in DIPs, or `std::nullopt` if there is no
+  // selection or it falls outside the visible viewport.
   virtual const std::optional<gfx::Rect> GetTextSelectionBounds(
       RenderFrameHost* render_frame_host) const = 0;
 

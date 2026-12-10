@@ -4767,13 +4767,13 @@ TEST_F(WebContentsImplTest, RegisterFocusSelectionBoundsChanged) {
 }
 
 // The renderer-supplied selection bounding box is stored unclamped, but
-// GetTextSelectionBounds() is used to position UI, so the rect it returns must
-// lie inside the view even when the reported selection does not.
-TEST_F(WebContentsImplTest, GetTextSelectionBoundsIsClampedToView) {
+// GetTextSelectionBounds() is used to position UI, so it clips the selection
+// to the visible viewport and returns nullopt when completely offscreen.
+TEST_F(WebContentsImplTest, GetTextSelectionBoundsIsClippedToView) {
   TestRenderFrameHost* rfh = main_test_rfh();
   auto* view = static_cast<RenderWidgetHostViewBase*>(rfh->GetView());
   ASSERT_TRUE(view);
-  view->SetBounds(gfx::Rect(0, 0, 800, 600));
+  view->SetBounds(gfx::Rect(100, 50, 800, 600));
 
   // Fetching the manager through the view is what registers the view with it.
   TextInputManager* text_input_manager = view->GetTextInputManager();
@@ -4784,27 +4784,36 @@ TEST_F(WebContentsImplTest, GetTextSelectionBoundsIsClampedToView) {
   state.type = ui::TEXT_INPUT_TYPE_TEXT;
   text_input_manager->UpdateTextInputState(view, state);
 
-  // A bounding box whose large negative y places it above the top of the view.
   const gfx::Rect anchor_rect(8, 16, 0, 19);
+  const gfx::Vector2d offset = view->GetViewBounds().OffsetFromOrigin();
+
   const gfx::Rect out_of_view_bounding_box(200, -120, 40, 20);
   text_input_manager->SelectionBoundsChanged(
       view, anchor_rect, base::i18n::LEFT_TO_RIGHT, anchor_rect,
       base::i18n::LEFT_TO_RIGHT, out_of_view_bounding_box,
       /*is_anchor_first=*/true);
-
-  // The stored region keeps the unclamped extent.
   const TextInputManager::SelectionRegion* region =
       text_input_manager->GetSelectionRegion(view);
   ASSERT_TRUE(region);
   EXPECT_EQ(region->bounding_box, out_of_view_bounding_box);
+  EXPECT_FALSE(contents()->GetTextSelectionBounds(rfh).has_value());
 
-  // The bounds handed to callers are clamped into the view, then offset into
-  // screen coordinates.
-  const std::optional<gfx::Rect> bounds =
-      contents()->GetTextSelectionBounds(rfh);
-  ASSERT_TRUE(bounds.has_value());
-  const gfx::Vector2d offset = view->GetViewBounds().OffsetFromOrigin();
-  EXPECT_EQ(*bounds, gfx::Rect(gfx::Point(200, 0) + offset, gfx::Size(40, 20)));
+  const gfx::Rect partially_visible_box(200, -10, 40, 20);
+  text_input_manager->SelectionBoundsChanged(
+      view, anchor_rect, base::i18n::LEFT_TO_RIGHT, anchor_rect,
+      base::i18n::LEFT_TO_RIGHT, partially_visible_box,
+      /*is_anchor_first=*/true);
+  EXPECT_EQ(region->bounding_box, partially_visible_box);
+  EXPECT_EQ(contents()->GetTextSelectionBounds(rfh),
+            gfx::Rect(gfx::Point(200, 0) + offset, gfx::Size(40, 10)));
+
+  const gfx::Rect in_view_box(200, 100, 40, 20);
+  text_input_manager->SelectionBoundsChanged(
+      view, anchor_rect, base::i18n::LEFT_TO_RIGHT, anchor_rect,
+      base::i18n::LEFT_TO_RIGHT, in_view_box,
+      /*is_anchor_first=*/true);
+  EXPECT_EQ(contents()->GetTextSelectionBounds(rfh),
+            gfx::Rect(gfx::Point(200, 100) + offset, gfx::Size(40, 20)));
 }
 
 class WebContentsImplTestKeyboardEvents

@@ -247,7 +247,8 @@ constexpr base::TimeDelta kSurroundingTextTimeout = base::Seconds(1);
 selection::SelectedRegionPtr CreateRegionFromBounds(gfx::Rect selection_bounds,
                                                     const gfx::Rect& tab_bounds,
                                                     bool apply_padding) {
-  if (selection_bounds.IsEmpty() || tab_bounds.IsEmpty()) {
+  if (selection_bounds.IsEmpty() || tab_bounds.IsEmpty() ||
+      !tab_bounds.Intersects(selection_bounds)) {
     return nullptr;
   }
 
@@ -1304,8 +1305,10 @@ void SelectionOverlayController::ShowWithSelection(
     return;
   }
   session_->entry_point = entry_point;
-  session_->interaction_options = std::move(interaction_options);
   SetRegionFromBounds(selected_frame, selection_bounds);
+  if (GetSelectedRegionCount() > 0 && interaction_options) {
+    session_->interaction_options = std::move(interaction_options);
+  }
   ShowImpl(/*options=*/nullptr);
 }
 

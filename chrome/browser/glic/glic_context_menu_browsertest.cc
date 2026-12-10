@@ -1575,6 +1575,22 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
 IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
                        ItemPresentInEditableFieldWithSelection) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetSimpleTestUrl()));
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  web_contents->Focus();
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    const input = document.createElement('input');
+    input.value = 'selected text';
+    document.body.appendChild(input);
+    input.focus();
+    input.select();
+  )js"));
+  content::WaitForCopyableViewInWebContents(web_contents);
+  ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+    std::optional<gfx::Rect> bounds = web_contents->GetTextSelectionBounds(
+        web_contents->GetPrimaryMainFrame());
+    return bounds.has_value() && !bounds->IsEmpty();
+  }));
 
   content::ContextMenuParams params;
   params.selection_text = u"selected text";
@@ -1598,10 +1614,7 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
   ASSERT_TRUE(selection_observer);
   EXPECT_EQ(selection_observer->GetSelectedText(), u"selected text");
   EXPECT_EQ(selection_observer->GetSelectedFrame(),
-            browser()
-                ->tab_strip_model()
-                ->GetActiveWebContents()
-                ->GetPrimaryMainFrame());
+            web_contents->GetPrimaryMainFrame());
 
   // Password fields with a selection should not show the item.
   content::ContextMenuParams password_params;
@@ -1611,6 +1624,79 @@ IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
       blink::mojom::FormControlType::kInputPassword;
   EXPECT_FALSE(CreateContextMenuWithParams(password_params)
                    ->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,
+                       ExecWithOffscreenSelectionOpensEmptyOverlay) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), GetSimpleTestUrl()));
+  tabs::TabInterface* tab = browser()->tab_strip_model()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  // Editable selections are not auto-tracked by GlicSelectionObserver, so this
+  // also verifies HandleSmartSuggestionClick() skips updating it offscreen.
+  web_contents->Focus();
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    document.body.style.margin = '0';
+    const input = document.createElement('input');
+    input.value = 'Selected text';
+    input.style.marginTop = '40px';
+    document.body.appendChild(input);
+    const spacer = document.createElement('div');
+    spacer.style.height = '3000px';
+    document.body.appendChild(spacer);
+    input.focus();
+    input.select();
+  )js"));
+  content::WaitForCopyableViewInWebContents(web_contents);
+  ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+    std::optional<gfx::Rect> bounds = web_contents->GetTextSelectionBounds(
+        web_contents->GetPrimaryMainFrame());
+    return bounds.has_value() && !bounds->IsEmpty();
+  }));
+  EXPECT_TRUE(selection_observer->GetSelectedText().empty());
+
+  ASSERT_TRUE(content::ExecJs(web_contents, "window.scrollTo(0, 2000);"));
+  ASSERT_TRUE(base::test::RunUntil([web_contents]() {
+    return !web_contents
+                ->GetTextSelectionBounds(web_contents->GetPrimaryMainFrame())
+                .has_value();
+  }));
+
+  content::ContextMenuParams params;
+  params.selection_text = u"Selected text";
+  params.is_editable = true;
+  params.form_control_type = blink::mojom::FormControlType::kInputText;
+  auto menu = CreateContextMenuWithParams(params);
+  ASSERT_TRUE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION));
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_GLIC_SMART_SUGGESTION,
+                       /*event_flags=*/0);
+  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
+                          SelectionOverlayController::State::kOverlay,
+                          "Timed out waiting for the selection overlay."));
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+  EXPECT_TRUE(selection_observer->GetSelectedText().empty());
+  content::RenderFrameHost* overlay_frame = controller->GetOverlayMainFrame();
+  ASSERT_TRUE(overlay_frame);
+  ASSERT_TRUE(base::test::RunUntil([overlay_frame]() {
+    return content::EvalJs(overlay_frame, R"js(
+      (() => {
+        const app = document.querySelector('selection-overlay-app');
+        const overlay =
+            app?.shadowRoot?.querySelector('glic-selection-overlay');
+        return !!app?.getScreenshotForTesting() && !!overlay &&
+               !overlay.hideHandles && !overlay.skipIntroAnimation;
+      })();
+    )js")
+        .ExtractBool();
+  }));
+  controller->Close();
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
 }
 
 IN_PROC_BROWSER_TEST_F(GlicSmartSuggestionContextMenuBrowserTest,

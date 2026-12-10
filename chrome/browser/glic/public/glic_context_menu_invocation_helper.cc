@@ -161,15 +161,15 @@ void GlicContextMenuInvocationHelper::HandleSmartSuggestionClick(
       base::TrimWhitespace(params.selection_text, base::TRIM_ALL);
   if (!is_password_field && !trimmed_selection.empty()) {
     entry_point = ::selection::EntryPoint::kContextMenuText;
-    if (auto* observer = GlicSelectionObserver::From(
-            tabs::TabInterface::MaybeGetFromContents(web_contents))) {
-      observer->UpdateSelectionStateFromContextMenu(
-          &frame, std::u16string(trimmed_selection),
-          GlicSelectionObserver::SelectionSource::kAutomatic);
-    }
     selection_bounds =
         web_contents->GetTextSelectionBounds(&frame).value_or(gfx::Rect());
     if (!selection_bounds.IsEmpty()) {
+      if (auto* observer = GlicSelectionObserver::From(
+              tabs::TabInterface::MaybeGetFromContents(web_contents))) {
+        observer->UpdateSelectionStateFromContextMenu(
+            &frame, std::u16string(trimmed_selection),
+            GlicSelectionObserver::SelectionSource::kAutomatic);
+      }
       interaction_options->hide_handles = true;
       interaction_options->skip_intro_animation = true;
     }

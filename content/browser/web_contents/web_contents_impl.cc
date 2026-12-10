@@ -7164,8 +7164,9 @@ const std::optional<gfx::Rect> WebContentsImpl::GetTextSelectionBounds(
         // unclamped, because consumers such as ClipboardHistory rely on it to
         // describe the full extent of the selection even when that extent is
         // larger than the viewport. Callers of this method instead use the
-        // result to position UI, so clamp it to the outermost view here.
-        bounds.AdjustToFit(gfx::Rect(root_view->GetVisibleViewportSize()));
+        // result to position UI, so intersect it with the outermost view here
+        // (returning nullopt when the selection is scrolled offscreen).
+        bounds.Intersect(gfx::Rect(root_view->GetVisibleViewportSize()));
         if (!bounds.IsEmpty()) {
           gfx::Point origin = bounds.origin();
           origin += root_view->GetViewBounds().OffsetFromOrigin();

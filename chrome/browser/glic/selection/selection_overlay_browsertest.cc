@@ -1645,6 +1645,50 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
   EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
 }
 
+IN_PROC_BROWSER_TEST_F(
+    SelectionOverlayPromptBrowserTest,
+    ShowWithSelectionIgnoresOffscreenBoundsAndKeepsDefaultOptions) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+
+  // Place the rect within kSelectionPaddingDip (5 DIPs) above the view so
+  // padding would pull it onscreen if not rejected beforehand.
+  const gfx::Rect view_bounds = web_contents->GetViewBounds();
+  const gfx::Rect offscreen_bounds(view_bounds.x() + 10, view_bounds.y() - 23,
+                                   100, 20);
+  controller->ShowWithSelection(
+      web_contents->GetPrimaryMainFrame(), offscreen_bounds,
+      selection::InteractionOptions::New(/*hide_handles=*/true,
+                                         /*skip_intro_animation=*/true),
+      ::selection::EntryPoint::kContextMenuText);
+
+  ASSERT_OK(RunUntilEqual([controller]() { return controller->state(); },
+                          SelectionOverlayController::State::kOverlay,
+                          "Timed out waiting for the selection overlay."));
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+
+  content::RenderFrameHost* overlay_frame = controller->GetOverlayMainFrame();
+  ASSERT_TRUE(overlay_frame);
+  ASSERT_TRUE(base::test::RunUntil([overlay_frame]() {
+    return content::EvalJs(overlay_frame, R"js(
+      (() => {
+        const app = document.querySelector('selection-overlay-app');
+        const overlay =
+            app?.shadowRoot?.querySelector('glic-selection-overlay');
+        return !!app?.getScreenshotForTesting() && !!overlay &&
+               !overlay.hideHandles && !overlay.skipIntroAnimation;
+      })();
+    )js")
+        .ExtractBool();
+  }));
+
+  controller->Close();
+  EXPECT_EQ(controller->state(), SelectionOverlayController::State::kOff);
+}
+
 IN_PROC_BROWSER_TEST_F(SelectionOverlayPromptBrowserTest,
                        ShowWithSelectionHiddenOnTabSwitchWithoutGlic) {
   tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
@@ -3005,6 +3049,59 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayTextSelectionBrowserTest,
 
   controller->Close();
   EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+}
+
+IN_PROC_BROWSER_TEST_F(SelectionOverlayTextSelectionBrowserTest,
+                       CaptureRegionIgnoresOffscreenTextSelection) {
+  tabs::TabInterface* tab = CreateAndActivateTab(GetSimpleTestUrl());
+  content::WebContents* web_contents = tab->GetContents();
+  auto* controller =
+      SelectionOverlayController::FromTabWebContents(web_contents);
+  ASSERT_TRUE(controller);
+  auto* selection_observer = GlicSelectionObserver::From(tab);
+  ASSERT_TRUE(selection_observer);
+
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    document.body.style.margin = '0';
+    const target = document.createElement('p');
+    target.id = 'target';
+    target.style.fontSize = '40px';
+    target.style.lineHeight = '50px';
+    target.style.marginTop = '40px';
+    target.textContent = 'Selected text';
+    document.body.replaceChildren(target);
+  )js"));
+  ASSERT_TRUE(SelectAllAndWaitForBounds(web_contents));
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+
+  // SelectAll() spans <body>, so narrow the range to #target before adding the
+  // spacer; otherwise the spacer stays inside the selection bounds.
+  ASSERT_TRUE(content::ExecJs(web_contents, R"js(
+    const target = document.getElementById('target');
+    const spacer = document.createElement('div');
+    spacer.style.height = '3000px';
+    document.body.appendChild(spacer);
+    const range = document.createRange();
+    range.selectNodeContents(target);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    window.scrollTo(0, 2000);
+  )js"));
+  ASSERT_TRUE(base::test::RunUntil([selection_observer]() {
+    return !selection_observer->GetCurrentSelectionBounds().has_value();
+  }));
+  // Ensure bounds became nullopt due to offscreen clipping rather than the
+  // selection frame being cleared.
+  EXPECT_EQ(selection_observer->GetSelectedFrame(),
+            web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(OpenGlicForActiveTab().has_value());
+
+  StartCaptureRegion(tab);
+  EXPECT_EQ(controller->GetSelectedRegionCount(), 0u);
+  controller->Close();
 }
 
 IN_PROC_BROWSER_TEST_F(SelectionOverlayTextSelectionNoSmallChipBrowserTest,
