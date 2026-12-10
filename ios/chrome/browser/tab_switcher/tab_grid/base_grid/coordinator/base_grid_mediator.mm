@@ -32,6 +32,7 @@
 #import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
 #import "ios/chrome/browser/favicon/model/ios_chrome_favicon_loader_factory.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/menu/ui_bundled/action_factory.h"
 #import "ios/chrome/browser/reading_list/model/reading_list_browser_agent.h"
 #import "ios/chrome/browser/saved_tab_groups/model/ios_tab_group_action_context.h"
@@ -51,6 +52,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/removing_indexes.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group_utils.h"
+#import "ios/chrome/browser/shared/model/web_state_list/tab_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
@@ -2010,6 +2012,16 @@ web::WebState* WebStateWithSnapshotID(WebStateList& web_state_list,
 
 - (BOOL)isItemSelected:(GridItemIdentifier*)itemID {
   return [_selectedEditingItems containItem:itemID];
+}
+
+- (BOOL)isItemActuated:(GridItemIdentifier*)itemID {
+  if (itemID.type != GridItemType::kTab) {
+    return NO;
+  }
+  return ActorTabHelper::IsActorControlled(GetWebState(
+      self.webStateList, WebStateSearchCriteria{
+                             .identifier = itemID.tabSwitcherItem.identifier,
+                         }));
 }
 
 - (ActivityLabelData*)activityLabelDataForItem:(GridItemIdentifier*)itemID {

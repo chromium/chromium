@@ -92,6 +92,15 @@ class ActorTabHelper : public web::WebStateObserver,
   // Clears any cached `AnnotatedPageContent` for this tab.
   void ClearLastObservedPageContent();
 
+  // Marks the associated `WebState` as being closed by the task controlling
+  // it. A task ends when a tab it controls is closed, unless it closes the tab
+  // itself.
+  void SetClosedByTask() { closed_by_task_ = true; }
+
+  // Returns whether the associated `WebState` is being closed by the task
+  // controlling it.
+  bool closed_by_task() const { return closed_by_task_; }
+
   // Intercepts a request to open `url` in a new tab while the tab is
   // `kActorControlled`, navigating the associated `WebState` in-place for valid
   // HTTP(S) URLs and suppressing other schemes. Returns `true` if the request
@@ -123,6 +132,10 @@ class ActorTabHelper : public web::WebStateObserver,
 
   // The current actor control state of the associated WebState.
   actor::ActorControlState control_state_ = actor::ActorControlState::kInactive;
+
+  // Whether the associated `WebState` is being closed by the task controlling
+  // it.
+  bool closed_by_task_ = false;
 
   // The `WebState` associated with the `ActorTabHelper`. Outlives the helper
   // since the helper's lifetime is bound to the user data of the `WebState`.

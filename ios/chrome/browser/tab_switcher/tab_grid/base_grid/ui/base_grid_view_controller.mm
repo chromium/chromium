@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/commerce/ui_bundled/price_card/price_card_data_source.h"
 #import "ios/chrome/browser/commerce/ui_bundled/price_card/price_card_item.h"
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
+#import "ios/chrome/browser/intelligence/actor/ui/actor_close_tab_confirmation_alert.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
 #import "ios/chrome/browser/shared/model/url/url_util.h"
 #import "ios/chrome/browser/shared/public/commands/tab_grid_commands.h"
@@ -178,6 +179,10 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
   BOOL _isNewGroupShiftingToDifferentFinalIndexPath;
   // YES if a group is being created by drag and drop.
   BOOL _isGroupBeingCreatedFromDragAndDrop;
+
+  // The alert asking the user to confirm closing a tab, if presented. Kept to
+  // dismiss it with the other modals of the grid.
+  __weak UIAlertController* _closeTabConfirmationAlert;
 }
 
 - (instancetype)init {
@@ -1132,7 +1137,19 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
     base::RecordAction(
         base::UserMetricsAction("MobileTabGridCloseControlTappedDuringSearch"));
   }
-  [self.mutator closeItemWithIdentifier:cell.itemIdentifier];
+  GridItemIdentifier* itemIdentifier = cell.itemIdentifier;
+  if (![self.gridProvider isItemActuated:itemIdentifier]) {
+    [self.mutator closeItemWithIdentifier:itemIdentifier];
+    return;
+  }
+  // Closing the tab ends the actor task actuating it, so the user confirms
+  // first.
+  __weak id<GridViewControllerMutator> mutator = self.mutator;
+  UIAlertController* alert = CreateActorCloseTabConfirmationAlert(^{
+    [mutator closeItemWithIdentifier:itemIdentifier];
+  });
+  _closeTabConfirmationAlert = alert;
+  [self presentViewController:alert animated:YES completion:nil];
 }
 
 #pragma mark - GroupGridCellDelegate
@@ -1380,6 +1397,10 @@ typedef NS_ENUM(NSInteger, DragEntrySide) {
 
 - (void)dismissModals {
   [self.collectionView.contextMenuInteraction dismissMenu];
+  [_closeTabConfirmationAlert.presentingViewController
+      dismissViewControllerAnimated:NO
+                         completion:nil];
+  _closeTabConfirmationAlert = nil;
 }
 
 - (void)reload {

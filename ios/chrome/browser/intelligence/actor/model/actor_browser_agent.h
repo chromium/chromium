@@ -18,6 +18,8 @@ class WebStateList;
 
 // Observes the `WebStateList` and the active tab's `ActorTabHelper` to dispatch
 // commands to show/hide the overlay UI based on the tab's `ActorControlState`.
+// Also ends the actor task controlling a tab when the tab is closed, whichever
+// UI closes it.
 class ActorBrowserAgent : public BrowserUserData<ActorBrowserAgent>,
                           public WebStateListObserver,
                           public ActorTabHelperObserver {

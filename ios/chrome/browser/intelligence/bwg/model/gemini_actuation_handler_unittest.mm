@@ -771,8 +771,8 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
-// Tests that `dispatchActuationRequest` returns `kTabWentAway` when the
-// actuated tab has been closed.
+// Tests that `dispatchActuationRequest` returns `kTaskWentAway` when the
+// actuated tab has been closed, as closing the tab ends the task.
 TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
   GeminiActuationHandler* handler = CreateHandler();
   CreateTask(handler);
@@ -794,11 +794,12 @@ TEST_F(GeminiActuationHandlerTest, DispatchGeminiActuationRequest_TabWentAway) {
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
 // Tests that `dispatchActuationRequest` with a tab-targeted action returns
-// `kTabWentAway` when the actuated tab has been closed.
+// `kTaskWentAway` when the actuated tab has been closed, as closing the tab
+// ends the task.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_TabWentAway_WithAction) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -823,15 +824,16 @@ TEST_F(GeminiActuationHandlerTest,
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 
   ASSERT_NE(nil, response.serializedActionsResult);
   optimization_guide::proto::ActionsResult actions_result;
   ASSERT_TRUE(
       actions_result.ParseFromArray([response.serializedActionsResult bytes],
                                     [response.serializedActionsResult length]));
-  EXPECT_EQ(actions_result.action_result(),
-            static_cast<int32_t>(actor::mojom::ActionResultCode::kTabWentAway));
+  EXPECT_EQ(
+      actions_result.action_result(),
+      static_cast<int32_t>(actor::mojom::ActionResultCode::kTaskWentAway));
   EXPECT_EQ(actions_result.index_of_failed_action(), 0);
 }
 
@@ -1085,7 +1087,7 @@ TEST_F(GeminiActuationHandlerTest,
 }
 
 // Tests that resolving a confirmation after the actuated tab closed fails the
-// request with `kTabWentAway`.
+// request with `kTaskWentAway`, as closing the tab ends the task.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_Confirmation_TabClosed) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -1105,7 +1107,7 @@ TEST_F(GeminiActuationHandlerTest,
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
 // Tests that stopping a task while a confirmation is pending aborts it with
@@ -1267,7 +1269,8 @@ TEST_F(GeminiActuationHandlerTest,
 }
 
 // Tests that a paused `PerformActions` request whose actuated tab is closed
-// before resuming fails with `kTabWentAway`.
+// before resuming fails with `kTaskWentAway`, as closing the tab ends the
+// task.
 TEST_F(
     GeminiActuationHandlerTest,
     DispatchGeminiActuationRequest_PerformActions_PausedAndResumed_TabClosed) {
@@ -1299,7 +1302,7 @@ TEST_F(
   actor_service_->ResumeTask(task_id);
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
 // Tests that disconnecting ends a pending confirmation with `kTaskWentAway`.
@@ -1543,7 +1546,7 @@ TEST_F(GeminiActuationHandlerTest,
 }
 
 // Tests that completing a user takeover after the actuated tab closed fails
-// the request with `kTabWentAway`.
+// the request with `kTaskWentAway`, as closing the tab ends the task.
 TEST_F(GeminiActuationHandlerTest,
        DispatchGeminiActuationRequest_Yield_UserTakeover_TabClosed) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -1562,7 +1565,7 @@ TEST_F(GeminiActuationHandlerTest,
 
   GeminiActuationResponse* response = future.Get();
   ASSERT_NE(nil, response);
-  EXPECT_EQ(actor::mojom::ActionResultCode::kTabWentAway, response.resultCode);
+  EXPECT_EQ(actor::mojom::ActionResultCode::kTaskWentAway, response.resultCode);
 }
 
 // Tests that a `kConfirmation` yield is answered with `kInvalidTaskStateForAct`

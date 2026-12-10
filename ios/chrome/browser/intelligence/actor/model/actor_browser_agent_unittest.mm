@@ -5,11 +5,22 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_browser_agent.h"
 
 #import <memory>
+#import <optional>
 
 #import "base/memory/raw_ptr.h"
+#import "base/test/run_until.h"
+#import "base/test/scoped_feature_list.h"
+#import "components/actor/core/task_source_info.h"
 #import "components/sessions/core/session_id.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
+#import "ios/chrome/browser/intelligence/actor/public/enterprise_policy_checker.h"
+#import "ios/chrome/browser/intelligence/actor/util/actor_test_utils.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
@@ -238,6 +249,88 @@ TEST_F(ActorBrowserAgentTest, CloseActiveUserControlledWebState) {
   browser_->GetWebStateList()->CloseWebStateAt(
       0, WebStateList::ClosingReason::kDefault);
   EXPECT_OCMOCK_VERIFY(mock_actor_overlay_handler_);
+}
+
+// Fixture creating actor tasks, to test that they end when their tab closes.
+class ActorBrowserAgentTaskTest : public ActorBrowserAgentTest {
+ public:
+  ActorBrowserAgentTaskTest() {
+    feature_list_.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                   {});
+    actor_service_ = actor::ActorServiceFactory::GetForProfile(profile_.get());
+  }
+
+  // Appends a `WebState` controlled by a new task.
+  web::FakeWebState* AppendControlledWebState() {
+    web::FakeWebState* web_state = AppendActiveWebState();
+    const actor::ActorTaskId task_id =
+        actor_service_->CreateTask(actor::ActorTaskOptions(
+            "Test Task",
+            actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
+                                  /*id=*/std::nullopt),
+            policy_checker_.GetWeakPtr()));
+    actor_service_->AddControlledWebState(task_id, web_state);
+    return web_state;
+  }
+
+  // Returns whether a task is active.
+  bool HasActiveTask() {
+    return actor_service_->GetActiveTaskState().has_value();
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  actor::NullEnterprisePolicyChecker policy_checker_;
+  raw_ptr<actor::ActorService> actor_service_;
+};
+
+// Tests that closing a tab ends the task controlling it, be it closed by the
+// user or not.
+TEST_F(ActorBrowserAgentTaskTest, ClosingControlledWebStateStopsTask) {
+  ASSERT_TRUE(actor_service_);
+  AppendControlledWebState();
+  ASSERT_TRUE(HasActiveTask());
+
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !HasActiveTask(); }));
+
+  AppendControlledWebState();
+  ASSERT_TRUE(HasActiveTask());
+
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kDefault);
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !HasActiveTask(); }));
+}
+
+// Tests that a task keeps running when it closes a tab it controls itself.
+TEST_F(ActorBrowserAgentTaskTest, ClosingWebStateByTaskKeepsTask) {
+  ASSERT_TRUE(actor_service_);
+  web::FakeWebState* web_state = AppendControlledWebState();
+  ActorTabHelper::FromWebState(web_state)->SetClosedByTask();
+
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+  actor::FlushCurrentSequence();
+
+  EXPECT_TRUE(HasActiveTask());
+}
+
+// Tests that closing another tab, or detaching the controlled tab without
+// closing it, leaves the task running.
+TEST_F(ActorBrowserAgentTaskTest, OtherChangesKeepTask) {
+  ASSERT_TRUE(actor_service_);
+  AppendControlledWebState();
+  AppendActiveWebState();
+
+  browser_->GetWebStateList()->CloseWebStateAt(
+      1, WebStateList::ClosingReason::kUserAction);
+  std::unique_ptr<web::WebState> detached_web_state =
+      browser_->GetWebStateList()->DetachWebStateAt(0);
+  actor::FlushCurrentSequence();
+
+  EXPECT_TRUE(HasActiveTask());
 }
 
 // Tests that `browser_id()` returns a valid, unique, and stable SessionID.

@@ -24,6 +24,10 @@ typedef void (^GroupTabSnapshotAndFaviconCompletionBlock)(
 // Returns YES if `itemID` is selected in selection mode.
 - (BOOL)isItemSelected:(GridItemIdentifier*)itemID;
 
+// Returns YES if `itemID` is a tab that an actor task is actively actuating,
+// i.e. the task is not paused.
+- (BOOL)isItemActuated:(GridItemIdentifier*)itemID;
+
 // Returns the information needed for showing the label on the cell. Returns nil
 // if the label shouldn't be displayed.
 - (ActivityLabelData*)activityLabelDataForItem:(GridItemIdentifier*)itemID;

@@ -12,6 +12,7 @@
 #import "base/task/sequenced_task_runner.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/tool_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/actor_browser_utils.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -114,6 +115,10 @@ void TabManagementTool::ExecuteCloseTab() {
   // the callback on the stack guarantees it survives even if `this` is deleted.
   ToolExecutionCallback local_callback = std::move(callback_);
   auto weak_this = weak_ptr_factory_.GetWeakPtr();
+  // Closing a tab ends the task controlling it, unless the task closes it.
+  // The tab helper is created if missing, as it carries that information.
+  ActorTabHelper::CreateForWebState(web_state_.get());
+  ActorTabHelper::FromWebState(web_state_.get())->SetClosedByTask();
   web_state_list_->CloseWebStateAt(index,
                                    WebStateList::ClosingReason::kUserAction);
   // Check that `this ` was not destroyed before executing any more code.

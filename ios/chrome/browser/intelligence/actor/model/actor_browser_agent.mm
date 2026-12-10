@@ -5,9 +5,13 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_browser_agent.h"
 
 #import "base/check.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -36,6 +40,38 @@ void ActorBrowserAgent::WebStateListDidChange(
     UpdateActiveWebState(status.old_active_web_state,
                          status.new_active_web_state);
   }
+
+  if (change.type() != WebStateListChange::Type::kDetach) {
+    return;
+  }
+  const WebStateListChangeDetach& detach =
+      change.As<WebStateListChangeDetach>();
+  if (!detach.is_closing()) {
+    // The tab is moved, e.g. to another window: its task keeps running.
+    return;
+  }
+  web::WebState* closed_web_state = detach.detached_web_state();
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(closed_web_state);
+  if (tab_helper && tab_helper->closed_by_task()) {
+    // The task closes this tab as one of its actions: it keeps running.
+    return;
+  }
+  // A task cannot continue without the tab it controls. It is ended here, as
+  // there are too many ways of closing a tab to end it from each of them.
+  // TODO(crbug.com/579485200): Also end the task when the last tab of a group
+  // is replaced instead of closed.
+  // The service belongs to the original profile, also for incognito tabs. It
+  // is not created here: no task can control the tab if it does not exist yet.
+  actor::ActorService* actor_service =
+      actor::ActorServiceFactory::GetForProfileIfExists(
+          browser_->GetProfile()->GetOriginalProfile());
+  if (!actor_service) {
+    return;
+  }
+  actor_service->StopTaskControllingWebState(
+      closed_web_state, detach.is_user_action()
+                            ? actor::ActorTaskStoppedReason::kStoppedByUser
+                            : actor::ActorTaskStoppedReason::kTabDetached);
 }
 
 void ActorBrowserAgent::WebStateListDestroyed(WebStateList* web_state_list) {

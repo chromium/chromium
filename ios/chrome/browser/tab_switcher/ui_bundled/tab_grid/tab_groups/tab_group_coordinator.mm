@@ -177,6 +177,8 @@ constexpr CGFloat kFacePileAvatarSize = 26;
 
   [self stopTabGroupRemovalCoordinator];
 
+  // The modals presented by the grid would otherwise outlive the group view.
+  [_viewController.gridViewController dismissModals];
   [self hideViewControllerAnimated:YES];
 
   _viewController = nil;

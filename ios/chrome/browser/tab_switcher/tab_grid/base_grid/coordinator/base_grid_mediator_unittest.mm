@@ -29,6 +29,8 @@
 #import "components/tab_groups/tab_group_visual_data.h"
 #import "ios/chrome/browser/commerce/model/shopping_persisted_data_tab_helper.h"
 #import "ios/chrome/browser/drag_and_drop/model/drag_item_util.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/main/model/browser_web_state_list_delegate.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_service.h"
 #import "ios/chrome/browser/saved_tab_groups/model/tab_group_sync_service_factory.h"
@@ -350,6 +352,29 @@ TEST_P(BaseGridMediatorTest, CloseItemCommand) {
   [mediator_ closeItemWithID:identifier];
   EXPECT_EQ(2, browser_->GetWebStateList()->count());
   EXPECT_EQ(2UL, consumer_.items.size());
+}
+
+// Tests that only the tabs that an actor task is actuating are reported as
+// actuated, so that the user is asked to confirm closing them.
+TEST_P(BaseGridMediatorTest, IsItemActuated) {
+  WebStateList* web_state_list = browser_->GetWebStateList();
+  web::WebState* actuated_web_state = web_state_list->GetWebStateAt(0);
+  ActorTabHelper::CreateForWebState(actuated_web_state);
+  ActorTabHelper::FromWebState(actuated_web_state)
+      ->SetControlState(actor::ActorControlState::kActorControlled);
+  // The task of this tab is paused.
+  web::WebState* paused_web_state = web_state_list->GetWebStateAt(1);
+  ActorTabHelper::CreateForWebState(paused_web_state);
+  ActorTabHelper::FromWebState(paused_web_state)
+      ->SetControlState(actor::ActorControlState::kUserControlled);
+  web::WebState* other_web_state = web_state_list->GetWebStateAt(2);
+
+  EXPECT_TRUE([mediator_
+      isItemActuated:[GridItemIdentifier tabIdentifier:actuated_web_state]]);
+  EXPECT_FALSE([mediator_
+      isItemActuated:[GridItemIdentifier tabIdentifier:paused_web_state]]);
+  EXPECT_FALSE([mediator_
+      isItemActuated:[GridItemIdentifier tabIdentifier:other_web_state]]);
 }
 
 // Tests that when `-addNewItem` is called, the WebStateList count is

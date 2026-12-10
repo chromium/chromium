@@ -7,11 +7,14 @@
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
+#import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_mediator_items_provider.h"
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_view_controller+Testing.h"
+#import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_view_controller+subclassing.h"
 #import "ios/chrome/browser/tab_switcher/tab_grid/base_grid/ui/base_grid_view_controller.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_cell.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_item_identifier.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_layout.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/grid/grid_view_controller_mutator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_item.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/transitions/tab_grid_transition_layout.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_switcher_item.h"
@@ -21,6 +24,7 @@
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
+#import "third_party/ocmock/gtest_support.h"
 
 class BaseGridViewControllerTest : public RootViewControllerTest {
  public:
@@ -78,11 +82,95 @@ class BaseGridViewControllerTest : public RootViewControllerTest {
     return TabItemForIndex(index).identifier;
   }
 
+  // Attaches `view_controller_` as the root view controller with a strict mock
+  // mutator, and returns a cell whose tab the provider reports as actuated by
+  // an actor task or not, depending on `is_actuated`.
+  id SetUpCellForCloseButton(BOOL is_actuated) {
+    close_button_item_ = [[GridItemIdentifier alloc]
+        initWithTabItem:[[TabSwitcherItem alloc]
+                            initWithIdentifier:identifier_a_]];
+    id cell = OCMClassMock([GridCell class]);
+    OCMStub([cell itemIdentifier]).andReturn(close_button_item_);
+    provider_ = OCMProtocolMock(@protocol(BaseGridMediatorItemProvider));
+    OCMStub([provider_ isItemActuated:close_button_item_])
+        .andReturn(is_actuated);
+    // The strict mock fails the test if the tab is closed when not expected.
+    mutator_ = OCMStrictProtocolMock(@protocol(GridViewControllerMutator));
+    view_controller_.gridProvider = provider_;
+    view_controller_.mutator = mutator_;
+    SetRootViewController(view_controller_);
+    return cell;
+  }
+
+  // Returns the alert presented by `view_controller_`, waiting for it to be
+  // presented, or nil if none is.
+  UIAlertController* WaitForPresentedAlert() {
+    if (!base::test::ios::WaitUntilConditionOrTimeout(
+            base::test::ios::kWaitForUIElementTimeout, ^bool {
+              return view_controller_.presentedViewController != nil;
+            })) {
+      return nil;
+    }
+    return base::apple::ObjCCast<UIAlertController>(
+        view_controller_.presentedViewController);
+  }
+
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   BaseGridViewController* view_controller_;
+  // Set by `SetUpCellForCloseButton()`.
+  GridItemIdentifier* close_button_item_;
+  id provider_;
+  id mutator_;
   const web::WebStateID identifier_a_;
   const web::WebStateID identifier_b_;
 };
+
+// Tests that the close button of a tab that no actor task is actuating closes
+// the tab right away.
+TEST_F(BaseGridViewControllerTest, CloseButtonClosesItem) {
+  id cell = SetUpCellForCloseButton(/*is_actuated=*/NO);
+
+  OCMExpect([mutator_ closeItemWithIdentifier:close_button_item_]);
+  [view_controller_ closeButtonTappedForCell:cell];
+
+  EXPECT_OCMOCK_VERIFY(mutator_);
+  EXPECT_FALSE(view_controller_.presentedViewController);
+}
+
+// Tests that the close button of a tab that an actor task is actuating asks the
+// user to confirm, and only closes the tab once they do.
+TEST_F(BaseGridViewControllerTest, CloseButtonConfirmsClosingActuatedItem) {
+  id cell = SetUpCellForCloseButton(/*is_actuated=*/YES);
+
+  [view_controller_ closeButtonTappedForCell:cell];
+
+  UIAlertController* alert = WaitForPresentedAlert();
+  ASSERT_TRUE(alert);
+  ASSERT_EQ(2u, alert.actions.count);
+
+  OCMExpect([mutator_ closeItemWithIdentifier:close_button_item_]);
+  UIAlertAction* end_task_action = alert.actions[0];
+  void (^handler)(UIAlertAction*) = [end_task_action valueForKey:@"handler"];
+  ASSERT_TRUE(handler);
+  handler(end_task_action);
+
+  EXPECT_OCMOCK_VERIFY(mutator_);
+}
+
+// Tests that dismissing the modals of the grid dismisses the alert asking the
+// user to confirm closing an actuated tab, without closing the tab.
+TEST_F(BaseGridViewControllerTest, DismissModalsDismissesCloseConfirmation) {
+  id cell = SetUpCellForCloseButton(/*is_actuated=*/YES);
+  [view_controller_ closeButtonTappedForCell:cell];
+  ASSERT_TRUE(WaitForPresentedAlert());
+
+  [view_controller_ dismissModals];
+
+  EXPECT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForUIElementTimeout, ^bool {
+        return view_controller_.presentedViewController == nil;
+      }));
+}
 
 // Tests that items are initialized.
 TEST_F(BaseGridViewControllerTest, InitializeItems) {
