@@ -5,10 +5,8 @@
 #include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 
 #include <memory>
-#include <utility>
 
 #include "base/auto_reset.h"
-#include "base/location.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
@@ -26,7 +24,6 @@
 #include "third_party/blink/renderer/platform/network/http_parsers.h"
 #include "third_party/blink/renderer/platform/network/mime/mime_type_registry.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
-#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
@@ -92,21 +89,6 @@ class NullImageResourceInfo final
   const ResourceResponse response_;
 };
 
-// Defers dropping the reference to an SVGImage until the current task finishes
-// so in-progress SVGImage lifecycle/paint calls or raw Image* callers on the
-// stack cannot use a freed SVGImage.
-void DeferSVGImageRelease(scoped_refptr<Image> image) {
-  if (!IsA<SVGImage>(image.get()) ||
-      !RuntimeEnabledFeatures::SvgImageDeferReleaseEnabled()) {
-    return;
-  }
-  if (auto* scheduler = ThreadScheduler::Current()) {
-    if (auto task_runner = scheduler->CleanupTaskRunner()) {
-      task_runner->ReleaseSoon(FROM_HERE, std::move(image));
-    }
-  }
-}
-
 }  // namespace
 
 ImageResourceContent::ImageResourceContent(scoped_refptr<blink::Image> image)
@@ -114,10 +96,6 @@ ImageResourceContent::ImageResourceContent(scoped_refptr<blink::Image> image)
   static base::NoDestructor<Persistent<NullImageResourceInfo>> null_info(
       MakeGarbageCollected<NullImageResourceInfo>());
   info_ = *null_info;
-}
-
-ImageResourceContent::~ImageResourceContent() {
-  DeferSVGImageRelease(std::move(image_));
 }
 
 ImageResourceContent* ImageResourceContent::CreateLoaded(
@@ -427,7 +405,7 @@ void ImageResourceContent::ClearImage() {
   // If our Image has an observer, it's always us so we need to clear the back
   // pointer before dropping our reference.
   image_->ClearImageObserver();
-  DeferSVGImageRelease(std::move(image_));
+  image_ = nullptr;
   size_available_ = Image::kSizeUnavailable;
 }
 
@@ -550,7 +528,7 @@ ImageResourceContent::UpdateImageResult ImageResourceContent::UpdateImage(
         if (mime_type && unsupported_mime_types &&
             unsupported_mime_types->Contains(mime_type)) {
           // Drop the Image, simulating a missing decoder.
-          ClearImage();
+          image_ = nullptr;
         }
       }
 
