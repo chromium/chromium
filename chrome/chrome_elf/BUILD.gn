@@ -271,6 +271,7 @@ test("chrome_elf_unittests") {
     "//chrome/install_static:secondary_module",
     "//chrome/install_static/test:test_support",
     "//components/crash/core/app:test_support",
+    "//crypto",
     "//sandbox/policy:win_hook_util",
     "//testing/gtest",
   ]

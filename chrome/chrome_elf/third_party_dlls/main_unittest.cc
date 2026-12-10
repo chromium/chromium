@@ -12,7 +12,6 @@
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
-#include "base/hash/sha1.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
 #include "base/scoped_native_library.h"
@@ -28,6 +27,7 @@
 #include "chrome/chrome_elf/third_party_dlls/packed_list_file.h"
 #include "chrome/chrome_elf/third_party_dlls/packed_list_format.h"
 #include "chrome/install_static/install_util.h"
+#include "crypto/obsolete/sha1.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace third_party_dlls {
@@ -446,8 +446,8 @@ TEST_F(ThirdPartyTest, DeprecatedBlocklistSanityCheck) {
 //       of the Third-Party block.
 //       This Side: chrome/chrome_elf\third_party_dlls\*,
 //                  elf_sha1::SHA1HashString().
-//       The Other Side: chrome\browser\conflicts\module_list_filter_win.cc,
-//                       base::SHA1HashString().
+//       The Other Side: crypto/obsolete/sha1.h,
+//                       crypto::obsolete::Sha1::HashForTesting().
 TEST_F(ThirdPartyTest, SHA1SanityCheck) {
   // Rename module to chinese unicode (kChineseUnicode).  Be sure to handle
   // any conversions to UTF8 appropriately here.  No ASCII.
@@ -458,24 +458,23 @@ TEST_F(ThirdPartyTest, SHA1SanityCheck) {
   ASSERT_TRUE(GetTestModuleData(kChineseUnicode, GetScopedTempDirValue(),
                                 &module_data));
 
+  const std::string module_basename = base::WideToUTF8(kChineseUnicode);
+  const std::string fingerprint =
+      GetFingerprintString(module_data.timedatestamp, module_data.imagesize);
+
   // Get hashes from elf_sha1.
   PackedListModule elf_sha1_generated = GeneratePackedListModule(
-      base::WideToUTF8(kChineseUnicode), module_data.timedatestamp,
-      module_data.imagesize);
+      module_basename, module_data.timedatestamp, module_data.imagesize);
 
-  // Get hashes from base_sha1.
-  const std::string module_basename_hash =
-      base::SHA1HashString(base::WideToUTF8(kChineseUnicode));
-  const std::string module_code_id_hash = base::SHA1HashString(
-      GetFingerprintString(module_data.timedatestamp, module_data.imagesize));
+  // Get hashes from crypto::obsolete::Sha1.
+  const auto module_basename_hash = crypto::obsolete::Sha1::HashForTesting(
+      base::as_byte_span(module_basename));
+  const auto module_code_id_hash =
+      crypto::obsolete::Sha1::HashForTesting(base::as_byte_span(fingerprint));
 
   // Compare the hashes.
-  EXPECT_EQ(::memcmp(&elf_sha1_generated.basename_hash[0],
-                     module_basename_hash.data(), elf_sha1::kSHA1Length),
-            0);
-  EXPECT_EQ(::memcmp(&elf_sha1_generated.code_id_hash[0],
-                     module_code_id_hash.data(), elf_sha1::kSHA1Length),
-            0);
+  EXPECT_EQ(elf_sha1_generated.basename_hash, module_basename_hash);
+  EXPECT_EQ(elf_sha1_generated.code_id_hash, module_code_id_hash);
 }
 
 // Flaky: crbug.com/40586897
