@@ -260,4 +260,25 @@ TEST_F(StabilityMetricsHelperTest, RendererAbnormalTerminationCount) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(StabilityMetricsHelperTest, NullLocalStateSkipsPrefs) {
+  StabilityMetricsHelper helper(/*local_state=*/nullptr);
+  base::HistogramTester histogram_tester;
+
+  helper.LogLoadStarted();
+  helper.LogRendererLaunched(/*was_extension_process=*/false);
+
+  SystemProfileProto system_profile;
+  helper.ProvideStabilityMetrics(&system_profile);
+  helper.ClearSavedStabilityMetrics();
+
+  EXPECT_FALSE(system_profile.stability().has_page_load_count());
+  EXPECT_FALSE(system_profile.stability().has_renderer_launch_count());
+  histogram_tester.ExpectBucketCount("Stability.Counts2",
+                                     StabilityEventType::kPageLoad, 1);
+  histogram_tester.ExpectBucketCount("Stability.Counts2",
+                                     StabilityEventType::kRendererLaunch, 1);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 }  // namespace metrics

@@ -39,6 +39,8 @@ class ContentStabilityMetricsProvider
       public content::RenderProcessHostCreationObserver,
       public content::RenderProcessHostObserver {
  public:
+  // |local_state| is optional and only needed on Android WebView to persist
+  // legacy stability pref counts.
   // |extensions_helper| is used to determine if a process corresponds to an
   // extension and is optional. If an ExtensionsHelper is not supplied it is
   // assumed the process does not correspond to an extension.

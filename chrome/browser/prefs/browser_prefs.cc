@@ -1236,6 +1236,10 @@ inline constexpr char kUmaCellDataUse[] =
     "user_experience_metrics.uma_cell_datause";
 inline constexpr char kUserCellDataUse[] =
     "user_experience_metrics.user_call_datause";
+constexpr char kStabilityPageLoadCount[] =
+    "user_experience_metrics.stability.page_load_count";
+constexpr char kStabilityRendererLaunchCount[] =
+    "user_experience_metrics.stability.renderer_launch_count";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -1401,6 +1405,8 @@ void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
   // Deprecated 12/2026.
   registry->RegisterDictionaryPref(kUmaCellDataUse);
   registry->RegisterDictionaryPref(kUserCellDataUse);
+  registry->RegisterIntegerPref(kStabilityPageLoadCount, 0);
+  registry->RegisterIntegerPref(kStabilityRendererLaunchCount, 0);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -2960,6 +2966,8 @@ void MigrateObsoleteLocalStatePrefs(PrefService* local_state) {
   // Added 12/2026.
   local_state->ClearPref(kUmaCellDataUse);
   local_state->ClearPref(kUserCellDataUse);
+  local_state->ClearPref(kStabilityPageLoadCount);
+  local_state->ClearPref(kStabilityRendererLaunchCount);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)

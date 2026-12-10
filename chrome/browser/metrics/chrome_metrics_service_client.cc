@@ -98,7 +98,6 @@
 #include "components/metrics/persistent_synthetic_trial_observer.h"
 #include "components/metrics/persistent_system_profile.h"
 #include "components/metrics/sampling_metrics_provider.h"
-#include "components/metrics/stability_metrics_helper.h"
 #include "components/metrics/structured/structured_metrics_features.h"  // nogncheck
 #include "components/metrics/structured/structured_metrics_service.h"  // nogncheck
 #include "components/metrics/system_profile_user_stream.h"
@@ -592,7 +591,6 @@ void ChromeMetricsServiceClient::RegisterPrefs(PrefRegistrySimple* registry) {
   metrics::MetricsService::RegisterPrefs(registry);
   ukm::UkmService::RegisterPrefs(registry);
   metrics::dwa::DwaService::RegisterPrefs(registry);
-  metrics::StabilityMetricsHelper::RegisterPrefs(registry);
 
   RegisterFileMetricsPreferences(registry);
 
@@ -841,7 +839,8 @@ void ChromeMetricsServiceClient::RegisterMetricsServiceProviders() {
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<metrics::ContentStabilityMetricsProvider>(
-          local_state, std::make_unique<ChromeMetricsExtensionsHelper>()));
+          /*local_state=*/nullptr,
+          std::make_unique<ChromeMetricsExtensionsHelper>()));
 
   metrics_service_->RegisterMetricsProvider(
       std::make_unique<metrics::GPUMetricsProvider>(

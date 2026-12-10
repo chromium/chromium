@@ -71,6 +71,9 @@ class SystemProfileProto;
 // stability metrics providers.
 class StabilityMetricsHelper {
  public:
+  // `local_state` is optional and is only used on Android WebView to persist
+  // legacy stability pref counts. Embedders that rely solely on
+  // `Stability.Counts2` (including Chrome) should pass nullptr.
   explicit StabilityMetricsHelper(PrefService* local_state);
 
   StabilityMetricsHelper(const StabilityMetricsHelper&) = delete;
@@ -141,7 +144,8 @@ class StabilityMetricsHelper {
   // Records that a new renderer process was successfully launched.
   void LogRendererLaunched(bool was_extension_process);
 
-  // Registers local state prefs used by this class.
+  // Registers local state prefs used by this class. Only needed by embedders
+  // passing a non-null `local_state` (Android WebView).
   static void RegisterPrefs(PrefRegistrySimple* registry);
 
   // Increments the RendererCrash pref.

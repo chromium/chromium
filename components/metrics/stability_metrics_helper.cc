@@ -8,7 +8,6 @@
 
 #include <string>
 
-#include "base/check.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -105,15 +104,16 @@ std::string CdmMetricsNameToUmaPrefix(const std::string& metrics_name) {
 }  // namespace
 
 StabilityMetricsHelper::StabilityMetricsHelper(PrefService* local_state)
-    : local_state_(local_state) {
-  DCHECK(local_state_);
-}
+    : local_state_(local_state) {}
 
 StabilityMetricsHelper::~StabilityMetricsHelper() = default;
 
 #if BUILDFLAG(IS_ANDROID)
 void StabilityMetricsHelper::ProvideStabilityMetrics(
     SystemProfileProto* system_profile_proto) {
+  if (!local_state_) {
+    return;
+  }
   SystemProfileProto_Stability* stability_proto =
       system_profile_proto->mutable_stability();
 
@@ -130,6 +130,9 @@ void StabilityMetricsHelper::ProvideStabilityMetrics(
 }
 
 void StabilityMetricsHelper::ClearSavedStabilityMetrics() {
+  if (!local_state_) {
+    return;
+  }
   local_state_->SetInteger(prefs::kStabilityPageLoadCount, 0);
   local_state_->SetInteger(prefs::kStabilityRendererLaunchCount, 0);
 }
@@ -323,6 +326,9 @@ void StabilityMetricsHelper::LogRendererLaunched(bool was_extension_process) {
 }
 
 void StabilityMetricsHelper::IncrementPrefValue(const char* path) {
+  if (!local_state_) {
+    return;
+  }
   int value = local_state_->GetInteger(path);
   local_state_->SetInteger(path, value + 1);
 }
