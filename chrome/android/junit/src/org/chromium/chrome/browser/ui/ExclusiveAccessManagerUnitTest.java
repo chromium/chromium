@@ -87,6 +87,7 @@ public class ExclusiveAccessManagerUnitTest {
         when(mFullscreenManager.getPersistentFullscreenModeSupplier())
                 .thenReturn(mPersistentModeSupplier);
         when(mWebContents.getMainFrame()).thenReturn(mMainFrame);
+        when(mJni.canEnterFullscreenModeForTab(any(), any())).thenReturn(true);
         mManager =
                 new ExclusiveAccessManager(
                         mFullscreenManager, /* desktopWindowStateManager= */ null);
@@ -246,6 +247,59 @@ public class ExclusiveAccessManagerUnitTest {
         Bundle outState = new Bundle();
         mManager.saveFullscreenState(outState);
         assertFalse(outState.containsKey(ExclusiveAccessManager.LATEST_FULLSCREEN_OPTIONS));
+    }
+
+    @Test
+    public void testEnterFullscreenModeForTab_cannotEnter_doesNotEnterOrSaveOptions() {
+        initialize();
+        when(mJni.canEnterFullscreenModeForTab(mNativePtr, mRenderFrameHost)).thenReturn(false);
+
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+
+        verify(mJni, never())
+                .enterFullscreenModeForTab(any(), any(), anyBoolean(), anyBoolean(), anyLong());
+        Bundle outState = new Bundle();
+        mManager.saveFullscreenState(outState);
+        assertFalse(outState.containsKey(ExclusiveAccessManager.LATEST_FULLSCREEN_OPTIONS));
+    }
+
+    @Test
+    public void testEnterFullscreenModeForTab_cannotEnter_laterIdenticalRequestNotDeduplicated() {
+        initialize();
+        when(mJni.canEnterFullscreenModeForTab(mNativePtr, mRenderFrameHost)).thenReturn(false);
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+        clearInvocations(mJni);
+
+        when(mJni.canEnterFullscreenModeForTab(mNativePtr, mRenderFrameHost)).thenReturn(true);
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+
+        verify(mJni)
+                .enterFullscreenModeForTab(
+                        mNativePtr,
+                        mRenderFrameHost,
+                        SAVED_OPTIONS.showNavigationBar,
+                        SAVED_OPTIONS.showStatusBar,
+                        SAVED_OPTIONS.displayId);
+    }
+
+    @Test
+    public void testEnterFullscreenModeForTab_lateStateChangeAfterActiveTabChanged_ignored() {
+        initialize();
+        // The enter request, then the browser's immediate fullscreenStateChangedForTab() callback
+        // for it, which is de-duplicated.
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+        // An exit resets the de-duplication, and another tab becomes active.
+        mManager.exitFullscreenModeForTab(mWebContents);
+        when(mJni.canEnterFullscreenModeForTab(mNativePtr, mRenderFrameHost)).thenReturn(false);
+        clearInvocations(mJni);
+
+        // The renderer's fullscreenStateChangedForTab() callback for the original request arrives
+        // late.
+        mManager.enterFullscreenModeForTab(mRenderFrameHost, SAVED_OPTIONS);
+
+        verify(mJni, never())
+                .enterFullscreenModeForTab(any(), any(), anyBoolean(), anyBoolean(), anyLong());
     }
 
     @Test

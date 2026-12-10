@@ -321,6 +321,16 @@ public class ExclusiveAccessManager
             return;
         }
         if (mLatestFullscreenOptions != null && mLatestFullscreenOptions.equals(options)) return;
+        // FullscreenController::EnterFullscreenModeForTab() asserts this precondition. A late
+        // fullscreenStateChangedForTab() callback from the renderer can reach this method after
+        // the active tab has changed. Check before recording the options so they are not kept for
+        // a fullscreen that was not entered (otherwise they would de-duplicate the next identical
+        // request and be saved again in saveFullscreenState()).
+        if (!ExclusiveAccessManagerJni.get()
+                .canEnterFullscreenModeForTab(
+                        mExclusiveAccessManagerAndroidNativePointer, renderFrameHost)) {
+            return;
+        }
         mLatestFullscreenOptions = options;
         ExclusiveAccessManagerJni.get()
                 .enterFullscreenModeForTab(

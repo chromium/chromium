@@ -254,6 +254,8 @@ public class ExclusiveAccessContextTest {
                         /* displayId= */ 7);
 
         // 1. Simulate entering HTML/tab fullscreen, which caches mLatestFullscreenOptions.
+        when(mExclusiveAccessManagerJni.canEnterFullscreenModeForTab(nativePtr, renderFrameHost))
+                .thenReturn(true);
         manager.enterFullscreenModeForTab(renderFrameHost, options);
         verify(mExclusiveAccessManagerJni, times(1))
                 .enterFullscreenModeForTab(
