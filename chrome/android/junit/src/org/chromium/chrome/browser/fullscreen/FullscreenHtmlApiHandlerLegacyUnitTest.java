@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.shadows.ShadowDisplay;
 
@@ -51,7 +52,9 @@ import org.chromium.content_public.browser.WebContents;
 })
 @RunWith(BaseRobolectricTestRunner.class)
 public class FullscreenHtmlApiHandlerLegacyUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     private Activity mActivity;
     @Mock private TabBrowserControlsConstraintsHelper mTabBrowserControlsConstraintsHelper;
     @Mock private Tab mTab;
@@ -79,9 +82,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
         mContentView = ContentView.createContentView(mActivity, /* webContents= */ null);
         mHost = new UserDataHost();
         doReturn(mHost).when(mTab).getUserDataHost();
-        doReturn(ObservableSuppliers.createMonotonic())
-                .when(mTabModelSelector)
-                .getCurrentTabModelSupplier();
 
         mAreControlsHidden = ObservableSuppliers.createNonNull(false);
         mFullscreenHtmlApiHandlerLegacy =
@@ -101,8 +101,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
 
     @Test
     public void testFullscreenRequestCanceledAtPendingStateBeforeControlsDisappear() {
-        // avoid calling GestureListenerManager/SelectionPopupController
-        doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
         // Fullscreen process stops at pending state since controls are not hidden.
@@ -154,8 +152,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
 
     @Test
     public void testFullscreenAddAndRemoveObserver() {
-        // avoid calling GestureListenerManager/SelectionPopupController
-        doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
         // Fullscreen process stops at pending state since controls are not hidden.
@@ -185,8 +181,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
 
     @Test
     public void testFullscreenObserverCalledOncePerSession() {
-        // avoid calling GestureListenerManager/SelectionPopupController
-        doReturn(null).when(mTab).getWebContents();
         doReturn(true).when(mTab).isUserInteractable();
 
         mAreControlsHidden.set(false);
@@ -221,7 +215,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
-        doReturn(true).when(mTab).isHidden();
         mAreControlsHidden.set(true);
 
         mFullscreenHtmlApiHandlerLegacy.setTabForTesting(mTab);
@@ -252,7 +245,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
 
     @Test
     public void testNoObserverWhenCanceledBeforeBeingInteractable() {
-        doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(false).when(mTab).isUserInteractable();
 
         mAreControlsHidden.set(false);
@@ -271,8 +263,10 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
 
     @Test
     public void testFullscreenObserverInTabNonInteractableState() {
-        doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(false).when(mTab).isUserInteractable(); // Tab not interactable at first.
+        doReturn(ObservableSuppliers.createMonotonic())
+                .when(mTabModelSelector)
+                .getCurrentTabModelSupplier();
 
         mAreControlsHidden.set(false);
         mFullscreenHtmlApiHandlerLegacy.setTabForTesting(mTab);
@@ -329,7 +323,6 @@ public class FullscreenHtmlApiHandlerLegacyUnitTest {
         doReturn(mWebContents).when(mTab).getWebContents();
         doReturn(mContentView).when(mTab).getContentView();
         doReturn(true).when(mTab).isUserInteractable();
-        doReturn(true).when(mTab).isHidden();
         mAreControlsHidden.set(true);
 
         mFullscreenHtmlApiHandlerLegacy.setTabForTesting(mTab);
