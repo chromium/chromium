@@ -406,7 +406,7 @@ ThemeSyncableService::ThemeSyncState ThemeSyncableService::MaybeSetTheme(
     DVLOG(1) << "Applying user color";
     theme_service_->SetUserColorAndBrowserColorVariant(
         new_specs.user_color_theme().color(),
-        ProtoEnumToBrowserColorVariant(
+        themes::ProtoEnumToBrowserColorVariant(
             new_specs.user_color_theme().browser_color_variant()));
   } else if (new_specs.has_grayscale_theme_enabled()) {
     DVLOG(1) << "Applying grayscale theme";
@@ -530,7 +530,7 @@ ThemeSyncableService::GetThemeSpecificsFromCurrentTheme() const {
           theme_specifics.mutable_user_color_theme();
       user_color_theme->set_color(*user_color);
       user_color_theme->set_browser_color_variant(
-          BrowserColorVariantToProtoEnum(
+          themes::BrowserColorVariantToProtoEnum(
               theme_service_->GetBrowserColorVariant()));
     }
   }
@@ -601,9 +601,9 @@ bool ThemeSyncableService::AreThemeSpecificsEquivalent(
   if (a.has_user_color_theme() || b.has_user_color_theme()) {
     return a.has_user_color_theme() == b.has_user_color_theme() &&
            a.user_color_theme().color() == b.user_color_theme().color() &&
-           ProtoEnumToBrowserColorVariant(
+           themes::ProtoEnumToBrowserColorVariant(
                a.user_color_theme().browser_color_variant()) ==
-               ProtoEnumToBrowserColorVariant(
+               themes::ProtoEnumToBrowserColorVariant(
                    b.user_color_theme().browser_color_variant());
   }
   if (a.has_grayscale_theme_enabled() || b.has_grayscale_theme_enabled()) {

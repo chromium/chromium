@@ -23,7 +23,6 @@
 #include "chrome/browser/ntp_customization/ntp_synced_theme_bridge.h"
 #include "chrome/browser/ntp_customization/ntp_theme_collection_bridge.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/themes/theme_service_utils.h"
 #include "chrome/browser/themes/theme_service_utils_android.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -81,7 +80,7 @@ sync_pb::ThemeAndroidSpecifics GetThemeSpecificsFromPrefs(
           specifics.mutable_user_color_theme();
       user_color_theme->set_color(seed_color);
       user_color_theme->set_browser_color_variant(
-          BrowserColorVariantToProtoEnum(variant));
+          themes::BrowserColorVariantToProtoEnum(variant));
     }
     return specifics;
   }

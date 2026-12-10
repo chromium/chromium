@@ -10,7 +10,6 @@
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
-#include "chrome/browser/themes/theme_service_utils.h"
 #include "chrome/browser/themes/theme_syncable_service.h"
 #include "chrome/browser/ui/webui/cr_components/theme_color_picker/customize_chrome_colors.h"
 #include "chrome/common/pref_names.h"
@@ -19,6 +18,7 @@
 #include "components/sync/base/features.h"
 #include "components/sync/protocol/theme_specifics.pb.h"
 #include "components/sync/service/local_data_description.h"
+#include "components/themes/theme_utils.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace {
@@ -39,7 +39,7 @@ std::string BuildTitle(const sync_pb::ThemeSpecifics& specifics) {
         [&](const DynamicColorInfo& dynamic_color) {
           return dynamic_color.color == specifics.user_color_theme().color() &&
                  dynamic_color.variant ==
-                     ProtoEnumToBrowserColorVariant(
+                     themes::ProtoEnumToBrowserColorVariant(
                          specifics.user_color_theme().browser_color_variant());
         });
     if (it != kDynamicCustomizeChromeColors.end()) {

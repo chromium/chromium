@@ -6,11 +6,14 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "base/values.h"
 #include "components/sync/protocol/theme_types.pb.h"
 #include "components/themes/ntp_custom_background_service_constants.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/mojom/themes.mojom-shared.h"
+#include "ui/color/color_provider_key.h"
 
 namespace themes {
 namespace {
@@ -98,6 +101,52 @@ TEST(ThemeUtilsTest, GetProtoFromBackgroundDict) {
   EXPECT_EQ(proto.resume_token(), kResumeToken);
   EXPECT_EQ(proto.refresh_timestamp_unix_epoch_seconds(), 123456789);
   EXPECT_EQ(proto.main_color(), 16711680u);
+}
+
+TEST(ThemeUtilsTest, BrowserColorVariantProtoConversions) {
+  constexpr std::pair<ui::mojom::BrowserColorVariant,
+                      sync_pb::UserColorTheme::BrowserColorVariant>
+      kVariants[] = {
+          {ui::mojom::BrowserColorVariant::kSystem,
+           sync_pb::UserColorTheme_BrowserColorVariant_SYSTEM},
+          {ui::mojom::BrowserColorVariant::kTonalSpot,
+           sync_pb::UserColorTheme_BrowserColorVariant_TONAL_SPOT},
+          {ui::mojom::BrowserColorVariant::kNeutral,
+           sync_pb::UserColorTheme_BrowserColorVariant_NEUTRAL},
+          {ui::mojom::BrowserColorVariant::kVibrant,
+           sync_pb::UserColorTheme_BrowserColorVariant_VIBRANT},
+          {ui::mojom::BrowserColorVariant::kExpressive,
+           sync_pb::UserColorTheme_BrowserColorVariant_EXPRESSIVE},
+      };
+  for (const auto& [mojom_variant, proto_variant] : kVariants) {
+    EXPECT_EQ(BrowserColorVariantToProtoEnum(mojom_variant), proto_variant);
+    EXPECT_EQ(ProtoEnumToBrowserColorVariant(proto_variant), mojom_variant);
+  }
+  EXPECT_EQ(
+      ProtoEnumToBrowserColorVariant(
+          sync_pb::
+              UserColorTheme_BrowserColorVariant_BROWSER_COLOR_VARIANT_UNSPECIFIED),
+      ui::mojom::BrowserColorVariant::kSystem);
+}
+
+TEST(ThemeUtilsTest, BrowserColorVariantToSchemeVariant) {
+  constexpr std::pair<ui::mojom::BrowserColorVariant,
+                      std::optional<ui::ColorProviderKey::SchemeVariant>>
+      kVariants[] = {
+          {ui::mojom::BrowserColorVariant::kSystem, std::nullopt},
+          {ui::mojom::BrowserColorVariant::kTonalSpot,
+           ui::ColorProviderKey::SchemeVariant::kTonalSpot},
+          {ui::mojom::BrowserColorVariant::kNeutral,
+           ui::ColorProviderKey::SchemeVariant::kNeutral},
+          {ui::mojom::BrowserColorVariant::kVibrant,
+           ui::ColorProviderKey::SchemeVariant::kVibrant},
+          {ui::mojom::BrowserColorVariant::kExpressive,
+           ui::ColorProviderKey::SchemeVariant::kExpressive},
+      };
+  for (const auto& [mojom_variant, scheme_variant] : kVariants) {
+    EXPECT_EQ(BrowserColorVariantToSchemeVariant(mojom_variant),
+              scheme_variant);
+  }
 }
 
 }  // namespace

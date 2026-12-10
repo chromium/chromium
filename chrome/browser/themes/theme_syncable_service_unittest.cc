@@ -53,6 +53,7 @@
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/themes/ntp_custom_background_service_constants.h"
 #include "components/themes/pref_names.h"
+#include "components/themes/theme_utils.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/disable_reason.h"
 #include "extensions/browser/extension_prefs.h"
@@ -1072,8 +1073,9 @@ TEST_F(RealThemeSyncableServiceTest, ShouldDownloadUserColorTheme) {
   sync_pb::UserColorTheme* user_color_theme =
       theme_specifics.mutable_user_color_theme();
   user_color_theme->set_color(SK_ColorRED);
-  user_color_theme->set_browser_color_variant(BrowserColorVariantToProtoEnum(
-      ui::mojom::BrowserColorVariant::kTonalSpot));
+  user_color_theme->set_browser_color_variant(
+      themes::BrowserColorVariantToProtoEnum(
+          ui::mojom::BrowserColorVariant::kTonalSpot));
 
   // Start syncing.
   std::optional<syncer::ModelError> error =
@@ -1121,7 +1123,7 @@ TEST_F(RealThemeSyncableServiceTest, ShouldUploadUserColorTheme) {
   ASSERT_TRUE(change_specifics.has_user_color_theme());
   EXPECT_EQ(SK_ColorRED, change_specifics.user_color_theme().color());
   EXPECT_EQ(ui::mojom::BrowserColorVariant::kTonalSpot,
-            ProtoEnumToBrowserColorVariant(
+            themes::ProtoEnumToBrowserColorVariant(
                 change_specifics.user_color_theme().browser_color_variant()));
   EXPECT_EQ(
       ThemeService::BrowserColorScheme::kSystem,
@@ -1509,8 +1511,9 @@ TEST_F(RealThemeSyncableServiceTest,
   sync_pb::UserColorTheme* user_color_theme =
       theme_specifics.mutable_user_color_theme();
   user_color_theme->set_color(SK_ColorRED);
-  user_color_theme->set_browser_color_variant(BrowserColorVariantToProtoEnum(
-      ui::mojom::BrowserColorVariant::kTonalSpot));
+  user_color_theme->set_browser_color_variant(
+      themes::BrowserColorVariantToProtoEnum(
+          ui::mojom::BrowserColorVariant::kTonalSpot));
 
   theme_specifics.set_browser_color_scheme(
       BrowserColorSchemeToProtoEnum(ThemeService::BrowserColorScheme::kLight));
@@ -1710,8 +1713,9 @@ TEST_F(RealThemeSyncableServiceTest,
   sync_pb::UserColorTheme* user_color_theme =
       theme_specifics.mutable_user_color_theme();
   user_color_theme->set_color(SK_ColorRED);
-  user_color_theme->set_browser_color_variant(BrowserColorVariantToProtoEnum(
-      ui::mojom::BrowserColorVariant::kTonalSpot));
+  user_color_theme->set_browser_color_variant(
+      themes::BrowserColorVariantToProtoEnum(
+          ui::mojom::BrowserColorVariant::kTonalSpot));
 
   // Start syncing.
   std::optional<syncer::ModelError> error =
@@ -1799,8 +1803,9 @@ TEST_F(RealThemeSyncableServiceTest,
   sync_pb::UserColorTheme* user_color_theme =
       theme_specifics.mutable_user_color_theme();
   user_color_theme->set_color(SK_ColorRED);
-  user_color_theme->set_browser_color_variant(BrowserColorVariantToProtoEnum(
-      ui::mojom::BrowserColorVariant::kTonalSpot));
+  user_color_theme->set_browser_color_variant(
+      themes::BrowserColorVariantToProtoEnum(
+          ui::mojom::BrowserColorVariant::kTonalSpot));
 
   // Start syncing.
   std::optional<syncer::ModelError> error =
@@ -3755,8 +3760,9 @@ TEST_F(ThemeSyncableServiceWithMigrateSyncingUserToSignedInUserTest,
   sync_pb::UserColorTheme* user_color_theme =
       theme_specifics.mutable_user_color_theme();
   user_color_theme->set_color(SK_ColorBLUE);
-  user_color_theme->set_browser_color_variant(BrowserColorVariantToProtoEnum(
-      ui::mojom::BrowserColorVariant::kTonalSpot));
+  user_color_theme->set_browser_color_variant(
+      themes::BrowserColorVariantToProtoEnum(
+          ui::mojom::BrowserColorVariant::kTonalSpot));
 
   // Initiate themes sync.
   theme_syncable_service.WillStartInitialSync();

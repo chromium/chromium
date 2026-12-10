@@ -13,6 +13,7 @@
 #include "chrome/browser/sync/cross_device_theme_tracker_factory.h"
 #include "chrome/browser/themes/theme_service_utils.h"
 #include "chrome/browser/themes/theme_service_utils_android.h"
+#include "components/themes/theme_utils.h"
 #include "third_party/jni_zero/default_conversions.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/jni_zero/system_jni/List_jni.h"

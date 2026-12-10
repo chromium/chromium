@@ -4,49 +4,15 @@
 
 #include "chrome/browser/themes/theme_service_utils.h"
 
-#include <optional>
-#include <tuple>
 #include <utility>
 
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/themes.mojom.h"
-#include "ui/color/color_provider_key.h"
 
 namespace {
 
 TEST(ThemeServiceUtilsTest, EnumConversions) {
-  constexpr std::tuple<ui::mojom::BrowserColorVariant,
-                       sync_pb::UserColorTheme::BrowserColorVariant,
-                       std::optional<ui::ColorProviderKey::SchemeVariant>>
-      kVariants[] = {
-          {ui::mojom::BrowserColorVariant::kSystem,
-           sync_pb::UserColorTheme_BrowserColorVariant_SYSTEM, std::nullopt},
-          {ui::mojom::BrowserColorVariant::kTonalSpot,
-           sync_pb::UserColorTheme_BrowserColorVariant_TONAL_SPOT,
-           ui::ColorProviderKey::SchemeVariant::kTonalSpot},
-          {ui::mojom::BrowserColorVariant::kNeutral,
-           sync_pb::UserColorTheme_BrowserColorVariant_NEUTRAL,
-           ui::ColorProviderKey::SchemeVariant::kNeutral},
-          {ui::mojom::BrowserColorVariant::kVibrant,
-           sync_pb::UserColorTheme_BrowserColorVariant_VIBRANT,
-           ui::ColorProviderKey::SchemeVariant::kVibrant},
-          {ui::mojom::BrowserColorVariant::kExpressive,
-           sync_pb::UserColorTheme_BrowserColorVariant_EXPRESSIVE,
-           ui::ColorProviderKey::SchemeVariant::kExpressive},
-      };
-  for (const auto& [mojom_variant, proto_variant, scheme_variant] : kVariants) {
-    EXPECT_EQ(BrowserColorVariantToProtoEnum(mojom_variant), proto_variant);
-    EXPECT_EQ(ProtoEnumToBrowserColorVariant(proto_variant), mojom_variant);
-    EXPECT_EQ(BrowserColorVariantToSchemeVariant(mojom_variant),
-              scheme_variant);
-  }
-  EXPECT_EQ(
-      ProtoEnumToBrowserColorVariant(
-          sync_pb::
-              UserColorTheme_BrowserColorVariant_BROWSER_COLOR_VARIANT_UNSPECIFIED),
-      ui::mojom::BrowserColorVariant::kSystem);
-
   constexpr std::pair<ThemeService::BrowserColorScheme,
                       sync_pb::ThemeSpecifics::BrowserColorScheme>
       kSchemes[] = {

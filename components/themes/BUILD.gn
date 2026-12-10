@@ -28,10 +28,13 @@ source_set("themes") {
     "//components/keyed_service/core",
     "//components/prefs",
     "//components/signin/public/identity_manager",
+    "//components/sync/protocol",
     "//components/themes/common",
     "//net",
     "//services/network/public/cpp",
     "//skia",
+    "//ui/base/mojom",
+    "//ui/color:color_provider_key",
     "//ui/gfx:color_utils",
     "//url",
   ]
@@ -41,11 +44,9 @@ source_set("themes") {
     "//components/optimization_guide/core:features",
     "//components/pref_registry",
     "//components/search",
-    "//components/sync/protocol",
     "//components/themes/cross_device:features",
     "//components/version_info",
     "//ui/base:features",
-    "//ui/base/mojom",
     "//ui/gfx",
     "//ui/gfx/codec",
   ]
@@ -82,6 +83,8 @@ source_set("unit_tests") {
     "//services/network/public/cpp:cpp_base",
     "//testing/gtest",
     "//ui/base",
+    "//ui/base/mojom",
+    "//ui/color:color_provider_key",
     "//url",
   ]
 

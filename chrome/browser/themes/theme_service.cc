@@ -59,6 +59,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/themes/pref_names.h"
+#include "components/themes/theme_utils.h"
 #include "extensions/buildflags/buildflags.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -886,8 +887,9 @@ ui::ColorProviderKey ThemeService::GetColorProviderKey(
   }
 
   if (!is_grayscale) {
-    if (auto scheme_variant =
-            BrowserColorVariantToSchemeVariant(GetBrowserColorVariant())) {
+    if (std::optional<ui::ColorProviderKey::SchemeVariant> scheme_variant =
+            themes::BrowserColorVariantToSchemeVariant(
+                GetBrowserColorVariant())) {
       key.scheme_variant = scheme_variant;
     }
   }

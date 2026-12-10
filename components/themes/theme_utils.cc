@@ -7,7 +7,10 @@
 #include <optional>
 #include <string>
 
+#include "components/sync/protocol/theme_types.pb.h"
 #include "components/themes/ntp_custom_background_service_constants.h"
+#include "ui/base/mojom/themes.mojom-shared.h"
+#include "ui/color/color_provider_key.h"
 
 namespace themes {
 
@@ -81,6 +84,58 @@ sync_pb::NtpCustomBackground GetProtoFromBackgroundDict(
     ntp_background.set_main_color(*value);
   }
   return ntp_background;
+}
+
+sync_pb::UserColorTheme::BrowserColorVariant BrowserColorVariantToProtoEnum(
+    ui::mojom::BrowserColorVariant color_variant) {
+  switch (color_variant) {
+    case ui::mojom::BrowserColorVariant::kSystem:
+      return sync_pb::UserColorTheme_BrowserColorVariant_SYSTEM;
+    case ui::mojom::BrowserColorVariant::kTonalSpot:
+      return sync_pb::UserColorTheme_BrowserColorVariant_TONAL_SPOT;
+    case ui::mojom::BrowserColorVariant::kNeutral:
+      return sync_pb::UserColorTheme_BrowserColorVariant_NEUTRAL;
+    case ui::mojom::BrowserColorVariant::kVibrant:
+      return sync_pb::UserColorTheme_BrowserColorVariant_VIBRANT;
+    case ui::mojom::BrowserColorVariant::kExpressive:
+      return sync_pb::UserColorTheme_BrowserColorVariant_EXPRESSIVE;
+  }
+}
+
+ui::mojom::BrowserColorVariant ProtoEnumToBrowserColorVariant(
+    sync_pb::UserColorTheme::BrowserColorVariant color_variant) {
+  switch (color_variant) {
+    case sync_pb::UserColorTheme_BrowserColorVariant_SYSTEM:
+      return ui::mojom::BrowserColorVariant::kSystem;
+    case sync_pb::UserColorTheme_BrowserColorVariant_TONAL_SPOT:
+      return ui::mojom::BrowserColorVariant::kTonalSpot;
+    case sync_pb::UserColorTheme_BrowserColorVariant_NEUTRAL:
+      return ui::mojom::BrowserColorVariant::kNeutral;
+    case sync_pb::UserColorTheme_BrowserColorVariant_VIBRANT:
+      return ui::mojom::BrowserColorVariant::kVibrant;
+    case sync_pb::UserColorTheme_BrowserColorVariant_EXPRESSIVE:
+      return ui::mojom::BrowserColorVariant::kExpressive;
+    case sync_pb::
+        UserColorTheme_BrowserColorVariant_BROWSER_COLOR_VARIANT_UNSPECIFIED:
+      return ui::mojom::BrowserColorVariant::kSystem;
+  }
+}
+
+std::optional<ui::ColorProviderKey::SchemeVariant>
+BrowserColorVariantToSchemeVariant(
+    ui::mojom::BrowserColorVariant color_variant) {
+  switch (color_variant) {
+    case ui::mojom::BrowserColorVariant::kSystem:
+      return std::nullopt;
+    case ui::mojom::BrowserColorVariant::kTonalSpot:
+      return ui::ColorProviderKey::SchemeVariant::kTonalSpot;
+    case ui::mojom::BrowserColorVariant::kNeutral:
+      return ui::ColorProviderKey::SchemeVariant::kNeutral;
+    case ui::mojom::BrowserColorVariant::kVibrant:
+      return ui::ColorProviderKey::SchemeVariant::kVibrant;
+    case ui::mojom::BrowserColorVariant::kExpressive:
+      return ui::ColorProviderKey::SchemeVariant::kExpressive;
+  }
 }
 
 }  // namespace themes
