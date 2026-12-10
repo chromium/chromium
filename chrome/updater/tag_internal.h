@@ -63,13 +63,6 @@ constexpr inline std::string_view kTagArgBrowserType = "browser";
 //   "runtime=true&needsadmin=true"
 constexpr inline std::string_view kTagArgRuntimeMode = "runtime";
 
-// Enrollment token: "etoken" argument in the tag tells the per-machine updater
-// to register the machine to the device management server. The value must be a
-// GUID.
-// Example:
-//   "etoken=5d086552-4514-4dfb-8a3e-337024ec35ac"
-constexpr inline std::string_view kTagArgEnrollmentToken = "etoken";
-
 // The list of arguments that are needed for a meta-installer, to
 // indicate which application is being installed. These are stamped
 // inside the meta-installer binary.

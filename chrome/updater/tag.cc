@@ -36,7 +36,6 @@
 #include "base/strings/string_view_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
-#include "base/uuid.h"
 #include "build/build_config.h"
 #include "chrome/updater/certificate_tag.h"
 #include "chrome/updater/pkg_tag.h"
@@ -208,14 +207,6 @@ ErrorCode ParseRuntimeMode(std::string_view value, TagArgs& args) {
   return ErrorCode::kGlobal_RuntimeModeValueIsInvalid;
 }
 
-ErrorCode ParseEnrollmentToken(std::string_view value, TagArgs& args) {
-  if (!base::Uuid::ParseCaseInsensitive(value).is_valid()) {
-    return ErrorCode::kGlobal_EnrollmentTokenValueIsInvalid;
-  }
-  args.enrollment_token = value;
-  return ErrorCode::kSuccess;
-}
-
 // |value| must not be empty.
 using ParseGlobalAttributeFunPtr = ErrorCode (*)(std::string_view value,
                                                  TagArgs& args);
@@ -236,7 +227,6 @@ constexpr auto kGlobalParseTable =
         {kTagArgUsageStats, &ParseUsageStats},
         {kTagArgAppId, &ParseAppId},
         {kTagArgRuntimeMode, &ParseRuntimeMode},
-        {kTagArgEnrollmentToken, &ParseEnrollmentToken},
     });
 
 }  // namespace global_attributes
@@ -682,8 +672,6 @@ std::ostream& operator<<(std::ostream& os, const ErrorCode& error_code) {
       return os << "ErrorCode::kGlobal_UsageStatsValueIsInvalid";
     case ErrorCode::kGlobal_RuntimeModeValueIsInvalid:
       return os << "ErrorCode::kGlobal_RuntimeModeValueIsInvalid";
-    case ErrorCode::kGlobal_EnrollmentTokenValueIsInvalid:
-      return os << "ErrorCode::kGlobal_EnrollmentTokenValueIsInvalid";
     case ErrorCode::kRuntimeMode_NeedsAdminValueIsInvalid:
       return os << "ErrorCode::kRuntimeMode_NeedsAdminValueIsInvalid";
     case ErrorCode::kTagNotFound:

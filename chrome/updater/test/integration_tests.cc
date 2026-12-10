@@ -3631,18 +3631,16 @@ TEST_F(IntegrationTestDeviceManagement,
 #endif
 
 #if BUILDFLAG(IS_WIN)
-// RuntimeEnrollmentToken is supported on Windows only.
-TEST_F(IntegrationTestDeviceManagement, RuntimeEnrollmentToken) {
-  ExpectInstallEvent(*test_server_, kUpdaterAppId);
-  ASSERT_NO_FATAL_FAILURE(
-      ExpectEnterpriseCompanionAppOTAInstallSequence(*test_server_));
-  ExpectDeviceManagementRegistrationRequest(*test_server_, kEnrollmentToken,
-                                            kDMToken);
-  ExpectDeviceManagementPolicyFetchRequest(*test_server_, kDMToken,
-                                           OmahaSettingsClientProto());
-  ASSERT_NO_FATAL_FAILURE(ExpectInstallSequence(
-      *test_server_, kApp1.appid, "", UpdateService::Priority::kForeground,
-      base::Version({0, 0, 0, 0}), kApp1.v1));
+// An installer tagged with "etoken" fails to install, and neither stores the
+// enrollment token nor registers with the device management server.
+TEST_F(IntegrationTestDeviceManagement, EnrollmentTokenTagFailsInstall) {
+  ASSERT_NO_FATAL_FAILURE(ExpectPingRequest(
+      *test_server_, kUpdaterAppId,
+      {
+          .event_type = update_client::protocol_request::kEventInstall,
+          .result = update_client::protocol_request::kEventResultError,
+          .error_code = kErrorTagParsing,
+      }));
   ASSERT_NO_FATAL_FAILURE(InstallUpdaterAndApp(
       kApp1.appid, /*is_silent_install=*/true,
       base::StrCat({"etoken=", kEnrollmentToken, "&appguid=", kApp1.appid,
@@ -3650,12 +3648,21 @@ TEST_F(IntegrationTestDeviceManagement, RuntimeEnrollmentToken) {
       /*child_window_text_to_find=*/{}, /*always_launch_cmd=*/false,
       /*verify_app_logo_loaded=*/false,
       /*wait_for_the_installer=*/true,
-      /*expected_exit_code=*/{},
+      /*expected_exit_code=*/kErrorTagParsing,
       /*additional_switches=*/{}));
   ASSERT_TRUE(WaitForUpdaterExit());
-  ASSERT_NO_FATAL_FAILURE(ExpectAppVersion(kApp1.appid, kApp1.v1));
-  ASSERT_NO_FATAL_FAILURE(ExpectUninstallPing(*test_server_));
-  ASSERT_NO_FATAL_FAILURE(Uninstall());
+  ASSERT_NO_FATAL_FAILURE(ExpectNotRegistered(kApp1.appid));
+  EXPECT_FALSE(base::win::RegKey(HKEY_LOCAL_MACHINE,
+                                 GetAppClientsKey(kUpdaterAppId).c_str(),
+                                 Wow6432(KEY_QUERY_VALUE))
+                   .HasValue(kRegValueCloudManagementEnrollmentToken));
+
+  // The updater is not installed, so `Uninstall()` can't clean up the files
+  // that the failed install left in the versioned install directory, such as
+  // the Crashpad database. Uninstalling would also recreate them.
+  PrintLog();
+  CopyLog();
+  Clean();
 }
 
 // This test depends on platform policy overriding cloud policy, which is not

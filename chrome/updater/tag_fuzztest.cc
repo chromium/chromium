@@ -58,7 +58,6 @@ auto AnyKey() {
                              std::string(kAppArgAdditionalParameters),
                              std::string(kTagArgBrowserType),
                              std::string(kTagArgRuntimeMode),
-                             std::string(kTagArgEnrollmentToken),
                              std::string(kTagArgAppId),
                              std::string(kAppArgAppName),
                              std::string(kTagArgNeedsAdmin),

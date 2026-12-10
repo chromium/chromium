@@ -117,7 +117,6 @@ struct TagArgs {
   std::optional<BrowserType> browser_type;
   std::optional<bool> flighting = false;
   std::optional<bool> usage_stats_enable;
-  std::string enrollment_token;
 
   // List of apps to install.
   std::vector<AppArgs> apps;
@@ -199,9 +198,6 @@ enum class ErrorCode {
   // The needsadmin value must be "yes", "no", or "prefers".
   kRuntimeMode_NeedsAdminValueIsInvalid,
 
-  // The enrollment token must be a GUID.
-  kGlobal_EnrollmentTokenValueIsInvalid,
-
   // No tag was found when attempting to extract one from a binary or other
   // potentially-tagged content.
   kTagNotFound,
@@ -234,7 +230,6 @@ std::ostream& operator<<(std::ostream&, const ErrorCode&);
 // - flighting         Must be "true" or "false".
 // - usagestats        Must be "0", "1", or "2".
 // - runtime           Must be "true", "false".
-// - etoken            Must be a GUID.
 //
 // The following keys specify app-specific attributes. "appid" must be specified
 // before any other app attribute to specify the "current" app. Other app

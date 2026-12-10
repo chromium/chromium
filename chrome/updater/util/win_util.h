@@ -492,9 +492,6 @@ bool ResetOemInstallState();
 // `kMinOemModeTime` since the OEM install.
 bool IsOemInstalling();
 
-// Stores the runtime enrollment token to the persistent storage.
-bool StoreRunTimeEnrollmentToken(const std::string& enrollment_token);
-
 // Returns `true` if the service exists and has not been marked for deletion.
 [[nodiscard]] bool IsServicePresent(const std::wstring& service_name);
 

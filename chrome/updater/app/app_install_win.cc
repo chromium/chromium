@@ -1656,13 +1656,6 @@ scoped_refptr<App> MakeAppInstall(bool is_silent_install) {
       const bool success = SetOemInstallState();
       LOG_IF(ERROR, !success) << "SetOemInstallState failed";
     }
-
-    std::optional<tagging::TagArgs> tag_args = GetTagArgs().tag_args;
-    if (tag_args && !tag_args->enrollment_token.empty()) {
-      const bool success =
-          StoreRunTimeEnrollmentToken(tag_args->enrollment_token);
-      LOG_IF(ERROR, !success) << "StoreRunTimeEnrollmentToken failed";
-    }
   }
   return base::MakeRefCounted<AppInstall>(base::BindRepeating(
       [](bool is_silent_install) -> scoped_refptr<AppInstallController> {

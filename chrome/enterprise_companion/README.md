@@ -103,11 +103,12 @@ The enrollment token is searched in the order:
 `HKLM\Software\Policies\{COMPANY_SHORTNAME}\{BROWSER_NAME}`
 
 1. The `CloudManagementEnrollmentToken` `REG_SZ` value from
-`{CLIENTSTATE}\{UpdaterAppID} (the runtime enrollment token)`
+`HKLM\Software\WOW6432Node\{COMPANY_SHORTNAME}\Update\Clients\{UpdaterAppID}`
+(a legacy location written by older installers)
 
 1. The `CloudManagementEnrollmentToken` `REG_SZ` value from
-`{CLIENTSTATE}\{430FD4D0-B729-4F61-AA34-91526481799D}` (the legacy runtime
-enrollment token)
+`HKLM\Software\WOW6432Node\{COMPANY_SHORTNAME}\Update\Clients\{430FD4D0-B729-4F61-AA34-91526481799D}`
+(a legacy location written by older installers)
 
 The DM token is stored in:
 
