@@ -343,9 +343,6 @@ void ServiceWorkerMetrics::RecordEventDuration(EventType event,
           "ServiceWorker.PaymentRequestEvent.Time", time);
       break;
     case EventType::PERIODIC_SYNC:
-      DEPRECATED_UMA_HISTOGRAM_MEDIUM_TIMES(
-          "ServiceWorker.PeriodicBackgroundSyncEvent.Time", time);
-      break;
     case EventType::SYNC:
     case EventType::NOTIFICATION_CLICK:
     case EventType::PUSH:

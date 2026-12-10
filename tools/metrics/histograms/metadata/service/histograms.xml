@@ -1526,17 +1526,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="ServiceWorker.PeriodicBackgroundSyncEvent.Time" units="ms"
-    expires_after="2023-10-01">
-  <owner>nator@chromium.org</owner>
-  <owner>platform-capabilities@chromium.org</owner>
-  <summary>
-    The time taken between dispatching a PeriodicSyncEvent to a Service Worker
-    and receiving a message that it finished handling the event. Includes the
-    time for the waitUntil() promise to settle.
-  </summary>
-</histogram>
-
 <histogram name="ServiceWorker.RegisteredStorageKeyCount" units="origins"
     expires_after="2028-01-20">
   <owner>yyanagisawa@chromium.org</owner>
