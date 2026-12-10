@@ -586,13 +586,17 @@ class PathParser {
       PathParserGlobals[p] = fullResults[p];
   }
 
+  static taskInvocation(taskId) {
+    // ResultDB invocations need run_ids which end with '1'.
+    if (taskId.endsWith('0')) {
+      taskId = taskId.substring(0, taskId.length - 1) + '1';
+    }
+    return 'invocations/task-chromium-swarm.appspot.com-' + taskId;
+  }
+
   static setTaskIds(taskIds) {
     for (let taskId of taskIds) {
-      // ResultDB invocations need run_ids which end with '1'.
-      if (taskId.endsWith('0'))
-        taskId = taskId.substring(0, taskId.length - 1) + '1';
-      PathParser.invocations.push(
-          'invocations/task-chromium-swarm.appspot.com-' + taskId);
+      PathParser.invocations.push(PathParser.taskInvocation(taskId));
     }
     // Pre-load artifacts for tests with unexpected results. If a test that is
     // not included in this pre-loading is expanded, we'll request artifacts
@@ -734,7 +738,7 @@ async function callResultDB(method, payload) {
     body: JSON.stringify(payload),
   });
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error(`${response.status} ${response.statusText}`.trim());
   }
   let text = await response.text();
   if (text.startsWith(")]}'")) {
@@ -2985,35 +2989,24 @@ class AudioResultsViewer {
 </script>
 <script>
 (function() {
-  // Initialization. Requirements are:
-  // 1. For local usage, results.html is expected to be in layout-test-results
-  //    directory which contains full_results_jsonp.js and test result
-  //    artifacts.
-  // 2. For bot usage, a link to results.html should have a parameter:
-  //      ?json=<URI to full_results_jsonp.js>
-  //    If the full_results_jsonp.js calls SET_TASK_IDS(<list of task_ids>),
-  //    we'll fetch test result artifacts from ResultDB through the
-  //    QueryArtifacts rpc interface. The task ids are ids of the swarming
-  //    tasks of the corresponding web tests step that produced the test
-  //    that produced the test results. They are used to construct
-  //    invocation ids of the corresponding web tests step.
-  //    If there is no SET_TASK_IDS() in full_results_jsonp.js, we'll expect
-  //    test result artifacts to be in the same directory of
-  //    full_results_jsonp.js.
+  // Initialization. Results can be loaded in three ways:
+  // 1. For local usage (no parameters), `results.html` is expected to be in the
+  //    `layout-test-results/` directory, next to the results and their
+  //    artifacts. The results are currently loaded from `full_results_jsonp.js`
+  //    with a `<script>` because `fetch()` can't read `file://` URLs.
+  // 2. For bot usage, a link to `results.html` should have parameters:
+  //      ?task_id=<task ID>&task_id=...
+  //    Each `task_id` is the ID of a swarming task (shard) of the web test
+  //    step. The shards' `full_results.json` artifacts are fetched from
+  //    ResultDB and merged, like `merge_results.py` does on the bot. The page
+  //    merges them because ResultDB has no invocation for the whole step to
+  //    attach merged results to.
+  // 3. For legacy bot links, `json` is the URL of a `full_results_jsonp.js`,
+  //    which may call `SET_TASK_IDS(<task IDs>)` with the same meaning as
+  //    `task_id` above.
+  //    TODO(crbug.com/595397525): Remove JSONP support for bot links once
+  //    builds that link to `full_results_jsonp.js` have aged out.
   //
-  let jsonpUrl = 'full_results_jsonp.js';
-  if (location.search) {
-    let matches = location.search.match(/\?json=([^&]*)/);
-    if (matches[1])
-      jsonpUrl = matches[1];
-  }
-  let slashPos = jsonpUrl.lastIndexOf('/');
-  if (slashPos != -1) {
-    let base = document.createElement('base');
-    base.href = jsonpUrl.substring(0, slashPos + 1);
-    document.head.appendChild(base);
-  }
-
   // jsonp callbacks
   window.ADD_FULL_RESULTS = function(results) {
     GUI.initPage(results);
@@ -3028,6 +3021,106 @@ class AudioResultsViewer {
       GUI.setSuiteName(invocation);
     }
   };
+
+  async function fetchShardResults(taskId) {
+    const artifact = await callResultDB('GetArtifact', {
+      name: `${PathParser.taskInvocation(taskId)}/artifacts/full_results.json`,
+    });
+    const response = await fetch(artifact.fetchUrl);
+    if (!response.ok) {
+      throw new Error(`${response.status} ${response.statusText}`.trim());
+    }
+    return response.json();
+  }
+
+  // Merges shard results the same way as `JSONTestResultsMerger` in
+  // `merge_results.py`. See also:
+  // https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/json_test_results_format.md
+  function mergeTests(target, source) {
+    for (const [key, value] of Object.entries(source)) {
+      if (key in target && !GUI.isTest(value)) {
+        mergeTests(target[key], value);
+      } else {
+        target[key] = value;
+      }
+    }
+  }
+
+  function mergeResults(target, source) {
+    const sums = [
+      'fixable', 'num_flaky', 'num_passes', 'num_regressions', 'skipped',
+      'skips',
+    ];
+    for (const key of sums) {
+      if (key in source) {
+        target[key] = (target[key] || 0) + source[key];
+      }
+    }
+    const failuresByType = source.num_failures_by_type || {};
+    for (const [type, count] of Object.entries(failuresByType)) {
+      target.num_failures_by_type[type] =
+          (target.num_failures_by_type[type] || 0) + count;
+    }
+    target.interrupted = target.interrupted || source.interrupted;
+    mergeTests(target.tests, source.tests);
+    // Copy the rest, which is the same across shards (e.g., `builder_name`).
+    for (const key in source) {
+      if (!(key in target)) {
+        target[key] = source[key];
+      }
+    }
+  }
+
+  async function loadShardResults(taskIds) {
+    const shards = await Promise.allSettled(taskIds.map(fetchShardResults));
+    const results = {
+      tests: {},
+      num_passes: 0,
+      num_regressions: 0,
+      num_failures_by_type: {},
+    };
+    const failedTaskIds = [];
+    shards.forEach((shard, i) => {
+      if (shard.status == 'rejected') {
+        console.error(shard.reason);
+        failedTaskIds.push(taskIds[i]);
+      } else {
+        mergeResults(results, shard.value);
+      }
+    });
+    // Each shard has its own temporary web tests directory.
+    results.layout_tests_dir = null;
+    ADD_FULL_RESULTS(results);
+    SET_TASK_IDS(taskIds);
+    if (failedTaskIds.length) {
+      const warning = document.createElement('p');
+      warning.className = 'bad';
+      warning.textContent =
+          `Failed to load results for tasks ${failedTaskIds.join(', ')}, so ` +
+          'these results are incomplete. This may be because the web test ' +
+          'step has not finished yet.';
+      document.body.prepend(warning);
+    }
+  }
+
+  const params = new URLSearchParams(location.search);
+  const taskIds = params.getAll('task_id');
+  if (taskIds.length && !params.has('json')) {
+    loadShardResults(taskIds);
+    return;
+  }
+
+  // `params` decodes the value, but legacy links URL-encode step names, which
+  // may contain `#` (e.g., `test (check flakiness shard #0)`). Keep it encoded
+  // so it doesn't start a fragment.
+  const jsonpUrl =
+      (params.get('json') || 'full_results_jsonp.js').replaceAll('#', '%23');
+  let slashPos = jsonpUrl.lastIndexOf('/');
+  if (slashPos != -1) {
+    let base = document.createElement('base');
+    base.href = jsonpUrl.substring(0, slashPos + 1);
+    document.head.appendChild(base);
+  }
 
   let script = document.createElement('script');
   script.src = jsonpUrl.substring(slashPos + 1);
