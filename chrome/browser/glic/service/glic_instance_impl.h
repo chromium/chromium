@@ -76,6 +76,7 @@ class GlicZeroStateSuggestionsManager;
 
 BASE_DECLARE_FEATURE(kGlicRemoveDaisyChainingWhenFreShowing);
 BASE_DECLARE_FEATURE(kGlicRemoveBlankInstancesOnClose);
+BASE_DECLARE_FEATURE(kGlicPreventHibernationBeforeConversationId);
 
 struct TabGroupBinding {
   tab_groups::TabGroupId id;
@@ -414,6 +415,7 @@ class GlicInstanceImpl : public GlicInstance,
   // Host::Observer
   void ClientReadyToShow(const mojom::OpenPanelInfo& open_info) override;
   void ContentsCreated() override;
+  void WebClientDisconnected() override;
   void WebUiStateChanged(mojom::WebUiState state) override;
   void ClientLoadErrorOccurred(const ClientLoadError& error) override;
   void ContextAccessIndicatorChanged(bool enabled) override;
@@ -639,6 +641,11 @@ class GlicInstanceImpl : public GlicInstance,
   base::TimeTicks last_deactivation_timestamp_;
   ObservableValue<mojom::PanelState> panel_state_;
   base::TimeTicks last_prompt_submission_time_;
+  // True if user input has been submitted in the current web client. Reset when
+  // the web client disconnects/reloads, the instance hibernates or shuts down,
+  // or an in-place conversation switch resets to a blank conversation, so a
+  // blank client is not stuck ineligible for hibernation.
+  bool has_input_submitted_in_current_web_client_ = false;
 
   base::OneShotTimer remove_blank_instance_timer_;
   base::OneShotTimer maybe_activate_foreground_embedder_timer_;

@@ -570,6 +570,9 @@ class GlicBrowserTestMixin : public T {
   }
 
   // Keeps a blank instance alive on close without registering a conversation.
+  // Because this submits input without a conversation ID, the instance is also
+  // ineligible for hibernation while
+  // `kGlicPreventHibernationBeforeConversationId` is enabled.
   void PreventBlankDeletionOnClose(GlicInstanceImpl* instance = nullptr) {
     if (!instance) {
       instance = GetOnlyGlicInstance();

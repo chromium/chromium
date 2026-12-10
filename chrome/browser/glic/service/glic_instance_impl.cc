@@ -138,6 +138,12 @@ BASE_FEATURE(kGlicSuppressAnimationsOnDetach, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kGlicRemoveDaisyChainingWhenFreShowing,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Default-enabled platforms: all (killswitch for preventing hibernation of
+// instances with submitted input that have not yet registered a conversation
+// ID).
+BASE_FEATURE(kGlicPreventHibernationBeforeConversationId,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 namespace {
 
 // Safety cap on how long a hidden guest WebContents is held awake while
@@ -971,6 +977,7 @@ void GlicInstanceImpl::PrepareForOpen() {
 void GlicInstanceImpl::OnUserInputSubmitted(mojom::WebClientMode mode,
                                             mojom::PromptType /*prompt_type*/) {
   last_prompt_submission_time_ = base::TimeTicks::Now();
+  has_input_submitted_in_current_web_client_ = true;
   daisy_chaining_suppression_state_ = DaisyChainingSuppressionState::kUnlocked;
   tabs::TabInterface* tab =
       GetSharingManagerInternal().GetFocusedTabData().focus();
@@ -2096,8 +2103,13 @@ void GlicInstanceImpl::ClientReadyToShow(
 }
 
 void GlicInstanceImpl::ContentsCreated() {
+  has_input_submitted_in_current_web_client_ = false;
   // Offscreen rendering must follow the new contents, e.g. after a reload.
   offscreen_rendering_controller_.UpdateState();
+}
+
+void GlicInstanceImpl::WebClientDisconnected() {
+  has_input_submitted_in_current_web_client_ = false;
 }
 
 void GlicInstanceImpl::WebUiStateChanged(mojom::WebUiState state) {
@@ -2341,9 +2353,17 @@ bool GlicInstanceImpl::IsHibernated() const {
 }
 
 bool GlicInstanceImpl::IsEligibleForHibernation() const {
-  return !IsHibernated() && !IsActuating() && !IsAwaitingResponse() &&
-         !HasActiveExperimentalTriggeringSession() && !IsShowing() &&
-         !IsInvoking();
+  if (IsHibernated() || IsActuating() || IsAwaitingResponse() ||
+      HasActiveExperimentalTriggeringSession() || IsShowing() || IsInvoking()) {
+    return false;
+  }
+  if (has_input_submitted_in_current_web_client_ &&
+      !conversation_id().has_value() &&
+      base::FeatureList::IsEnabled(
+          kGlicPreventHibernationBeforeConversationId)) {
+    return false;
+  }
+  return true;
 }
 
 bool GlicInstanceImpl::HibernateIfEligible() {
@@ -2370,6 +2390,7 @@ void GlicInstanceImpl::Hibernate() {
                                         GlicInvokeError::kInstanceHibernated);
   }
   SetAwaitingResponse(false);
+  has_input_submitted_in_current_web_client_ = false;
   const bool was_awake = host_.IsAwake();
   host_.Hibernate();
   if (was_awake) {
@@ -2391,6 +2412,7 @@ void GlicInstanceImpl::Shutdown() {
     NotifyWebTabVisibilityChanged();
   }
   SetAwaitingResponse(false);
+  has_input_submitted_in_current_web_client_ = false;
   host_.Hibernate();
 }
 
@@ -2444,6 +2466,10 @@ void GlicInstanceImpl::NotifyPanelWillOpen(
     mojom::InvocationSource invocation_source,
     std::optional<std::string> prompt_suggestion,
     mojom::FreOverride fre_override) {
+  if (invocation_source == mojom::InvocationSource::kConversationSwitch &&
+      !conversation_id().has_value()) {
+    has_input_submitted_in_current_web_client_ = false;
+  }
   Host::PanelWillOpenOptions options;
   options.conversation_info = GetConversationInfo();
   if (coordinator_delegate_) {
@@ -2463,6 +2489,7 @@ void GlicInstanceImpl::NotifyPanelWillOpen(
 
 void GlicInstanceImpl::OnWebClientCleared() {
   SetAwaitingResponse(false);
+  has_input_submitted_in_current_web_client_ = false;
   instance_metrics_.OnWebClientCleared();
   observers_.Notify(&GlicInstanceObserver::OnInstanceWebClientCleared, *this);
   NotifyPanelWillOpen(mojom::InvocationSource::kDefaultValue, std::nullopt);

@@ -1527,6 +1527,82 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorBrowserTest,
   EXPECT_FALSE(instance2->IsHibernated());
 }
 
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorBrowserTest,
+    InputSubmittedWithoutConversationIdIsNotHibernatedOnMemoryPressure) {
+  GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled, false);
+
+  ASSERT_OK_AND_ASSIGN(auto* instance1, OpenGlicForActiveTab());
+  instance1->OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                  mojom::PromptType::kUnspecified);
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance1));
+  ASSERT_OK_AND_ASSIGN(auto* instance2, OpenGlicForActiveTab());
+
+  content::test::ScopedMemoryLimitOverride scoped_memory_limit_override(
+      GlicInstanceCoordinatorImpl::kMemoryConsumerName);
+  scoped_memory_limit_override.SetLimit(base::kCriticalMemoryPressureThreshold);
+  scoped_memory_limit_override.NotifyReleaseMemory();
+
+  // `instance1` has submitted input without a registered conversation ID yet,
+  // so it must not be hibernated under memory pressure.
+  EXPECT_FALSE(instance1->IsHibernated());
+  EXPECT_FALSE(instance2->IsHibernated());
+
+  // Once a conversation ID is registered, `instance1` becomes eligible for
+  // hibernation on subsequent memory pressure.
+  RegisterConversation(instance1, "conv-1");
+
+  scoped_memory_limit_override.NotifyReleaseMemory();
+  EXPECT_TRUE(instance1->IsHibernated());
+  EXPECT_FALSE(instance2->IsHibernated());
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GlicInstanceCoordinatorHibernationTest,
+    InputSubmittedWithoutConversationIdSkippedForAwakeLimit) {
+  GetProfile()->GetPrefs()->SetBoolean(
+      glic::prefs::kGlicKeepSidepanelOpenOnNewTabsEnabled, false);
+
+  ASSERT_OK_AND_ASSIGN(auto* instance1, OpenGlicForActiveTab());
+  instance1->OnUserInputSubmitted(mojom::WebClientMode::kText,
+                                  mojom::PromptType::kUnspecified);
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance1));
+  // Wait for `instance1` to finish deactivating so its `GetTimeSinceLastActive`
+  // is strictly older than `instance3`'s once `instance1` becomes eligible.
+  ASSERT_OK(
+      RunUntilEqual<bool>([&]() { return instance1->IsActive(); }, false));
+  ASSERT_OK_AND_ASSIGN(auto* instance2, OpenGlicForActiveTab());
+
+  // Opening a 3rd instance exceeds the awake limit of 2. `instance1` is oldest
+  // but ineligible until it gets a conversation ID, so `instance2` is
+  // hibernated instead.
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance2));
+  ASSERT_OK_AND_ASSIGN(auto* instance3, OpenGlicForActiveTab());
+
+  EXPECT_FALSE(instance1->IsHibernated());
+  EXPECT_TRUE(instance2->IsHibernated());
+  EXPECT_FALSE(instance3->IsHibernated());
+
+  // Once `instance1` registers a conversation ID, opening a 4th instance
+  // hibernates `instance1` as the oldest eligible awake instance.
+  RegisterConversation(instance1, "conv-1");
+
+  CreateAndActivateTab(GURL("about:blank"));
+  ASSERT_OK(WaitForGlicClose(instance3));
+  ASSERT_OK_AND_ASSIGN(auto* instance4, OpenGlicForActiveTab());
+
+  EXPECT_TRUE(instance1->IsHibernated());
+  EXPECT_TRUE(instance2->IsHibernated());
+  EXPECT_FALSE(instance3->IsHibernated());
+  EXPECT_FALSE(instance4->IsHibernated());
+}
+
 class GlicInstanceStatefulMemoryPressureTest
     : public GlicInstanceCoordinatorBrowserTest {
  public:
