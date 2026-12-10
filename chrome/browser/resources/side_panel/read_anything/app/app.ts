@@ -199,6 +199,9 @@ export class AppElement extends AppElementBase implements SpeechListener,
   // layout. Tracked so rapid consecutive calls to updateContent can cancel
   // pending frames to avoid desynchronizing text node mapping with the AXTree.
   private renderedTextBlocksAnimationFrameHandle_: number|null = null;
+  // Coalesces text location updates (e.g. from many image decodes) to at most
+  // one per animation frame.
+  private textLocationsAnimationFrameHandle_: number|null = null;
 
   // Current user settings, mirrored from the browser proxies by
   // syncSettings_() and passed down to the toolbar.
@@ -349,6 +352,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.voiceLanguageController_.stopWaitingForSpeechExtension();
     this.aiPlaybackController_.removeListener(this);
     this.cancelRenderedTextBlocksAnimationFrame_();
+    this.cancelTextLocationsAnimationFrame_();
   }
 
   override updated(changedProperties: PropertyValues<this>) {
@@ -385,9 +389,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   private onWindowResize_() {
-    requestAnimationFrame(() => {
-      this.onTextLocationsChange_();
-    });
+    this.scheduleTextLocationsChange_();
   }
 
   protected onSettingsOpened_() {
@@ -424,6 +426,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
 
   showLoading() {
     this.cancelRenderedTextBlocksAnimationFrame_();
+    this.cancelTextLocationsAnimationFrame_();
     this.contentController_.setState(ContentType.LOADING);
     this.speechController_.resetForNewContent();
   }
@@ -521,6 +524,23 @@ export class AppElement extends AppElementBase implements SpeechListener,
     if (this.renderedTextBlocksAnimationFrameHandle_ !== null) {
       cancelAnimationFrame(this.renderedTextBlocksAnimationFrameHandle_);
       this.renderedTextBlocksAnimationFrameHandle_ = null;
+    }
+  }
+
+  private scheduleTextLocationsChange_() {
+    if (this.textLocationsAnimationFrameHandle_ !== null) {
+      return;
+    }
+    this.textLocationsAnimationFrameHandle_ = requestAnimationFrame(() => {
+      this.textLocationsAnimationFrameHandle_ = null;
+      this.onTextLocationsChange_();
+    });
+  }
+
+  private cancelTextLocationsAnimationFrame_() {
+    if (this.textLocationsAnimationFrameHandle_ !== null) {
+      cancelAnimationFrame(this.textLocationsAnimationFrameHandle_);
+      this.textLocationsAnimationFrameHandle_ = null;
     }
   }
 
@@ -626,6 +646,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
     this.syncContentState_();
     if (!this.computeHasContent()) {
       this.aiPlaybackController_.reset();
+      this.cancelTextLocationsAnimationFrame_();
     }
     const lineFocusTypeForStyling =
         (this.contentState_.type === ContentType.HAS_CONTENT) ?
@@ -639,9 +660,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   onContentChange(): void {
-    requestAnimationFrame(() => {
-      this.onTextLocationsChange_();
-    });
+    this.scheduleTextLocationsChange_();
   }
 
   onPlayingFromSelection(): void {
@@ -960,6 +979,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   private onTextLocationsChange_() {
+    this.cancelTextLocationsAnimationFrame_();
     this.lineFocusController_.onTextLocationsChange(
         this.$.container, this.$.appFlexParent.clientHeight);
   }

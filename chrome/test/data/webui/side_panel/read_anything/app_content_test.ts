@@ -3,8 +3,8 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
-import type {AppElement, BlockSelectionHighlighter, ContentController, NodeStore, SpeechController, SpEmptyStateElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
-import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingWebUiOwner, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import type {AppElement, BlockSelectionHighlighter, ContentController, LineFocusController, NodeStore, SpeechController, SpEmptyStateElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
+import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, LineSpacing, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingWebUiOwner, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertGT, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
 import {microtasksFinished, whenCheck} from 'chrome-untrusted://webui-test/test_util.js';
 
@@ -18,6 +18,7 @@ suite('AppContent', () => {
   let blockSelectionHighlighter: BlockSelectionHighlighter;
   let contentBrowserProxy: TestContentBrowserProxy;
   let contentController: ContentController;
+  let lineFocusController: LineFocusController;
   let emptyState: SpEmptyStateElement;
   let speechController: SpeechController;
   let nodeStore: NodeStore;
@@ -30,6 +31,7 @@ suite('AppContent', () => {
     blockSelectionHighlighter = result.blockSelectionHighlighter;
     contentBrowserProxy = result.contentBrowserProxy;
     contentController = result.contentController;
+    lineFocusController = result.lineFocusController;
     speechController = result.speechController;
     nodeStore = result.nodeStore;
     readAloudModel = result.readAloudModel;
@@ -423,6 +425,89 @@ suite('AppContent', () => {
 
       assertEquals(0, callCount, 'Should not be called after showLoading');
     });
+
+    test(
+        'coalesces content changes into one text location update', async () => {
+          let callCount = 0;
+          lineFocusController.onTextLocationsChange = () => {
+            callCount++;
+          };
+
+          app.onContentChange();
+          app.onContentChange();
+          app.onContentChange();
+          assertEquals(0, callCount, 'Should wait for requestAnimationFrame');
+
+          await new Promise(resolve => requestAnimationFrame(resolve));
+
+          assertEquals(1, callCount, 'Should only be called once');
+        });
+
+    test('cancels text location update on showLoading', async () => {
+      let callCount = 0;
+      lineFocusController.onTextLocationsChange = () => {
+        callCount++;
+      };
+
+      app.onContentChange();
+      app.showLoading();
+
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      assertEquals(0, callCount, 'Should not be called after showLoading');
+    });
+
+    test('cancels text location update on empty content', async () => {
+      contentController.setState(ContentType.HAS_CONTENT);
+      let callCount = 0;
+      lineFocusController.onTextLocationsChange = () => {
+        callCount++;
+      };
+
+      app.onContentChange();
+      contentController.setEmpty();
+
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      assertEquals(0, callCount, 'Should not be called after empty content');
+    });
+
+    test('cancels text location update on disconnect', async () => {
+      let callCount = 0;
+      lineFocusController.onTextLocationsChange = () => {
+        callCount++;
+      };
+
+      app.onContentChange();
+      app.disconnectedCallback();
+
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      assertEquals(0, callCount, 'Should not be called after disconnect');
+    });
+
+    test(
+        'cancels pending text location update on synchronous update',
+        async () => {
+          let callCount = 0;
+          lineFocusController.onTextLocationsChange = () => {
+            callCount++;
+          };
+
+          app.onContentChange();
+          assertEquals(0, callCount, 'Should wait for requestAnimationFrame');
+
+          emitEvent(
+              app, ToolbarEvent.LINE_SPACING,
+              {detail: {data: LineSpacing.kStandard}});
+          assertEquals(1, callCount, 'Should update synchronously');
+
+          await new Promise(resolve => requestAnimationFrame(resolve));
+
+          assertEquals(
+              1, callCount,
+              'Should not run queued frame after synchronous update');
+        });
   });
 
   suite('on links toggle', () => {
