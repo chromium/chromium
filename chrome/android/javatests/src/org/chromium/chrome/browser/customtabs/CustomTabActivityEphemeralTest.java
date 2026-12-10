@@ -71,7 +71,6 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingUtils;
 import org.chromium.chrome.browser.lifecycle.StartStopWithNativeObserver;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.toolbar.ToolbarDataProvider;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuCoordinator;
 import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
@@ -350,7 +349,10 @@ public class CustomTabActivityEphemeralTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(
+                                    mCustomTabActivityTestRule
+                                            .getActivityTestRule()
+                                            .getProfile(/* incognito= */ false))
                             .setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true);
                     IncognitoReauthController incognitoReauthController =
                             customTabActivity
@@ -372,7 +374,10 @@ public class CustomTabActivityEphemeralTest {
                             "Re-auth screen should not be shown.",
                             incognitoReauthController.isReauthPageShowing());
 
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(
+                                    mCustomTabActivityTestRule
+                                            .getActivityTestRule()
+                                            .getProfile(/* incognito= */ false))
                             .setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false);
                 });
 

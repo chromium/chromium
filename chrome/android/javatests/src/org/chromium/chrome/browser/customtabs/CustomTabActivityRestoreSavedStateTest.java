@@ -39,7 +39,6 @@ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthControllerImp
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.session_crypto.SessionStateCryptor;
 import org.chromium.chrome.browser.ui.ExclusiveAccessManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
@@ -91,7 +90,7 @@ public class CustomTabActivityRestoreSavedStateTest {
         if (!mReauthEnabled) return;
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        UserPrefs.get(mCustomTabActivityTestRule.getProfile(/* incognito= */ false))
                                 .setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, false));
         IncognitoReauthSettingUtils.setIsDeviceScreenLockEnabledForTesting(false);
         IncognitoReauthManager.setIsIncognitoReauthFeatureAvailableForTesting(false);
@@ -219,7 +218,7 @@ public class CustomTabActivityRestoreSavedStateTest {
         CustomTabActivity activity = launch(createIncognitoIntent());
         ThreadUtils.runOnUiThreadBlocking(
                 () ->
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                        UserPrefs.get(mCustomTabActivityTestRule.getProfile(/* incognito= */ false))
                                 .setBoolean(Pref.INCOGNITO_REAUTHENTICATION_FOR_ANDROID, true));
         return activity;
     }
