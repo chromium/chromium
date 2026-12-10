@@ -73,6 +73,7 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_anchor.h"
+#include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/controls/button/button.h"
 #include "ui/views/controls/label.h"
@@ -1147,10 +1148,10 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
 }
 
 // Verifies that in windows without an avatar toolbar button (such as popup
-// windows), the sign-in promo falls back to `ToolbarButtonProvider`'s fallback
-// anchor and remains open across same-tab navigations.
+// windows), the sign-in promo floats centered in `BrowserView` and remains
+// open across same-tab navigations.
 IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
-                       PopupWindowWithoutAvatarButtonFallsBackToToolbarAnchor) {
+                       PopupWindowWithoutAvatarButtonFloatsInBrowserWindow) {
   GetStubSyncService()->SetEntryPointDisplayReason(
       EntryPointDisplayReason::kOfferSignIn);
   BrowserWindowInterface* popup_browser =
@@ -1178,8 +1179,12 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfAvatarPillSigninPromoFlowBrowserTest,
   LocationBarBubbleDelegateView* promo_bubble =
       controller->send_tab_to_self_bubble_view();
   ASSERT_TRUE(promo_bubble);
-  EXPECT_TRUE(promo_bubble->IsSameAnchor(
-      toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf)));
+  BrowserView* popup_browser_view =
+      BrowserView::GetBrowserViewForBrowser(popup_browser);
+  ASSERT_TRUE(popup_browser_view);
+  EXPECT_TRUE(
+      promo_bubble->IsSameAnchor(views::BubbleAnchor(popup_browser_view)));
+  EXPECT_EQ(promo_bubble->arrow(), views::BubbleBorder::FLOAT);
 
   // Navigating within the popup tab keeps the promo bubble open.
   ASSERT_TRUE(content::NavigateToURL(popup_contents, title1_url()));

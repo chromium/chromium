@@ -135,9 +135,9 @@ class SendTabToSelfBubbleController
   raw_ptr<LocationBarBubbleDelegateView> send_tab_to_self_bubble_view_ =
       nullptr;
   // True if the currently shown bubble was opened via the avatar-pill promo
-  // path (including popup windows using the toolbar fallback anchor), so it
-  // neither ephemerally popped out `kActionSendTabToSelf` nor closes on
-  // same-tab navigations.
+  // path (including popup windows where the bubble floats in the browser
+  // window), so it neither ephemerally popped out `kActionSendTabToSelf` nor
+  // closes on same-tab navigations.
   bool is_bubble_anchored_to_avatar_pill_ = false;
   // Keeps the avatar toolbar button popped out while a promo bubble is
   // anchored to it.
