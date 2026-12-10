@@ -11,6 +11,7 @@
 
 #import "base/apple/foundation_util.h"
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
@@ -19,6 +20,8 @@
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "components/collaboration/test_support/mock_collaboration_service.h"
 #import "components/data_sharing/public/group_data.h"
+#import "components/feature_engagement/public/feature_constants.h"
+#import "components/feature_engagement/test/mock_tracker.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/profile_metrics/browser_profile_type.h"
 #import "components/saved_tab_groups/public/saved_tab_group.h"
@@ -40,11 +43,16 @@
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_coordinator.h"
 #import "ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_prompt/enterprise_prompt_type.h"
 #import "ios/chrome/browser/collaboration/model/collaboration_service_factory.h"
+#import "ios/chrome/browser/default_browser/model/features.h"
+#import "ios/chrome/browser/default_browser/model/utils_test_support.h"
+#import "ios/chrome/browser/default_browser/promo/contextual/coordinator/contextual_default_browser_promo_coordinator.h"
+#import "ios/chrome/browser/default_browser/promo/contextual/public/contextual_default_browser_promo_constants.h"
 #import "ios/chrome/browser/default_browser/promo/generic/coordinator/default_browser_generic_promo_coordinator.h"
 #import "ios/chrome/browser/default_browser/promo/generic/public/default_browser_generic_promo_commands.h"
 #import "ios/chrome/browser/download/coordinator/download_list_coordinator.h"
 #import "ios/chrome/browser/download/coordinator/pass_kit_coordinator.h"
 #import "ios/chrome/browser/download/model/external_app_util.h"
+#import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/first_run/coordinator/deferred_first_run_coordinator.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/test/test_fullscreen_controller.h"
@@ -76,6 +84,7 @@
 #import "ios/chrome/browser/shared/public/commands/autofill_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/contextual_default_browser_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/contextual_panel_entrypoint_iph_commands.h"
 #import "ios/chrome/browser/shared/public/commands/credential_bottom_sheet_commands.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
@@ -105,6 +114,7 @@
 #import "ios/chrome/browser/tab_picker/coordinator/tab_picker_coordinator.h"
 #import "ios/chrome/browser/tab_picker/public/tab_picker_snackbar_presenter.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "ios/web/public/thread/web_task_traits.h"
@@ -2228,4 +2238,135 @@ TEST_F(BrowserModalHostMemberSharedGroupLastTabAlertTest, OffersToLeaveGroup) {
   ASSERT_GT(alert.actions.count, 0u);
   EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_CONTENT_CONTEXT_LEAVESHAREDGROUP),
               alert.actions[0].title);
+}
+
+// Test fixture for the contextual default browser promo readiness checks in
+// `BrowserModalHost`.
+class BrowserModalHostContextualPromoTest : public PlatformTest {
+ protected:
+  BrowserModalHostContextualPromoTest() {
+    ClearDefaultBrowserPromoData();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        feature_engagement::TrackerFactory::GetInstance(),
+        base::BindOnce(
+            &std::make_unique<
+                testing::NiceMock<feature_engagement::test::MockTracker>>));
+    profile_ = std::move(builder).Build();
+    mock_tracker_ =
+        static_cast<testing::NiceMock<feature_engagement::test::MockTracker>*>(
+            feature_engagement::TrackerFactory::GetForProfile(profile_.get()));
+
+    scene_state_ = [[SceneState alloc] init];
+    browser_.emplace(profile_.get(), scene_state_);
+    modal_host_ = [[BrowserModalHost alloc] initWithBrowser:&browser_.value()];
+    SetBaseViewController([[UIViewController alloc] init]);
+    [modal_host_ startHostingCommandProtocols];
+    contextual_default_browser_promo_handler_ =
+        HandlerForProtocol(browser_->GetCommandDispatcher(),
+                           ContextualDefaultBrowserPromoCommands);
+  }
+
+  ~BrowserModalHostContextualPromoTest() override {
+    [modal_host_ stopHostingCommandProtocols];
+    ClearDefaultBrowserPromoData();
+  }
+
+  // Sets `view_controller` as the base view controller for modals and installs
+  // it in the key window so that it can present.
+  void SetBaseViewController(UIViewController* view_controller) {
+    base_view_controller_ = view_controller;
+    scoped_key_window_.Get().rootViewController = view_controller;
+    [modal_host_ setBaseViewControllerForModals:view_controller];
+  }
+
+  // Expects that the Feature Engagement Tracker is never asked to trigger the
+  // promo, i.e. no impression is consumed.
+  void ExpectNoPromoTrigger() {
+    EXPECT_CALL(*mock_tracker_, ShouldTriggerHelpUI(testing::_)).Times(0);
+  }
+
+  base::test::ScopedFeatureList feature_list_{
+      kIOSDefaultBrowserContextualPromo};
+  web::WebTaskEnvironment task_environment_;
+  std::unique_ptr<TestProfileIOS> profile_;
+  raw_ptr<testing::NiceMock<feature_engagement::test::MockTracker>>
+      mock_tracker_ = nullptr;
+  ScopedKeyWindow scoped_key_window_;
+  UIViewController* base_view_controller_ = nil;
+  SceneState* scene_state_ = nil;
+  std::optional<TestBrowser> browser_;
+  BrowserModalHost* modal_host_ = nil;
+  id<ContextualDefaultBrowserPromoCommands>
+      contextual_default_browser_promo_handler_ = nil;
+};
+
+// Tests that the promo is shown when the base view controller can present it.
+TEST_F(BrowserModalHostContextualPromoTest, ShowsPromoWhenPresentable) {
+  EXPECT_CALL(*mock_tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::
+                      kIPHiOSPromoContextualDefaultBrowserGeminiFeature)))
+      .WillOnce(testing::Return(true));
+
+  id class_mock =
+      OCMClassMock([ContextualDefaultBrowserPromoCoordinator class]);
+  ContextualDefaultBrowserPromoCoordinator* mock_coordinator = class_mock;
+  OCMExpect([class_mock alloc]).andReturn(class_mock);
+  OCMExpect([class_mock
+                initWithBaseViewController:base_view_controller_
+                                   browser:&browser_.value()
+                                 promoType:ContextualDefaultBrowserPromoType::
+                                               kGemini])
+      .andReturn(mock_coordinator);
+  OCMExpect([mock_coordinator start]);
+
+  [contextual_default_browser_promo_handler_
+      maybeShowContextualDefaultBrowserPromo];
+
+  EXPECT_OCMOCK_VERIFY(class_mock);
+  OCMStub([mock_coordinator stop]);
+  [contextual_default_browser_promo_handler_ hideContextualDefaultBrowserPromo];
+  [class_mock stopMocking];
+}
+
+// Tests that no promo impression is consumed when the base view controller is
+// not in a window (e.g. the Tab Grid is visible).
+TEST_F(BrowserModalHostContextualPromoTest, SkipsPromoWhenNotInWindow) {
+  scoped_key_window_.Get().rootViewController = nil;
+  ASSERT_FALSE(base_view_controller_.viewIfLoaded.window);
+  ExpectNoPromoTrigger();
+
+  [contextual_default_browser_promo_handler_
+      maybeShowContextualDefaultBrowserPromo];
+}
+
+// Tests that no promo impression is consumed while the base view controller is
+// already presenting another view controller.
+TEST_F(BrowserModalHostContextualPromoTest, SkipsPromoWhenPresenting) {
+  ASSERT_TRUE(base_view_controller_.viewIfLoaded.window);
+  id mock_base_view_controller = OCMPartialMock(base_view_controller_);
+  OCMStub([mock_base_view_controller presentedViewController])
+      .andReturn([[UIViewController alloc] init]);
+  ExpectNoPromoTrigger();
+
+  [contextual_default_browser_promo_handler_
+      maybeShowContextualDefaultBrowserPromo];
+  [mock_base_view_controller stopMocking];
+}
+
+// Tests that no promo impression is consumed while an active transition is in
+// progress on the base view controller.
+TEST_F(BrowserModalHostContextualPromoTest, SkipsPromoDuringActiveTransition) {
+  FakeTransitioningViewController* transitioning_view_controller =
+      [[FakeTransitioningViewController alloc] init];
+  SetBaseViewController(transitioning_view_controller);
+  [transitioning_view_controller beginFakeTransition];
+  ASSERT_TRUE(transitioning_view_controller.viewIfLoaded.window);
+  ASSERT_TRUE(transitioning_view_controller.transitionCoordinator);
+  ExpectNoPromoTrigger();
+
+  [contextual_default_browser_promo_handler_
+      maybeShowContextualDefaultBrowserPromo];
+  EXPECT_EQ(0u, transitioning_view_controller.registeredCompletionCount);
 }

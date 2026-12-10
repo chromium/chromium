@@ -9,8 +9,13 @@
 
 enum class ContextualDefaultBrowserPromoType;
 
-// Commands to display contextual default browser promos.
+// Commands to display contextual default browser promos. Must only be called on
+// regular (non-Incognito) browsers.
 @protocol ContextualDefaultBrowserPromoCommands <NSObject>
+
+// Shows a contextual default browser promo if the user is eligible and the
+// browser UI can currently present it. Called when a promo opportunity occurs.
+- (void)maybeShowContextualDefaultBrowserPromo;
 
 // Shows a specific contextual default browser promo `promoType`.
 - (void)showContextualDefaultBrowserPromoWithType:

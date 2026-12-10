@@ -77,7 +77,6 @@
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_consumer.h"
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_view_controller.h"
 #import "ios/chrome/browser/context_menu/ui_bundled/link_preview/link_preview_coordinator.h"
-#import "ios/chrome/browser/default_browser/model/utils.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_observer_bridge.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service.h"
 #import "ios/chrome/browser/discover_feed/model/discover_feed_service_factory.h"
@@ -2077,8 +2076,15 @@
   }
 }
 
-// Evaluates and triggers a contextual default browser promo if eligible.
+// Notifies the presenter of a contextual default browser promo opportunity.
 - (void)maybeShowContextualDefaultBrowserPromo {
+  // Contextual default browser promos are only shown in regular browsers; the
+  // Feature Engagement Tracker is redirected to the regular profile in
+  // Incognito, so an Incognito NTP must not trigger or consume the promo.
+  if ([self isOffTheRecord]) {
+    return;
+  }
+
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
   if (![dispatcher
           dispatchingForProtocol:@protocol(
@@ -2086,11 +2092,8 @@
     return;
   }
 
-  id<ContextualDefaultBrowserPromoCommands> promoHandler =
-      HandlerForProtocol(dispatcher, ContextualDefaultBrowserPromoCommands);
-  feature_engagement::Tracker* tracker =
-      feature_engagement::TrackerFactory::GetForProfile(self.profile);
-  MaybeShowContextualDefaultBrowserPromo(tracker, promoHandler);
+  [HandlerForProtocol(dispatcher, ContextualDefaultBrowserPromoCommands)
+      maybeShowContextualDefaultBrowserPromo];
 }
 
 // Opens the AIM experience via composebox if eligible, otherwise via web.

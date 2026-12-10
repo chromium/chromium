@@ -1512,8 +1512,28 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 #pragma mark - ContextualDefaultBrowserPromoCommands
 
+- (void)maybeShowContextualDefaultBrowserPromo {
+  ProfileIOS* profile = _browser->GetProfile();
+  // Contextual default browser promos are restricted to regular browsers
+  // because their Feature Engagement Tracker redirects in Incognito and their
+  // primary action uses regular-only Picture-in-Picture commands.
+  CHECK(!profile->IsOffTheRecord());
+  // Check presentation readiness before
+  // `MaybeShowContextualDefaultBrowserPromo()` to avoid consuming a Feature
+  // Engagement impression for a presentation UIKit would drop (e.g. when the
+  // Tab Grid is visible or a transition is in progress).
+  if (!_baseViewController.viewIfLoaded.window ||
+      _baseViewController.presentedViewController ||
+      _baseViewController.transitionCoordinator) {
+    return;
+  }
+  MaybeShowContextualDefaultBrowserPromo(
+      feature_engagement::TrackerFactory::GetForProfile(profile), self);
+}
+
 - (void)showContextualDefaultBrowserPromoWithType:
     (ContextualDefaultBrowserPromoType)promoType {
+  CHECK(!_browser->GetProfile()->IsOffTheRecord());
   [_contextualDefaultBrowserPromoCoordinator stop];
   _contextualDefaultBrowserPromoCoordinator =
       [[ContextualDefaultBrowserPromoCoordinator alloc]
