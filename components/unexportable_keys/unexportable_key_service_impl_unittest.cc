@@ -99,12 +99,13 @@ class UnexportableKeyServiceImplTest : public testing::Test {
   }
 
   void ResetService(crypto::UnexportableKeyProvider::Config config = {},
-                    BackgroundTaskOrigin origin = kTaskOrigin) {
+                    BackgroundTaskOrigin origin = kTaskOrigin,
+                    bool enable_spare_attestation_key_pool = true) {
     task_manager_.emplace();
-    // Builds the service the way the DBSC factories do with single sign-on
-    // enabled, so the spare pool tests cover both pools.
+    // Defaults `enable_spare_attestation_key_pool` to true so the spare pool
+    // tests cover both pools.
     service_.emplace(*task_manager_, origin, std::move(config),
-                     /*enable_spare_attestation_key_pool=*/true);
+                     enable_spare_attestation_key_pool);
   }
 
   void DestroyService() { service_ = std::nullopt; }
@@ -2220,10 +2221,9 @@ TYPED_TEST(SpareKeyPoolTest, SpareKeyPoolBypassedForNonDbscOrigin) {
 TEST_F(UnexportableKeyServiceImplTest, SpareKeyPoolAttestationNeedsOptIn) {
   base::test::ScopedFeatureList feature_list(
       kEnableUnexportableKeysSpareKeyPool);
-  // Built with the default `enable_spare_attestation_key_pool`, like the DBSC
-  // factories build it when single sign-on is disabled.
-  UnexportableKeyServiceImpl key_service(task_manager(), kTaskOrigin,
-                                         /*config=*/{});
+  // Reset the service for the feature to take effect.
+  ResetService(/*config=*/{}, kTaskOrigin,
+               /*enable_spare_attestation_key_pool=*/false);
 
   FastForwardBy(kSpareKeyPoolDelay);
   RunBackgroundTasks();

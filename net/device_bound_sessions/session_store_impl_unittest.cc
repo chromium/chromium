@@ -225,6 +225,9 @@ class SessionStoreImplTest : public net::TestWithTaskEnvironment {
     if (store_) {
       DeleteStore();
     }
+    // Wait for in-flight `UnexportableKeyTaskManager` background tasks and
+    // replies before `scoped_key_provider_` is destroyed.
+    RunUntilIdle();
   }
 
   SessionStoreImpl& store() { return *store_; }

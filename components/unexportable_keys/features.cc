@@ -20,6 +20,11 @@ BASE_FEATURE(kUnexportableKeyDeletion,
 );
 
 BASE_FEATURE(kEnableUnexportableKeysSpareKeyPool,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+#if BUILDFLAG(IS_WIN)
+             base::FEATURE_ENABLED_BY_DEFAULT
+#else
+             base::FEATURE_DISABLED_BY_DEFAULT
+#endif
+);
 
 }  // namespace unexportable_keys
