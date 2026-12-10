@@ -364,7 +364,11 @@ enum class ClientLoadErrorReason {
   // connect from such a page. Reported as kUnknown before M161.
   kGuestErrorPage = 31,
 
-  kMaxValue = kGuestErrorPage,
+  // The user can choose whether to switch to Gemini Enterprise, and the prompt
+  // asking them is shown instead of the client.
+  kAssistantChoicePrompt = 32,
+
+  kMaxValue = kAssistantChoicePrompt,
 };
 // LINT.ThenChange(//tools/metrics/structured/sync/structured.xml,//chrome/browser/glic/service/metrics/glic_structured_metrics_conversions.cc:ToStructuredClientLoadErrorReason,//chrome/browser/glic/service/glic_invoke_handler.cc:ClientLoadErrorReasonToDiagnosticString)
 

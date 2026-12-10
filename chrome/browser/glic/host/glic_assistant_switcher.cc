@@ -196,12 +196,16 @@ AssistantChoiceState GetAssistantChoiceState(Profile& profile) {
 
 void AcceptAssistantChoice(Profile& profile) {
   if (ShouldShowAssistantChoicePrompt(profile)) {
+    base::RecordAction(
+        base::UserMetricsAction("Glic.AssistantChoice.SwitchClicked"));
     SwitchAssistantSelection(profile, prefs::AssistantSelection::kEnterprise);
   }
 }
 
 void DeclineAssistantChoice(Profile& profile) {
   if (ShouldShowAssistantChoicePrompt(profile)) {
+    base::RecordAction(
+        base::UserMetricsAction("Glic.AssistantChoice.NotNowClicked"));
     SwitchAssistantSelection(profile, prefs::AssistantSelection::kConsumer);
   }
 }

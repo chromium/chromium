@@ -254,6 +254,7 @@ TEST_F(GlicProviderChangeStateChoiceTest, AcceptWhenLatchedToGeicClearsChoice) {
   GlicProviderChangeState state(&profile);
   ASSERT_EQ(state.assistant_choice(), AssistantChoiceState::kPrompt);
   EXPECT_EQ(state.pending_provider_change(), GlicProviderChange::kNone);
+  EXPECT_TRUE(state.BlocksWebClient());
   int changes = 0;
   base::CallbackListSubscription subscription =
       state.AddChangedCallback(base::BindLambdaForTesting([&] { ++changes; }));
@@ -263,6 +264,7 @@ TEST_F(GlicProviderChangeStateChoiceTest, AcceptWhenLatchedToGeicClearsChoice) {
   EXPECT_EQ(AssistantSelection(profile),
             std::to_underlying(prefs::AssistantSelection::kEnterprise));
   EXPECT_EQ(state.assistant_choice(), AssistantChoiceState::kNone);
+  EXPECT_FALSE(state.BlocksWebClient());
   EXPECT_EQ(changes, 1);
 }
 
@@ -282,6 +284,7 @@ TEST_F(GlicProviderChangeStateChoiceTest,
   EXPECT_EQ(AssistantSelection(profile),
             std::to_underlying(prefs::AssistantSelection::kConsumer));
   EXPECT_EQ(state.assistant_choice(), AssistantChoiceState::kRelaunchToGemini);
+  EXPECT_TRUE(state.BlocksWebClient());
   EXPECT_EQ(changes, 1);
 
   ASSERT_EQ(GlicEnabling::GetPendingProviderChange(&profile),

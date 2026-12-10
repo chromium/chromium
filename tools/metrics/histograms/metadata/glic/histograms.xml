@@ -3705,6 +3705,8 @@ ApiRequestType variants; see go/geic-metrics-split. -->
     displayed to the user. Scope: {GlicProvider}.
   </summary>
   <token key="OverlayState">
+    <variant name="AssistantChoice"
+        summary="assistant choice (switch to Gemini Enterprise) panel"/>
     <variant name="DisabledByAdmin"
         summary="disabled by administrator error panel"/>
     <variant name="Error" summary="generic or timeout error panel"/>

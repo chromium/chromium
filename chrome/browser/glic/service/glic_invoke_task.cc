@@ -96,7 +96,8 @@ content::BrowserContext* GetBrowserContext(
 
 bool IsUserActionPanel(ClientLoadErrorReason reason) {
   return reason == ClientLoadErrorReason::kSignIn ||
-         reason == ClientLoadErrorReason::kProviderSwitchNotice;
+         reason == ClientLoadErrorReason::kProviderSwitchNotice ||
+         reason == ClientLoadErrorReason::kAssistantChoicePrompt;
 }
 
 SequentialTaskGroup::SequentialTaskGroup() = default;
@@ -324,6 +325,13 @@ void WaitForClientReadyTask::Start(base::OnceClosure done_callback) {
   CheckState(host_->client_load_state());
 }
 
+void WaitForClientReadyTask::ClientLoadErrorOccurred(
+    const ClientLoadError& error) {
+  // E.g. the user's assistant choice needs a relaunch: the error reason becomes
+  // `kPendingProviderChange` but the client load state stays `kError`.
+  CheckState(host_->client_load_state());
+}
+
 void WaitForClientReadyTask::ClientLoadStateChanged(ClientLoadState state) {
   CheckState(state);
 }
@@ -344,8 +352,9 @@ void WaitForClientReadyTask::CheckState(ClientLoadState state) {
         const std::optional<ClientLoadErrorReason> reason =
             host_->client_load_error_reason();
         if (reason.has_value() && IsUserActionPanel(*reason)) {
-          // The client is waiting for the user on a visible sign-in panel or
-          // provider switch notice, not broken. See ClientReadyRequirement.
+          // The client is waiting for the user on a visible sign-in panel,
+          // provider switch notice, or assistant choice prompt, not broken.
+          // See ClientReadyRequirement.
           if (client_ready_requirement_ ==
               ClientReadyRequirement::kClientRequired) {
             break;

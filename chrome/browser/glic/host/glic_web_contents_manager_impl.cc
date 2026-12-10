@@ -18,6 +18,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "chrome/browser/glic/glic_enums.h"
 #include "chrome/browser/glic/glic_net_log.h"
+#include "chrome/browser/glic/host/glic_assistant_switcher.h"
 #include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_pwc_permission_delegate.h"
 #include "chrome/browser/glic/host/glic_pwc_policy_delegate.h"
@@ -112,6 +113,22 @@ mojom::ErrorPanelType ErrorForPendingProviderChange(
       return mojom::ErrorPanelType::kPendingProviderChangeGeicToOtherGeic;
     case GlicProviderChange::kNone:
       NOTREACHED();
+  }
+}
+
+// The user-initiated relaunch panel variant for `choice`, or nullopt if none.
+std::optional<mojom::ErrorPanelType> ErrorForAssistantChoiceRelaunch(
+    AssistantChoiceState choice) {
+  switch (choice) {
+    case AssistantChoiceState::kRelaunchToGeminiEnterprise:
+      return mojom::ErrorPanelType::
+          kPendingProviderChangeGeminiToGeicUserInitiated;
+    case AssistantChoiceState::kRelaunchToGemini:
+      return mojom::ErrorPanelType::
+          kPendingProviderChangeGeicToGeminiUserInitiated;
+    case AssistantChoiceState::kNone:
+    case AssistantChoiceState::kPrompt:
+      return std::nullopt;
   }
 }
 
@@ -227,8 +244,7 @@ const char* ErrorPanelTypeToHistogramSuffix(mojom::ErrorPanelType error_type) {
     case mojom::ErrorPanelType::kProviderSwitchNoticeGeicToOtherGeic:
       return "ProviderSwitchNotice";
     case mojom::ErrorPanelType::kAssistantChoice:
-      // Shown and recorded in the next CL.
-      NOTREACHED();
+      return "AssistantChoice";
   }
 }
 
@@ -522,9 +538,9 @@ void GlicWebContentsManagerImpl::AttachToHost(Host* host) {
     SetHostForGuest(*guest_contents(), host);
   }
 
-  // A pending provider change or provider switch notice takes priority over an
-  // error set before the contents were attached, which describes the latched
-  // provider.
+  // A pending provider change, assistant choice prompt or provider switch
+  // notice takes priority over an error set before the contents were attached,
+  // which describes the latched provider.
   if (!MaybeShowProviderChangePanel() && client_load_error_.has_value()) {
     host_->ClientLoadErrorOccurred(*client_load_error_);
   }
@@ -1017,6 +1033,12 @@ void GlicWebContentsManagerImpl::SetErrorState(mojom::ErrorPanelType error_type,
   if (HasNonTransientError() && IsTransientError(error_type)) {
     return;
   }
+  ForceSetErrorState(error_type, error);
+}
+
+void GlicWebContentsManagerImpl::ForceSetErrorState(
+    mojom::ErrorPanelType error_type,
+    const ClientLoadError& error) {
   StopGuestBootstrap();
   guest_main_page_loaded_.Set(false);
   guest_state_.Set(GuestState::kLoading);
@@ -1048,8 +1070,9 @@ void GlicWebContentsManagerImpl::ClearTransientErrorState() {
 
 void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
   // A pending provider change takes priority over profile errors, since a
-  // relaunch replaces the provider they describe. The provider switch notice is
-  // shown before them too, until the user continues.
+  // relaunch replaces the provider they describe. The assistant choice prompt
+  // and the provider switch notice are shown before them too, until the user
+  // responds.
   if (MaybeShowProviderChangePanel()) {
     return;
   }
@@ -1057,7 +1080,22 @@ void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
       GlicEnabling::GetProfileReadyState(profile_);
   if (std::optional<mojom::ErrorPanelType> error =
           ErrorForProfileReadyState(ready_state)) {
-    SetErrorState(*error, {.reason = ReasonForProfileReadyState(ready_state)});
+    const ClientLoadError load_error{
+        .reason = ReasonForProfileReadyState(ready_state)};
+    // `MaybeShowProviderChangePanel()` just returned false, so any active
+    // provider change panel is stale. Bypass `SetErrorState()`'s non-transient
+    // guard so it doesn't block a transient profile error like `kUnavailable`.
+    if (client_load_error_ &&
+        (client_load_error_->reason ==
+             ClientLoadErrorReason::kPendingProviderChange ||
+         client_load_error_->reason ==
+             ClientLoadErrorReason::kProviderSwitchNotice ||
+         client_load_error_->reason ==
+             ClientLoadErrorReason::kAssistantChoicePrompt)) {
+      ForceSetErrorState(*error, load_error);
+    } else {
+      SetErrorState(*error, load_error);
+    }
   } else if (is_initial || error_type_->has_value()) {
     // Transitioned back to ready while showing an error, or initially ready;
     // ensure error state is cleared and load the guest. Reset the guest first,
@@ -1068,6 +1106,19 @@ void GlicWebContentsManagerImpl::UpdateForProfileReadyState(bool is_initial) {
 }
 
 bool GlicWebContentsManagerImpl::MaybeSetPendingProviderChangeError() {
+  // A change the user initiated in the assistant choice prompt shows the
+  // user-initiated copy. `pending_provider_change()` is `kNone` then.
+  const std::optional<mojom::ErrorPanelType> choice_relaunch =
+      host_ ? ErrorForAssistantChoiceRelaunch(
+                  host_->provider_change_state().assistant_choice())
+            : std::nullopt;
+  if (choice_relaunch) {
+    if (*error_type_ != *choice_relaunch) {
+      SetErrorState(*choice_relaunch,
+                    {.reason = ClientLoadErrorReason::kPendingProviderChange});
+    }
+    return true;
+  }
   // Decided once per instance, when its host is created. Contents that aren't
   // attached to a host yet (e.g. warmed) load normally until they attach.
   GlicProviderChange pending_change =
@@ -1103,8 +1154,22 @@ bool GlicWebContentsManagerImpl::MaybeSetProviderSwitchNotice() {
   return true;
 }
 
+bool GlicWebContentsManagerImpl::MaybeSetAssistantChoicePrompt() {
+  if (!host_ || host_->provider_change_state().assistant_choice() !=
+                    AssistantChoiceState::kPrompt) {
+    return false;
+  }
+  // Don't report the same prompt again if it's already showing.
+  if (*error_type_ != mojom::ErrorPanelType::kAssistantChoice) {
+    SetErrorState(mojom::ErrorPanelType::kAssistantChoice,
+                  {.reason = ClientLoadErrorReason::kAssistantChoicePrompt});
+  }
+  return true;
+}
+
 bool GlicWebContentsManagerImpl::MaybeShowProviderChangePanel() {
-  return MaybeSetPendingProviderChangeError() || MaybeSetProviderSwitchNotice();
+  return MaybeSetPendingProviderChangeError() ||
+         MaybeSetAssistantChoicePrompt() || MaybeSetProviderSwitchNotice();
 }
 
 void GlicWebContentsManagerImpl::SetGuestNavigationErrorState(
@@ -1129,12 +1194,9 @@ void GlicWebContentsManagerImpl::OnProfileReadyStateChanged() {
 }
 
 void GlicWebContentsManagerImpl::OnProviderChangeStateChanged() {
-  // The provider switch notice was cleared without the user continuing from it
-  // here.
-  if (client_load_error_ && client_load_error_->reason ==
-                                ClientLoadErrorReason::kProviderSwitchNotice) {
-    UpdateForProfileReadyState(/*is_initial=*/true);
-  }
+  // Moves between provider change panels (e.g. prompt to relaunch), or loads
+  // the client if a notice, choice prompt, or relaunch panel was cleared.
+  UpdateForProfileReadyState(/*is_initial=*/false);
 }
 
 void GlicWebContentsManagerImpl::SetVisibility(content::Visibility visibility) {

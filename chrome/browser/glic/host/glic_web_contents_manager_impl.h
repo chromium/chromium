@@ -224,6 +224,11 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   // transitions and cleaning up overlay resources.
   void UpdateDisplayState();
 
+  // Sets the error state unconditionally, bypassing `SetErrorState()`'s guard
+  // against overwriting non-transient errors with transient ones.
+  void ForceSetErrorState(mojom::ErrorPanelType error_type,
+                          const ClientLoadError& error);
+
   // Clears transient/recoverable errors (e.g. network/offline or generic load
   // errors) if one is active, while preserving policy/auth error states (e.g.
   // sign-in required or disabled by admin).
@@ -269,14 +274,18 @@ class GlicWebContentsManagerImpl : public GlicWebContentsManager,
   void OnProviderChangeStateChanged();
   void UpdateForProfileReadyState(bool is_initial);
   // Shows the relaunch panel if the attached host's instance was created with
-  // a pending provider change. Returns whether it did.
+  // a pending provider change, or the user chose the provider they aren't
+  // latched to. Returns whether it did.
   bool MaybeSetPendingProviderChangeError();
+  // Shows the assistant choice prompt if the attached host has one. Returns
+  // whether it did.
+  bool MaybeSetAssistantChoicePrompt();
   // Shows the provider switch notice if the attached host has one. Returns
   // whether it did.
   bool MaybeSetProviderSwitchNotice();
-  // Shows the panel for a pending provider change or provider switch notice,
-  // if any, in that order of priority. These panels take priority over profile
-  // and guest errors. Returns whether one is shown.
+  // Shows the panel for a pending provider change, assistant choice prompt or
+  // provider switch notice, if any, in that order of priority. These panels
+  // take priority over profile and guest errors. Returns whether one is shown.
   bool MaybeShowProviderChangePanel();
   // Shows an error from a guest navigation, unless a provider change panel
   // takes priority.

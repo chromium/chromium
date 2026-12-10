@@ -13969,6 +13969,28 @@ should be able to be added at any place in this file.
   </description>
 </action>
 
+<action name="Glic.AssistantChoice.NotNowClicked">
+  <owner>alexwchen@google.com</owner>
+  <owner>glic+metrics@google.com</owner>
+  <description>
+    Recorded when the user clicks Not now on the Glic side panel prompt that
+    asks whether to switch to Gemini Enterprise. This keeps consumer Gemini. Not
+    recorded if the prompt no longer applies, e.g. the profile lost eligibility
+    while it was showing.
+  </description>
+</action>
+
+<action name="Glic.AssistantChoice.SwitchClicked">
+  <owner>alexwchen@google.com</owner>
+  <owner>glic+metrics@google.com</owner>
+  <description>
+    Recorded when the user clicks the switch button on the Glic side panel
+    prompt that asks whether to switch to Gemini Enterprise. Not recorded if the
+    prompt no longer applies, e.g. the profile lost eligibility while it was
+    showing.
+  </description>
+</action>
+
 <action name="Glic.CookieSynchronizer.Timeout">
   <owner>perrier@google.com</owner>
   <owner>harringtond@chromium.org</owner>

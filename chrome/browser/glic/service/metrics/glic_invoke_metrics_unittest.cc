@@ -302,6 +302,7 @@ TEST(GlicInvokeMetricsTest, InvokeTerminatedHasClientLoadErrorReason) {
       {ClientLoadErrorReason::kGuestOriginBlockedNonHttp, 29},
       {ClientLoadErrorReason::kGuestOriginBlockedGoogleDomain, 30},
       {ClientLoadErrorReason::kGuestErrorPage, 31},
+      {ClientLoadErrorReason::kAssistantChoicePrompt, 32},
   };
   static_assert(std::size(kCases) ==
                 static_cast<size_t>(ClientLoadErrorReason::kMaxValue) + 1);

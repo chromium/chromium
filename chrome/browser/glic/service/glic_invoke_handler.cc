@@ -189,6 +189,8 @@ std::string_view ClientLoadErrorReasonToDiagnosticString(
       return "GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN";
     case ClientLoadErrorReason::kGuestErrorPage:
       return "GUEST_ERROR_PAGE";
+    case ClientLoadErrorReason::kAssistantChoicePrompt:
+      return "ASSISTANT_CHOICE_PROMPT";
   }
   NOTREACHED();
 }

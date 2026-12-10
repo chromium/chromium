@@ -3747,6 +3747,7 @@
     <variant value="29">GUEST_ORIGIN_BLOCKED_NON_HTTP</variant>
     <variant value="30">GUEST_ORIGIN_BLOCKED_GOOGLE_DOMAIN</variant>
     <variant value="31">GUEST_ERROR_PAGE</variant>
+    <variant value="32">ASSISTANT_CHOICE_PROMPT</variant>
   </enum>
 
   <enum name="GlicEmbedderType">

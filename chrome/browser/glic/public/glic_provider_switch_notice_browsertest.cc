@@ -10,12 +10,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -33,18 +36,24 @@
 #include "chrome/browser/glic/host/glic_overlay.mojom.h"
 #include "chrome/browser/glic/host/glic_provider_change_state.h"
 #include "chrome/browser/glic/host/glic_web_contents_manager_impl.h"
+#include "chrome/browser/glic/host/glic_webui.mojom.h"
 #include "chrome/browser/glic/host/host.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_fre_store.h"
+#include "chrome/browser/glic/public/glic_instance_id.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
+#include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/glic_provider_change.h"
+#include "chrome/browser/glic/public/glic_provider_latch.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/metrics/glic_invoke_metrics.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/glic/test_support/glic_test_environment.h"
+#include "chrome/browser/glic/test_support/glic_test_util.h"
+#include "chrome/browser/glic/test_support/scoped_glic_provider_override.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/shell_integration.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -64,6 +73,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_launcher.h"
+#include "net/dns/mock_host_resolver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -958,6 +968,681 @@ IN_PROC_BROWSER_TEST_F(
            url.host() == "enterprise.gemini.google.com" &&
            url.path() == "/cid/abc123/side-panel";
   }));
+}
+
+// A personal profile on a browser with a machine-scoped `GeminiEnterpriseUrl`
+// policy, which hasn't chosen a provider, so it's latched to Gemini Enterprise
+// and asked which provider to use. The policy URL's allowlisted host resolves
+// to the test server, so the Gemini Enterprise client loads.
+class GlicAssistantChoicePromptBrowserTest : public GlicBrowserTest {
+ public:
+  GlicAssistantChoicePromptBrowserTest() {
+    scoped_feature_list_.InitWithFeatureStates(
+        {{features::kGeic, true},
+         {features::kGeicSidePanelAssistantChoice, true},
+         {features::kGeicProviderSwitchNotice, true},
+         {features::kGeicProviderChangePrompt, true}});
+    // Must be configured before `GlicBrowserTest::SetUpCommandLine()` binds the
+    // HTTPS test server.
+    embedded_https_test_server().SetCertHostnames({kPolicyHost, "127.0.0.1"});
+  }
+
+  // GlicBrowserTest:
+  void SetUpInProcessBrowserTestFixture() override {
+    GlicBrowserTest::SetUpInProcessBrowserTestFixture();
+    policy_provider_.SetDefaultReturns(
+        /*is_initialization_complete_return=*/true,
+        /*is_first_policy_load_complete_return=*/true);
+    SetPolicy();
+    policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
+        &policy_provider_);
+  }
+
+  void SetUpOnMainThread() override {
+    GlicBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule(kPolicyHost, "127.0.0.1");
+  }
+
+ protected:
+  static constexpr char kPolicyHost[] = "business.gemini.google";
+
+  // The test server's guest page, on the allowlisted Gemini Enterprise host.
+  GURL PolicyUrl() {
+    GURL::Replacements replacements;
+    replacements.SetHostStr(kPolicyHost);
+    return GetGuestURL().ReplaceComponents(replacements);
+  }
+
+  void SetPolicy() {
+    policy::PolicyMap policies;
+    policies.Set(policy::key::kGeminiEnterpriseUrl,
+                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+                 policy::POLICY_SOURCE_CLOUD, base::Value(PolicyUrl().spec()),
+                 nullptr);
+    policy_provider_.UpdateChromePolicy(policies);
+  }
+
+  void RemovePolicy() {
+    policy_provider_.UpdateChromePolicy(policy::PolicyMap());
+  }
+
+  int AssistantSelection() const {
+    return GetProfile()->GetPrefs()->GetInteger(prefs::kGlicAssistantSelection);
+  }
+
+  GlicWebContentsManagerImpl* GetContentsManager(GlicInstanceImpl* instance) {
+    return static_cast<GlicWebContentsManagerImpl*>(
+        instance->host().contents_manager());
+  }
+
+ private:
+  testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// "Switch to Gemini Enterprise" keeps the latched provider, so no relaunch is
+// needed and the client loads.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       AcceptLoadsClientWithoutRelaunch) {
+  int restart_count = 0;
+  base::AutoReset<base::RepeatingClosure> reset_restart =
+      SetRestartCallbackForTesting(
+          base::BindLambdaForTesting([&] { ++restart_count; }));
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*GetProfile()),
+            GlicProvider::kGeminiEnterprise);
+  ASSERT_EQ(GlicEnabling::GetPendingProviderChange(GetProfile()),
+            GlicProviderChange::kNone);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kAssistantChoicePrompt);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_EQ(GlicEnabling::GetPendingProviderChange(GetProfile()),
+            GlicProviderChange::kNone);
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_OK(WaitUntilGuestIsShowing(instance));
+  EXPECT_EQ(restart_count, 0);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.AssistantChoice", 1);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.SwitchClicked"),
+      1);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.NotNowClicked"),
+      0);
+}
+
+// "Not now" chooses consumer Gemini, which the profile isn't latched to, so it
+// shows the relaunch panel for that choice, and Chrome restarts only when the
+// user clicks "Relaunch Chrome".
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       DeclineShowsRelaunchToGeminiPanel) {
+  int restart_count = 0;
+  base::AutoReset<base::RepeatingClosure> reset_restart =
+      SetRestartCallbackForTesting(
+          base::BindLambdaForTesting([&] { ++restart_count; }));
+  base::UserActionTester user_action_tester;
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+
+  auto* page_handler =
+      GetContentsManager(instance)->GetOverlayPageHandlerForTesting();
+  page_handler->OnAssistantChoiceDeclineClicked();
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.NotNowClicked"),
+      1);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.SwitchClicked"),
+      0);
+
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kConsumer));
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kRelaunchToGemini);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated,
+      instance));
+  EXPECT_EQ(restart_count, 0);
+
+  page_handler->OnRelaunchClicked();
+  EXPECT_EQ(restart_count, 1);
+}
+
+// Closing without choosing keeps the selection `kAuto`, so reopening asks
+// again.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       ReopeningWithoutChoiceKeepsPrompt) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+
+  ASSERT_OK_AND_ASSIGN(instance, OpenGlicForActiveTab());
+  EXPECT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+}
+
+// Choosing in one instance updates other open instances.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       DeclineShowsRelaunchPanelInOtherInstance) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * first, OpenGlicForActiveTab());
+  ASSERT_OK(
+      WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice, first));
+  // A second window keeps `first` visible, so it can't hibernate.
+  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
+  ASSERT_OK_AND_ASSIGN(
+      GlicInstanceImpl * second,
+      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
+  ASSERT_NE(first, second);
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     second));
+
+  GetContentsManager(second)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_EQ(first->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kRelaunchToGemini);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated,
+      first));
+}
+
+// A new instance after "Not now" shows the same relaunch panel instead of the
+// generic one for the pending change to Gemini.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       NewInstanceAfterDeclineShowsRelaunchToGeminiPanel) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+  const InstanceId first_id = instance->id();
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+
+  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
+  ASSERT_OK_AND_ASSIGN(
+      GlicInstanceImpl * other,
+      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
+  ASSERT_NE(other->id(), first_id);
+  EXPECT_EQ(other->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kRelaunchToGemini);
+  EXPECT_EQ(other->host().provider_change_state().pending_provider_change(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeicToGeminiUserInitiated,
+      other));
+}
+
+// If the profile can no longer choose (here the policy was removed), the
+// buttons still drop the prompt instead of doing nothing.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       AcceptAfterLosingEligibilityDropsPrompt) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  RemovePolicy();
+  ASSERT_EQ(GetAssistantChoiceState(*GetProfile()),
+            AssistantChoiceState::kNone);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       DeclineAfterLosingEligibilityDropsPrompt) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  RemovePolicy();
+  ASSERT_EQ(GetAssistantChoiceState(*GetProfile()),
+            AssistantChoiceState::kNone);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kAuto));
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+}
+
+// The prompt is not a failed load: an invocation that only shows the panel is
+// done once the prompt is up.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       ShowOnlyInvokeSucceedsOnPrompt) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kTopChromeButton);
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  GlicInstanceImpl* instance = GetInstanceForTab(tab);
+  ASSERT_TRUE(instance);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kAssistantChoicePrompt);
+  EXPECT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+}
+
+// An invocation that needs the client waits for the user to choose, and
+// completes once the latched Gemini Enterprise client loads.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       InvokeWithPromptWaitsForAccept) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  // Still waiting: the prompt does not end the invocation.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(success_future.IsReady());
+  EXPECT_FALSE(error_future.IsReady());
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
+}
+
+// If the choice needs a relaunch, the client can't load until then, so an
+// invocation waiting on the prompt fails instead of waiting until it times out.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoicePromptBrowserTest,
+                       InvokeWithPromptFailsWhenChoiceNeedsRelaunch) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+  WaitForDuration(base::Milliseconds(100));
+  ASSERT_FALSE(error_future.IsReady());
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(success_future.IsReady());
+}
+
+// Like `GlicAssistantChoicePromptBrowserTest`, but the profile is latched to
+// consumer Gemini, e.g. because the admin set the policy after Chrome launched.
+class GlicAssistantChoiceLatchedToGeminiBrowserTest
+    : public GlicAssistantChoicePromptBrowserTest {
+ private:
+  ScopedGlicProviderOverride gemini_latch_{GlicProvider::kGemini};
+};
+
+// Serves the API bundle to the guest, so its client boots as soon as the page
+// loads, prompt or not.
+class GlicAssistantChoiceApiBundleBrowserTest
+    : public GlicAssistantChoiceLatchedToGeminiBrowserTest {
+ public:
+  GlicAssistantChoiceApiBundleBrowserTest() {
+    scoped_feature_list_.InitAndEnableFeature(features::kGlicApiBundleResource);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// The guest keeps loading behind the prompt, but its client doesn't connect
+// there, since choosing reloads the guest. So an invocation that needs the
+// client waits for the user and completes with the reloaded client.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceApiBundleBrowserTest,
+                       InvokeWithPromptWaitsForGuestLoadedBehindPrompt) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  ASSERT_TRUE(
+      content::WaitForLoadStop(GetContentsManager(instance)->guest_contents()));
+  // Give the client time to boot, as it would without the prompt.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(instance->host().IsWebClientConnected());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+
+  // Still waiting for the user.
+  WaitForDuration(base::Milliseconds(100));
+  EXPECT_FALSE(success_future.IsReady());
+  EXPECT_FALSE(error_future.IsReady());
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_TRUE(success_future.Wait());
+  EXPECT_FALSE(error_future.IsReady());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kReady);
+}
+
+// Like `InvokeWithPromptFailsWhenChoiceNeedsRelaunch`, but the guest already
+// loaded behind the prompt. Its client doesn't connect behind the relaunch
+// panel either.
+IN_PROC_BROWSER_TEST_F(
+    GlicAssistantChoiceApiBundleBrowserTest,
+    InvokeWithPromptFailsWhenChoiceNeedsRelaunchAfterGuestLoad) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  ASSERT_TRUE(
+      content::WaitForLoadStop(GetContentsManager(instance)->guest_contents()));
+
+  base::test::TestFuture<void> success_future;
+  base::test::TestFuture<GlicInvokeError> error_future;
+  GlicInvokeOptions options(Target(*tab),
+                            mojom::InvocationSource::kReshowInactive);
+  options.prompts = {"a prompt"};
+  options.on_success = success_future.GetCallback();
+  options.on_error = error_future.GetCallback();
+  coordinator().Invoke(std::move(options));
+  WaitForDuration(base::Milliseconds(100));
+  ASSERT_FALSE(error_future.IsReady());
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+
+  EXPECT_EQ(error_future.Get(), GlicInvokeError::kClientLoadError);
+  EXPECT_FALSE(success_future.IsReady());
+  EXPECT_FALSE(instance->host().IsWebClientConnected());
+  EXPECT_EQ(instance->host().client_load_state(), ClientLoadState::kError);
+  EXPECT_EQ(instance->host().client_load_error_reason(),
+            ClientLoadErrorReason::kPendingProviderChange);
+}
+
+// Like `GlicAssistantChoiceLatchedToGeminiBrowserTest`, but an ineligible
+// profile isn't anchored, so it shows the transient unavailable panel.
+class GlicAssistantChoiceNotAnchoredBrowserTest
+    : public GlicAssistantChoiceLatchedToGeminiBrowserTest {
+ public:
+  GlicAssistantChoiceNotAnchoredBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        features::kGlicAnchorEntryPointForOnboardedUsers);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// If the profile became ineligible while the prompt was up, its error panel
+// replaces the prompt once the user chooses, even though that error is
+// transient.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceNotAnchoredBrowserTest,
+                       DeclineShowsUnavailableAfterLosingCapability) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  base::HistogramTester histogram_tester;
+  SetGlicCapability(GetProfile(), false);
+  ASSERT_EQ(GlicEnabling::GetProfileReadyState(GetProfile()),
+            mojom::ProfileReadyState::kIneligible);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_OK(
+      WaitForOverlayErrorPanel(mojom::ErrorPanelType::kUnavailable, instance));
+  histogram_tester.ExpectTotalCount("Glic.Overlay.DisplayDuration.Loading", 0);
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.AssistantChoice", 1);
+}
+
+// "Not now" keeps the latched provider, so the client loads.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       DeclineLoadsClient) {
+  ASSERT_EQ(GlicProviderLatch::GetProviderForTesting(*GetProfile()),
+            GlicProvider::kGemini);
+  ASSERT_EQ(GlicEnabling::GetPendingProviderChange(GetProfile()),
+            GlicProviderChange::kGeminiToGeic);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  EXPECT_EQ(instance->host().provider_change_state().pending_provider_change(),
+            GlicProviderChange::kNone);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kConsumer));
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_OK(WaitUntilGuestIsShowing(instance));
+}
+
+// Switching shows the relaunch panel, in this and other open instances, and
+// Chrome restarts only when the user clicks "Relaunch Chrome".
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       AcceptShowsRelaunchPanel) {
+  int restart_count = 0;
+  base::AutoReset<base::RepeatingClosure> reset_restart =
+      SetRestartCallbackForTesting(
+          base::BindLambdaForTesting([&] { ++restart_count; }));
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * first, OpenGlicForActiveTab());
+  ASSERT_OK(
+      WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice, first));
+  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
+  ASSERT_OK_AND_ASSIGN(
+      GlicInstanceImpl * second,
+      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     second));
+
+  base::HistogramTester histogram_tester;
+  GetContentsManager(second)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  EXPECT_EQ(restart_count, 0);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated,
+      second));
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated,
+      first));
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.AssistantChoice", 2);
+
+  GetContentsManager(second)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnRelaunchClicked();
+  EXPECT_EQ(restart_count, 1);
+}
+
+// A new instance after the user switched shows the same relaunch panel.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       NewInstanceAfterAcceptShowsRelaunchPanel) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+  const InstanceId first_id = instance->id();
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+
+  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
+  ASSERT_OK_AND_ASSIGN(
+      GlicInstanceImpl * other,
+      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
+  ASSERT_NE(other->id(), first_id);
+  EXPECT_EQ(other->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kRelaunchToGeminiEnterprise);
+  EXPECT_EQ(other->host().provider_change_state().pending_provider_change(),
+            GlicProviderChange::kNone);
+  EXPECT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated,
+      other));
+}
+
+// The user switches to Gemini Enterprise, closes the side panel, reopens it
+// (showing the relaunch prompt), then selects Gemini again before relaunching
+// (e.g. in Settings). The reopened side panel drops the prompt and loads the
+// client.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       NewInstanceAfterAcceptThenUndoLoadsClient) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceAcceptClicked();
+  const InstanceId first_id = instance->id();
+  ASSERT_OK(CloseGlicForTabAndWait(tab));
+
+  BrowserWindowInterface* window = CreateAdditionalBrowserWindow();
+  ASSERT_OK_AND_ASSIGN(
+      GlicInstanceImpl * other,
+      OpenGlicForTab(TabListInterface::From(window)->GetActiveTab()));
+  ASSERT_NE(other->id(), first_id);
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated,
+      other));
+
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGlicAssistantSelection,
+      std::to_underlying(prefs::AssistantSelection::kConsumer));
+
+  EXPECT_EQ(other->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, other));
+  EXPECT_OK(WaitUntilGuestIsShowing(other));
+}
+
+// Selecting Gemini again before relaunch (e.g. in Settings) drops the relaunch
+// panel and loads the client. While the relaunch panel is up, choice IPCs are
+// ignored.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       AcceptThenUndoBeforeRelaunchLoadsClient) {
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+
+  auto* page_handler =
+      GetContentsManager(instance)->GetOverlayPageHandlerForTesting();
+  page_handler->OnAssistantChoiceAcceptClicked();
+  ASSERT_OK(WaitForOverlayErrorPanel(
+      mojom::ErrorPanelType::kPendingProviderChangeGeminiToGeicUserInitiated,
+      instance));
+  ASSERT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  page_handler->OnAssistantChoiceDeclineClicked();
+  EXPECT_EQ(AssistantSelection(),
+            std::to_underlying(prefs::AssistantSelection::kEnterprise));
+  // The ignored click on the relaunch panel isn't recorded.
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.SwitchClicked"),
+      1);
+  EXPECT_EQ(
+      user_action_tester.GetActionCount("Glic.AssistantChoice.NotNowClicked"),
+      0);
+
+  GetProfile()->GetPrefs()->SetInteger(
+      prefs::kGlicAssistantSelection,
+      std::to_underlying(prefs::AssistantSelection::kConsumer));
+
+  EXPECT_EQ(instance->host().provider_change_state().assistant_choice(),
+            AssistantChoiceState::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
+  EXPECT_OK(WaitUntilGuestIsShowing(instance));
+  histogram_tester.ExpectTotalCount(
+      "Glic.Overlay.DisplayDuration.PendingProviderChange", 1);
+}
+
+// The prompt takes priority over a due provider switch notice (e.g. the user
+// used Gemini Enterprise before the prompt), and declining acknowledges it.
+IN_PROC_BROWSER_TEST_F(GlicAssistantChoiceLatchedToGeminiBrowserTest,
+                       TakesPriorityOverProviderSwitchNotice) {
+  GetProfile()->GetPrefs()->SetString(
+      prefs::kGlicProviderSwitchNoticeKnownProviderKey, PolicyUrl().spec());
+  ASSERT_EQ(GetProviderSwitchNotice(*GetProfile()),
+            GlicProviderChange::kGeicToGemini);
+
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  ASSERT_OK(WaitForOverlayErrorPanel(mojom::ErrorPanelType::kAssistantChoice,
+                                     instance));
+  EXPECT_EQ(instance->host().provider_change_state().provider_switch_notice(),
+            GlicProviderChange::kNone);
+
+  GetContentsManager(instance)
+      ->GetOverlayPageHandlerForTesting()
+      ->OnAssistantChoiceDeclineClicked();
+
+  EXPECT_EQ(GetProviderSwitchNotice(*GetProfile()), GlicProviderChange::kNone);
+  EXPECT_OK(WaitForErrorPanelType(std::nullopt, instance));
 }
 
 }  // namespace

@@ -85,6 +85,7 @@ class GlicProviderChangeState {
   // connects the client then.
   bool BlocksWebClient() const {
     return pending_provider_change_ != GlicProviderChange::kNone ||
+           assistant_choice_ != AssistantChoiceState::kNone ||
            provider_switch_notice_ != GlicProviderChange::kNone;
   }
 
