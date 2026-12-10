@@ -55,6 +55,16 @@ namespace {
          << "Waiting for `" << condition << "` failed: " << result;
 }
 
+// Returns the ids of the elements that have the `hidden` attribute but are
+// rendered anyway, as buttons would be without the stylesheet's [hidden] rule.
+std::string RenderedHiddenElements(content::WebContents* contents) {
+  return content::EvalJs(contents, R"(
+      [...document.querySelectorAll('[hidden]')]
+          .filter(node => getComputedStyle(node).display !== 'none')
+          .map(node => `#${node.id}`).join(' '))")
+      .ExtractString();
+}
+
 class TtcInternalsBrowserTestBase : public PlatformBrowserTest {
  protected:
   content::WebContents* web_contents() {
@@ -117,10 +127,13 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ShowsEmptyStateWithoutSession) {
     };
     // There is nothing to export.
     const exportDisabled = document.getElementById('export-json').disabled;
-    return [document.title, shown('empty-state'), shown('events-empty'),
-            shown('copy-session-id'), exportDisabled].join(',');
+    return [document.title, shown('empty-state'), shown('problems-badge'),
+            shown('events-empty'), shown('copy-session-id'),
+            exportDisabled].join(',');
   })())"),
-            "TTC internals,true,true,false,true");
+            "TTC internals,true,false,true,false,true");
+  // Without a session the hidden elements include buttons.
+  EXPECT_EQ(RenderedHiddenElements(web_contents()), "");
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
 }
 
@@ -188,7 +201,9 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       document.getElementById('session-id').textContent.includes('srv-dev') &&
       document.querySelector(
           '#problems .problem.sev-error[data-key="tool_no_effect:1"]') !==
-          null)"));
+          null &&
+      document.getElementById('problems-badge').textContent.includes(
+          '1 error'))"));
 
   // The counters show what was sent and received.
   EXPECT_EQ(content::EvalJs(web_contents(), R"(
@@ -206,6 +221,120 @@ IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, RendersLiveSession) {
       "'Session ended'"));
 
   EXPECT_TRUE(console.messages().empty()) << console.GetMessageAt(0u);
+}
+
+// Records a short session with a turn, a tool call and problems, so that
+// every card has content.
+void RecordSampleSession(TtcDebugSession& session) {
+  session.OnTransportStateChanged(true);
+  session.OnServerFrame(DebugSink::SessionStatus{
+      .server_session_id = "srv-layout-0123456789abcdef0123456789abcdef"});
+  const std::vector<int16_t> loud(1600, 3000);
+  for (int i = 0; i < 5; ++i) {
+    session.OnMicLevel(0.1f);
+    session.OnClientFrame(DebugSink::AudioInput{.pcm = loud});
+  }
+  session.OnServerFrame(DebugSink::Transcript{
+      .is_input = true,
+      .text = "please open google.com and then find the weather"});
+  const std::string args =
+      R"({"url":"https://www.google.com/search?q=a-very-long-query-value"})";
+  session.OnServerFrame(DebugSink::ToolCall{
+      .call_id = "call-1", .name = "navigate", .arguments_json = args});
+  session.OnToolDispatched("call-1", "navigate", args);
+  session.OnToolTarget("call-1",
+                       TtcDebugSession::TabSnapshot{
+                           .tab_id = 3,
+                           .url = "https://example.com/a/rather/long/path",
+                           .title = "Example page with a long title",
+                           .visible = false,
+                           .active_in_window = false},
+                       /*verifying=*/true);
+  session.OnToolFailed("call-1", "kTriggeredNavigationBlocked", "blocked",
+                       std::nullopt);
+  session.OnServerFrame(DebugSink::TurnComplete());
+}
+
+// Checkboxes are centered on their text, controls share one height, and card
+// headers center their contents. Checks computed styles rather than pixel
+// positions, which depend on fonts and DPI.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, ControlsAreAligned) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  RecordSampleSession(*session);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(), "document.querySelector('#problems .problem') !== null"));
+  EXPECT_EQ(content::EvalJs(web_contents(), R"((() => {
+    const controlHeight = getComputedStyle(document.documentElement)
+                              .getPropertyValue('--control-height')
+                              .trim();
+    const problems = [];
+    if (!controlHeight) {
+      problems.push('--control-height is not set');
+    }
+    const describe = node =>
+        node.id ? `#${node.id}` : `"${node.textContent.trim()}"`;
+    for (const label of document.querySelectorAll('label')) {
+      if (!label.querySelector('input[type=checkbox]')) {
+        continue;
+      }
+      const style = getComputedStyle(label);
+      if (!style.display.endsWith('flex') || style.alignItems !== 'center') {
+        problems.push(`${describe(label)} doesn't center its checkbox`);
+      }
+      if (style.minHeight !== controlHeight) {
+        problems.push(`${describe(label)} is ${style.minHeight} high`);
+      }
+    }
+    for (const button of document.querySelectorAll(
+             'header button:not(.chip)')) {
+      const style = getComputedStyle(button);
+      if (style.minHeight !== controlHeight) {
+        problems.push(`${describe(button)} is ${style.minHeight} high`);
+      }
+      if (style.alignItems !== 'center') {
+        problems.push(`${describe(button)} doesn't center its contents`);
+      }
+    }
+    for (const node of document.querySelectorAll(
+             '.card-header')) {
+      if (getComputedStyle(node).alignItems !== 'center') {
+        problems.push(`${node.className} doesn't center its contents`);
+      }
+    }
+    return problems.join('\n') || 'ok';
+  })())"),
+            "ok");
+  EXPECT_EQ(RenderedHiddenElements(web_contents()), "");
+  service->EndSession(session);
+}
+
+// A new error flashes the badge. The updates that follow render the header
+// again, and must not cut the flash short.
+IN_PROC_BROWSER_TEST_F(TtcInternalsBrowserTest, NewErrorFlashesBadge) {
+  TtcDebugToolsService* service = TtcDebugToolsService::Get(profile());
+  TtcDebugSession* session = service->BeginSession(/*journal=*/nullptr);
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), GURL(kTtcInternalsURL)));
+  // Only errors that arrive after the page has the session flash.
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(), "!document.getElementById('problems-badge').hidden"));
+  session->OnError("boom");
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('problems-badge').textContent.includes("
+      "'1 error')"));
+  // The next update has the new transport state.
+  session->OnTransportStateChanged(true);
+  ASSERT_TRUE(WaitForJsCondition(
+      web_contents(),
+      "document.getElementById('transport-chip').textContent === "
+      "'Connected'"));
+  EXPECT_EQ(content::EvalJs(web_contents(),
+                            "document.getElementById('problems-badge')"
+                            ".matches('.chip.error.flash')"),
+            true);
+  service->EndSession(session);
 }
 
 // A session that starts after the page opened replaces what the page shows.

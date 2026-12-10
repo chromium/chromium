@@ -317,6 +317,25 @@ td {
 
 /* Problems */
 
+button.chip {
+  border: none;
+  min-height: 0;
+}
+
+.flash {
+  animation: flash 1.5s ease-out;
+}
+
+@keyframes flash {
+  0%,
+  30% {
+    box-shadow: 0 0 0 3px #f28b82;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
 .problems:empty::before {
   color: var(--ok);
   content: 'No problems detected.';

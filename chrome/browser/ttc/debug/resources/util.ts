@@ -53,6 +53,14 @@ export function formatClock(ms: number): string {
   return `${minutes}:${seconds}`;
 }
 
+// Briefly highlights `node`.
+export function flash(node: HTMLElement) {
+  node.classList.remove('flash');
+  // Restart the animation.
+  void node.offsetWidth;
+  node.classList.add('flash');
+}
+
 // A two-column key/value table, skipping empty values.
 export function kvTable(
     rows: Array<[string, string | number | null | undefined]>):

@@ -12,7 +12,7 @@ import {BrowserProxy} from './browser_proxy.js';
 import {hasSession, markAllDirty, scheduleRender, sessionNowMs, setFrameCallback, state} from './state.js';
 import {Health, IssueCategory, IssueSeverity} from './ttc_debug.mojom-webui.js';
 import type {Issue, Snapshot, State, TimelineEvent} from './ttc_debug.mojom-webui.js';
-import {$, download, el, formatClock, kvTable, logError, num} from './util.js';
+import {$, download, el, flash, formatClock, kvTable, logError, num} from './util.js';
 
 const HEALTH: Record<Health, string> = {
   [Health.kIdle]: 'idle',
@@ -122,10 +122,20 @@ function onUpdate(
   if (changedIssues.length) {
     dirty.problems = true;
   }
+  let newError = false;
   for (const issue of changedIssues) {
+    const previous = state.issues.get(issue.id);
+    if (issue.severity === IssueSeverity.kError && issue.resolvedMs === null &&
+        (!previous || previous.count !== issue.count)) {
+      newError = true;
+    }
     state.issues.set(issue.id, issue);
   }
   setSnapshot(snapshot);
+  if (newError) {
+    flash($('problems-card'));
+    flash($('problems-badge'));
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -153,6 +163,24 @@ function renderHeader() {
   } else {
     chip.className = 'chip error';
     chip.textContent = 'Transport disconnected';
+  }
+
+  const badge = $('problems-badge');
+  badge.hidden = !session;
+  if (snapshot && session) {
+    const errors = snapshot.openErrors;
+    const warnings = snapshot.openWarnings;
+    const parts = [];
+    if (errors) {
+      parts.push(`${errors} error${errors === 1 ? '' : 's'}`);
+    }
+    if (warnings) {
+      parts.push(`${warnings} warning${warnings === 1 ? '' : 's'}`);
+    }
+    // Only swaps the severity class: updates must not cut a flash short.
+    badge.classList.remove('idle', 'ok', 'warning', 'error');
+    badge.classList.add(errors ? 'error' : warnings ? 'warning' : 'ok');
+    badge.textContent = parts.length ? parts.join(' · ') : 'No problems';
   }
 
   const sessionId = snapshot && session ? snapshot.serverSessionId : '';
@@ -375,6 +403,9 @@ function main() {
 
   $('show-frames').addEventListener('change', () => renderEvents());
   $('show-resolved').addEventListener('change', () => renderProblems());
+  $('problems-badge').addEventListener('click', () => {
+    $('problems-card').scrollIntoView({behavior: 'smooth', block: 'start'});
+  });
   $('copy-session-id').addEventListener('click', () => {
     if (state.snapshot) {
       navigator.clipboard.writeText(state.snapshot.serverSessionId)
