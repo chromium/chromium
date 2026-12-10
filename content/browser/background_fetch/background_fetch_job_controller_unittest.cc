@@ -512,7 +512,7 @@ TEST_F(BackgroundFetchJobControllerTest,
       requests[0]->download_guid(),
       std::make_unique<BackgroundFetchResult>(
           std::move(final_response), base::Time::Now(), base::FilePath(),
-          /*blob_handle=*/std::nullopt, /*file_size=*/1234));
+          /*file_size=*/1234));
 
   EXPECT_FALSE(requests[0]->can_populate_body());
   EXPECT_EQ(0u, controller->NewRegistrationData()->downloaded);

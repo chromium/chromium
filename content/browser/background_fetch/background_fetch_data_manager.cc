@@ -291,13 +291,19 @@ void BackgroundFetchDataManager::Shutdown() {
   shutting_down_ = true;
 }
 
+BrowserContext* BackgroundFetchDataManager::browser_context() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return storage_partition_ ? storage_partition_->browser_context() : nullptr;
+}
+
 void BackgroundFetchDataManager::AddDatabaseTask(
     std::unique_ptr<background_fetch::DatabaseTask> task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // If Shutdown was called don't add any new tasks.
-  if (shutting_down_)
+  if (shutting_down_) {
     return;
+  }
 
   database_tasks_.push(std::move(task));
   if (database_tasks_.size() == 1u)
@@ -312,8 +318,11 @@ void BackgroundFetchDataManager::OnTaskFinished(
   CHECK_EQ(database_tasks_.front().get(), task, base::NotFatalUntil::M158);
 
   database_tasks_.pop();
-  if (!database_tasks_.empty())
+  if (shutting_down_) {
+    database_tasks_ = {};
+  } else if (!database_tasks_.empty()) {
     database_tasks_.front()->Start();
+  }
 }
 
 BackgroundFetchDataManager* BackgroundFetchDataManager::data_manager() {

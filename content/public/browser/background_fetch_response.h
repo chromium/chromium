@@ -5,15 +5,19 @@
 #ifndef CONTENT_PUBLIC_BROWSER_BACKGROUND_FETCH_RESPONSE_H_
 #define CONTENT_PUBLIC_BROWSER_BACKGROUND_FETCH_RESPONSE_H_
 
-#include <optional>
+#include <memory>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
 #include "content/common/content_export.h"
 #include "net/http/http_response_headers.h"
-#include "storage/browser/blob/blob_data_handle.h"
 #include "url/gurl.h"
+
+namespace base {
+class RefCountedMemory;
+}  // namespace base
 
 namespace content {
 
@@ -62,12 +66,16 @@ struct CONTENT_EXPORT BackgroundFetchResult {
                         base::Time response_time,
                         FailureReason failure_reason);
 
-  // Constructor for successful downloads.
+  // Constructor for successful file-backed downloads.
   BackgroundFetchResult(std::unique_ptr<BackgroundFetchResponse> response,
                         base::Time response_time,
                         const base::FilePath& path,
-                        std::optional<storage::BlobDataHandle> blob_handle,
                         uint64_t file_size);
+
+  // Constructor for successful in-memory downloads.
+  BackgroundFetchResult(std::unique_ptr<BackgroundFetchResponse> response,
+                        base::Time response_time,
+                        scoped_refptr<base::RefCountedMemory> in_memory_data);
 
   BackgroundFetchResult(const BackgroundFetchResult&) = delete;
   BackgroundFetchResult& operator=(const BackgroundFetchResult&) = delete;
@@ -76,9 +84,13 @@ struct CONTENT_EXPORT BackgroundFetchResult {
 
   std::unique_ptr<BackgroundFetchResponse> response;
   const base::Time response_time;
+
   const base::FilePath file_path;
-  std::optional<storage::BlobDataHandle> blob_handle;
+  // The size, in bytes, of the file at `file_path`, if any.
   const uint64_t file_size = 0;
+
+  scoped_refptr<base::RefCountedMemory> in_memory_data;
+
   FailureReason failure_reason;
 };
 

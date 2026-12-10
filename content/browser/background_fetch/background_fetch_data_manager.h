@@ -40,6 +40,7 @@ namespace content {
 class BackgroundFetchDataManagerObserver;
 class BackgroundFetchRequestInfo;
 class BackgroundFetchRequestMatchParams;
+class BrowserContext;
 class ChromeBlobStorageContext;
 class ServiceWorkerContextWrapper;
 class StoragePartitionImpl;
@@ -207,6 +208,7 @@ class CONTENT_EXPORT BackgroundFetchDataManager
   ChromeBlobStorageContext* blob_storage_context() const {
     return blob_storage_context_.get();
   }
+  BrowserContext* browser_context() const;
   const scoped_refptr<storage::QuotaManagerProxy>& quota_manager_proxy() const {
     return quota_manager_proxy_;
   }

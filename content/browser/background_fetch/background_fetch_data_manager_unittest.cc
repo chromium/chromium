@@ -15,6 +15,7 @@
 #include "base/command_line.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
@@ -697,15 +698,10 @@ class BackgroundFetchDataManagerTest
 
     std::string response_data(
         over_quota ? kBackgroundFetchMaxQuotaBytes + 1 : kResponseSize, 'x');
-    auto blob_builder = std::make_unique<storage::BlobDataBuilder>(
-        base::Uuid::GenerateRandomV4().AsLowercaseString());
-    blob_builder->AppendData(response_data);
-    auto handle = background_fetch_data_manager_->blob_storage_context()
-                      ->context()
-                      ->AddFinishedBlob(std::move(blob_builder));
     request_info->SetResult(std::make_unique<BackgroundFetchResult>(
-        std::move(response), base::Time::Now(), base::FilePath(),
-        std::move(*handle), /* file_size= */ 0u));
+        std::move(response), base::Time::Now(),
+        base::MakeRefCounted<base::RefCountedString>(
+            std::move(response_data))));
   }
 
   // BackgroundFetchDataManagerObserver mocks:

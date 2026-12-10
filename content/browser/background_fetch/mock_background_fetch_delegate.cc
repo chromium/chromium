@@ -162,8 +162,7 @@ void MockBackgroundFetchDelegate::DownloadUrl(
             std::make_unique<BackgroundFetchResult>(
                 std::make_unique<BackgroundFetchResponse>(
                     std::vector<GURL>({url}), test_response->headers),
-                base::Time::Now(), response_path,
-                /* blob_handle= */ std::nullopt, test_response->data.size())));
+                base::Time::Now(), response_path, test_response->data.size())));
   } else {
     auto response = std::make_unique<BackgroundFetchResponse>(
         std::vector<GURL>({url}), test_response->headers);

@@ -7,6 +7,4 @@ include_rules = [
   "+net",
   "+services/network/public",
   "+services/network/test",
-  "+storage/browser",
-  "+storage/common",
 ]

@@ -7,10 +7,11 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/task/single_thread_task_runner.h"
-#include "components/download/internal/background_service/blob_task_proxy.h"
 #include "net/base/isolation_info.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_request_headers.h"
@@ -19,8 +20,6 @@
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
-#include "storage/browser/blob/blob_data_handle.h"
-#include "storage/browser/blob/blob_storage_context.h"
 #include "url/origin.h"
 
 namespace download {
@@ -39,13 +38,11 @@ InMemoryDownloadImpl::InMemoryDownloadImpl(
     const RequestParams& request_params,
     scoped_refptr<network::ResourceRequestBody> request_body,
     const net::NetworkTrafficAnnotationTag& traffic_annotation,
-    Delegate* delegate,
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
+    Delegate* delegate)
     : InMemoryDownload(guid),
       request_params_(request_params),
       request_body_(std::move(request_body)),
       traffic_annotation_(traffic_annotation),
-      io_task_runner_(io_task_runner),
       delegate_(delegate),
       completion_notified_(false),
       started_(false) {
@@ -53,9 +50,7 @@ InMemoryDownloadImpl::InMemoryDownloadImpl(
   DCHECK(delegate_);
 }
 
-InMemoryDownloadImpl::~InMemoryDownloadImpl() {
-  io_task_runner_->DeleteSoon(FROM_HERE, blob_task_proxy_.release());
-}
+InMemoryDownloadImpl::~InMemoryDownloadImpl() = default;
 
 void InMemoryDownloadImpl::Start() {
   DCHECK(state_ == State::INITIAL) << "Only call Start() for new download.";
@@ -75,18 +70,7 @@ void InMemoryDownloadImpl::Start() {
 
 void InMemoryDownloadImpl::OnRetrievedURLLoaderFactory(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory) {
-  state_ = State::RETRIEVE_BLOB_CONTEXT;
-  url_loader_factory_ = url_loader_factory;
-  delegate_->RetrieveBlobContextGetter(
-      base::BindOnce(&InMemoryDownloadImpl::OnRetrievedBlobContextGetter,
-                     weak_ptr_factory_.GetWeakPtr()));
-}
-
-void InMemoryDownloadImpl::OnRetrievedBlobContextGetter(
-    BlobContextGetter blob_context_getter) {
-  DCHECK(state_ == State::RETRIEVE_BLOB_CONTEXT);
-  blob_task_proxy_ =
-      BlobTaskProxy::Create(blob_context_getter, io_task_runner_);
+  url_loader_factory_ = std::move(url_loader_factory);
   SendRequest();
   state_ = State::IN_PROGRESS;
 }
@@ -103,7 +87,6 @@ void InMemoryDownloadImpl::Resume() {
   switch (state_) {
     case State::INITIAL:
     case State::RETRIEVE_URL_LOADER_FACTIORY:
-    case State::RETRIEVE_BLOB_CONTEXT:
       return;
     case State::IN_PROGRESS:
       // Let the network pipe continue to read data.
@@ -123,11 +106,10 @@ void InMemoryDownloadImpl::Resume() {
   }
 }
 
-std::unique_ptr<storage::BlobDataHandle> InMemoryDownloadImpl::ResultAsBlob()
+scoped_refptr<base::RefCountedMemory> InMemoryDownloadImpl::GetDownloadData()
     const {
   DCHECK(state_ == State::COMPLETE || state_ == State::FAILED);
-  // Return a copy.
-  return std::make_unique<storage::BlobDataHandle>(*blob_data_handle_);
+  return complete_data_;
 }
 
 size_t InMemoryDownloadImpl::EstimateMemoryUsage() const {
@@ -136,7 +118,7 @@ size_t InMemoryDownloadImpl::EstimateMemoryUsage() const {
 
 void InMemoryDownloadImpl::OnDataReceived(std::string_view string_piece,
                                           base::OnceClosure resume) {
-  data_.append(string_piece);
+  partial_data_.append(string_piece);
   bytes_downloaded_ += string_piece.size();
 
   if (paused_) {
@@ -154,14 +136,20 @@ void InMemoryDownloadImpl::OnDataReceived(std::string_view string_piece,
 
 void InMemoryDownloadImpl::OnComplete(bool success) {
   if (success) {
-    SaveAsBlob();
+    state_ = State::COMPLETE;
+    complete_data_ =
+        base::MakeRefCounted<base::RefCountedString>(std::move(partial_data_));
+    partial_data_.clear();
+    completion_time_ = base::Time::Now();
+    loader_.reset();
+    NotifyDelegateDownloadComplete();
     return;
   }
 
   state_ = State::FAILED;
 
   // Release download data.
-  data_.clear();
+  partial_data_.clear();
 
   // OnComplete() called without OnResponseStarted(). This will happen when the
   // request was aborted.
@@ -180,36 +168,6 @@ void InMemoryDownloadImpl::OnRetry(base::OnceClosure start_retry) {
   url_chain_.push_back(request_params_.url);
 
   std::move(start_retry).Run();
-}
-
-void InMemoryDownloadImpl::SaveAsBlob() {
-  auto callback = base::BindOnce(&InMemoryDownloadImpl::OnSaveBlobDone,
-                                 weak_ptr_factory_.GetWeakPtr());
-  auto data = std::make_unique<std::string>(std::move(data_));
-  blob_task_proxy_->SaveAsBlob(std::move(data), std::move(callback));
-}
-
-void InMemoryDownloadImpl::OnSaveBlobDone(
-    std::unique_ptr<storage::BlobDataHandle> blob_handle,
-    storage::BlobStatus status) {
-  // |status| is valid on IO thread, consumer of |blob_handle| should validate
-  // the data when using the blob data.
-  state_ =
-      (status == storage::BlobStatus::DONE) ? State::COMPLETE : State::FAILED;
-
-  // TODO(xingliu): Add metric for blob status code. If failed, consider remove
-  // |blob_data_handle_|. See https://crbug.com/809674.
-  DCHECK(data_.empty())
-      << "Download data should be contained in |blob_data_handle_|.";
-  blob_data_handle_ = std::move(blob_handle);
-  completion_time_ = base::Time::Now();
-
-  // Resets network backend.
-  loader_.reset();
-
-  // Not considering |paused_| here, if pause after starting a blob operation,
-  // just let it finish.
-  NotifyDelegateDownloadComplete();
 }
 
 void InMemoryDownloadImpl::NotifyDelegateDownloadComplete() {
@@ -297,7 +255,8 @@ void InMemoryDownloadImpl::OnUploadProgress(uint64_t position, uint64_t total) {
 }
 
 void InMemoryDownloadImpl::Reset() {
-  data_.clear();
+  partial_data_.clear();
+  complete_data_.reset();
   url_chain_.clear();
   response_headers_.reset();
   bytes_downloaded_ = 0u;

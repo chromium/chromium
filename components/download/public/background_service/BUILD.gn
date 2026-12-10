@@ -31,7 +31,6 @@ component("public") {
     sources += [
       "basic_task_scheduler.cc",
       "basic_task_scheduler.h",
-      "blob_context_getter_factory.h",
       "logger.h",
       "navigation_monitor.h",
       "url_loader_factory_getter.h",
@@ -39,16 +38,11 @@ component("public") {
   }
 
   deps = [
-    "//build:blink_buildflags",
     "//components/keyed_service/core",
     "//services/network/public/cpp",
     "//services/network/public/cpp:cpp_base",
     "//services/network/public/mojom:url_loader_base",
   ]
-
-  if (use_blink) {
-    deps += [ "//storage/browser" ]
-  }
 
   public_deps = [
     "//base",

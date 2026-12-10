@@ -10,8 +10,6 @@
 #include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/single_thread_task_runner.h"
-#include "components/download/public/background_service/blob_context_getter_factory.h"
 #include "components/download/public/background_service/clients.h"
 #include "components/download/public/background_service/url_loader_factory_getter.h"
 
@@ -58,8 +56,6 @@ std::unique_ptr<BackgroundDownloadService> BuildInMemoryDownloadService(
     std::unique_ptr<DownloadClientMap> clients,
     network::NetworkConnectionTracker* network_connection_tracker,
     const base::FilePath& storage_dir,
-    BlobContextGetterFactoryPtr blob_context_getter_factory,
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner,
     URLLoaderFactoryGetterPtr url_loader_factory_getter);
 
 }  // namespace download

@@ -9,14 +9,14 @@
 
 #include "base/byte_size.h"
 #include "base/compiler_specific.h"
-#include "base/functional/bind.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
+#include "base/strings/string_view_util.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
-#include "base/threading/thread.h"
 #include "base/uuid.h"
 #include "net/base/io_buffer.h"
 #include "net/base/isolation_info.h"
@@ -29,8 +29,6 @@
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
-#include "storage/browser/blob/blob_reader.h"
-#include "storage/browser/blob/blob_storage_context.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
@@ -54,27 +52,10 @@ MATCHER_P2(InMemoryDownloadMatcher,
          arg->url_chain() == url_chain;
 }
 
-// Dummy callback used for IO_PENDING state in blob operations, this is not
-// called when the blob operation is done, but called when chained with other
-// IO operations that might return IO_PENDING.
-template <typename T>
-void SetValue(T* address, T value) {
-  *address = value;
-}
-
-// Must run on IO thread task runner.
-base::WeakPtr<storage::BlobStorageContext> BlobStorageContextGetter(
-    storage::BlobStorageContext* blob_context) {
-  DCHECK(blob_context);
-  return blob_context->AsWeakPtr();
-}
-
 class MockDelegate : public InMemoryDownload::Delegate {
  public:
-  MockDelegate(BlobContextGetter blob_context_getter,
-               network::TestURLLoaderFactory* url_loader_factory)
-      : blob_context_getter_(blob_context_getter),
-        url_loader_factory_(url_loader_factory) {}
+  explicit MockDelegate(network::TestURLLoaderFactory* url_loader_factory)
+      : url_loader_factory_(url_loader_factory) {}
 
   MockDelegate(const MockDelegate&) = delete;
   MockDelegate& operator=(const MockDelegate&) = delete;
@@ -88,14 +69,11 @@ class MockDelegate : public InMemoryDownload::Delegate {
   MOCK_METHOD1(OnDownloadProgress, void(InMemoryDownload*));
   MOCK_METHOD1(OnDownloadStarted, void(InMemoryDownload*));
   void OnDownloadComplete(InMemoryDownload* download) override {
-    if (run_loop_.running())
+    if (run_loop_.running()) {
       run_loop_.Quit();
+    }
   }
   MOCK_METHOD1(OnUploadProgress, void(InMemoryDownload*));
-  void RetrieveBlobContextGetter(
-      base::OnceCallback<void(BlobContextGetter)> callback) override {
-    std::move(callback).Run(blob_context_getter_);
-  }
   void RetrievedURLLoaderFactory(
       URLLoaderFactoryGetterCallback callback) override {
     std::move(callback).Run(
@@ -105,8 +83,7 @@ class MockDelegate : public InMemoryDownload::Delegate {
 
  private:
   base::RunLoop run_loop_;
-  BlobContextGetter blob_context_getter_;
-  network::TestURLLoaderFactory* url_loader_factory_;
+  raw_ptr<network::TestURLLoaderFactory> url_loader_factory_;
 };
 
 class InMemoryDownloadTest : public testing::Test {
@@ -119,29 +96,8 @@ class InMemoryDownloadTest : public testing::Test {
   ~InMemoryDownloadTest() override = default;
 
   void SetUp() override {
-    io_thread_ = std::make_unique<base::Thread>("Network and Blob IO thread");
-    base::Thread::Options options(base::MessagePumpType::IO, 0);
-    io_thread_->StartWithOptions(std::move(options));
-
-    base::RunLoop loop;
-    io_thread_->task_runner()->PostTask(
-        FROM_HERE, base::BindLambdaForTesting([&]() {
-          blob_storage_context_ =
-              std::make_unique<storage::BlobStorageContext>();
-          loop.Quit();
-        }));
-    loop.Run();
-
-    auto blob_storage_context_getter = base::BindRepeating(
-        &BlobStorageContextGetter, blob_storage_context_.get());
-    mock_delegate_ = std::make_unique<NiceMock<MockDelegate>>(
-        blob_storage_context_getter, &url_loader_factory_);
-  }
-
-  void TearDown() override {
-    // Say goodbye to |blob_storage_context_| on IO thread.
-    io_thread_->task_runner()->DeleteSoon(FROM_HERE,
-                                          blob_storage_context_.release());
+    mock_delegate_ =
+        std::make_unique<NiceMock<MockDelegate>>(&url_loader_factory_);
   }
 
  protected:
@@ -149,8 +105,7 @@ class InMemoryDownloadTest : public testing::Test {
   void CreateDownload(const RequestParams& request_params) {
     download_ = std::make_unique<InMemoryDownloadImpl>(
         base::Uuid::GenerateRandomV4().AsLowercaseString(), request_params,
-        /* request_body= */ nullptr, TRAFFIC_ANNOTATION_FOR_TESTS, delegate(),
-        io_thread_->task_runner());
+        /* request_body= */ nullptr, TRAFFIC_ANNOTATION_FOR_TESTS, delegate());
   }
 
   InMemoryDownload* download() { return download_.get(); }
@@ -159,46 +114,14 @@ class InMemoryDownloadTest : public testing::Test {
     return &url_loader_factory_;
   }
 
-  // Verifies if data read from |blob| is identical as |expected|.
-  void VerifyBlobData(const std::string& expected,
-                      storage::BlobDataHandle* blob) {
-    base::RunLoop run_loop;
-    // BlobReader needs to work on IO thread of BlobStorageContext.
-    io_thread_->task_runner()->PostTaskAndReply(
-        FROM_HERE,
-        base::BindOnce(&InMemoryDownloadTest::VerifyBlobDataOnIO,
-                       base::Unretained(this), expected, blob),
-        run_loop.QuitClosure());
-    run_loop.Run();
+  // Verifies that `data` is identical to `expected`.
+  void VerifyDownloadData(std::string_view expected,
+                          const scoped_refptr<base::RefCountedMemory>& data) {
+    ASSERT_TRUE(data);
+    EXPECT_EQ(expected, base::as_string_view(*data));
   }
 
  private:
-  void VerifyBlobDataOnIO(const std::string& expected,
-                          storage::BlobDataHandle* blob) {
-    DCHECK(blob);
-    int bytes_read = 0;
-    int async_bytes_read = 0;
-    auto buffer = base::MakeRefCounted<net::IOBufferWithSize>(expected.size());
-
-    auto blob_reader = blob->CreateReader();
-
-    int blob_size = 0;
-    blob_reader->CalculateSize(base::BindRepeating(&SetValue<int>, &blob_size));
-    EXPECT_EQ(blob_size, 0) << "In memory blob read data synchronously.";
-    EXPECT_FALSE(blob->IsBeingBuilt())
-        << "InMemoryDownload ensures blob construction completed.";
-    storage::BlobReader::Status status = blob_reader->Read(
-        buffer.get(), expected.size(), &bytes_read,
-        base::BindRepeating(&SetValue<int>, &async_bytes_read));
-    EXPECT_EQ(storage::BlobReader::Status::DONE, status);
-    EXPECT_EQ(bytes_read, static_cast<int>(expected.size()));
-    EXPECT_EQ(async_bytes_read, 0);
-    EXPECT_EQ(expected, base::as_chars(buffer->first(bytes_read)));
-  }
-
-  // IO thread used by network and blob IO tasks.
-  std::unique_ptr<base::Thread> io_thread_;
-
   // Created before other objects to provide test environment.
   base::test::TaskEnvironment task_environment_;
 
@@ -208,9 +131,6 @@ class InMemoryDownloadTest : public testing::Test {
   // Used by SimpleURLLoader network backend.
   network::TestURLLoaderFactory url_loader_factory_{
       /*observe_loader_requests=*/true};
-
-  // Memory backed blob storage that can never page to disk.
-  std::unique_ptr<storage::BlobStorageContext> blob_storage_context_;
 };
 
 TEST_F(InMemoryDownloadTest, DownloadTest) {
@@ -225,8 +145,33 @@ TEST_F(InMemoryDownloadTest, DownloadTest) {
   delegate()->WaitForCompletion();
 
   EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
-  auto blob = download()->ResultAsBlob();
-  VerifyBlobData(kTestDownloadData, blob.get());
+  VerifyDownloadData(kTestDownloadData, download()->GetDownloadData());
+}
+
+TEST_F(InMemoryDownloadTest, EmptyDownload) {
+  RequestParams request_params;
+  CreateDownload(request_params);
+  url_loader_factory()->AddResponse(request_params.url.spec(), "");
+
+  EXPECT_CALL(*delegate(), OnDownloadStarted(_));
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::COMPLETE, download()->state());
+  VerifyDownloadData("", download()->GetDownloadData());
+}
+
+TEST_F(InMemoryDownloadTest, FailedDownload) {
+  RequestParams request_params;
+  CreateDownload(request_params);
+  url_loader_factory()->AddResponse(request_params.url.spec(), "",
+                                    net::HTTP_INTERNAL_SERVER_ERROR);
+
+  download()->Start();
+  delegate()->WaitForCompletion();
+
+  EXPECT_EQ(InMemoryDownload::State::FAILED, download()->state());
+  EXPECT_EQ(nullptr, download()->GetDownloadData());
 }
 
 TEST_F(InMemoryDownloadTest, RedirectResponseHeaders) {
@@ -270,9 +215,7 @@ TEST_F(InMemoryDownloadTest, RedirectResponseHeaders) {
   EXPECT_EQ(download()->response_headers()->raw_headers(),
             response_head->headers->raw_headers());
 
-  // Verfiy the data persisted to disk after redirect chain.
-  auto blob = download()->ResultAsBlob();
-  VerifyBlobData(kTestDownloadData, blob.get());
+  VerifyDownloadData(kTestDownloadData, download()->GetDownloadData());
 }
 
 TEST_F(InMemoryDownloadTest, RequestParamsPropagatedToResourceRequest) {
@@ -318,8 +261,7 @@ TEST_F(InMemoryDownloadTest, RequestParamsPropagatedToResourceRequest) {
   EXPECT_TRUE(intercepted_request->site_for_cookies.IsEquivalent(
       request_params.isolation_info->site_for_cookies()));
 
-  auto blob = download()->ResultAsBlob();
-  VerifyBlobData(kTestDownloadData, blob.get());
+  VerifyDownloadData(kTestDownloadData, download()->GetDownloadData());
 }
 
 TEST_F(InMemoryDownloadTest, DefaultRequestParamsResourceRequest) {

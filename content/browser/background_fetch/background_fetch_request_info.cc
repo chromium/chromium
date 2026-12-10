@@ -6,68 +6,17 @@
 
 #include <utility>
 
+#include "base/memory/ref_counted_memory.h"
 #include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
 #include "components/download/public/common/download_item.h"
-#include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/public/browser/background_fetch_response.h"
-#include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/service_worker_context.h"
 #include "net/http/http_response_headers.h"
-#include "storage/browser/blob/blob_data_builder.h"
-#include "storage/browser/blob/blob_storage_context.h"
 
 namespace content {
-
-// Holds state on the IO thread. Needed because blobs are bound to the IO
-// thread.
-class BackgroundFetchRequestInfo::BlobDataOnIO {
- public:
-  BlobDataOnIO() = default;
-  ~BlobDataOnIO() = default;
-
-  BlobDataOnIO(const BlobDataOnIO&) = delete;
-  BlobDataOnIO& operator=(const BlobDataOnIO&) = delete;
-
-  void CreateBlobDataHandle(
-      scoped_refptr<ChromeBlobStorageContext> blob_storage_context,
-      std::unique_ptr<storage::BlobDataHandle> blob_handle,
-      const base::FilePath& file_path,
-      uint64_t file_size,
-      uint64_t expected_response_size) {
-    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-    CHECK(!blob_data_handle_, base::NotFatalUntil::M158);
-
-    // In Incognito mode, |blob_handle| will be populated.
-    if (blob_handle) {
-      blob_data_handle_ = std::move(blob_handle);
-      return;
-    }
-
-    // In a normal profile, |file_path| and |file_size| will
-    // be populated.
-    auto blob_builder = std::make_unique<storage::BlobDataBuilder>(
-        base::Uuid::GenerateRandomV4().AsLowercaseString());
-    blob_builder->AppendFile(file_path, /* offset= */ 0, file_size,
-                             /* expected_modification_time= */ base::Time());
-
-    blob_data_handle_ = GetBlobStorageContext(blob_storage_context.get())
-                            ->AddFinishedBlob(std::move(blob_builder));
-    CHECK_EQ(expected_response_size,
-             blob_data_handle_ ? blob_data_handle_->size().value() : 0,
-             base::NotFatalUntil::M158);
-  }
-
-  std::unique_ptr<storage::BlobDataHandle> TakeBlobDataHandle() {
-    CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-    return std::move(blob_data_handle_);
-  }
-
- private:
-  std::unique_ptr<storage::BlobDataHandle> blob_data_handle_;
-};
 
 BackgroundFetchRequestInfo::BackgroundFetchRequestInfo(
     int request_index,
@@ -114,10 +63,11 @@ void BackgroundFetchRequestInfo::SetResult(
   }
 
   // Get the response size.
-  if (result_->blob_handle)
-    response_size_ = result_->blob_handle->size().value();
-  else
+  if (result_->in_memory_data) {
+    response_size_ = result_->in_memory_data->size();
+  } else {
     response_size_ = result_->file_size;
+  }
 }
 
 void BackgroundFetchRequestInfo::SetEmptyResultWithFailureReason(
@@ -172,39 +122,17 @@ const std::vector<GURL>& BackgroundFetchRequestInfo::GetURLChain() const {
   return url_chain_;
 }
 
-void BackgroundFetchRequestInfo::CreateResponseBlobDataHandle(
-    scoped_refptr<ChromeBlobStorageContext> blob_storage_context) {
+const base::FilePath& BackgroundFetchRequestInfo::GetFilePath() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(result_, base::NotFatalUntil::M158);
-  CHECK(!io_blob_data_, base::NotFatalUntil::M158);
-
-  if (!result_->blob_handle && result_->file_path.empty())
-    return;
-
-  io_blob_data_.reset(new BlobDataOnIO());
-  std::unique_ptr<storage::BlobDataHandle> handle =
-      result_->blob_handle ? std::make_unique<storage::BlobDataHandle>(
-                                 result_->blob_handle.value())
-                           : nullptr;
-  result_->blob_handle.reset();
-
-  // base::Unretained is safe because |io_blob_data_| is deleted on the IO
-  // thread in a task that must run after this task.
-  GetIOThreadTaskRunner({})->PostTask(
-      FROM_HERE,
-      base::BindOnce(&BlobDataOnIO::CreateBlobDataHandle,
-                     base::Unretained(io_blob_data_.get()),
-                     std::move(blob_storage_context), std::move(handle),
-                     result_->file_path, result_->file_size, response_size_));
+  return result_->file_path;
 }
 
-std::unique_ptr<storage::BlobDataHandle>
-BackgroundFetchRequestInfo::TakeResponseBlobDataHandleOnIO() {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
-
-  if (!io_blob_data_)
-    return nullptr;
-  return io_blob_data_->TakeBlobDataHandle();
+scoped_refptr<base::RefCountedMemory>
+BackgroundFetchRequestInfo::TakeInMemoryData() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(result_, base::NotFatalUntil::M158);
+  return std::move(result_->in_memory_data);
 }
 
 uint64_t BackgroundFetchRequestInfo::GetResponseSize() const {

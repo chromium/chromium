@@ -12,7 +12,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/single_thread_task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "build/build_config.h"
@@ -30,7 +29,6 @@
 #include "components/download/content/factory/navigation_monitor_factory.h"
 #include "components/download/public/background_service/background_download_service.h"
 #include "components/download/public/background_service/basic_task_scheduler.h"
-#include "components/download/public/background_service/blob_context_getter_factory.h"
 #include "components/download/public/background_service/clients.h"
 #include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/url_loader_factory_getter.h"
@@ -39,8 +37,6 @@
 #include "components/leveldb_proto/public/proto_database_provider.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/browser/browser_task_traits.h"
-#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/storage_partition.h"
@@ -61,40 +57,6 @@ CreateOptimizationGuidePredictionModelDownloadClient(Profile* profile) {
   return std::make_unique<optimization_guide::PredictionModelDownloadClient>(
       profile);
 }
-
-// Called on profile created to retrieve the BlobStorageContextGetter.
-void DownloadOnProfileCreated(download::BlobContextGetterCallback callback,
-                              Profile* profile) {
-  auto blob_context_getter = profile->GetBlobStorageContext();
-  CHECK(callback, base::NotFatalUntil::M161);
-  std::move(callback).Run(blob_context_getter);
-}
-
-// Provides BlobContextGetter from Chrome asynchronously.
-class DownloadBlobContextGetterFactory
-    : public download::BlobContextGetterFactory {
- public:
-  explicit DownloadBlobContextGetterFactory(SimpleFactoryKey* key) : key_(key) {
-    CHECK(key_, base::NotFatalUntil::M161);
-  }
-
-  DownloadBlobContextGetterFactory(const DownloadBlobContextGetterFactory&) =
-      delete;
-  DownloadBlobContextGetterFactory& operator=(
-      const DownloadBlobContextGetterFactory&) = delete;
-
-  ~DownloadBlobContextGetterFactory() override = default;
-
- private:
-  // download::BlobContextGetterFactory implementation.
-  void RetrieveBlobContextGetter(
-      download::BlobContextGetterCallback callback) override {
-    FullBrowserTransitionManager::Get()->RegisterCallbackOnProfileCreation(
-        key_, base::BindOnce(&DownloadOnProfileCreated, std::move(callback)));
-  }
-
-  raw_ptr<SimpleFactoryKey> key_;
-};
 
 void OnProfileCreated(download::URLLoaderFactoryGetterCallback callback,
                       Profile* profile) {
@@ -171,15 +133,9 @@ BackgroundDownloadServiceFactory::BuildServiceInstanceFor(
 
   // Build in memory download service for incognito profile.
   if (key->IsOffTheRecord()) {
-    auto blob_context_getter_factory =
-        std::make_unique<DownloadBlobContextGetterFactory>(key);
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner =
-        content::GetIOThreadTaskRunner({});
-
     return download::BuildInMemoryDownloadService(
         key, std::move(clients), content::GetNetworkConnectionTracker(),
-        base::FilePath(), std::move(blob_context_getter_factory),
-        io_task_runner, std::make_unique<::URLLoaderFactoryGetter>(key));
+        base::FilePath(), std::make_unique<::URLLoaderFactoryGetter>(key));
   } else {
     // Build download service for normal profile.
     base::FilePath storage_dir;

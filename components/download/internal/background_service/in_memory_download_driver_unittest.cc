@@ -7,12 +7,11 @@
 #include <memory>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "components/download/internal/background_service/test/mock_download_driver_client.h"
-#include "components/download/public/background_service/blob_context_getter_factory.h"
 #include "components/download/public/background_service/url_loader_factory_getter.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/resource_request_body.h"
-#include "storage/browser/blob/blob_data_handle.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -23,23 +22,9 @@ namespace {
 
 MATCHER_P(DriverEntryEqual, entry, "") {
   return entry.guid == arg.guid && entry.state == arg.state &&
-         entry.bytes_downloaded == arg.bytes_downloaded;
+         entry.bytes_downloaded == arg.bytes_downloaded &&
+         entry.in_memory_data == arg.in_memory_data;
 }
-
-// BlobContextGetterFactory implementation that does nothing.
-class NoopBlobContextGetterFactory : public BlobContextGetterFactory {
- public:
-  NoopBlobContextGetterFactory() = default;
-
-  NoopBlobContextGetterFactory(const NoopBlobContextGetterFactory&) = delete;
-  NoopBlobContextGetterFactory& operator=(const NoopBlobContextGetterFactory&) =
-      delete;
-
-  ~NoopBlobContextGetterFactory() override = default;
-
- private:
-  void RetrieveBlobContextGetter(BlobContextGetterCallback callback) override {}
-};
 
 // UrlLoaderFactoryGetter implementation that does nothing.
 class NoopURLLoaderFactoryGetter : public URLLoaderFactoryGetter {
@@ -79,9 +64,12 @@ class TestInMemoryDownload : public InMemoryDownload {
     delegate_->OnDownloadProgress(this);
   }
 
-  void SimulateDownloadComplete(bool success) {
+  void SimulateDownloadComplete(
+      bool success,
+      scoped_refptr<base::RefCountedMemory> data = nullptr) {
     state_ = success ? InMemoryDownload::State::COMPLETE
                      : InMemoryDownload::State::FAILED;
+    data_ = success ? std::move(data) : nullptr;
     delegate_->OnDownloadComplete(this);
   }
 
@@ -89,13 +77,14 @@ class TestInMemoryDownload : public InMemoryDownload {
   void Start() override {}
   void Pause() override {}
   void Resume() override {}
-  std::unique_ptr<storage::BlobDataHandle> ResultAsBlob() const override {
-    return nullptr;
+  scoped_refptr<base::RefCountedMemory> GetDownloadData() const override {
+    return data_;
   }
   size_t EstimateMemoryUsage() const override { return 0u; }
 
  private:
   raw_ptr<InMemoryDownload::Delegate> delegate_;
+  scoped_refptr<base::RefCountedMemory> data_;
 };
 
 // Factory that injects to InMemoryDownloadDriver and only creates fake objects.
@@ -151,13 +140,10 @@ class InMemoryDownloadDriverTest : public testing::Test {
   void SetUp() override {
     auto factory = std::make_unique<TestInMemoryDownloadFactory>();
     factory_ = factory.get();
-    auto blob_context_getter_factory =
-        std::make_unique<NoopBlobContextGetterFactory>();
     auto url_loader_factory_getter =
         std::make_unique<NoopURLLoaderFactoryGetter>();
     driver_ = std::make_unique<InMemoryDownloadDriver>(
-        std::move(factory), std::move(blob_context_getter_factory),
-        std::move(url_loader_factory_getter));
+        std::move(factory), std::move(url_loader_factory_getter));
     driver()->Initialize(&driver_client_);
   }
 
@@ -198,9 +184,12 @@ TEST_F(InMemoryDownloadDriverTest, DownloadSuccessAndRemove) {
   EXPECT_CALL(*driver_client(), OnDownloadUpdated(_));
   factory()->last_created_download()->SimulateDownloadProgress();
 
+  scoped_refptr<base::RefCountedMemory> test_data =
+      base::MakeRefCounted<base::RefCountedString>("test data");
   DriverEntry match_entry;
   match_entry.state = DriverEntry::State::COMPLETE;
   match_entry.guid = guid;
+  match_entry.in_memory_data = test_data;
   EXPECT_CALL(*driver_client(),
               OnDownloadSucceeded(DriverEntryEqual(match_entry)))
       .Times(1);
@@ -208,11 +197,12 @@ TEST_F(InMemoryDownloadDriverTest, DownloadSuccessAndRemove) {
 
   // Trigger download complete.
   factory()->last_created_download()->SimulateDownloadComplete(
-      true /* success*/);
+      /*success=*/true, test_data);
   EXPECT_TRUE(entry.has_value());
   entry = driver()->Find(guid);
   EXPECT_EQ(guid, entry->guid);
   EXPECT_EQ(DriverEntry::State::COMPLETE, entry->state);
+  EXPECT_EQ(test_data, entry->in_memory_data);
 
   driver()->Remove(guid, false);
   entry = driver()->Find(guid);
@@ -246,6 +236,7 @@ TEST_F(InMemoryDownloadDriverTest, DownloadFailure) {
   EXPECT_TRUE(entry.has_value());
   EXPECT_EQ(guid, entry->guid);
   EXPECT_EQ(DriverEntry::State::INTERRUPTED, entry->state);
+  EXPECT_EQ(nullptr, entry->in_memory_data);
 }
 
 }  // namespace

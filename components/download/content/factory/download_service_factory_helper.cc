@@ -8,7 +8,6 @@
 
 #include "base/files/file_path.h"
 #include "base/task/sequenced_task_runner.h"
-#include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "components/download/content/factory/navigation_monitor_factory.h"
 #include "components/download/content/internal/download_driver_impl.h"
@@ -137,15 +136,11 @@ std::unique_ptr<BackgroundDownloadService> BuildInMemoryDownloadService(
     std::unique_ptr<DownloadClientMap> clients,
     network::NetworkConnectionTracker* network_connection_tracker,
     const base::FilePath& storage_dir,
-    BlobContextGetterFactoryPtr blob_context_getter_factory,
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner,
     URLLoaderFactoryGetterPtr url_loader_factory_getter) {
   auto config = Configuration::CreateFromFinch();
-  auto download_factory =
-      std::make_unique<InMemoryDownloadFactory>(io_task_runner);
+  auto download_factory = std::make_unique<InMemoryDownloadFactory>();
   auto driver = std::make_unique<InMemoryDownloadDriver>(
-      std::move(download_factory), std::move(blob_context_getter_factory),
-      std::move(url_loader_factory_getter));
+      std::move(download_factory), std::move(url_loader_factory_getter));
   auto store = std::make_unique<NoopStore>();
   auto task_scheduler = std::make_unique<EmptyTaskScheduler>();
 

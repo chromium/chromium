@@ -113,8 +113,7 @@ class FakeBackgroundFetchDelegate : public BackgroundFetchDelegate {
     job_id_to_client_[job_unique_id]->OnDownloadComplete(
         job_unique_id, guid,
         std::make_unique<BackgroundFetchResult>(
-            std::move(response), base::Time::Now(), base::FilePath(),
-            std::nullopt /* blob_handle */, 10u));
+            std::move(response), base::Time::Now(), base::FilePath(), 10u));
     download_guid_to_url_map_.erase(guid);
   }
 

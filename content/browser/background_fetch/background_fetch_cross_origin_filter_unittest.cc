@@ -6,7 +6,6 @@
 
 #include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -207,7 +206,7 @@ TEST_F(BackgroundFetchCrossOriginFilterTest,
       std::vector<GURL>{kRetryOriginFile}, retry_headers);
   auto result = std::make_unique<BackgroundFetchResult>(
       std::move(retry_response), base::Time::Now(), base::FilePath(),
-      /*blob_handle=*/std::nullopt, /*file_size=*/10);
+      /*file_size=*/10);
   request_info->SetResult(std::move(result));
 
   EXPECT_EQ(200, request_info->GetResponseCode());
@@ -229,7 +228,7 @@ TEST_F(BackgroundFetchCrossOriginFilterTest,
       std::vector<GURL>{}, /*headers=*/nullptr);
   preserved_request->SetResult(std::make_unique<BackgroundFetchResult>(
       std::move(null_header_response), base::Time::Now(), base::FilePath(),
-      /*blob_handle=*/std::nullopt, /*file_size=*/0));
+      /*file_size=*/0));
   EXPECT_EQ(405, preserved_request->GetResponseCode());
   EXPECT_TRUE(preserved_request->GetResponseHeaders().contains(
       kAccessControlAllowOriginHeader));

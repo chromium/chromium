@@ -175,6 +175,10 @@ ChromeBlobStorageContext* DatabaseTask::blob_storage_context() {
   return data_manager()->blob_storage_context();
 }
 
+BrowserContext* DatabaseTask::browser_context() {
+  return data_manager()->browser_context();
+}
+
 BackgroundFetchDataManager* DatabaseTask::data_manager() {
   return host_->data_manager();
 }

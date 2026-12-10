@@ -5,9 +5,13 @@
 #include "content/browser/background_fetch/storage/mark_request_complete_task.h"
 
 #include "base/barrier_closure.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/observer_list.h"
+#include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "base/uuid.h"
 #include "content/browser/background_fetch/background_fetch_cross_origin_filter.h"
 #include "content/browser/background_fetch/background_fetch_data_manager.h"
 #include "content/browser/background_fetch/storage/database_helpers.h"
@@ -16,10 +20,15 @@
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/common/background_fetch/background_fetch_types.h"
 #include "content/common/fetch/fetch_api_request_proto.h"
+#include "content/public/browser/blob_handle.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "services/network/public/cpp/header_util.h"
+#include "storage/browser/blob/blob_data_builder.h"
+#include "storage/browser/blob/blob_data_handle.h"
 #include "storage/browser/blob/blob_impl.h"
+#include "storage/browser/blob/blob_storage_context.h"
 #include "third_party/blink/public/common/cache_storage/cache_storage_utils.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/blob/blob.mojom.h"
@@ -32,15 +41,24 @@ namespace background_fetch {
 
 namespace {
 
-blink::mojom::SerializedBlobPtr MakeBlob(
-    scoped_refptr<BackgroundFetchRequestInfo> info) {
-  CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M158);
+blink::mojom::SerializedBlobPtr MakeFileBlob(
+    scoped_refptr<ChromeBlobStorageContext> blob_storage_context,
+    const base::FilePath& file_path,
+    uint64_t expected_response_size) {
+  CHECK_CURRENTLY_ON(BrowserThread::IO);
+  CHECK(!file_path.empty());
+
+  auto blob_builder = std::make_unique<storage::BlobDataBuilder>(
+      base::Uuid::GenerateRandomV4().AsLowercaseString());
+  blob_builder->AppendFile(file_path, /* offset= */ 0, expected_response_size,
+                           /* expected_modification_time= */ base::Time());
 
   std::unique_ptr<storage::BlobDataHandle> response_blob_handle =
-      info->TakeResponseBlobDataHandleOnIO();
-
-  if (!response_blob_handle)
-    return nullptr;
+      GetBlobStorageContext(blob_storage_context.get())
+          ->AddFinishedBlob(std::move(blob_builder));
+  CHECK(response_blob_handle);
+  CHECK(!response_blob_handle->IsBroken());
+  CHECK_EQ(expected_response_size, response_blob_handle->size().value());
 
   auto blob = blink::mojom::SerializedBlob::New();
   blob->uuid = response_blob_handle->uuid();
@@ -74,8 +92,8 @@ MarkRequestCompleteTask::MarkRequestCompleteTask(
 MarkRequestCompleteTask::~MarkRequestCompleteTask() = default;
 
 void MarkRequestCompleteTask::Start() {
-  CHECK(blob_storage_context(), base::NotFatalUntil::M158);
-  request_info_->CreateResponseBlobDataHandle(blob_storage_context());
+  CHECK(blob_storage_context());
+  CHECK(browser_context());
 
   base::RepeatingClosure barrier_closure = base::BarrierClosure(
       2u, base::BindOnce(&MarkRequestCompleteTask::FinishWithError,
@@ -100,7 +118,7 @@ void MarkRequestCompleteTask::StoreResponse(base::OnceClosure done_closure) {
 
   if (request_info_->GetURLChain().empty()) {
     // The URL chain was not provided, so this is a failed response.
-    CHECK(!request_info_->IsResultSuccess(), base::NotFatalUntil::M158);
+    CHECK(!request_info_->IsResultSuccess());
     failure_reason_ = proto::BackgroundFetchRegistration::FETCH_ERROR;
     CreateAndStoreCompletedRequest(std::move(done_closure));
     return;
@@ -126,8 +144,33 @@ void MarkRequestCompleteTask::StoreResponse(base::OnceClosure done_closure) {
   response_->headers.insert(request_info_->GetResponseHeaders().begin(),
                             request_info_->GetResponseHeaders().end());
 
+  scoped_refptr<base::RefCountedMemory> in_memory_data =
+      request_info_->TakeInMemoryData();
+  if (in_memory_data) {
+    browser_context()->CreateMemoryBackedBlob(
+        std::move(in_memory_data), /*content_type=*/"",
+        base::BindOnce([](std::unique_ptr<BlobHandle> blob_handle) {
+          return blob_handle->Serialize();
+        })
+            .Then(base::BindOnce(&MarkRequestCompleteTask::DidMakeBlob,
+                                 weak_factory_.GetWeakPtr(),
+                                 std::move(done_closure))));
+    return;
+  }
+
+  const base::FilePath& file_path = request_info_->GetFilePath();
+  if (file_path.empty()) {
+    StoreResponseInCache(std::move(done_closure));
+    return;
+  }
+
+  // TODO(crbug.com/576312223): Add a utility to BrowserContext for this so this
+  // code doesn't need to manually access the IO thread.
   GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
-      FROM_HERE, base::BindOnce(&MakeBlob, request_info_),
+      FROM_HERE,
+      base::BindOnce(&MakeFileBlob,
+                     base::WrapRefCounted(blob_storage_context()), file_path,
+                     request_info_->GetResponseSize()),
       base::BindOnce(&MarkRequestCompleteTask::DidMakeBlob,
                      weak_factory_.GetWeakPtr(), std::move(done_closure)));
 }
@@ -135,7 +178,13 @@ void MarkRequestCompleteTask::StoreResponse(base::OnceClosure done_closure) {
 void MarkRequestCompleteTask::DidMakeBlob(
     base::OnceClosure done_closure,
     blink::mojom::SerializedBlobPtr blob) {
+  CHECK(blob);
   response_->blob = std::move(blob);
+  StoreResponseInCache(std::move(done_closure));
+}
+
+void MarkRequestCompleteTask::StoreResponseInCache(
+    base::OnceClosure done_closure) {
   if (!IsOK(*request_info_))
     failure_reason_ = proto::BackgroundFetchRegistration::BAD_STATUS;
 

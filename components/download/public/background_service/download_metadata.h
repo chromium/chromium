@@ -10,31 +10,25 @@
 
 #include "base/component_export.h"
 #include "base/files/file_path.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
-#include "build/blink_buildflags.h"
 #include "build/build_config.h"
 #include "components/download/public/background_service/download_params.h"
 #include "net/http/http_response_headers.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(USE_BLINK)
-#include "storage/browser/blob/blob_data_handle.h"
-#endif
 
 namespace download {
 
 // Struct that contains information about successfully completed downloads.
 struct COMPONENT_EXPORT(COMPONENTS_DOWNLOAD_PUBLIC_BACKGROUND_SERVICE)
     CompletionInfo {
-  // The file path for the download file. In incognito mode, use |blob_handle_|
-  // to retrieve data.
+  // The file path for the download file. In incognito mode, use
+  // `in_memory_data` to retrieve data.
   base::FilePath path;
 
-#if BUILDFLAG(USE_BLINK)
-  // The blob data handle that contains download data.
-  // Will be available after the download is completed in incognito mode.
-  std::optional<storage::BlobDataHandle> blob_handle;
-#endif
+  // The in-memory download data. Available after the download completes in
+  // incognito mode.
+  scoped_refptr<base::RefCountedMemory> in_memory_data;
 
   // Download file size in bytes.
   uint64_t bytes_downloaded = 0u;

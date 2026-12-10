@@ -11,13 +11,13 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
 #include "components/background_fetch/job_details.h"
 #include "components/content_settings/core/common/content_settings_types.h"
 #include "components/download/public/background_service/background_download_service.h"
-#include "components/download/public/background_service/blob_context_getter_factory.h"
 #include "components/download/public/background_service/download_params.h"
 #include "components/download/public/background_service/features.h"
 #include "content/public/browser/background_fetch_description.h"
@@ -384,7 +384,7 @@ void BackgroundFetchDelegateBase::OnDownloadSucceeded(
   job_details->UpdateJobOnDownloadComplete(download_guid);
 
   job_details->fetch_description->downloaded_bytes +=
-      context_->IsOffTheRecord() ? result->blob_handle->size().value()
+      context_->IsOffTheRecord() ? result->in_memory_data->size()
                                  : result->file_size;
 
   DoUpdateUi(job_id);

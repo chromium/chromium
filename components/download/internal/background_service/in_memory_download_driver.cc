@@ -5,9 +5,10 @@
 #include "components/download/internal/background_service/in_memory_download_driver.h"
 
 #include <optional>
+#include <utility>
 
 #include "base/byte_size.h"
-#include "base/task/single_thread_task_runner.h"
+#include "base/memory/ref_counted_memory.h"
 #include "components/download/internal/background_service/in_memory_download.h"
 #include "components/download/public/background_service/url_loader_factory_getter.h"
 #include "services/network/public/cpp/resource_request_body.h"
@@ -20,7 +21,6 @@ DriverEntry::State ToDriverEntryState(InMemoryDownload::State state) {
   switch (state) {
     case InMemoryDownload::State::INITIAL:
     case InMemoryDownload::State::RETRIEVE_URL_LOADER_FACTIORY:
-    case InMemoryDownload::State::RETRIEVE_BLOB_CONTEXT:
     case InMemoryDownload::State::IN_PROGRESS:
       return DriverEntry::State::IN_PROGRESS;
     case InMemoryDownload::State::FAILED:
@@ -63,19 +63,14 @@ DriverEntry CreateDriverEntry(const InMemoryDownload& download) {
   entry.can_resume = false;
 
   if (download.state() == InMemoryDownload::State::COMPLETE) {
-    auto blob_handle = download.ResultAsBlob();
-    if (blob_handle) {
-      entry.blob_handle = std::optional<storage::BlobDataHandle>(*blob_handle);
-    }
+    entry.in_memory_data = download.GetDownloadData();
   }
   return entry;
 }
 
 }  // namespace
 
-InMemoryDownloadFactory::InMemoryDownloadFactory(
-    scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-    : io_task_runner_(io_task_runner) {}
+InMemoryDownloadFactory::InMemoryDownloadFactory() = default;
 
 InMemoryDownloadFactory::~InMemoryDownloadFactory() = default;
 
@@ -85,18 +80,16 @@ std::unique_ptr<InMemoryDownload> InMemoryDownloadFactory::Create(
     scoped_refptr<network::ResourceRequestBody> request_body,
     const net::NetworkTrafficAnnotationTag& traffic_annotation,
     InMemoryDownload::Delegate* delegate) {
-  return std::make_unique<InMemoryDownloadImpl>(
-      guid, request_params, std::move(request_body), traffic_annotation,
-      delegate, io_task_runner_);
+  return std::make_unique<InMemoryDownloadImpl>(guid, request_params,
+                                                std::move(request_body),
+                                                traffic_annotation, delegate);
 }
 
 InMemoryDownloadDriver::InMemoryDownloadDriver(
     std::unique_ptr<InMemoryDownload::Factory> download_factory,
-    BlobContextGetterFactoryPtr blob_context_getter_factory,
     URLLoaderFactoryGetterPtr url_loader_factory_getter)
     : client_(nullptr),
       download_factory_(std::move(download_factory)),
-      blob_context_getter_factory_(std::move(blob_context_getter_factory)),
       url_loader_factory_getter_(std::move(url_loader_factory_getter)) {}
 
 InMemoryDownloadDriver::~InMemoryDownloadDriver() = default;
@@ -210,7 +203,6 @@ void InMemoryDownloadDriver::OnDownloadComplete(InMemoryDownload* download) {
       return;
     case InMemoryDownload::State::INITIAL:
     case InMemoryDownload::State::RETRIEVE_URL_LOADER_FACTIORY:
-    case InMemoryDownload::State::RETRIEVE_BLOB_CONTEXT:
     case InMemoryDownload::State::IN_PROGRESS:
       NOTREACHED();
   }
@@ -220,11 +212,6 @@ void InMemoryDownloadDriver::OnUploadProgress(InMemoryDownload* download) {
   DCHECK(download);
   DCHECK(client_);
   client_->OnUploadProgress(download->guid(), download->bytes_uploaded());
-}
-
-void InMemoryDownloadDriver::RetrieveBlobContextGetter(
-    BlobContextGetterCallback callback) {
-  blob_context_getter_factory_->RetrieveBlobContextGetter(std::move(callback));
 }
 
 void InMemoryDownloadDriver::RetrievedURLLoaderFactory(

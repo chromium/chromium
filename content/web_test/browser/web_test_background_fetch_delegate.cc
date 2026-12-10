@@ -14,12 +14,12 @@
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/download/content/factory/download_service_factory_helper.h"
 #include "components/download/public/background_service/background_download_service.h"
-#include "components/download/public/background_service/blob_context_getter_factory.h"
 #include "components/download/public/background_service/clients.h"
 #include "components/download/public/background_service/download_metadata.h"
 #include "components/download/public/background_service/download_params.h"
@@ -30,7 +30,6 @@
 #include "content/public/browser/background_fetch_description.h"
 #include "content/public/browser/background_fetch_response.h"
 #include "content/public/browser/browser_context.h"
-#include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/storage_partition.h"
@@ -40,29 +39,6 @@
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
-
-// Provides BlobContextGetter from a BrowserContext.
-class TestBlobContextGetterFactory : public download::BlobContextGetterFactory {
- public:
-  TestBlobContextGetterFactory(content::BrowserContext* browser_context)
-      : browser_context_(browser_context) {}
-
-  TestBlobContextGetterFactory(const TestBlobContextGetterFactory&) = delete;
-  TestBlobContextGetterFactory& operator=(const TestBlobContextGetterFactory&) =
-      delete;
-
-  ~TestBlobContextGetterFactory() override = default;
-
- private:
-  // download::BlobContextGetterFactory implementation.
-  void RetrieveBlobContextGetter(
-      download::BlobContextGetterCallback callback) override {
-    auto blob_context_getter = browser_context_->GetBlobStorageContext();
-    std::move(callback).Run(blob_context_getter);
-  }
-
-  raw_ptr<content::BrowserContext> browser_context_;
-};
 
 // Provides URLLoaderFactory from a BrowserContext.
 class TestURLLoaderFactoryGetter : public download::URLLoaderFactoryGetter {
@@ -200,10 +176,16 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
     if (!client_)
       return;
 
-    std::unique_ptr<BackgroundFetchResult> result =
-        std::make_unique<BackgroundFetchResult>(
-            std::move(guid_to_response_[guid]), base::Time::Now(), info.path,
-            info.blob_handle, info.bytes_downloaded);
+    std::unique_ptr<BackgroundFetchResult> result;
+    if (info.in_memory_data) {
+      result = std::make_unique<BackgroundFetchResult>(
+          std::move(guid_to_response_[guid]), base::Time::Now(),
+          info.in_memory_data);
+    } else {
+      result = std::make_unique<BackgroundFetchResult>(
+          std::move(guid_to_response_[guid]), base::Time::Now(), info.path,
+          info.bytes_downloaded);
+    }
 
     // Inform the client about the successful |result|. Then remove the mapping
     // as no further communication is expected from the download service.
@@ -306,8 +288,6 @@ void WebTestBackgroundFetchDelegate::CreateDownloadJob(
       download_service_ = download::BuildInMemoryDownloadService(
           simple_key, std::move(clients), GetNetworkConnectionTracker(),
           base::FilePath(),
-          std::make_unique<TestBlobContextGetterFactory>(browser_context_),
-          GetIOThreadTaskRunner({}),
           std::make_unique<TestURLLoaderFactoryGetter>(browser_context_));
     }
   }

@@ -4,6 +4,8 @@
 
 #include "content/public/browser/background_fetch_response.h"
 
+#include "base/memory/ref_counted_memory.h"
+
 namespace content {
 
 BackgroundFetchResponse::BackgroundFetchResponse(
@@ -25,13 +27,20 @@ BackgroundFetchResult::BackgroundFetchResult(
     std::unique_ptr<BackgroundFetchResponse> response,
     base::Time response_time,
     const base::FilePath& path,
-    std::optional<storage::BlobDataHandle> blob_handle,
     uint64_t file_size)
     : response(std::move(response)),
       response_time(response_time),
       file_path(path),
-      blob_handle(blob_handle),
       file_size(file_size),
+      failure_reason(FailureReason::NONE) {}
+
+BackgroundFetchResult::BackgroundFetchResult(
+    std::unique_ptr<BackgroundFetchResponse> response,
+    base::Time response_time,
+    scoped_refptr<base::RefCountedMemory> in_memory_data)
+    : response(std::move(response)),
+      response_time(response_time),
+      in_memory_data(std::move(in_memory_data)),
       failure_reason(FailureReason::NONE) {}
 
 BackgroundFetchResult::~BackgroundFetchResult() = default;

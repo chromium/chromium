@@ -42,6 +42,8 @@ class MarkRequestCompleteTask : public DatabaseTask {
   void DidMakeBlob(base::OnceClosure done_closure,
                    blink::mojom::SerializedBlobPtr blob);
 
+  void StoreResponseInCache(base::OnceClosure done_closure);
+
   void DidGetIsQuotaAvailable(base::OnceClosure done_closure,
                               bool is_available);
 

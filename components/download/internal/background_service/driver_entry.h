@@ -5,20 +5,15 @@
 #ifndef COMPONENTS_DOWNLOAD_INTERNAL_BACKGROUND_SERVICE_DRIVER_ENTRY_H_
 #define COMPONENTS_DOWNLOAD_INTERNAL_BACKGROUND_SERVICE_DRIVER_ENTRY_H_
 
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
-#include "build/blink_buildflags.h"
 #include "build/build_config.h"
 #include "url/gurl.h"
-
-#if BUILDFLAG(USE_BLINK)
-#include "storage/browser/blob/blob_data_handle.h"
-#endif
 
 namespace net {
 class HttpResponseHeaders;
@@ -74,11 +69,9 @@ struct DriverEntry {
   // Will be empty file path in incognito mode.
   base::FilePath current_file_path;
 
-#if BUILDFLAG(USE_BLINK)
-  // The blob data handle that contains download data.
-  // Will be available after the download is completed in incognito mode.
-  std::optional<storage::BlobDataHandle> blob_handle;
-#endif
+  // The in-memory download data. Available after the download completes in
+  // incognito mode.
+  scoped_refptr<base::RefCountedMemory> in_memory_data;
 
   // Time the download was marked as complete, base::Time() if the download is
   // not yet complete.

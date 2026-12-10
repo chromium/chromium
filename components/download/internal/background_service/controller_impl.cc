@@ -1388,7 +1388,7 @@ void ControllerImpl::HandleCompleteDownload(CompletionType type,
     CompletionInfo completion_info(driver_entry->current_file_path,
                                    driver_entry->bytes_downloaded,
                                    entry->url_chain, entry->response_headers);
-    completion_info.blob_handle = driver_entry->blob_handle;
+    completion_info.in_memory_data = driver_entry->in_memory_data;
     completion_info.hash256 = driver_entry->hash256;
     completion_info.custom_data = entry->custom_data;
 

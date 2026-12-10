@@ -122,16 +122,22 @@ void DownloadClient::OnDownloadFailed(const std::string& guid,
 void DownloadClient::OnDownloadSucceeded(const std::string& guid,
                                          const download::CompletionInfo& info) {
   if (browser_context_->IsOffTheRecord()) {
-    DCHECK(info.blob_handle);
+    DCHECK(info.in_memory_data);
   } else {
     DCHECK(!info.path.empty());
   }
 
   auto response = std::make_unique<content::BackgroundFetchResponse>(
       info.url_chain, info.response_headers);
-  auto result = std::make_unique<content::BackgroundFetchResult>(
-      std::move(response), base::Time::Now(), info.path, info.blob_handle,
-      info.bytes_downloaded);
+  std::unique_ptr<content::BackgroundFetchResult> result;
+  if (info.in_memory_data) {
+    result = std::make_unique<content::BackgroundFetchResult>(
+        std::move(response), base::Time::Now(), info.in_memory_data);
+  } else {
+    result = std::make_unique<content::BackgroundFetchResult>(
+        std::move(response), base::Time::Now(), info.path,
+        info.bytes_downloaded);
+  }
 
   GetDelegate()->OnDownloadSucceeded(guid, std::move(result));
 }
