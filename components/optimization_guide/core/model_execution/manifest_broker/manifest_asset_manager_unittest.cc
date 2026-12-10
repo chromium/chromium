@@ -25,6 +25,7 @@
 #include "base/test/test_future.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
@@ -53,6 +54,7 @@ namespace optimization_guide {
 namespace {
 
 using UnavailableReason = std::optional<mojom::ModelUnavailableReason>;
+using DetailedReason = std::optional<mojom::ModelNotSupportedDetailedReason>;
 using CanCreateSessionFuture = base::test::TestFuture<
     std::optional<mojom::ModelUnavailableReason>,
     std::optional<mojom::ModelNotSupportedDetailedReason>>;
@@ -214,6 +216,12 @@ class ManifestAssetManagerTest : public testing::Test {
     model_broker_client_->GetSubscriber(feature).WaitForClient(
         future.GetCallback());
     return future.Get();
+  }
+
+  std::vector<mojom::BrokerAssetInfoPtr> GetBrokerAssets() {
+    base::test::TestFuture<mojom::BrokerStateInfoPtr> future;
+    manifest_broker_state_->GetStateInfo(future.GetCallback());
+    return std::move(future.Take()->assets);
   }
 
  protected:
@@ -2885,14 +2893,11 @@ TEST_F(ManifestAssetManagerTest, RecordsOnDemandUpdateResults) {
   UpdateManifest(DummyManifest().Add(base_asset));
   Startup();
   manifest_broker_state_->SetUseCaseRequested(base_asset.use_case, true);
-  EXPECT_TRUE(
-      component_state_.WaitForRegistration(base_asset.ToInstallTarget()));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return startup_histograms.GetBucketCount(
-               "OptimizationGuide.ModelExecution."
-               "OnDeviceModelOnDemandUpdateResult.V3NanoGpu",
-               update_client::Error::UPDATE_DISABLED) == 1;
-  }));
+  // Use `RunUntilIdle()` rather than `base::test::RunUntil()` because the
+  // failed on-demand update schedules a repeating retry timer that would
+  // otherwise cause `MOCK_TIME` to auto-advance before idle callbacks fire.
+  task_environment_.RunUntilIdle();  // nocheck
+  EXPECT_TRUE(component_state_.IsRegistered(base_asset.ToInstallTarget()));
 
   startup_histograms.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution."
@@ -3437,6 +3442,294 @@ TEST_F(ManifestAssetManagerMidSessionLowDiskTest,
       "OptimizationGuide.OnDeviceModel.MidSessionLowDiskRecoveryTime."
       "RetainBand",
       ManifestAssetManager::MidSessionLowDiskRecoveryTime::kOver24Hours, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       OnDemandDownloadFailureTransitionsBackToRegisteredAndRetries) {
+  DummyAsset asset = DummyAsset::For("compose");
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  // 1. Registration completes and an on-demand foreground download is
+  // requested (`kOnDemandDownloading` -> `kForegroundInstalling`).
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kForegroundInstalling);
+  }
+
+  // 2. Simulate the on-demand download failing on an unmetered connection
+  // (e.g., transient server or unpack error). The asset must transition out of
+  // `kOnDemandDownloading` back to `kRegistered` (`kNotInstalled`) instead of
+  // remaining permanently stuck in `kForegroundInstalling`.
+  ModelSubscriber& subscriber =
+      model_broker_client_->GetSubscriber(mojom::OnDeviceFeature::kCompose);
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kNotInstalled);
+  }
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kModelToBeInstalled);
+  {
+    CanCreateSessionFuture can_create_future;
+    subscriber.CanCreateSession({}, can_create_future.GetCallback());
+    EXPECT_EQ(can_create_future.Get<UnavailableReason>(),
+              mojom::ModelUnavailableReason::kPendingAssets);
+    EXPECT_EQ(can_create_future.Get<DetailedReason>(), std::nullopt);
+  }
+
+  // 3. Immediate user-blocking requests within the per-component failure
+  // backoff window are throttled and do not hammer `RequestUpdate()`.
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kNotInstalled);
+  }
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // 4. Once the failure backoff expires, the automatic retry timer re-requests
+  // the on-demand update and completes installation once the asset is
+  // installable.
+  task_environment_.FastForwardBy(kInitialDownloadRetryDelay);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kForegroundInstalling);
+  }
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kModelToBeInstalled);
+
+  MakeAssetInstallable(asset);
+  base::test::TestFuture<base::WeakPtr<ModelClient>> client_future;
+  subscriber.WaitForClient(client_future.GetCallback());
+  EXPECT_TRUE(client_future.Get());
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kReady);
+  }
+
+  // Spurious failure notifications for unknown or already-ready assets are
+  // ignored.
+  component_state_.SimulateDownloadFailed("unknown_public_key");
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  {
+    std::vector<mojom::BrokerAssetInfoPtr> assets = GetBrokerAssets();
+    ASSERT_EQ(assets.size(), 1u);
+    EXPECT_EQ(assets[0]->state, mojom::BrokerAssetState::kReady);
+  }
+}
+
+TEST_F(ManifestAssetManagerTest,
+       OnDemandDownloadFailureBackoffDoublesAndCapsAtMaxDelay) {
+  DummyAsset asset = DummyAsset::For("compose");
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // Consecutive failures double the retry delay from 5 minutes up to the
+  // 6-hour cap.
+  static constexpr base::TimeDelta kExpectedDelays[] = {
+      base::Minutes(5),   base::Minutes(10), base::Minutes(20),
+      base::Minutes(40),  base::Minutes(80), base::Minutes(160),
+      base::Minutes(320), base::Hours(6),    base::Hours(6),
+  };
+  for (base::TimeDelta expected_delay : kExpectedDelays) {
+    component_state_.SimulateDownloadFailed(asset.public_key);
+    EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+    // 1 second before the backoff expires, neither the timer nor an explicit
+    // user-blocking request starts a download.
+    task_environment_.FastForwardBy(expected_delay - base::Seconds(1));
+    manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+    EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+    // Advancing the final second triggers the retry.
+    task_environment_.FastForwardBy(base::Seconds(1));
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+    }));
+  }
+
+  // Switching to a metered connection and back to unmetered resets the failure
+  // backoff and immediately retries once unmetered.
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  component_state_.SetConnectionMetered(true);
+  component_state_.SetConnectionMetered(false);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+
+  // If the connection briefly switches to metered and back to unmetered while
+  // an on-demand download is still in flight, a late completion callback from
+  // the cancelled attempt must not arm a backoff and must immediately retry.
+  component_state_.SetConnectionMetered(true);
+  component_state_.SetConnectionMetered(false);
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+}
+
+TEST_F(ManifestAssetManagerTest, InstallCapabilityResetsDownloadRetryBackoff) {
+  DummyAsset asset = DummyAsset::For("compose").WithAssetId("gemma4_component");
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_TRUE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // Fail twice so backoff increases from 5 minutes to 10 minutes.
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  task_environment_.FastForwardBy(kInitialDownloadRetryDelay);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // Repeating `SetUseCaseRequested()` within the backoff window is throttled.
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // Explicit user-triggered installation resets backoff and retries
+  // immediately.
+  manifest_broker_state_->InstallCapability(OnDeviceBaseModel::kGemma4);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+
+  // If the user-triggered attempt also fails, backoff starts fresh at
+  // `kInitialDownloadRetryDelay` rather than resuming at 20 minutes.
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  task_environment_.FastForwardBy(kInitialDownloadRetryDelay -
+                                  base::Seconds(1));
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  task_environment_.FastForwardBy(base::Seconds(1));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+}
+
+TEST_F(
+    ManifestAssetManagerTest,
+    OnDemandDownloadRetriesDoNotDuplicateRegistrationModeAndStopAfterPriorityDecay) {
+  DummyAsset asset =
+      DummyAsset::For("prompt_api").WithAssetId("nano_v3_gpu_component");
+  base::HistogramTester histogram_tester;
+  UpdateManifest(DummyManifest().Add(asset));
+  Startup();
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+  }));
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelRegistrationMode."
+      "V3NanoGpu",
+      ManifestAssetManager::RegistrationMode::kForegroundOnDemand, 1);
+
+  // Automatic retries before `kRecentUsePeriod` (1 day) elapses do not emit
+  // duplicate `OnDeviceModelRegistrationMode` samples. Total elapsed time
+  // across these delays is 22h35m.
+  static constexpr base::TimeDelta kBackoffDelaysWithinRecentUsePeriod[] = {
+      base::Minutes(5),   base::Minutes(10), base::Minutes(20),
+      base::Minutes(40),  base::Minutes(80), base::Minutes(160),
+      base::Minutes(320), base::Hours(6),    base::Hours(6),
+  };
+  for (base::TimeDelta delay : kBackoffDelaysWithinRecentUsePeriod) {
+    component_state_.SimulateDownloadFailed(asset.public_key);
+    EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+    task_environment_.FastForwardBy(delay);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return component_state_.WasOnDemandUpdateRequested(asset.public_key);
+    }));
+  }
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelRegistrationMode."
+      "V3NanoGpu",
+      ManifestAssetManager::RegistrationMode::kForegroundOnDemand, 1);
+
+  // One more 6-hour retry pushes elapsed time past 1 day (28h35m >
+  // `kRecentUsePeriod`). When the retry timer fires, `RecomputeAssetPriorities`
+  // decays the asset below `kUserBlocking`, stopping retries indefinitely.
+  component_state_.SimulateDownloadFailed(asset.public_key);
+  task_environment_.FastForwardBy(kMaxDownloadRetryDelay);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  task_environment_.FastForwardBy(base::Days(1));
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+
+  // Re-requesting after the incomplete registration was uninstalled
+  // re-registers the component and clears logged-mode state so a new
+  // `kForegroundOnDemand` sample is recorded.
+  EXPECT_TRUE(component_state_.WasUninstallRequested(asset.public_key));
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histogram_tester.GetBucketCount(
+               "OptimizationGuide.ModelExecution."
+               "OnDeviceModelRegistrationMode.V3NanoGpu",
+               ManifestAssetManager::RegistrationMode::kForegroundOnDemand) ==
+           2;
+  }));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       RepeatedUserBlockingRequestsRecoverFromLowDiskAndAvoidReadyUpdates) {
+  DummyAsset asset = DummyAsset::For("compose");
+  component_state_.SetFreeDiskSpace(base::GiB(20) - base::ByteSizeDelta(1));
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  base::HistogramTester low_disk_histograms;
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return low_disk_histograms.GetBucketCount(
+               "OptimizationGuide.ModelExecution.OnDeviceModelInstallCriteria."
+               "AtRegistration.DiskSpaceWhenNotEnoughAvailable",
+               19) == 1;
+  }));
+  EXPECT_FALSE(component_state_.IsRegistered(asset.ToInstallTarget()));
+
+  // Once disk space is restored and the disk-space TTL expires, a subsequent
+  // user-blocking request (at the same priority) triggers registration and
+  // completes installation.
+  component_state_.SetFreeDiskSpace(base::GiB(100));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+
+  // Once all required assets are ready, subsequent user-blocking requests (such
+  // as repeated `StartSession()` calls after the disk-space TTL expires) do not
+  // re-run `UpdateRegistrations()` or request updates.
+  task_environment_.FastForwardBy(base::Seconds(11));
+  base::HistogramTester histogram_tester;
+  manifest_broker_state_->SetUseCaseRequested(asset.use_case, true);
+  task_environment_.FastForwardBy(base::Seconds(1));
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.ModelExecution.OnDeviceModelEvictableAssetsCount", 0);
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
 }
 
 }  // namespace

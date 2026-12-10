@@ -234,6 +234,7 @@ class ManifestAssetManager : public UsageTracker::Observer,
   // UsageTracker::Observer:
   void OnPriorityIncrease(const std::string& use_case_name,
                           UsageTracker::Priority previous_priority) override;
+  void OnUserBlockingUsageRequested(const std::string& use_case_name) override;
 
   // Scans disk for installed assets not tracked in the ledger.
   void ScanForOrphanedAssets();
@@ -287,10 +288,14 @@ class ManifestAssetManager : public UsageTracker::Observer,
                              const proto::OnDemandComponent* component) const;
   bool ShouldRequestForegroundDownload(const ComponentContext& context) const;
   bool AnyAssetIsUserBlockingAndNotReady() const;
+  void MaybeStartForegroundDownload(const std::string& public_key,
+                                    ComponentContext& context);
+  void UpdateRetryTimer();
+  void OnRetryTimerFired();
 
   bool IsEvictionEnabled() const;
 
-  void RecordRegistrationMode(const ComponentContext& context,
+  void RecordRegistrationMode(ComponentContext& context,
                               RegistrationMode mode) const;
   void RecordEvictableAssetsCount() const;
   Manifest::UninstallReason RecordUninstallReason(
@@ -361,6 +366,9 @@ class ManifestAssetManager : public UsageTracker::Observer,
       GUARDED_BY_CONTEXT(sequence_checker_);
 
   AssetPriorities asset_priorities_ GUARDED_BY_CONTEXT(sequence_checker_);
+  base::OneShotTimer retry_timer_ GUARDED_BY_CONTEXT(sequence_checker_);
+  std::optional<base::TimeTicks> scheduled_retry_time_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   PrefChangeRegistrar pref_change_registrar_;
   base::ScopedObservation<UsageTracker, UsageTracker::Observer>

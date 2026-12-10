@@ -26,6 +26,10 @@ class MockUsageTrackerObserver : public UsageTracker::Observer {
               OnPriorityIncrease,
               (const std::string& use_case_name, Priority previous_priority),
               (override));
+  MOCK_METHOD(void,
+              OnUserBlockingUsageRequested,
+              (const std::string& use_case_name),
+              (override));
 };
 
 class UsageTrackerTest : public testing::Test {
@@ -128,16 +132,25 @@ TEST_F(UsageTrackerTest, ObserverNotified) {
   EXPECT_CALL(observer,
               OnPriorityIncrease("test_use_case", Priority::kEvictable))
       .Times(1);
+  EXPECT_CALL(observer, OnUserBlockingUsageRequested).Times(0);
   usage_tracker().RaisePriority("test_use_case", Priority::kBestEffort);
 
   EXPECT_CALL(observer,
               OnPriorityIncrease("test_use_case", Priority::kBestEffort))
       .Times(1);
+  EXPECT_CALL(observer, OnUserBlockingUsageRequested("test_use_case")).Times(1);
   usage_tracker().RaisePriority("test_use_case", Priority::kUserBlocking);
 
-  // Calling RaisePriority again with same or lower priority does not fire observer.
+  // Calling `RaisePriority()` again with `Priority::kUserBlocking` does not
+  // fire `OnPriorityIncrease()`, but still fires
+  // `OnUserBlockingUsageRequested()`.
   EXPECT_CALL(observer, OnPriorityIncrease).Times(0);
+  EXPECT_CALL(observer, OnUserBlockingUsageRequested("test_use_case")).Times(1);
   usage_tracker().RaisePriority("test_use_case", Priority::kUserBlocking);
+
+  // Calling `RaisePriority()` with a lower priority fires neither callback.
+  EXPECT_CALL(observer, OnPriorityIncrease).Times(0);
+  EXPECT_CALL(observer, OnUserBlockingUsageRequested).Times(0);
   usage_tracker().RaisePriority("test_use_case", Priority::kBestEffort);
 
   usage_tracker().RemoveObserver(&observer);

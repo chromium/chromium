@@ -49,6 +49,13 @@ const base::FeatureParam<base::TimeDelta> kRetentionPeriod{
 const base::FeatureParam<base::TimeDelta> kTrackingPeriod{
     &kOnDeviceModelUsageTracking, "tracking_period", base::Days(180)};
 
+void UsageTracker::Observer::OnPriorityIncrease(
+    const std::string& use_case_name,
+    Priority previous_priority) {}
+
+void UsageTracker::Observer::OnUserBlockingUsageRequested(
+    const std::string& use_case_name) {}
+
 UsageTracker::UsageTracker(PrefService* local_state)
     : local_state_(local_state) {
   DCHECK(local_state_);
@@ -76,6 +83,11 @@ void UsageTracker::RaisePriority(const std::string& use_case_name,
   if (priority > previous_priority) {
     for (auto& o : observers_) {
       o.OnPriorityIncrease(use_case_name, previous_priority);
+    }
+  }
+  if (priority == Priority::kUserBlocking) {
+    for (auto& o : observers_) {
+      o.OnUserBlockingUsageRequested(use_case_name);
     }
   }
 }

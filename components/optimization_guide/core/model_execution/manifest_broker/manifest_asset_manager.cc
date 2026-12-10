@@ -17,6 +17,7 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
@@ -26,7 +27,9 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/optional_ref.h"
 #include "base/version.h"
 #include "build/branding_buildflags.h"
 #include "components/optimization_guide/core/model_execution/component_download_observer.h"
@@ -284,11 +287,12 @@ ManifestAssetManager::~ManifestAssetManager() {
       /*user_visible=*/false);
 }
 
-void ManifestAssetManager::RecordRegistrationMode(
-    const ComponentContext& context,
-    RegistrationMode mode) const {
+void ManifestAssetManager::RecordRegistrationMode(ComponentContext& context,
+                                                  RegistrationMode mode) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!IsBaseModelAsset(factory_->manifest(), context.asset_id())) {
+  static_assert(static_cast<int>(RegistrationMode::kMaxValue) < 8);
+  if (!IsBaseModelAsset(factory_->manifest(), context.asset_id()) ||
+      !context.MarkRegistrationModeLogged(static_cast<int>(mode))) {
     return;
   }
   base::UmaHistogramEnumeration(
@@ -483,6 +487,56 @@ void ManifestAssetManager::OnPriorityIncrease(
   RecomputeAssetPriorities();
 }
 
+void ManifestAssetManager::OnUserBlockingUsageRequested(
+    const std::string& use_case_name) {
+  TRACE_EVENT("optimization_guide",
+              "ManifestAssetManager::OnUserBlockingUsageRequested",
+              perfetto::Flow::FromPointer(this), "use_case_name",
+              use_case_name);
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!factory_) {
+    return;
+  }
+  base::optional_ref<const absl::flat_hash_set<Manifest::AssetId>>
+      required_assets = factory_->manifest().GetRequiredAssets(use_case_name);
+  if (!required_assets) {
+    return;
+  }
+
+  bool needs_registration_update = false;
+  for (const auto& asset_id : *required_assets) {
+    const proto::OnDemandComponent* component =
+        factory_->manifest().GetAssetById(asset_id);
+    if (!component) {
+      continue;
+    }
+    const ComponentContext* context =
+        ledger_.GetContext(component->public_key());
+    if (!context || context->state() == ComponentState::kRegistering ||
+        context->state() == ComponentState::kUninstalling) {
+      continue;
+    }
+    if (context->state() == ComponentState::kNotRegistered ||
+        context->requested_version() != component->target_version()) {
+      if (!disk_space_status_.IsFresh() ||
+          disk_space_status_.IsSufficientForOnDemandInstall()) {
+        needs_registration_update = true;
+        break;
+      }
+      continue;
+    }
+    if (context->state() == ComponentState::kRegistered &&
+        !delegate_->IsConnectionMetered() &&
+        !context->retry_backoff().IsActive()) {
+      needs_registration_update = true;
+      break;
+    }
+  }
+  if (needs_registration_update) {
+    UpdateRegistrations();
+  }
+}
+
 void ManifestAssetManager::RecomputeAssetPriorities() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   asset_priorities_ = AssetPriorities(factory_->manifest(), *usage_tracker_);
@@ -505,11 +559,14 @@ void ManifestAssetManager::InstallCapability(OnDeviceBaseModel base_model) {
   }
   for (const auto& [asset_id, component] :
        factory_->manifest().GetAssets().on_demand_components()) {
+    ComponentContext* context = ledger_.GetContext(component.public_key());
     if (GetBaseModelForComponent(asset_id, component) != base_model ||
-        ComputeModelStatus(ledger_.GetContext(component.public_key()),
-                           component) !=
+        ComputeModelStatus(context, component) !=
             OnDeviceModelControl::ModelStatus::kDownloadable) {
       continue;
+    }
+    if (context && context->state() != ComponentState::kOnDemandDownloading) {
+      context->retry_backoff().Reset();
     }
     for (const auto& use_case_name :
          factory_->manifest().GetUseCasesRequiringAsset(asset_id)) {
@@ -812,6 +869,60 @@ bool ManifestAssetManager::ShouldRequestForegroundDownload(
                                      context.asset_id());
 }
 
+void ManifestAssetManager::MaybeStartForegroundDownload(
+    const std::string& public_key,
+    ComponentContext& context) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (context.state() != ComponentState::kRegistered ||
+      !ShouldRequestForegroundDownload(context) ||
+      delegate_->IsConnectionMetered() || context.retry_backoff().IsActive()) {
+    return;
+  }
+  context.SetOnDemandDownloading();
+  RecordRegistrationMode(context, RegistrationMode::kForegroundOnDemand);
+  // This doesn't change a persistent state, so it's okay to not save.
+  delegate_->RequestUpdate(public_key, /*is_background=*/false);
+}
+
+void ManifestAssetManager::UpdateRetryTimer() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  std::optional<base::TimeTicks> earliest_retry_time;
+  if (!delegate_->IsConnectionMetered()) {
+    for (const auto& [public_key, context] : ledger_.contexts()) {
+      if (context.state() != ComponentState::kRegistered ||
+          !ShouldRequestForegroundDownload(context) ||
+          !context.retry_backoff().IsActive()) {
+        continue;
+      }
+      if (!earliest_retry_time ||
+          context.retry_backoff().next_retry_time() < *earliest_retry_time) {
+        earliest_retry_time = context.retry_backoff().next_retry_time();
+      }
+    }
+  }
+  if (!earliest_retry_time) {
+    scheduled_retry_time_.reset();
+    retry_timer_.Stop();
+    return;
+  }
+  if (retry_timer_.IsRunning() &&
+      scheduled_retry_time_ == earliest_retry_time) {
+    return;
+  }
+  scheduled_retry_time_ = earliest_retry_time;
+  const base::TimeDelta delay = std::max(
+      base::TimeDelta(), *earliest_retry_time - base::TimeTicks::Now());
+  retry_timer_.Start(FROM_HERE, delay,
+                     base::BindOnce(&ManifestAssetManager::OnRetryTimerFired,
+                                    weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ManifestAssetManager::OnRetryTimerFired() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  scheduled_retry_time_.reset();
+  RecomputeAssetPriorities();
+}
+
 void ManifestAssetManager::RecordEvictableAssetsCount() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   int evictable_assets_count = 0;
@@ -959,13 +1070,8 @@ void ManifestAssetManager::UpdateRegistrations() {
 
     if (context.state() == ComponentState::kRegistered) {
       if (ShouldRequestForegroundDownload(context)) {
-        context.SetOnDemandDownloading();
-        RecordRegistrationMode(context, RegistrationMode::kForegroundOnDemand);
-        // This doesn't change a persistent state, so it's okay to not save.
-        delegate_->RequestUpdate(public_key,
-                                 /*is_background=*/false);
-      } else if (!context.passive_registration_logged()) {
-        context.set_passive_registration_logged();
+        MaybeStartForegroundDownload(public_key, context);
+      } else {
         RecordRegistrationMode(context, RegistrationMode::kPassiveBackground);
       }
       continue;
@@ -976,6 +1082,7 @@ void ManifestAssetManager::UpdateRegistrations() {
   if (!keys_to_save.empty()) {
     ledger_.SaveContexts(keys_to_save);
   }
+  UpdateRetryTimer();
 }
 
 void ManifestAssetManager::UninstallComponent(const std::string& public_key) {
@@ -1090,27 +1197,50 @@ void ManifestAssetManager::OnAssetReady(const std::string& public_key,
     model_observers_->Notify(&OnDeviceModelControl::Observer::OnModelInstalled,
                              model_enum);
   }
+  UpdateRetryTimer();
 }
 
 void ManifestAssetManager::OnUpdateRequestComplete(
     const std::string& public_key,
     update_client::Error error) {
+  TRACE_EVENT("optimization_guide",
+              "ManifestAssetManager::OnUpdateRequestComplete",
+              perfetto::Flow::FromPointer(this), "public_key", public_key);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const ComponentContext* context = ledger_.GetContext(public_key);
-  if (!context || context->state() == ComponentState::kNotRegistered ||
-      context->state() == ComponentState::kUninstalling ||
-      !IsBaseModelAsset(factory_->manifest(), context->asset_id())) {
+  ComponentContext* context = ledger_.GetContext(public_key);
+  if (context && context->state() != ComponentState::kNotRegistered &&
+      context->state() != ComponentState::kUninstalling &&
+      IsBaseModelAsset(factory_->manifest(), context->asset_id())) {
+    base::UmaHistogramEnumeration(
+        base::StrCat({"OptimizationGuide.ModelExecution."
+                      "OnDeviceModelOnDemandUpdateResult.",
+                      ConvertBaseModelToUmaModelName(context->base_model())}),
+        error);
+  }
+  if (!context || context->state() != ComponentState::kOnDemandDownloading) {
     return;
   }
-  base::UmaHistogramEnumeration(
-      base::StrCat({"OptimizationGuide.ModelExecution."
-                    "OnDeviceModelOnDemandUpdateResult.",
-                    ConvertBaseModelToUmaModelName(context->base_model())}),
-      error);
+  context->SetRegistered();
+  const bool retry_immediately = context->retry_backoff().OnDownloadIncomplete(
+      delegate_->IsConnectionMetered());
+  NotifyFactory(public_key, *context);
+  if (retry_immediately) {
+    UpdateRegistrations();
+  } else {
+    UpdateRetryTimer();
+  }
 }
 
 void ManifestAssetManager::OnMeteredConnectionChanged() {
+  TRACE_EVENT("optimization_guide",
+              "ManifestAssetManager::OnMeteredConnectionChanged",
+              perfetto::Flow::FromPointer(this));
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  for (auto& [public_key, context] : ledger_.GetMutableContexts()) {
+    context.retry_backoff().OnMeteredConnectionChanged(
+        context.state() == ComponentState::kOnDemandDownloading);
+  }
+  UpdateRegistrations();
 }
 
 void ManifestAssetManager::NotifyFactory(const std::string& public_key,

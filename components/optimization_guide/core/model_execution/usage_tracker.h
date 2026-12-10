@@ -59,7 +59,12 @@ class UsageTracker {
     // Called when priority for `use_case_name` increases.
     // `previous_priority` is the priority before the increase.
     virtual void OnPriorityIncrease(const std::string& use_case_name,
-                                    Priority previous_priority) {}
+                                    Priority previous_priority);
+
+    // Called every time `RaisePriority()` is called with
+    // `Priority::kUserBlocking`, after `OnPriorityIncrease()` if the priority
+    // rose.
+    virtual void OnUserBlockingUsageRequested(const std::string& use_case_name);
   };
   explicit UsageTracker(PrefService* local_state);
   ~UsageTracker();
