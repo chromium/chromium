@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <meta charset="UTF-8">
 <meta name="timeout" content="long">
+<title>SVG lighting-color interpolation</title>
 <style>
 .container {
   display: inline-block;
@@ -22,9 +23,9 @@ rect {
     <defs>
       <filter id="test">
          <feSpecularLighting result="lightingOut" specularExponent="20" class="target">
-            <fePointLight x="50" y="100" z="200">
+            <fePointLight x="50" y="100" z="200"/>
         </feSpecularLighting>
-        <feComposite in="SourceGraphic" in2="lightingOut" operator="arithmetic" k1="0" k2="1" k3="1" k4="0">
+        <feComposite in="SourceGraphic" in2="lightingOut" operator="arithmetic" k1="0" k2="1" k3="1" k4="0"/>
       </filter>
     </defs>
     <rect width="10" height="100"></rect>

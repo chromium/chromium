@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<title>Repainting an SVG rectangle after its filter changes</title>
 <script src="../resources/text-based-repaint.js"></script>
 <svg>
   <filter id="lime">
@@ -7,7 +8,7 @@
   <filter id="red">
     <feColorMatrix values="1 0 0 0 0, 0 0 0 0 0, 0 0 0 0 0, 0 0 0 1 0"/>
   </filter>
-  <rect width="100" height="100" fill="white" filter="url(#red)">
+  <rect width="100" height="100" fill="white" filter="url(#red)"/>
 </svg>
 <script>
 function repaintTest() {
