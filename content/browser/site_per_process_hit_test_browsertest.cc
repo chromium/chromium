@@ -6156,6 +6156,7 @@ class ContextMenuObserverDelegate : public WebContentsDelegate {
 
   bool HandleContextMenu(content::RenderFrameHost& render_frame_host,
                          const content::ContextMenuParams& params) override {
+    ++menu_count_;
     context_menu_created_ = true;
     menu_params_ = params;
     message_loop_runner_->Quit();
@@ -6164,6 +6165,8 @@ class ContextMenuObserverDelegate : public WebContentsDelegate {
 
   ContextMenuParams getParams() { return menu_params_; }
 
+  int menu_count() const { return menu_count_; }
+
   void Wait() {
     if (!context_menu_created_)
       message_loop_runner_->Run();
@@ -6171,6 +6174,7 @@ class ContextMenuObserverDelegate : public WebContentsDelegate {
   }
 
  private:
+  int menu_count_ = 0;
   bool context_menu_created_;
   ContextMenuParams menu_params_;
 
@@ -7980,6 +7984,19 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
     StopLoopingVideosIn(child_rfh);
   }
 
+  // A second request from the same frame is ignored while a menu is open.
+  // It must not replace the original menu's cached click coordinates, even
+  // though the frame has moved since that menu was opened.
+  web_contents()->SetShowingContextMenu(true);
+  params.x = 30;
+  params.y = 30;
+  child_rfh->ShowContextMenu(mojo::NullAssociatedRemote(), params);
+  web_contents()->SetShowingContextMenu(false);
+  EXPECT_EQ(1, context_menu_delegate.menu_count());
+  LoopVideoAt(child_rfh, root_point);
+  EXPECT_EQ("corner", LoopingVideoIn(child_rfh));
+  StopLoopingVideosIn(child_rfh);
+
   // Hide the frame; action still hits #corner.
   {
     HitTestRegionObserver observer(root_view->GetRootFrameSinkId());
@@ -8006,6 +8023,62 @@ IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
     EXPECT_EQ("", LoopingVideoIn(child_rfh));
   }
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(SitePerProcessHitTestBrowserTest,
+                       InnerContextMenuPreservesClickWhileOuterMenuIsShowing) {
+  const GURL url = embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)");
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  RenderFrameHost* child = ChildFrameAt(web_contents(), 0);
+  ASSERT_TRUE(child);
+  WebContents* inner = CreateAndAttachInnerContents(child);
+  ASSERT_TRUE(inner);
+  ASSERT_TRUE(NavigateToURLFromRenderer(
+      inner, embedded_test_server()->GetURL("a.com", "/title1.html")));
+  auto* frame = static_cast<RenderFrameHostImpl*>(inner->GetPrimaryMainFrame());
+  ASSERT_TRUE(ExecJs(frame, R"(
+    document.body.style.margin = '0';
+    document.body.innerHTML = '<video id="target"></video>';
+  )"));
+  WaitForHitTestData(inner);
+
+  ContextMenuObserverDelegate delegate;
+  inner->SetDelegate(&delegate);
+  blink::UntrustworthyContextMenuParams params;
+  params.x = 10;
+  params.y = 10;
+  frame->ShowContextMenu(mojo::NullAssociatedRemote(), params);
+  ASSERT_EQ(1, delegate.menu_count());
+  const ContextMenuParams first_menu = delegate.getParams();
+  const gfx::Point root_point(first_menu.x, first_menu.y);
+
+  // Android shows the menu in the outer WebContents. Move the frame so
+  // looking up the original click again would miss the video.
+  web_contents()->SetShowingContextMenu(true);
+  ASSERT_TRUE(ExecJs(web_contents(),
+                     "document.querySelector('iframe').style.transform = "
+                     "'translateX(60px)';"));
+  auto* root_view = web_contents()->GetPrimaryMainFrame()->GetView();
+  ASSERT_TRUE(root_view);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    gfx::PointF local;
+    return root_view->TransformPointToCoordSpaceForView(
+               gfx::PointF(root_point), frame->GetView(), &local) &&
+           local.x() < 0;
+  }));
+
+  params.x = 30;
+  frame->ShowContextMenu(mojo::NullAssociatedRemote(), params);
+  EXPECT_EQ(1, delegate.menu_count());
+  LoopVideoAt(frame, root_point);
+  EXPECT_EQ("target", LoopingVideoIn(frame));
+
+  web_contents()->SetShowingContextMenu(false);
+  frame->ShowContextMenu(mojo::NullAssociatedRemote(), params);
+  EXPECT_EQ(2, delegate.menu_count());
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 class SitePerProcessHitTestTrustedUserActivationTriggersTest
     : public SitePerProcessHitTestBrowserTest {

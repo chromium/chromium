@@ -154,6 +154,7 @@
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_view_host_delegate.h"
 #include "content/browser/renderer_host/render_view_host_impl.h"
+#include "content/browser/renderer_host/render_widget_host_delegate.h"
 #include "content/browser/renderer_host/render_widget_host_factory.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_base.h"
@@ -10684,6 +10685,13 @@ void RenderFrameHostImpl::ShowContextMenu(
   if (validated_params.selection_start_offset < 0) {
     bad_message::ReceivedBadMessage(
         GetProcess(), bad_message::RFH_NEGATIVE_SELECTION_START_OFFSET);
+    return;
+  }
+
+  // WebContents ignores a second request while a menu is open. Preserve the
+  // cached click location used by actions from the open menu.
+  auto* widget_delegate = frame_tree_->render_widget_delegate();
+  if (widget_delegate && widget_delegate->IsShowingContextMenuOnPage()) {
     return;
   }
 

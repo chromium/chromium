@@ -114,16 +114,17 @@ public class ContextMenuHelper {
      * @param renderFrameHost {@link RenderFrameHost} to get the encoded images from.
      * @param view container view for the menu.
      * @param topContentOffsetPx the offset of the content from the top.
+     * @return Whether the request was accepted.
      */
     @CalledByNative
-    private void showContextMenu(
+    private boolean showContextMenu(
             final ContextMenuParams params,
             RenderFrameHost renderFrameHost,
             View view,
             float topContentOffsetPx) {
         if (params.isFile()) {
             destroyContextMenuParams(params);
-            return;
+            return false;
         }
 
         final WindowAndroid windowAndroid = mWebContents.getTopLevelNativeWindow();
@@ -137,7 +138,7 @@ public class ContextMenuHelper {
                 || !mPopulatorFactory.isEnabled()
                 || mCurrentContextMenu != null) {
             destroyContextMenuParams(params);
-            return;
+            return false;
         }
 
         Activity activity = windowAndroid.getActivity().get();
@@ -182,6 +183,7 @@ public class ContextMenuHelper {
                 };
 
         displayContextMenu(activity, topContentOffsetPx);
+        return true;
     }
 
     @CalledByNative

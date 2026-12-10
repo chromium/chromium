@@ -70,20 +70,25 @@ void ContextMenuHelper::ShowContextMenu(
   ui::MenuModel* model_ptr = nullptr;
 #endif  // BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
 
-  Java_ContextMenuHelper_showContextMenu(
+  const bool accepted = Java_ContextMenuHelper_showContextMenu(
       env, GetJavaObject(env),
       context_menu::BuildJavaContextMenuParams(context_menu_params_, model_ptr,
                                                render_frame_host),
       render_frame_host.GetJavaRenderFrameHost(), view->GetContainerView(),
       view->content_offset() * view->GetDipScale());
+  if (accepted) {
+    SetShowingContextMenu(true);
+  }
 }
 
 void ContextMenuHelper::DismissContextMenu() {
+  SetShowingContextMenu(false);
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_ContextMenuHelper_dismissContextMenu(env, GetJavaObject(env));
 }
 
 void ContextMenuHelper::OnContextMenuClosed() {
+  SetShowingContextMenu(false);
   GetWebContents().NotifyContextMenuClosed(context_menu_params_.link_followed);
 }
 
@@ -100,9 +105,18 @@ static void JNI_ContextMenuHelper_OnContextMenuClosed(
 
 void ContextMenuHelper::SetPopulatorFactory(
     const JavaRef<jobject>& jpopulator_factory) {
+  SetShowingContextMenu(false);
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_ContextMenuHelper_setPopulatorFactory(env, GetJavaObject(env),
                                              jpopulator_factory);
+}
+
+void ContextMenuHelper::SetShowingContextMenu(bool showing) {
+  if (showing_context_menu_ == showing) {
+    return;
+  }
+  showing_context_menu_ = showing;
+  GetWebContents().SetShowingContextMenu(showing);
 }
 
 ScopedJavaLocalRef<jobject> ContextMenuHelper::GetJavaObject(

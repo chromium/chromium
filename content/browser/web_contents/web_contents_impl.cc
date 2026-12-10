@@ -9950,7 +9950,7 @@ void WebContentsImpl::ShowContextMenu(
                         "render_frame_host", render_frame_host);
   // If a renderer fires off a second command to show a context menu before the
   // first context menu is closed, just ignore it. https://crbug.com/707534
-  if (showing_context_menu_) {
+  if (IsShowingContextMenuOnPage()) {
     return;
   }
 
@@ -13168,6 +13168,15 @@ void WebContentsImpl::ShowInsecureLocalhostWarningIfNeeded(PageImpl& page) {
 }
 
 bool WebContentsImpl::IsShowingContextMenuOnPage() const {
+#if BUILDFLAG(IS_ANDROID)
+  // WebContentsViewChildFrame forwards Android context menus to its embedder.
+  const WebContentsImpl* parent =
+      surface_embed_connector_ ? surface_embed_connector_->parent_web_contents()
+                               : node_.outer_web_contents();
+  if (parent) {
+    return showing_context_menu_ || parent->IsShowingContextMenuOnPage();
+  }
+#endif
   return showing_context_menu_;
 }
 

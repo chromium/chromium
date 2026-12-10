@@ -11,6 +11,7 @@
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "cc/input/touch_action.h"
 #include "cc/trees/render_frame_metadata.h"
 #include "components/input/cursor_manager.h"
@@ -1352,6 +1353,24 @@ IN_PROC_BROWSER_TEST_F(SurfaceEmbedConnectorImplBrowserTest,
   EXPECT_FALSE(child_impl->IsBeingCaptured());
   EXPECT_FALSE(HasKeepSurfaceAlive(connector));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_F(SurfaceEmbedConnectorImplBrowserTest,
+                       ContextMenuStateFollowsParentWhileAttached) {
+  MockSurfaceEmbedConnectorDelegate delegate;
+  auto child_contents = SetupParentAndChild();
+  auto* child = static_cast<WebContentsImpl*>(child_contents.get());
+  GetParentWebContents()->SetShowingContextMenu(true);
+  EXPECT_FALSE(child->IsShowingContextMenuOnPage());
+
+  ASSERT_TRUE(AttachChildToParent(child, &delegate));
+  EXPECT_TRUE(child->IsShowingContextMenuOnPage());
+
+  SurfaceEmbedConnector::Detach(child);
+  EXPECT_FALSE(child->IsShowingContextMenuOnPage());
+  GetParentWebContents()->SetShowingContextMenu(false);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Tests that GetFocusedWebContents, GetFocusedFrameTree, GetFocusedFrame,
 // ContainsOrIsFocusedWebContents, and GetFocusedRenderWidgetHost return correct

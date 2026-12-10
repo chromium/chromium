@@ -54,8 +54,11 @@ class ContextMenuHelper
 
   base::android::ScopedJavaLocalRef<jobject> GetJavaObject(JNIEnv* env) const;
 
+  void SetShowingContextMenu(bool showing);
+
   content::ContextMenuParams context_menu_params_;
   int64_t java_peer_id_ = 0;
+  bool showing_context_menu_ = false;
 
 #if BUILDFLAG(ENABLE_DESKTOP_ANDROID_EXTENSIONS)
   std::unique_ptr<extensions::ExtensionMenuModel> extension_menu_model_;
