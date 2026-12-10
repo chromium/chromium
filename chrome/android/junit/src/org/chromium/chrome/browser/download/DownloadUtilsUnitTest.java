@@ -38,6 +38,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -89,7 +90,8 @@ public class DownloadUtilsUnitTest {
     private static final String CHROME_TABBED_ACTIVITY_CLASS =
             "org.chromium.chrome.browser.ChromeTabbedActivity";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private DownloadManagerService mMockDownloadManagerService;
     @Mock private DownloadActivityTabHelper mMockActivityTabHelper;
