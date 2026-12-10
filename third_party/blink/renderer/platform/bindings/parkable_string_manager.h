@@ -149,11 +149,11 @@ class PLATFORM_EXPORT ParkableStringManager : public RAILModeObserver,
   // the Main thread. Calls `CompleteUnparkOnMainThread` otherwise.
   void CompleteUnpark(ParkableStringImpl* string,
                       base::TimeDelta elapsed,
-                      base::TimeDelta disk_elapsed);
+                      bool was_on_disk);
 
   void CompleteUnparkOnMainThread(ParkableStringImpl* string,
                                   base::TimeDelta elapsed,
-                                  base::TimeDelta disk_elapsed);
+                                  bool was_on_disk);
 
   void ParkAll(ParkableStringImpl::ParkingMode mode);
   void RecordStatisticsAfter5Minutes() const;
@@ -165,9 +165,6 @@ class PLATFORM_EXPORT ParkableStringManager : public RAILModeObserver,
   }
   void RecordDiskWriteTime(base::TimeDelta write_time) {
     total_disk_write_time_ += write_time;
-  }
-  void RecordDiskReadTime(base::TimeDelta read_time) {
-    total_disk_read_time_ += read_time;
   }
 
   Statistics ComputeStatistics() const;
@@ -214,7 +211,6 @@ class PLATFORM_EXPORT ParkableStringManager : public RAILModeObserver,
   bool has_pending_aging_task_ = false;
   bool has_posted_unparking_time_accounting_task_ = false;
   base::TimeDelta total_unparking_time_;
-  base::TimeDelta total_disk_read_time_;
   base::TimeDelta total_disk_write_time_;
 
   StringMap unparked_strings_;

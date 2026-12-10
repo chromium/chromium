@@ -2541,17 +2541,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Memory.ParkableString.DiskReadTime.5min" units="ms"
-    expires_after="2025-06-22">
-  <owner>lizeb@chromium.org</owner>
-  <owner>pasko@chromium.org</owner>
-  <summary>
-    Total main thread time used by ParkableStrings for reading over the first 5
-    minutes of a renderer lifetime. Starting time is from the first
-    ParkableString being added.
-  </summary>
-</histogram>
-
 <histogram name="Memory.ParkableString.DiskWriteTime.5min" units="ms"
     expires_after="2025-02-16">
   <owner>lizeb@chromium.org</owner>

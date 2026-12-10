@@ -661,8 +661,8 @@ String ParkableStringImpl::UnparkInternal() {
   base::ElapsedTimer timer;
   auto& manager = ParkableStringManager::Instance();
 
-  base::TimeDelta disk_elapsed = base::TimeDelta::Min();
-  if (is_on_disk_no_lock()) {
+  const bool was_on_disk = is_on_disk_no_lock();
+  if (was_on_disk) {
     TRACE_EVENT("blink", "ParkableStringImpl::ReadFromDisk");
     base::ElapsedTimer disk_read_timer;
     DCHECK(has_on_disk_data());
@@ -671,7 +671,7 @@ String ParkableStringImpl::UnparkInternal() {
         base::checked_cast<wtf_size_t>(metadata_->on_disk_metadata_->size()));
     manager.data_allocator().Read(*metadata_->on_disk_metadata_,
                                   *metadata_->compressed_);
-    disk_elapsed = disk_read_timer.Elapsed();
+    base::TimeDelta disk_elapsed = disk_read_timer.Elapsed();
     RecordStatistics(metadata_->on_disk_metadata_->size(), disk_elapsed,
                      ParkingAction::kRead);
   }
@@ -735,7 +735,7 @@ String ParkableStringImpl::UnparkInternal() {
   base::TimeDelta elapsed = timer.Elapsed();
   RecordStatistics(CharactersSizeInBytes(), elapsed, ParkingAction::kUnparked);
   metadata_->state_ = State::kUnparked;
-  manager.CompleteUnpark(this, elapsed, disk_elapsed);
+  manager.CompleteUnpark(this, elapsed, was_on_disk);
   return uncompressed;
 }
 

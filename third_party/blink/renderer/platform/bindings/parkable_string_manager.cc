@@ -292,22 +292,18 @@ void ParkableStringManager::Remove(ParkableStringImpl* string) {
 void ParkableStringManager::CompleteUnparkOnMainThread(
     ParkableStringImpl* string,
     base::TimeDelta elapsed,
-    base::TimeDelta disk_elapsed) {
+    bool was_on_disk) {
   DCHECK(IsMainThread());
-  bool was_on_disk = !disk_elapsed.is_min();
   RecordUnparkingTime(elapsed);
   OnUnparked(string, was_on_disk);
-  if (was_on_disk) {
-    RecordDiskReadTime(disk_elapsed);
-  }
 }
 
 void ParkableStringManager::CompleteUnpark(ParkableStringImpl* string,
                                            base::TimeDelta elapsed,
-                                           base::TimeDelta disk_elapsed) {
+                                           bool was_on_disk) {
   // The task runner is bound to the main thread.
   if (task_runner_->BelongsToCurrentThread()) {
-    CompleteUnparkOnMainThread(string, elapsed, disk_elapsed);
+    CompleteUnparkOnMainThread(string, elapsed, was_on_disk);
     return;
   }
   // Use a retained reference to prevent `string` from being deleted before
@@ -317,7 +313,7 @@ void ParkableStringManager::CompleteUnpark(ParkableStringImpl* string,
       blink::CrossThreadBindOnce(
           &ParkableStringManager::CompleteUnparkOnMainThread,
           blink::CrossThreadUnretained(this), blink::RetainedRef(string),
-          elapsed, disk_elapsed));
+          elapsed, was_on_disk));
 }
 
 void ParkableStringManager::OnParked(ParkableStringImpl* newly_parked_string) {
@@ -381,8 +377,6 @@ void ParkableStringManager::RecordStatisticsAfter5Minutes() const {
     Statistics stats = ComputeStatistics();
     base::UmaHistogramTimes("Memory.ParkableString.DiskWriteTime.5min",
                             total_disk_write_time_);
-    base::UmaHistogramTimes("Memory.ParkableString.DiskReadTime.5min",
-                            total_disk_read_time_);
     base::UmaHistogramCounts100000("Memory.ParkableString.OnDiskSizeKb.5min",
                                    static_cast<int>(stats.on_disk_size / 1000));
   }
@@ -563,7 +557,6 @@ void ParkableStringManager::ResetForTesting() {
       kConsumerName, kMemoryConsumerTraits, this,
       base::AsyncMemoryConsumerRegistration::CheckUnregister::kDisabled);
   total_unparking_time_ = base::TimeDelta();
-  total_disk_read_time_ = base::TimeDelta();
   total_disk_write_time_ = base::TimeDelta();
   unparked_strings_.clear();
   parked_strings_.clear();

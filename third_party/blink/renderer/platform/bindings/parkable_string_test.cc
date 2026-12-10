@@ -1384,10 +1384,6 @@ TEST_P(ParkableStringTest, ReportTotalDiskTime) {
   task_environment_.FastForwardUntilNoTasksRemain();
   int64_t mock_elapsed_time_ms =
       base::ScopedMockElapsedTimersForTest::kMockElapsedTime.InMilliseconds();
-  // String does not get to disk at the first iteration, hence "-1".
-  histogram_tester.ExpectUniqueSample(
-      "Memory.ParkableString.DiskReadTime.5min",
-      mock_elapsed_time_ms * (kNumIterations - 1), 1);
 
   // The string is only written once despite the multiple parking/unparking
   // calls.
