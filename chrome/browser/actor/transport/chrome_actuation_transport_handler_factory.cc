@@ -4,6 +4,8 @@
 
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
 
+#include <string>
+
 #include "base/check.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
@@ -11,6 +13,7 @@
 #include "components/actor/transport/actuation_transport_handler.h"
 #include "components/stream_transport/public/buildflags.h"
 #include "components/stream_transport/public/common.h"
+#include "components/stream_transport/public/transport_session.h"
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)
 #include <optional>
@@ -96,7 +99,8 @@ ChromeActuationTransportHandlerFactory::OnNewSession(
     stream_transport::TransportSession* session) {
   return std::make_unique<ActuationTransportHandler>(
       session, std::make_unique<ActorKeyedServiceAdapter>(
-                   actor_keyed_service_, enterprise_policy_checker_.get()));
+                   actor_keyed_service_, enterprise_policy_checker_.get(),
+                   std::string(session->GetSessionId())));
 }
 
 #if BUILDFLAG(ENABLE_STREAM_TRANSPORT_PAYLOAD_DECODING)

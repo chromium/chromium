@@ -153,6 +153,7 @@ TEST_F(ChromeActuationTransportHandlerFactoryTest,
   ASSERT_TRUE(task);
   EXPECT_EQ(task->source_info().type, TaskSourceInfo::Client::kBrowserActuator);
   EXPECT_FALSE(task->source_info().id.has_value());
+  EXPECT_EQ(task->transport_session_id(), "session_factory_1");
   EXPECT_NE(&task->policy_checker(), GetNullEnterprisePolicyChecker());
 
   handler.reset();

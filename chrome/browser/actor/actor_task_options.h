@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_ACTOR_ACTOR_TASK_OPTIONS_H_
 
 #include <optional>
+#include <string>
 
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/actor/execution_engine.h"
@@ -72,6 +73,11 @@ struct ActorTaskOptions {
   // capable of prompting for focus should set this to false so tools fail
   // immediately instead of waiting indefinitely.
   bool can_interrupt_for_focus = true;
+
+  // ID of the browser actuator transport session that started the task. Set
+  // only for tasks created through the transport layer. Frontend logs for the
+  // task are uploaded against this session.
+  std::optional<std::string> transport_session_id;
 };
 
 }  // namespace actor

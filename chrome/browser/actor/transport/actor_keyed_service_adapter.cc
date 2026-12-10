@@ -293,11 +293,14 @@ TaskSourceInfo BuildTaskSourceInfo(const proto::StartTaskRequest& request) {
 
 ActorKeyedServiceAdapter::ActorKeyedServiceAdapter(
     ActorKeyedService* actor_service,
-    const EnterprisePolicyChecker* enterprise_policy_checker)
+    const EnterprisePolicyChecker* enterprise_policy_checker,
+    std::string transport_session_id)
     : actor_service_(&CHECK_DEREF(actor_service)),
       enterprise_policy_checker_(enterprise_policy_checker),
+      transport_session_id_(std::move(transport_session_id)),
       flow_delegate_(*actor_service_) {
   CHECK(enterprise_policy_checker_);
+  CHECK(!transport_session_id_.empty());
   task_state_changed_subscription_ =
       actor_service_->AddTaskStateChangedCallback(
           base::BindRepeating(&ActorKeyedServiceAdapter::OnTaskStateChanged,
@@ -342,6 +345,7 @@ void ActorKeyedServiceAdapter::StartTask(const proto::StartTaskRequest& request,
   options.flow_delegate = flow_delegate_.GetWeakPtr();
   // Transport tasks currently have no UI to prompt the user to focus a tab.
   options.can_interrupt_for_focus = false;
+  options.transport_session_id = transport_session_id_;
   if (request.has_agent_container_config()) {
     options.agent_container_config = request.agent_container_config();
   }

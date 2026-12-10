@@ -109,6 +109,12 @@ class ActorTask : public base::SupportsUserData {
 
   const TaskSourceInfo& source_info() const { return source_info_; }
 
+  // ID of the transport session that started this task, or std::nullopt if the
+  // task was not created through the browser actuator transport layer.
+  const std::optional<std::string>& transport_session_id() const {
+    return transport_session_id_;
+  }
+
   // Used for late registration/backfilling of the source-defined ID (e.g. Glic
   // conversation ID or TTC session ID) when it is not yet known at task
   // creation time.
@@ -524,6 +530,8 @@ class ActorTask : public base::SupportsUserData {
   TaskId id_;
 
   TaskSourceInfo source_info_;
+
+  const std::optional<std::string> transport_session_id_;
 
   // The time at which the task was created.
   base::TimeTicks create_time_;

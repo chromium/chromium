@@ -69,6 +69,8 @@ namespace actor {
 
 class ActorKeyedServiceAdapterTest : public testing::Test {
  public:
+  static constexpr char kTransportSessionId[] = "transport-session-1";
+
   explicit ActorKeyedServiceAdapterTest(
       base::test::TaskEnvironment::TimeSource time_source =
           base::test::TaskEnvironment::TimeSource::DEFAULT,
@@ -78,7 +80,9 @@ class ActorKeyedServiceAdapterTest : public testing::Test {
         profile_(TestingProfile::Builder().Build()),
         actor_service_(ActorKeyedService::Get(profile_.get())),
         enterprise_policy_checker_(profile_.get()),
-        adapter_(actor_service_, &enterprise_policy_checker_) {}
+        adapter_(actor_service_,
+                 &enterprise_policy_checker_,
+                 kTransportSessionId) {}
   ~ActorKeyedServiceAdapterTest() override = default;
 
   void TearDown() override { actor_service_->Shutdown(); }
@@ -246,6 +250,18 @@ TEST_F(ActorKeyedServiceAdapterTest, StartTaskCreatesBrowserActuatorTask) {
   EXPECT_EQ(task->source_info().conversation, std::nullopt);
   EXPECT_EQ(&task->policy_checker(), &enterprise_policy_checker_);
   EXPECT_FALSE(task->can_interrupt_for_focus());
+}
+
+TEST_F(ActorKeyedServiceAdapterTest, StartTaskTagsTaskWithTransportSessionId) {
+  base::test::TestFuture<TaskId, proto::StartTaskResponse> future;
+
+  adapter_.StartTask(proto::StartTaskRequest(), future.GetCallback());
+
+  const auto& [task_id, response] = future.Get();
+  ASSERT_EQ(response.status(), proto::StartTaskResponse::STATUS_OK);
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->transport_session_id(), kTransportSessionId);
 }
 
 TEST_F(ActorKeyedServiceAdapterTest, StartTaskSetsGeminiConversation) {
@@ -1303,7 +1319,7 @@ TEST_F(ActorKeyedServiceAdapterTest,
 TEST_F(ActorKeyedServiceAdapterTest,
        AdapterDestructionWithActiveTaskInvalidatesFlowDelegate) {
   auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
-      actor_service_, &enterprise_policy_checker_);
+      actor_service_, &enterprise_policy_checker_, kTransportSessionId);
   proto::StartTaskRequest request;
   request.mutable_conversation_context()->mutable_gemini()->set_conversation_id(
       "conv-ephemeral");

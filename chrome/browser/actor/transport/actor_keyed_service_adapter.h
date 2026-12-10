@@ -41,9 +41,12 @@ class EnterprisePolicyChecker;
 class ActorKeyedServiceAdapter : public ActuationDelegate,
                                  public ActorTaskDelegate {
  public:
+  // `transport_session_id` identifies the transport session this adapter
+  // serves; every task it starts is tagged with it. Must not be empty.
   ActorKeyedServiceAdapter(
       ActorKeyedService* actor_service,
-      const EnterprisePolicyChecker* enterprise_policy_checker);
+      const EnterprisePolicyChecker* enterprise_policy_checker,
+      std::string transport_session_id);
   ActorKeyedServiceAdapter(const ActorKeyedServiceAdapter&) = delete;
   ActorKeyedServiceAdapter& operator=(const ActorKeyedServiceAdapter&) = delete;
   ~ActorKeyedServiceAdapter() override;
@@ -128,6 +131,7 @@ class ActorKeyedServiceAdapter : public ActuationDelegate,
   // ActorKeyedService and EnterprisePolicyChecker outlive this adapter.
   raw_ptr<ActorKeyedService> actor_service_;
   raw_ptr<const EnterprisePolicyChecker> enterprise_policy_checker_;
+  const std::string transport_session_id_;
   ActorKeyedServiceProtoWrapper actor_keyed_service_proto_wrapper_{
       actor_service_};
   BrowserActuatorActorFlowDelegate flow_delegate_;

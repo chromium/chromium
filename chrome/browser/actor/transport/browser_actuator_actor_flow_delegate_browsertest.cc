@@ -100,7 +100,8 @@ class BrowserActuatorActorFlowDelegateBrowserTest
     flow_delegate_ = std::make_unique<BrowserActuatorActorFlowDelegate>(
         *actor_keyed_service());
     adapter_ = std::make_unique<ActorKeyedServiceAdapter>(
-        actor_keyed_service(), NoEnterprisePolicyChecker());
+        actor_keyed_service(), NoEnterprisePolicyChecker(),
+        "test-transport-session");
   }
 
   void TearDownOnMainThread() override {
