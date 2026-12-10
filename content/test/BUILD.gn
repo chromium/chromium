@@ -2688,6 +2688,7 @@ test("content_unittests") {
     "../browser/devtools/devtools_agent_host_impl_unittest.cc",
     "../browser/devtools/devtools_background_services_context_impl_unittest.cc",
     "../browser/devtools/devtools_http_handler_unittest.cc",
+    "../browser/devtools/devtools_response_store_unittest.cc",
     "../browser/devtools/devtools_session_unittest.cc",
     "../browser/devtools/devtools_url_loader_interceptor_unittest.cc",
     "../browser/devtools/devtools_video_consumer_unittest.cc",
