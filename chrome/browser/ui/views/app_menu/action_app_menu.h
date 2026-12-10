@@ -27,6 +27,7 @@
 #include "ui/views/controls/menu/menu_delegate.h"
 
 class ActionAppMenuManager;
+class AppMenuContextMenuDelegate;
 class AppMenuFocusController;
 class AppMenuSearchBarView;
 class BrowserWindowInterface;
@@ -96,6 +97,10 @@ class ActionAppMenu : public views::MenuDelegate,
       views::MenuItemView* menu,
       DropPosition position,
       const ui::DropTargetEvent& event) override;
+  bool ShowContextMenu(views::MenuItemView* source,
+                       int id,
+                       const gfx::Point& p,
+                       ui::mojom::MenuSourceType source_type) override;
   bool CanDrag(views::MenuItemView* menu) override;
   void WriteDragData(views::MenuItemView* sender,
                      ui::OSExchangeData* data) override;
@@ -146,6 +151,8 @@ class ActionAppMenu : public views::MenuDelegate,
                ui::mojom::MenuSourceType source_type);
   actions::BaseAction* GetActionForMenuItem(views::MenuItemView* menu) const;
   views::MenuItemView* GetMenuItemForAction(actions::BaseAction* action) const;
+  AppMenuContextMenuDelegate* GetContextMenuDelegate(
+      actions::BaseAction* action);
   AppMenuDragAndDropDelegate* GetDragAndDropDelegate(
       actions::BaseAction* action) const;
   void RemoveSubmenuActionsFromMap(views::MenuItemView* parent_menu_item);
@@ -225,6 +232,10 @@ class ActionAppMenu : public views::MenuDelegate,
 
   // The search bar view in the menu, if kChroMenuSearch is enabled.
   raw_ptr<AppMenuSearchBarView> search_bar_ = nullptr;
+
+  // Owner widget hosting the menu, retained for custom events emitted after
+  // MenuRunner destroys the menu host widget.
+  base::WeakPtr<views::Widget> owner_widget_;
 
   // Runs the searches for search_bar_. Created along with the search bar.
   std::unique_ptr<AppMenuSearchController> search_controller_;
