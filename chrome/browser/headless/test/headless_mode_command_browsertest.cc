@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/command_line.h"
@@ -14,11 +15,18 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/logging.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
+#include "base/process/process.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
 #include "base/strings/to_string.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/values_test_util.h"
 #include "base/threading/platform_thread.h"
@@ -34,13 +42,24 @@
 #include "components/headless/test/bitmap_utils.h"
 #include "components/headless/test/capture_std_stream.h"
 #include "components/headless/test/pdf_utils.h"
+#include "content/public/browser/browser_task_traits.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/visibility.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/browser_test_utils.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "pdf/pdf.h"
 #include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
+#include "ui/accessibility/ax_mode.h"
 #include "ui/display/display_switches.h"
 #include "ui/gfx/codec/png_codec.h"
 #include "url/gurl.h"
@@ -729,6 +748,157 @@ IN_PROC_BROWSER_TEST_F(HeadlessModePrintToPdfPdfCommandBrowserTest,
 
   base::ScopedAllowBlockingForTesting allow_blocking;
   EXPECT_TRUE(base::PathExists(print_to_pdf_filename_));
+}
+
+// Command handler `WebContents` tests ----------------------------------------
+
+namespace {
+
+// Holds a response on the embedded test server until released from the UI
+// thread, keeping the command handler `WebContents` alive while the test body
+// inspects it. `net::test_server::ControllableHttpResponse` cannot be used
+// here because `HeadlessModeCommandBrowserTest::SetUp()` starts
+// `embedded_test_server()` before the UI thread's task runner exists, and
+// `RegisterRequestHandler()` must run before `Start()`.
+class HeldHttpResponse : public net::test_server::HttpResponse {
+ public:
+  using OnRequestCallback = base::OnceCallback<void(
+      scoped_refptr<base::SingleThreadTaskRunner>,
+      base::WeakPtr<net::test_server::HttpResponseDelegate>)>;
+
+  explicit HeldHttpResponse(OnRequestCallback on_request)
+      : on_request_(std::move(on_request)) {}
+
+  void SendResponse(
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) override {
+    content::GetUIThreadTaskRunner({})->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(on_request_),
+                       base::SingleThreadTaskRunner::GetCurrentDefault(),
+                       std::move(delegate)));
+  }
+
+ private:
+  OnRequestCallback on_request_;
+};
+
+}  // namespace
+
+class HeadlessModeCommandBrowserTestWithHeldResponse
+    : public HeadlessModeCommandBrowserTest {
+ public:
+  HeadlessModeCommandBrowserTestWithHeldResponse() = default;
+
+  void SetUp() override {
+    embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+        &HeadlessModeCommandBrowserTestWithHeldResponse::RequestHandler,
+        base::Unretained(this)));
+
+    HeadlessModeCommandBrowserTest::SetUp();
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    HeadlessModeCommandBrowserTest::SetUpCommandLine(command_line);
+    command_line->AppendSwitch(switches::kDumpDom);
+    command_line->AppendArg(GetTargetUrl(GetTargetPage()).spec());
+  }
+
+  void TearDownOnMainThread() override {
+    if (target_request_.IsReady()) {
+      ReleaseTargetResponse();
+      ProcessCommands();
+    }
+    HeadlessModeCommandBrowserTest::TearDownOnMainThread();
+  }
+
+ protected:
+  bool WaitForTargetRequest() { return target_request_.Wait(); }
+
+  void ReleaseTargetResponse() {
+    auto [server_task_runner, delegate] = target_request_.Take();
+    server_task_runner->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) {
+              if (delegate) {
+                delegate->SendHeadersContentAndFinish(
+                    net::HTTP_OK, "OK", {{"Content-Type", "text/html"}},
+                    "<div>Hi, I'm headless!</div>");
+              }
+            },
+            std::move(delegate)));
+  }
+
+ private:
+  std::string GetTargetPage() override { return "/page.html"; }
+
+  std::unique_ptr<net::test_server::HttpResponse> RequestHandler(
+      const net::test_server::HttpRequest& request) {
+    if (!target_request_held_ && request.relative_url == "/page.html") {
+      target_request_held_ = true;
+      return std::make_unique<HeldHttpResponse>(
+          base::BindOnce(&HeadlessModeCommandBrowserTestWithHeldResponse::
+                             OnTargetRequestReceived,
+                         base::Unretained(this)));
+    }
+    return nullptr;
+  }
+
+  void OnTargetRequestReceived(
+      scoped_refptr<base::SingleThreadTaskRunner> server_task_runner,
+      base::WeakPtr<net::test_server::HttpResponseDelegate> delegate) {
+    target_request_.SetValue(std::move(server_task_runner),
+                             std::move(delegate));
+  }
+
+  // Accessed only on the embedded test server IO thread.
+  bool target_request_held_ = false;
+  base::test::TestFuture<scoped_refptr<base::SingleThreadTaskRunner>,
+                         base::WeakPtr<net::test_server::HttpResponseDelegate>>
+      target_request_;
+};
+
+// The command handler runs in a never-composited `WebContents` with
+// `Visibility::VISIBLE` so `PerformanceManager` keeps its renderer process at
+// `base::Process::Priority::kUserBlocking` without background throttling.
+IN_PROC_BROWSER_TEST_F(HeadlessModeCommandBrowserTestWithHeldResponse,
+                       CommandHandlerRunsNeverCompositedAtForegroundPriority) {
+  ASSERT_TRUE(WaitForTargetRequest());
+
+  const std::vector<content::WebContents*> all_web_contents =
+      content::GetAllWebContents();
+  content::WebContents* handler = nullptr;
+  for (content::WebContents* web_contents : all_web_contents) {
+    if (web_contents->GetLastCommittedURL() ==
+        HeadlessCommandHandler::GetHandlerUrl()) {
+      ASSERT_EQ(handler, nullptr);
+      handler = web_contents;
+    }
+  }
+  ASSERT_NE(handler, nullptr);
+  content::RenderProcessHost* handler_process =
+      handler->GetPrimaryMainFrame()->GetProcess();
+  for (content::WebContents* web_contents : all_web_contents) {
+    if (web_contents != handler) {
+      EXPECT_NE(web_contents->GetPrimaryMainFrame()->GetProcess(),
+                handler_process);
+    }
+  }
+  EXPECT_TRUE(handler->IsNeverComposited());
+  EXPECT_TRUE(handler->GetAccessibilityMode().is_mode_off());
+  EXPECT_EQ(handler->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_EQ(handler_process->GetPriority(),
+            base::Process::Priority::kUserBlocking);
+
+  CaptureStdOut capture_stdout;
+  capture_stdout.StartCapture();
+  ReleaseTargetResponse();
+  std::optional<HeadlessCommandHandler::Result> result = ProcessCommands();
+  capture_stdout.StopCapture();
+
+  EXPECT_THAT(result, testing::Eq(HeadlessCommandHandler::Result::kSuccess));
+  EXPECT_THAT(capture_stdout.TakeCapturedData(),
+              testing::HasSubstr("<div>Hi, I'm headless!</div>"));
 }
 
 }  // namespace headless

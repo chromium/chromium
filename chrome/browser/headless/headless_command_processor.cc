@@ -31,8 +31,14 @@ void ProcessHeadlessCommands(
   auto keepalive = std::make_unique<ScopedKeepAlive>(
       KeepAliveOrigin::HEADLESS_COMMAND, KeepAliveRestartOption::DISABLED);
 
-  // Create web contents to run the command processing in.
+  // Create a never-composited `WebContents` to run command processing in.
+  // Leaving `initially_hidden` `false` avoids background timer throttling (e.g.
+  // 1 Hz `setTimeout` clamping on `--timeout`) and keeps the renderer at
+  // foreground priority, while `is_never_composited` avoids allocating GPU,
+  // compositor, and accessibility resources for a document that is never
+  // displayed.
   content::WebContents::CreateParams create_params(browser_context);
+  create_params.is_never_composited = true;
   auto web_contents = content::WebContents::Create(create_params);
 
   // Navigate web contents to the command processor page.
