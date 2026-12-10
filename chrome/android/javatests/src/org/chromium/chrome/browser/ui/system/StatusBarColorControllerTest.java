@@ -53,6 +53,7 @@ import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.util.EdgeToEdgeTestUtils;
 import org.chromium.chrome.test.util.NewTabPageTestUtils;
 import org.chromium.chrome.test.util.OmniboxTestUtils;
 import org.chromium.chrome.test.util.browser.ThemeTestUtils;
@@ -120,7 +121,7 @@ public class StatusBarColorControllerTest {
                 () -> {
                     tabModelSelector.selectModel(/* incognito= */ false);
                 });
-        ThemeTestUtils.assertStatusBarColor(activity, expectedOverviewStandardColor);
+        EdgeToEdgeTestUtils.assertStatusBarColor(activity, expectedOverviewStandardColor);
     }
 
     /**

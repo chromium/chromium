@@ -5,7 +5,6 @@
 package org.chromium.chrome.test.util.browser;
 
 import org.hamcrest.Matchers;
-import org.junit.Assert;
 
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -40,10 +39,5 @@ public class ThemeTestUtils {
                 },
                 timeoutMs,
                 CriteriaHelper.DEFAULT_POLLING_INTERVAL);
-    }
-
-    /** Asserts that the status bar color equals the passed-in color. */
-    public static void assertStatusBarColor(ChromeActivity activity, int expectedColor) {
-        Assert.assertEquals(expectedColor, activity.getWindow().getStatusBarColor());
     }
 }
