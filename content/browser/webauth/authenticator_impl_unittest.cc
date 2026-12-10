@@ -54,11 +54,11 @@
 #include "build/build_config.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
+#include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/webauth/authenticator_common_impl.h"
 #include "content/browser/webauth/authenticator_environment.h"
 #include "content/browser/webauth/authenticator_impl_unittest_test_base.h"
-#include "content/browser/webauth/authenticator_request_outcome_enums.h"
 #include "content/browser/webauth/authenticator_test_base.h"
 #include "content/browser/webauth/client_data_json.h"
 #include "content/browser/webauth/default_authenticator_request_client_delegate.h"
@@ -345,9 +345,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialOriginAndRpIds) {
     VerifyMakeCredentialOutcomeUkm(
         test_case_count++,
         (test_case.expected_status == AuthenticatorStatus::SUCCESS)
-            ? MakeCredentialOutcome::kSuccess
-            : MakeCredentialOutcome::kSecurityError,
-        AuthenticationRequestMode::kModalWebAuthn);
+            ? webauthn::MakeCredentialOutcome::kSuccess
+            : webauthn::MakeCredentialOutcome::kSecurityError,
+        webauthn::AuthenticationRequestMode::kModalWebAuthn);
   }
 }
 
@@ -376,8 +376,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialResidentKeyUnsupported) {
 
   EXPECT_EQ(AuthenticatorMakeCredential(std::move(options)).status,
             AuthenticatorStatus::RESIDENT_CREDENTIALS_UNSUPPORTED);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kRkNotSupported,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kRkNotSupported,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 // Test that MakeCredential request times out with NOT_ALLOWED_ERROR if a
@@ -393,8 +394,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialPlatformAuthenticator) {
   EXPECT_EQ(
       AuthenticatorMakeCredentialAndWaitForTimeout(std::move(options)).status,
       AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kUiTimeout,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kUiTimeout,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorImplTest, GetClientCapabilities) {
@@ -549,10 +551,12 @@ TEST_F(AuthenticatorImplTest, TestMakeCredentialTimeout) {
   EXPECT_EQ(
       AuthenticatorMakeCredentialAndWaitForTimeout(std::move(options)).status,
       AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.MakeCredential.Result",
-                                      CredentialRequestResult::kTimeout, 1);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kUiTimeout,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.MakeCredential.Result",
+      webauthn::CredentialRequestResult::kTimeout, 1);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kUiTimeout,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 // Verify behavior for various combinations of origins and RP IDs.
@@ -831,10 +835,12 @@ TEST_F(AuthenticatorImplTest, TestGetAssertionTimeout) {
   EXPECT_EQ(
       AuthenticatorGetAssertionAndWaitForTimeout(std::move(options)).status,
       AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.GetAssertion.Result",
-                                      CredentialRequestResult::kTimeout, 1);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kUiTimeout,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.GetAssertion.Result",
+      webauthn::CredentialRequestResult::kTimeout, 1);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kUiTimeout,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorImplTest, OversizedCredentialId) {
@@ -945,8 +951,9 @@ TEST_F(AuthenticatorImplTest, GetAssertionWithEmptyAllowCredentials) {
 
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::RESIDENT_CREDENTIALS_UNSUPPORTED);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kRkNotSupported,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kRkNotSupported,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorImplTest, MakeCredentialAlreadyRegistered) {
@@ -961,8 +968,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialAlreadyRegistered) {
 
   EXPECT_EQ(AuthenticatorMakeCredential(std::move(options)).status,
             AuthenticatorStatus::CREDENTIAL_EXCLUDED);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kCredentialExcluded,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kCredentialExcluded,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorImplTest, MakeCredentialPendingRequest) {
@@ -1108,9 +1116,9 @@ TEST_F(AuthenticatorImplTest, Ctap2AssertionWithUnknownCredential) {
         AuthenticatorGetAssertion(GetTestPublicKeyCredentialRequestOptions())
             .status,
         AuthenticatorStatus::NOT_ALLOWED_ERROR);
-    VerifyGetAssertionOutcomeUkm(0,
-                                 GetAssertionOutcome::kCredentialNotRecognized,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+    VerifyGetAssertionOutcomeUkm(
+        0, webauthn::GetAssertionOutcome::kCredentialNotRecognized,
+        webauthn::AuthenticationRequestMode::kModalWebAuthn);
     // The user must have pressed the authenticator for the operation to
     // resolve.
     EXPECT_TRUE(pressed);
@@ -1168,8 +1176,8 @@ TEST_F(AuthenticatorImplTest, WinMakeCredentialUnparsableResponse) {
   EXPECT_EQ(AuthenticatorMakeCredential().status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
   VerifyMakeCredentialOutcomeUkm(
-      0, MakeCredentialOutcome::kUnknownResponseFromAuthenticator,
-      AuthenticationRequestMode::kModalWebAuthn);
+      0, webauthn::MakeCredentialOutcome::kUnknownResponseFromAuthenticator,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 // Tests that a get() response from the Windows API that can't be parsed fails
@@ -1187,8 +1195,8 @@ TEST_F(AuthenticatorImplTest, WinGetAssertionUnparsableResponse) {
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
   VerifyGetAssertionOutcomeUkm(
-      0, GetAssertionOutcome::kUnknownResponseFromAuthenticator,
-      AuthenticationRequestMode::kModalWebAuthn);
+      0, webauthn::GetAssertionOutcome::kUnknownResponseFromAuthenticator,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 #endif  // BUILDFLAG(IS_WIN)
 
@@ -1443,8 +1451,9 @@ TEST_F(AuthenticatorContentBrowserClientTest, MakeCredentialActorIsActive) {
       GetTestPublicKeyCredentialCreationOptions();
   EXPECT_EQ(AuthenticatorMakeCredential(std::move(options)).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kBlockedByEmbedder,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kBlockedByEmbedder,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest, GetCredentialActorIsActive) {
@@ -1457,8 +1466,9 @@ TEST_F(AuthenticatorContentBrowserClientTest, GetCredentialActorIsActive) {
       GetTestPublicKeyCredentialRequestOptions();
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kBlockedByEmbedder,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kBlockedByEmbedder,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest, MakeCredentialTLSError) {
@@ -1468,8 +1478,9 @@ TEST_F(AuthenticatorContentBrowserClientTest, MakeCredentialTLSError) {
       GetTestPublicKeyCredentialCreationOptions();
   EXPECT_EQ(AuthenticatorMakeCredential(std::move(options)).status,
             AuthenticatorStatus::CERTIFICATE_ERROR);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kOtherFailure,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kOtherFailure,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest, GetAssertionTLSError) {
@@ -1479,8 +1490,9 @@ TEST_F(AuthenticatorContentBrowserClientTest, GetAssertionTLSError) {
       GetTestPublicKeyCredentialRequestOptions();
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::CERTIFICATE_ERROR);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kOtherFailure,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kOtherFailure,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest,
@@ -1548,8 +1560,8 @@ TEST_F(AuthenticatorContentBrowserClientTest,
   options->password = true;
   EXPECT_EQ(AuthenticatorGetCredential(std::move(options)).status,
             AuthenticatorStatus::CERTIFICATE_ERROR);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kOtherFailure,
-                               AuthenticationRequestMode::kImmediate);
+  VerifyGetAssertionOutcomeUkm(0, webauthn::GetAssertionOutcome::kOtherFailure,
+                               webauthn::AuthenticationRequestMode::kImmediate);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest,
@@ -1611,11 +1623,12 @@ TEST_F(AuthenticatorContentBrowserClientTest, TestGetAssertionCancel) {
 
   EXPECT_EQ(AuthenticatorGetAssertion().status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.GetAssertion.Result",
-                                      CredentialRequestResult::kUserCancelled,
-                                      1);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kUserCancellation,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.GetAssertion.Result",
+      webauthn::CredentialRequestResult::kUserCancelled, 1);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kUserCancellation,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(AuthenticatorContentBrowserClientTest, TestMakeCredentialCancel) {
@@ -1625,11 +1638,12 @@ TEST_F(AuthenticatorContentBrowserClientTest, TestMakeCredentialCancel) {
 
   EXPECT_EQ(AuthenticatorMakeCredential().status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.MakeCredential.Result",
-                                      CredentialRequestResult::kUserCancelled,
-                                      1);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kUserCancellation,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.MakeCredential.Result",
+      webauthn::CredentialRequestResult::kUserCancelled, 1);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kUserCancellation,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 // Tests that the enclave authenticator should only be discovered for make
@@ -3719,8 +3733,9 @@ TEST_F(AuthenticatorImplTest, GetAssertionResultMetricError) {
       GetTestPublicKeyCredentialRequestOptions();
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.GetAssertion.Result",
-                                      CredentialRequestResult::kOtherError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.GetAssertion.Result",
+      webauthn::CredentialRequestResult::kOtherError, 1);
 }
 
 TEST_F(AuthenticatorImplTest, GetAssertionResultMetricSuccess) {
@@ -3733,9 +3748,9 @@ TEST_F(AuthenticatorImplTest, GetAssertionResultMetricSuccess) {
       options->allow_credentials.back().id, kTestRelyingPartyId));
   EXPECT_EQ(AuthenticatorGetAssertion(std::move(options)).status,
             AuthenticatorStatus::SUCCESS);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.GetAssertion.Result",
-                                      CredentialRequestResult::kOtherSuccess,
-                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.GetAssertion.Result",
+      webauthn::CredentialRequestResult::kOtherSuccess, 1);
 }
 
 TEST_F(AuthenticatorImplTest, MakeCredentialResultMetricError) {
@@ -3749,8 +3764,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialResultMetricError) {
       options->exclude_credentials[0].id, kTestRelyingPartyId));
   EXPECT_EQ(AuthenticatorMakeCredential(std::move(options)).status,
             AuthenticatorStatus::CREDENTIAL_EXCLUDED);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.MakeCredential.Result",
-                                      CredentialRequestResult::kOtherError, 1);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.MakeCredential.Result",
+      webauthn::CredentialRequestResult::kOtherError, 1);
 }
 
 TEST_F(AuthenticatorImplTest, MakeCredentialResultMetricSuccess) {
@@ -3758,9 +3774,9 @@ TEST_F(AuthenticatorImplTest, MakeCredentialResultMetricSuccess) {
 
   base::HistogramTester histogram_tester;
   EXPECT_EQ(AuthenticatorMakeCredential().status, AuthenticatorStatus::SUCCESS);
-  histogram_tester.ExpectUniqueSample("WebAuthentication.MakeCredential.Result",
-                                      CredentialRequestResult::kOtherSuccess,
-                                      1);
+  histogram_tester.ExpectUniqueSample(
+      "WebAuthentication.MakeCredential.Result",
+      webauthn::CredentialRequestResult::kOtherSuccess, 1);
 }
 
 // Tests that for an authenticator that does not support batching, credential
@@ -4331,8 +4347,8 @@ TEST_F(AuthenticatorImplTest, AlgorithmsOmitted) {
         AuthenticatorMakeCredential(std::move(options));
     EXPECT_EQ(result.status, AuthenticatorStatus::NOT_ALLOWED_ERROR);
     VerifyMakeCredentialOutcomeUkm(
-        1, MakeCredentialOutcome::kAlgorithmNotSupported,
-        AuthenticationRequestMode::kModalWebAuthn);
+        1, webauthn::MakeCredentialOutcome::kAlgorithmNotSupported,
+        webauthn::AuthenticationRequestMode::kModalWebAuthn);
     EXPECT_TRUE(touched);
   }
 }

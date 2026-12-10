@@ -214,6 +214,7 @@ source_set("browser") {
     "//components/webauthn/core/browser",
     "//components/webauthn/core/browser:client_data",
     "//components/webauthn/core/browser:common_utils",
+    "//components/webauthn/core/browser:metrics",
     "//content:content_resources",
     "//content/browser/background_fetch:background_fetch_proto",
     "//content/browser/background_sync:background_sync_proto",

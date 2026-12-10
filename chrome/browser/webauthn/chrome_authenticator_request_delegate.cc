@@ -77,6 +77,7 @@
 #include "components/user_prefs/user_prefs.h"
 #include "components/webauthn/content/browser/immediate_request_rate_limiter.h"
 #include "components/webauthn/core/browser/passkey_model.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "content/public/browser/authenticator_request_client_delegate.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/global_routing_id.h"
@@ -652,11 +653,11 @@ void ChromeAuthenticatorRequestDelegate::OnTransactionSuccessful(
     }
     switch (request_type) {
       case device::FidoRequestType::kGetAssertion:
-        RecordGPMGetAssertionEvent(
+        webauthn::metrics::RecordGPMGetAssertionEvent(
             webauthn::metrics::GPMGetAssertionEvents::kSuccess);
         break;
       case device::FidoRequestType::kMakeCredential:
-        RecordGPMMakeCredentialEvent(
+        webauthn::metrics::RecordGPMMakeCredentialEvent(
             webauthn::metrics::GPMMakeCredentialEvents::kSuccess);
         break;
     }

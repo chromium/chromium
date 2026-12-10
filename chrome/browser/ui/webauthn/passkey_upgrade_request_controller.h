@@ -19,6 +19,7 @@
 #include "components/password_manager/core/browser/password_store/password_store_consumer.h"
 #include "components/password_manager/core/browser/password_store/stored_credential.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 
 namespace content {
 class RenderFrameHost;
@@ -33,28 +34,6 @@ class CmtgKeyFetcher;
 class EnclaveManager;
 class GPMEnclaveTransaction;
 class Profile;
-
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-//
-// LINT.IfChange(PasskeyUpgradeResult)
-enum class PasskeyUpgradeResult {
-  kSuccess = 0,
-  kGpmDisabled = 1,
-  kOptOut = 2,
-  kEnclaveNotInitialized = 3,
-  kPasswordStoreError = 4,
-  kNoMatchingPassword = 5,
-  kNoRecentlyUsedPassword = 6,
-  kEnclaveError = 7,
-  kSecurityDomainStateStale = 8,
-  kOffTheRecord = 9,
-  kMaxValue = kOffTheRecord,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/webauthn/enums.xml:PasskeyUpgradeResultEnum)
-
-// Record a UMA histogram for the outcome of a passkey upgrade request.
-void RecordPasskeyUpgradeResultHistogram(PasskeyUpgradeResult);
 
 // PasskeyUpgradeRequestController is responsible for handling a request to
 // silently create a passkey in GPM, effectively upgrading an existing password.
@@ -124,14 +103,14 @@ class PasskeyUpgradeRequestController
       trusted_vault::DownloadAuthenticationFactorsRegistrationStateResult
           result);
   void ContinuePendingUpgradeRequest();
-  void FinishRequest(PasskeyUpgradeResult error);
+  void FinishRequest(webauthn::metrics::PasskeyUpgradeResult error);
 
   const content::GlobalRenderFrameHostId frame_host_id_;
   const raw_ptr<Profile> profile_;
 
   const raw_ptr<EnclaveManager> enclave_manager_;
   EnclaveState enclave_state_ = EnclaveState::kUnknown;
-  std::optional<PasskeyUpgradeResult> error_reason_;
+  std::optional<webauthn::metrics::PasskeyUpgradeResult> error_reason_;
   bool pending_request_ = false;
 
   std::unique_ptr<trusted_vault::TrustedVaultConnection::Request>

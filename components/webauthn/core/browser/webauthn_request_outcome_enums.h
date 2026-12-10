@@ -1,11 +1,14 @@
-// Copyright 2024 The Chromium Authors
+// Copyright 2026 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CONTENT_BROWSER_WEBAUTH_AUTHENTICATOR_REQUEST_OUTCOME_ENUMS_H_
-#define CONTENT_BROWSER_WEBAUTH_AUTHENTICATOR_REQUEST_OUTCOME_ENUMS_H_
+// Cross-platform WebAuthn request outcome, result, and mode enums shared across
+// desktop, Android (including generated Java enums), and iOS.
 
-namespace content {
+#ifndef COMPONENTS_WEBAUTHN_CORE_BROWSER_WEBAUTHN_REQUEST_OUTCOME_ENUMS_H_
+#define COMPONENTS_WEBAUTHN_CORE_BROWSER_WEBAUTHN_REQUEST_OUTCOME_ENUMS_H_
+
+namespace webauthn {
 
 // GetAssertionOutcome corresponds to metrics enum
 // WebAuthenticationGetAssertionOutcome, and must be kept in sync with the
@@ -119,10 +122,16 @@ enum class CredentialRequestResult {
   kAndroidIdentityCredentialsSuccess = 24,
   kAndroidIdentityCredentialsError = 25,
 
-  kMaxValue = kAndroidIdentityCredentialsError,
+  kIOSGpmSuccess = 26,
+  kIOSGpmError = 27,
+  kIOSPassthroughGpmSuccess = 28,
+  kIOSPassthroughNonGpmSuccess = 29,
+  kIOSPassthroughError = 30,
+
+  kMaxValue = kIOSPassthroughError,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/webauthn/enums.xml:WebAuthenticationCredentialRequestResult)
 
-}  // namespace content
+}  // namespace webauthn
 
-#endif  // CONTENT_BROWSER_WEBAUTH_AUTHENTICATOR_REQUEST_OUTCOME_ENUMS_H_
+#endif  // COMPONENTS_WEBAUTHN_CORE_BROWSER_WEBAUTHN_REQUEST_OUTCOME_ENUMS_H_

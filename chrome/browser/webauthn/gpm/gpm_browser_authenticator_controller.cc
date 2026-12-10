@@ -44,6 +44,7 @@
 #include "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_utils.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
@@ -208,7 +209,7 @@ void GpmBrowserAuthenticatorController::OnGPMCreationSelected() {
   model_->in_onboarding_flow = false;
 
   if (account_state_ != AccountState::kLoading) {
-    RecordGPMMakeCredentialEvent(
+    webauthn::metrics::RecordGPMMakeCredentialEvent(
         webauthn::metrics::GPMMakeCredentialEvents::kStarted);
   }
 
@@ -268,7 +269,7 @@ void GpmBrowserAuthenticatorController::OnGPMPasskeySelected(
   selected_cred_id_ = std::move(credential_id);
 
   if (account_state_ != AccountState::kLoading) {
-    RecordGPMGetAssertionEvent(
+    webauthn::metrics::RecordGPMGetAssertionEvent(
         webauthn::metrics::GPMGetAssertionEvents::kStarted);
   }
 

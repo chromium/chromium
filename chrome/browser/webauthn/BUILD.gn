@@ -218,6 +218,7 @@ source_set("impl") {
       "//components/vector_icons",
       "//components/webauthn/content/browser",
       "//components/webauthn/core/browser",
+      "//components/webauthn/core/browser:metrics",
       "//services/network/public/cpp",
       "//services/network/public/mojom",
       "//ui/base",
@@ -291,6 +292,7 @@ if (is_android) {
       "//components/password_manager/content/browser",
       "//components/webauthn/android",
       "//components/webauthn/core/browser",
+      "//components/webauthn/core/browser:metrics",
     ]
   }
 }
@@ -646,6 +648,7 @@ if (!is_android) {
       "//components/trusted_vault:test_support",
       "//components/ukm:test_support",
       "//components/webauthn/core/browser",
+      "//components/webauthn/core/browser:metrics",
       "//components/webauthn/core/browser:passkey_model",
       "//components/webauthn/core/browser:signal_api_utils",
       "//components/webauthn/core/browser:test_support",

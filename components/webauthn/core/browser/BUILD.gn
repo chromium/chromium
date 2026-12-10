@@ -130,6 +130,15 @@ source_set("common_utils") {
   }
 }
 
+source_set("metrics") {
+  sources = [
+    "webauthn_metrics_util.cc",
+    "webauthn_metrics_util.h",
+    "webauthn_request_outcome_enums.h",
+  ]
+  deps = [ "//base" ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [

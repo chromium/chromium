@@ -420,7 +420,7 @@ chromium-metrics-reviews@google.com.
   <int value="9" label="Off the record or guest profile"/>
 </enum>
 
-<!-- LINT.ThenChange(//chrome/browser/ui/webauthn/passkey_upgrade_request_controller.h:PasskeyUpgradeResult) -->
+<!-- LINT.ThenChange(//components/webauthn/core/browser/webauthn_metrics_util.h:PasskeyUpgradeResult) -->
 
 <!-- LINT.IfChange(SignalAllAcceptedCredentialsResultEnum) -->
 
@@ -571,9 +571,14 @@ chromium-metrics-reviews@google.com.
   <int value="23" label="Android FIDO2 legacy error"/>
   <int value="24" label="Android Identity Credentials Module success"/>
   <int value="25" label="Android Identity Credentials Module error"/>
+  <int value="26" label="iOS Chrome GPM passkey success"/>
+  <int value="27" label="iOS Chrome GPM passkey error"/>
+  <int value="28" label="iOS WebKit passthrough GPM passkey success"/>
+  <int value="29" label="iOS WebKit passthrough non-GPM passkey success"/>
+  <int value="30" label="iOS WebKit passthrough error or cancellation"/>
 </enum>
 
-<!-- LINT.ThenChange(//content/browser/webauth/authenticator_request_outcome_enums.h:CredentialRequestResult) -->
+<!-- LINT.ThenChange(//components/webauthn/core/browser/webauthn_request_outcome_enums.h:CredentialRequestResult) -->
 
 <!-- LINT.IfChange(WebAuthenticationDeduplicatedType) -->
 
@@ -944,7 +949,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="WebAuthn Immediate Get Request"/>
 </enum>
 
-<!-- LINT.ThenChange(//content/browser/webauth/authenticator_request_outcome_enums.h:AuthenticationRequestMode) -->
+<!-- LINT.ThenChange(//components/webauthn/core/browser/webauthn_request_outcome_enums.h:AuthenticationRequestMode) -->
 
 <!-- LINT.IfChange(WebAuthenticationResidentKeyRequirement) -->
 

@@ -54,7 +54,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/webauthn/passkey_upgrade_request_controller.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_controller.h"
 #include "chrome/browser/webauthn/authenticator_request_dialog_model.h"
 #include "chrome/browser/webauthn/change_pin_controller_impl.h"
@@ -100,6 +99,7 @@
 #include "components/webauthn/core/browser/fake_cmtg_device_key_provider.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_change.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/content_features.h"
@@ -4712,7 +4712,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kSuccess,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kSuccess,
       /*expected_bucket_count=*/1);
 
   // The request should not have instantiated non-enclave discoveries.
@@ -4740,7 +4740,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kSuccess,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kSuccess,
       /*expected_bucket_count=*/1);
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.CmtgDeviceKeys.Result",
@@ -4771,7 +4771,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kSuccess,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kSuccess,
       /*expected_bucket_count=*/1);
 
   // The request should not have instantiated non-enclave discoveries.
@@ -4802,7 +4802,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kOptOut,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kOptOut,
       /*expected_bucket_count=*/1);
 }
 
@@ -4830,7 +4830,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kGpmDisabled,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kGpmDisabled,
       /*expected_bucket_count=*/1);
 }
 
@@ -4853,7 +4853,8 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kEnclaveNotInitialized,
+      /*sample=*/
+      webauthn::metrics::PasskeyUpgradeResult::kEnclaveNotInitialized,
       /*expected_bucket_count=*/1);
 }
 
@@ -4876,7 +4877,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kNoMatchingPassword,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kNoMatchingPassword,
       /*expected_bucket_count=*/1);
 }
 
@@ -4908,7 +4909,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kNoMatchingPassword,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kNoMatchingPassword,
       /*expected_bucket_count=*/1);
 
   // With an upgrade eligible password, we signal the exclude list match with an
@@ -4947,7 +4948,8 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kSecurityDomainStateStale,
+      /*sample=*/
+      webauthn::metrics::PasskeyUpgradeResult::kSecurityDomainStateStale,
       /*expected_bucket_count=*/1);
 }
 
@@ -4973,7 +4975,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kOffTheRecord,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kOffTheRecord,
       /*expected_bucket_count=*/1);
 }
 
@@ -5013,7 +5015,7 @@ IN_PROC_BROWSER_TEST_P(EnclaveAuthenticatorConditionalCreateBrowserTest,
 
   histogram_tester_.ExpectUniqueSample(
       "WebAuthentication.AutomaticPasskeyUpgrade.Result",
-      /*sample=*/PasskeyUpgradeResult::kNoMatchingPassword,
+      /*sample=*/webauthn::metrics::PasskeyUpgradeResult::kNoMatchingPassword,
       /*expected_bucket_count=*/2);
 }
 

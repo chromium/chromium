@@ -22,6 +22,7 @@
 #include "build/build_config.h"
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
+#include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/authenticator_environment.h"
@@ -496,8 +497,9 @@ TEST_F(ResidentKeyAuthenticatorImplTest, StorageFull) {
           kStorageFull;
   EXPECT_EQ(AuthenticatorMakeCredential(make_credential_options()).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kStorageFull,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kStorageFull,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(ResidentKeyAuthenticatorImplTest,
@@ -2084,8 +2086,9 @@ TEST_F(ResidentKeyAuthenticatorImplTest, ConditionalUI) {
   options->public_key = std::move(public_key);
   GetAssertionResult result = AuthenticatorGetCredential(std::move(options));
   EXPECT_EQ(AuthenticatorStatus::SUCCESS, result.status);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kSuccess,
-                               AuthenticationRequestMode::kConditional);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kSuccess,
+      webauthn::AuthenticationRequestMode::kConditional);
 }
 
 // Tests that the AuthenticatorRequestDelegate can choose a known platform

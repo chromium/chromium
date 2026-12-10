@@ -32,6 +32,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "device/fido/pin.h"
 #include "device/fido/public/features.h"
 #include "device/fido/public/fido_constants.h"
@@ -1428,11 +1429,11 @@ AuthenticatorGPMErrorSheetModel::AuthenticatorGPMErrorSheetModel(
   webauthn::user_actions::RecordGpmFailureShown();
   switch (dialog_model->request_type) {
     case device::FidoRequestType::kGetAssertion:
-      RecordGPMGetAssertionEvent(
+      webauthn::metrics::RecordGPMGetAssertionEvent(
           webauthn::metrics::GPMGetAssertionEvents::kFailure);
       break;
     case device::FidoRequestType::kMakeCredential:
-      RecordGPMMakeCredentialEvent(
+      webauthn::metrics::RecordGPMMakeCredentialEvent(
           webauthn::metrics::GPMMakeCredentialEvents::kFailure);
       break;
   }

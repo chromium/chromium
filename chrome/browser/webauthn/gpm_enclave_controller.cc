@@ -66,6 +66,7 @@
 #include "components/trusted_vault/trusted_vault_server_constants.h"
 #include "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #include "components/webauthn/core/browser/passkey_model.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "device/fido/enclave/constants.h"
@@ -1045,7 +1046,7 @@ void GPMEnclaveController::OnGPMCreationSelected() {
   if (account_state_ != AccountState::kLoading) {
     // `kLoading` will call `OnGPMCreationSelected` again, therefore we don't
     // emit in these states.
-    RecordGPMMakeCredentialEvent(
+    webauthn::metrics::RecordGPMMakeCredentialEvent(
         webauthn::metrics::GPMMakeCredentialEvents::kStarted);
   }
 
@@ -1128,7 +1129,7 @@ void GPMEnclaveController::OnGPMPasskeySelected(
   if (account_state_ != AccountState::kLoading) {
     // `kLoading` will call `OnGPMPasskeySelected` again, therefore we don't
     // emit in these states.
-    RecordGPMGetAssertionEvent(
+    webauthn::metrics::RecordGPMGetAssertionEvent(
         webauthn::metrics::GPMGetAssertionEvents::kStarted);
   }
 

@@ -17,10 +17,10 @@
 #include "components/cbor/reader.h"
 #include "components/cbor/values.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/authenticator_common_impl.h"
 #include "content/browser/webauth/authenticator_impl.h"
-#include "content/browser/webauth/authenticator_request_outcome_enums.h"
 #include "content/browser/webauth/authenticator_test_base.h"
 #include "content/browser/webauth/client_data_json.h"
 #include "content/public/browser/authenticator_request_client_delegate.h"
@@ -373,8 +373,8 @@ ukm::TestUkmRecorder* AuthenticatorImplTest::GetTestUkmRecorder() {
 
 void AuthenticatorImplTest::VerifyGetAssertionOutcomeUkm(
     uint32_t index,
-    GetAssertionOutcome outcome,
-    AuthenticationRequestMode mode) {
+    webauthn::GetAssertionOutcome outcome,
+    webauthn::AuthenticationRequestMode mode) {
   auto entries = GetTestUkmRecorder()->GetEntriesByName(
       ukm::builders::WebAuthn_SignCompletion::kEntryName);
   ASSERT_GT(entries.size(), index);
@@ -386,8 +386,8 @@ void AuthenticatorImplTest::VerifyGetAssertionOutcomeUkm(
 
 void AuthenticatorImplTest::VerifyMakeCredentialOutcomeUkm(
     uint32_t index,
-    MakeCredentialOutcome outcome,
-    AuthenticationRequestMode mode) {
+    webauthn::MakeCredentialOutcome outcome,
+    webauthn::AuthenticationRequestMode mode) {
   auto entries = GetTestUkmRecorder()->GetEntriesByName(
       ukm::builders::WebAuthn_RegisterCompletion::kEntryName);
   ASSERT_GT(entries.size(), index);

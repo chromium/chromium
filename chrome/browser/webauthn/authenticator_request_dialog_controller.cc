@@ -57,7 +57,6 @@
 #include "chrome/browser/webauthn/gpm_enclave_transaction.h"
 #include "chrome/browser/webauthn/passkey_model_factory.h"
 #include "chrome/browser/webauthn/password_credential_fetcher.h"
-#include "chrome/browser/webauthn/webauthn_metrics_util.h"
 #include "chrome/browser/webauthn/webauthn_pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/device_event_log/device_event_log.h"
@@ -71,6 +70,7 @@
 #include "components/webauthn/core/browser/gpm_user_verification_policy.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/passkey_model_change.h"
+#include "components/webauthn/core/browser/webauthn_metrics_util.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
@@ -1863,7 +1863,7 @@ void AuthenticatorRequestDialogController::StartAutofillRequest() {
           base::UTF8ToUTF16(*credential.provider_name)));
     }
   }
-  ReportConditionalUiPasskeyCount(credentials.size());
+  webauthn::metrics::RecordConditionalUiPasskeyCount(credentials.size());
 
   if (ui_presentation() == UIPresentation::kAmbient) {
     auto* controller =
@@ -2366,7 +2366,8 @@ void AuthenticatorRequestDialogController::StartPasskeyUpgradeRequest() {
   SetCurrentStep(Step::kPasskeyUpgrade);
 
   if (!passkey_upgrade_request_controller_) {
-    RecordPasskeyUpgradeResultHistogram(PasskeyUpgradeResult::kGpmDisabled);
+    webauthn::metrics::RecordPasskeyUpgradeResultHistogram(
+        webauthn::metrics::PasskeyUpgradeResult::kGpmDisabled);
     FIDO_LOG(ERROR)
         << "Passkey upgrade request failed because GPM is disabled by policy.";
     PasskeyUpgradeFailed();

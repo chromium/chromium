@@ -16,8 +16,8 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/ukm/test_ukm_recorder.h"
+#include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/webauth/authenticator_common_impl.h"
-#include "content/browser/webauth/authenticator_request_outcome_enums.h"
 #include "content/browser/webauth/authenticator_test_base.h"
 #include "content/public/browser/authenticator_request_client_delegate.h"
 #include "content/public/browser/content_browser_client.h"
@@ -146,11 +146,11 @@ class AuthenticatorImplTest : public AuthenticatorTestBase {
 
   ukm::TestUkmRecorder* GetTestUkmRecorder();
   void VerifyGetAssertionOutcomeUkm(uint32_t index,
-                                    GetAssertionOutcome outcome,
-                                    AuthenticationRequestMode mode);
+                                    webauthn::GetAssertionOutcome outcome,
+                                    webauthn::AuthenticationRequestMode mode);
   void VerifyMakeCredentialOutcomeUkm(uint32_t index,
-                                      MakeCredentialOutcome outcome,
-                                      AuthenticationRequestMode mode);
+                                      webauthn::MakeCredentialOutcome outcome,
+                                      webauthn::AuthenticationRequestMode mode);
 
   void InjectVirtualAuthenticatorForAllTransports();
 

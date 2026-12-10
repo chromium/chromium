@@ -3835,6 +3835,7 @@ test("content_unittests") {
     deps += [
       "//components/webauthn/core/browser",
       "//components/webauthn/core/browser:client_data",
+      "//components/webauthn/core/browser:metrics",
       "//device/base",
       "//device/fido:mocks",
       "//device/fido:test_support",

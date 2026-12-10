@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "components/webauthn/core/browser/webauthn_request_outcome_enums.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/authenticator_environment.h"
@@ -382,8 +383,9 @@ TEST_F(PINAuthenticatorImplTest, MakeCredentialSoftLock) {
   ASSERT_TRUE(test_client_.failure_reason.has_value());
   EXPECT_EQ(InterestingFailureReason::kSoftPINBlock,
             *test_client_.failure_reason);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kSoftPinBlock,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kSoftPinBlock,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(PINAuthenticatorImplTest, MakeCredentialHardLock) {
@@ -397,8 +399,9 @@ TEST_F(PINAuthenticatorImplTest, MakeCredentialHardLock) {
   ASSERT_TRUE(test_client_.failure_reason.has_value());
   EXPECT_EQ(InterestingFailureReason::kHardPINBlock,
             *test_client_.failure_reason);
-  VerifyMakeCredentialOutcomeUkm(0, MakeCredentialOutcome::kHardPinBlock,
-                                 AuthenticationRequestMode::kModalWebAuthn);
+  VerifyMakeCredentialOutcomeUkm(
+      0, webauthn::MakeCredentialOutcome::kHardPinBlock,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(PINAuthenticatorImplTest, MakeCredentialWrongPINFirst) {
@@ -1126,8 +1129,9 @@ TEST_F(PINAuthenticatorImplTest, GetAssertionSoftLock) {
   ASSERT_TRUE(test_client_.failure_reason.has_value());
   EXPECT_EQ(InterestingFailureReason::kSoftPINBlock,
             *test_client_.failure_reason);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kSoftPinBlock,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kSoftPinBlock,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(PINAuthenticatorImplTest, GetAssertionHardLock) {
@@ -1145,8 +1149,9 @@ TEST_F(PINAuthenticatorImplTest, GetAssertionHardLock) {
   ASSERT_TRUE(test_client_.failure_reason.has_value());
   EXPECT_EQ(InterestingFailureReason::kHardPINBlock,
             *test_client_.failure_reason);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kHardPinBlock,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kHardPinBlock,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
 }
 
 TEST_F(PINAuthenticatorImplTest, GetAssertionSkipPINTouch) {
@@ -1917,8 +1922,9 @@ TEST_F(UVTokenAuthenticatorImplTest, GetAssertionUvFails) {
 
   EXPECT_EQ(AuthenticatorGetAssertion(get_credential_options()).status,
             AuthenticatorStatus::NOT_ALLOWED_ERROR);
-  VerifyGetAssertionOutcomeUkm(0, GetAssertionOutcome::kUvNotSupported,
-                               AuthenticationRequestMode::kModalWebAuthn);
+  VerifyGetAssertionOutcomeUkm(
+      0, webauthn::GetAssertionOutcome::kUvNotSupported,
+      webauthn::AuthenticationRequestMode::kModalWebAuthn);
   EXPECT_EQ(0, expected_retries);
 }
 
