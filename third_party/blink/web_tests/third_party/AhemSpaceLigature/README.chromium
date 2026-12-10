@@ -1,0 +1,20 @@
+Name: AhemSpaceLigature
+Short Name: AhemSpaceLigature
+URL: http://www.w3.org/Style/CSS/Test/Fonts/Ahem/
+Version: N/A
+Date: 2015-07-06
+Update Mechanism: Static (https://crbug.com/595396588)
+License: AhemFont
+License File: LICENCE.txt
+Security Critical: no
+Shipped: no
+
+Description:
+Synthetic font derived from the W3C Ahem test font to test whether ligatures
+including a space glyph are rendered correctly. Contains common ligatures
+("liga"): "A space A -> C" and "a space a -> C", where a and A are square blocks
+and C is a U-shaped polygon.
+
+Local Modifications:
+Constructed as a bespoke 8-glyph synthetic derivative of W3C Ahem with custom
+space-ligature GSUB rules for Blink web tests (https://crbug.com/506517).

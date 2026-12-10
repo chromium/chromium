@@ -1,0 +1,19 @@
+Name: MEgalopolis Extra Font
+Short Name: MEgalopolis
+URL: http://www.smeltery.net/fonts/megalopolis-extra
+Version: 1.000
+Date: 2014-01-16
+Update Mechanism: Static (https://crbug.com/595403787)
+License: SMFF-EULA-1.2
+License File: README
+Security Critical: no
+Shipped: no
+
+Description:
+MEgalopolis Extra v1.000 freeware font by Jack Usine / SMeltery, included with
+explicit author permission as a real-world test fixture for Blink platform
+text-shaping tests with extreme ligatures combining two characters into one
+glyph.
+
+Local Modifications:
+None (unmodified per SMFF EULA v1.2).

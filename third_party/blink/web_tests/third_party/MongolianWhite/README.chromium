@@ -1,0 +1,18 @@
+Name: Mongolian White Font Derivative
+Short Name: MongolianWhite
+URL: http://www.mongolfont.com/en/font/mnglwhiteotf.html
+Version: N/A
+Date: 2014-07-22
+Update Mechanism: Static (https://crbug.com/595397258)
+License: GPL-2.0
+License File: gpl-2.0.txt
+Security Critical: no
+Shipped: no
+
+Description:
+Font file derived from the Mongolfont.com set of Mongolian Fonts, included for
+testing correct glyph selection in Mongolian sample text.
+
+Local Modifications:
+Generated subset font using pyftsubset from https://github.com/behdad/fonttools:
+$ pyftsubset mnglwhiteotf.ttf  --text="﻿ᠺᠣᠮᠫᠢᠦ᠋ᠲ᠋ᠧᠷ"

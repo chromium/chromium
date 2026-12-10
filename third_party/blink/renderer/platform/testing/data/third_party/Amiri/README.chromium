@@ -1,0 +1,18 @@
+Name: Amiri Font
+Short Name: Amiri
+URL: https://github.com/aliftype/amiri
+Version: 0.109
+Date: 2017-07-01
+Update Mechanism: Static (https://crbug.com/595404597)
+License: OFL-1.1
+License File: README
+Security Critical: no
+Shipped: no
+
+Description:
+Amiri Regular v0.109 classical Arabic Naskh typeface (formerly hosted at
+http://www.amirifont.org), included as a test fixture for Blink
+ShapingLineBreakerPerfTest text-shaping tests.
+
+Local Modifications:
+None.

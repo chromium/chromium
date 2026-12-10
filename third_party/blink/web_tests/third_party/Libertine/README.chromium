@@ -1,0 +1,19 @@
+Name: Linux Libertine Font
+Short Name: Libertine
+URL: https://github.com/libertine-fonts/libertine
+Version: 5.3.0
+Date: 2014-01-23
+Update Mechanism: Static (https://crbug.com/595404655)
+License: OFL-1.1
+License File: OFL-1.1.txt
+Security Critical: no
+Shipped: no
+
+Description:
+Linux Libertine O Regular v5.3.0 from the Libertine Open Fonts Project
+(http://www.linuxlibertine.org), dual-licensed under OFL-1.1 and GPL-2.0 with
+font exception (OFL-1.1 selected as the more permissive license). Included for
+Blink small-caps layout regression tests.
+
+Local Modifications:
+None.

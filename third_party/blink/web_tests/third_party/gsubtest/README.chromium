@@ -1,0 +1,18 @@
+Name: Gsubtest-lookup3.otf Font
+Short Name: gsubtest
+URL: https://hg.mozilla.org/mozilla-central/rev/0788ea9dbee0
+Version: N/A
+Revision: 0788ea9dbee0
+Update Mechanism: Static (https://crbug.com/595401323)
+License: Public-Domain-misc
+License File: LICENSE.txt
+Security Critical: no
+Shipped: no
+
+Description:
+Gsubtest-lookup3.otf file included to test font-variant-caps properties.
+Dedicated to the public domain per
+https://bugzilla.mozilla.org/show_bug.cgi?id=1261445.
+
+Local Modifications:
+None.
