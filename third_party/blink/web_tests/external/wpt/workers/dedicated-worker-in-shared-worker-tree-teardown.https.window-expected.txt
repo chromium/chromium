@@ -1,0 +1,13 @@
+This is a testharness.js-based test.
+[FAIL] 3-level tree teardown (shared-worker-close) terminates child and grandchild and releases locks
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] 3-level tree teardown (child-terminate) terminates child and grandchild and releases locks
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] 3-level tree teardown (last-client-disconnect) terminates child and grandchild and releases locks
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] Child dedicated worker calling self.close() terminates grandchild and releases locks without terminating SharedWorker
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+[FAIL] Busy-looping child dedicated worker is forcibly terminated on child-terminate
+  assert_true: Worker is unavailable in SharedWorkerGlobalScope expected true got undefined
+Harness: the test ran to completion.
+
