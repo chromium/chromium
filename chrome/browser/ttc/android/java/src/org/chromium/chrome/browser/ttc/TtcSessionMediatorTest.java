@@ -85,6 +85,7 @@ public class TtcSessionMediatorTest {
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
     @Mock private WindowAndroid mWindowAndroid;
+    @Mock private WindowAndroid mOtherWindowAndroid;
     @Mock private ActivityLifecycleDispatcher mLifecycleDispatcher;
     @Mock private ActivityLifecycleDispatcher mOtherLifecycleDispatcher;
     @Mock private ModalDialogManager mModalDialogManager;
@@ -105,19 +106,24 @@ public class TtcSessionMediatorTest {
         // A session that becomes active starts out connecting, as the native one does.
         when(mService.getSessionLifecycle()).thenReturn(SessionLifecycle.INITIALIZING);
         // Matches the real service, which owns one tracker that ends its session.
-        TtcSessionWindowTracker windowTracker = new TtcSessionWindowTracker(mService::endSession);
+        TtcSessionWindowTracker windowTracker =
+                new TtcSessionWindowTracker(mService::endSession, () -> {});
         when(mService.getWindowTracker()).thenReturn(windowTracker);
         TtcKeyedServiceFactory.setForTesting(mService);
+        when(mService.shouldShowSessionUi(any())).thenReturn(true);
         when(mLifecycleDispatcher.getCurrentActivityState())
                 .thenReturn(ActivityState.RESUMED_WITH_NATIVE);
         when(mOtherLifecycleDispatcher.getCurrentActivityState())
                 .thenReturn(ActivityState.RESUMED_WITH_NATIVE);
-        when(mWindowAndroid.hasPermission(Manifest.permission.RECORD_AUDIO)).thenReturn(true);
-        when(mWindowAndroid.getModalDialogManager()).thenReturn(mModalDialogManager);
-        when(mWindowAndroid.getContext())
-                .thenReturn(new WeakReference<>(ApplicationProvider.getApplicationContext()));
-        when(mWindowAndroid.getActivity())
-                .thenReturn(new WeakReference<>(Robolectric.buildActivity(Activity.class).get()));
+        for (WindowAndroid window : List.of(mWindowAndroid, mOtherWindowAndroid)) {
+            when(window.hasPermission(Manifest.permission.RECORD_AUDIO)).thenReturn(true);
+            when(window.getModalDialogManager()).thenReturn(mModalDialogManager);
+            when(window.getContext())
+                    .thenReturn(new WeakReference<>(ApplicationProvider.getApplicationContext()));
+            when(window.getActivity())
+                    .thenReturn(
+                            new WeakReference<>(Robolectric.buildActivity(Activity.class).get()));
+        }
         UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);
@@ -147,7 +153,7 @@ public class TtcSessionMediatorTest {
         if (profileSupplier.get() == null) profileSupplier.set(mProfile);
         return new TtcSessionMediator(
                 model,
-                mWindowAndroid,
+                mOtherWindowAndroid,
                 profileSupplier,
                 mOtherLifecycleDispatcher,
                 new TtcEntryPoint());
@@ -784,6 +790,25 @@ public class TtcSessionMediatorTest {
     }
 
     @Test
+    public void testShowsSessionOnlyInWindowsTheServiceSays() {
+        when(mService.isSessionActive()).thenReturn(true);
+        when(mService.shouldShowSessionUi(mOtherWindowAndroid)).thenReturn(false);
+        TtcSessionMediator mediator = createMediator();
+        PropertyModel otherModel = new PropertyModel(TtcSessionProperties.ALL_KEYS);
+        TtcSessionMediator otherMediator =
+                createOtherWindowMediator(otherModel, ObservableSuppliers.createMonotonic());
+        assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
+        assertFalse(otherModel.get(TtcSessionProperties.VISIBLE));
+
+        when(mService.shouldShowSessionUi(mWindowAndroid)).thenReturn(false);
+        when(mService.shouldShowSessionUi(mOtherWindowAndroid)).thenReturn(true);
+        mediator.onSessionUiWindowChanged();
+        otherMediator.onSessionUiWindowChanged();
+        assertFalse(mModel.get(TtcSessionProperties.VISIBLE));
+        assertTrue(otherModel.get(TtcSessionProperties.VISIBLE));
+    }
+
+    @Test
     public void testRestartedWindowKeepsSessionAlive() {
         when(mService.isSessionActive()).thenReturn(true);
         TtcSessionMediator mediator = createMediator();
@@ -856,7 +881,7 @@ public class TtcSessionMediatorTest {
         TestActivity replacement = Robolectric.buildActivity(TestActivity.class).create().get();
         ApplicationStatus.onStateChangeForTesting(
                 replacement, org.chromium.base.ActivityState.RESUMED);
-        when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(replacement));
+        when(mOtherWindowAndroid.getActivity()).thenReturn(new WeakReference<>(replacement));
         ShadowLooper.idleMainLooper();
     }
 

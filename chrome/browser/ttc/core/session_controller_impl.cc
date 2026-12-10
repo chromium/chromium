@@ -539,9 +539,20 @@ void SessionControllerImpl::SendTextInput(const std::string& text) {
 
 void SessionControllerImpl::OnVoiceFocusedContentsChanged(
     content::WebContents* web_contents) {
-  if (!page_context_monitor_ && !web_contents) {
-    return;
+  if (page_context_monitor_ || web_contents) {
+    UpdateVoiceFocusedContents(web_contents);
   }
+  // Even if there are no contents before and after: the first report still
+  // tells observers the window.
+  if (session_lifecycle_ != SessionLifecycle::kFinished) {
+    for (SessionController::Observer& observer : observers_) {
+      observer.OnVoiceFocusChanged();
+    }
+  }
+}
+
+void SessionControllerImpl::UpdateVoiceFocusedContents(
+    content::WebContents* web_contents) {
   page_context_monitor_.reset();
   if (web_contents) {
     page_context_monitor_ = std::make_unique<TtcPageContextMonitor>(

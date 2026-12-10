@@ -43,6 +43,7 @@ import java.util.WeakHashMap;
 @NullMarked
 class TtcSessionWindowTracker {
     private final Runnable mEndSession;
+    private final Runnable mOnVisibleWindowsChanged;
     private final Handler mHandler = ThreadUtils.getUiThreadHandler();
     private final Runnable mCheckAfterRecreate = this::checkAfterRecreate;
 
@@ -76,9 +77,11 @@ class TtcSessionWindowTracker {
 
     /**
      * @param endSession Ends the profile's session. Run when the last visible window goes away.
+     * @param onVisibleWindowsChanged Run when a window is added or removed.
      */
-    TtcSessionWindowTracker(Runnable endSession) {
+    TtcSessionWindowTracker(Runnable endSession, Runnable onVisibleWindowsChanged) {
         mEndSession = endSession;
+        mOnVisibleWindowsChanged = onVisibleWindowsChanged;
     }
 
     /**
@@ -98,8 +101,14 @@ class TtcSessionWindowTracker {
         ThreadUtils.assertOnUiThread();
         // A window that isn't tracked can't end the session or start a wait when it is removed.
         if (mDestroyed) return;
-        mVisibleWindows.add(window);
+        boolean added = mVisibleWindows.add(window);
         setWaitingForWindow(false);
+        if (added) mOnVisibleWindowsChanged.run();
+    }
+
+    /** Whether {@code window} is visible and hosting the session UI. */
+    boolean isVisibleWindow(Object window) {
+        return mVisibleWindows.contains(window);
     }
 
     /** Same as {@link #removeVisibleWindow(Object, boolean)} for a window that isn't recreating. */
@@ -115,12 +124,15 @@ class TtcSessionWindowTracker {
      */
     void removeVisibleWindow(Object window, boolean recreating) {
         ThreadUtils.assertOnUiThread();
-        if (!mVisibleWindows.remove(window) || !mVisibleWindows.isEmpty()) return;
-        if (recreating) {
-            postCheckAfterRecreate();
-        } else {
-            endSessionUnlessWindowStarting();
+        if (!mVisibleWindows.remove(window)) return;
+        if (mVisibleWindows.isEmpty()) {
+            if (recreating) {
+                postCheckAfterRecreate();
+            } else {
+                endSessionUnlessWindowStarting();
+            }
         }
+        mOnVisibleWindowsChanged.run();
     }
 
     /** Unregisters any active listener and stops tracking windows. */

@@ -268,7 +268,7 @@ class TtcSessionMediator
 
     @Override
     public void onStartWithNative() {
-        if (mService != null) mService.getWindowTracker().addVisibleWindow(this);
+        if (mService != null) mService.getWindowTracker().addVisibleWindow(mWindowAndroid);
     }
 
     @Override
@@ -278,7 +278,7 @@ class TtcSessionMediator
         if (mService == null) return;
         Activity activity = mWindowAndroid.getActivity().get();
         boolean recreating = activity != null && activity.isChangingConfigurations();
-        mService.getWindowTracker().removeVisibleWindow(this, recreating);
+        mService.getWindowTracker().removeVisibleWindow(mWindowAndroid, recreating);
     }
 
     // TtcKeyedService.Observer:
@@ -312,7 +312,16 @@ class TtcSessionMediator
             // Leave the error on screen; hideAfterError() hides the pill.
             if (mShowingError) return;
         }
-        mModel.set(TtcSessionProperties.VISIBLE, active);
+        mModel.set(
+                TtcSessionProperties.VISIBLE,
+                active && mService != null && mService.shouldShowSessionUi(mWindowAndroid));
+        updateWaveformMode();
+    }
+
+    @Override
+    public void onSessionUiWindowChanged() {
+        if (mService == null || !mService.isSessionActive()) return;
+        mModel.set(TtcSessionProperties.VISIBLE, mService.shouldShowSessionUi(mWindowAndroid));
         updateWaveformMode();
     }
 
@@ -367,7 +376,9 @@ class TtcSessionMediator
                                 ? ServiceState.SESSION_ACTIVE
                                 : ServiceState.SESSION_INACTIVE);
                 // The window may have started before the profile was available.
-                if (isActivityVisible()) mService.getWindowTracker().addVisibleWindow(this);
+                if (isActivityVisible()) {
+                    mService.getWindowTracker().addVisibleWindow(mWindowAndroid);
+                }
             }
         }
         // This window's native side is up, so the regular profile's session no longer needs to
@@ -397,7 +408,7 @@ class TtcSessionMediator
             mShortcutHandler = null;
         }
         if (mService == null) return;
-        mService.getWindowTracker().removeVisibleWindow(this);
+        mService.getWindowTracker().removeVisibleWindow(mWindowAndroid);
         mService.removeObserver(this);
         mService = null;
     }

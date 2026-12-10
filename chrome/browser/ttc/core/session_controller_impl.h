@@ -161,6 +161,9 @@ class SessionControllerImpl : public SessionController,
   // voice-focused contents, to the conversation.
   void OnPageContextFetched(content::Page& page,
                             const PageContextResult& result);
+  // Moves page context and pointer tracking to `web_contents`, which may be
+  // null.
+  void UpdateVoiceFocusedContents(content::WebContents* web_contents);
   void OnInactivityTimeout();
   void OnSessionEndConditionDetected(
       SessionEndConditionDetector::Reason reason);

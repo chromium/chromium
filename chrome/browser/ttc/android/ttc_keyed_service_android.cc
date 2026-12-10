@@ -11,8 +11,10 @@
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ttc/android/session_view_android.h"
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
+#include "ui/android/window_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/ttc/android/jni_headers/TtcKeyedServiceFactory_jni.h"
@@ -147,10 +149,23 @@ void TtcKeyedServiceAndroid::OnSpeakerChanged(Speaker speaker) {
                                         static_cast<int32_t>(speaker));
 }
 
+void TtcKeyedServiceAndroid::OnVoiceFocusedWindowChanged(
+    ui::WindowAndroid& window) {
+  JNIEnv* env = AttachCurrentThread();
+  Java_TtcKeyedService_onVoiceFocusedWindowChanged(env, java_obj_, &window);
+}
+
+void TtcKeyedServiceAndroid::SetSessionView(SessionViewAndroid* session_view) {
+  session_view_ = session_view;
+}
+
 void TtcKeyedServiceAndroid::OnServiceStateChanged(ServiceState state) {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtcKeyedService_onServiceStateChanged(env, java_obj_,
-                                             static_cast<int32_t>(state));
+  // Sent with the state so that Java knows which window shows the session UI
+  // from the start, rather than every window until the first focus report.
+  Java_TtcKeyedService_onServiceStateChanged(
+      env, java_obj_, static_cast<int32_t>(state),
+      session_view_ ? session_view_->GetVoiceFocusedWindow() : nullptr);
 }
 
 void TtcKeyedServiceAndroid::OnSessionLifecycleChanged(

@@ -17,6 +17,10 @@ namespace gfx {
 class Point;
 }  // namespace gfx
 
+namespace ui {
+class WindowAndroid;
+}  // namespace ui
+
 namespace ttc {
 
 class SessionViewDelegate;
@@ -42,6 +46,12 @@ class SessionViewAndroid : public SessionView {
   void OnMicMutedChanged(bool muted) override;
   void OnSpeakerChanged(Speaker speaker) override;
   void OnPointerLocationsReported(base::span<const gfx::Point> points) override;
+  // Only the window the session follows shows its UI, as on desktop.
+  void OnVoiceFocusChanged() override;
+
+  // Returns the window the session follows, or null if it isn't known or
+  // doesn't host the session UI, e.g. a popup or Custom Tab.
+  ui::WindowAndroid* GetVoiceFocusedWindow();
 
  private:
   // Owned by the TtcKeyedService, which outlives the session this view

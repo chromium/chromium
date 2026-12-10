@@ -83,8 +83,9 @@ public class TtcSessionCoordinatorTest {
 
         when(mService.isEnabled()).thenReturn(true);
         when(mService.getSessionLifecycle()).thenReturn(SessionLifecycle.LIVE);
+        when(mService.shouldShowSessionUi(any())).thenReturn(true);
         when(mService.getWindowTracker())
-                .thenReturn(new TtcSessionWindowTracker(mService::endSession));
+                .thenReturn(new TtcSessionWindowTracker(mService::endSession, () -> {}));
         TtcKeyedServiceFactory.setForTesting(mService);
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);

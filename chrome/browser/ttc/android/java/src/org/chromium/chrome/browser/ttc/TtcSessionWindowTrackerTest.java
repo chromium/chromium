@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.ttc;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
 
@@ -43,11 +45,13 @@ public class TtcSessionWindowTrackerTest {
     private final Object mWindowB = new Object();
 
     private int mEndSessionCount;
+    private int mWindowsChangedCount;
     private TtcSessionWindowTracker mTracker;
 
     @Before
     public void setUp() {
-        mTracker = new TtcSessionWindowTracker(() -> mEndSessionCount++);
+        mTracker =
+                new TtcSessionWindowTracker(() -> mEndSessionCount++, () -> mWindowsChangedCount++);
     }
 
     /** Creates an activity that {@link ApplicationStatus} tracks in {@code state}. */
@@ -76,6 +80,24 @@ public class TtcSessionWindowTrackerTest {
         assertEquals(0, mEndSessionCount);
 
         mTracker.removeVisibleWindow(mWindowB);
+        assertEquals(1, mEndSessionCount);
+    }
+
+    @Test
+    public void testReportsWindowChanges() {
+        mTracker.addVisibleWindow(mWindowA);
+        assertTrue(mTracker.isVisibleWindow(mWindowA));
+        assertEquals(1, mWindowsChangedCount);
+
+        // Neither adding a tracked window nor removing an untracked one changes anything.
+        mTracker.addVisibleWindow(mWindowA);
+        mTracker.removeVisibleWindow(mWindowB);
+        assertEquals(1, mWindowsChangedCount);
+
+        // Reported even when it ends the session.
+        mTracker.removeVisibleWindow(mWindowA);
+        assertFalse(mTracker.isVisibleWindow(mWindowA));
+        assertEquals(2, mWindowsChangedCount);
         assertEquals(1, mEndSessionCount);
     }
 

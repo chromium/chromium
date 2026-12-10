@@ -12,9 +12,11 @@
 #include "chrome/browser/ttc/android/ttc_keyed_service_android.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
+#include "ui/base/base_window.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
@@ -27,9 +29,13 @@ namespace ttc {
 SessionViewAndroid::SessionViewAndroid(SessionViewDelegate& delegate)
     : SessionView(delegate),
       bridge_(TtcKeyedServiceAndroid::Get(
-          CHECK_DEREF(TtcKeyedService::Get(delegate.GetProfile())))) {}
+          CHECK_DEREF(TtcKeyedService::Get(delegate.GetProfile())))) {
+  bridge_->SetSessionView(this);
+}
 
-SessionViewAndroid::~SessionViewAndroid() = default;
+SessionViewAndroid::~SessionViewAndroid() {
+  bridge_->SetSessionView(nullptr);
+}
 
 // TODO(danielmendz): We should probably change this and OnMicMutedChanged() to
 // not override but instead react to the OnUiStateChanged event and forward
@@ -63,9 +69,28 @@ void SessionViewAndroid::OnSpeakerChanged(Speaker speaker) {
   bridge_->OnSpeakerChanged(speaker);
 }
 
+void SessionViewAndroid::OnVoiceFocusChanged() {
+  // Not reporting a window that doesn't host the session UI keeps the UI in
+  // the last tabbed window, as desktop's OverlayController does.
+  if (ui::WindowAndroid* window = GetVoiceFocusedWindow()) {
+    bridge_->OnVoiceFocusedWindowChanged(*window);
+  }
+}
+
+ui::WindowAndroid* SessionViewAndroid::GetVoiceFocusedWindow() {
+  BrowserWindowInterface* browser = delegate().GetBrowserWindowInterface();
+  // TODO(b/594443282): Remove the type check once voice focus ignores these
+  // windows.
+  if (!browser || browser->GetType() != BrowserWindowInterface::TYPE_NORMAL) {
+    return nullptr;
+  }
+  ui::BaseWindow* window = browser->GetWindow();
+  return window ? window->GetNativeWindow() : nullptr;
+}
+
 // The mark is not part of the session UI that the Java TtcKeyedService
-// observers show in every window. It goes straight to the view that holds the
-// contents, where it adds to the marks that are showing.
+// observers show. It goes straight to the view that holds the contents, where
+// it adds to the marks that are showing.
 void SessionViewAndroid::OnPointerLocationsReported(
     base::span<const gfx::Point> points) {
   // `points` are relative to these contents.

@@ -111,6 +111,7 @@ class MockSessionControllerObserver : public SessionController::Observer {
               (override));
   MOCK_METHOD(void, OnMicMutedChanged, (bool), (override));
   MOCK_METHOD(void, OnSpeakerChanged, (Speaker), (override));
+  MOCK_METHOD(void, OnVoiceFocusChanged, (), (override));
   MOCK_METHOD(void, OnMicCaptureChanged, (bool), (override));
   MOCK_METHOD(void, OnSystemMicMuteChanged, (bool, bool), (override));
   MOCK_METHOD(void, OnSpeakerVolumeWarning, (SpeakerVolumeWarning), (override));
@@ -696,6 +697,23 @@ TEST_F(TtcSessionControllerImplTest, SpeakerChangesReachObservers) {
   controller.OnSpeakerChanged(Speaker::kUser);
   controller.OnSpeakerChanged(Speaker::kModel);
   EXPECT_EQ(controller.GetSpeaker(), Speaker::kModel);
+
+  controller.RemoveObserver(&observer);
+}
+
+TEST_F(TtcSessionControllerImplTest, VoiceFocusChangesReachObservers) {
+  SessionControllerImpl controller(*service_);
+  testing::NiceMock<MockSessionControllerObserver> observer;
+  controller.AddObserver(&observer);
+
+  EXPECT_CALL(observer, OnVoiceFocusChanged()).Times(1);
+  controller.OnVoiceFocusedContentsChanged(nullptr);
+  testing::Mock::VerifyAndClearExpectations(&observer);
+
+  // A finished session no longer follows the user's window.
+  controller.SetSessionLifecycle(SessionLifecycle::kFinished);
+  EXPECT_CALL(observer, OnVoiceFocusChanged()).Times(0);
+  controller.OnVoiceFocusedContentsChanged(nullptr);
 
   controller.RemoveObserver(&observer);
 }

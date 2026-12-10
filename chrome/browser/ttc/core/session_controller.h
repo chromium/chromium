@@ -61,6 +61,13 @@ class SessionController {
     virtual void OnMicMutedChanged(bool muted) {}
     // The party currently speaking changed.
     virtual void OnSpeakerChanged(Speaker speaker) {}
+    // The voice-focused tab changed, maybe to one in another window: the
+    // session follows the window the user is in, see
+    // `SessionViewDelegate::GetBrowserWindowInterface()`. First sent
+    // asynchronously after the session starts, and not once it's finished.
+    // TODO(b/594443768): Also send when only the window changes, e.g. on
+    // Android from one window without contents to another.
+    virtual void OnVoiceFocusChanged() {}
     // Microphone capture started or stopped.
     virtual void OnMicCaptureChanged(bool capturing) {}
     // The OS or hardware muted or unmuted the microphone. Capture keeps
