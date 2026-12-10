@@ -317,7 +317,6 @@ class GPU_GLES2_EXPORT GLES2DecoderPassthroughImpl : public GLES2Decoder {
 
   bool GetServiceTextureId(uint32_t client_texture_id,
                            uint32_t* service_texture_id) override;
-  TextureBase* GetTextureBase(uint32_t client_id) override;
 
   // Provides detail about a lost context if one occurred.
   // Clears a level sub area of a texture

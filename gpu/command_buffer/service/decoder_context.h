@@ -18,7 +18,6 @@
 #include "gpu/command_buffer/service/async_api_interface.h"
 #include "gpu/command_buffer/service/gl_context_virtual_delegate.h"
 #include "gpu/gpu_gles2_export.h"
-#include "ui/gfx/geometry/rect.h"
 
 namespace gl {
 class GLContext;
@@ -26,8 +25,6 @@ class GLSurface;
 }  // namespace gl
 
 namespace gpu {
-class TextureBase;
-
 namespace gles2 {
 class ContextGroup;
 class ErrorState;
@@ -112,22 +109,6 @@ class GPU_GLES2_EXPORT DecoderContext : public AsyncAPIInterface {
 
   // Perform necessary polling.
   virtual void PerformPollingWork() = 0;
-
-  //
-  // Methods required by GpuVideoDecodeAccelerator.
-  //
-  // Gets the texture object associated with the client ID.  null is returned on
-  // failure or if the texture has not been bound yet.
-  virtual TextureBase* GetTextureBase(uint32_t client_id) = 0;
-  virtual void SetLevelInfo(uint32_t client_id,
-                            int level,
-                            unsigned internal_format,
-                            unsigned width,
-                            unsigned height,
-                            unsigned depth,
-                            unsigned format,
-                            unsigned type,
-                            const gfx::Rect& cleared_rect) = 0;
 
   //
   // Methods required by GLES2DecoderHelper.

@@ -223,18 +223,6 @@ class WebGPUDecoderImpl final : public WebGPUDecoder {
     }
   }
 
-  TextureBase* GetTextureBase(uint32_t client_id) override { NOTREACHED(); }
-  void SetLevelInfo(uint32_t client_id,
-                    int level,
-                    unsigned internal_format,
-                    unsigned width,
-                    unsigned height,
-                    unsigned depth,
-                    unsigned format,
-                    unsigned type,
-                    const gfx::Rect& cleared_rect) override {
-    NOTREACHED();
-  }
   bool WasContextLost() const override {
     NOTIMPLEMENTED();
     return false;

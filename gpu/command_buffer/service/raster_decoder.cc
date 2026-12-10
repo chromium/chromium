@@ -528,16 +528,6 @@ class RasterDecoderImpl final : public RasterDecoder,
   void PerformIdleWork() override;
   bool HasPollingWork() const override;
   void PerformPollingWork() override;
-  TextureBase* GetTextureBase(uint32_t client_id) override;
-  void SetLevelInfo(uint32_t client_id,
-                    int level,
-                    unsigned internal_format,
-                    unsigned width,
-                    unsigned height,
-                    unsigned depth,
-                    unsigned format,
-                    unsigned type,
-                    const gfx::Rect& cleared_rect) override;
   bool WasContextLost() const override;
   bool WasContextLostByRobustnessExtension() const override;
   void MarkContextLost(error::ContextLostReason reason) override;
@@ -928,20 +918,6 @@ bool RasterDecoder::initialized() const {
   return initialized_;
 }
 
-TextureBase* RasterDecoder::GetTextureBase(uint32_t client_id) {
-  return nullptr;
-}
-
-void RasterDecoder::SetLevelInfo(uint32_t client_id,
-                                 int level,
-                                 unsigned internal_format,
-                                 unsigned width,
-                                 unsigned height,
-                                 unsigned depth,
-                                 unsigned format,
-                                 unsigned type,
-                                 const gfx::Rect& cleared_rect) {}
-
 void RasterDecoder::BeginDecoding() {}
 
 void RasterDecoder::EndDecoding() {}
@@ -1250,23 +1226,6 @@ bool RasterDecoderImpl::HasPollingWork() const {
 }
 
 void RasterDecoderImpl::PerformPollingWork() {}
-
-TextureBase* RasterDecoderImpl::GetTextureBase(uint32_t client_id) {
-  NOTIMPLEMENTED();
-  return nullptr;
-}
-
-void RasterDecoderImpl::SetLevelInfo(uint32_t client_id,
-                                     int level,
-                                     unsigned internal_format,
-                                     unsigned width,
-                                     unsigned height,
-                                     unsigned depth,
-                                     unsigned format,
-                                     unsigned type,
-                                     const gfx::Rect& cleared_rect) {
-  NOTIMPLEMENTED();
-}
 
 bool RasterDecoderImpl::WasContextLost() const {
   return shared_context_state_->context_lost();

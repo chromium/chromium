@@ -1928,15 +1928,6 @@ bool GLES2DecoderPassthroughImpl::GetServiceTextureId(
                                                  service_texture_id);
 }
 
-TextureBase* GLES2DecoderPassthroughImpl::GetTextureBase(uint32_t client_id) {
-  scoped_refptr<TexturePassthrough> texture;
-  if (resources_->texture_object_map.GetServiceID(client_id, &texture)) {
-    return texture.get();
-  } else {
-    return nullptr;
-  }
-}
-
 bool GLES2DecoderPassthroughImpl::ClearLevel(Texture* texture,
                                              unsigned target,
                                              int level,
