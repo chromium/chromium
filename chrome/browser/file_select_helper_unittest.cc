@@ -43,6 +43,12 @@
 
 using blink::mojom::FileChooserParams;
 
+#if BUILDFLAG(IS_MAC)
+#include <sys/stat.h>
+
+#include "base/strings/stringprintf.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/chrome_content_browser_client.h"
 #include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
@@ -294,6 +300,177 @@ TEST_F(FileSelectHelperTest, ZipPackageSkipsSymlinks) {
   // A non-existent package should return an empty path.
   base::FilePath nonexistent = temp_dir.GetPath().Append("Nonexistent.app");
   EXPECT_TRUE(FileSelectHelper::ZipPackage(nonexistent).empty());
+}
+
+TEST_F(FileSelectHelperTest,
+       ZipPackageSkipsSpecialFilesAndRejectsTrailingSlashSymlink) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  const char app_name[] = "Fake.app";
+  base::FilePath package = temp_dir.GetPath().Append(app_name);
+  base::FilePath contents = package.Append("Contents");
+  base::FilePath sub_dir = contents.Append("Sub");
+  ASSERT_TRUE(base::CreateDirectory(sub_dir));
+
+  const std::string plist_contents = "plist";
+  base::FilePath plist_file = contents.Append("Info.plist");
+  ASSERT_TRUE(base::WriteFile(plist_file, plist_contents));
+  const std::string sub_contents = "sub";
+  ASSERT_TRUE(base::WriteFile(sub_dir.Append("nested.txt"), sub_contents));
+
+  // Chained internal symlinks and an internal directory symlink.
+  ASSERT_TRUE(base::CreateSymbolicLink(base::FilePath("Info.plist"),
+                                       contents.Append("hop1")));
+  ASSERT_TRUE(base::CreateSymbolicLink(base::FilePath("hop1"),
+                                       contents.Append("hop2")));
+  ASSERT_TRUE(base::CreateSymbolicLink(base::FilePath("Sub"),
+                                       contents.Append("internal_dir_link")));
+  // A symlink to the package root itself should be skipped without recursing.
+  ASSERT_TRUE(base::CreateSymbolicLink(base::FilePath(".."),
+                                       contents.Append("self_link")));
+
+  // FIFOs (and symlinks to FIFOs) must be skipped without blocking.
+  base::FilePath fifo_path = contents.Append("barrier_fifo");
+  ASSERT_EQ(0, mkfifo(fifo_path.value().c_str(), 0600));
+  ASSERT_TRUE(base::CreateSymbolicLink(base::FilePath("barrier_fifo"),
+                                       contents.Append("fifo_link")));
+
+  base::FilePath dest = FileSelectHelper::ZipPackage(package);
+  ASSERT_FALSE(dest.empty());
+  ASSERT_TRUE(base::PathExists(dest));
+
+  base::ScopedTempDir unzip_dir;
+  ASSERT_TRUE(unzip_dir.CreateUniqueTempDir());
+  base::CommandLine cl(base::FilePath("/usr/bin/unzip"));
+  cl.AppendArg(dest.value().c_str());
+  cl.AppendArg("-d");
+  cl.AppendArg(unzip_dir.GetPath().value().c_str());
+  std::string output;
+  EXPECT_TRUE(base::GetAppOutput(cl, &output));
+
+  base::FilePath unzipped_contents =
+      unzip_dir.GetPath().Append(app_name).Append("Contents");
+  std::string read_contents;
+  ASSERT_TRUE(
+      base::ReadFileToString(unzipped_contents.Append("hop2"), &read_contents));
+  EXPECT_EQ(plist_contents, read_contents);
+  ASSERT_TRUE(base::ReadFileToString(
+      unzipped_contents.Append("Sub").Append("nested.txt"), &read_contents));
+  EXPECT_EQ(sub_contents, read_contents);
+  EXPECT_TRUE(
+      base::DirectoryExists(unzipped_contents.Append("internal_dir_link")));
+  EXPECT_FALSE(base::PathExists(
+      unzipped_contents.Append("internal_dir_link").Append("nested.txt")));
+
+  EXPECT_FALSE(base::PathExists(unzipped_contents.Append("self_link")));
+  EXPECT_FALSE(base::PathExists(unzipped_contents.Append("barrier_fifo")));
+  EXPECT_FALSE(base::PathExists(unzipped_contents.Append("fifo_link")));
+
+  // A package root symlink with a trailing slash must still be rejected even
+  // though POSIX open(O_NOFOLLOW) follows symlinks when given a trailing "/".
+  base::FilePath symlink_package =
+      temp_dir.GetPath().Append("SymlinkPackage.app");
+  ASSERT_TRUE(base::CreateSymbolicLink(package, symlink_package));
+  EXPECT_TRUE(FileSelectHelper::ZipPackage(
+                  base::FilePath(symlink_package.value() + "/"))
+                  .empty());
+}
+
+TEST_F(FileSelectHelperTest, ZipPackageFailsClosedOnMidArchiveReplacement) {
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  base::FilePath outside_file = temp_dir.GetPath().Append("outside_secret.txt");
+  ASSERT_TRUE(base::WriteFile(outside_file, "secret"));
+  base::FilePath outside_dir = temp_dir.GetPath().Append("outside_dir");
+  ASSERT_TRUE(base::CreateDirectory(outside_dir));
+  ASSERT_TRUE(base::WriteFile(outside_dir.Append("secret.txt"), "secret"));
+
+  // ZipWriter::AddFileEntries() opens listed files in batches of 50. Populate
+  // a directory with 55 files so that when the progress callback fires during
+  // the first batch, the remaining 5 files have passed List() but have not yet
+  // been opened by Open(). Replacing all 55 paths in the callback guarantees
+  // the unopened second batch hits the replacement regardless of readdir order.
+  auto run_file_swap_case = [&](auto replace_fn) {
+    base::ScopedTempDir case_dir;
+    ASSERT_TRUE(case_dir.CreateUniqueTempDir());
+    base::FilePath package = case_dir.GetPath().Append("Race.app");
+    base::FilePath contents = package.Append("Contents");
+    ASSERT_TRUE(base::CreateDirectory(contents));
+
+    base::FilePath benign = contents.Append("benign.txt");
+    ASSERT_TRUE(base::WriteFile(benign, "benign"));
+
+    std::vector<base::FilePath> batch_files;
+    for (int i = 0; i < 55; ++i) {
+      base::FilePath file_path =
+          contents.Append(base::StringPrintf("file_%02d.txt", i));
+      ASSERT_TRUE(base::WriteFile(file_path, "original"));
+      batch_files.push_back(file_path);
+    }
+
+    bool swapped = false;
+    base::FilePath dest = FileSelectHelper::ZipPackageForTesting(
+        package, base::BindLambdaForTesting([&]() {
+          if (swapped) {
+            return;
+          }
+          swapped = true;
+          for (const base::FilePath& target : batch_files) {
+            ASSERT_TRUE(base::DeleteFile(target));
+            replace_fn(target, benign);
+          }
+        }));
+    EXPECT_TRUE(swapped);
+    EXPECT_TRUE(dest.empty());
+  };
+
+  // 1. Swapping a regular file for an external symlink mid-zip fails closed.
+  run_file_swap_case(
+      [&](const base::FilePath& target, const base::FilePath& /*benign*/) {
+        ASSERT_TRUE(base::CreateSymbolicLink(outside_file, target));
+      });
+
+  // 2. Swapping a regular file for an internal symlink mid-zip also fails
+  // closed because Open() uses O_NOFOLLOW_ANY for regular entries.
+  run_file_swap_case(
+      [&](const base::FilePath& target, const base::FilePath& benign) {
+        ASSERT_TRUE(base::CreateSymbolicLink(benign, target));
+      });
+
+  // 3. Swapping a regular file for a FIFO mid-zip fails closed without
+  // blocking.
+  run_file_swap_case(
+      [&](const base::FilePath& target, const base::FilePath& /*benign*/) {
+        ASSERT_EQ(0, mkfifo(target.value().c_str(), 0600));
+      });
+
+  // 4. Swapping a listed subdirectory for an external symlink before ZipWriter
+  // recurses into it fails closed.
+  {
+    base::ScopedTempDir case_dir;
+    ASSERT_TRUE(case_dir.CreateUniqueTempDir());
+    base::FilePath package = case_dir.GetPath().Append("DirRace.app");
+    base::FilePath contents = package.Append("Contents");
+    base::FilePath sub_dir = contents.Append("Sub");
+    ASSERT_TRUE(base::CreateDirectory(sub_dir));
+    ASSERT_TRUE(base::WriteFile(contents.Append("trigger.txt"), "trigger"));
+    ASSERT_TRUE(base::WriteFile(sub_dir.Append("victim.txt"), "victim"));
+
+    bool swapped = false;
+    base::FilePath dest = FileSelectHelper::ZipPackageForTesting(
+        package, base::BindLambdaForTesting([&]() {
+          if (swapped) {
+            return;
+          }
+          swapped = true;
+          ASSERT_TRUE(base::DeletePathRecursively(sub_dir));
+          ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, sub_dir));
+        }));
+    EXPECT_TRUE(swapped);
+    EXPECT_TRUE(dest.empty());
+  }
 }
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -998,4 +1175,3 @@ TEST_F(FileSelectHelperTest, ConfirmationDialog) {
   EXPECT_EQ(callback_count_, 3);
   EXPECT_EQ(selected_files_.size(), 0u);
 }
-

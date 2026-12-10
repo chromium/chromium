@@ -86,6 +86,11 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, IsAcceptTypeValid);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, ZipPackage);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, ZipPackageSkipsSymlinks);
+  FRIEND_TEST_ALL_PREFIXES(
+      FileSelectHelperTest,
+      ZipPackageSkipsSpecialFilesAndRejectsTrailingSlashSymlink);
+  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
+                           ZipPackageFailsClosedOnMidArchiveReplacement);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, GetSanitizedFileName);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, LastSelectedDirectory);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, GetFileTypesFromAcceptType);
@@ -171,6 +176,12 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
   // temporary destination, if the zip was successful. Otherwise returns an
   // empty path.
   static base::FilePath ZipPackage(const base::FilePath& path);
+
+  // Like `ZipPackage()`, but invokes `on_progress` as files are added to the
+  // archive so tests can deterministically exercise concurrent modifications.
+  static base::FilePath ZipPackageForTesting(
+      const base::FilePath& path,
+      base::RepeatingClosure on_progress);
 #endif  // BUILDFLAG(IS_MAC)
 
   // Converts a vector of `SelectedFileInfo` into a vector of
