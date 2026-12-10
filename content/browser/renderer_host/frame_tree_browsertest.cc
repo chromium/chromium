@@ -322,6 +322,15 @@ IN_PROC_BROWSER_TEST_F(FrameTreeBrowserTest, FrameTreeAfterCrash) {
   EXPECT_EQ(url, root->current_url());
 
   RenderFrameHostImpl* rfh2 = root->current_frame_host();
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    // When the early commit is skipped for crashed frames, the new main frame
+    // uses a new RenderViewHost, and `rvh` is destroyed along with `rfh1` when
+    // the navigation commits, so get the current RenderViewHost instead.
+    rvh = rfh2->render_view_host();
+  } else {
+    // Otherwise, the RenderViewHost is reused after the crash.
+    EXPECT_EQ(rvh, rfh2->render_view_host());
+  }
   // Ensure the view and frame are live again.
   EXPECT_TRUE(rvh->IsRenderViewLive());
   EXPECT_TRUE(rfh2->IsRenderFrameLive());
@@ -447,14 +456,18 @@ IN_PROC_BROWSER_TEST_P(FrameTreeBrowserWithDiscardTest, DiscardFrameTree) {
   EXPECT_TRUE(final_rvh->IsRenderViewLive());
   EXPECT_TRUE(final_rfh->IsRenderFrameLive());
 
-  if (KeepAliveDiscardedProcess()) {
+  if (KeepAliveDiscardedProcess() ||
+      ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    // Note that when the process was shut down, `initial_rvh` has been
+    // destroyed at this point, so only compare the pointer values.
     EXPECT_NE(initial_rvh, final_rvh);
   } else {
     // TODO(crbug.com/40228869): It should be the case that a new RVH is created
     // when reloading from a discarded state. This expectation for when the
     // render process is shutdown should be merged with the one above once
     // support for terminated processes is landed and all main-frame navigations
-    // use speculative RenderViewHosts.
+    // use speculative RenderViewHosts (i.e., once
+    // ShouldSkipEarlyCommitPendingForCrashedFrame() is always true).
     EXPECT_EQ(initial_rvh, final_rvh);
   }
 }

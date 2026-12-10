@@ -1756,12 +1756,16 @@ IN_PROC_BROWSER_TEST_F(
   // before the navigation finishes committing.
   auto did_commit_callback =
       base::BindLambdaForTesting([&](RenderFrameHost* rfh) {
+        // Use `rfh`, the RenderFrameHost that is committing the navigation.
+        // With the early commit for crashed frames, this is already the
+        // primary main frame. Otherwise, the crashed RenderFrameHost is still
+        // the primary main frame, and `rfh` is pending commit.
+        //
         // Create a test remote to initiate the IPC.
         mojo::Remote<blink::mojom::OriginTrialStateHost>
             origin_trial_state_host_remote;
         OriginTrialStateHostImpl::Create(
-            web_contents->GetPrimaryMainFrame(),
-            origin_trial_state_host_remote.BindNewPipeAndPassReceiver());
+            rfh, origin_trial_state_host_remote.BindNewPipeAndPassReceiver());
         ASSERT_TRUE(origin_trial_state_host_remote.is_connected());
 
         auto overrides_with_tokens =
@@ -1780,8 +1784,21 @@ IN_PROC_BROWSER_TEST_F(
         origin_trial_state_host_remote.FlushForTesting();
 
         RuntimeFeatureStateDocumentData* document_data =
-            RuntimeFeatureStateDocumentData::GetForCurrentDocument(
-                web_contents->GetPrimaryMainFrame());
+            RuntimeFeatureStateDocumentData::GetForCurrentDocument(rfh);
+
+        if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+          // Without the early commit for crashed frames, `rfh` is pending
+          // commit here, as in any navigation to a new RenderFrameHost, and
+          // OriginTrialStateHostImpl ignores feature diffs sent before commit.
+          // So unlike the early commit case, no "dummy" DocumentData is
+          // created. Either way, the DocumentData after commit comes from the
+          // NavigationRequest, which is checked below. This test was added for
+          // the early commit case (see https://crrev.com/c/5773370).
+          EXPECT_EQ(RenderFrameHost::LifecycleState::kPendingCommit,
+                    rfh->GetLifecycleState());
+          EXPECT_FALSE(document_data);
+          return;
+        }
 
         ASSERT_TRUE(document_data);
         // Confirm that attempting to check if the feature is enabled doesn't

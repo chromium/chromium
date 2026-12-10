@@ -8,6 +8,7 @@
 #include "base/test/bind.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/common/content_navigation_policy.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -480,21 +481,43 @@ IN_PROC_BROWSER_TEST_F(DocumentTokenBrowserTest, CrashThenReload) {
   TestNavigationManager nav_manager(
       web_contents(), embedded_test_server()->GetURL("a.com", "/title1.html"));
   shell()->LoadURL(embedded_test_server()->GetURL("a.com", "/title1.html"));
-  EXPECT_TRUE(VerifyMatchingTokens(web_contents()));
-  const ChildProcessId new_process_id =
-      web_contents()->GetPrimaryMainFrame()->GetProcess()->GetID();
+  // With the early commit for crashed frames, the new RenderFrameHost is
+  // already the primary main frame here. Otherwise, it's still speculative,
+  // and the crashed RenderFrameHost stays current until commit. Since
+  // GetDocumentToken() (also used by VerifyMatchingTokens()) doesn't allow
+  // speculative RenderFrameHosts, only compare with the renderer's token
+  // after commit in that case.
+  RenderFrameHostImpl* new_rfh = nullptr;
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    new_rfh = web_contents()
+                  ->GetPrimaryFrameTree()
+                  .root()
+                  ->render_manager()
+                  ->speculative_frame_host();
+    ASSERT_TRUE(new_rfh);
+  } else {
+    new_rfh = web_contents()->GetPrimaryMainFrame();
+    EXPECT_TRUE(VerifyMatchingTokens(new_rfh));
+  }
+  const ChildProcessId new_process_id = new_rfh->GetProcess()->GetID();
   const blink::DocumentToken token_after_navigation_started =
-      GetBrowserSideToken(web_contents());
+      new_rfh->GetDocumentTokenIgnoringSafetyRestrictions();
   EXPECT_NE(token_after_navigation_started, old_document_token);
-  const WeakDocumentPtr document_weak_ptr =
-      web_contents()->GetPrimaryMainFrame()->GetWeakDocumentPtr();
-  EXPECT_EQ(web_contents()->GetPrimaryMainFrame(),
-            RenderFrameHostImpl::FromDocumentToken(
-                new_process_id, token_after_navigation_started));
-  // The old RenderFrameHost should be gone at this point, so a document token
-  // lookup should fail.
-  EXPECT_EQ(nullptr, RenderFrameHostImpl::FromDocumentToken(
-                         old_process_id, old_document_token));
+  const WeakDocumentPtr document_weak_ptr = new_rfh->GetWeakDocumentPtr();
+  EXPECT_EQ(new_rfh, RenderFrameHostImpl::FromDocumentToken(
+                         new_process_id, token_after_navigation_started));
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    // The crashed RenderFrameHost is still the primary main frame until the
+    // navigation commits, so a lookup with the old token still finds it.
+    EXPECT_EQ(web_contents()->GetPrimaryMainFrame(),
+              RenderFrameHostImpl::FromDocumentToken(old_process_id,
+                                                     old_document_token));
+  } else {
+    // The old RenderFrameHost should be gone at this point, so a document token
+    // lookup should fail.
+    EXPECT_EQ(nullptr, RenderFrameHostImpl::FromDocumentToken(
+                           old_process_id, old_document_token));
+  }
 
   // After the navigation finishes, the RenderFrameHost will still use the same
   // DocumentToken, since no new DocumentAssociatedData was created. The latter
@@ -510,6 +533,10 @@ IN_PROC_BROWSER_TEST_F(DocumentTokenBrowserTest, CrashThenReload) {
   EXPECT_EQ(web_contents()->GetPrimaryMainFrame(),
             RenderFrameHostImpl::FromDocumentToken(
                 new_process_id, token_after_navigation_started));
+  // The crashed RenderFrameHost is gone by now in either case, so a lookup with
+  // the old token should fail.
+  EXPECT_EQ(nullptr, RenderFrameHostImpl::FromDocumentToken(
+                         old_process_id, old_document_token));
 }
 
 IN_PROC_BROWSER_TEST_F(DocumentTokenBrowserTest,

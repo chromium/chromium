@@ -1657,7 +1657,13 @@ TEST_P(RenderFrameHostManagerTest, CleanUpProxiesOnProcessCrash) {
   // original SiteInstanceGroup.
   contents()->GetController().Reload(ReloadType::NORMAL, true);
   contents()->GetPrimaryMainFrame()->PrepareForCommit();
-  TestRenderFrameHost* rfh2 = contents()->GetPrimaryMainFrame();
+  // Without the early RenderFrameHost swap for crashed frames, the crashed
+  // RenderFrameHost stays current, and the reload uses a speculative
+  // RenderFrameHost instead.
+  TestRenderFrameHost* rfh2 = ShouldSkipEarlyCommitPendingForCrashedFrame()
+                                  ? contents()->GetSpeculativePrimaryMainFrame()
+                                  : contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(rfh2);
   EXPECT_TRUE(opener1_manager->current_frame_host()
                   ->browsing_context_state()
                   ->GetRenderFrameProxyHost(rfh2->GetSiteInstance()->group())

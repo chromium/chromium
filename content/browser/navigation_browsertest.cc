@@ -9324,9 +9324,18 @@ IN_PROC_BROWSER_TEST_F(DeferSpeculativeRFHCreationTest,
   ASSERT_EQ(navigation_request->state(),
             NavigationRequest::NavigationState::WILL_START_REQUEST);
   ASSERT_FALSE(navigation_request->HasLoader());
-  ASSERT_FALSE(GetMainFrameSpeculativeRFH(web_contents));
-  ASSERT_EQ(navigation_request->GetAssociatedRFHType(),
-            NavigationRequest::AssociatedRenderFrameHostType::CURRENT);
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    // Without the early commit for crashed frames, the speculative RFH stays
+    // speculative until the navigation commits.
+    ASSERT_TRUE(GetMainFrameSpeculativeRFH(web_contents));
+    ASSERT_EQ(navigation_request->GetAssociatedRFHType(),
+              NavigationRequest::AssociatedRenderFrameHostType::SPECULATIVE);
+  } else {
+    // The speculative RFH has already been committed by the early swap.
+    ASSERT_FALSE(GetMainFrameSpeculativeRFH(web_contents));
+    ASSERT_EQ(navigation_request->GetAssociatedRFHType(),
+              NavigationRequest::AssociatedRenderFrameHostType::CURRENT);
+  }
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   ASSERT_FALSE(GetMainFrameSpeculativeRFH(web_contents));
 }

@@ -5833,19 +5833,30 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
   {
     base::HistogramTester histograms;
 
-    // Load a page that results in a 204 error.  This should result in an early
-    // RFH swap that leaves the new RFH in a blank state.  The HasCommitted
-    // early swap metric should be logged as false.
+    // Load a page that results in a 204 error.  Unless the early commit is
+    // skipped for crashed frames, this should result in an early RFH swap that
+    // leaves the new RFH in a blank state, and the HasCommitted early swap
+    // metric should be logged as false.
     GURL url_204(embedded_test_server()->GetURL("a.test", "/nocontent"));
     EXPECT_TRUE(NavigateToURLAndExpectNoCommit(shell(), url_204));
 
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwapType",
-        NavigationRequest::EarlyRenderFrameHostSwapType::kCrashedFrame, 1);
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 0, 1);
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 1, 1);
+    if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwapType",
+          NavigationRequest::EarlyRenderFrameHostSwapType::kNone, 1);
+      histograms.ExpectTotalCount(
+          "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 0);
+      histograms.ExpectTotalCount(
+          "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 0);
+    } else {
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwapType",
+          NavigationRequest::EarlyRenderFrameHostSwapType::kCrashedFrame, 1);
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 0, 1);
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 1, 1);
+    }
   }
 }
 
@@ -5873,20 +5884,31 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
   {
     base::HistogramTester histograms;
 
-    // Navigate the subframe, which should result in an early RFH swap.
+    // Navigate the subframe, which should result in an early RFH swap unless
+    // the early commit is skipped for crashed frames.
     GURL subframe_url(embedded_test_server()->GetURL("c.com", "/title1.html"));
     TestNavigationObserver load_observer(shell()->web_contents());
     EXPECT_TRUE(
         ExecJs(shell(), JsReplace("frames[0].location = $1", subframe_url)));
     load_observer.Wait();
 
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwapType",
-        NavigationRequest::EarlyRenderFrameHostSwapType::kCrashedFrame, 1);
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 1, 1);
-    histograms.ExpectUniqueSample(
-        "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 0, 1);
+    if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwapType",
+          NavigationRequest::EarlyRenderFrameHostSwapType::kNone, 1);
+      histograms.ExpectTotalCount(
+          "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 0);
+      histograms.ExpectTotalCount(
+          "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 0);
+    } else {
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwapType",
+          NavigationRequest::EarlyRenderFrameHostSwapType::kCrashedFrame, 1);
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwap.HasCommitted", 1, 1);
+      histograms.ExpectUniqueSample(
+          "Navigation.EarlyRenderFrameHostSwap.IsInOutermostMainFrame", 0, 1);
+    }
   }
 }
 

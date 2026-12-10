@@ -10,6 +10,7 @@
 #include "base/unguessable_token.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/common/content_navigation_policy.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test.h"
@@ -464,10 +465,33 @@ IN_PROC_BROWSER_TEST_F(InitiatorStateTokenBrowserTest, CrashThenReload) {
   TestNavigationManager nav_manager(
       web_contents(), embedded_test_server()->GetURL("a.com", "/title1.html"));
   shell()->LoadURL(embedded_test_server()->GetURL("a.com", "/title1.html"));
-  EXPECT_TRUE(VerifyMatchingTokens(web_contents()));
+  // With the early commit for crashed frames, the new RenderFrameHost becomes
+  // the primary main frame as soon as the navigation starts. Otherwise, the
+  // crashed RenderFrameHost stays current until the navigation commits, and
+  // the new RenderFrameHost is speculative until then.
+  RenderFrameHostImpl* const new_rfh =
+      ShouldSkipEarlyCommitPendingForCrashedFrame()
+          ? web_contents()
+                ->GetPrimaryFrameTree()
+                .root()
+                ->render_manager()
+                ->speculative_frame_host()
+          : web_contents()->GetPrimaryMainFrame();
+  ASSERT_TRUE(new_rfh);
+  // Only compare against the renderer's token once the new RenderFrameHost is
+  // current. Before commit, a speculative RenderFrameHost's provisional
+  // RenderFrame isn't expected to report the same token yet.
+  if (!ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    EXPECT_TRUE(VerifyMatchingTokens(new_rfh));
+  }
   const blink::InitiatorStateToken token_after_navigation_started =
-      GetBrowserSideToken(web_contents());
+      GetBrowserSideToken(new_rfh);
   EXPECT_NE(token_after_navigation_started, old_token);
+  if (ShouldSkipEarlyCommitPendingForCrashedFrame()) {
+    // The crashed RenderFrameHost is still the primary main frame and keeps
+    // its old token until the navigation commits.
+    EXPECT_EQ(old_token, GetBrowserSideToken(web_contents()));
+  }
 
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   EXPECT_TRUE(VerifyMatchingTokens(web_contents()));
