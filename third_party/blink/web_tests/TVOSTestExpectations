@@ -4605,7 +4605,6 @@ crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/painting/svg-with-outl
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/print/svg-use-page-break-crash-print.html [ Skip Timeout ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/pservers/reftests/pattern-opacity-01.svg [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/shapes/reftests/pathlength-002.svg [ Failure ]
-crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/struct/reftests/use-event-handler-no-loss-of-events.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/struct/reftests/use-same-origin.svg [ Skip Timeout ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/struct/systemLanguage-matching.html [ Failure ]
 crbug.com/554992299 [ tvOS26-simulator ] external/wpt/svg/styling/css-var-on-length-attributes-02.svg [ Skip Timeout ]

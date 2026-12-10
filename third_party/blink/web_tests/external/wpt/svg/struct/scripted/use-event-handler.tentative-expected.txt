@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Click event handler runs only on use element
+  assert_unreached: click handler on <rect> Reached unreachable code
+Harness: the test ran to completion.
+
