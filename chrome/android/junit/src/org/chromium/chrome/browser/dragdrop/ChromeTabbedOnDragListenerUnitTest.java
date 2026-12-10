@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
@@ -42,7 +44,6 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
 import org.chromium.chrome.browser.ntp.NewTabPage;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tabmodel.TabModel;
@@ -52,13 +53,14 @@ import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropResult;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.DragDropType;
 
 import java.util.Collections;
-import java.util.List;
 
 @RunWith(BaseRobolectricTestRunner.class)
 public class ChromeTabbedOnDragListenerUnitTest {
     private static final int SOURCE_INSTANCE_ID = 1;
-    @Rule public MockitoRule mMockitoProcessorRule = MockitoJUnit.rule();
-    @Mock private Profile mProfile;
+
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private MultiInstanceManager mMultiInstanceManager;
     @Mock private TabModelSelector mTabModelSelector;
     @Mock private TabModel mTabModel;
@@ -97,14 +99,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mLayoutStateProviderSupplierImpl);
         mCompositorViewHolder = new View(mContext);
         mUserActionTest = new UserActionTester();
-        when(mTabModelSelector.getCurrentTab()).thenReturn(mCurrentTab);
-        when(mCurrentTab.isIncognitoBranded()).thenReturn(false);
-        when(mCurrentTab.getId()).thenReturn(1);
-        when(mTab.isIncognitoBranded()).thenReturn(false);
-        when(mTabModel.iterator()).thenAnswer(invocation -> List.of(mTab, mCurrentTab).iterator());
-        when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
-        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(SOURCE_INSTANCE_ID);
-        when(mDragDropGlobalState.isDragSourceInstance(SOURCE_INSTANCE_ID)).thenReturn(true);
+        lenient().when(mTabModelSelector.getCurrentTab()).thenReturn(mCurrentTab);
         DragDropGlobalState.setInstanceForTesting(mDragDropGlobalState);
     }
 
@@ -132,7 +127,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mCompositorViewHolder,
                         mockDragEvent(
                                 DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
                                 /* isGroupDrag= */ false,
                                 /* isMultiTabDrag= */ false)));
     }
@@ -145,17 +139,12 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mCompositorViewHolder,
                         mockDragEvent(
                                 DragEvent.ACTION_DRAG_STARTED,
-                                false,
                                 new ClipDescription(null, new String[] {"/image*"}))));
         assertTrue(
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
     }
 
     @Test
@@ -168,7 +157,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mCompositorViewHolder,
                         mockDragEvent(
                                 DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
                                 /* isGroupDrag= */ false,
                                 /* isMultiTabDrag= */ false)));
         assertFalse(
@@ -177,7 +165,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mCompositorViewHolder,
                         mockDragEvent(
                                 DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
                                 /* isGroupDrag= */ true,
                                 /* isMultiTabDrag= */ false)));
         assertFalse(
@@ -186,7 +173,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         mCompositorViewHolder,
                         mockDragEvent(
                                 DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
                                 /* isGroupDrag= */ false,
                                 /* isMultiTabDrag= */ true)));
     }
@@ -222,11 +208,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
 
         // Drop should return false, since it is trying to drop into tab switcher.
         when(mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)).thenReturn(true);
@@ -234,11 +216,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Action drop should return false",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DROP,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DROP, isGroupDrag, isMultiTabDrag)));
 
         // Assert we do not notify that Chrome has handled the drop.
         assertFalse(
@@ -276,17 +254,15 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         .expectNoRecords("Android.DragDrop.TabGroup.Type")
                         .build();
         setGlobalStateData(isGroupDrag, isMultiTabDrag);
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(SOURCE_INSTANCE_ID);
+        when(mDragDropGlobalState.isDragSourceInstance(SOURCE_INSTANCE_ID)).thenReturn(true);
 
         // Call drag start to set states.
         assertTrue(
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
 
         // Drop should return false, since the destination instance is the same as the source
         // instance.
@@ -295,11 +271,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Action drop should return false",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DROP,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DROP, isGroupDrag, isMultiTabDrag)));
 
         // Assert we do notify that Chrome has handled the drop.
         assertFalse(
@@ -341,18 +313,13 @@ public class ChromeTabbedOnDragListenerUnitTest {
                         .expectNoRecords("Android.DragDrop.TabGroup.Type")
                         .expectNoRecords("Android.DragDrop.MultiTab.Type")
                         .build();
-        setGlobalStateData(isGroupDrag, isMultiTabDrag);
 
         // Call drag start while the global state is still live.
         assertTrue(
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
 
         // The source window tears down mid-drag and clears the process-wide state. This window
         // then receives a late drop, and must reject it rather than crash.
@@ -363,19 +330,11 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Action drop should return false when the global state has been cleared.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DROP,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DROP, isGroupDrag, isMultiTabDrag)));
 
         mChromeTabbedOnDragListener.onDrag(
                 mCompositorViewHolder,
-                mockDragEvent(
-                        DragEvent.ACTION_DRAG_ENDED,
-                        /* result= */ false,
-                        isGroupDrag,
-                        isMultiTabDrag));
+                mockDragEvent(DragEvent.ACTION_DRAG_ENDED, isGroupDrag, isMultiTabDrag));
 
         // Verify histograms.
         histogramExpectation.assertExpected();
@@ -453,25 +412,18 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
 
         // Drop should return true, since the destination instance is not the same as the source
         // instance.
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
+        when(mTabModelSelector.getModel(false)).thenReturn(mTabModel);
         when(mLayoutStateProvider.isLayoutVisible(LayoutType.HUB)).thenReturn(false);
         assertTrue(
                 "Action drop should return true",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DROP,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DROP, isGroupDrag, isMultiTabDrag)));
 
         // Assert we do notify that Chrome has handled the drop.
         assertTrue(
@@ -483,9 +435,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
 
     @Test
     public void testOnDrag_ActionDragEnded_ReenableSearchBox() {
-        // Setup drag drop global state.
-        setGlobalStateData(/* isGroupDrag= */ false, /* isMultiTabDrag= */ true);
-
         // Mock current tab is a NTP.
         when(mCurrentTab.getNativePage()).thenReturn(mOriginalNtp);
         when(mTab.getNativePage()).thenReturn(mCurrentNtp);
@@ -495,7 +444,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 mCompositorViewHolder,
                 mockDragEvent(
                         DragEvent.ACTION_DRAG_STARTED,
-                        /* result= */ false,
                         /* isGroupDrag= */ false,
                         /* isMultiTabDrag= */ false));
 
@@ -507,7 +455,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 mCompositorViewHolder,
                 mockDragEvent(
                         DragEvent.ACTION_DRAG_ENDED,
-                        /* result= */ false,
                         /* isGroupDrag= */ false,
                         /* isMultiTabDrag= */ false));
 
@@ -560,9 +507,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
 
     private void verifyDropToDifferentModelSuccess(boolean isGroupDrag, boolean isMultiTabDrag) {
         // Destination tab model is incognito.
-        when(mTabModelSelector.getModel(true)).thenReturn(mTabModel);
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mCurrentTab.isIncognitoBranded()).thenReturn(true);
 
         // Setup drag drop global state.
@@ -577,9 +521,6 @@ public class ChromeTabbedOnDragListenerUnitTest {
         setGlobalStateData(isGroupDrag, isMultiTabDrag);
 
         // Destination tab model is incognito.
-        when(mTabModelSelector.getModel(true)).thenReturn(mTabModel);
-        when(mTabModel.isIncognitoBranded()).thenReturn(true);
-        when(mTabModel.getProfile()).thenReturn(mProfile);
         when(mCurrentTab.isIncognitoBranded()).thenReturn(true);
 
         // Call drag start to set states.
@@ -587,11 +528,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Drag started should return true.",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DRAG_STARTED,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DRAG_STARTED, isGroupDrag, isMultiTabDrag)));
 
         // Drop should return false.
         when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
@@ -602,11 +539,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 "Action drop should return false",
                 mChromeTabbedOnDragListener.onDrag(
                         mCompositorViewHolder,
-                        mockDragEvent(
-                                DragEvent.ACTION_DROP,
-                                /* result= */ false,
-                                isGroupDrag,
-                                isMultiTabDrag)));
+                        mockDragEvent(DragEvent.ACTION_DROP, isGroupDrag, isMultiTabDrag)));
 
         // Assert we do not notify that Chrome has handled the drop.
         assertFalse(
@@ -614,8 +547,7 @@ public class ChromeTabbedOnDragListenerUnitTest {
                 DragDropGlobalState.didChromeHandleDrop());
     }
 
-    private DragEvent mockDragEvent(
-            int action, boolean result, boolean isGroupDrag, boolean isMultiTabDrag) {
+    private DragEvent mockDragEvent(int action, boolean isGroupDrag, boolean isMultiTabDrag) {
         ClipDescription clipDescription;
         if (isGroupDrag) {
             clipDescription = mTabGroupClipDescription;
@@ -624,12 +556,11 @@ public class ChromeTabbedOnDragListenerUnitTest {
         } else {
             clipDescription = mTabClipDescription;
         }
-        return mockDragEvent(action, result, clipDescription);
+        return mockDragEvent(action, clipDescription);
     }
 
-    private DragEvent mockDragEvent(int action, boolean result, ClipDescription clipDescription) {
+    private DragEvent mockDragEvent(int action, ClipDescription clipDescription) {
         DragEvent event = Mockito.mock(DragEvent.class);
-        when(event.getResult()).thenReturn(result);
         when(event.getClipDescription()).thenReturn(clipDescription);
         doReturn(action).when(event).getAction();
         return event;
