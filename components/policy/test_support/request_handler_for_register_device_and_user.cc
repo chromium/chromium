@@ -52,10 +52,12 @@ void AddAllowedPolicyTypes(em::DeviceRegisterRequest::Type type,
                                     dm_protocol::kChromeExtensionPolicyType});
       break;
     case em::DeviceRegisterRequest::ANDROID_BROWSER:
-      allowed_policy_types->insert({dm_protocol::GetChromeUserPolicyType()});
+      allowed_policy_types->insert({dm_protocol::GetChromeUserPolicyType(),
+                                    dm_protocol::kChromeUserPolicyAndroidType});
       break;
     case em::DeviceRegisterRequest::IOS_BROWSER:
-      allowed_policy_types->insert({dm_protocol::GetChromeUserPolicyType()});
+      allowed_policy_types->insert({dm_protocol::GetChromeUserPolicyType(),
+                                    dm_protocol::kChromeUserPolicyIosType});
       break;
     default:
       NOTREACHED();

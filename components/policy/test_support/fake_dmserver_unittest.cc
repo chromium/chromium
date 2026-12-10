@@ -1333,20 +1333,29 @@ TEST_F(FakeDMServerTest, HandlePolicyRequestWithJsonFormatSucceeds) {
         "username" : "tast-user@managedchrome.com",
         "state_keys" : [ "fake_state_key" ],
         "allowed_policy_types" : [
-          "%s",
-          "%s"
+          "%s", "%s", "%s", "%s", "%s", "%s"
         ]
       }
     }
   )",
           policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
-          policy::dm_protocol::GetChromeUserPolicyType())));
+          policy::dm_protocol::GetChromeUserPolicyType(),
+          policy::dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+          policy::dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+          policy::dm_protocol::kChromeUserPolicyIosType,
+          policy::dm_protocol::kChromeUserPolicyAndroidType)));
 
   em::DeviceManagementRequest request_proto;
-  request_proto.mutable_policy_request()->add_requests()->set_policy_type(
-      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType);
-  request_proto.mutable_policy_request()->add_requests()->set_policy_type(
-      policy::dm_protocol::GetChromeUserPolicyType());
+  for (const char* policy_type :
+       {policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+        policy::dm_protocol::GetChromeUserPolicyType(),
+        policy::dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+        policy::dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+        policy::dm_protocol::kChromeUserPolicyIosType,
+        policy::dm_protocol::kChromeUserPolicyAndroidType}) {
+    request_proto.mutable_policy_request()->add_requests()->set_policy_type(
+        policy_type);
+  }
 
   Response response =
       SendRequest(fake_dmserver.GetServiceURL(),
@@ -1355,22 +1364,20 @@ TEST_F(FakeDMServerTest, HandlePolicyRequestWithJsonFormatSucceeds) {
                   std::move(request_proto));
   EXPECT_EQ(response.status, net::HTTP_OK);
   ASSERT_NO_FATAL_FAILURE(response.AssertValidProto());
-  EXPECT_EQ(response.proto().policy_response().responses_size(), 2);
+  EXPECT_EQ(response.proto().policy_response().responses_size(), 6);
 
-  base::flat_map<std::string, em::PolicyFetchResponse> responses;
+  base::flat_map<std::string, em::PolicyData> policy_data_by_type;
   for (const auto& r : response.proto().policy_response().responses()) {
     em::PolicyData policy_data;
     ASSERT_TRUE(policy_data.ParseFromString(r.policy_data()));
-    responses[policy_data.policy_type()] = r;
+    policy_data_by_type[policy_data.policy_type()] = std::move(policy_data);
   }
 
   {
-    em::PolicyData policy_data;
-    ASSERT_TRUE(policy_data.ParseFromString(
-        responses[policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType]
-            .policy_data()));
+    const auto& machine_data = policy_data_by_type
+        [policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType];
     em::CloudPolicySettings settings;
-    ASSERT_TRUE(settings.ParseFromString(policy_data.policy_value()));
+    ASSERT_TRUE(settings.ParseFromString(machine_data.policy_value()));
     EXPECT_TRUE(settings.has_allowdinosaureasteregg());
     EXPECT_TRUE(settings.allowdinosaureasteregg().value());
     EXPECT_TRUE(settings.has_extensioninstallforcelist());
@@ -1378,15 +1385,23 @@ TEST_F(FakeDMServerTest, HandlePolicyRequestWithJsonFormatSucceeds) {
         settings.extensioninstallforcelist().value().entries(),
         testing::ElementsAre("extension_id_1;https://example.com/update1",
                              "extension_id_2"));
+    EXPECT_EQ(
+        policy_data_by_type
+            [policy::dm_protocol::kChromeMachineLevelUserCloudPolicyIosType]
+                .policy_value(),
+        machine_data.policy_value());
+    EXPECT_EQ(
+        policy_data_by_type
+            [policy::dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType]
+                .policy_value(),
+        machine_data.policy_value());
   }
 
   {
-    em::PolicyData policy_data;
-    ASSERT_TRUE(policy_data.ParseFromString(
-        responses[policy::dm_protocol::GetChromeUserPolicyType()]
-            .policy_data()));
+    const auto& user_data =
+        policy_data_by_type[policy::dm_protocol::GetChromeUserPolicyType()];
     em::CloudPolicySettings settings;
-    ASSERT_TRUE(settings.ParseFromString(policy_data.policy_value()));
+    ASSERT_TRUE(settings.ParseFromString(user_data.policy_value()));
     EXPECT_TRUE(settings.has_homepagelocation());
     EXPECT_EQ(settings.homepagelocation().value(), "http://example.com");
     EXPECT_TRUE(settings.has_managedbookmarks());
@@ -1394,6 +1409,13 @@ TEST_F(FakeDMServerTest, HandlePolicyRequestWithJsonFormatSucceeds) {
               R"([{"name":"Google","url":"google.com"}])");
     EXPECT_EQ(settings.managedbookmarks().policy_options().mode(),
               em::PolicyOptions::MANDATORY);
+    EXPECT_EQ(policy_data_by_type[policy::dm_protocol::kChromeUserPolicyIosType]
+                  .policy_value(),
+              user_data.policy_value());
+    EXPECT_EQ(
+        policy_data_by_type[policy::dm_protocol::kChromeUserPolicyAndroidType]
+            .policy_value(),
+        user_data.policy_value());
   }
 }
 

@@ -109,7 +109,13 @@ RequestHandlerForRegisterBrowser::allowed_policy_types() {
            dm_protocol::kChromeExtensionInstallMachineLevelCloudPolicyType,
            dm_protocol::kChromeMachineLevelUserCloudPolicyType,
            dm_protocol::kChromeMachineLevelExtensionCloudPolicyType,
-           dm_protocol::GetChromeUserPolicyType()}};
+           dm_protocol::GetChromeUserPolicyType(),
+           // Accept iOS and Android policy types when fake_dmserver runs on a
+           // host.
+           dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+           dm_protocol::kChromeUserPolicyIosType,
+           dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+           dm_protocol::kChromeUserPolicyAndroidType}};
 }
 
 RequestHandlerForRegisterPolicyAgent::RequestHandlerForRegisterPolicyAgent(

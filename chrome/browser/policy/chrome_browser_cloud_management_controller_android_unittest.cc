@@ -6,7 +6,9 @@
 
 #include <string>
 
+#include "base/command_line.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/net/system_network_context_manager.h"
@@ -17,9 +19,11 @@
 #include "components/enterprise/browser/reporting/saas_usage/saas_usage_reporting_delegate_factory.h"
 #include "components/enterprise/client_certificates/core/certificate_provisioning_service.h"
 #include "components/enterprise/client_certificates/core/features.h"
+#include "components/policy/buildflags/buildflags.h"
 #include "components/policy/core/browser/browser_policy_connector_base.h"
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/mock_policy_service.h"
+#include "components/policy/core/common/policy_switches.h"
 #include "components/policy/core/common/policy_types.h"
 #include "components/policy/policy_constants.h"
 #include "content/public/test/browser_task_environment.h"
@@ -261,5 +265,32 @@ TEST_F(ChromeBrowserCloudManagementControllerAndroidTest,
   auto factory = delegate.GetSaasUsageReportingDelegateFactory();
   EXPECT_NE(factory, nullptr);
 }
+
+#if BUILDFLAG(ALLOW_FAKE_DMSERVER)
+TEST_F(ChromeBrowserCloudManagementControllerAndroidTest,
+       ReadyWithFakeDmserverAlwaysEnroll) {
+  PolicyMap policy_map;
+  EXPECT_CALL(mock_policy_service_, GetPolicies(_))
+      .WillRepeatedly(ReturnRef(policy_map));
+
+  ChromeBrowserCloudManagementControllerAndroid delegate;
+  EXPECT_FALSE(delegate.ReadyToCreatePolicyManager());
+  EXPECT_FALSE(delegate.ReadyToInit());
+
+  {
+    base::test::ScopedCommandLine scoped_command_line;
+    scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+        switches::kUseFakeDmserver);
+    EXPECT_FALSE(delegate.ReadyToCreatePolicyManager());
+    EXPECT_FALSE(delegate.ReadyToInit());
+  }
+
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitchASCII(
+      switches::kUseFakeDmserver, "always-enroll");
+  EXPECT_TRUE(delegate.ReadyToCreatePolicyManager());
+  EXPECT_TRUE(delegate.ReadyToInit());
+}
+#endif  // BUILDFLAG(ALLOW_FAKE_DMSERVER)
 
 }  // namespace policy

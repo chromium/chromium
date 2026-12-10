@@ -149,10 +149,10 @@ const char* GetChromeUserPolicyType() {
   if (base::android::device_info::is_desktop()) {
     return "google/chrome/user";
   } else {
-    return "google/android/user";
+    return kChromeUserPolicyAndroidType;
   }
 #elif BUILDFLAG(IS_IOS)
-  return "google/ios/user";
+  return kChromeUserPolicyIosType;
 #else
   return "google/chrome/user";
 #endif

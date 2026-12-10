@@ -10,6 +10,7 @@
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server_test_base.h"
 #include "net/http/http_status_code.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace em = enterprise_management;
@@ -141,6 +142,12 @@ TEST_F(RequestHandlerForRegisterBrowserTest,
   EXPECT_EQ(client_info->device_id, kDeviceId);
   EXPECT_EQ(client_info->device_token, kFakeDeviceToken);
   EXPECT_TRUE(client_info->machine_name.empty());
+  EXPECT_THAT(client_info->allowed_policy_types,
+              testing::IsSupersetOf(
+                  {dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+                   dm_protocol::kChromeUserPolicyIosType,
+                   dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+                   dm_protocol::kChromeUserPolicyAndroidType}));
 }
 
 class RequestHandlerForRegisterPolicyAgentTest

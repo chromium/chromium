@@ -4,6 +4,7 @@
 
 #include "components/policy/test_support/request_handler_for_policy.h"
 
+#include <array>
 #include <utility>
 
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
@@ -15,6 +16,7 @@
 #include "components/policy/test_support/embedded_policy_test_server_test_base.h"
 #include "components/policy/test_support/policy_storage.h"
 #include "net/http/http_status_code.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace em = enterprise_management;
@@ -524,5 +526,63 @@ INSTANTIATE_TEST_SUITE_P(
     RequestHandlerForPolicyTestWithParametrizedSignatureType,
     testing::Values(em::PolicyFetchRequest::SHA1_RSA,
                     em::PolicyFetchRequest::SHA256_RSA));
+
+TEST_F(RequestHandlerForPolicyTest, HandleRequest_Success_MobilePolicyTypes) {
+  constexpr std::array kMobilePolicyTypes = {
+      dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+      dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+      dm_protocol::kChromeUserPolicyIosType,
+      dm_protocol::kChromeUserPolicyAndroidType,
+  };
+  constexpr char kAffiliationId[] = "test-affiliation-id";
+
+  ClientStorage::ClientInfo client_info;
+  client_info.device_token = kDeviceToken;
+  client_info.device_id = kDeviceId;
+  client_info.username = kUsername;
+  for (const char* policy_type : kMobilePolicyTypes) {
+    client_info.allowed_policy_types.insert(policy_type);
+  }
+  client_storage()->RegisterClient(std::move(client_info));
+
+  policy_storage()->add_user_affiliation_id(kAffiliationId);
+
+  em::DeviceManagementRequest device_management_request;
+  for (const char* policy_type : kMobilePolicyTypes) {
+    policy_storage()->SetPolicyPayload(policy_type, "fake_payload");
+    device_management_request.mutable_policy_request()
+        ->add_requests()
+        ->set_policy_type(policy_type);
+  }
+
+  SetDeviceTokenHeader(kDeviceToken);
+  SetPayload(device_management_request);
+
+  StartRequestAndWait();
+
+  EXPECT_EQ(GetResponseCode(), net::HTTP_OK);
+  ASSERT_TRUE(HasResponseBody());
+  em::DeviceManagementResponse device_management_response =
+      GetDeviceManagementResponse();
+  ASSERT_EQ(device_management_response.policy_response().responses_size(), 4);
+
+  for (int i = 0; i < 4; ++i) {
+    em::PolicyData policy_data;
+    ASSERT_TRUE(
+        policy_data.ParseFromString(device_management_response.policy_response()
+                                        .responses(i)
+                                        .policy_data()));
+    EXPECT_EQ(policy_data.policy_type(), kMobilePolicyTypes[i]);
+    EXPECT_EQ(policy_data.policy_value(), "fake_payload");
+    if (policy_data.policy_type() == dm_protocol::kChromeUserPolicyIosType ||
+        policy_data.policy_type() ==
+            dm_protocol::kChromeUserPolicyAndroidType) {
+      EXPECT_THAT(policy_data.user_affiliation_ids(),
+                  testing::ElementsAre(kAffiliationId));
+    } else {
+      EXPECT_TRUE(policy_data.user_affiliation_ids().empty());
+    }
+  }
+}
 
 }  // namespace policy

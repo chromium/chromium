@@ -3,14 +3,14 @@
 // found in the LICENSE file.
 
 #include "base/strings/strcat.h"
-#include "components/policy/test_support/request_handler_for_register_browser.h"
-
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/test_support/client_storage.h"
 #include "components/policy/test_support/embedded_policy_test_server_test_base.h"
 #include "components/policy/test_support/policy_storage.h"
+#include "components/policy/test_support/request_handler_for_register_browser.h"
 #include "device_management_backend.pb.h"
 #include "net/http/http_status_code.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace em = enterprise_management;
@@ -127,6 +127,45 @@ TEST_F(RequestHandlerForRegisterDeviceAndUserTest, HandleRequest_Success) {
   EXPECT_EQ(client_info->username, kAllowedUserEmail);
   EXPECT_FALSE(client_info->allowed_policy_types.empty());
 }
+
+class RequestHandlerForRegisterDeviceAndUserMobileTest
+    : public RequestHandlerForRegisterDeviceAndUserTest,
+      public testing::WithParamInterface<
+          std::pair<em::DeviceRegisterRequest::Type, const char*>> {};
+
+TEST_P(RequestHandlerForRegisterDeviceAndUserMobileTest,
+       HandleRequest_Success) {
+  auto [register_type, expected_policy_type] = GetParam();
+  policy_storage()->add_managed_user(kAllowedUserEmail);
+  SetGoogleLoginTokenHeader(kAllowedUserOAuthToken);
+  policy_storage()->set_policy_user(kAllowedUserEmail);
+
+  em::DeviceManagementRequest device_management_request;
+  em::DeviceRegisterRequest* register_request =
+      device_management_request.mutable_register_request();
+  register_request->set_machine_model(kMachineModel);
+  register_request->set_type(register_type);
+  SetPayload(device_management_request);
+
+  StartRequestAndWait();
+
+  EXPECT_EQ(GetResponseCode(), net::HTTP_OK);
+  const ClientStorage::ClientInfo* client_info =
+      client_storage()->GetClientOrNull(kDeviceId);
+  ASSERT_NE(client_info, nullptr);
+  EXPECT_THAT(
+      client_info->allowed_policy_types,
+      testing::AllOf(testing::Contains(dm_protocol::GetChromeUserPolicyType()),
+                     testing::Contains(expected_policy_type)));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    MobileBrowserTypes,
+    RequestHandlerForRegisterDeviceAndUserMobileTest,
+    testing::Values(std::pair{em::DeviceRegisterRequest::ANDROID_BROWSER,
+                              dm_protocol::kChromeUserPolicyAndroidType},
+                    std::pair{em::DeviceRegisterRequest::IOS_BROWSER,
+                              dm_protocol::kChromeUserPolicyIosType}));
 
 TEST_F(RequestHandlerForRegisterDeviceAndUserTest,
        HandleRequest_NoPsmExecutionResult) {

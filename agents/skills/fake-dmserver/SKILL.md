@@ -2,15 +2,16 @@
 name: fake-dmserver
 description: >-
   Use this skill when starting, running, testing, or configuring fake_dmserver
-  with Chromium/Chrome for desktop policy testing, or when authoring
-  policy.json configurations.
+  with Chromium/Chrome (desktop, iOS, Android) for policy testing, or when
+  authoring policy.json configurations.
 ---
 
 # Fake DMServer
 
 `fake_dmserver` is a local Device Management test server for testing cloud
-policies without an external server. This skill covers desktop Linux only; for
-ChromeOS, see `components/policy/tools/fake_dmserver/chromeos_instructions.md`.
+policies without an external server. This skill covers desktop (Linux and
+macOS), iOS, and Android; for ChromeOS, see
+`components/policy/tools/fake_dmserver/chromeos_instructions.md`.
 
 ## Policy Lookup
 
@@ -20,7 +21,7 @@ ChromeOS, see `components/policy/tools/fake_dmserver/chromeos_instructions.md`.
   inspect Chromium C++ source just to find policy names or schemas.
 - **Verify Before Authoring**: Confirm every policy key exists in
   `policy_definitions/`, and check `schema:`, `example_value:`, `supported_on:`
-  (desktop Linux), and `per_profile:` (machine vs. user scope). Include only
+  (target platform), and `per_profile:` (machine vs. user scope). Include only
   policies needed for the task.
 
 ## Authoring `policy.json`
@@ -56,7 +57,9 @@ Key rules and gotchas:
 - **Signing Keys**: Do NOT set `use_universal_signing_keys`; desktop Chrome
   rejects those signatures.
 - **Live Reload**: Saving `policy.json` automatically reloads policies and
-  pushes FCM invalidations to Chrome without restarting.
+  pushes FCM invalidations to Chrome without restarting (on iOS and Android, FCM
+  push invalidations aren't supported, so tap "Reload policies" in
+  `chrome://policy` after editing).
 - **Other Keys**: See
   `components/policy/tools/fake_dmserver/desktop_instructions.md` for extension
   policies (`machine-extensions`, `machine-extension-install`) and other
@@ -64,22 +67,35 @@ Key rules and gotchas:
 
 ## Running `fake_dmserver` and Chrome
 
-- **Build**: Build `fake_dmserver` and `chrome` in `out/Default` if binaries are
-  missing, after a sync, or after source edits.
+- **Build**: Build `fake_dmserver` in a host build directory (e.g.,
+  `out/Default` with no `target_os`) and `chrome` (`chrome_public_apk` on
+  Android) in the target build directory (`out/Default` for desktop,
+  `out/Debug-iphonesimulator` for iOS, `out/Android` for Android) if binaries
+  are missing, after a sync, or after source edits.
 - **GN Arg**: `--use-fake-dmserver` requires `allow_fake_dmserver = true`
-  (default on non-Chrome-branded Linux builds). Chrome-branded builds without
-  this arg silently ignore `--use-fake-dmserver`.
+  (default on unbranded `is_linux`, `is_mac`, `is_ios`, and `is_android`
+  builds). Chrome-branded builds without this arg silently ignore
+  `--use-fake-dmserver`.
 - **Server**: Run `fake_dmserver --policy-path=<path>` (keep `policy.json` and
   `--user-data-dir` in `/tmp`, not the repo). Defaults to HTTP port `6112` and
   FCM port `6113`; readiness check is `GET http://127.0.0.1:6112/test/ping`.
   Unknown flags are rejected (`--help` lists `--port`, `--fcm-port`, `--no-fcm`,
   etc.). Writes `state.json`, `fake_gcm_server_state.json`, and report files
   (`.pb`/`.textproto`) alongside `policy.json` by default.
-- **Browser**: Launch
+- **Browser (Desktop)**: Launch
   `chrome --use-fake-dmserver=always-enroll --user-data-dir=<tmp>`. This
   supplies a dummy CBCM enrollment token and configures the local DMServer,
   real-time reporting, and mock FCM endpoints (`--gcm-mcs-endpoint`,
   `--gcm-checkin-url`, `--gcm-registration-url`).
+- **Browser (iOS Simulator)**: Start `fake_dmserver` with `--no-fcm`, and launch
+  with
+  `vpython3 ios/tools/run_app.py --wipe --args=--use-fake-dmserver=always-enroll`
+  (omit `--wipe` on subsequent runs to keep enrollment). See
+  `components/policy/tools/fake_dmserver/ios_instructions.md`.
+- **Browser (Android)**: Start `fake_dmserver` with `--no-fcm`, forward the port
+  with `adb reverse tcp:6112 tcp:6112`, and launch `chrome_public_apk` with
+  `--args="--use-fake-dmserver=always-enroll --disable-fre"`. See
+  `components/policy/tools/fake_dmserver/android_instructions.md`.
 
 ## Admin Dashboard & REST API
 

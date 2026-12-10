@@ -140,11 +140,11 @@ constexpr auto kKnownSwitches = base::MakeFixedFlatSet<std::string_view>({
     "vmodule",
 });
 
-// Maps policy type to its name in the policies.json config file.
+// Maps JSON config keys in policies.json to their target policy types.
 struct PolicyTypeEntry {
-  const char* policy_type;
   const char* config_key;
   const char* recommended_config_key;
+  std::initializer_list<const char*> policy_types;
 };
 
 const PolicyTypeEntry kPolicyTypeMapping[] = {
@@ -152,22 +152,33 @@ const PolicyTypeEntry kPolicyTypeMapping[] = {
     // interested. It uses ChromeDeviceSettingsProto, which is a completely
     // different schema. Use manual_device_policy_proto_map.yaml for this.
     //
-    // {policy::dm_protocol::kChromeDevicePolicyType, "device",
-    //  "recommended_device"},
-    {policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType, "machine",
-     "recommended_machine"},
-    {policy::dm_protocol::GetChromeUserPolicyType(), "user",
-     "recommended_user"},
+    // {"device", "recommended_device",
+    //  {policy::dm_protocol::kChromeDevicePolicyType}},
+    {"machine",
+     "recommended_machine",
+     {policy::dm_protocol::kChromeMachineLevelUserCloudPolicyType,
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+      policy::dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType}},
+    {"user",
+     "recommended_user",
+     {policy::dm_protocol::GetChromeUserPolicyType(),
+      policy::dm_protocol::kChromeUserPolicyIosType,
+      policy::dm_protocol::kChromeUserPolicyAndroidType}},
 };
 
-const PolicyTypeEntry kExtensionInstallPolicyTypeMapping[] = {
+struct ExtensionPolicyTypeEntry {
+  const char* policy_type;
+  const char* config_key;
+};
+
+const ExtensionPolicyTypeEntry kExtensionInstallPolicyTypeMapping[] = {
     {policy::dm_protocol::kChromeExtensionInstallUserCloudPolicyType,
      "user-extension-install"},
     {policy::dm_protocol::kChromeExtensionInstallMachineLevelCloudPolicyType,
      "machine-extension-install"},
 };
 
-const PolicyTypeEntry kExtensionPolicyTypeMapping[] = {
+const ExtensionPolicyTypeEntry kExtensionPolicyTypeMapping[] = {
     {policy::dm_protocol::kChromeMachineLevelExtensionCloudPolicyType,
      "machine-extensions"},
     {policy::dm_protocol::kChromeExtensionPolicyType, "user-extensions"},
@@ -1398,7 +1409,9 @@ bool FakeDMServer::ParsePoliciesJson(const base::DictValue* dict) {
     if (any_policy_set_for_type) {
       std::string serialized_proto;
       CHECK(cloud_policy_settings.SerializeToString(&serialized_proto));
-      policy_storage()->SetPolicyPayload(entry.policy_type, serialized_proto);
+      for (const char* policy_type : entry.policy_types) {
+        policy_storage()->SetPolicyPayload(policy_type, serialized_proto);
+      }
     }
   }
 

@@ -14,3 +14,5 @@ Choose the workflow below that matches your environment.
 
 - [Instructions for ChromeOS](chromeos_instructions.md)
 - [Instructions for Desktop](desktop_instructions.md)
+- [Instructions for iOS](ios_instructions.md)
+- [Instructions for Android](android_instructions.md)

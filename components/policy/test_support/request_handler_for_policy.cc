@@ -87,6 +87,11 @@ std::unique_ptr<HttpResponse> RequestHandlerForPolicy::HandleRequest(
       dm_protocol::kGoogleUpdateMachineLevelOmahaPolicyType,
       dm_protocol::kChromeExtensionInstallUserCloudPolicyType,
       dm_protocol::kChromeExtensionInstallMachineLevelCloudPolicyType,
+      // Accept iOS and Android policy types when fake_dmserver runs on a host.
+      dm_protocol::kChromeMachineLevelUserCloudPolicyIosType,
+      dm_protocol::kChromeUserPolicyIosType,
+      dm_protocol::kChromeMachineLevelUserCloudPolicyAndroidType,
+      dm_protocol::kChromeUserPolicyAndroidType,
   };
   const base::flat_set<std::string> kExtensionPolicyTypes{
       dm_protocol::kChromeExtensionPolicyType,
@@ -233,6 +238,8 @@ bool RequestHandlerForPolicy::ProcessCloudPolicy(
       policy_storage()->policy_invalidation_topic());
 
   if (policy_type == policy::dm_protocol::GetChromeUserPolicyType() ||
+      policy_type == dm_protocol::kChromeUserPolicyIosType ||
+      policy_type == dm_protocol::kChromeUserPolicyAndroidType ||
       policy_type == dm_protocol::kChromePublicAccountPolicyType) {
     std::vector<std::string> user_affiliation_ids =
         policy_storage()->user_affiliation_ids();
@@ -450,7 +457,7 @@ bool RequestHandlerForPolicy::ProcessCloudPolicyForExtensionInstall(
   auto* fetch_response = response->add_responses();
   fetch_response->set_policy_type(fetch_request.policy_type());
   return SerializeAndSignPolicyData(policy_data, fetch_request, domain,
-                                  fetch_response, error_msg);
+                                    fetch_response, error_msg);
 }
 
 std::string RequestHandlerForPolicy::GetUsername(

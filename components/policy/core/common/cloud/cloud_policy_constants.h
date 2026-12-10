@@ -89,6 +89,12 @@ extern const char kChromePublicAccountPolicyType[];
 extern const char kChromeExtensionPolicyType[];
 extern const char kChromeSigninExtensionPolicyType[];
 extern const char kChromeMachineLevelUserCloudPolicyType[];
+inline constexpr char kChromeMachineLevelUserCloudPolicyAndroidType[] =
+    "google/chrome/machine-level-user-android";
+inline constexpr char kChromeMachineLevelUserCloudPolicyIosType[] =
+    "google/chrome/machine-level-user-ios";
+inline constexpr char kChromeUserPolicyAndroidType[] = "google/android/user";
+inline constexpr char kChromeUserPolicyIosType[] = "google/ios/user";
 extern const char kChromeMachineLevelExtensionCloudPolicyType[];
 extern const char kChromeRemoteCommandPolicyType[];
 extern const char kGoogleUpdateMachineLevelAppsPolicyType[];

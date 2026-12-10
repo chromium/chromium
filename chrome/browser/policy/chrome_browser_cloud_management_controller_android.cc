@@ -33,6 +33,7 @@
 #include "components/policy/core/common/features.h"
 #include "components/policy/core/common/policy_namespace.h"
 #include "components/policy/core/common/policy_service.h"
+#include "components/policy/core/common/policy_switches.h"
 #include "components/policy/policy_constants.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -250,14 +251,16 @@ bool ChromeBrowserCloudManagementControllerAndroid::
   // needed. When postponed, policy manager creation will happen during
   // controller initialization, when it's guaranteed that the PolicyService
   // exists and is initialized.
-  return !BrowserDMTokenStorage::Get()->RetrieveDMToken().is_empty() ||
+  return FakeDmserverAlwaysEnrolls() ||
+         !BrowserDMTokenStorage::Get()->RetrieveDMToken().is_empty() ||
          (g_browser_process && g_browser_process->browser_policy_connector() &&
           g_browser_process->browser_policy_connector()->HasPolicyService() &&
           CloudManagementEnrollmentTokenPolicyAvailable());
 }
 
 bool ChromeBrowserCloudManagementControllerAndroid::ReadyToInit() {
-  return !BrowserDMTokenStorage::Get()->RetrieveDMToken().is_empty() ||
+  return FakeDmserverAlwaysEnrolls() ||
+         !BrowserDMTokenStorage::Get()->RetrieveDMToken().is_empty() ||
          CloudManagementEnrollmentTokenPolicyAvailable();
 }
 
