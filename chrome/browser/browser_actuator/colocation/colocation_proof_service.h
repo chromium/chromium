@@ -19,6 +19,10 @@
 #include "base/sequence_checker.h"
 #include "base/time/clock.h"
 #include "base/time/default_clock.h"
+#include "base/time/default_tick_clock.h"
+#include "base/time/tick_clock.h"
+#include "base/time/time.h"
+#include "base/timer/wall_clock_timer.h"
 #include "chrome/browser/browser_actuator/colocation/colocation_proof_signer.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/sync_device_info/device_info_tracker.h"
@@ -36,21 +40,25 @@ namespace browser_actuator {
 
 // Writes the profile's signed co-location proof to the shared macOS Data
 // Protection Keychain access group once the local Sync `DeviceInfo` is ready,
-// and again whenever the local `cache_guid` or published keyset changes.
+// and again whenever the local `cache_guid` or published keyset changes. Also
+// rewrites it every 24 hours, and once network time becomes available if the
+// newest write used the local clock.
 class ColocationProofService : public KeyedService,
                                public syncer::DeviceInfoTracker::Observer {
  public:
   // `keychain_account` is the `kSecAttrAccount` of this profile's proof item
   // and must not be empty. `network_time_tracker` may be null, and may be
   // destroyed before this service. The other pointers must not be null.
-  // `device_info_sync_service` must stay valid until `Shutdown()`; `clock`
-  // must outlive this service.
+  // `device_info_sync_service` must stay valid until `Shutdown()`; `clock` and
+  // `tick_clock` must outlive this service.
   ColocationProofService(
       std::string keychain_account,
       syncer::DeviceInfoSyncService* device_info_sync_service,
       network_time::NetworkTimeTracker* network_time_tracker,
       std::unique_ptr<ColocationProofSigner> signer,
-      const base::Clock* clock = base::DefaultClock::GetInstance());
+      const base::Clock* clock = base::DefaultClock::GetInstance(),
+      const base::TickClock* tick_clock =
+          base::DefaultTickClock::GetInstance());
   ColocationProofService(const ColocationProofService&) = delete;
   ColocationProofService& operator=(const ColocationProofService&) = delete;
   ~ColocationProofService() override;
@@ -90,15 +98,24 @@ class ColocationProofService : public KeyedService,
   // else of the last successful write, else `nullptr`.
   const DeviceKeyState* GetTargetState() const;
   void OnLocalDeviceInfoReady();
+  void OnRefreshTimerFired();
+  void ScheduleRefresh(base::TimeDelta delay);
+  void OnNetworkTimeAvailable();
   void OnNetworkTimeTrackerDestroyed();
 
-  void StartWrite();
+  // Starts signing a proof, or asks `signer_` to publish a key if local
+  // `DeviceInfo` has none. Returns true if signing started, including
+  // synchronously while publishing.
+  bool StartWrite();
+  // Like `StartWrite()`, but schedules a retry if no sign started.
+  void StartWriteOrScheduleRetry();
   void OnPayloadSigned(uint64_t sign_generation,
                        std::string guid,
                        std::vector<uint8_t> published_at_start,
                        int64_t seconds,
                        std::optional<ColocationSignature> signature);
-  void OnKeychainWriteComplete(uint64_t keychain_write_generation,
+  void OnKeychainWriteComplete(uint64_t sign_generation,
+                               uint64_t keychain_write_generation,
                                DeviceKeyState written_state,
                                bool wrote);
 
@@ -113,7 +130,11 @@ class ColocationProofService : public KeyedService,
       device_info_observation_{this};
   base::CallbackListSubscription local_device_info_ready_subscription_;
   std::unique_ptr<NetworkTimeObserverImpl> network_time_observer_;
+  base::WallClockTimer refresh_timer_;
 
+  // True if a local-clock write has started and no network-time write has
+  // started since.
+  bool waiting_for_network_time_ = false;
   // Incremented for each sign and each Keychain write to detect stale replies.
   uint64_t sign_generation_ = 0;
   uint64_t keychain_write_generation_ = 0;

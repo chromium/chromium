@@ -17,14 +17,23 @@ class NetworkTimeTracker;
 
 namespace browser_actuator {
 
-// Timestamp source for the co-location proof; see colocation_proof_builder.h
-// for what the timestamp ends up in.
-//
-// Returns the current network time when `tracker` is non-null and has a valid
-// network time sync (`NETWORK_TIME_AVAILABLE`), or `clock->Now()` otherwise.
-// `clock` must be non-null. Must be called on the sequence that owns `tracker`.
-base::Time GetColocationProofTime(network_time::NetworkTimeTracker* tracker,
-                                  const base::Clock* clock);
+// Timestamp and clock source for a co-location proof; see
+// colocation_proof_builder.h for the proof format.
+struct ColocationProofTime {
+  base::Time time;
+  bool used_network_time = false;
+
+  friend bool operator==(const ColocationProofTime&,
+                         const ColocationProofTime&) = default;
+};
+
+// Returns the current network time (`used_network_time = true`) when `tracker`
+// is non-null and has a valid sync (`NETWORK_TIME_AVAILABLE`), else
+// `clock->Now()` (`used_network_time = false`). `clock` must not be null. Must
+// be called on the sequence that owns `tracker`.
+ColocationProofTime GetColocationProofTime(
+    network_time::NetworkTimeTracker* tracker,
+    const base::Clock* clock);
 
 }  // namespace browser_actuator
 

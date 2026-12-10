@@ -67,6 +67,9 @@ constexpr auto kKeyset1 = std::to_array<uint8_t>({0x08, 0x01, 0x02, 0x03});
 constexpr auto kKeyset2 = std::to_array<uint8_t>({0x08, 0x09, 0x0a, 0x0b});
 constexpr auto kSignature1 = std::to_array<uint8_t>({0x30, 0x06, 0xaa, 0xbb});
 constexpr auto kSignature2 = std::to_array<uint8_t>({0x30, 0x06, 0xcc, 0xdd});
+constexpr base::Time kSyncedNetworkTime =
+    base::Time::FromSecondsSinceUnixEpoch(1795000000);
+constexpr base::TimeDelta kInitialTicksOffset = base::Days(1);
 
 std::unique_ptr<syncer::DeviceInfo> MakeDeviceInfo(
     std::string_view guid,
@@ -160,6 +163,7 @@ class ColocationProofServiceTest : public testing::Test {
     auto tracker_clock = std::make_unique<base::SimpleTestClock>();
     tracker_clock->SetNow(task_environment_.GetMockClock()->Now());
     auto tracker_tick_clock = std::make_unique<base::SimpleTestTickClock>();
+    tracker_tick_clock->Advance(kInitialTicksOffset);
     network_time_tracker_ = std::make_unique<network_time::NetworkTimeTracker>(
         std::move(tracker_clock), std::move(tracker_tick_clock),
         &local_state_prefs_,
@@ -185,8 +189,14 @@ class ColocationProofServiceTest : public testing::Test {
     service_ = std::make_unique<ColocationProofService>(
         std::string(kKeychainAccount), &device_info_sync_service_,
         network_time_tracker_.get(), std::move(signer),
-        task_environment_.GetMockClock());
+        task_environment_.GetMockClock(), task_environment_.GetMockTickClock());
     return raw_signer;
+  }
+
+  void SyncNetworkTime(base::Time network_time) {
+    network_time_tracker_->UpdateNetworkTime(
+        network_time, /*resolution=*/base::Milliseconds(50),
+        /*latency=*/base::TimeDelta(), base::TimeTicks() + kInitialTicksOffset);
   }
 
   crypto::apple::FakeKeychainV2& keychain() {
@@ -317,6 +327,49 @@ TEST_F(ColocationProofServiceTest,
               ElementsAreArray(kSignature1));
 }
 
+TEST_F(ColocationProofServiceTest, RetriesPublishingKeyUntilItIsPublished) {
+  FakeColocationProofSigner* signer =
+      CreateService(std::make_unique<FakeColocationProofSigner>());
+  device_info_sync_service_.local_provider().SetReady(kClientId,
+                                                      /*keyset=*/{});
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->ensure_key_published_call_count(), 1);
+
+  // The first attempt published nothing and no `DeviceInfo` change follows,
+  // so the signer is asked again an hour later.
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->ensure_key_published_call_count(), 2);
+  EXPECT_EQ(signer->sign_call_count(), 0);
+}
+
+TEST_F(ColocationProofServiceTest,
+       RetriesPublishingKeyAfterKeysetIsClearedDuringRefresh) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  // The daily refresh starts a sign that is still pending when the published
+  // keyset disappears.
+  signer->SetDeferSign(true);
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            /*keyset=*/{});
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  ASSERT_EQ(signer->ensure_key_published_call_count(), 1);
+
+  // The dropped sign's reply does not re-arm the timer.
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+
+  // With no further `DeviceInfo` change, publishing is retried an hour later.
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->ensure_key_published_call_count(), 2);
+}
+
 TEST_F(ColocationProofServiceTest,
        HandlesSynchronousPublishInsideEnsureKeyPublished) {
   auto owned_signer = std::make_unique<FakeColocationProofSigner>();
@@ -336,6 +389,258 @@ TEST_F(ColocationProofServiceTest,
   EXPECT_EQ(signer->ensure_key_published_call_count(), 1);
   EXPECT_EQ(signer->sign_call_count(), 1);
   ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  // The synchronous publish and sign must not also arm the 1-hour retry;
+  // the next refresh waits for the full 24-hour interval.
+  task_environment_.FastForwardBy(base::Hours(23));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 2);
+}
+
+TEST_F(ColocationProofServiceTest, RefreshesDailyViaWallClockTimer) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  const int64_t initial_seconds = ReadUnpackedProof()->timestamp_seconds();
+
+  task_environment_.FastForwardBy(base::Hours(23));
+  EXPECT_EQ(signer->sign_call_count(), 1);
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  std::optional<ChromeColocationProof> refreshed = ReadUnpackedProof();
+  ASSERT_TRUE(refreshed.has_value());
+  EXPECT_EQ(refreshed->timestamp_seconds(),
+            initial_seconds + base::Hours(24).InSeconds());
+}
+
+TEST_F(ColocationProofServiceTest,
+       RewritesOnceWhenNetworkTimeBecomesAvailable) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(),
+            task_environment_.GetMockClock()->Now().ToTimeT());
+
+  // First network-time sync triggers an immediate rewrite using network time.
+  SyncNetworkTime(kSyncedNetworkTime);
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(),
+            kSyncedNetworkTime.ToTimeT());
+
+  // Subsequent network-time updates do not trigger redundant rewrites.
+  SyncNetworkTime(kSyncedNetworkTime + base::Minutes(5));
+  task_environment_.RunUntilIdle();
+  EXPECT_EQ(signer->sign_call_count(), 2);
+}
+
+TEST_F(ColocationProofServiceTest,
+       RetriesNetworkTimeRewriteWhenLocalDeviceInfoUnavailable) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(),
+            task_environment_.GetMockClock()->Now().ToTimeT());
+
+  // Network time arrives while local `DeviceInfo` is transiently cleared.
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  SyncNetworkTime(kSyncedNetworkTime);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  // Even if `DeviceInfo` returns with the same `(guid, keyset)` (so
+  // `OnDeviceInfoChange()` skips it), the 1-hour retry rewrites with network
+  // time.
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset1);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(),
+            kSyncedNetworkTime.ToTimeT());
+}
+
+TEST_F(ColocationProofServiceTest,
+       NetworkTimeDuringPendingWriteRewritesWithNetworkTime) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Network time arrives while the wall-clock write is still signing.
+  SyncNetworkTime(kSyncedNetworkTime);
+  ASSERT_EQ(signer->deferred_sign_count(), 2u);
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  signer->ResolvePendingSign(1,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_EQ(proof->timestamp_seconds(), kSyncedNetworkTime.ToTimeT());
+}
+
+TEST_F(ColocationProofServiceTest, RetriesAfterSignFailure) {
+  auto signer = std::make_unique<FakeColocationProofSigner>();
+  signer->SetReturnNullopt(true);
+  FakeColocationProofSigner* raw_signer = CreateService(std::move(signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(raw_signer->sign_call_count(), 1);
+  ASSERT_TRUE(keychain().items().empty());
+
+  raw_signer->SetSigningKey(kKeyset1, kSignature1);
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(raw_signer->sign_call_count(), 2);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest, RetriesAfterKeychainWriteFailure) {
+  keychain().set_item_add_result(errSecMissingEntitlement);
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  ASSERT_TRUE(keychain().items().empty());
+
+  keychain().set_item_add_result(noErr);
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_TRUE(ReadUnpackedProof().has_value());
+}
+
+TEST_F(ColocationProofServiceTest, RetriesWhenTimerRefreshCannotWrite) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  const int64_t first_seconds = ReadUnpackedProof()->timestamp_seconds();
+
+  // The daily refresh signs with a key that isn't published, so it can't write.
+  signer->SetSigningKey(kKeyset2, kSignature2);
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_EQ(signer->sign_call_count(), 2);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(), first_seconds);
+
+  // With no further `DeviceInfo` change, the refresh is retried an hour
+  // later.
+  signer->SetSigningKey(kKeyset1, kSignature1);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 3);
+  EXPECT_GT(ReadUnpackedProof()->timestamp_seconds(), first_seconds);
+}
+
+TEST_F(ColocationProofServiceTest,
+       RetriesWhenRefreshTimerFiresWithoutLocalDeviceInfo) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  const int64_t first_seconds = ReadUnpackedProof()->timestamp_seconds();
+
+  // Local `DeviceInfo` disappears before the 24-hour refresh fires.
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  // Restoring local `DeviceInfo` without an observer notification still writes
+  // when the 1-hour retry fires.
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset1);
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  EXPECT_GT(ReadUnpackedProof()->timestamp_seconds(), first_seconds);
+}
+
+TEST_F(ColocationProofServiceTest,
+       OlderSucceededWriteDoesNotReplaceFailedNewerSignRetry) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Sign 0 succeeds and posts write 1 (clock-stamped) to the Keychain sequence.
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+
+  // Before write 1 replies, network time arrives and starts sign 1, which fails
+  // and arms the 1-hour retry.
+  SyncNetworkTime(kSyncedNetworkTime);
+  ASSERT_EQ(signer->deferred_sign_count(), 2u);
+  signer->ResolvePendingSign(1, std::nullopt);
+
+  // Write 1's success reply arrives after sign 1 failed; it must not replace
+  // the 1-hour retry with a 24-hour refresh.
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(),
+            task_environment_.GetMockClock()->Now().ToTimeT());
+
+  signer->SetDeferSign(false);
+  signer->SetSigningKey(kKeyset1, kSignature2);
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(signer->sign_call_count(), 3);
+  std::optional<ChromeColocationProof> refreshed = ReadUnpackedProof();
+  ASSERT_TRUE(refreshed.has_value());
+  EXPECT_EQ(refreshed->timestamp_seconds(), kSyncedNetworkTime.ToTimeT());
+  EXPECT_THAT(base::as_byte_span(refreshed->signature()),
+              ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       OlderSucceededWriteDoesNotReplaceEmptyKeysetRetry) {
+  auto owned_signer = std::make_unique<FakeColocationProofSigner>();
+  owned_signer->SetDeferSign(true);
+  FakeColocationProofSigner* signer = CreateService(std::move(owned_signer));
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+
+  // Sign 0 succeeds and posts write 1 to the Keychain sequence.
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+
+  // Before write 1 replies, the published keyset disappears and triggers key
+  // publishing, which arms the 1-hour retry without starting a new sign.
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            /*keyset=*/{});
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  ASSERT_EQ(signer->ensure_key_published_call_count(), 1);
+  ASSERT_EQ(signer->sign_call_count(), 1);
+
+  // Write 1's success reply arrives after the empty-keyset retry was armed;
+  // it must not replace the 1-hour retry with a 24-hour refresh.
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset1);
+  signer->SetDeferSign(false);
+  signer->SetSigningKey(kKeyset1, kSignature2);
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  EXPECT_EQ(signer->sign_call_count(), 2);
+  std::optional<ChromeColocationProof> refreshed = ReadUnpackedProof();
+  ASSERT_TRUE(refreshed.has_value());
+  EXPECT_THAT(base::as_byte_span(refreshed->signature()),
+              ElementsAreArray(kSignature2));
 }
 
 TEST_F(ColocationProofServiceTest, ClientIdChangeRewritesProofInPlace) {
@@ -678,6 +983,57 @@ TEST_F(ColocationProofServiceTest,
   ASSERT_TRUE(proof.has_value());
   EXPECT_THAT(base::as_byte_span(proof->signature()),
               ElementsAreArray(kSignature2));
+}
+
+TEST_F(ColocationProofServiceTest,
+       RetriesRefreshAfterLocalDeviceInfoClearedDuringPendingSign) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  FakeColocationProofSigner* signer = CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 1);
+  const int64_t first_seconds = ReadUnpackedProof()->timestamp_seconds();
+
+  signer->SetDeferSign(true);
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_EQ(signer->deferred_sign_count(), 1u);
+  device_info_sync_service_.local_provider().ClearLocalDeviceInfo();
+  device_info_sync_service_.NotifyDeviceInfoChange();
+
+  signer->ResolvePendingSign(0,
+                             ColocationSignature(base::ToVector(kKeyset1),
+                                                 base::ToVector(kSignature1)));
+  task_environment_.RunUntilIdle();
+
+  // Returning with unchanged `(guid, keyset)` is skipped by
+  // `OnDeviceInfoChange()`, so the 1-hour retry rewrites the proof.
+  signer->SetDeferSign(false);
+  device_info_sync_service_.local_provider().SetDeviceState(kClientId,
+                                                            kKeyset1);
+  device_info_sync_service_.NotifyDeviceInfoChange();
+  task_environment_.RunUntilIdle();
+  ASSERT_EQ(signer->sign_call_count(), 2);
+  EXPECT_EQ(ReadUnpackedProof()->timestamp_seconds(), first_seconds);
+
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_EQ(signer->sign_call_count(), 3);
+  EXPECT_GT(ReadUnpackedProof()->timestamp_seconds(), first_seconds);
+}
+
+TEST_F(ColocationProofServiceTest,
+       ShutdownStopsRefreshTimerAndNetworkTimeObserver) {
+  device_info_sync_service_.local_provider().SetReady(kClientId);
+  CreateServiceWithDefaultKeys();
+  task_environment_.RunUntilIdle();
+  ASSERT_TRUE(ReadUnpackedProof().has_value());
+  const int64_t initial_seconds = ReadUnpackedProof()->timestamp_seconds();
+
+  service_->Shutdown();
+  SyncNetworkTime(kSyncedNetworkTime);
+  task_environment_.FastForwardBy(base::Hours(24));
+
+  std::optional<ChromeColocationProof> proof = ReadUnpackedProof();
+  ASSERT_TRUE(proof.has_value());
+  EXPECT_EQ(proof->timestamp_seconds(), initial_seconds);
 }
 
 }  // namespace

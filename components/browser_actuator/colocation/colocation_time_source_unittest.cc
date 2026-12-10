@@ -62,17 +62,20 @@ class ColocationTimeSourceTest : public testing::Test {
 TEST_F(ColocationTimeSourceTest, ReturnsNetworkTimeWhenTrackerIsSynced) {
   SyncNetworkTime(kSyncedNetworkTime);
   EXPECT_EQ(GetColocationProofTime(tracker_.get(), &fallback_clock_),
-            kSyncedNetworkTime);
+            (ColocationProofTime{.time = kSyncedNetworkTime,
+                                 .used_network_time = true}));
 }
 
 TEST_F(ColocationTimeSourceTest, FallsBackToClockWhenTrackerHasNoSync) {
   EXPECT_EQ(GetColocationProofTime(tracker_.get(), &fallback_clock_),
-            kInitialClockTime);
+            (ColocationProofTime{.time = kInitialClockTime,
+                                 .used_network_time = false}));
 }
 
 TEST_F(ColocationTimeSourceTest, FallsBackToClockWhenTrackerIsNull) {
   EXPECT_EQ(GetColocationProofTime(/*tracker=*/nullptr, &fallback_clock_),
-            kInitialClockTime);
+            (ColocationProofTime{.time = kInitialClockTime,
+                                 .used_network_time = false}));
 }
 
 }  // namespace
