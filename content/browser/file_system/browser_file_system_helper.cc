@@ -13,7 +13,6 @@
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
-#include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/lazy_thread_pool_task_runner.h"
 #include "base/task/sequenced_task_runner.h"
@@ -24,7 +23,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/content_browser_client.h"
-#include "content/public/browser/render_process_host.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/drop_data.h"
@@ -34,13 +32,11 @@
 #include "storage/browser/file_system/file_permission_policy.h"
 #include "storage/browser/file_system/file_system_backend.h"
 #include "storage/browser/file_system/file_system_context.h"
-#include "storage/browser/file_system/file_system_operation_runner.h"
 #include "storage/browser/file_system/file_system_options.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/file_system/isolated_context.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
-#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/leveldatabase/leveldb_chrome.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -64,65 +60,6 @@ FileSystemOptions CreateBrowserFileSystemOptions(bool is_incognito) {
   }
   return FileSystemOptions(profile_mode, is_incognito,
                            additional_allowed_schemes);
-}
-
-bool CheckCanReadFileSystemFileOnUIThread(
-    std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-        security_policy_handle,
-    const storage::FileSystemURL& url) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  return security_policy_handle->CanReadFileSystemFile(url);
-}
-
-void GrantReadAccessOnUIThread(
-    std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-        security_policy_handle,
-    const base::FilePath& platform_path) {
-  CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
-  CHECK(!platform_path.empty());
-
-  // It is only possible to grant new permissions if the RenderProcessHost still
-  // exists by the time this task runs. If it does exist and doesn't yet have
-  // read access to the platform path that corresponds to the FileSystemURL that
-  // was verified in CheckCanReadFileSystemFileOnUIThread, grant access now.
-  ChildProcessId process_id = security_policy_handle->child_id();
-  if (RenderProcessHost::FromID(process_id) &&
-      !security_policy_handle->CanReadFile(platform_path)) {
-    ChildProcessSecurityPolicyImpl::GetInstance()->GrantReadFile(process_id,
-                                                                 platform_path);
-  }
-}
-
-// Helper function that used by GetPlatformPath() to get the platform
-// path, grant read access, and send return the path via a callback.
-void GetPlatformPathOnFileThread(
-    scoped_refptr<storage::FileSystemContext> context,
-    std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-        security_policy_handle,
-    const storage::FileSystemURL& url,
-    DoGetPlatformPathCB callback,
-    bool can_read_filesystem_file) {
-  CHECK(context->default_file_task_runner()->RunsTasksInCurrentSequence(),
-        base::NotFatalUntil::M159);
-
-  if (!can_read_filesystem_file || context->is_incognito()) {
-    std::move(callback).Run(base::FilePath());
-    return;
-  }
-
-  base::FilePath platform_path;
-  if (context->operation_runner()->SyncGetPlatformPath(url, &platform_path) !=
-          base::File::FILE_OK ||
-      platform_path.empty()) {
-    std::move(callback).Run(base::FilePath());
-    return;
-  }
-
-  GetUIThreadTaskRunner({})->PostTaskAndReply(
-      FROM_HERE,
-      base::BindOnce(&GrantReadAccessOnUIThread,
-                     std::move(security_policy_handle), platform_path),
-      base::BindOnce(std::move(callback), platform_path));
 }
 
 }  // namespace
@@ -173,48 +110,6 @@ bool FileSystemURLIsValid(storage::FileSystemContext* context,
     return false;
 
   return context->GetFileSystemBackend(url.type()) != nullptr;
-}
-
-void DoGetPlatformPath(scoped_refptr<storage::FileSystemContext> context,
-                       std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-                           security_policy_handle,
-                       const GURL& path,
-                       const blink::StorageKey& storage_key,
-                       DoGetPlatformPathCB callback) {
-  CHECK(context->default_file_task_runner()->RunsTasksInCurrentSequence(),
-        base::NotFatalUntil::M159);
-  CHECK(callback, base::NotFatalUntil::M159);
-
-  storage::FileSystemURL url(context->CrackURL(path, storage_key));
-  if (!FileSystemURLIsValid(context.get(), url)) {
-    // Note: Posting a task here so this function always returns
-    // before the callback is called no matter which path is taken.
-    base::ThreadPool::PostTask(
-        FROM_HERE, base::BindOnce(std::move(callback), base::FilePath()));
-    return;
-  }
-
-  // Make sure if this file is ok to be read (in the current architecture
-  // which means roughly same as the renderer is allowed to get the platform
-  // path to the file).
-  //
-  // The access check for `url` runs on the UI thread using a duplicated
-  // ChildProcessSecurityPolicy::Handle, ensuring the ProcessState exists when
-  // the task runs. If the access check passes, the file thread will determine
-  // the platform path, then another Handle (which can be the one that was
-  // passed to this function) is needed on the UI thread to check and grant
-  // access to the platform path if needed. Using separate Handles for these
-  // tasks allows each task to own and delete their Handle independently.
-  std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle> ui_handle =
-      std::make_unique<ChildProcessSecurityPolicyImpl::Handle>(
-          security_policy_handle->Duplicate());
-  GetUIThreadTaskRunner({})->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&CheckCanReadFileSystemFileOnUIThread,
-                     std::move(ui_handle), url),
-      base::BindOnce(&GetPlatformPathOnFileThread, std::move(context),
-                     std::move(security_policy_handle), url,
-                     std::move(callback)));
 }
 
 void PrepareDropDataForChildProcess(

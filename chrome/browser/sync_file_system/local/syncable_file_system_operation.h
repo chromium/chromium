@@ -115,8 +115,6 @@ class SyncableFileSystemOperation : public storage::FileSystemOperation {
                      const storage::FileSystemURL& dest_url,
                      CopyOrMoveOptionSet options,
                      StatusCallback callback) override;
-  base::File::Error SyncGetPlatformPath(const storage::FileSystemURL& url,
-                                        base::FilePath* platform_path) override;
 
  private:
   typedef SyncableFileSystemOperation self;

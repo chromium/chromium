@@ -123,8 +123,6 @@ class CONTENT_EXPORT FileSystemManagerImpl
                     TruncateSyncCallback callback) override;
   void CreateSnapshotFile(const GURL& file_path,
                           CreateSnapshotFileCallback callback) override;
-  void GetPlatformPath(const GURL& file_path,
-                       GetPlatformPathCallback callback) override;
   void RegisterBlob(const std::string& content_type,
                     const GURL& url,
                     uint64_t length,
@@ -262,17 +260,6 @@ class CONTENT_EXPORT FileSystemManagerImpl
                          const base::File::Info& info,
                          const base::FilePath& platform_path,
                          storage::ScopedFile temp_file);
-  void DidGetPlatformPath(scoped_refptr<storage::FileSystemContext> context,
-                          GetPlatformPathCallback callback,
-                          base::FilePath platform_path);
-  static void GetPlatformPathOnFileThread(
-      const GURL& path,
-      std::unique_ptr<ChildProcessSecurityPolicyImpl::Handle>
-          security_policy_handle,
-      scoped_refptr<storage::FileSystemContext> context,
-      base::WeakPtr<FileSystemManagerImpl> file_system_manager,
-      const blink::StorageKey& storage_key,
-      GetPlatformPathCallback callback);
   // Returns an error if `url` is invalid.
   std::optional<base::File::Error> ValidateFileSystemURL(
       const storage::FileSystemURL& url);
