@@ -983,9 +983,9 @@ void PartialTranslateBubbleView::SwitchView(
   if (view_state == PartialTranslateBubbleModel::VIEW_STATE_SOURCE_LANGUAGE ||
       view_state == PartialTranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE) {
     UpdateAdvancedView();
-    GetBubbleFrameView()->SetFootnoteView(nullptr);
+    SetFootnoteView(nullptr);
   } else {
-    GetBubbleFrameView()->SetFootnoteView(CreateWordmarkView());
+    SetFootnoteView(CreateWordmarkView());
   }
 
   UpdateChildVisibilities();

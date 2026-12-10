@@ -423,7 +423,7 @@ void ExtensionInstallDialogView::VisibilityChanged(views::View* starting_from,
 
 void ExtensionInstallDialogView::AddedToWidget() {
   auto title_container = CreateTitleContainer();
-  GetBubbleFrameView()->SetTitleView(std::move(title_container));
+  SetTitleView(std::move(title_container));
 
   if (scroll_view_ && GetDialogClientView()) {
     // `AddedToWidget()` is called on children before their parent

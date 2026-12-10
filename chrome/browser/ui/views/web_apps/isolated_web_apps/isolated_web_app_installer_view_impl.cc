@@ -951,14 +951,7 @@ views::Widget* IsolatedWebAppInstallerViewImpl::ShowChildDialog(
   bubble->SetArrow(views::BubbleBorder::FLOAT);
   bubble->set_fixed_width(views::LayoutProvider::Get()->GetDistanceMetric(
       views::DISTANCE_BUBBLE_PREFERRED_WIDTH));
-  bubble->RegisterWidgetInitializedCallback(base::BindOnce(
-      [](views::BubbleDialogModelHost* bubble,
-         std::unique_ptr<views::View> header) {
-        bubble->GetBubbleFrameView()->SetHeaderView(std::move(header));
-      },
-      // base::Unretained is safe here because the callback is invoked when
-      // `bubble` is initialized, at which point it must still be alive.
-      base::Unretained(bubble.get()), std::move(header)));
+  bubble->SetHeaderView(std::move(header));
 
   views::Widget* widget = views::BubbleDialogDelegate::CreateBubbleDeprecated(
       std::move(bubble), views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);

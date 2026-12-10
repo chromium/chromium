@@ -87,7 +87,6 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
       extensions::SitePermissionsHelper::SiteInteraction site_interaction);
 
   // views::BubbleDialogDelegateView:
-  void AddedToWidget() override;
   std::u16string GetAccessibleWindowTitle() const override;
 
   // ToolbarActionsModel::Observer:
@@ -183,7 +182,6 @@ class ExtensionsMenuView : public views::BubbleDialogDelegateView,
       toolbar_model_observation_{this};
   base::CallbackListSubscription active_tab_subscription_;
   base::CallbackListSubscription active_tab_ui_subscription_;
-  base::RepeatingClosure on_back_button_clicked_;
 
   // A collection of all menu item views in the menu. Note that this is
   // *unordered*, since the menu puts extensions into different sections.

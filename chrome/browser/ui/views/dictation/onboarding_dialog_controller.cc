@@ -257,7 +257,7 @@ void OnboardingDialogController::Show(base::OnceClosure complete_callback,
         gfx::Insets::TLBR(kBannerTopPadding, 0, kBannerBottomPadding, 0)));
     // The banner is purely decorative.
     banner_view->GetViewAccessibility().SetIsIgnored(true);
-    frame->SetHeaderView(std::move(banner_view));
+    model_host->SetHeaderView(std::move(banner_view));
     model_host->SizeToContents();
   }
 

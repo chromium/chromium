@@ -68,14 +68,12 @@ DiscountsBubbleDialogView::DiscountsBubbleDialogView(
 
   page_container_ = AddChildView(std::make_unique<PageSwitcherView>(
       CreateMainPageContent(discount_info, seller_domain)));
+
+  SetHeaderView(CreateMainPageHeaderView());
+  SetTitleView(CreateMainPageTitleView(discount_info_));
 }
 
 DiscountsBubbleDialogView::~DiscountsBubbleDialogView() = default;
-
-void DiscountsBubbleDialogView::AddedToWidget() {
-  GetBubbleFrameView()->SetHeaderView(CreateMainPageHeaderView());
-  GetBubbleFrameView()->SetTitleView(CreateMainPageTitleView(discount_info_));
-}
 
 std::unique_ptr<views::View>
 DiscountsBubbleDialogView::CreateMainPageHeaderView() {
@@ -170,11 +168,11 @@ std::unique_ptr<views::View> DiscountsBubbleDialogView::CreateMainPageContent(
 void DiscountsBubbleDialogView::OpenMainPage(
     commerce::DiscountInfo discount_info,
     std::string seller_domain) {
-  GetBubbleFrameView()->SetHeaderView(CreateMainPageHeaderView());
-  GetBubbleFrameView()->SetTitleView(CreateMainPageTitleView(discount_info));
+  SetHeaderView(CreateMainPageHeaderView());
+  SetTitleView(CreateMainPageTitleView(discount_info));
   page_container_->SwitchToPage(
       CreateMainPageContent(discount_info, seller_domain));
-  GetBubbleFrameView()->SetFootnoteView(nullptr);
+  SetFootnoteView(nullptr);
 }
 
 void DiscountsBubbleDialogView::OpenTermsAndConditionsPage(

@@ -161,8 +161,7 @@ void SharingDialogView::WebContentsDestroyed() {
 }
 
 void SharingDialogView::AddedToWidget() {
-  views::BubbleFrameView* frame_view = GetBubbleFrameView();
-  if (frame_view && data_.header_icons) {
+  if (GetBubbleFrameView() && data_.header_icons) {
     auto image_view = std::make_unique<ThemeTrackingNonAccessibleImageView>(
         gfx::CreateVectorIcon(*data_.header_icons->light,
                               gfx::kPlaceholderColor),
@@ -173,7 +172,7 @@ void SharingDialogView::AddedToWidget() {
     image_view->SetPreferredSize(kHeaderImageSize);
     image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
 
-    frame_view->SetHeaderView(std::move(image_view));
+    SetHeaderView(std::move(image_view));
   }
 }
 

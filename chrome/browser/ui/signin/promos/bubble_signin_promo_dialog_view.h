@@ -38,12 +38,6 @@ class BubbleSignInPromoDialogView : public LocationBarBubbleDelegateView {
   BubbleSignInPromoDialogView& operator=(const BubbleSignInPromoDialogView&) =
       delete;
   ~BubbleSignInPromoDialogView() override;
-
-  // views::View:
-  void AddedToWidget() override;
-
- private:
-  const std::optional<int> lottie_resource_id_;
 };
 
 #endif  // CHROME_BROWSER_UI_SIGNIN_PROMOS_BUBBLE_SIGNIN_PROMO_DIALOG_VIEW_H_

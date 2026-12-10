@@ -226,12 +226,10 @@ IOSPromoBubbleView::~IOSPromoBubbleView() = default;
 void IOSPromoBubbleView::AddedToWidget() {
   BubbleDialogDelegateView::AddedToWidget();
   if (config_.with_header) {
-    GetBubbleFrameView()->SetHeaderView(
-        std::make_unique<IOSPromoBubbleHeaderView>(
-            l10n_util::GetStringUTF16(config_.bubble_title_id),
-            l10n_util::GetStringUTF16(config_.bubble_subtitle_id),
-            browser_view_,
-            GetBubbleFrameView()->GetRoundedCorners().upper_left()));
+    SetHeaderView(std::make_unique<IOSPromoBubbleHeaderView>(
+        l10n_util::GetStringUTF16(config_.bubble_title_id),
+        l10n_util::GetStringUTF16(config_.bubble_subtitle_id), browser_view_,
+        GetBubbleFrameView()->GetRoundedCorners().upper_left()));
   }
 }
 

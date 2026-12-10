@@ -97,7 +97,6 @@ AutoPipSettingView::~AutoPipSettingView() {
   autopip_description_ = nullptr;
   allow_once_button_ = allow_on_every_visit_button_ = block_button_ = nullptr;
   anchor_view_observer_.reset();
-  dialog_title_view_.reset();
 }
 
 void AutoPipSettingView::InitBubble() {
@@ -172,12 +171,12 @@ raw_ptr<views::MdTextButton> AutoPipSettingView::InitControlViewButton(
 void AutoPipSettingView::InitBubbleTitleView(const GURL& origin) {
   CHECK(origin.has_host() || origin.SchemeIsFile(), base::NotFatalUntil::M162);
 
-  dialog_title_view_ = std::make_unique<views::View>();
-  auto* layout_manager = dialog_title_view_->SetLayoutManager(
+  auto dialog_title_view = std::make_unique<views::View>();
+  auto* layout_manager = dialog_title_view->SetLayoutManager(
       std::make_unique<views::FlexLayout>());
   layout_manager->SetOrientation(views::LayoutOrientation::kHorizontal);
 
-  dialog_title_view_->AddChildView(
+  dialog_title_view->AddChildView(
       views::Builder<views::FlexLayoutView>()
           .SetOrientation(views::LayoutOrientation::kHorizontal)
           .Build());
@@ -198,7 +197,7 @@ void AutoPipSettingView::InitBubbleTitleView(const GURL& origin) {
   origin_text_ = gfx::ElideText(host, gfx::FontList(),
                                 kBubbleOriginTextMaximumWidth, elide_behavior);
 
-  dialog_title_view_->AddChildView(
+  dialog_title_view->AddChildView(
       views::Builder<views::Label>()
           .SetHorizontalAlignment(gfx::ALIGN_LEFT)
           .SetElideBehavior(gfx::NO_ELIDE)
@@ -208,6 +207,8 @@ void AutoPipSettingView::InitBubbleTitleView(const GURL& origin) {
           .SetText(l10n_util::GetStringFUTF16(IDS_PERMISSIONS_BUBBLE_PROMPT,
                                               origin_text_))
           .Build());
+
+  SetTitleView(std::move(dialog_title_view));
 }
 
 void AutoPipSettingView::OnButtonPressed(UiResult result) {
@@ -247,12 +248,6 @@ gfx::Rect AutoPipSettingView::GetAnchorRect() const {
       gfx::Rect(old_origin.x(), old_origin.y() + kBubbleTopOffset,
                 old_size.width(), old_size.height());
   return new_anchor_rect;
-}
-
-///////////////////////////////////////////////////////////////////////////////
-// views::WidgetDelegate:
-void AutoPipSettingView::OnWidgetInitialized() {
-  GetBubbleFrameView()->SetTitleView(std::move(dialog_title_view_));
 }
 
 ///////////////////////////////////////////////////////////////////////////////

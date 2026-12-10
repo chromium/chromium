@@ -94,7 +94,6 @@ ExtensionsMenuView::ExtensionsMenuView(
       extensions_container_(CHECK_DEREF(extensions_container)),
       extensions_container_views_(extensions_container_views),
       toolbar_model_(ToolbarActionsModel::Get(browser_->GetProfile())),
-      on_back_button_clicked_(std::move(on_back_button_clicked)),
       cant_access_{nullptr, nullptr,
                    IDS_EXTENSIONS_MENU_CANT_ACCESS_SITE_DATA_SHORT,
                    IDS_EXTENSIONS_MENU_CANT_ACCESS_SITE_DATA,
@@ -143,6 +142,60 @@ ExtensionsMenuView::ExtensionsMenuView(
   SetLayoutManager(std::make_unique<views::BoxLayout>(
       views::BoxLayout::Orientation::kVertical));
   Populate();
+
+  if (on_back_button_clicked) {
+    ChromeLayoutProvider* const chrome_layout_provider =
+        ChromeLayoutProvider::Get();
+    const int icon_size = chrome_layout_provider->GetDistanceMetric(
+        DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE);
+    const int horizontal_spacing = chrome_layout_provider->GetDistanceMetric(
+        DISTANCE_RELATED_LABEL_HORIZONTAL_LIST);
+
+    auto title_view = std::make_unique<views::FlexLayoutView>();
+    title_view->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
+
+    auto back_button = views::CreateVectorImageButtonWithNativeTheme(
+        base::BindRepeating(
+            [](base::WeakPtr<ExtensionsMenuView> view,
+               base::RepeatingClosure callback) {
+              if (!view) {
+                return;
+              }
+              views::Widget* const widget = view->GetWidget();
+              if (!widget || widget->IsClosed()) {
+                return;
+              }
+              widget->CloseWithReason(
+                  views::Widget::ClosedReason::kCloseButtonClicked);
+              callback.Run();
+            },
+            weak_factory_.GetWeakPtr(), std::move(on_back_button_clicked)),
+        features::IsRoundedIconsEnabled() ? vector_icons::kArrowBackIcon
+                                          : vector_icons::kArrowBackOldIcon,
+        icon_size);
+    back_button->SetProperty(views::kElementIdentifierKey,
+                             kBackButtonElementId);
+    back_button->SetTooltipText(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+    back_button->SetAccessibleName(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
+    back_button->SetProperty(views::kMarginsKey,
+                             gfx::Insets::TLBR(0, 0, 0, horizontal_spacing));
+    views::InstallCircleHighlightPathGenerator(back_button.get());
+    title_view->AddChildView(std::move(back_button));
+
+    auto title_label = views::BubbleFrameView::CreateDefaultTitleLabel(
+        l10n_util::GetStringUTF16(IDS_EXTENSIONS_MENU_TITLE));
+    title_label->SetTextStyle(views::style::STYLE_HEADLINE_4);
+    title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
+    title_label->SetProperty(
+        views::kFlexBehaviorKey,
+        views::FlexSpecification(views::LayoutOrientation::kHorizontal,
+                                 views::MinimumFlexSizeRule::kScaleToZero,
+                                 views::MaximumFlexSizeRule::kUnbounded)
+            .WithWeight(1));
+    title_view->AddChildView(std::move(title_label));
+
+    SetTitleView(std::move(title_view));
+  }
 }
 
 ExtensionsMenuView::~ExtensionsMenuView() {
@@ -445,64 +498,6 @@ void ExtensionsMenuView::SanityCheck() {
           base::NotFatalUntil::M162);
   }
 #endif
-}
-
-void ExtensionsMenuView::AddedToWidget() {
-  BubbleDialogDelegateView::AddedToWidget();
-  if (!on_back_button_clicked_) {
-    return;
-  }
-
-  ChromeLayoutProvider* const chrome_layout_provider =
-      ChromeLayoutProvider::Get();
-  const int icon_size = chrome_layout_provider->GetDistanceMetric(
-      DISTANCE_EXTENSIONS_MENU_BUTTON_ICON_SIZE);
-  const int horizontal_spacing = chrome_layout_provider->GetDistanceMetric(
-      DISTANCE_RELATED_LABEL_HORIZONTAL_LIST);
-
-  auto title_view = std::make_unique<views::FlexLayoutView>();
-  title_view->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
-
-  auto back_button = views::CreateVectorImageButtonWithNativeTheme(
-      base::BindRepeating(
-          [](base::WeakPtr<ExtensionsMenuView> view,
-             base::RepeatingClosure callback) {
-            if (!view) {
-              return;
-            }
-            views::Widget* const widget = view->GetWidget();
-            if (!widget || widget->IsClosed()) {
-              return;
-            }
-            widget->CloseWithReason(
-                views::Widget::ClosedReason::kCloseButtonClicked);
-            callback.Run();
-          },
-          weak_factory_.GetWeakPtr(), on_back_button_clicked_),
-      features::IsRoundedIconsEnabled() ? vector_icons::kArrowBackIcon
-                                        : vector_icons::kArrowBackOldIcon,
-      icon_size);
-  back_button->SetProperty(views::kElementIdentifierKey, kBackButtonElementId);
-  back_button->SetTooltipText(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
-  back_button->SetAccessibleName(l10n_util::GetStringUTF16(IDS_ACCNAME_BACK));
-  back_button->SetProperty(views::kMarginsKey,
-                           gfx::Insets::TLBR(0, 0, 0, horizontal_spacing));
-  views::InstallCircleHighlightPathGenerator(back_button.get());
-  title_view->AddChildView(std::move(back_button));
-
-  auto title_label = views::BubbleFrameView::CreateDefaultTitleLabel(
-      l10n_util::GetStringUTF16(IDS_EXTENSIONS_MENU_TITLE));
-  title_label->SetTextStyle(views::style::STYLE_HEADLINE_4);
-  title_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  title_label->SetProperty(
-      views::kFlexBehaviorKey,
-      views::FlexSpecification(views::LayoutOrientation::kHorizontal,
-                               views::MinimumFlexSizeRule::kScaleToZero,
-                               views::MaximumFlexSizeRule::kUnbounded)
-          .WithWeight(1));
-  title_view->AddChildView(std::move(title_label));
-
-  GetBubbleFrameView()->SetTitleView(std::move(title_view));
 }
 
 std::u16string ExtensionsMenuView::GetAccessibleWindowTitle() const {

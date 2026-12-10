@@ -83,9 +83,6 @@ class ParentPermissionDialogView : public views::DialogDelegateView,
   bool GetRepromptAfterIncorrectCredential() const;
 
  private:
-  // views::View:
-  void AddedToWidget() override;
-
   // views::DialogDelegate:
   bool Cancel() override;
   bool Accept() override;

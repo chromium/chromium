@@ -51,9 +51,7 @@ views::View* JavaScriptTabModalDialogViewViews::GetInitiallyFocusedView() {
 }
 
 void JavaScriptTabModalDialogViewViews::AddedToWidget() {
-  auto* bubble_frame_view = static_cast<views::BubbleFrameView*>(
-      GetWidget()->non_client_view()->frame_view());
-  bubble_frame_view->SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
+  SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
   if (!message_text_.empty()) {
     GetWidget()->GetRootView()->GetViewAccessibility().SetDescription(
         message_text_);

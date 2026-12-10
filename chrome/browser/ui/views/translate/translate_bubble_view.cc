@@ -1194,9 +1194,9 @@ void TranslateBubbleView::SwitchView(
 
   if (view_state == TranslateBubbleModel::VIEW_STATE_SOURCE_LANGUAGE ||
       view_state == TranslateBubbleModel::VIEW_STATE_TARGET_LANGUAGE) {
-    GetBubbleFrameView()->SetFootnoteView(nullptr);
+    SetFootnoteView(nullptr);
   } else {
-    GetBubbleFrameView()->SetFootnoteView(CreateWordmarkView());
+    SetFootnoteView(CreateWordmarkView());
   }
 
   SwitchTabForViewState(view_state);

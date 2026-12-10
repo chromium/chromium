@@ -34,8 +34,7 @@ BubbleSignInPromoDialogView::BubbleSignInPromoDialogView(
     int signin_title_resource_id,
     std::optional<int> verify_title_resource_id,
     std::optional<int> lottie_resource_id)
-    : LocationBarBubbleDelegateView(anchor, web_contents),
-      lottie_resource_id_(lottie_resource_id) {
+    : LocationBarBubbleDelegateView(anchor, web_contents) {
   CHECK(web_contents);
   CHECK(delegate);
 
@@ -74,32 +73,27 @@ BubbleSignInPromoDialogView::BubbleSignInPromoDialogView(
   auto* sign_in_promo = AddChildView(std::make_unique<BubbleSignInPromoView>(
       web_contents, access_point, std::move(delegate)));
   SetInitiallyFocusedView(sign_in_promo->GetSignInButton());
+
+  if (lottie_resource_id.has_value()) {
+    ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
+    auto header_view = std::make_unique<views::ImageView>(
+        bundle.GetThemedLottieImageNamed(*lottie_resource_id));
+    header_view->GetViewAccessibility().SetIsInvisible(true);
+
+    gfx::Size preferred_size = header_view->GetPreferredSize();
+    if (preferred_size.width()) {
+      const float scale =
+          static_cast<float>(views::LayoutProvider::Get()->GetDistanceMetric(
+              views::DISTANCE_BUBBLE_PREFERRED_WIDTH)) /
+          preferred_size.width();
+      preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
+      header_view->SetImageSize(preferred_size);
+    }
+    SetHeaderView(std::move(header_view));
+  }
 }
 
 BubbleSignInPromoDialogView::~BubbleSignInPromoDialogView() = default;
-
-void BubbleSignInPromoDialogView::AddedToWidget() {
-  LocationBarBubbleDelegateView::AddedToWidget();
-  if (!lottie_resource_id_.has_value()) {
-    return;
-  }
-
-  ui::ResourceBundle& bundle = ui::ResourceBundle::GetSharedInstance();
-  auto header_view = std::make_unique<views::ImageView>(
-      bundle.GetThemedLottieImageNamed(*lottie_resource_id_));
-  header_view->GetViewAccessibility().SetIsInvisible(true);
-
-  gfx::Size preferred_size = header_view->GetPreferredSize();
-  if (preferred_size.width()) {
-    const float scale =
-        static_cast<float>(views::LayoutProvider::Get()->GetDistanceMetric(
-            views::DISTANCE_BUBBLE_PREFERRED_WIDTH)) /
-        preferred_size.width();
-    preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
-    header_view->SetImageSize(preferred_size);
-  }
-  GetBubbleFrameView()->SetHeaderView(std::move(header_view));
-}
 
 BEGIN_METADATA(BubbleSignInPromoDialogView)
 END_METADATA

@@ -56,9 +56,6 @@ class AutoPipSettingView : public views::BubbleDialogDelegate {
   // title bar.
   gfx::Rect GetAnchorRect() const override;
 
-  // views::WidgetDelegate:
-  void OnWidgetInitialized() override;
-
   const std::u16string& get_origin_text_for_testing() const {
     return origin_text_;
   }
@@ -125,7 +122,6 @@ class AutoPipSettingView : public views::BubbleDialogDelegate {
   raw_ptr<views::MdTextButton> allow_once_button_ = nullptr;
   raw_ptr<views::MdTextButton> allow_on_every_visit_button_ = nullptr;
   raw_ptr<views::MdTextButton> block_button_ = nullptr;
-  std::unique_ptr<views::View> dialog_title_view_;
   std::unique_ptr<AutoPipSettingView::AnchorViewObserver> anchor_view_observer_;
   std::u16string origin_text_;
 

@@ -1192,9 +1192,8 @@ void DesktopMediaPickerDialogView::AddedToWidget() {
   //
   // TODO(420734141): Make DesktopMediaPickerDialogView always have a
   // BubbleFrameView.
-  views::BubbleFrameView* bubble_frame_view = GetBubbleFrameView();
-  if (bubble_frame_view) {
-    bubble_frame_view->SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
+  if (GetBubbleFrameView()) {
+    SetTitleView(CreateTitleOriginLabel(GetWindowTitle()));
   }
 }
 

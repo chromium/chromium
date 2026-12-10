@@ -986,9 +986,7 @@ void WebAppInstallFlowDialogDelegate::UpdateDialogTitleAndHeader(
   host->SetSubtitle(std::u16string());
 
   // Clear the header for all subsequent steps.
-  if (host->GetBubbleFrameView()) {
-    host->GetBubbleFrameView()->SetHeaderView(nullptr);
-  }
+  host->SetHeaderView(nullptr);
 }
 
 void WebAppInstallFlowDialogDelegate::UpdateFocusAndAnnounceStep(

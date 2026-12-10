@@ -38,9 +38,6 @@ class DiscountsBubbleDialogView : public LocationBarBubbleDelegateView {
                             const commerce::DiscountInfo& discount_info);
   ~DiscountsBubbleDialogView() override;
 
-  // view
-  void AddedToWidget() override;
-
  private:
   void OpenMainPage(commerce::DiscountInfo discount_info,
                     std::string seller_domain);
