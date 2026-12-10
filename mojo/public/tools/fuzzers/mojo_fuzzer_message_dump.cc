@@ -261,6 +261,9 @@ void DumpMessages(std::string output_directory) {
                          base::BindOnce(FuzzCallback));
   fuzz->FuzzAssociated(dummy.BindNewEndpointAndPassReceiver());
   dummy->Ping();
+  fuzz->FuzzUnverified(0, "fuzz", GetPopulatedFuzzStruct());
+  fuzz->FuzzUnverified(-1, "fuzz", fuzz::mojom::FuzzStruct::New());
+  fuzz->FuzzUnverified(1, "fuzz", fuzz::mojom::FuzzStruct::New());
 }
 
 int main(int argc, char** argv) {

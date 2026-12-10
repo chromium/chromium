@@ -103,4 +103,9 @@ interface FuzzInterface {
   FuzzNullableValueArrays(FuzzNullableValueArrayStruct s);
 
   FuzzAssociated(pending_associated_receiver<FuzzDummyInterface> receiver);
+
+  // This is for testing only, comment to prevent lint error.
+  FuzzUnverified([Unverified] int32 a,
+                 [Unverified] string b,
+                 [Unverified] FuzzStruct c);
 };

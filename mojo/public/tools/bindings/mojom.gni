@@ -299,8 +299,9 @@ if (enable_scrambled_message_ids) {
 #       Defaults to |true|.
 #
 #   enable_mojolpm_fuzzing (optional)
-#       Enables generation of fuzzing sources for the target if the global build
-#       arg |enable_mojom_fuzzer| is also set to |true|. Defaults to |true|.
+#       Enables MojoLPM fuzzing codegen. For non-|testonly| targets, defaults to
+#       |true| and requires |enable_mojom_fuzzer|. For |testonly| targets,
+#       defaults to |false| and ignores |enable_mojom_fuzzer| when |true|.
 #
 #   disallow_native_types (optional)
 #       If set to |true|, mojoms in this target may not apply the [Native]
@@ -723,6 +724,10 @@ template("mojom") {
       (!defined(invoker.enable_mojolpm_fuzzing) ||
        invoker.enable_mojolpm_fuzzing) && enable_mojom_fuzzer &&
       (!defined(invoker.testonly) || !invoker.testonly)
+  if (defined(invoker.testonly) && invoker.testonly) {
+    generate_mojolpm_fuzzing = defined(invoker.enable_mojolpm_fuzzing) &&
+                               invoker.enable_mojolpm_fuzzing
+  }
 
   parser_target_name = "${target_name}__parser"
   parser_deps = [ ":${build_metadata_target_name}" ]
@@ -1106,6 +1111,14 @@ template("mojom") {
     # targets. These are independent of the typemappings, and can be done
     # separately here.
 
+    # protoc_wrapper.py forbids hyphens in .proto filenames, so normalize
+    # .test-mojom to match _MojolpmProtoBasePath() in
+    # mojom_mojolpm_generator.py.
+    _proto_ext = ".mojom.mojolpm.proto"
+    if (defined(invoker.testonly) && invoker.testonly) {
+      _proto_ext = ".test_mojom.mojolpm.proto"
+    }
+
     generator_mojolpm_proto_target_name =
         "${target_name}_mojolpm_proto_generator"
 
@@ -1132,7 +1145,9 @@ template("mojom") {
       foreach(source, non_gen_sources) {
         filelist += [ rebase_path(source, root_build_dir) ]
         inputs += [ "$target_gen_dir/$source-module" ]
-        outputs += [ "$target_gen_dir/$source.mojolpm.proto" ]
+        outputs += process_file_template(
+                [ source ],
+                [ "{{source_gen_dir}}/{{source_name_part}}$_proto_ext" ])
       }
 
       foreach(source, gen_sources) {
@@ -1142,7 +1157,9 @@ template("mojom") {
         # sub-folder of it. Rebase the path so we can get the relative location.
         source_file = rebase_path(source, target_gen_dir)
         inputs += [ "$target_gen_dir/$source_file-module" ]
-        outputs += [ "$target_gen_dir/$source_file.mojolpm.proto" ]
+        outputs += process_file_template(
+                [ source ],
+                [ "{{source_dir}}/{{source_name_part}}$_proto_ext" ])
       }
 
       # Workaround for https://github.com/ninja-build/ninja/issues/1966.
@@ -1172,10 +1189,10 @@ template("mojom") {
         gen_sources = filter_include(invoker.sources, [ gen_dir_path_wildcard ])
         sources = process_file_template(
                 non_gen_sources,
-                [ "{{source_gen_dir}}/{{source_file_part}}.mojolpm.proto" ])
+                [ "{{source_gen_dir}}/{{source_name_part}}$_proto_ext" ])
         sources += process_file_template(
                 gen_sources,
-                [ "{{source_dir}}/{{source_file_part}}.mojolpm.proto" ])
+                [ "{{source_dir}}/{{source_name_part}}$_proto_ext" ])
 
         import_dirs = [ "//" ]
         proto_in_dir = "${root_gen_dir}"

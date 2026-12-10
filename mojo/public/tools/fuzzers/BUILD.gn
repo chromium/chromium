@@ -13,6 +13,7 @@ group("fuzzers") {
 }
 
 mojom("fuzz_mojom") {
+  generate_legacy_js = false
   sources = [ "fuzz.mojom" ]
 }
 
@@ -107,13 +108,23 @@ proto_library("mojolpm_unittest_proto") {
   sources = [ "mojolpm_unittest.proto" ]
 }
 
+mojom("mojolpm_unittest_mojom") {
+  testonly = true
+  generate_legacy_js = false
+  enable_mojolpm_fuzzing = true
+  sources = [ "mojolpm_unittest.test-mojom" ]
+}
+
 source_set("mojolpm_tests") {
   testonly = true
   sources = [ "mojolpm_unittest.cc" ]
   deps = [
     ":mojolpm",
+    ":mojolpm_unittest_mojom",
+    ":mojolpm_unittest_mojom_mojolpm",
     ":mojolpm_unittest_proto",
     "//base/test:test_support",
+    "//mojo/public/cpp/test_support:test_utils",
     "//testing/gtest",
   ]
 }

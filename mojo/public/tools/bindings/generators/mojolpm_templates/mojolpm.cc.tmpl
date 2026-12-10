@@ -5,10 +5,15 @@
 #include "{{module.path}}-mojolpm.h"
 
 #include <functional>
+#include <utility>
 
 #include "base/functional/bind.h"
+#include "base/types/expected.h"
 #include "ipc/param_traits_utils.h"
 #include "mojo/public/cpp/bindings/lib/default_construct_tag_internal.h"
+{%- if interfaces|selectattr('has_unverified_parameters')|list %}
+#include "mojo/public/cpp/bindings/unverified.h"
+{%- endif %}
 
 {% for extra_traits_header in all_extra_traits_headers %}
 #include "{{extra_traits_header}}"
@@ -67,8 +72,8 @@ class {{interface.name}}Impl : public {{mojom_type}} {
 {%-     for param in method.parameters -%}
 {%-       set name = param.name|camel_to_under -%}
 {%-       set kind = param.kind -%}
-{%-       set param_mojom_type = kind|cpp_wrapper_param_type(add_same_module_namespaces=true) -%}
-{{ ",\n" if not loop.first }}      {{param_mojom_type}} {{name}}
+{%-       set param_mojom_type = "::mojo::Unverified<" ~ (kind|cpp_wrapper_type(add_same_module_namespaces=true)) ~ ">" if param.unverified else kind|cpp_wrapper_param_type(add_same_module_namespaces=true) -%}
+{{ ",\n" if not loop.first }}      {{param_mojom_type}} param_{{name}}
 {%-     endfor -%}
 {%-     if method.response_parameters != None -%}
 {{ ",\n" if method.parameters }}    {{mojom_type}}::{{method.name}}Callback callback
@@ -77,7 +82,18 @@ class {{interface.name}}Impl : public {{mojom_type}} {
 {%-     for param in method.parameters -%}
 {%-       set name = param.name|camel_to_under -%}
 {%-       set kind = param.kind -%}
-{{ util.add_instance(kind, name, False)|indent(2, True) }}
+{%-       if param.unverified %}
+    {
+      [[maybe_unused]] auto mojolpm_value =
+          std::move(param_{{name}}).Extract(
+              [](const {{kind|cpp_wrapper_type(add_same_module_namespaces=true)}}&) {
+                return ::base::ok();
+              }).value();
+{{ util.add_instance(kind, 'mojolpm_value', False)|indent(4, True) }}
+    }
+{%-       else %}
+{{ util.add_instance(kind, 'param_' ~ name, False)|indent(2, True) }}
+{%-       endif %}
 {%-     endfor %}
     mojolpmdbg("{{interface.name}}Impl.{{method.name}}\n");
 {%-       if method.response_parameters != None %}

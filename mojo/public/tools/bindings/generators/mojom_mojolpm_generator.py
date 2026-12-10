@@ -86,6 +86,13 @@ class _NameFormatter(CppNameFormatter):
     )
 
 
+def _MojolpmProtoBasePath(path):
+  # protoc_wrapper.py forbids hyphens in .proto filenames.
+  if path.endswith(".test-mojom"):
+    return path.removesuffix(".test-mojom") + ".test_mojom"
+  return path
+
+
 class Generator(CppGenerator):
   def __init__(self, *args, **kwargs):
     super(Generator, self).__init__(*args, **kwargs)
@@ -204,9 +211,9 @@ class Generator(CppGenerator):
           for parameter in method.response_parameters:
             AddKind(parameter.kind)
 
-    import_files = list(
-      map(lambda x: '{}.mojolpm.proto'.format(x.path), seen_imports)
-    )
+    import_files = [
+      f"{_MojolpmProtoBasePath(x.path)}.mojolpm.proto" for x in seen_imports
+    ]
     if self.needs_mojolpm_proto:
       import_files.append('mojo/public/tools/fuzzers/mojolpm.proto')
     import_files.sort()
@@ -230,6 +237,9 @@ class Generator(CppGenerator):
       "interfaces": self.module.interfaces,
       "module": self.module,
       "module_namespace": self.module.namespace,
+      "mojolpm_proto_header": (
+        f"{_MojolpmProtoBasePath(self.module.path)}.mojolpm.pb.h"
+      ),
       "namespaces_as_array": NamespaceToArray(self.module.namespace),
       "proto_imports": self._ProtoImports(),
       "structs": self.module.structs,
@@ -312,7 +322,8 @@ class Generator(CppGenerator):
 
     if self.generate_non_variant_code:
       self.WriteWithComment(
-        self._GenerateMojolpmProto(), "%s.mojolpm.proto" % self.module.path
+        self._GenerateMojolpmProto(),
+        f"{_MojolpmProtoBasePath(self.module.path)}.mojolpm.proto",
       )
     else:
       self.WriteWithComment(
@@ -559,7 +570,7 @@ class Generator(CppGenerator):
   def _DefaultConstructorArgs(self, kind):
     if mojom.IsNullableKind(kind) or self._IsDefaultConstructible(kind):
       return ""
-    return "mojo::internal::DefaultConstructTag()"
+    return "::mojo::internal::DefaultConstructTag()"
 
   def _EnumFieldName(self, name, kind):
     # The WebFeature enum has entries that differ only by the casing of the

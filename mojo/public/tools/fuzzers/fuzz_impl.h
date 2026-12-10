@@ -5,10 +5,15 @@
 #ifndef MOJO_PUBLIC_TOOLS_FUZZERS_FUZZ_IMPL_H_
 #define MOJO_PUBLIC_TOOLS_FUZZERS_FUZZ_IMPL_H_
 
+#include <stdint.h>
+
+#include <string>
+
 #include "mojo/public/cpp/bindings/associated_receiver_set.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "mojo/public/tools/fuzzers/fuzz.mojom.h"
 
 class FuzzImpl : public fuzz::mojom::FuzzInterface,
@@ -37,6 +42,10 @@ class FuzzImpl : public fuzz::mojom::FuzzInterface,
   void FuzzAssociated(
       mojo::PendingAssociatedReceiver<fuzz::mojom::FuzzDummyInterface> receiver)
       override;
+
+  void FuzzUnverified(mojo::Unverified<int32_t> a,
+                      mojo::Unverified<std::string> b,
+                      mojo::Unverified<fuzz::mojom::FuzzStructPtr> c) override;
 
   // fuzz::mojom::FuzzDummyInterface:
   void Ping() override;

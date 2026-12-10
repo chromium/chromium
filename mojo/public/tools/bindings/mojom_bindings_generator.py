@@ -59,7 +59,7 @@ _BUILTIN_GENERATORS = {
 # All other generators are rejected by default so new languages cannot silently
 # omit receiver-side mojo::Unverified<T> enforcement.
 # TODO(crbug.com/570738039): Add support for other languages.
-_UNVERIFIED_SUPPORTED_GENERATORS = frozenset({"c++", "jni"})
+_UNVERIFIED_SUPPORTED_GENERATORS = frozenset({"c++", "jni", "mojolpm"})
 
 _BUILTIN_CHECKS = {
   "attributes": "mojom_attributes_check",
@@ -276,8 +276,8 @@ def _CheckUnverifiedGeneratorSupport(module, generator_modules):
   raise check.CheckException(
     module,
     f"[Unverified] method parameters on interface(s) "
-    f"{', '.join(unverified_interfaces)} are only supported in C++ and JNI "
-    f"bindings, not: {', '.join(unsupported_languages)}.{hint}",
+    f"{', '.join(unverified_interfaces)} are only supported in C++, JNI, "
+    f"and MojoLPM bindings, not: {', '.join(unsupported_languages)}.{hint}",
   )
 
 

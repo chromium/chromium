@@ -403,7 +403,7 @@ class MojoBindingsGeneratorUnverifiedTest(MojomParserTestCase):
 
   def testSupportedGeneratorsAllowUnverifiedInterfaces(self):
     self.assertEqual(
-      _UNVERIFIED_SUPPORTED_GENERATORS, frozenset({'c++', 'jni'})
+      _UNVERIFIED_SUPPORTED_GENERATORS, frozenset({'c++', 'jni', 'mojolpm'})
     )
     for lang in sorted(_UNVERIFIED_SUPPORTED_GENERATORS):
       with self.subTest(lang=lang):

@@ -38,7 +38,7 @@ namespace {{namespace}} {
 #include "{{import.path}}.h"
 {%- endfor %}
 
-#include "{{module.path}}.mojolpm.pb.h"
+#include "{{mojolpm_proto_header}}"
 #include "{{module.path}}.h"
 
 {%- import "mojolpm_macros.tmpl" as util %}

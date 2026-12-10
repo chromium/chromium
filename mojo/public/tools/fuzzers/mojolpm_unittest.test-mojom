@@ -1,0 +1,23 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module mojo.test.mojolpm_unittest.mojom;
+
+// Test-only interface nested inside an [Unverified] struct parameter.
+interface Target {
+  // Echoes `code` + 100 to verify the harvested remote is live.
+  Notify(int32 code) => (int32 ack);
+};
+
+// Test-only struct holding a pending_remote for [Unverified] extraction.
+struct Holder {
+  pending_remote<Target> target;
+};
+
+// Test-only interface exercising MojoLPM codegen with [Unverified] parameters.
+interface Service {
+  // Accepts plain and [Unverified] parameters and returns a summary string.
+  Send(string plain, [Unverified] string text, [Unverified] Holder holder)
+      => (string summary);
+};
