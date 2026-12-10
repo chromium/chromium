@@ -460,7 +460,6 @@ android_library("chrome_test_java_org.chromium.chrome.browser.actor") {
     "src/org/chromium/chrome/browser/actor/ActorOverlayPTTest.java",
     "src/org/chromium/chrome/browser/actor/ActorOverlayZOrderTestUtil.java",
     "src/org/chromium/chrome/browser/actor/ActorPendingTaskIntegrationTest.java",
-    "src/org/chromium/chrome/browser/actor/GlicExternalTriggerIntegrationTest.java",
   ]
 
   deps = [
