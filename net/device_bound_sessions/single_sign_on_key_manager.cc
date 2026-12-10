@@ -117,10 +117,10 @@ class SingleSignOnKeyManager::GenerateKeyRequest {
                       param_.provider_session_id);
   }
 
-  // Stops the request, because the RP's site data was cleared or the IdP
-  // session was deleted while it was running, so its key must not be stored,
-  // and fails the request now (asynchronously via `Finish()`). Keeps `stopped_`
-  // set in case a success result is already posted.
+  // Stops the request, because the RP's or IdP's site data was cleared or the
+  // IdP session was deleted while it was running, so its key must not be
+  // stored, and fails the request now (asynchronously via `Finish()`). Keeps
+  // `stopped_` set in case a success result is already posted.
   //
   // TODO(crbug.com/575710508): Make `Stop()` take the error to report from the
   // caller, so a cleared site and a deleted IdP session get their own histogram
@@ -411,17 +411,21 @@ bool SingleSignOnKeyManager::ConsumePreProvisionedKey(
 
 void SingleSignOnKeyManager::ClearPreProvisionedKeys(
     const SessionService::OriginAndSiteMatcher& matcher) {
-  // We only delete a pre-provisioned key if the origin and site matches the
-  // Relying Party's origin and site because the key is considered RP's data,
-  // not IdP's.
-  auto matches_rp = [&](const url::Origin& rp_origin) {
-    return !matcher || matcher.Run(rp_origin, net::SchemefulSite(rp_origin));
+  // Delete a pre-provisioned key when site data for either the Relying Party or
+  // the Identity Provider that generated it is cleared, so that an IdP's
+  // unclaimed keys don't outlive its site data.
+  auto matches_origin = [&](const url::Origin& origin) {
+    return !matcher || matcher.Run(origin, net::SchemefulSite(origin));
+  };
+  auto matches_key = [&](const url::Origin& rp_origin,
+                         const url::Origin& provider_origin) {
+    return matches_origin(rp_origin) || matches_origin(provider_origin);
   };
 
   std::vector<unexportable_keys::UnexportableSigningKeyId> key_ids;
   absl::erase_if(pre_provisioned_keys_, [&](const auto& entry) {
     const url::Origin& rp_origin = entry.first.first;
-    if (matches_rp(rp_origin)) {
+    if (matches_key(rp_origin, entry.second.provider_origin)) {
       key_ids.push_back(entry.second.key_id);
       return true;
     }
@@ -433,7 +437,7 @@ void SingleSignOnKeyManager::ClearPreProvisionedKeys(
   // fail and delete their key instead. Their callbacks still run
   // asynchronously, so nothing re-enters the caller.
   for (const auto& request : generate_key_requests_) {
-    if (matches_rp(request->rp_origin())) {
+    if (matches_key(request->rp_origin(), request->provider_origin())) {
       request->Stop();
     }
   }

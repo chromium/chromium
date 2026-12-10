@@ -550,7 +550,36 @@ TEST_F(SingleSignOnKeyManagerTest,
 }
 
 TEST_F(SingleSignOnKeyManagerTest,
-       ClearPreProvisionedKeys_IdpMatcher_KeepsRpKeys) {
+       ClearPreProvisionedKeys_IdpMatcher_ClearsMatchingIdpKeysOnly) {
+  auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
+  auto provider1_origin = url::Origin::Create(GURL("https://provider1.test"));
+  auto provider2_origin = url::Origin::Create(GURL("https://provider2.test"));
+  unexportable_keys::UnexportableSigningKeyId key1_id;
+  unexportable_keys::UnexportableSigningKeyId key2_id;
+
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key1",
+                                             provider1_origin, key1_id));
+  EXPECT_TRUE(manager().AddPreProvisionedKey(rp_origin, "key2",
+                                             provider2_origin, key2_id));
+
+  EXPECT_CALL(mock_key_service(),
+              DeleteKeysSlowlyAsync(
+                  ElementsAre(key1_id),
+                  unexportable_keys::BackgroundTaskPriority::kBestEffort, _));
+
+  manager().ClearPreProvisionedKeys(base::BindRepeating(
+      [](const url::Origin& origin, const SchemefulSite& site) {
+        return origin.host() == "provider1.test";
+      }));
+
+  EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+  EXPECT_THAT(manager().FindPreProvisionedKey("key2", rp_origin),
+              ValueIs(key2_id));
+}
+
+TEST_F(SingleSignOnKeyManagerTest,
+       ClearPreProvisionedKeys_UnmatchedOrigin_KeepsKeys) {
   auto rp_origin = url::Origin::Create(GURL("https://rp.test"));
   auto provider_origin = ProviderOrigin();
   unexportable_keys::UnexportableSigningKeyId key_id;
@@ -562,7 +591,7 @@ TEST_F(SingleSignOnKeyManagerTest,
 
   manager().ClearPreProvisionedKeys(base::BindRepeating(
       [](const url::Origin& origin, const SchemefulSite& site) {
-        return origin == ProviderOrigin();
+        return origin.host() == "other.test";
       }));
 
   EXPECT_THAT(manager().FindPreProvisionedKey("key1", rp_origin),
@@ -947,6 +976,32 @@ TEST_F(SingleSignOnKeyManagerGenerateKeyTest,
   manager().ClearPreProvisionedKeys(base::BindRepeating(
       [](const url::Origin& origin, const SchemefulSite& site) {
         return origin.host() == "rp.test";
+      }));
+
+  EXPECT_THAT(future.Take(), ErrorIs(SessionError::kSigningKeyGenerationError));
+  EXPECT_TRUE(deleted.Wait());
+  EXPECT_THAT(FindGeneratedKey(generated.Get()),
+              ErrorIs(SessionError::kPreProvisionedKeyNotFound));
+}
+
+TEST_F(SingleSignOnKeyManagerGenerateKeyTest,
+       IdpSiteDataClearedDeletesKeyAndReturnsError) {
+  TestFuture<CapturedRpKey> generated;
+  ExpectRpKeyGenerated(generated);
+  // The request stops before the slow certify call.
+  EXPECT_CALL(mock_key_service(), CertifySlowlyAsync).Times(0);
+  // The generated RP key must not be stored after the IdP's data was cleared.
+  TestFuture<void> deleted;
+  ExpectRpKeyDeleted(deleted);
+
+  TestFuture<SessionErrorOr<std::string>> future;
+  manager()
+      .GenerateKey(CreateGenerateKeyParam(), ProviderOrigin(),
+                   future.GetCallback())
+      .Run(aik_id());
+  manager().ClearPreProvisionedKeys(base::BindRepeating(
+      [](const url::Origin& origin, const SchemefulSite& site) {
+        return origin == ProviderOrigin();
       }));
 
   EXPECT_THAT(future.Take(), ErrorIs(SessionError::kSigningKeyGenerationError));

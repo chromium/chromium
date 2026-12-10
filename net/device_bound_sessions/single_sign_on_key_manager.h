@@ -68,11 +68,11 @@ class NET_EXPORT SingleSignOnKeyManager {
   // Dropping the returned callback without running it fails the request with
   // `kSigningKeyGenerationError`. Keeping it alive without running it leaves
   // the request (and any generated RP key) pending until keygen fails, `this`
-  // is destroyed, the RP's site data is cleared, the IdP session is deleted
-  // (`StopGenerateKeyRequests()`), or keygen finishes after cancellation.
-  // Running the returned callback after the request has finished or `this` has
-  // been destroyed is a no-op. If the AIK is already available, run the
-  // returned callback right away.
+  // is destroyed, the RP's or IdP's site data is cleared, the IdP session is
+  // deleted (`StopGenerateKeyRequests()`), or keygen finishes after
+  // cancellation. Running the returned callback after the request has finished
+  // or `this` has been destroyed is a no-op. If the AIK is already available,
+  // run the returned callback right away.
   //
   // `callback` receives the serialized binding statement or an error, and
   // never runs before `GenerateKey()` returns (or synchronously from the
@@ -114,16 +114,19 @@ class NET_EXPORT SingleSignOnKeyManager {
 
   // Removes the pre-provisioned key with `key_id`. Called when an SSO
   // registration completes, before the new session is added. Returns false if
-  // the key is no longer stored, e.g. because the RP's site data was cleared
-  // or another registration consumed it while this one was in flight. Unlike
-  // `ClearPreProvisionedKeys()` and the destructor, this does not delete the
-  // key from the key service, because the new session takes ownership of it.
+  // the key is no longer stored, e.g. because the RP's or IdP's site data was
+  // cleared or another registration consumed it while this one was in flight.
+  // Unlike `ClearPreProvisionedKeys()` and the destructor, this does not delete
+  // the key from the key service, because the new session takes ownership of
+  // it.
   [[nodiscard]] bool ConsumePreProvisionedKey(
       unexportable_keys::UnexportableSigningKeyId key_id);
 
-  // Clears pre-provisioned keys whose RP origin matches `matcher`, whichever
-  // IdP generated them: keys are the RP's data. If `matcher` is null, clears
-  // all keys. Cleared keys are also deleted from the key service.
+  // Clears pre-provisioned keys whose RP origin or generating IdP origin
+  // matches `matcher`, and stops matching in-flight `GenerateKey()` requests.
+  // If `matcher` is null, clears all keys and stops all requests. Cleared keys
+  // are also deleted from the key service. Stopped requests fail and delete
+  // their key. Their callbacks still run asynchronously.
   void ClearPreProvisionedKeys(
       const SessionService::OriginAndSiteMatcher& matcher);
 
