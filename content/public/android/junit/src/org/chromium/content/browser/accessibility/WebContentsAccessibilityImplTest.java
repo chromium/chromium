@@ -4,13 +4,20 @@
 
 package org.chromium.content.browser.accessibility;
 
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.view.View;
+import android.view.autofill.AutofillManager;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -22,10 +29,14 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.robolectric.Robolectric;
+import org.robolectric.android.controller.ActivityController;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.content.common.ContentInternalFeatures;
 import org.chromium.content_public.common.ContentFeatures;
 import org.chromium.ui.base.WindowAndroid;
 
@@ -36,11 +47,13 @@ import java.lang.ref.WeakReference;
 @DisableFeatures({
     ContentFeatures.ACCESSIBILITY_MANAGE_BROADCAST_RECEIVER_ON_BACKGROUND,
     ContentFeatures.ACCESSIBILITY_REQUEST_SCOPED_CONTENT_CHANGED_EVENTS,
+    ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS,
 })
 public class WebContentsAccessibilityImplTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private AccessibilityDelegate mDelegate;
+    @Mock private AutofillManager mAutofillManager;
 
     private Context mInitialContext;
     private WebContentsAccessibilityImpl mWebContentsAccessibility;
@@ -74,5 +87,77 @@ public class WebContentsAccessibilityImplTest {
         when(windowWithoutContext.getContext()).thenReturn(new WeakReference<>(null));
         mWebContentsAccessibility.onWindowAndroidChanged(windowWithoutContext);
         assertSame(ContextUtils.getApplicationContext(), mWebContentsAccessibility.mContext);
+    }
+
+    @Test
+    @DisableFeatures(ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS)
+    public void testHasEnabledAutofillServices_flagDisabledDoesNotCache() {
+        when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(false, true);
+
+        assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        verify(mAutofillManager, times(2)).hasEnabledAutofillServices();
+    }
+
+    @Test
+    @EnableFeatures(ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS)
+    public void testHasEnabledAutofillServices_cachesTrue() {
+        when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(true);
+
+        assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        verify(mAutofillManager, times(1)).hasEnabledAutofillServices();
+    }
+
+    @Test
+    @EnableFeatures(ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS)
+    public void testHasEnabledAutofillServices_cachesFalse() {
+        when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(false);
+
+        assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        verify(mAutofillManager, times(1)).hasEnabledAutofillServices();
+    }
+
+    @Test
+    @EnableFeatures(ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS)
+    public void testHasEnabledAutofillServices_exceptionIsNotCached() {
+        when(mAutofillManager.hasEnabledAutofillServices())
+                .thenThrow(new RuntimeException("timeout"))
+                .thenReturn(true);
+
+        assertThrows(
+                RuntimeException.class,
+                () -> WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+        verify(mAutofillManager, times(2)).hasEnabledAutofillServices();
+    }
+
+    @Test
+    @EnableFeatures(ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS)
+    public void testHasEnabledAutofillServices_invalidatedOnActivityPauseAndResume() {
+        ActivityController<Activity> activityController =
+                Robolectric.buildActivity(Activity.class).setup();
+        try {
+            when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(false);
+            assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+
+            when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(true);
+            assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+
+            activityController.pause();
+            assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+
+            when(mAutofillManager.hasEnabledAutofillServices()).thenReturn(false);
+            assertTrue(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+
+            activityController.resume();
+            assertFalse(WebContentsAccessibilityImpl.hasEnabledAutofillServices(mAutofillManager));
+
+            verify(mAutofillManager, times(3)).hasEnabledAutofillServices();
+        } finally {
+            activityController.pause().stop().destroy();
+        }
     }
 }

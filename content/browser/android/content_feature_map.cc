@@ -62,6 +62,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kAndroidReplayDelKeyEvent,
     &features::kAndroidRestartInputAfterHiddenStateUpdate,
     &features::kAndroidSpeechRecognitionInProcessAudio,
+    &features::kClankStartupOptimizations,
     &features::kStrictHighRankProcessLRU,
     &features::kFedCm,
     &features::kFedCmActiveModeMultipleIdentityProviders,

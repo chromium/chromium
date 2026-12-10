@@ -165,6 +165,12 @@ public class ContentFeatureList {
                     ContentInternalFeatures.STRICT_HIGH_RANK_PROCESS_LRU,
                     true);
 
+    public static final MutableFlagWithSafeDefault sClankStartupOptimizations =
+            new MutableFlagWithSafeDefault(
+                    ContentFeatureMap.getInstance(),
+                    ContentInternalFeatures.CLANK_STARTUP_OPTIMIZATIONS,
+                    false);
+
     private static final MutableFlagWithSafeDefault sAndroidSpeechRecognitionInProcessAudio =
             new MutableFlagWithSafeDefault(
                     ContentFeatureMap.getInstance(),

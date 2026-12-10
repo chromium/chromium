@@ -182,6 +182,11 @@ BASE_FEATURE(kClampDragImage, base::FEATURE_ENABLED_BY_DEFAULT);
 // fixed maximum. See https://crbug.com/544041106.
 BASE_FEATURE(kClampPopupBounds, base::FEATURE_ENABLED_BY_DEFAULT);
 
+#if BUILDFLAG(IS_ANDROID)
+// Enables Clank startup optimizations in content/.
+BASE_FEATURE(kClankStartupOptimizations, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // Killswitch for treating a visually non-empty CompositorFrame in an initial
 // empty document as an access to that document, which stops the omnibox from
 // showing a renderer-initiated pending URL. See https://crbug.com/40055319.

@@ -65,8 +65,12 @@ import static org.chromium.content.browser.accessibility.AccessibilityNodeInfoBu
 import static org.chromium.content_public.browser.ContentFeatureList.ACCESSIBILITY_MANAGE_BROADCAST_RECEIVER_ON_BACKGROUND;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.app.Application;
+import android.app.Application.ActivityLifecycleCallbacks;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.ReceiverCallNotAllowedException;
@@ -98,6 +102,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.ActivityLifecycleCallbacksAdapter;
 import org.chromium.base.CommandLine;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.Log;
@@ -343,6 +348,8 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
     }
 
     private static @Nullable UserDataFactory<WebContentsAccessibilityImpl> sFactoryForTesting;
+    private static @Nullable Boolean sHasEnabledAutofillServices;
+    private static @Nullable ActivityLifecycleCallbacks sActivityLifecycleCallbacks;
 
     /**
      * Overrides the factory that {@link #fromWebContents} uses to create the instance for a
@@ -353,6 +360,69 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
             @Nullable UserDataFactory<WebContentsAccessibilityImpl> factory) {
         sFactoryForTesting = factory;
         ResettersForTesting.register(() -> sFactoryForTesting = null);
+    }
+
+    /**
+     * Returns whether an Autofill service is enabled via {@code autofillManager}. When an {@link
+     * Application} is available and {@link ContentFeatureList#sClankStartupOptimizations} is
+     * enabled, caches the result across instances and clears the cache on {@link Activity} pause or
+     * resume.
+     */
+    @VisibleForTesting
+    static boolean hasEnabledAutofillServices(AutofillManager autofillManager) {
+        Application application = getApplication();
+        if (application == null || !ContentFeatureList.sClankStartupOptimizations.isEnabled()) {
+            return autofillManager.hasEnabledAutofillServices();
+        }
+        if (sHasEnabledAutofillServices != null) {
+            return sHasEnabledAutofillServices;
+        }
+        boolean hasEnabledServices = autofillManager.hasEnabledAutofillServices();
+        registerAutofillCacheInvalidation(application);
+        sHasEnabledAutofillServices = hasEnabledServices;
+        return hasEnabledServices;
+    }
+
+    private static void registerAutofillCacheInvalidation(Application application) {
+        if (sActivityLifecycleCallbacks != null) return;
+        sActivityLifecycleCallbacks =
+                new ActivityLifecycleCallbacksAdapter() {
+                    @Override
+                    public void onActivityPaused(Activity activity) {
+                        sHasEnabledAutofillServices = null;
+                    }
+
+                    @Override
+                    public void onActivityResumed(Activity activity) {
+                        sHasEnabledAutofillServices = null;
+                    }
+                };
+        application.registerActivityLifecycleCallbacks(sActivityLifecycleCallbacks);
+        ResettersForTesting.register(
+                WebContentsAccessibilityImpl::resetHasEnabledAutofillServicesForTesting);
+    }
+
+    private static @Nullable Application getApplication() {
+        Context context = ContextUtils.getApplicationContext();
+        while (context instanceof ContextWrapper wrapper) {
+            if (context instanceof Application application) {
+                return application;
+            }
+            context = wrapper.getBaseContext();
+        }
+        return null;
+    }
+
+    /** Resets the cached Autofill service state and unregisters lifecycle callbacks. */
+    static void resetHasEnabledAutofillServicesForTesting() {
+        sHasEnabledAutofillServices = null;
+        if (sActivityLifecycleCallbacks != null) {
+            Application application = getApplication();
+            if (application != null) {
+                application.unregisterActivityLifecycleCallbacks(sActivityLifecycleCallbacks);
+            }
+            sActivityLifecycleCallbacks = null;
+        }
     }
 
     public static @Nullable WebContentsAccessibilityImpl fromWebContents(WebContents webContents) {
@@ -558,7 +628,7 @@ public class WebContentsAccessibilityImpl extends AccessibilityNodeProviderCompa
                 AutofillManager autofillManager = mContext.getSystemService(AutofillManager.class);
                 if (autofillManager != null
                         && autofillManager.isEnabled()
-                        && autofillManager.hasEnabledAutofillServices()) {
+                        && hasEnabledAutofillServices(autofillManager)) {
                     // Native accessibility is usually initialized when getAccessibilityNodeProvider
                     // is called, but the Autofill compatibility bridge only calls that method after
                     // it has received the first accessibility events. To solve the chicken-and-egg
