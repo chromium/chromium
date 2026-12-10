@@ -176,7 +176,7 @@ class ComposeboxQueryControllerTest
       bool enable_send_vit_for_single_context_next_queries = true,
       bool enable_send_raw_file_media_types = false,
       bool enable_only_send_aai_for_modality_chips = true,
-      bool exclude_raw_and_drive_files = true,
+      std::optional<bool> exclude_raw_and_drive_files = std::nullopt,
       bool enable_contextual_tasks_upload_chunking = false,
       bool enable_non_blocking_url_navigation = false) {
     scoped_feature_list_.Reset();
@@ -216,8 +216,10 @@ class ComposeboxQueryControllerTest
 
     if (enable_only_send_aai_for_modality_chips) {
       base::FieldTrialParams params;
-      params["exclude_raw_and_drive_files"] =
-          exclude_raw_and_drive_files ? "true" : "false";
+      if (exclude_raw_and_drive_files.has_value()) {
+        params["exclude_raw_and_drive_files"] =
+            *exclude_raw_and_drive_files ? "true" : "false";
+      }
       enabled_features.push_back(
           {lens::features::kLensOnlySendAaiForModalityChips, params});
     } else {
@@ -9098,7 +9100,7 @@ TEST_F(ComposeboxQueryControllerTest,
 
 TEST_F(ComposeboxQueryControllerTest,
        CreateAddedInputs_OnlySendAaiForModalityChips_ExcludeRawAndDrive) {
-  // Scenario 1: Feature enabled, exclude_raw_and_drive_files is true (default).
+  // Scenario 1: Feature enabled, exclude_raw_and_drive_files is true.
   CreateController(
       /*send_lns_surface=*/false,
       /*suppress_lns_surface_param_if_no_image=*/true,
@@ -9185,7 +9187,7 @@ TEST_F(ComposeboxQueryControllerTest,
   EXPECT_TRUE(vsrids.contains(lens::Base64EncodeRequestId(
       drive_file_info->GetRequestIdForTesting().value())));
 
-  // Scenario 2: Feature enabled, exclude_raw_and_drive_files is false.
+  // Scenario 2: Feature enabled, exclude_raw_and_drive_files is false (default).
   CreateController(
       /*send_lns_surface=*/false,
       /*suppress_lns_surface_param_if_no_image=*/true,
@@ -9197,7 +9199,7 @@ TEST_F(ComposeboxQueryControllerTest,
       /*enable_send_vit_for_single_context_next_queries=*/true,
       /*enable_send_raw_file_media_types=*/true,
       /*enable_only_send_aai_for_modality_chips=*/true,
-      /*exclude_raw_and_drive_files=*/false,
+      /*exclude_raw_and_drive_files=*/std::nullopt,
       /*enable_contextual_tasks_upload_chunking=*/false);
 
   controller().InitializeIfNeeded();

@@ -138,7 +138,7 @@ BASE_FEATURE(kLensOnlySendAaiForModalityChips,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 const base::FeatureParam<bool> kLensOnlySendAaiExcludeRawAndDriveFiles{
-    &kLensOnlySendAaiForModalityChips, "exclude_raw_and_drive_files", true};
+    &kLensOnlySendAaiForModalityChips, "exclude_raw_and_drive_files", false};
 
 BASE_FEATURE(kLensRestrictAnnotatedPageContentToSameSiteFramesForNextQueries,
              base::FEATURE_DISABLED_BY_DEFAULT);
