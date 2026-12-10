@@ -144,10 +144,6 @@ class NoteTakingHelper : public arc::ArcIntentHelperObserver,
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
-  // Inform the NoteTakingHelper that the given app was updated. May trigger
-  // notifications to observers.
-  void NotifyAppUpdated(Profile* profile, const std::string& app_id);
-
   // Returns a list of available note-taking apps, in the order they should be
   // shown in UI.
   std::vector<NoteTakingAppInfo> GetAvailableApps(Profile* profile);

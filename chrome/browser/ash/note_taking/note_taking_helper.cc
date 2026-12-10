@@ -268,16 +268,6 @@ void NoteTakingHelper::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }
 
-void NoteTakingHelper::NotifyAppUpdated(Profile* profile,
-                                        const std::string& app_id) {
-  CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  if (app_id == GetPreferredAppId(profile)) {
-    for (Observer& observer : observers_) {
-      observer.OnPreferredNoteTakingAppUpdated(profile);
-    }
-  }
-}
-
 std::vector<NoteTakingAppInfo> NoteTakingHelper::GetAvailableApps(
     Profile* profile) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
