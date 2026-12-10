@@ -186,7 +186,7 @@ void ExecuteJavaScript(WKWebView* web_view,
                        NSString* script,
                        void (^completion_handler)(id, NSError*),
                        const base::Location& location) {
-  DCHECK([script length]);
+  DCHECK([script length] > 0);
 
   if (!web_view) {
     if (completion_handler) {
@@ -275,8 +275,11 @@ void ExecuteAsyncJavaScript(WKWebView* web_view,
   DCHECK(frame_info);
 
   DCHECK([script length] > 0);
-  if (!web_view && completion_handler) {
-    NotifyCompletionHandlerNullWebView(completion_handler);
+
+  if (!web_view) {
+    if (completion_handler) {
+      NotifyCompletionHandlerNullWebView(completion_handler);
+    }
     return;
   }
 
