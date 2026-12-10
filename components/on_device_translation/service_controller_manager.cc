@@ -5,11 +5,11 @@
 #include "components/on_device_translation/service_controller_manager.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include "base/check_is_test.h"
 #include "base/check_op.h"
-#include "base/functional/bind.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
 #include "components/on_device_translation/features.h"
@@ -21,13 +21,11 @@
 namespace on_device_translation {
 
 ServiceControllerManager::ServiceControllerManager(
-    PrefService* local_state,
     LauncherFactory launcher_factory)
     : max_service_count_(
           std::max<size_t>(1, GetTranslationAPIMaxServiceCount())),
       service_controllers_(ServiceControllerMap::NO_AUTO_EVICT),
-      launcher_factory_(std::move(launcher_factory)),
-      local_state_(local_state) {}
+      launcher_factory_(std::move(launcher_factory)) {}
 
 ServiceControllerManager::~ServiceControllerManager() = default;
 

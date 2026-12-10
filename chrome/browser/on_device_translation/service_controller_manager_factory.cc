@@ -4,12 +4,11 @@
 
 #include "chrome/browser/on_device_translation/service_controller_manager_factory.h"
 
+#include <memory>
+
 #include "base/functional/bind.h"
 #include "base/no_destructor.h"
-#include "chrome/browser/browser_process.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_selections.h"
-#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/on_device_translation/service/service_launcher.h"
 #include "components/on_device_translation/service_controller_manager.h"
 
@@ -42,7 +41,6 @@ std::unique_ptr<KeyedService>
 ServiceControllerManagerFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   return std::make_unique<ServiceControllerManager>(
-      g_browser_process->local_state(),
       base::BindRepeating(&CreateOnDeviceTranslationServiceLauncher));
 }
 

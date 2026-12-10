@@ -15,21 +15,15 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/types/expected.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/on_device_translation/service_controller.h"
 #include "url/origin.h"
 
-namespace url {
-class Origin;
-}  // namespace url
-
-class PrefService;
-
 namespace on_device_translation {
 
 class InputBudget;
-class OnDeviceTranslationController;
 class OnDeviceTranslationServiceLauncher;
 
 // Manages the OnDeviceTranslationServiceControllers for a BrowserContext.
@@ -40,8 +34,7 @@ class ServiceControllerManager : public KeyedService {
   using LauncherFactory = base::RepeatingCallback<
       std::unique_ptr<OnDeviceTranslationServiceLauncher>()>;
 
-  ServiceControllerManager(PrefService* local_state,
-                           LauncherFactory launcher_factory);
+  explicit ServiceControllerManager(LauncherFactory launcher_factory);
   ~ServiceControllerManager() override;
 
   ServiceControllerManager(const ServiceControllerManager&) = delete;
@@ -115,12 +108,9 @@ class ServiceControllerManager : public KeyedService {
   const size_t max_service_count_;
   ServiceControllerMap service_controllers_;
   LauncherFactory launcher_factory_;
-  // Safe because BrowserProcess::local_state() outlives the Profile.
-  raw_ptr<PrefService> local_state_;
   raw_ptr<OnDeviceTranslationInstaller> installer_for_test_ = nullptr;
   // The input budget of each origin that has a translator.
   std::map<url::Origin, base::WeakPtr<InputBudget>> input_budgets_;
-  base::WeakPtrFactory<ServiceControllerManager> weak_ptr_factory_{this};
 };
 
 }  // namespace on_device_translation

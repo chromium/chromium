@@ -6,6 +6,7 @@
 #define COMPONENTS_ON_DEVICE_TRANSLATION_SERVICE_CONTROLLER_H_
 
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -13,22 +14,19 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_consumer.h"
-#include "base/no_destructor.h"
-#include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/types/expected.h"
-#include "base/types/pass_key.h"
 #include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/public/mojom/on_device_translation_service.mojom.h"
 #include "components/on_device_translation/public/mojom/translator.mojom.h"
 #include "components/on_device_translation/service/service_launcher.h"
-#include "components/prefs/pref_change_registrar.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 
@@ -191,8 +189,6 @@ class OnDeviceTranslationServiceController
   void OnUpdateMemoryLimit() override;
 
  private:
-  friend base::RefCounted<OnDeviceTranslationServiceController>;
-
   // The information of a pending task. This is used to keep the tasks that are
   // waiting for the language packs to be installed.
   class PendingTask {
@@ -270,9 +266,6 @@ class OnDeviceTranslationServiceController
   void OnMojoServiceIdle();
   // Ends the running service, if any, and stops its idle timer.
   void ResetService();
-
-  base::RepeatingCallback<bool()> can_start_service_check_;
-  base::OnceClosure on_deleted_callback_;
 
   std::unique_ptr<OnDeviceTranslationServiceLauncher> launcher_;
   // This gets appended to the display name of the service.

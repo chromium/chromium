@@ -1092,7 +1092,6 @@ class ServiceControllerManagerTest : public testing::Test {
 
   void CreateManager() {
     manager_ = std::make_unique<ServiceControllerManager>(
-        /*local_state=*/nullptr,
         base::BindRepeating(&ServiceControllerManagerTest::CreateLauncher,
                             base::Unretained(this)));
     manager_->SetInstallerForTesting(fake_installer_.get());

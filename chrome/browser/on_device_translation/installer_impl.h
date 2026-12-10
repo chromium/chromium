@@ -6,20 +6,25 @@
 #define CHROME_BROWSER_ON_DEVICE_TRANSLATION_INSTALLER_IMPL_H_
 
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <vector>
 
 #include "base/byte_size.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
-#include "base/observer_list.h"
+#include "base/memory/weak_ptr.h"
 #include "chrome/browser/on_device_translation/library_source.h"
-#include "components/component_updater/component_updater_service.h"
 #include "components/on_device_translation/installer.h"
 #include "components/on_device_translation/public/language_pack.h"
 #include "components/update_client/update_client_errors.h"
+
+namespace component_updater {
+class ComponentUpdateService;
+}  // namespace component_updater
 
 namespace on_device_translation {
 
@@ -91,8 +96,6 @@ class OnDeviceTranslationInstallerImpl
   void OnLanguagePackUpdateFinished(LanguagePackKey language_pack,
                                     update_client::Error error);
 
-  base::FilePath GetFilePathFromCommandLine(
-      LanguagePackKey language_pack) const;
   std::set<LanguagePackKey> GetLanguagePackKeysFromCommandLine() const;
 
   const std::unique_ptr<TranslateKitLibrarySource> library_source_;

@@ -63,12 +63,10 @@ constexpr char kCreateTranslatorErrorHistogram[] =
 class FakeServiceControllerManager : public ServiceControllerManager {
  public:
   FakeServiceControllerManager()
-      : ServiceControllerManager(
-            /*local_state=*/nullptr,
-            base::BindRepeating(
-                []() -> std::unique_ptr<OnDeviceTranslationServiceLauncher> {
-                  return nullptr;
-                })) {}
+      : ServiceControllerManager(base::BindRepeating(
+            []() -> std::unique_ptr<OnDeviceTranslationServiceLauncher> {
+              return nullptr;
+            })) {}
   ~FakeServiceControllerManager() override = default;
 
   void PrepareTranslator(

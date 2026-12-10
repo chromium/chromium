@@ -8,25 +8,21 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/check_op.h"
-#include "base/feature_list.h"
-#include "base/files/file_enumerator.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory_coordinator/memory_limit.h"
 #include "base/metrics/histogram_functions.h"
-#include "base/path_service.h"
-#include "base/task/sequenced_task_runner.h"
-#include "base/task/task_runner.h"
-#include "base/task/thread_pool.h"
+#include "base/notreached.h"
+#include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
-#include "base/types/pass_key.h"
-#include "build/build_config.h"
-#include "components/component_updater/component_updater_paths.h"
 #include "components/on_device_translation/constants.h"
 #include "components/on_device_translation/features.h"
 #include "components/on_device_translation/installer.h"
@@ -34,26 +30,16 @@
 #include "components/on_device_translation/public/language_pack.h"
 #include "components/on_device_translation/public/mojom/on_device_translation_service.mojom.h"
 #include "components/on_device_translation/public/mojom/translator.mojom.h"
-#include "components/on_device_translation/public/pref_names.h"
 #include "components/on_device_translation/service/service_launcher.h"
 #include "components/on_device_translation/translation_manager_util.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 
-#if BUILDFLAG(IS_WIN)
-#include "base/strings/utf_string_conversions.h"
-#endif  // BUILDFLAG(IS_WIN)
-
 namespace on_device_translation {
 namespace {
 
 using mojom::CreateTranslatorResult;
-using mojom::FileOperationProxy;
-using mojom::OnDeviceTranslationLanguagePackage;
-using mojom::OnDeviceTranslationLanguagePackagePtr;
-using mojom::OnDeviceTranslationServiceConfig;
-using mojom::OnDeviceTranslationServiceConfigPtr;
 
 constexpr char kMemoryConsumerName[] = "OnDeviceTranslationServiceController";
 
