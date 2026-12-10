@@ -6,6 +6,7 @@
 #define COMPONENTS_WEBAPPS_BROWSER_WEB_CONTENTS_WEB_APP_URL_LOADER_H_
 
 #include <iosfwd>
+#include <memory>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
@@ -15,6 +16,7 @@
 class GURL;
 
 namespace content {
+class BrowserContext;
 class NavigationThrottleRegistry;
 class Page;
 class WebContents;
@@ -50,10 +52,13 @@ std::ostream& operator<<(std::ostream& os, WebAppUrlLoaderResult result);
 // - `MaybeCreateAndAddNavigationThrottle()`: Enforces `UrlComparison` redirect
 //   scope during active loads for cross-document primary and prerendered
 //   main-frame navigations.
-// - `EnablePersistentNavigationPolicy()`: Opt-in policy for delegate-free
-//   background `WebContents`, gated by
+// - `CreateBackgroundWebContents()` / `EnablePersistentNavigationPolicy()`:
+//   Opt-in policy for delegate-free background `WebContents`, gated by
 //   `features::kWebAppSharedWebContentsNavigationThrottle`, that blocks
 //   cross-document main-frame navigations and popups outside active loads.
+//   Prefer `CreateBackgroundWebContents()` for new background `WebContents` so
+//   the first `PrepareForLoad()` call also reuses the initial
+//   `BrowsingInstance`.
 class WebAppUrlLoader {
  public:
   // How to compare resolved URL against the given URL for the purpose of
@@ -103,9 +108,29 @@ class WebAppUrlLoader {
   static void MaybeCreateAndAddNavigationThrottle(
       content::NavigationThrottleRegistry& registry);
 
-  // Enables the persistent navigation policy described in the class comment
-  // on `web_contents` (must be non-null and have no `WebContentsDelegate`, as
-  // with shared background `WebContents`). Enforcement is gated by
+  // Creates a delegate-free background `WebContents` (`browser_context` must
+  // be non-null) with `EnablePersistentNavigationPolicy()` enabled.
+  //
+  // Production callers creating a background `WebContents` should use this
+  // factory instead of calling `EnablePersistentNavigationPolicy()` directly,
+  // and must keep the returned `WebContents` delegate-free (attaching a
+  // delegate triggers the `CHECK` in `HasPersistentNavigationPolicy()`) and
+  // avoid sharing its initial `SiteInstance`.
+  //
+  // Marks the initial blank page so the first `PrepareForLoad()` call reuses
+  // the initial `BrowsingInstance` instead of creating an unnecessary
+  // speculative `RenderFrameHost`, provided the page is still untouched (no
+  // prior navigation, pending load, opener, live frame, prior renderer
+  // exit/crash, other active related `WebContents`, or delegate attached in
+  // embedders without `MaybeCreateAndAddNavigationThrottle()`).
+  static std::unique_ptr<content::WebContents> CreateBackgroundWebContents(
+      content::BrowserContext* browser_context);
+
+  // Enables the persistent navigation policy described in the class comment on
+  // `web_contents` (must be non-null and have no `WebContentsDelegate`, as with
+  // shared background `WebContents`). Unlike `CreateBackgroundWebContents()`,
+  // this does not mark the initial blank page as fresh, so it is intended for
+  // tests or pre-existing delegate-free `WebContents`. Enforcement is gated by
   // `features::kWebAppSharedWebContentsNavigationThrottle`; the delegate-free
   // CHECK always runs on tagged `WebContents`.
   static void EnablePersistentNavigationPolicy(

@@ -4,16 +4,19 @@
 
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 
+#include <memory>
 #include <optional>
 
 #include "base/barrier_closure.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/test_future.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/profiles/profile.h"
@@ -21,6 +24,7 @@
 #include "chrome/test/base/platform_browser_test.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
@@ -30,6 +34,9 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+#include "url/url_constants.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/test/base/ui_test_utils.h"
@@ -639,6 +646,70 @@ IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
   WebAppUrlLoader::EnablePersistentNavigationPolicy(web_contents());
   EXPECT_EQ(UrlResult::kUrlLoaded,
             LoadUrlAndWait(UrlComparison::kSameOrigin, "/test-redirect"));
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
+                       PrepareForLoad_InitialWebContentsSurvivesClosePage) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  std::unique_ptr<content::WebContents> bg_contents =
+      WebAppUrlLoader::CreateBackgroundWebContents(profile());
+  scoped_refptr<content::SiteInstance> initial_site_instance =
+      bg_contents->GetPrimaryMainFrame()->GetSiteInstance();
+
+  {
+    base::test::TestFuture<UrlResult> result;
+    WebAppUrlLoader loader;
+    loader.PrepareForLoad(bg_contents.get(), result.GetCallback());
+    // Mirrors DevTools `Target.closeTarget` on a delegate-free shared
+    // `WebContents`: `ClosePage()` cancels pending speculative navigations
+    // without closing the `WebContents`. On a `WebContents` created via
+    // `CreateBackgroundWebContents()`, `PrepareForLoad()` should not create
+    // an unnecessary speculative `RenderFrameHost` and must complete cleanly.
+    bg_contents->ClosePage();
+
+    EXPECT_EQ(UrlResult::kUrlLoaded, result.Get());
+    EXPECT_EQ(GURL(url::kAboutBlankURL), bg_contents->GetLastCommittedURL());
+    EXPECT_TRUE(
+        bg_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin().opaque());
+    EXPECT_EQ(initial_site_instance,
+              bg_contents->GetPrimaryMainFrame()->GetSiteInstance());
+  }
+
+  {
+    base::test::TestFuture<UrlResult> load_result;
+    WebAppUrlLoader loader;
+    loader.LoadUrl(embedded_test_server()->GetURL("/title1.html"),
+                   bg_contents.get(), UrlComparison::kExact,
+                   load_result.GetCallback());
+    EXPECT_EQ(UrlResult::kUrlLoaded, load_result.Get());
+  }
+}
+
+IN_PROC_BROWSER_TEST_F(WebAppUrlLoaderTest,
+                       PrepareForLoad_AfterNavigationFailsFastOnClosePage) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  std::unique_ptr<content::WebContents> bg_contents =
+      WebAppUrlLoader::CreateBackgroundWebContents(profile());
+  {
+    base::test::TestFuture<UrlResult> initial_result;
+    WebAppUrlLoader loader;
+    loader.LoadUrl(embedded_test_server()->GetURL("/title1.html"),
+                   bg_contents.get(), UrlComparison::kExact,
+                   initial_result.GetCallback());
+    ASSERT_EQ(UrlResult::kUrlLoaded, initial_result.Get());
+  }
+
+  base::test::TestFuture<UrlResult> result;
+  WebAppUrlLoader loader;
+  loader.PrepareForLoad(bg_contents.get(), result.GetCallback());
+  // After a prior document has committed, `PrepareForLoad()` forces a new
+  // `BrowsingInstance` (speculative `RenderFrameHost`). If `ClosePage()`
+  // discards that speculative `RenderFrameHost` before commit,
+  // `PrepareForLoad()` must fail immediately rather than stalling for
+  // `kSecondsToWaitForWebContentsLoad`.
+  bg_contents->ClosePage();
+
+  EXPECT_EQ(UrlResult::kFailedUnknownReason, result.Get());
 }
 
 }  // namespace webapps

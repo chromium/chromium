@@ -10,7 +10,6 @@
 #include <optional>
 #include <utility>
 
-#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
@@ -18,6 +17,7 @@
 #include "base/logging.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/process/kill.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/timer/timer.h"
 #include "components/webapps/browser/features.h"
@@ -30,6 +30,7 @@
 #include "content/public/browser/page.h"
 #include "content/public/browser/page_user_data.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -96,6 +97,26 @@ class WebAppUrlLoaderPreparedPage
 };
 
 PAGE_USER_DATA_KEY_IMPL(WebAppUrlLoaderPreparedPage);
+
+// Empty per-Page marker attached by `CreateBackgroundWebContents()` to the
+// untouched initial `content::Page` of a newly created background
+// `WebContents`. `PrepareForLoad()` consumes this marker once so the first
+// `about:blank` reset reuses the initial `BrowsingInstance` instead of
+// creating an unnecessary speculative `RenderFrameHost`.
+class WebAppUrlLoaderFreshInitialPage
+    : public content::PageUserData<WebAppUrlLoaderFreshInitialPage> {
+ public:
+  ~WebAppUrlLoaderFreshInitialPage() override = default;
+
+ private:
+  friend class content::PageUserData<WebAppUrlLoaderFreshInitialPage>;
+  PAGE_USER_DATA_KEY_DECL();
+
+  explicit WebAppUrlLoaderFreshInitialPage(content::Page& page)
+      : content::PageUserData<WebAppUrlLoaderFreshInitialPage>(page) {}
+};
+
+PAGE_USER_DATA_KEY_IMPL(WebAppUrlLoaderFreshInitialPage);
 
 bool EqualsWithComparison(const GURL& a,
                           const GURL& b,
@@ -253,6 +274,28 @@ bool IsCleanPreparedAboutBlank(content::WebContents* web_contents) {
              web_contents->GetPrimaryPage()) != nullptr;
 }
 
+// Removes the one-shot `WebAppUrlLoaderFreshInitialPage` marker from
+// `web_contents`'s primary page if present, and returns true only if the
+// initial `BrowsingInstance` is still untouched and safe to reuse.
+bool ConsumeFreshInitialPage(content::WebContents* web_contents) {
+  CHECK(!WebContentsShuttingDown(web_contents));
+  content::Page& primary_page = web_contents->GetPrimaryPage();
+  if (!WebAppUrlLoaderFreshInitialPage::GetForPage(primary_page)) {
+    return false;
+  }
+  WebAppUrlLoaderFreshInitialPage::DeleteForPage(primary_page);
+  content::RenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+  CHECK(rfh);
+  return !web_contents->GetDelegate() &&
+         web_contents->GetController().IsInitialBlankNavigation() &&
+         web_contents->GetController().GetPendingEntry() == nullptr &&
+         !web_contents->IsLoading() && !web_contents->HasOpener() &&
+         !rfh->IsRenderFrameLive() &&
+         web_contents->GetCrashedStatus() ==
+             base::TERMINATION_STATUS_STILL_RUNNING &&
+         rfh->GetSiteInstance()->GetRelatedActiveContentsCount() == 1;
+}
+
 class LoaderTask : public content::WebContentsObserver {
  public:
   LoaderTask() = default;
@@ -279,12 +322,24 @@ class LoaderTask : public content::WebContentsObserver {
       return;
     }
 
-    base::WeakPtr<content::NavigationHandle> navigation_handle;
-    {
-      base::AutoReset<bool> in_load_url(&in_load_url_with_params_, true);
-      navigation_handle = web_contents->GetController().LoadURLWithParams(
-          std::move(load_params));
+    base::WeakPtr<LoaderTask> weak_this = weak_ptr_factory_.GetWeakPtr();
+    CHECK(!in_load_url_with_params_);
+    in_load_url_with_params_ = true;
+    base::WeakPtr<content::NavigationHandle> navigation_handle =
+        web_contents->GetController().LoadURLWithParams(std::move(load_params));
+    // `PostResultTask()` transfers `callback_` (which owns `this`), so `this`
+    // can already be destroyed before `LoadURLWithParams()` returns if
+    // `PostTask()` rejects the task during sequence teardown or a nested
+    // `RunLoop` runs it.
+    if (!weak_this) {
+      return;
     }
+    in_load_url_with_params_ = false;
+
+    if (!callback_) {
+      return;
+    }
+
     if (navigation_handle && !navigation_id_.has_value()) {
       navigation_id_ = navigation_handle->GetNavigationId();
     }
@@ -353,13 +408,13 @@ class LoaderTask : public content::WebContentsObserver {
         PostResultTask(WebAppUrlLoader::Result::kRedirectedUrlLoaded);
         return;
       }
-      // If this task's cross-document target navigation aborts before
-      // committing (e.g. cancelled by the renderer, HTTP 204/205, or download),
-      // fail immediately rather than stalling the queue until
-      // `kSecondsToWaitForWebContentsLoad`. `about:blank` is exempt because
-      // `PrepareForLoad` acts as a barrier flushing prior page state.
+      // If this task's cross-document navigation aborts before committing
+      // (e.g. cancelled by the renderer, HTTP 204/205, download, or an
+      // external `ClosePage()` discarding a speculative `RenderFrameHost`
+      // during a `PrepareForLoad()` reset), fail immediately rather than
+      // stalling the queue until `kSecondsToWaitForWebContentsLoad`.
       if (is_navigation_for_this_task && !navigation_handle->IsSameDocument() &&
-          !has_committed_navigation_ && !url_.IsAboutBlank()) {
+          !has_committed_navigation_) {
         LOG(ERROR) << "Error loading " << url_
                    << "  navigation failed to commit.";
         PostResultTask(WebAppUrlLoader::Result::kFailedUnknownReason);
@@ -607,6 +662,19 @@ void WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(
 }
 
 // static
+std::unique_ptr<content::WebContents>
+WebAppUrlLoader::CreateBackgroundWebContents(
+    content::BrowserContext* browser_context) {
+  CHECK(browser_context);
+  auto web_contents = content::WebContents::Create(
+      content::WebContents::CreateParams(browser_context));
+  EnablePersistentNavigationPolicy(web_contents.get());
+  WebAppUrlLoaderFreshInitialPage::CreateForPage(
+      web_contents->GetPrimaryPage());
+  return web_contents;
+}
+
+// static
 void WebAppUrlLoader::EnablePersistentNavigationPolicy(
     content::WebContents* web_contents) {
   CHECK(web_contents);
@@ -677,9 +745,13 @@ void WebAppUrlLoader::PrepareForLoad(content::WebContents* web_contents,
   content::NavigationController::LoadURLParams load_params{
       GURL(url::kAboutBlankURL)};
   load_params.transition_type = ui::PAGE_TRANSITION_GENERATED;
-  // Use a new browsing instance to isolate the fresh opaque-origin
-  // `about:blank` page from any prior document.
-  load_params.force_new_browsing_instance = true;
+  // Use a new `BrowsingInstance` to isolate the fresh opaque-origin
+  // `about:blank` page from any prior document. Skip the swap only when
+  // `web_contents` still holds the untouched initial blank page marked by
+  // `CreateBackgroundWebContents()`, avoiding an unnecessary speculative
+  // `RenderFrameHost` that an external `ClosePage()` could discard.
+  load_params.force_new_browsing_instance =
+      !ConsumeFreshInitialPage(web_contents);
   LoadUrlInternal(
       std::move(load_params), web_contents->GetWeakPtr(), UrlComparison::kExact,
       /*is_about_blank_reset=*/true,

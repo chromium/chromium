@@ -364,10 +364,8 @@ content::WebContents* WebAppCommandManager::EnsureWebContentsCreated(
 content::WebContents* WebAppCommandManager::EnsureWebContentsCreated() {
   CHECK(profile_, base::NotFatalUntil::M162);
   if (!shared_web_contents_) {
-    shared_web_contents_ = content::WebContents::Create(
-        content::WebContents::CreateParams(profile_));
-    webapps::WebAppUrlLoader::EnablePersistentNavigationPolicy(
-        shared_web_contents_.get());
+    shared_web_contents_ =
+        webapps::WebAppUrlLoader::CreateBackgroundWebContents(profile_);
     web_app::CreateWebAppInstallTabHelpers(shared_web_contents_.get());
     if (on_web_contents_created_for_testing_) {
       std::move(on_web_contents_created_for_testing_).Run();
