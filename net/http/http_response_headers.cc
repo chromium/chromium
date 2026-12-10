@@ -973,13 +973,15 @@ std::vector<uint8_t> HttpResponseHeaders::Serialize(
     AddSecurityStateHeaders(&filter_headers);
   }
 
-  std::string blob;
+  std::vector<uint8_t> blob;
   blob.reserve(raw_headers_.size());
 
   // This copies the status line w/ terminator null.
   // Note raw_headers_ has embedded nulls instead of \n,
   // so this just copies the first header line.
-  blob.assign(raw_headers_.c_str(), strlen(raw_headers_.c_str()) + 1);
+  blob.append_range(base::as_byte_span(
+      std::string_view(raw_headers_).substr(0, raw_headers_.find('\0'))));
+  blob.push_back('\0');
 
   for (size_t i = 0; i < parsed_.size(); ++i) {
     DCHECK(!parsed_[i].is_continuation());
@@ -993,7 +995,8 @@ std::vector<uint8_t> HttpResponseHeaders::Serialize(
     std::string header = base::ToLowerASCII(header_name(parsed_[i]));
     if (!filter_headers.contains(header)) {
       // Make sure there is a null after the value.
-      blob.append(subrange(parsed_[i].name_begin, parsed_[k].value_end));
+      blob.append_range(base::as_byte_span(
+          subrange(parsed_[i].name_begin, parsed_[k].value_end)));
       blob.push_back('\0');
     }
 
@@ -1001,7 +1004,7 @@ std::vector<uint8_t> HttpResponseHeaders::Serialize(
   }
   blob.push_back('\0');
 
-  return std::vector<uint8_t>(blob.begin(), blob.end());
+  return blob;
 }
 
 std::string_view HttpResponseHeaders::header_name(
