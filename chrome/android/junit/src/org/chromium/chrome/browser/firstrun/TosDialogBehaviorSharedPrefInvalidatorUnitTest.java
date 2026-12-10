@@ -20,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Shadows;
 
 import org.chromium.base.Callback;
@@ -34,7 +35,9 @@ import java.util.List;
 /** Unit test for {@link TosDialogBehaviorSharedPrefInvalidator}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TosDialogBehaviorSharedPrefInvalidatorUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock public PolicyService mMockPolicyService;
     @Mock public SkipTosDialogPolicyListener mMockPolicyListener;
 
@@ -42,11 +45,6 @@ public class TosDialogBehaviorSharedPrefInvalidatorUnitTest {
 
     @Before
     public void setUp() {
-        doCallback((Callback<Boolean> callback) -> mOnPolicyAvailableCallback = callback)
-                .when(mMockPolicyListener)
-                .onAvailable(any());
-        Mockito.doReturn(null).when(mMockPolicyListener).get();
-
         FirstRunStatus.setFirstRunSkippedByPolicy(false);
         PolicyServiceFactory.setPolicyServiceForTest(mMockPolicyService);
     }
@@ -113,6 +111,9 @@ public class TosDialogBehaviorSharedPrefInvalidatorUnitTest {
     }
 
     private void launchSharedPrefInvalidator() {
+        doCallback((Callback<Boolean> callback) -> mOnPolicyAvailableCallback = callback)
+                .when(mMockPolicyListener)
+                .onAvailable(any());
         new TosDialogBehaviorSharedPrefInvalidator(mMockPolicyListener);
         Assert.assertNotNull(
                 "Callback should registered for SkipTosDialogPolicyListener.",
