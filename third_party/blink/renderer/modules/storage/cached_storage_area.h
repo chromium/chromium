@@ -86,7 +86,8 @@ class MODULES_EXPORT CachedStorageArea
 
   // Allow this object to keep track of the Source instances corresponding to
   // it, which is needed for mutation event notifications.
-  // Returns the (unique) id allocated for this source for testing purposes.
+  // Returns the (unique) id initially allocated for this source for testing
+  // purposes. `ResetMap()` refreshes all source IDs.
   base::Token RegisterSource(Source* source);
 
   size_t quota_used() const { return map_ ? map_->quota_used() : 0; }
@@ -180,6 +181,13 @@ class MODULES_EXPORT CachedStorageArea
 
   // Synchronously fetches the areas data if it hasn't been fetched already.
   void EnsureLoaded();
+
+  // Clears all cached map entries by resetting `map_`,
+  // `pending_mutations_by_source_` and `pending_mutations_by_key_`. Also
+  // rotates source ID tokens in `areas_` so late `StorageAreaObserver`
+  // notifications for cleared mutations cannot match newly queued local
+  // mutations.
+  void ResetMap();
 
   bool IsSessionStorage() const;
   FormatOption GetKeyFormat() const;
