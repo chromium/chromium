@@ -11,6 +11,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "chrome/browser/ui/views/permissions/embedded_permission_prompt_base_view.h"
+#include "ui/views/widget/widget_observer.h"
 
 namespace content {
 class WebContents;
@@ -24,7 +25,8 @@ class Widget;
 // system settings and grant permission to Chrome, in order to use that
 // permission on the site the user is visiting.
 class EmbeddedPermissionPromptSystemSettingsView
-    : public EmbeddedPermissionPromptBaseView {
+    : public EmbeddedPermissionPromptBaseView,
+      public views::WidgetObserver {
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kOpenSettingsId);
 
@@ -41,7 +43,7 @@ class EmbeddedPermissionPromptSystemSettingsView
   std::u16string GetWindowTitle() const override;
   void RunButtonCallback(int type) override;
 
-  // EmbeddedPermissionPromptBaseView
+  // views::WidgetObserver:
   void OnWidgetTreeActivated(views::Widget* root_widget,
                              views::Widget* active_widget) override;
 
