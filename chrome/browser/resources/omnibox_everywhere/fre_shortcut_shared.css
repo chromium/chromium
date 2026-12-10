@@ -1,0 +1,139 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+.keyboard-icon {
+  background-color: var(--color-sys-primary);
+  flex-shrink: 0;
+  height: 16px;
+  -webkit-mask-image: url(icons/fre/keyboard.svg);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  width: 16px;
+}
+
+.text-container {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dropdown-wrapper {
+  position: relative;
+}
+
+.dropdown-trigger,
+.dropdown-trigger * {
+  -webkit-app-region: no-drag;
+}
+
+.dropdown-trigger {
+  align-items: center;
+  background-color: var(--color-sys-surface-container-high);
+  border: none;
+  border-radius: 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+  height: 36px;
+  outline: none;
+  padding: 4px;
+  padding-inline-start: 12px;
+  transition: background-color 150ms ease;
+}
+
+.dropdown-trigger:has(.keys-container) {
+  padding-inline-start: 4px;
+}
+
+.dropdown-trigger:hover {
+  background-color: var(--color-sys-surface-container-highest);
+}
+
+.dropdown-trigger:focus-visible {
+  outline: 2px solid var(--color-sys-primary);
+  outline-offset: 2px;
+}
+
+.select-shortcut-label {
+  color: var(--color-sys-on-surface-subtle);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.dropdown-caret {
+  --cr-icon-size: 20px;
+  color: var(--color-sys-on-surface-subtle);
+  height: 24px;
+  pointer-events: none;
+  width: 24px;
+}
+
+.keys-container {
+  align-items: center;
+  display: flex;
+  flex-direction: row;
+  gap: 4px;
+}
+
+.key-badge {
+  align-items: center;
+  background-color: var(--color-sys-primary-container);
+  border-radius: 6px;
+  box-sizing: border-box;
+  color: var(--color-sys-on-primary-container);
+  display: inline-flex;
+  font-size: 13px;
+  font-weight: 500;
+  height: 28px;
+  justify-content: center;
+  line-height: 20px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
+.to-search-label {
+  color: var(--color-sys-on-surface);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.settings-link {
+  -webkit-app-region: no-drag;
+  color: var(--color-sys-primary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.settings-link:hover {
+  text-decoration: underline;
+}
+
+.settings-link:focus-visible {
+  outline: none;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}

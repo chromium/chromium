@@ -16,13 +16,6 @@ export enum FreChinMode {
   SHORTCUT_REMINDER = 'shortcut-reminder',
 }
 
-export interface ShowHotkeyDropdownDetail {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
 const OmniboxEverywhereFreChinElementBase = I18nMixinLit(CrLitElement);
 
 export class OmniboxEverywhereFreChinElement extends
@@ -61,53 +54,10 @@ export class OmniboxEverywhereFreChinElement extends
     return this.mode === FreChinMode.SHORTCUT_SETUP;
   }
 
-  protected hasHotkeyTokens_(): boolean {
-    return Array.isArray(this.hotkeyTokens) && this.hotkeyTokens.length > 0;
-  }
-
-  protected getDropdownAriaLabel_(): string {
-    const baseLabel = this.i18n('loomniboxFreSelectKeyboardShortcut');
-    if (this.hasHotkeyTokens_()) {
-      return `${baseLabel}: ${this.hotkeyTokens.join(' ')}`;
-    }
-    return baseLabel;
-  }
-
-  protected getToSearchLabelHtml_(): TrustedHTML {
-    return this.i18nAdvanced('loomniboxFreToSearchOrCustomize', {
-      attrs: ['class'],
-    });
-  }
-
   protected getChangeShortcutLabelHtml_(): TrustedHTML {
     return this.i18nAdvanced('loomniboxFreChangeShortcutIn', {
       attrs: ['class'],
     });
-  }
-
-  protected onDropdownClick_(e: MouseEvent) {
-    e.stopPropagation();
-    const trigger = e.currentTarget as HTMLElement;
-    const rect = trigger.getBoundingClientRect();
-    const detail: ShowHotkeyDropdownDetail = {
-      x: Math.round(rect.left),
-      y: Math.round(rect.top),
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-    };
-    this.fire('show-hotkey-dropdown', detail);
-  }
-
-  protected onLabelClick_(e: MouseEvent) {
-    const target = e.target as HTMLElement | null;
-    if (target?.closest('.settings-link') || target?.closest('a')) {
-      this.onSettingsClick_(e);
-    }
-  }
-
-  private onSettingsClick_(e: Event) {
-    e.preventDefault();
-    this.fire('open-settings');
   }
 
   protected onCloseClick_() {

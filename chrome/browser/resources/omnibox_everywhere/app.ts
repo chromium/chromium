@@ -34,7 +34,7 @@ import {ModelMode, ToolMode} from '//resources/mojo/components/omnibox/composebo
 import {getCss} from './app.css.js';
 import {getHtml} from './app.html.js';
 import type {OmniboxEverywhereComposeboxElement} from './composebox.js';
-import type {ShowHotkeyDropdownDetail} from './fre_chin.js';
+import type {ShowHotkeyDropdownDetail} from './fre_shortcut_shared.js';
 import {getSearchEngineIconPath} from './omnibox.js';
 import type {OmniboxEverywhereOmniboxElement} from './omnibox.js';
 import {browserProxyFactory} from './omnibox_everywhere.mojom-webui.js';

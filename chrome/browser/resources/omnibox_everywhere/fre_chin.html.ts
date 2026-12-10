@@ -5,6 +5,7 @@
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {FreChinElement} from './fre_chin.js';
+import {onSettingsLinkClick, renderShortcutSetupControls} from './fre_shortcut_shared.js';
 
 export function getHtml(this: FreChinElement) {
   return html`
@@ -13,33 +14,7 @@ export function getHtml(this: FreChinElement) {
     <div class="keyboard-icon" aria-hidden="true"></div>
 
     ${this.isSetupMode_() ? html`
-      <div class="text-container">
-        <div class="dropdown-wrapper">
-          <button class="dropdown-trigger"
-              aria-label="${this.getDropdownAriaLabel_()}" aria-haspopup="menu"
-              aria-expanded="${this.dropdownOpen ? 'true' : 'false'}"
-              @click="${this.onDropdownClick_}">
-            ${this.hasHotkeyTokens_() ? html`
-              <div class="keys-container">
-                ${this.hotkeyTokens.map(item => html`
-                  <span class="key-badge">${item}</span>
-                `)}
-              </div>
-            ` : html`
-              <span class="select-shortcut-label">
-                ${this.i18n('loomniboxFreSelectShortcut')}
-              </span>
-            `}
-            <cr-icon class="dropdown-caret" aria-hidden="true"
-                icon="cr:arrow-drop-down">
-            </cr-icon>
-          </button>
-        </div>
-
-        <span class="to-search-label" @click="${this.onLabelClick_}"
-            .innerHTML="${this.getToSearchLabelHtml_()}">
-        </span>
-      </div>
+      ${renderShortcutSetupControls(this)}
     ` : html`
       <div class="text-container">
         <div class="hotkey-container">
@@ -50,7 +25,7 @@ export function getHtml(this: FreChinElement) {
           </div>
         </div>
 
-        <span class="to-search-label" @click="${this.onLabelClick_}">
+        <span class="to-search-label" @click="${onSettingsLinkClick}">
           ${this.i18n('loomniboxFreReminderToSearch')}
           <span class="change-shortcut-label"
               .innerHTML="${this.getChangeShortcutLabelHtml_()}">
