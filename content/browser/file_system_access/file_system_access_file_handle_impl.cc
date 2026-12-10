@@ -83,6 +83,28 @@ std::string GetHashedUrlPath(std::string_view url_path_value) {
 
 namespace {
 
+void CloseFileOnBackgroundThread(base::File file,
+                                 base::ScopedClosureRunner on_close_callback) {
+  // Close `file` explicitly before `on_close_callback` runs on destruction.
+  file.Close();
+}
+
+void CloseFileAsync(base::File file,
+                    base::ScopedClosureRunner on_close_callback) {
+  if (!file.IsValid()) {
+    return;
+  }
+  base::ThreadPool::PostTask(
+      FROM_HERE,
+      {
+          base::MayBlock(),
+          base::TaskPriority::BEST_EFFORT,
+          base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN,
+      },
+      base::BindOnce(&CloseFileOnBackgroundThread, std::move(file),
+                     std::move(on_close_callback)));
+}
+
 std::pair<base::File, base::FileErrorOr<int64_t>> GetFileLengthOnBlockingThread(
     base::File file) {
   int64_t file_length = file.GetLength();
@@ -430,11 +452,26 @@ void FileSystemAccessFileHandleImpl::DoOpenFile(
 
   manager()->DoFileSystemOperation(
       FROM_HERE, &FileSystemOperationRunner::OpenFile,
-      base::BindOnce(&FileSystemAccessFileHandleImpl::DoGetLengthAfterOpenFile,
+      base::BindOnce(&FileSystemAccessFileHandleImpl::OnOpenFileResult,
                      weak_factory_.GetWeakPtr(), std::move(callback),
                      std::move(lock)),
       url(),
       base::File::FLAG_OPEN | base::File::FLAG_READ | base::File::FLAG_WRITE);
+}
+
+// static
+void FileSystemAccessFileHandleImpl::OnOpenFileResult(
+    base::WeakPtr<FileSystemAccessFileHandleImpl> self,
+    OpenAccessHandleCallback callback,
+    scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
+    base::File file,
+    base::ScopedClosureRunner on_close_callback) {
+  if (!self) {
+    CloseFileAsync(std::move(file), std::move(on_close_callback));
+    return;
+  }
+  self->DoGetLengthAfterOpenFile(std::move(callback), std::move(lock),
+                                 std::move(file), std::move(on_close_callback));
 }
 
 void FileSystemAccessFileHandleImpl::DoGetLengthAfterOpenFile(

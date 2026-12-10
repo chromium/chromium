@@ -186,6 +186,17 @@ class CONTENT_EXPORT FileSystemAccessFileHandleImpl
       OpenAccessHandleCallback callback);
   void DoOpenFile(scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
                   OpenAccessHandleCallback callback);
+  // Static trampoline for the `FileSystemOperationRunner::OpenFile` callback.
+  // Binding `WeakPtr` directly as a method receiver would make the callback
+  // WeakPtr-cancellable, causing the task queue to destroy the bound
+  // `base::File` on the UI thread (tripping `!tls_blocking_disallowed`) if
+  // `this` is destroyed while `OpenFile` is in flight.
+  static void OnOpenFileResult(
+      base::WeakPtr<FileSystemAccessFileHandleImpl> self,
+      OpenAccessHandleCallback callback,
+      scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
+      base::File file,
+      base::ScopedClosureRunner on_close_callback);
   void DoGetLengthAfterOpenFile(
       OpenAccessHandleCallback callback,
       scoped_refptr<FileSystemAccessLockManager::LockHandle> lock,
