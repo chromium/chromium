@@ -14,9 +14,11 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/contextual_search/contextual_search_context_controller.h"
+#include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/input_state_model_routing.h"
@@ -25,6 +27,7 @@
 #include "components/contextual_search/pref_names.h"
 #include "components/lens/contextual_input.h"
 #include "components/lens/lens_overlay_mime_type.h"
+#include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -519,6 +522,278 @@ TEST_F(ComposeboxQueryControllerBridgeUploadStatusTest,
       contextual_search::ContextUploadErrorType::kNetworkError);
 
   EXPECT_TRUE(notified_java);
+}
+
+}  // namespace
+
+class TestComposeboxQueryControllerBridge
+    : public ComposeboxQueryControllerBridge {
+ public:
+  using NotifyCallback =
+      base::RepeatingCallback<void(const base::UnguessableToken&,
+                                   contextual_search::ContextUploadStatus,
+                                   contextual_search::ContextUploadErrorType)>;
+
+  explicit TestComposeboxQueryControllerBridge(
+      std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+          session_handle)
+      : ComposeboxQueryControllerBridge(std::move(session_handle)) {}
+
+  void set_notify_callback(NotifyCallback callback) {
+    notify_callback_ = std::move(callback);
+  }
+
+  using ComposeboxQueryControllerBridge::OnGetPageContentFromCache;
+  using ComposeboxQueryControllerBridge::StartTabContextUploadFlow;
+
+ protected:
+  // ComposeboxQueryControllerBridge:
+  void NotifyJavaContextUploadStatusChanged(
+      const base::UnguessableToken& context_token,
+      contextual_search::ContextUploadStatus context_upload_status,
+      contextual_search::ContextUploadErrorType error_type) override {
+    if (notify_callback_) {
+      notify_callback_.Run(context_token, context_upload_status, error_type);
+    }
+  }
+
+ private:
+  NotifyCallback notify_callback_;
+};
+
+namespace {
+
+class ComposeboxQueryControllerBridgeTabContextTest : public testing::Test {
+ protected:
+  // testing::Test:
+  void SetUp() override {
+    auto session_handle = std::make_unique<testing::NiceMock<
+        contextual_search::MockContextualSearchSessionHandle>>();
+    session_handle_ = session_handle.get();
+    ON_CALL(*session_handle_, GetController())
+        .WillByDefault(testing::Return(&controller_));
+    ON_CALL(*session_handle_, GetUploadedContextFileInfos())
+        .WillByDefault([this] {
+          return session_handle_
+              ->ContextualSearchSessionHandle::GetUploadedContextFileInfos();
+        });
+    ON_CALL(controller_, GetFileInfo(testing::_))
+        .WillByDefault(testing::Return(nullptr));
+    EXPECT_CALL(controller_, AddObserver(testing::_)).Times(1);
+
+    bridge_ = std::make_unique<TestComposeboxQueryControllerBridge>(
+        std::move(session_handle));
+  }
+
+  void TearDown() override {
+    session_handle_ = nullptr;
+    bridge_.reset();
+  }
+
+  base::UnguessableToken AddPendingToken() {
+    base::UnguessableToken token = base::UnguessableToken::Create();
+    session_handle_->GetUploadedContextTokensForTesting().push_back(token);
+    return token;
+  }
+
+  testing::NiceMock<contextual_search::MockContextualSearchContextController>
+      controller_;
+  std::unique_ptr<TestComposeboxQueryControllerBridge> bridge_;
+  raw_ptr<
+      testing::NiceMock<contextual_search::MockContextualSearchSessionHandle>>
+      session_handle_ = nullptr;
+};
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       CacheMissRemovesTokenBeforeNotifyingStatus) {
+  base::UnguessableToken token = AddPendingToken();
+  ASSERT_EQ(bridge_->GetAttachmentCount(), 1u);
+  ASSERT_THAT(
+      contextual_search::InputStateModel::GetCurrentInputTypes(session_handle_),
+      testing::ElementsAre(omnibox::InputType::INPUT_TYPE_BROWSER_TAB));
+
+  bool status_notified = false;
+  bridge_->set_notify_callback(base::BindLambdaForTesting(
+      [&](const base::UnguessableToken& context_token,
+          contextual_search::ContextUploadStatus status,
+          contextual_search::ContextUploadErrorType error_type) {
+        status_notified = true;
+        EXPECT_EQ(context_token, token);
+        EXPECT_EQ(status,
+                  contextual_search::ContextUploadStatus::kValidationFailed);
+        EXPECT_EQ(
+            error_type,
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+        // The token must already be removed before notifying Java and
+        // refreshing `InputStateModel`.
+        EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+        EXPECT_EQ(bridge_->GetAttachmentCount(), 0u);
+        EXPECT_TRUE(contextual_search::InputStateModel::GetCurrentInputTypes(
+                        session_handle_)
+                        .empty());
+      }));
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  bridge_->OnGetPageContentFromCache(token, base::TimeTicks::Now(),
+                                     std::nullopt);
+
+  EXPECT_TRUE(status_notified);
+  EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+  EXPECT_EQ(bridge_->GetAttachmentCount(), 0u);
+  EXPECT_TRUE(
+      contextual_search::InputStateModel::GetCurrentInputTypes(session_handle_)
+          .empty());
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       CacheMissLiveTabRetryDoesNotLeakOldToken) {
+  base::UnguessableToken cached_token = AddPendingToken();
+  base::UnguessableToken retry_token = base::UnguessableToken::Create();
+
+  // Simulates Java `FuseboxAttachmentModelList.onContextUploadStatusChanged`
+  // calling `retryUpload` -> `addTabContext`, which mints a replacement token
+  // and overwrites `mToken` without calling `removeAttachment(cached_token)`.
+  bridge_->set_notify_callback(base::BindLambdaForTesting(
+      [&](const base::UnguessableToken& context_token,
+          contextual_search::ContextUploadStatus status,
+          contextual_search::ContextUploadErrorType) {
+        EXPECT_EQ(context_token, cached_token);
+        EXPECT_EQ(status,
+                  contextual_search::ContextUploadStatus::kValidationFailed);
+        session_handle_->GetUploadedContextTokensForTesting().push_back(
+            retry_token);
+      }));
+
+  bridge_->OnGetPageContentFromCache(cached_token, base::TimeTicks::Now(),
+                                     std::nullopt);
+
+  EXPECT_THAT(session_handle_->GetUploadedContextTokens(),
+              testing::ElementsAre(retry_token));
+  EXPECT_EQ(bridge_->GetAttachmentCount(), 1u);
+  EXPECT_THAT(
+      contextual_search::InputStateModel::GetCurrentInputTypes(session_handle_),
+      testing::ElementsAre(omnibox::InputType::INPUT_TYPE_BROWSER_TAB));
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       CachedPageContextWithoutAnnotatedContentRemovesOnlyFailedToken) {
+  base::UnguessableToken existing_token = AddPendingToken();
+  base::UnguessableToken empty_cached_token = AddPendingToken();
+  ASSERT_EQ(bridge_->GetAttachmentCount(), 2u);
+
+  bool status_notified = false;
+  bridge_->set_notify_callback(base::BindLambdaForTesting(
+      [&](const base::UnguessableToken& context_token,
+          contextual_search::ContextUploadStatus status,
+          contextual_search::ContextUploadErrorType error_type) {
+        status_notified = true;
+        EXPECT_EQ(context_token, empty_cached_token);
+        EXPECT_EQ(status,
+                  contextual_search::ContextUploadStatus::kValidationFailed);
+        EXPECT_EQ(
+            error_type,
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+        EXPECT_THAT(session_handle_->GetUploadedContextTokens(),
+                    testing::ElementsAre(existing_token));
+      }));
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  optimization_guide::proto::PageContext empty_page_context;
+  empty_page_context.set_url("https://example.com/");
+  empty_page_context.set_title("Example");
+  bridge_->OnGetPageContentFromCache(empty_cached_token, base::TimeTicks::Now(),
+                                     std::move(empty_page_context));
+
+  EXPECT_TRUE(status_notified);
+  EXPECT_THAT(session_handle_->GetUploadedContextTokens(),
+              testing::ElementsAre(existing_token));
+  EXPECT_EQ(bridge_->GetAttachmentCount(), 1u);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       EmptyTabCaptureRemovesTokenBeforeNotifyingStatus) {
+  base::UnguessableToken null_data_token = AddPendingToken();
+  base::UnguessableToken missing_input_token = AddPendingToken();
+
+  int status_notifications = 0;
+  bridge_->set_notify_callback(base::BindLambdaForTesting(
+      [&](const base::UnguessableToken& context_token,
+          contextual_search::ContextUploadStatus status,
+          contextual_search::ContextUploadErrorType error_type) {
+        ++status_notifications;
+        EXPECT_EQ(status,
+                  contextual_search::ContextUploadStatus::kValidationFailed);
+        EXPECT_EQ(
+            error_type,
+            contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+        EXPECT_THAT(session_handle_->GetUploadedContextTokens(),
+                    testing::Not(testing::Contains(context_token)));
+      }));
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(testing::_, testing::_, testing::_))
+      .Times(0);
+
+  bridge_->StartTabContextUploadFlow(null_data_token, std::nullopt,
+                                     /*was_cached=*/false,
+                                     base::TimeTicks::Now(), nullptr);
+  bridge_->StartTabContextUploadFlow(
+      missing_input_token, std::nullopt, /*was_cached=*/false,
+      base::TimeTicks::Now(), std::make_unique<lens::ContextualInputData>());
+
+  EXPECT_EQ(status_notifications, 2);
+  EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+  EXPECT_EQ(bridge_->GetAttachmentCount(), 0u);
+  EXPECT_TRUE(
+      contextual_search::InputStateModel::GetCurrentInputTypes(session_handle_)
+          .empty());
+  // Follow-up cleanup from Java (`removeAttachment`) on non-live tabs remains
+  // idempotent after the bridge has already removed the token.
+  EXPECT_CALL(controller_, DeleteFile(testing::_)).Times(0);
+  bridge_->RemoveAttachment(null_data_token.ToString());
+  EXPECT_TRUE(session_handle_->GetUploadedContextTokens().empty());
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       ValidCachedPageContextStartsUploadAndPreservesToken) {
+  base::UnguessableToken token = AddPendingToken();
+
+  bool status_notified = false;
+  bridge_->set_notify_callback(base::BindLambdaForTesting(
+      [&](const base::UnguessableToken&, contextual_search::ContextUploadStatus,
+          contextual_search::ContextUploadErrorType) {
+        status_notified = true;
+      }));
+  EXPECT_CALL(*session_handle_,
+              StartTabContextUploadFlow(token, testing::NotNull(), testing::_))
+      .Times(1);
+
+  optimization_guide::proto::PageContext page_context;
+  page_context.set_url("https://example.com/");
+  page_context.set_title("Example");
+  page_context.mutable_annotated_page_content();
+  bridge_->OnGetPageContentFromCache(token, base::TimeTicks::Now(),
+                                     std::move(page_context));
+
+  EXPECT_FALSE(status_notified);
+  EXPECT_THAT(session_handle_->GetUploadedContextTokens(),
+              testing::ElementsAre(token));
+  EXPECT_EQ(bridge_->GetAttachmentCount(), 1u);
+}
+
+TEST_F(ComposeboxQueryControllerBridgeTabContextTest,
+       ControllerDestroyedResetsObservationBeforeBridgeDestruction) {
+  EXPECT_CALL(controller_, RemoveObserver(bridge_.get())).Times(1);
+
+  bridge_->OnControllerDestroyed();
+  testing::Mock::VerifyAndClearExpectations(&controller_);
+
+  EXPECT_CALL(controller_, RemoveObserver(testing::_)).Times(0);
+  session_handle_ = nullptr;
+  bridge_.reset();
 }
 
 }  // namespace

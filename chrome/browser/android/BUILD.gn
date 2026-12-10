@@ -1373,6 +1373,7 @@ source_set("unit_tests") {
     "//components/omnibox/browser",
     "//components/omnibox/browser:test_support",
     "//components/omnibox/common",
+    "//components/optimization_guide/proto:optimization_guide_proto",
     "//components/os_crypt/async/browser",
     "//components/os_crypt/async/browser:test_support",
     "//components/password_manager/content/browser",

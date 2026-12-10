@@ -14,8 +14,10 @@
 #include "base/callback_list.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
 #include "chrome/browser/profiles/profile.h"
+#include "components/contextual_search/contextual_search_context_controller.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/internal/composebox_query_controller.h"
@@ -113,6 +115,7 @@ class ComposeboxQueryControllerBridge
       contextual_search::ContextUploadStatus context_upload_status,
       const std::optional<contextual_search::ContextUploadErrorType>&
           error_type) override;
+  void OnControllerDestroyed() override;
 
   size_t GetAttachmentCount() const;
 
@@ -160,6 +163,14 @@ class ComposeboxQueryControllerBridge
   }
 
  private:
+  friend class TestComposeboxQueryControllerBridge;
+
+  // Constructor for unit tests that inject a session handle without JNI or
+  // profile initialization.
+  explicit ComposeboxQueryControllerBridge(
+      std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+          session_handle);
+
   void OnGetPageContentFromCache(
       const base::UnguessableToken& context_token,
       base::TimeTicks start_time,
@@ -188,6 +199,10 @@ class ComposeboxQueryControllerBridge
   base::WeakPtr<content::WebContents> web_contents_;
   std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
       session_handle_;
+  base::ScopedObservation<contextual_search::ContextualSearchContextController,
+                          contextual_search::ContextualSearchContextController::
+                              ContextUploadStatusObserver>
+      controller_observation_{this};
   std::unique_ptr<contextual_search::InputStateModel> input_state_model_;
   base::CallbackListSubscription input_state_subscription_;
   base::CallbackListSubscription aim_eligibility_subscription_;

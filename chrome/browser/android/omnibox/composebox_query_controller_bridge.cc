@@ -14,6 +14,7 @@
 #include "base/android/jni_string.h"
 #include "base/base64.h"
 #include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/functional/bind.h"
@@ -207,18 +208,23 @@ ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
       std::make_unique<contextual_tasks::QueryContextualizer>(tasks_service,
                                                               this);
 
-  session_handle_->GetController()->AddObserver(this);
-}
-
-ComposeboxQueryControllerBridge::~ComposeboxQueryControllerBridge() {
-  // Query controller is accessed through a weak ptr, possible that during
-  // shutdown it's already gone.
-  contextual_search::ContextualSearchContextController* controller =
-      session_handle_->GetController();
-  if (controller) {
-    controller->RemoveObserver(this);
+  if (auto* controller = session_handle_->GetController()) {
+    controller_observation_.Observe(controller);
   }
 }
+
+ComposeboxQueryControllerBridge::ComposeboxQueryControllerBridge(
+    std::unique_ptr<contextual_search::ContextualSearchSessionHandle>
+        session_handle)
+    : profile_(nullptr), session_handle_(std::move(session_handle)) {
+  CHECK_IS_TEST();
+  CHECK(session_handle_);
+  if (auto* controller = session_handle_->GetController()) {
+    controller_observation_.Observe(controller);
+  }
+}
+
+ComposeboxQueryControllerBridge::~ComposeboxQueryControllerBridge() = default;
 
 size_t ComposeboxQueryControllerBridge::GetAttachmentCount() const {
   // Uploaded context tokens are updated as soon as
@@ -630,6 +636,10 @@ void ComposeboxQueryControllerBridge::NotifyJavaContextUploadStatusChanged(
       static_cast<int>(context_upload_status), static_cast<int>(error_type));
 }
 
+void ComposeboxQueryControllerBridge::OnControllerDestroyed() {
+  controller_observation_.Reset();
+}
+
 void ComposeboxQueryControllerBridge::OnGetPageContentFromCache(
     const base::UnguessableToken& context_token,
     base::TimeTicks start_time,
@@ -637,10 +647,8 @@ void ComposeboxQueryControllerBridge::OnGetPageContentFromCache(
   // TODO(crbug.com/457869241): Merge this and the code in
   // TabContextualizationController.
   if (!page_context.has_value()) {
-    OnContextUploadStatusChanged(
-        context_token, lens::MimeType::kUnknown,
-        contextual_search::ContextUploadStatus::kValidationFailed,
-        contextual_search::ContextUploadErrorType::kBrowserProcessingError);
+    StartTabContextUploadFlow(context_token, /*tab_session_id=*/std::nullopt,
+                              /*was_cached=*/true, start_time, nullptr);
     return;
   }
 
@@ -699,6 +707,7 @@ void ComposeboxQueryControllerBridge::StartTabContextUploadFlow(
   }
   if (!page_content_data || !page_content_data->context_input.has_value() ||
       page_content_data->context_input->size() <= 0) {
+    session_handle_->RemoveUploadedContextToken(context_token);
     OnContextUploadStatusChanged(
         context_token, lens::MimeType::kUnknown,
         contextual_search::ContextUploadStatus::kValidationFailed,
