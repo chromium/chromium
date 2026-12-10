@@ -40,10 +40,9 @@ function testSetUp(param) {
     const scrollEndPromise = waitForScrollendEvent(scrolledObject);
     let gesturePromise;
     if (autoscrollParam.clickOrDrag == 'click') {
-      gesturePromise = mouseMoveTo(startX, startY)
-      .then(mouseClickOn(startX, startY, middleButton))
-      .then(mouseMoveTo(endX, endY));
-      await Promise.all([scrollPromise, gesturePromise]);
+      await mouseMoveTo(startX, startY);
+      await mouseClickOn(startX, startY, middleButton);
+      await Promise.all([scrollPromise, mouseMoveTo(endX, endY)]);
     } else {
       assert_equals('drag', autoscrollParam.clickOrDrag);
       gesturePromise = mouseDragAndDrop(startX, startY, endX, endY, middleButton,
