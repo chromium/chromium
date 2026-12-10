@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
@@ -40,15 +42,14 @@ import org.chromium.components.feature_engagement.Tracker;
 import org.chromium.components.messages.MessageBannerProperties;
 import org.chromium.components.messages.MessageDispatcher;
 import org.chromium.components.messages.MessageIdentifier;
-import org.chromium.components.user_prefs.UserPrefs;
-import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.modelutil.PropertyModel;
 
 /** Unit tests for {@link RequestDesktopUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class RequestDesktopUtilsUnitTest {
 
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public OverrideContextWrapperTestRule mOverrideContextWrapperTestRule =
@@ -58,7 +59,6 @@ public class RequestDesktopUtilsUnitTest {
     @Mock private MessageDispatcher mMessageDispatcher;
     @Mock private Profile mProfile;
     @Mock private Tracker mTracker;
-    @Mock private UserPrefs.Natives mUserPrefsJni;
 
     private Activity mActivity;
     private SharedPreferencesManager mSharedPreferencesManager;
@@ -67,7 +67,6 @@ public class RequestDesktopUtilsUnitTest {
     @Before
     public void setup() {
         WebsitePreferenceBridgeJni.setInstanceForTesting(mWebsitePreferenceBridgeJniMock);
-        UserPrefsJni.setInstanceForTesting(mUserPrefsJni);
 
         mSharedPreferencesManager = ChromeSharedPreferences.getInstance();
         TrackerFactory.setTrackerForTests(mTracker);
@@ -116,7 +115,10 @@ public class RequestDesktopUtilsUnitTest {
 
     @Test
     public void testMaybeShowDefaultEnableGlobalSettingMessage_DoNotShowIfSettingIsDisabled() {
-        when(mTracker.shouldTriggerHelpUi(FeatureConstants.REQUEST_DESKTOP_SITE_DEFAULT_ON_FEATURE))
+        lenient()
+                .when(
+                        mTracker.shouldTriggerHelpUi(
+                                FeatureConstants.REQUEST_DESKTOP_SITE_DEFAULT_ON_FEATURE))
                 .thenReturn(true);
 
         // Preference is set when the setting is default-enabled.

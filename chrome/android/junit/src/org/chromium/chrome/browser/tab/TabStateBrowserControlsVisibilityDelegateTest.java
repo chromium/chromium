@@ -18,6 +18,7 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -39,6 +40,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
@@ -99,8 +101,6 @@ import java.util.function.Function;
 @Config(shadows = {ShadowSystemClock.class})
 @DisableFeatures(ChromeFeatureList.ANDROID_SETTINGS_URL)
 public class TabStateBrowserControlsVisibilityDelegateTest {
-    private static final String SAME_ORIGIN_MINIMIZATION_NOT_IMPLEMENTED =
-            "Same-origin Omnibox minimization is not implemented yet, crbug.com/578150286";
     // Arbitrary pixel height for the mocked BrowserControlsStateProvider. The code under test only
     // compares it with other provider values, so it does not need to match a resource.
     private static final int TOP_CONTROLS_HEIGHT_PX = 56;
@@ -113,7 +113,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
                     + ":fallback_show_after_ms/"
                     + FALLBACK_SHOW_AFTER_MS;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private TabImpl mTabImpl;
 
@@ -152,16 +152,23 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         SecurityStateModelJni.setInstanceForTesting(mSecurityStateModelNatives);
         TabBrowserControlsConstraintsHelperJni.setInstanceForTesting(mConstraintsHelperJniMock);
         PriceTrackingFeatures.setPriceAnnotationsEnabledForTesting(false);
-        when(mTabImpl.getUserDataHost()).thenReturn(new UserDataHost());
-        when(mBrowserControlsStateProvider.getControlsPosition()).thenReturn(ControlsPosition.TOP);
-        when(mBrowserControlsStateProvider.getTopControlsHeight())
+        lenient()
+                .when(mBrowserControlsStateProvider.getControlsPosition())
+                .thenReturn(ControlsPosition.TOP);
+        lenient()
+                .when(mBrowserControlsStateProvider.getTopControlsHeight())
                 .thenReturn(TOP_CONTROLS_HEIGHT_PX);
+    }
+
+    private TabStateBrowserControlsVisibilityDelegate createDelegateForTabImpl() {
+        when(mTabImpl.getUserDataHost()).thenReturn(new UserDataHost());
+        return TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
     }
 
     private static MonotonicObservableSupplier<BrowserControlsStateProvider> attachProvider(
             WindowAndroid window, BrowserControlsStateProvider provider) {
         UnownedUserDataHost host = new UnownedUserDataHost();
-        when(window.getUnownedUserDataHost()).thenReturn(host);
+        lenient().when(window.getUnownedUserDataHost()).thenReturn(host);
         when(window.getOcclusionSupplier()).thenReturn(ObservableSuppliers.alwaysFalse());
         MonotonicObservableSupplier<BrowserControlsStateProvider> supplier =
                 ObservableSuppliers.createMonotonic(provider);
@@ -185,7 +192,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle3.getUrl()).thenReturn(redGurl);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -225,12 +232,12 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void sameDocumentNavigationsIgnored() {
         when(mTabImpl.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
-        when(mNavigationHandle1.getNavigationId()).thenReturn(1L);
-        when(mNavigationHandle1.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
+        lenient().when(mNavigationHandle1.getNavigationId()).thenReturn(1L);
+        lenient().when(mNavigationHandle1.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
         when(mNavigationHandle1.isSameDocument()).thenReturn(true);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -267,7 +274,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle2.getUrl()).thenReturn(redGurl);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -318,7 +325,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.isSameDocument()).thenReturn(false);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -363,7 +370,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.isSameDocument()).thenReturn(false);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -408,7 +415,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.isSameDocument()).thenReturn(false);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -456,7 +463,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -498,7 +505,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
 
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -652,13 +659,12 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
                                 browserStateVisibilityDelegate);
 
         TabImplJni.setInstanceForTesting(mock(TabImpl.Natives.class));
-        mProviderSupplier = attachProvider(mWindowAndroid, mBrowserControlsStateProvider);
-        mOtherProviderSupplier =
-                attachProvider(mOtherWindowAndroid, mOtherBrowserControlsStateProvider);
+        when(mWindowAndroid.getOcclusionSupplier()).thenReturn(ObservableSuppliers.alwaysFalse());
+        when(mOtherWindowAndroid.getOcclusionSupplier())
+                .thenReturn(ObservableSuppliers.alwaysFalse());
 
         ImeAdapter imeAdapter = stubWebContentsImeAdapter(mWebContents);
         when(mWebContents.getVisibleUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
-        when(mWebContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
 
         mTab = createMockTab();
         mTab.setIsTabInBrowser(false);
@@ -862,8 +868,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         ImeAdapter oldImeAdapter = stubWebContentsImeAdapter(mWebContents);
         when(mTabImpl.getWebContents()).thenReturn(mWebContents);
 
-        TabStateBrowserControlsVisibilityDelegate delegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+        TabStateBrowserControlsVisibilityDelegate delegate = createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         verify(oldImeAdapter, times(1)).addEventObserver(delegate);
 
@@ -878,7 +883,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void testLockedByTabState_ChromeUrl() {
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         doReturn(JUnitTestGURLs.NTP_URL).when(mTabImpl).getUrl();
         doReturn(mWebContents).when(mTabImpl).getWebContents();
 
@@ -890,7 +895,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void testLockedByTabState_TabContentDangerous() {
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         doReturn(JUnitTestGURLs.BLUE_1).when(mTabImpl).getUrl();
         doReturn(mWebContents).when(mTabImpl).getWebContents();
         doReturn(ConnectionSecurityLevel.DANGEROUS)
@@ -905,7 +910,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void testLockedByTabState_EditableNodeFocus() {
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         doReturn(JUnitTestGURLs.BLUE_1).when(mTabImpl).getUrl();
         doReturn(mWebContents).when(mTabImpl).getWebContents();
         controlsVisibilityDelegate.onNodeAttributeUpdated(true, true);
@@ -918,7 +923,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void testLockedByTabState_TabError() {
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         doReturn(JUnitTestGURLs.BLUE_1).when(mTabImpl).getUrl();
         doReturn(mWebContents).when(mTabImpl).getWebContents();
         doReturn(true).when(mTabImpl).isShowingErrorPage();
@@ -931,7 +936,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
     @Test
     public void testLockedByTabState_TabHidden() {
         TabStateBrowserControlsVisibilityDelegate controlsVisibilityDelegate =
-                TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+                createDelegateForTabImpl();
         doReturn(JUnitTestGURLs.BLUE_1).when(mTabImpl).getUrl();
         doReturn(mWebContents).when(mTabImpl).getWebContents();
         doReturn(true).when(mTabImpl).isHidden();
@@ -948,7 +953,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         when(mNavigationHandle1.getUrl()).thenReturn(JUnitTestGURLs.BLUE_1);
         when(mNavigationHandle1.isSameDocument()).thenReturn(false);
 
-        TabStateBrowserControlsVisibilityDelegate.from(mTabImpl);
+        createDelegateForTabImpl();
         verify(mTabImpl).addObserver(mTabObserverCaptor.capture());
         TabObserver tabObserver = mTabObserverCaptor.getValue();
 
@@ -971,8 +976,10 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         mTab = createMockTab();
         mTab.setIsTabInBrowser(true);
         when(mWebContents.getVisibleUrl()).thenReturn(initialUrl);
-        when(mWebContents.getLastCommittedUrl()).thenReturn(initialUrl);
-        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(topControlsOffset);
+        lenient().when(mWebContents.getLastCommittedUrl()).thenReturn(initialUrl);
+        lenient()
+                .when(mBrowserControlsStateProvider.getTopControlOffset())
+                .thenReturn(topControlsOffset);
 
         TabHelpers.initTabHelpers(mTab, /* parentTab= */ null);
         TabBrowserControlsOffsetHelper.get(mTab)
@@ -1009,9 +1016,12 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
 
     private TabStateBrowserControlsVisibilityDelegate createWiredDelegateWithMinHeight(
             int height, int minHeight, int minHeightOffset, int topControlsOffset) {
-        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(height);
-        when(mBrowserControlsStateProvider.getTopControlsMinHeight()).thenReturn(minHeight);
-        when(mBrowserControlsStateProvider.getTopControlsMinHeightOffset())
+        lenient().when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(height);
+        lenient()
+                .when(mBrowserControlsStateProvider.getTopControlsMinHeight())
+                .thenReturn(minHeight);
+        lenient()
+                .when(mBrowserControlsStateProvider.getTopControlsMinHeightOffset())
                 .thenReturn(minHeightOffset);
         return createWiredDelegate(JUnitTestGURLs.BLUE_1, topControlsOffset, Function.identity());
     }
@@ -1022,14 +1032,19 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
             int minHeight,
             int minHeightOffset,
             int bottomControlsOffset) {
-        when(mBrowserControlsStateProvider.getControlsPosition())
+        lenient()
+                .when(mBrowserControlsStateProvider.getControlsPosition())
                 .thenReturn(ControlsPosition.BOTTOM);
-        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(0);
-        when(mBrowserControlsStateProvider.getBottomControlsHeight()).thenReturn(height);
-        when(mBrowserControlsStateProvider.getBottomControlsMinHeight()).thenReturn(minHeight);
-        when(mBrowserControlsStateProvider.getBottomControlsMinHeightOffset())
+        lenient().when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(0);
+        lenient().when(mBrowserControlsStateProvider.getBottomControlsHeight()).thenReturn(height);
+        lenient()
+                .when(mBrowserControlsStateProvider.getBottomControlsMinHeight())
+                .thenReturn(minHeight);
+        lenient()
+                .when(mBrowserControlsStateProvider.getBottomControlsMinHeightOffset())
                 .thenReturn(minHeightOffset);
-        when(mBrowserControlsStateProvider.getBottomControlOffset())
+        lenient()
+                .when(mBrowserControlsStateProvider.getBottomControlOffset())
                 .thenReturn(bottomControlsOffset);
         TabStateBrowserControlsVisibilityDelegate delegate =
                 createWiredDelegate(initialUrl, /* topControlsOffset= */ 0, Function.identity());
@@ -1155,8 +1170,8 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
             boolean isSameOrigin,
             boolean isErrorPage) {
         if (hasCommitted) {
-            when(mWebContents.getVisibleUrl()).thenReturn(committedUrl);
-            when(mWebContents.getLastCommittedUrl()).thenReturn(committedUrl);
+            lenient().when(mWebContents.getVisibleUrl()).thenReturn(committedUrl);
+            lenient().when(mWebContents.getLastCommittedUrl()).thenReturn(committedUrl);
         }
         navigation.callDidFinishForTesting(committedUrl, hasCommitted, isSameOrigin, isErrorPage);
         mWebContentsObserver.didFinishNavigationInPrimaryMainFrame(navigation);
@@ -2083,7 +2098,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         verifyControlsLockedShown();
         clearInvocations(mConstraintsHelperJniMock);
 
-        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-28);
+        lenient().when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-28);
         TabBrowserControlsOffsetHelper.get(mTab).setOffsets(-28, 28, 0, 0, 0);
         redirectNavigation(navigation, JUnitTestGURLs.RED_1);
         finishNavigation(navigation, JUnitTestGURLs.RED_1, /* isSameOrigin= */ false);
@@ -2107,7 +2122,6 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
                 .when(mOtherWebContents)
                 .getOrSetUserData(any(), any());
         when(mOtherWebContents.getVisibleUrl()).thenReturn(JUnitTestGURLs.BLUE_2);
-        when(mOtherWebContents.getLastCommittedUrl()).thenReturn(JUnitTestGURLs.BLUE_2);
 
         for (TabObserver observer : mTab.getTabObservers()) {
             observer.onContentChanged(mTab);
@@ -2214,7 +2228,7 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         verifyControlsLockedShown();
         clearInvocations(mConstraintsHelperJniMock);
 
-        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-28);
+        lenient().when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(-28);
         TabBrowserControlsOffsetHelper.get(mTab)
                 .setOffsets(
                         /* topControlsOffset= */ -28,
@@ -2432,8 +2446,6 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
         // Toolbar moves to the bottom mid-load and is visible there.
         when(mBrowserControlsStateProvider.getControlsPosition())
                 .thenReturn(ControlsPosition.BOTTOM);
-        when(mBrowserControlsStateProvider.getTopControlsHeight()).thenReturn(0);
-        when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(0);
         when(mBrowserControlsStateProvider.getBottomControlsHeight())
                 .thenReturn(BOTTOM_CONTROLS_HEIGHT_PX);
         when(mBrowserControlsStateProvider.getBottomControlOffset()).thenReturn(0);
@@ -2457,8 +2469,6 @@ public class TabStateBrowserControlsVisibilityDelegateTest {
 
         // Toolbar moves to the top mid-load and is visible there.
         when(mBrowserControlsStateProvider.getControlsPosition()).thenReturn(ControlsPosition.TOP);
-        when(mBrowserControlsStateProvider.getBottomControlsHeight()).thenReturn(0);
-        when(mBrowserControlsStateProvider.getBottomControlOffset()).thenReturn(0);
         when(mBrowserControlsStateProvider.getTopControlsHeight())
                 .thenReturn(TOP_CONTROLS_HEIGHT_PX);
         when(mBrowserControlsStateProvider.getTopControlOffset()).thenReturn(0);
