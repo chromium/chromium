@@ -976,6 +976,14 @@ COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE(kSupportErrorsInProfilePicker);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
+#if BUILDFLAG(IS_ANDROID)
+// When enabled, Chrome on Android enforces the RestrictSigninToPattern
+// enterprise policy. Accounts that don't match the pattern can't become the
+// primary account, and a primary account that stops matching is signed out.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE(kSupportRestrictSigninToPatternPolicy);
+#endif  // BUILDFLAG(IS_ANDROID)
+
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 // Enables signin interception for web sign-in in popup windows.
 COMPONENT_EXPORT(SIGNIN_SWITCHES)

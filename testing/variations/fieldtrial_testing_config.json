@@ -19921,6 +19921,22 @@
             ]
         }
     ],
+    "SupportRestrictSigninToPatternPolicy": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "SupportRestrictSigninToPatternPolicy"
+                    ]
+                }
+            ]
+        }
+    ],
     "SuspiciousSiteWarnings": [
         {
             "platforms": [

@@ -6511,6 +6511,14 @@ inline constexpr char kSubmenusInAppMenuLffDescription[] =
     "Enables displaying submenus in the app menu on LFFs (excluding "
     "foldables), using drilldown or flyout depending on conditions.";
 
+inline constexpr char kSupportRestrictSigninToPatternPolicyName[] =
+    "Support RestrictSigninToPattern policy";
+inline constexpr char kSupportRestrictSigninToPatternPolicyDescription[] =
+    "Enforces the RestrictSigninToPattern enterprise policy on Android. "
+    "Accounts that don't match the pattern can't become Chrome's primary "
+    "account, and a signed-in primary account that stops matching is signed "
+    "out.";
+
 inline constexpr char kTabBottomSheetName[] = "Tab bottom sheet";
 inline constexpr char kTabBottomSheetDescription[] =
     "Enables the tab bottom sheet feature.";

@@ -9169,6 +9169,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "support-restrict-signin-to-pattern-policy",
+    "owners": [ "mziel@google.com", "chrome-signin-mobile-team@google.com" ],
+    "expiry_milestone": 175
+  },
+  {
     "name": "suppress-appkit-frame-adjustments-during-move-loop",
     "owners": [ "dpenning@chromium.org" ],
     "expiry_milestone": 165

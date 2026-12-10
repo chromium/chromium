@@ -13778,6 +13778,12 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAndroidAccountProfileMapperName,
      flag_descriptions::kAndroidAccountProfileMapperDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(switches::kAndroidAccountProfileMapper)},
+
+    {"support-restrict-signin-to-pattern-policy",
+     flag_descriptions::kSupportRestrictSigninToPatternPolicyName,
+     flag_descriptions::kSupportRestrictSigninToPatternPolicyDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(switches::kSupportRestrictSigninToPatternPolicy)},
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)
