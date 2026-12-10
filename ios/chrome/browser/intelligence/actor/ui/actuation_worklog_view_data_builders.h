@@ -42,7 +42,7 @@ ActuationHeaderContentVariants* ActuationHeaderContentVariantsForTask(
 ActuationWorklogItem* ActuationWorklogItemForClarification(NSString* title,
                                                            NSString* question);
 
-// TODO(crbug.com/586900659): Call the user response builders below from the
+// TODO(crbug.com/571143843): Call the user response builders below from the
 // user response flow.
 
 // Returns the item showing that the user responded with `response`, which is
