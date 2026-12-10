@@ -125,4 +125,10 @@ bool AwGLSurface::IsDrawingToFBO() {
   return false;
 }
 
+bool AwGLSurface::HasExternalStencilFramebuffer() const {
+  return false;
+}
+
+void AwGLSurface::DestroyExternalStencilFramebuffer(bool has_context) {}
+
 }  // namespace android_webview

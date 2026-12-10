@@ -70,7 +70,15 @@ class AwGLSurfaceExternalStencil::BlitContext {
     glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &gl_max_vertex_attribs_);
   }
 
-  ~BlitContext() { glDeleteProgram(program_); }
+  // Skips GL deletion in the destructor when tearing down without a valid
+  // current GL context (e.g. after context loss).
+  void Abandon() { program_ = 0; }
+
+  ~BlitContext() {
+    if (program_ && gl::g_current_gl_context) {
+      glDeleteProgram(program_);
+    }
+  }
 
   void Bind() {
     // If vertex array objects are supported we need to reset it to default one,
@@ -137,7 +145,18 @@ class AwGLSurfaceExternalStencil::FrameBuffer {
     glClear(GL_COLOR_BUFFER_BIT);
   }
 
+  // Skips GL unbind and deletion calls in the destructor when tearing down
+  // without a valid current GL context (e.g. after context loss).
+  void Abandon() {
+    abandoned_ = true;
+    frame_buffer_object_ = 0;
+    texture_id_ = 0;
+  }
+
   ~FrameBuffer() {
+    if (abandoned_ || !gl::g_current_gl_context) {
+      return;
+    }
     glBindFramebufferEXT(GL_FRAMEBUFFER, 0);
     glBindTexture(GL_TEXTURE_2D, 0);
     if (frame_buffer_object_)
@@ -156,6 +175,7 @@ class AwGLSurfaceExternalStencil::FrameBuffer {
   GLuint frame_buffer_object_ = 0;
   GLuint texture_id_ = 0;
   gfx::Size size_;
+  bool abandoned_ = false;
 };
 
 AwGLSurfaceExternalStencil::AwGLSurfaceExternalStencil(
@@ -311,7 +331,20 @@ bool AwGLSurfaceExternalStencil::IsDrawingToFBO() {
   return stencil_state.stencil_test_enabled;
 }
 
-void AwGLSurfaceExternalStencil::DestroyExternalStencilFramebuffer() {
+bool AwGLSurfaceExternalStencil::HasExternalStencilFramebuffer() const {
+  return framebuffer_ || blit_context_;
+}
+
+void AwGLSurfaceExternalStencil::DestroyExternalStencilFramebuffer(
+    bool has_context) {
+  if (!has_context) {
+    if (framebuffer_) {
+      framebuffer_->Abandon();
+    }
+    if (blit_context_) {
+      blit_context_->Abandon();
+    }
+  }
   framebuffer_.reset();
   blit_context_.reset();
 }

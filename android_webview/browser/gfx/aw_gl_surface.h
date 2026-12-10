@@ -55,7 +55,13 @@ class AwGLSurface : public gl::GLSurfaceEGL {
   // Returns true if this GLSurface created fbo to implement stencil clipping.
   // This doesn't take into account if fbo was created by Android.
   virtual bool IsDrawingToFBO();
-  virtual void DestroyExternalStencilFramebuffer() {}
+  // Returns true if this surface currently holds allocated external-stencil GL
+  // resources (such as an offscreen FBO or blit shader program).
+  virtual bool HasExternalStencilFramebuffer() const;
+  // Destroys any allocated external-stencil GL resources. When `has_context` is
+  // false (e.g. context lost or unavailable), resources are abandoned without
+  // issuing GL calls.
+  virtual void DestroyExternalStencilFramebuffer(bool has_context);
 
   bool is_angle() { return is_angle_; }
 

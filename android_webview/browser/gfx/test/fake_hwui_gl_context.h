@@ -29,6 +29,7 @@ class FakeHWUIGLContext {
   void DestroyContext();
   bool HaveContext();
   void MakeCurrent();
+  void SetStencilTestEnabled(bool enabled);
   int ReadPixel(int x, int y);
   void SwapBuffers();
 
@@ -96,6 +97,8 @@ class FakeHWUIGLContext {
   PFNEGLCREATEWINDOWSURFACEPROC eglCreateWindowSurfaceFn = nullptr;
   PFNEGLCREATEPBUFFERSURFACEPROC eglCreatePbufferSurfaceFn = nullptr;
   PFNEGLDESTROYSURFACEPROC eglDestroySurfaceFn = nullptr;
+  PFNGLENABLEPROC glEnableFn = nullptr;
+  PFNGLDISABLEPROC glDisableFn = nullptr;
   PFNGLREADPIXELSPROC glReadPixelsFn = nullptr;
 
   EGLSurface gl_surface_ = nullptr;

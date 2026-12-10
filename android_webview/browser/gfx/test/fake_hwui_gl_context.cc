@@ -76,6 +76,14 @@ void FakeHWUIGLContext::MakeCurrent() {
   CHECK(eglMakeCurrentFn(GetDisplay(), gl_surface_, gl_surface_, gl_context_));
 }
 
+void FakeHWUIGLContext::SetStencilTestEnabled(bool enabled) {
+  if (enabled) {
+    glEnableFn(GL_STENCIL_TEST);
+  } else {
+    glDisableFn(GL_STENCIL_TEST);
+  }
+}
+
 int FakeHWUIGLContext::ReadPixel(int x, int y) {
   GLubyte bytes[4] = {};
   glReadPixelsFn(x, y, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, bytes);
@@ -115,6 +123,8 @@ void FakeHWUIGLContext::InitializeGLBindings() {
   AssignProc(eglCreateWindowSurfaceFn, "eglCreateWindowSurface");
   AssignProc(eglCreatePbufferSurfaceFn, "eglCreatePbufferSurface");
   AssignProc(eglDestroySurfaceFn, "eglDestroySurface");
+  AssignProc(glEnableFn, "glEnable");
+  AssignProc(glDisableFn, "glDisable");
   AssignProc(glReadPixelsFn, "glReadPixels");
 }
 

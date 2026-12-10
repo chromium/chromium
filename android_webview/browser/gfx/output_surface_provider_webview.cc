@@ -33,7 +33,9 @@
 #include "ui/gfx/geometry/size.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_context.h"
+#include "ui/gl/gl_display.h"
 #include "ui/gl/gl_share_group.h"
+#include "ui/gl/gl_surface.h"
 #include "ui/gl/gl_surface_egl.h"
 #include "ui/gl/gl_switches.h"
 #include "ui/gl/gl_utils.h"
@@ -247,6 +249,41 @@ scoped_refptr<gpu::SharedContextState> GetOrCreateSharedContextState(
   return shared_context_state;
 }
 
+// Destroys any allocated external-stencil GL resources on `gl_surface`,
+// bracketing ANGLE teardown with external context acquire/release. Returns true
+// if live GL teardown ran (which mutates raw GL bindings outside Skia's state
+// tracker).
+bool DestroyExternalStencilOnTeardown(
+    AwGLSurface* gl_surface,
+    gpu::SharedContextState* shared_context_state,
+    gl::GLSurface* default_surface,
+    bool has_context) {
+  if (!gl_surface->HasExternalStencilFramebuffer()) {
+    return false;
+  }
+  if (!gl_surface->is_angle()) {
+    gl_surface->DestroyExternalStencilFramebuffer(has_context);
+    return has_context;
+  }
+  // On ANGLE, ScopedAppGLStateRestoreImplAngle does not save/restore HWUI's
+  // native GL state; bracket raw GL teardown with ANGLE external context
+  // acquire/release so ANGLE syncs from and restores HWUI.
+  if (has_context && default_surface && default_surface->GetHandle() &&
+      shared_context_state->display()) {
+    eglAcquireExternalContextANGLE(
+        shared_context_state->display()->GetDisplay(),
+        default_surface->GetHandle());
+    gl_surface->DestroyExternalStencilFramebuffer(/*has_context=*/true);
+    eglReleaseExternalContextANGLE(
+        shared_context_state->display()->GetDisplay());
+    return true;
+  }
+  // Abandon GL handles without issuing GL calls when the context or surface is
+  // unavailable/lost.
+  gl_surface->DestroyExternalStencilFramebuffer(/*has_context=*/false);
+  return false;
+}
+
 }  // namespace
 
 OutputSurfaceProviderWebView::OutputSurfaceProviderWebView(
@@ -270,44 +307,55 @@ OutputSurfaceProviderWebView::OutputSurfaceProviderWebView(
 }
 
 OutputSurfaceProviderWebView::~OutputSurfaceProviderWebView() {
-  if (gl_surface_) {
-    // We must destroy |gl_surface_| before |shared_context_state_|, so we will
-    // still have context. Note that with ANGLE we are not actually guaranteed
-    // to have a current context at this point, so ensure that it is current
-    // here (if not using ANGLE,
-    // RenderThreadManager::DestroyHardwareRendererOnRT() ensures that there is
-    // a current context via its creation of a ScopedAppGLStateRestoreImpl
-    // instance, which creates a placeholder context). NOTE:
-    // |shared_context_state_| holds a ref to surface, but it explicitly drops
-    // it before releasing the context.
-    if (shared_context_state_) {
-      gl::GLSurface* const default_surface =
-          shared_context_state_->context() ? shared_context_state_->surface()
-                                           : nullptr;
-      if (!shared_context_state_->context_lost()) {
-        // Make `default_surface` current (rather than `gl_surface_`) so
-        // `last_current_surface_` cannot dangle once `gl_surface_` is
-        // destroyed, while keeping the context current for
-        // `~SharedContextState()` if this was the last reference.
-        shared_context_state_->MakeCurrent(default_surface);
-      }
-      // Given this surface is held by gl::GLContext as a default surface,
-      // releasing it here doesn't result in destruction of the GL objects
-      // (namely the stencil buffer) when it's released. As a result, when the
-      // surface is finally destroyed (happens when the context that also holds
-      // that is destroyed), the stencil buffer is destroyed on a wrong context
-      // resulting in a no context crash. Thus, explicitly ask to destroy the fb
-      // here.
-      gl_surface_->DestroyExternalStencilFramebuffer();
-      if (shared_context_state_->context_lost() ||
-          default_surface != gl_surface_.get()) {
-        shared_context_state_->ReleaseCurrent(gl_surface_.get());
-      }
-    } else {
-      gl_surface_->DestroyExternalStencilFramebuffer();
-    }
-    gl_surface_.reset();
+  if (!gl_surface_) {
+    return;
   }
+  // We must destroy |gl_surface_| before |shared_context_state_|, so we will
+  // still have context. Note that with ANGLE we are not actually guaranteed
+  // to have a current context at this point, so ensure that it is current
+  // here (if not using ANGLE,
+  // RenderThreadManager::DestroyHardwareRendererOnRT() ensures that there is
+  // a current context via its creation of a ScopedAppGLStateRestoreImpl
+  // instance, which creates a placeholder context). NOTE:
+  // |shared_context_state_| holds a ref to surface, but it explicitly drops
+  // it before releasing the context.
+  if (shared_context_state_) {
+    gl::GLSurface* const default_surface =
+        shared_context_state_->context() ? shared_context_state_->surface()
+                                         : nullptr;
+    // Make `default_surface` current (rather than `gl_surface_`) so
+    // `last_current_surface_` cannot dangle once `gl_surface_` is destroyed,
+    // while keeping the context current for `~SharedContextState()` if this
+    // was the last reference.
+    const bool has_context =
+        !shared_context_state_->context_lost() &&
+        shared_context_state_->MakeCurrent(default_surface);
+    // Given this surface is held by gl::GLContext as a default surface,
+    // releasing it here doesn't result in destruction of the GL objects
+    // (namely the stencil buffer) when it's released. As a result, when the
+    // surface is finally destroyed (happens when the context that also holds
+    // that is destroyed), the stencil buffer is destroyed on a wrong context
+    // resulting in a no context crash. Thus, explicitly ask to destroy the fb
+    // here.
+    const bool destroyed_external_stencil = DestroyExternalStencilOnTeardown(
+        gl_surface_.get(), shared_context_state_.get(), default_surface,
+        has_context);
+    if (!shared_context_state_->HasOneRef() && has_context &&
+        destroyed_external_stencil) {
+      // DestroyExternalStencilFramebuffer() issues raw GL calls (e.g.
+      // glBindFramebuffer/glBindTexture) outside Skia's state tracker. When
+      // another WebView keeps `shared_context_state_` alive, reset Skia's GL
+      // state cache so surviving WebViews do not draw with stale bindings.
+      shared_context_state_->PessimisticallyResetGrContext();
+    }
+    if (shared_context_state_->context_lost() ||
+        default_surface != gl_surface_.get()) {
+      shared_context_state_->ReleaseCurrent(gl_surface_.get());
+    }
+  } else {
+    gl_surface_->DestroyExternalStencilFramebuffer(/*has_context=*/false);
+  }
+  gl_surface_.reset();
 }
 
 void OutputSurfaceProviderWebView::InitializeContext() {
