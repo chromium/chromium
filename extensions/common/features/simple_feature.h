@@ -18,7 +18,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
-#include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "components/version_info/channel.h"
@@ -180,6 +180,8 @@ class SimpleFeature : public Feature {
                                      int manifest_version,
                                      Platform platform,
                                      int context_id) const override;
+  Availability IsAvailableToExtension(
+      const Extension* extension) const override;
   Availability IsAvailableToEnvironment(int context_id) const override;
   bool IsInternal() const override;
   bool IsIdInBlocklist(const HashedExtensionId& hashed_id) const override;
@@ -252,15 +254,6 @@ class SimpleFeature : public Feature {
   // Holds String to Enum value mappings.
   struct Mappings;
 
-  static Feature::Availability IsAvailableToContextForBind(
-      const Extension* extension,
-      mojom::ContextType context,
-      const GURL& url,
-      Feature::Platform platform,
-      int context_id,
-      const ContextData* context_data,
-      const Feature* feature);
-
   static bool IsIdInList(const HashedExtensionId& hashed_id,
                          base::span<const std::string_view> list);
 
@@ -270,9 +263,17 @@ class SimpleFeature : public Feature {
   // (based on session type feature restrictions).
   bool MatchesSessionTypes(mojom::FeatureSessionType session_type) const;
 
+  Availability IsAvailableToManifestImpl(
+      const HashedExtensionId& hashed_id,
+      Manifest::Type type,
+      mojom::ManifestLocation location,
+      int manifest_version,
+      Platform platform,
+      int context_id,
+      base::FunctionRef<Availability(const Feature&)> check_dependency) const;
+
   Availability CheckDependencies(
-      const base::RepeatingCallback<Availability(const Feature*)>& checker)
-      const;
+      base::FunctionRef<Availability(const Feature&)> checker) const;
 
   static bool IsValidExtensionId(const ExtensionId& extension_id);
   static bool IsValidHashedExtensionId(const HashedExtensionId& hashed_id);

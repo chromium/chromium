@@ -5,10 +5,28 @@
 #include "extensions/common/features/manifest_feature.h"
 
 #include "base/values.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/manifest.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 
 namespace extensions {
+
+Feature::Availability ManifestFeature::IsAvailableToExtension(
+    const Extension* extension) const {
+  Availability availability = SimpleFeature::IsAvailableToExtension(extension);
+  if (!availability.is_available()) {
+    return availability;
+  }
+
+  // We know we can skip manifest()->GetKey() here because we just did the same
+  // validation it would do above.
+  if (!extension->manifest()->value()->FindByDottedPath(name())) {
+    return CreateAvailability(AvailabilityResult::kNotPresent,
+                              extension->GetType());
+  }
+
+  return CreateAvailability(AvailabilityResult::kIsAvailable);
+}
 
 Feature::Availability ManifestFeature::IsAvailableToContextImpl(
     const Extension* extension,

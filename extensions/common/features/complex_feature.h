@@ -88,6 +88,8 @@ class ComplexFeature : public Feature {
                                      int manifest_version,
                                      Platform platform,
                                      int context_id) const override;
+  Availability IsAvailableToExtension(
+      const Extension* extension) const override;
   Availability IsAvailableToEnvironment(int context_id) const override;
   bool IsIdInBlocklist(const HashedExtensionId& hashed_id) const override;
   bool IsIdInAllowlist(const HashedExtensionId& hashed_id) const override;

@@ -18,9 +18,12 @@ class ManifestFeature : public SimpleFeature {
       : SimpleFeature(data) {}
   ~ManifestFeature() override = default;
 
-  // TODO(crbug.com/40689631): This should also override IsAvailableToManifest
-  // so that a permission or manifest feature can declare dependency on other
-  // manifest features.
+  // Feature:
+  // TODO(crbug.com/40689631): `IsAvailableToExtension` checks manifest key
+  // presence, while `IsAvailableToManifest` still does not take a manifest
+  // dictionary.
+  Feature::Availability IsAvailableToExtension(
+      const Extension* extension) const override;
 
  protected:
   Feature::Availability IsAvailableToContextImpl(

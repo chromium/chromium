@@ -249,7 +249,8 @@ class Feature {
                                              int context_id) const = 0;
 
   // Returns true if the feature is available to `extension`.
-  Availability IsAvailableToExtension(const Extension* extension) const;
+  virtual Availability IsAvailableToExtension(
+      const Extension* extension) const = 0;
 
   // Returns true if the feature is available to be used in the specified
   // extension and context.

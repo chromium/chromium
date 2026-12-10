@@ -11,7 +11,6 @@
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "extensions/buildflags/buildflags.h"
-#include "extensions/common/extension.h"
 #include "extensions/common/extensions_client.h"
 #include "extensions/common/manifest.h"
 
@@ -32,13 +31,6 @@ Feature::Platform Feature::GetCurrentPlatform() {
 #else
   return UNSPECIFIED_PLATFORM;
 #endif
-}
-
-Feature::Availability Feature::IsAvailableToExtension(
-    const Extension* extension) const {
-  return IsAvailableToManifest(
-      extension->hashed_id(), extension->GetType(), extension->location(),
-      extension->manifest_version(), kUnspecifiedContextId);
 }
 
 Feature::~Feature() = default;

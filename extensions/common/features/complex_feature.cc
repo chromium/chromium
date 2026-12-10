@@ -76,6 +76,13 @@ Feature::Availability ComplexFeature::IsAvailableToManifest(
   });
 }
 
+Feature::Availability ComplexFeature::IsAvailableToExtension(
+    const Extension* extension) const {
+  return FindFirstAvailability([&](const Feature& feature) {
+    return feature.IsAvailableToExtension(extension);
+  });
+}
+
 Feature::Availability ComplexFeature::IsAvailableToContextImpl(
     const Extension* extension,
     mojom::ContextType context,

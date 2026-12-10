@@ -15,7 +15,6 @@
 #include "base/check_deref.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
-#include "base/functional/bind.h"
 #include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -23,6 +22,7 @@
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "components/crx_file/id_util.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_api.h"
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
@@ -63,23 +63,6 @@ struct AllowlistInfo {
 AllowlistInfo& GetAllowlistInfo() {
   static base::NoDestructor<AllowlistInfo> instance;
   return *instance;
-}
-
-Feature::Availability IsAvailableToManifestForBind(
-    const HashedExtensionId& hashed_id,
-    Manifest::Type type,
-    ManifestLocation location,
-    int manifest_version,
-    Feature::Platform platform,
-    int context_id,
-    const Feature* feature) {
-  return feature->IsAvailableToManifest(hashed_id, type, location,
-                                        manifest_version, platform);
-}
-
-Feature::Availability IsAvailableToEnvironmentForBind(int context_id,
-                                                      const Feature* feature) {
-  return feature->IsAvailableToEnvironment(context_id);
 }
 
 // Gets a human-readable name for the given extension type, suitable for giving
@@ -320,41 +303,46 @@ Feature::Availability SimpleFeature::IsAvailableToManifest(
     int manifest_version,
     Platform platform,
     int context_id) const {
+  return IsAvailableToManifestImpl(
+      hashed_id, type, location, manifest_version, platform, context_id,
+      [&](const Feature& feature) {
+        return feature.IsAvailableToManifest(
+            hashed_id, type, location, manifest_version, platform, context_id);
+      });
+}
+
+Feature::Availability SimpleFeature::IsAvailableToExtension(
+    const Extension* extension) const {
+  CHECK(extension);
+  return IsAvailableToManifestImpl(
+      extension->hashed_id(), extension->GetType(), extension->location(),
+      extension->manifest_version(), GetCurrentPlatform(),
+      kUnspecifiedContextId, [&](const Feature& feature) {
+        return feature.IsAvailableToExtension(extension);
+      });
+}
+
+Feature::Availability SimpleFeature::IsAvailableToManifestImpl(
+    const HashedExtensionId& hashed_id,
+    Manifest::Type type,
+    ManifestLocation location,
+    int manifest_version,
+    Platform platform,
+    int context_id,
+    base::FunctionRef<Availability(const Feature&)> check_dependency) const {
   Availability environment_availability = GetEnvironmentAvailability(
       platform, GetCurrentChannel(), GetCurrentFeatureSessionType(), context_id,
       true);
-  if (!environment_availability.is_available())
+  if (!environment_availability.is_available()) {
     return environment_availability;
+  }
   Availability manifest_availability =
       GetManifestAvailability(hashed_id, type, location, manifest_version);
-  if (!manifest_availability.is_available())
+  if (!manifest_availability.is_available()) {
     return manifest_availability;
-
-  // Avoid allocating the dependency-check callback in the common
-  // (no-dependency) case.
-  if (dependencies().empty()) {
-    return CreateAvailability(AvailabilityResult::kIsAvailable);
   }
 
-  return CheckDependencies(
-      base::BindRepeating(&IsAvailableToManifestForBind, hashed_id, type,
-                          location, manifest_version, platform, context_id));
-}
-
-Feature::Availability SimpleFeature::IsAvailableToContextForBind(
-    const Extension* extension,
-    mojom::ContextType context,
-    const GURL& url,
-    Feature::Platform platform,
-    int context_id,
-    const ContextData* context_data,
-    const Feature* feature) {
-  CHECK(feature);
-  CHECK(context_data);
-  return feature->IsAvailableToContextImpl(
-      extension, context, url, platform, context_id,
-      /*check_developer_mode=*/true, *context_data,
-      /*delegated_handler=*/nullptr);
+  return CheckDependencies(check_dependency);
 }
 
 Feature::Availability SimpleFeature::IsAvailableToContextImpl(
@@ -408,15 +396,12 @@ Feature::Availability SimpleFeature::IsAvailableToContextImpl(
   // TODO(kalman): Assert that if the context was a webpage or WebUI context
   // then at some point a "matches" restriction was checked.
 
-  // Avoid allocating the dependency-check callback in the common
-  // (no-dependency) case.
-  if (dependencies().empty()) {
-    return CreateAvailability(AvailabilityResult::kIsAvailable);
-  }
-
-  return CheckDependencies(base::BindRepeating(
-      &IsAvailableToContextForBind, base::RetainedRef(extension), context, url,
-      platform, context_id, base::Unretained(&context_data)));
+  return CheckDependencies([&](const Feature& feature) {
+    return feature.IsAvailableToContextImpl(
+        extension, context, url, platform, context_id,
+        /*check_developer_mode=*/true, context_data,
+        /*delegated_handler=*/nullptr);
+  });
 }
 
 Feature::Availability SimpleFeature::IsAvailableToEnvironment(
@@ -427,14 +412,9 @@ Feature::Availability SimpleFeature::IsAvailableToEnvironment(
   if (!environment_availability.is_available())
     return environment_availability;
 
-  // Avoid allocating the dependency-check callback in the common
-  // (no-dependency) case.
-  if (dependencies().empty()) {
-    return CreateAvailability(AvailabilityResult::kIsAvailable);
-  }
-
-  return CheckDependencies(
-      base::BindRepeating(&IsAvailableToEnvironmentForBind, context_id));
+  return CheckDependencies([&](const Feature& feature) {
+    return feature.IsAvailableToEnvironment(context_id);
+  });
 }
 
 std::string SimpleFeature::GetAvailabilityMessage(
@@ -652,14 +632,13 @@ bool SimpleFeature::RequiresDelegatedAvailabilityCheck() const {
 }
 
 Feature::Availability SimpleFeature::CheckDependencies(
-    const base::RepeatingCallback<Availability(const Feature*)>& checker)
-    const {
+    base::FunctionRef<Availability(const Feature&)> checker) const {
   for (const auto& dep_name : dependencies()) {
     const Feature* dependency =
         ExtensionAPI::GetSharedInstance()->GetFeatureDependency(dep_name);
     if (!dependency)
       return CreateAvailability(AvailabilityResult::kNotPresent);
-    Availability dependency_availability = checker.Run(dependency);
+    Availability dependency_availability = checker(*dependency);
     if (!dependency_availability.is_available())
       return dependency_availability;
   }
