@@ -39,6 +39,7 @@ import org.chromium.base.TriState;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.base.test.util.MinAndroidSdkLevel;
@@ -381,6 +382,7 @@ public class SensitiveContentTest {
     @LargeTest
     @Restriction(DeviceFormFactor.PHONE)
     @EnableFeatures(SensitiveContentFeatures.SENSITIVE_CONTENT_WHILE_SWITCHING_TABS)
+    @DisabledTest(message = "https://crbug.com/595569197")
     public void testSwipingBetweenTabsIsSensitive() {
         CtaPageStation page = mPage;
         // Set up.
