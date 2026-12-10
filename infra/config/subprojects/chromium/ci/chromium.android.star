@@ -877,13 +877,19 @@ ci.builder(
                      "All/PaymentHandlerEnforceFullDelegationTest.WhenEnabled_ShowPaymentSheet_WhenDisabled_Reject/1"),
                 ],
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 5,
                 ),
             ),
             "base_unittests": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator.base_unittests.filter",
                 ],
+            ),
+            "blink_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
+                ),
             ),
             "chrome_public_test_apk": targets.mixin(
                 args = [
@@ -896,6 +902,12 @@ ci.builder(
                     # Don't enable render tests on non-CQ builders
                     "--skia-gold-consider-unsupported",
                 ],
+            ),
+            "components_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 1,
+                ),
             ),
             "content_browsertests": targets.remove(
                 reason = "TODO(crbug.com/40263601): Temporarily remove it from android-12L builder due to infra flakiness.",
@@ -918,6 +930,10 @@ ci.builder(
                     # Don't enable render tests on non-CQ builders
                     "--skia-gold-consider-unsupported",
                 ],
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 2,
+                ),
             ),
             "crashpad_tests": targets.mixin(
                 args = [
@@ -946,7 +962,8 @@ ci.builder(
                     "--skia-gold-consider-unsupported",
                 ],
                 swarming = targets.swarming(
-                    shards = 9,
+                    hard_timeout_sec = 7200,
+                    shards = 2,
                 ),
             ),
         },
@@ -1197,18 +1214,24 @@ ci.builder(
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.bf_cache_content_browsertests.filter",
                 ],
                 swarming = targets.swarming(
-                    shards = 30,
+                    hard_timeout_sec = 7200,
+                    shards = 10,
                 ),
             ),
             "bf_cache_android_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 8,
+                    hard_timeout_sec = 7200,
+                    shards = 4,
                 ),
             ),
             "webview_instrumentation_test_apk_bfcache_mutations": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.webview_instrumentation_test_apk_bfcache_mutations.filter",
                 ],
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 4,
+                ),
             ),
         },
     ),
@@ -4143,18 +4166,25 @@ ci.builder(
         per_test_modifications = {
             "android_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 5,
                 ),
             ),
             "android_browsertests_no_fieldtrial": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 5,
                 ),
             ),
             "base_unittests": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_14_15_16.base_unittests.filter",
                 ],
+            ),
+            "blink_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
+                ),
             ),
             "chrome_public_test_apk": targets.mixin(
                 args = [
@@ -4164,6 +4194,9 @@ ci.builder(
                     # TODO(crbug.com/583923418): Find a long-term fix.
                     "--skia-gold-consider-unsupported",
                 ],
+                swarming = targets.swarming(
+                    shards = 18,
+                ),
             ),
             "chrome_public_unit_test_apk": targets.mixin(
                 args = [
@@ -4171,12 +4204,18 @@ ci.builder(
                     "--skia-gold-consider-unsupported",
                 ],
             ),
+            "components_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
+            ),
             "content_browsertests": targets.mixin(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_16.content_browsertests.filter",
                 ],
                 swarming = targets.swarming(
-                    shards = 30,
+                    hard_timeout_sec = 7200,
+                    shards = 10,
                 ),
             ),
             "content_shell_test_apk": targets.mixin(
@@ -4185,6 +4224,10 @@ ci.builder(
                     # See chrome_public_test_apk.
                     "--skia-gold-consider-unsupported",
                 ],
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 2,
+                ),
             ),
             "content_unittests": targets.mixin(
                 args = [
@@ -4216,6 +4259,9 @@ ci.builder(
                 args = [
                     "--test-launcher-filter-file=../../testing/buildbot/filters/android.emulator_14_15_16.unit_tests.filter",
                 ],
+                swarming = targets.swarming(
+                    shards = 1,
+                ),
             ),
             "webview_instrumentation_test_apk_multiple_process_mode": targets.mixin(
                 args = [
@@ -4223,7 +4269,8 @@ ci.builder(
                     "--skia-gold-consider-unsupported",
                 ],
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 2,
                 ),
             ),
         },
