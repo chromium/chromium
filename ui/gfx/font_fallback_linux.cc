@@ -414,10 +414,10 @@ bool GetFallbackFont(const Font& font,
     std::vector<UChar32> decomposed;
   };
 
-  // Mirror RenderTextHarfBuzz::ShapeRunsWithFont(), which rejects color-emoji
+  // Mirror RenderText::ShapeRunsWithFont(), which rejects color-emoji
   // typefaces only for explicit VS-15 (U+FE0E). Without VS-15, Fontconfig's
   // default sort order is preserved (VS-16 and Emoji_Presentation=Yes routing
-  // happens earlier in RenderTextHarfBuzz::ShapeRuns()).
+  // happens earlier in RenderText::ShapeRuns()).
   bool requests_text_presentation = false;
   std::vector<CodepointQuery> queries;
   base::span<const char16_t> text_span(text);

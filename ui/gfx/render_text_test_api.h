@@ -32,8 +32,6 @@ class RenderTextTestApi {
     return renderer->font_;
   }
 
-  // Callers must ensure that the associated RenderText object is a
-  // RenderTextHarfBuzz instance.
   internal::TextRunList* GetHarfBuzzRunList() {
     return render_text_->GetRunList();
   }

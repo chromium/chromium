@@ -8,9 +8,9 @@ cursors and selections. This class is the level of abstraction for the complex
 world of unicode. Chrome developers should rely on it or improve it instead of
 developing their own solutions.
 
-RenderTextHarfbuzz is the implementation of RenderText. We used to have platform
-specific implementations but have since consolidated this into
-RenderTextHarfbuzz.
+RenderText uses HarfBuzz for shaping across all platforms (the legacy
+platform-specific subclasses have been removed and HarfBuzz shaping is built
+directly into RenderText).
 
 A RenderText object can be created in a View that wants to display text. The
 View can set properties on the RenderText object such as the text to be

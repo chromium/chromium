@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/rtl.h"
 #include "base/memory/raw_ptr.h"
 #include "build/build_config.h"
@@ -62,9 +63,13 @@ class StringSlicer;
 
 namespace internal {
 
+struct CommonizedRunsMap;
+enum class ShapeRunFallback;
+struct TextRunFontParams;
+struct TextRunHarfBuzz;
 class TextRunList;
 
-// Internal helper class used by derived classes to draw text through Skia.
+// Internal helper class used by RenderText to draw text through Skia.
 class COMPONENT_EXPORT(GFX) SkiaTextRenderer {
  public:
   explicit SkiaTextRenderer(Canvas* canvas);
@@ -237,7 +242,7 @@ void ApplyRenderParams(const FontRenderParams& params,
 // visual layout. Support is built in for a cursor, selections, simple styling,
 // complex scripts, and bi-directional text. Implementations provide mechanisms
 // for rendering and translation between logical and visual data.
-class COMPONENT_EXPORT(GFX) RenderText {
+class COMPONENT_EXPORT(GFX) RenderText final {
  public:
 #if BUILDFLAG(IS_APPLE)
   // On Mac, while selecting text if the cursor is outside the vertical text
@@ -263,9 +268,10 @@ class COMPONENT_EXPORT(GFX) RenderText {
   // with a vector glyph.
   static constexpr char16_t kPasswordReplacementChar = 0x2022;
 
+  RenderText();
   RenderText(const RenderText&) = delete;
   RenderText& operator=(const RenderText&) = delete;
-  virtual ~RenderText();
+  ~RenderText();
 
   // Creates a RenderText instance.
   static std::unique_ptr<RenderText> CreateRenderText();
@@ -520,9 +526,8 @@ class COMPONENT_EXPORT(GFX) RenderText {
   VisualCursorDirection GetVisualDirectionOfLogicalBeginning();
 
   // Returns the text used to display, which may be obscured, truncated or
-  // elided. The subclass may compute elided text on the fly, or use
-  // precomputed the elided text.
-  virtual std::u16string_view GetDisplayText() = 0;
+  // elided.
+  std::u16string_view GetDisplayText();
 
   // Returns the size required to display the current string (which is the
   // wrapped size in multiline mode). The returned size does not include space
@@ -530,14 +535,11 @@ class COMPONENT_EXPORT(GFX) RenderText {
   Size GetStringSize();
 
   // This is same as GetStringSize except that fractional size is returned.
-  // The default implementation is same as GetStringSize. Certain platforms that
-  // compute the text size as floating-point values, like Mac, will override
-  // this method.
   // See comment in Canvas::GetStringWidthF for its usage.
-  virtual SizeF GetStringSizeF() = 0;
+  SizeF GetStringSizeF();
 
   // Returns the size of the line containing |caret|.
-  virtual SizeF GetLineSizeF(const SelectionModel& caret) = 0;
+  SizeF GetLineSizeF(const SelectionModel& caret);
 
   // Returns the sum of all the line widths.
   float TotalLineWidth();
@@ -624,14 +626,14 @@ class COMPONENT_EXPORT(GFX) RenderText {
   // local coordinates, but may be outside the visible region if the text is
   // larger than the available space. Subsequent text, cursor, or bounds changes
   // may invalidate returned values.
-  virtual std::vector<Rect> GetSubstringBounds(const Range& range) = 0;
+  std::vector<Rect> GetSubstringBounds(const Range& range);
 
   // Gets the horizontal span (relative to the left of the text, not the view)
   // of the sequence of glyphs in |text_range|, over which the cursor will
   // jump when breaking by characters. If the glyphs are RTL then the returned
   // Range will have is_reversed() true.  (This does not return a Rect because a
   // Rect can't have a negative width.)
-  virtual RangeF GetCursorSpan(const Range& text_range) = 0;
+  RangeF GetCursorSpan(const Range& text_range);
 
   // Returns the current drawing offset relative to `display_rect()`, updating
   // cached bounds and offset if needed.
@@ -674,7 +676,7 @@ class COMPONENT_EXPORT(GFX) RenderText {
 
   // Return the line index that contains the argument; or the index of the last
   // line if the |caret| exceeds the text length.
-  virtual size_t GetLineContainingCaret(const SelectionModel& caret) = 0;
+  size_t GetLineContainingCaret(const SelectionModel& caret);
 
   // Expands |range| to its nearest grapheme boundaries and returns the
   // resulting range. Maintains directionality of |range|.
@@ -698,9 +700,14 @@ class COMPONENT_EXPORT(GFX) RenderText {
     ignore_missing_glyph_breaks_for_test_ = enabled;
   }
 
- protected:
-  RenderText();
+  // Returns the hash of the shape cache key for |range| of |text| shaped with
+  // |font_params|.
+  static size_t ComputeShapeRunHashForTesting(
+      std::u16string_view text,
+      const internal::TextRunFontParams& font_params,
+      Range range);
 
+ protected:
   // Whether |segment| corresponds to the newline character. This uses |text_|
   // to look up the corresponding character.
   bool IsNewlineSegment(const internal::LineSegment& segment) const;
@@ -792,21 +799,18 @@ class COMPONENT_EXPORT(GFX) RenderText {
 
   // Get the selection model visually left/right of |selection| by one grapheme.
   // The returned value represents a cursor/caret position without a selection.
-  virtual SelectionModel AdjacentCharSelectionModel(
-      const SelectionModel& selection,
-      VisualCursorDirection direction) = 0;
+  SelectionModel AdjacentCharSelectionModel(const SelectionModel& selection,
+                                            VisualCursorDirection direction);
 
   // Get the selection model visually left/right of |selection| by one word.
   // The returned value represents a cursor/caret position without a selection.
-  virtual SelectionModel AdjacentWordSelectionModel(
-      const SelectionModel& selection,
-      VisualCursorDirection direction) = 0;
+  SelectionModel AdjacentWordSelectionModel(const SelectionModel& selection,
+                                            VisualCursorDirection direction);
 
   // Get the selection model visually above/below |selection| by one line.
   // The returned value represents a cursor/caret position without a selection.
-  virtual SelectionModel AdjacentLineSelectionModel(
-      const SelectionModel& selection,
-      VisualCursorDirection direction) = 0;
+  SelectionModel AdjacentLineSelectionModel(const SelectionModel& selection,
+                                            VisualCursorDirection direction);
 
   // Get the selection model corresponding to visual text ends.
   // The returned value represents a cursor/caret position without a selection.
@@ -831,17 +835,17 @@ class COMPONENT_EXPORT(GFX) RenderText {
 
   // Notifies that layout text, or attributes that affect the layout text
   // shape have changed.
-  virtual void OnLayoutTextAttributeChanged();
+  void OnLayoutTextAttributeChanged();
 
   // Notifies that attributes that affect the display text shape have changed.
-  virtual void OnDisplayTextAttributeChanged() = 0;
+  void OnDisplayTextAttributeChanged();
 
   // Ensure the text is laid out, lines are computed, and |lines_| is valid.
-  virtual void EnsureLayout() = 0;
+  void EnsureLayout();
 
   // Draw all text and make the given ranges appear selected.
-  virtual void DrawVisualText(internal::SkiaTextRenderer* renderer,
-                              const std::vector<Range>& selections) = 0;
+  void DrawVisualText(internal::SkiaTextRenderer* renderer,
+                      const std::vector<Range>& selections);
 
   // Update the display text.
   void UpdateDisplayText(float text_width);
@@ -935,6 +939,7 @@ class COMPONENT_EXPORT(GFX) RenderText {
 
  private:
   friend class test::RenderTextTestApi;
+  friend class RenderTextTest;
 
   // Common implementation of public `SetText()` methods, once `text` is known
   // to differ.
@@ -976,17 +981,91 @@ class COMPONENT_EXPORT(GFX) RenderText {
   // the text length if no valid boundary is found.
   size_t GetNearestWordStartBoundary(size_t index) const;
 
-  // Returns an implementation-specific run list, if implemented.
-  virtual internal::TextRunList* GetRunList() = 0;
-  virtual const internal::TextRunList* GetRunList() const = 0;
+  // Private shaping and run-list helpers implemented in
+  // render_text_harfbuzz.cc.
+
+  // Returns the current run list, |display_run_list_| if the text is elided, or
+  // |layout_run_list_| otherwise.
+  internal::TextRunList* GetRunList();
 
   // Returns the decorated text corresponding to `text_range`, in logical
   // offsets. The text returned in the decorated text object is the text(), not
   // the display_text(), and it's not obscured. It's the responsibility of the
   // callers of this function to replace the text by the password replacement
   // character if it is obscured and exposed to platform APIs.
-  virtual void GetDecoratedTextForRange(const Range& text_range,
-                                        DecoratedText* decorated_text) = 0;
+  void GetDecoratedTextForRange(const Range& text_range,
+                                DecoratedText* decorated_text);
+
+  // Return the run index that contains the argument; or the length of the
+  // |runs_| vector if argument exceeds the text length or width.
+  size_t GetRunContainingCaret(const SelectionModel& caret);
+
+  // Given a |run|, returns the SelectionModel that contains the logical first
+  // or last caret position inside (not at a boundary of) the run.
+  // The returned value represents a cursor/caret position without a selection.
+  SelectionModel FirstSelectionModelInsideRun(
+      const internal::TextRunHarfBuzz* run);
+  SelectionModel LastSelectionModelInsideRun(
+      const internal::TextRunHarfBuzz* run);
+
+  // Break the text into logical runs in |out_run_list|. Populate
+  // |out_commonized_run_map| such that each run is present in the vector
+  // corresponding to its FontParams.
+  void ItemizeTextToRuns(std::u16string_view string,
+                         internal::TextRunList* out_run_list,
+                         internal::CommonizedRunsMap* out_commonized_run_map);
+
+  // Shape the glyphs needed for each run in |runs| within |text|. This method
+  // will apply a number of fonts to |base_font_params| and assign to each
+  // run's FontParams and ShapeOutput the parameters and resulting shape that
+  // had the smallest number of missing glyphs. Returns true if there are no
+  // missing glyphs.
+  bool ShapeRuns(std::u16string_view text,
+                 const internal::TextRunFontParams& base_font_params,
+                 std::vector<internal::TextRunHarfBuzz*> runs);
+
+  // Shape the glyphs for |in_out_runs| within |text| using the parameters
+  // specified by |font_params|. If, for any run in |*in_out_runs|, the
+  // resulting shaping has fewer missing glyphs than the existing shape, then
+  // write |font_params| and the resulting ShapeOutput to that run. Remove all
+  // runs with no missing glyphs from |in_out_runs| (the caller, ShapeRuns, will
+  // terminate when no runs with missing glyphs remain).
+  void ShapeRunsWithFont(std::u16string_view text,
+                         const internal::TextRunFontParams& font_params,
+                         std::vector<internal::TextRunHarfBuzz*>* in_out_runs);
+
+  // Creates and applies a BreakList based on the resolved fonts of each run in
+  // |run_list|. This has the side-effect of isolating missing glyphs into their
+  // own run, maximizing fallback opportunities. Returns a bool indicating
+  // whether the internal missing glyph BreakList was modified, indicating that
+  // reshaping is necessary.
+  bool BuildResolvedTypefaceBreakList(internal::TextRunList* run_list);
+
+  // Itemize |text| into runs in |out_run_list|, shape the runs, and populate
+  // |out_run_list|'s visual <-> logical maps.
+  void ItemizeAndShapeText(std::u16string_view text,
+                           internal::TextRunList* out_run_list);
+
+  // Helper method to reduce code duplication in |ItemizeAndShapeText|. Returns
+  // true if all text is rendered successfully (no missing glyphs are present).
+  bool ItemizeAndShapeTextImpl(internal::CommonizedRunsMap* commonized_run_map,
+                               std::u16string_view text,
+                               internal::TextRunList* run_list);
+
+  // Makes sure that text runs for layout text are shaped.
+  void EnsureLayoutRunList();
+
+  // Returns whether the display range is still a valid range after the eliding
+  // pass.
+  bool IsValidDisplayRange(Range display_range);
+
+  // Store the fallback font mechanism used for shaping (see ShapeRuns(...)).
+  void RecordShapeRunsFallback(internal::ShapeRunFallback fallback);
+
+  // Record the fallback font mechanism used for shaping to UMA (see
+  // ShapeRuns(...)). This is done separately from RecordShapeRunsFallback, as
+  // multiple passes may be involved and we only want to log the final pass.
+  void EmitShapeRunsFallback();
 
   // Logical UTF-16 string data to be drawn.
   std::u16string text_;
@@ -1162,6 +1241,27 @@ class COMPONENT_EXPORT(GFX) RenderText {
 
   // Tell whether or not the |layout_text_| needs an update or is up to date.
   mutable bool layout_text_up_to_date_ = false;
+
+  // Text run list for |layout_text_| and |display_text_|.
+  // |display_run_list_| is created only when the text is elided.
+  std::unique_ptr<internal::TextRunList> layout_run_list_;
+  std::unique_ptr<internal::TextRunList> display_run_list_;
+
+  bool update_layout_run_list_ : 1 = false;
+  bool update_display_run_list_ : 1 = false;
+  bool update_display_text_ : 1 = false;
+
+  // The device scale factor for which the text was laid out.
+  float device_scale_factor_ = 1.0f;
+
+  // The total size of the layouted text.
+  SizeF total_size_;
+
+  // The process application locale used to configure text rendering.
+  base::i18n::LanguageTag locale_;
+
+  // The fallback result of the most recent call to ShapeRuns.
+  std::optional<internal::ShapeRunFallback> last_shape_run_metric_;
 };
 
 }  // namespace gfx

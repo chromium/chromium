@@ -121,9 +121,9 @@ class COMPONENT_EXPORT(GFX) PlatformFont
   virtual CTFontRef GetCTFont() const = 0;
 #endif
 
-  // Returns the underlying Skia typeface. Used in RenderTextHarfBuzz for having
-  // access to the exact Skia typeface returned by font fallback, as we would
-  // otherwise lose the handle to the correct platform font instance.
+  // Returns the underlying Skia typeface. Used in RenderText for having access
+  // to the exact Skia typeface returned by font fallback, as we would otherwise
+  // lose the handle to the correct platform font instance.
   virtual sk_sp<SkTypeface> GetNativeSkTypeface() const = 0;
 
   uint32_t typeface_unique_id() const { return typeface_unique_id_; }

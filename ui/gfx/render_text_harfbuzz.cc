@@ -9,6 +9,7 @@
 #include <limits>
 #include <optional>
 #include <string_view>
+#include <unordered_map>
 
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
@@ -950,7 +951,7 @@ class HarfBuzzLineBreaker {
     // |max_width_| might be smaller than a single character. In this case we
     // need to put at least one character in the line. Note that, we should
     // not separate surrogate pair or combining characters.
-    // See RenderTextHarfBuzzTest.Multiline_MinWidth for an example.
+    // See RenderTextTest.Multiline_MinWidth for an example.
     if (width == 0 && available_width_ == max_width_ &&
         end_pos < segment.char_range.end()) {
       end_pos = std::min(segment.char_range.end(),
@@ -1109,15 +1110,14 @@ sk_sp<SkTypeface> CreateSkiaTypeface(const Font& font,
 #endif
 }
 
-TextRunHarfBuzz::FontParams::FontParams(const Font& template_font)
+TextRunFontParams::TextRunFontParams(const Font& template_font)
     : font(template_font) {}
-TextRunHarfBuzz::FontParams::~FontParams() = default;
-TextRunHarfBuzz::FontParams::FontParams(
-    const TextRunHarfBuzz::FontParams& other) = default;
-TextRunHarfBuzz::FontParams& TextRunHarfBuzz::FontParams::operator=(
-    const TextRunHarfBuzz::FontParams& other) = default;
+TextRunFontParams::~TextRunFontParams() = default;
+TextRunFontParams::TextRunFontParams(const TextRunFontParams& other) = default;
+TextRunFontParams& TextRunFontParams::operator=(
+    const TextRunFontParams& other) = default;
 
-bool TextRunHarfBuzz::FontParams::operator==(const FontParams& other) const {
+bool TextRunFontParams::operator==(const TextRunFontParams& other) const {
   // Empirically, |script| and |weight| are the highest entropy members.
   return script == other.script && weight == other.weight &&
          skia_face == other.skia_face && render_params == other.render_params &&
@@ -1130,8 +1130,7 @@ bool TextRunHarfBuzz::FontParams::operator==(const FontParams& other) const {
          stroke_width == other.stroke_width;
 }
 
-void TextRunHarfBuzz::FontParams::
-    ComputeRenderParamsFontSizeAndBaselineOffset() {
+void TextRunFontParams::ComputeRenderParamsFontSizeAndBaselineOffset() {
   render_params = font.GetFontRenderParams();
   if (font_size == 0)
     font_size = font.GetFontSize();
@@ -1159,8 +1158,7 @@ void TextRunHarfBuzz::FontParams::
   }
 }
 
-size_t TextRunHarfBuzz::FontParams::Hash::operator()(
-    const FontParams& key) const {
+size_t TextRunFontParams::Hash::operator()(const TextRunFontParams& key) const {
   // In practice, |font|, |skia_face|, |render_params|, and |baseline_offset|
   // have not yet been set when this is called.
   return static_cast<size_t>(key.italic) << 0 ^
@@ -1176,7 +1174,7 @@ size_t TextRunHarfBuzz::FontParams::Hash::operator()(
          static_cast<size_t>(key.fill_style) << 28;
 }
 
-bool TextRunHarfBuzz::FontParams::SetRenderParamsRematchFont(
+bool TextRunFontParams::SetRenderParamsRematchFont(
     const Font& new_font,
     const FontRenderParams& new_render_params) {
   // This takes the font family name from new_font, and calls
@@ -1198,7 +1196,7 @@ bool TextRunHarfBuzz::FontParams::SetRenderParamsRematchFont(
   return true;
 }
 
-bool TextRunHarfBuzz::FontParams::SetRenderParamsOverrideSkiaFaceFromFont(
+bool TextRunFontParams::SetRenderParamsOverrideSkiaFaceFromFont(
     const Font& fallback_font,
     const FontRenderParams& new_render_params) {
   PlatformFont* platform_font = fallback_font.platform_font();
@@ -1293,7 +1291,7 @@ void TextRunHarfBuzz::GetClusterAt(size_t pos,
   }
 }
 
-RangeF TextRunHarfBuzz::GetGraphemeBounds(RenderTextHarfBuzz* render_text,
+RangeF TextRunHarfBuzz::GetGraphemeBounds(RenderText* render_text,
                                           size_t text_index) const {
   DCHECK_LT(text_index, range.end());
   if (shape.glyph_count == 0)
@@ -1360,7 +1358,7 @@ RangeF TextRunHarfBuzz::GetGraphemeBounds(RenderTextHarfBuzz* render_text,
 }
 
 RangeF TextRunHarfBuzz::GetGraphemeSpanForCharRange(
-    RenderTextHarfBuzz* render_text,
+    RenderText* render_text,
     const Range& char_range) const {
   if (char_range.is_empty())
     return RangeF();
@@ -1680,13 +1678,22 @@ base::i18n::LanguageTag GetApplicationLocale() {
 
 }  // namespace
 
+// Maps `TextRunFontParams` to the runs that share them. Keep this a
+// `std::unordered_map`: `RenderText::ItemizeAndShapeTextImpl()` shapes the
+// groups in iteration order and only the last group's result is reported to
+// the `RenderTextHarfBuzz.ShapeRunsFallback` histogram, so the order must be
+// deterministic. `absl::flat_hash_map` randomizes its iteration order.
+struct CommonizedRunsMap {
+  std::unordered_map<TextRunFontParams,
+                     std::vector<TextRunHarfBuzz*>,
+                     TextRunFontParams::Hash>
+      runs;
+};
+
 }  // namespace internal
 
-RenderTextHarfBuzz::RenderTextHarfBuzz()
-    : RenderText(),
-      update_layout_run_list_(false),
-      update_display_run_list_(false),
-      update_display_text_(false),
+RenderText::RenderText()
+    : layout_run_list_(std::make_unique<internal::TextRunList>()),
       locale_(internal::GetApplicationLocale()) {
   // Bitmap/COLRv1 color emoji fonts on Linux (Noto Color Emoji via Skia's
   // fontations backend) and Windows (Segoe UI Emoji via DirectWrite) assert
@@ -1706,9 +1713,9 @@ RenderTextHarfBuzz::RenderTextHarfBuzz()
   set_truncate_length(kMaxTextLength);
 }
 
-RenderTextHarfBuzz::~RenderTextHarfBuzz() {}
+RenderText::~RenderText() = default;
 
-std::u16string_view RenderTextHarfBuzz::GetDisplayText() {
+std::u16string_view RenderText::GetDisplayText() {
   // TODO(krb): Consider other elision modes for multiline.
   if ((multiline() && (max_lines() == 0 || elide_behavior() != ELIDE_TAIL)) ||
       elide_behavior() == NO_ELIDE || elide_behavior() == FADE_TAIL) {
@@ -1725,12 +1732,12 @@ std::u16string_view RenderTextHarfBuzz::GetDisplayText() {
   return text_elided() ? display_text() : GetLayoutText();
 }
 
-SizeF RenderTextHarfBuzz::GetStringSizeF() {
+SizeF RenderText::GetStringSizeF() {
   EnsureLayout();
   return total_size_;
 }
 
-SizeF RenderTextHarfBuzz::GetLineSizeF(const SelectionModel& caret) {
+SizeF RenderText::GetLineSizeF(const SelectionModel& caret) {
   const internal::ShapedText* shaped_text = GetShapedText();
   const auto& caret_run = GetRunContainingCaret(caret);
   for (const auto& line : shaped_text->lines()) {
@@ -1743,7 +1750,7 @@ SizeF RenderTextHarfBuzz::GetLineSizeF(const SelectionModel& caret) {
   return shaped_text->lines().back().size;
 }
 
-std::vector<Rect> RenderTextHarfBuzz::GetSubstringBounds(const Range& range) {
+std::vector<Rect> RenderText::GetSubstringBounds(const Range& range) {
   EnsureLayout();
   DCHECK(!update_display_run_list_);
   DCHECK(range.IsBoundedBy(Range(0, text().length())));
@@ -1803,7 +1810,7 @@ std::vector<Rect> RenderTextHarfBuzz::GetSubstringBounds(const Range& range) {
   return rects;
 }
 
-RangeF RenderTextHarfBuzz::GetCursorSpan(const Range& text_range) {
+RangeF RenderText::GetCursorSpan(const Range& text_range) {
   DCHECK(!text_range.is_reversed());
   EnsureLayout();
   const size_t index = text_range.start();
@@ -1846,7 +1853,7 @@ RangeF RenderTextHarfBuzz::GetCursorSpan(const Range& text_range) {
                                  : bounds;
 }
 
-size_t RenderTextHarfBuzz::GetLineContainingCaret(const SelectionModel& caret) {
+size_t RenderText::GetLineContainingCaret(const SelectionModel& caret) {
   EnsureLayout();
 
   if (caret.caret_pos() == 0)
@@ -1872,7 +1879,7 @@ size_t RenderTextHarfBuzz::GetLineContainingCaret(const SelectionModel& caret) {
   return shaped_text->lines().size() - 1;
 }
 
-SelectionModel RenderTextHarfBuzz::AdjacentCharSelectionModel(
+SelectionModel RenderText::AdjacentCharSelectionModel(
     const SelectionModel& selection,
     VisualCursorDirection direction) {
   DCHECK(!update_display_run_list_);
@@ -1917,7 +1924,7 @@ SelectionModel RenderTextHarfBuzz::AdjacentCharSelectionModel(
                           LastSelectionModelInsideRun(run);
 }
 
-SelectionModel RenderTextHarfBuzz::AdjacentWordSelectionModel(
+SelectionModel RenderText::AdjacentWordSelectionModel(
     const SelectionModel& selection,
     VisualCursorDirection direction) {
   if (obscured())
@@ -1953,7 +1960,7 @@ SelectionModel RenderTextHarfBuzz::AdjacentWordSelectionModel(
   return current;
 }
 
-SelectionModel RenderTextHarfBuzz::AdjacentLineSelectionModel(
+SelectionModel RenderText::AdjacentLineSelectionModel(
     const SelectionModel& selection,
     VisualCursorDirection direction) {
   DCHECK(direction == CURSOR_UP || direction == CURSOR_DOWN);
@@ -1992,19 +1999,12 @@ SelectionModel RenderTextHarfBuzz::AdjacentLineSelectionModel(
   return next;
 }
 
-void RenderTextHarfBuzz::OnLayoutTextAttributeChanged() {
-  RenderText::OnLayoutTextAttributeChanged();
-
-  update_layout_run_list_ = true;
-  OnDisplayTextAttributeChanged();
-}
-
-void RenderTextHarfBuzz::OnDisplayTextAttributeChanged() {
+void RenderText::OnDisplayTextAttributeChanged() {
   update_display_text_ = true;
   set_shaped_text(nullptr);
 }
 
-void RenderTextHarfBuzz::EnsureLayout() {
+void RenderText::EnsureLayout() {
   EnsureLayoutRunList();
 
   if (update_display_run_list_) {
@@ -2048,8 +2048,8 @@ void RenderTextHarfBuzz::EnsureLayout() {
   }
 }
 
-void RenderTextHarfBuzz::DrawVisualText(internal::SkiaTextRenderer* renderer,
-                                        const std::vector<Range>& selections) {
+void RenderText::DrawVisualText(internal::SkiaTextRenderer* renderer,
+                                const std::vector<Range>& selections) {
   DCHECK(!update_layout_run_list_);
   DCHECK(!update_display_run_list_);
   DCHECK(!update_display_text_);
@@ -2180,8 +2180,7 @@ void RenderTextHarfBuzz::DrawVisualText(internal::SkiaTextRenderer* renderer,
   }
 }
 
-size_t RenderTextHarfBuzz::GetRunContainingCaret(
-    const SelectionModel& caret) {
+size_t RenderText::GetRunContainingCaret(const SelectionModel& caret) {
   DCHECK(!update_display_run_list_);
   size_t layout_position = TextIndexToDisplayIndex(caret.caret_pos());
   LogicalCursorDirection affinity = caret.caret_affinity();
@@ -2194,21 +2193,21 @@ size_t RenderTextHarfBuzz::GetRunContainingCaret(
   return run_list->size();
 }
 
-SelectionModel RenderTextHarfBuzz::FirstSelectionModelInsideRun(
+SelectionModel RenderText::FirstSelectionModelInsideRun(
     const internal::TextRunHarfBuzz* run) {
   size_t position = DisplayIndexToTextIndex(run->range.start());
   position = IndexOfAdjacentGrapheme(position, CURSOR_FORWARD);
   return SelectionModel(position, CURSOR_BACKWARD);
 }
 
-SelectionModel RenderTextHarfBuzz::LastSelectionModelInsideRun(
+SelectionModel RenderText::LastSelectionModelInsideRun(
     const internal::TextRunHarfBuzz* run) {
   size_t position = DisplayIndexToTextIndex(run->range.end());
   position = IndexOfAdjacentGrapheme(position, CURSOR_BACKWARD);
   return SelectionModel(position, CURSOR_FORWARD);
 }
 
-bool RenderTextHarfBuzz::BuildResolvedTypefaceBreakList(
+bool RenderText::BuildResolvedTypefaceBreakList(
     internal::TextRunList* run_list) {
   bool modified_breaklist = false;
   const Font& primary_font = font_list().GetPrimaryFont();
@@ -2258,9 +2257,9 @@ bool RenderTextHarfBuzz::BuildResolvedTypefaceBreakList(
   return modified_breaklist;
 }
 
-void RenderTextHarfBuzz::ItemizeAndShapeText(std::u16string_view text,
-                                             internal::TextRunList* run_list) {
-  CommonizedRunsMap commonized_run_map;
+void RenderText::ItemizeAndShapeText(std::u16string_view text,
+                                     internal::TextRunList* run_list) {
+  internal::CommonizedRunsMap commonized_run_map;
   const bool successfully_shaped_runs =
       ItemizeAndShapeTextImpl(&commonized_run_map, text, run_list);
 
@@ -2284,16 +2283,16 @@ void RenderTextHarfBuzz::ItemizeAndShapeText(std::u16string_view text,
                             run_list->MissingGlyphCount());
 }
 
-bool RenderTextHarfBuzz::ItemizeAndShapeTextImpl(
-    CommonizedRunsMap* commonized_run_map,
+bool RenderText::ItemizeAndShapeTextImpl(
+    internal::CommonizedRunsMap* commonized_run_map,
     std::u16string_view text,
     internal::TextRunList* run_list) {
   run_list->Reset();
-  commonized_run_map->clear();
+  commonized_run_map->runs.clear();
 
   ItemizeTextToRuns(text, run_list, commonized_run_map);
   bool successfully_shaped_runs = true;
-  for (auto& iter : *commonized_run_map) {
+  for (auto& iter : commonized_run_map->runs) {
     internal::TextRunHarfBuzz::FontParams font_params = iter.first;
     font_params.ComputeRenderParamsFontSizeAndBaselineOffset();
     successfully_shaped_runs &=
@@ -2302,10 +2301,10 @@ bool RenderTextHarfBuzz::ItemizeAndShapeTextImpl(
   return successfully_shaped_runs;
 }
 
-void RenderTextHarfBuzz::ItemizeTextToRuns(
+void RenderText::ItemizeTextToRuns(
     std::u16string_view text,
     internal::TextRunList* out_run_list,
-    CommonizedRunsMap* out_commonized_run_map) {
+    internal::CommonizedRunsMap* out_commonized_run_map) {
   TRACE_EVENT1("ui", "RenderTextHarfBuzz::ItemizeTextToRuns", "text_length",
                text.length());
   DCHECK(!text.empty());
@@ -2328,7 +2327,7 @@ void RenderTextHarfBuzz::ItemizeTextToRuns(
         font_list().GetPrimaryFont());
     run->range = Range(0, text.length());
     internal::TextRunHarfBuzz::FontParams font_params(primary_font);
-    (*out_commonized_run_map)[font_params].push_back(run.get());
+    out_commonized_run_map->runs[font_params].push_back(run.get());
     out_run_list->Add(std::move(run));
     return;
   }
@@ -2396,7 +2395,7 @@ void RenderTextHarfBuzz::ItemizeTextToRuns(
         run->range = run_range;
 
         // Add the created run to the set of runs.
-        (*out_commonized_run_map)[font_params].push_back(run.get());
+        out_commonized_run_map->runs[font_params].push_back(run.get());
         out_run_list->Add(std::move(run));
       }
 
@@ -2409,10 +2408,9 @@ void RenderTextHarfBuzz::ItemizeTextToRuns(
   }
 }
 
-bool RenderTextHarfBuzz::ShapeRuns(
-    std::u16string_view text,
-    const internal::TextRunHarfBuzz::FontParams& font_params,
-    std::vector<internal::TextRunHarfBuzz*> runs) {
+bool RenderText::ShapeRuns(std::u16string_view text,
+                           const internal::TextRunFontParams& font_params,
+                           std::vector<internal::TextRunHarfBuzz*> runs) {
   TRACE_EVENT1("ui", "RenderTextHarfBuzz::ShapeRuns", "run_count", runs.size());
 
   // Runs with a single newline character should be skipped since they can't be
@@ -2712,9 +2710,9 @@ bool RenderTextHarfBuzz::ShapeRuns(
   return false;
 }
 
-void RenderTextHarfBuzz::ShapeRunsWithFont(
+void RenderText::ShapeRunsWithFont(
     std::u16string_view text,
-    const internal::TextRunHarfBuzz::FontParams& font_params,
+    const internal::TextRunFontParams& font_params,
     std::vector<internal::TextRunHarfBuzz*>* in_out_runs) {
   // ShapeRunWithFont can be extremely slow, so use cached results if
   // possible. Only do this on the UI thread, to avoid synchronization
@@ -2797,9 +2795,9 @@ void RenderTextHarfBuzz::ShapeRunsWithFont(
 }
 
 // static
-size_t RenderTextHarfBuzz::ComputeShapeRunHashForTesting(
+size_t RenderText::ComputeShapeRunHashForTesting(
     std::u16string_view text,
-    const internal::TextRunHarfBuzz::FontParams& font_params,
+    const internal::TextRunFontParams& font_params,
     Range range) {
   return internal::ShapeRunWithFontInput(
              text, font_params, range,
@@ -2810,7 +2808,7 @@ size_t RenderTextHarfBuzz::ComputeShapeRunHashForTesting(
       .hash;
 }
 
-void RenderTextHarfBuzz::EnsureLayoutRunList() {
+void RenderText::EnsureLayoutRunList() {
   // Update layout run list if the device scale factor has changed since the
   // layout run list was last updated, as changes in device scale factor change
   // subpixel positioning, at least on Linux and Chrome OS.
@@ -2818,11 +2816,11 @@ void RenderTextHarfBuzz::EnsureLayoutRunList() {
 
   if (update_layout_run_list_ || device_scale_factor_ != device_scale_factor) {
     device_scale_factor_ = device_scale_factor;
-    layout_run_list_.Reset();
+    layout_run_list_->Reset();
 
     const std::u16string_view text = GetLayoutText();
     if (!text.empty()) {
-      ItemizeAndShapeText(text, &layout_run_list_);
+      ItemizeAndShapeText(text, layout_run_list_.get());
     }
 
     display_run_list_.reset();
@@ -2831,7 +2829,7 @@ void RenderTextHarfBuzz::EnsureLayoutRunList() {
   }
   if (update_display_text_) {
     set_shaped_text(nullptr);
-    UpdateDisplayText(multiline() ? 0 : layout_run_list_.width());
+    UpdateDisplayText(multiline() ? 0 : layout_run_list_->width());
     update_display_text_ = false;
     update_display_run_list_ = text_elided();
   }
@@ -2839,17 +2837,13 @@ void RenderTextHarfBuzz::EnsureLayoutRunList() {
 
 // Returns the current run list, |display_run_list_| if the text is elided, or
 // |layout_run_list_| otherwise.
-internal::TextRunList* RenderTextHarfBuzz::GetRunList() {
+internal::TextRunList* RenderText::GetRunList() {
   DCHECK(!update_layout_run_list_);
   DCHECK(!update_display_run_list_);
-  return text_elided() ? display_run_list_.get() : &layout_run_list_;
+  return text_elided() ? display_run_list_.get() : layout_run_list_.get();
 }
 
-const internal::TextRunList* RenderTextHarfBuzz::GetRunList() const {
-  return const_cast<RenderTextHarfBuzz*>(this)->GetRunList();
-}
-
-bool RenderTextHarfBuzz::IsValidDisplayRange(Range display_range) {
+bool RenderText::IsValidDisplayRange(Range display_range) {
   // The |display_text_| is an elided version of |layout_text_|. Removing
   // codepoints from the text may break the conversion for codepoint offsets
   // between text to display_text offset. For elding behaviors that truncate
@@ -2871,21 +2865,19 @@ bool RenderTextHarfBuzz::IsValidDisplayRange(Range display_range) {
   }
 }
 
-void RenderTextHarfBuzz::RecordShapeRunsFallback(
-    internal::ShapeRunFallback fallback) {
+void RenderText::RecordShapeRunsFallback(internal::ShapeRunFallback fallback) {
   last_shape_run_metric_.emplace(fallback);
 }
 
-void RenderTextHarfBuzz::EmitShapeRunsFallback() {
+void RenderText::EmitShapeRunsFallback() {
   if (last_shape_run_metric_.has_value()) {
     UMA_HISTOGRAM_ENUMERATION("RenderTextHarfBuzz.ShapeRunsFallback",
                               last_shape_run_metric_.value());
   }
 }
 
-void RenderTextHarfBuzz::GetDecoratedTextForRange(
-    const Range& text_range,
-    DecoratedText* decorated_text) {
+void RenderText::GetDecoratedTextForRange(const Range& text_range,
+                                          DecoratedText* decorated_text) {
   EnsureLayout();
 
   decorated_text->attributes.clear();

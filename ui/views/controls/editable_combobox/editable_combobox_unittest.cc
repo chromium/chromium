@@ -580,8 +580,7 @@ TEST_F(EditableComboboxTest, CtrlLeftOrRightMovesToNextWords) {
                /*ctrl_cmd=*/true);
   SendKeyEvent(ui::VKEY_Y);
 #if BUILDFLAG(IS_WIN)
-  // Matches Windows-specific logic in
-  // RenderTextHarfBuzz::AdjacentWordSelectionModel.
+  // Matches Windows-specific logic in RenderText::AdjacentWordSelectionModel.
   EXPECT_EQ(u"foo xbar yfoobar", combobox_->GetText());
 #else
   EXPECT_EQ(u"foo xbary foobar", combobox_->GetText());

@@ -537,11 +537,9 @@ constexpr bool RenderText::kDragToEndIfOutsideVerticalBounds;
 constexpr int RenderText::kInvalidBaseline;
 constexpr SkScalar RenderText::kLineThicknessFactor;
 
-RenderText::~RenderText() = default;
-
 // static
 std::unique_ptr<RenderText> RenderText::CreateRenderText() {
-  return std::make_unique<RenderTextHarfBuzz>();
+  return std::make_unique<RenderText>();
 }
 
 std::unique_ptr<RenderText> RenderText::CreateInstanceOfSameStyle(
@@ -1541,8 +1539,6 @@ Range RenderText::GetLineRange(std::u16string_view text,
   return Range(min_index, max_index);
 }
 
-RenderText::RenderText() = default;
-
 internal::StyleIterator RenderText::GetTextStyleIterator() const {
   return internal::StyleIterator(&colors_, &baselines_, &font_size_overrides_,
                                  &weights_, &resolved_typefaces_, &fill_styles_,
@@ -1653,6 +1649,8 @@ size_t RenderText::DisplayIndexToTextIndex(size_t index) const {
 
 void RenderText::OnLayoutTextAttributeChanged() {
   layout_text_up_to_date_ = false;
+  update_layout_run_list_ = true;
+  OnDisplayTextAttributeChanged();
 }
 
 void RenderText::EnsureLayoutTextUpdated() const {
