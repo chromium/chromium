@@ -34,8 +34,6 @@ namespace web {
 class WebState;
 }
 
-class OverlayResponse;
-
 namespace data_controls {
 
 class DataControlsPasteboardManager;
@@ -109,8 +107,11 @@ class DataControlsTabHelper
   // web::WebStateObserver:
   void WasHidden(web::WebState* web_state) override;
   void WebStateDestroyed(web::WebState* web_state) override;
+  void RenderProcessGone(web::WebState* web_state) override;
   void DidStartNavigation(web::WebState* web_state,
                           web::NavigationContext* navigation_context) override;
+  void DidFinishNavigation(web::WebState* web_state,
+                           web::NavigationContext* navigation_context) override;
 
  private:
   friend class web::WebStateUserData<DataControlsTabHelper>;
@@ -230,10 +231,10 @@ class DataControlsTabHelper
   // presented, and stops the delay timer.
   void DismissPasteSpinnerIfPresented();
 
-  // Called after the paste spinner is dismissed. The spinner can be dismissed
-  // from this tab helper or other places that want to cancel the current
-  // overlay and show their own overlay.
-  void OnPasteSpinnerDismissed(OverlayResponse* response);
+  // Called synchronously when the paste spinner leaves the overlay queue.
+  // Clears `cancel_spinner_callback_` and invalidates the paste if the spinner
+  // was removed externally.
+  void OnPasteSpinnerRemoved();
 
   // Shows a snackbar message to inform the user that an action was blocked by
   // policy or content analysis.
@@ -264,6 +265,9 @@ class DataControlsTabHelper
 
   // Timer used to show a spinner if content analysis takes too long.
   base::OneShotTimer paste_spinner_timer_;
+
+  // Cancels the currently queued paste spinner overlay request, if any.
+  base::OnceClosure cancel_spinner_callback_;
 
   // The index we used as the key of the `audit_paste_events_`, increments by
   // one as each new request comes in.

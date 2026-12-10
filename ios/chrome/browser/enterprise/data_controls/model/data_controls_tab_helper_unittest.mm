@@ -7,6 +7,7 @@
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
+#import "base/functional/callback_helpers.h"
 #import "base/json/json_reader.h"
 #import "base/memory/raw_ptr.h"
 #import "base/run_loop.h"
@@ -42,11 +43,16 @@
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_pasteboard_manager.h"
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_test_utils.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_presenter.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
+#import "ios/chrome/browser/overlays/model/public/web_content_area/java_script_alert_dialog_overlay.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/spinning_overlay_request_config.h"
+#import "ios/chrome/browser/overlays/model/test/fake_overlay_presentation_context.h"
+#import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/enterprise_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
 #import "ios/chrome/browser/shared/public/snackbar/snackbar_message.h"
@@ -57,6 +63,7 @@
 #import "ios/chrome/test/fakes/fake_enterprise_commands_handler.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/components/enterprise/analysis/features.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
@@ -65,6 +72,8 @@
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 using enterprise::DialogType;
 using enterprise::GetWarningDialog;
@@ -87,6 +96,9 @@ inline constexpr std::u16string_view kOrganizationDomain = u"google.com";
 }  // namespace
 
 // Unit tests for DataControlsTabHelper.
+//
+// TODO(crbug.com/594803648): Refactor and move the Paste Protection tests since
+// this test file is getting too large
 class DataControlsTabHelperTest : public PlatformTest {
  protected:
   void SetUp() override {
@@ -2425,7 +2437,7 @@ TEST_F(DataControlsTabHelperTest,
 
   // Simulate an external dismissal of the spinner overlay by canceling all
   // requests in the queue while the spinner is displayed. This triggers
-  // OnPasteSpinnerDismissed and invalidates the paste event.
+  // `OnPasteSpinnerRemoved()` and invalidates the paste event.
   queue->CancelAllRequests();
   EXPECT_EQ(queue->size(), 0UL);
 
@@ -2435,6 +2447,187 @@ TEST_F(DataControlsTabHelperTest,
   // The paste should be blocked because dismissing the spinner invalidated the
   // ongoing paste.
   EXPECT_FALSE(future.Get());
+
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted, 1);
+
+  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
+// Tests that dismissing the paste spinner when the scan completes only cancels
+// the spinner and preserves unrelated overlays queued behind it.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_DismissingSpinnerPreservesOtherQueuedOverlays) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state_.get(), OverlayModality::kWebContentArea);
+  EXPECT_EQ(queue->size(), 0UL);
+
+  SetUpMockClipboardRequestHandlerWithDelay(
+      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+
+  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  base::test::TestFuture<bool> future;
+  tab_helper()->ShouldAllowPaste(future.GetCallback());
+
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
+                                  1.5);
+  ASSERT_EQ(queue->size(), 1UL);
+
+  // Queue an unrelated overlay behind the spinner while the scan is running.
+  GURL url("https://example.com");
+  std::unique_ptr<OverlayRequest> alert_request =
+      OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
+          web_state_.get(), url, url::Origin::Create(url), @"alert");
+  OverlayRequest* alert_request_ptr = alert_request.get();
+  queue->AddRequest(std::move(alert_request));
+  ASSERT_EQ(queue->size(), 2UL);
+
+  // Finish the scan and verify only the spinner was canceled.
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  EXPECT_TRUE(future.Get());
+  EXPECT_EQ(queue->size(), 1UL);
+  EXPECT_EQ(queue->front_request(), alert_request_ptr);
+
+  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
+// Tests that a committed cross-document navigation that started before the
+// paste still cancels the paste spinner and invalidates the paste in
+// `DidFinishNavigation()`.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_PasteSpinnerDismissedOnCommittedNavigationAfterPaste) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      web_state_.get(), OverlayModality::kWebContentArea);
+  EXPECT_EQ(queue->size(), 0UL);
+
+  SetUpMockClipboardRequestHandlerWithDelay(
+      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+
+  EXPECT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  // A navigation starts while `paste_event_state_` is `kIdle`.
+  web::FakeNavigationContext navigation_context;
+  navigation_context.SetHasCommitted(true);
+  navigation_context.SetIsSameDocument(false);
+  web_state_->OnNavigationStarted(&navigation_context);
+
+  // User pastes before the navigation commits, and the spinner is displayed.
+  base::test::TestFuture<bool> future;
+  tab_helper()->ShouldAllowPaste(future.GetCallback());
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
+                                  1.5);
+  EXPECT_EQ(queue->size(), 1UL);
+
+  // When the cross-document navigation commits, the spinner must be canceled
+  // and the paste invalidated.
+  web_state_->OnNavigationFinished(&navigation_context);
+  EXPECT_EQ(queue->size(), 0UL);
+
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  EXPECT_FALSE(future.Get());
+  EXPECT_EQ(queue->size(), 0UL);
+
+  histogram_tester_.ExpectUniqueSample(
+      kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+      EnterprisePasteProtectionInvalidatedType::kNavigatedAway, 1);
+
+  enterprise_connectors::ClipboardRequestHandler::ResetFactoryForTesting();
+}
+
+// Tests that when another overlay cancels the paste spinner overlay and queues
+// itself while the spinner is dismissing, `OnPasteSpinnerRemoved()` invalidates
+// the paste without canceling the interrupting overlay.
+TEST_F(DataControlsTabHelperTest,
+       ShouldAllowPaste_InterruptingOverlayNotCanceledBySpinnerDismissal) {
+  feature_list_.InitAndEnableFeature(
+      enterprise_connectors::kEnableBulkDataEntryConnectorIOS);
+  SetBulkDataEntryRule();
+
+  // Attach an `OverlayPresenter` with a `FakeOverlayPresentationContext` so the
+  // spinner request stays alive until its dismissal completes, matching real
+  // overlay interruption timing.
+  TestBrowser browser(profile_.get());
+  web::WebState* raw_web_state = web_state_.get();
+  browser.GetWebStateList()->InsertWebState(
+      std::move(web_state_),
+      WebStateList::InsertionParams::Automatic().Activate());
+  FakeOverlayPresentationContext presentation_context;
+  OverlayPresenter* presenter =
+      OverlayPresenter::FromBrowser(&browser, OverlayModality::kWebContentArea);
+  presenter->SetPresentationContext(&presentation_context);
+
+  // Reset the presentation context before `presenter` is destroyed (even on
+  // early assertion failure) to satisfy `~OverlayPresenterImpl()`'s DCHECK.
+  base::ScopedClosureRunner reset_presentation_context(
+      base::BindOnce(&OverlayPresenter::SetPresentationContext,
+                     base::Unretained(presenter), nullptr));
+
+  OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
+      raw_web_state, OverlayModality::kWebContentArea);
+  EXPECT_EQ(queue->size(), 0UL);
+
+  SetUpMockClipboardRequestHandlerWithDelay(
+      DataControlsTabHelper::kSpinnerOverlayDelay * 2);
+
+  ASSERT_TRUE(WaitForPasteboardContentChanged(base::BindOnce(^{
+    UIPasteboard.generalPasteboard.string = @"test string";
+  })));
+
+  base::test::TestFuture<bool> future;
+  DataControlsTabHelper::FromWebState(raw_web_state)
+      ->ShouldAllowPaste(future.GetCallback());
+
+  // Fast forward past `kSpinnerOverlayDelay` so the spinner is queued and
+  // presented.
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay *
+                                  1.5);
+  ASSERT_EQ(queue->size(), 1UL);
+  OverlayRequest* spinner_request = queue->front_request();
+  EXPECT_EQ(presentation_context.GetPresentationState(spinner_request),
+            FakeOverlayPresentationContext::PresentationState::kPresented);
+
+  // Hold dismissal callbacks so the interrupting overlay is queued before the
+  // spinner's UI finishes dismissing.
+  presentation_context.SetDismissalCallbacksEnabled(false);
+  queue->CancelAllRequests();
+  GURL url("https://example.com");
+  std::unique_ptr<OverlayRequest> interrupting_request =
+      OverlayRequest::CreateWithConfig<JavaScriptAlertDialogRequest>(
+          raw_web_state, url, url::Origin::Create(url), @"alert");
+  OverlayRequest* interrupting_request_ptr = interrupting_request.get();
+  queue->AddRequest(std::move(interrupting_request));
+
+  // Complete spinner dismissal and verify the interrupting overlay remains in
+  // the queue and is presented.
+  presentation_context.SetDismissalCallbacksEnabled(true);
+
+  // The interrupting overlay must remain in the queue and be presented, rather
+  // than being canceled by the spinner's dismissal handler.
+  EXPECT_EQ(queue->size(), 1UL);
+  EXPECT_EQ(queue->front_request(), interrupting_request_ptr);
+  EXPECT_EQ(presentation_context.GetPresentationState(interrupting_request_ptr),
+            FakeOverlayPresentationContext::PresentationState::kPresented);
+
+  // Let the scan finish and verify the paste is blocked without canceling the
+  // interrupting overlay.
+  task_environment_.FastForwardBy(DataControlsTabHelper::kSpinnerOverlayDelay);
+  EXPECT_FALSE(future.Get());
+  EXPECT_EQ(queue->size(), 1UL);
+  EXPECT_EQ(queue->front_request(), interrupting_request_ptr);
 
   histogram_tester_.ExpectUniqueSample(
       kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,

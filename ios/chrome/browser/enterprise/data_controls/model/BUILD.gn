@@ -122,7 +122,10 @@ source_set("unit_tests") {
     "//ios/chrome/browser/enterprise/connectors/reporting",
     "//ios/chrome/browser/overlays/model",
     "//ios/chrome/browser/overlays/model/public/web_content_area",
+    "//ios/chrome/browser/overlays/model/test",
+    "//ios/chrome/browser/shared/model/browser/test:test_support",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/snackbar",
     "//ios/chrome/browser/signin/model",
@@ -137,5 +140,6 @@ source_set("unit_tests") {
     "//third_party/ocmock",
     "//ui/base",
     "//ui/base:test_support",
+    "//url",
   ]
 }

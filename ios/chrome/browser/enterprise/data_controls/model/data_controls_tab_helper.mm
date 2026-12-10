@@ -31,11 +31,10 @@
 #import "ios/chrome/browser/enterprise/data_controls/model/data_controls_metrics.h"
 #import "ios/chrome/browser/enterprise/data_controls/utils/ios_clipboard_context.h"
 #import "ios/chrome/browser/enterprise/enterprise_dialog/model/warning_dialog.h"
-#import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_modality.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
+#import "ios/chrome/browser/overlays/model/public/overlay_request_cancel_handler.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_queue.h"
-#import "ios/chrome/browser/overlays/model/public/overlay_response.h"
 #import "ios/chrome/browser/overlays/model/public/web_content_area/spinning_overlay_request_config.h"
 #import "ios/chrome/browser/policy/model/browser_policy_connector_ios.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -46,6 +45,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/components/enterprise/analysis/features.h"
+#import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
 #import "ios/web/public/web_state.h"
 #import "ui/base/clipboard/clipboard_format_type.h"
@@ -79,6 +79,36 @@ bool ShouldWaitForVerdict(const std::optional<AnalysisSettings>& settings) {
   return !(settings.has_value() &&
            settings->block_until_verdict == BlockUntilVerdict::kNoBlock);
 }
+
+// Cancel handler for the paste content-analysis spinner overlay request.
+// Allows `DataControlsTabHelper` to cancel only its own spinner request and
+// notifies it synchronously when the request leaves the queue.
+class PasteSpinnerCancelHandler : public OverlayRequestCancelHandler {
+ public:
+  PasteSpinnerCancelHandler(OverlayRequest* request,
+                            OverlayRequestQueue* queue,
+                            base::OnceClosure on_destroyed)
+      : OverlayRequestCancelHandler(request, queue),
+        on_destroyed_(std::move(on_destroyed)) {}
+
+  ~PasteSpinnerCancelHandler() override {
+    if (on_destroyed_) {
+      std::move(on_destroyed_).Run();
+    }
+  }
+
+  // Cancels only the associated spinner request from the overlay queue.
+  // Destroys `this` synchronously inside `OverlayRequestQueueImpl`.
+  void Cancel() { CancelRequest(); }
+
+  base::WeakPtr<PasteSpinnerCancelHandler> GetWeakPtr() {
+    return weak_factory_.GetWeakPtr();
+  }
+
+ private:
+  base::OnceClosure on_destroyed_;
+  base::WeakPtrFactory<PasteSpinnerCancelHandler> weak_factory_{this};
+};
 
 }  // namespace
 
@@ -752,12 +782,15 @@ void DataControlsTabHelper::ShowPasteSpinner(const GURL& destination_url) {
   std::unique_ptr<OverlayRequest> request =
       OverlayRequest::CreateWithConfig<SpinningOverlayRequestConfig>(
           /*label_text=*/nil, /*is_cancellable=*/false);
-  request->GetCallbackManager()->AddCompletionCallback(
-      base::BindOnce(&DataControlsTabHelper::OnPasteSpinnerDismissed,
+  auto cancel_handler = std::make_unique<PasteSpinnerCancelHandler>(
+      request.get(), queue,
+      base::BindOnce(&DataControlsTabHelper::OnPasteSpinnerRemoved,
                      weak_factory_.GetWeakPtr()));
   queue->CancelAllRequests();
-  queue->AddRequest(std::move(request));
+  cancel_spinner_callback_ = base::BindOnce(&PasteSpinnerCancelHandler::Cancel,
+                                            cancel_handler->GetWeakPtr());
   paste_event_state_ = PasteEventState::kDisplayingSpinner;
+  queue->AddRequest(std::move(request), std::move(cancel_handler));
 }
 
 void DataControlsTabHelper::DismissPasteSpinnerIfPresented() {
@@ -770,15 +803,16 @@ void DataControlsTabHelper::DismissPasteSpinnerIfPresented() {
     // will be set to `kPasteEventStale` by `InvalidateCurrentPaste` and blocked
     // by subsequent call to `PasteIfAllowedByContentAnalysis`.
     paste_event_state_ = PasteEventState::kWaitingScanDecision;
-    OverlayRequestQueue* queue = OverlayRequestQueue::FromWebState(
-        web_state_, OverlayModality::kWebContentArea);
-    queue->CancelAllRequests();
+    if (cancel_spinner_callback_) {
+      std::move(cancel_spinner_callback_).Run();
+    }
   }
 }
 
-void DataControlsTabHelper::OnPasteSpinnerDismissed(
-    OverlayResponse* /*response*/) {
-  // If the spinner is not showing, it is dismissed by ourselves and we do not
+void DataControlsTabHelper::OnPasteSpinnerRemoved() {
+  cancel_spinner_callback_.Reset();
+
+  // If the spinner is not showing, it was dismissed by ourselves and we do not
   // need to do anything.
   if (paste_event_state_ != PasteEventState::kDisplayingSpinner) {
     return;
@@ -788,9 +822,10 @@ void DataControlsTabHelper::OnPasteSpinnerDismissed(
       kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
       EnterprisePasteProtectionInvalidatedType::kSpinningOverlayInterrupted);
 
-  // Invalidate the current paste if the spinner is being interrupted by other
-  // overlays.
-  InvalidateCurrentPaste();
+  // The spinner has already been removed from the overlay queue by another
+  // overlay, paste event was interrupted by other activities and should be
+  // marked as stale.
+  paste_event_state_ = PasteEventState::kPasteEventStale;
 }
 
 void DataControlsTabHelper::WasHidden(web::WebState* web_state) {
@@ -820,6 +855,26 @@ void DataControlsTabHelper::DidStartNavigation(
   }
 }
 
+void DataControlsTabHelper::DidFinishNavigation(
+    web::WebState* web_state,
+    web::NavigationContext* navigation_context) {
+  if (!navigation_context->HasCommitted() ||
+      navigation_context->IsSameDocument()) {
+    return;
+  }
+
+  // Only record `kNavigatedAway` if this committed navigation transitioned the
+  // paste into `kPasteEventStale` so navigations already caught by
+  // `DidStartNavigation()` are not double-counted.
+  bool was_stale = paste_event_state_ == PasteEventState::kPasteEventStale;
+  InvalidateCurrentPaste();
+  if (!was_stale && paste_event_state_ == PasteEventState::kPasteEventStale) {
+    base::UmaHistogramEnumeration(
+        kIOSPasteProtectionScanTriggeredPasteInvalidatedHistogram,
+        EnterprisePasteProtectionInvalidatedType::kNavigatedAway);
+  }
+}
+
 void DataControlsTabHelper::InvalidateCurrentPaste() {
   if (paste_event_state_ == PasteEventState::kDisplayingWarningDialog) {
     [enterprise_handler_ dismissEnterpriseWarningDialog];
@@ -832,8 +887,16 @@ void DataControlsTabHelper::InvalidateCurrentPaste() {
 }
 
 void DataControlsTabHelper::WebStateDestroyed(web::WebState* web_state) {
+  InvalidateCurrentPaste();
   web_state_->RemoveObserver(this);
   web_state_ = nullptr;
+}
+
+void DataControlsTabHelper::RenderProcessGone(web::WebState* web_state) {
+  // Because `PasteSpinnerCancelHandler` replaces
+  // `DefaultOverlayRequestCancelHandler`, cancel the spinner and invalidate the
+  // paste when the renderer process terminates.
+  InvalidateCurrentPaste();
 }
 
 void DataControlsTabHelper::ShowRestrictSnackbar(NSString* title) {
