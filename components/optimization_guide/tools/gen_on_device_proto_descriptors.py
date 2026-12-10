@@ -18,6 +18,7 @@ mypy gen_on_device_proto_descriptors.py
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator  # noqa: F401
+import contextlib
 import dataclasses
 import functools
 from io import StringIO
@@ -52,6 +53,37 @@ def IsEnumTypeNameSupported(type_name: str) -> bool:
         type_name.replace('optimization_guide.proto.', '')
         in PARSER_KIND_FIELDWISE_ENUM_ALLOWLIST
     )
+
+
+def _IsTestOnlyType(type_name: str) -> bool:
+    return type_name.startswith('optimization_guide.proto.ExampleForTesting')
+
+
+@contextlib.contextmanager
+def _GuardTestOnly(out: IO[str], is_test_only: bool):
+    """Wraps test-only generated code so official builds omit it."""
+    if is_test_only:
+        out.write('#if !defined(OFFICIAL_BUILD)\n')
+    try:
+        yield
+    finally:
+        if is_test_only:
+            out.write('#endif  // !defined(OFFICIAL_BUILD)\n')
+
+
+def _WriteIncludes(out: IO[str], includes: Iterable[str]):  # noqa: F821
+    """Writes sorted unconditional includes, then guarded test-only includes."""
+    test_only = []
+    for include in sorted(includes):
+        if include.endswith('/example_for_testing.pb.h'):
+            test_only.append(include)
+        else:
+            out.write(f'#include "{include}"\n')
+    if test_only:
+        out.write('\n')
+        with _GuardTestOnly(out, True):
+            for include in test_only:
+                out.write(f'#include "{include}"\n')
 
 
 def EnsureEnumAllowlistIsValid(descriptors: DescriptorDb):
@@ -364,8 +396,7 @@ def GenerateEnumDescriptors(
     out.write('#include <string_view>\n')
     out.write('\n')
 
-    for include in sorted(descriptors.GetIncludes()):
-        out.write(f'#include "{include}"\n')
+    _WriteIncludes(out, descriptors.GetIncludes())
     out.write('\n')
 
     out.write('namespace optimization_guide {\n')
@@ -388,26 +419,27 @@ def GenerateEnumDescriptors(
         if not IsEnumTypeNameSupported(enum_type.type_name):
             continue
 
-        out.write('template <>\n')
-        out.write(f'struct EnumTraits<{enum_type.cpp_name}> {{\n')
-        out.write(f'  using Type = {enum_type.cpp_name};\n')
-        if enum_type.enclosing_cpp_type == enum_type.cpp_name:
-            enclosing_type = 'Type'
-        else:
-            enclosing_type = enum_type.enclosing_cpp_type
-        out.write(f'  using EnclosingType = {enclosing_type};\n')
-        out.write(
-            '  static constexpr std::array<EnumNameAndValue<Type>, '
-            f'{len(enum_type.values)}> values = {{\n'
-        )
-        for value in enum_type.values:
+        with _GuardTestOnly(out, _IsTestOnlyType(enum_type.type_name)):
+            out.write('template <>\n')
+            out.write(f'struct EnumTraits<{enum_type.cpp_name}> {{\n')
+            out.write(f'  using Type = {enum_type.cpp_name};\n')
+            if enum_type.enclosing_cpp_type == enum_type.cpp_name:
+                enclosing_type = 'Type'
+            else:
+                enclosing_type = enum_type.enclosing_cpp_type
+            out.write(f'  using EnclosingType = {enclosing_type};\n')
             out.write(
-                f'    EnumNameAndValue<Type>{{"{value.name}", '
-                f'EnclosingType::{value.name}}},\n'
+                '  static constexpr std::array<EnumNameAndValue<Type>, '
+                f'{len(enum_type.values)}> values = {{\n'
             )
-        out.write('  };\n')
-        out.write('};\n')
-        out.write('\n')
+            for value in enum_type.values:
+                out.write(
+                    f'    EnumNameAndValue<Type>{{"{value.name}", '
+                    f'EnclosingType::{value.name}}},\n'
+                )
+            out.write('  };\n')
+            out.write('};\n')
+            out.write('\n')
 
     out.write('}  // namespace optimization_guide\n')
     out.write('\n')
@@ -438,8 +470,7 @@ def GenerateProtoDescriptors(out: IO[str], descriptors: DescriptorDb):
             'components/optimization_guide/core/model_execution/value_converter.h',
         }
     )
-    for include in sorted(includes):
-        out.write(f'#include "{include}"\n')
+    _WriteIncludes(out, includes)
     out.write('\n')
 
     out.write('namespace optimization_guide {\n')
@@ -491,7 +522,8 @@ class _GetProtoValue:
         """)
 
         for msg in messages:
-            cls._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                cls._IfMsg(out, msg)
         out.write('return std::nullopt;\n')
         out.write('}\n\n')  # End function
 
@@ -561,7 +593,8 @@ class _GetProtoFromAny:
         """)
 
         for msg in messages:
-            cls._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                cls._IfMsg(out, msg)
         out.write('return nullptr;\n')
         out.write('}\n\n')  # End function
 
@@ -595,7 +628,8 @@ class _GetProtoMessage:
               int32_t tag_number) {
           """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return nullptr;\n')
         out.write('}\n\n')  # End function
 
@@ -635,7 +669,8 @@ class _GetProtoMutableMessage:
               int32_t tag_number) {
           """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return nullptr;\n')
         out.write('}\n\n')  # End function
 
@@ -673,7 +708,8 @@ class _AddProtoMessage:
               int32_t tag_number) {
           """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return 0;\n')
         out.write('}\n\n')  # End function
 
@@ -712,7 +748,8 @@ class _GetProtoRepeatedSize:
               int32_t tag_number) {
           """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return 0;\n')
         out.write('}\n\n')  # End function
 
@@ -753,7 +790,8 @@ class _GetProtoMutableRepeatedMessage:
               int offset) {\n
         """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return nullptr;\n')
         out.write('}\n\n')  # End function
 
@@ -796,7 +834,8 @@ class _SetProtoFieldString:
               const std::string& value) {
           """)
         for msg in self._supported_messages:
-            self._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                self._IfMsg(out, msg)
         out.write('return ProtoStatus::kError;\n')
         out.write('}\n\n')  # End function
 
@@ -831,7 +870,8 @@ class _BuildMessage:
         out.write('BuildMessage(\n')
         out.write('    const std::string& proto_name) {\n')
         for msg in messages:
-            cls._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                cls._IfMsg(out, msg)
         out.write('  return nullptr;\n')
         out.write('}\n')
 
@@ -869,7 +909,8 @@ class _SetProtoValueFromString:
         }
     """)
         for msg in messages:
-            cls._IfMsg(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                cls._IfMsg(out, msg)
         out.write("""
         return ProtoStatus::kError;
       }
@@ -941,7 +982,8 @@ class _ConvertValue:
             any.set_type_url("type.googleapis.com/" + type_name);
         """)
         for msg in messages:
-            out.write(f"""
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                out.write(f"""
             if (type_name == "{msg.type_name}") {{
               {msg.cpp_name} msg;
               if (Convert{msg.iname}(object, msg)) {{
@@ -959,12 +1001,14 @@ class _ConvertValue:
     @classmethod
     def GenPrivate(cls, out: IO[str], messages: list[Message]):
         for msg in messages:
-            out.write(f"""
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                out.write(f"""
             bool Convert{msg.iname}(
                 const base::Value& object, {msg.cpp_name}& proto);
           """)
         for msg in messages:
-            cls._DefineConvert(out, msg)
+            with _GuardTestOnly(out, _IsTestOnlyType(msg.type_name)):
+                cls._DefineConvert(out, msg)
 
     @classmethod
     def _DefineConvert(cls, out: IO[str], msg: Message):
