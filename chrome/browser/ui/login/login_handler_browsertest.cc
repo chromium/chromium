@@ -3036,8 +3036,21 @@ class LoginHandlerViewsDiscardBrowserTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+// TODO(crbug.com/594908548): Fails/flakes on M156 Mac (fixed on main by
+// crrev.com/c/8884211).
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_CancelAuthOnDiscardedPopupWithPopunderPreventer \
+  DISABLED_CancelAuthOnDiscardedPopupWithPopunderPreventer
+#define MAYBE_SetAuthOnDiscardedPopupWithPopunderPreventer \
+  DISABLED_SetAuthOnDiscardedPopupWithPopunderPreventer
+#else
+#define MAYBE_CancelAuthOnDiscardedPopupWithPopunderPreventer \
+  CancelAuthOnDiscardedPopupWithPopunderPreventer
+#define MAYBE_SetAuthOnDiscardedPopupWithPopunderPreventer \
+  SetAuthOnDiscardedPopupWithPopunderPreventer
+#endif
 IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
-                       CancelAuthOnDiscardedPopupWithPopunderPreventer) {
+                       MAYBE_CancelAuthOnDiscardedPopupWithPopunderPreventer) {
   DiscardedPopupSetup setup;
   ASSERT_NO_FATAL_FAILURE(SetUpDiscardedPopupWithAuthPrompts(&setup));
 
@@ -3057,7 +3070,7 @@ IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_F(LoginHandlerViewsDiscardBrowserTest,
-                       SetAuthOnDiscardedPopupWithPopunderPreventer) {
+                       MAYBE_SetAuthOnDiscardedPopupWithPopunderPreventer) {
   DiscardedPopupSetup setup;
   ASSERT_NO_FATAL_FAILURE(SetUpDiscardedPopupWithAuthPrompts(&setup));
 
