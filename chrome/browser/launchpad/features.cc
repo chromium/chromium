@@ -26,4 +26,7 @@ BASE_FEATURE_PARAM(base::TimeDelta,
 // The maximum number of task feedback items stored in the in-memory cache.
 BASE_FEATURE_PARAM(size_t, kMaxTaskFeedbackCacheSize, &kLaunchpad, 30);
 
+// URL opened when the user clicks "File a bug" on a Launchpad task.
+// Empty by default; configured via Finch.
+BASE_FEATURE_PARAM(std::string, kBugReportUrl, &kLaunchpad, "");
 }  // namespace launchpad::features

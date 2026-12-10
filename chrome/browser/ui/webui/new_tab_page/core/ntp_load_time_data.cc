@@ -79,6 +79,7 @@
 #include "url/url_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/launchpad/features.h"           // nogncheck
 #include "chrome/browser/launchpad/launchpad_service.h"  // nogncheck
 #include "chrome/browser/ui/views/side_panel/customize_chrome/customize_chrome_utils.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -123,17 +124,38 @@ bool IsThreadsRailEnabled(bool aim_eligible, bool has_lhs_rail_config) {
 #endif  // BUILDFLAG(GOOGLE_CHROME_BRANDING)
 }
 
-std::string GetLaunchpadFeedbackUrl(
-    const std::vector<ModuleIdDetail>& module_id_details) {
-  if (!std::ranges::contains(module_id_details, ntp_modules::kLaunchpadModuleId,
-                             &ModuleIdDetail::id_)) {
-    return std::string();
-  }
-  const GURL url(ntp_features::kNtpLaunchpadFeedbackUrlParam.Get());
+bool HasLaunchpadModule(const std::vector<ModuleIdDetail>& module_id_details) {
+  return std::ranges::contains(
+      module_id_details, ntp_modules::kLaunchpadModuleId, &ModuleIdDetail::id_);
+}
+
+std::string GetValidatedLaunchpadUrl(std::string_view raw_url) {
+  const GURL url(raw_url);
   if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
     return std::string();
   }
   return url.spec();
+}
+
+std::string GetLaunchpadBugReportUrl(
+    const std::vector<ModuleIdDetail>& module_id_details) {
+#if !BUILDFLAG(IS_ANDROID)
+  if (!HasLaunchpadModule(module_id_details)) {
+    return std::string();
+  }
+  return GetValidatedLaunchpadUrl(launchpad::features::kBugReportUrl.Get());
+#else
+  return std::string();
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
+std::string GetLaunchpadFeedbackUrl(
+    const std::vector<ModuleIdDetail>& module_id_details) {
+  if (!HasLaunchpadModule(module_id_details)) {
+    return std::string();
+  }
+  return GetValidatedLaunchpadUrl(
+      ntp_features::kNtpLaunchpadFeedbackUrlParam.Get());
 }
 
 std::string GetUserGivenName(Profile* profile) {
@@ -887,6 +909,8 @@ base::DictValue BuildNavigationLoadTimeData(
 #else
   update.Set("launchpadCanActOnWeb", false);
 #endif  // !BUILDFLAG(IS_ANDROID)
+  update.Set("launchpadBugReportUrl",
+             GetLaunchpadBugReportUrl(module_id_details));
   update.Set("launchpadFeedbackUrl",
              GetLaunchpadFeedbackUrl(module_id_details));
   update.Set("userGivenName", GetUserGivenName(profile));
