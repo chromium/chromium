@@ -744,8 +744,7 @@ void WebRequestAPI::OnListenerRemoved(const EventListenerInfo& details) {
   // per-target state rather than the EventListener record.
 
   // The way we handle the listener removal depends on whether this was a
-  // lazy listener registration (indicated by a null browser context on
-  // `details`).
+  // lazy listener registration.
   if (details.is_lazy) {
     // This is a removed lazy listener. This happens when an extension uses
     // removeListener() in its lazy context to forcibly remove a listener
@@ -755,13 +754,21 @@ void WebRequestAPI::OnListenerRemoved(const EventListenerInfo& details) {
     // registration shared for both the on- and off-the-record contexts, so we
     // use the original context (associated with this KeyedService) to remove
     // the listener from both contexts.
-    RemoveLazyListener(browser_context_, details.extension_id,
-                       details.event_name, registration->filter,
-                       registration->extra_info_spec);
+    if (ExtensionsBrowserClient::Get()->IsValidContext(
+            browser_context_.get())) {
+      WebRequestEventRouter::Get(browser_context_)
+          ->RemoveLazyListener(browser_context_, details.extension_id,
+                               details.event_name, registration->filter,
+                               registration->extra_info_spec);
+    }
     return;
   }
 
   // This was an active listener registration.
+  if (!ExtensionsBrowserClient::Get()->IsValidContext(
+          details.browser_context.get())) {
+    return;
+  }
   auto update_type = WebRequestEventRouter::ListenerUpdateType::kRemove;
   if (details.service_worker_version_id !=
       blink::mojom::kInvalidServiceWorkerVersionId) {
@@ -770,11 +777,13 @@ void WebRequestAPI::OnListenerRemoved(const EventListenerInfo& details) {
     // listener (rather than removing it).
     update_type = WebRequestEventRouter::ListenerUpdateType::kDeactivate;
   }
-  UpdateActiveListener(
-      details.browser_context, update_type, details.extension_id,
-      details.event_name, details.render_process_id, details.worker_thread_id,
-      details.service_worker_version_id, registration->filter,
-      registration->extra_info_spec, registration->web_view_instance_id);
+  WebRequestEventRouter::Get(details.browser_context)
+      ->UpdateActiveListener(
+          details.browser_context, update_type, details.extension_id,
+          details.event_name, details.render_process_id,
+          details.worker_thread_id, details.service_worker_version_id,
+          registration->filter, registration->extra_info_spec,
+          registration->web_view_instance_id);
 }
 
 bool WebRequestAPI::MaybeProxyURLLoaderFactory(
@@ -1224,41 +1233,6 @@ void WebRequestAPI::OnExtensionUnloaded(
   if (declarative_net_request::HasAnyDNRPermission(*extension)) {
     proxies_->OnDNRExtensionUnloaded(extension);
   }
-}
-
-void WebRequestAPI::UpdateActiveListener(
-    content::BrowserContext* browser_context,
-    WebRequestEventRouter::ListenerUpdateType update_type,
-    const ExtensionId& extension_id,
-    const std::string& event_name,
-    content::ChildProcessId render_process_id,
-    int worker_thread_id,
-    int64_t service_worker_version_id,
-    const WebRequestEventRouter::RequestFilter& filter,
-    int extra_info_spec,
-    int web_view_instance_id) {
-  if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
-    return;
-  }
-  WebRequestEventRouter::Get(browser_context)
-      ->UpdateActiveListener(browser_context, update_type, extension_id,
-                             event_name, render_process_id, worker_thread_id,
-                             service_worker_version_id, filter, extra_info_spec,
-                             web_view_instance_id);
-}
-
-void WebRequestAPI::RemoveLazyListener(
-    content::BrowserContext* browser_context,
-    const ExtensionId& extension_id,
-    const std::string& event_name,
-    const WebRequestEventRouter::RequestFilter& filter,
-    int extra_info_spec) {
-  if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
-    return;
-  }
-  WebRequestEventRouter::Get(browser_context)
-      ->RemoveLazyListener(browser_context, extension_id, event_name, filter,
-                           extra_info_spec);
 }
 
 // Special QuotaLimitHeuristic for WebRequestHandlerBehaviorChangedFunction.

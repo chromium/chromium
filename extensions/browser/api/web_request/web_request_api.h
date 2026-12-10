@@ -32,9 +32,7 @@
 #include "base/values.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_request_id.h"
-#include "content/public/common/child_process_id.h"
 #include "extensions/browser/api/declarative_webrequest/request_stage.h"
-#include "extensions/browser/api/web_request/extension_web_request_event_router.h"
 #include "extensions/browser/api/web_request/web_request_event_router_factory.h"
 #include "extensions/browser/api/web_request/web_request_permissions.h"
 #include "extensions/browser/browser_context_keyed_api_factory.h"
@@ -52,6 +50,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/public/mojom/websocket.mojom.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "url/origin.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
@@ -407,30 +406,6 @@ class WebRequestAPI : public BrowserContextKeyedAPI,
   void OnExtensionUnloaded(content::BrowserContext* browser_context,
                            const Extension* extension,
                            UnloadedExtensionReason reason) override;
-
-  // Forwards to the corresponding member function in WebRequestEventRouter,
-  // unless `browser_context` is no longer valid. `filter`, `extra_info_spec`,
-  // and `web_view_instance_id` narrow the update to a single registration.
-  void UpdateActiveListener(
-      content::BrowserContext* browser_context,
-      WebRequestEventRouter::ListenerUpdateType update_type,
-      const ExtensionId& extension_id,
-      const std::string& event_name,
-      content::ChildProcessId render_process_id,
-      int worker_thread_id,
-      int64_t service_worker_version_id,
-      const WebRequestEventRouter::RequestFilter& filter,
-      int extra_info_spec,
-      int web_view_instance_id);
-
-  // Forwards to the corresponding member function in WebRequestEventRouter,
-  // unless `browser_context` is no longer valid. `filter` and
-  // `extra_info_spec` narrow the removal to a single registration.
-  void RemoveLazyListener(content::BrowserContext* browser_context,
-                          const ExtensionId& extension_id,
-                          const std::string& event_name,
-                          const WebRequestEventRouter::RequestFilter& filter,
-                          int extra_info_spec);
 
   // Internal implementation of MaybeProxyURLLoaderFactory that returns a
   // detailed reason, ProxyDecision, to tell why the proxy is used.

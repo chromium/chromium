@@ -267,12 +267,11 @@ bool IsRequestFromExtension(const WebRequestInfo& request,
 // |is_web_view_guest| indicates whether the action is for a <webview>.
 // |web_view_instance_id| is a valid if |is_web_view_guest| is true.
 // |event_details| is passed to the event listener.
-void SendOnMessageEventOnUI(
-    content::BrowserContext* browser_context,
-    const ExtensionId& extension_id,
-    bool is_web_view_guest,
-    int web_view_instance_id,
-    std::unique_ptr<WebRequestEventDetails> event_details) {
+void SendOnMessageEventOnUI(content::BrowserContext* browser_context,
+                            const ExtensionId& extension_id,
+                            bool is_web_view_guest,
+                            int web_view_instance_id,
+                            base::DictValue event_details) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
 
   if (!ExtensionsBrowserClient::Get()->IsValidContext(browser_context)) {
@@ -280,7 +279,7 @@ void SendOnMessageEventOnUI(
   }
 
   auto event_args = base::MakeRefCounted<EventArgs>();
-  event_args->data.Append(event_details->GetAndClearDict());
+  event_args->data.Append(std::move(event_details));
 
   EventRouter* event_router = EventRouter::Get(browser_context);
 
@@ -344,13 +343,6 @@ bool ShouldHideEvent(content::BrowserContext* browser_context,
   return !browser_context ||
          WebRequestPermissions::HideRequest(
              PermissionHelper::Get(browser_context), request);
-}
-
-// Returns event details for a given request.
-std::unique_ptr<WebRequestEventDetails> CreateEventDetails(
-    const WebRequestInfo& request,
-    int extra_info_spec) {
-  return std::make_unique<WebRequestEventDetails>(request, extra_info_spec);
 }
 
 // Mirrors the histogram enum of the same name. DO NOT REORDER THESE VALUES OR
@@ -997,12 +989,11 @@ int WebRequestEventRouter::OnBeforeRequest(
       &extra_info_spec);
   if (!listeners.empty() && !GetAndSetSignaled(browser_context, request->id,
                                                EventTypes::kOnBeforeRequest)) {
-    std::unique_ptr<WebRequestEventDetails> event_details(
-        CreateEventDetails(*request, extra_info_spec));
-    event_details->SetRequestBody(request);
+    WebRequestEventDetails event_details(*request, extra_info_spec);
+    event_details.SetRequestBody(request);
 
-    initialize_blocked_requests |= DispatchEvent(
-        browser_context, request, listeners, std::move(event_details));
+    initialize_blocked_requests |=
+        DispatchEvent(browser_context, request, listeners, event_details);
   }
 
   // Handle Declarative Net Request API rules matched in this request phase.
@@ -1143,12 +1134,11 @@ int WebRequestEventRouter::OnBeforeSendHeaders(
   if (!listeners.empty() &&
       !GetAndSetSignaled(browser_context, request->id,
                          EventTypes::kOnBeforeSendHeaders)) {
-    std::unique_ptr<WebRequestEventDetails> event_details(
-        CreateEventDetails(*request, extra_info_spec));
-    event_details->SetRequestHeaders(*headers);
+    WebRequestEventDetails event_details(*request, extra_info_spec);
+    event_details.SetRequestHeaders(*headers);
 
-    initialize_blocked_requests |= DispatchEvent(
-        browser_context, request, listeners, std::move(event_details));
+    initialize_blocked_requests |=
+        DispatchEvent(browser_context, request, listeners, event_details);
   }
 
   if (!initialize_blocked_requests) {
@@ -1193,11 +1183,10 @@ void WebRequestEventRouter::OnSendHeaders(
     return;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
-  event_details->SetRequestHeaders(headers);
+  WebRequestEventDetails event_details(*request, extra_info_spec);
+  event_details.SetRequestHeaders(headers);
 
-  DispatchEvent(browser_context, request, listeners, std::move(event_details));
+  DispatchEvent(browser_context, request, listeners, event_details);
 }
 
 int WebRequestEventRouter::OnHeadersReceived(
@@ -1231,13 +1220,12 @@ int WebRequestEventRouter::OnHeadersReceived(
   if (!listeners.empty() &&
       !GetAndSetSignaled(browser_context, request->id,
                          EventTypes::kOnHeadersReceived)) {
-    std::unique_ptr<WebRequestEventDetails> event_details(
-        CreateEventDetails(*request, extra_info_spec));
-    event_details->SetResponseHeaders(*request, original_response_headers);
-    event_details->SetSecurityInfo(*request);
+    WebRequestEventDetails event_details(*request, extra_info_spec);
+    event_details.SetResponseHeaders(*request, original_response_headers);
+    event_details.SetSecurityInfo(*request);
 
-    initialize_blocked_requests |= DispatchEvent(
-        browser_context, request, listeners, std::move(event_details));
+    initialize_blocked_requests |=
+        DispatchEvent(browser_context, request, listeners, event_details);
   }
 
   declarative_net_request::RulesetManager* ruleset_manager =
@@ -1400,13 +1388,11 @@ WebRequestEventRouter::OnAuthRequired(content::BrowserContext* browser_context,
     return AuthRequiredResponse::AUTH_REQUIRED_RESPONSE_NO_ACTION;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
-  event_details->SetResponseHeaders(*request, request->response_headers.get());
-  event_details->SetAuthInfo(auth_info);
+  WebRequestEventDetails event_details(*request, extra_info_spec);
+  event_details.SetResponseHeaders(*request, request->response_headers.get());
+  event_details.SetAuthInfo(auth_info);
 
-  if (DispatchEvent(browser_context, request, listeners,
-                    std::move(event_details))) {
+  if (DispatchEvent(browser_context, request, listeners, event_details)) {
     BlockedRequest& blocked_request =
         GetOrAddBlockedRequest(browser_context, request->id);
     blocked_request.event = EventTypes::kOnAuthRequired;
@@ -1444,13 +1430,12 @@ void WebRequestEventRouter::OnBeforeRedirect(
     return;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
-  event_details->SetResponseHeaders(*request, request->response_headers.get());
-  event_details->SetResponseSource(*request);
-  event_details->SetString(keys::kRedirectUrlKey, new_location.spec());
+  WebRequestEventDetails event_details(*request, extra_info_spec);
+  event_details.SetResponseHeaders(*request, request->response_headers.get());
+  event_details.SetResponseSource(*request);
+  event_details.SetString(keys::kRedirectUrlKey, new_location.spec());
 
-  DispatchEvent(browser_context, request, listeners, std::move(event_details));
+  DispatchEvent(browser_context, request, listeners, event_details);
 }
 
 void WebRequestEventRouter::OnResponseStarted(
@@ -1476,12 +1461,11 @@ void WebRequestEventRouter::OnResponseStarted(
     return;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
-  event_details->SetResponseHeaders(*request, request->response_headers.get());
-  event_details->SetResponseSource(*request);
+  WebRequestEventDetails event_details(*request, extra_info_spec);
+  event_details.SetResponseHeaders(*request, request->response_headers.get());
+  event_details.SetResponseSource(*request);
 
-  DispatchEvent(browser_context, request, listeners, std::move(event_details));
+  DispatchEvent(browser_context, request, listeners, event_details);
 }
 
 void WebRequestEventRouter::OnCompleted(
@@ -1517,13 +1501,12 @@ void WebRequestEventRouter::OnCompleted(
     return;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
-  event_details->SetResponseHeaders(*request, request->response_headers.get());
-  event_details->SetResponseSource(*request);
-  event_details->SetSecurityInfo(*request);
+  WebRequestEventDetails event_details(*request, extra_info_spec);
+  event_details.SetResponseHeaders(*request, request->response_headers.get());
+  event_details.SetResponseSource(*request);
+  event_details.SetSecurityInfo(*request);
 
-  DispatchEvent(browser_context, request, listeners, std::move(event_details));
+  DispatchEvent(browser_context, request, listeners, event_details);
 }
 
 void WebRequestEventRouter::OnErrorOccurred(
@@ -1574,16 +1557,15 @@ void WebRequestEventRouter::OnErrorOccurred(
     return;
   }
 
-  std::unique_ptr<WebRequestEventDetails> event_details(
-      CreateEventDetails(*request, extra_info_spec));
+  WebRequestEventDetails event_details(*request, extra_info_spec);
   if (started) {
-    event_details->SetResponseSource(*request);
+    event_details.SetResponseSource(*request);
   } else {
-    event_details->SetBoolean(keys::kFromCache, request->response_from_cache);
+    event_details.SetBoolean(keys::kFromCache, request->response_from_cache);
   }
-  event_details->SetString(keys::kErrorKey, net::ErrorToString(net_error));
+  event_details.SetString(keys::kErrorKey, net::ErrorToString(net_error));
 
-  DispatchEvent(browser_context, request, listeners, std::move(event_details));
+  DispatchEvent(browser_context, request, listeners, event_details);
 }
 
 void WebRequestEventRouter::OnRequestWillBeDestroyed(
@@ -1604,10 +1586,10 @@ bool WebRequestEventRouter::DispatchEvent(
     content::BrowserContext* browser_context,
     const WebRequestInfo* request,
     const RawListeners& listeners,
-    std::unique_ptr<WebRequestEventDetails> event_details) {
+    const WebRequestEventDetails& event_details) {
   // Each dispatch target receives one event per matching request.
   const int num_blocking_sources = DispatchEventToTargets(
-      browser_context, request, listeners, *event_details);
+      browser_context, request, listeners, event_details);
 
   if (num_blocking_sources > 0) {
     BlockedRequest& blocked_request =
@@ -2912,15 +2894,15 @@ void WebRequestEventRouter::SendMessages(
   for (const auto& delta : deltas) {
     const std::set<std::string>& messages = delta.messages_to_extension;
     for (const std::string& message : messages) {
-      std::unique_ptr<WebRequestEventDetails> event_details(
-          CreateEventDetails(*blocked_request.request, /*extra_info_spec=*/0));
-      event_details->SetString(keys::kMessageKey, message);
-      event_details->SetString(keys::kStageKey,
-                               GetRequestStageAsString(blocked_request.event));
+      WebRequestEventDetails event_details(*blocked_request.request,
+                                           /*extra_info_spec=*/0);
+      event_details.SetString(keys::kMessageKey, message);
+      event_details.SetString(keys::kStageKey,
+                              GetRequestStageAsString(blocked_request.event));
       SendOnMessageEventOnUI(browser_context, delta.extension_id,
                              blocked_request.request->is_web_view,
                              blocked_request.request->web_view_instance_id,
-                             std::move(event_details));
+                             event_details.GetAndClearDict());
     }
   }
 }

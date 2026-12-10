@@ -728,8 +728,8 @@ class WebRequestEventRouter : public KeyedService,
 
   bool DispatchEvent(content::BrowserContext* browser_context,
                      const WebRequestInfo* request,
-                     const RawListeners& listener_ids,
-                     std::unique_ptr<WebRequestEventDetails> event_details);
+                     const RawListeners& listeners,
+                     const WebRequestEventDetails& event_details);
 
   // Dispatches one event per dispatch target of `listeners`, recording a
   // pending target for each target that contains blocking listeners. Returns
