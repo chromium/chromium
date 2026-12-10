@@ -2049,6 +2049,12 @@ inline constexpr char kGlicNoWebviewName[] = "Glic No Webview";
 inline constexpr char kGlicNoWebviewDescription[] =
     "Runs the Glic client in a PrivilegedWebContents instead of a webview.";
 
+inline constexpr char kGlicReportScriptToolRejectionsName[] =
+    "Glic report WebMCP script tool rejections";
+inline constexpr char kGlicReportScriptToolRejectionsDescription[] =
+    "Surfaces WebMCP script tool rejections reported by Glic in the DevTools "
+    "Issues list.";
+
 inline constexpr char kGlicReuseCookiesName[] = "Glic Reuse Cookies";
 inline constexpr char kGlicReuseCookiesDescription[] =
     "Reuses existing cookies if possible when synchronizing cookies in Glic.";

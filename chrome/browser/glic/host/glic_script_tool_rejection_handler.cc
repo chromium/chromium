@@ -17,6 +17,7 @@
 #include "base/feature_list.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "components/tabs/public/tab_interface.h"
@@ -133,7 +134,9 @@ void SurfaceScriptToolRejection(content::RenderFrameHost& target_rfh,
 void ReportScriptToolRejections(
     const Profile& profile,
     base::span<const mojom::ScriptToolRejectionPtr> rejections) {
-  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP)) {
+  if (!base::FeatureList::IsEnabled(blink::features::kWebMCP) ||
+      !base::FeatureList::IsEnabled(
+          features::kGlicReportScriptToolRejections)) {
     return;
   }
   size_t processed_documents = 0;

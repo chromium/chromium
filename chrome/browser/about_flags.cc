@@ -10668,6 +10668,11 @@ const FeatureEntry kFeatureEntries[] = {
     {"glic-activity-hub", flag_descriptions::kGlicActivityHubName,
      flag_descriptions::kGlicActivityHubDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(features::kGlicActivityHub)},
+    {"glic-report-script-tool-rejections",
+     flag_descriptions::kGlicReportScriptToolRejectionsName,
+     flag_descriptions::kGlicReportScriptToolRejectionsDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kGlicReportScriptToolRejections)},
 
 #if !BUILDFLAG(IS_ANDROID)
     {"enterprise-published-skills-policy-enabled",

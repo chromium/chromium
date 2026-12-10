@@ -21,6 +21,7 @@
 #include "base/unguessable_token.h"
 #include "base/values.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
@@ -114,6 +115,10 @@ class WebMCPRejectionIssueCollector
 class GlicScriptToolRejectionHandlerTest
     : public ChromeRenderViewHostTestHarness {
  public:
+  GlicScriptToolRejectionHandlerTest() {
+    features_.InitAndEnableFeature(features::kGlicReportScriptToolRejections);
+  }
+
   void SetUp() override {
     ChromeRenderViewHostTestHarness::SetUp();
     NavigateAndCommit(GURL("https://example.com/"));
@@ -141,6 +146,9 @@ class GlicScriptToolRejectionHandlerTest
   }
 
   tabs::MockTabInterface mock_tab_;
+
+ private:
+  base::test::ScopedFeatureList features_;
 };
 
 TEST_F(GlicScriptToolRejectionHandlerTest,
@@ -316,6 +324,29 @@ class GlicScriptToolRejectionHandlerWebMCPDisabledTest
 
 TEST_F(GlicScriptToolRejectionHandlerWebMCPDisabledTest,
        DisabledWhenWebMCPFeatureDisabled) {
+  WebMCPRejectionIssueCollector page_issues(web_contents());
+
+  std::vector<mojom::ScriptToolRejectionPtr> rejections;
+  rejections.push_back(MakeRejection(
+      mojom::ScriptToolRejectionReason::kSecurity, main_rfh(), {"bookFlight"}));
+  ReportScriptToolRejections(*profile(), rejections);
+
+  EXPECT_THAT(page_issues.issues(), IsEmpty());
+}
+
+class GlicScriptToolRejectionHandlerFeatureDisabledTest
+    : public GlicScriptToolRejectionHandlerTest {
+ public:
+  GlicScriptToolRejectionHandlerFeatureDisabledTest() {
+    features_.InitAndDisableFeature(features::kGlicReportScriptToolRejections);
+  }
+
+ private:
+  base::test::ScopedFeatureList features_;
+};
+
+TEST_F(GlicScriptToolRejectionHandlerFeatureDisabledTest,
+       DisabledWhenFeatureDisabled) {
   WebMCPRejectionIssueCollector page_issues(web_contents());
 
   std::vector<mojom::ScriptToolRejectionPtr> rejections;

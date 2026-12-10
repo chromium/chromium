@@ -380,6 +380,7 @@ class GlicApiTest : public GlicApiBrowserTest,
         /*enabled_features=*/
         {{features::kGlic, {}},
          {features::kGlicProcessCounterAbuseVerdict, {}},
+         {features::kGlicReportScriptToolRejections, {}},
          {features::kGlicWebContentsWarming,
           {// Effectively disable warming in this test, as it can make
            // understanding logs difficult. Note that disabling this feature

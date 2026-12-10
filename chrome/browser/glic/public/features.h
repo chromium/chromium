@@ -387,6 +387,10 @@ BASE_DECLARE_FEATURE(kGlicApiBundleResource);
 // guest origin.
 BASE_DECLARE_FEATURE(kGlicCic);
 extern const base::FeatureParam<std::string> kGlicCicUrl;
+
+// Surfaces WebMCP script tool rejections reported by the Glic web client as
+// DevTools inspector issues.
+BASE_DECLARE_FEATURE(kGlicReportScriptToolRejections);
 }  // namespace features
 
 #endif  // CHROME_BROWSER_GLIC_PUBLIC_FEATURES_H_
