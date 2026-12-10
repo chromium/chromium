@@ -30,7 +30,12 @@ class SafariDataImportClient {
   virtual void OnTotalFailure() = 0;
 
   // Invoked when the number of bookmarks in the input file has been determined.
+  // Reading List entries are not counted; see `OnReadingListReady()`.
   virtual void OnBookmarksReady(CountOrError result) = 0;
+
+  // Invoked when the number of Reading List entries in the input file has been
+  // determined.
+  virtual void OnReadingListReady(CountOrError result) = 0;
 
   // Invoked when the number of history items in the input file has been
   // determined. Unlike other data types, this is an estimate and not an exact
@@ -54,8 +59,13 @@ class SafariDataImportClient {
   // Phase two: executing import
 
   // Invoked when importing of bookmarks has completed. `count` is the number
-  // which were successfully imported.
+  // which were successfully imported. Reading List entries are not counted;
+  // see `OnReadingListImported()`.
   virtual void OnBookmarksImported(size_t count) = 0;
+
+  // Invoked when importing of Reading List entries has completed. `count` is
+  // the number which were successfully imported.
+  virtual void OnReadingListImported(size_t count) = 0;
 
   // Invoked when importing of history has completed. `count` is the number of
   // entries which were successfully imported.

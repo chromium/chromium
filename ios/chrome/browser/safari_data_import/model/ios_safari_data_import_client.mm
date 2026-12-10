@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/safari_data_import/model/ios_safari_data_import_client.h"
 
+#import "base/types/expected_macros.h"
 #import "components/password_manager/core/browser/import/import_results.h"
 #import "ios/chrome/browser/data_import/public/import_data_item.h"
 #import "ios/chrome/browser/data_import/public/import_data_item_consumer.h"
@@ -29,6 +30,17 @@ void HandleCountOrErrorResult(id<ImportDataItemConsumer> consumer,
   [consumer populateItem:[[ImportDataItem alloc] initWithType:type
                                                        status:status
                                                         count:count]];
+}
+
+// Returns what to present for the bookmarks item, in which Reading List
+// entries are counted with the bookmarks. The import of both is blocked by the
+// same policy, so an error for one of them stands for both.
+user_data_importer::CountOrError AddReadingListToBookmarks(
+    const user_data_importer::CountOrError& bookmarks,
+    const user_data_importer::CountOrError& reading_list) {
+  ASSIGN_OR_RETURN(size_t bookmark_count, bookmarks);
+  ASSIGN_OR_RETURN(size_t reading_list_count, reading_list);
+  return bookmark_count + reading_list_count;
 }
 
 }  // namespace
@@ -69,7 +81,15 @@ void IOSSafariDataImportClient::OnTotalFailure() {
 void IOSSafariDataImportClient::OnBookmarksReady(
     user_data_importer::CountOrError result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  HandleCountOrErrorResult(consumer_, ImportDataItemType::kBookmarks, result);
+  bookmarks_ready_ = result;
+  PopulateBookmarksItemIfReady();
+}
+
+void IOSSafariDataImportClient::OnReadingListReady(
+    user_data_importer::CountOrError result) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  reading_list_ready_ = result;
+  PopulateBookmarksItemIfReady();
 }
 
 void IOSSafariDataImportClient::OnHistoryReady(
@@ -107,10 +127,14 @@ void IOSSafariDataImportClient::OnPaymentCardsReady(
 
 void IOSSafariDataImportClient::OnBookmarksImported(size_t count) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  [consumer_ populateItem:[[ImportDataItem alloc]
-                              initWithType:ImportDataItemType::kBookmarks
-                                    status:ImportDataItemImportStatus::kImported
-                                     count:count]];
+  bookmarks_imported_ = count;
+  PopulateBookmarksItemIfImported();
+}
+
+void IOSSafariDataImportClient::OnReadingListImported(size_t count) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  reading_list_imported_ = count;
+  PopulateBookmarksItemIfImported();
 }
 
 void IOSSafariDataImportClient::OnHistoryImported(size_t count) {
@@ -146,4 +170,34 @@ base::WeakPtr<user_data_importer::SafariDataImportClient>
 IOSSafariDataImportClient::AsWeakPtr() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return weak_factory_.GetWeakPtr();
+}
+
+#pragma mark - Private
+
+void IOSSafariDataImportClient::PopulateBookmarksItemIfReady() {
+  if (!bookmarks_ready_ || !reading_list_ready_) {
+    return;
+  }
+
+  const user_data_importer::CountOrError result =
+      AddReadingListToBookmarks(*bookmarks_ready_, *reading_list_ready_);
+  bookmarks_ready_.reset();
+  reading_list_ready_.reset();
+
+  HandleCountOrErrorResult(consumer_, ImportDataItemType::kBookmarks, result);
+}
+
+void IOSSafariDataImportClient::PopulateBookmarksItemIfImported() {
+  if (!bookmarks_imported_ || !reading_list_imported_) {
+    return;
+  }
+
+  const size_t count = *bookmarks_imported_ + *reading_list_imported_;
+  bookmarks_imported_.reset();
+  reading_list_imported_.reset();
+
+  [consumer_ populateItem:[[ImportDataItem alloc]
+                              initWithType:ImportDataItemType::kBookmarks
+                                    status:ImportDataItemImportStatus::kImported
+                                     count:count]];
 }

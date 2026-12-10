@@ -629,6 +629,8 @@ void SafariDataImporter::OnZipArchiveReady(ZipStatus status) {
           pref_service_, bookmarks::prefs::kEditBookmarksEnabled)) {
     client_->OnBookmarksReady(
         base::unexpected(ImportPreparationError::kBlockedByPolicy));
+    client_->OnReadingListReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
   } else {
     metrics_recorder_.bookmark_metrics().OnPreparationStarted();
     metrics_recorder_.reading_list_metrics().OnPreparationStarted();
@@ -741,6 +743,8 @@ void SafariDataImporter::PrepareBookmarks(
     // by policy.
     client_->OnBookmarksReady(
         base::unexpected(ImportPreparationError::kBlockedByPolicy));
+    client_->OnReadingListReady(
+        base::unexpected(ImportPreparationError::kBlockedByPolicy));
     return;
   }
 
@@ -755,6 +759,7 @@ void SafariDataImporter::PrepareBookmarks(
     metrics_recorder_.reading_list_metrics().LogOutcome(
         DataTypeMetrics::ImportOutcome::kNotPresent);
     client_->OnBookmarksReady(base::ok(0u));
+    client_->OnReadingListReady(base::ok(0u));
     return;
   }
 
@@ -804,8 +809,8 @@ void SafariDataImporter::OnBookmarksParsed(
   metrics_recorder_.reading_list_metrics().OnPreparationFinished(
       pending_reading_list_.size());
 
-  client_->OnBookmarksReady(
-      base::ok(importable_bookmarks_count + pending_reading_list_.size()));
+  client_->OnBookmarksReady(base::ok(importable_bookmarks_count));
+  client_->OnReadingListReady(base::ok(pending_reading_list_.size()));
 }
 
 void SafariDataImporter::OnBookmarkParsingError(
@@ -817,6 +822,7 @@ void SafariDataImporter::OnBookmarkParsingError(
       DataTypeMetrics::ImportOutcome::kFailure);
 
   client_->OnBookmarksReady(base::ok(0u));
+  client_->OnReadingListReady(base::ok(0u));
 }
 
 void SafariDataImporter::PrepareHistory(
@@ -947,6 +953,7 @@ void SafariDataImporter::ContinueImportBookmarks() {
   if (IsImportBlockedByEnablingPolicy(
           pref_service_, bookmarks::prefs::kEditBookmarksEnabled)) {
     client_->OnBookmarksImported(0);
+    client_->OnReadingListImported(0);
     return;
   }
 
@@ -965,8 +972,8 @@ void SafariDataImporter::ContinueImportBookmarks() {
   metrics_recorder_.reading_list_metrics().LogOutcome(
       DataTypeMetrics::ImportOutcome::kSuccess);
 
-  client_->OnBookmarksImported(imported_bookmarks_count +
-                               imported_reading_list_count);
+  client_->OnBookmarksImported(imported_bookmarks_count);
+  client_->OnReadingListImported(imported_reading_list_count);
 }
 
 void SafariDataImporter::OnImportComplete() {

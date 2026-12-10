@@ -85,6 +85,7 @@ using password_manager::ImportResults;
 
 using testing::_;
 using testing::AllOf;
+using testing::AnyNumber;
 using testing::Assign;
 using testing::ElementsAre;
 using testing::Field;
@@ -109,6 +110,7 @@ class MockSafariDataImportClient : public SafariDataImportClient {
 
   MOCK_METHOD(void, OnTotalFailure, (), (override));
   MOCK_METHOD(void, OnBookmarksReady, (CountOrError), (override));
+  MOCK_METHOD(void, OnReadingListReady, (CountOrError), (override));
   MOCK_METHOD(void, OnHistoryReady, (CountOrError), (override));
   MOCK_METHOD(void,
               OnPasswordsReady,
@@ -117,6 +119,7 @@ class MockSafariDataImportClient : public SafariDataImportClient {
               (override));
   MOCK_METHOD(void, OnPaymentCardsReady, (CountOrError), (override));
   MOCK_METHOD(void, OnBookmarksImported, (size_t count), (override));
+  MOCK_METHOD(void, OnReadingListImported, (size_t count), (override));
   MOCK_METHOD(void, OnHistoryImported, (size_t count), (override));
   MOCK_METHOD(void,
               OnPasswordsImported,
@@ -224,6 +227,13 @@ class SafariDataImporterTest : public testing::Test {
     presenter_.Init(base::BindOnce(&SafariDataImporterTest::OnPresenterReady,
                                    base::Unretained(this)));
     WaitUntilPresenterIsReady();
+
+    // Most tests have no Reading List entry. The client may be informed of
+    // that any number of times, so that only the tests which have Reading List
+    // entries, or in which their import is blocked, need to expect it.
+    EXPECT_CALL(client_, OnReadingListReady(IsOkAndHolds(0u)))
+        .Times(AnyNumber());
+    EXPECT_CALL(client_, OnReadingListImported(0)).Times(AnyNumber());
   }
 
   void TearDown() override {
@@ -253,6 +263,37 @@ class SafariDataImporterTest : public testing::Test {
         SafariDataImporter::BlockingWorker::BookmarkUnzipResult(
             std::move(path), html_data.length()));
     Synchronize();
+  }
+
+  // Provides the importer with `parsed_bookmarks`, as the bookmark parser
+  // does once it has parsed the bookmarks file.
+  void PrepareParsedBookmarks(
+      BookmarkParser::ParsedBookmarks parsed_bookmarks) {
+    importer_->OnBookmarksParsed(std::move(parsed_bookmarks));
+    Synchronize();
+  }
+
+  // Provides the importer with two parsed bookmarks and three parsed Reading
+  // List entries.
+  void PrepareTwoBookmarksAndThreeReadingListEntries() {
+    auto make_entry = [](const char* url, const char16_t* title) {
+      ImportedBookmarkEntry entry;
+      entry.in_toolbar = false;
+      entry.is_folder = false;
+      entry.url = GURL(url);
+      entry.title = title;
+      entry.creation_time = base::Time::Now();
+      return entry;
+    };
+    BookmarkParser::ParsedBookmarks parsed_bookmarks;
+    parsed_bookmarks.bookmarks = {
+        make_entry("https://www.example.com/bookmark1", u"Bookmark 1"),
+        make_entry("https://www.example.com/bookmark2", u"Bookmark 2")};
+    parsed_bookmarks.reading_list = {
+        make_entry("https://www.example.com/article1", u"Article 1"),
+        make_entry("https://www.example.com/article2", u"Article 2"),
+        make_entry("https://www.example.com/article3", u"Article 3")};
+    PrepareParsedBookmarks(std::move(parsed_bookmarks));
   }
 
   void PreparePasswords(std::string csv_data) {
@@ -370,6 +411,11 @@ class SafariDataImporterTest : public testing::Test {
         .WillRepeatedly(Assign(&bookmarks_idle_, true));
   }
 
+  // Sets an expectation of a call to `OnReadingListReady`.
+  void ExpectReadingListReady(auto result, int times = 1) {
+    EXPECT_CALL(client_, OnReadingListReady(result)).Times(times);
+  }
+
   void MarkBookmarksIdle() { bookmarks_idle_ = true; }
 
   const bookmarks::BookmarkNode* GetOtherBookmarkNode() {
@@ -448,10 +494,11 @@ class SafariDataImporterTest : public testing::Test {
             AllOf(Field(&ImportResults::number_imported, 0u),
                   Field(&ImportResults::number_to_import, 3u)))));
 
-#if BUILDFLAG(IS_IOS)
-    ExpectBookmarksReady(IsOkAndHolds(6u));
-#else
     ExpectBookmarksReady(IsOkAndHolds(5u));
+#if BUILDFLAG(IS_IOS)
+    // The Reading List of the archive is empty, but the iOS parser counts the
+    // folder which holds it.
+    ExpectReadingListReady(IsOkAndHolds(1u));
 #endif
 
     EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(3u)));
@@ -733,7 +780,8 @@ TEST_F(SafariDataImporterTest, Bookmarks_Folders) {
 
 #if BUILDFLAG(IS_IOS)
 TEST_F(SafariDataImporterTest, Bookmarks_ReadingList) {
-  ExpectBookmarksReady(IsOkAndHolds(4u));
+  ExpectBookmarksReady(IsOkAndHolds(1u));
+  ExpectReadingListReady(IsOkAndHolds(3u));
 
   PrepareBookmarks(
       R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
@@ -995,6 +1043,7 @@ TEST_F(SafariDataImporterTest, HandleNonASCIIFile) {
 
 TEST_F(SafariDataImporterTest, CancelImport) {
   ExpectBookmarksReady(_);
+  EXPECT_CALL(client_, OnReadingListReady(_));
   EXPECT_CALL(client_, OnHistoryReady(_));
   EXPECT_CALL(client_, OnPasswordsReady(_));
   EXPECT_CALL(client_, OnPaymentCardsReady(_));
@@ -1057,10 +1106,11 @@ TEST_F(SafariDataImporterWithHistoryDatabaseTest,
               OnPasswordsReady(Property(
                   &base::expected<ImportResults, ImportPreparationError>::value,
                   Field(&ImportResults::number_to_import, 3u))));
-#if BUILDFLAG(IS_IOS)
-  ExpectBookmarksReady(IsOkAndHolds(6u));
-#else
   ExpectBookmarksReady(IsOkAndHolds(5u));
+#if BUILDFLAG(IS_IOS)
+  // The Reading List of the archive is empty, but the iOS parser counts the
+  // folder which holds it.
+  ExpectReadingListReady(IsOkAndHolds(1u));
 #endif
   EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(3u)));
   // The estimate only accounts for the default profile's file.
@@ -1121,10 +1171,11 @@ TEST_F(SafariDataImporterTest, PrepareImportFileTwice) {
                         Field(&ImportResults::number_to_import, 3u)))))
       .Times(2);
 
-#if BUILDFLAG(IS_IOS)
-  ExpectBookmarksReady(IsOkAndHolds(6u), /*times=*/2);
-#else
   ExpectBookmarksReady(IsOkAndHolds(5u), /*times=*/2);
+#if BUILDFLAG(IS_IOS)
+  // The Reading List of the archive is empty, but the iOS parser counts the
+  // folder which holds it.
+  ExpectReadingListReady(IsOkAndHolds(1u), /*times=*/2);
 #endif
 
   EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(3u))).Times(2);
@@ -1251,7 +1302,8 @@ TEST_F(SafariDataImporterTest, ImportsEmptyFolder) {
 // Tests that the reading lists are imported into the Reading List model on iOS.
 #if BUILDFLAG(IS_IOS)
 TEST_F(SafariDataImporterTest, ImportsMultipleReadingListItems) {
-  ExpectBookmarksReady(IsOkAndHolds(5u));
+  ExpectBookmarksReady(IsOkAndHolds(0u));
+  ExpectReadingListReady(IsOkAndHolds(5u));
   PrepareBookmarks(
       R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
                           <DL>
@@ -1265,7 +1317,8 @@ TEST_F(SafariDataImporterTest, ImportsMultipleReadingListItems) {
                             </DL>
                           </DL>)");
 
-  EXPECT_CALL(client_, OnBookmarksImported(3u));
+  EXPECT_CALL(client_, OnBookmarksImported(0u));
+  EXPECT_CALL(client_, OnReadingListImported(3u));
   EXPECT_CALL(client_, OnHistoryImported(0));
   EXPECT_CALL(client_, OnPaymentCardsImported(0));
   EXPECT_CALL(client_, OnPasswordsImported(
@@ -1294,6 +1347,25 @@ TEST_F(SafariDataImporterTest, ImportsMultipleReadingListItems) {
   EXPECT_EQ(entry3->Title(), "Third Item");
 }
 #endif  // BUILDFLAG(IS_IOS)
+
+// Tests that the client is informed of the bookmarks and of the Reading List
+// entries separately, when they are ready and when they are imported.
+TEST_F(SafariDataImporterTest, ReportsReadingListSeparatelyFromBookmarks) {
+  ExpectBookmarksReady(IsOkAndHolds(2u));
+  ExpectReadingListReady(IsOkAndHolds(3u));
+  PrepareTwoBookmarksAndThreeReadingListEntries();
+
+  EXPECT_CALL(client_, OnPasswordsImported(_));
+  EXPECT_CALL(client_, OnHistoryImported(0));
+  EXPECT_CALL(client_, OnPaymentCardsImported(0));
+  EXPECT_CALL(client_, OnBookmarksImported(2u));
+  EXPECT_CALL(client_, OnReadingListImported(3u));
+  CompleteImport({});
+
+  EXPECT_EQ(GetReadingListModel()->GetKeys().size(), 3u);
+  ASSERT_EQ(GetOtherBookmarkNode()->children().size(), 1u);
+  EXPECT_EQ(GetOtherBookmarkNode()->children()[0]->children().size(), 2u);
+}
 
 TEST_F(SafariDataImporterTest, DuplicateBookmarkFolders) {
 // TODO(crbug.com/407587751): Align behaviour of ContentBookmarkParser and
@@ -1484,10 +1556,11 @@ TEST_F(SafariDataImporterTest, ImportHistoryBlockedByPolicy) {
                   &base::expected<ImportResults, ImportPreparationError>::value,
                   AllOf(Field(&ImportResults::number_imported, 0u),
                         Field(&ImportResults::number_to_import, 3u)))));
-#if BUILDFLAG(IS_IOS)
-  ExpectBookmarksReady(IsOkAndHolds(6u));
-#else
   ExpectBookmarksReady(IsOkAndHolds(5u));
+#if BUILDFLAG(IS_IOS)
+  // The Reading List of the archive is empty, but the iOS parser counts the
+  // folder which holds it.
+  ExpectReadingListReady(IsOkAndHolds(1u));
 #endif
   EXPECT_CALL(client_, OnPaymentCardsReady(IsOkAndHolds(3u)));
   EXPECT_CALL(client_, OnHistoryReady(
@@ -1523,6 +1596,7 @@ TEST_F(SafariDataImporterTest, ImportBookmarksBlockedByPolicy) {
                                std::make_unique<base::Value>(false));
 
   ExpectBookmarksReady(IsError(ImportPreparationError::kBlockedByPolicy));
+  ExpectReadingListReady(IsError(ImportPreparationError::kBlockedByPolicy));
   PrepareBookmarks(R"(
       <!DOCTYPE NETSCAPE-Bookmark-file-1>
       <DL><DT><A HREF="https://www.google.com/">Google</A></DL>)");
@@ -1544,6 +1618,7 @@ TEST_F(SafariDataImporterTest, ImportReadingListBlockedByPolicy) {
                                std::make_unique<base::Value>(false));
 
   ExpectBookmarksReady(IsError(ImportPreparationError::kBlockedByPolicy));
+  ExpectReadingListReady(IsError(ImportPreparationError::kBlockedByPolicy));
   PrepareBookmarks(
       R"(<!DOCTYPE NETSCAPE-Bookmark-file-1>
           <DL>
