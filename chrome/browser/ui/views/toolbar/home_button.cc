@@ -40,6 +40,7 @@
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+#include "url/url_constants.h"
 
 // HomePageUndoBubble ---------------------------------------------------------
 
@@ -198,6 +199,15 @@ void HomeButton::UpdateHomePage(
 
     // Disallow javascript: URLs to prevent self-XSS.
     if (new_homepage.SchemeIs(url::kJavaScriptScheme)) {
+      return;
+    }
+
+    // The homepage is later loaded as a browser-initiated navigation, so a
+    // drag that originated in a renderer may only set it to an HTTP(S) or
+    // file URL.
+    if (event.data().IsRendererTainted() &&
+        !new_homepage.SchemeIsHTTPOrHTTPS() &&
+        !new_homepage.SchemeIs(url::kFileScheme)) {
       return;
     }
 
