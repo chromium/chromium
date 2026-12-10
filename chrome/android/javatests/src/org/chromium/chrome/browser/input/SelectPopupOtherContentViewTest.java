@@ -20,7 +20,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.app.ChromeActivity;
 import org.chromium.chrome.browser.content.WebContentsFactory;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
@@ -96,7 +95,9 @@ public class SelectPopupOtherContentViewTest {
                 () -> {
                     WebContents webContents =
                             WebContentsFactory.createWebContents(
-                                    ProfileManager.getLastUsedRegularProfile(), false, false);
+                                    mActivityTestRule.getProfile(/* incognito= */ false),
+                                    false,
+                                    false);
                     ChromeActivity activity = mActivityTestRule.getActivity();
 
                     ContentView cv = ContentView.createContentView(activity, webContents);

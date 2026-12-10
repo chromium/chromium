@@ -68,7 +68,6 @@ import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteControllerJni
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionHandler;
 import org.chromium.chrome.browser.omnibox.voice.VoiceRecognitionIntentHandler;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.search_engines.SearchEnginePromoType;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.searchwidget.SearchActivity.SearchActivityDelegate;
@@ -155,8 +154,7 @@ public class SearchActivityTest {
                                                         getSearchEnginesForPromoDialog(
                                                                 int promoType) {
                                                     return TemplateUrlServiceFactory.getForProfile(
-                                                                    ProfileManager
-                                                                            .getLastUsedRegularProfile())
+                                                                    profile)
                                                             .getTemplateUrls();
                                                 }
                                             });

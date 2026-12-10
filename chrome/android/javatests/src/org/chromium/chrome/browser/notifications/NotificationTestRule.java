@@ -13,7 +13,6 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.chrome.browser.notifications.channels.ChromeChannelDefinitions;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.test.transit.BaseCtaTransitTestRule;
 import org.chromium.components.browser_ui.modaldialog.ModalDialogView;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
@@ -80,7 +79,7 @@ public class NotificationTestRule extends ExternalResource {
                                     "",
                                     /* isEmbargoed= */ false);
                     notificationInfo.setContentSetting(
-                            ProfileManager.getLastUsedRegularProfile(), setting);
+                            mCtaTestRule.getProfile(/* incognito= */ false), setting);
                 });
 
         String permission = mCtaTestRule.runJavaScriptCodeInCurrentTab("Notification.permission");
