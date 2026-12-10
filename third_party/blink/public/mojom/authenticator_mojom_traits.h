@@ -18,6 +18,7 @@
 #include "device/fido/public/public_key_credential_params.h"
 #include "device/fido/public/public_key_credential_rp_entity.h"
 #include "device/fido/public/public_key_credential_user_entity.h"
+#include "mojo/public/cpp/bindings/array_traits_enum_set.h"
 #include "mojo/public/cpp/bindings/array_traits_stl.h"
 #include "mojo/public/cpp/bindings/enum_traits.h"
 #include "mojo/public/cpp/bindings/struct_traits.h"
@@ -77,13 +78,9 @@ struct COMPONENT_EXPORT(AUTHENTICATOR_MOJOM)
     return in.id;
   }
 
-  static const std::vector<device::FidoTransportProtocol> transports(
+  static device::FidoTransportProtocolSet transports(
       const device::PublicKeyCredentialDescriptor& in) {
-    std::vector<device::FidoTransportProtocol> protocols;
-    for (device::FidoTransportProtocol protocol : in.transports) {
-      protocols.push_back(protocol);
-    }
-    return protocols;
+    return in.transports;
   }
 
   static bool Read(blink::mojom::PublicKeyCredentialDescriptorDataView data,

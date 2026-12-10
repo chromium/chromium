@@ -4,9 +4,11 @@
 
 #include "third_party/blink/public/mojom/authenticator_mojom_traits.h"  // nogncheck
 
+#include <cstddef>
 #include <utility>
 
 #include "base/notreached.h"
+#include "mojo/public/cpp/bindings/array_data_view.h"
 
 namespace mojo {
 
@@ -96,13 +98,17 @@ bool StructTraits<blink::mojom::PublicKeyCredentialDescriptorDataView,
          device::PublicKeyCredentialDescriptor* out) {
   device::CredentialType type;
   std::vector<uint8_t> id;
-  std::vector<device::FidoTransportProtocol> protocols;
-  if (!data.ReadType(&type) || !data.ReadId(&id) ||
-      !data.ReadTransports(&protocols)) {
+  if (!data.ReadType(&type) || !data.ReadId(&id)) {
     return false;
   }
+  mojo::ArrayDataView<blink::mojom::AuthenticatorTransport> transports_view;
+  data.GetTransportsDataView(&transports_view);
   device::FidoTransportProtocolSet transports;
-  for (device::FidoTransportProtocol protocol : protocols) {
+  for (size_t i = 0; i < transports_view.size(); ++i) {
+    device::FidoTransportProtocol protocol;
+    if (!transports_view.Read(i, &protocol)) {
+      return false;
+    }
     transports.Put(protocol);
   }
   *out = device::PublicKeyCredentialDescriptor(type, std::move(id), transports);
