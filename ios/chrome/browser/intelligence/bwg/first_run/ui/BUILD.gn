@@ -8,6 +8,8 @@ source_set("ui") {
     "gemini_consent_accordion_view.mm",
     "gemini_consent_configuration.h",
     "gemini_consent_configuration.mm",
+    "gemini_consent_configuration_factory.h",
+    "gemini_consent_configuration_factory.mm",
     "gemini_consent_view_controller.h",
     "gemini_consent_view_controller.mm",
     "gemini_consent_view_controller_delegate.h",
@@ -97,7 +99,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "gemini_consent_accordion_view_unittest.mm",
-    "gemini_consent_configuration_unittest.mm",
+    "gemini_consent_configuration_factory_unittest.mm",
     "gemini_consent_view_controller_unittest.mm",
     "gemini_first_run_page_view_controller_unittest.mm",
     "gemini_first_run_wrapper_view_controller_unittest.mm",

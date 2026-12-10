@@ -25,6 +25,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
+#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -130,6 +131,7 @@
                                 self.profile)
             identityManager:IdentityManagerFactory::GetForProfile(self.profile)
                     tracker:_tracker
+          variationsService:GetApplicationContext()->GetVariationsService()
                  entryPoint:_entryPoint
                firstRunType:_firstRunType
           completionHandler:_completion];

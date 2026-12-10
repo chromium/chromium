@@ -7,8 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
-
 // Model representing a custom header in the Gemini consent.
 @interface GeminiConsentHeader : NSObject
 
@@ -17,7 +15,7 @@
 // The attributed title displayed in the header.
 @property(nonatomic, copy, readonly) NSAttributedString* title;
 
-// Designated initializer.
+// Initializes a custom consent header with an `icon` and attributed `title`.
 - (instancetype)initWithIcon:(UIImage*)icon
                        title:(NSAttributedString*)title
     NS_DESIGNATED_INITIALIZER;
@@ -38,8 +36,8 @@
 // Whether the current item is collapsed and its body is visible.
 @property(nonatomic, assign) BOOL collapsed;
 
-// Designated initializer for a row, defaulting `collapsed` to `YES`.
-// `icon` can be nil.
+// Initializes a consent row with an optional `icon`, `title`, and `body`,
+// defaulting `collapsed` to `YES`.
 - (instancetype)initWithIcon:(UIImage*)icon
                        title:(NSString*)title
                         body:(NSAttributedString*)body
@@ -63,12 +61,14 @@
 // Whether the configuration enforces strict legal consent.
 @property(nonatomic, assign, readonly) BOOL useStrict;
 
-// Factory method to build a configuration. Most notably, the number of rows
-// and their order might change depending on the parameters.
-+ (instancetype)configurationForManaged:(BOOL)isManaged
-                                 strict:(BOOL)useStrict
-                                   type:(GeminiFirstRunType)type
-                                country:(NSString*)country;
+// Initializes a consent configuration with the accordion `rows`, optional
+// `footnote` and custom `header`, whether rows are `collapsible`, and whether
+// strict legal consent (`useStrict`) is enforced.
+- (instancetype)initWithRows:(NSArray<GeminiConsentRow*>*)rows
+                    footnote:(NSAttributedString*)footnote
+                      header:(GeminiConsentHeader*)header
+                 collapsible:(BOOL)collapsible
+                   useStrict:(BOOL)useStrict NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 

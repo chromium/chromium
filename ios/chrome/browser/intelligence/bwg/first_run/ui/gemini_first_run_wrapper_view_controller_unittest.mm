@@ -8,6 +8,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
+#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_view_controller.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_promo_view_controller.h"
@@ -28,11 +29,11 @@ class GeminiFirstRunWrapperViewControllerTest : public PlatformTest {
       bool with_promo,
       bool is_account_managed,
       bool use_strict_consent = false) {
-    GeminiConsentConfiguration* consent_config = [GeminiConsentConfiguration
-        configurationForManaged:is_account_managed
-                         strict:use_strict_consent
-                           type:GeminiFirstRunType::kNewUser
-                        country:@"us"];
+    GeminiConsentConfiguration* consent_config =
+        [GeminiConsentConfigurationFactory
+            newUserConfigurationForManaged:is_account_managed
+                                    strict:use_strict_consent
+                                   country:@"us"];
     GeminiFirstRunWrapperViewController* view_controller =
         [[GeminiFirstRunWrapperViewController alloc]
                    initWithPromo:with_promo

@@ -18,13 +18,13 @@
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_mediator_delegate.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
+#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_feature_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
-#import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
@@ -65,6 +65,9 @@ const CGFloat kPromoMaxImpressionCount = 3;
   // The feature engagement tracker.
   raw_ptr<feature_engagement::Tracker> _tracker;
 
+  // The variations service.
+  raw_ptr<variations::VariationsService> _variationsService;
+
   // Completion block for the FRE flow.
   void (^_FRECompletion)(BOOL success);
 
@@ -88,6 +91,8 @@ const CGFloat kPromoMaxImpressionCount = 3;
               authenticationService:(AuthenticationService*)authService
                     identityManager:(signin::IdentityManager*)identityManager
                             tracker:(feature_engagement::Tracker*)tracker
+                  variationsService:
+                      (variations::VariationsService*)variationsService
                          entryPoint:(gemini::EntryPoint)entryPoint
                        firstRunType:(GeminiFirstRunType)firstRunType
                   completionHandler:(void (^)(BOOL success))completion {
@@ -98,6 +103,7 @@ const CGFloat kPromoMaxImpressionCount = 3;
     _geminiService = geminiService;
     _authService = authService;
     _tracker = tracker;
+    _variationsService = variationsService;
     _entryPoint = entryPoint;
     _firstRunType = firstRunType;
     _FRECompletion = completion;
@@ -117,27 +123,32 @@ const CGFloat kPromoMaxImpressionCount = 3;
   _webStateList = nullptr;
   _geminiService = nullptr;
   _tracker = nullptr;
+  _variationsService = nullptr;
   _identityManager = nullptr;
   _authService = nullptr;
 }
 
 - (GeminiConsentConfiguration*)consentConfigurationForFirstRunType:
     (GeminiFirstRunType)firstRunType {
-  variations::VariationsService* variationsService =
-      GetApplicationContext()->GetVariationsService();
-  std::string country =
-      variationsService
-          ? base::ToLowerASCII(variationsService->GetStoredPermanentCountry())
-          : "";
-  NSString* nsCountry = base::SysUTF8ToNSString(country);
-
   BOOL isManagedAccount =
       _authService && _authService->HasPrimaryIdentityManaged();
-  return [GeminiConsentConfiguration
-      configurationForManaged:isManagedAccount
-                       strict:[self useStrictLegalConsent]
-                         type:firstRunType
-                      country:nsCountry];
+  switch (firstRunType) {
+    case GeminiFirstRunType::kLive:
+      return [GeminiConsentConfigurationFactory
+          liveConfigurationForManaged:isManagedAccount];
+    case GeminiFirstRunType::kNewUser: {
+      std::string country =
+          _variationsService
+              ? base::ToLowerASCII(
+                    _variationsService->GetStoredPermanentCountry())
+              : "";
+      NSString* nsCountry = base::SysUTF8ToNSString(country);
+      return [GeminiConsentConfigurationFactory
+          newUserConfigurationForManaged:isManagedAccount
+                                  strict:[self useStrictLegalConsent]
+                                 country:nsCountry];
+    }
+  }
 }
 
 - (BOOL)shouldShowPromoForFirstRunType:(GeminiFirstRunType)firstRunType {

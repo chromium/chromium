@@ -7,6 +7,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
+#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_step.h"
 #import "ios/chrome/browser/intelligence/bwg/metrics/gemini_metrics.h"
@@ -40,11 +41,10 @@ class GeminiLightweightViewControllerTest : public PlatformTest {
       BOOL is_account_managed = NO,
       BOOL use_strict_consent = NO,
       NSString* country = @"us") {
-    GeminiConsentConfiguration* config = [GeminiConsentConfiguration
-        configurationForManaged:is_account_managed
-                         strict:use_strict_consent
-                           type:GeminiFirstRunType::kNewUser
-                        country:country];
+    GeminiConsentConfiguration* config = [GeminiConsentConfigurationFactory
+        newUserConfigurationForManaged:is_account_managed
+                                strict:use_strict_consent
+                               country:country];
     GeminiLightweightViewController* controller =
         [[GeminiLightweightViewController alloc] initWithConfiguration:config];
     controller.mutator = mock_mutator_;

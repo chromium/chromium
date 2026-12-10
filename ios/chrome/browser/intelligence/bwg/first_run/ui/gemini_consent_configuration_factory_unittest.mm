@@ -2,8 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
+#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration_factory.h"
 
+#import "base/apple/foundation_util.h"
+#import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/common/string_util.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -26,7 +28,8 @@ BOOL HasLinkWithAction(NSAttributedString* attributedText, NSString* action) {
                  inRange:NSMakeRange(0, attributedText.length)
                  options:0
               usingBlock:^(id value, NSRange range, BOOL* stop) {
-                if ([value isKindOfClass:[NSString class]] &&
+                if ([base::apple::ObjCCast<NSString>(value)
+                        isEqualToString:action] &&
                     [static_cast<NSString*>(value) isEqualToString:action]) {
                   found_link = YES;
                   *stop = YES;
@@ -37,29 +40,25 @@ BOOL HasLinkWithAction(NSAttributedString* attributedText, NSString* action) {
 
 }  // namespace
 
-class GeminiConsentConfigurationTest : public PlatformTest {
+class GeminiConsentConfigurationFactoryTest : public PlatformTest {
  protected:
   GeminiConsentConfiguration* BuildStandardConfiguration(BOOL is_managed,
                                                          BOOL use_strict,
                                                          NSString* country) {
-    return [GeminiConsentConfiguration
-        configurationForManaged:is_managed
-                         strict:use_strict
-                           type:GeminiFirstRunType::kNewUser
-                        country:country];
+    return [GeminiConsentConfigurationFactory
+        newUserConfigurationForManaged:is_managed
+                                strict:use_strict
+                               country:country];
   }
 
   GeminiConsentConfiguration* BuildLiveConfiguration(BOOL is_managed) {
-    return [GeminiConsentConfiguration
-        configurationForManaged:is_managed
-                         strict:NO
-                           type:GeminiFirstRunType::kLive
-                        country:kUSCountryCode];
+    return [GeminiConsentConfigurationFactory
+        liveConfigurationForManaged:is_managed];
   }
 };
 
 // Tests that standard configuration rows count is exactly 2.
-TEST_F(GeminiConsentConfigurationTest, StandardRowCount) {
+TEST_F(GeminiConsentConfigurationFactoryTest, StandardRowCount) {
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(NO, NO, kUSCountryCode);
   ASSERT_NE(nil, config);
@@ -70,7 +69,7 @@ TEST_F(GeminiConsentConfigurationTest, StandardRowCount) {
 }
 
 // Tests properties for non-managed accounts.
-TEST_F(GeminiConsentConfigurationTest, StandardNonManagedAccountRows) {
+TEST_F(GeminiConsentConfigurationFactoryTest, StandardNonManagedAccountRows) {
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(NO, NO, kUSCountryCode);
 
@@ -95,7 +94,7 @@ TEST_F(GeminiConsentConfigurationTest, StandardNonManagedAccountRows) {
 }
 
 // Tests properties for managed accounts.
-TEST_F(GeminiConsentConfigurationTest, StandardManagedAccountRows) {
+TEST_F(GeminiConsentConfigurationFactoryTest, StandardManagedAccountRows) {
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(YES, NO, kUSCountryCode);
 
@@ -119,7 +118,7 @@ TEST_F(GeminiConsentConfigurationTest, StandardManagedAccountRows) {
 }
 
 // Tests footnote links and country additions.
-TEST_F(GeminiConsentConfigurationTest, FootnoteForUSAndNonUS) {
+TEST_F(GeminiConsentConfigurationFactoryTest, FootnoteForUSAndNonUS) {
   // US Footnote
   GeminiConsentConfiguration* us_config =
       BuildStandardConfiguration(NO, NO, kUSCountryCode);
@@ -146,7 +145,7 @@ TEST_F(GeminiConsentConfigurationTest, FootnoteForUSAndNonUS) {
 }
 
 // Tests footnote strict watch link and regional strict strings.
-TEST_F(GeminiConsentConfigurationTest, StrictConsentFootnote) {
+TEST_F(GeminiConsentConfigurationFactoryTest, StrictConsentFootnote) {
   // US / ROW Strict Footnote
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(NO, YES, kUSCountryCode);
@@ -183,7 +182,7 @@ TEST_F(GeminiConsentConfigurationTest, StrictConsentFootnote) {
 }
 
 // Tests that Live configuration has exactly 3 rows and a custom header.
-TEST_F(GeminiConsentConfigurationTest, LiveConfigurationStructure) {
+TEST_F(GeminiConsentConfigurationFactoryTest, LiveConfigurationStructure) {
   GeminiConsentConfiguration* config = BuildLiveConfiguration(NO);
   ASSERT_NE(nil, config);
   EXPECT_EQ(3U, config.rows.count);
@@ -193,17 +192,20 @@ TEST_F(GeminiConsentConfigurationTest, LiveConfigurationStructure) {
   // Header
   ASSERT_NE(nil, config.header);
   EXPECT_NE(nil, config.header.icon);
-  EXPECT_GT(config.header.title.length, 0U);
+  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_GEMINI_LIVE_CONSENT_TITLE),
+              config.header.title.string);
 }
 
 // Tests properties of Live rows and links.
-TEST_F(GeminiConsentConfigurationTest, LiveRowPropertiesAndLinks) {
+TEST_F(GeminiConsentConfigurationFactoryTest, LiveRowPropertiesAndLinks) {
   GeminiConsentConfiguration* config = BuildLiveConfiguration(NO);
 
   // Row 1
   GeminiConsentRow* row1 = config.rows[0];
   EXPECT_EQ(nil, row1.title);
-  EXPECT_GT(row1.body.length, 0U);
+  EXPECT_NSEQ(
+      l10n_util::GetNSString(IDS_IOS_GEMINI_LIVE_CONSENT_FIRST_BOX_BODY),
+      row1.body.string);
 
   // Row 2
   GeminiConsentRow* row2 = config.rows[1];
@@ -224,7 +226,8 @@ TEST_F(GeminiConsentConfigurationTest, LiveRowPropertiesAndLinks) {
 }
 
 // Tests properties of Live rows and links for managed accounts.
-TEST_F(GeminiConsentConfigurationTest, LiveRowPropertiesAndLinksForManaged) {
+TEST_F(GeminiConsentConfigurationFactoryTest,
+       LiveRowPropertiesAndLinksForManaged) {
   GeminiConsentConfiguration* config = BuildLiveConfiguration(YES);
   GeminiConsentRow* row = config.rows[1];
   EXPECT_EQ(nil, row.title);
@@ -236,11 +239,11 @@ TEST_F(GeminiConsentConfigurationTest, LiveRowPropertiesAndLinksForManaged) {
 }
 
 // Tests properties of the strict consent layout.
-TEST_F(GeminiConsentConfigurationTest, StrictConsentLayout) {
+TEST_F(GeminiConsentConfigurationFactoryTest, StrictConsentLayout) {
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(NO, YES, kUSCountryCode);
   ASSERT_NE(nil, config);
-  EXPECT_EQ(3U, config.rows.count);
+  ASSERT_EQ(3U, config.rows.count);
   EXPECT_TRUE(config.collapsible);
   EXPECT_TRUE(config.useStrict);
 
@@ -299,7 +302,9 @@ TEST_F(GeminiConsentConfigurationTest, StrictConsentLayout) {
   EXPECT_TRUE(HasLinkWithAction(row3.body, kGeminiTrainingSettingLinkAction));
 }
 
-TEST_F(GeminiConsentConfigurationTest,
+// Tests that the standard configuration omits row icons and expands only the
+// first row.
+TEST_F(GeminiConsentConfigurationFactoryTest,
        LightweightFirstRunOmitsIconsAndExpandsFirstRow) {
   GeminiConsentConfiguration* config =
       BuildStandardConfiguration(/*is_managed=*/NO,

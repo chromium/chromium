@@ -31,6 +31,7 @@
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
 #import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
+#import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
@@ -101,6 +102,7 @@ class GeminiFirstRunMediatorTest : public PlatformTest {
               identityManager:IdentityManagerFactory::GetForProfile(
                                   profile_.get())
                       tracker:tracker
+            variationsService:scoped_variations_service_.Get()
                    entryPoint:entry_point
                  firstRunType:first_run_type
             completionHandler:completion];
@@ -112,6 +114,7 @@ class GeminiFirstRunMediatorTest : public PlatformTest {
  protected:
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  IOSChromeScopedTestingVariationsService scoped_variations_service_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<Browser> browser_;
   GeminiFirstRunMediator* mediator_ = nil;

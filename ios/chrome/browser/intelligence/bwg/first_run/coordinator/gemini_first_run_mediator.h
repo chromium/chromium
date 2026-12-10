@@ -24,6 +24,10 @@ namespace signin {
 class IdentityManager;
 }  // namespace signin
 
+namespace variations {
+class VariationsService;
+}  // namespace variations
+
 @protocol GeminiFirstRunMediatorDelegate;
 @class GeminiConsentConfiguration;
 
@@ -46,6 +50,8 @@ class IdentityManager;
               authenticationService:(AuthenticationService*)authService
                     identityManager:(signin::IdentityManager*)identityManager
                             tracker:(feature_engagement::Tracker*)tracker
+                  variationsService:
+                      (variations::VariationsService*)variationsService
                          entryPoint:(gemini::EntryPoint)entryPoint
                        firstRunType:(GeminiFirstRunType)firstRunType
                   completionHandler:(void (^)(BOOL success))completion;
