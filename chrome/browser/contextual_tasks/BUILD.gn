@@ -880,6 +880,7 @@ source_set("unit_tests") {
     ]
   } else {
     sources += [
+      "contextual_tasks_composebox_handler_unittest.cc",
       "contextual_tasks_onboarding_tooltip_controller_unittest.cc",
       "contextual_tasks_panel_host_desktop_unittest.cc",
       "contextual_tasks_permission_controller_unittest.cc",
@@ -995,6 +996,7 @@ source_set("unit_tests") {
       "//chrome/test/user_education:impl",
       "//components/feature_engagement/public",
       "//components/feature_engagement/test:test_support",
+      "//components/lens:features",
       "//components/omnibox/browser:test_support",
       "//components/passage_embeddings/core",
       "//components/strings:components_strings",
@@ -1004,6 +1006,10 @@ source_set("unit_tests") {
       "//ui/views",
       "//ui/views:test_support",
     ]
+
+    if (is_chromeos) {
+      deps += [ "//chromeos/ash/components/network:test_support" ]
+    }
   }
 
   if (enable_extensions_core) {

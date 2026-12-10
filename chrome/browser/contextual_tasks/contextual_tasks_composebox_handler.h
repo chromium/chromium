@@ -26,6 +26,7 @@
 #include "ui/shell_dialogs/select_file_dialog.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
+#include "url/gurl.h"
 
 class Profile;
 class LensSearchController;
@@ -189,6 +190,9 @@ class ContextualTasksComposeboxHandler
   void OnTabDisassociated(SessionID tab_session_id,
                           std::optional<int32_t> tab_handle_id);
 
+  // Detaches `this` as listener and clears `file_dialog_` if one is active.
+  void ResetFileDialog();
+
   // Returns the context ID for the active tab, if any.
   std::optional<int64_t> GetActiveTabContextId();
 
@@ -268,6 +272,11 @@ class ContextualTasksComposeboxHandler
 
  private:
   std::unique_ptr<contextual_tasks::QueryContextualizer> recontextualizer_;
+  // Declared before `file_dialog_` so the raw `const GURL*` passed to
+  // `SelectFile()` stays valid for the handler's lifetime (`SelectFile()` does
+  // not guarantee synchronous copy semantics, and `FakeSelectFileDialog`
+  // retains the raw pointer).
+  GURL upload_destination_;
   scoped_refptr<ui::SelectFileDialog> file_dialog_;
   // Map of context tokens to tab IDs for tabs that are delayed for upload.
   // These tabs will be contextualized and added to the context after user

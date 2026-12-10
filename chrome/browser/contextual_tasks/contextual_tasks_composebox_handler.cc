@@ -283,7 +283,15 @@ ContextualTasksComposeboxHandler::ContextualTasksComposeboxHandler(
 }
 
 ContextualTasksComposeboxHandler::~ContextualTasksComposeboxHandler() {
+  ResetFileDialog();
   web_ui_interface_->SetComposeboxHandler(nullptr);
+}
+
+void ContextualTasksComposeboxHandler::ResetFileDialog() {
+  if (file_dialog_) {
+    scoped_refptr<ui::SelectFileDialog> dialog = std::move(file_dialog_);
+    dialog->ListenerDestroyed();
+  }
 }
 
 void ContextualTasksComposeboxHandler::MarkContextUploadFinished(
@@ -1016,12 +1024,17 @@ void ContextualTasksComposeboxHandler::ContinueCreateAndSendQueryMessage(
 }
 
 void ContextualTasksComposeboxHandler::HandleFileUpload(bool is_image) {
+  if (file_dialog_) {
+    return;
+  }
+
   content::WebContents* web_contents = web_ui_interface_->GetWebUIWebContents();
   gfx::NativeWindow parent_window = web_contents->GetTopLevelNativeWindow();
 
+  file_dialog_ = ui::SelectFileDialog::Create(
+      this, std::make_unique<ChromeSelectFilePolicy>(web_contents));
   if (!file_dialog_) {
-    file_dialog_ = ui::SelectFileDialog::Create(
-        this, std::make_unique<ChromeSelectFilePolicy>(web_contents));
+    return;
   }
 
   ui::SelectFileDialog::FileTypeInfo file_types;
@@ -1034,13 +1047,13 @@ void ContextualTasksComposeboxHandler::HandleFileUpload(bool is_image) {
   }
   file_types.include_all_files = true;
 
-  const GURL upload_destination(lens::features::GetLensComposeboxEndpointUrl());
+  upload_destination_ = GURL(lens::features::GetLensComposeboxEndpointUrl());
   file_dialog_->SelectFile(ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE,
                            /*title=*/std::u16string(),
                            /*default_path=*/base::FilePath(), &file_types,
                            /*file_type_index=*/0,
                            /*default_extension=*/base::FilePath::StringType(),
-                           parent_window, &upload_destination);
+                           parent_window, &upload_destination_);
 }
 
 void ContextualTasksComposeboxHandler::FileSelected(
@@ -1094,7 +1107,7 @@ void ContextualTasksComposeboxHandler::MultiFilesSelected(
         base::BindOnce(&ContextualTasksComposeboxHandler::OnFileRead,
                        weak_factory_.GetWeakPtr()));
   }
-  file_dialog_.reset();
+  ResetFileDialog();
 }
 
 void ContextualTasksComposeboxHandler::AddFileContextFromBytes(
@@ -1189,7 +1202,7 @@ void ContextualTasksComposeboxHandler::AddFileContext(
 }
 
 void ContextualTasksComposeboxHandler::FileSelectionCanceled() {
-  file_dialog_.reset();
+  ResetFileDialog();
 }
 
 void ContextualTasksComposeboxHandler::AddTabContext(
