@@ -239,10 +239,6 @@ ExamplesExitCode ExamplesMainProc(bool under_test,
 #if BUILDFLAG(IS_WIN)
     compare_result = pixel_diff.get_result();
 #endif
-
-    if (!under_test) {
-      ui::ResourceBundle::CleanupSharedInstance();
-    }
   }
 
   ui::ShutdownInputMethod();

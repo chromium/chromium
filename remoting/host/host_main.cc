@@ -549,8 +549,6 @@ int HostMain(int argc, char** argv) {
     Usage(command_line->GetProgram());
   }
 
-  remoting::UnloadResources();
-
   return exit_code;
 }
 

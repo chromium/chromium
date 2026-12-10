@@ -1973,9 +1973,6 @@ void ChromeMainDelegate::ProcessExiting(const std::string& process_type) {
 #endif  // BUILDFLAG(ENABLE_PROCESS_SINGLETON)
 #endif  // !defined(BUILDING_CHROME_RENDERER)
 
-  if (SubprocessNeedsResourceBundle(process_type)) {
-    ui::ResourceBundle::CleanupSharedInstance();
-  }
 #if !BUILDFLAG(IS_ANDROID)
   logging::CleanupChromeLogging();
 #else

@@ -85,8 +85,6 @@ struct Environment {
         ui::kScaleFactorNone);
   }
 
-  ~Environment() { ui::ResourceBundle::CleanupSharedInstance(); }
-
   base::ScopedTempDir scoped_temp_dir;
   base::AtExitManager exit_manager;
 };
