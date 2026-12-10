@@ -234,6 +234,9 @@ std::ostream& operator<<(
     case PrefetchPotentialCandidateCollectResult::
         kUnavailablePrefetchStatusNotUsedCookiesChanged:
       return ostream << "kUnavailablePrefetchStatusNotUsedCookiesChanged";
+    case PrefetchPotentialCandidateCollectResult::
+        kUnavailablePrefetchShouldBypassDataPipeTee:
+      return ostream << "kUnavailablePrefetchShouldBypassDataPipeTee";
   }
 }
 

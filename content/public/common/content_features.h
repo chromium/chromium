@@ -268,6 +268,8 @@ CONTENT_EXPORT extern const base::FeatureParam<
     PrefetchAheadOfImminentNavigationForceWaitNVSHeaderPolicy>
     kPrefetchAheadOfImminentNavigationForceWaitNVSHeaderPolicy;
 CONTENT_EXPORT extern const base::FeatureParam<bool>
+    kPrefetchAheadOfImminentNavigationShouldBypassDataPipeTee;
+CONTENT_EXPORT extern const base::FeatureParam<bool>
     kPrefetchAheadOfImminentNavigationUseBlockUntilHeadTimeout;
 CONTENT_EXPORT extern const base::FeatureParam<bool>
     kPrefetchAheadOfImminentNavigationUsePrefetchLoaderTimeout;

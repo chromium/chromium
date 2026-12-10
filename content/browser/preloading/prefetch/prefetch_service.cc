@@ -1931,6 +1931,30 @@ void PrefetchService::OnDeterminedHead(
       }
     }
   }
+
+  // When `PrefetchDataPipeTee` is bypassed, nothing drains the Network Service
+  // data pipe until a consumer attaches, so `OnPrefetchCompletedOrFailed()`
+  // can remain blocked by backpressure if no navigation consumes it. Release
+  // the scheduler active slot once head is determined so later prefetches are
+  // not blocked.
+  //
+  // Note that:
+  //
+  // - For `LoadState::kDeterminedHead`, this intentionally deviates from
+  //   `PrefetchScheduler`'s usual invariant that `active_set_` tracks active
+  //   network loads until completion: the underlying Network Service
+  //   `URLLoader` and data pipe stay open until a navigation consumes the body
+  //   or the container is destroyed (bounded by `ttl`, `PrefetchHandle`
+  //   release, or loader timeout).
+  // - `OnDeterminedHead()` is notified for both `LoadState::kDeterminedHead`
+  //   and `LoadState::kFailedDeterminedHead`; releasing the slot in either
+  //   state is safe because `OnPrefetchCompletedOrFailed()` returns early when
+  //   `!IsInActiveSet()`. (`IsInActiveSet()` is already false if removed
+  //   earlier, e.g. on redirect failure.)
+  if (prefetch_container.ShouldBypassDataPipeTee() &&
+      scheduler_->IsInActiveSet(prefetch_container)) {
+    RemoveFromSchedulerAndProgressAsync(prefetch_container);
+  }
 }
 
 void PrefetchService::OnPrefetchCompletedOrFailed(
@@ -1940,7 +1964,11 @@ void PrefetchService::OnPrefetchCompletedOrFailed(
               "completion_status.error_code",
               prefetch_container.GetCompletionStatus()->error_code);
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  CHECK(scheduler_->IsInActiveSet(prefetch_container));
+  if (!scheduler_->IsInActiveSet(prefetch_container)) {
+    // Already released in `OnDeterminedHead()`.
+    CHECK(prefetch_container.ShouldBypassDataPipeTee());
+    return;
+  }
 
   RemoveFromSchedulerAndProgressAsync(prefetch_container);
 }

@@ -249,6 +249,18 @@ bool CalculateMatchesBurstQueryParam(const GURL& url) {
   return expected_value.empty() || param_value == expected_value;
 }
 
+bool CalculateShouldBypassDataPipeTee(const PrefetchRequest& request) {
+  const bool is_enabled =
+      base::FeatureList::IsEnabled(
+          features::kPrefetchAheadOfImminentNavigation) &&
+      features::kPrefetchAheadOfImminentNavigationShouldBypassDataPipeTee.Get();
+  if (!is_enabled) {
+    return false;
+  }
+
+  return request.is_ahead_of_imminent_navigation();
+}
+
 bool CalculateIsLikelyAheadOfPrerender(
     const PreloadPipelineInfoImpl& preload_pipeline_info) {
   switch (preload_pipeline_info.planned_max_preloading_type()) {
@@ -597,7 +609,9 @@ PrefetchContainer::PrefetchContainer(
       staleness_atomic_state_(
           base::MakeRefCounted<PrefetchStalenessAtomicState>()),
       matches_burst_query_param_(CalculateMatchesBurstQueryParam(
-          CHECK_DEREF(request_.get()).key().url())) {
+          CHECK_DEREF(request_.get()).key().url())),
+      should_bypass_data_pipe_tee_(
+          CalculateShouldBypassDataPipeTee(CHECK_DEREF(request_.get()))) {
   CHECK(request_);
   TRACE_EVENT_BEGIN("loading", "PrefetchContainer::LoadState::kNotStarted",
                     request().preload_pipeline_info().GetTrack());

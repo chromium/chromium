@@ -39,6 +39,7 @@ class MockContainer {
     PrefetchMatchResolverAction match_resolver_action;
     std::optional<net::HttpNoVarySearchData> no_vary_search_hint;
     std::optional<net::HttpNoVarySearchData> no_vary_search_data;
+    bool should_bypass_data_pipe_tee = false;
   };
 
   explicit MockContainer(MockContainer::Args args)
@@ -46,7 +47,8 @@ class MockContainer {
         match_resolver_action_(std::move(args.match_resolver_action)),
         no_vary_search_hint_(args.no_vary_search_hint),
         no_vary_search_data_(args.no_vary_search_data),
-        prefetch_status_(PrefetchStatus::kPrefetchSuccessful) {}
+        prefetch_status_(PrefetchStatus::kPrefetchSuccessful),
+        should_bypass_data_pipe_tee_(args.should_bypass_data_pipe_tee) {}
   ~MockContainer() = default;
 
   const GURL& GetURL() const { return key_.url(); }
@@ -97,7 +99,7 @@ class MockContainer {
 
   // We don't test on this property.
   bool IsDecoy() const { return false; }
-
+  bool ShouldBypassDataPipeTee() const { return should_bypass_data_pipe_tee_; }
 
   const PrefetchKey& key() const { return key_; }
   MockPrefetchRequest request() const { return MockPrefetchRequest(); }
@@ -114,6 +116,7 @@ class MockContainer {
   std::optional<net::HttpNoVarySearchData> no_vary_search_hint_;
   std::optional<net::HttpNoVarySearchData> no_vary_search_data_;
   std::optional<PrefetchStatus> prefetch_status_;
+  bool should_bypass_data_pipe_tee_ = false;
 };
 
 std::ostream& operator<<(std::ostream& ostream, const MockContainer&) {
@@ -379,6 +382,52 @@ TEST(CollectMatchCandidates, ChecksNoVarySearchHintAndHeader) {
           PrefetchKey(document_token,
                       GURL("https://a.example.com/?ignore=bothHintAndHeader")),
       });
+}
+
+// Verifies prerender matching rejects `ShouldBypassDataPipeTee()` candidates.
+//
+// Scenario:
+//
+// - Construct a servable `MockContainer` with
+//   `should_bypass_data_pipe_tee = true`.
+// - Verify `CollectMatchCandidatesGeneric` returns `kAvailable` for a
+//   non-prerender navigation and `kUnavailablePrefetchShouldBypassDataPipeTee`
+//   for a prerender navigation.
+TEST(CollectMatchCandidates, RejectsShouldBypassDataPipeTeeForPrerender) {
+  blink::DocumentToken document_token;
+  const GURL url("https://a.example.com/");
+  std::map<PrefetchKey, std::unique_ptr<MockContainer>> owned_prefetches;
+  auto container = std::make_unique<MockContainer>(MockContainer::Args{
+      .document_token = document_token,
+      .url = url,
+      .match_resolver_action = PrefetchMatchResolverAction(
+          PrefetchMatchResolverAction::ActionKind::kMaybeServe,
+          PrefetchContainer::LoadState::kCompleted, /*is_expired=*/false),
+      .should_bypass_data_pipe_tee = true,
+  });
+  const PrefetchKey key = container->key();
+  owned_prefetches[key] = std::move(container);
+
+  {
+    PrefetchCandidateCollectHelper<MockContainer> helper;
+    CollectMatchCandidatesGeneric(helper, owned_prefetches, key,
+                                  /*is_nav_prerender=*/false);
+    ASSERT_EQ(helper.GetCandidates().size(), 1u);
+    EXPECT_EQ(helper.GetCandidates()[0].collect_result,
+              PrefetchPotentialCandidateCollectResult::kAvailable);
+    EXPECT_EQ(helper.GetMatchedCandidates().size(), 1u);
+  }
+
+  {
+    PrefetchCandidateCollectHelper<MockContainer> helper;
+    CollectMatchCandidatesGeneric(helper, owned_prefetches, key,
+                                  /*is_nav_prerender=*/true);
+    ASSERT_EQ(helper.GetCandidates().size(), 1u);
+    EXPECT_EQ(helper.GetCandidates()[0].collect_result,
+              PrefetchPotentialCandidateCollectResult::
+                  kUnavailablePrefetchShouldBypassDataPipeTee);
+    EXPECT_TRUE(helper.GetMatchedCandidates().empty());
+  }
 }
 
 }  // namespace

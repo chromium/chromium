@@ -59,8 +59,10 @@ enum class PrefetchPotentialCandidateCollectResult {
   kUnavailablePrefetchIsDecoy = 5,
   // `PrefetchStatus` is `kPrefetchNotUsedCookiesChanged`.
   kUnavailablePrefetchStatusNotUsedCookiesChanged = 6,
+  // The navigation is prerender and `ShouldBypassDataPipeTee()` is true.
+  kUnavailablePrefetchShouldBypassDataPipeTee = 7,
 
-  kMaxValue = kUnavailablePrefetchStatusNotUsedCookiesChanged,
+  kMaxValue = kUnavailablePrefetchShouldBypassDataPipeTee,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/prefetch/enums.xml)
 
@@ -432,6 +434,7 @@ concept MatchCandidate =
       t.HasPrefetchStatus();
       t.GetPrefetchStatus();
       t.IsDecoy();
+      t.ShouldBypassDataPipeTee();
       ostream << t;
     };
 
@@ -495,6 +498,24 @@ PrefetchPotentialCandidateCollectResult JudgeCandidateCollectResult(
     case PrefetchServableState::kShouldBlockUntilHeadReceived:
     case PrefetchServableState::kServable:
       break;
+  }
+
+  // A prefetch bypassing `PrefetchDataPipeTee` is single-consumer for an
+  // imminent primary-frame navigation; never let a prerender navigation match
+  // or consume its unbuffered body.
+  //
+  // Note: If a pipeline-sharing prerender reaches here while `candidate` is
+  // still in `PrefetchContainer::LoadState::kNotStarted`
+  // (`prefetch_eligibility() == PreloadingEligibility::kUnspecified`),
+  // returning immediately rather than blocking until initial eligibility means
+  // `PrerenderHost::ShouldAbortNavigationBecausePrefetchUnavailable()` may not
+  // abort the prerender and may issue a duplicate network fetch. Triggers are
+  // not expected to start a prerender targeting an
+  // `is_ahead_of_imminent_navigation` prefetch, so we accept a duplicate fetch
+  // in that unexpected race rather than complicating `PrefetchMatchResolver`.
+  if (is_nav_prerender && candidate.ShouldBypassDataPipeTee()) {
+    return PrefetchPotentialCandidateCollectResult::
+        kUnavailablePrefetchShouldBypassDataPipeTee;
   }
 
   switch (servable_state) {

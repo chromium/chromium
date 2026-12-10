@@ -259,6 +259,13 @@ class CONTENT_EXPORT PrefetchScheduler {
   // Active set of prefetches, i.e. prefetches that are in loading state
   // (roughly).
   //
+  // As an exception, `PrefetchService::OnDeterminedHead()` removes prefetches
+  // with `ShouldBypassDataPipeTee()` upon head determination even while the
+  // underlying Network Service `URLLoader` and data pipe remain open until a
+  // navigation consumes the body or the container is destroyed (bounded by
+  // `ttl`, `PrefetchHandle` release, or loader timeout), so unconsumed body
+  // backpressure cannot stall `queue_`.
+  //
   // We use `std::vector` as set-like containers can't use `base::WeakPtr`.
   std::vector<base::WeakPtr<PrefetchContainer>> active_set_;
 

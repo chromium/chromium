@@ -36,6 +36,7 @@ chromium-metrics-reviews@google.com.
       label="kUnavailableNavigationIsNotPrerenderAndPrefetchEligibilityNotGotYet"/>
   <int value="5" label="kUnavailablePrefetchIsDecoy"/>
   <int value="6" label="kUnavailablePrefetchStatusNotUsedCookiesChanged"/>
+  <int value="7" label="kUnavailablePrefetchShouldBypassDataPipeTee"/>
 </enum>
 
 <!-- LINT.ThenChange(//content/browser/preloading/prefetch/prefetch_match_resolver.h:PrefetchPotentialCandidateCollectResult) -->

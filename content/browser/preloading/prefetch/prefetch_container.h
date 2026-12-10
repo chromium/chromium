@@ -582,6 +582,8 @@ class CONTENT_EXPORT PrefetchContainer
     return is_likely_ahead_of_prerender_;
   }
 
+  bool ShouldBypassDataPipeTee() const { return should_bypass_data_pipe_tee_; }
+
   // Merge a new `prefetch_request` into this `PrefetchContainer`.
   //
   // See also `PrefetchService::AddPrefetchContainerInternal()`.
@@ -903,6 +905,7 @@ class CONTENT_EXPORT PrefetchContainer
 
   bool is_likely_ahead_of_prerender_ = false;
   const bool matches_burst_query_param_;
+  const bool should_bypass_data_pipe_tee_;
 
   // The time that the latest earlier prefetch unmatch happened that this
   // prefetch could've been served to.

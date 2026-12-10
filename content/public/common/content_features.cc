@@ -867,6 +867,14 @@ const base::FeatureParam<
         PrefetchAheadOfImminentNavigationForceWaitNVSHeaderPolicy::kUseIfNoHint,
         &kPrefetchAheadOfImminentNavigationForceWaitNVSHeaderPolicyOptions};
 
+// If true, `PrefetchResponseReader` bypasses `PrefetchDataPipeTee` for a
+// prefetch ahead of an imminent navigation, handing off the unbuffered Network
+// Service data pipe directly to the single navigating consumer.
+const base::FeatureParam<bool>
+    kPrefetchAheadOfImminentNavigationShouldBypassDataPipeTee{
+        &kPrefetchAheadOfImminentNavigation, "should_bypass_data_pipe_tee",
+        false};
+
 // If true, `PrefetchMatchResolver` uses `BlockUntilHeadTimeout` also for a
 // prefetch ahead of an imminent navigation.
 const base::FeatureParam<bool>

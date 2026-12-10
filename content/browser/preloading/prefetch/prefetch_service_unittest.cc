@@ -52,6 +52,7 @@
 #include "content/browser/preloading/prefetch/prefetch_match_resolver.h"
 #include "content/browser/preloading/prefetch/prefetch_params.h"
 #include "content/browser/preloading/prefetch/prefetch_request.h"
+#include "content/browser/preloading/prefetch/prefetch_response_reader.h"
 #include "content/browser/preloading/prefetch/prefetch_scheduler.h"
 #include "content/browser/preloading/prefetch/prefetch_servable_state.h"
 #include "content/browser/preloading/prefetch/prefetch_serving_handle.h"
@@ -59,16 +60,23 @@
 #include "content/browser/preloading/prefetch/prefetch_test_util_internal.h"
 #include "content/browser/preloading/prefetch/prefetch_type.h"
 #include "content/browser/preloading/prefetch/prefetch_url_loader_factory_utils.h"
+#include "content/browser/preloading/preload_pipeline_info_impl.h"
 #include "content/browser/preloading/preloading.h"
 #include "content/browser/preloading/preloading_attempt_impl.h"
 #include "content/browser/preloading/preloading_data_impl.h"
+#include "content/browser/preloading/prerender/prerender_attributes.h"
+#include "content/browser/preloading/prerender/prerender_final_status.h"
+#include "content/browser/preloading/prerender/prerender_host.h"
+#include "content/browser/preloading/prerender/prerender_host_registry.h"
 #include "content/browser/preloading/speculation_rules/speculation_rules_tags.h"
+#include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_registration.h"
 #include "content/browser/service_worker/service_worker_registry.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
+#include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/frame_accept_header.h"
 #include "content/public/browser/prefetch_handle.h"
@@ -85,6 +93,7 @@
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/preloading_test_util.h"
+#include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/test/test_web_contents.h"
@@ -808,10 +817,11 @@ class PrefetchServiceTestBase : public PrefetchingMetricsTestBase {
 
     ASSERT_TRUE(request);
     ASSERT_TRUE(request->client);
-    ASSERT_FALSE(producer_handle_for_gurl_.count(request->request.url));
+    GURL url = request->request.url;
+    ASSERT_FALSE(producer_handle_for_gurl_.count(url));
     SendHeadOfResponseAndWait(http_status, mime_type, use_prefetch_proxy,
                               headers, expected_total_body_size, request);
-    ASSERT_TRUE(producer_handle_for_gurl_.count(request->request.url));
+    ASSERT_TRUE(producer_handle_for_gurl_.count(url));
   }
 
   void SendBodyContentOfResponseAndWait(const std::string& body) {
@@ -4981,8 +4991,18 @@ class PrefetchServiceAheadOfImminentNavigationTest
         {});
   }
 
+  void EnableShouldBypassDataPipeTee() {
+    bypass_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kPrefetchAheadOfImminentNavigation,
+        {
+            {"force_wait_no_vary_search_header_policy", "UseIfNoHint"},
+            {"should_bypass_data_pipe_tee", "true"},
+        });
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::ScopedFeatureList bypass_feature_list_;
 };
 
 INSTANTIATE_TEST_SUITE_P(,
@@ -5550,6 +5570,576 @@ TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
   task_environment()->RunUntilIdle();
 
   ASSERT_EQ(pc_2->GetLoadState(), PrefetchContainer::LoadState::kStarted);
+}
+
+// Verifies `BlockUntilHead` serves an unbuffered body once and marks stale.
+//
+// Scenario:
+//
+// - Start an ahead-of-imminent-navigation prefetch for `?q=cat&pf=op` with NVS
+//   hint `q`.
+// - Start navigation #1 before response headers arrive (`BlockUntilHead`) and
+//   consume `CreateRequestHandler()` synchronously inside the match callback
+//   (while `PrefetchContainer::OnDeterminedHead` is iterating `observers_`).
+// - Deliver response headers: verify `GetBodyTeeForTesting()` is `nullptr`,
+//   `PrefetchResponseReaderBypassedDataPipeTee` records `true`, and both
+//   `pc->IsPrefetchStale()` and `handle->IsPrefetchStale()` become `true`
+//   immediately without observer reentrancy.
+// - Reject navigation #2 while still streaming, finish streaming chunks, verify
+//   full body delivery, and reject navigation #3 after completion.
+TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
+       BypassDataPipeTee_BlockUntilHeadServesOnceAndMarksStale) {
+  EnableShouldBypassDataPipeTee();
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const GURL prefetch_url("https://example.com/search?q=cat&pf=op");
+  const GURL nav_url("https://example.com/search?q=cat");
+  net::HttpNoVarySearchData nvs_hint =
+      net::HttpNoVarySearchData::CreateFromVaryParams(
+          {"q"}, /*vary_on_key_order=*/true);
+  std::unique_ptr<PrefetchHandle> handle = MakePrefetchFromEmbedder(
+      prefetch_url,
+      PrefetchType(PreloadingTriggerType::kEmbedder,
+                   /*use_prefetch_proxy=*/false),
+      /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/true, nvs_hint);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(handle);
+
+  base::WeakPtr<PrefetchContainer> pc =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, GURL("https://example.com/search")))[0]
+          .second;
+  ASSERT_TRUE(pc);
+  EXPECT_TRUE(pc->ShouldBypassDataPipeTee());
+
+  PrefetchRequestHandler request_handler;
+  PrefetchMatchResolver::FindPrefetchForTesting(
+      prefetch_service(), PrefetchKey(std::nullopt, nav_url),
+      PrefetchServiceWorkerState::kDisallowed, /*is_nav_prerender=*/false,
+      base::BindOnce(
+          [](PrefetchRequestHandler& out_handler,
+             base::WeakPtr<PrefetchContainer> pc, PrefetchHandle& handle,
+             PrefetchServingHandle serving_handle) {
+            ASSERT_TRUE(serving_handle);
+            ASSERT_TRUE(pc);
+            EXPECT_FALSE(pc->IsPrefetchStale());
+            EXPECT_FALSE(handle.IsPrefetchStale());
+            // Calling `CreateRequestHandler()` synchronously inside the
+            // `OnDeterminedHead` match callback exercises
+            // `UpdateStalenessIfNeeded()` -> `OnStale()` while `observers_` is
+            // actively iterating.
+            std::tie(out_handler, std::ignore) =
+                serving_handle.CreateRequestHandler();
+            EXPECT_TRUE(pc->IsPrefetchStale());
+            EXPECT_TRUE(handle.IsPrefetchStale());
+          },
+          std::ref(request_handler), pc, std::ref(*handle)));
+  task_environment()->RunUntilIdle();
+  ASSERT_FALSE(request_handler);
+
+  const std::string chunk1(8192, 'A');
+  const std::string chunk2(8192, 'B');
+  const uint32_t total_size = chunk1.size() + chunk2.size();
+  SendHeadOfResponseAndWait(
+      net::HTTP_OK, kHTMLMimeType, /*use_prefetch_proxy=*/false,
+      {{"No-Vary-Search", R"(key-order, params, except=("q"))"}}, total_size);
+  ASSERT_TRUE(pc->GetNonRedirectResponseReader());
+  EXPECT_EQ(pc->GetNonRedirectResponseReader()->GetBodyTeeForTesting(),
+            nullptr);
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee", true, 1);
+  ASSERT_TRUE(request_handler);
+  EXPECT_TRUE(pc->IsPrefetchStale());
+  EXPECT_TRUE(handle->IsPrefetchStale());
+
+  PrefetchTestURLLoaderClient serving_client;
+  network::ResourceRequest serving_request;
+  serving_request.url = nav_url;
+  std::move(request_handler)
+      .Run(serving_request, serving_client.BindURLloaderAndGetReceiver(),
+           serving_client.BindURLLoaderClientAndGetRemote());
+  task_environment()->RunUntilIdle();
+
+  // Navigation #2 while streaming in `kDeterminedHead` is rejected immediately.
+  std::unique_ptr<NavigationResult> nav2 =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(nav2->serving_handle_future.IsReady());
+  EXPECT_FALSE(nav2->serving_handle_future.Take());
+
+  SendBodyContentOfResponseAndWait(chunk1);
+  SendBodyContentOfResponseAndWait(chunk2);
+  CompleteResponseAndWait(net::OK, total_size);
+  task_environment()->RunUntilIdle();
+
+  EXPECT_TRUE(serving_client.body_finished());
+  EXPECT_EQ(serving_client.body_content(), chunk1 + chunk2);
+  ASSERT_TRUE(serving_client.completion_status().has_value());
+  EXPECT_EQ(serving_client.completion_status()->error_code, net::OK);
+
+  // Navigation #3 in `kCompleted` is also rejected.
+  std::unique_ptr<NavigationResult> nav3 =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(nav3->serving_handle_future.IsReady());
+  EXPECT_FALSE(nav3->serving_handle_future.Take());
+
+  histogram_tester().ExpectTotalCount(
+      "Preloading.Prefetch."
+      "PrefetchResponseReaderCreateRequestHandlerInvalidBody",
+      0);
+}
+
+// Verifies mid-stream navigation (`t_head < t_nav < t_complete`) bypasses tee.
+//
+// Scenario:
+//
+// - Start an ahead-of-imminent-navigation prefetch; deliver headers and a 16
+//   KiB early flush into the Mojo data pipe ring buffer before navigation
+//   starts.
+// - Verify `GetBodyTeeForTesting()` is `nullptr`.
+// - Attach navigation #1, bind `PrefetchTestURLLoaderClient`, stream four
+//   additional 8 KiB chunks, complete the response, and verify exact byte
+//   ordering (`16 KiB + 32 KiB`).
+TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
+       BypassDataPipeTee_EarlyFlushBeforeNavAndRemainingStreamAfterNav) {
+  EnableShouldBypassDataPipeTee();
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const GURL prefetch_url("https://example.com/search?q=early&pf=op");
+  const GURL nav_url("https://example.com/search?q=early");
+  net::HttpNoVarySearchData nvs_hint =
+      net::HttpNoVarySearchData::CreateFromVaryParams(
+          {"q"}, /*vary_on_key_order=*/true);
+  std::unique_ptr<PrefetchHandle> handle = MakePrefetchFromEmbedder(
+      prefetch_url,
+      PrefetchType(PreloadingTriggerType::kEmbedder,
+                   /*use_prefetch_proxy=*/false),
+      /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/true, nvs_hint);
+  task_environment()->RunUntilIdle();
+
+  const std::string early_head_flush(16384, 'H');
+  const std::string body_chunk(8192, 'D');
+  const uint32_t total_size = early_head_flush.size() + 4 * body_chunk.size();
+
+  // `t_head` + Flush 1 arrive before navigation starts.
+  SendHeadOfResponseAndWait(
+      net::HTTP_OK, kHTMLMimeType, /*use_prefetch_proxy=*/false,
+      {{"No-Vary-Search", R"(key-order, params, except=("q"))"}}, total_size);
+  SendBodyContentOfResponseAndWait(early_head_flush);
+
+  base::WeakPtr<PrefetchContainer> pc =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, GURL("https://example.com/search")))[0]
+          .second;
+  ASSERT_TRUE(pc);
+  ASSERT_TRUE(pc->GetNonRedirectResponseReader());
+  EXPECT_EQ(pc->GetNonRedirectResponseReader()->GetBodyTeeForTesting(),
+            nullptr);
+  EXPECT_FALSE(handle->IsPrefetchStale());
+
+  // Navigation #1 attaches while the body is mid-stream (`t_head < t_nav`).
+  std::unique_ptr<NavigationResult> nav1 =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(nav1->serving_handle_future.IsReady());
+  PrefetchServingHandle serving_handle = nav1->serving_handle_future.Take();
+  ASSERT_TRUE(serving_handle);
+
+  auto [request_handler, sw_client] = serving_handle.CreateRequestHandler();
+  ASSERT_TRUE(request_handler);
+  EXPECT_TRUE(handle->IsPrefetchStale());
+
+  PrefetchTestURLLoaderClient serving_client;
+  network::ResourceRequest serving_request;
+  serving_request.url = nav_url;
+  std::move(request_handler)
+      .Run(serving_request, serving_client.BindURLloaderAndGetReceiver(),
+           serving_client.BindURLLoaderClientAndGetRemote());
+  task_environment()->RunUntilIdle();
+
+  std::string expected_body = early_head_flush;
+  for (int i = 0; i < 4; ++i) {
+    SendBodyContentOfResponseAndWait(body_chunk);
+    expected_body += body_chunk;
+  }
+  CompleteResponseAndWait(net::OK, total_size);
+  task_environment()->RunUntilIdle();
+
+  EXPECT_TRUE(serving_client.body_finished());
+  EXPECT_EQ(serving_client.body_content(), expected_body);
+  ASSERT_TRUE(serving_client.completion_status().has_value());
+  EXPECT_EQ(serving_client.completion_status()->error_code, net::OK);
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee", true, 1);
+}
+
+// Verifies completed response (`t_complete < t_nav`) serves once without tee.
+//
+// Scenario:
+//
+// - Start an ahead-of-imminent-navigation prefetch and complete the entire
+//   response in the Mojo data pipe before navigation starts.
+// - Verify navigation #1 consumes the body cleanly and navigation #2 is
+//   rejected without emitting `InvalidBody` UMA.
+TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
+       BypassDataPipeTee_CompletedBeforeNavServesOnceAndRejectsSecondNav) {
+  EnableShouldBypassDataPipeTee();
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const GURL prefetch_url("https://example.com/search?q=fast&pf=op");
+  const GURL nav_url("https://example.com/search?q=fast");
+  net::HttpNoVarySearchData nvs_hint =
+      net::HttpNoVarySearchData::CreateFromVaryParams(
+          {"q"}, /*vary_on_key_order=*/true);
+  std::unique_ptr<PrefetchHandle> handle = MakePrefetchFromEmbedder(
+      prefetch_url,
+      PrefetchType(PreloadingTriggerType::kEmbedder,
+                   /*use_prefetch_proxy=*/false),
+      /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/true, nvs_hint);
+  task_environment()->RunUntilIdle();
+
+  const std::string full_body(32768, 'Z');
+  MakeResponseAndWait(
+      net::HTTP_OK, net::OK, kHTMLMimeType, /*use_prefetch_proxy=*/false,
+      {{"No-Vary-Search", R"(key-order, params, except=("q"))"}}, full_body);
+
+  base::WeakPtr<PrefetchContainer> pc =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, GURL("https://example.com/search")))[0]
+          .second;
+  ASSERT_TRUE(pc);
+  ASSERT_EQ(pc->GetLoadState(), PrefetchContainer::LoadState::kCompleted);
+  EXPECT_EQ(pc->GetNonRedirectResponseReader()->GetBodyTeeForTesting(),
+            nullptr);
+  EXPECT_FALSE(pc->IsPrefetchStale());
+
+  // Navigation #1 consumes the completed unbuffered pipe cleanly.
+  std::unique_ptr<NavigationResult> nav1 =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(nav1->serving_handle_future.IsReady());
+  PrefetchServingHandle serving_handle = nav1->serving_handle_future.Take();
+  ASSERT_TRUE(serving_handle);
+
+  auto [request_handler, sw_client] = serving_handle.CreateRequestHandler();
+  ASSERT_TRUE(request_handler);
+  EXPECT_TRUE(pc->IsPrefetchStale());
+  EXPECT_TRUE(handle->IsPrefetchStale());
+
+  PrefetchTestURLLoaderClient serving_client;
+  network::ResourceRequest serving_request;
+  serving_request.url = nav_url;
+  std::move(request_handler)
+      .Run(serving_request, serving_client.BindURLloaderAndGetReceiver(),
+           serving_client.BindURLLoaderClientAndGetRemote());
+  task_environment()->RunUntilIdle();
+
+  EXPECT_TRUE(serving_client.body_finished());
+  EXPECT_EQ(serving_client.body_content(), full_body);
+  ASSERT_TRUE(serving_client.completion_status().has_value());
+  EXPECT_EQ(serving_client.completion_status()->error_code, net::OK);
+
+  // Navigation #2 is rejected cleanly without hitting invalid body UMA.
+  std::unique_ptr<NavigationResult> nav2 =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(nav2->serving_handle_future.IsReady());
+  EXPECT_FALSE(nav2->serving_handle_future.Take());
+
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee", true, 1);
+  histogram_tester().ExpectTotalCount(
+      "Preloading.Prefetch."
+      "PrefetchResponseReaderCreateRequestHandlerInvalidBody",
+      0);
+}
+
+// Verifies prerender navigations never steal a tee-bypassing prefetch.
+//
+// Scenario:
+//
+// - Start an ahead-of-imminent-navigation prefetch on `pipeline_info` and start
+//   a `PrerenderHost` sharing `pipeline_info`.
+// - Verify `PrefetchMatchResolver::FindPrefetch()` for the prerender rejects
+//   the candidate immediately while in `kStarted`, recording
+//   `kUnavailablePrefetchShouldBypassDataPipeTee` in
+//   `ExistsPaopThen.PrefetchPotentialCandidateCollectResult`.
+// - Complete the prefetch response, verify a completed prerender match also
+//   fails, and verify the real primary-frame navigation consumes the prefetch.
+TEST_P(
+    PrefetchServiceAheadOfImminentNavigationTest,
+    BypassDataPipeTee_PrerenderNavigationDoesNotStealImminentNavigationPrefetch) {
+  EnableShouldBypassDataPipeTee();
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const GURL prefetch_url("https://example.com/search?q=keep&pf=op");
+  const GURL nav_url("https://example.com/search?q=keep");
+  net::HttpNoVarySearchData nvs_hint =
+      net::HttpNoVarySearchData::CreateFromVaryParams(
+          {"q"}, /*vary_on_key_order=*/true);
+  auto pipeline_info = PreloadPipelineInfoImpl::Create(
+      /*planned_max_preloading_type=*/PreloadingType::kPrerender);
+  auto request = PrefetchRequest::CreateBrowserInitiated(
+      *web_contents(), prefetch_url,
+      PrefetchType(PreloadingTriggerType::kEmbedder,
+                   /*use_prefetch_proxy=*/false),
+      test::kPreloadingEmbedderHistogramSuffixForTesting,
+      blink::mojom::Referrer(), /*referring_origin=*/std::nullopt, nvs_hint,
+      /*priority=*/std::nullopt, pipeline_info, /*attempt=*/nullptr,
+      PreloadingHoldbackStatus::kUnspecified, /*ttl=*/std::nullopt,
+      /*should_ignore_saver_modes=*/false,
+      /*is_ahead_of_imminent_navigation=*/true);
+  std::unique_ptr<PrefetchHandle> handle =
+      prefetch_service().AddPrefetchRequestWithHandle(std::move(request));
+  task_environment()->RunUntilIdle();
+
+  test::ScopedPrerenderWebContentsDelegate web_contents_delegate(
+      *web_contents());
+  PrerenderHostRegistry* prerender_registry =
+      static_cast<WebContentsImpl*>(web_contents())->GetPrerenderHostRegistry();
+  ASSERT_NE(prerender_registry, nullptr);
+  PrerenderAttributes prerender_attributes(
+      nav_url, PreloadingTriggerType::kEmbedder,
+      test::kPreloadingEmbedderHistogramSuffixForTesting,
+      /*speculation_rules_params=*/std::nullopt, Referrer(),
+      /*no_vary_search_hint=*/std::nullopt,
+      /*initiator_render_frame_host=*/nullptr, web_contents()->GetWeakPtr(),
+      ui::PageTransitionFromInt(ui::PAGE_TRANSITION_GENERATED |
+                                ui::PAGE_TRANSITION_FROM_ADDRESS_BAR),
+      /*should_warm_up_compositor=*/false,
+      /*should_prepare_paint_tree=*/false,
+      blink::mojom::SpeculationAction::kPrerender,
+      /*url_match_predicate=*/{},
+      /*prerender_navigation_handle_callback=*/{}, pipeline_info,
+      /*allow_reuse=*/false,
+      /*form_submission=*/false);
+  const PrerenderHostId host_id =
+      prerender_registry->CreateAndStartHost(prerender_attributes);
+  ASSERT_TRUE(host_id);
+  PrerenderHost* prerender_host =
+      prerender_registry->FindNonReservedHostById(host_id);
+  ASSERT_NE(prerender_host, nullptr);
+  FrameTreeNode* prerender_ftn =
+      FrameTreeNode::From(prerender_host->GetPrerenderedMainFrameHost());
+  ASSERT_NE(prerender_ftn, nullptr);
+
+  // Prerender navigation while in `kStarted` must not block on or steal the
+  // ahead-of-imminent-navigation prefetch, and records
+  // `kUnavailablePrefetchShouldBypassDataPipeTee` on the pipeline-sharing UMA.
+  base::test::TestFuture<PrefetchServingHandle> prerender_in_flight_future;
+  PrefetchMatchResolver::FindPrefetch(prerender_ftn->frame_tree_node_id(),
+                                      prefetch_service(),
+                                      PrefetchKey(std::nullopt, nav_url),
+                                      PrefetchServiceWorkerState::kDisallowed,
+                                      prerender_in_flight_future.GetCallback(),
+                                      perfetto::Flow::ProcessScoped(0));
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(prerender_in_flight_future.IsReady());
+  EXPECT_FALSE(prerender_in_flight_future.Take());
+  histogram_tester().ExpectUniqueSample(
+      "Prefetch.PrefetchMatchResolver.ExistsPaopThen."
+      "PrefetchPotentialCandidateCollectResult",
+      PrefetchPotentialCandidateCollectResult::
+          kUnavailablePrefetchShouldBypassDataPipeTee,
+      1);
+
+  prerender_registry->CancelHost(host_id,
+                                 PrerenderFinalStatus::kTriggerDestroyed);
+
+  MakeResponseAndWait(
+      net::HTTP_OK, net::OK, kHTMLMimeType, /*use_prefetch_proxy=*/false,
+      {{"No-Vary-Search", R"(key-order, params, except=("q"))"}}, kHTMLBody);
+
+  // Prerender navigation after completion must also be rejected.
+  std::unique_ptr<NavigationResult> prerender_nav_completed =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/true);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(prerender_nav_completed->serving_handle_future.IsReady());
+  EXPECT_FALSE(prerender_nav_completed->serving_handle_future.Take());
+
+  // The real primary-frame navigation (`is_nav_prerender == false`) still
+  // matches and consumes the ahead-of-imminent-navigation prefetch cleanly.
+  std::unique_ptr<NavigationResult> primary_nav =
+      SimulatePartOfNavigation(nav_url, /*is_renderer_initiated=*/false,
+                               /*is_nav_prerender=*/false);
+  task_environment()->RunUntilIdle();
+  ASSERT_TRUE(primary_nav->serving_handle_future.IsReady());
+  PrefetchServingHandle serving_handle =
+      primary_nav->serving_handle_future.Take();
+  ExpectServingReaderSuccess(serving_handle);
+  auto [request_handler, sw_client] = serving_handle.CreateRequestHandler();
+  ASSERT_TRUE(request_handler);
+  EXPECT_TRUE(handle->IsPrefetchStale());
+}
+
+// Verifies `PrefetchDataPipeTee` stays active unless both flags are enabled.
+//
+// Scenario:
+//
+// - With default `kPrefetchAheadOfImminentNavigation` params
+//   (`should_bypass_data_pipe_tee == false`), start an
+//   ahead-of-imminent-navigation prefetch and verify
+//   `ShouldBypassDataPipeTee()` is `false`, `GetBodyTeeForTesting()` is
+//   non-null, and `BypassedDataPipeTee` UMA records `false`.
+// - Disable `kPrefetchAheadOfImminentNavigation` and verify an
+//   ahead-of-imminent-navigation prefetch also keeps `PrefetchDataPipeTee`.
+TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
+       BypassDataPipeTee_DisabledByDefaultAndWhenFeatureDisabled) {
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const PrefetchType prefetch_type(PreloadingTriggerType::kEmbedder,
+                                   /*use_prefetch_proxy=*/false);
+  const GURL url_default("https://example.com/default");
+  std::unique_ptr<PrefetchHandle> handle_default =
+      MakePrefetchFromEmbedder(url_default, prefetch_type, /*referrer=*/{},
+                               /*referring_origin=*/std::nullopt,
+                               /*is_ahead_of_imminent_navigation=*/true);
+  task_environment()->RunUntilIdle();
+
+  MakeResponseAndWait(net::HTTP_OK, net::OK, kHTMLMimeType,
+                      /*use_prefetch_proxy=*/false, /*headers=*/{}, kHTMLBody);
+
+  base::WeakPtr<PrefetchContainer> pc_default =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, url_default))[0]
+          .second;
+  ASSERT_TRUE(pc_default);
+  EXPECT_FALSE(pc_default->ShouldBypassDataPipeTee());
+  ASSERT_TRUE(pc_default->GetNonRedirectResponseReader());
+  EXPECT_NE(pc_default->GetNonRedirectResponseReader()->GetBodyTeeForTesting(),
+            nullptr);
+  histogram_tester().ExpectUniqueSample(
+      "Preloading.Prefetch.PrefetchResponseReaderBypassedDataPipeTee", false,
+      1);
+
+  base::test::ScopedFeatureList disable_aoin;
+  disable_aoin.InitAndDisableFeature(
+      features::kPrefetchAheadOfImminentNavigation);
+
+  const GURL url_disabled("https://example.com/disabled");
+  std::unique_ptr<PrefetchHandle> handle_disabled =
+      MakePrefetchFromEmbedder(url_disabled, prefetch_type, /*referrer=*/{},
+                               /*referring_origin=*/std::nullopt,
+                               /*is_ahead_of_imminent_navigation=*/true);
+  task_environment()->RunUntilIdle();
+
+  base::WeakPtr<PrefetchContainer> pc_disabled =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, url_disabled))[0]
+          .second;
+  ASSERT_TRUE(pc_disabled);
+  EXPECT_FALSE(pc_disabled->ShouldBypassDataPipeTee());
+}
+
+// Verifies `OnDeterminedHead()` releases the scheduler active slot early.
+//
+// Scenario:
+//
+// - Configure active set base limit = 1 and ahead-of-imminent-navigation burst
+//   limit = 2, with `should_bypass_data_pipe_tee = true`.
+// - Start `pc_1` (base, `kStarted`), `pc_2` (ahead-of-imminent-navigation
+//   bypassing tee, `kStarted`), and `pc_3` (ahead-of-imminent-navigation,
+//   queued in `kEligible`).
+// - Deliver only headers (`SendHeadOfResponseForUrlAndWait`) for `pc_2` without
+//   completing its body (`kDeterminedHead`): verify `pc_3` immediately advances
+//   to `kStarted`.
+// - Complete `pc_2`'s body later and verify `OnPrefetchCompletedOrFailed()`
+//   transitions `pc_2` to `kCompleted` cleanly.
+TEST_P(PrefetchServiceAheadOfImminentNavigationTest,
+       BypassDataPipeTee_ReleasesSchedulerActiveSlotOnDeterminedHead) {
+  base::test::ScopedFeatureList local_feature_list;
+  local_feature_list.InitWithFeaturesAndParameters(
+      {{features::kPrefetchAheadOfImminentNavigation,
+        {
+            {"force_wait_no_vary_search_header_policy", "UseIfNoHint"},
+            {"should_bypass_data_pipe_tee", "true"},
+        }}},
+      /*disabled_features=*/{
+          features::kPrerender2FallbackPrefetchSpecRules,
+          features::kPrefetchMultipleActiveSetSizeLimitForBase,
+          features::kPrefetchSchedulerTesting,
+      });
+
+  NavigateAndCommit(GURL("https://example.com"));
+  MakePrefetchService(
+      std::make_unique<testing::NiceMock<MockPrefetchServiceDelegate>>());
+
+  const PrefetchType prefetch_type(PreloadingTriggerType::kEmbedder,
+                                   /*use_prefetch_proxy=*/false);
+  const GURL url_1("https://example.com/one");
+  const GURL url_2("https://example.com/two");
+  const GURL url_3("https://example.com/three");
+
+  auto handle_1 = MakePrefetchFromEmbedder(
+      url_1, prefetch_type, /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/false);
+  auto handle_2 = MakePrefetchFromEmbedder(
+      url_2, prefetch_type, /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/true);
+  auto handle_3 = MakePrefetchFromEmbedder(
+      url_3, prefetch_type, /*referrer=*/{}, /*referring_origin=*/std::nullopt,
+      /*is_ahead_of_imminent_navigation=*/true);
+  task_environment()->RunUntilIdle();
+
+  base::WeakPtr<PrefetchContainer> pc_1 =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, url_1))[0]
+          .second;
+  base::WeakPtr<PrefetchContainer> pc_2 =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, url_2))[0]
+          .second;
+  base::WeakPtr<PrefetchContainer> pc_3 =
+      prefetch_service()
+          .GetAllForUrlWithoutRefAndQueryForTesting(
+              PrefetchKey(std::nullopt, url_3))[0]
+          .second;
+  ASSERT_TRUE(pc_1);
+  ASSERT_TRUE(pc_2);
+  ASSERT_TRUE(pc_3);
+  ASSERT_EQ(pc_1->GetLoadState(), PrefetchContainer::LoadState::kStarted);
+  ASSERT_EQ(pc_2->GetLoadState(), PrefetchContainer::LoadState::kStarted);
+  ASSERT_EQ(pc_3->GetLoadState(), PrefetchContainer::LoadState::kEligible);
+  EXPECT_TRUE(pc_2->ShouldBypassDataPipeTee());
+
+  // Deliver only headers for `pc_2` (`kDeterminedHead`, body still open). Its
+  // scheduler slot is released immediately so `pc_3` starts without waiting for
+  // `pc_2` to complete.
+  const std::string body = "streamed body";
+  SendHeadOfResponseForUrlAndWait(url_2, net::HTTP_OK, kHTMLMimeType,
+                                  /*use_prefetch_proxy=*/false,
+                                  /*headers=*/{}, body.size());
+  EXPECT_EQ(pc_2->GetLoadState(),
+            PrefetchContainer::LoadState::kDeterminedHead);
+  EXPECT_EQ(pc_3->GetLoadState(), PrefetchContainer::LoadState::kStarted);
+
+  // Subsequent completion of `pc_2` succeeds cleanly even though `pc_2` was
+  // already removed from `active_set_` in `OnDeterminedHead()`.
+  SendBodyContentOfResponseForUrlAndWait(url_2, body);
+  CompleteResponseForUrlAndWait(url_2, net::OK, body.size());
+  EXPECT_EQ(pc_2->GetLoadState(), PrefetchContainer::LoadState::kCompleted);
 }
 
 // Tests that browsing data removal for prefetch is performed per 1) its
