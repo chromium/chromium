@@ -22,6 +22,7 @@ import org.jni_zero.JniType;
 import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
+import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.cc.input.OffsetTag;
@@ -43,7 +44,6 @@ import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.tab_groups.TabGroupColorId;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.util.StyleUtils;
 
@@ -836,7 +836,7 @@ public class TabStripSceneLayer extends SceneOverlayLayer {
                 boolean foreground,
                 boolean collapsed,
                 boolean showBubble,
-                @JniType("tab_groups::TabGroupId") TabGroupId groupId,
+                @JniType("base::Token") Token groupToken,
                 @TabGroupColorId int tint,
                 @ColorInt int reorderBackgroundTint,
                 @ColorInt int bubbleTint,

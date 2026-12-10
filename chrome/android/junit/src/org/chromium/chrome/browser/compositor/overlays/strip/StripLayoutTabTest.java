@@ -47,7 +47,6 @@ import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.split_tabs.SplitTabId;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.base.LocalizationUtils;
@@ -638,7 +637,7 @@ public class StripLayoutTabTest {
                         (_, _) -> {},
                         /* accessibilityFocusHandler= */ null,
                         /* incognito= */ false,
-                        TabGroupId.generateNew());
+                        new Token(1L, 2L));
 
         groupTitle.updateTint(TabGroupColorId.BLUE);
         @ColorInt int blueTint = groupTitle.getTint();

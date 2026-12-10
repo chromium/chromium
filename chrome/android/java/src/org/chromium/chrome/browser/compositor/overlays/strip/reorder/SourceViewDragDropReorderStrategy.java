@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.graphics.PointF;
 import android.view.View;
 
+import org.chromium.base.Token;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -70,7 +71,7 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier,
             TabStripDragHandler tabStripDragHandler,
@@ -708,7 +709,8 @@ class SourceViewDragDropReorderStrategy extends ReorderStrategyBase {
             // If this is not the case, attempt to restore the group to its original position.
             StripLayoutGroupTitle draggedGroupTitle = (StripLayoutGroupTitle) mViewBeingDragged;
             if (draggedGroupTitle != null
-                    && mModel.containsTabGroup(draggedGroupTitle.getTabGroupId())
+                    && mModel.containsTabGroup(
+                            TabGroupId.fromOptionalToken(draggedGroupTitle.getTabGroupId()))
                     && draggedGroupTitle.isDraggedOffStrip()) {
                 mAnimationHost.finishAnimationsAndPushTabUpdates();
                 for (StripLayoutView view : mViewsBeingDragged) {

@@ -21,18 +21,18 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 
+import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.compositor.overlays.strip.StripTabModelActionListener.ActionType;
 import org.chromium.chrome.browser.tabmodel.TabModelActionListener.DialogType;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
-import org.chromium.components.tab_groups.TabGroupId;
 
 /** Unit tests for {@link StripTabModelActionListener}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class StripTabModelActionListenerUnitTest {
-    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
+    private static final Token TAB_GROUP_ID = new Token(3478329L, 3489L);
 
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
@@ -40,7 +40,7 @@ public class StripTabModelActionListenerUnitTest {
     @Mock private Runnable mBeforeSyncDialogRunnable;
     @Mock private Runnable mOnSuccess;
 
-    private final SettableNullableObservableSupplier<TabGroupId> mGroupIdToHideSupplier =
+    private final SettableNullableObservableSupplier<Token> mGroupIdToHideSupplier =
             ObservableSuppliers.createNullable();
 
     private StripTabModelActionListener createListener(@ActionType int actionType) {

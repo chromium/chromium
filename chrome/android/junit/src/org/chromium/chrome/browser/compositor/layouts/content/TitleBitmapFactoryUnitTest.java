@@ -31,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
@@ -231,9 +232,11 @@ public class TitleBitmapFactoryUnitTest {
 
     @Test
     public void testGetGroupTitleBitmap() {
-        TabGroupId existingGroupId = TabGroupId.generateNew();
-        when(mTabModel.containsTabGroup(existingGroupId)).thenReturn(true);
-        when(mTabModel.getTabGroupColor(existingGroupId)).thenReturn(TabGroupColorId.GREY);
+        Token existingGroupId = new Token(/* high= */ 1L, /* low= */ 2L);
+        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(existingGroupId)))
+                .thenReturn(true);
+        when(mTabModel.getTabGroupColor(TabGroupId.fromRawToken(existingGroupId)))
+                .thenReturn(TabGroupColorId.GREY);
 
         Bitmap groupBitmap =
                 mFactory.getGroupTitleBitmap(
@@ -241,8 +244,9 @@ public class TitleBitmapFactoryUnitTest {
         assertNotNull("Existing group title bitmap should not be null.", groupBitmap);
         assertTrue("Group title bitmap width should be positive.", groupBitmap.getWidth() > 0);
 
-        TabGroupId nonExistentGroupId = TabGroupId.generateNew();
-        when(mTabModel.containsTabGroup(nonExistentGroupId)).thenReturn(false);
+        Token nonExistentGroupId = new Token(/* high= */ 3L, /* low= */ 4L);
+        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(nonExistentGroupId)))
+                .thenReturn(false);
 
         Bitmap missingGroupBitmap =
                 mFactory.getGroupTitleBitmap(
@@ -265,9 +269,10 @@ public class TitleBitmapFactoryUnitTest {
         Bitmap smallFavicon =
                 Bitmap.createBitmap(
                         mFaviconDimension / 2, mFaviconDimension / 2, Bitmap.Config.ARGB_8888);
-        TabGroupId groupId = TabGroupId.generateNew();
-        when(mTabModel.containsTabGroup(groupId)).thenReturn(true);
-        when(mTabModel.getTabGroupColor(groupId)).thenReturn(TabGroupColorId.GREY);
+        Token groupId = new Token(/* high= */ 1L, /* low= */ 2L);
+        when(mTabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))).thenReturn(true);
+        when(mTabModel.getTabGroupColor(TabGroupId.fromRawToken(groupId)))
+                .thenReturn(TabGroupColorId.GREY);
 
         Bitmap tabTitle1 = mFactory.getTabTitleBitmap("First Title");
         Bitmap favicon1 = mFactory.getFaviconBitmap(largeFavicon);

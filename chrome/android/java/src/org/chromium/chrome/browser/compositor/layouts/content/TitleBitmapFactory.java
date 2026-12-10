@@ -21,6 +21,7 @@ import androidx.annotation.Px;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.Log;
+import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -212,9 +213,9 @@ public class TitleBitmapFactory {
      * @return The Bitmap with the title. {@code null} if it cannot be generated.
      */
     public @Nullable Bitmap getGroupTitleBitmap(
-            TabModel tabModel, Context context, TabGroupId groupId, String title) {
-        if (!tabModel.containsTabGroup(groupId)) return null;
-        @TabGroupColorId int colorId = tabModel.getTabGroupColor(groupId);
+            TabModel tabModel, Context context, Token groupId, String title) {
+        if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))) return null;
+        @TabGroupColorId int colorId = tabModel.getTabGroupColor(TabGroupId.fromRawToken(groupId));
         @ColorInt
         int color =
                 TabGroupColorPickerUtils.getTabGroupColorPickerItemTextColor(

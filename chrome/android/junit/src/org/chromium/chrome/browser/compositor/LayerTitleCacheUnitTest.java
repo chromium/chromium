@@ -30,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
@@ -115,10 +116,11 @@ public class LayerTitleCacheUnitTest {
 
     @Test
     public void testGetUpdatedGroupTitle_NonCurrentModelAndNullBitmapNotCached() {
-        TabGroupId tabGroupId = TabGroupId.generateNew();
+        Token groupId = new Token(/* high= */ 1L, /* low= */ 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
         // Group does not exist yet: null render must not register or poison cache.
         when(mIncognitoModel.containsTabGroup(tabGroupId)).thenReturn(false);
-        mLayerTitleCache.getUpdatedGroupTitle(tabGroupId, "Group", /* incognito= */ true);
+        mLayerTitleCache.getUpdatedGroupTitle(groupId, "Group", /* incognito= */ true);
         verify(mDynamicResourceLoader, never()).registerResource(anyInt(), any());
         verify(mLayerTitleCacheJni, never())
                 .updateGroupLayer(
@@ -127,12 +129,12 @@ public class LayerTitleCacheUnitTest {
         // Group exists only in the non-current incognito model while normal model is current.
         when(mIncognitoModel.containsTabGroup(tabGroupId)).thenReturn(true);
         when(mIncognitoModel.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.GREY);
-        mLayerTitleCache.getUpdatedGroupTitle(tabGroupId, "Group", /* incognito= */ true);
+        mLayerTitleCache.getUpdatedGroupTitle(groupId, "Group", /* incognito= */ true);
         verify(mDynamicResourceLoader, times(1)).registerResource(anyInt(), any());
         verify(mLayerTitleCacheJni)
                 .updateGroupLayer(
                         eq(mNativePtr),
-                        eq(tabGroupId),
+                        eq(groupId),
                         anyInt(),
                         anyInt(),
                         anyInt(),

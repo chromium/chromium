@@ -374,7 +374,7 @@ public class TabStripFacility<HostStationT extends CtaPageStation> extends Facil
                                             manager.getStripLayoutHelper(
                                                     mHostStation.isIncognito());
                                     StripLayoutGroupTitle groupTitle =
-                                            helper.findGroupTitle(tabGroupId);
+                                            helper.findGroupTitle(tabGroupId.getToken());
                                     if (groupTitle == null || !groupTitle.isCollapsed()) {
                                         return notFulfilled("Group title not collapsed");
                                     }

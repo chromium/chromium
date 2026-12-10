@@ -11,6 +11,7 @@ import android.graphics.PointF;
 import android.view.View;
 
 import org.chromium.base.MathUtils;
+import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -54,7 +55,7 @@ public class TabReorderStrategy extends ReorderStrategyBase {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier,
             Supplier<Boolean> inReorderModeSupplier) {
@@ -332,7 +333,8 @@ public class TabReorderStrategy extends ReorderStrategyBase {
         // Case B: Maybe drag out of group.
         if (isInGroup) {
             StripLayoutGroupTitle interactingGroupTitle =
-                    StripLayoutUtils.findGroupTitle(groupTitles, curTab.getTabGroupId());
+                    StripLayoutUtils.findGroupTitle(
+                            groupTitles, TabGroupId.toOptionalToken(curTab.getTabGroupId()));
             assumeNonNull(interactingGroupTitle);
             float threshold = getDragOutThreshold(interactingGroupTitle, towardEnd);
             if (Math.abs(offset) <= threshold) return false;
@@ -349,7 +351,8 @@ public class TabReorderStrategy extends ReorderStrategyBase {
 
         assumeNonNull(adjTab);
         StripLayoutGroupTitle interactingGroupTitle =
-                StripLayoutUtils.findGroupTitle(groupTitles, adjTab.getTabGroupId());
+                StripLayoutUtils.findGroupTitle(
+                        groupTitles, TabGroupId.toOptionalToken(adjTab.getTabGroupId()));
         assumeNonNull(interactingGroupTitle);
         if (interactingGroupTitle.isCollapsed()) {
             // Case C.1: Maybe drag past collapsed group.
@@ -382,7 +385,9 @@ public class TabReorderStrategy extends ReorderStrategyBase {
             int curIndex,
             boolean towardEnd) {
         // Move the tab, then animate the adjacent group indicator sliding.
-        int numTabsToSkip = mModel.getTabCountForGroup(groupTitle.getTabGroupId());
+        int numTabsToSkip =
+                mModel.getTabCountForGroup(
+                        TabGroupId.fromOptionalToken(groupTitle.getTabGroupId()));
         int destIndex = towardEnd ? curIndex + numTabsToSkip : curIndex - numTabsToSkip;
         mModel.moveTab(interactingTab.getTabId(), destIndex);
         animateViewSliding(groupTitle);
@@ -406,7 +411,7 @@ public class TabReorderStrategy extends ReorderStrategyBase {
         // TODO(crbug.com/451697001): Investigate if we still need to suppress the notifications.
         mModel.mergeListOfTabsToExistingGroup(
                 List.of(tabToMerge),
-                groupTitle.getTabGroupId(),
+                TabGroupId.fromRawToken(groupTitle.getTabGroupId()),
                 indexInGroup,
                 TabGroupMergeNotificationType.DONT_NOTIFY);
         RecordUserAction.record("MobileToolbarReorderTab.TabAddedToGroup");

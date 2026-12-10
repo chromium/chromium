@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyFloat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -39,6 +40,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.Token;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.compositor.LayerTitleCache;
@@ -61,7 +63,6 @@ import org.chromium.chrome.browser.layouts.scene_layer.SceneLayer;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiThemeUtil;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tabs.TabAlert;
 import org.chromium.ui.resources.ResourceManager;
 
@@ -90,7 +91,6 @@ public class TabStripSceneLayerTest {
     @Mock private TintedCompositorButton mTabSearchButton;
 
     private static final float DP_TO_PX = 1.f;
-    private static final TabGroupId TAB_GROUP_ID = TabGroupId.generateNew();
 
     private TintedCompositorTextButton mGlicButton;
     private TintedCompositorButton mModelSelectorButton;
@@ -205,7 +205,6 @@ public class TabStripSceneLayerTest {
         when(mTrailingButtonsCoordinator.getGlicButton()).thenReturn(mGlicButton);
         when(mTrailingButtonsCoordinator.getModelSelectorButton()).thenReturn(mModelSelectorButton);
         when(mStripLayoutTab.getCloseButton()).thenReturn(mCloseButton);
-        when(mStripGroupTitle.getTabGroupId()).thenReturn(TAB_GROUP_ID);
     }
 
     @Test
@@ -623,7 +622,7 @@ public class TabStripSceneLayerTest {
                         anyBoolean(),
                         anyBoolean(),
                         anyBoolean(),
-                        eq(TAB_GROUP_ID),
+                        nullable(Token.class),
                         anyInt(),
                         anyInt(),
                         anyInt(),
@@ -942,7 +941,7 @@ public class TabStripSceneLayerTest {
                         anyBoolean(),
                         anyBoolean(),
                         anyBoolean(),
-                        eq(TAB_GROUP_ID),
+                        nullable(Token.class),
                         anyInt(),
                         anyInt(),
                         anyInt(),

@@ -10,6 +10,7 @@
 
 #include "base/android/jni_android.h"
 #include "base/android/scoped_java_ref.h"
+#include "base/android/token_android.h"
 #include "base/functional/bind.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -25,7 +26,6 @@
 #include "chrome/browser/android/compositor/tab_strip_ntb_webui_host.h"
 #include "chrome/browser/android/compositor/tab_strip_window_tracker.h"
 #include "chrome/browser/profiles/profile.h"
-#include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "components/viz/common/quads/offset_tag.h"
@@ -1086,7 +1086,7 @@ void TabStripSceneLayer::PutGroupIndicatorLayer(
     bool foreground,
     bool collapsed,
     bool show_bubble,
-    const tab_groups::TabGroupId& group_id,
+    const base::Token& group_token,
     int32_t tint,
     int32_t reorder_background_tint,
     int32_t bubble_tint,
@@ -1128,6 +1128,8 @@ void TabStripSceneLayer::PutGroupIndicatorLayer(
     }
   }
 
+  const tab_groups::TabGroupId& group_id =
+      tab_groups::TabGroupId::FromRawToken(group_token);
   layer->SetProperties(group_id, tint, reorder_background_tint, bubble_tint,
                        incognito, foreground, collapsed, show_bubble, x, y,
                        width, height, title_start_padding, title_end_padding,

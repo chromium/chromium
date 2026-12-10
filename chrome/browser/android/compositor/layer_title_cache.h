@@ -14,6 +14,7 @@
 #include "base/containers/id_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/token.h"
 #include "cc/resources/ui_resource_client.h"
 #include "components/tab_groups/tab_group_id.h"
 
@@ -67,7 +68,7 @@ class LayerTitleCache {
 
   // Called from Java, updates a native cc::slim::Layer based on the new texture
   // information.
-  void UpdateGroupLayer(std::optional<tab_groups::TabGroupId> group_id,
+  void UpdateGroupLayer(std::optional<base::Token> group_token,
                         int32_t title_resource_id,
                         int32_t avatar_resource_id,
                         int32_t avatar_padding,
@@ -91,10 +92,10 @@ class LayerTitleCache {
   // Returns NULL if no layer can be found.
   DecorationTabTitle* GetTitleLayer(int tab_id);
 
-  // Returns the layer that represents the title of group of group_id.
+  // Returns the layer that represents the title of group of group_token.
   // Returns NULL if no layer can be found.
   DecorationIconTitle* GetGroupTitleLayer(
-      const tab_groups::TabGroupId& group_id,
+      const tab_groups::TabGroupId& group_token,
       bool incognito);
 
  private:

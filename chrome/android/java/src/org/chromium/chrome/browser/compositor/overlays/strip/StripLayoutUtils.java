@@ -17,6 +17,7 @@ import androidx.annotation.DimenRes;
 import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.MathUtils;
+import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -105,7 +106,8 @@ public class StripLayoutUtils {
             @Nullable TabModel tabModel, StripLayoutGroupTitle stripLayoutGroupTitle) {
         return tabModel == null
                 ? 0
-                : tabModel.getTabCountForGroup(stripLayoutGroupTitle.getTabGroupId());
+                : tabModel.getTabCountForGroup(
+                        TabGroupId.fromOptionalToken(stripLayoutGroupTitle.getTabGroupId()));
     }
 
     /**
@@ -145,11 +147,10 @@ public class StripLayoutUtils {
     /**
      * @param groupTitles A list of {@link StripLayoutGroupTitle}.
      * @param tabGroupId The tab group ID for the tab group title we're searching for.
-     * @return The {@link StripLayoutGroupTitle} with the given tab group ID. {@code null}
-     *     otherwise.
+     * @return The {@link StripLayoutGroupTitle} with the given root ID. {@code null} otherwise.
      */
     public static @Nullable StripLayoutGroupTitle findGroupTitle(
-            StripLayoutGroupTitle[] groupTitles, @Nullable TabGroupId tabGroupId) {
+            StripLayoutGroupTitle[] groupTitles, @Nullable Token tabGroupId) {
         if (tabGroupId == null) return null;
         for (int i = 0; i < groupTitles.length; i++) {
             final StripLayoutGroupTitle groupTitle = groupTitles[i];
@@ -171,7 +172,9 @@ public class StripLayoutUtils {
             TabGroupSyncService tabGroupSyncService) {
         for (StripLayoutGroupTitle groupTitle : groupTitles) {
             SavedTabGroup savedTabGroup =
-                    tabGroupSyncService.getGroup(new LocalTabGroupId(groupTitle.getTabGroupId()));
+                    tabGroupSyncService.getGroup(
+                            new LocalTabGroupId(
+                                    TabGroupId.fromRawToken(groupTitle.getTabGroupId())));
             if (savedTabGroup != null
                     && savedTabGroup.collaborationId != null
                     && savedTabGroup.collaborationId.equals(collaborationId)) {
@@ -209,7 +212,7 @@ public class StripLayoutUtils {
         if (groupTitle == null || groupTitle.isCollapsed()) {
             return 0.f;
         }
-        TabGroupId tabGroupId = groupTitle.getTabGroupId();
+        Token tabGroupId = groupTitle.getTabGroupId();
         float effectiveTabWidth = unpinnedTabWidth - TAB_OVERLAP_WIDTH_DP;
         float effectiveSplitHalfWidth =
                 getSplitHalfTabWidth(unpinnedTabWidth) - TAB_OVERLAP_WIDTH_DP;
@@ -218,7 +221,7 @@ public class StripLayoutUtils {
         for (StripLayoutTab stripTab : stripTabs) {
             if (stripTab.isDying()) continue;
             Tab tab = tabModel.getTabById(stripTab.getTabId());
-            if (tab != null && tabGroupId.equals(tab.getTabGroupId())) {
+            if (tab != null && tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId()))) {
                 liveTabCount++;
                 totalEffectiveWidth +=
                         tab.getSplitTabId() != null ? effectiveSplitHalfWidth : effectiveTabWidth;
@@ -232,14 +235,13 @@ public class StripLayoutUtils {
 
     /** Returns a list of the {@link StripLayoutTab}s in a given group. */
     public static List<StripLayoutTab> getGroupedTabs(
-            TabModel tabModel, StripLayoutTab[] stripTabs, TabGroupId tabGroupId) {
+            TabModel tabModel, StripLayoutTab[] stripTabs, Token tabGroupId) {
         ArrayList<StripLayoutTab> groupedTabs = new ArrayList<>();
         for (int i = 0; i < stripTabs.length; ++i) {
             final StripLayoutTab stripTab = stripTabs[i];
             final Tab tab = tabModel.getTabById(stripTab.getTabId());
-            if (tab != null && tabGroupId.equals(tab.getTabGroupId())) {
+            if (tab != null && tabGroupId.equals(TabGroupId.toOptionalToken(tab.getTabGroupId())))
                 groupedTabs.add(stripTab);
-            }
         }
         return groupedTabs;
     }

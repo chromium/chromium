@@ -1092,7 +1092,7 @@ public class TabGroupDragDropTest extends TabStripDragDropTestBase {
                 () -> {
                     StripLayoutHelper destHelper =
                             TabStripTestUtils.getActiveStripLayoutHelper(destActivity);
-                    StripLayoutGroupTitle title = destHelper.findGroupTitle(groupId);
+                    StripLayoutGroupTitle title = destHelper.findGroupTitle(groupId.getToken());
                     assertNotNull("Group title should exist", title);
                     float density = destActivity.getResources().getDisplayMetrics().density;
                     return (title.getDrawX() + title.getWidth() / 2) * density;

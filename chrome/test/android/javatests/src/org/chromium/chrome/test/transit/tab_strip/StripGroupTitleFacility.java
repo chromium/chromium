@@ -57,6 +57,7 @@ public class StripGroupTitleFacility<HostStationT extends CtaPageStation>
     }
 
     private @Nullable StripLayoutGroupTitle findGroupTitle(StripLayoutHelperManager manager) {
-        return manager.getStripLayoutHelper(mHostStation.isIncognito()).findGroupTitle(mTabGroupId);
+        return manager.getStripLayoutHelper(mHostStation.isIncognito())
+                .findGroupTitle(TabGroupId.toOptionalToken(mTabGroupId));
     }
 }

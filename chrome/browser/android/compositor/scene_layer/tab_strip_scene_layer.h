@@ -12,6 +12,7 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/token.h"
 #include "chrome/browser/ui/android/layouts/scene_layer.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "ui/android/resources/resource_manager.h"
@@ -257,7 +258,7 @@ class TabStripSceneLayer : public SceneLayer {
                               bool foreground,
                               bool collapsed,
                               bool show_bubble,
-                              const tab_groups::TabGroupId& group_id,
+                              const base::Token& group_token,
                               int32_t tint,
                               int32_t reorder_background_tint,
                               int32_t bubble_tint,

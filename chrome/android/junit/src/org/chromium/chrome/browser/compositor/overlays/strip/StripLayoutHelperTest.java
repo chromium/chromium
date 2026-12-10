@@ -214,8 +214,8 @@ import java.util.stream.IntStream;
     ChromeFeatureList.CLANK_GLIC_CONTEXT_MENU
 })
 public class StripLayoutHelperTest {
-    private static final TabGroupId TAB_GROUP_ID_1 = TabGroupId.generateNew();
-    private static final TabGroupId TAB_GROUP_ID_2 = TabGroupId.generateNew();
+    private static final Token TAB_GROUP_ID_1 = new Token(1L, 1L);
+    private static final Token TAB_GROUP_ID_2 = new Token(1L, 2L);
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -562,7 +562,8 @@ public class StripLayoutHelperTest {
     @Feature({"Accessibility"})
     public void testAccessibilityDescriptions_GroupIndicator_MultipleTabs_NamedGroup() {
         // Setup and group first three tabs. Name the group.
-        when(mModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn("Group name");
+        when(mModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                .thenReturn("Group name");
         initializeTest(/* tabIndex= */ 0);
         groupTabs(0, 3, TAB_GROUP_ID_1);
 
@@ -629,7 +630,8 @@ public class StripLayoutHelperTest {
     @Feature({"Accessibility"})
     public void testAccessibilityDescriptions_GroupIndicator_SharedGroup_MultipleTabs_NamedGroup() {
         // Setup and group first three tabs. Name the group.
-        when(mModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn("Group name");
+        when(mModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                .thenReturn("Group name");
         initializeTest(/* tabIndex= */ 0);
 
         // Create collaboration group.
@@ -654,7 +656,8 @@ public class StripLayoutHelperTest {
     @Feature({"Accessibility"})
     public void testAccessibilityDescriptions_GroupIndicator_SharedGroup_Notification() {
         // Setup and group first three tabs. Name the group.
-        when(mModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn("Group name");
+        when(mModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                .thenReturn("Group name");
         initializeTest(/* tabIndex= */ 0);
 
         // Create collaboration group and show notification bubble on group title.
@@ -684,7 +687,8 @@ public class StripLayoutHelperTest {
     @Feature({"Accessibility"})
     public void testAccessibilityDescriptions_TabWithUpdate_SharedGroup_Notification() {
         // Setup and group first three tabs. Name the group.
-        when(mModel.getTabGroupTitle(TAB_GROUP_ID_1)).thenReturn("Group name");
+        when(mModel.getTabGroupTitle(TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                .thenReturn("Group name");
         initializeTest(/* tabIndex= */ 0);
 
         // Create collaboration group and show notification bubble on group title.
@@ -968,7 +972,8 @@ public class StripLayoutHelperTest {
         when(mModel.isTabInTabGroup(any())).thenReturn(false);
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
-                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1), DidRemoveTabGroupReason.CLOSE);
         int numClosingGroupTitles = mStripLayoutHelper.getClosingGroupTitlesForTesting().size();
         assertEquals("Should have one closing group title.", 1, numClosingGroupTitles);
 
@@ -1017,7 +1022,8 @@ public class StripLayoutHelperTest {
         when(mModel.isTabInTabGroup(any())).thenReturn(false);
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
-                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1), DidRemoveTabGroupReason.CLOSE);
         int numClosingGroupTitles = mStripLayoutHelper.getClosingGroupTitlesForTesting().size();
         assertEquals("Should have no closing group titles.", 0, numClosingGroupTitles);
 
@@ -3201,7 +3207,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.multipleTabsClosed(closingTabs);
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
-                .didRemoveTabGroup(TAB_GROUP_ID_1, DidRemoveTabGroupReason.CLOSE);
+                .didRemoveTabGroup(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1), DidRemoveTabGroupReason.CLOSE);
 
         // Finish animations, as is done in the TabModelObserver.
         mStripLayoutHelper.finishAnimations();
@@ -3215,9 +3222,12 @@ public class StripLayoutHelperTest {
         List<Tab> relatedTabs = new ArrayList<>();
         relatedTabs.add(mModel.getTabAt(0));
         relatedTabs.add(mModel.getTabAt(1));
-        when(mModel.getTabsInGroup(TAB_GROUP_ID_1)).thenReturn(relatedTabs);
-        when(mModel.getTabAt(0).getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
-        when(mModel.getTabAt(1).getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(mModel.getTabsInGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
+                .thenReturn(relatedTabs);
+        when(mModel.getTabAt(0).getTabGroupId())
+                .thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
+        when(mModel.getTabAt(1).getTabGroupId())
+                .thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
 
         // Call closure cancelled.
         mStripLayoutHelper.tabClosureCancelled(TIMESTAMP, mModel.getTabAt(0).getId());
@@ -3586,7 +3596,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.updateLayout(TIMESTAMP);
 
         // Act: Close tab and remove from group.
-        when(mModel.getTabCountForGroup(groupTitle.getTabGroupId())).thenReturn(1);
+        when(mModel.getTabCountForGroup(TabGroupId.fromOptionalToken(groupTitle.getTabGroupId())))
+                .thenReturn(1);
         closeTabAt(/* index= */ 0);
 
         // availableSize = width(800) - NTB(32) - endPadding(8) - offsetXLeft(10) - offsetXRight(20)
@@ -3876,7 +3887,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.multipleTabsClosed(mTabRemover.mLastParamsForForceCloseTabs.tabs);
     }
 
-    private void setupTabGroup(int groupStartIndex, int groupEndIndex, TabGroupId tabGroupId) {
+    private void setupTabGroup(int groupStartIndex, int groupEndIndex, Token tabGroupId) {
         // Mock 5 tabs. Group tab from start to endIndex.
         initializeTest(/* tabIndex= */ 0);
         resizeStrip(STRIP_WIDTH);
@@ -4006,17 +4017,18 @@ public class StripLayoutHelperTest {
 
         // Collapsing an expanded group with a dirty tab should show the group notification bubble,
         // and expanding should clear it.
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(TAB_GROUP_ID_1);
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ false);
+                        tabGroupId, /* isCollapsed= */ true, /* animate= */ false);
         assertTrue(
                 "Group notification bubble should show when collapsing with a dirty tab.",
                 groupTitle.getNotificationBubbleShown());
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+                        tabGroupId, /* isCollapsed= */ false, /* animate= */ false);
         assertFalse(
                 "Group notification bubble should clear when expanding.",
                 groupTitle.getNotificationBubbleShown());
@@ -4029,7 +4041,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ true);
+                        tabGroupId, /* isCollapsed= */ true, /* animate= */ true);
         assertTrue(
                 "Group notification bubble should show when collapsing with a dirty tab.",
                 groupTitle.getNotificationBubbleShown());
@@ -4052,7 +4064,7 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper
                 .getTabGroupObserverForTesting()
                 .didChangeTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ true);
+                        tabGroupId, /* isCollapsed= */ false, /* animate= */ true);
         assertFalse(
                 "Group notification bubble should clear when expanding.",
                 groupTitle.getNotificationBubbleShown());
@@ -4086,7 +4098,7 @@ public class StripLayoutHelperTest {
         mModel.addTab("Tab 1");
         mModel.setIndex(1);
         groupTabs(0, 2, TAB_GROUP_ID_1);
-        SavedTabGroup savedTabGroup = setupTabGroupSync(TAB_GROUP_ID_1);
+        SavedTabGroup savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
         savedTabGroup.collaborationId = COLLABORATION_ID1;
         mSharedGroupTestHelper.mockGetGroupData(COLLABORATION_ID1, GROUP_MEMBER1, GROUP_MEMBER2);
 
@@ -4288,14 +4300,15 @@ public class StripLayoutHelperTest {
                 .tabSelected(anyLong(), eq(tabId), eq(Tab.INVALID_TAB_ID));
     }
 
-    private void mockDirtyTabMessage(int tabId, TabGroupId tabGroupId) {
+    private void mockDirtyTabMessage(int tabId, Token tabGroupId) {
         PersistentMessage message = new PersistentMessage();
         message.type = PersistentNotificationType.DIRTY_TAB;
         message.attribution = new MessageAttribution();
         message.attribution.tabMetadata = new TabMessageMetadata();
         message.attribution.tabMetadata.localTabId = tabId;
         message.attribution.tabGroupMetadata = new TabGroupMessageMetadata();
-        message.attribution.tabGroupMetadata.localTabGroupId = new LocalTabGroupId(tabGroupId);
+        message.attribution.tabGroupMetadata.localTabGroupId =
+                new LocalTabGroupId(TabGroupId.fromRawToken(tabGroupId));
         when(mMessagingBackendService.getMessagesForGroup(
                         any(), eq(PersistentNotificationType.DIRTY_TAB)))
                 .thenReturn(List.of(message));
@@ -4319,7 +4332,7 @@ public class StripLayoutHelperTest {
             boolean duringStripBuild,
             int start,
             int end,
-            TabGroupId tabGroupId) {
+            Token tabGroupId) {
         // Mock 5 tabs.
         when(mServiceStatus.isAllowedToJoin()).thenReturn(true);
         initializeTest(/* tabIndex= */ 3);
@@ -4337,12 +4350,12 @@ public class StripLayoutHelperTest {
         if (duringStripBuild) {
             // Do this before grouping the tabs for the case of building the strip to ensure we
             // emulate the state when building correctly.
-            savedTabGroup = setupTabGroupSync(tabGroupId);
+            savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(tabGroupId));
             savedTabGroup.collaborationId = COLLABORATION_ID1;
             groupTabs(start, end, tabGroupId);
         } else {
             groupTabs(start, end, tabGroupId);
-            savedTabGroup = setupTabGroupSync(tabGroupId);
+            savedTabGroup = setupTabGroupSync(TabGroupId.fromRawToken(tabGroupId));
         }
 
         // Verify group title is present.
@@ -5283,19 +5296,21 @@ public class StripLayoutHelperTest {
      * @param startIndex The index where we start including tabs in the group (inclusive).
      * @param endIndex The index where we stop including tabs in the group (exclusive).
      */
-    private void groupTabs(int startIndex, int endIndex, TabGroupId tabGroupId) {
+    private void groupTabs(int startIndex, int endIndex, Token tabGroupId) {
         int numTabs = endIndex - startIndex;
         List<Tab> relatedTabs = new ArrayList<>();
         for (int i = startIndex; i < endIndex; i++) {
             Tab tab = mModel.getTabAt(i);
             when(mModel.isTabInTabGroup(eq(tab))).thenReturn(true);
             when(mModel.getIndexOfTabInGroup(tab)).thenReturn(i - startIndex);
-            when(tab.getTabGroupId()).thenReturn(tabGroupId);
+            when(tab.getTabGroupId()).thenReturn(TabGroupId.fromOptionalToken(tabGroupId));
             relatedTabs.add(tab);
         }
-        when(mModel.containsTabGroup(tabGroupId)).thenReturn(true);
-        when(mModel.getTabCountForGroup(eq(tabGroupId))).thenReturn(numTabs);
-        when(mModel.getTabsInGroup(eq(tabGroupId))).thenReturn(relatedTabs);
+        when(mModel.containsTabGroup(TabGroupId.fromOptionalToken(tabGroupId))).thenReturn(true);
+        when(mModel.getTabCountForGroup(eq(TabGroupId.fromOptionalToken(tabGroupId))))
+                .thenReturn(numTabs);
+        when(mModel.getTabsInGroup(eq(TabGroupId.fromOptionalToken(tabGroupId))))
+                .thenReturn(relatedTabs);
 
         mStripLayoutHelper.updateGroupTextAndSharedState(tabGroupId);
         mStripLayoutHelper.rebuildStripViews();
@@ -5692,7 +5707,8 @@ public class StripLayoutHelperTest {
         initializeTest(/* tabIndex= */ 0);
 
         // Fake that the tab group ID exists without a matching Tab.
-        when(mModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
+                .thenReturn(true);
 
         // Set nonexistent group ID to hide.
         mStripLayoutHelper.getGroupIdToHideSupplierForTesting().set(TAB_GROUP_ID_1);
@@ -5710,7 +5726,8 @@ public class StripLayoutHelperTest {
         // Fake that there's a matching Tab for the group ID, but that the group ID doesn't exist in
         // the model.
         groupTabs(0, 1, TAB_GROUP_ID_1);
-        when(mModel.containsTabGroup(TAB_GROUP_ID_1)).thenReturn(false);
+        when(mModel.containsTabGroup(TabGroupId.fromOptionalToken(TAB_GROUP_ID_1)))
+                .thenReturn(false);
 
         // Set nonexistent group ID to hide and verify an AssertionError is thrown.
         assertThrows(
@@ -5745,7 +5762,10 @@ public class StripLayoutHelperTest {
 
         // Verify the proper event was sent to the TabModel.
         verify(mModel)
-                .setTabGroupCollapsed(TAB_GROUP_ID_1, /* isCollapsed= */ true, /* animate= */ true);
+                .setTabGroupCollapsed(
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1),
+                        /* isCollapsed= */ true,
+                        /* animate= */ true);
     }
 
     @Test
@@ -5758,14 +5778,16 @@ public class StripLayoutHelperTest {
         // Mark the group as collapsed. Fake a click on the group indicator.
         StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
         mStripLayoutHelper.collapseTabGroupForTesting((StripLayoutGroupTitle) views[0], true);
-        when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID_1))).thenReturn(true);
         mStripLayoutHelper.onClick(
                 TIMESTAMP, views[0], MotionEventUtils.MOTION_EVENT_BUTTON_NONE, 0);
 
         // Verify the proper event was sent to the TabModel.
         verify(mModel)
                 .setTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ true);
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1),
+                        /* isCollapsed= */ false,
+                        /* animate= */ true);
     }
 
     @Test
@@ -5971,28 +5993,34 @@ public class StripLayoutHelperTest {
         // Group first two tabs and collapse.
         initializeTest(/* tabIndex= */ 3);
         groupTabs(0, 2, TAB_GROUP_ID_1);
-        when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID_1))).thenReturn(true);
         doAnswer(
                         invocation -> {
-                            when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(false);
+                            when(mModel.getTabGroupCollapsed(
+                                            TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                                    .thenReturn(false);
                             return null;
                         })
                 .when(mModel)
                 .setTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1),
+                        /* isCollapsed= */ false,
+                        /* animate= */ false);
 
         // Create a tab in the collapsed group.
         int tabId = 5;
         mModel.addTab("new tab");
         Tab tab = mModel.getTabById(tabId);
-        when(tab.getTabGroupId()).thenReturn(TAB_GROUP_ID_1);
+        when(tab.getTabGroupId()).thenReturn(TabGroupId.fromRawToken(TAB_GROUP_ID_1));
         mStripLayoutHelper.tabCreated(
                 TIMESTAMP, tabId, selected, /* closureCancelled= */ false, /* onStartup= */ false);
 
         // Verify we only auto-expand if selected.
         verify(mModel, times(selected ? 1 : 0))
                 .setTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1),
+                        /* isCollapsed= */ false,
+                        /* animate= */ false);
     }
 
     @Test
@@ -6019,16 +6047,20 @@ public class StripLayoutHelperTest {
         StripLayoutGroupTitle groupTitle = mStripLayoutHelper.findGroupTitle(TAB_GROUP_ID_1);
         assertNotNull(groupTitle);
         mStripLayoutHelper.collapseTabGroupForTesting(groupTitle, true);
-        when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID_1))).thenReturn(true);
         doAnswer(
                         invocation -> {
-                            when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(false);
+                            when(mModel.getTabGroupCollapsed(
+                                            TabGroupId.fromRawToken(TAB_GROUP_ID_1)))
+                                    .thenReturn(false);
                             mStripLayoutHelper.collapseTabGroupForTesting(groupTitle, false);
                             return null;
                         })
                 .when(mModel)
                 .setTabGroupCollapsed(
-                        TAB_GROUP_ID_1, /* isCollapsed= */ false, /* animate= */ false);
+                        TabGroupId.fromRawToken(TAB_GROUP_ID_1),
+                        /* isCollapsed= */ false,
+                        /* animate= */ false);
 
         // Scroll strip to start so the collapsed group is towards or past the right edge.
         mStripLayoutHelper.setScrollOffsetForTesting(0f);
@@ -6193,7 +6225,7 @@ public class StripLayoutHelperTest {
         // Setup tab group and Tab Group Sync iph.
         setupTabGroup(4, 5, TAB_GROUP_ID_1);
         mStripLayoutHelper.setLastSyncedGroupIdForTesting(
-                mModel.getTabAt(mModel.getCount() - 1).getTabGroupId());
+                TabGroupId.toOptionalToken(mModel.getTabAt(mModel.getCount() - 1).getTabGroupId()));
         StripLayoutView[] views = mStripLayoutHelper.getStripLayoutViewsForTesting();
         StripLayoutGroupTitle groupTitle = ((StripLayoutGroupTitle) views[4]);
 
@@ -7107,7 +7139,7 @@ public class StripLayoutHelperTest {
     public void testMultiSelect_ShiftClick_ThroughCollapsedGroup_ExpandsGroup() {
         initializeTest(/* tabIndex= */ 0);
         groupTabs(1, 4, TAB_GROUP_ID_1);
-        when(mModel.getTabGroupCollapsed(TAB_GROUP_ID_1)).thenReturn(true);
+        when(mModel.getTabGroupCollapsed(TabGroupId.fromRawToken(TAB_GROUP_ID_1))).thenReturn(true);
         // Update layout to set view draw properties
         resizeStripAndUpdateLayout(STRIP_WIDTH);
         StripLayoutView[] stripViews = mStripLayoutHelper.getStripLayoutViewsForTesting();
@@ -7120,7 +7152,9 @@ public class StripLayoutHelperTest {
                 MotionEvent.BUTTON_PRIMARY,
                 KeyEvent.META_SHIFT_ON);
 
-        verify(mModel).setTabGroupCollapsed(eq(TAB_GROUP_ID_1), eq(false), anyBoolean());
+        verify(mModel)
+                .setTabGroupCollapsed(
+                        eq(TabGroupId.fromRawToken(TAB_GROUP_ID_1)), eq(false), anyBoolean());
     }
 
     @Test
@@ -7323,7 +7357,7 @@ public class StripLayoutHelperTest {
         verify(mModel, times(1))
                 .mergeListOfTabsToExistingGroup(
                         mTabListCaptor.capture(),
-                        eq(TAB_GROUP_ID_1),
+                        eq(TabGroupId.fromRawToken(TAB_GROUP_ID_1)),
                         eq(null),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
         assertTrue(mTabListCaptor.getValue().contains(mModel.getTabById(4)));
@@ -7352,7 +7386,7 @@ public class StripLayoutHelperTest {
         verify(mModel, times(1))
                 .mergeListOfTabsToExistingGroup(
                         mTabListCaptor.capture(),
-                        eq(TAB_GROUP_ID_1),
+                        eq(TabGroupId.fromRawToken(TAB_GROUP_ID_1)),
                         eq(0),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
         assertTrue(mTabListCaptor.getValue().contains(mModel.getTabById(1)));
@@ -7487,7 +7521,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(false);
 
         // Verify: The group has moved.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 3);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 3);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -7508,7 +7543,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(false);
 
         // Verify: The groups have swapped positions.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 3);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 3);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -7528,7 +7564,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(true);
 
         // Verify: The group has moved.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 1);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 1);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -7549,7 +7586,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(true);
 
         // Verify: The groups have swapped positions.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 0);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 0);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -7571,7 +7609,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(false);
 
         // Verify: The groups have swapped positions.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 3);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 3);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -7593,7 +7632,8 @@ public class StripLayoutHelperTest {
         mStripLayoutHelper.moveSelectedStripView(true);
 
         // Verify: The groups have swapped positions.
-        verify(mModel, times(1)).moveGroupToIndex(group.getTabGroupId(), 0);
+        verify(mModel, times(1))
+                .moveGroupToIndex(TabGroupId.fromRawToken(group.getTabGroupId()), 0);
         verify(mTabUngrouper, never()).ungroupTabs(any(), anyBoolean(), anyBoolean(), any());
     }
 
@@ -8239,7 +8279,7 @@ public class StripLayoutHelperTest {
         verify(mModel)
                 .mergeListOfTabsToExistingGroup(
                         eq(Collections.singletonList(newTab)),
-                        eq(TAB_GROUP_ID_1),
+                        eq(TabGroupId.fromRawToken(TAB_GROUP_ID_1)),
                         eq(expectedIndexInGroup),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
     }

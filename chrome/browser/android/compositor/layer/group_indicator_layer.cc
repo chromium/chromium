@@ -39,7 +39,7 @@ void GroupIndicatorLayer::SetConstants(int reorder_background_top_margin,
 }
 
 void GroupIndicatorLayer::SetProperties(
-    const tab_groups::TabGroupId& group_id,
+    const tab_groups::TabGroupId& group_token,
     int tint,
     int reorder_background_tint,
     int bubble_tint,
@@ -77,7 +77,8 @@ void GroupIndicatorLayer::SetProperties(
   // Show title if needed.
   DecorationIconTitle* title_layer = nullptr;
   if (layer_title_cache_) {
-    title_layer = layer_title_cache_->GetGroupTitleLayer(group_id, incognito);
+    title_layer =
+        layer_title_cache_->GetGroupTitleLayer(group_token, incognito);
   }
   if (title_layer) {
     // Ensure we're using the updated title bitmap prior to accessing/updating
