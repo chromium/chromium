@@ -45,7 +45,9 @@
 #include "components/viz/test/test_context_support.h"
 #include "components/viz/test/test_raster_interface.h"
 #include "gpu/GLES2/gl2extchromium.h"
+#include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/common/capabilities.h"
+#include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_capabilities.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "media/base/video_frame.h"
@@ -3679,6 +3681,59 @@ TEST_P(CanvasRenderingContext2DTestAccelerated,
           PaintOpEq<RestoreOp>())));
 }
 
+TEST_P(CanvasRenderingContext2DTestAccelerated,
+       TaintedCanvasReshapeSameSizeDoesNotReuseSharedImage) {
+  CreateContext();
+  HTMLCanvasElement& canvas = CanvasElement();
+  CanvasRenderingContext2D* context = Context2D();
+  ASSERT_TRUE(SetUpFullAccelerationAndCcLayer(canvas, context));
+  ASSERT_TRUE(context->Is2DCanvasAccelerated());
+  UpdateAllLifecyclePhasesForTest();
+  ASSERT_TRUE(canvas.GetLayoutObject());
+  ASSERT_FALSE(canvas.GetLayoutObject()->ShouldDoFullPaintInvalidation());
+
+  // Taint the canvas by drawing a cross-origin image and flush to populate the
+  // backing SharedImage. Drop the snapshot ref afterward so the context holds
+  // the sole reference to the backing resource.
+  FakeImageSource cross_origin_source({
+      .size = gfx::Size(10, 10),
+      .would_taint_origin = true,
+  });
+  context->drawImage(&cross_origin_source, 0, 0, 10, 10, 0, 0, 10, 10,
+                     ASSERT_NO_EXCEPTION);
+  ASSERT_FALSE(canvas.OriginClean());
+
+  gpu::Mailbox tainted_mailbox;
+  {
+    scoped_refptr<StaticBitmapImage> tainted_snapshot = context->GetImage();
+    ASSERT_TRUE(tainted_snapshot);
+    ASSERT_TRUE(tainted_snapshot->IsTextureBacked());
+    ASSERT_FALSE(tainted_snapshot->OriginClean());
+    tainted_mailbox = tainted_snapshot->GetSharedImage()->mailbox();
+  }
+  ASSERT_FALSE(tainted_mailbox.IsZero());
+
+  // Resizing the tainted canvas to the same dimensions must restore OriginClean
+  // and drop the backing and CcLayer (triggering paint invalidation) rather
+  // than clearing the tainted SharedImage in place.
+  canvas.setWidth(canvas.width(), ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(canvas.OriginClean());
+  EXPECT_TRUE(context->OriginClean());
+  EXPECT_FALSE(context->HasBacking());
+  EXPECT_EQ(canvas.GetCanvas2DCcLayerForTesting(), nullptr);
+  EXPECT_TRUE(canvas.GetLayoutObject()->ShouldDoFullPaintInvalidation());
+  EXPECT_EQ(context->GetImage(), nullptr);
+
+  // Drawing again after the reset must allocate a fresh SharedImage rather than
+  // reusing the tainted one.
+  DrawSomething();
+  scoped_refptr<StaticBitmapImage> clean_snapshot = context->GetImage();
+  ASSERT_TRUE(clean_snapshot);
+  ASSERT_TRUE(clean_snapshot->IsTextureBacked());
+  EXPECT_TRUE(clean_snapshot->OriginClean());
+  EXPECT_NE(clean_snapshot->GetSharedImage()->mailbox(), tainted_mailbox);
+}
+
 class CanvasRenderingContext2DTestAcceleratedMultipleDisables
     : public CanvasRenderingContext2DTestAccelerated {
  protected:
@@ -4287,10 +4342,9 @@ TEST_P(CanvasRenderingContext2DTest, ContextCreationErrorEventReentrancy) {
   }
 }
 
-// Tests that resizing a tainted canvas to the same dimensions immediately
-// flushes the clear canvas to the backing store instead of dropping the
-// backing (crbug.com/581364640).
-TEST_P(CanvasRenderingContext2DTest, TaintedCanvasReshapeSameSizeFlushesClear) {
+// Tests that resizing a tainted canvas to the same dimensions drops the
+// backing store rather than reusing it (crbug.com/581364640).
+TEST_P(CanvasRenderingContext2DTest, TaintedCanvasReshapeSameSizeDropsBacking) {
   CreateContext();
   HTMLCanvasElement& canvas = CanvasElement();
   CanvasRenderingContext2D* context = Context2D();
@@ -4321,15 +4375,14 @@ TEST_P(CanvasRenderingContext2DTest, TaintedCanvasReshapeSameSizeFlushesClear) {
   EXPECT_TRUE(context->clear_frame());
 
   // Resizing the tainted canvas to the same dimensions restores OriginClean
-  // on the element and retains the backing store, but must immediately flush
-  // the clear canvas so clear_frame() transitions to false as the backing is
-  // erased.
+  // on the element and drops the backing store so cross-origin data cannot
+  // survive in a reused backing.
   canvas.setWidth(canvas.width(), ASSERT_NO_EXCEPTION);
 
   EXPECT_TRUE(canvas.OriginClean());
   EXPECT_TRUE(context->OriginClean());
-  EXPECT_TRUE(context->HasBacking());
-  EXPECT_FALSE(context->clear_frame());
+  EXPECT_FALSE(context->HasBacking());
+  EXPECT_TRUE(context->clear_frame());
 }
 
 // Tests that calling reset() on a tainted canvas immediately flushes the

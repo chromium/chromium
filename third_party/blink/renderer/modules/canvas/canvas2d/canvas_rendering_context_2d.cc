@@ -947,7 +947,12 @@ HTMLCanvasElement* CanvasRenderingContext2D::HostAsHTMLCanvasElement() const {
 }
 
 void CanvasRenderingContext2D::Reshape(gfx::Size old_size, gfx::Size new_size) {
-  if (old_size == new_size) {
+  // Only reuse the backing when the canvas is already origin-clean. When
+  // resetting a tainted canvas (which restores `origin_clean_ = true` in
+  // HTMLCanvasElement::OnWidthOrHeightAssigned()), fall through to
+  // ResetBacking() so cross-origin pixel data cannot survive in a reused
+  // SharedImage backing.
+  if (old_size == new_size && OriginClean()) {
     ResetInternal();
     return;
   }
