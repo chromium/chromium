@@ -3398,6 +3398,7 @@ test("content_unittests") {
     "//content/services/resource_broker:tests",
     "//content/test:test_support",
     "//crypto",
+    "//crypto:test_support",
     "//device/bluetooth",
     "//device/bluetooth:mocks",
     "//device/gamepad",
@@ -3691,7 +3692,6 @@ test("content_unittests") {
   if (is_mac) {
     deps += [
       "//components/remote_cocoa/app_shim",
-      "//crypto:test_support",
       "//device/fido:icloud_keychain_test_support",
       "//sandbox/mac:seatbelt",
       "//third_party/ocmock",
@@ -3846,9 +3846,6 @@ test("content_unittests") {
         "//chromeos/dbus/tpm_manager",
         "//chromeos/dbus/u2f",
       ]
-    }
-    if (is_ios && use_blink) {
-      deps += [ "//crypto:test_support" ]
     }
   }
 

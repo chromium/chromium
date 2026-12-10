@@ -10,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 #include "base/check_op.h"
@@ -88,6 +89,7 @@
 #include "net/disk_cache/cache_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_auth_preferences.h"
+#include "net/net_buildflags.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -109,6 +111,10 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/constants/chromeos_features.h"
+#endif
+
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+#include "crypto/scoped_fake_unexportable_key_provider.h"
 #endif
 
 constexpr char kHttpCacheFinchExperimentGroups[] =
@@ -1222,3 +1228,119 @@ IN_PROC_BROWSER_TEST_F(CacheEncryptionDisabledByPolicyTest,
   EXPECT_FALSE(
       prefs->HasPrefPath(enterprise_connectors::kEncryptedCachePrimaryKey));
 }
+
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+struct ProfileNetworkContextServiceDeviceBoundSessionTestCase {
+  std::string test_name;
+  bool dbsc_feature_enabled = false;
+  bool browser_process_uks_enabled = false;
+  bool has_unexportable_key_provider = false;
+  bool expected_dbsc_enabled = false;
+  bool expected_uks_remote_valid = false;
+};
+
+class ProfileNetworkContextServiceDeviceBoundSessionBrowsertest
+    : public ProfileNetworkContextServiceBrowsertest,
+      public testing::WithParamInterface<
+          ProfileNetworkContextServiceDeviceBoundSessionTestCase> {
+ public:
+  ProfileNetworkContextServiceDeviceBoundSessionBrowsertest() {
+    const auto& test_case = GetParam();
+    feature_list_.InitWithFeatureStates(
+        {{net::features::kDeviceBoundSessions, test_case.dbsc_feature_enabled},
+         {network::features::kUseUnexportableKeyServiceInBrowserProcess,
+          test_case.browser_process_uks_enabled}});
+
+    if (!test_case.has_unexportable_key_provider) {
+      // `emplace()` destroys the previous provider before constructing the new
+      // one, avoiding nested test providers.
+      scoped_key_provider_.emplace<crypto::ScopedNullUnexportableKeyProvider>();
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::variant<crypto::ScopedFakeUnexportableKeyProvider,
+               crypto::ScopedNullUnexportableKeyProvider>
+      scoped_key_provider_;
+};
+
+IN_PROC_BROWSER_TEST_P(
+    ProfileNetworkContextServiceDeviceBoundSessionBrowsertest,
+    ConfigureNetworkContextParams) {
+  const auto& test_case = GetParam();
+  Profile* profile = browser()->GetProfile();
+  ProfileNetworkContextService* profile_network_context_service =
+      ProfileNetworkContextServiceFactory::GetForContext(profile);
+  ASSERT_TRUE(profile_network_context_service);
+
+  base::FilePath test_partition_path(FILE_PATH_LITERAL("dbsc_test_partition"));
+  network::mojom::NetworkContextParams network_context_params;
+  cert_verifier::mojom::CertVerifierCreationParams
+      cert_verifier_creation_params;
+  profile_network_context_service->ConfigureNetworkContextParams(
+      /*in_memory=*/false, test_partition_path, &network_context_params,
+      &cert_verifier_creation_params);
+
+  EXPECT_EQ(network_context_params.device_bound_sessions_enabled,
+            test_case.expected_dbsc_enabled);
+  EXPECT_EQ(
+      network_context_params.bound_sessions_unexportable_key_service.is_valid(),
+      test_case.expected_uks_remote_valid);
+
+  EXPECT_EQ(
+      profile->GetDefaultStoragePartition()->GetDeviceBoundSessionManager() !=
+          nullptr,
+      test_case.expected_dbsc_enabled);
+
+  Profile* incognito_profile =
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_EQ(incognito_profile->GetDefaultStoragePartition()
+                    ->GetDeviceBoundSessionManager() != nullptr,
+            test_case.expected_dbsc_enabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    ProfileNetworkContextServiceDeviceBoundSessionBrowsertest,
+    testing::Values(
+        ProfileNetworkContextServiceDeviceBoundSessionTestCase{
+            .test_name = "DisabledWhenFeatureOff",
+            .dbsc_feature_enabled = false,
+            .browser_process_uks_enabled = true,
+            .has_unexportable_key_provider = true,
+            .expected_dbsc_enabled = false,
+            .expected_uks_remote_valid = false,
+        },
+        ProfileNetworkContextServiceDeviceBoundSessionTestCase{
+            .test_name = "DisabledWhenKeyProviderUnavailable",
+            .dbsc_feature_enabled = true,
+            .browser_process_uks_enabled = true,
+            .has_unexportable_key_provider = false,
+            .expected_dbsc_enabled = false,
+            .expected_uks_remote_valid = false,
+        },
+        ProfileNetworkContextServiceDeviceBoundSessionTestCase{
+            .test_name = "EnabledWhenKeyProviderAvailable",
+            .dbsc_feature_enabled = true,
+            .browser_process_uks_enabled = true,
+            .has_unexportable_key_provider = true,
+            .expected_dbsc_enabled = true,
+            .expected_uks_remote_valid = true,
+        },
+        // TODO(crbug.com/549684526): Remove this legacy network-service
+        // fallback case once `kUseUnexportableKeyServiceInBrowserProcess` is
+        // removed.
+        ProfileNetworkContextServiceDeviceBoundSessionTestCase{
+            .test_name = "EnabledWhenBrowserProcessUksOff",
+            .dbsc_feature_enabled = true,
+            .browser_process_uks_enabled = false,
+            .has_unexportable_key_provider = false,
+            .expected_dbsc_enabled = true,
+            .expected_uks_remote_valid = false,
+        }),
+    [](const testing::TestParamInfo<
+        ProfileNetworkContextServiceDeviceBoundSessionTestCase>& info) {
+      return info.param.test_name;
+    });
+#endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)

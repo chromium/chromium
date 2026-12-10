@@ -267,17 +267,22 @@ bool SearchEnginePreconnector::MaybeCreateDeviceBoundSessionPrewarmer(
     return true;
   }
 
+  // Prewarming requires DBSC to be available.
+  auto session_manager_provider = base::BindRepeating(
+      [](content::BrowserContext* browser_context) {
+        return browser_context->GetDefaultStoragePartition()
+            ->GetDeviceBoundSessionManager();
+      },
+      browser_context_);
+  if (!session_manager_provider.Run()) {
+    return false;
+  }
+
   // TODO(crbug.com/544602735): Implement the
   // DeviceBoundSessionPrewarmer as a KeyedService.
   device_bound_session_prewarmer_ =
       std::make_unique<DeviceBoundSessionPrewarmer>(
-          prewarm_url,
-          base::BindRepeating(
-              [](content::BrowserContext* browser_context) {
-                return browser_context->GetDefaultStoragePartition()
-                    ->GetDeviceBoundSessionManager();
-              },
-              browser_context_),
+          prewarm_url, std::move(session_manager_provider),
           content::GetNetworkConnectionTracker());
   device_bound_session_prewarmer_->Start(is_startup);
   return true;

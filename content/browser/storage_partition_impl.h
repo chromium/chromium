@@ -46,6 +46,7 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/unique_receiver_set.h"
 #include "net/cookies/cookie_setting_override.h"
+#include "net/net_buildflags.h"
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/network_service_buildflags.h"
 #include "services/network/public/cpp/originating_process_id.h"
@@ -858,7 +859,12 @@ class CONTENT_EXPORT StoragePartitionImpl
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
   mojo::Remote<network::mojom::DeviceBoundSessionManager>
       device_bound_session_manager_;
-
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+  // Mirrors `NetworkContextParams::device_bound_sessions_enabled` from the last
+  // `InitNetworkContext()` call (triggered via `GetNetworkContext()`). Not
+  // updated by `SetNetworkContextForTesting()`.
+  bool device_bound_sessions_enabled_ = false;
+#endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 
   // ReceiverSet for DomStorage, using the
   // ChildProcessSecurityPolicyImpl::Handle as the binding context type. The

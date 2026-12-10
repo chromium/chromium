@@ -326,8 +326,12 @@ void StorageRemoverHelper::Visitor::operator()<
     net::device_bound_sessions::SessionKey>(
     const net::device_bound_sessions::SessionKey& data_key) {
   CHECK(types.Has(BrowsingDataModel::StorageType::kDeviceBoundSession));
-  helper->storage_partition_->GetDeviceBoundSessionManager()->DeleteSession(
-      net::device_bound_sessions::DeletionReason::kClearBrowsingData, data_key);
+  if (network::mojom::DeviceBoundSessionManager* device_bound_session_manager =
+          helper->storage_partition_->GetDeviceBoundSessionManager()) {
+    device_bound_session_manager->DeleteSession(
+        net::device_bound_sessions::DeletionReason::kClearBrowsingData,
+        data_key);
+  }
 }
 
 void StorageRemoverHelper::RemoveDataKeyEntries(

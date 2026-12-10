@@ -95,6 +95,7 @@ if (!is_android) {
       "//components/no_state_prefetch/browser",
       "//components/ukm:test_support",
       "//content/test:test_support",
+      "//crypto:test_support",
     ]
 
     if (enable_device_bound_sessions) {

@@ -114,6 +114,10 @@
 #include "services/service_manager/public/cpp/interface_provider.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+#include "crypto/scoped_fake_unexportable_key_provider.h"
+#endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+
 using net::CanonicalCookie;
 using CookieDeletionFilter = network::mojom::CookieDeletionFilter;
 using CookieDeletionFilterPtr = network::mojom::CookieDeletionFilterPtr;
@@ -1738,6 +1742,55 @@ TEST_F(StoragePartitionImplTest,
       /*cookie_deletion_filter=*/nullptr, /*perform_storage_cleanup=*/false,
       base::Time(), base::Time::Max(), run_loop.QuitClosure());
   run_loop.Run();
+}
+
+TEST_F(StoragePartitionImplTest,
+       GetDeviceBoundSessionManagerReturnsNullWhenDisabled) {
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      browser_context()->GetDefaultStoragePartition());
+  EXPECT_EQ(partition->GetDeviceBoundSessionManager(), nullptr);
+}
+
+TEST_F(StoragePartitionImplTest,
+       GetDeviceBoundSessionManagerReturnsNonNullWhenEnabled) {
+  // Avoid probing the platform's real unexportable key provider when the
+  // in-process network service initializes its DBSC service.
+  crypto::ScopedFakeUnexportableKeyProvider scoped_key_provider;
+
+  class DeviceBoundSessionsEnabledContentBrowserClient
+      : public TestContentBrowserClient {
+   public:
+    void ConfigureNetworkContextParams(
+        BrowserContext* context,
+        bool in_memory,
+        const base::FilePath& relative_partition_path,
+        network::mojom::NetworkContextParams* network_context_params,
+        cert_verifier::mojom::CertVerifierCreationParams*
+            cert_verifier_creation_params) override {
+      network_context_params->device_bound_sessions_enabled = true;
+    }
+  };
+
+  DeviceBoundSessionsEnabledContentBrowserClient client;
+  ScopedContentBrowserClientSetting setting(&client);
+
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      browser_context()->GetDefaultStoragePartition());
+  EXPECT_NE(partition->GetDeviceBoundSessionManager(), nullptr);
+}
+
+TEST_F(StoragePartitionImplTest,
+       GetDeviceBoundSessionManagerRespectsOverrideWhenDisabled) {
+  auto* partition = static_cast<StoragePartitionImpl*>(
+      browser_context()->GetDefaultStoragePartition());
+  ASSERT_EQ(partition->GetDeviceBoundSessionManager(), nullptr);
+
+  partition->OverrideDeviceBoundSessionManagerForTesting(
+      std::make_unique<network::MockDeviceBoundSessionManager>());
+  EXPECT_NE(partition->GetDeviceBoundSessionManager(), nullptr);
+
+  partition->OverrideDeviceBoundSessionManagerForTesting(nullptr);
+  EXPECT_EQ(partition->GetDeviceBoundSessionManager(), nullptr);
 }
 #endif
 

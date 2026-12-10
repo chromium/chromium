@@ -250,9 +250,10 @@ class SearchEnginePreconnector
 
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
   // Creates and starts `device_bound_session_prewarmer_` for `prewarm_url` if
-  // the DSE prewarmer feature is enabled and `prewarm_url` is a valid HTTPS
-  // URL. An existing prewarmer for the same URL is kept as is. Returns true if
-  // a prewarmer for `prewarm_url` exists after the call.
+  // the DSE prewarmer feature is enabled, `prewarm_url` is a valid HTTPS
+  // URL, and a `DeviceBoundSessionManager` is available. An existing prewarmer
+  // for the same URL is kept as is. Returns true if a prewarmer for
+  // `prewarm_url` exists after the call.
   bool MaybeCreateDeviceBoundSessionPrewarmer(const GURL& prewarm_url,
                                               bool is_startup);
 

@@ -561,6 +561,28 @@ TEST_F(BrowsingDataModelTest, RemoveBasedOnPartitioning) {
                                                              expected_entries);
 }
 
+TEST_F(BrowsingDataModelTest, RemoveDeviceBoundSessionWhenManagerUnavailable) {
+  ASSERT_EQ(storage_partition()->GetDeviceBoundSessionManager(), nullptr);
+
+  net::device_bound_sessions::SessionKey session_key(
+      net::SchemefulSite(kSiteOrigin.GetURL()),
+      net::device_bound_sessions::SessionKey::Id("session_id"));
+  model()->AddBrowsingData(session_key,
+                           BrowsingDataModel::StorageType::kDeviceBoundSession,
+                           /*storage_size=*/0, /*cookie_count=*/1);
+  ValidateBrowsingDataEntries(
+      model(),
+      {{kSiteOriginHost,
+        session_key,
+        {{BrowsingDataModel::StorageType::kDeviceBoundSession}, 0, 1}}});
+
+  base::RunLoop run_loop;
+  model()->RemoveBrowsingData(kSiteOriginHost, run_loop.QuitClosure());
+  run_loop.Run();
+
+  ValidateBrowsingDataEntries(model(), {});
+}
+
 class MockSharedWorkerService : public content::SharedWorkerService {
  public:
   MockSharedWorkerService() = default;

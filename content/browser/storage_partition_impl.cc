@@ -1985,7 +1985,13 @@ StoragePartitionImpl::GetDeviceBoundSessionManager() {
       !device_bound_session_manager_.is_connected()) {
     // Reset `device_bound_session_manager_` before binding it again.
     device_bound_session_manager_.reset();
-    GetNetworkContext()->GetDeviceBoundSessionManager(
+    // `GetNetworkContext()` initializes the network context if needed, which
+    // sets `device_bound_sessions_enabled_`.
+    network::mojom::NetworkContext* network_context = GetNetworkContext();
+    if (!device_bound_sessions_enabled_) {
+      return nullptr;
+    }
+    network_context->GetDeviceBoundSessionManager(
         device_bound_session_manager_.BindNewPipeAndPassReceiver());
   }
 
@@ -3714,15 +3720,20 @@ void StoragePartitionImpl::InitNetworkContext() {
     }
   }
 
-#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS) && !BUILDFLAG(IS_ANDROID)
+#if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+  device_bound_sessions_enabled_ =
+      context_params->device_bound_sessions_enabled;
+#if !BUILDFLAG(IS_ANDROID)
   // TODO(https://crbug.com/353770817): Android does not support non-interactive
   // certificate selection. Do not enable this for Android.
-  if (base::FeatureList::IsEnabled(
+  if (device_bound_sessions_enabled_ &&
+      base::FeatureList::IsEnabled(
           net::features::kDeviceBoundSessionsClientCertSelection)) {
     context_params->device_bound_sessions_network_observer =
         CreateURLLoaderNetworkObserverForDeviceBoundSessions();
   }
-#endif
+#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 
   network_context_owner_->network_context.reset();
   CreateNetworkContextInNetworkService(

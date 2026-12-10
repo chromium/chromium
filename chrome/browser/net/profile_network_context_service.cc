@@ -1600,6 +1600,11 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
     if (uks) {
       network_context_params->bound_sessions_unexportable_key_service =
           std::move(uks_remote);
+    } else {
+      // Profiles without a browser-process key service should not enable DBSC
+      // (and on platforms without a supported key provider the network-service
+      // fallback would fail the same way), so disable it explicitly here.
+      network_context_params->device_bound_sessions_enabled = false;
     }
   }
 #endif
