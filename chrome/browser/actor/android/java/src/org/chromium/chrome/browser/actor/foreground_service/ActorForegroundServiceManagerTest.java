@@ -1632,6 +1632,26 @@ public class ActorForegroundServiceManagerTest {
     }
 
     @Test
+    public void testIsActivityVisibleForTask_TaskRemoved_UsesCachedExperimentalTriggering() {
+        int taskId = 1;
+        when(mNotificationService.getTask(taskId)).thenReturn(null);
+        when(mServiceController.isActivityVisibleForTabs(Collections.emptySet())).thenReturn(true);
+        when(mServiceController.isActivityVisibleForTabsIncludingNtp(Collections.emptySet()))
+                .thenReturn(true);
+
+        when(mNotificationService.isExperimentalTriggeringForTask(taskId)).thenReturn(null);
+        assertFalse(mManager.isActivityVisibleForTask(taskId));
+
+        when(mNotificationService.isExperimentalTriggeringForTask(taskId)).thenReturn(false);
+        assertTrue(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController).isActivityVisibleForTabs(Collections.emptySet());
+
+        when(mNotificationService.isExperimentalTriggeringForTask(taskId)).thenReturn(true);
+        assertTrue(mManager.isActivityVisibleForTask(taskId));
+        verify(mServiceController).isActivityVisibleForTabsIncludingNtp(Collections.emptySet());
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.ACTOR_SILENCE_NOTIFICATIONS_AFTER_FIRST_WORKING)
     public void testOnPendingTaskCountChanged_SilencesPlaceholderWhenTabbedActivityVisible() {
         mManager.setKeyedServiceForTesting(mKeyedService);

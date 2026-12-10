@@ -92,6 +92,7 @@ public class ActorNotificationConfigTest {
                 TAB_ID,
                 CONVERSATION_ID,
                 taskState,
+                isExperimental,
                 isExperimental);
     }
 
@@ -670,6 +671,7 @@ public class ActorNotificationConfigTest {
                         TAB_ID + 1,
                         CONVERSATION_ID,
                         ActorTaskState.ACTING,
+                        /* isExperimentalTriggering= */ false,
                         /* isExperimentalTriggeringSilenceEnabled= */ false);
 
         ActorNotificationConfig updatedTab =
@@ -751,6 +753,7 @@ public class ActorNotificationConfigTest {
                         TAB_ID + 1,
                         CONVERSATION_ID,
                         ActorTaskState.CREATED,
+                        /* isExperimentalTriggering= */ false,
                         /* isExperimentalTriggeringSilenceEnabled= */ false);
         ActorNotificationConfig rebuiltCreated =
                 forTask(created, updatedTab, Trigger.TASK_STATE_CHANGED, /* isTabVisible= */ false);
@@ -823,6 +826,7 @@ public class ActorNotificationConfigTest {
                         TAB_ID + 1,
                         CONVERSATION_ID,
                         ActorTaskState.CREATED,
+                        /* isExperimentalTriggering= */ false,
                         /* isExperimentalTriggeringSilenceEnabled= */ false);
         ActorNotificationConfig rebuiltCreated =
                 ActorNotificationConfig.forTask(

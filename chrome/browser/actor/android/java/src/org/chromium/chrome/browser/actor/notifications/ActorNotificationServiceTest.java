@@ -485,14 +485,35 @@ public class ActorNotificationServiceTest {
                 taskId, ActorTaskState.ACTING, /* isTabVisible= */ false, /* isWarning= */ false);
         assertEquals(1, mMockNotificationManager.getNotifications().size());
 
-        // Task is removed from KeyedService
+        // Task is removed from KeyedService before the terminal transition arrives.
         when(mKeyedService.getTask(taskId)).thenReturn(null);
 
         mNotificationService.updateNotificationForTask(
                 taskId, ActorTaskState.FINISHED, /* isTabVisible= */ false, /* isWarning= */ false);
 
-        // Task won't be removed from notification cache.
+        assertEquals(1, mMockNotificationManager.getNotifications().size());
+        Notification finishedNotification =
+                mMockNotificationManager.getNotifications().get(0).getNotification();
+        assertEquals(
+                mContext.getString(R.string.actor_notification_title_task_complete),
+                finishedNotification.extras.getString(Notification.EXTRA_TITLE));
+        assertNotNull(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
         assertNotNull(
+                mNotificationService.getCachedNotification(
+                        taskId, /* isTabVisible= */ false, /* isWarning= */ false));
+    }
+
+    @Test
+    public void testUpdateNotificationForTask_UnknownTask() {
+        int taskId = 1;
+        when(mKeyedService.getTask(taskId)).thenReturn(null);
+
+        mNotificationService.updateNotificationForTask(
+                taskId, ActorTaskState.FINISHED, /* isTabVisible= */ false, /* isWarning= */ false);
+
+        assertTrue(mMockNotificationManager.getNotifications().isEmpty());
+        assertNull(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
+        assertNull(
                 mNotificationService.getCachedNotification(
                         taskId, /* isTabVisible= */ false, /* isWarning= */ false));
     }
@@ -2115,13 +2136,13 @@ public class ActorNotificationServiceTest {
         // Native ActorTask is destroyed on the next UI message-loop tick after task completion.
         realTask.clearNativePtr();
         when(mKeyedService.getTask(taskId)).thenReturn(null);
+        clearInvocations(mKeyedService);
         routingIntents.clear();
 
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        verify(mKeyedService, never()).getTask(taskId);
         assertFalse(mNotificationService.hasPendingDemotionForTesting(taskId));
-        Notification demoted =
-                mNotificationService.getCachedNotification(
-                        taskId, /* isTabVisible= */ false, /* isWarning= */ false);
+        Notification demoted = findNotification(/* tag= */ null, taskId);
         assertNotNull(demoted);
         assertNotNull(demoted.contentIntent);
 
@@ -2167,13 +2188,13 @@ public class ActorNotificationServiceTest {
         // Native ActorTask is destroyed on the next UI message-loop tick after task completion.
         realTask.clearNativePtr();
         when(mKeyedService.getTask(taskId)).thenReturn(null);
+        clearInvocations(mKeyedService);
         routingIntents.clear();
 
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        verify(mKeyedService, never()).getTask(taskId);
         assertFalse(mNotificationService.hasPendingDemotionForTesting(taskId));
-        Notification demoted =
-                mNotificationService.getCachedNotification(
-                        taskId, /* isTabVisible= */ false, /* isWarning= */ false);
+        Notification demoted = findNotification(/* tag= */ null, taskId);
         assertNotNull(demoted);
         assertNotNull(demoted.contentIntent);
 
@@ -2221,16 +2242,12 @@ public class ActorNotificationServiceTest {
         assertTrue(mNotificationService.hasPendingDemotionForTesting(taskId));
 
         realTask.clearNativePtr();
-        // The service keeps its cached task, but the tap path looks the task up in
-        // ActorKeyedService and must fall back to the intent's state.
         when(mKeyedService.getTask(taskId)).thenReturn(null);
         createdIntents.clear();
 
         ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
         assertFalse(mNotificationService.hasPendingDemotionForTesting(taskId));
-        Notification demoted =
-                mNotificationService.getCachedNotification(
-                        taskId, /* isTabVisible= */ false, /* isWarning= */ false);
+        Notification demoted = findNotification(/* tag= */ null, taskId);
         assertNotNull(demoted);
         assertFalse(
                 "Demoted notification should not be ongoing",
@@ -2258,9 +2275,39 @@ public class ActorNotificationServiceTest {
         assertTrue(
                 "Demoted terminal notification should be dismissed on tap",
                 mMockNotificationManager.getNotifications().isEmpty());
+        assertNull(mNotificationService.getCachedNotificationWrapperForTesting(taskId));
         assertNull(
                 mNotificationService.getCachedNotification(
                         taskId, /* isTabVisible= */ false, /* isWarning= */ false));
+    }
+
+    @Test
+    public void testIsExperimentalTriggeringForTask_TaskRemoved_ReturnsCachedValue() {
+        assertNull(mNotificationService.isExperimentalTriggeringForTask(1));
+
+        setUpTask(1, "Test Task", /* isExperimentalTriggering= */ true);
+        updateTask(1, ActorTaskState.ACTING);
+
+        when(mKeyedService.getTask(1)).thenReturn(null);
+        assertEquals(Boolean.TRUE, mNotificationService.isExperimentalTriggeringForTask(1));
+    }
+
+    @Test
+    public void testMultiTask_OlderTaskRemovedBeforeFinish_TakesLiveSlot() {
+        setUpTask(1);
+        setUpTask(2);
+        updateTask(1, ActorTaskState.ACTING);
+        updateTask(2, ActorTaskState.ACTING);
+
+        when(mKeyedService.getTask(1)).thenReturn(null);
+        updateTask(1, ActorTaskState.FINISHED);
+
+        Notification finished = findNotification(/* tag= */ null, 1);
+        assertNotNull(finished);
+        assertTrue(
+                finished.extras.getBoolean(
+                        ActorNotificationFactory.EXTRA_REQUEST_PROMOTED_ONGOING));
+        assertTrue(mNotificationService.hasPendingDemotionForTesting(1));
     }
 
     @Test
@@ -2365,6 +2412,21 @@ public class ActorNotificationServiceTest {
         mMockNotificationManager.cancel(1);
 
         assertEquals(List.of(2), getPromotedTaskIds());
+    }
+
+    @Test
+    public void testRepostNotification_AfterTaskRemovedFromKeyedService_RepostsFromSnapshot() {
+        setUpTask(1);
+        updateTask(1, ActorTaskState.ACTING);
+        updateTask(1, ActorTaskState.FINISHED);
+
+        mNotificationService.onNotificationUnpinned(1);
+        when(mKeyedService.getTask(1)).thenReturn(null);
+        clearInvocations(mKeyedService);
+        mNotificationService.repostNotification(1, /* isWarning= */ false);
+
+        verify(mKeyedService, never()).getTask(1);
+        assertNotNull(findNotification(ActorNotificationService.UNPINNED_NOTIFICATION_TAG, 1));
     }
 
     @Test
