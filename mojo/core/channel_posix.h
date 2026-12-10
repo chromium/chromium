@@ -13,6 +13,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/thread_annotations.h"
 #include "mojo/core/channel.h"
+#include "mojo/public/cpp/platform/platform_channel_endpoint.h"
 
 namespace mojo::core {
 
@@ -23,7 +24,7 @@ class ChannelPosix : public Channel,
                      public base::IOWatcher::FdWatcher {
  public:
   ChannelPosix(Delegate* delegate,
-               ConnectionParams connection_params,
+               PlatformChannelEndpoint endpoint,
                scoped_refptr<base::SingleThreadTaskRunner> io_task_runner);
 
   ChannelPosix(const ChannelPosix&) = delete;

@@ -35,7 +35,6 @@ source_set("impl_for_embedder") {
   public = [
     "channel.h",
     "configuration.h",
-    "connection_params.h",
     "core_ipcz.h",
     "embedder/configuration.h",
     "fuzzing_utils.h",
@@ -63,7 +62,6 @@ source_set("impl_for_embedder") {
   sources = [
     "channel.cc",
     "configuration.cc",
-    "connection_params.cc",
     "core_ipcz.cc",
     "ipcz_api.cc",
     "ipcz_driver/base_shared_memory_service.cc",

@@ -14,6 +14,7 @@
 #include <array>
 #include <memory>
 #include <tuple>
+#include <utility>
 
 #include "base/compiler_specific.h"
 #include "base/containers/circular_deque.h"
@@ -84,13 +85,12 @@ class ChannelFuchsia : public Channel,
                        public base::MessagePumpForIO::ZxHandleWatcher {
  public:
   ChannelFuchsia(Delegate* delegate,
-                 ConnectionParams connection_params,
+                 PlatformChannelEndpoint endpoint,
                  scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
       : Channel(delegate),
         self_(this),
-        handle_(
-            connection_params.TakeEndpoint().TakePlatformHandle().TakeHandle()),
-        io_task_runner_(io_task_runner) {
+        handle_(endpoint.TakePlatformHandle().TakeHandle()),
+        io_task_runner_(std::move(io_task_runner)) {
     CHECK(handle_.is_valid());
   }
 
@@ -347,7 +347,7 @@ scoped_refptr<Channel> Channel::Create(
     Delegate* delegate,
     PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  return new ChannelFuchsia(delegate, ConnectionParams(std::move(endpoint)),
+  return new ChannelFuchsia(delegate, std::move(endpoint),
                             std::move(io_task_runner));
 }
 

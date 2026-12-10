@@ -12,6 +12,7 @@
 #include <atomic>
 #include <memory>
 #include <tuple>
+#include <utility>
 
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -119,10 +120,12 @@ class MessageView {
 
 ChannelPosix::ChannelPosix(
     Delegate* delegate,
-    ConnectionParams connection_params,
+    PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-    : Channel(delegate), self_(this), io_task_runner_(io_task_runner) {
-  socket_ = connection_params.TakeEndpoint().TakePlatformHandle().TakeFD();
+    : Channel(delegate),
+      self_(this),
+      io_task_runner_(std::move(io_task_runner)) {
+  socket_ = endpoint.TakePlatformHandle().TakeFD();
   CHECK(socket_.is_valid());
 }
 
@@ -491,11 +494,11 @@ scoped_refptr<Channel> Channel::Create(
     PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-  return new ChannelLinux(delegate, ConnectionParams(std::move(endpoint)),
-                          io_task_runner);
+  return new ChannelLinux(delegate, std::move(endpoint),
+                          std::move(io_task_runner));
 #else
-  return new ChannelPosix(delegate, ConnectionParams(std::move(endpoint)),
-                          io_task_runner);
+  return new ChannelPosix(delegate, std::move(endpoint),
+                          std::move(io_task_runner));
 #endif
 }
 

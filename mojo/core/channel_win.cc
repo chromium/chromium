@@ -87,15 +87,14 @@ class ChannelWin : public Channel,
                    public base::MessagePumpForIO::IOHandler {
  public:
   ChannelWin(Delegate* delegate,
-             ConnectionParams connection_params,
+             PlatformChannelEndpoint endpoint,
              scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
       : Channel(delegate),
         base::MessagePumpForIO::IOEventHandler(FROM_HERE),
         base::MessagePumpForIO::IOHandler(FROM_HERE),
         self_(this),
-        io_task_runner_(io_task_runner) {
-    handle_ =
-        connection_params.TakeEndpoint().TakePlatformHandle().TakeHandle();
+        io_task_runner_(std::move(io_task_runner)) {
+    handle_ = endpoint.TakePlatformHandle().TakeHandle();
     CHECK(handle_.is_valid());
   }
 
@@ -564,8 +563,8 @@ scoped_refptr<Channel> Channel::Create(
     Delegate* delegate,
     PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  return new ChannelWin(delegate, ConnectionParams(std::move(endpoint)),
-                        io_task_runner);
+  return new ChannelWin(delegate, std::move(endpoint),
+                        std::move(io_task_runner));
 }
 
 }  // namespace core

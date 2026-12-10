@@ -108,14 +108,12 @@ class ChannelMac : public Channel,
                    public base::MessagePumpKqueue::MachPortWatcher {
  public:
   ChannelMac(Delegate* delegate,
-             ConnectionParams connection_params,
+             PlatformChannelEndpoint endpoint,
              scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
       : Channel(delegate, DispatchBufferPolicy::kUnmanaged),
         self_(this),
-        io_task_runner_(io_task_runner),
+        io_task_runner_(std::move(io_task_runner)),
         watch_controller_(FROM_HERE) {
-    PlatformChannelEndpoint endpoint = connection_params.TakeEndpoint();
-
 #if BUILDFLAG(IS_MAC)
     // If the consumer attached a server process requirement, the peer
     // (server) must satisfy it before it is trusted. Attaching a requirement
@@ -1053,8 +1051,8 @@ scoped_refptr<Channel> Channel::Create(
     Channel::Delegate* delegate,
     PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner) {
-  return new ChannelMac(delegate, ConnectionParams(std::move(endpoint)),
-                        io_task_runner);
+  return new ChannelMac(delegate, std::move(endpoint),
+                        std::move(io_task_runner));
 }
 
 }  // namespace mojo::core

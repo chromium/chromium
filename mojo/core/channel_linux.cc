@@ -578,9 +578,9 @@ class ChannelLinux::SharedBuffer {
 
 ChannelLinux::ChannelLinux(
     Delegate* delegate,
-    ConnectionParams connection_params,
+    PlatformChannelEndpoint endpoint,
     scoped_refptr<base::SingleThreadTaskRunner> io_task_runner)
-    : ChannelPosix(delegate, std::move(connection_params), io_task_runner),
+    : ChannelPosix(delegate, std::move(endpoint), std::move(io_task_runner)),
       num_pages_(g_shared_mem_pages.load()) {}
 
 ChannelLinux::~ChannelLinux() = default;
