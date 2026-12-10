@@ -77,6 +77,7 @@ class PLATFORM_EXPORT ResourceError final {
   explicit ResourceError(const WebURLError&);
 
   int ErrorCode() const { return error_code_; }
+  int ExtendedErrorCode() const { return extended_error_code_; }
   const String& FailingURL() const { return failing_url_; }
   const String& LocalizedDescription() const { return localized_description_; }
 
