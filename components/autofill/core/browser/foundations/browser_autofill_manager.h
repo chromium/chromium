@@ -47,6 +47,7 @@
 #include "components/autofill/core/browser/metrics/form_events/address_form_event_logger.h"
 #include "components/autofill/core/browser/metrics/form_events/credit_card_form_event_logger.h"
 #include "components/autofill/core/browser/metrics/form_events/loyalty_card_form_event_logger.h"
+#include "components/autofill/core/browser/metrics/web_otp_metrics_logger.h"
 #include "components/autofill/core/browser/payments/full_card_request.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
 #include "components/autofill/core/browser/single_field_fillers/single_field_fill_router.h"
@@ -115,8 +116,6 @@ class BrowserAutofillManager : public AutofillManager {
     explicit MetricsState(BrowserAutofillManager* owner);
     ~MetricsState();
 
-    const raw_ref<BrowserAutofillManager> owner;
-
     // The address and credit card event loggers are used to emit key and funnel
     // metrics.
     autofill_metrics::AddressFormEventLogger address_form_event_logger;
@@ -125,20 +124,13 @@ class BrowserAutofillManager : public AutofillManager {
     autofill_metrics::OtpFormEventLogger otp_form_event_logger;
     autofill_metrics::AutocompleteKeyMetricsLogger
         autocomplete_key_metrics_logger;
+    autofill_metrics::WebOtpMetricsLogger web_otp_metrics_logger;
 
     // Have we logged whether Autofill is enabled for this page load?
     bool has_logged_autofill_enabled = false;
     // Has the user manually edited at least one form field among the
     // autofillable ones?
     bool user_did_type = false;
-
-    // TODO(crbug.com/354043809): Move out of BAM.
-    // Does |this| have any parsed forms?
-    bool has_parsed_forms = false;
-    // Is there a field with autocomplete="one-time-code" observed?
-    bool has_observed_one_time_code_field = false;
-    // Is there a field with phone number collection observed?
-    bool has_observed_phone_number_field = false;
 
     // Should be set at the beginning of the interaction and reused
     // throughout the context of this manager.

@@ -1005,6 +1005,8 @@ static_library("browser") {
     "metrics/stored_profile_metrics.h",
     "metrics/suggestions_list_metrics.cc",
     "metrics/suggestions_list_metrics.h",
+    "metrics/web_otp_metrics_logger.cc",
+    "metrics/web_otp_metrics_logger.h",
     "ml_model/autofill_ai/autofill_ai_model_cache.cc",
     "ml_model/autofill_ai/autofill_ai_model_cache.h",
     "ml_model/autofill_ai/autofill_ai_model_cache_impl.cc",
