@@ -2701,6 +2701,8 @@ public class LocationBarMediator
             mOnFulfillmentModeChangedCallback.onResult(fulfillmentMode);
         }
         mLocationBarLayout.onFulfillmentModeChanged(fulfillmentMode);
+        updateNavigateButtonVisibility();
+        updateActivationChip();
     }
 
     /**
@@ -3915,34 +3917,39 @@ public class LocationBarMediator
     }
 
     /**
-     * Derives how the AI Mode button should be presented from the current request type and whether
-     * there is content to submit. Without {@link OmniboxFeatures#isStatefulAiModeButtonEnabled()},
-     * the button is only ever {@link AiModeButtonState#HIDDEN} or {@link
-     * AiModeButtonState#VISIBLE_INACTIVE}.
+     * Derives how the AI Mode button should be presented from where the current query will be
+     * fulfilled and whether there is content to submit. Without {@link
+     * OmniboxFeatures#isStatefulAiModeButtonEnabled()}, the button is only ever {@link
+     * AiModeButtonState#HIDDEN} or {@link AiModeButtonState#VISIBLE_INACTIVE}.
      */
     /* package */ @AiModeButtonState
     int computeAiModeButtonState() {
         if (!isAiModeButtonEligible()) return AiModeButtonState.HIDDEN;
 
-        @AutocompleteRequestType int requestType = mCurrentInput.getRequestType();
-        if (requestType == AutocompleteRequestType.SEARCH) {
-            return AiModeButtonState.VISIBLE_INACTIVE;
-        }
-        if (OmniboxFeatures.isStatefulAiModeButtonEnabled()
-                && ToolModeUtils.isAimRequest(requestType)) {
+        boolean isStateful = OmniboxFeatures.isStatefulAiModeButtonEnabled();
+        if (isStateful
+                && mCurrentSession.getFulfillmentModeSupplier().get() == FulfillmentMode.AIM) {
             return hasTextOrAttachments()
                     ? AiModeButtonState.VISIBLE_SEND
                     : AiModeButtonState.VISIBLE_ACTIVE;
+        }
+        // Queries fulfilled on the SRP keep the button unpressed, even for implicit AI Mode or
+        // SRP-routed tools.
+        @AutocompleteRequestType int requestType = mCurrentInput.getRequestType();
+        if (requestType == AutocompleteRequestType.SEARCH
+                || (isStateful && ToolModeUtils.isAimRequest(requestType))) {
+            return AiModeButtonState.VISIBLE_INACTIVE;
         }
         // AI Mode without the stateful button, or any other request type.
         return AiModeButtonState.HIDDEN;
     }
 
     /** Returns whether the AI Mode button may be shown at all, regardless of the request type. */
-    @EnsuresNonNullIf("mCurrentInput")
+    @EnsuresNonNullIf({"mCurrentInput", "mCurrentSession"})
     private boolean isAiModeButtonEligible() {
         if (!(mIsFuseboxEligible || mAiModeButtonUiConfig != null)
                 || mCurrentInput == null
+                || mCurrentSession == null
                 || !mWindowHasFocusSupplier.get()
                 || mFuseboxCoordinator.getFuseboxLayoutModeSupplier().get()
                         != FuseboxLayoutMode.SUGGESTIONS_POPOVER
@@ -4071,7 +4078,10 @@ public class LocationBarMediator
         if (session != null) {
             session.enterExplicitAimMode();
         }
-        mCurrentInput.setRequestType(AutocompleteRequestType.AI_MODE);
+        // Like desktop, keep an active tool (e.g. an SRP-routed one) and only route it to AI Mode.
+        if (!ToolModeUtils.isAimRequest(mCurrentInput.getRequestType())) {
+            mCurrentInput.setRequestType(AutocompleteRequestType.AI_MODE);
+        }
         FuseboxMetrics.notifyAiModeActivated(AiModeActivationSource.DEDICATED_BUTTON);
 
         if (maybeLoadAiModeNavigationUrl()) return;
