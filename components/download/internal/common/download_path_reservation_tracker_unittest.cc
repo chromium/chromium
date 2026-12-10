@@ -8,7 +8,9 @@
 #include <stdint.h>
 
 #include <array>
+#include <initializer_list>
 #include <memory>
+#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/files/file_path.h"
@@ -19,6 +21,7 @@
 #include "base/observer_list.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_file_util.h"
 #include "base/time/time.h"
@@ -31,6 +34,10 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "components/download/internal/common/android/download_collection_bridge.h"
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_WIN)
+#include "base/test/file_path_reparse_point_win.h"
+#endif  // BUILDFLAG(IS_WIN)
 
 using testing::AnyNumber;
 using testing::Return;
@@ -68,6 +75,17 @@ class DownloadPathReservationTrackerTest : public testing::Test {
       DownloadPathReservationTracker::FilenameConflictAction conflict_action,
       PathValidationResult expected_result,
       const base::FilePath& expected_reserved_path);
+  void ExpectContainmentReservation(
+      const base::FilePath& target_path,
+      bool create_directory,
+      DownloadPathReservationTracker::FilenameConflictAction conflict_action,
+      PathValidationResult expected_result,
+      const base::FilePath& expected_path,
+      const base::FilePath& containment_dir = base::FilePath(),
+      DownloadItem::TargetDisposition disposition =
+          DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+      DownloadInterruptReason last_reason =
+          DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH);
 
   const base::FilePath& default_download_path() const {
     return default_download_path_;
@@ -94,6 +112,7 @@ class DownloadPathReservationTrackerTest : public testing::Test {
                                 PathValidationResult* return_result,
                                 PathValidationResult result,
                                 const base::FilePath& path);
+  int next_download_id_ = 1;
 };
 
 DownloadPathReservationTrackerTest::DownloadPathReservationTrackerTest() =
@@ -208,6 +227,30 @@ void SetDownloadItemState(MockDownloadItem* download_item,
                           DownloadItem::DownloadState state) {
   EXPECT_CALL(*download_item, GetState()).WillRepeatedly(Return(state));
   download_item->NotifyObserversDownloadUpdated();
+}
+
+void DownloadPathReservationTrackerTest::ExpectContainmentReservation(
+    const base::FilePath& target_path,
+    bool create_directory,
+    DownloadPathReservationTracker::FilenameConflictAction conflict_action,
+    PathValidationResult expected_result,
+    const base::FilePath& expected_path,
+    const base::FilePath& containment_dir,
+    DownloadItem::TargetDisposition disposition,
+    DownloadInterruptReason last_reason) {
+  std::unique_ptr<MockDownloadItem> item =
+      CreateDownloadItem(next_download_id_++);
+  EXPECT_CALL(*item, GetTargetDisposition())
+      .WillRepeatedly(Return(disposition));
+  EXPECT_CALL(*item, GetLastReason()).WillRepeatedly(Return(last_reason));
+  base::FilePath reserved_path;
+  PathValidationResult result = PathValidationResult::NAME_TOO_LONG;
+  CallGetReservedPath(item.get(), target_path, create_directory,
+                      conflict_action, &reserved_path, &result,
+                      containment_dir);
+  EXPECT_EQ(expected_result, result);
+  EXPECT_EQ(expected_path, reserved_path);
+  SetDownloadItemState(item.get(), DownloadItem::COMPLETE);
 }
 
 void DownloadPathReservationTrackerTest::CreateReservation(
@@ -652,10 +695,13 @@ TEST_F(DownloadPathReservationTrackerTest, MAYBE_UnwriteableDirectory) {
                       PathValidationResult::PATH_NOT_WRITABLE,
                       fallback_dir.Append(path.BaseName()));
 
-    // Change the default download dir to something else.
+    // Change the default download dir to something else and model a
+    // user-selected target path outside it so the unwritable fallback is hit.
     base::FilePath default_download_path =
         GetPathInDownloadsDirectory(FILE_PATH_LITERAL("foo/foo.txt"));
     set_default_download_path(default_download_path);
+    EXPECT_CALL(*item, GetTargetDisposition())
+        .WillRepeatedly(Return(DownloadItem::TARGET_DISPOSITION_PROMPT));
 
     CreateReservation(item.get(), path,
                       DownloadPathReservationTracker::OVERWRITE,
@@ -863,7 +909,431 @@ TEST_F(DownloadPathReservationTrackerTest, SymlinkTraversingPath) {
 
   SetDownloadItemState(item.get(), DownloadItem::COMPLETE);
 }
+
+TEST_F(DownloadPathReservationTrackerTest,
+       SymlinkTraversingPathOnResumedDownload) {
+  base::ScopedTempDir other_dir;
+  ASSERT_TRUE(other_dir.CreateUniqueTempDir());
+
+  base::FilePath symlink_path =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("symlink_dir"));
+  ASSERT_TRUE(base::CreateSymbolicLink(other_dir.GetPath(), symlink_path));
+
+  // 1. Resumed download traversing an escaping symlink (both with explicit and
+  // empty containment directory) must be redirected without creating external
+  // subdirectories.
+  for (const base::FilePath& containment_dir :
+       {default_download_path(), base::FilePath()}) {
+    ExpectContainmentReservation(
+        symlink_path.Append(FILE_PATH_LITERAL("nested_dir/sample.txt")),
+        /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+        PathValidationResult::PATH_NOT_WRITABLE,
+        GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+        containment_dir);
+    EXPECT_FALSE(base::PathExists(
+        other_dir.GetPath().Append(FILE_PATH_LITERAL("nested_dir"))));
+  }
+
+  // 2. TARGET_DISPOSITION_PROMPT with containment_directory set (e.g.
+  // extension-suggested path prior to confirmation) must enforce containment.
+  ExpectContainmentReservation(
+      symlink_path.Append(FILE_PATH_LITERAL("prompt_nested/sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      default_download_path(), DownloadItem::TARGET_DISPOSITION_PROMPT,
+      download::DOWNLOAD_INTERRUPT_REASON_NONE);
+  EXPECT_FALSE(base::PathExists(
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("prompt_nested"))));
+
+  // 3. Dangling directory symlink pointing outside containment fails closed and
+  // does not create directories outside containment.
+  base::FilePath dangling_dir_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("dangling_dir_link"));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_dir")),
+      dangling_dir_link));
+  ExpectContainmentReservation(
+      dangling_dir_link.Append(FILE_PATH_LITERAL("sub/sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      default_download_path());
+  EXPECT_FALSE(base::PathExists(
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_dir"))));
+
+  // 4. Non-regression: symlinks resolving inside containment and previously
+  // confirmed external containment directories remain allowed on resumption.
+  base::FilePath internal_dir =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("internal_dir"));
+  ASSERT_TRUE(base::CreateDirectory(internal_dir));
+  base::FilePath internal_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("internal_link"));
+  ASSERT_TRUE(base::CreateSymbolicLink(internal_dir, internal_link));
+  base::FilePath internal_target =
+      internal_link.Append(FILE_PATH_LITERAL("sub/sample.txt"));
+  ExpectContainmentReservation(internal_target, /*create_directory=*/true,
+                               DownloadPathReservationTracker::OVERWRITE,
+                               PathValidationResult::SUCCESS, internal_target,
+                               default_download_path());
+  EXPECT_TRUE(
+      base::DirectoryExists(internal_dir.Append(FILE_PATH_LITERAL("sub"))));
+
+  base::FilePath confirmed_external =
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("confirmed.txt"));
+  ExpectContainmentReservation(
+      confirmed_external, /*create_directory=*/false,
+      DownloadPathReservationTracker::OVERWRITE, PathValidationResult::SUCCESS,
+      confirmed_external, other_dir.GetPath(),
+      DownloadItem::TARGET_DISPOSITION_PROMPT,
+      download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED);
+
+  // 5. Intermediate `.` component and symlinked `default_download_path` alias
+  // cannot bypass containment when `containment_directory` is empty.
+  ExpectContainmentReservation(
+      default_download_path()
+          .Append(FILE_PATH_LITERAL("."))
+          .Append(FILE_PATH_LITERAL("symlink_dir"))
+          .Append(FILE_PATH_LITERAL("dot_sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("dot_sample.txt")));
+
+  base::FilePath real_downloads = default_download_path();
+  base::ScopedTempDir alias_parent;
+  ASSERT_TRUE(alias_parent.CreateUniqueTempDir());
+  base::FilePath downloads_alias =
+      alias_parent.GetPath().Append(FILE_PATH_LITERAL("downloads_alias"));
+  ASSERT_TRUE(base::CreateSymbolicLink(real_downloads, downloads_alias));
+  set_default_download_path(downloads_alias);
+  base::FilePath resolved_real_downloads;
+  ASSERT_TRUE(
+      base::NormalizeFilePath(real_downloads, &resolved_real_downloads));
+  ExpectContainmentReservation(
+      resolved_real_downloads.Append(FILE_PATH_LITERAL("symlink_dir"))
+          .Append(FILE_PATH_LITERAL("alias_sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      downloads_alias.Append(FILE_PATH_LITERAL("alias_sample.txt")));
+  set_default_download_path(real_downloads);
+
+  // 6. Dangling symlink used as `containment_directory` fails closed and does
+  // not create external directories.
+  base::FilePath missing_containment_target =
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_containment"));
+  base::FilePath dangling_containment =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("dangling_containment"));
+  ASSERT_TRUE(base::CreateSymbolicLink(missing_containment_target,
+                                       dangling_containment));
+  ExpectContainmentReservation(
+      dangling_containment.Append(FILE_PATH_LITERAL("sub/sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      dangling_containment);
+  EXPECT_FALSE(base::PathExists(missing_containment_target));
+}
+
+#if !BUILDFLAG(IS_APPLE)
+TEST_F(DownloadPathReservationTrackerTest,
+       CaseDifferentSiblingDirectoryAllowedOnCaseSensitivePosix) {
+  base::FilePath upper_downloads =
+      test_download_dir_.GetPath().Append(FILE_PATH_LITERAL("Downloads"));
+  base::FilePath lower_downloads =
+      test_download_dir_.GetPath().Append(FILE_PATH_LITERAL("downloads"));
+  ASSERT_TRUE(base::CreateDirectory(upper_downloads));
+  ASSERT_TRUE(base::CreateDirectory(lower_downloads));
+  set_default_download_path(upper_downloads);
+
+  base::FilePath target_path =
+      lower_downloads.Append(FILE_PATH_LITERAL("sample.txt"));
+  ExpectContainmentReservation(target_path, /*create_directory=*/false,
+                               DownloadPathReservationTracker::OVERWRITE,
+                               PathValidationResult::SUCCESS, target_path,
+                               /*containment_dir=*/base::FilePath(),
+                               DownloadItem::TARGET_DISPOSITION_PROMPT,
+                               download::DOWNLOAD_INTERRUPT_REASON_NONE);
+}
+#endif  // !BUILDFLAG(IS_APPLE)
+
+TEST_F(DownloadPathReservationTrackerTest, EscapingLeafSymlink) {
+  base::ScopedTempDir other_dir;
+  ASSERT_TRUE(other_dir.CreateUniqueTempDir());
+
+  // Non-regression: leaf symlink targeting an existing file inside containment.
+  base::FilePath internal_file =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("existing_internal.txt"));
+  ASSERT_TRUE(base::WriteFile(internal_file, "data"));
+  base::FilePath internal_file_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("internal_file_link.txt"));
+  ASSERT_TRUE(base::CreateSymbolicLink(internal_file, internal_file_link));
+  ExpectContainmentReservation(internal_file_link, /*create_directory=*/false,
+                               DownloadPathReservationTracker::OVERWRITE,
+                               PathValidationResult::SUCCESS,
+                               internal_file_link, default_download_path());
+
+  // Dangling leaf symlink pointing outside containment: OVERWRITE and PROMPT
+  // are rejected and uniquified; UNIQUIFY resolves safely inside Downloads.
+  base::FilePath dangling_file_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("leaf_link.txt"));
+  ASSERT_TRUE(base::CreateSymbolicLink(
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_leaf.txt")),
+      dangling_file_link));
+  ExpectContainmentReservation(
+      dangling_file_link, /*create_directory=*/false,
+      DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("leaf_link (1).txt")),
+      default_download_path());
+  ExpectContainmentReservation(
+      dangling_file_link, /*create_directory=*/false,
+      DownloadPathReservationTracker::PROMPT,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("leaf_link (1).txt")),
+      default_download_path());
+  ExpectContainmentReservation(
+      dangling_file_link, /*create_directory=*/false,
+      DownloadPathReservationTracker::UNIQUIFY,
+      PathValidationResult::SUCCESS_RESOLVED_CONFLICT,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("leaf_link (1).txt")),
+      default_download_path());
+
+  // Existing external target leaf symlink under OVERWRITE is rejected and
+  // uniquified.
+  base::FilePath existing_external_file =
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("existing_ext.txt"));
+  ASSERT_TRUE(base::WriteFile(existing_external_file, "original"));
+  base::FilePath existing_file_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("existing_link.txt"));
+  ASSERT_TRUE(
+      base::CreateSymbolicLink(existing_external_file, existing_file_link));
+  ExpectContainmentReservation(
+      existing_file_link, /*create_directory=*/false,
+      DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("existing_link (1).txt")),
+      default_download_path());
+
+  // Directory escape redirecting onto an escaping leaf symlink in
+  // `containment_dir` must uniquify away from the escaping leaf symlink.
+  base::FilePath symlink_dir =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("symlink_dir"));
+  ASSERT_TRUE(base::CreateSymbolicLink(other_dir.GetPath(), symlink_dir));
+  base::FilePath escaping_leaf_in_downloads =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("double_escape.txt"));
+  ASSERT_TRUE(base::CreateSymbolicLink(existing_external_file,
+                                       escaping_leaf_in_downloads));
+  ExpectContainmentReservation(
+      symlink_dir.Append(FILE_PATH_LITERAL("double_escape.txt")),
+      /*create_directory=*/false, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("double_escape (1).txt")),
+      default_download_path());
+
+  // When `CreateUniqueFilename()` fails on an escaping leaf symlink (e.g., an
+  // extension too long to fit a uniquifier suffix), OVERWRITE, PROMPT, and
+  // failed UNIQUIFY all fall back to a safe placeholder name.
+  int real_max_length =
+      base::GetMaximumPathComponentLength(default_download_path());
+  if (real_max_length > 20) {
+    const size_t max_name_len = static_cast<size_t>(real_max_length) - 11;
+    base::FilePath long_ext_link = default_download_path().Append(
+        FILE_PATH_LITERAL("a.") +
+        base::FilePath::StringType(max_name_len - 2, 'b'));
+    ASSERT_TRUE(
+        base::CreateSymbolicLink(existing_external_file, long_ext_link));
+    for (auto action : {DownloadPathReservationTracker::OVERWRITE,
+                        DownloadPathReservationTracker::PROMPT,
+                        DownloadPathReservationTracker::UNIQUIFY}) {
+      ExpectContainmentReservation(
+          long_ext_link, /*create_directory=*/false, action,
+          PathValidationResult::PATH_NOT_WRITABLE,
+          GetPathInDownloadsDirectory(FILE_PATH_LITERAL("download")),
+          default_download_path());
+    }
+  }
+
+  // Fallback paths chosen when the target directory or `containment_directory`
+  // is not writable must also uniquify away from an escaping leaf symlink.
+  base::FilePath fallback_link =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("fallback_escape.txt"));
+  ASSERT_TRUE(base::CreateSymbolicLink(existing_external_file, fallback_link));
+  ExpectContainmentReservation(
+      default_download_path().Append(
+          FILE_PATH_LITERAL("missing_subdir/fallback_escape.txt")),
+      /*create_directory=*/false, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("fallback_escape (1).txt")),
+      default_download_path());
+  ExpectContainmentReservation(
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("fallback_escape.txt")),
+      /*create_directory=*/false, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("fallback_escape (1).txt")),
+      default_download_path().Append(FILE_PATH_LITERAL("missing_root")));
+}
 #endif
+
+#if BUILDFLAG(IS_WIN)
+TEST_F(DownloadPathReservationTrackerTest,
+       JunctionTraversingPathOnResumedDownload) {
+  base::ScopedTempDir other_dir;
+  ASSERT_TRUE(other_dir.CreateUniqueTempDir());
+
+  // 1. Escaping junction with a non-existent trailing subdirectory (both with
+  // explicit and empty containment directory) is redirected without creating
+  // external directories.
+  base::FilePath junction_path =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("junction_dir"));
+  ASSERT_TRUE(base::CreateDirectory(junction_path));
+  std::optional<base::test::FilePathReparsePoint> escaping_junction =
+      base::test::FilePathReparsePoint::Create(junction_path,
+                                               other_dir.GetPath());
+  ASSERT_TRUE(escaping_junction.has_value());
+
+  for (const base::FilePath& containment_dir :
+       {default_download_path(), base::FilePath()}) {
+    ExpectContainmentReservation(
+        junction_path.Append(FILE_PATH_LITERAL("nested_dir"))
+            .Append(FILE_PATH_LITERAL("sample.txt")),
+        /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+        PathValidationResult::PATH_NOT_WRITABLE,
+        GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+        containment_dir);
+    EXPECT_FALSE(base::PathExists(
+        other_dir.GetPath().Append(FILE_PATH_LITERAL("nested_dir"))));
+  }
+
+  // 2. Dangling junction with a non-existent trailing subdirectory fails closed
+  // and does not create external directories.
+  base::FilePath missing_external =
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_dir"));
+  base::FilePath dangling_junction_path =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("dangling_junction"));
+  ASSERT_TRUE(base::CreateDirectory(dangling_junction_path));
+  std::optional<base::test::FilePathReparsePoint> dangling_junction =
+      base::test::FilePathReparsePoint::Create(dangling_junction_path,
+                                               missing_external);
+  ASSERT_TRUE(dangling_junction.has_value());
+  ExpectContainmentReservation(
+      dangling_junction_path.Append(FILE_PATH_LITERAL("sub"))
+          .Append(FILE_PATH_LITERAL("sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      default_download_path());
+  EXPECT_FALSE(base::PathExists(missing_external));
+
+  // 3. Dangling junction used as `containment_directory` itself fails closed.
+  base::FilePath missing_containment_target =
+      other_dir.GetPath().Append(FILE_PATH_LITERAL("missing_containment"));
+  base::FilePath dangling_containment_path =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("dangling_containment"));
+  ASSERT_TRUE(base::CreateDirectory(dangling_containment_path));
+  std::optional<base::test::FilePathReparsePoint> dangling_containment =
+      base::test::FilePathReparsePoint::Create(dangling_containment_path,
+                                               missing_containment_target);
+  ASSERT_TRUE(dangling_containment.has_value());
+  ExpectContainmentReservation(
+      dangling_containment_path.Append(FILE_PATH_LITERAL("sub"))
+          .Append(FILE_PATH_LITERAL("sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      dangling_containment_path);
+  EXPECT_FALSE(base::PathExists(missing_containment_target));
+
+  // 4. Non-regression: junction resolving inside containment with a
+  // non-existent trailing subdirectory remains allowed.
+  base::FilePath internal_dir =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("internal_dir"));
+  ASSERT_TRUE(base::CreateDirectory(internal_dir));
+  base::FilePath internal_junction_path =
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("internal_junction"));
+  ASSERT_TRUE(base::CreateDirectory(internal_junction_path));
+  std::optional<base::test::FilePathReparsePoint> internal_junction =
+      base::test::FilePathReparsePoint::Create(internal_junction_path,
+                                               internal_dir);
+  ASSERT_TRUE(internal_junction.has_value());
+  base::FilePath internal_target =
+      internal_junction_path.Append(FILE_PATH_LITERAL("sub"))
+          .Append(FILE_PATH_LITERAL("sample.txt"));
+  ExpectContainmentReservation(internal_target, /*create_directory=*/true,
+                               DownloadPathReservationTracker::OVERWRITE,
+                               PathValidationResult::SUCCESS, internal_target,
+                               default_download_path());
+  EXPECT_TRUE(
+      base::DirectoryExists(internal_dir.Append(FILE_PATH_LITERAL("sub"))));
+}
+#endif  // BUILDFLAG(IS_WIN)
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(DownloadPathReservationTrackerTest,
+       ParentTraversalPathOnResumedDownload) {
+  base::FilePath nested_downloads =
+      test_download_dir_.GetPath().Append(FILE_PATH_LITERAL("downloads"));
+  ASSERT_TRUE(base::CreateDirectory(nested_downloads));
+  set_default_download_path(nested_downloads);
+
+  base::FilePath outside_dir =
+      default_download_path().DirName().Append(FILE_PATH_LITERAL("outside"));
+  ExpectContainmentReservation(
+      default_download_path()
+          .Append(FILE_PATH_LITERAL(".."))
+          .Append(FILE_PATH_LITERAL("outside"))
+          .Append(FILE_PATH_LITERAL("sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")));
+  EXPECT_FALSE(base::PathExists(outside_dir));
+
+  // Trailing `..` and root paths must fall back to a safe placeholder filename
+  // rather than appending `..` or triggering `FilePath::Append` DCHECKs.
+  for (const base::FilePath& unsafe_path :
+       {default_download_path()
+            .Append(FILE_PATH_LITERAL("sub"))
+            .Append(FILE_PATH_LITERAL("..")),
+        base::FilePath(FILE_PATH_LITERAL("/"))}) {
+    ExpectContainmentReservation(
+        unsafe_path, /*create_directory=*/false,
+        DownloadPathReservationTracker::OVERWRITE,
+        PathValidationResult::PATH_NOT_WRITABLE,
+        GetPathInDownloadsDirectory(FILE_PATH_LITERAL("download")),
+        default_download_path());
+  }
+
+  // Non-existent `containment_directory` must still enforce containment and not
+  // create external directories.
+  base::FilePath missing_containment =
+      test_download_dir_.GetPath().Append(FILE_PATH_LITERAL("not_created_yet"));
+  base::FilePath external_nested =
+      outside_dir.Append(FILE_PATH_LITERAL("nested"));
+  ExpectContainmentReservation(
+      external_nested.Append(FILE_PATH_LITERAL("sample.txt")),
+      /*create_directory=*/true, DownloadPathReservationTracker::OVERWRITE,
+      PathValidationResult::PATH_NOT_WRITABLE,
+      GetPathInDownloadsDirectory(FILE_PATH_LITERAL("sample.txt")),
+      missing_containment);
+  EXPECT_FALSE(base::PathExists(external_nested));
+}
+
+TEST_F(DownloadPathReservationTrackerTest,
+       EnforceDownloadPathContainmentKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitFromCommandLine("", "EnforceDownloadPathContainment");
+
+  base::ScopedTempDir external_dir;
+  ASSERT_TRUE(external_dir.CreateUniqueTempDir());
+  base::FilePath target_path =
+      external_dir.GetPath().Append(FILE_PATH_LITERAL("legacy_resume.txt"));
+
+  // Legacy behavior skips containment for resumed downloads when disabled.
+  ExpectContainmentReservation(target_path, /*create_directory=*/false,
+                               DownloadPathReservationTracker::OVERWRITE,
+                               PathValidationResult::SUCCESS, target_path,
+                               default_download_path());
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 TEST_F(DownloadPathReservationTrackerTest,
        ConfirmedPathOutsideDownloadsResumption) {

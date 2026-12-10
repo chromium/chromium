@@ -9,7 +9,10 @@
 
 #include <map>
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
@@ -33,11 +36,31 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "components/download/internal/common/android/download_collection_bridge.h"
+#else
+#include <algorithm>
+#include <optional>
+#include <ranges>
+
+#include "base/files/safe_base_name.h"
+#include "base/uuid.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include <windows.h>
+#elif (BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)) && !BUILDFLAG(IS_ANDROID)
+#include <errno.h>
+#include <sys/stat.h>
+
+#include "base/files/file.h"
 #endif
 
 namespace download {
 
 namespace {
+
+#if !BUILDFLAG(IS_ANDROID)
+BASE_FEATURE(kEnforceDownloadPathContainment, base::FEATURE_ENABLED_BY_DEFAULT);
+#endif
 
 // Identifier for a `DownloadItem` to scope the lifetime for references.
 // `ReservationKey` is derived from `DownloadItem*`, used in comparison only,
@@ -138,6 +161,17 @@ bool IsPathInUse(const base::FilePath& path) {
   if (IsPathReserved(path))
     return true;
 
+#if (BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)) && !BUILDFLAG(IS_ANDROID)
+  // On POSIX, `base::PathExists` returns false for dangling symlinks, whereas
+  // `ReplaceFileWithPermissions` opens a missing destination path before
+  // moving. Use a single `lstat` to detect regular files, directories, valid
+  // symlinks, and dangling symlinks without doubling blocking syscalls.
+  if (base::FeatureList::IsEnabled(kEnforceDownloadPathContainment)) {
+    base::stat_wrapper_t st;
+    return base::File::Lstat(path, &st) == 0;
+  }
+#endif
+
   // If the path exists in the file system, then the path is in use.
   if (base::PathExists(path))
     return true;
@@ -216,8 +250,9 @@ struct CreateReservationInfo {
   DownloadPathReservationTracker::FilenameConflictAction conflict_action;
   bool is_transient = false;
   bool is_forced_path = false;
-  // Whether the download path was selected by user (e.g., "Save As" or
-  // resumption).
+  // Whether the download has previously prompted or been interrupted. When no
+  // explicit `containment_directory` is provided, this preserves a target path
+  // whose directory already resides lexically outside `default_download_path`.
   bool is_user_selected_path = false;
 };
 
@@ -257,32 +292,389 @@ PathValidationResult ResolveReservationConflicts(
   NOTREACHED();
 }
 
-// Verify that |target_path| can be written to and also resolve any conflicts if
-// necessary by uniquifying the filename.
+#if !BUILDFLAG(IS_ANDROID)
+constexpr base::FilePath::CharType kFallbackDownloadFileName[] =
+    FILE_PATH_LITERAL("download");
+
+bool ArePathComponentsEqual(base::FilePath::StringViewType a,
+                            base::FilePath::StringViewType b) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_APPLE)
+  return base::FilePath::CompareEqualIgnoreCase(a, b);
+#else
+  return a == b;
+#endif
+}
+
+std::vector<base::FilePath::StringType> GetNormalizedComponents(
+    const base::FilePath& path) {
+  std::vector<base::FilePath::StringType> components =
+      path.NormalizePathSeparators().GetComponents();
+  std::erase(components, base::FilePath::kCurrentDirectory);
+  return components;
+}
+
+bool MatchPathPrefix(const base::FilePath& parent_path,
+                     const base::FilePath& child_path,
+                     bool require_equal) {
+  if (parent_path.empty() || child_path.empty()) {
+    return false;
+  }
+  // Zero-copy fast path for exact matches and standard parent/child paths.
+  if (child_path == parent_path) {
+    return true;
+  }
+  if (!require_equal && parent_path.IsParent(child_path)) {
+    return true;
+  }
+
+  const std::vector<base::FilePath::StringType> parent_components =
+      GetNormalizedComponents(parent_path);
+  const std::vector<base::FilePath::StringType> child_components =
+      GetNormalizedComponents(child_path);
+  if (parent_components.empty()) {
+    return false;
+  }
+  if (require_equal ? parent_components.size() != child_components.size()
+                    : parent_components.size() > child_components.size()) {
+    return false;
+  }
+  return std::equal(parent_components.begin(), parent_components.end(),
+                    child_components.begin(), ArePathComponentsEqual);
+}
+
+bool IsPathInsideOrEqual(const base::FilePath& parent_dir,
+                         const base::FilePath& child_path) {
+  return MatchPathPrefix(parent_dir, child_path, /*require_equal=*/false);
+}
+
+bool ArePathsEqual(const base::FilePath& a, const base::FilePath& b) {
+  return MatchPathPrefix(a, b, /*require_equal=*/true);
+}
+
+// Lightweight existence/link probe to avoid calling `base::NormalizeFilePath()`
+// on every missing trailing path component.
+enum class PathProbeStatus {
+  kMissing,
+  kExistsNonLink,
+  kExistsMaybeLink,
+  kError,
+};
+
+PathProbeStatus ProbePath(const base::FilePath& path) {
+#if BUILDFLAG(IS_WIN)
+  DWORD attributes = ::GetFileAttributes(path.value().c_str());
+  if (attributes == INVALID_FILE_ATTRIBUTES) {
+    DWORD error = ::GetLastError();
+    return (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+               ? PathProbeStatus::kMissing
+               : PathProbeStatus::kError;
+  }
+  return (attributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0
+             ? PathProbeStatus::kExistsMaybeLink
+             : PathProbeStatus::kExistsNonLink;
+#elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+  base::stat_wrapper_t st;
+  if (base::File::Lstat(path, &st) != 0) {
+    return (errno == ENOENT || errno == ENOTDIR) ? PathProbeStatus::kMissing
+                                                 : PathProbeStatus::kError;
+  }
+  return S_ISLNK(st.st_mode) ? PathProbeStatus::kExistsMaybeLink
+                             : PathProbeStatus::kExistsNonLink;
+#endif
+}
+
+// Resolves symlinks and junctions in `path` even when trailing components do
+// not yet exist on disk (or lack read access) by canonicalizing the deepest
+// normalizable ancestor via `base::NormalizeFilePath()` and appending the
+// remaining relative components. Returns an empty path if `path` traverses a
+// dangling or unresolvable link/junction or contains unresolved parent
+// references.
+base::FilePath ResolveBoundaryPath(const base::FilePath& path) {
+  if (path.empty()) {
+    return base::FilePath();
+  }
+  base::FilePath current =
+      path.NormalizePathSeparators().StripTrailingSeparators();
+  std::vector<base::FilePath::StringType> suffix_components;
+  base::FilePath resolved_path;
+  while (true) {
+    PathProbeStatus status = ProbePath(current);
+    if (status == PathProbeStatus::kError) {
+      return base::FilePath();
+    }
+    if (status == PathProbeStatus::kExistsNonLink ||
+        status == PathProbeStatus::kExistsMaybeLink) {
+      if (base::NormalizeFilePath(current, &resolved_path)) {
+        break;
+      }
+#if BUILDFLAG(IS_WIN)
+      if (status == PathProbeStatus::kExistsMaybeLink &&
+          base::IsLink(current)) {
+        return base::FilePath();
+      }
+#else
+      if (status == PathProbeStatus::kExistsMaybeLink) {
+        return base::FilePath();
+      }
+#endif
+    }
+    base::FilePath base_name = current.BaseName();
+    if (base_name.ReferencesParent()) {
+      return base::FilePath();
+    }
+    if (!base_name.empty() &&
+        base_name.value() != base::FilePath::kCurrentDirectory) {
+      suffix_components.push_back(base_name.value());
+    }
+    base::FilePath parent = current.DirName();
+    if (parent == current || parent.empty()) {
+      return base::FilePath();
+    }
+    current = std::move(parent);
+  }
+
+  for (const auto& component : std::views::reverse(suffix_components)) {
+    resolved_path = resolved_path.Append(component);
+  }
+  return resolved_path.StripTrailingSeparators();
+}
+
+// Lazily resolves and caches a containment directory for the lifetime of a
+// single `ValidatePathAndResolveConflicts()` call.
+class ContainmentResolver {
+ public:
+  explicit ContainmentResolver(base::FilePath containment_dir)
+      : containment_dir_(std::move(containment_dir)) {}
+
+  const base::FilePath& dir() const { return containment_dir_; }
+
+  const base::FilePath& GetResolvedDir() {
+    if (!resolved_dir_.has_value()) {
+      resolved_dir_ = ResolveBoundaryPath(containment_dir_);
+    }
+    return *resolved_dir_;
+  }
+
+ private:
+  base::FilePath containment_dir_;
+  std::optional<base::FilePath> resolved_dir_;
+};
+
+bool ShouldEnforceContainment(const CreateReservationInfo& info,
+                              ContainmentResolver& containment,
+                              const base::FilePath& target_path) {
+  if (info.is_transient || info.is_forced_path || containment.dir().empty()) {
+    return false;
+  }
+  if (!info.is_user_selected_path || !info.containment_directory.empty() ||
+      target_path.ReferencesParent()) {
+    return true;
+  }
+  const base::FilePath target_dir = target_path.DirName();
+  if (IsPathInsideOrEqual(containment.dir(), target_dir)) {
+    return true;
+  }
+  const base::FilePath& resolved_containment_dir = containment.GetResolvedDir();
+  return !resolved_containment_dir.empty() &&
+         resolved_containment_dir != containment.dir() &&
+         IsPathInsideOrEqual(resolved_containment_dir, target_dir);
+}
+
+bool DoesPathEscapeContainment(ContainmentResolver& containment,
+                               const base::FilePath& candidate_path) {
+  if (containment.dir().empty()) {
+    return false;
+  }
+  const bool candidate_has_parent_ref = candidate_path.ReferencesParent();
+  if (candidate_has_parent_ref && !containment.dir().ReferencesParent()) {
+    return true;
+  }
+  if (!candidate_has_parent_ref &&
+      ArePathsEqual(containment.dir(), candidate_path)) {
+    return false;
+  }
+  const base::FilePath& resolved_containment_dir = containment.GetResolvedDir();
+  if (resolved_containment_dir.empty()) {
+    // Fail closed when `containment_dir` cannot be canonicalized (e.g. a
+    // dangling symlink/junction or path resolution error).
+    return true;
+  }
+  base::FilePath resolved_target = ResolveBoundaryPath(candidate_path);
+  if (resolved_target.empty()) {
+    // Fail closed when `containment_dir` resolved cleanly but `candidate_path`
+    // cannot be canonicalized (e.g. dangling link/junction or symlink loop).
+    return true;
+  }
+  return !IsPathInsideOrEqual(resolved_containment_dir, resolved_target);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+void SelectFallbackTargetPath(const CreateReservationInfo& info,
+                              base::FilePath& target_path) {
+  if (!info.default_download_path.empty() &&
+      target_path.DirName() != info.default_download_path) {
+    target_path = info.default_download_path.Append(target_path.BaseName());
+  } else {
+    target_path = info.fallback_directory.Append(target_path.BaseName());
+  }
+}
+
+void MaybeCreateTargetDirectory(const CreateReservationInfo& info,
+                                const base::FilePath& target_dir) {
+  // Create target_dir if necessary and appropriate. target_dir may be the last
+  // directory that the user selected in a FilePicker; if that directory has
+  // since been removed, do NOT automatically re-create it. Only automatically
+  // create the directory if it is the default Downloads directory or if the
+  // caller explicitly requested automatic directory creation.
+  if (!base::DirectoryExists(target_dir) &&
+      (info.create_target_directory ||
+       (!info.default_download_path.empty() &&
+        (info.default_download_path == target_dir)))) {
+    base::CreateDirectory(target_dir);
+  }
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+base::FilePath GetSafeBaseName(const base::FilePath& path) {
+  std::optional<base::SafeBaseName> safe_name =
+      base::SafeBaseName::Create(path);
+  if (!safe_name.has_value() || safe_name->empty() ||
+      safe_name->value() == base::FilePath::kCurrentDirectory) {
+    return base::FilePath(kFallbackDownloadFileName);
+  }
+#if defined(FILE_PATH_USES_DRIVE_LETTERS)
+  if (safe_name->value().size() >= 2 &&
+      base::IsAsciiAlpha(safe_name->value()[0]) &&
+      safe_name->value()[1] == ':') {
+    return base::FilePath(kFallbackDownloadFileName);
+  }
+#endif
+  return safe_name->path();
+}
+
+void UniquifyAwayFromEscapingLeaf(
+    const CreateReservationInfo& info,
+    std::optional<int> known_max_path_component_length,
+    bool skip_original_name_uniquify,
+    base::FilePath& target_path) {
+  const base::FilePath target_dir = target_path.DirName();
+  const int max_path_component_length =
+      known_max_path_component_length.has_value()
+          ? *known_max_path_component_length
+          : base::GetMaximumPathComponentLength(target_dir);
+
+  if (!skip_original_name_uniquify &&
+      CreateUniqueFilename(max_path_component_length, info.start_time,
+                           &target_path)) {
+    return;
+  }
+
+  // If uniquifying the original name failed (e.g., near-limit filename on
+  // desktop Linux, long extension, or exhausted numeric/timestamp suffixes),
+  // fall back to a short placeholder filename in `target_dir`.
+  base::FilePath placeholder = target_dir.Append(kFallbackDownloadFileName);
+  if (!ArePathsEqual(target_path, placeholder)) {
+    if (!IsPathInUse(placeholder) ||
+        CreateUniqueFilename(max_path_component_length, info.start_time,
+                             &placeholder)) {
+      target_path = std::move(placeholder);
+      return;
+    }
+  }
+
+  // Last resort if all placeholder variants are also taken: pick a random
+  // filename so callers still receive a non-empty path (required by
+  // `DownloadTargetDeterminer::DoRequestConfirmation()`) that does not point
+  // at the escaping symlink.
+  target_path = target_dir.AppendASCII(
+      "download-" + base::Uuid::GenerateRandomV4().AsLowercaseString());
+}
+
+void EnsureSafeLeafPath(const CreateReservationInfo& info,
+                        ContainmentResolver& containment,
+                        bool require_absolute,
+                        base::FilePath& target_path) {
+  if (target_path.empty() || (require_absolute && !target_path.IsAbsolute()) ||
+      !base::IsLink(target_path)) {
+    return;
+  }
+  const base::FilePath target_dir = target_path.DirName();
+  bool escapes = false;
+  if (ArePathsEqual(target_dir, containment.dir())) {
+    escapes = DoesPathEscapeContainment(containment, target_path);
+  } else {
+    ContainmentResolver fallback_containment(target_dir);
+    escapes = DoesPathEscapeContainment(fallback_containment, target_path);
+  }
+  if (escapes) {
+    UniquifyAwayFromEscapingLeaf(
+        info, /*known_max_path_component_length=*/std::nullopt,
+        /*skip_original_name_uniquify=*/false, target_path);
+  }
+}
+
+void RedirectEscapedPath(const CreateReservationInfo& info,
+                         ContainmentResolver& containment,
+                         base::FilePath& target_path) {
+  target_path = containment.dir().Append(GetSafeBaseName(target_path));
+  const bool used_fallback = !IsPathWritable(info, target_path);
+  if (used_fallback) {
+    DVLOG(1) << "Unable to write to path \"" << target_path.value() << "\"";
+    SelectFallbackTargetPath(info, target_path);
+  }
+  EnsureSafeLeafPath(info, containment, /*require_absolute=*/used_fallback,
+                     target_path);
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
+
+// Create the target directory if appropriate, verify that `target_path` can be
+// written to, and resolve any conflicts if necessary by uniquifying the
+// filename.
 PathValidationResult ValidatePathAndResolveConflicts(
     const CreateReservationInfo& info,
     base::FilePath* target_path) {
-  // Enforce that the suggested path does not escape the default download
-  // directory via symlink/junction traversal on desktop platforms.
-  bool path_escaped = false;
-#if !BUILDFLAG(IS_ANDROID)
-  base::FilePath containment_dir = info.containment_directory.empty()
-                                       ? info.default_download_path
-                                       : info.containment_directory;
-  if (!info.is_transient && !info.is_forced_path &&
-      !info.is_user_selected_path && !containment_dir.empty() &&
-      base::PathExists(containment_dir)) {
-    base::FilePath absolute_containment_dir =
-        base::MakeAbsoluteFilePath(containment_dir);
-    base::FilePath absolute_target_dir =
-        base::MakeAbsoluteFilePath(target_path->DirName());
-    if (!absolute_containment_dir.empty() && !absolute_target_dir.empty()) {
-      if (absolute_target_dir != absolute_containment_dir &&
+#if BUILDFLAG(IS_ANDROID)
+  MaybeCreateTargetDirectory(info, target_path->DirName());
+#else
+  // Enforce that the suggested path does not escape the containment directory
+  // via symlink/junction traversal on desktop platforms.
+  const base::FilePath& containment_dir = info.containment_directory.empty()
+                                              ? info.default_download_path
+                                              : info.containment_directory;
+  ContainmentResolver containment(containment_dir);
+  bool enforce_containment = false;
+  if (base::FeatureList::IsEnabled(kEnforceDownloadPathContainment)) {
+    enforce_containment =
+        ShouldEnforceContainment(info, containment, *target_path);
+    if (enforce_containment &&
+        ((target_path->ReferencesParent() &&
+          !containment.dir().ReferencesParent()) ||
+         DoesPathEscapeContainment(containment, target_path->DirName()))) {
+      DVLOG(1) << "Path escapes containment directory via symlink/junction \""
+               << target_path->value() << "\"";
+      RedirectEscapedPath(info, containment, *target_path);
+      return PathValidationResult::PATH_NOT_WRITABLE;
+    }
+    MaybeCreateTargetDirectory(info, target_path->DirName());
+  } else {
+    MaybeCreateTargetDirectory(info, target_path->DirName());
+    if (!info.is_transient && !info.is_forced_path &&
+        !info.is_user_selected_path && !containment_dir.empty() &&
+        base::PathExists(containment_dir)) {
+      base::FilePath absolute_containment_dir =
+          base::MakeAbsoluteFilePath(containment_dir);
+      base::FilePath absolute_target_dir =
+          base::MakeAbsoluteFilePath(target_path->DirName());
+      if (!absolute_containment_dir.empty() && !absolute_target_dir.empty() &&
+          absolute_target_dir != absolute_containment_dir &&
           !absolute_containment_dir.IsParent(absolute_target_dir)) {
         DVLOG(1) << "Path escapes containment directory via symlink/junction \""
                  << target_path->value() << "\"";
         *target_path = containment_dir.Append(target_path->BaseName());
-        path_escaped = true;
+        if (!IsPathWritable(info, *target_path)) {
+          SelectFallbackTargetPath(info, *target_path);
+        }
+        return PathValidationResult::PATH_NOT_WRITABLE;
       }
     }
   }
@@ -294,16 +686,13 @@ PathValidationResult ValidatePathAndResolveConflicts(
   // filename since the user is going to be prompted.
   if (!IsPathWritable(info, *target_path)) {
     DVLOG(1) << "Unable to write to path \"" << target_path->value() << "\"";
-    if (!info.default_download_path.empty() &&
-        target_path->DirName() != info.default_download_path) {
-      *target_path = info.default_download_path.Append(target_path->BaseName());
-    } else {
-      *target_path = info.fallback_directory.Append(target_path->BaseName());
+    SelectFallbackTargetPath(info, *target_path);
+#if !BUILDFLAG(IS_ANDROID)
+    if (enforce_containment) {
+      EnsureSafeLeafPath(info, containment, /*require_absolute=*/true,
+                         *target_path);
     }
-    return PathValidationResult::PATH_NOT_WRITABLE;
-  }
-
-  if (path_escaped) {
+#endif
     return PathValidationResult::PATH_NOT_WRITABLE;
   }
 
@@ -335,8 +724,24 @@ PathValidationResult ValidatePathAndResolveConflicts(
   if (!IsPathInUse(*target_path))
     return PathValidationResult::SUCCESS;
 
-  return ResolveReservationConflicts(info, max_path_component_length,
-                                     target_path);
+  PathValidationResult result =
+      ResolveReservationConflicts(info, max_path_component_length, target_path);
+#if !BUILDFLAG(IS_ANDROID)
+  if (enforce_containment &&
+      result != PathValidationResult::SUCCESS_RESOLVED_CONFLICT &&
+      base::IsLink(*target_path) &&
+      DoesPathEscapeContainment(containment, *target_path)) {
+    DVLOG(1) << "Target file symlink escapes containment directory \""
+             << target_path->value() << "\"";
+    UniquifyAwayFromEscapingLeaf(
+        info, max_path_component_length,
+        /*skip_original_name_uniquify=*/
+        info.conflict_action == DownloadPathReservationTracker::UNIQUIFY,
+        *target_path);
+    return PathValidationResult::PATH_NOT_WRITABLE;
+  }
+#endif
+  return result;
 }
 
 // Called on the task runner returned by
@@ -367,8 +772,6 @@ PathValidationResult CreateReservation(const CreateReservationInfo& info,
   g_reservation_map->erase(info.key);
 
   base::FilePath target_path(info.suggested_path.NormalizePathSeparators());
-  base::FilePath target_dir = target_path.DirName();
-  base::FilePath filename = target_path.BaseName();
 
 #if BUILDFLAG(IS_ANDROID)
   if (DownloadCollectionBridge::ShouldPublishDownload(target_path)) {
@@ -393,17 +796,6 @@ PathValidationResult CreateReservation(const CreateReservationInfo& info,
     return result;
   }
 #endif
-  // Create target_dir if necessary and appropriate. target_dir may be the last
-  // directory that the user selected in a FilePicker; if that directory has
-  // since been removed, do NOT automatically re-create it. Only automatically
-  // create the directory if it is the default Downloads directory or if the
-  // caller explicitly requested automatic directory creation.
-  if (!base::DirectoryExists(target_dir) &&
-      (info.create_target_directory ||
-       (!info.default_download_path.empty() &&
-        (info.default_download_path == target_dir)))) {
-    base::CreateDirectory(target_dir);
-  }
 
   PathValidationResult result =
       ValidatePathAndResolveConflicts(info, &target_path);

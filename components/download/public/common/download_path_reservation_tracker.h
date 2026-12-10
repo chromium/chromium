@@ -77,9 +77,9 @@ class COMPONENTS_DOWNLOAD_EXPORT DownloadPathReservationTracker {
   // The process of issuing a reservation happens on the task runner returned by
   // DownloadPathReservationTracker::GetTaskRunner(), and involves:
   //
-  // - Creating |requested_target_path.DirName()| if it doesn't already exist
-  //   and either |create_directory| or |requested_target_path.DirName() ==
-  //   default_download_path|.
+  // - Creating `requested_target_path.DirName()` if it doesn't already exist,
+  //   does not escape the containment directory, and either `create_directory`
+  //   or `requested_target_path.DirName() == default_download_path`.
   //
   // - Verifying that |requested_target_path| is writeable. If not,
   //   |fallback_directory| is used instead.

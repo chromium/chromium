@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -20,6 +21,7 @@
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
@@ -28,6 +30,7 @@
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversion_utils.h"
@@ -92,8 +95,10 @@
 #include "net/base/data_url.h"
 #include "net/base/mime_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/features.h"
@@ -5755,5 +5760,133 @@ IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
   ASSERT_TRUE(stored_delta);
   EXPECT_TRUE(stored_delta->FindInt("id").has_value());
 }
+
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+// Verify that when Chrome automatically retries an interrupted download, an
+// extension `onDeterminingFilename` suggestion that traverses a symlink outside
+// the default download directory is still contained and cannot overwrite
+// external files.
+IN_PROC_BROWSER_TEST_F(DownloadExtensionTest,
+                       OnDeterminingFilename_AutomaticRetryContainment) {
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  base::ScopedTempDir other_dir;
+  ASSERT_TRUE(other_dir.CreateUniqueTempDir());
+  const base::FilePath external_marker =
+      other_dir.GetPath().AppendASCII("marker.txt");
+  ASSERT_TRUE(base::WriteFile(external_marker, "initial_data"));
+
+  const base::FilePath symlink_path =
+      downloads_directory().AppendASCII("symlink_dir");
+  ASSERT_TRUE(base::CreateSymbolicLink(other_dir.GetPath(), symlink_path));
+
+  embedded_test_server()->RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* request_count,
+         const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != "/retry-containment") {
+          return nullptr;
+        }
+        constexpr size_t kBodySize = 2048;
+        if (++(*request_count) == 1) {
+          return std::make_unique<net::test_server::RawHttpResponse>(
+              base::StringPrintf("HTTP/1.1 200 OK\r\n"
+                                 "Content-Type: text/plain\r\n"
+                                 "Accept-Ranges: bytes\r\n"
+                                 "ETag: \"retry-etag-1\"\r\n"
+                                 "Content-Length: %zu\r\n"
+                                 "Connection: close",
+                                 kBodySize),
+              std::string(512, 'R'));
+        }
+
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_content_type("text/plain");
+        response->AddCustomHeader("Accept-Ranges", "bytes");
+        response->AddCustomHeader("ETag", "\"retry-etag-1\"");
+        size_t range_start = 0;
+        constexpr std::string_view kBytesPrefix = "bytes=";
+        if (auto it = request.headers.find("Range");
+            it != request.headers.end() &&
+            base::StartsWith(it->second, kBytesPrefix)) {
+          std::string_view range_spec =
+              std::string_view(it->second).substr(kBytesPrefix.size());
+          base::StringToSizeT(range_spec.substr(0, range_spec.find('-')),
+                              &range_start);
+        }
+        range_start = std::min(range_start, kBodySize);
+        if (range_start > 0) {
+          response->set_code(net::HTTP_PARTIAL_CONTENT);
+          response->AddCustomHeader(
+              "Content-Range",
+              base::StringPrintf("bytes %zu-%zu/%zu", range_start,
+                                 kBodySize - 1, kBodySize));
+        }
+        response->set_content(std::string(kBodySize - range_start, 'R'));
+        return response;
+      },
+      base::Owned(std::make_unique<std::atomic<int>>(0))));
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  GoOnTheRecord();
+
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Download retry containment test",
+    "version": "1.0",
+    "manifest_version": 3,
+    "background": {
+      "service_worker": "worker.js"
+    },
+    "permissions": ["downloads"]
+  })");
+  test_dir.WriteFile(FILE_PATH_LITERAL("worker.js"), R"(
+    let determineCount = 0;
+    chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
+      determineCount++;
+      if (determineCount === 1) {
+        suggest({filename: 'marker.txt', conflictAction: 'overwrite'});
+      } else {
+        suggest({
+          filename: 'symlink_dir/marker.txt',
+          conflictAction: 'overwrite'
+        });
+        chrome.test.sendMessage('RETRY_SUGGESTED');
+      }
+    });
+    chrome.test.sendMessage('READY');
+  )");
+
+  ExtensionTestMessageListener ready_listener("READY");
+  ExtensionTestMessageListener retry_listener("RETRY_SUGGESTED");
+  const Extension* extension = ExtensionBrowserTest::LoadExtension(
+      test_dir.UnpackedPath(), {.wait_for_registration_stored = true});
+  ASSERT_TRUE(extension);
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  DownloadManager::DownloadVector items;
+  ScopedItemVectorCanceller delete_items(&items);
+  content::DownloadTestObserverTerminal terminal_observer(
+      GetCurrentManager(), 1,
+      content::DownloadTestObserver::ON_DANGEROUS_DOWNLOAD_FAIL);
+  const GURL download_url =
+      embedded_test_server()->GetURL("/retry-containment");
+  auto params = std::make_unique<download::DownloadUrlParameters>(
+      download_url, TRAFFIC_ANNOTATION_FOR_TESTS);
+  GetCurrentManager()->DownloadUrl(std::move(params));
+
+  ASSERT_TRUE(retry_listener.WaitUntilSatisfied());
+  terminal_observer.WaitForFinished();
+
+  // Because file chooser prompts are disabled in DownloadExtensionTest,
+  // redirecting the symlink-escaping retry path to a confirmation prompt
+  // cancels the download rather than writing outside the download directory.
+  GetCurrentManager()->GetAllDownloads(&items);
+  ASSERT_EQ(1u, items.size());
+  EXPECT_EQ(DownloadItem::CANCELLED, items[0]->GetState());
+
+  std::string marker_contents;
+  ASSERT_TRUE(base::ReadFileToString(external_marker, &marker_contents));
+  EXPECT_EQ("initial_data", marker_contents);
+}
+#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
 
 }  // namespace extensions

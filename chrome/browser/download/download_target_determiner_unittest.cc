@@ -2446,6 +2446,151 @@ TEST_F(DownloadTargetDeterminerTest,
   item->NotifyObserversDownloadUpdated();
 }
 
+// Verify that resuming a previously user-confirmed download outside the default
+// download directory succeeds without re-prompting, while an automatic retry or
+// resumed unprompted download enforces containment on extension suggestions
+// without blocking valid relative subdirectories.
+TEST_F(DownloadTargetDeterminerTest, ResumedDownloadContainment) {
+  ASSERT_TRUE(base::CreateDirectory(test_download_dir()));
+
+  auto reserve_real_path =
+      [this](DownloadItem* download, const base::FilePath& virtual_path,
+             bool create_directory,
+             DownloadPathReservationTracker::FilenameConflictAction action,
+             DownloadTargetDeterminerDelegate::ReservedPathCallback& callback) {
+        base::FilePath document_dir;
+        DownloadPathReservationTracker::GetReservedPath(
+            download, virtual_path, download_prefs()->DownloadPath(),
+            document_dir, create_directory, action, std::move(callback),
+            delegate()->last_containment_directory());
+      };
+
+  // 1. Non-regression: resuming a download whose path outside the default
+  // download directory was previously confirmed by the user succeeds without
+  // showing a second confirmation prompt.
+  {
+    base::FilePath outside_dir =
+        profile()->GetPath().AppendASCII("OutsideConfirmedDir");
+    ASSERT_TRUE(base::CreateDirectory(outside_dir));
+    base::FilePath confirmed_path = outside_dir.AppendASCII("confirmed.txt");
+
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        1, {SAVE_AS, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            DownloadFileType::NOT_DANGEROUS, "http://example.com/confirmed.txt",
+            "text/plain", FILE_PATH_LITERAL(""), FILE_PATH_LITERAL(""),
+            DownloadItem::TARGET_DISPOSITION_PROMPT, EXPECT_CRDOWNLOAD});
+    ON_CALL(*item, GetLastReason())
+        .WillByDefault(
+            Return(download::DOWNLOAD_INTERRUPT_REASON_NETWORK_FAILED));
+
+    EXPECT_CALL(*delegate(), NotifyExtensions_(_, _, _)).Times(0);
+    EXPECT_CALL(*delegate(), ReserveVirtualPath_(_, confirmed_path, _, _, _))
+        .WillOnce(reserve_real_path);
+    EXPECT_CALL(*delegate(), RequestConfirmation_(_, _, _, _)).Times(0);
+
+    TargetInfoAndDangerLevel target_info =
+        RunDownloadTargetDeterminer(confirmed_path, item.get());
+    EXPECT_EQ(confirmed_path, target_info.target_info.target_path);
+    EXPECT_EQ(DownloadItem::TARGET_DISPOSITION_PROMPT,
+              target_info.target_info.target_disposition);
+
+    EXPECT_CALL(*item, GetState())
+        .WillRepeatedly(Return(download::DownloadItem::COMPLETE));
+    item->NotifyObserversDownloadUpdated();
+  }
+
+#if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+  // 2. Boundary check: on an automatic retry / resumed unprompted download, an
+  // extension filename suggestion traversing a symlink outside the default
+  // download directory is redirected into the default download directory and
+  // requires user confirmation.
+  {
+    base::FilePath outside_dir =
+        profile()->GetPath().AppendASCII("OutsideTargetDir");
+    ASSERT_TRUE(base::CreateDirectory(outside_dir));
+    base::FilePath symlink_path =
+        test_download_dir().AppendASCII("symlink_dir");
+    ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, symlink_path));
+
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        2, {AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            DownloadFileType::NOT_DANGEROUS, "http://example.com/sample.txt",
+            "text/plain", FILE_PATH_LITERAL(""), FILE_PATH_LITERAL(""),
+            DownloadItem::TARGET_DISPOSITION_PROMPT, EXPECT_EMPTY});
+    ON_CALL(*item, GetLastReason())
+        .WillByDefault(Return(
+            download::
+                DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH));
+
+    base::FilePath suggested_rel_path(
+        FILE_PATH_LITERAL("symlink_dir/sample.txt"));
+    base::FilePath redirected_path =
+        test_download_dir().AppendASCII("sample.txt");
+
+    EXPECT_CALL(*delegate(), NotifyExtensions_(_, _, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            suggested_rel_path, DownloadPathReservationTracker::OVERWRITE)));
+    EXPECT_CALL(*delegate(), ReserveVirtualPath_(_, _, true, _, _))
+        .WillOnce(reserve_real_path);
+    EXPECT_CALL(*delegate(),
+                RequestConfirmation_(
+                    _, redirected_path,
+                    DownloadConfirmationReason::TARGET_PATH_NOT_WRITEABLE, _))
+        .WillOnce(WithArg<3>(ScheduleCallback2(
+            DownloadConfirmationResult::CANCELED, ui::SelectedFileInfo())));
+
+    TargetInfoAndDangerLevel target_info = RunDownloadTargetDeterminer(
+        test_download_dir().AppendASCII("sample.txt"), item.get());
+    EXPECT_EQ(download::DOWNLOAD_INTERRUPT_REASON_USER_CANCELED,
+              target_info.target_info.interrupt_reason);
+    EXPECT_TRUE(target_info.target_info.target_path.empty());
+
+    EXPECT_CALL(*item, GetState())
+        .WillRepeatedly(Return(download::DownloadItem::CANCELLED));
+    item->NotifyObserversDownloadUpdated();
+  }
+#endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+  // 3. Benign counterpart: on an automatic retry / resumed unprompted download,
+  // an extension suggestion inside a valid subdirectory of Downloads succeeds
+  // without prompting.
+  {
+    std::unique_ptr<download::MockDownloadItem> item = CreateActiveDownloadItem(
+        3, {AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
+            DownloadFileType::NOT_DANGEROUS, "http://example.com/sample.txt",
+            "text/plain", FILE_PATH_LITERAL(""),
+            FILE_PATH_LITERAL("valid_subdir/sample.txt"),
+            DownloadItem::TARGET_DISPOSITION_OVERWRITE, EXPECT_CRDOWNLOAD});
+    ON_CALL(*item, GetLastReason())
+        .WillByDefault(Return(
+            download::
+                DOWNLOAD_INTERRUPT_REASON_SERVER_CONTENT_LENGTH_MISMATCH));
+
+    base::FilePath valid_rel_path(FILE_PATH_LITERAL("valid_subdir/sample.txt"));
+    base::FilePath expected_valid_path =
+        GetPathInDownloadDir(FILE_PATH_LITERAL("valid_subdir/sample.txt"));
+
+    EXPECT_CALL(*delegate(), NotifyExtensions_(_, _, _))
+        .WillOnce(WithArg<2>(ScheduleCallback2(
+            valid_rel_path, DownloadPathReservationTracker::OVERWRITE)));
+    EXPECT_CALL(*delegate(), ReserveVirtualPath_(_, _, true, _, _))
+        .WillOnce(reserve_real_path);
+    EXPECT_CALL(*delegate(), RequestConfirmation_(_, _, _, _)).Times(0);
+
+    TargetInfoAndDangerLevel target_info = RunDownloadTargetDeterminer(
+        test_download_dir().AppendASCII("sample.txt"), item.get());
+    EXPECT_EQ(expected_valid_path, target_info.target_info.target_path);
+    EXPECT_EQ(DownloadItem::TARGET_DISPOSITION_OVERWRITE,
+              target_info.target_info.target_disposition);
+
+    EXPECT_CALL(*item, GetState())
+        .WillRepeatedly(Return(download::DownloadItem::COMPLETE));
+    item->NotifyObserversDownloadUpdated();
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
 // Test that relative paths returned by extensions are always relative to the
 // default downloads path.
 TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsLocalFile) {
