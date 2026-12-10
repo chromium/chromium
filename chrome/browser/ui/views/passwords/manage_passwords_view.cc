@@ -186,8 +186,7 @@ ManagePasswordsView::CreatePasswordDetailsView() {
             view->SetButtonLabel(
                 ui::mojom::DialogButton::kOk,
                 l10n_util::GetStringUTF16(IDS_MANAGE_PASSWORDS_UPDATE));
-            view->GetBubbleFrameView()->SetFootnoteView(
-                view->CreateFooterView());
+            view->SetFootnoteView(view->CreateFooterView());
 
             // TODO(crbug.com/41493925): Remove this SizeToContents().
             // This SizeToContent() is used for immediate layout to ensure that
@@ -286,12 +285,12 @@ ManagePasswordsView::CreateMovePasswordFooterView() {
 void ManagePasswordsView::RecreateLayout() {
   views::BubbleFrameView* frame_view = GetBubbleFrameView();
   CHECK(frame_view);
-  frame_view->SetFootnoteView(nullptr);
+  SetFootnoteView(nullptr);
   if (controller_.get_details_bubble_credential().has_value()) {
     bool has_back_button =
         controller_.bubble_mode() ==
         ManagePasswordsBubbleController::BubbleMode::kCredentialList;
-    frame_view->SetTitleView(ManagePasswordsDetailsView::CreateTitleView(
+    SetTitleView(ManagePasswordsDetailsView::CreateTitleView(
         controller_.get_details_bubble_credential().value(),
         has_back_button ? std::make_optional(base::BindRepeating(
                               &ManagePasswordsView::SwitchToListView,
@@ -305,12 +304,12 @@ void ManagePasswordsView::RecreateLayout() {
         !controller_.get_details_bubble_credential()
              .value()
              .IsUsingAccountStore()) {
-      frame_view->SetFootnoteView(CreateMovePasswordFooterView());
+      SetFootnoteView(CreateMovePasswordFooterView());
       frame_view->SetProperty(views::kElementIdentifierKey, kFooterId);
     }
   } else {
     password_details_view_ = nullptr;
-    frame_view->SetTitleView(CreateTitleView(controller_.GetTitle()));
+    SetTitleView(CreateTitleView(controller_.GetTitle()));
     page_container_->SwitchToPage(CreatePasswordListView());
   }
   SetTitle(controller_.GetTitle());

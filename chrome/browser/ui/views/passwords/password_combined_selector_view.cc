@@ -787,9 +787,8 @@ void PasswordCombinedSelectorView::OnWidgetInitialized() {
   header_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
   header_view->SetID(kHeaderActorIconId);
 
-  if (auto* frame_view = GetBubbleFrameView()) {
-    header_image_view_ = header_view.get();
-    frame_view->SetHeaderView(std::move(header_view));
+  if (GetBubbleFrameView()) {
+    header_image_view_ = SetHeaderView(std::move(header_view));
   }
 
   const GURL actor_icon_url = controller_->GetActorIconUrl();

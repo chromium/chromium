@@ -340,8 +340,7 @@ CreateOfferChangePasswordDialogWithPrivateInference(
       dialog_builder.Build(), ui::mojom::ModalType::kChild);
   model_host->RegisterWidgetInitializedCallback(base::BindOnce(
       [](views::BubbleDialogModelHost* host) {
-        views::BubbleFrameView* frame_view = host->GetBubbleFrameView();
-        if (!frame_view) {
+        if (!host->GetBubbleFrameView()) {
           return;
         }
         auto animation_view =
@@ -350,8 +349,8 @@ CreateOfferChangePasswordDialogWithPrivateInference(
                 IDR_PASSWORD_CHANGE_PRIVATE_INFERENCE_DARK_LOTTIE,
                 host->background_color());
         animation_view->GetViewAccessibility().SetIsIgnored(true);
-        auto* animation_view_ptr = animation_view.get();
-        frame_view->SetHeaderView(std::move(animation_view));
+        auto* animation_view_ptr =
+            host->SetHeaderView(std::move(animation_view));
         animation_view_ptr->Stop();
         animation_view_ptr->Play(
             lottie::Animation::PlaybackConfig::CreateWithStyle(

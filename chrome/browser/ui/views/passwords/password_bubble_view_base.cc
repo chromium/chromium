@@ -283,7 +283,7 @@ void PasswordBubbleViewBase::SetBubbleHeader(int light_image_id,
     preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
     image_view->SetImageSize(preferred_size);
   }
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
+  SetHeaderView(std::move(image_view));
 }
 
 void PasswordBubbleViewBase::SetBubbleHeaderLottie(int lottie_image_id) {
@@ -301,7 +301,7 @@ void PasswordBubbleViewBase::SetBubbleHeaderLottie(int lottie_image_id) {
     preferred_size = gfx::ScaleToRoundedSize(preferred_size, scale);
     image_view->SetImageSize(preferred_size);
   }
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
+  SetHeaderView(std::move(image_view));
 }
 
 void PasswordBubbleViewBase::Init() {

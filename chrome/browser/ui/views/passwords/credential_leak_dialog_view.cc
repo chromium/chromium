@@ -187,7 +187,7 @@ void CredentialLeakDialogView::AddedToWidget() {
     image_view->SetImageSize(preferred_size);
   }
   image_view->SetVerticalAlignment(views::ImageView::Alignment::kLeading);
-  GetBubbleFrameView()->SetHeaderView(std::move(image_view));
+  SetHeaderView(std::move(image_view));
 }
 
 std::u16string CredentialLeakDialogView::GetWindowTitle() const {

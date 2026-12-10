@@ -565,7 +565,7 @@ bool PasswordSaveUpdateView::CloseOrReplaceWithPromo() {
   RemoveAllChildViews();
   SetShowIcon(false);
   SetButtons(static_cast<int>(ui::mojom::DialogButton::kNone));
-  GetBubbleFrameView()->SetFootnoteView(nullptr);
+  SetFootnoteView(nullptr);
   // SetExtraView is not designed to be called multiple times, so hide the
   // extra button if it exists. Note that we're intentionally keeping the width
   // of the previous dialog, even if it's the wider 3-button width.
@@ -823,7 +823,7 @@ void PasswordSaveUpdateView::OnContentChanged() {
 
 void PasswordSaveUpdateView::UpdateFootnote() {
   CHECK(GetBubbleFrameView(), base::NotFatalUntil::M162);
-  GetBubbleFrameView()->SetFootnoteView(CreateFooterView());
+  SetFootnoteView(CreateFooterView());
 }
 
 void PasswordSaveUpdateView::TogglePasswordRevealed() {
