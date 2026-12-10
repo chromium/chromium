@@ -1495,6 +1495,7 @@ source_set("browser_tests") {
   if (enable_dice_support) {
     sources += [
       "account_switching_bubble_browsertest.cc",
+      "account_switching_bubble_ui_browsertest.cc",
       "cross_device_signin_qr_bubble_ui_browsertest.cc",
     ]
     deps += [
