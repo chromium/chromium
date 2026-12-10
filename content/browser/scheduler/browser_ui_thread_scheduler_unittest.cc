@@ -5,6 +5,7 @@
 #include "content/browser/scheduler/browser_ui_thread_scheduler.h"
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -14,6 +15,8 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/mock_callback.h"
+#include "base/test/task_environment.h"
+#include "content/browser/scheduler/browser_task_priority.h"
 #include "content/public/browser/browser_thread.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -40,12 +43,32 @@ base::OnceClosure PostOnDestruction(
       std::move(task), task_queue));
 }
 
+class TaskEnvironmentWithBrowserUIThreadScheduler
+    : public base::test::TaskEnvironment {
+ public:
+  TaskEnvironmentWithBrowserUIThreadScheduler()
+      : base::test::TaskEnvironment(
+            internal::CreateBrowserTaskPrioritySettings(),
+            SubclassCreatesDefaultTaskRunner{},
+            base::test::TaskEnvironment::MainThreadType::UI,
+            base::test::TaskEnvironment::ThreadingMode::MAIN_THREAD_ONLY),
+        scheduler_(
+            BrowserUIThreadScheduler::CreateForTesting(sequence_manager())) {
+    DeferredInitFromSubclass(scheduler_->GetDefaultTaskQueue());
+  }
+
+  BrowserUIThreadScheduler* scheduler() { return scheduler_.get(); }
+
+ private:
+  std::unique_ptr<BrowserUIThreadScheduler> scheduler_;
+};
+
 TEST(BrowserUIThreadSchedulerTest, DestructorPostChainDuringShutdown) {
-  auto browser_ui_thread_scheduler_ =
-      std::make_unique<BrowserUIThreadScheduler>();
-  browser_ui_thread_scheduler_->GetHandle()->OnStartupComplete();
+  std::optional<TaskEnvironmentWithBrowserUIThreadScheduler> task_environment;
+  task_environment.emplace();
+  task_environment->scheduler()->GetHandle()->OnStartupComplete();
   auto task_queue =
-      browser_ui_thread_scheduler_->GetHandle()->GetBrowserTaskRunner(
+      task_environment->scheduler()->GetHandle()->GetBrowserTaskRunner(
           BrowserUIThreadScheduler::QueueType::kDefault);
 
   bool run = false;
@@ -58,14 +81,15 @@ TEST(BrowserUIThreadSchedulerTest, DestructorPostChainDuringShutdown) {
                                 [](bool* run) { *run = true; }, &run)))));
 
   EXPECT_FALSE(run);
-  browser_ui_thread_scheduler_.reset();
+  task_environment.reset();
 
   EXPECT_TRUE(run);
 }
 
 TEST(BrowserUIThreadSchedulerTest,
      PrioritizeMainFrameNavigationNetworkResponse) {
-  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+  TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+  auto* scheduler = task_environment.scheduler();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -100,7 +124,8 @@ TEST(BrowserUIThreadSchedulerTest, PreemptionByUserInputUnderContention) {
   // When posted before UserInput tasks (Priority 1) while the UI thread is
   // busy, the subsequent UserInput tasks preempt it and execute first.
   {
-    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+    TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+    auto* scheduler = task_environment.scheduler();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -148,7 +173,8 @@ TEST(BrowserUIThreadSchedulerTest, PreemptionByUserInputUnderContention) {
   // busy, it is in the same highest-priority tier and is NOT preempted by later
   // UserInput tasks.
   {
-    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+    TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+    auto* scheduler = task_environment.scheduler();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -201,7 +227,8 @@ TEST(BrowserUIThreadSchedulerTest,
   // frame response (kMainFrameNavigationNetworkResponse, Priority 1) is posted
   // afterwards, the main frame response preempts the subframe response and runs
   // first.
-  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+  TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+  auto* scheduler = task_environment.scheduler();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -241,7 +268,8 @@ TEST(BrowserUIThreadSchedulerTest,
 }
 
 TEST(BrowserUIThreadSchedulerTest, ConcurrentMainFrameNavigationsFIFO) {
-  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+  TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+  auto* scheduler = task_environment.scheduler();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -274,7 +302,8 @@ TEST(BrowserUIThreadSchedulerTest, ConcurrentMainFrameNavigationsFIFO) {
 
 TEST(BrowserUIThreadSchedulerTest,
      MixedContentionUserInputMainFrameAndSubframe) {
-  auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+  TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+  auto* scheduler = task_environment.scheduler();
   scheduler->GetHandle()->OnStartupComplete();
 
   auto default_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
@@ -326,7 +355,8 @@ TEST(BrowserUIThreadSchedulerTest,
      StarvationResistanceUnderContinuousUserInput) {
   auto measure_steps_until_run =
       [](BrowserUIThreadScheduler::QueueType nav_queue_type) -> int {
-    auto scheduler = std::make_unique<BrowserUIThreadScheduler>();
+    TaskEnvironmentWithBrowserUIThreadScheduler task_environment;
+    auto* scheduler = task_environment.scheduler();
     scheduler->GetHandle()->OnStartupComplete();
 
     auto user_input_tq = scheduler->GetHandle()->GetBrowserTaskRunner(
