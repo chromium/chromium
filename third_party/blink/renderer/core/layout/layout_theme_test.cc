@@ -131,6 +131,32 @@ TEST_F(LayoutThemeTest, HighlightOpacityInForcedColors) {
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 
+#if BUILDFLAG(IS_WIN)
+TEST_F(LayoutThemeTest, SelectedItemSystemColors) {
+  ScopedWebTestMode web_test_mode(false);
+  const auto& theme = LayoutTheme::GetTheme();
+  for (bool dark_mode : {false, true}) {
+    SCOPED_TRACE(dark_mode);
+    const auto color_provider =
+        ui::CreateEmulatedForcedColorsColorProvider(dark_mode);
+    for (auto color_scheme : {mojom::blink::ColorScheme::kLight,
+                              mojom::blink::ColorScheme::kDark}) {
+      SCOPED_TRACE(static_cast<int>(color_scheme));
+      const ColorThemeInfo theme_info{.color_provider = color_provider.get(),
+                                      .color_scheme = color_scheme,
+                                      .in_forced_colors = true};
+      // In high contrast (forced colors) mode on Windows, we expect
+      // SelectedItem and Highlight to match exactly (as Windows only provides
+      // a single system color that should be used for both).
+      EXPECT_EQ(theme.SystemColor(CSSValueID::kHighlight, theme_info),
+                theme.SystemColor(CSSValueID::kSelecteditem, theme_info));
+      EXPECT_EQ(theme.SystemColor(CSSValueID::kHighlighttext, theme_info),
+                theme.SystemColor(CSSValueID::kSelecteditemtext, theme_info));
+    }
+  }
+}
+#endif  // BUILDFLAG(IS_WIN)
+
 // The expectations in the tests below are relying on LayoutThemeDefault.
 // LayoutThemeMac doesn't inherit from that class.
 #if !BUILDFLAG(IS_MAC)
