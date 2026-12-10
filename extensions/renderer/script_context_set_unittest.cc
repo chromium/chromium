@@ -11,15 +11,18 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
+#include "base/threading/thread.h"
 #include "base/unguessable_token.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/extension_set.h"
 #include "extensions/common/features/feature.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "extensions/renderer/get_script_context.h"
 #include "extensions/renderer/scoped_web_frame.h"
 #include "extensions/renderer/script_context.h"
 #include "extensions/renderer/test_extensions_renderer_client.h"
@@ -315,6 +318,82 @@ TEST(ScriptContextSetTest, UpdateForReusedWindowPreservesSafeBuiltins) {
       safe_json->Get(v8_context, gin::StringToSymbol(isolate, "stringify"))
           .ToLocal(&stringify));
   EXPECT_TRUE(stringify->IsFunction());
+}
+
+// Ensures that `ScriptContextSet` is isolated to the thread that owns it, so
+// lookups from another thread cannot observe the main thread's
+// `ScriptContextSet` or touch its `ScriptContext`s or V8 isolate. Regression
+// test for crbug.com/587321936.
+TEST(ScriptContextSetTest, GetContextByV8ContextIsolatedByThread) {
+  base::test::TaskEnvironment task_environment;
+  gin::IsolateHolder isolate_holder(task_environment.GetMainThreadTaskRunner(),
+                                    gin::IsolateHolder::IsolateType::kTest);
+  ScopedWebFrame web_frame;
+  TestExtensionsRendererClient extensions_renderer_client;
+
+  v8::Isolate* isolate = web_frame.frame()->GetAgentGroupScheduler()->Isolate();
+  v8::Isolate::Scope isolate_scope(isolate);
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> v8_context = v8::Context::New(isolate);
+  v8::Context::Scope context_scope(v8_context);
+  gin::ContextHolder context_holder(isolate);
+  context_holder.SetContext(v8_context);
+
+  ExtensionIdSet active_extensions;
+  ScriptContextSet context_set(&active_extensions);
+  ScriptContext* context = context_set.Register(
+      web_frame.frame(), v8_context, /*world_id=*/0, /*is_webview=*/false);
+  base::ScopedClosureRunner remove_context(base::BindOnce(
+      [](ScriptContextSet* set, ScriptContext* ctx) {
+        set->Remove(ctx);
+        // Wait for the `DeleteSoon()` task posted by `Remove()` to run.
+        base::RunLoop run_loop;
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        SCOPED_TRACE("Waiting for DeleteSoon() after ScriptContextSet::Remove");
+        run_loop.Run();
+      },
+      &context_set, context));
+
+  EXPECT_EQ(context, ScriptContextSet::GetContextByV8Context(v8_context));
+  EXPECT_EQ(context, GetScriptContextFromV8Context(v8_context));
+
+  v8::Local<v8::Context> unregistered_context = v8::Context::New(isolate);
+  EXPECT_EQ(nullptr, GetScriptContextFromV8Context(unregistered_context));
+  EXPECT_EQ(nullptr, GetScriptContextFromV8Context(v8::Local<v8::Context>()));
+
+  // Because `g_context_set` is `thread_local`, a background non-worker thread
+  // must not observe the main thread's `ScriptContextSet` or touch its
+  // `ScriptContext`s or V8 isolate.
+  base::Thread background_thread("ScriptContextSetBackgroundThread");
+  ASSERT_TRUE(background_thread.Start());
+  base::RunLoop bg_run_loop;
+  background_thread.task_runner()->PostTaskAndReply(
+      FROM_HERE,
+      base::BindOnce(
+          [](scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
+            gin::IsolateHolder bg_isolate_holder(
+                task_runner, gin::IsolateHolder::IsolateType::kTest);
+            v8::Isolate* bg_isolate = bg_isolate_holder.isolate();
+            v8::Isolate::Scope bg_isolate_scope(bg_isolate);
+            v8::HandleScope bg_handle_scope(bg_isolate);
+            v8::Local<v8::Context> bg_v8_context = v8::Context::New(bg_isolate);
+            v8::Context::Scope bg_context_scope(bg_v8_context);
+            EXPECT_EQ(nullptr,
+                      ScriptContextSet::GetContextByV8Context(bg_v8_context));
+            EXPECT_EQ(nullptr, ScriptContextSet::GetContextByV8Context(
+                                   v8::Local<v8::Context>()));
+            EXPECT_EQ(nullptr, ScriptContextSet::GetContextByObject(
+                                   bg_v8_context->Global()));
+            EXPECT_EQ(nullptr, GetScriptContextFromV8Context(bg_v8_context));
+          },
+          background_thread.task_runner()),
+      bg_run_loop.QuitClosure());
+  {
+    SCOPED_TRACE("Waiting for background thread lookups to complete");
+    bg_run_loop.Run();
+  }
+  background_thread.Stop();
 }
 
 }  // namespace extensions

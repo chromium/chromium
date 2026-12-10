@@ -11,6 +11,7 @@
 #include <set>
 
 #include "base/memory/raw_ptr.h"
+#include "base/threading/thread_checker.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/features/feature.h"
 #include "extensions/common/mojom/context_type.mojom-forward.h"
@@ -37,6 +38,10 @@ class ScriptContext;
 // A container of ScriptContexts, responsible for both creating and managing
 // them.
 //
+// This class is main-thread-only (owned by the renderer main thread and tied
+// to its V8 isolate). Code that may run on a worker thread must use
+// `GetScriptContextFromV8Context()` or `WorkerScriptContextSet` instead.
+//
 // Since calling JavaScript within a context can cause any number of contexts
 // to be created or destroyed, this has additional smarts to help with the set
 // changing underneath callers.
@@ -54,7 +59,10 @@ class ScriptContextSet : public ScriptContextSetIterable {
 
   // Returns the number of contexts being tracked by this set.
   // This may also include invalid contexts. TODO(kalman): Useful?
-  size_t size() const { return contexts_.size(); }
+  size_t size() const {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    return contexts_.size();
+  }
 
   // Creates and starts managing a new ScriptContext. Ownership is held.
   // Returns a weak reference to the new ScriptContext.
@@ -129,7 +137,10 @@ class ScriptContextSet : public ScriptContextSetIterable {
   raw_ptr<ExtensionIdSet> active_extension_ids_;
 
   // The set of all ScriptContexts we own.
-  std::set<raw_ptr<ScriptContext>> contexts_;
+  std::set<raw_ptr<ScriptContext>> contexts_
+      GUARDED_BY_CONTEXT(thread_checker_);
+
+  THREAD_CHECKER(thread_checker_);
 };
 
 }  // namespace extensions

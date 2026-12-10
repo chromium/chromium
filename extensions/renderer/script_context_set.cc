@@ -4,6 +4,7 @@
 
 #include "extensions/renderer/script_context_set.h"
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -35,9 +36,11 @@
 namespace extensions {
 
 namespace {
-// There is only ever one instance of the ScriptContextSet.
-ScriptContextSet* g_context_set = nullptr;
-}
+// There is only ever one instance of `ScriptContextSet`, owned by the
+// renderer main thread. Stored in thread-local storage so non-main threads can
+// never observe the main thread's instance.
+constinit thread_local ScriptContextSet* g_context_set = nullptr;
+}  // namespace
 
 ScriptContextSet::ScriptContextSet(ExtensionIdSet* active_extension_ids)
     : active_extension_ids_(active_extension_ids) {
@@ -46,6 +49,7 @@ ScriptContextSet::ScriptContextSet(ExtensionIdSet* active_extension_ids)
 }
 
 ScriptContextSet::~ScriptContextSet() {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   g_context_set = nullptr;
 }
 
@@ -134,6 +138,7 @@ ScriptContext* ScriptContextSet::Register(
     const v8::Local<v8::Context>& v8_context,
     int32_t world_id,
     bool is_webview) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   ContextClassification classification =
       ClassifyContext(frame, world_id, is_webview, *active_extension_ids_);
 
@@ -153,6 +158,7 @@ ScriptContext* ScriptContextSet::Register(
 
 void ScriptContextSet::UpdateForReusedWindow(ScriptContext* context,
                                              bool is_webview) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(contexts_.contains(context));
   CHECK(context->web_frame());
   ContextClassification classification =
@@ -166,6 +172,7 @@ void ScriptContextSet::UpdateForReusedWindow(ScriptContext* context,
 }
 
 void ScriptContextSet::Remove(ScriptContext* context) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (contexts_.erase(context)) {
     context->Invalidate();
     base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
@@ -174,6 +181,8 @@ void ScriptContextSet::Remove(ScriptContext* context) {
 }
 
 ScriptContext* ScriptContextSet::GetCurrent() const {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   v8::Isolate* isolate = v8::Isolate::TryGetCurrent();
   if (!isolate) [[unlikely]] {
     return nullptr;
@@ -184,6 +193,8 @@ ScriptContext* ScriptContextSet::GetCurrent() const {
 
 ScriptContext* ScriptContextSet::GetByV8Context(
     const v8::Local<v8::Context>& v8_context) const {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   for (ScriptContext* script_context : contexts_) {
     if (script_context->v8_context() == v8_context)
       return script_context;
@@ -193,6 +204,7 @@ ScriptContext* ScriptContextSet::GetByV8Context(
 
 ScriptContext* ScriptContextSet::GetContextByObject(
     const v8::Local<v8::Object>& object) {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
   v8::Local<v8::Context> context;
   if (!object->GetCreationContext().ToLocal(&context))
     return nullptr;
@@ -201,12 +213,14 @@ ScriptContext* ScriptContextSet::GetContextByObject(
 
 ScriptContext* ScriptContextSet::GetContextByV8Context(
     const v8::Local<v8::Context>& v8_context) {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
   // g_context_set can be null in unittests.
   return g_context_set ? g_context_set->GetByV8Context(v8_context) : nullptr;
 }
 
 ScriptContext* ScriptContextSet::GetMainWorldContextForFrame(
     content::RenderFrame* render_frame) {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
   blink::WebLocalFrame* web_frame = render_frame->GetWebFrame();
   v8::HandleScope handle_scope(web_frame->GetAgentGroupScheduler()->Isolate());
   return GetContextByV8Context(web_frame->MainWorldScriptContext());
@@ -214,6 +228,8 @@ ScriptContext* ScriptContextSet::GetMainWorldContextForFrame(
 
 ScriptContext* ScriptContextSet::GetExistingMainWorldContextForFrame(
     blink::WebLocalFrame* frame) const {
+  CHECK_EQ(kMainThreadId, content::WorkerThread::GetCurrentId());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(frame);
   for (ScriptContext* script_context : contexts_) {
     if (script_context->is_valid() && script_context->web_frame() == frame &&
@@ -228,6 +244,7 @@ void ScriptContextSet::ForEach(
     const mojom::HostID& host_id,
     content::RenderFrame* render_frame,
     const base::RepeatingCallback<void(ScriptContext*)>& callback) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   // We copy the context list, because calling into javascript may modify it
   // out from under us.
   std::set<raw_ptr<ScriptContext>> contexts_copy = contexts_;
@@ -268,6 +285,7 @@ void ScriptContextSet::ExecuteCallbackWithContext(
     ScriptContext* context,
     content::RenderFrame* render_frame,
     const base::RepeatingCallback<void(ScriptContext*)>& callback) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(context);
   content::RenderFrame* context_render_frame = context->GetRenderFrame();
   if (!render_frame || render_frame == context_render_frame) {
@@ -276,12 +294,14 @@ void ScriptContextSet::ExecuteCallbackWithContext(
 }
 
 void ScriptContextSet::OnExtensionUnloaded(const ExtensionId& extension_id) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   ScriptContextSetIterable::ForEach(
       GenerateHostIdFromExtensionId(extension_id),
       base::BindRepeating(&ScriptContextSet::Remove, base::Unretained(this)));
 }
 
 void ScriptContextSet::AddForTesting(std::unique_ptr<ScriptContext> context) {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   contexts_.insert(context.release());  // Takes ownership
 }
 

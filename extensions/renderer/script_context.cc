@@ -208,7 +208,7 @@ void ScriptContext::UpdateForReusedWindow(
     const mojom::HostID& host_id,
     mojom::ContextType context_type,
     mojom::ContextType effective_context_type) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(is_valid_);
   CHECK(is_main_world_);
   CHECK(web_frame_);
@@ -226,7 +226,7 @@ void ScriptContext::UpdateForReusedWindow(
 }
 
 void ScriptContext::Invalidate() {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(is_valid_);
   is_valid_ = false;
 
@@ -250,7 +250,7 @@ void ScriptContext::Invalidate() {
 }
 
 void ScriptContext::AddInvalidationObserver(base::OnceClosure observer) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   // `Invalidate()` assumes that an `observer` is not added while it's notifying
   // observers so let's be sure of that.
   DCHECK(is_valid_);
@@ -258,12 +258,12 @@ void ScriptContext::AddInvalidationObserver(base::OnceClosure observer) {
 }
 
 const std::string& ScriptContext::GetExtensionID() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return extension_.get() ? extension_->id() : base::EmptyString();
 }
 
 content::RenderFrame* ScriptContext::GetRenderFrame() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (web_frame_)
     return content::RenderFrame::FromWebFrame(web_frame_);
   return nullptr;
@@ -280,7 +280,7 @@ void ScriptContext::SafeCallFunction(
     int argc,
     v8::Local<v8::Value> argv[],
     blink::WebScriptExecutionCallback callback) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   v8::HandleScope handle_scope(isolate());
   v8::Context::Scope scope(v8_context());
   v8::MicrotasksScope microtasks(isolate(), v8_context()->GetMicrotaskQueue(),
@@ -315,7 +315,7 @@ Feature::Availability ScriptContext::GetAvailability(
 Feature::Availability ScriptContext::GetAvailability(
     std::string_view api_name,
     CheckAliasStatus check_alias) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   // Special case #1: The `test` API depends on this being run in a test, in
   // which case the kTestType switch is appended (or kExtensionTestApiOnWebPages
@@ -372,12 +372,12 @@ Feature::Availability ScriptContext::GetAvailability(
 }
 
 std::string_view ScriptContext::GetContextTypeDescription() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return GetContextTypeDescriptionString(context_type_);
 }
 
 std::string_view ScriptContext::GetEffectiveContextTypeDescription() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return GetContextTypeDescriptionString(effective_context_type_);
 }
 
@@ -394,7 +394,7 @@ bool ScriptContext::IsForServiceWorker() const {
 bool ScriptContext::IsAnyFeatureAvailableToContext(
     const Feature& api,
     CheckAliasStatus check_alias) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (IsTestApiName(api.name()) &&
       !IsTestApiAllowedByCommandLine(context_type_)) {
     return false;
@@ -477,7 +477,7 @@ GURL ScriptContext::GetEffectiveDocumentURLForInjection(
 // Grants a set of content capabilities to this context.
 
 bool ScriptContext::HasAPIPermission(mojom::APIPermissionID permission) const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   if (effective_extension_.get()) {
     return effective_extension_->permissions_data()->HasAPIPermission(
         permission);
@@ -492,7 +492,7 @@ bool ScriptContext::HasAPIPermission(mojom::APIPermissionID permission) const {
 }
 
 bool ScriptContext::HasAccessOrThrowError(const std::string& name) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   // Theoretically[1] we could end up with bindings being injected into
   // sandboxed frames, for example content scripts. Don't let them execute API
   // functions.
@@ -529,7 +529,7 @@ bool ScriptContext::HasAccessOrThrowError(const std::string& name) {
 }
 
 std::string ScriptContext::GetDebugString() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   return base::StringPrintf(
       "  extension id:           %s\n"
       "  frame:                  %p\n"
@@ -545,7 +545,7 @@ std::string ScriptContext::GetDebugString() const {
 }
 
 std::string ScriptContext::GetStackTraceAsString() const {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   v8::Local<v8::StackTrace> stack_trace =
       v8::StackTrace::CurrentStackTrace(isolate(), 10);
   if (stack_trace.IsEmpty() || stack_trace->GetFrameCount() == 0) {
@@ -603,7 +603,7 @@ v8::Local<v8::Value> ScriptContext::RunScript(
     v8::Local<v8::String> code,
     RunScriptExceptionHandler exception_handler,
     v8::ScriptCompiler::NoCacheReason no_cache_reason) {
-  DCHECK(thread_checker_.CalledOnValidThread());
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   v8::EscapableHandleScope handle_scope(isolate());
   v8::Context::Scope context_scope(v8_context());
 

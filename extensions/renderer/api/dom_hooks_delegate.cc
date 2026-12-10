@@ -4,13 +4,16 @@
 
 #include "extensions/renderer/api/dom_hooks_delegate.h"
 
-#include <memory>
+#include <optional>
+#include <utility>
 
-#include "extensions/renderer/bindings/api_signature.h"
-#include "extensions/renderer/dispatcher.h"
+#include "base/check.h"
+#include "base/notreached.h"
+#include "extensions/renderer/bindings/api_binding_util.h"
+#include "extensions/renderer/get_script_context.h"
 #include "extensions/renderer/script_context.h"
+#include "extensions/renderer/worker_thread_util.h"
 #include "third_party/blink/public/web/web_element.h"
-#include "v8/include/v8-exception.h"
 #include "v8/include/v8-primitive.h"
 
 namespace extensions {
@@ -26,28 +29,17 @@ APIBindingHooks::RequestResult DOMHooksDelegate::HandleRequest(
     const APITypeReferenceMap& refs) {
   using RequestResult = APIBindingHooks::RequestResult;
 
-  v8::Isolate* isolate = v8::Isolate::GetCurrent();
-  v8::TryCatch try_catch(isolate);
-  APISignature::V8ParseResult parse_result =
-      signature->ParseArgumentsToV8(context, *arguments, refs);
-  if (!parse_result.succeeded()) {
-    if (try_catch.HasCaught()) {
-      try_catch.ReThrow();
-      return RequestResult(RequestResult::THROWN);
-    }
-    return RequestResult(RequestResult::INVALID_INVOCATION);
+  if (std::optional<RequestResult> parse_error = binding::ParseArgumentsForHook(
+          *signature, context, arguments, refs)) {
+    return std::move(*parse_error);
   }
 
-  ScriptContext* script_context =
-      ScriptContextSet::GetContextByV8Context(context);
-  DCHECK(script_context);
+  ScriptContext* script_context = GetScriptContextFromV8ContextChecked(context);
 
-  APIBindingHooks::RequestResult result(
-      APIBindingHooks::RequestResult::HANDLED);
+  RequestResult result(RequestResult::HANDLED);
   if (method_name == "dom.openOrClosedShadowRoot") {
-    DCHECK(parse_result.arguments.has_value());
-    result.return_value =
-        OpenOrClosedShadowRoot(script_context, *parse_result.arguments);
+    CHECK(!arguments->empty());
+    result.return_value = OpenOrClosedShadowRoot(script_context, *arguments);
   } else {
     NOTREACHED();
   }
@@ -60,6 +52,12 @@ v8::Local<v8::Value> DOMHooksDelegate::OpenOrClosedShadowRoot(
     const v8::LocalVector<v8::Value>& parsed_arguments) {
   DCHECK(script_context->extension());
   DCHECK(parsed_arguments[0]->IsObject());
+
+  // DOM nodes (and `blink::WebElement`/`blink::WebNode`) only exist on the main
+  // thread.
+  if (worker_thread_util::IsWorkerThread()) {
+    return v8::Null(script_context->isolate());
+  }
 
   blink::WebElement element = blink::WebElement::FromV8Value(
       script_context->isolate(), parsed_arguments[0]);

@@ -12,6 +12,7 @@ chrome.test.runTests([function() {
       chrome.dom.openOrClosedShadowRoot.bind(null, /* element */ new Object()),
       /* expectedError */
       'Error in invocation of dom.openOrClosedShadowRoot(HTMLElement ' +
-          'element): ');
+          'element): Error at parameter \'element\': Value must be an ' +
+          'instance of HTMLElement.');
   chrome.test.succeed();
 }]);

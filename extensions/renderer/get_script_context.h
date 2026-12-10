@@ -10,15 +10,11 @@
 namespace extensions {
 class ScriptContext;
 
-// TODO(devlin): This is a very random place for these. But there's not really
-// a better one - ScriptContextSet is (currently) thread-agnostic, and it'd be
-// nice to avoid changing that.
-
-// Returns the ScriptContext associated with the given v8::Context. This is
+// Returns the `ScriptContext` associated with the given `v8::Context`. This is
 // designed to work for both main thread and worker thread contexts.
 ScriptContext* GetScriptContextFromV8Context(v8::Local<v8::Context> context);
 
-// Same as above, but CHECK()s the result before returning.
+// Same as above, but `CHECK()`s the result before returning.
 ScriptContext* GetScriptContextFromV8ContextChecked(
     v8::Local<v8::Context> context);
 
