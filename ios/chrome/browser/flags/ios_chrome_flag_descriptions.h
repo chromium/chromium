@@ -1147,11 +1147,6 @@ inline constexpr char kIOSExpandedSetupListName[] = "Expanded Setup List";
 inline constexpr char kIOSExpandedSetupListDescription[] =
     "Enables a feature that adds new items in the Setup List.";
 
-inline constexpr char kIOSExpandedTipsName[] = "Expanded Tips Notifications";
-inline constexpr char kIOSExpandedTipsDescription[] =
-    "Enables a feature that adds several new Tips Notifications that can be "
-    "sent.";
-
 inline constexpr char kIOSGeminiBottomSheetMigrationName[] =
     "iOS Gemini Bottom Sheet Migration";
 inline constexpr char kIOSGeminiBottomSheetMigrationDescription[] =

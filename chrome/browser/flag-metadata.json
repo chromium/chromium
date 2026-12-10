@@ -6393,14 +6393,6 @@
     "expiry_milestone": 170
   },
   {
-    "name": "ios-expanded-tips",
-    "owners": [
-      "pabouchard@google.com",
-      "bling-mony-pod@google.com"
-    ],
-    "expiry_milestone": 153
-  },
-  {
     "name": "ios-gemini-bottom-sheet-migration",
     "owners": [
       "gayane@google.com",
