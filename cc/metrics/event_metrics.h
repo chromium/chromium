@@ -689,7 +689,9 @@ class CC_EXPORT ScrollUpdateEventMetrics : public ScrollEventMetrics {
   float delta_;
   float predicted_delta_;
 
-  // Timestamp of the last event coalesced into this one.
+  // The maximum `DispatchStage::kGenerated` timestamp across all events
+  // coalesced into this one. Always greater than or equal to
+  // `GetDispatchStageTimestamp(DispatchStage::kGenerated)`.
   base::TimeTicks last_timestamp_;
 
   // Total events that were coalesced into this into this ScrollUpdate

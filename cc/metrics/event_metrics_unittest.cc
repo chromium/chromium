@@ -431,6 +431,143 @@ TEST_F(EventMetricsTest, ScrollUpdateCoalesceWith) {
                  .element_id = ElementId(3)}}));
 }
 
+TEST_F(EventMetricsTest, ScrollUpdateCoalesceWithOutOfOrderTimestamp) {
+  base::TimeTicks now = base::TimeTicks::Now();
+  base::TimeTicks scroll_begin_generated_ts = now - base::Microseconds(200);
+  base::TimeTicks scroll_begin_arrival_ts = now - base::Microseconds(150);
+  base::TimeTicks first_ts = now - base::Microseconds(50);
+  base::TimeTicks earlier_ts = now - base::Microseconds(100);
+
+  auto first = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/10,
+      first_ts, /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(1),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+  auto second = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/20,
+      earlier_ts, /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(2),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+
+  first->CoalesceWith(*second);
+
+  EXPECT_EQ(
+      first->GetDispatchStageTimestamp(EventMetrics::DispatchStage::kGenerated),
+      first_ts);
+  EXPECT_EQ(first->last_timestamp(), first_ts);
+  EXPECT_EQ(first->coalesced_event_count(), 2);
+  EXPECT_EQ(first->delta(), 30);
+}
+
+TEST_F(EventMetricsTest, ScrollUpdateCoalesceWithNullNewerTimestamp) {
+  base::TimeTicks now = base::TimeTicks::Now();
+  base::TimeTicks scroll_begin_generated_ts = now - base::Microseconds(200);
+  base::TimeTicks scroll_begin_arrival_ts = now - base::Microseconds(150);
+  base::TimeTicks normal_ts = now - base::Microseconds(50);
+
+  auto first = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/10,
+      normal_ts, /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(1),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+  auto second = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/20,
+      /*timestamp=*/base::TimeTicks(),
+      /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(2),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+
+  first->CoalesceWith(*second);
+
+  EXPECT_EQ(
+      first->GetDispatchStageTimestamp(EventMetrics::DispatchStage::kGenerated),
+      normal_ts);
+  EXPECT_EQ(first->last_timestamp(), normal_ts);
+  EXPECT_EQ(first->coalesced_event_count(), 2);
+  EXPECT_EQ(first->delta(), 30);
+}
+
+TEST_F(EventMetricsTest, ScrollUpdateCoalesceWithNullOlderTimestamp) {
+  base::TimeTicks now = base::TimeTicks::Now();
+  base::TimeTicks scroll_begin_generated_ts = now - base::Microseconds(200);
+  base::TimeTicks scroll_begin_arrival_ts = now - base::Microseconds(150);
+  base::TimeTicks normal_ts = now - base::Microseconds(50);
+
+  auto first = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/10,
+      /*timestamp=*/base::TimeTicks(),
+      /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(1),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+  auto second = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/20,
+      normal_ts, /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(2),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+
+  first->CoalesceWith(*second);
+
+  EXPECT_EQ(
+      first->GetDispatchStageTimestamp(EventMetrics::DispatchStage::kGenerated),
+      base::TimeTicks());
+  EXPECT_EQ(first->last_timestamp(), normal_ts);
+  EXPECT_EQ(first->coalesced_event_count(), 2);
+  EXPECT_EQ(first->delta(), 30);
+}
+
+TEST_F(EventMetricsTest, ScrollUpdateCoalesceWithThreeEventsNonMonotonic) {
+  base::TimeTicks now = base::TimeTicks::Now();
+  base::TimeTicks scroll_begin_generated_ts = now - base::Microseconds(200);
+  base::TimeTicks scroll_begin_arrival_ts = now - base::Microseconds(150);
+  base::TimeTicks t1 = now - base::Microseconds(100);
+  base::TimeTicks t2 = now - base::Microseconds(50);
+  base::TimeTicks t3 = now - base::Microseconds(75);
+
+  auto first = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/10, t1,
+      /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(1),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+  auto second = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/20, t2,
+      /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(2),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+  auto third = ScrollUpdateEventMetrics::Create(
+      ui::EventType::kGestureScrollUpdate, ui::ScrollInputType::kTouchscreen,
+      /*is_inertial=*/false,
+      ScrollUpdateEventMetrics::ScrollUpdateType::kContinued, /*delta=*/30, t3,
+      /*arrived_in_browser_main_timestamp=*/base::TimeTicks(),
+      /*blocking_touch_dispatched_to_renderer=*/base::TimeTicks(), TraceId(3),
+      scroll_begin_generated_ts, scroll_begin_arrival_ts);
+
+  first->CoalesceWith(*second);
+  first->CoalesceWith(*third);
+
+  EXPECT_EQ(
+      first->GetDispatchStageTimestamp(EventMetrics::DispatchStage::kGenerated),
+      t1);
+  EXPECT_EQ(first->last_timestamp(), t2);
+  EXPECT_EQ(first->coalesced_event_count(), 3);
+  EXPECT_EQ(first->delta(), 60);
+}
+
 TEST_F(EventMetricsTest, ScrollUpdateCloneAppliedScrollObservations) {
   // Arrange
   base::TimeTicks now = base::TimeTicks::Now();

@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/memory/ptr_util.h"
 #include "base/notreached.h"
 #include "base/time/default_tick_clock.h"
@@ -869,7 +870,14 @@ void ScrollUpdateEventMetrics::CoalesceWith(
   DCHECK(!is_synthetic_);
   DCHECK(!newer_scroll_update.is_synthetic_);
   ScrollEventMetrics::CoalesceWith(newer_scroll_update);
-  last_timestamp_ = newer_scroll_update.last_timestamp_;
+  // Out-of-order OS timestamps or null timestamps in tests can cause
+  // `newer_scroll_update` to have an earlier timestamp than this event; use
+  // `std::max` so `last_timestamp_` remains monotonically non-decreasing and
+  // `>= GetDispatchStageTimestamp(DispatchStage::kGenerated)`.
+  last_timestamp_ =
+      std::max(last_timestamp_, newer_scroll_update.last_timestamp_);
+  DCHECK_GE(last_timestamp_,
+            GetDispatchStageTimestamp(DispatchStage::kGenerated));
   delta_ += newer_scroll_update.delta_;
   predicted_delta_ += newer_scroll_update.predicted_delta_;
   coalesced_event_count_ += newer_scroll_update.coalesced_event_count_;
