@@ -3038,7 +3038,7 @@ class AudioResultsViewer {
   // https://chromium.googlesource.com/chromium/src/+/HEAD/docs/testing/json_test_results_format.md
   function mergeTests(target, source) {
     for (const [key, value] of Object.entries(source)) {
-      if (key in target && !GUI.isTest(value)) {
+      if (Object.hasOwn(target, key) && !GUI.isTest(value)) {
         mergeTests(target[key], value);
       } else {
         target[key] = value;
@@ -3065,7 +3065,7 @@ class AudioResultsViewer {
     mergeTests(target.tests, source.tests);
     // Copy the rest, which is the same across shards (e.g., `builder_name`).
     for (const key in source) {
-      if (!(key in target)) {
+      if (!Object.hasOwn(target, key)) {
         target[key] = source[key];
       }
     }
@@ -3079,19 +3079,25 @@ class AudioResultsViewer {
       num_regressions: 0,
       num_failures_by_type: {},
     };
+    const loadedTaskIds = [];
     const failedTaskIds = [];
     shards.forEach((shard, i) => {
       if (shard.status == 'rejected') {
         console.error(shard.reason);
         failedTaskIds.push(taskIds[i]);
       } else {
+        loadedTaskIds.push(taskIds[i]);
         mergeResults(results, shard.value);
       }
     });
     // Each shard has its own temporary web tests directory.
     results.layout_tests_dir = null;
     ADD_FULL_RESULTS(results);
-    SET_TASK_IDS(taskIds);
+    // Only query shards that loaded. A nonexistent invocation would fail the
+    // ResultDB requests for all shards.
+    if (loadedTaskIds.length) {
+      SET_TASK_IDS(loadedTaskIds);
+    }
     if (failedTaskIds.length) {
       const warning = document.createElement('p');
       warning.className = 'bad';
