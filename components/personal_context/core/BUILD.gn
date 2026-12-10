@@ -64,6 +64,7 @@ source_set("prefs") {
   ]
   deps = [
     "//base",
+    "//components/pref_registry",
     "//components/prefs",
   ]
 }
@@ -92,11 +93,13 @@ source_set("unit_tests") {
     "network/personal_context_manager_unittest.cc",
     "personal_context_eligibility_service_impl_unittest.cc",
     "personal_context_key_manager_unittest.cc",
+    "personal_context_prefs_unittest.cc",
     "personal_context_service_impl_unittest.cc",
   ]
 
   deps = [
     ":core",
+    ":prefs",
     ":test_support",
     "//base",
     "//base/i18n:language_tag",
