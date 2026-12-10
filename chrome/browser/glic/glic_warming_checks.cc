@@ -26,14 +26,14 @@ bool g_prewarming_enabled_for_testing = true;
 std::optional<net::NetworkChangeNotifier::ConnectionType>
     g_forced_connection_type;
 
-// Synchronously checks hardware RAM and test override.
+// Synchronously checks test override and hardware RAM.
 GlicPrewarmingChecksResult CheckDeviceConstraints() {
+  if (!g_prewarming_enabled_for_testing) {
+    return GlicPrewarmingChecksResult::kPrewarmingDisabledForTesting;
+  }
   if (base::SysInfo::AmountOfTotalPhysicalMemory() <
       base::MiB(features::kGlicWarmingMinRequiredRamMb.Get())) {
     return GlicPrewarmingChecksResult::kDeviceLowMemory;
-  }
-  if (!g_prewarming_enabled_for_testing) {
-    return GlicPrewarmingChecksResult::kPrewarmingDisabledForTesting;
   }
   return GlicPrewarmingChecksResult::kSuccess;
 }

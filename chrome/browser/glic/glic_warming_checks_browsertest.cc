@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "base/byte_size.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -164,29 +165,47 @@ class GlicWarmingChecksLowMemoryTest : public GlicWarmingChecksBrowserTest {
       : GlicWarmingChecksBrowserTest(/*delay_ms=*/"0",
                                      /*min_required_ram_mb=*/"4096") {}
   ~GlicWarmingChecksLowMemoryTest() override = default;
+
+ private:
+  // Simulate a 2 GiB device (< 4096 MiB threshold). Installed in the
+  // constructor before browser threads start for TSan safety.
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override_{
+      base::GiB(2)};
 };
 
 IN_PROC_BROWSER_TEST_F(GlicWarmingChecksLowMemoryTest,
                        ShouldPreloadForProfile_LowMemoryDevice) {
   ResetPrewarming();
-
-  // Set the physical memory override to 2GB (2048MB), which is less than 4GB.
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(2));
-
   EXPECT_EQ(RunShouldPreload(GlicWarmingTrigger::kStartup),
             GlicPrewarmingChecksResult::kDeviceLowMemory);
 }
 
-IN_PROC_BROWSER_TEST_F(GlicWarmingChecksLowMemoryTest,
+IN_PROC_BROWSER_TEST_F(
+    GlicWarmingChecksLowMemoryTest,
+    ShouldPreloadForProfile_PrewarmingDisabledForTestingOnLowMemoryDevice) {
+  SetPrewarmingEnabledForTesting(false);
+  EXPECT_EQ(RunShouldPreload(GlicWarmingTrigger::kStartup),
+            GlicPrewarmingChecksResult::kPrewarmingDisabledForTesting);
+}
+
+class GlicWarmingChecksSufficientMemoryTest
+    : public GlicWarmingChecksBrowserTest {
+ public:
+  GlicWarmingChecksSufficientMemoryTest()
+      : GlicWarmingChecksBrowserTest(/*delay_ms=*/"0",
+                                     /*min_required_ram_mb=*/"4096") {}
+  ~GlicWarmingChecksSufficientMemoryTest() override = default;
+
+ private:
+  // Simulate an 8 GiB device (>= 4096 MiB threshold). Installed in the
+  // constructor before browser threads start for TSan safety.
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override_{
+      base::GiB(8)};
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWarmingChecksSufficientMemoryTest,
                        ShouldPreloadForProfile_SufficientMemory) {
   ResetPrewarming();
-
-  // Set the physical memory override to 8GB (8192MB), which is greater than
-  // 4GB.
-  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override(
-      base::GiB(8));
-
   EXPECT_EQ(RunShouldPreload(GlicWarmingTrigger::kStartup),
             GlicPrewarmingChecksResult::kSuccess);
 }

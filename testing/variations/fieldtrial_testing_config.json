@@ -10360,8 +10360,7 @@
     "GlicColdWarmingInitiallyHidden": [
         {
             "platforms": [
-                "chromeos",
-                "windows"
+                "chromeos"
             ],
             "experiments": [
                 {

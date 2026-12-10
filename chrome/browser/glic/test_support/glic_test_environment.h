@@ -13,9 +13,11 @@
 #include <vector>
 
 #include "base/auto_reset.h"
+#include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "base/test/scoped_amount_of_physical_memory_override.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/profiles/profile_keyed_service_factory.h"
@@ -60,6 +62,12 @@ class GlicTestEnvironmentShared {
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
   base::test::ScopedFeatureList country_and_locale_feature_list_;
+  // Pin simulated physical RAM so Glic tests do not depend on host memory
+  // (e.g. for `kGlicWarmingMinRequiredRamMb`, which defaults to 7168 MiB on
+  // Windows and ChromeOS). Low-memory tests can install a narrower override in
+  // their fixture constructor.
+  base::test::ScopedAmountOfPhysicalMemoryOverride memory_override_{
+      base::GiB(16)};
 };
 
 }  // namespace internal

@@ -861,7 +861,7 @@ const base::FeatureParam<bool> kGlicScrollToEnforceURLForPDF{
     &kGlicScrollTo, "glic-scroll-to-enforce-url-for-pdf", true};
 
 BASE_FEATURE(kGlicWarming,
-#if BUILDFLAG(IS_MAC)
+#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
@@ -874,9 +874,17 @@ const base::FeatureParam<int> kGlicWarmingDelayMs{
     &kGlicWarming, "glic-warming-delay-ms", 300000};
 
 // Blocks prewarming if the device has less than this amount of physical memory.
-// If 0, memory is not checked.
+// If 0, memory is not checked. On Windows and ChromeOS, 7168 MiB (7 GiB) is
+// used as the threshold for 8 GB devices since reported physical memory is
+// slightly less than 8192 MiB due to hardware/iGPU reservations.
 const base::FeatureParam<size_t> kGlicWarmingMinRequiredRamMb{
-    &kGlicWarming, "glic-warming-min-required-ram-mb", 0};
+    &kGlicWarming, "glic-warming-min-required-ram-mb",
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS)
+    7168
+#else
+    0
+#endif
+};
 
 BASE_FEATURE(kGlicTieredRollout, base::FEATURE_ENABLED_BY_DEFAULT);
 
