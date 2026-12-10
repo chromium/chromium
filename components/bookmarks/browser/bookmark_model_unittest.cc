@@ -3855,16 +3855,12 @@ TEST(BookmarkNodeTest, TreeOperations) {
   // Use a 3-cycle so `new_children[new_order[i]] = children_[i]` is
   // distinguished from its inverse permutation.
   folder->ReorderChildren({1, 2, 0});
-  EXPECT_THAT(folder->children(),
-              ElementsAre(testing::Pointer(url_c), testing::Pointer(url_a),
-                          testing::Pointer(url_b)));
+  EXPECT_THAT(folder->children_view(), ElementsAre(url_c, url_a, url_b));
 
-  folder->SortChildren([](const auto& lhs, const auto& rhs) {
+  folder->SortChildren([](const BookmarkNode* lhs, const BookmarkNode* rhs) {
     return lhs->GetTitle() < rhs->GetTitle();
   });
-  EXPECT_THAT(folder->children(),
-              ElementsAre(testing::Pointer(url_a), testing::Pointer(url_b),
-                          testing::Pointer(url_c)));
+  EXPECT_THAT(folder->children_view(), ElementsAre(url_a, url_b, url_c));
 
   std::unique_ptr<BookmarkNode> removed = folder->Remove(0);
   ASSERT_EQ(url_a, removed.get());

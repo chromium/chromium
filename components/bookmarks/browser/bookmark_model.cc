@@ -107,8 +107,7 @@ class VisibilityComparator {
   explicit VisibilityComparator(BookmarkClient* client) : client_(client) {}
 
   // Returns true if `n1` precedes `n2`.
-  bool operator()(const std::unique_ptr<BookmarkNode>& n1,
-                  const std::unique_ptr<BookmarkNode>& n2) {
+  bool operator()(const BookmarkNode* n1, const BookmarkNode* n2) const {
     DCHECK(n1->is_permanent_node());
     DCHECK(n2->is_permanent_node());
     bool n1_visible = BookmarkPermanentNode::IsTypeVisibleWhenEmpty(
@@ -129,8 +128,7 @@ class SortComparator {
   explicit SortComparator(icu::Collator* collator) : collator_(collator) {}
 
   // Returns true if `n1` precedes `n2`.
-  bool operator()(const std::unique_ptr<BookmarkNode>& n1,
-                  const std::unique_ptr<BookmarkNode>& n2) {
+  bool operator()(const BookmarkNode* n1, const BookmarkNode* n2) const {
     if (n1->type() == n2->type()) {
       // Types are the same, compare the names.
       if (!collator_) {
