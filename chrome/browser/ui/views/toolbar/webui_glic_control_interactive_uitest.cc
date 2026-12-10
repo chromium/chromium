@@ -10,6 +10,7 @@
 
 #include "base/callback_list.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/user_action_tester.h"
@@ -36,6 +37,7 @@
 #include "chrome/browser/ui/views/glic/glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/glic/glic_button.h"
 #include "chrome/browser/ui/views/toolbar/test_support/glic_button_test_accessor.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button_interface.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/views/toolbar/webui_glic_actor_task_icon_control.h"
@@ -177,6 +179,25 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
   // 1. Verify Glic button is visible in WebUI and tracked by ElementTracker.
   ASSERT_TRUE(glic_button.WaitForVisible());
 
+  const std::string expected_icon_size =
+      base::StrCat({base::NumberToString(glic::kToolbarGlicIconSize), "px"});
+  auto expect_icon_size = [&](const std::string& icon_selector) {
+    const std::string icon_js =
+        base::StrCat({GetButtonAppJS("#glic-button"),
+                      "?.shadowRoot?.querySelector('", icon_selector, "')"});
+    EXPECT_EQ(
+        expected_icon_size,
+        content::EvalJs(GetWebUIWebContents(),
+                        base::StrCat({"getComputedStyle(", icon_js, ").width"}))
+            .ExtractString());
+    EXPECT_EQ(expected_icon_size,
+              content::EvalJs(
+                  GetWebUIWebContents(),
+                  base::StrCat({"getComputedStyle(", icon_js, ").height"}))
+                  .ExtractString());
+  };
+  expect_icon_size("img#icon");
+
   int element_activated_count = 0;
   auto activated_subscription =
       ui::ElementTracker::GetElementTracker()
@@ -204,6 +225,7 @@ IN_PROC_BROWSER_TEST_F(WebUIGlicControlInteractiveTest,
            glic_button.GetAriaLabel() != initial_aria_label &&
            glic_button.GetAriaLabel() == glic_button.GetTooltip();
   }));
+  expect_icon_size("cr-icon#icon");
 
   // 4. Close panel and verify state reset.
   glic_button.GetControl()->SetGlicPanelIsOpen(false);
