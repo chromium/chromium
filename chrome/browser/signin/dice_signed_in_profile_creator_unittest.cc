@@ -17,6 +17,7 @@
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_file_util.h"
+#include "base/types/expected.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_avatar_icon_util.h"
@@ -29,8 +30,8 @@
 #include "chrome/test/base/fake_profile_manager.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
-#include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
@@ -569,8 +570,9 @@ TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
 
   search_engines::MarkSearchEngineChoiceCompletedForTesting(
       *profile()->GetPrefs());
-  const auto original_metadata =
-      search_engines::GetChoiceCompletionMetadata(*profile()->GetPrefs());
+  const search_engines::ChoiceCompletionMetadataOrError original_metadata =
+      search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+          .GetMetadata();
   ASSERT_TRUE(original_metadata.has_value());
 
   TemplateURLService* source_template_url_service =
@@ -594,8 +596,10 @@ TEST_F(DiceSignedInProfileCreatorTest, CreatePropagatesSearchEngineChoiceData) {
   loop.Run();
 
   ASSERT_TRUE(signed_in_profile());
-  const auto new_metadata = search_engines::GetChoiceCompletionMetadata(
-      *signed_in_profile()->GetPrefs());
+  const search_engines::ChoiceCompletionMetadataOrError new_metadata =
+      search_engines::ChoiceCompletionMetadataStore(
+          *signed_in_profile()->GetPrefs())
+          .GetMetadata();
   ASSERT_TRUE(new_metadata.has_value());
   EXPECT_EQ(
       new_metadata->timestamp.ToDeltaSinceWindowsEpoch().InSeconds(),
@@ -648,8 +652,9 @@ TEST_F(DiceSignedInProfileCreatorTest,
   loop.Run();
 
   ASSERT_TRUE(signed_in_profile());
-  EXPECT_FALSE(search_engines::GetChoiceCompletionMetadata(
+  EXPECT_FALSE(search_engines::ChoiceCompletionMetadataStore(
                    *signed_in_profile()->GetPrefs())
+                   .GetMetadata()
                    .has_value());
   TemplateURLService* existing_template_url_service =
       TemplateURLServiceFactory::GetForProfile(signed_in_profile());

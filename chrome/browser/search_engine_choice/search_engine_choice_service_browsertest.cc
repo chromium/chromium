@@ -24,6 +24,7 @@
 #include "components/metrics_services_manager/metrics_services_manager.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/regional_capabilities/regional_capabilities_utils.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/search_engines_pref_names.h"
 #include "components/search_engines/search_engines_switches.h"
@@ -34,7 +35,7 @@
 namespace {
 
 using ::regional_capabilities::SearchEngineChoiceScreenConditions;
-using ::search_engines::GetAllChoiceCompletionMetadata;
+using ::search_engines::ChoiceCompletionMetadataStore;
 using ::search_engines::SearchEngineChoiceService;
 using ::search_engines::SearchEngineChoiceServiceFactory;
 using ChoiceStatus = ::search_engines::SearchEngineChoiceService::ChoiceStatus;
@@ -229,9 +230,10 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
       search_engines::ChoiceMadeLocation::kChoiceScreen,
       TemplateURLServiceFactory::GetForProfile(profile));
 
+  ChoiceCompletionMetadataStore metadata_store(*profile->GetPrefs());
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      metadata_list = GetAllChoiceCompletionMetadata(*profile->GetPrefs());
+      metadata_list = metadata_store.GetAllMetadata();
   ASSERT_TRUE(metadata_list.has_value());
   ASSERT_EQ(metadata_list->size(), 1u);
   ASSERT_TRUE(HasChoiceTimestamp(profile));
@@ -239,7 +241,7 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   // To prevent flakiness since the `DoesChoicePredateDeviceRestore()` function
   // only has per-second granularity, adjust the timestamp back by a second.
   metadata_list->at(0).timestamp -= base::Seconds(1);
-  SetChoiceCompletionMetadata(*profile->GetPrefs(), metadata_list->at(0));
+  metadata_store.SetMetadata(metadata_list->at(0));
 
   ASSERT_EQ(GetStaticConditions(profile),
             GetRunExpectations().expected_delayed_static_conditions);
@@ -269,7 +271,7 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
       choice_completion_metadata =
-          GetAllChoiceCompletionMetadata(*profile->GetPrefs());
+          ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
             !!SearchEngineChoiceDialogServiceFactory::GetForProfile(profile));
@@ -316,7 +318,7 @@ IN_PROC_BROWSER_TEST_P(SearchEngineChoiceServiceRestoreBrowserTest,
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
       choice_completion_metadata =
-          GetAllChoiceCompletionMetadata(*profile->GetPrefs());
+          ChoiceCompletionMetadataStore(*profile->GetPrefs()).GetAllMetadata();
 
   EXPECT_EQ(GetRunExpectations().has_dialog_service,
             !!SearchEngineChoiceDialogServiceFactory::GetForProfile(profile));

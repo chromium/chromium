@@ -9,10 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
-#include "base/types/expected.h"
-#include "base/version.h"
 #include "build/build_config.h"
 #include "components/country_codes/country_codes.h"
 #include "components/regional_capabilities/regional_capabilities_metrics.h"  // IWYU pragma: export
@@ -23,14 +20,6 @@
 class PrefService;
 class SearchTermsData;
 struct TemplateURLData;
-
-namespace base {
-class Time;
-}  // namespace base
-
-namespace regional_capabilities {
-class RegionalCapabilitiesService;
-}  // namespace regional_capabilities
 
 namespace metrics {
 class ProfileMetricsService;
@@ -278,59 +267,6 @@ void RecordUnexpectedSearchProvider(const TemplateURLData& data);
 // version, to ensure the choice screen is shown again.
 void WipeSearchEngineChoicePrefs(PrefService& profile_prefs,
                                  SearchEngineChoiceWipeReason reason);
-
-struct ChoiceCompletionMetadata {
-  enum class ParseError {
-    kAbsent,
-    kMissingVersion,
-    kInvalidVersion,
-    kMissingTimestamp,
-    kNullTimestamp,
-    kInvalidProgram,
-  };
-
-  base::Time timestamp;
-  base::Version version;
-  int serialized_program;
-};
-
-base::expected<ChoiceCompletionMetadata, ChoiceCompletionMetadata::ParseError>
-GetChoiceCompletionMetadata(const PrefService& prefs);
-
-// Returns all persisted valid `ChoiceCompletionMetadata` records (empty if
-// none exist), or the first `ParseError` if any persisted record is malformed.
-base::expected<std::vector<ChoiceCompletionMetadata>,
-               ChoiceCompletionMetadata::ParseError>
-GetAllChoiceCompletionMetadata(const PrefService& prefs);
-
-// Creates a `ChoiceCompletionMetadata` with the specified program and current
-// timestamp and version.
-ChoiceCompletionMetadata CreateChoiceCompletionMetadataWithProgram(
-    int serialized_program);
-
-// Creates a `ChoiceCompletionMetadata` for the current state by getting the
-// active program from `regional_capabilities_service`.
-ChoiceCompletionMetadata CreateChoiceCompletionMetadataForCurrentState(
-    regional_capabilities::RegionalCapabilitiesService&
-        regional_capabilities_service);
-
-// Persists the choice completion metadata to prefs.
-void SetChoiceCompletionMetadata(PrefService& prefs,
-                                 ChoiceCompletionMetadata metadata);
-
-// Replaces the persisted choice completion metadata with `metadata_records`.
-// Clears existing completion metadata prefs if `metadata_records` is empty.
-// Only one record can be persisted for now, so only the record with the latest
-// `timestamp` is kept.
-// TODO(crbug.com/593409565): Persist all records.
-void SetAllChoiceCompletionMetadata(
-    PrefService& prefs,
-    base::span<const ChoiceCompletionMetadata> metadata_records);
-
-// Returns the timestamp of search engine choice screen. No value if no choice
-// has been made.
-std::optional<base::Time> GetChoiceScreenCompletionTimestamp(
-    PrefService& prefs);
 
 }  // namespace search_engines
 

@@ -15,6 +15,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/version_info/version_info.h"
 #include "components/country_codes/country_codes.h"
 #include "components/os_crypt/async/browser/os_crypt_async.h"
@@ -27,6 +28,7 @@
 #include "components/regional_capabilities/regional_capabilities_test_utils.h"
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/search_engine_choice/buildflags.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service_test_base.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
@@ -1058,13 +1060,13 @@ class SearchEngineChoiceEligibilityOnRestoreTest
     if (state_changes.has_value()) {
       if (state_changes->set_restored) {
         latest_restore_time_ = base::Time::Now() - base::Minutes(1);
-        if (base::expected<search_engines::ChoiceCompletionMetadata,
-                           search_engines::ChoiceCompletionMetadata::ParseError>
-                metadata =
-                    search_engines::GetChoiceCompletionMetadata(pref_service_);
+        search_engines::ChoiceCompletionMetadataStore metadata_store(
+            pref_service_);
+        if (search_engines::ChoiceCompletionMetadataOrError metadata =
+                metadata_store.GetMetadata();
             metadata.has_value()) {
           metadata->timestamp = latest_restore_time_.value() - base::Minutes(1);
-          search_engines::SetChoiceCompletionMetadata(pref_service_, *metadata);
+          metadata_store.SetMetadata(*metadata);
         }
       }
 

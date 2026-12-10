@@ -77,8 +77,8 @@
 #include "components/password_manager/core/browser/features/password_manager_features_util.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
-#include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/search_engines_switches.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -3795,8 +3795,9 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
       *browser()->GetProfile()->GetPrefs());
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      original_metadata_list = search_engines::GetAllChoiceCompletionMetadata(
-          *browser()->GetProfile()->GetPrefs());
+      original_metadata_list = search_engines::ChoiceCompletionMetadataStore(
+                                   *browser()->GetProfile()->GetPrefs())
+                                   .GetAllMetadata();
   ASSERT_TRUE(original_metadata_list.has_value());
   ASSERT_EQ(original_metadata_list->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& original_metadata =
@@ -3843,7 +3844,8 @@ IN_PROC_BROWSER_TEST_F(DiceWebSigninInterceptorBrowserTest, InterceptionTest) {
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
       new_metadata_list =
-          search_engines::GetAllChoiceCompletionMetadata(*new_pref_service);
+          search_engines::ChoiceCompletionMetadataStore(*new_pref_service)
+              .GetAllMetadata();
   ASSERT_TRUE(new_metadata_list.has_value());
   ASSERT_EQ(new_metadata_list->size(), 1u);
   const search_engines::ChoiceCompletionMetadata& new_metadata =

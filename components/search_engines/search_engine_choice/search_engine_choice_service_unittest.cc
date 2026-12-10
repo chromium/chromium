@@ -40,6 +40,7 @@
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/default_search_manager.h"
 #include "components/search_engines/search_engine_choice/buildflags.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_metrics_service_accessor.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service_test_base.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
@@ -214,11 +215,10 @@ TEST_F(SearchEngineChoiceServiceTest, PreserveImportedChoice) {
   // 4. Set pre-existing choice metadata (predates restore)
   // We overwrite the metadata set by SetUserSelectedDefaultSearchProvider in
   // step 1.
-  SetChoiceCompletionMetadata(
-      *pref_service(),
-      {base::Time::Now() - base::Days(1), base::Version("1.0.0.0"),
-       regional_capabilities::SerializeProgram(
-           regional_capabilities::Program::kWaffle)});
+  ChoiceCompletionMetadataStore(*pref_service())
+      .SetMetadata({base::Time::Now() - base::Days(1), base::Version("1.0.0.0"),
+                    regional_capabilities::SerializeProgram(
+                        regional_capabilities::Program::kWaffle)});
 
   // 5. Initialize choice service (runs Init()).
   search_engine_choice_service();
@@ -1818,10 +1818,10 @@ TEST_P(SearchEngineChoiceServiceDeviceRestoreTest, RepromptOnRestoreDetection) {
   ASSERT_EQ(switches::kSearchEngineChoiceNoRepromptString,
             switches::kSearchEngineChoiceTriggerRepromptParams.Get());
 
-  SetChoiceCompletionMetadata(*pref_service(),
-                              {base::Time::Now(), base::Version("1.0.0.0"),
-                               regional_capabilities::SerializeProgram(
-                                   regional_capabilities::Program::kWaffle)});
+  ChoiceCompletionMetadataStore(*pref_service())
+      .SetMetadata({base::Time::Now(), base::Version("1.0.0.0"),
+                    regional_capabilities::SerializeProgram(
+                        regional_capabilities::Program::kWaffle)});
   ASSERT_TRUE(pref_service()->HasPrefPath(
       prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp));
 

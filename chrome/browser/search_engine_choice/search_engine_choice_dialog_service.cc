@@ -35,6 +35,7 @@
 #include "components/regional_capabilities/access/country_access_reason.h"
 #include "components/regional_capabilities/regional_capabilities_country_id.h"
 #include "components/regional_capabilities/regional_capabilities_service.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/search_engines_switches.h"
@@ -332,7 +333,8 @@ SearchEngineChoiceDialogService::GetChoiceDataFromProfile(Profile& profile) {
 
   return search_engines::ChoiceData{
       .completion_records =
-          search_engines::GetAllChoiceCompletionMetadata(*pref_service)
+          search_engines::ChoiceCompletionMetadataStore(*pref_service)
+              .GetAllMetadata()
               .value_or(
                   std::vector<search_engines::ChoiceCompletionMetadata>{}),
       .default_search_engine = default_search_engine};
@@ -349,8 +351,8 @@ void SearchEngineChoiceDialogService::UpdateProfileFromChoiceData(
   // Keep any existing choice record of `profile` if there is nothing to
   // propagate, e.g. when switching to an existing profile.
   if (!choice_data->completion_records.empty()) {
-    search_engines::SetAllChoiceCompletionMetadata(
-        *profile.GetPrefs(), choice_data->completion_records);
+    search_engines::ChoiceCompletionMetadataStore(*profile.GetPrefs())
+        .SetAllMetadata(choice_data->completion_records);
   }
 
   TemplateURLService* template_url_service =

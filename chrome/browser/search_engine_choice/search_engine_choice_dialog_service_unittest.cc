@@ -33,6 +33,7 @@
 #include "components/metrics/metrics_features.h"
 #include "components/regional_capabilities/regional_capabilities_switches.h"
 #include "components/regional_capabilities/regional_capabilities_utils.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_service.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
 #include "components/search_engines/search_engine_utils.h"
@@ -609,8 +610,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
       .serialized_program = regional_capabilities::SerializeProgram(
           regional_capabilities::Program::kWaffle),
   };
-  search_engines::SetChoiceCompletionMetadata(*profile()->GetPrefs(),
-                                              original_metadata);
+  search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+      .SetMetadata(original_metadata);
 
   std::optional<search_engines::ChoiceData> choice_data =
       SearchEngineChoiceDialogService::GetChoiceDataFromProfile(*profile());
@@ -665,8 +666,9 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      profile_metadata = search_engines::GetAllChoiceCompletionMetadata(
-          *profile()->GetPrefs());
+      profile_metadata =
+          search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+              .GetAllMetadata();
   ASSERT_TRUE(profile_metadata.has_value());
   ASSERT_EQ(profile_metadata->size(), 1u);
   EXPECT_EQ(
@@ -689,8 +691,8 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
       .serialized_program = regional_capabilities::SerializeProgram(
           regional_capabilities::Program::kWaffle),
   };
-  search_engines::SetChoiceCompletionMetadata(*profile()->GetPrefs(),
-                                              existing_metadata);
+  search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+      .SetMetadata(existing_metadata);
 
   TemplateURLData default_search_engine;
   default_search_engine.SetURL("https://www.example.com/?q={searchTerms}");
@@ -710,8 +712,9 @@ TEST_F(SearchEngineChoiceDialogServiceTest,
 
   base::expected<std::vector<search_engines::ChoiceCompletionMetadata>,
                  search_engines::ChoiceCompletionMetadata::ParseError>
-      profile_metadata = search_engines::GetAllChoiceCompletionMetadata(
-          *profile()->GetPrefs());
+      profile_metadata =
+          search_engines::ChoiceCompletionMetadataStore(*profile()->GetPrefs())
+              .GetAllMetadata();
   ASSERT_TRUE(profile_metadata.has_value());
   ASSERT_EQ(profile_metadata->size(), 1u);
   EXPECT_EQ(

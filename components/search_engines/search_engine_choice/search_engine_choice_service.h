@@ -14,6 +14,7 @@
 #include "components/country_codes/country_codes.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/regional_capabilities/program_settings.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 
 namespace policy {
 class ManagementService;
@@ -55,7 +56,6 @@ class SearchEngineChoiceService;
 enum class ChoiceMadeLocation;
 enum class SearchEngineChoiceScreenEvents;
 enum class SearchEngineChoiceWipeReason;
-struct ChoiceCompletionMetadata;
 struct ChoiceScreenDisplayState;
 
 // `KeyedService` for managing the state related to Search Engine Choice (mostly
@@ -311,6 +311,7 @@ class SearchEngineChoiceService : public KeyedService {
 
   const std::unique_ptr<Client> client_;
   const raw_ref<PrefService> profile_prefs_;
+  ChoiceCompletionMetadataStore completion_metadata_store_;
   const raw_ptr<PrefService> local_state_;
   const raw_ref<regional_capabilities::RegionalCapabilitiesService>
       regional_capabilities_service_;

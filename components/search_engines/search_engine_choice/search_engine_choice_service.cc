@@ -26,6 +26,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/threading/thread_restrictions.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "base/version.h"
 #include "base/version_info/version_info.h"
 #include "components/country_codes/country_codes.h"
@@ -45,6 +46,7 @@
 #include "components/regional_capabilities/regional_capabilities_utils.h"
 #include "components/search_engines/choice_made_location.h"
 #include "components/search_engines/search_engine_choice/buildflags.h"
+#include "components/search_engines/search_engine_choice/choice_completion_metadata_store.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_metrics_service_accessor.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_switches.h"
 #include "components/search_engines/search_engine_choice/search_engine_choice_utils.h"
@@ -217,10 +219,9 @@ bool ShouldRepromptFromFeatureParams(
 // Writes the histogram that tracks choice screen completion date in a specific
 // format: YYYYMM (of type int).
 void RecordChoiceScreenCompletionDate(
-    PrefService& profile_prefs,
+    const ChoiceCompletionMetadataStore& metadata_store,
     metrics::ProfileMetricsService& profile_metrics_service) {
-  std::optional<base::Time> timestamp =
-      GetChoiceScreenCompletionTimestamp(profile_prefs);
+  std::optional<base::Time> timestamp = metadata_store.GetCompletionTimestamp();
   if (!timestamp.has_value()) {
     return;
   }
@@ -450,7 +451,8 @@ enum class PendingDisplayStateStatus {
 PendingDisplayStateStatus ProcessPendingChoiceScreenDisplayStateInternal(
     regional_capabilities::RegionalCapabilitiesService&
         regional_capabilities_service,
-    PrefService& profile_prefs,
+    const PrefService& profile_prefs,
+    const ChoiceCompletionMetadataStore& metadata_store,
     metrics::ProfileMetricsService& profile_metrics_service) {
   const base::DictValue& dict = profile_prefs.GetDict(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
@@ -462,7 +464,7 @@ PendingDisplayStateStatus ProcessPendingChoiceScreenDisplayStateInternal(
 
   // Check if the obtained display state is still valid.
   std::optional<base::Time> choice_completion_time =
-      GetChoiceScreenCompletionTimestamp(profile_prefs);
+      metadata_store.GetCompletionTimestamp();
   constexpr base::TimeDelta kDisplayStateMaxPendingDuration = base::Days(7);
   base::TimeDelta pending_duration =
       base::Time::Now() - choice_completion_time.value_or(base::Time::Min());
@@ -510,6 +512,7 @@ SearchEngineChoiceService::SearchEngineChoiceService(
     metrics::ProfileMetricsService& profile_metrics_service)
     : client_(std::move(client)),
       profile_prefs_(profile_prefs),
+      completion_metadata_store_(profile_prefs),
       local_state_(local_state),
       regional_capabilities_service_(regional_capabilities),
       prepopulate_data_resolver_(prepopulate_data_resolver),
@@ -526,7 +529,8 @@ void SearchEngineChoiceService::Init() {
     WipeSearchEngineChoicePrefs(*profile_prefs_, maybe_wipe_reason.value());
   }
 
-  RecordChoiceScreenCompletionDate(*profile_prefs_, *profile_metrics_service_);
+  RecordChoiceScreenCompletionDate(completion_metadata_store_,
+                                   *profile_metrics_service_);
 }
 
 SearchEngineChoiceScreenConditions
@@ -802,7 +806,8 @@ void SearchEngineChoiceService::RecordChoiceMade(
   // TODO(https://crbug.com/435638443): Add regression test to check that
   // choices made after restore detection are properly recorded.
   bool should_keep_existing_choice_record = false;
-  if (auto completion_metadata = GetChoiceCompletionMetadata(*profile_prefs_);
+  if (ChoiceCompletionMetadataOrError completion_metadata =
+          completion_metadata_store_.GetMetadata();
       completion_metadata.has_value()) {
     std::optional<SearchEngineChoiceWipeReason> record_wipe_reason =
         std::nullopt;
@@ -852,8 +857,7 @@ void SearchEngineChoiceService::RecordChoiceMade(
   RecordChoiceScreenDefaultSearchProviderType(
       GetDefaultSearchEngineType(CHECK_DEREF(template_url_service)),
       choice_location, profile_metrics_service_.get());
-  SetChoiceCompletionMetadata(
-      *profile_prefs_,
+  completion_metadata_store_.SetMetadata(
       search_engines::CreateChoiceCompletionMetadataForCurrentState(
           *regional_capabilities_service_));
 }
@@ -914,7 +918,7 @@ void SearchEngineChoiceService::MaybeRecordChoiceScreenDisplayState(
     // proceed.
     base::UmaHistogramBoolean(
         "Search.ChoiceDebug.UnexpectedRecordDisplayStateReentryHasCompletion",
-        GetChoiceCompletionMetadata(profile_prefs_.get()).has_value());
+        completion_metadata_store_.GetMetadata().has_value());
   }
 
   bool record_rejected = !MaybeRecordChoiceScreenDisplayStateInternal(
@@ -932,8 +936,8 @@ void SearchEngineChoiceService::MaybeRecordChoiceScreenDisplayState(
 
 std::optional<SearchEngineChoiceWipeReason>
 SearchEngineChoiceService::CheckPrefsForWipeReason() {
-  base::expected<ChoiceCompletionMetadata, ChoiceCompletionMetadata::ParseError>
-      completion_metadata = GetChoiceCompletionMetadata(profile_prefs_.get());
+  ChoiceCompletionMetadataOrError completion_metadata =
+      completion_metadata_store_.GetMetadata();
   if (!completion_metadata.has_value()) {
     switch (completion_metadata.error()) {
       case ChoiceCompletionMetadata::ParseError::kAbsent:
@@ -1000,9 +1004,10 @@ void SearchEngineChoiceService::ProcessPendingChoiceScreenDisplayState() {
     return;
   }
 
-  auto status = ProcessPendingChoiceScreenDisplayStateInternal(
-      *regional_capabilities_service_, *profile_prefs_,
-      *profile_metrics_service_);
+  PendingDisplayStateStatus status =
+      ProcessPendingChoiceScreenDisplayStateInternal(
+          *regional_capabilities_service_, *profile_prefs_,
+          completion_metadata_store_, *profile_metrics_service_);
   base::UmaHistogramEnumeration(
       "Search.ChoicePrefsCheck.PendingChoiceScreenDisplayStateStatus", status);
 
@@ -1061,7 +1066,8 @@ SearchEngineChoiceService::EvaluateSearchProviderChoice(
   // -- Stage 1: Is a choice already made, and if yes, do we need to renew it?
 
   ChoiceRenewalReasons renewal_reasons;
-  if (auto completion_metadata = GetChoiceCompletionMetadata(*profile_prefs_);
+  if (ChoiceCompletionMetadataOrError completion_metadata =
+          completion_metadata_store_.GetMetadata();
       completion_metadata.has_value()) {
     renewal_reasons =
         GetChoiceRenewalReasons(eligibility_config, *completion_metadata);
@@ -1190,14 +1196,7 @@ void SearchEngineChoiceService::RegisterLocalStatePrefs(
 // static
 void SearchEngineChoiceService::RegisterProfilePrefs(
     user_prefs::PrefRegistrySyncable* registry) {
-  // TODO(crbug.com/556263496): Restrict direct access to this pref.
-  registry->RegisterInt64Pref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionTimestamp, 0);
-  registry->RegisterStringPref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionVersion,
-      std::string());
-  registry->RegisterIntegerPref(
-      prefs::kDefaultSearchProviderChoiceScreenCompletionProgram, 0);
+  ChoiceCompletionMetadataStore::RegisterProfilePrefs(registry);
   registry->RegisterDictionaryPref(
       prefs::kDefaultSearchProviderPendingChoiceScreenDisplayState);
 
@@ -1266,7 +1265,7 @@ void MarkSearchEngineChoiceCompletedForTesting(
     PrefService& prefs,
     ChoiceCompletionMetadata metadata) {
   CHECK_IS_TEST();
-  SetChoiceCompletionMetadata(prefs, metadata);
+  ChoiceCompletionMetadataStore(prefs).SetMetadata(metadata);
 }
 
 void MarkSearchEngineChoiceCompletedForTesting(
