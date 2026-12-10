@@ -78,7 +78,8 @@ LINKER_DRIVER_COMPILER_ARG_PREFIX = '-Wcrl,driver,'
 #    Sets the path to the strip to run with -Wcrl,strip, in which case
 #    `xcrun` is not used to invoke it.
 # -Wcrl,object_path_lto
-#    Creates temporary directory for LTO object files.
+#    Creates a deterministic temporary directory (`<output>.lto_objects`) for
+#    LTO object files and removes it when linking finishes.
 #
 # -Wcrl,otoolpath,<otool path>
 #    Sets the path to the otool for solink process.
@@ -236,6 +237,9 @@ class LinkerDriver(object):
 
             # Re-report the original failure.
             raise
+        finally:
+            if self._object_path_lto:
+                _remove_path(self._object_path_lto)
 
     def _get_linker_output(self):
         """Returns the value of the output argument to the linker."""
@@ -305,19 +309,28 @@ class LinkerDriver(object):
     def prepare_object_path_lto(self, arg):
         """Linker driver pre-action for -Wcrl,object_path_lto.
 
-        Prepare object_path_lto path in temp directory.
+        Prepares a deterministic temporary directory for intermediate LTO
+        object files so the linker embeds a deterministic `N_OSO` path and
+        produces a reproducible `LC_UUID`.
         """
         if self._no_dsym_arch is not None:
             return
         # TODO(lgrey): Remove if/when we start running `dsymutil`
         # through the clang driver. See https://crbug.com/1324104
-        # The temporary directory for intermediate LTO object files. If it
-        # exists, it will clean itself up on script exit.
-        self._object_path_lto = tempfile.TemporaryDirectory(dir=os.getcwd())
+        # Derive the directory name from the linker output path rather than
+        # `tempfile.TemporaryDirectory()` so parallel links do not collide
+        # while keeping the `-object_path_lto` path deterministic.
+        object_path_lto = os.path.relpath(
+            self._get_linker_output() + '.lto_objects'
+        )
+        # Normally this directory is cleaned up in `run()`'s `finally` block;
+        # remove any leftover directory here in case a previous invocation
+        # crashed before reaching it.
+        _remove_path(object_path_lto)
+        os.makedirs(object_path_lto)
+        self._object_path_lto = object_path_lto
         self._compiler_driver_args.append(
-            '-Wl,-object_path_lto,{}'.format(
-                os.path.relpath(self._object_path_lto.name)
-            )
+            f'-Wl,-object_path_lto,{self._object_path_lto}'
         )
 
     def set_install_name_tool_path(self, install_name_tool_path):

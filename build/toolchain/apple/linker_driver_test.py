@@ -5,6 +5,7 @@
 """Unit tests for linker_driver.py."""
 
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -468,6 +469,111 @@ class LinkerDriverEntitlementsTest(unittest.TestCase):
                         driver.run()
 
         mock_remove_path.assert_called_once_with('prog')
+
+
+class LinkerDriverObjectPathLtoTest(unittest.TestCase):
+    def setUp(self):
+        self._temp_dir = tempfile.TemporaryDirectory()
+        self._orig_cwd = os.getcwd()
+        os.chdir(self._temp_dir.name)
+
+    def tearDown(self):
+        os.chdir(self._orig_cwd)
+        self._temp_dir.cleanup()
+
+    def _run_driver(self, output, extra_args=None):
+        args = [
+            'linker_driver.py',
+            '-Wcrl,driver,clang++',
+            '-Wcrl,object_path_lto',
+            '-o',
+            output,
+        ]
+        if extra_args:
+            args.extend(extra_args)
+        linker_driver.LinkerDriver(args).run()
+
+    def test_deterministic_path_and_cleanup(self):
+        """Tests that `-object_path_lto` is deterministic and cleaned up."""
+        expected_dir = os.path.join('obj', 'foo', 'bar.lto_objects')
+        dummy_obj = os.path.join(expected_dir, '1.arm64.lto.o')
+        seen_cmds = []
+
+        def fake_check_call(cmd, env=None):
+            seen_cmds.append(cmd)
+            self.assertTrue(os.path.isdir(expected_dir))
+            if cmd[0] == 'clang++':
+                with open(dummy_obj, 'w') as f:
+                    f.write('lto')
+            elif cmd[0] == 'dsymutil':
+                self.assertTrue(os.path.isfile(dummy_obj))
+
+        with mock.patch.object(
+            subprocess, 'check_call', side_effect=fake_check_call
+        ):
+            self._run_driver(
+                'obj/foo/bar',
+                ['-Wcrl,dsym,.', '-Wcrl,dsymutilpath,dsymutil'],
+            )
+            self.assertFalse(os.path.exists(expected_dir))
+            self._run_driver(
+                'obj/foo/bar',
+                ['-Wcrl,dsym,.', '-Wcrl,dsymutilpath,dsymutil'],
+            )
+            self.assertFalse(os.path.exists(expected_dir))
+
+        self.assertEqual(len(seen_cmds), 4)
+        self.assertEqual(seen_cmds[0][0], 'clang++')
+        self.assertEqual(seen_cmds[1][0], 'dsymutil')
+        self.assertEqual(seen_cmds[2][0], 'clang++')
+        self.assertEqual(seen_cmds[3][0], 'dsymutil')
+        expected_flag = f'-Wl,-object_path_lto,{expected_dir}'
+        self.assertIn(expected_flag, seen_cmds[0])
+        self.assertEqual(seen_cmds[0], seen_cmds[2])
+
+    def test_cleans_stale_dir_and_cleans_up_on_failure(self):
+        """Tests stale directory removal before link and cleanup on failure."""
+        expected_dir = 'prog.lto_objects'
+        os.makedirs(expected_dir)
+        stale_file = os.path.join(expected_dir, 'stale.o')
+        with open(stale_file, 'w') as f:
+            f.write('stale')
+
+        def failing_check_call(cmd, env=None):
+            self.assertTrue(os.path.isdir(expected_dir))
+            self.assertFalse(os.path.exists(stale_file))
+            raise subprocess.CalledProcessError(1, cmd)
+
+        with mock.patch.object(
+            subprocess, 'check_call', side_effect=failing_check_call
+        ):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self._run_driver('./prog')
+
+        self.assertFalse(os.path.exists(expected_dir))
+
+    def test_distinct_paths_for_different_outputs(self):
+        """Tests that distinct linker outputs use distinct LTO directories."""
+        seen_flags = []
+
+        def fake_check_call(cmd, env=None):
+            seen_flags.extend(
+                a for a in cmd if a.startswith('-Wl,-object_path_lto,')
+            )
+
+        with mock.patch.object(
+            subprocess, 'check_call', side_effect=fake_check_call
+        ):
+            self._run_driver('out_a')
+            self._run_driver('out_b')
+
+        self.assertEqual(
+            seen_flags,
+            [
+                '-Wl,-object_path_lto,out_a.lto_objects',
+                '-Wl,-object_path_lto,out_b.lto_objects',
+            ],
+        )
 
 
 if __name__ == '__main__':
