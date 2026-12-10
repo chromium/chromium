@@ -1137,6 +1137,9 @@ if (enable_dice_support) {
       "//ui/events",
       "//ui/views",
     ]
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+    }
   }
 
   source_set("profile_picker_glic_flow_controller") {
@@ -1457,6 +1460,9 @@ source_set("browser_tests") {
     ]
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
+    }
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
     }
   }
 

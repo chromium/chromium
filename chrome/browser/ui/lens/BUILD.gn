@@ -328,6 +328,10 @@ if (!is_android) {
     if (is_win || is_mac || is_linux || is_chromeos) {
       deps += [ "//chrome/browser/ui/webui:theme_source" ]
     }
+
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+    }
   }
 
   source_set("test_support") {
@@ -456,6 +460,9 @@ if (!is_android) {
     ]
     if (enable_pdf) {
       deps += [ "//components/pdf/browser" ]
+    }
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
     }
 
     # TODO(crbug.com/40031409): Fix code that adds exit-time destructors and

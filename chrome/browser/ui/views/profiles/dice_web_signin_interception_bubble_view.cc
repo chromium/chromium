@@ -14,6 +14,7 @@
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
@@ -45,6 +46,10 @@
 #include "ui/views/layout/fill_layout.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#endif  // BUILDFLAG(IS_MAC)
 
 namespace {
 // This is not the real height of the bubble, it is used only to initialize the
@@ -340,6 +345,11 @@ DiceWebSigninInterceptionBubbleView::DiceWebSigninInterceptionBubbleView(
       std::make_unique<views::WebView>(browser->GetProfile());
   web_view->LoadInitialURL(GetURLForInterceptionType(IsChromeSignin()));
   web_view->GetWebContents()->SetDelegate(this);
+#if BUILDFLAG(IS_MAC)
+  ChromeRenderWidgetHostViewMacDelegateOptions::Set(
+      web_view->GetWebContents(),
+      ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+#endif  // BUILDFLAG(IS_MAC)
   web_view->SetPreferredSize(
       gfx::Size(GetBubbleFixedWidthForInterceptionType(IsChromeSignin()),
                 kInterceptionBubbleBaseHeight));

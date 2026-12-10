@@ -57,6 +57,9 @@ source_set("ai_overlay_dialog") {
       "//extensions/common:mojom",
       "//ui/views/controls/webview",
     ]
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+    }
   } else {
     sources += [
       "ai_overlay_dialog_controller_android.cc",

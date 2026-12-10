@@ -19,6 +19,7 @@
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/timer/timer.h"
+#include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/page_load_metrics/page_load_metrics_initialize.h"
@@ -55,7 +56,31 @@
 #include "url/gurl.h"
 #include "url/url_constants.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#include "chrome/browser/ui/webui/webui_url_utils.h"
+#include "content/public/common/url_constants.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 namespace {
+
+#if BUILDFLAG(IS_MAC)
+void SetMacDelegateOptionsForURL(content::WebContents* web_contents,
+                                 const GURL& url) {
+  // TODO(crbug.com/399119513): Decide with surface owners whether
+  // dedicated-process and other untrusted Top Chrome WebUIs (e.g. Compose,
+  // Data Sharing, Lens side panel) should also use `BrowserUIDefaults()`.
+  const bool use_browser_ui_defaults =
+      IsTopChromeWebUIURL(url) ||
+      (url.SchemeIs(content::kChromeUIUntrustedScheme) &&
+       url.host() == chrome::kChromeUIUntrustedReadAnythingSidePanelHost);
+  ChromeRenderWidgetHostViewMacDelegateOptions::Set(
+      web_contents,
+      use_browser_ui_defaults
+          ? ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults()
+          : ChromeRenderWidgetHostViewMacDelegateOptions{});
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 // Enum class representing the results of attempting to use a preloaded WebUI
 // when WebUIContentsPreloadedManager::Request() is called.
@@ -491,6 +516,9 @@ RequestResult WebUIContentsPreloadManager::Request(
     // Redirect if requested a different URL.
     if (!url::IsSameOriginWith(preloaded_web_contents_->GetURL(), webui_url)) {
       preload_result = WebUIPreloadResult::kHitRedirected;
+#if BUILDFLAG(IS_MAC)
+      SetMacDelegateOptionsForURL(preloaded_web_contents_.get(), webui_url);
+#endif  // BUILDFLAG(IS_MAC)
       LoadURLForContents(preloaded_web_contents_.get(), webui_url);
     }
     web_contents_ret = std::move(preloaded_web_contents_);
@@ -596,6 +624,9 @@ WebUIContentsPreloadManager::CreateNewContents(
 
   views::WebContentsSetBackgroundColor::CreateForWebContentsWithColor(
       web_contents.get(), SK_ColorTRANSPARENT);
+#if BUILDFLAG(IS_MAC)
+  SetMacDelegateOptionsForURL(web_contents.get(), url);
+#endif  // BUILDFLAG(IS_MAC)
 
   // Link to the last active browser of the user profile to get the theme color
   // provider during preload.

@@ -188,7 +188,7 @@ class OverlayBaseController
 
  protected:
   // Creates the overlay WebContents and starts loading the WebUI.
-  std::unique_ptr<content::WebContents> CreateOverlayWebContents();
+  virtual std::unique_ptr<content::WebContents> CreateOverlayWebContents();
 
   // Returns the subclass's prewarmed overlay WebContents, if it has one whose
   // renderer has not crashed; otherwise nullptr. The overlay shows it in place

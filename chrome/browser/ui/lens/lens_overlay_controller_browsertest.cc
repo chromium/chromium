@@ -199,6 +199,10 @@
 #include "ui/views/window/dialog_delegate.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 namespace {
 
 constexpr char kDocumentWithNamedElement[] = "/select.html";
@@ -2442,6 +2446,11 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return controller->state() == State::kOverlay; }));
   ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
+#if BUILDFLAG(IS_MAC)
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                GetOverlayWebContents()),
+            ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+#endif  // BUILDFLAG(IS_MAC)
   EXPECT_TRUE(controller->GetOverlayViewForTesting()->GetVisible());
   EXPECT_TRUE(controller->GetOverlayWebViewForTesting()->GetVisible());
   EXPECT_TRUE(controller->GetOverlayViewForTesting()->Contains(

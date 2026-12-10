@@ -377,7 +377,6 @@ source_set("webui_url_utils") {
   deps = [
     "//chrome/common",
     "//content/public/browser",
-    "//content/public/common",
     "//url",
   ]
 }

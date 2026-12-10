@@ -273,6 +273,10 @@
 #include "chrome/browser/ui/views/profiles/profile_menu_view.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 namespace {
 constexpr int kNumMaxRecoveryTime = 2;
 constexpr base::TimeDelta kRecoveryResetInterval = base::Seconds(10);
@@ -1599,6 +1603,19 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewStabilityTest,
   // so we just have to make sure it doesn't crash.
   ASSERT_TRUE(observer.last_navigation_succeeded());
 }
+
+#if BUILDFLAG(IS_MAC)
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewStabilityTest,
+                       SetsMacDelegateOptions) {
+  WebUIToolbarWebView* toolbar_view = GetWebUIToolbarWebView();
+  ASSERT_TRUE(toolbar_view);
+  ChromeRenderWidgetHostViewMacDelegateOptions expected =
+      ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults();
+  expected.refuse_becoming_key_view = true;
+  EXPECT_EQ(expected, ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                          GetWebContents(toolbar_view)));
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 class WebUIToolbarWebViewStabilityAboutBlankTest
     : public WebUIToolbarWebViewStabilityTest,

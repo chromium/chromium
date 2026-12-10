@@ -140,6 +140,7 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view_util_mac.h"
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -571,6 +572,13 @@ WebUIToolbarWebView::WebUIToolbarWebView(
   if (web_contents) {
     views::WebContentsSetBackgroundColor::CreateForWebContentsWithColor(
         web_contents, SK_ColorTRANSPARENT);
+#if BUILDFLAG(IS_MAC)
+    ChromeRenderWidgetHostViewMacDelegateOptions mac_delegate_options =
+        ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults();
+    mac_delegate_options.refuse_becoming_key_view = true;
+    ChromeRenderWidgetHostViewMacDelegateOptions::Set(web_contents,
+                                                      mac_delegate_options);
+#endif  // BUILDFLAG(IS_MAC)
     WebUIToolbarUIDependencyProviderUserData::CreateForWebContents(web_contents,
                                                                    this);
     scoped_accessibility_mode_ =

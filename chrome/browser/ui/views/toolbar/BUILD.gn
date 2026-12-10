@@ -400,6 +400,10 @@ source_set("impl") {
     deps += [ "//chrome/browser/ui/views/zoom" ]
   }
 
+  if (is_mac) {
+    deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+  }
+
   if (is_win || is_mac || is_linux || is_chromeos) {
     deps += [ "//chrome/browser/ui/ai_overlay_dialog" ]
   }
@@ -597,6 +601,10 @@ if (!is_android) {
       if (is_win || is_mac || is_linux) {
         sources += [ "webui_media_toolbar_button_browsertest.cc" ]
         deps += [ "//chrome/browser/ui/views/profiles:profile_menu_view" ]
+      }
+
+      if (is_mac) {
+        deps += [ "//chrome/browser/renderer_host:delegate_options" ]
       }
 
       if (is_win) {

@@ -6,6 +6,7 @@
 
 #include "base/command_line.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
@@ -23,6 +24,10 @@
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#endif  // BUILDFLAG(IS_MAC)
 
 namespace ttc {
 
@@ -56,6 +61,11 @@ void AiOverlayDialogControllerViews::ShowOverlay() {
 
   views::WebContentsSetBackgroundColor::CreateForWebContentsWithColor(
       overlay_web_view->GetWebContents(), SK_ColorTRANSPARENT);
+#if BUILDFLAG(IS_MAC)
+  ChromeRenderWidgetHostViewMacDelegateOptions::Set(
+      overlay_web_view->GetWebContents(),
+      ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+#endif  // BUILDFLAG(IS_MAC)
 
   webui::SetBrowserWindowInterface(overlay_web_view->GetWebContents(),
                                    browser());

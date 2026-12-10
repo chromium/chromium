@@ -14,6 +14,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/webui/top_chrome/preload_candidate_selector.h"
@@ -39,6 +40,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#include "content/public/browser/web_ui_controller.h"
+#include "content/public/browser/webui_config.h"
+#endif  // BUILDFLAG(IS_MAC)
 
 using testing::_;
 using testing::Return;
@@ -722,3 +729,72 @@ TEST_F(WebUIContentsPreloadManagerTest,
   test_api().MaybePreloadForBrowserContext(incognito_profile);
   EXPECT_FALSE(preload_manager()->preloaded_web_contents());
 }
+
+#if BUILDFLAG(IS_MAC)
+TEST_F(WebUIContentsPreloadManagerTest,
+       SetsMacDelegateOptionsForEligibleWebUIs) {
+  class DedicatedTestUIConfig
+      : public DefaultTopChromeWebUIConfig<SharedTestUI> {
+   public:
+    DedicatedTestUIConfig()
+        : DefaultTopChromeWebUIConfig(content::kChromeUIScheme,
+                                      "dedicated-test",
+                                      ProcessModel::kDedicatedProcess) {}
+  };
+  class TestUntrustedWebUIConfig
+      : public content::DefaultWebUIConfig<content::WebUIController> {
+   public:
+    explicit TestUntrustedWebUIConfig(std::string_view host)
+        : DefaultWebUIConfig(content::kChromeUIUntrustedScheme, host) {}
+  };
+
+  content::ScopedWebUIConfigRegistration dedicated_registration(
+      std::make_unique<DedicatedTestUIConfig>());
+  content::ScopedWebUIConfigRegistration read_anything_registration(
+      std::make_unique<TestUntrustedWebUIConfig>(
+          chrome::kChromeUIUntrustedReadAnythingSidePanelHost));
+  content::ScopedWebUIConfigRegistration other_untrusted_registration(
+      std::make_unique<TestUntrustedWebUIConfig>("other-untrusted-test"));
+
+  std::unique_ptr<content::BrowserContext> browser_context =
+      std::make_unique<TestingProfile>();
+
+  // Shared-process `chrome://` Top Chrome WebUIs opt into
+  // `BrowserUIDefaults()`.
+  test_api().MaybePreloadForBrowserContext(browser_context.get());
+  content::WebContents* preloaded = preload_manager()->preloaded_web_contents();
+  ASSERT_TRUE(preloaded);
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(preloaded),
+            ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+
+  // Redirecting a preloaded `WebContents` to `about:blank` resets to defaults.
+  RequestResult blank_result =
+      preload_manager()->Request(GURL("about:blank"), browser_context.get());
+  EXPECT_EQ(blank_result.web_contents.get(), preloaded);
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                blank_result.web_contents.get()),
+            ChromeRenderWidgetHostViewMacDelegateOptions{});
+
+  // Untrusted Read Anything side panel opts into `BrowserUIDefaults()`.
+  RequestResult read_anything_result = preload_manager()->Request(
+      GURL(chrome::kChromeUIUntrustedReadAnythingSidePanelURL),
+      browser_context.get());
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                read_anything_result.web_contents.get()),
+            ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+
+  // Dedicated-process `chrome://` and other `chrome-untrusted://` WebUIs stay
+  // on default options.
+  RequestResult dedicated_result = preload_manager()->Request(
+      GURL("chrome://dedicated-test/"), browser_context.get());
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                dedicated_result.web_contents.get()),
+            ChromeRenderWidgetHostViewMacDelegateOptions{});
+
+  RequestResult other_untrusted_result = preload_manager()->Request(
+      GURL("chrome-untrusted://other-untrusted-test/"), browser_context.get());
+  EXPECT_EQ(ChromeRenderWidgetHostViewMacDelegateOptions::Get(
+                other_untrusted_result.web_contents.get()),
+            ChromeRenderWidgetHostViewMacDelegateOptions{});
+}
+#endif  // BUILDFLAG(IS_MAC)

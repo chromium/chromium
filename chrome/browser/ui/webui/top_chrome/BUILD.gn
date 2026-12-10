@@ -99,9 +99,13 @@ source_set("impl") {
       "//chrome/browser/ui/tabs/organizer",
       "//chrome/browser/ui/views/frame:browser_view_header",
       "//chrome/browser/ui/webui:log_web_ui_url",
+      "//chrome/browser/ui/webui:webui_url_utils",
       "//components/performance_manager",
       "//components/site_engagement/content",
     ]
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+    }
   }
 }
 
@@ -197,5 +201,8 @@ source_set("unit_tests") {
       "//components/site_engagement/content",
       "//third_party/blink/public/common",
     ]
+    if (is_mac) {
+      deps += [ "//chrome/browser/renderer_host:delegate_options" ]
+    }
   }
 }

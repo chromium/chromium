@@ -26,6 +26,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "build/branding_buildflags.h"
+#include "build/build_config.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
 #include "chrome/browser/lens/core/mojom/lens_side_panel.mojom.h"
@@ -129,6 +130,10 @@
 #include "components/pdf/browser/pdf_document_helper.h"
 #include "pdf/mojom/pdf.mojom.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
+
+#if BUILDFLAG(IS_MAC)
+#include "chrome/browser/renderer_host/chrome_render_widget_host_view_mac_delegate_options.h"
+#endif  // BUILDFLAG(IS_MAC)
 
 namespace {
 
@@ -1297,6 +1302,20 @@ bool LensOverlayController::IsSelectedRegionOnlyMode() {
   return GetLensQueryFlowRouter() &&
          GetLensQueryFlowRouter()->context_upload_mode() ==
              lens::LensQueryFlowRouter::ContextUploadMode::kSelectedRegionOnly;
+}
+
+std::unique_ptr<content::WebContents>
+LensOverlayController::CreateOverlayWebContents() {
+  std::unique_ptr<content::WebContents> contents =
+      OverlayBaseController::CreateOverlayWebContents();
+#if BUILDFLAG(IS_MAC)
+  // TODO(crbug.com/399119513): Move to `OverlayBaseController` once
+  // `glic::SelectionOverlayController` is verified with `BrowserUIDefaults()`.
+  ChromeRenderWidgetHostViewMacDelegateOptions::Set(
+      contents.get(),
+      ChromeRenderWidgetHostViewMacDelegateOptions::BrowserUIDefaults());
+#endif  // BUILDFLAG(IS_MAC)
+  return contents;
 }
 
 GURL LensOverlayController::GetInitialURL() {

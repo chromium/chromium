@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_LENS_LENS_OVERLAY_CONTROLLER_H_
 
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -614,6 +615,7 @@ class LensOverlayController : public OverlayBaseController,
   bool IsSelectedRegionOnlyMode();
 
   // OverlayBaseController overrides:
+  std::unique_ptr<content::WebContents> CreateOverlayWebContents() override;
   void RequestSyncClose(DismissalSource source) override;
   GURL GetInitialURL() override;
   void NotifyIsOverlayShowing(bool is_showing) override;

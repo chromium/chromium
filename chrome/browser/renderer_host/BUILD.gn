@@ -70,9 +70,13 @@ source_set("unit_tests") {
   ]
 
   if (is_mac) {
-    sources +=
-        [ "chrome_render_widget_host_view_mac_history_swiper_unittest.mm" ]
+    sources += [
+      "chrome_render_widget_host_view_mac_delegate_unittest.mm",
+      "chrome_render_widget_host_view_mac_history_swiper_unittest.mm",
+    ]
     deps += [
+      ":delegate",
+      ":delegate_options",
       ":history_swiper",
       ":history_swiping_control",
       "//third_party/ocmock",
@@ -117,6 +121,17 @@ if (is_mac) {
     public_deps = [ "//content/public/browser" ]
   }
 
+  source_set("delegate_options") {
+    sources = [
+      "chrome_render_widget_host_view_mac_delegate_options.cc",
+      "chrome_render_widget_host_view_mac_delegate_options.h",
+    ]
+    deps = [
+      "//base",
+      "//content/public/browser",
+    ]
+  }
+
   # TODO(crbug.com/479890756): Merge :delegate and :delegate_impl targets when
   # c/b/ui/views/tab_contents/chrome_web_contents_view_delegate_views_mac.mm
   # gets componentized.
@@ -124,6 +139,7 @@ if (is_mac) {
     sources = [ "chrome_render_widget_host_view_mac_delegate.mm" ]
     deps = [
       ":delegate",
+      ":delegate_options",
       ":history_swiper",
       ":history_swiping_control",
       "//base",
@@ -131,7 +147,6 @@ if (is_mac) {
       "//chrome/browser/devtools",
       "//chrome/browser/glic",
       "//chrome/browser/ui:browser_commands",
-      "//chrome/browser/ui/webui:webui_url_utils",
       "//components/spellcheck/browser",
     ]
   }
