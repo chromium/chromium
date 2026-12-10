@@ -23,6 +23,7 @@
   grid-column: span var(--widget-col-span, 1);
   grid-row: span var(--widget-row-span, 1);
   height: 100%;
+  overflow: clip;
   width: 100%;
 }
 
@@ -122,29 +123,24 @@
   background: transparent;
   border: 0;
   border-end-end-radius: var(--ntp-module-border-radius);
-  border-start-start-radius: 6px;
+  border-start-start-radius: 3px;
   bottom: 0;
   cursor: var(--resize-active-cursor, nwse-resize);
-  height: 22px;
+  height: 24px;
   inset-inline-end: 0;
   opacity: 0;
   padding: 0;
   position: absolute;
   touch-action: none;
   transition: background-color 150ms ease, opacity 150ms ease;
-  width: 22px;
+  width: 24px;
   z-index: 2;
-}
-
-#resizeHandle:hover {
-  background-color: color-mix(
-      in srgb, var(--color-new-tab-page-link) 12%, transparent);
 }
 
 #resizeHandle::before,
 #resizeHandle::after {
   background-color: var(--color-new-tab-page-secondary-foreground);
-  border-radius: 2px;
+  border-radius: 1.5px;
   content: '';
   height: 1.5px;
   position: absolute;
@@ -156,21 +152,32 @@
   transform: rotate(45deg);
 }
 
+/* Centered on the 45deg corner diagonal so both bars stay inside the 24px
+ * rounded card corner. */
 #resizeHandle::before {
-  bottom: 8px;
-  inset-inline-end: 3px;
+  bottom: 9.75px;
+  inset-inline-end: 5px;
   width: 11px;
 }
 
 #resizeHandle::after {
-  bottom: 5px;
-  inset-inline-end: 3px;
+  bottom: 7.75px;
+  inset-inline-end: 5.5px;
   width: 6px;
 }
 
-:host([widget-platform-enabled]:hover) #resizeHandle,
+:host([widget-platform-enabled]:hover) #resizeHandle {
+  opacity: 0.55;
+}
+
 :host([widget-platform-enabled][resizing]) #resizeHandle,
-#resizeHandle:focus-visible {
+:host([widget-platform-enabled]) #resizeHandle:hover {
+  background-color: color-mix(
+      in srgb, var(--color-new-tab-page-link) 11%, transparent);
+  opacity: 1;
+}
+
+:host([widget-platform-enabled]) #resizeHandle:focus-visible {
   opacity: 1;
 }
 

@@ -168,11 +168,13 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
       await microtasksFinished();
 
       assertEquals(null, moduleWrapper.shadowRoot.querySelector('#dragGrip'));
+      assertEquals('visible', getComputedStyle(moduleWrapper).overflow);
 
       moduleWrapper.widgetPlatformEnabled = true;
       moduleWrapper.colSpan = 2;
       await microtasksFinished();
 
+      assertEquals('clip', getComputedStyle(moduleWrapper).overflow);
       const handle = moduleWrapper.shadowRoot.querySelector('#resizeHandle');
       assertTrue(handle instanceof HTMLButtonElement);
       assertEquals('button', handle.type);
