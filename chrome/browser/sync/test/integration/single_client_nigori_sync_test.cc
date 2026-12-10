@@ -579,13 +579,12 @@ IN_PROC_BROWSER_TEST_P(SingleClientNigoriSyncTest,
   EXPECT_TRUE(WaitForPasswordForms({password_form}));
 }
 
-// Tests that client can decrypt |pending_keys| with implicit passphrase in
-// backward-compatible keystore mode, when |keystore_decryptor_token| is
-// non-decryptable (corrupted). Additionally verifies that there is no
-// regression causing crbug.com/40668359.
+// Tests that when `keystore_decryptor_token` is non-decryptable (corrupted) in
+// backward-compatible keystore mode, the client reports keystore keys required
+// and does not accept a passphrase for decryption.
 IN_PROC_BROWSER_TEST_P(
     SingleClientNigoriSyncTest,
-    ShouldDecryptWithImplicitPassphraseInBackwardCompatibleKeystoreMode) {
+    ShouldRequireKeystoreKeysWhenBackwardCompatibleKeystoreDecryptorCorrupted) {
   const std::vector<std::vector<uint8_t>>& keystore_keys =
       GetFakeServer()->GetKeystoreKeys();
   ASSERT_THAT(keystore_keys, SizeIs(1));
@@ -612,10 +611,9 @@ IN_PROC_BROWSER_TEST_P(
       kPrimaryKeyParams.derivation_params, GetFakeServer());
   ASSERT_TRUE(SetupSync(NO_WAITING));
 
-  EXPECT_TRUE(PassphraseRequiredChecker(GetSyncService(0)).Wait());
-  EXPECT_TRUE(GetSyncService(0)->GetUserSettings()->SetDecryptionPassphrase(
-      "password"));
-  EXPECT_TRUE(WaitForPasswordForms({password_form}));
+  EXPECT_TRUE(KeystoreKeysRequiredChecker(GetSyncService(0)).Wait());
+  EXPECT_FALSE(GetSyncService(0)->GetActiveDataTypes().Has(syncer::PASSWORDS));
+  EXPECT_FALSE(GetSyncService(0)->GetUserSettings()->IsPassphraseRequired());
 }
 
 IN_PROC_BROWSER_TEST_P(

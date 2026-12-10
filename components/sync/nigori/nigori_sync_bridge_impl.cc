@@ -252,6 +252,21 @@ bool IsValidEncryptedTypesTransition(bool old_encrypt_everything,
   return specifics.encrypt_everything() || !old_encrypt_everything;
 }
 
+bool IsUserEnteredPassphraseType(
+    NigoriSpecifics::PassphraseType passphrase_type) {
+  switch (passphrase_type) {
+    case NigoriSpecifics::UNKNOWN:
+    case NigoriSpecifics::KEYSTORE_PASSPHRASE:
+    case NigoriSpecifics::TRUSTED_VAULT_PASSPHRASE:
+      return false;
+    case NigoriSpecifics::IMPLICIT_PASSPHRASE:
+    case NigoriSpecifics::FROZEN_IMPLICIT_PASSPHRASE:
+    case NigoriSpecifics::CUSTOM_PASSPHRASE:
+      return true;
+  }
+  NOTREACHED();
+}
+
 bool IsValidLocalData(const sync_pb::NigoriLocalData& local_data) {
   if (local_data.data_type_state().initial_sync_state() !=
       sync_pb::DataTypeState_InitialSyncState_INITIAL_SYNC_DONE) {
@@ -479,7 +494,12 @@ void NigoriSyncBridgeImpl::SetDecryptionBootstrapToken(
 void NigoriSyncBridgeImpl::SetExplicitPassphraseDecryptionKeyBag(
     const NigoriKeyBag& key_bag) {
   if (!state_.pending_keys) {
-    DCHECK_EQ(state_.passphrase_type, NigoriSpecifics::KEYSTORE_PASSPHRASE);
+    return;
+  }
+  if (!IsUserEnteredPassphraseType(state_.passphrase_type)) {
+    // Re-notify observers in case they optimistically cleared their
+    // pending-keys state before this call arrived.
+    MaybeNotifyOfPendingKeys();
     return;
   }
 
@@ -490,10 +510,8 @@ void NigoriSyncBridgeImpl::SetExplicitPassphraseDecryptionKeyBag(
   }
 
   if (state_.pending_keys.has_value()) {
-    // `pending_keys` could be changed in between of OnPassphraseRequired()
-    // and SetExplicitPassphraseDecryptionKey() calls (remote update with
-    // different keystore Nigori or with transition from keystore to custom
-    // passphrase Nigori).
+    // `pending_keys` could have changed between `OnPassphraseRequired()` and
+    // `SetDecryptionPassphrase()` / `SetDecryptionBootstrapToken()`.
     MaybeNotifyOfPendingKeys();
     return;
   }
@@ -777,10 +795,11 @@ std::optional<ModelError> NigoriSyncBridgeImpl::UpdateLocalState(
   if (!state_.pending_keys.has_value() && had_pending_keys_before_update) {
     // Guaranteed by BuildDecryptionKeyBagForRemoteKeybag() logic.
     DCHECK_EQ(state_.passphrase_type, NigoriSpecifics::KEYSTORE_PASSPHRASE);
-    // Note that, for users in half-migrated state, OnPassphraseRequired() may
-    // have been notified instead of OnKeystoreKeysRequired(). Instead of trying
-    // to distinguish the two cases here too, this codepath issues
-    // OnKeystoreKeysAccepted() in all cases for simplicity.
+    // Note that `OnPassphraseRequired()` may have been notified prior to this
+    // update (e.g., if transitioning from `IMPLICIT_PASSPHRASE` to
+    // `KEYSTORE_PASSPHRASE`). Instead of trying to distinguish the cases here,
+    // this codepath issues `OnKeystoreKeysAccepted()` in all cases for
+    // simplicity.
     observer_list_.NotifyKeystoreKeysAccepted();
   }
 
@@ -978,7 +997,7 @@ KeyDerivationParams NigoriSyncBridgeImpl::GetKeyDerivationParamsForPendingKeys()
     case NigoriSpecifics::TRUSTED_VAULT_PASSPHRASE:
       return KeyDerivationParams::CreateForPbkdf2();
     case NigoriSpecifics::CUSTOM_PASSPHRASE:
-      DCHECK(state_.custom_passphrase_key_derivation_params);
+      CHECK(state_.custom_passphrase_key_derivation_params);
       return *state_.custom_passphrase_key_derivation_params;
   }
 }
@@ -998,16 +1017,7 @@ void NigoriSyncBridgeImpl::MaybeNotifyOfPendingKeys() const {
           GetKeyDerivationParamsForPendingKeys(), *state_.pending_keys));
       break;
     case NigoriSpecifics::KEYSTORE_PASSPHRASE:
-      if (state_.pending_keystore_decryptor_token.has_value() &&
-          state_.pending_keys->key_name() !=
-              state_.pending_keystore_decryptor_token->key_name()) {
-        // Half-migrated keystore state: the user may enter the implicit
-        // passphrase.
-        observer_list_.NotifyPassphraseRequired(RequiredPassphraseVerifierImpl(
-            GetKeyDerivationParamsForPendingKeys(), *state_.pending_keys));
-      } else {
-        observer_list_.NotifyKeystoreKeysRequired();
-      }
+      observer_list_.NotifyKeystoreKeysRequired();
       break;
     case NigoriSpecifics::TRUSTED_VAULT_PASSPHRASE:
       observer_list_.NotifyTrustedVaultKeyRequired();
