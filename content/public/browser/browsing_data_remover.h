@@ -95,9 +95,11 @@ class BrowsingDataRemover {
   static constexpr DataType DATA_TYPE_NO_CHECKS = 1 << 11;
 
   // AVOID_CLOSING_CONNECTIONS is a pseudo-datatype indicating that when
-  // deleting COOKIES, BrowsingDataRemover should skip
-  // storage backends whose deletion would cause closing network connections.
-  // TODO(crbug.com/41363015): Remove when fixed.
+  // deleting COOKIES or CACHE, BrowsingDataRemover should avoid closing active
+  // network connections (e.g., active in-flight keepalive requests, so a
+  // Clear-Site-Data response does not abort the request delivering the header).
+  // Keepalive loads without an active network connection (such as deferred
+  // fetchLater requests and requests waiting to retry) are still cleared.
   static constexpr DataType DATA_TYPE_AVOID_CLOSING_CONNECTIONS = 1 << 12;
 
   // Trust Token API (https://github.com/wicg/trust-token-api) persistent

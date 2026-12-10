@@ -289,6 +289,14 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
     return devtools_request_id_;
   }
 
+  bool keepalive() const { return keepalive_; }
+
+  const std::optional<base::UnguessableToken>& keepalive_token() const {
+    return keepalive_token_;
+  }
+
+  base::WeakPtr<URLLoader> GetWeakPtr();
+
   void set_partial_decoder_decoding_buffer_size_for_testing(
       int partial_decoder_decoding_buffer_size) {
     partial_decoder_decoding_buffer_size_ =
@@ -519,6 +527,7 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) URLLoader
   const int32_t request_id_;
   const int keepalive_request_size_;
   const bool keepalive_;
+  const std::optional<base::UnguessableToken> keepalive_token_;
   // ClientSecurityState from ResourceRequest::trusted_params, if present.
   // Otherwise, null. Use GetClientSecurityState() to access, which falls back
   // to the value from the URLLoaderFactory.

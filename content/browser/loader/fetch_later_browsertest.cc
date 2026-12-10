@@ -11,8 +11,11 @@
 #include "base/strings/stringprintf.h"
 #include "content/browser/back_forward_cache_test_util.h"
 #include "content/browser/loader/keep_alive_request_browsertest_util.h"
+#include "content/public/browser/browser_context.h"
+#include "content/public/browser/browsing_data_remover.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/browsing_data_remover_test_util.h"
 #include "content/public/test/keep_alive_url_loader_utils.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
@@ -506,6 +509,48 @@ IN_PROC_BROWSER_TEST_F(FetchLaterActivationTimeoutBrowserTest,
   // At the end, the FetchLater request should be sent, and the loader is
   // expected to process the response.
   ExpectFetchLaterRequests(1, request_handlers);
+}
+
+// Verifies that an in-flight FetchLater request triggered on page unload is
+// aborted when clearing browsing data so a delayed Set-Cookie header cannot
+// persist cookies after clearing.
+IN_PROC_BROWSER_TEST_F(FetchLaterActivationTimeoutBrowserTest,
+                       ClearCookiesAbortsInFlightFetchLaterAfterUnload) {
+  const std::string target_url = kFetchLaterEndpoint;
+  auto request_handler = std::move(RegisterRequestHandlers({target_url})[0]);
+  ASSERT_TRUE(server()->Start());
+
+  const GURL page_url = server()->GetURL(kPrimaryHost, "/title1.html");
+  ASSERT_TRUE(NavigateToURL(page_url));
+  DisableBackForwardCache(web_contents());
+  ASSERT_TRUE(ExecJs(web_contents(), JsReplace("fetchLater($1);", target_url)));
+  ASSERT_EQ(loader_service()->NumLoadersForTesting(), 1u);
+
+  // Navigate away so the page unloads and triggers the FetchLater request.
+  ASSERT_TRUE(NavigateToURL(server()->GetURL(kSecondaryHost, "/title2.html")));
+  ASSERT_TRUE(WaitUntilPreviousDocumentDeleted());
+  request_handler->WaitForRequest();
+  ASSERT_EQ(loader_service()->NumLoadersForTesting(), 1u);
+
+  // Clear cookies via BrowsingDataRemover.
+  BrowsingDataRemover* remover =
+      web_contents()->GetBrowserContext()->GetBrowsingDataRemover();
+  BrowsingDataRemoverCompletionObserver completion_observer(remover);
+  remover->RemoveAndReply(
+      base::Time(), base::Time::Max(), BrowsingDataRemover::DATA_TYPE_COOKIES,
+      BrowsingDataRemover::ORIGIN_TYPE_UNPROTECTED_WEB, &completion_observer);
+  completion_observer.BlockUntilCompletion();
+
+  EXPECT_EQ(loader_service()->NumLoadersForTesting(), 0u);
+
+  request_handler->Send(
+      "HTTP/1.1 200 OK\r\n"
+      "Set-Cookie: session=fetch_later_secret; Path=/; Max-Age=3600\r\n"
+      "Content-Length: 0\r\n"
+      "\r\n");
+  request_handler->Done();
+
+  EXPECT_EQ("", GetCookies(web_contents()->GetBrowserContext(), page_url));
 }
 
 // All other send-on-BFCache behaviors are covered in

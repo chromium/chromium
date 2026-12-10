@@ -206,7 +206,8 @@ class TestBrowsingDataRemoverDelegate : public MockBrowsingDataRemoverDelegate {
                              DATA_TYPE_DECLARATIVE_PERFORMANCE_OBSERVER
                    : 0) |
           (cache ? BrowsingDataRemover::DATA_TYPE_CACHE |
-                       BrowsingDataRemover::DATA_TYPE_LOGICAL_CLEAR
+                       BrowsingDataRemover::DATA_TYPE_LOGICAL_CLEAR |
+                       BrowsingDataRemover::DATA_TYPE_AVOID_CLOSING_CONNECTIONS
                  : 0);
       data_type_mask &=
           ~BrowsingDataRemover::DATA_TYPE_PRIVACY_SANDBOX_INTERNAL;

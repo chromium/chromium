@@ -289,6 +289,9 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) NetworkContext
       mojo::PendingReceiver<mojom::URLLoaderFactory> receiver,
       mojom::URLLoaderFactoryParamsPtr params) override;
   void ResetURLLoaderFactories() override;
+  void CancelKeepaliveRequests(
+      const std::vector<base::UnguessableToken>& tokens,
+      CancelKeepaliveRequestsCallback callback) override;
   void GetViaObliviousHttp(
       mojom::ObliviousHttpRequestPtr request,
       mojo::PendingRemote<mojom::ObliviousHttpClient> client) override;

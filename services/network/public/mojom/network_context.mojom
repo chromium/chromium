@@ -1104,6 +1104,11 @@ interface NetworkContext {
   // Destroys all URLLoaderFactory bindings, which should then be regenerated.
   ResetURLLoaderFactories();
 
+  // Cancels any in-flight keepalive URLLoaders whose `keepalive_token` matches
+  // one of `tokens`, invoking the callback once cancellation has been
+  // processed in the network service.
+  CancelKeepaliveRequests(array<mojo_base.mojom.UnguessableToken> tokens) => ();
+
   // Uses Oblivious HTTP to indirectly perform the request. Specification at
   // https://ietf-wg-ohai.github.io/oblivious-http/draft-ietf-ohai-ohttp.html
   GetViaObliviousHttp(ObliviousHttpRequest request,

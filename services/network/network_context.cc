@@ -50,6 +50,7 @@
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
 #include "base/types/optional_util.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
 #include "components/cookie_config/cookie_store_util.h"
@@ -1258,6 +1259,28 @@ void NetworkContext::ResetURLLoaderFactories() {
   for (auto* factory : factories) {
     factory->ClearBindings();
   }
+}
+
+void NetworkContext::CancelKeepaliveRequests(
+    const std::vector<base::UnguessableToken>& tokens,
+    CancelKeepaliveRequestsCallback callback) {
+  if (!tokens.empty()) {
+    base::flat_set<base::UnguessableToken> token_set(tokens.begin(),
+                                                     tokens.end());
+    // Snapshot factory pointers first because cancelling loaders may delete
+    // factories via `DeleteIfNeeded()`.
+    std::vector<PrefetchMatchingURLLoaderFactory*> factories;
+    factories.reserve(url_loader_factories_.size());
+    for (const auto& factory : url_loader_factories_) {
+      factories.push_back(factory.get());
+    }
+    for (auto* factory : factories) {
+      if (url_loader_factories_.contains(factory)) {
+        factory->CancelKeepaliveRequests(token_set);
+      }
+    }
+  }
+  std::move(callback).Run();
 }
 
 void NetworkContext::GetViaObliviousHttp(

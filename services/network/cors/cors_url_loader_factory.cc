@@ -9,11 +9,14 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "base/auto_reset.h"
 #include "base/debug/crash_logging.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/strings/strcat.h"
@@ -23,6 +26,7 @@
 #include "base/timer/elapsed_timer.h"
 #include "base/trace_event/typed_macros.h"
 #include "base/types/optional_util.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/features.h"
@@ -543,6 +547,39 @@ void CorsURLLoaderFactory::DeleteIfNeeded() {
       !owner_->HasAdditionalReferences() && !prevent_self_deletion_) {
     owner_->DestroyURLLoaderFactory(this);
   }
+}
+
+void CorsURLLoaderFactory::CancelKeepaliveRequests(
+    const base::flat_set<base::UnguessableToken>& tokens) {
+  {
+    base::AutoReset<bool> prevent_self_deletion(&prevent_self_deletion_, true);
+    std::vector<base::WeakPtr<CorsURLLoader>> matching_cors_loaders;
+    for (const auto& loader : cors_url_loaders_) {
+      if (loader->keepalive() && loader->keepalive_token().has_value() &&
+          tokens.contains(*loader->keepalive_token())) {
+        matching_cors_loaders.push_back(loader->GetWeakPtr());
+      }
+    }
+    for (const base::WeakPtr<CorsURLLoader>& loader : matching_cors_loaders) {
+      if (loader) {
+        DestroyCorsURLLoader(loader.get());
+      }
+    }
+
+    std::vector<base::WeakPtr<URLLoader>> matching_url_loaders;
+    for (const auto& loader : url_loaders_) {
+      if (loader->keepalive() && loader->keepalive_token().has_value() &&
+          tokens.contains(*loader->keepalive_token())) {
+        matching_url_loaders.push_back(loader->GetWeakPtr());
+      }
+    }
+    for (const base::WeakPtr<URLLoader>& loader : matching_url_loaders) {
+      if (loader) {
+        DestroyURLLoader(loader.get());
+      }
+    }
+  }
+  DeleteIfNeeded();
 }
 
 // static

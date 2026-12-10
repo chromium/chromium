@@ -11,6 +11,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/trace_event/typed_macros.h"
+#include "base/unguessable_token.h"
 #include "content/browser/loader/keep_alive_url_loader.h"
 #include "content/browser/renderer_host/document_associated_data.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
@@ -171,11 +172,26 @@ class KeepAliveURLLoaderService::KeepAliveURLLoaderFactoriesBase {
     }
   }
 
-  void ClearKeepAliveURLLoadersAttemptingRetry() {
+  void ClearKeepAliveURLLoaders(
+      const StoragePartition::StorageKeyMatcherFunction& storage_key_matcher,
+      bool clear_active_loaders,
+      bool clear_inactive_loaders,
+      std::vector<base::UnguessableToken>& cancelled_active_tokens) {
     std::vector<mojo::ReceiverId> loader_ids_to_remove;
     for (const auto& [loader_id, weak_ptr_loader] : weak_ptr_loaders_) {
-      if (weak_ptr_loader &&
-          weak_ptr_loader->IsAttemptingRetry(/*include_failed_retry=*/true)) {
+      if (!weak_ptr_loader) {
+        continue;
+      }
+      const bool has_active_loader = weak_ptr_loader->HasActiveURLLoader();
+      if ((has_active_loader && !clear_active_loaders) ||
+          (!has_active_loader && !clear_inactive_loaders)) {
+        continue;
+      }
+      if (weak_ptr_loader->MatchesStorageKeyFilter(storage_key_matcher)) {
+        if (has_active_loader) {
+          cancelled_active_tokens.push_back(
+              weak_ptr_loader->GetKeepAliveToken());
+        }
         loader_ids_to_remove.push_back(loader_id);
       }
     }
@@ -692,9 +708,19 @@ KeepAliveURLLoaderService::GetLoaderWithRequestIdForTesting(
       request_id);  // IN-TEST
 }
 
-void KeepAliveURLLoaderService::ClearKeepAliveURLLoadersAttemptingRetry() {
-  url_loader_factories_->ClearKeepAliveURLLoadersAttemptingRetry();
-  fetch_later_loader_factories_->ClearKeepAliveURLLoadersAttemptingRetry();
+std::vector<base::UnguessableToken>
+KeepAliveURLLoaderService::ClearKeepAliveURLLoaders(
+    const StoragePartition::StorageKeyMatcherFunction& storage_key_matcher,
+    bool clear_active_loaders,
+    bool clear_inactive_loaders) {
+  std::vector<base::UnguessableToken> cancelled_active_tokens;
+  url_loader_factories_->ClearKeepAliveURLLoaders(
+      storage_key_matcher, clear_active_loaders, clear_inactive_loaders,
+      cancelled_active_tokens);
+  fetch_later_loader_factories_->ClearKeepAliveURLLoaders(
+      storage_key_matcher, clear_active_loaders, clear_inactive_loaders,
+      cancelled_active_tokens);
+  return cancelled_active_tokens;
 }
 
 size_t KeepAliveURLLoaderService::NumLoadersForTesting() const {

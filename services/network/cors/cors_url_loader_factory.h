@@ -13,6 +13,7 @@
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/memory/raw_ptr.h"
 #include "base/rand_util.h"
+#include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/cookies/cookie_setting_override.h"
@@ -98,6 +99,12 @@ class COMPONENT_EXPORT(NETWORK_SERVICE) CorsURLLoaderFactory final
   // references (Mojo bindings), requests the owner to destroy this factory
   // instance. Will not delete `this` if `prevent_self_deletion_` is true.
   void DeleteIfNeeded();
+
+  // Synchronously destroys any in-flight keepalive CorsURLLoaders and
+  // URLLoaders whose `keepalive_token` is in `tokens`. May destroy `this` via
+  // `DeleteIfNeeded()`.
+  void CancelKeepaliveRequests(
+      const base::flat_set<base::UnguessableToken>& tokens);
 
   // Exposed for use by PrefetchMatchingURLLoaderFactory.
   int32_t process_id() const {

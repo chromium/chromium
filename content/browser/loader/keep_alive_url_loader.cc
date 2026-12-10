@@ -37,6 +37,7 @@
 #include "content/public/common/url_utils.h"
 #include "net/base/load_flags.h"
 #include "net/base/net_errors.h"
+#include "net/base/schemeful_site.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/url_request/redirect_util.h"
@@ -52,6 +53,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/network_utils.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-shared.h"
 #include "url/origin.h"
 
@@ -471,6 +473,9 @@ KeepAliveURLLoader::KeepAliveURLLoader(
   TRACE_EVENT_BEGIN("loading", "KeepAliveURLLoader",
                     perfetto::Track(request_id_), "url", last_url_);
 
+  if (!resource_request_.keepalive_token.has_value()) {
+    resource_request_.keepalive_token = base::UnguessableToken::Create();
+  }
   original_resource_request_ = resource_request_;
 
   LogFetchKeepAliveRequestMetric("Total");
@@ -577,6 +582,62 @@ bool KeepAliveURLLoader::IsStarted() const {
 bool KeepAliveURLLoader::IsAttemptingRetry(bool include_failed_retry) const {
   return retry_state_ != RetryState::kNotAttemptingRetry &&
          (include_failed_retry || retry_state_ != RetryState::kRetryFailed);
+}
+
+bool KeepAliveURLLoader::HasActiveURLLoader() const {
+  return url_loader_ != nullptr;
+}
+
+const base::UnguessableToken& KeepAliveURLLoader::GetKeepAliveToken() const {
+  CHECK(resource_request_.keepalive_token.has_value());
+  return *resource_request_.keepalive_token;
+}
+
+bool KeepAliveURLLoader::MatchesStorageKeyFilter(
+    const StoragePartition::StorageKeyMatcherFunction& storage_key_matcher)
+    const {
+  if (!storage_key_matcher) {
+    return true;
+  }
+
+  auto matches_origin = [&](const url::Origin& origin) {
+    if (origin.opaque()) {
+      return false;
+    }
+    if (storage_key_matcher.Run(blink::StorageKey::CreateFirstParty(origin))) {
+      return true;
+    }
+    if (const std::optional<base::UnguessableToken>& nonce =
+            network_isolation_key_.GetNonce();
+        nonce.has_value() &&
+        storage_key_matcher.Run(
+            blink::StorageKey::CreateWithNonce(origin, *nonce))) {
+      return true;
+    }
+    if (const std::optional<net::SchemefulSite>& top_frame_site =
+            network_isolation_key_.GetTopFrameSite();
+        top_frame_site.has_value() && !top_frame_site->opaque() &&
+        !top_frame_site->IsSameSiteWith(origin) &&
+        storage_key_matcher.Run(blink::StorageKey::Create(
+            origin, *top_frame_site,
+            blink::mojom::AncestorChainBit::kCrossSite))) {
+      return true;
+    }
+    return false;
+  };
+
+  if (matches_origin(url::Origin::Create(last_url_))) {
+    return true;
+  }
+  if (initial_url_ != last_url_ &&
+      matches_origin(url::Origin::Create(initial_url_))) {
+    return true;
+  }
+  if (resource_request_.request_initiator.has_value() &&
+      matches_origin(*resource_request_.request_initiator)) {
+    return true;
+  }
+  return false;
 }
 
 RenderFrameHostImpl* KeepAliveURLLoader::GetInitiator() const {

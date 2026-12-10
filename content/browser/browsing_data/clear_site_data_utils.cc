@@ -151,6 +151,9 @@ class SiteDataClearer : public BrowsingDataRemover::Observer {
     if (clear_site_data_types_.Has(ClearSiteDataType::kCache)) {
       remove_mask |= BrowsingDataRemover::DATA_TYPE_CACHE;
       remove_mask |= BrowsingDataRemover::DATA_TYPE_LOGICAL_CLEAR;
+      if (avoid_closing_connections_) {
+        remove_mask |= BrowsingDataRemover::DATA_TYPE_AVOID_CLOSING_CONNECTIONS;
+      }
     }
 
     if (clear_site_data_types_.Has(ClearSiteDataType::kPrefetchCache)) {

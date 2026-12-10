@@ -1352,7 +1352,7 @@ void WebTestControlHost::OnTestFinished() {
       // These flags are designed for explicit user actions in settings.
       content::StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUPS_USER_CLEAR |
       // This is a transient network state, not persistent storage.
-      content::StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY |
+      content::StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS |
       // Device-bound sessions are security/session-related and should persist.
       content::StoragePartition::REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS;
 

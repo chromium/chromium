@@ -23,6 +23,7 @@
 #include "base/types/pass_key.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
@@ -36,6 +37,10 @@
 #include "third_party/blink/public/common/loader/throttling_url_loader.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom.h"
 #include "url/gurl.h"
+
+namespace base {
+class UnguessableToken;
+}
 
 namespace network {
 class SharedURLLoaderFactory;
@@ -178,6 +183,20 @@ class CONTENT_EXPORT KeepAliveURLLoader
       const net::NetworkIsolationKey& nik);
 
   bool IsAttemptingRetry(bool include_failed_retry) const;
+
+  // Returns true if this loader currently has an active network URLLoader
+  // (as opposed to an unstarted fetchLater request or a loader waiting to
+  // retry / delay an error).
+  bool HasActiveURLLoader() const;
+
+  const base::UnguessableToken& GetKeepAliveToken() const;
+
+  // Returns true if this loader matches `storage_key_matcher` (or if
+  // `storage_key_matcher` is null) and should be aborted during browsing data
+  // clearing.
+  bool MatchesStorageKeyFilter(
+      const StoragePartition::StorageKeyMatcherFunction& storage_key_matcher)
+      const;
 
   int32_t request_id() const { return request_id_; }
 

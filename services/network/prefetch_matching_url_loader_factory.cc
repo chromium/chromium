@@ -12,6 +12,7 @@
 #include "base/strings/strcat.h"
 #include "base/task/common/task_annotator.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/unguessable_token.h"
 #include "net/base/scheduler/task_runner.h"
 #include "services/network/cors/cors_url_loader_factory.h"
 #include "services/network/prefetch_cache.h"
@@ -147,6 +148,11 @@ void PrefetchMatchingURLLoaderFactory::Clone(
 void PrefetchMatchingURLLoaderFactory::ClearBindings() {
   receivers_.Clear();
   next_->DeleteIfNeeded();
+}
+
+void PrefetchMatchingURLLoaderFactory::CancelKeepaliveRequests(
+    const base::flat_set<base::UnguessableToken>& tokens) {
+  next_->CancelKeepaliveRequests(tokens);
 }
 
 void PrefetchMatchingURLLoaderFactory::DestroyURLLoaderFactory(

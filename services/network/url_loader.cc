@@ -364,6 +364,7 @@ URLLoader::URLLoader(
       request_id_(request_id),
       keepalive_request_size_(keepalive_request_size),
       keepalive_(request.keepalive),
+      keepalive_token_(request.keepalive_token),
       client_security_state_(
           request.trusted_params
               ? request.trusted_params->client_security_state.Clone()
@@ -1974,6 +1975,10 @@ bool URLLoader::AllowFullCookies(
   }
   return net::StaticCookiePolicy(policy).CanAccessCookies(
              url, site_for_cookies) == net::OK;
+}
+
+base::WeakPtr<URLLoader> URLLoader::GetWeakPtr() {
+  return weak_ptr_factory_.GetWeakPtr();
 }
 
 // static

@@ -516,6 +516,10 @@ CorsURLLoader::~CorsURLLoader() {
   network_client_receiver_.reset();
 }
 
+base::WeakPtr<CorsURLLoader> CorsURLLoader::GetWeakPtr() {
+  return weak_factory_.GetWeakPtr();
+}
+
 void CorsURLLoader::Start() {
   TRACE_EVENT("loading", "CorsURLLoader::Start",
               net::NetLogWithSourceToFlow(net_log_));

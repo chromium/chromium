@@ -11979,6 +11979,77 @@ TEST_F(NetworkContextTest, FactoriesDeletedWhenBindingsCleared) {
   EXPECT_EQ(network_context->num_url_loader_factories_for_testing(), 0u);
 }
 
+TEST_F(NetworkContextTest, CancelKeepaliveRequests) {
+  net::EmbeddedTestServer test_server;
+  net::test_server::ControllableHttpResponse response1(&test_server, "/ka1");
+  net::test_server::ControllableHttpResponse response2(&test_server, "/ka2");
+  net::test_server::ControllableHttpResponse response3(&test_server, "/normal");
+  ASSERT_TRUE(test_server.Start());
+
+  std::unique_ptr<NetworkContext> network_context =
+      CreateContextWithParams(CreateNetworkContextParamsForTesting());
+
+  auto loader_params = mojom::URLLoaderFactoryParams::New();
+  loader_params->process_id = OriginatingProcessId::browser();
+  loader_params->is_orb_enabled = false;
+  mojo::Remote<mojom::URLLoaderFactory> factory;
+  network_context->CreateURLLoaderFactory(factory.BindNewPipeAndPassReceiver(),
+                                          std::move(loader_params));
+
+  const base::UnguessableToken token1 = base::UnguessableToken::Create();
+  const base::UnguessableToken token2 = base::UnguessableToken::Create();
+
+  auto start_request = [&](const char* path, bool keepalive,
+                           base::UnguessableToken token,
+                           mojo::Remote<mojom::URLLoader>& loader,
+                           TestURLLoaderClient& client) {
+    ResourceRequest request;
+    request.url = test_server.GetURL(path);
+    request.keepalive = keepalive;
+    request.keepalive_token = token;
+    factory->CreateLoaderAndStart(
+        loader.BindNewPipeAndPassReceiver(), /*request_id=*/0,
+        mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+  };
+
+  mojo::Remote<mojom::URLLoader> loader1, loader2, loader3;
+  TestURLLoaderClient client1, client2, client3;
+  start_request("/ka1", /*keepalive=*/true, token1, loader1, client1);
+  start_request("/ka2", /*keepalive=*/true, token2, loader2, client2);
+  start_request("/normal", /*keepalive=*/false, token1, loader3, client3);
+
+  response1.WaitForRequest();
+  response2.WaitForRequest();
+  response3.WaitForRequest();
+  ASSERT_EQ(3u, network_context->url_request_context()->url_requests()->size());
+
+  // Cancel only keepalive requests matching token1.
+  base::test::TestFuture<void> cancel_future;
+  network_context->CancelKeepaliveRequests({token1},
+                                           cancel_future.GetCallback());
+  ASSERT_TRUE(cancel_future.Wait());
+  EXPECT_EQ(2u, network_context->url_request_context()->url_requests()->size());
+
+  // The matching keepalive loader (loader1) must be destroyed in the network
+  // service before the callback runs, closing its pipes without waiting for a
+  // response.
+  client1.RunUntilDisconnect();
+  EXPECT_FALSE(client1.has_received_response());
+
+  // Non-matching keepalive (loader2) and non-keepalive (loader3) requests
+  // must remain alive and complete normally.
+  response2.Send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK");
+  response2.Done();
+  client2.RunUntilComplete();
+  EXPECT_EQ(net::OK, client2.completion_status().error_code);
+
+  response3.Send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nOK");
+  response3.Done();
+  client3.RunUntilComplete();
+  EXPECT_EQ(net::OK, client3.completion_status().error_code);
+}
+
 static ResourceRequest CreateResourceRequest(const char* method,
                                              const GURL& url) {
   ResourceRequest request;

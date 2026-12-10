@@ -278,6 +278,7 @@ chromium-metrics-reviews@google.com.
   <int value="14" label="kCdmStorage"/>
   <int value="15" label="kDeviceBoundSessions"/>
   <int value="16" label="kDeclarativePerformanceObserver"/>
+  <int value="17" label="kKeepAliveLoads"/>
 </enum>
 
 <!-- LINT.ThenChange(//content/browser/storage_partition_impl.cc:TracingDataType) -->

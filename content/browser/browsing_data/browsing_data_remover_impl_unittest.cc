@@ -535,7 +535,7 @@ TEST_F(BrowsingDataRemoverImplTest, RemoveCookieForever) {
   EXPECT_EQ(removal_data.remove_mask,
             StoragePartition::REMOVE_DATA_MASK_COOKIES |
                 StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUPS |
-                StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY);
+                StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS);
   EXPECT_EQ(removal_data.remove_begin, GetBeginTime());
 }
 
@@ -552,7 +552,7 @@ TEST_F(BrowsingDataRemoverImplTest, RemoveCookieLastHour) {
   EXPECT_EQ(removal_data.remove_mask,
             StoragePartition::REMOVE_DATA_MASK_COOKIES |
                 StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUPS |
-                StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY);
+                StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS);
   EXPECT_EQ(removal_data.remove_begin, GetBeginTime());
 }
 
@@ -577,7 +577,7 @@ TEST_F(BrowsingDataRemoverImplTest, RemoveCookiesDomainPreserveList) {
   EXPECT_EQ(removal_data.remove_mask,
             StoragePartition::REMOVE_DATA_MASK_COOKIES |
                 StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUPS |
-                StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY);
+                StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS);
   EXPECT_EQ(removal_data.remove_begin, GetBeginTime());
   const url::Origin kTestOrigin1 = url::Origin::Create(kTestUrl1);
   const url::Origin kTestOrigin2 =
@@ -766,7 +766,7 @@ TEST_F(BrowsingDataRemoverImplTest, RemoveMultipleTypes) {
   EXPECT_EQ(removal_data.remove_mask,
             StoragePartition::REMOVE_DATA_MASK_COOKIES |
                 StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUPS |
-                StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY);
+                StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS);
 }
 
 TEST_F(BrowsingDataRemoverImplTest,
@@ -1378,7 +1378,69 @@ TEST_F(BrowsingDataRemoverImplTest, RemoveCache) {
       removal_data[0].remove_mask,
       StoragePartition::REMOVE_DATA_MASK_SHADER_CACHE |
           StoragePartition::REMOVE_DATA_MASK_INTEREST_GROUP_PERMISSIONS_CACHE |
-          StoragePartition::REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY);
+          StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS);
+}
+
+TEST_F(BrowsingDataRemoverImplTest,
+       AvoidClosingConnectionsOnlyRemovesInactiveKeepAliveLoads) {
+  BlockUntilBrowsingDataRemoved(
+      base::Time(), base::Time::Max(),
+      BrowsingDataRemover::DATA_TYPE_COOKIES |
+          BrowsingDataRemover::DATA_TYPE_AVOID_CLOSING_CONNECTIONS,
+      false);
+  StoragePartitionRemovalData cookie_removal_data =
+      GetStoragePartitionRemovalData();
+  EXPECT_EQ(cookie_removal_data.remove_mask &
+                StoragePartition::REMOVE_DATA_MASK_ACTIVE_KEEPALIVE_LOADS,
+            0u);
+  EXPECT_NE(cookie_removal_data.remove_mask &
+                StoragePartition::REMOVE_DATA_MASK_INACTIVE_KEEPALIVE_LOADS,
+            0u);
+
+  BlockUntilBrowsingDataRemoved(
+      base::Time(), base::Time::Max(),
+      BrowsingDataRemover::DATA_TYPE_CACHE |
+          BrowsingDataRemover::DATA_TYPE_AVOID_CLOSING_CONNECTIONS,
+      false);
+  auto cache_removal_data = GetStoragePartitionRemovalDataListAndReset();
+  ASSERT_EQ(cache_removal_data.size(), 2u);
+  EXPECT_EQ(cache_removal_data[0].remove_mask &
+                StoragePartition::REMOVE_DATA_MASK_ACTIVE_KEEPALIVE_LOADS,
+            0u);
+  EXPECT_NE(cache_removal_data[0].remove_mask &
+                StoragePartition::REMOVE_DATA_MASK_INACTIVE_KEEPALIVE_LOADS,
+            0u);
+}
+
+TEST_F(BrowsingDataRemoverImplTest,
+       IfPartitionedCookiesOnlyDontRemoveKeepAliveLoads) {
+  std::unique_ptr<BrowsingDataFilterBuilder> builder(
+      BrowsingDataFilterBuilder::Create(
+          BrowsingDataFilterBuilder::Mode::kPreserve));
+  builder->SetPartitionedCookiesOnly(true);
+
+  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
+                              BrowsingDataRemover::DATA_TYPE_COOKIES,
+                              std::move(builder));
+
+  StoragePartitionRemovalData removal_data = GetStoragePartitionRemovalData();
+  EXPECT_EQ(removal_data.remove_mask &
+                StoragePartition::REMOVE_DATA_MASK_KEEPALIVE_LOADS,
+            0u);
+}
+
+TEST_F(BrowsingDataRemoverImplTest,
+       IfProtectedWebOnlyDontRemoveKeepAliveLoadsForCookies) {
+  BlockUntilOriginDataRemoved(base::Time(), base::Time::Max(),
+                              BrowsingDataRemover::DATA_TYPE_LOCAL_STORAGE |
+                                  BrowsingDataRemover::DATA_TYPE_COOKIES,
+                              BrowsingDataFilterBuilder::Create(
+                                  BrowsingDataFilterBuilder::Mode::kPreserve),
+                              BrowsingDataRemover::ORIGIN_TYPE_PROTECTED_WEB);
+
+  StoragePartitionRemovalData removal_data = GetStoragePartitionRemovalData();
+  EXPECT_EQ(removal_data.remove_mask,
+            StoragePartition::REMOVE_DATA_MASK_LOCAL_STORAGE);
 }
 
 TEST_F(BrowsingDataRemoverImplTest, RemoveDeviceBoundSessions) {

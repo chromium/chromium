@@ -7,12 +7,14 @@
 
 #include <memory>
 #include <optional>
+#include <vector>
 
 #include "base/containers/lru_cache.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/browser/loader/keep_alive_url_loader.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -20,6 +22,10 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "third_party/blink/public/common/loader/url_loader_factory_bundle.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom.h"
+
+namespace base {
+class UnguessableToken;
+}
 
 namespace content {
 
@@ -203,9 +209,19 @@ class CONTENT_EXPORT KeepAliveURLLoaderService {
   // down.
   void Shutdown();
 
-  // Called when user data is cleared that requires clearing pending retry
-  // loads as well.
-  void ClearKeepAliveURLLoadersAttemptingRetry();
+  // Called when browsing data is cleared to abort matching keepalive loaders.
+  // If `storage_key_matcher` is null, all loaders matching the active/inactive
+  // flags are aborted. `clear_active_loaders` controls aborting loaders with an
+  // active network URLLoader; `clear_inactive_loaders` controls aborting
+  // loaders without an active network URLLoader (e.g., deferred fetchLater
+  // requests and requests waiting to retry).
+  // Returns the `keepalive_token`s of any aborted loaders that had an active
+  // network URLLoader so the caller can confirm cancellation in the network
+  // service.
+  std::vector<base::UnguessableToken> ClearKeepAliveURLLoaders(
+      const StoragePartition::StorageKeyMatcherFunction& storage_key_matcher,
+      bool clear_active_loaders = true,
+      bool clear_inactive_loaders = true);
 
   // Called when a new document with the given NetworkIsolationKey became
   // active, allowing potentially pending retry attempts with the same NIK

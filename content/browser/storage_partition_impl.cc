@@ -297,6 +297,43 @@ void OnClearedCookies(base::OnceClosure callback, uint32_t num_deleted) {
   std::move(callback).Run();
 }
 
+void DeleteCookiesAndDeviceBoundSessions(
+    base::WeakPtr<StoragePartitionImpl> storage_partition,
+    network::mojom::CookieDeletionFilterPtr cookie_deletion_filter,
+    base::OnceClosure cookies_done,
+    network::mojom::ClearDataFilterPtr device_bound_sessions_filter,
+    base::Time begin,
+    base::Time end,
+    base::OnceClosure device_bound_sessions_done) {
+  if (cookies_done) {
+    if (storage_partition) {
+      storage_partition->GetCookieManagerForBrowserProcess()->DeleteCookies(
+          std::move(cookie_deletion_filter),
+          base::BindOnce(&OnClearedCookies,
+                         // Handle the cookie store being destroyed and the
+                         // callback thus not being called.
+                         mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                             std::move(cookies_done))));
+    } else {
+      std::move(cookies_done).Run();
+    }
+  }
+  if (device_bound_sessions_done) {
+    network::mojom::DeviceBoundSessionManager* device_bound_session_manager =
+        storage_partition ? storage_partition->GetDeviceBoundSessionManager()
+                          : nullptr;
+    if (device_bound_session_manager) {
+      device_bound_session_manager->DeleteAllSessions(
+          net::device_bound_sessions::DeletionReason::kStoragePartitionCleared,
+          begin, end, std::move(device_bound_sessions_filter),
+          mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+              std::move(device_bound_sessions_done)));
+    } else {
+      std::move(device_bound_sessions_done).Run();
+    }
+  }
+}
+
 void ClearedGpuCache(base::OnceClosure callback) {
   if (!BrowserThread::CurrentlyOn(BrowserThread::UI)) {
     GetUIThreadTaskRunner({})->PostTask(
@@ -994,6 +1031,7 @@ class StoragePartitionImpl::DataDeletionHelper {
   ~DataDeletionHelper() = default;
 
   void ClearData(
+      base::WeakPtr<StoragePartitionImpl> storage_partition,
       const blink::StorageKey& storage_key,
       BrowsingDataFilterBuilder* filter_builder,
       StorageKeyPolicyMatcherFunction storage_key_policy_matcher,
@@ -1036,7 +1074,8 @@ class StoragePartitionImpl::DataDeletionHelper {
     kCdmStorage = 14,
     kDeviceBoundSessions = 15,
     kDeclarativePerformanceObserver = 16,
-    kMaxValue = kDeclarativePerformanceObserver,
+    kKeepAliveLoads = 17,
+    kMaxValue = kKeepAliveLoads,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/history/enums.xml:StoragePartitionRemoverTasks)
 
@@ -2937,10 +2976,11 @@ void StoragePartitionImpl::ClearDataImpl(
   // DataDeletionHelper::DecrementTaskCount().
   deletion_helpers_running_++;
   helper->ClearData(
-      storage_key, filter_builder, std::move(storage_key_policy_matcher),
-      std::move(cookie_deletion_filter), GetPath(), dom_storage_context_.get(),
-      quota_manager_.get(), special_storage_policy_.get(),
-      filesystem_context_.get(), GetCookieManagerForBrowserProcess(),
+      weak_factory_.GetWeakPtr(), storage_key, filter_builder,
+      std::move(storage_key_policy_matcher), std::move(cookie_deletion_filter),
+      GetPath(), dom_storage_context_.get(), quota_manager_.get(),
+      special_storage_policy_.get(), filesystem_context_.get(),
+      GetCookieManagerForBrowserProcess(),
 #if BUILDFLAG(ENABLE_LIBRARY_CDMS)
       cdm_storage_manager_.get(),
 #endif  // BUILDFLAG(ENABLE_LIBRARY_CDMS)
@@ -3033,6 +3073,7 @@ void StoragePartitionImpl::DataDeletionHelper::RecordUnfinishedSubTasks() {
 }
 
 void StoragePartitionImpl::DataDeletionHelper::ClearData(
+    base::WeakPtr<StoragePartitionImpl> storage_partition,
     const blink::StorageKey& storage_key,
     BrowsingDataFilterBuilder* filter_builder,
     StorageKeyPolicyMatcherFunction storage_key_policy_matcher,
@@ -3110,6 +3151,29 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
     }
   }
 
+  // Abort matching keepalive loads in the browser process first. If any active
+  // network `URLLoader`s were cancelled, ask `NetworkContext` to destroy the
+  // matching loaders in the network service and wait for the
+  // `CancelKeepaliveRequests()` reply before issuing
+  // `CookieManager::DeleteCookies()` and
+  // `DeviceBoundSessionManager::DeleteAllSessions()` (which run on separate
+  // unassociated Mojo pipes). Because `CancelKeepaliveRequests()` is sent on
+  // the `NetworkContext` pipe before `ClearData()` returns, any subsequent
+  // `ClearHttpCache()` call on `NetworkContext` is also FIFO-ordered after it.
+  const bool clear_active_keepalive_loads =
+      (remove_mask_ & REMOVE_DATA_MASK_ACTIVE_KEEPALIVE_LOADS) != 0;
+  const bool clear_inactive_keepalive_loads =
+      (remove_mask_ & REMOVE_DATA_MASK_INACTIVE_KEEPALIVE_LOADS) != 0;
+  std::vector<base::UnguessableToken> cancelled_keepalive_tokens;
+  if ((clear_active_keepalive_loads || clear_inactive_keepalive_loads) &&
+      keep_alive_url_loader_service) {
+    cancelled_keepalive_tokens =
+        keep_alive_url_loader_service->ClearKeepAliveURLLoaders(
+            generic_filter, clear_active_keepalive_loads,
+            clear_inactive_keepalive_loads);
+  }
+
+  base::OnceClosure cookies_done;
   if (remove_mask_ & REMOVE_DATA_MASK_COOKIES) {
     // The CookieDeletionFilter has a redundant time interval to `begin` and
     // `end`. Ensure that the filter has no time interval specified to help
@@ -3130,14 +3194,53 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
           net::CookiePartitionKeyCollection(storage_key.ToCookiePartitionKey());
     }
 
-    cookie_manager->DeleteCookies(
-        std::move(cookie_deletion_filter),
-        base::BindOnce(
-            &OnClearedCookies,
-            // Handle the cookie store being destroyed and the callback thus not
-            // being called.
-            mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                CreateTaskCompletionClosure(TracingDataType::kCookies))));
+    cookies_done = CreateTaskCompletionClosure(TracingDataType::kCookies);
+  }
+
+  // `storage_key_policy_matcher` cannot be evaluated in the network service,
+  // so a deletion that is scoped only by it is not applied to device bound
+  // sessions. See `NetworkContext::ClearDeviceBoundSessionsSessionOnlyData()`.
+  network::mojom::ClearDataFilterPtr device_bound_sessions_filter;
+  base::OnceClosure device_bound_sessions_done;
+  if (remove_mask_ & REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS &&
+      device_bound_session_manager &&
+      (filter_builder || storage_key_policy_matcher.is_null())) {
+    if (filter_builder) {
+      device_bound_sessions_filter =
+          filter_builder->BuildNetworkServiceFilter();
+    } else if (!storage_key_origin_empty) {
+      // TODO(crbug.com/329705715): `ClearDataFilter` does not support storage
+      // partitioning yet, so clearing a third-party `StorageKey` clears the
+      // sessions for `storage_key.origin()`.
+      device_bound_sessions_filter = network::mojom::ClearDataFilter::New();
+      device_bound_sessions_filter->type =
+          network::mojom::ClearDataFilter::Type::DELETE_MATCHES;
+      device_bound_sessions_filter->origins.push_back(storage_key.origin());
+    }
+    device_bound_sessions_done =
+        CreateTaskCompletionClosure(TracingDataType::kDeviceBoundSessions);
+  }
+
+  if (!cancelled_keepalive_tokens.empty()) {
+    base::OnceClosure keepalive_done =
+        CreateTaskCompletionClosure(TracingDataType::kKeepAliveLoads);
+    network::mojom::NetworkContext* network_context =
+        storage_partition->GetNetworkContext();
+    network_context->CancelKeepaliveRequests(
+        std::move(cancelled_keepalive_tokens),
+        mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+            base::BindOnce(&DeleteCookiesAndDeviceBoundSessions,
+                           std::move(storage_partition),
+                           std::move(cookie_deletion_filter),
+                           std::move(cookies_done),
+                           std::move(device_bound_sessions_filter), begin, end,
+                           std::move(device_bound_sessions_done))
+                .Then(std::move(keepalive_done))));
+  } else {
+    DeleteCookiesAndDeviceBoundSessions(
+        std::move(storage_partition), std::move(cookie_deletion_filter),
+        std::move(cookies_done), std::move(device_bound_sessions_filter), begin,
+        end, std::move(device_bound_sessions_done));
   }
 
   // It is not expected to only delete internal interest group data, or to
@@ -3214,35 +3317,6 @@ void StoragePartitionImpl::DataDeletionHelper::ClearData(
             base::BindOnce(&ClearedGpuCache, barrier));
       }
     }
-  }
-
-  // `storage_key_policy_matcher` cannot be evaluated in the network service,
-  // so a deletion that is scoped only by it is not applied to device bound
-  // sessions. See NetworkContext::ClearDeviceBoundSessionsSessionOnlyData().
-  if (remove_mask_ & REMOVE_DATA_MASK_DEVICE_BOUND_SESSIONS &&
-      device_bound_session_manager &&
-      (filter_builder || storage_key_policy_matcher.is_null())) {
-    network::mojom::ClearDataFilterPtr filter;
-    if (filter_builder) {
-      filter = filter_builder->BuildNetworkServiceFilter();
-    } else if (!storage_key_origin_empty) {
-      // TODO(crbug.com/329705715): `ClearDataFilter` does not support storage
-      // partitioning yet, so clearing a third-party `StorageKey` clears the
-      // sessions for `storage_key.origin()`.
-      filter = network::mojom::ClearDataFilter::New();
-      filter->type = network::mojom::ClearDataFilter::Type::DELETE_MATCHES;
-      filter->origins.push_back(storage_key.origin());
-    }
-    device_bound_session_manager->DeleteAllSessions(
-        net::device_bound_sessions::DeletionReason::kStoragePartitionCleared,
-        begin, end, std::move(filter),
-        mojo::WrapCallbackWithDefaultInvokeIfNotRun(CreateTaskCompletionClosure(
-            TracingDataType::kDeviceBoundSessions)));
-  }
-
-  if (remove_mask_ & REMOVE_KEEPALIVE_LOADS_ATTEMPTING_RETRY &&
-      keep_alive_url_loader_service) {
-    keep_alive_url_loader_service->ClearKeepAliveURLLoadersAttemptingRetry();
   }
 }
 
