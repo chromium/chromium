@@ -6,10 +6,13 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
@@ -23,6 +26,7 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "base/version_info/channel.h"
@@ -63,6 +67,13 @@ Agent::Conversation::Task MakeSampleTask() {
       url::Origin::Create(GURL("https://example.com")),
   };
   return task;
+}
+
+Acl NavigableAcl(std::string navigable_id, std::vector<std::string> commands) {
+  Acl acl;
+  acl.per_navigable.emplace(std::move(navigable_id),
+                            AclEntry{.commands = std::move(commands)});
+  return acl;
 }
 
 class TestObserver : public AgentService::Observer {
@@ -126,11 +137,45 @@ class AgentServiceTest : public testing::Test {
     run_loop.Run();
   }
 
+  std::optional<NavigableInfo> ResolveNavigable(
+      std::string_view navigable_id) const {
+    const NavigableInfo* info = base::FindOrNull(navigables_, navigable_id);
+    return info ? std::optional<NavigableInfo>(*info) : std::nullopt;
+  }
+
+  AgentPermissionsManager* RegisterAndAttachSession(
+      AgentService* service,
+      const extensions::ExtensionId& id,
+      std::string_view session_id,
+      std::string_view conversation_id) {
+    AgentPermissionsManager* manager = service->GetPermissionsManager(id);
+    EXPECT_NE(nullptr, manager);
+    if (manager) {
+      EXPECT_TRUE(manager->RegisterSession(
+          session_id, base::BindRepeating(&AgentServiceTest::ResolveNavigable,
+                                          base::Unretained(this))));
+      EXPECT_TRUE(manager->AttachSession(session_id, conversation_id));
+    }
+    return manager;
+  }
+
+  Acl RequestAcl(AgentPermissionsManager* manager,
+                 std::string_view session_id,
+                 const Acl& requested) {
+    base::test::TestFuture<Acl> future;
+    manager->RequestAcl(session_id, requested, std::nullopt,
+                        future.GetCallback());
+    return future.Take();
+  }
+
   base::test::ScopedFeatureList feature_list_;
   // Verify the `agent` manifest key works on the stable channel.
   extensions::ScopedCurrentChannel current_channel_{
       version_info::Channel::STABLE};
   content::BrowserTaskEnvironment task_environment_;
+  // Declared before `profile_` so `navigables_` outlives `AgentService` and its
+  // `AgentPermissionsManager`s, whose resolvers read it.
+  base::flat_map<std::string, NavigableInfo> navigables_;
   TestingProfile profile_;
 };
 
@@ -486,13 +531,11 @@ TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAclCallbacks) {
   bool callback_called = false;
   bool callback_destroyed = false;
   AgentPermissionsManager::RequestAclCallback callback = base::BindOnce(
-      [](bool* called, base::ScopedClosureRunner, RequestAclResult) {
-        *called = true;
-      },
+      [](bool* called, base::ScopedClosureRunner, Acl) { *called = true; },
       &callback_called,
       base::ScopedClosureRunner(base::BindOnce(
           [](bool* destroyed) { *destroyed = true; }, &callback_destroyed)));
-  manager->RequestAcl("session-1", std::move(requested), std::nullopt,
+  manager->RequestAcl("session-1", requested, std::nullopt,
                       std::move(callback));
 
   static_cast<KeyedService*>(service)->Shutdown();
@@ -501,6 +544,27 @@ TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAclCallbacks) {
   EXPECT_TRUE(service->agents().empty());
   ASSERT_TRUE(base::test::RunUntil([&] { return callback_destroyed; }));
   EXPECT_FALSE(callback_called);
+}
+
+TEST_F(AgentServiceTest, PermissionsManagerEvaluatesActiveTaskPermissions) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1"});
+  AgentPermissionsManager* manager =
+      RegisterAndAttachSession(service, id, "session-1", "conv-1");
+  ASSERT_NE(nullptr, manager);
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(1)};
+  ASSERT_TRUE(service->StartTask(id, "conv-1", task));
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+
+  const Acl requested = NavigableAcl("nav-1", {"input.performActions"});
+  EXPECT_EQ(RequestAcl(manager, "session-1", requested), requested);
+
+  ASSERT_TRUE(service->StopTask(id, "conv-1"));
+  EXPECT_EQ(RequestAcl(manager, "session-1", requested), Acl{});
 }
 
 TEST_F(AgentServiceTest, SetAgentsForTesting) {

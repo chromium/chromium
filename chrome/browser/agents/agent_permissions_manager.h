@@ -13,15 +13,11 @@
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
-#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "chrome/browser/agents/agent.h"
+#include "components/tabs/public/tab_interface.h"
 
 namespace agents {
-
-// Generic reason returned in `DeniedAcl::reason` for denied ACL requests so
-// callers cannot distinguish between withheld, denied, or unavailable targets.
-inline constexpr char kAccessDeniedReason[] = "Access denied.";
 
 // Commands allowed and events delivered for a single navigable or for the
 // whole session. Mirrors `goog_session.AclEntry` in
@@ -51,30 +47,15 @@ struct Acl {
   base::flat_map<std::string, AclEntry> per_navigable;
 };
 
-// Refused portion of a `RequestAcl()` request and the browser's optional
-// reason. Mirrors the `denied` field of `goog_session.SetAclResult` in
-// third_party/chromium-bidi/src/protocol/goog.cddl.
-struct DeniedAcl {
-  friend bool operator==(const DeniedAcl&, const DeniedAcl&) = default;
-
-  Acl acl;
-  std::optional<std::string> reason;
-};
-
-// Result of a `RequestAcl()` call. Mirrors `goog_session.SetAclResult` in
-// third_party/chromium-bidi/src/protocol/goog.cddl.
-struct RequestAclResult {
-  friend bool operator==(const RequestAclResult&,
-                         const RequestAclResult&) = default;
-
-  // The full ACL now in effect for the session.
-  Acl acl;
-  // Present when the browser refused part or all of the requested ACL.
-  std::optional<DeniedAcl> denied;
+// Information about a top-level navigable needed to evaluate access to it.
+struct NavigableInfo {
+  // The tab whose main frame is this navigable.
+  tabs::TabHandle tab;
 };
 
 // Tracks the WebDriver BiDi sessions of a single agent and evaluates their ACL
-// requests. Owned by `AgentService`, which creates one per agent.
+// requests against the active task's permissions in each session's attached
+// conversation. Owned by `AgentService`, which creates one per agent.
 //
 // TODO(b/592594343): Nothing registers sessions in production yet; each
 // `chrome.driver` connection should register its session.
@@ -88,7 +69,14 @@ class AgentPermissionsManager {
   // methods, so the owner of the manager can bind it with `base::Unretained()`.
   using ConversationLookup =
       base::RepeatingCallback<const Agent::Conversation*(std::string_view)>;
-  using RequestAclCallback = base::OnceCallback<void(RequestAclResult)>;
+  // Resolves the ID of a top-level navigable. Returns `std::nullopt` unless
+  // the navigable is the main frame of a tab in the agent's profile. The
+  // manager runs this callback only synchronously inside `RequestAcl()` for the
+  // session it was registered with.
+  using NavigableResolver =
+      base::RepeatingCallback<std::optional<NavigableInfo>(
+          std::string_view navigable_id)>;
+  using RequestAclCallback = base::OnceCallback<void(Acl)>;
 
   explicit AgentPermissionsManager(ConversationLookup conversation_lookup);
   AgentPermissionsManager(const AgentPermissionsManager&) = delete;
@@ -96,10 +84,13 @@ class AgentPermissionsManager {
   ~AgentPermissionsManager();
 
   // Registers `session_id` (a WebDriver BiDi session ID) with an initially
-  // empty granted ACL and no attached conversation. An agent may hold multiple
-  // concurrent sessions. Returns false without changing state if `session_id`
-  // is empty or already registered.
-  bool RegisterSession(std::string_view session_id);
+  // empty granted ACL, no attached conversation, and `navigable_resolver` for
+  // resolving the session's top-level navigables. A session without a resolver
+  // is denied every per-navigable entry. An agent may hold multiple concurrent
+  // sessions. Returns false without changing state if `session_id` is empty or
+  // already registered.
+  bool RegisterSession(std::string_view session_id,
+                       NavigableResolver navigable_resolver = {});
 
   // Unregisters `session_id` if registered, dropping its conversation
   // attachment and any pending `RequestAcl()` replies for that session. Safe to
@@ -118,34 +109,37 @@ class AgentPermissionsManager {
   std::optional<Acl> GetGrantedAclForTesting(std::string_view session_id) const;
 
   // Evaluates `requested_acl` (full desired ACL, not a diff) for a registered
-  // `session_id` and replies asynchronously via `callback`. `reason` is
-  // untrusted agent text. Pending callbacks are dropped on unregister or
-  // destruction.
-  //
-  // TODO(b/592594343): Evaluate against the permissions of the active task in
-  // the conversation the session is attached to; until then, denies all
-  // non-empty entries with `kAccessDeniedReason`.
+  // `session_id` against the active task's permissions in the session's
+  // attached conversation, and replaces the session's granted ACL with the
+  // allowed portion. Replies asynchronously via `callback` with the ACL in
+  // effect for the session when the reply runs. `browsingContext.getTree` in
+  // `default_entry` is always allowed; all other grants require an active
+  // task. `reason` is untrusted agent text and is unused. Pending callbacks
+  // are dropped on unregister or destruction.
   void RequestAcl(std::string_view session_id,
-                  Acl requested_acl,
+                  const Acl& requested_acl,
                   std::optional<std::string> reason,
                   RequestAclCallback callback);
 
  private:
-  // Heap-allocated so each session's address stays stable for `weak_factory`
-  // when `sessions_` reallocates.
-  struct SessionState {
-    SessionState();
-    SessionState(const SessionState&) = delete;
-    SessionState& operator=(const SessionState&) = delete;
-    ~SessionState();
+  struct SessionState;
 
-    void DeliverAclResult(RequestAclCallback callback,
-                          std::optional<DeniedAcl> denied) const;
+  // Returns the active task of `conversation_id`, or nullptr if the
+  // conversation does not exist or has no active task. Callers must not retain
+  // the returned pointer.
+  const Agent::Conversation::Task* GetActiveTask(
+      std::string_view conversation_id) const;
 
-    Acl granted_acl;
-    std::optional<std::string> conversation_id;
-    base::WeakPtrFactory<SessionState> weak_factory{this};
-  };
+  // Returns the portion of `requested_acl` allowed for `session` from current
+  // task state, without side effects.
+  Acl EvaluateAcl(const SessionState& session, const Acl& requested_acl) const;
+
+  // Returns the portion of `requested_entry` allowed for `navigable_id` under
+  // `task`, without side effects.
+  AclEntry EvaluateNavigableEntry(const SessionState& session,
+                                  const Agent::Conversation::Task& task,
+                                  std::string_view navigable_id,
+                                  const AclEntry& requested_entry) const;
 
   SEQUENCE_CHECKER(sequence_checker_);
   ConversationLookup conversation_lookup_;

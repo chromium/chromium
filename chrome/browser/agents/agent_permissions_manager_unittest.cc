@@ -12,6 +12,8 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_map.h"
+#include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/test/gtest_util.h"
@@ -19,10 +21,27 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/agents/agent.h"
+#include "components/tabs/public/tab_interface.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace agents {
 namespace {
+
+Acl DefaultAcl(std::vector<std::string> commands,
+               std::vector<std::string> events = {}) {
+  return Acl{.default_entry = {.commands = std::move(commands),
+                               .events = std::move(events)}};
+}
+
+Acl NavigableAcl(std::string navigable_id,
+                 std::vector<std::string> commands,
+                 std::vector<std::string> events = {}) {
+  Acl acl;
+  acl.per_navigable.emplace(
+      std::move(navigable_id),
+      AclEntry{.commands = std::move(commands), .events = std::move(events)});
+  return acl;
+}
 
 // Returns a callback that sets `*called` if it runs, and `*destroyed` once it
 // is destroyed, whether or not it ran.
@@ -30,9 +49,7 @@ AgentPermissionsManager::RequestAclCallback MakeTrackedCallback(
     bool* called,
     bool* destroyed) {
   return base::BindOnce(
-      [](bool* called, base::ScopedClosureRunner, RequestAclResult) {
-        *called = true;
-      },
+      [](bool* called, base::ScopedClosureRunner, Acl) { *called = true; },
       called,
       base::ScopedClosureRunner(base::BindOnce(
           [](bool* destroyed) { *destroyed = true; }, destroyed)));
@@ -50,14 +67,43 @@ class AgentPermissionsManagerTest : public testing::Test {
                                base::Unretained(this));
   }
 
-  void AddConversation(std::string id) {
+  std::optional<NavigableInfo> ResolveNavigable(
+      std::string_view navigable_id) const {
+    const NavigableInfo* info = base::FindOrNull(navigables_, navigable_id);
+    return info ? std::optional<NavigableInfo>(*info) : std::nullopt;
+  }
+
+  AgentPermissionsManager::NavigableResolver MakeResolver() {
+    return base::BindRepeating(&AgentPermissionsManagerTest::ResolveNavigable,
+                               base::Unretained(this));
+  }
+
+  Agent::Conversation& AddConversation(std::string id) {
     Agent::Conversation conversation;
     conversation.id = std::move(id);
-    conversations_.push_back(std::move(conversation));
+    return conversations_.emplace_back(std::move(conversation));
+  }
+
+  Agent::Conversation::Task& AddConversationWithTask(std::string id) {
+    return AddConversation(std::move(id)).active_task.emplace();
+  }
+
+  void RegisterAndAttach(std::string_view session_id,
+                         std::string_view conversation_id) {
+    ASSERT_TRUE(manager_.RegisterSession(session_id, MakeResolver()));
+    ASSERT_TRUE(manager_.AttachSession(session_id, conversation_id));
+  }
+
+  Acl RequestAcl(std::string_view session_id, const Acl& requested) {
+    base::test::TestFuture<Acl> future;
+    manager_.RequestAcl(session_id, requested, std::nullopt,
+                        future.GetCallback());
+    return future.Take();
   }
 
   base::test::TaskEnvironment task_environment_;
   std::vector<Agent::Conversation> conversations_;
+  base::flat_map<std::string, NavigableInfo> navigables_;
   AgentPermissionsManager manager_{MakeLookup()};
 };
 
@@ -121,66 +167,169 @@ TEST_F(AgentPermissionsManagerTest, AttachSession) {
   EXPECT_TRUE(manager_.AttachSession("session-1", "conv-2"));
 }
 
-// `RequestAcl()` replies asynchronously, prunes empty entries, denies all
-// remaining entries with `kAccessDeniedReason`, and grants nothing.
-TEST_F(AgentPermissionsManagerTest,
-       RequestAclDeniesDefaultAndPerNavigableEntries) {
-  constexpr char kSessionId[] = "session-1";
-  ASSERT_TRUE(manager_.RegisterSession(kSessionId));
+TEST_F(AgentPermissionsManagerTest, UnattachedSessionGetsOnlyGetTree) {
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  ASSERT_TRUE(manager_.RegisterSession("session-1", MakeResolver()));
 
-  Acl requested;
-  requested.default_entry =
-      AclEntry{.commands = {"browsingContext.getTree"},
-               .events = {"browsingContext.contextCreated"}};
-  requested.per_navigable["nav-1"] = AclEntry{
-      .commands = {"browsingContext.captureScreenshot", "input.performActions"},
-      .events = {"browsingContext.navigationCommitted"}};
-  requested.per_navigable["nav-2"] = AclEntry{.events = {"log.entryAdded"}};
+  Acl requested{
+      .default_entry = {.commands = {"browsingContext.getTree",
+                                     "browsingContext.create"},
+                        .events = {"browsingContext.contextCreated"}},
+      .per_navigable = {
+          {"nav-1", {.commands = {"browsingContext.captureScreenshot"}}},
+          {"nav-empty", {}}}};
 
-  Acl expected_denied = requested;
-  requested.per_navigable["nav-empty"] = AclEntry{};
-
-  base::test::TestFuture<RequestAclResult> future;
-  manager_.RequestAcl(kSessionId, std::move(requested), "take screenshot",
+  base::test::TestFuture<Acl> future;
+  manager_.RequestAcl("session-1", requested, "take screenshot",
                       future.GetCallback());
   EXPECT_FALSE(future.IsReady());
 
-  RequestAclResult result = future.Take();
-  EXPECT_EQ(result.acl, Acl{});
-  ASSERT_TRUE(result.denied.has_value());
-  EXPECT_EQ(result.denied->acl, expected_denied);
-  EXPECT_EQ(result.denied->reason, kAccessDeniedReason);
-
-  const std::optional<Acl> granted =
-      manager_.GetGrantedAclForTesting(kSessionId);
-  ASSERT_TRUE(granted.has_value());
-  EXPECT_TRUE(granted->IsEmpty());
+  const Acl expected = DefaultAcl({"browsingContext.getTree"});
+  EXPECT_EQ(future.Take(), expected);
+  EXPECT_EQ(manager_.GetGrantedAclForTesting("session-1"), expected);
 }
 
-// Requesting an empty ACL (or one with only empty `per_navigable` entries)
-// omits `denied` from the result.
-TEST_F(AgentPermissionsManagerTest, RequestAclEmptyRequestHasNoDeniedField) {
-  constexpr char kSessionId[] = "session-1";
-  ASSERT_TRUE(manager_.RegisterSession(kSessionId));
+TEST_F(AgentPermissionsManagerTest,
+       AttachedSessionWithoutActiveTaskGetsOnlyGetTree) {
+  AddConversation("conv-1");
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  RegisterAndAttach("session-1", "conv-1");
 
-  {
-    base::test::TestFuture<RequestAclResult> future;
-    manager_.RequestAcl(kSessionId, Acl{}, "retract all", future.GetCallback());
-    RequestAclResult result = future.Take();
-    EXPECT_EQ(result.acl, Acl{});
-    EXPECT_FALSE(result.denied.has_value());
-  }
+  Acl requested{
+      .default_entry = {.commands = {"browsingContext.create",
+                                     "browsingContext.getTree"}},
+      .per_navigable = {
+          {"nav-1", {.commands = {"browsingContext.captureScreenshot"}}}}};
+  EXPECT_EQ(RequestAcl("session-1", requested),
+            DefaultAcl({"browsingContext.getTree"}));
+}
 
-  {
-    Acl only_empty_entries;
-    only_empty_entries.per_navigable["nav-1"] = AclEntry{};
-    base::test::TestFuture<RequestAclResult> future;
-    manager_.RequestAcl(kSessionId, std::move(only_empty_entries), std::nullopt,
-                        future.GetCallback());
-    RequestAclResult result = future.Take();
-    EXPECT_EQ(result.acl, Acl{});
-    EXPECT_FALSE(result.denied.has_value());
-  }
+TEST_F(AgentPermissionsManagerTest, DefaultEntryWithActiveTask) {
+  AddConversationWithTask("conv-1");
+  RegisterAndAttach("session-1", "conv-1");
+
+  Acl requested = DefaultAcl({"browsingContext.create", "input.performActions",
+                              "browsingContext.getTree", "unknown.command"},
+                             {"browsingContext.contextCreated"});
+  EXPECT_EQ(RequestAcl("session-1", requested),
+            DefaultAcl({"browsingContext.create", "browsingContext.getTree"}));
+}
+
+TEST_F(AgentPermissionsManagerTest, ReadTabGrantsReadCommandsAndEvents) {
+  AddConversationWithTask("conv-1").permissions.allowed_read_tabs = {
+      tabs::TabHandle(1)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  RegisterAndAttach("session-1", "conv-1");
+
+  Acl requested = NavigableAcl(
+      "nav-1",
+      {"goog:browsingContext.getAccessibilityTree", "browsingContext.close",
+       "browsingContext.handleUserPrompt", "browsingContext.captureScreenshot",
+       "browsingContext.navigate", "browsingContext.reload",
+       "browsingContext.traverseHistory", "browsingContext.locateNodes",
+       "input.performActions", "input.releaseActions", "script.callFunction",
+       "script.evaluate", "browsingContext.getTree", "browsingContext.create",
+       "unknown.command"},
+      {"log.entryAdded", "unknown.event", "browsingContext.contextCreated",
+       "browsingContext.contextDestroyed", "browsingContext.fragmentNavigated",
+       "browsingContext.historyUpdated", "browsingContext.navigationCommitted",
+       "browsingContext.userPromptClosed", "browsingContext.userPromptOpened"});
+  Acl expected = NavigableAcl(
+      "nav-1",
+      {"goog:browsingContext.getAccessibilityTree",
+       "browsingContext.captureScreenshot", "browsingContext.locateNodes"},
+      {"log.entryAdded", "browsingContext.contextCreated",
+       "browsingContext.contextDestroyed", "browsingContext.fragmentNavigated",
+       "browsingContext.historyUpdated", "browsingContext.navigationCommitted",
+       "browsingContext.userPromptClosed", "browsingContext.userPromptOpened"});
+  EXPECT_EQ(RequestAcl("session-1", requested), expected);
+}
+
+TEST_F(AgentPermissionsManagerTest, WriteTabGrantsReadWriteCommandsAndEvents) {
+  Agent::Conversation::Task& task = AddConversationWithTask("conv-1");
+  task.permissions.allowed_read_tabs = {tabs::TabHandle(2)};
+  task.permissions.allowed_write_tabs = {tabs::TabHandle(1),
+                                         tabs::TabHandle(2)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  RegisterAndAttach("session-1", "conv-1");
+
+  Acl expected = NavigableAcl(
+      "nav-1",
+      {"browsingContext.captureScreenshot", "browsingContext.locateNodes",
+       "goog:browsingContext.getAccessibilityTree", "browsingContext.close",
+       "browsingContext.handleUserPrompt", "browsingContext.navigate",
+       "browsingContext.reload", "browsingContext.traverseHistory",
+       "input.performActions", "input.releaseActions", "script.callFunction",
+       "script.evaluate"},
+      {"browsingContext.contextCreated", "browsingContext.contextDestroyed",
+       "browsingContext.fragmentNavigated", "browsingContext.historyUpdated",
+       "browsingContext.navigationCommitted",
+       "browsingContext.userPromptClosed", "browsingContext.userPromptOpened",
+       "log.entryAdded"});
+  expected.per_navigable["nav-2"] = {.commands = {"input.performActions"}};
+
+  Acl requested = expected;
+  requested.per_navigable["nav-1"].commands.push_back("browsingContext.create");
+  requested.per_navigable["nav-1"].commands.push_back("unknown.command");
+  requested.per_navigable["nav-1"].events.push_back("unknown.event");
+  EXPECT_EQ(RequestAcl("session-1", requested), expected);
+}
+
+TEST_F(AgentPermissionsManagerTest,
+       RefusesUnlistedTabUnknownNavigableAndMissingResolver) {
+  AddConversationWithTask("conv-1").permissions.allowed_write_tabs = {
+      tabs::TabHandle(1)};
+  navigables_["listed"] = {.tab = tabs::TabHandle(1)};
+  navigables_["unlisted"] = {.tab = tabs::TabHandle(2)};
+  RegisterAndAttach("with-resolver", "conv-1");
+
+  EXPECT_EQ(RequestAcl("with-resolver",
+                       NavigableAcl("unlisted",
+                                    {"browsingContext.captureScreenshot"})),
+            Acl{});
+  EXPECT_EQ(RequestAcl(
+                "with-resolver",
+                NavigableAcl("missing", {"browsingContext.captureScreenshot"})),
+            Acl{});
+
+  ASSERT_TRUE(manager_.RegisterSession("without-resolver"));
+  ASSERT_TRUE(manager_.AttachSession("without-resolver", "conv-1"));
+  EXPECT_EQ(
+      RequestAcl("without-resolver",
+                 NavigableAcl("listed", {"browsingContext.captureScreenshot"})),
+      Acl{});
+}
+
+TEST_F(AgentPermissionsManagerTest, RefusesNullTabHandle) {
+  AddConversationWithTask("conv-1").permissions.allowed_write_tabs = {
+      tabs::TabHandle::Null()};
+  navigables_["null-tab"] = NavigableInfo{};
+  RegisterAndAttach("session-1", "conv-1");
+
+  EXPECT_EQ(RequestAcl("session-1",
+                       NavigableAcl("null-tab",
+                                    {"browsingContext.captureScreenshot"})),
+            Acl{});
+}
+
+TEST_F(AgentPermissionsManagerTest, SecondRequestReplacesGrantedAcl) {
+  AddConversationWithTask("conv-1").permissions.allowed_read_tabs = {
+      tabs::TabHandle(1), tabs::TabHandle(2)};
+  navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
+  navigables_["nav-2"] = {.tab = tabs::TabHandle(2)};
+  RegisterAndAttach("session-1", "conv-1");
+
+  Acl first{
+      .default_entry = {.commands = {"browsingContext.getTree",
+                                     "browsingContext.create"}},
+      .per_navigable = {
+          {"nav-1", {.commands = {"browsingContext.captureScreenshot"}}}}};
+  EXPECT_EQ(RequestAcl("session-1", first), first);
+
+  Acl second = NavigableAcl("nav-2", {"browsingContext.locateNodes"});
+  EXPECT_EQ(RequestAcl("session-1", second), second);
+  EXPECT_EQ(manager_.GetGrantedAclForTesting("session-1"), second);
 }
 
 // Unregistering a session drops its pending `RequestAcl()` callback without
@@ -191,9 +340,8 @@ TEST_F(AgentPermissionsManagerTest, UnregisterDropsPendingCallback) {
   ASSERT_TRUE(manager_.RegisterSession(kUnregisteredId));
   ASSERT_TRUE(manager_.RegisterSession(kActiveId));
 
-  Acl requested;
-  requested.per_navigable["nav-1"] =
-      AclEntry{.commands = {"browsingContext.captureScreenshot"}};
+  const Acl requested =
+      NavigableAcl("nav-1", {"browsingContext.captureScreenshot"});
 
   bool unregistered_callback_called = false;
   bool unregistered_callback_destroyed = false;
@@ -201,7 +349,7 @@ TEST_F(AgentPermissionsManagerTest, UnregisterDropsPendingCallback) {
                       MakeTrackedCallback(&unregistered_callback_called,
                                           &unregistered_callback_destroyed));
 
-  base::test::TestFuture<RequestAclResult> active_future;
+  base::test::TestFuture<Acl> active_future;
   manager_.RequestAcl(kActiveId, requested, std::nullopt,
                       active_future.GetCallback());
 
@@ -210,12 +358,7 @@ TEST_F(AgentPermissionsManagerTest, UnregisterDropsPendingCallback) {
   ASSERT_TRUE(
       base::test::RunUntil([&] { return unregistered_callback_destroyed; }));
   EXPECT_FALSE(unregistered_callback_called);
-
-  RequestAclResult active_result = active_future.Take();
-  EXPECT_EQ(active_result.acl, Acl{});
-  ASSERT_TRUE(active_result.denied.has_value());
-  EXPECT_EQ(active_result.denied->acl, requested);
-  EXPECT_EQ(active_result.denied->reason, kAccessDeniedReason);
+  EXPECT_EQ(active_future.Take(), Acl{});
 }
 
 // Re-registering the same session ID after unregistering still drops pending
@@ -226,35 +369,24 @@ TEST_F(AgentPermissionsManagerTest,
   constexpr char kSessionId[] = "session-1";
   ASSERT_TRUE(manager_.RegisterSession(kSessionId));
 
-  Acl first_requested;
-  first_requested.per_navigable["nav-1"] =
-      AclEntry{.commands = {"browsingContext.captureScreenshot"}};
-
   bool first_callback_called = false;
   bool first_callback_destroyed = false;
   manager_.RequestAcl(
-      kSessionId, std::move(first_requested), std::nullopt,
+      kSessionId, NavigableAcl("nav-1", {"browsingContext.captureScreenshot"}),
+      std::nullopt,
       MakeTrackedCallback(&first_callback_called, &first_callback_destroyed));
 
   manager_.UnregisterSession(kSessionId);
   ASSERT_TRUE(manager_.RegisterSession(kSessionId));
 
-  Acl second_requested;
-  second_requested.per_navigable["nav-2"] =
-      AclEntry{.commands = {"input.performActions"}};
-
-  base::test::TestFuture<RequestAclResult> second_future;
-  manager_.RequestAcl(kSessionId, second_requested, std::nullopt,
-                      second_future.GetCallback());
+  base::test::TestFuture<Acl> second_future;
+  manager_.RequestAcl(kSessionId,
+                      NavigableAcl("nav-2", {"input.performActions"}),
+                      std::nullopt, second_future.GetCallback());
 
   ASSERT_TRUE(base::test::RunUntil([&] { return first_callback_destroyed; }));
   EXPECT_FALSE(first_callback_called);
-
-  RequestAclResult second_result = second_future.Take();
-  EXPECT_EQ(second_result.acl, Acl{});
-  ASSERT_TRUE(second_result.denied.has_value());
-  EXPECT_EQ(second_result.denied->acl, second_requested);
-  EXPECT_EQ(second_result.denied->reason, kAccessDeniedReason);
+  EXPECT_EQ(second_future.Take(), Acl{});
 }
 
 // Destroying the manager drops pending callbacks.
@@ -270,7 +402,7 @@ TEST_F(AgentPermissionsManagerTest, DestructionDropsPendingCallback) {
   bool callback_called = false;
   bool callback_destroyed = false;
   manager->RequestAcl(
-      kSessionId, std::move(requested), std::nullopt,
+      kSessionId, requested, std::nullopt,
       MakeTrackedCallback(&callback_called, &callback_destroyed));
 
   manager.reset();
