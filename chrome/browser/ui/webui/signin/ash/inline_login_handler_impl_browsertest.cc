@@ -12,6 +12,8 @@
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/repeating_test_future.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -28,14 +30,20 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/signin/signin_promo.h"
+#include "chrome/browser/ui/ash/account_manager/account_manager_dialog_coordinator.h"
+#include "chrome/browser/ui/ash/account_manager/account_manager_dialog_coordinator_factory.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/ash/edu_coexistence/edu_coexistence_login_handler.h"
+#include "chrome/browser/ui/webui/ash/edu_coexistence/edu_coexistence_state_tracker.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chromeos/ash/components/account_manager/account_manager_factory.h"
+#include "components/account_manager_core/account_addition_options.h"
 #include "components/account_manager_core/account_manager_facade.h"
+#include "components/account_manager_core/account_manager_metrics.h"
+#include "components/account_manager_core/account_upsertion_result.h"
 #include "components/account_manager_core/chromeos/account_manager.h"
 #include "components/account_manager_core/mock_account_manager_facade.h"
 #include "components/session_manager/core/session.h"
@@ -51,6 +59,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_web_ui.h"
 #include "google_apis/gaia/fake_gaia.h"
+#include "google_apis/gaia/gaia_auth_test_util.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/gaia_switches.h"
 #include "google_apis/gaia/gaia_urls.h"
@@ -88,6 +97,8 @@ constexpr char kToSVersion[] = "12345678";
 constexpr char kFakeDeviceId[] = "fake-device-id";
 constexpr char kCrosAddAccountFlow[] = "crosAddAccount";
 constexpr char kCrosAddAccountEduFlow[] = "crosAddAccountEdu";
+constexpr char kIdTokenGaiaIdVerificationResultHistogramName[] =
+    "AccountManager.InlineLogin.IdTokenGaiaIdVerificationResult";
 
 struct DeviceAccountInfo {
   std::string id;
@@ -296,8 +307,8 @@ class InlineLoginHandlerTest
     fake_gaia_.UpdateConfiguration(params);
 
     // Setup handlers.
-    handler_ =
-        std::make_unique<TestInlineLoginHandler>(base::DoNothing(), &web_ui_);
+    handler_ = std::make_unique<TestInlineLoginHandler>(
+        close_dialog_future_.GetCallback(), &web_ui_);
     handler_->RegisterMessages();
     handler_->AllowJavascriptForTesting();
     base::RunLoop().RunUntilIdle();
@@ -427,10 +438,38 @@ class InlineLoginHandlerTest
         ->account_id();
   }
 
+  void SetFakeGaiaIdTokenForEmail(const std::string& email) {
+    FakeGaia::Configuration params;
+    params.id_token =
+        gaia::CreateFakeIdToken(signin::GetTestGaiaIdForEmail(email));
+    fake_gaia_.UpdateConfiguration(params);
+  }
+
+  bool HasSigninErrorPageSince(size_t call_data_start_index) const {
+    for (size_t i = call_data_start_index; i < web_ui_.call_data().size();
+         ++i) {
+      const content::TestWebUI::CallData& call_data = *web_ui_.call_data()[i];
+      if (call_data.function_name() == "cr.webUIListenerCallback" &&
+          call_data.arg1() && call_data.arg1()->is_string() &&
+          call_data.arg1()->GetString() == "show-signin-error-page") {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  base::test::RepeatingTestFuture<>& close_dialog_future() {
+    return close_dialog_future_;
+  }
+
  private:
+  base::test::ScopedFeatureList feature_list_{
+      features::kInlineLoginVerifyIdTokenGaiaId};
+
   // Mixin structure to set up a user with the appropriate type.
   std::unique_ptr<InProcessBrowserTestMixin> login_mixin_;
 
+  base::test::RepeatingTestFuture<> close_dialog_future_;
   std::unique_ptr<TestInlineLoginHandler> handler_;
   std::unique_ptr<EduCoexistenceLoginHandler> edu_handler_;
   content::TestWebUI web_ui_;
@@ -652,6 +691,105 @@ IN_PROC_BROWSER_TEST_P(InlineLoginHandlerTest,
   EXPECT_THAT(*flow_name, Eq(kCrosAddAccountEduFlow));
 }
 
+IN_PROC_BROWSER_TEST_P(InlineLoginHandlerTest,
+                       ChildProfileSecondaryGaiaIdWithPrimaryEmailRoutesToEdu) {
+  if (GetDeviceAccountInfo().user_type != user_manager::UserType::kChild) {
+    GTEST_SKIP() << "Child user test only.";
+  }
+
+  base::HistogramTester histogram_tester;
+  SetFakeGaiaIdTokenForEmail(kSecondaryAccount1Email);
+
+  account_manager::MockAccountManagerFacadeObserver observer;
+  base::ScopedObservation<account_manager::AccountManagerFacade,
+                          account_manager::AccountManagerFacade::Observer>
+      observation{&observer};
+  observation.Observe(AccountManagerFactory::Get()->GetAccountManagerFacade(
+      profile()->GetPath().value()));
+  EXPECT_CALL(observer, OnAccountUpserted(testing::_)).Times(0);
+
+  const GaiaId secondary_gaia_id =
+      signin::GetTestGaiaIdForEmail(kSecondaryAccount1Email);
+  const size_t initial_call_data_size = web_ui()->call_data().size();
+
+  // Renderer sends primary email paired with secondary Gaia ID.
+  base::DictValue dict;
+  dict.Set(kEmailKey, base::Value(GetDeviceAccountInfo().email));
+  dict.Set(kPasswordKey, base::Value("fake password"));
+  dict.Set(kGaiaIdKey, base::Value(secondary_gaia_id.ToString()));
+  dict.Set(kIsAvailableInArcKey, base::Value(true));
+  base::ListValue args;
+  args.Append(std::move(dict));
+  web_ui()->HandleReceivedMessage(kCompleteLoginMessage, args);
+
+  // Must route through EduCoexistenceChildSigninHelper and block waiting for
+  // parental consent rather than bypassing EDU Coexistence via regular
+  // SigninHelper.
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const EduCoexistenceStateTracker::FlowState* info =
+        EduCoexistenceStateTracker::Get()->GetInfoForWebUIForTest(web_ui());
+    return info != nullptr &&
+           info->flow_result ==
+               EduCoexistenceStateTracker::FlowResult::kAccountAuthorized &&
+           !info->consent_logged_callback.is_null();
+  }));
+  EXPECT_FALSE(HasSigninErrorPageSince(initial_call_data_size));
+  EXPECT_FALSE(AccountManagerHasAccount(kSecondaryAccount1Email));
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, true, 1);
+}
+
+IN_PROC_BROWSER_TEST_P(InlineLoginHandlerTest,
+                       ChildProfileEduSigninRejectsMismatchedIdTokenGaiaId) {
+  if (GetDeviceAccountInfo().user_type != user_manager::UserType::kChild) {
+    GTEST_SKIP() << "Child user test only.";
+  }
+
+  base::HistogramTester histogram_tester;
+  SetFakeGaiaIdTokenForEmail(kSecondaryAccount1Email);
+
+  auto* coordinator =
+      AccountManagerDialogCoordinatorFactory::GetForProfile(profile());
+  base::ScopedClosureRunner reset_dialog_callbacks =
+      coordinator->InstallDialogCallbacksForTesting(
+          base::DoNothing(), base::DoNothing(),
+          base::BindRepeating([]() { return false; }));
+  base::test::TestFuture<const account_manager::AccountUpsertionResult&>
+      upsertion_result_future;
+  coordinator->ShowAddAccountDialog(
+      account_manager::AccountAdditionSource::kSettingsAddAccountButton,
+      account_manager::AccountAdditionOptions(),
+      upsertion_result_future.GetCallback());
+
+  account_manager::MockAccountManagerFacadeObserver observer;
+  base::ScopedObservation<account_manager::AccountManagerFacade,
+                          account_manager::AccountManagerFacade::Observer>
+      observation{&observer};
+  observation.Observe(AccountManagerFactory::Get()->GetAccountManagerFacade(
+      profile()->GetPath().value()));
+  EXPECT_CALL(observer, OnAccountUpserted(testing::_)).Times(0);
+
+  // Claim secondary account 2 while the sign-in partition's oauth_code returns
+  // secondary account 1's ID token.
+  base::ListValue args;
+  args.Append(GetCompleteLoginArgs(kSecondaryAccount2Email));
+  web_ui()->HandleReceivedMessage(kCompleteLoginMessage, args);
+
+  EXPECT_TRUE(close_dialog_future().Wait());
+  EXPECT_EQ(
+      account_manager::AccountUpsertionResult::Status::kUnexpectedResponse,
+      upsertion_result_future.Get().status());
+
+  const EduCoexistenceStateTracker::FlowState* info =
+      EduCoexistenceStateTracker::Get()->GetInfoForWebUIForTest(web_ui());
+  ASSERT_NE(info, nullptr);
+  EXPECT_EQ(info->flow_result,
+            EduCoexistenceStateTracker::FlowResult::kAccountAuthorized);
+  EXPECT_TRUE(info->consent_logged_callback.is_null());
+  EXPECT_FALSE(AccountManagerHasAccount(kSecondaryAccount2Email));
+  histogram_tester.ExpectUniqueSample(
+      kIdTokenGaiaIdVerificationResultHistogramName, false, 1);
+}
 INSTANTIATE_TEST_SUITE_P(InlineLoginHandlerTestSuite,
                          InlineLoginHandlerTest,
                          ::testing::Values(GetGaiaDeviceAccountInfo(),

@@ -89,6 +89,15 @@ class SigninHelper : public GaiaAuthConsumer {
   void OnOAuth2RevokeTokenCompleted(
       GaiaAuthConsumer::TokenRevocationStatus status) override;
 
+  // Returns whether the `gaia_id` claim in `result` (when present) matches
+  // `account_key_`, and records the verification result histogram.
+  bool IsIdTokenGaiaIdValid(const ClientOAuthResult& result) const;
+
+  // Reports a failed account upsertion result via
+  // `account_upsertion_finished_callback_`.
+  void ReportAccountUpsertionFailure(
+      account_manager::AccountUpsertionResult::Status status);
+
   void UpsertAccount(const std::string& refresh_token);
 
   // Receives the callback for `GetSecondaryGoogleAccountUsage()`.

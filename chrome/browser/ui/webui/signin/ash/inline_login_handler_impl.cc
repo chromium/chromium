@@ -168,6 +168,7 @@ class EduCoexistenceChildSigninHelper : public SigninHelper {
       account_manager::AccountManager* account_manager,
       SigninHelper::AccountUpsertionFinishedCallback
           account_upsertion_finished_callback,
+      const base::RepeatingClosure& close_dialog_closure,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       std::unique_ptr<SigninHelper::ArcHelper> arc_helper,
       const GaiaId& gaia_id,
@@ -178,9 +179,7 @@ class EduCoexistenceChildSigninHelper : public SigninHelper {
       const content::WebUI* web_ui)
       : SigninHelper(account_manager,
                      std::move(account_upsertion_finished_callback),
-                     // EduCoexistenceChildSigninHelper will not be closing the
-                     // dialog. Therefore, passing a void callback.
-                     /*close_dialog_closure=*/base::DoNothing(),
+                     close_dialog_closure,
                      // EduCoexistenceChildSigninHelper will not be blocked by
                      // policy. Therefore, passing a void callback.
                      /*show_signin_error=*/base::DoNothing(),
@@ -209,6 +208,15 @@ class EduCoexistenceChildSigninHelper : public SigninHelper {
  protected:
   // GaiaAuthConsumer overrides.
   void OnClientOAuthSuccess(const ClientOAuthResult& result) override {
+    if (!IsIdTokenGaiaIdValid(result)) {
+      DVLOG(1) << "EduCoexistenceChildSigninHelper: OAuth ID token Gaia ID "
+                  "does not match claimed account.";
+      ReportAccountUpsertionFailure(
+          account_manager::AccountUpsertionResult::Status::kUnexpectedResponse);
+      CloseDialogAndExit();
+      return;
+    }
+
     EduCoexistenceStateTracker::Get()->SetEduConsentCallback(
         web_ui_, account_email_,
         base::BindOnce(&EduCoexistenceChildSigninHelper::OnConsentLogged,
@@ -383,16 +391,15 @@ void InlineLoginHandlerImpl::CreateSigninHelper(
       IdentityManagerFactory::GetForProfile(profile);
   const CoreAccountInfo primary_account_info =
       identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-  const std::string primary_account_email = primary_account_info.email;
   const GaiaId primary_account_gaia_id = primary_account_info.gaia;
 
-  // Child user added a secondary account.
-  if (profile->IsChild() &&
-      !gaia::AreEmailsSame(primary_account_email, params.email)) {
+  CHECK(!params.gaia_id.empty());
+  const bool is_secondary_account = params.gaia_id != primary_account_gaia_id;
+  if (profile->IsChild() && is_secondary_account) {
     new EduCoexistenceChildSigninHelper(
         account_manager, std::move(account_upsertion_finished_callback),
-        profile->GetURLLoaderFactory(), std::move(arc_helper), params.gaia_id,
-        params.email, params.auth_code,
+        close_dialog_closure_, profile->GetURLLoaderFactory(),
+        std::move(arc_helper), params.gaia_id, params.email, params.auth_code,
         GetAccountDeviceId(GetSigninScopedDeviceIdForProfile(profile),
                            primary_account_gaia_id, params.gaia_id),
         profile->GetPrefs(), web_ui());

@@ -107,11 +107,11 @@ chromium-metrics-reviews@google.com.
   <owner>sinhak@chromium.org</owner>
   <summary>
     Records whether the OAuth2 ID token Gaia ID verification succeeded during
-    ChromeOS in-session inline login. Recorded in SigninHelper after exchanging
-    the auth code for OAuth2 tokens, regardless of whether the
-    InlineLoginVerifyIdTokenGaiaId feature is enabled. Records Success when the
-    ID token `sub` claim matches the claimed Gaia ID or no ID token is present,
-    and Failure when they mismatch.
+    ChromeOS in-session inline login. Recorded in SigninHelper (including
+    EduCoexistenceChildSigninHelper) after exchanging the auth code for OAuth2
+    tokens, regardless of whether the InlineLoginVerifyIdTokenGaiaId feature is
+    enabled. Records Success when the ID token `sub` claim matches the claimed
+    Gaia ID or no ID token is present, and Failure when they mismatch.
   </summary>
 </histogram>
 

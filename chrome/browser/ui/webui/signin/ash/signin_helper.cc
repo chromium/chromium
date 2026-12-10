@@ -105,20 +105,12 @@ bool SigninHelper::IsAvailableInArc() const {
 }
 
 void SigninHelper::OnClientOAuthSuccess(const ClientOAuthResult& result) {
-  const bool is_id_token_gaia_id_valid =
-      !result.gaia_id.has_value() ||
-      *result.gaia_id == GaiaId(account_key_.id());
-  base::UmaHistogramBoolean(kIdTokenGaiaIdVerificationResultHistogramName,
-                            is_id_token_gaia_id_valid);
-  if (base::FeatureList::IsEnabled(features::kInlineLoginVerifyIdTokenGaiaId) &&
-      !is_id_token_gaia_id_valid) {
+  if (!IsIdTokenGaiaIdValid(result)) {
     DVLOG(1) << "SigninHelper: OAuth ID token Gaia ID does not match "
                 "claimed account.";
     show_signin_error_.Run(email_, /*hosted_domain=*/std::string());
-    std::move(account_upsertion_finished_callback_)
-        .Run(account_manager::AccountUpsertionResult::FromStatus(
-            account_manager::AccountUpsertionResult::Status::
-                kUnexpectedResponse));
+    ReportAccountUpsertionFailure(
+        account_manager::AccountUpsertionResult::Status::kUnexpectedResponse);
     Exit();
     return;
   }
@@ -137,6 +129,24 @@ void SigninHelper::OnClientOAuthSuccess(const ClientOAuthResult& result) {
   }
   UpsertAccount(refresh_token_);
   CloseDialogAndExit();
+}
+
+bool SigninHelper::IsIdTokenGaiaIdValid(const ClientOAuthResult& result) const {
+  const bool is_valid = !result.gaia_id.has_value() ||
+                        *result.gaia_id == GaiaId(account_key_.id());
+  base::UmaHistogramBoolean(kIdTokenGaiaIdVerificationResultHistogramName,
+                            is_valid);
+  if (!base::FeatureList::IsEnabled(
+          features::kInlineLoginVerifyIdTokenGaiaId)) {
+    return true;
+  }
+  return is_valid;
+}
+
+void SigninHelper::ReportAccountUpsertionFailure(
+    account_manager::AccountUpsertionResult::Status status) {
+  std::move(account_upsertion_finished_callback_)
+      .Run(account_manager::AccountUpsertionResult::FromStatus(status));
 }
 
 void SigninHelper::OnClientOAuthFailure(const GoogleServiceAuthError& error) {
