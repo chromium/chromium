@@ -137,8 +137,10 @@ if (!is_android) {
       ]
       deps += [
         ":browser_switcher",
-        "//base/test:test_config",
+        "//base/test:test_support",
         "//chrome/browser/profiles:profile",
+        "//chrome/browser/ui/browser_window",
+        "//chrome/browser/ui/tabs:tab_strip",
         "//chrome/test/base:in_process_browser_test",
         "//chrome/test/base:ui_test_utils",
         "//components/policy:generated",
@@ -146,6 +148,7 @@ if (!is_android) {
         "//components/policy/core/browser",
         "//components/policy/core/common",
         "//components/policy/core/common:test_support",
+        "//content/public/browser",
         "//content/test:test_support",
         "//extensions:test_support",
         "//extensions/browser",

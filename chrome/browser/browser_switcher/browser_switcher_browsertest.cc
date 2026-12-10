@@ -4,22 +4,26 @@
 
 #include <string.h>
 
+#include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/test_timeouts.h"
-#include "base/threading/platform_thread.h"
+#include "base/test/bind.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_switcher/browser_switcher_service.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/policy/core/browser/browser_policy_connector.h"
@@ -27,7 +31,9 @@
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/gurl.h"
@@ -144,6 +150,39 @@ class BrowserSwitcherBrowserTest : public InProcessBrowserTest {
   policy::MockConfigurationPolicyProvider* provider() { return &provider_; }
   base::FilePath GetTempDir() { return temp_dir_.GetPath(); }
 
+  void NavigateAndWaitForSwitchOutput(const GURL& url,
+                                      const base::FilePath& temp_file,
+                                      std::string* output) {
+    CHECK_EQ(browser()->GetTabStripModel()->count(), 1);
+    // We open a new tab, because closing the last tab in the browser
+    // causes the whole browser to close.
+    ui_test_utils::NavigateToURLWithDisposition(
+        browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_NO_WAIT);
+    CHECK_EQ(browser()->GetTabStripModel()->count(), 2);
+
+    content::WebContentsDestroyedWatcher destroyed_watcher(
+        browser()->GetTabStripModel()->GetActiveWebContents());
+    destroyed_watcher.Wait();
+
+    base::ScopedAllowBlockingForTesting allow_blocking;
+    auto has_output = [&]() {
+      return base::ReadFileToString(temp_file, output) &&
+             output->ends_with('\n');
+    };
+    if (!has_output()) {
+      base::RunLoop run_loop;
+      base::RepeatingTimer timer;
+      timer.Start(FROM_HERE, base::Milliseconds(10),
+                  base::BindLambdaForTesting([&]() {
+                    if (has_output()) {
+                      run_loop.Quit();
+                    }
+                  }));
+      run_loop.Run();
+    }
+  }
+
  private:
   base::ScopedTempDir temp_dir_;
   testing::NiceMock<policy::MockConfigurationPolicyProvider> provider_;
@@ -156,22 +195,10 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherBrowserTest, RunsExternalCommand) {
 
   InitPolicies(provider(), cmd_line);
 
-  // We open a new tab, because closing the last tab in the browser
-  // causes the whole browser to close.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(kTestUrl),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-  run_loop.Run();
+  std::string output;
+  NavigateAndWaitForSwitchOutput(GURL(kTestUrl), temp_file, &output);
 
   // File content should be equal to the navigated URL.
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  std::string output;
-  ASSERT_TRUE(base::ReadFileToString(temp_file, &output));
   EXPECT_EQ(std::string(kTestUrlWithLineEnding), output);
 }
 
@@ -182,22 +209,10 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherBrowserTest, DoesNotKeepSpaces) {
 
   InitPolicies(provider(), cmd_line);
 
-  // We open a new tab, because closing the last tab in the browser
-  // causes the whole browser to close.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(kTestUrlWithSpaces),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-  run_loop.Run();
+  std::string output;
+  NavigateAndWaitForSwitchOutput(GURL(kTestUrlWithSpaces), temp_file, &output);
 
   // Check that there's no space in the URL (i.e. replaced with %20).
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  std::string output;
-  ASSERT_TRUE(base::ReadFileToString(temp_file, &output));
   EXPECT_FALSE(output.contains(' '));
   EXPECT_TRUE(output.contains("%20"));
 }
@@ -212,22 +227,10 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherBrowserTest, UnencodesSingleQUotes) {
 
   InitPolicies(provider(), cmd_line);
 
-  // We open a new tab, because closing the last tab in the browser
-  // causes the whole browser to close.
-  ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL(kTestUrlWithQuotes),
-      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-  run_loop.Run();
+  std::string output;
+  NavigateAndWaitForSwitchOutput(GURL(kTestUrlWithQuotes), temp_file, &output);
 
   // Check that single-quotes aren't encoded in the URL.
-  base::ScopedAllowBlockingForTesting allow_blocking;
-  std::string output;
-  ASSERT_TRUE(base::ReadFileToString(temp_file, &output));
   EXPECT_EQ("http://example.com/?q='world'\r\n", output);
 }
 #endif
@@ -244,15 +247,19 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherBrowserTest, DoesNotRunOnRandomUrls) {
   ui_test_utils::NavigateToURLWithDisposition(
       browser(), GURL(kOtherUrl),
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_NO_WAIT);
-
-  base::RunLoop run_loop;
-  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-      FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-  run_loop.Run();
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP);
+  base::WeakPtr<content::WebContents> web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents()->GetWeakPtr();
+  base::RunLoop().RunUntilIdle();
+  ASSERT_TRUE(web_contents);
+  content::WaitForLoadStop(web_contents.get());
+  ASSERT_TRUE(web_contents);
 
   // Check that a random URL didn't cause a "browser switch" to trigger.
   base::ScopedAllowBlockingForTesting allow_blocking;
+  EXPECT_EQ(browser()->GetTabStripModel()->count(), 2);
+  EXPECT_EQ(web_contents->GetLastCommittedURL().GetHost(),
+            GURL(kOtherUrl).GetHost());
   EXPECT_FALSE(base::PathExists(temp_file));
 }
 

@@ -11,8 +11,6 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
-#include "base/task/single_thread_task_runner.h"
-#include "base/test/test_timeouts.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_switcher/browser_switcher_prefs.h"
@@ -24,6 +22,7 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "components/policy/policy_constants.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
@@ -184,11 +183,12 @@ class BrowserSwitcherServiceTest : public InProcessBrowserTest {
     run_loop.Run();
   }
 
-  void WaitForActionTimeout() {
-    base::RunLoop run_loop;
-    base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, run_loop.QuitClosure(), TestTimeouts::action_timeout());
-    run_loop.Run();
+  void FlushPendingFetches() {
+    base::RunLoop().RunUntilIdle();
+    browser()
+        ->GetProfile()
+        ->GetDefaultStoragePartition()
+        ->FlushNetworkInterfaceForTesting();
   }
 
   BrowserSwitcherService* GetService() {
@@ -242,8 +242,6 @@ class BrowserSwitcherServiceTest : public InProcessBrowserTest {
 };
 
 IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest, ExternalSitelistInvalidUrl) {
-  SetExternalUrl(kAnInvalidUrl);
-
   bool fetch_happened = false;
   content::URLLoaderInterceptor interceptor(base::BindRepeating(
       [](bool* happened, content::URLLoaderInterceptor::RequestParams* params) {
@@ -255,9 +253,11 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest, ExternalSitelistInvalidUrl) {
       },
       &fetch_happened));
 
+  SetExternalUrl(kAnInvalidUrl);
+
   // Execute everything and make sure we didn't get to the fetch step.
   GetService();
-  WaitForActionTimeout();
+  FlushPendingFetches();
   EXPECT_FALSE(fetch_happened);
 }
 
@@ -461,7 +461,7 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest,
 
   // Execute everything and make sure we didn't get to the fetch step.
   GetService();
-  WaitForActionTimeout();
+  FlushPendingFetches();
   EXPECT_FALSE(fetch_happened);
 }
 
@@ -536,7 +536,7 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest, IeemSitelistInvalidUrl) {
 
   // Execute everything and make sure we didn't get to the fetch step.
   GetService();
-  WaitForActionTimeout();
+  FlushPendingFetches();
   EXPECT_FALSE(fetch_happened);
 }
 
@@ -586,7 +586,7 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest, IeemIgnoresNonManagedPref) {
 
   // Execute everything and make sure we didn't get to the fetch step.
   GetService();
-  WaitForActionTimeout();
+  FlushPendingFetches();
   EXPECT_FALSE(fetch_happened);
 }
 
@@ -856,7 +856,7 @@ IN_PROC_BROWSER_TEST_F(BrowserSwitcherServiceTest,
   ASSERT_TRUE(base::PathExists(sitelist_cache_file_path()));
 
   GetService();
-  WaitForActionTimeout();
+  content::RunAllTasksUntilIdle();
   EXPECT_TRUE(base::PathExists(cache_dir()));
   EXPECT_TRUE(base::PathExists(cache_file_path()));
   EXPECT_TRUE(base::PathExists(sitelist_cache_file_path()));
