@@ -266,6 +266,7 @@ fn jxl_rs_scan_decoder_create(sample_limit: u64) -> Box<JxlRsDecoder> {
     let mut opts = JxlDecoderOptions::default();
     opts.scan_frames_only = true;
     opts.request_aux_boxes = vec![JxlAuxBoxType::HDR_GAIN_MAP];
+    opts.adjust_orientation = false;
     if sample_limit > 0 {
         opts.sample_limit = Some(sample_limit as usize);
     }
@@ -283,6 +284,7 @@ fn jxl_rs_decoder_create(sample_limit: u64, premultiply_alpha: bool) -> Box<JxlR
     if premultiply_alpha {
         opts.alpha_mode = AlphaMode::Premultiplied;
     }
+    opts.adjust_orientation = false;
     if sample_limit > 0 {
         opts.sample_limit = Some(sample_limit as usize);
     }

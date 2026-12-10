@@ -130,7 +130,8 @@ TEST_F(JXLImageDecoderTest, DecodeWithAlpha) {
   EXPECT_FALSE(decoder->Failed());
 }
 
-// Test codestream orientation metadata is applied to the decoded dimensions.
+// Orientation is reported as metadata and not applied to the decoded pixels;
+// the decoder exposes the physical (codestream) dimensions.
 TEST_F(JXLImageDecoderTest, DecodeOrientationFromCodestream) {
   auto decoder = CreateJXLDecoder();
   scoped_refptr<SharedBuffer> data =
@@ -139,8 +140,9 @@ TEST_F(JXLImageDecoderTest, DecodeOrientationFromCodestream) {
 
   decoder->SetData(data.get(), true);
   EXPECT_TRUE(decoder->IsSizeAvailable());
-  EXPECT_EQ(256, decoder->Size().width());
-  EXPECT_EQ(100, decoder->Size().height());
+  EXPECT_EQ(100, decoder->Size().width());
+  EXPECT_EQ(256, decoder->Size().height());
+  EXPECT_EQ(ImageOrientationEnum::kOriginRightTop, decoder->Orientation());
 
   ImageFrame* frame = decoder->DecodeFrameBufferAtIndex(0);
   ASSERT_TRUE(frame);
@@ -1547,8 +1549,9 @@ TEST_F(JXLImageDecoderTest, GainmapAuxiliaryDecodeKeepsOrientationAligned) {
   auto base_decoder = CreateJXLDecoderForAuxImage(cc::AuxImage::kDefault);
   base_decoder->SetData(data.get(), true);
   ASSERT_TRUE(base_decoder->IsSizeAvailable());
-  EXPECT_EQ(2, base_decoder->Size().width());
-  EXPECT_EQ(3, base_decoder->Size().height());
+  EXPECT_EQ(3, base_decoder->Size().width());
+  EXPECT_EQ(2, base_decoder->Size().height());
+  EXPECT_EQ(ImageOrientationEnum::kOriginRightTop, base_decoder->Orientation());
 
   SkGainmapInfo gainmap_info;
   scoped_refptr<SegmentReader> gainmap_data;
@@ -1557,22 +1560,25 @@ TEST_F(JXLImageDecoderTest, GainmapAuxiliaryDecodeKeepsOrientationAligned) {
   auto decoder = CreateJXLDecoderForAuxImage(cc::AuxImage::kGainmap);
   decoder->SetData(gainmap_data, true);
   ASSERT_TRUE(decoder->IsSizeAvailable());
-  EXPECT_EQ(2, decoder->Size().width());
-  EXPECT_EQ(3, decoder->Size().height());
+  EXPECT_EQ(3, decoder->Size().width());
+  EXPECT_EQ(2, decoder->Size().height());
+  EXPECT_EQ(ImageOrientationEnum::kOriginRightTop, decoder->Orientation());
 
   ImageFrame* frame = decoder->DecodeFrameBufferAtIndex(0);
   ASSERT_TRUE(frame);
   EXPECT_EQ(ImageFrame::kFrameComplete, frame->GetStatus());
   EXPECT_FALSE(decoder->Failed());
 
-  constexpr std::array<SkColor, 6> kExpectedGainmap = {
-      SkColorSetRGB(255, 224, 192), SkColorSetRGB(0, 32, 64),
-      SkColorSetRGB(160, 128, 96),  SkColorSetRGB(96, 128, 160),
-      SkColorSetRGB(64, 32, 0),     SkColorSetRGB(192, 224, 255),
+  constexpr int kWidth = 3;
+  constexpr int kHeight = 2;
+  constexpr std::array<SkColor, kWidth * kHeight> kExpectedGainmap = {
+      SkColorSetRGB(0, 32, 64),     SkColorSetRGB(96, 128, 160),
+      SkColorSetRGB(192, 224, 255), SkColorSetRGB(255, 224, 192),
+      SkColorSetRGB(160, 128, 96),  SkColorSetRGB(64, 32, 0),
   };
   for (size_t i = 0; i < kExpectedGainmap.size(); ++i) {
-    const int x = static_cast<int>(i % 2);
-    const int y = static_cast<int>(i / 2);
+    const int x = static_cast<int>(i % kWidth);
+    const int y = static_cast<int>(i / kWidth);
     EXPECT_EQ(kExpectedGainmap[i], frame->Bitmap().getColor(x, y))
         << "pixel (" << x << ", " << y << ")";
   }

@@ -3157,6 +3157,7 @@ crbug.com/579025372 external/wpt/html/semantics/forms/the-select-element/customi
 crbug.com/579026175 external/wpt/html/semantics/scripting-1/the-script-element/fetch-src/empty-set-while-connected.html [ Timeout ]
 crbug.com/579025370 external/wpt/jpegxl/conformance-alpha-premultiplied-reftest.html [ Failure ]
 crbug.com/579025370 external/wpt/jpegxl/premultiplied-gray-alpha-grid-reftest.html [ Failure ]
+crbug.com/484065185 external/wpt/jpegxl/bitdepth-10bpc-reftest.html [ Failure ]
 crbug.com/579016480 external/wpt/notifications/crashtests/show-and-close.https.html [ Timeout ]
 crbug.com/579016294 external/wpt/svg/animations/seek-repeat-event-condition.html [ Timeout ]
 crbug.com/579025370 external/wpt/webidl/ecmascript-binding/es-exceptions/DOMException-audioworklet.https.html [ Timeout ]

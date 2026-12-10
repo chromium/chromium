@@ -158,6 +158,12 @@ bool JXLImageDecoder::SetBasicInfo() {
     return false;
   }
 
+  CHECK_GE(basic_info_->orientation,
+           static_cast<uint32_t>(ImageOrientationEnum::kMinValue));
+  CHECK_LE(basic_info_->orientation,
+           static_cast<uint32_t>(ImageOrientationEnum::kMaxValue));
+  orientation_ = static_cast<ImageOrientationEnum>(basic_info_->orientation);
+
   // The output ICC profile may depend on the pixel format. Thus, let's ensure
   // that we set the pixel format here.
   if (!SetPixelFormat(&**scanner_)) {
