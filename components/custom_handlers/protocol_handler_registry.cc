@@ -115,17 +115,7 @@ bool ProtocolHandlerRegistry::SilentlyHandleRegisterHandlerRequest(
 void ProtocolHandlerRegistry::HandleUnregisterHandlerRequest(
     const ProtocolHandler& handler) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  // Only the owner may unregister a handler, see CanReplaceHandler(). That
-  // includes a handler the user refused, as removing it takes the refusal back.
-  // TODO(crbug.com/583177328): Don't let the owner take the refusal back.
-  auto ignored_handler =
-      std::ranges::find(user_ignored_protocol_handlers_, handler);
-  if (ignored_handler != user_ignored_protocol_handlers_.end()) {
-    if (ignored_handler->extension_id() == handler.extension_id()) {
-      RemoveIgnoredHandler(handler);
-    }
-    return;
-  }
+  // Only the owner may unregister a handler, see CanReplaceHandler().
   const ProtocolHandler* registered_handler =
       FindUserRegisteredHandler(handler);
   if (!registered_handler ||

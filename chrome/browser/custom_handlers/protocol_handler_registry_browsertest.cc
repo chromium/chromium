@@ -240,6 +240,51 @@ IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
   ASSERT_FALSE(menu->IsItemPresent(IDC_CONTENT_CONTEXT_OPENLINKWITH));
 }
 
+// A site whose handler the user refused can't take the refusal back by
+// unregistering the handler: it would then be allowed to ask again.
+IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
+                       UnregisterRequestDoesNotLiftBlock) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  permissions::PermissionRequestManager::FromWebContents(web_contents)
+      ->set_auto_response_for_test(
+          permissions::PermissionRequestManager::DENY_ALL);
+  ProtocolHandlerRegistry* registry = GetRegistry();
+  ProtocolHandler handler = ProtocolHandler::CreateProtocolHandler(
+      "web+search", embedded_test_server()->GetURL("/test.html?%s"));
+
+  // The user refuses the site's request.
+  {
+    ProtocolHandlerChangeWaiter waiter(registry);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        "navigator.registerProtocolHandler('web+search', 'test.html?%s');"));
+    waiter.Wait();
+  }
+  ASSERT_TRUE(registry->IsIgnored(handler));
+
+  // The site asks to unregister the handler, and to register a second one
+  // that the user refuses too. That refusal must be the first registry change;
+  // see the comment in ExtensionCannotUnregisterWebHandler.
+  {
+    ProtocolHandlerChangeWaiter waiter(registry);
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        "navigator.unregisterProtocolHandler('web+search', 'test.html?%s');",
+        content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+    ASSERT_TRUE(content::ExecJs(
+        web_contents,
+        "navigator.registerProtocolHandler('web+barrier', 'test.html?%s');"));
+    waiter.Wait();
+  }
+
+  EXPECT_TRUE(registry->IsIgnored(handler));
+  EXPECT_TRUE(registry->IsNoOpRegisterHandlerRequest(handler));
+}
+
 IN_PROC_BROWSER_TEST_F(ChromeRegisterProtocolHandlerBrowserTest,
                        CustomHandler) {
   ASSERT_TRUE(embedded_test_server()->Start());

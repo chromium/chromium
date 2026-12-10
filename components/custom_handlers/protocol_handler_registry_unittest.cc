@@ -1172,7 +1172,7 @@ TEST_F(ProtocolHandlerRegistryTest, ExtensionCannotUnregisterWebHandler) {
   EXPECT_FALSE(registry()->GetHandlerFor("xmpp").IsExtensionHandler());
 }
 
-// The same, when the handler removed belongs to a different extension.
+// The same, when the handler named belongs to a different extension.
 TEST_F(ProtocolHandlerRegistryTest,
        ExtensionCannotUnregisterOtherExtensionsHandler) {
   const std::string kAttackerId("abcdefghijklmnopabcdefghijklmnop");
@@ -1194,8 +1194,8 @@ TEST_F(ProtocolHandlerRegistryTest,
   EXPECT_EQ(kVictimId, registry()->GetHandlerFor("xmpp").extension_id());
 }
 
-// RemoveHandler() acts for the user, e.g. from the settings page, which
-// describes the handler by protocol and URL only: the owner doesn't matter.
+// RemoveHandler() doesn't look at the owner: the settings page, for one,
+// describes the handler by protocol and URL only.
 TEST_F(ProtocolHandlerRegistryTest, RemoveHandlerIgnoresOwner) {
   const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
   ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
@@ -1236,25 +1236,19 @@ TEST_F(ProtocolHandlerRegistryTest, UnregisterMustCheckOwnershipFromUserList) {
   EXPECT_TRUE(registry()->IsRegisteredByUser(extension_handler));
 }
 
-// Unregistering a handler the user refused takes the refusal back, so it is
-// subject to the same rule: a refusal is only taken back for its owner.
-TEST_F(ProtocolHandlerRegistryTest,
-       UnregisterRequestDoesNotLiftAnotherOwnersBlock) {
-  const std::string kExtensionId("abcdefghijklmnopabcdefghijklmnop");
-  ProtocolHandler web_handler =
+// A handler the user refused stays refused when its owner asks to unregister
+// it: otherwise a site could unregister its handler to be allowed to ask the
+// user again.
+TEST_F(ProtocolHandlerRegistryTest, UnregisterRequestDoesNotLiftBlock) {
+  ProtocolHandler handler =
       CreateProtocolHandler("xmpp", GURL("https://web.com/%s"));
-  registry()->OnIgnoreRegisterProtocolHandler(web_handler);
-  ProtocolHandler extension_handler = CreateExtensionProtocolHandler(
-      "xmpp", GURL("https://extension.com/%s"), kExtensionId);
-  registry()->OnIgnoreRegisterProtocolHandler(extension_handler);
+  registry()->OnIgnoreRegisterProtocolHandler(handler);
 
-  registry()->HandleUnregisterHandlerRequest(CreateExtensionProtocolHandler(
-      "xmpp", GURL("https://web.com/%s"), kExtensionId));
   registry()->HandleUnregisterHandlerRequest(
-      CreateProtocolHandler("xmpp", GURL("https://extension.com/%s")));
+      CreateProtocolHandler("xmpp", GURL("https://web.com/%s")));
 
-  EXPECT_TRUE(registry()->IsIgnored(web_handler));
-  EXPECT_TRUE(registry()->IsIgnored(extension_handler));
+  EXPECT_TRUE(registry()->IsIgnored(handler));
+  EXPECT_TRUE(registry()->IsNoOpRegisterHandlerRequest(handler));
 }
 
 TEST_F(ProtocolHandlerRegistryTest, TestIsSameOrigin) {

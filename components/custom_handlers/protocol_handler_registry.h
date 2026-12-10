@@ -122,7 +122,8 @@ class ProtocolHandlerRegistry : public KeyedService {
   // Handles a request, made by the owner described in `handler`, to unregister
   // the handler with the same protocol and URL. Handlers belong to whoever
   // registered them (a web page, or an extension), so the request is
-  // ignored unless the stored handler has the same owner.
+  // ignored unless the registered handler has the same owner. A handler the
+  // user refused stays refused.
   void HandleUnregisterHandlerRequest(const ProtocolHandler& handler);
 
   // Called when the user accepts the registration of a given protocol handler,
