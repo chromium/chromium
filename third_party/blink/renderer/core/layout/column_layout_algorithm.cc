@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/core/layout/column_layout_algorithm.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "third_party/blink/renderer/core/css/style_engine.h"
 #include "third_party/blink/renderer/core/dom/column_pseudo_element.h"
@@ -12,6 +13,7 @@
 #include "third_party/blink/renderer/core/layout/block_layout_algorithm_utils.h"
 #include "third_party/blink/renderer/core/layout/column_spanner_path.h"
 #include "third_party/blink/renderer/core/layout/constraint_space_builder.h"
+#include "third_party/blink/renderer/core/layout/disable_layout_side_effects_scope.h"
 #include "third_party/blink/renderer/core/layout/fragmentation_utils.h"
 #include "third_party/blink/renderer/core/layout/fragmented_oof_container.h"
 #include "third_party/blink/renderer/core/layout/geometry/fragment_geometry.h"
@@ -1360,8 +1362,12 @@ const LayoutResult* ColumnLayoutAlgorithm::LayoutLine(
   }
 
   Element* element = To<Element>(Node().EnclosingDOMNode());
-  StyleEngine::AttachScrollMarkersScope scope(
-      Node().GetDocument().GetStyleEngine());
+  const bool should_update_column_pseudos =
+      !DisableLayoutSideEffectsScope::IsDisabled();
+  std::optional<StyleEngine::AttachScrollMarkersScope> scope;
+  if (should_update_column_pseudos) {
+    scope.emplace(Node().GetDocument().GetStyleEngine());
+  }
 
   wtf_size_t num_columns = 0u;
   if (IsBreakInside(next_column_token)) {
@@ -1385,21 +1391,23 @@ const LayoutResult* ColumnLayoutAlgorithm::LayoutLine(
                                 /*margins=*/BoxStrut());
     PropagateBaselineFromChild(column, result_with_offset.offset.block_offset);
 
-    // Create a ::column pseudo-element, and, if needed, also a
-    // ::column::scroll-marker pseudo-element child of ::column.
     LogicalRect column_logical_rect(result_with_offset.offset, column_size);
-    const WritingModeConverter converter(
-        GetConstraintSpace().GetWritingDirection(),
-        LogicalSize(ChildAvailableSize().inline_size,
-                    remaining_content_block_size_));
-    ColumnPseudoElement* column_pseudo =
-        element->GetOrCreateColumnPseudoElementIfNeeded(
-            num_columns, converter.ToPhysical(column_logical_rect));
-    num_columns += column_pseudo != nullptr;
-    if (column_pseudo &&
-        column_pseudo->GetComputedStyle()->GetScrollSnapAlign() !=
-            cc::ScrollSnapAlign()) {
-      container_builder_.AddSnapAreaForColumn(column_pseudo);
+    if (should_update_column_pseudos) {
+      // Create a ::column pseudo-element, and, if needed, also a
+      // ::column::scroll-marker pseudo-element child of ::column.
+      const WritingModeConverter converter(
+          GetConstraintSpace().GetWritingDirection(),
+          LogicalSize(ChildAvailableSize().inline_size,
+                      remaining_content_block_size_));
+      ColumnPseudoElement* column_pseudo =
+          element->GetOrCreateColumnPseudoElementIfNeeded(
+              num_columns, converter.ToPhysical(column_logical_rect));
+      num_columns += column_pseudo != nullptr;
+      if (column_pseudo &&
+          column_pseudo->GetComputedStyle()->GetScrollSnapAlign() !=
+              cc::ScrollSnapAlign()) {
+        container_builder_.AddSnapAreaForColumn(column_pseudo);
+      }
     }
 
     if (gap_accumulator_) {
@@ -1431,7 +1439,8 @@ const LayoutResult* ColumnLayoutAlgorithm::LayoutLine(
   // If there were superfluous ::column pseudo-elements from the previous pass,
   // remove the superfluous ones. This happens when the number of columns
   // decreases.
-  if (!result->GetPhysicalFragment().GetBreakToken()) {
+  if (should_update_column_pseudos &&
+      !result->GetPhysicalFragment().GetBreakToken()) {
     element->ClearColumnPseudoElements(num_columns);
   }
 
