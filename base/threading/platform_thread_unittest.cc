@@ -5,8 +5,11 @@
 #include "base/threading/platform_thread.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <array>
+#include <cfenv>
+#include <limits>
 
 #include "base/compiler_specific.h"
 #include "base/message_loop/message_pump_type.h"
@@ -49,6 +52,10 @@ std::ostream& operator<<(std::ostream& os, MessagePumpType type) {
   return os << "Unknown(" << static_cast<int>(type) << ")";
 }
 }  // namespace base
+
+#if defined(ARCH_CPU_X86_FAMILY)
+#include <pmmintrin.h>
+#endif
 
 #if BUILDFLAG(IS_POSIX)
 #include "base/threading/platform_thread_internal_posix.h"
@@ -337,6 +344,71 @@ TEST(PlatformThreadTest, NewThreadHasLocale) {
   EXPECT_GT(thread.mb_cur_max(), 0u);
 }
 #endif  // BUILDFLAG(IS_FUCHSIA)
+
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+namespace {
+
+bool ProducesSubnormals() {
+  // `volatile` prevents compile-time evaluation.
+  volatile double min_normal = std::numeric_limits<double>::min();
+  return min_normal / 3.0 > 0.0;
+}
+
+class FloatingPointEnvThread : public PlatformThread::Delegate {
+ public:
+  void ThreadMain() override {
+    rounding_mode_ = std::fegetround();
+    produces_subnormals_ = ProducesSubnormals();
+  }
+
+  int rounding_mode() const { return rounding_mode_; }
+  bool produces_subnormals() const { return produces_subnormals_; }
+
+ private:
+  int rounding_mode_ = -1;
+  bool produces_subnormals_ = false;
+};
+
+}  // namespace
+
+// Threads must not inherit the creator's floating-point environment, e.g.
+// flush-to-zero enabled by an audio DenormalDisabler (crbug.com/578297817).
+TEST(PlatformThreadTest, NewThreadHasDefaultFloatingPointEnvironment) {
+  std::fenv_t saved_env;
+  ASSERT_EQ(std::fegetenv(&saved_env), 0);
+  std::fesetround(FE_UPWARD);
+#if defined(ARCH_CPU_X86_FAMILY)
+  _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
+  _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
+#elif defined(ARCH_CPU_ARM64)
+  // Bit 24 of FPCR is flush-to-zero.
+  uint64_t fpcr;
+  asm volatile("mrs %0, fpcr" : "=r"(fpcr));
+  asm volatile("msr fpcr, %0" : : "r"(fpcr | (uint64_t{1} << 24)));
+#elif defined(ARCH_CPU_ARMEL)
+  // Bit 24 of FPSCR is flush-to-zero.
+  uint32_t fpscr;
+  asm volatile("vmrs %0, fpscr" : "=r"(fpscr));
+  asm volatile("vmsr fpscr, %0" : : "r"(fpscr | (uint32_t{1} << 24)));
+#endif
+#if defined(ARCH_CPU_X86_FAMILY) || defined(ARCH_CPU_ARM_FAMILY)
+  EXPECT_FALSE(ProducesSubnormals());
+#endif
+
+  FloatingPointEnvThread thread;
+  PlatformThreadHandle handle;
+  const bool created = PlatformThread::Create(0, &thread, &handle);
+  if (created) {
+    PlatformThread::Join(handle);
+  }
+  std::fesetenv(&saved_env);
+  EXPECT_TRUE(ProducesSubnormals());
+
+  ASSERT_TRUE(created);
+  EXPECT_EQ(thread.rounding_mode(), FE_TONEAREST);
+  EXPECT_TRUE(thread.produces_subnormals());
+}
+#endif  // BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
 
 namespace {
 
