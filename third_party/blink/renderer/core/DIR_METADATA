@@ -1,2 +1,9 @@
 
 team_email: "blink-dev@chromium.org"
+
+agentic_review {
+  capability_groups {
+    path_expression: "third_party/blink/renderer/core/.*_(?:unit)?test\\.cc"
+    rules: "third_party/blink/renderer/core/knowledge_base/prefer-wpt-over-unit-tests.md"
+  }
+}
