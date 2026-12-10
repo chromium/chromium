@@ -1599,12 +1599,24 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, ReplaceActiveSplitTab) {
 
   EXPECT_FALSE(tab_strip_model->GetTabAtIndex(2)->IsSplit());
 
+  // Add a tab in another window to verify cross-window replacements are
+  // ignored.
+  AddTabWithTitle(browser2(), tab_url4_, kTabName4);
+  const int32_t other_window_tab_id =
+      browser2()->GetTabStripModel()->GetTabAtIndex(0)->GetHandle().raw_value();
+  const int32_t already_split_tab_id =
+      tabs_in_split[1]->GetHandle().raw_value();
+
   ClearSetupExpectations();
 
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
   EXPECT_CALL(page_, TabsRemoved(_)).Times(1);
 
+  // Invalid, already-split, and cross-window replacement tabs should be
+  // safely ignored without failing the CHECK.
   handler()->ReplaceActiveSplitTab(-1);
+  handler()->ReplaceActiveSplitTab(already_split_tab_id);
+  handler()->ReplaceActiveSplitTab(other_window_tab_id);
   const int32_t replacement_tab_id =
       tab_strip_model->GetTabAtIndex(2)->GetHandle().raw_value();
   handler()->ReplaceActiveSplitTab(replacement_tab_id);
