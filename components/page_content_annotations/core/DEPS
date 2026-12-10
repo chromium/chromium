@@ -28,6 +28,6 @@ include_rules = [
 
 specific_include_rules = {
   "page_visibility_model_executor_unittest\\.cc": [
-    "+third_party/tflite/src/tensorflow/lite/string_util.h",
+    "+third_party/litert/src/tflite/string_util.h",
   ],
 }

@@ -18,7 +18,7 @@
 #include "components/optimization_guide/core/inference/tflite_tensor_conversions.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/tflite/src/tensorflow/lite/string_util.h"
+#include "third_party/litert/src/tflite/string_util.h"
 
 namespace page_content_annotations {
 namespace {
