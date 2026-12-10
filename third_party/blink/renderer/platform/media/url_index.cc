@@ -156,6 +156,12 @@ bool UrlData::MergeFrom(const scoped_refptr<UrlData>& other) {
       other->HasOpaqueServiceWorkerResponse()) {
     return false;
   }
+
+  // HasOpaqueServiceWorkerSubstitution() is a subset of
+  // HasOpaqueServiceWorkerResponse - so these should both always be false.
+  CHECK(!HasOpaqueServiceWorkerSubstitution());
+  CHECK(!other->HasOpaqueServiceWorkerSubstitution());
+
   // Do not merge when the other UrlData has an incompatible origin, or if the
   // other UrlData is missing an origin while this UrlData has one already
   // configured.
@@ -273,6 +279,9 @@ void UrlData::RedirectTo(const scoped_refptr<UrlData>& url_data) {
   }
   if (has_opaque_service_worker_response_) {
     url_data->has_opaque_service_worker_response_ = true;
+  }
+  if (has_opaque_service_worker_substitution_) {
+    url_data->has_opaque_service_worker_substitution_ = true;
   }
   if (passed_timing_allow_origin_check_.has_value()) {
     url_data->set_passed_timing_allow_origin_check(

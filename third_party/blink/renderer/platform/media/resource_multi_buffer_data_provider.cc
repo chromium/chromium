@@ -369,11 +369,22 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
   // even if they have the same response URL.
   const bool was_fetched_via_service_worker =
       response.WasFetchedViaServiceWorker();
+  const KURL hop_request_url = redirect_state_.redirects_to.IsEmpty()
+                                   ? old_url_data->request_url()
+                                   : redirect_state_.redirects_to;
+  bool is_service_worker_substituted =
+      redirect_state_.had_service_worker_redirect;
   KURL response_url;
   if (was_fetched_via_service_worker) {
     was_fetched_via_service_worker_ = true;
     if (response.HasUrlListViaServiceWorker()) {
       response_url = response.ResponseUrl();
+      if (!EqualIgnoringFragmentIdentifier(
+              KURL(response.InitialUrlViaServiceWorker()), hop_request_url)) {
+        is_service_worker_substituted = true;
+      }
+    } else {
+      is_service_worker_substituted = true;
     }
   } else {
     response_url = response.ResponseUrl();
@@ -583,6 +594,11 @@ void ResourceMultiBufferDataProvider::DidReceiveResponse(
       response_url, destination_is_cors_cross_origin,
       destination_has_cross_origin_redirect,
       destination_was_fetched_via_service_worker);
+  if ((destination_is_cors_cross_origin && is_service_worker_substituted) ||
+      (migrating_url_data &&
+       old_url_data->HasOpaqueServiceWorkerSubstitution())) {
+    destination_url_data->set_has_opaque_service_worker_substitution();
+  }
   if (range_supported) {
     destination_url_data->set_range_supported();
   }

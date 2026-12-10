@@ -32,6 +32,10 @@ GURL DataSource::GetUrlDataOrigin() const {
   return GetUrlAfterRedirects();
 }
 
+bool DataSource::HasOpaqueServiceWorkerSubstitution() const {
+  return false;
+}
+
 bool DataSource::DidRedirect() const {
   return false;
 }

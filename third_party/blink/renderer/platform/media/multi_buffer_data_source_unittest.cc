@@ -2733,6 +2733,24 @@ TEST_F(
   EXPECT_TRUE(data_source_->DidRedirect());
   EXPECT_EQ(data_source_->GetUrlAfterRedirects(), GURL(kHttpDifferentPathUrl));
   EXPECT_EQ(data_source_->GetUrlDataOrigin(), GURL(kHttpDifferentOriginUrl));
+  EXPECT_FALSE(data_source_->HasOpaqueServiceWorkerSubstitution());
+  Stop();
+}
+
+TEST_F(MultiBufferDataSourceTest, HasOpaqueServiceWorkerSubstitution) {
+  Initialize(kHttpUrl, true);
+  EXPECT_CALL(host_, SetTotalBytes(response_generator_->content_length()));
+  WebURLResponse sw_response = response_generator_->Generate200();
+  sw_response.SetType(network::mojom::blink::FetchResponseType::kOpaque);
+  sw_response.SetWasFetchedViaServiceWorker(true);
+  sw_response.SetUrlListViaServiceWorker(
+      std::vector<WebURL>{KURL(kHttpDifferentPathUrl)});
+  Respond(sw_response);
+  EXPECT_CALL(host_, AddBufferedByteRange(0, kDataSize));
+  ReceiveData(kDataSize);
+
+  EXPECT_TRUE(data_source_->WouldTaintOrigin());
+  EXPECT_TRUE(data_source_->HasOpaqueServiceWorkerSubstitution());
   Stop();
 }
 

@@ -378,6 +378,10 @@ GURL MultiBufferDataSource::GetUrlDataOrigin() const {
   return GetUrlAfterRedirects();
 }
 
+bool MultiBufferDataSource::HasOpaqueServiceWorkerSubstitution() const {
+  return url_data_->HasOpaqueServiceWorkerSubstitution();
+}
+
 void MultiBufferDataSource::Read(int64_t position,
                                  base::span<uint8_t> data,
                                  media::DataSource::ReadCB read_cb) {

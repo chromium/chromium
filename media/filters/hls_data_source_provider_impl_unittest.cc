@@ -13,6 +13,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "media/base/mock_media_log.h"
 #include "media/filters/hls_test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -486,6 +487,63 @@ TEST_F(HlsDataSourceProviderImplUnittest, LocalSchemesAreDisallowed) {
     EXPECT_TRUE(has_error) << "Failed for URL: " << url;
     RecreateImpl();
   }
+}
+
+TEST_F(HlsDataSourceProviderImplUnittest,
+       OpaqueServiceWorkerSubstitutionIsDisallowed) {
+  const GURL seg_url("https://victim.com/media/seg2.m4s");
+  const GURL private_url("https://victim.com/private.bin");
+
+  EXPECT_CALL(*factory_, Setup(_, seg_url, _, _))
+      .WillOnce([private_url](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(Return(true));
+        ON_CALL(*mock, GetUrlDataOrigin()).WillByDefault(Return(private_url));
+        ON_CALL(*mock, HasOpaqueServiceWorkerSubstitution())
+            .WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(_, _, _)).Times(0);
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  impl_->ReadFromUrl({seg_url, std::nullopt}, future.GetCallback());
+  auto result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error(), HlsDemuxerStatus::Codes::kNetworkReadStopped);
+}
+
+TEST_F(HlsDataSourceProviderImplUnittest,
+       MidStreamOpaqueServiceWorkerSubstitutionIsDisallowed) {
+  const GURL seg_url("https://victim.com/media/seg2.m4s");
+  MockDataSource* mock_ds = nullptr;
+
+  EXPECT_CALL(*factory_, Setup(_, seg_url, _, _))
+      .WillOnce([&mock_ds](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(0, SpanSizeEq(16384), _))
+            .WillOnce(base::test::RunOnceCallback<2>(4096));
+        mock_ds = mock;
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> first_future;
+  impl_->ReadFromUrl({seg_url, std::nullopt}, first_future.GetCallback());
+  auto first_result = first_future.Take();
+  ASSERT_TRUE(first_result.has_value());
+  auto first_read = std::move(first_result).value();
+  ASSERT_NE(first_read, nullptr);
+  ASSERT_NE(mock_ds, nullptr);
+
+  ON_CALL(*mock_ds, HasOpaqueServiceWorkerSubstitution())
+      .WillByDefault(Return(true));
+  EXPECT_CALL(*mock_ds, Read(4096, _, _)).Times(0);
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> second_future;
+  impl_->ReadFromExistingStream(std::move(first_read),
+                                second_future.GetCallback());
+  auto second_result = second_future.Take();
+  ASSERT_FALSE(second_result.has_value());
+  EXPECT_EQ(second_result.error(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
 }
 
 }  // namespace media

@@ -7,6 +7,7 @@
 #include "base/compiler_specific.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "media/base/test_helpers.h"
 #include "media/filters/hls_rendition_impl.h"
 #include "media/filters/hls_test_helpers.h"
@@ -786,6 +787,32 @@ TEST_F(HlsNetworkAccessImplUnittest, TestSegmentReadKeyFailureLater) {
   task_environment_.RunUntilIdle();
 
   EXPECT_TRUE(callback_called);
+}
+
+TEST_F(HlsNetworkAccessImplUnittest,
+       RejectsSameOriginOpaqueServiceWorkerSubstitution) {
+  auto segment = MakeSegment(std::nullopt, std::nullopt);
+  const GURL media_uri("https://example.com/content.mp4");
+  const GURL private_uri("https://example.com/private.bin");
+
+  EXPECT_CALL(*factory_, Setup(_, media_uri, _, _))
+      .WillOnce([private_uri](MockDataSource* mock, const GURL& uri, ...) {
+        MockDataSourceFactory::ConfigureAsSuccess(mock, uri);
+        ON_CALL(*mock, WouldTaintOrigin()).WillByDefault(Return(true));
+        ON_CALL(*mock, GetUrlDataOrigin()).WillByDefault(Return(private_uri));
+        ON_CALL(*mock, HasOpaqueServiceWorkerSubstitution())
+            .WillByDefault(Return(true));
+        EXPECT_CALL(*mock, Read(_, _, _)).Times(0);
+      });
+
+  base::test::TestFuture<HlsDataSourceProvider::ReadResult> future;
+  network_access_->ReadMediaSegment(*segment, /*read_chunked=*/false,
+                                    /*include_init_segment=*/true,
+                                    future.GetCallback());
+  auto result = future.Take();
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(std::move(result).error().code(),
+            HlsDemuxerStatus::Codes::kNetworkReadStopped);
 }
 
 }  // namespace media

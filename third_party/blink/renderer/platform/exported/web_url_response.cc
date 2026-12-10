@@ -557,6 +557,12 @@ bool WebURLResponse::HasUrlListViaServiceWorker() const {
   return resource_response_->UrlListViaServiceWorker().size() > 0;
 }
 
+WebURL WebURLResponse::InitialUrlViaServiceWorker() const {
+  const auto& url_list = resource_response_->UrlListViaServiceWorker();
+  DCHECK(url_list.empty() || WasFetchedViaServiceWorker());
+  return url_list.empty() ? WebURL() : WebURL(url_list.front());
+}
+
 WebString WebURLResponse::CacheStorageCacheName() const {
   return resource_response_->CacheStorageCacheName();
 }

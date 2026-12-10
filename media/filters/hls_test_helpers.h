@@ -50,6 +50,7 @@ class MockDataSource : public CrossOriginDataSource {
   MOCK_METHOD(bool, DidRedirect, (), (const, override));
   MOCK_METHOD(GURL, GetUrlAfterRedirects, (), (const, override));
   MOCK_METHOD(GURL, GetUrlDataOrigin, (), (const, override));
+  MOCK_METHOD(bool, HasOpaqueServiceWorkerSubstitution, (), (const, override));
   MOCK_METHOD(void, StopPreloading, (), (override));
   MOCK_METHOD(void,
               OnMediaPlaybackRateChanged,

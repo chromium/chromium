@@ -128,6 +128,11 @@ class MEDIA_EXPORT DataSource : public DataSourceInfo {
   // by a service worker, this may differ from GetUrlAfterRedirects.
   virtual GURL GetUrlDataOrigin() const;
 
+  // Returns true if this data source loaded an opaque (cross-origin) response
+  // whose URL was redirected or substituted by a service worker rather than
+  // reached from the requested URL.
+  virtual bool HasOpaqueServiceWorkerSubstitution() const;
+
   // Stops any outstanding speculative loading. Active and future Read() calls
   // will not be stopped. OnMediaIsPlaying() or OnMediaPlaybackRateChanged()
   // with a rate > 0 will reset this flag.

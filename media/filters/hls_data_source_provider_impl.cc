@@ -161,6 +161,14 @@ void HlsDataSourceProviderImpl::ReadFromExistingStream(
     return;
   }
 
+  if (it->second->HasOpaqueServiceWorkerSubstitution()) {
+    TRACE_EVENT_END("media", GetTracingTrack(this));
+    std::move(callback).Run(base::unexpected(HlsDemuxerStatus{
+        HlsDemuxerStatus::Codes::kNetworkReadStopped,
+        "Service worker cannot substitute opaque media responses"}));
+    return;
+  }
+
   size_t read_size = kDefaultReadSize;
   const size_t pos = stream->read_position();
   const std::optional<size_t> max_position = stream->max_read_position();
@@ -235,6 +243,14 @@ void HlsDataSourceProviderImpl::DataSourceInitialized(
     }
     if (it->second->DidRedirect()) {
       stream->set_did_redirect();
+    }
+    if (it->second->HasOpaqueServiceWorkerSubstitution()) {
+      HlsDemuxerStatus error = {
+          HlsDemuxerStatus::Codes::kNetworkReadStopped,
+          "Service worker cannot substitute opaque media responses"};
+      std::move(callback).Run(base::unexpected(std::move(error)));
+      TRACE_EVENT_END("media", GetTracingTrack(this));
+      return;
     }
     const auto& response_uri = it->second->GetUrlDataOrigin();
     if (response_uri.is_empty()) {

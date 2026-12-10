@@ -147,6 +147,7 @@ class PLATFORM_EXPORT MultiBufferDataSource
 
   GURL GetUrlAfterRedirects() const override;
   GURL GetUrlDataOrigin() const override;
+  bool HasOpaqueServiceWorkerSubstitution() const override;
 
   // media::DataSource implementation.
   // Called from demuxer thread.

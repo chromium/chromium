@@ -210,6 +210,19 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
     return has_opaque_service_worker_response_;
   }
 
+  // True if this UrlData received an opaque response whose URL was redirected
+  // or substituted by a service worker rather than reached from the requested
+  // URL. This is a strict subset of `HasOpaqueServiceWorkerResponse()`, but
+  // only includes cases where the service worker actually changed the URL from
+  // which data is served. Passthrough caching would not be considered a
+  // substitution, for example.
+  bool HasOpaqueServiceWorkerSubstitution() const {
+    return has_opaque_service_worker_substitution_;
+  }
+  void set_has_opaque_service_worker_substitution() {
+    has_opaque_service_worker_substitution_ = true;
+  }
+
   // Notifies the url index that this is currently used.
   // The url <-> URLData mapping will be eventually be invalidated if
   // this is not called regularly.
@@ -375,6 +388,11 @@ class PLATFORM_EXPORT UrlData : public RefCounted<UrlData> {
   // True if any response establishing or merged into this UrlData was an
   // opaque response fetched via a service worker.
   bool has_opaque_service_worker_response_ = false;
+
+  // True if any opaque response on this UrlData came from a service worker
+  // redirect or a service worker response whose initial URL did not match the
+  // requested URL.
+  bool has_opaque_service_worker_substitution_ = false;
 
   // True once Fail() has been called on this UrlData.
   bool has_failed_ = false;
