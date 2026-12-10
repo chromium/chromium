@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/script/modulator.h"
 #include "third_party/blink/renderer/core/script/module_script.h"
 #include "third_party/blink/renderer/core/script/value_wrapper_synthetic_module_script.h"
+#include "third_party/blink/renderer/platform/instrumentation/use_counter.h"
 #include "third_party/blink/renderer/platform/loader/fetch/script_fetch_options.h"
 #include "third_party/blink/renderer/platform/wtf/functional.h"
 
@@ -82,6 +83,8 @@ LinkModuleImport::~LinkModuleImport() = default;
 
 void LinkModuleImport::Process(LinkLoadParameters::Reason reason) {
   CHECK(owner_->IsModuleStyleSheetLink());
+
+  UseCounter::Count(GetDocument(), WebFeature::kLinkRelStyleSheetImport);
 
   UpdateMediaQueries();
   if (reason == LinkLoadParameters::Reason::kMediaChange) {

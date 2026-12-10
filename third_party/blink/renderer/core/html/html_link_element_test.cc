@@ -188,6 +188,22 @@ TEST_F(HTMLLinkElementTest, PaymentCounter) {
       GetDocument().IsUseCounted(WebFeature::kLinkRelFacilitatedPayment));
 }
 
+TEST_F(HTMLLinkElementTest, ModuleStyleSheetCounter) {
+  // Classic stylesheet and non-stylesheet links with `import` are not counted.
+  GetDocument().head()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <link rel="stylesheet" href="">
+    <link rel="icon" import="unmapped-specifier">
+  )HTML");
+  EXPECT_FALSE(
+      GetDocument().IsUseCounted(WebFeature::kLinkRelStyleSheetImport));
+
+  // <link rel="stylesheet" import="..."> is counted when present.
+  GetDocument().head()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <link rel="stylesheet" import="unmapped-specifier">
+  )HTML");
+  EXPECT_TRUE(GetDocument().IsUseCounted(WebFeature::kLinkRelStyleSheetImport));
+}
+
 #if BUILDFLAG(IS_ANDROID)
 // Tests that the payment link is handled when the 'rel' and 'href' attributes
 // are set by order before appending the element to the document.
