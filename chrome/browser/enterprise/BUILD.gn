@@ -344,7 +344,9 @@ source_set("enterprise") {
       "connectors/analysis/content_analysis_delegate.h",
       "connectors/analysis/content_analysis_dialog_delegate_base.h",
       "connectors/analysis/files_request_handler.h",
+      "data_protection/data_protection_file_chooser_utils.h",
     ]
+    public_deps += [ "//third_party/blink/public/mojom:mojom_platform_headers" ]
   }
 
   if (enterprise_cloud_content_analysis) {
@@ -772,8 +774,15 @@ source_set("impl") {
       "connectors/analysis/content_analysis_delegate.cc",
       "connectors/analysis/content_analysis_dialog_delegate_base.cc",
       "connectors/analysis/files_request_handler.cc",
+      "data_protection/data_protection_file_chooser_utils.cc",
     ]
     deps += [ "//components/enterprise/connectors/core:cloud_content_scanning" ]
+    if (is_chromeos) {
+      deps += [
+        "//chrome/browser/ash/fusebox",
+        "//storage/browser",
+      ]
+    }
   }
 
   if (enterprise_cloud_content_analysis) {

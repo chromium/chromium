@@ -65,6 +65,25 @@ source_set("unit_tests") {
     deps += [ "//chrome/browser/printing:test_support" ]
   }
 
+  if (enterprise_cloud_content_analysis || is_android) {
+    sources += [ "data_protection_file_chooser_utils_unittest.cc" ]
+    deps += [
+      "//base/test:test_support",
+      "//chrome/browser/policy",
+      "//components/enterprise/connectors/core",
+      "//components/enterprise/connectors/core:cloud_content_scanning",
+      "//testing/gmock",
+      "//third_party/blink/public/mojom:mojom_platform_headers",
+    ]
+    if (is_chromeos) {
+      deps += [
+        "//chrome/browser/ash/file_manager",
+        "//chrome/browser/ash/fusebox",
+        "//storage/browser",
+      ]
+    }
+  }
+
   if (enterprise_data_controls) {
     sources += [
       "data_protection_clipboard_utils_types_unittest.cc",

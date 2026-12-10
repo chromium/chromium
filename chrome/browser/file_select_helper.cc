@@ -6,7 +6,6 @@
 
 #include <stddef.h>
 
-#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
@@ -26,20 +25,16 @@
 #include "build/build_config.h"
 #include "chrome/browser/actor/tools/file_picker_interceptor.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/platform_util.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/dialogs/browser_dialogs.h"
 #include "chrome/browser/ui/select_file_policy/chrome_select_file_policy.h"
 #include "chrome/grit/generated_resources.h"
-#include "components/enterprise/buildflags/buildflags.h"
-#include "components/enterprise/common/proto/connectors.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/file_select_listener.h"
-#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
@@ -55,17 +50,11 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/file_manager/fileapi_util.h"
-#include "chrome/browser/ash/fusebox/fusebox_server.h"
 #include "content/public/browser/site_instance.h"
 #endif
 
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-#include "mojo/public/cpp/bindings/callback_helpers.h"
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/content_uri_utils.h"
-#include "components/enterprise/connectors/core/features.h"
 #else
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/picture_in_picture/scoped_disallow_picture_in_picture.h"
@@ -160,21 +149,6 @@ std::u16string GetDisplayName(const base::FilePath& content_uri) {
   return display_name;
 }
 #endif
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-// Returns whether files picked by the user can be scanned by enterprise
-// content analysis.
-bool IsFileAttachedScanningEnabled() {
-#if BUILDFLAG(IS_ANDROID)
-  // On Android, scanning stays behind a flag until the content analysis UI is
-  // implemented there.
-  return base::FeatureList::IsEnabled(
-      enterprise_connectors::kEnableFileAttachedEnterpriseScanOnClank);
-#else
-  return true;
-#endif  // BUILDFLAG(IS_ANDROID)
-}
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -390,198 +364,6 @@ void FileSelectHelper::ConvertToFileChooserFileInfoList(
 
   NotifyListenerAndEnd(std::move(chooser_files));
 }
-
-// static
-base::FilePath FileSelectHelper::MaybeSubstituteFuseboxFilePath(
-    content::RenderFrameHost* render_frame_host,
-    const blink::mojom::FileSystemFileInfo& file_system_info) {
-#if BUILDFLAG(IS_CHROMEOS)
-  if (!render_frame_host) {
-    return base::FilePath();
-  }
-  Profile* profile = Profile::FromBrowserContext(
-      render_frame_host->GetProcess()->GetBrowserContext());
-  content::SiteInstance* site_instance = render_frame_host->GetSiteInstance();
-  storage::FileSystemContext* file_system_context =
-      profile->GetStoragePartition(site_instance)->GetFileSystemContext();
-  if (!file_system_context) {
-    return base::FilePath();
-  }
-
-  const storage::FileSystemURL cracked_url =
-      file_system_context->CrackURLInFirstPartyContext(file_system_info.url);
-  if (!cracked_url.is_valid()) {
-    return base::FilePath();
-  }
-
-  GURL external_gurl;
-  if (!file_manager::util::ConvertAbsoluteFilePathToFileSystemUrl(
-          profile, cracked_url.path(), file_manager::util::GetFileManagerURL(),
-          &external_gurl)) {
-    return base::FilePath();
-  }
-
-  const storage::FileSystemURL external_cracked_url =
-      file_system_context->CrackURLInFirstPartyContext(external_gurl);
-  if (!external_cracked_url.is_valid()) {
-    return base::FilePath();
-  }
-
-  return fusebox::Server::SubstituteFuseboxFilePath(external_cracked_url);
-#else
-  return base::FilePath();
-#endif
-}
-
-// static
-void FileSelectHelper::PerformContentAnalysisIfNeeded(
-    content::RenderFrameHost* render_frame_host,
-    std::vector<FileChooserFileInfoPtr> list,
-    FileChooserParams::Mode mode,
-    base::OnceCallback<void(std::vector<FileChooserFileInfoPtr>)> callback) {
-  CHECK(render_frame_host);
-  WebContents* web_contents =
-      WebContents::FromRenderFrameHost(render_frame_host);
-  if (!web_contents) {
-    std::move(callback).Run({});
-    return;
-  }
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-  Profile* profile = Profile::FromBrowserContext(
-      render_frame_host->GetProcess()->GetBrowserContext());
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  if (IsFileAttachedScanningEnabled() &&
-      enterprise_connectors::ContentAnalysisDelegate::IsEnabled(
-          profile, web_contents->GetLastCommittedURL(), &data,
-          enterprise_connectors::AnalysisConnector::FILE_ATTACHED)) {
-    data.initiating_frame_id = render_frame_host->GetGlobalId();
-    data.reason =
-        enterprise_connectors::ContentAnalysisRequest::FILE_PICKER_DIALOG;
-    data.paths.reserve(list.size());
-    for (const auto& file : list) {
-      if (!file) {
-        continue;
-      }
-      if (file->is_native_file()) {
-        data.paths.push_back(file->get_native_file()->file_path);
-      }
-#if BUILDFLAG(IS_CHROMEOS)
-      else if (file->is_file_system()) {
-        base::FilePath path = MaybeSubstituteFuseboxFilePath(
-            render_frame_host, *file->get_file_system());
-        if (!path.empty()) {
-          data.paths.push_back(std::move(path));
-        }
-      }
-#endif
-    }
-
-    if (data.paths.empty()) {
-      std::move(callback).Run(std::move(list));
-    } else {
-      // `ContentAnalysisDialogController` may destroy the delegate without
-      // invoking its completion callback (e.g., on `PrimaryPageChanged()` or
-      // `WebContentsDestroyed()`). Wrap `callback` so the
-      // `ContentBrowserClient::CheckFileChooserFilesAllowedByPolicy()`
-      // contract (always invoking `callback`) is upheld.
-      enterprise_connectors::ContentAnalysisDelegate::CreateForWebContents(
-          web_contents, std::move(data),
-          base::BindOnce(
-              &FileSelectHelper::OnContentAnalysisComplete,
-              render_frame_host->GetGlobalId(), mode, std::move(list),
-              mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                  std::move(callback), std::vector<FileChooserFileInfoPtr>())),
-          enterprise_connectors::DeepScanAccessPoint::UPLOAD);
-    }
-  } else {
-    std::move(callback).Run(std::move(list));
-  }
-#else
-  std::move(callback).Run(std::move(list));
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-}
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-// static
-std::vector<blink::mojom::FileChooserFileInfoPtr>
-FileSelectHelper::FilterFilesAfterContentAnalysis(
-    content::RenderFrameHost* render_frame_host,
-    FileChooserParams::Mode mode,
-    std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-    const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-    enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-  CHECK_EQ(data.text.size(), 0u, base::NotFatalUntil::M162);
-  CHECK_EQ(result.text_results.size(), 0u, base::NotFatalUntil::M162);
-  CHECK_EQ(data.paths.size(), result.paths_results.size(),
-           base::NotFatalUntil::M162);
-  CHECK_GE(list.size(), result.paths_results.size(), base::NotFatalUntil::M162);
-
-  // If the user chooses to upload a folder and the folder contains sensitive
-  // files, block the entire folder and update `result` to reflect the block
-  // verdict for all files scanned.
-  if (mode == FileChooserParams::Mode::kUploadFolder) {
-    if (std::ranges::contains(result.paths_results, false)) {
-      list.clear();
-      for (size_t index = 0; index < data.paths.size(); ++index) {
-        result.paths_results[index] = false;
-      }
-    }
-    return list;
-  }
-
-  // For single or multiple file uploads, remove any files that did not pass the
-  // deep scan. Non-native files not backed by fusebox are skipped.
-  size_t i = 0;
-  for (auto it = list.begin(); it != list.end();) {
-    bool is_scanned = false;
-    if ((*it)->is_native_file()) {
-      is_scanned = true;
-    }
-#if BUILDFLAG(IS_CHROMEOS)
-    else if ((*it)->is_file_system()) {
-      is_scanned = !MaybeSubstituteFuseboxFilePath(render_frame_host,
-                                                   *(*it)->get_file_system())
-                        .empty();
-    }
-#endif
-
-    if (is_scanned) {
-      if (!result.paths_results[i]) {
-        it = list.erase(it);
-      } else {
-        ++it;
-      }
-      ++i;
-    } else {
-      ++it;
-    }
-  }
-
-  return list;
-}
-
-// static
-void FileSelectHelper::OnContentAnalysisComplete(
-    content::GlobalRenderFrameHostId render_frame_host_id,
-    FileChooserParams::Mode mode,
-    std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-    base::OnceCallback<void(std::vector<blink::mojom::FileChooserFileInfoPtr>)>
-        callback,
-    const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-    enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-  content::RenderFrameHost* render_frame_host =
-      content::RenderFrameHost::FromID(render_frame_host_id);
-  if (!render_frame_host || !render_frame_host->IsActive() ||
-      !WebContents::FromRenderFrameHost(render_frame_host)) {
-    std::move(callback).Run({});
-    return;
-  }
-
-  std::move(callback).Run(FilterFilesAfterContentAnalysis(
-      render_frame_host, mode, std::move(list), data, result));
-}
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 void FileSelectHelper::NotifyListenerAndEnd(
     std::vector<blink::mojom::FileChooserFileInfoPtr> list) {

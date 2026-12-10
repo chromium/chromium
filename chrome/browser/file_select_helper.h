@@ -16,19 +16,12 @@
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
-#include "components/enterprise/buildflags/buildflags.h"
-#include "components/enterprise/common/files_scan_data.h"
 #include "content/public/browser/browser_thread.h"
-#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/web_contents_based_canceller.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "net/base/directory_lister.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/enterprise/connectors/analysis/content_analysis_delegate.h"
-#endif
 
 class Profile;
 class ScopedDisallowPictureInPicture;
@@ -81,23 +74,11 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
       scoped_refptr<content::FileSelectListener> listener,
       const base::FilePath& path);
 
-  // Runs enterprise content analysis (if enabled by policy) on files selected
-  // via a file chooser and invokes `callback` with the allowed subset.
-  // `render_frame_host` must be non-null. When `mode` is `kUploadFolder` and
-  // any file is blocked, `callback` receives an empty vector.
-  static void PerformContentAnalysisIfNeeded(
-      content::RenderFrameHost* render_frame_host,
-      std::vector<blink::mojom::FileChooserFileInfoPtr> files,
-      blink::mojom::FileChooserParams::Mode mode,
-      base::OnceCallback<
-          void(std::vector<blink::mojom::FileChooserFileInfoPtr>)> callback);
-
  private:
   friend class base::RefCountedThreadSafe<FileSelectHelper>;
   friend class base::DeleteHelper<FileSelectHelper>;
   friend class FileSelectHelperContactsAndroid;
   friend class FileSelectHelperTest;
-  friend class FileSelectHelperChromeOSTest;
   friend class FileSelectHelperContentAnalysisTest;
   friend struct content::BrowserThread::DeleteOnThread<
       content::BrowserThread::UI>;
@@ -107,25 +88,6 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, ZipPackageSkipsSymlinks);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, GetSanitizedFileName);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, LastSelectedDirectory);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_NoFiles);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_OneOKFile);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_TwoOKFiles);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_TwoBadFiles);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_OKBadFiles);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_FolderUpload_OK);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_FolderUpload_Bad);
-  FRIEND_TEST_ALL_PREFIXES(
-      FileSelectHelperTest,
-      ContentAnalysisCompletionCallback_FolderUpload_OKBad);
-  FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest,
-                           ContentAnalysisCompletionCallback_ContentUriFile);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, GetFileTypesFromAcceptType);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, MultipleFileExtensionsForMime);
   FRIEND_TEST_ALL_PREFIXES(FileSelectHelperTest, ConfirmationDialog);
@@ -216,36 +178,6 @@ class FileSelectHelper : public base::RefCountedThreadSafe<
   // ChromeOS, the conversion of non-native files is performed asynchronously.
   void ConvertToFileChooserFileInfoList(
       const std::vector<ui::SelectedFileInfo>& files);
-
-  // Helper to resolve virtual file system paths to local Fusebox paths on
-  // ChromeOS.
-  static base::FilePath MaybeSubstituteFuseboxFilePath(
-      content::RenderFrameHost* render_frame_host,
-      const blink::mojom::FileSystemFileInfo& file_system_info);
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-  // Filters `list` according to the content analysis verdicts in `result`.
-  // `render_frame_host` may be null when ChromeOS Fusebox path resolution is
-  // not needed. For folder uploads, any blocked file clears `list` and marks
-  // all entries in `result.paths_results` as blocked.
-  static std::vector<blink::mojom::FileChooserFileInfoPtr>
-  FilterFilesAfterContentAnalysis(
-      content::RenderFrameHost* render_frame_host,
-      blink::mojom::FileChooserParams::Mode mode,
-      std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-      const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-      enterprise_connectors::ContentAnalysisDelegate::Result& result);
-
-  // Callback used to receive the results of a content analysis scan.
-  static void OnContentAnalysisComplete(
-      content::GlobalRenderFrameHostId render_frame_host_id,
-      blink::mojom::FileChooserParams::Mode mode,
-      std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-      base::OnceCallback<
-          void(std::vector<blink::mojom::FileChooserFileInfoPtr>)> callback,
-      const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-      enterprise_connectors::ContentAnalysisDelegate::Result& result);
-#endif
 
   // Informs `listener_` of the chosen files and performs cleanup.
   void NotifyListenerAndEnd(

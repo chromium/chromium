@@ -22,7 +22,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/path_service.h"
 #include "base/process/launch.h"
-#include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/test_future.h"
@@ -30,6 +29,7 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/enterprise/buildflags/buildflags.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -42,13 +42,6 @@
 #include "ui/shell_dialogs/selected_file_info.h"
 
 using blink::mojom::FileChooserParams;
-
-#if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/file_manager/fileapi_util.h"
-#include "chrome/browser/ash/fusebox/fusebox_server.h"
-#include "content/public/browser/storage_partition.h"
-#include "storage/browser/file_system/external_mount_points.h"
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/chrome_content_browser_client.h"
@@ -115,37 +108,6 @@ class TestWindowBoundsDelegate : public content::WebContentsDelegate {
 };
 
 }  // namespace
-
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-namespace {
-
-// Fill in the arguments to be passed to the ContentAnalysisCompletionCallback()
-// method based on a list of paths and the desired result for each path.
-// This function simulates a path either passing the deep scan (status of true)
-// or failing (status of false).
-void PrepareContentAnalysisCompletionCallbackArgs(
-    std::vector<base::FilePath> paths,
-    std::vector<bool> status,
-    std::vector<blink::mojom::FileChooserFileInfoPtr>* orig_files,
-    enterprise_connectors::ContentAnalysisDelegate::Data* data,
-    enterprise_connectors::ContentAnalysisDelegate::Result* result) {
-  DCHECK_EQ(status.size(), paths.size());
-
-  if (orig_files) {
-    for (auto& path : paths) {
-      orig_files->push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
-          blink::mojom::NativeFileInfo::New(path,
-                                            path.BaseName().AsUTF16Unsafe(),
-                                            std::vector<std::u16string>())));
-    }
-  }
-
-  data->paths = std::move(paths);
-  result->paths_results = std::move(status);
-}
-
-}  // namespace
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 class FileSelectHelperTest : public testing::Test {
  public:
@@ -425,142 +387,7 @@ TEST_F(FileSelectHelperTest, LastSelectedDirectory) {
   EXPECT_EQ(dir_path_1, profile.last_selected_directory());
 }
 
-// The following tests depend on the enterprise cloud content analysis feature
-// set.
-#if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
-
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_NoFiles) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpen,
-          std::move(orig_files), data, result);
-
-  EXPECT_EQ(0u, files.size());
-}
-
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OneOKFile) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc")}, {true}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpen,
-          std::move(orig_files), data, result);
-
-  EXPECT_EQ(1u, files.size());
-}
-
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoOKFiles) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {true, true}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
-          std::move(orig_files), data, result);
-
-  EXPECT_EQ(2u, files.size());
-}
-
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_TwoBadFiles) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {false, false}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
-          std::move(orig_files), data, result);
-
-  EXPECT_EQ(0u, files.size());
-}
-
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_OKBadFiles) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {false, true}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
-          std::move(orig_files), data, result);
-
-  ASSERT_EQ(1u, files.size());
-  EXPECT_EQ(data_dir_.AppendASCII("bar.doc"),
-            files[0]->get_native_file()->file_path);
-}
-
-TEST_F(FileSelectHelperTest,
-       ContentAnalysisCompletionCallback_FolderUpload_OK) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {true, true}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
-          std::move(orig_files), data, result);
-
-  EXPECT_EQ(2u, files.size());
-}
-
-TEST_F(FileSelectHelperTest,
-       ContentAnalysisCompletionCallback_FolderUpload_Bad) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {false, false}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
-          std::move(orig_files), data, result);
-  EXPECT_EQ(0u, files.size());
-}
-
-TEST_F(FileSelectHelperTest,
-       ContentAnalysisCompletionCallback_FolderUpload_OKBad) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-
-  PrepareContentAnalysisCompletionCallbackArgs(
-      {data_dir_.AppendASCII("foo.doc"), data_dir_.AppendASCII("bar.doc")},
-      {true, false}, &orig_files, &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kUploadFolder,
-          std::move(orig_files), data, result);
-
-  // Files should be cleared.
-  EXPECT_EQ(0u, files.size());
-}
-
-// Tests that closing the WebContents while a content analysis task is running
+// Tests that closing the WebContents while async file processing is running
 // does not cause a double release (https://crbug.com/500416901).
 TEST_F(FileSelectHelperTest, WebContentsDestroyedDuringAsyncFileProcessing) {
   content::BrowserTaskEnvironment task_environment;
@@ -610,30 +437,6 @@ TEST_F(FileSelectHelperTest, WebContentsDestroyedDuringAsyncFileProcessing) {
   task_environment.RunUntilIdle();
   EXPECT_FALSE(weak_ptr);
 }
-
-#if BUILDFLAG(IS_ANDROID)
-TEST_F(FileSelectHelperTest, ContentAnalysisCompletionCallback_ContentUriFile) {
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-  base::FilePath content_uri_1(
-      FILE_PATH_LITERAL("content://media/external/file/101"));
-  base::FilePath content_uri_2(
-      FILE_PATH_LITERAL("content://media/external/file/102"));
-  PrepareContentAnalysisCompletionCallbackArgs({content_uri_1, content_uri_2},
-                                               {false, true}, &orig_files,
-                                               &data, &result);
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FileSelectHelper::FilterFilesAfterContentAnalysis(
-          nullptr, blink::mojom::FileChooserParams::Mode::kOpenMultiple,
-          std::move(orig_files), data, result);
-
-  ASSERT_EQ(1u, files.size());
-  EXPECT_EQ(content_uri_2, files[0]->get_native_file()->file_path);
-}
-#endif  // BUILDFLAG(IS_ANDROID)
-#endif  // BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(ENTERPRISE_CLOUD_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
 namespace {
@@ -830,38 +633,6 @@ TEST_F(FileSelectHelperContentAnalysisTest, NotScannedWithoutPolicy) {
 
   EXPECT_EQ(scan_count(), 0);
   EXPECT_THAT(PathsOf(result), testing::ElementsAre(foo));
-}
-
-TEST_F(FileSelectHelperContentAnalysisTest,
-       DroppedDelegateCallbackReturnsEmpty) {
-  EnablePolicy();
-  base::FilePath foo = CreateFile("foo.txt");
-
-  // Simulate `ContentAnalysisDialogController` destroying the delegate without
-  // invoking its completion callback (e.g., on `PrimaryPageChanged()`).
-  base::RunLoop delegate_deleted;
-  enterprise_connectors::ContentAnalysisDelegate::SetFactoryForTesting(
-      base::BindLambdaForTesting(
-          [&](content::WebContents* web_contents,
-              enterprise_connectors::ContentAnalysisDelegate::Data data,
-              enterprise_connectors::ContentAnalysisDelegate::CompletionCallback
-                  callback,
-              enterprise_connectors::DeepScanAccessPoint access_point) {
-            return enterprise_connectors::test::FakeContentAnalysisDelegate::
-                Create(delegate_deleted.QuitClosure(),
-                       base::BindRepeating([](const std::string&,
-                                              const base::FilePath&) {
-                         return enterprise_connectors::test::
-                             FakeContentAnalysisDelegate::SuccessfulResponse(
-                                 {"dlp"});
-                       }),
-                       "dm_token", web_contents, std::move(data),
-                       base::DoNothing(), access_point);
-          }));
-
-  auto result = SelectFiles({ui::SelectedFileInfo(foo)});
-  delegate_deleted.Run();
-  EXPECT_TRUE(result.empty());
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1228,185 +999,3 @@ TEST_F(FileSelectHelperTest, ConfirmationDialog) {
   EXPECT_EQ(selected_files_.size(), 0u);
 }
 
-#if BUILDFLAG(IS_CHROMEOS)
-
-namespace {
-
-class FakeFuseboxDelegate : public fusebox::Server::Delegate {
- public:
-  FakeFuseboxDelegate() = default;
-  void OnRegisterFSURLPrefix(const std::string& subdir) override {}
-  void OnUnregisterFSURLPrefix(const std::string& subdir) override {}
-};
-
-}  // namespace
-
-struct FuseboxFileParams {
-  base::FilePath virtual_path;
-  base::FilePath expected_fusebox_path;
-};
-
-class FileSelectHelperChromeOSTest : public ChromeRenderViewHostTestHarness {
- public:
-  FileSelectHelperChromeOSTest() = default;
-
- protected:
-  void SetUp() override {
-    ChromeRenderViewHostTestHarness::SetUp();
-    ASSERT_TRUE(base::PathService::Get(chrome::DIR_TEST_DATA, &data_dir_));
-    data_dir_ = data_dir_.AppendASCII("file_select_helper");
-    ASSERT_TRUE(base::PathExists(data_dir_));
-
-    // Register fake mount points
-    storage::ExternalMountPoints::GetSystemInstance()->RegisterFileSystem(
-        "fake_mount", storage::kFileSystemTypeProvided,
-        storage::FileSystemMountOption(),
-        base::FilePath(FILE_PATH_LITERAL("/media/archive/fake_mount")));
-    storage::ExternalMountPoints::GetSystemInstance()->RegisterFileSystem(
-        "not_backed_mount", storage::kFileSystemTypeProvided,
-        storage::FileSystemMountOption(),
-        base::FilePath(FILE_PATH_LITERAL("/media/archive/not_backed_mount")));
-
-    fusebox_server_ =
-        std::make_unique<fusebox::Server>(&fake_fusebox_delegate_);
-    fusebox_server_->RegisterFSURLPrefix(
-        "fake_mount", "filesystem:chrome://file-manager/external/fake_mount",
-        /*read_only=*/false);
-  }
-
-  void TearDown() override {
-    storage::ExternalMountPoints::GetSystemInstance()->RevokeFileSystem(
-        "fake_mount");
-    storage::ExternalMountPoints::GetSystemInstance()->RevokeFileSystem(
-        "not_backed_mount");
-    fusebox_server_.reset();
-    ChromeRenderViewHostTestHarness::TearDown();
-  }
-
-  base::FilePath MaybeSubstituteFuseboxFilePath(
-      const blink::mojom::FileSystemFileInfo& fs_info) {
-    return FileSelectHelper::MaybeSubstituteFuseboxFilePath(main_rfh(),
-                                                            fs_info);
-  }
-  std::vector<blink::mojom::FileChooserFileInfoPtr>
-  FilterFilesAfterContentAnalysis(
-      std::vector<blink::mojom::FileChooserFileInfoPtr> list,
-      const enterprise_connectors::ContentAnalysisDelegate::Data& data,
-      enterprise_connectors::ContentAnalysisDelegate::Result& result) {
-    return FileSelectHelper::FilterFilesAfterContentAnalysis(
-        main_rfh(), blink::mojom::FileChooserParams::Mode::kOpenMultiple,
-        std::move(list), data, result);
-  }
-
-  base::FilePath data_dir_;
-  FakeFuseboxDelegate fake_fusebox_delegate_;
-  std::unique_ptr<fusebox::Server> fusebox_server_;
-};
-
-class MaybeSubstituteFuseboxFilePathParamTest
-    : public FileSelectHelperChromeOSTest,
-      public testing::WithParamInterface<FuseboxFileParams> {
- public:
-  MaybeSubstituteFuseboxFilePathParamTest() = default;
-};
-
-TEST_P(MaybeSubstituteFuseboxFilePathParamTest, ConvertVirtualFile) {
-  storage::FileSystemContext* context =
-      profile()
-          ->GetStoragePartition(main_rfh()->GetSiteInstance())
-          ->GetFileSystemContext();
-
-  base::FilePath virtual_path = GetParam().virtual_path;
-  url::Origin origin = url::Origin::Create(GURL("chrome://file-manager"));
-  file_manager::util::FileSystemURLAndHandle isolated_url_and_handle =
-      file_manager::util::CreateIsolatedURLFromVirtualPath(*context, origin,
-                                                           virtual_path);
-
-  blink::mojom::FileSystemFileInfo fs_info;
-  fs_info.url = isolated_url_and_handle.url.ToGURL();
-
-  base::FilePath result = MaybeSubstituteFuseboxFilePath(fs_info);
-
-  EXPECT_EQ(GetParam().expected_fusebox_path, result);
-}
-
-TEST_P(MaybeSubstituteFuseboxFilePathParamTest,
-       ContentAnalysisCompletionCallback) {
-  storage::FileSystemContext* context =
-      profile()
-          ->GetStoragePartition(main_rfh()->GetSiteInstance())
-          ->GetFileSystemContext();
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> orig_files;
-
-  // Add the virtual file.
-  base::FilePath virtual_path = GetParam().virtual_path;
-  url::Origin origin = url::Origin::Create(GURL("chrome://file-manager"));
-  file_manager::util::FileSystemURLAndHandle isolated_url_and_handle =
-      file_manager::util::CreateIsolatedURLFromVirtualPath(*context, origin,
-                                                           virtual_path);
-  auto fs_info = blink::mojom::FileSystemFileInfo::New();
-  fs_info->url = isolated_url_and_handle.url.ToGURL();
-  orig_files.push_back(
-      blink::mojom::FileChooserFileInfo::NewFileSystem(std::move(fs_info)));
-
-  // Add native files.
-  base::FilePath blocked_native_path = data_dir_.AppendASCII("blocked.doc");
-  base::FilePath allowed_native_path = data_dir_.AppendASCII("allowed.doc");
-  orig_files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
-      blink::mojom::NativeFileInfo::New(blocked_native_path, u"blocked.doc",
-                                        std::vector<std::u16string>())));
-  orig_files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
-      blink::mojom::NativeFileInfo::New(allowed_native_path, u"allowed.doc",
-                                        std::vector<std::u16string>())));
-
-  enterprise_connectors::ContentAnalysisDelegate::Data data;
-  enterprise_connectors::ContentAnalysisDelegate::Result result;
-
-  base::FilePath expected_fusebox_path = GetParam().expected_fusebox_path;
-  bool virtual_file_is_scanned = !expected_fusebox_path.empty();
-
-  if (virtual_file_is_scanned) {
-    data.paths.push_back(expected_fusebox_path);
-    result.paths_results.push_back(false);  // blocked
-  }
-
-  data.paths.push_back(blocked_native_path);
-  result.paths_results.push_back(false);  // blocked
-
-  data.paths.push_back(allowed_native_path);
-  result.paths_results.push_back(true);  // allowed
-
-  std::vector<blink::mojom::FileChooserFileInfoPtr> files =
-      FilterFilesAfterContentAnalysis(std::move(orig_files), data, result);
-
-  if (virtual_file_is_scanned) {
-    ASSERT_EQ(1u, files.size());
-    EXPECT_TRUE(files[0]->is_native_file());
-    EXPECT_EQ(allowed_native_path, files[0]->get_native_file()->file_path);
-  } else {
-    ASSERT_EQ(2u, files.size());
-    EXPECT_TRUE(files[0]->is_file_system());
-    EXPECT_TRUE(files[1]->is_native_file());
-    EXPECT_EQ(allowed_native_path, files[1]->get_native_file()->file_path);
-  }
-}
-
-const FuseboxFileParams kFuseboxTestCases[] = {
-    // Case 0: Virtual file -> Should substitute Fusebox path
-    {.virtual_path =
-         base::FilePath(FILE_PATH_LITERAL("fake_mount/virtual_doc.docx")),
-     .expected_fusebox_path = base::FilePath(
-         FILE_PATH_LITERAL("/media/fuse/fusebox/fake_mount/virtual_doc.docx"))},
-    // Case 1: Virtual file not backed by fusebox -> Should return empty
-    {.virtual_path =
-         base::FilePath(FILE_PATH_LITERAL("not_backed_mount/virtual_doc.docx")),
-     .expected_fusebox_path = base::FilePath()},
-
-};
-
-INSTANTIATE_TEST_SUITE_P(MaybeSubstituteFuseboxFilePath,
-                         MaybeSubstituteFuseboxFilePathParamTest,
-                         testing::ValuesIn(kFuseboxTestCases));
-
-#endif  // BUILDFLAG(IS_CHROMEOS)
