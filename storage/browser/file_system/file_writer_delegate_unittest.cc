@@ -164,7 +164,7 @@ class FileWriterDelegateTest : public PlatformTest {
 
   std::unique_ptr<BlobDataHandle> CreateBlob(const std::string& contents) {
     auto builder = std::make_unique<BlobDataBuilder>("blob-uuid");
-    builder->AppendDataForTesting(contents);
+    builder->AppendData(contents);
     return blob_context_->AddFinishedBlob(std::move(builder));
   }
 

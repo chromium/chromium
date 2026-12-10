@@ -209,7 +209,7 @@ std::unique_ptr<PrefetchedSignedExchangeCacheEntry> CreateWorkingCacheEntry(
   entry->SetInnerResponse(std::move(inner_response));
 
   auto builder = std::make_unique<storage::BlobDataBuilder>(blob_uuid);
-  builder->AppendDataForTesting(inner_body);
+  builder->AppendData(inner_body);
   std::unique_ptr<storage::BlobDataHandle> blob_handle =
       blob_context->AddFinishedBlob(std::move(builder));
 

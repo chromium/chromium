@@ -54,7 +54,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataBuilder {
   const std::string& uuid() const { return uuid_; }
 
   // Copies the given data into the blob.
-  void AppendDataForTesting(std::string_view data) {
+  void AppendData(std::string_view data) {
     AppendData(base::MakeRefCounted<base::RefCountedString>(std::string(data)));
   }
 

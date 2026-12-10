@@ -1181,7 +1181,7 @@ TEST_F(ServiceWorkerMainResourceLoaderTest, BlobResponse) {
   // Construct the blob to respond with.
   const std::string kResponseBody = "Here is sample text for the blob.";
   auto blob_data = std::make_unique<storage::BlobDataBuilder>("blob-id:myblob");
-  blob_data->AppendDataForTesting(kResponseBody);
+  blob_data->AppendData(kResponseBody);
   std::unique_ptr<storage::BlobDataHandle> blob_handle =
       blob_context_.AddFinishedBlob(std::move(blob_data));
 

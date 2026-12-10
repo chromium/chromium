@@ -139,7 +139,7 @@ class ShareServiceUnitTest : public ChromeRenderViewHostTestHarness {
     auto builder = std::make_unique<storage::BlobDataBuilder>(uuid);
     builder->set_content_type(content_type);
     const std::string contents(file_length, '*');
-    builder->AppendDataForTesting(contents);
+    builder->AppendData(contents);
     return builder;
   }
 
