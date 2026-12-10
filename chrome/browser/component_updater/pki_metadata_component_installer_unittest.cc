@@ -838,7 +838,8 @@ class PKIMetadataComponentInstallerDisabledTest
     scoped_feature_list_.InitWithFeatures(
         /*enabled_features=*/{},
         /*disabled_features=*/{
-            features::kCertificateTransparencyAskBeforeEnabling});
+            features::kCertificateTransparencyAskBeforeEnabling,
+            net::features::kVerifyMTCs});
   }
 };
 
