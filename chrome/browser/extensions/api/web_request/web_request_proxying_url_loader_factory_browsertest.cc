@@ -4,6 +4,7 @@
 
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -33,6 +34,9 @@
 #include "extensions/test/test_extension_dir.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/base/net_errors.h"
+#include "net/dns/mock_host_resolver.h"
+#include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
@@ -43,6 +47,7 @@
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
 #include "services/network/test/test_url_loader_factory.h"
+#include "third_party/blink/public/common/loader/throttling_url_loader.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -82,6 +87,7 @@ class WebRequestProxyingURLLoaderFactoryFollowRedirectTest
 
   void SetUpOnMainThread() override {
     ExtensionApiTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
 
     // Record every request that actually reaches the server, so that tests can
     // assert a rejected FollowRedirect() never made it onto the wire. Must be
@@ -125,12 +131,14 @@ class WebRequestProxyingURLLoaderFactoryFollowRedirectTest
   void StartRequest(network::mojom::URLLoaderFactory* factory,
                     mojo::Remote<network::mojom::URLLoader>& loader,
                     network::TestURLLoaderClient& client,
-                    const GURL& url) {
+                    const GURL& url,
+                    std::optional<int32_t> request_id = std::nullopt) {
     network::ResourceRequest request;
     request.url = url;
     request.request_initiator = initiator_origin_;
     factory->CreateLoaderAndStart(
-        loader.BindNewPipeAndPassReceiver(), next_request_id_++,
+        loader.BindNewPipeAndPassReceiver(),
+        request_id.value_or(next_request_id_++),
         network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
         net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
   }
@@ -143,6 +151,11 @@ class WebRequestProxyingURLLoaderFactoryFollowRedirectTest
   bool DidReachNetwork(const std::string& relative_url) {
     base::AutoLock lock(lock_);
     return observed_request_headers_.contains(relative_url);
+  }
+
+  bool DidReceiveAuthHeader(const std::string& relative_url) {
+    base::AutoLock lock(lock_);
+    return observed_authenticated_relative_urls_.contains(relative_url);
   }
 
   std::optional<std::string> GetObservedHeader(const std::string& relative_url,
@@ -163,6 +176,9 @@ class WebRequestProxyingURLLoaderFactoryFollowRedirectTest
   void MonitorRequest(const net::test_server::HttpRequest& request) {
     base::AutoLock lock(lock_);
     observed_request_headers_[request.relative_url] = request.headers;
+    if (request.headers.contains("Authorization")) {
+      observed_authenticated_relative_urls_.insert(request.relative_url);
+    }
   }
 
   url::Origin initiator_origin_;
@@ -170,6 +186,7 @@ class WebRequestProxyingURLLoaderFactoryFollowRedirectTest
   base::Lock lock_;
   std::map<std::string, net::test_server::HttpRequest::HeaderMap>
       observed_request_headers_ GUARDED_BY(lock_);
+  std::set<std::string> observed_authenticated_relative_urls_ GUARDED_BY(lock_);
 };
 
 // Verifies that calls to FollowRedirect() that are unexpected (either in their
@@ -581,6 +598,172 @@ IN_PROC_BROWSER_TEST_F(
   client.RunUntilComplete();
   EXPECT_EQ(net::OK, client.completion_status().error_code);
   EXPECT_EQ("1", GetObservedHeader("/echo", "X-Added-By-Extension"));
+}
+
+// Verifies that disconnecting an in-flight request with `kFollowRedirectReason`
+// while an asynchronous `onAuthRequired` callback is pending does not allow a
+// subsequent cross-origin request with the same client request ID to reuse the
+// WebRequest ID or receive the delayed authentication credentials
+// (crbug.com/582181105), while a legitimate `kFollowRedirectReason` redirect
+// restart to an authenticating endpoint still preserves `requestId` and
+// completes `onAuthRequired` cleanly.
+IN_PROC_BROWSER_TEST_F(
+    WebRequestProxyingURLLoaderFactoryFollowRedirectTest,
+    UnexpectedFollowRedirectDisconnectDoesNotRebindDelayedAuth) {
+  TestExtensionDir test_dir;
+  test_dir.WriteManifest(R"({
+    "name": "Delayed Auth Provider Extension",
+    "version": "1.0",
+    "manifest_version": 3,
+    "permissions": ["webRequest", "webRequestAuthProvider"],
+    "host_permissions": ["<all_urls>"],
+    "background": {"service_worker": "background.js"}
+  })");
+
+  test_dir.WriteFile(FILE_PATH_LITERAL("background.js"), R"(
+    let firstRequestId = null;
+    let firstAuthCallback = null;
+    let restartedInitialId = null;
+
+    chrome.webRequest.onBeforeRequest.addListener(
+      (details) => {
+        if (details.url.includes("/server-redirect?") &&
+            details.url.includes("realm=restarted")) {
+          restartedInitialId = details.requestId;
+        }
+      },
+      {urls: ["<all_urls>"]}
+    );
+
+    chrome.webRequest.onAuthRequired.addListener(
+      (details, callback) => {
+        if (details.url.includes("realm=source_a")) {
+          firstRequestId = details.requestId;
+          firstAuthCallback = callback;
+          chrome.test.sendMessage("first_auth_pending");
+          return;
+        }
+        if (details.url.includes("realm=source_b")) {
+          const sameId = (details.requestId === firstRequestId);
+          // `eventHandled` and `EventHandlingDone` share an ordered associated
+          // Mojo channel, so `firstAuthCallback` is guaranteed to be processed
+          // by the browser before `callback({cancel: true})`.
+          firstAuthCallback({
+            authCredentials: {
+              username: "sample_user",
+              password: "sample_password"
+            }
+          });
+          callback({cancel: true});
+          chrome.test.sendMessage(sameId ? "reused_id" : "distinct_id");
+          return;
+        }
+        if (details.url.includes("realm=restarted")) {
+          chrome.test.sendMessage(
+            details.requestId === restartedInitialId
+                ? "restarted:same_id"
+                : "restarted:different_id");
+          callback({
+            authCredentials: {
+              username: "sample_user",
+              password: "sample_password"
+            }
+          });
+        }
+      },
+      {urls: ["<all_urls>"]},
+      ["asyncBlocking"]
+    );
+    chrome.test.sendMessage("ready");
+  )");
+
+  ExtensionTestMessageListener ready_listener("ready");
+  ASSERT_TRUE(LoadExtension(test_dir.UnpackedPath()));
+  ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+
+  mojo::Remote<network::mojom::URLLoaderFactory> factory = CreateFrameFactory();
+
+  // 1. Unexpected `kFollowRedirectReason` disconnect while `onAuthRequired` is
+  // pending (`deferred_redirect_url_` is unset) must not allow a cross-origin
+  // request with the same client request ID to reuse the WebRequest ID or
+  // receive the delayed credentials.
+  {
+    constexpr int32_t kClientRequestId = 200;
+    const std::string kRelativeUrlA =
+        "/auth-basic?password=sample_password&realm=source_a";
+    const std::string kRelativeUrlB =
+        "/auth-basic?password=sample_password&realm=source_b";
+    const GURL auth_url_a =
+        embedded_test_server()->GetURL("a.test", kRelativeUrlA);
+    const GURL auth_url_b =
+        embedded_test_server()->GetURL("b.test", kRelativeUrlB);
+
+    ExtensionTestMessageListener first_auth_listener("first_auth_pending");
+    network::TestURLLoaderClient client_a;
+    mojo::Remote<network::mojom::URLLoader> loader_a;
+    StartRequest(factory.get(), loader_a, client_a, auth_url_a,
+                 kClientRequestId);
+    ASSERT_TRUE(first_auth_listener.WaitUntilSatisfied());
+
+    loader_a.ResetWithReason(network::mojom::URLLoader::kClientDisconnectReason,
+                             blink::ThrottlingURLLoader::kFollowRedirectReason);
+    client_a.RunUntilDisconnect();
+    ASSERT_TRUE(client_a.has_received_completion());
+    EXPECT_EQ(net::ERR_ABORTED, client_a.completion_status().error_code);
+
+    ExtensionTestMessageListener result_listener;
+    network::TestURLLoaderClient client_b;
+    mojo::Remote<network::mojom::URLLoader> loader_b;
+    StartRequest(factory.get(), loader_b, client_b, auth_url_b,
+                 kClientRequestId);
+    ASSERT_TRUE(result_listener.WaitUntilSatisfied());
+    EXPECT_EQ("distinct_id", result_listener.message());
+
+    client_b.RunUntilComplete();
+    EXPECT_EQ(net::OK, client_b.completion_status().error_code);
+    ASSERT_TRUE(client_b.response_head());
+    ASSERT_TRUE(client_b.response_head()->headers);
+    EXPECT_EQ(net::HTTP_UNAUTHORIZED,
+              client_b.response_head()->headers->response_code());
+    EXPECT_TRUE(DidReachNetwork(kRelativeUrlB));
+    EXPECT_FALSE(DidReceiveAuthHeader(kRelativeUrlB));
+  }
+
+  // 2. Legitimate `kFollowRedirectReason` restart to `/auth-basic` preserves
+  // `requestId` and completes `onAuthRequired` cleanly.
+  {
+    constexpr int32_t kClientRequestId = 301;
+    const std::string kRelativeAuthUrl =
+        "/auth-basic?password=sample_password&realm=restarted";
+    const GURL auth_url =
+        embedded_test_server()->GetURL("b.test", kRelativeAuthUrl);
+    const GURL redirect_url = RedirectingUrlTo(auth_url);
+
+    network::TestURLLoaderClient client_1;
+    mojo::Remote<network::mojom::URLLoader> loader_1;
+    StartRequest(factory.get(), loader_1, client_1, redirect_url,
+                 kClientRequestId);
+    client_1.RunUntilRedirectReceived();
+    ASSERT_TRUE(client_1.has_received_redirect());
+
+    loader_1.ResetWithReason(network::mojom::URLLoader::kClientDisconnectReason,
+                             blink::ThrottlingURLLoader::kFollowRedirectReason);
+    client_1.RunUntilDisconnect();
+    EXPECT_FALSE(client_1.has_received_completion());
+
+    ExtensionTestMessageListener auth_listener;
+    network::TestURLLoaderClient client_2;
+    mojo::Remote<network::mojom::URLLoader> loader_2;
+    StartRequest(factory.get(), loader_2, client_2, auth_url, kClientRequestId);
+    ASSERT_TRUE(auth_listener.WaitUntilSatisfied());
+    EXPECT_EQ("restarted:same_id", auth_listener.message());
+    client_2.RunUntilComplete();
+    EXPECT_EQ(net::OK, client_2.completion_status().error_code);
+    ASSERT_TRUE(client_2.response_head());
+    ASSERT_TRUE(client_2.response_head()->headers);
+    EXPECT_EQ(net::HTTP_OK, client_2.response_head()->headers->response_code());
+    EXPECT_TRUE(DidReceiveAuthHeader(kRelativeAuthUrl));
+  }
 }
 
 }  // namespace extensions

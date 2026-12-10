@@ -8,11 +8,14 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
 
+#include "base/containers/adapters.h"
 #include "base/memory/raw_ptr.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -22,6 +25,8 @@
 #include "base/values.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/global_request_id.h"
+#include "content/public/common/child_process_id_util.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "extensions/browser/api/declarative_net_request/rules_monitor_service.h"
 #include "extensions/browser/api/extensions_api_client.h"
@@ -39,6 +44,7 @@
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/service_worker/worker_id.h"
 #include "extensions/browser/test_event_router.h"
+#include "extensions/common/api/web_request.h"
 #include "extensions/common/api/web_request/web_request_resource_type.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_builder.h"
@@ -46,16 +52,21 @@
 #include "extensions/common/mojom/web_request_host.mojom.h"
 #include "extensions/common/url_pattern.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "net/base/auth.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
 #include "net/http/http_util.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/url_loader_factory_builder.h"
 #include "services/network/public/mojom/cache_storage_side_data_writer.mojom.h"
 #include "services/network/test/test_url_loader_client.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "services/network/test/test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/loader/throttling_url_loader.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_database.mojom.h"
 #include "url/gurl.h"
 
@@ -439,12 +450,13 @@ class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
   // Simulates one blocking listener response from the target, delivered under
   // the target's concrete identity. A woken lazy context also responds with
   // concrete IDs.
-  void RespondWithCancel(uint64_t request_id) {
+  void RespondWithCancel(uint64_t request_id,
+                         const std::string& event_name = kEventName) {
     auto response = std::make_unique<WebRequestEventRouter::EventResponse>(
         extension_id(), base::Time::Now());
     response->cancel = true;
     router()->OnEventHandledForTarget(
-        browser_context(), extension_id(), kEventName, request_id,
+        browser_context(), extension_id(), event_name, request_id,
         render_process_host_->GetID(), /*web_view_instance_id=*/0,
         kWorkerThreadId, kServiceWorkerVersionId, ExtraInfoSpec::BLOCKING,
         std::move(response));
@@ -452,9 +464,10 @@ class WebRequestEventRouterContextDispatchTest : public ExtensionsTest {
 
   // Simulates the target's completion signal, sent after all matching
   // listeners in the context have run.
-  void FinishHandling(uint64_t request_id) {
+  void FinishHandling(uint64_t request_id,
+                      const std::string& event_name = kEventName) {
     web_request_host_->EventHandlingDone(
-        extension_id(), kEventName, request_id, /*web_view_instance_id=*/0,
+        extension_id(), event_name, request_id, /*web_view_instance_id=*/0,
         kWorkerThreadId, kServiceWorkerVersionId);
     web_request_host_.FlushForTesting();
   }
@@ -565,6 +578,30 @@ bool HasResponseStartedHeader(const std::vector<std::unique_ptr<Event>>& events,
     }
   }
   return false;
+}
+
+// Finds the parsed `requestId` from the most recent event in `events` matching
+// `event_name` and `url`.
+std::optional<uint64_t> FindDispatchedEventRequestId(
+    const std::vector<std::unique_ptr<Event>>& events,
+    std::string_view event_name,
+    const GURL& url) {
+  for (const auto& event : base::Reversed(events)) {
+    if (event->event_name != event_name || event->args().empty() ||
+        !event->args()[0].is_dict()) {
+      continue;
+    }
+    const base::DictValue& details = event->args()[0].GetDict();
+    std::optional<std::string_view> event_url = details.FindStr("url");
+    std::optional<std::string_view> request_id_str =
+        details.FindStr("requestId");
+    uint64_t request_id = 0;
+    if (event_url && *event_url == url.spec() && request_id_str &&
+        base::StringToUint64(*request_id_str, &request_id)) {
+      return request_id;
+    }
+  }
+  return std::nullopt;
 }
 
 }  // namespace
@@ -1448,6 +1485,332 @@ TEST_F(WebRequestEventRouterSubresourceTaskRunnerTest,
   client.RunUntilComplete();
   EXPECT_TRUE(
       HasResponseStartedHeader(dispatched_events(), "Set-Cookie", "sub=1"));
+}
+
+class WebRequestProxyingURLLoaderFactoryDisconnectTest
+    : public WebRequestEventRouterContextDispatchTest {
+ protected:
+  static constexpr const char* kOnBeforeRequest =
+      api::web_request::OnBeforeRequest::kEventName;
+  static constexpr const char* kOnErrorOccurred =
+      api::web_request::OnErrorOccurred::kEventName;
+  static constexpr const char* kOnAuthRequired =
+      extension_web_request_api_constants::kOnAuthRequiredEvent;
+
+  struct ProxiedFactory {
+    mojo::Remote<network::mojom::TrustedURLLoaderHeaderClient> header_client;
+    network::TestURLLoaderFactory terminal;
+    mojo::Remote<network::mojom::URLLoaderFactory> proxy;
+  };
+
+  void SetUp() override {
+    WebRequestEventRouterContextDispatchTest::SetUp();
+    declarative_net_request::RulesMonitorService::GetFactoryInstance()
+        ->SetTestingFactoryAndUse(
+            browser_context(),
+            base::BindRepeating([](content::BrowserContext* context)
+                                    -> std::unique_ptr<KeyedService> {
+              return declarative_net_request::RulesMonitorService::
+                  CreateInstanceForTesting(context);
+            }));
+    ASSERT_TRUE(AddListener("http://example.com/*", ExtraInfoSpec::BLOCKING,
+                            /*is_lazy=*/false, kOnBeforeRequest));
+    ASSERT_TRUE(AddListener("http://example.com/*", /*extra_info_spec=*/0,
+                            /*is_lazy=*/false, kOnErrorOccurred));
+    ASSERT_TRUE(AddListener("http://example.com/*",
+                            ExtraInfoSpec::ASYNC_BLOCKING, /*is_lazy=*/false,
+                            kOnAuthRequired));
+    factory_ = CreateProxy(process_id());
+  }
+
+  std::unique_ptr<ProxiedFactory> CreateProxy(int render_process_id) {
+    auto created = std::make_unique<ProxiedFactory>();
+    network::URLLoaderFactoryBuilder factory_builder;
+    WebRequestProxyingURLLoaderFactory::StartProxying(
+        browser_context(), render_process_id, /*frame_routing_id=*/1,
+        /*view_routing_id=*/1, &request_id_generator_,
+        /*navigation_ui_data=*/nullptr, /*navigation_id=*/std::nullopt,
+        ukm::kInvalidSourceIdObj, factory_builder,
+        created->header_client.BindNewPipeAndPassReceiver(), &proxies_,
+        content::ContentBrowserClient::URLLoaderFactoryType::
+            kDocumentSubResource,
+        /*navigation_response_task_runner=*/nullptr);
+    mojo::PendingRemote<network::mojom::URLLoaderFactory> terminal_remote;
+    created->terminal.Clone(terminal_remote.InitWithNewPipeAndPassReceiver());
+    std::move(factory_builder)
+        .Finish(created->proxy.BindNewPipeAndPassReceiver(),
+                std::move(terminal_remote));
+    return created;
+  }
+
+  std::optional<uint64_t> StartRequest(
+      ProxiedFactory& factory,
+      int32_t client_request_id,
+      const GURL& url,
+      mojo::Remote<network::mojom::URLLoader>& loader,
+      network::TestURLLoaderClient& client) {
+    network::ResourceRequest request;
+    request.url = url;
+    factory.proxy->CreateLoaderAndStart(
+        loader.BindNewPipeAndPassReceiver(), client_request_id,
+        network::mojom::kURLLoadOptionNone, request, client.CreateRemote(),
+        net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+    factory.proxy.FlushForTesting();
+    return FindDispatchedEventRequestId(dispatched_events(), kOnBeforeRequest,
+                                        url);
+  }
+
+  void SimulateRedirect(ProxiedFactory& factory,
+                        const GURL& initial_url,
+                        const GURL& target_url,
+                        network::TestURLLoaderClient& client) {
+    factory.terminal.WaitForRequest(initial_url);
+    ASSERT_EQ(1, factory.terminal.NumPending());
+    net::RedirectInfo redirect_info;
+    redirect_info.status_code = net::HTTP_FOUND;
+    redirect_info.new_method = "GET";
+    redirect_info.new_url = target_url;
+    auto redirect_head = network::CreateURLResponseHead(net::HTTP_FOUND);
+    redirect_head->headers->AddHeader("Location", target_url.spec());
+    factory.terminal.GetPendingRequest(0)->client->OnReceiveRedirect(
+        redirect_info, std::move(redirect_head));
+    client.RunUntilRedirectReceived();
+    ASSERT_TRUE(client.has_received_redirect());
+  }
+
+  std::optional<uint64_t> StartRedirectAndFollowDisconnect(
+      ProxiedFactory& factory,
+      int32_t client_request_id,
+      const GURL& initial_url,
+      const GURL& target_url) {
+    mojo::Remote<network::mojom::URLLoader> loader;
+    network::TestURLLoaderClient client;
+    std::optional<uint64_t> id =
+        StartRequest(factory, client_request_id, initial_url, loader, client);
+    if (!id.has_value()) {
+      return std::nullopt;
+    }
+    FinishHandling(*id, kOnBeforeRequest);
+    SimulateRedirect(factory, initial_url, target_url, client);
+    loader.ResetWithReason(network::mojom::URLLoader::kClientDisconnectReason,
+                           blink::ThrottlingURLLoader::kFollowRedirectReason);
+    client.RunUntilDisconnect();
+    EXPECT_FALSE(client.has_received_completion());
+    factory.terminal.pending_requests()->clear();
+    return id;
+  }
+
+  void ExpectAuthRequestFailsClosed(int32_t network_service_request_id,
+                                    const GURL& request_url) {
+    base::test::TestFuture<const std::optional<net::AuthCredentials>&, bool>
+        auth_future;
+    auto auth_headers = base::MakeRefCounted<net::HttpResponseHeaders>(
+        net::HttpUtil::AssembleRawHeaders(
+            "HTTP/1.1 407 Proxy Authentication Required\r\n\r\n"));
+    proxies_.MaybeProxyAuthRequest(
+        net::AuthChallengeInfo(), auth_headers,
+        content::GlobalRequestID(
+            content::ToOriginatingProcessIdUnsafe(process_id()),
+            network_service_request_id),
+        auth_future.GetCallback());
+    EXPECT_EQ(std::nullopt, auth_future.Get<0>());
+    EXPECT_TRUE(auth_future.Get<1>());
+    EXPECT_FALSE(FindDispatchedEventRequestId(dispatched_events(),
+                                              kOnAuthRequired, request_url)
+                     .has_value());
+  }
+
+  WebRequestAPI::RequestIDGenerator request_id_generator_;
+  WebRequestAPI::ProxySet proxies_;
+  std::unique_ptr<ProxiedFactory> factory_;
+};
+
+// Disconnecting with `kFollowRedirectReason` when no redirect is pending aborts
+// without saving the ID; a delayed response for the first request must not
+// unblock the second.
+TEST_F(WebRequestProxyingURLLoaderFactoryDisconnectTest,
+       UnexpectedFollowRedirectDisconnectDoesNotSaveId) {
+  constexpr int32_t kClientId = 7;
+  const GURL first_url("http://example.com/first");
+  const GURL second_url("http://example.com/second");
+
+  mojo::Remote<network::mojom::URLLoader> loader1;
+  network::TestURLLoaderClient client1;
+  std::optional<uint64_t> first_id =
+      StartRequest(*factory_, kClientId, first_url, loader1, client1);
+  ASSERT_TRUE(first_id.has_value());
+
+  loader1.ResetWithReason(network::mojom::URLLoader::kClientDisconnectReason,
+                          blink::ThrottlingURLLoader::kFollowRedirectReason);
+  client1.RunUntilDisconnect();
+  ASSERT_TRUE(client1.has_received_completion());
+  EXPECT_EQ(net::ERR_ABORTED, client1.completion_status().error_code);
+  EXPECT_EQ(first_id, FindDispatchedEventRequestId(
+                          dispatched_events(), kOnErrorOccurred, first_url));
+
+  mojo::Remote<network::mojom::URLLoader> loader2;
+  network::TestURLLoaderClient client2;
+  std::optional<uint64_t> second_id =
+      StartRequest(*factory_, kClientId, second_url, loader2, client2);
+  ASSERT_TRUE(second_id.has_value());
+  EXPECT_NE(*first_id, *second_id);
+
+  FinishHandling(*first_id, kOnBeforeRequest);
+  EXPECT_EQ(1u, router()->GetBlockedRequestCountForTesting(browser_context()));
+  EXPECT_EQ(0, factory_->terminal.NumPending());
+
+  RespondWithCancel(*second_id, kOnBeforeRequest);
+  FinishHandling(*second_id, kOnBeforeRequest);
+  client2.RunUntilComplete();
+  EXPECT_EQ(net::ERR_BLOCKED_BY_CLIENT, client2.completion_status().error_code);
+}
+
+// Disconnecting without `kFollowRedirectReason`, disconnecting after
+// `FollowRedirect()` cleared `deferred_redirect_url_`, or disconnecting when
+// `deferred_redirect_url_` is an invalid GURL all abort with `ERR_ABORTED`
+// without saving the ID.
+TEST_F(WebRequestProxyingURLLoaderFactoryDisconnectTest,
+       PlainPostFollowAndInvalidRedirectDisconnectsDoNotSaveId) {
+  enum class Mode { kPlainDisconnect, kPostFollow, kInvalidRedirectUrl };
+  int32_t client_id = 8;
+  for (Mode mode :
+       {Mode::kPlainDisconnect, Mode::kPostFollow, Mode::kInvalidRedirectUrl}) {
+    ++client_id;
+    const GURL redirect_url("http://example.com/r_" +
+                            base::NumberToString(client_id));
+    const GURL target_url =
+        (mode == Mode::kInvalidRedirectUrl)
+            ? GURL()
+            : GURL("http://example.com/t_" + base::NumberToString(client_id));
+    const GURL next_url("http://example.com/n_" +
+                        base::NumberToString(client_id));
+
+    mojo::Remote<network::mojom::URLLoader> loader1;
+    network::TestURLLoaderClient client1;
+    std::optional<uint64_t> id1 =
+        StartRequest(*factory_, client_id, redirect_url, loader1, client1);
+    ASSERT_TRUE(id1.has_value());
+    FinishHandling(*id1, kOnBeforeRequest);
+    SimulateRedirect(*factory_, redirect_url, target_url, client1);
+
+    if (mode == Mode::kPostFollow) {
+      loader1->FollowRedirect(network::HttpRequestHeadersUpdateParams(),
+                              std::nullopt);
+      loader1.FlushForTesting();
+    }
+    if (mode == Mode::kPlainDisconnect) {
+      loader1.reset();
+    } else {
+      loader1.ResetWithReason(
+          network::mojom::URLLoader::kClientDisconnectReason,
+          blink::ThrottlingURLLoader::kFollowRedirectReason);
+    }
+    client1.RunUntilDisconnect();
+    ASSERT_TRUE(client1.has_received_completion());
+    EXPECT_EQ(net::ERR_ABORTED, client1.completion_status().error_code);
+    const GURL& expected_error_url =
+        (mode == Mode::kPostFollow) ? target_url : redirect_url;
+    EXPECT_EQ(
+        id1, FindDispatchedEventRequestId(dispatched_events(), kOnErrorOccurred,
+                                          expected_error_url));
+    factory_->terminal.pending_requests()->clear();
+
+    mojo::Remote<network::mojom::URLLoader> loader2;
+    network::TestURLLoaderClient client2;
+    std::optional<uint64_t> id2 = StartRequest(
+        *factory_, client_id, target_url.is_valid() ? target_url : next_url,
+        loader2, client2);
+    ASSERT_TRUE(id2.has_value());
+    EXPECT_NE(*id1, *id2);
+  }
+}
+
+// Verifies proxy-to-RequestIDGenerator wiring on a valid
+// `kFollowRedirectReason` disconnect: another process cannot reclaim or clear
+// the saved ID, a matching process+URL reclaims it, and a mismatched URL
+// allocates a fresh ID.
+TEST_F(WebRequestProxyingURLLoaderFactoryDisconnectTest,
+       ValidRedirectDisconnectScopesSavedIdByProcessAndUrl) {
+  constexpr int32_t kClientId = 20;
+  const GURL target_url("http://example.com/target");
+  std::optional<uint64_t> redirect_id = StartRedirectAndFollowDisconnect(
+      *factory_, kClientId, GURL("http://example.com/redirect"), target_url);
+  ASSERT_TRUE(redirect_id.has_value());
+
+  // Different renderer process cannot reclaim or clear the saved ID.
+  std::unique_ptr<ProxiedFactory> other_factory = CreateProxy(process_id() + 1);
+  mojo::Remote<network::mojom::URLLoader> other_loader;
+  network::TestURLLoaderClient other_client;
+  std::optional<uint64_t> other_id = StartRequest(
+      *other_factory, kClientId, target_url, other_loader, other_client);
+  ASSERT_TRUE(other_id.has_value());
+  EXPECT_NE(*redirect_id, *other_id);
+
+  // Original process targeting the announced redirect URL reclaims it.
+  mojo::Remote<network::mojom::URLLoader> loader2;
+  network::TestURLLoaderClient client2;
+  std::optional<uint64_t> reclaimed_id =
+      StartRequest(*factory_, kClientId, target_url, loader2, client2);
+  ASSERT_TRUE(reclaimed_id.has_value());
+  EXPECT_EQ(*redirect_id, *reclaimed_id);
+
+  // Mismatched URL on a subsequent valid redirect disconnect gets a fresh ID.
+  constexpr int32_t kMismatchClientId = 21;
+  const GURL expected_url("http://example.com/expected_target");
+  const GURL wrong_url("http://example.com/wrong_target");
+  std::optional<uint64_t> mismatch_redirect_id =
+      StartRedirectAndFollowDisconnect(
+          *factory_, kMismatchClientId,
+          GURL("http://example.com/redirect_mismatch"), expected_url);
+  ASSERT_TRUE(mismatch_redirect_id.has_value());
+
+  mojo::Remote<network::mojom::URLLoader> loader3;
+  network::TestURLLoaderClient client3;
+  std::optional<uint64_t> mismatched_id =
+      StartRequest(*factory_, kMismatchClientId, wrong_url, loader3, client3);
+  ASSERT_TRUE(mismatched_id.has_value());
+  EXPECT_NE(*mismatch_redirect_id, *mismatched_id);
+}
+
+// Verifies that `HandleAuthRequest()` fails closed without dispatching
+// `onAuthRequired` for both branches of its guard: when `target_loader_` is
+// unbound (`deferred_redirect_url_` unset) and when `deferred_redirect_url_` is
+// pending (`target_loader_` bound).
+TEST_F(WebRequestProxyingURLLoaderFactoryDisconnectTest,
+       HandleAuthRequestFailsClosedWhenLoaderUnboundOrRedirectPending) {
+  constexpr int32_t kClientId = 30;
+  const GURL redirect_url("http://example.com/auth_race_redirect");
+  const GURL target_url("http://example.com/auth_race_target");
+
+  mojo::Remote<network::mojom::URLLoader> loader;
+  network::TestURLLoaderClient client;
+  std::optional<uint64_t> redirect_id =
+      StartRequest(*factory_, kClientId, redirect_url, loader, client);
+  ASSERT_TRUE(redirect_id.has_value());
+
+  // 1. Blocked in `onBeforeRequest`: `deferred_redirect_url_` is unset and
+  // `target_loader_` is not yet bound. The first child-process request on a
+  // fresh `RequestIDGenerator` receives network request ID 1.
+  ASSERT_EQ(0, factory_->terminal.NumPending());
+  constexpr int32_t kFirstNetworkRequestId = 1;
+  ExpectAuthRequestFailsClosed(kFirstNetworkRequestId, redirect_url);
+
+  // Unblock `onBeforeRequest` and verify the network service sees the exact
+  // same request ID, then deliver a redirect so `deferred_redirect_url_` is set
+  // while `target_loader_` remains bound.
+  FinishHandling(*redirect_id, kOnBeforeRequest);
+  factory_->terminal.WaitForRequest(redirect_url);
+  ASSERT_EQ(1, factory_->terminal.NumPending());
+  ASSERT_EQ(kFirstNetworkRequestId,
+            factory_->terminal.GetPendingRequest(0)->request_id);
+  SimulateRedirect(*factory_, redirect_url, target_url, client);
+
+  // 2. Pending redirect (`deferred_redirect_url_` set, `target_loader_` bound).
+  ExpectAuthRequestFailsClosed(kFirstNetworkRequestId, redirect_url);
+
+  loader.reset();
+  client.RunUntilDisconnect();
+  factory_->terminal.pending_requests()->clear();
 }
 
 }  // namespace extensions

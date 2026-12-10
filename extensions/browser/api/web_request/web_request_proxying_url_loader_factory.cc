@@ -35,6 +35,7 @@
 #include "content/public/browser/network_service_instance.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/common/child_process_id.h"
 #include "content/public/common/child_process_id_util.h"
 #include "content/public/common/url_utils.h"
 #include "extensions/browser/api/web_request/extension_web_request_event_router.h"
@@ -593,6 +594,18 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::HandleAuthRequest(
     scoped_refptr<net::HttpResponseHeaders> response_headers,
     WebRequestAPI::AuthRequestCallback callback) {
   DCHECK(!auth_credentials_);
+  // A 401/407 auth challenge arriving on the independent
+  // `URLLoaderNetworkServiceObserver` pipe can race with a redirect for a
+  // regular request (e.g., arriving after `HandleBeforeRequestRedirect()`, an
+  // `onHeadersReceived` redirect, or `OnReceiveRedirect()`). Fail closed
+  // instead of dispatching `onAuthRequired` while a redirect is pending or the
+  // underlying loader is unbound.
+  if (deferred_redirect_url_ || !target_loader_.is_bound()) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::nullopt,
+                                  /*should_cancel=*/true));
+    return;
+  }
 
   TRACE_EVENT(
       "extensions",
@@ -1509,14 +1522,19 @@ void WebRequestProxyingURLLoaderFactory::InProgressRequest::
 void WebRequestProxyingURLLoaderFactory::InProgressRequest::
     OnLoaderDisconnected(uint32_t custom_reason,
                          const std::string& description) {
-  if (custom_reason == network::mojom::URLLoader::kClientDisconnectReason &&
+  if (deferred_redirect_url_ && deferred_redirect_url_->is_valid() &&
+      custom_reason == network::mojom::URLLoader::kClientDisconnectReason &&
       description == blink::ThrottlingURLLoader::kFollowRedirectReason) {
     // Save the mapping so the restarted `URLLoader` retrieves the same
     // extension-visible WebRequest ID when calling
-    // `RequestIDGenerator::Generate()` with the same (`view_routing_id_`,
-    // `request_id_from_client_`) pair.
+    // `RequestIDGenerator::Generate()` with the same context, process, frame
+    // routing ID, view routing ID, client request ID, and redirect target URL.
+    // TODO(crbug.com/379869738): Remove FromUnsafeValue.
     factory_->request_id_generator_->SaveID(
-        view_routing_id_, request_id_from_client_, profile_request_id_);
+        factory_->browser_context_,
+        content::ChildProcessId::FromUnsafeValue(factory_->render_process_id_),
+        frame_routing_id_, view_routing_id_, request_id_from_client_,
+        profile_request_id_, *deferred_redirect_url_);
 
     state_ = State::kRedirectFollowedByAnotherInProgressRequest;
     // Deletes `this`.
@@ -1677,8 +1695,11 @@ void WebRequestProxyingURLLoaderFactory::CreateLoaderAndStart(
   // necessarily unique, so we don't use it for identity here. This
   // request ID may be the same as a previous request if the previous
   // request was redirected to a URL that required a different loader.
-  const uint64_t web_request_id =
-      request_id_generator_->Generate(view_routing_id_, request_id);
+  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
+  const uint64_t web_request_id = request_id_generator_->Generate(
+      browser_context_,
+      content::ChildProcessId::FromUnsafeValue(render_process_id_),
+      frame_routing_id_, view_routing_id_, request_id, request.url);
 
   // Determine the request ID forwarded to the network service:
   // - For requests from child processes (`render_process_id_ != -1`), generate
@@ -1750,8 +1771,7 @@ void WebRequestProxyingURLLoaderFactory::OnLoaderForCorsPreflightCreated(
   // a connection to the same URL (i.e., the actual request), and distinguishing
   // two connections for the actual request and the preflight request before
   // sending request headers is very difficult.
-  const uint64_t web_request_id =
-      request_id_generator_->Generate(IPC::mojom::kRoutingIdNone, 0);
+  const uint64_t web_request_id = request_id_generator_->Generate();
 
   auto result = requests_.insert(std::make_pair(
       web_request_id, std::make_unique<InProgressRequest>(
@@ -1865,6 +1885,16 @@ WebRequestProxyingURLLoaderFactory::GetTaskRunnerForSecondaryReceivers() const {
 // static
 void WebRequestProxyingURLLoaderFactory::EnsureAssociatedFactoryBuilt() {
   ShutdownNotifierFactory::GetInstance();
+}
+
+// static
+base::CallbackListSubscription
+WebRequestProxyingURLLoaderFactory::SubscribeToBrowserContextShutdown(
+    content::BrowserContext* browser_context,
+    base::RepeatingClosure callback) {
+  return ShutdownNotifierFactory::GetInstance()
+      ->Get(browser_context)
+      ->Subscribe(std::move(callback));
 }
 
 }  // namespace extensions

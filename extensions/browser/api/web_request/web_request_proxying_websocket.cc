@@ -15,7 +15,6 @@
 #include "extensions/browser/api/web_request/web_request_api.h"
 #include "extensions/browser/extension_navigation_ui_data.h"
 #include "extensions/buildflags/buildflags.h"
-#include "ipc/constants.mojom.h"
 #include "net/base/ip_endpoint.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_util.h"
@@ -80,7 +79,7 @@ WebRequestProxyingWebSocket::WebRequestProxyingWebSocket(
       has_security_info_(has_security_info),
       // TODO(crbug.com/379869738): Port process_id to ChildProcessId.
       info_(WebRequestInfoInitParams(
-          request_id_generator->Generate(IPC::mojom::kRoutingIdNone, 0),
+          request_id_generator->Generate(),
           content::GlobalRenderFrameHostId(process_id, render_frame_id),
           nullptr,
           request,

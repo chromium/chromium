@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -273,7 +274,7 @@ class WebRequestProxyingURLLoaderFactory
 
     // The target of a redirect already forwarded to the `target_client_` via
     // OnReceiveRedirect(), but not yet followed. Must be set for a legitimate
-    // call to `FollowRedirect()`.
+    // call to `FollowRedirect()` or a redirect-restart loader disconnect.
     std::optional<GURL> deferred_redirect_url_;
 
     // Holds any provided auth credentials through the extent of the request's
@@ -419,6 +420,9 @@ class WebRequestProxyingURLLoaderFactory
   bool IsForPrefetch() const;
 
   static void EnsureAssociatedFactoryBuilt();
+  static base::CallbackListSubscription SubscribeToBrowserContextShutdown(
+      content::BrowserContext* browser_context,
+      base::RepeatingClosure callback);
 
  private:
   void OnTargetFactoryError();

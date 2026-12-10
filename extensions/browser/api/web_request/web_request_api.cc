@@ -25,6 +25,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/types/expected.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "components/guest_view/buildflags/buildflags.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -38,6 +39,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/url_constants.h"
+#include "crypto/hash.h"
 #include "extensions/browser/api/declarative_net_request/utils.h"
 #include "extensions/browser/api/web_request/extension_web_request_event_router.h"
 #include "extensions/browser/api/web_request/web_request_api_constants.h"
@@ -388,27 +390,116 @@ void WebRequestAPI::ProxySet::OnDNRExtensionUnloaded(
 WebRequestAPI::RequestIDGenerator::RequestIDGenerator() = default;
 WebRequestAPI::RequestIDGenerator::~RequestIDGenerator() = default;
 
-uint64_t WebRequestAPI::RequestIDGenerator::Generate(
-    int32_t routing_id,
-    int32_t request_id_from_client) {
+uint64_t WebRequestAPI::RequestIDGenerator::Generate() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
-  auto it = saved_id_map_.find({routing_id, request_id_from_client});
-  if (it != saved_id_map_.end()) {
-    uint64_t id = it->second;
-    saved_id_map_.erase(it);
-    return id;
-  }
   return ++id_;
 }
 
-void WebRequestAPI::RequestIDGenerator::SaveID(int32_t routing_id,
-                                               int32_t request_id_from_client,
-                                               uint64_t request_id) {
-  // If `request_id_from_client` is 0, we cannot reliably match the generated
-  // ID to a restarted request, so ignore it.
-  if (request_id_from_client != 0) {
-    saved_id_map_.insert({{routing_id, request_id_from_client}, request_id});
+uint64_t WebRequestAPI::RequestIDGenerator::Generate(
+    const content::BrowserContext* browser_context,
+    content::ChildProcessId render_process_id,
+    int32_t frame_routing_id,
+    int32_t view_routing_id,
+    int32_t request_id_from_client,
+    const GURL& request_url) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (browser_context && request_id_from_client != 0 &&
+      !saved_id_map_.empty()) {
+    auto scope_it = saved_id_map_.find(
+        ScopeKey{browser_context->UniqueToken(), render_process_id});
+    if (scope_it != saved_id_map_.end()) {
+      auto& entries = scope_it->second;
+      auto it = std::ranges::find_if(entries, [&](const SavedID& entry) {
+        return entry.frame_routing_id == frame_routing_id &&
+               entry.view_routing_id == view_routing_id &&
+               entry.request_id_from_client == request_id_from_client;
+      });
+      if (it != entries.end()) {
+        const uint64_t saved_request_id = it->request_id;
+        // Trusted browser-initiated navigations (`render_process_id.is_null()`)
+        // use browser-assigned `GlobalRequestID`s and may traverse unproxied
+        // navigation interceptors/throttles that rewrite the redirect URL
+        // (e.g., `HttpsUpgradesInterceptor`, Service Worker redirects,
+        // `ProtocolHandlerThrottle`) before restarting on the network factory.
+        // Untrusted child-process requests must match the exact saved redirect
+        // destination URL.
+        const bool url_matches =
+            render_process_id.is_null() ||
+            (request_url.is_valid() && it->redirect_url_hash.has_value() &&
+             crypto::hash::Sha256(request_url.spec()) ==
+                 *it->redirect_url_hash);
+        entries.erase(it);
+        if (entries.empty()) {
+          saved_id_map_.erase(scope_it);
+        }
+        if (url_matches) {
+          return saved_request_id;
+        }
+      }
+    }
   }
+  return Generate();
+}
+
+void WebRequestAPI::RequestIDGenerator::SaveID(
+    const content::BrowserContext* browser_context,
+    content::ChildProcessId render_process_id,
+    int32_t frame_routing_id,
+    int32_t view_routing_id,
+    int32_t request_id_from_client,
+    uint64_t request_id,
+    const GURL& redirect_url) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  // If `browser_context` is null, `request_id_from_client` is 0, or
+  // `redirect_url` is invalid, we cannot reliably match the generated ID to a
+  // restarted request, so ignore it.
+  if (!browser_context || request_id_from_client == 0 ||
+      !redirect_url.is_valid()) {
+    return;
+  }
+
+  auto& entries = saved_id_map_[ScopeKey{browser_context->UniqueToken(),
+                                         render_process_id}];
+  auto existing = std::ranges::find_if(entries, [&](const SavedID& entry) {
+    return entry.frame_routing_id == frame_routing_id &&
+           entry.view_routing_id == view_routing_id &&
+           entry.request_id_from_client == request_id_from_client;
+  });
+  if (existing != entries.end()) {
+    entries.erase(existing);
+  } else if (entries.size() >= kMaxSavedIDsPerScope) {
+    entries.pop_front();
+  }
+
+  static_assert(std::tuple_size_v<RedirectUrlHash> ==
+                crypto::hash::kSha256Size);
+  std::optional<RedirectUrlHash> redirect_url_hash;
+  if (!render_process_id.is_null()) {
+    redirect_url_hash = crypto::hash::Sha256(redirect_url.spec());
+  }
+  entries.push_back(SavedID{frame_routing_id, view_routing_id,
+                            request_id_from_client, request_id,
+                            std::move(redirect_url_hash)});
+}
+
+void WebRequestAPI::RequestIDGenerator::ClearSavedIDsForBrowserContext(
+    const content::BrowserContext* browser_context) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (!browser_context) {
+    return;
+  }
+  ClearSavedIDsForBrowserContext(browser_context->UniqueToken());
+}
+
+void WebRequestAPI::RequestIDGenerator::ClearSavedIDsForBrowserContext(
+    const base::UnguessableToken& browser_context_token) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  if (saved_id_map_.empty()) {
+    return;
+  }
+  std::erase_if(saved_id_map_, [&browser_context_token](const auto& entry) {
+    return entry.first.browser_context_token == browser_context_token;
+  });
 }
 
 int32_t WebRequestAPI::RequestIDGenerator::GenerateNetworkRequestId() {
@@ -440,6 +531,7 @@ WebRequestAPI::WebRequestAPI(content::BrowserContext* context)
 WebRequestAPI::~WebRequestAPI() = default;
 
 void WebRequestAPI::Shutdown() {
+  otr_shutdown_subscriptions_.clear();
   proxies_.reset();
   EventRouter::Get(browser_context_)->UnregisterObserver(this);
   extension_registry_observation_.Reset();
@@ -811,6 +903,17 @@ WebRequestAPI::ProxyDecision WebRequestAPI::MaybeProxyURLLoaderFactoryInternal(
          (browser_context->IsOffTheRecord() &&
           ExtensionsBrowserClient::Get()->GetOriginalContext(browser_context) ==
               browser_context_));
+  if (browser_context != browser_context_) {
+    const base::UnguessableToken token = browser_context->UniqueToken();
+    if (!otr_shutdown_subscriptions_.contains(token)) {
+      otr_shutdown_subscriptions_.emplace(
+          token,
+          WebRequestProxyingURLLoaderFactory::SubscribeToBrowserContextShutdown(
+              browser_context,
+              base::BindRepeating(&WebRequestAPI::OnOTRBrowserContextShutdown,
+                                  base::Unretained(this), token)));
+    }
+  }
   WebRequestProxyingURLLoaderFactory::StartProxying(
       browser_context, is_navigation ? -1 : render_process_id,
       frame ? frame->GetRoutingID() : IPC::mojom::kRoutingIdNone,
@@ -909,9 +1012,15 @@ void WebRequestAPI::ProxyWebTransport(
   DCHECK(proxies_);
   StartWebRequestProxyingWebTransport(
       render_process_host, frame_routing_id, url, initiator_origin,
-      std::move(handshake_client),
-      request_id_generator_.Generate(IPC::mojom::kRoutingIdNone, 0),
+      std::move(handshake_client), request_id_generator_.Generate(),
       *proxies_.get(), std::move(callback));
+}
+
+void WebRequestAPI::OnOTRBrowserContextShutdown(
+    base::UnguessableToken browser_context_token) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  request_id_generator_.ClearSavedIDsForBrowserContext(browser_context_token);
+  otr_shutdown_subscriptions_.erase(browser_context_token);
 }
 
 void WebRequestAPI::ForceProxyForTesting() {
