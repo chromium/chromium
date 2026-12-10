@@ -155,6 +155,7 @@ public class NtpCustomizationUtils {
                             "The selected or previewed background image URL, including any "
                             "path and query parameters."
                         destination: GOOGLE_OWNED_SERVICE
+                        static_content: true
                         user_data { type: NONE }
                         internal { contacts { owners: "chrome/browser/ntp_customization/OWNERS" } }
                         last_reviewed: "2026-11-17"
