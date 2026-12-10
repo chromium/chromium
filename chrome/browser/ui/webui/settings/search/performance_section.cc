@@ -60,23 +60,27 @@ void PerformanceSection::RegisterSearchItems(Profile* profile) {
                    kPerformanceBreadcrumbs);
   performance.Add(
       SettingId::kPerformanceIssueAlerts,
-      IDS_SETTINGS_PERFORMANCE_INTERVENTION_NOTIFICATION_ENABLED_LABEL);
-  performance.Add(
-      SettingId::kInactiveTabsAppearance,
-      IDS_SETTINGS_PERFORMANCE_DISCARD_RING_TREATMENT_ENABLED_LABEL);
+      IDS_SETTINGS_PERFORMANCE_INTERVENTION_NOTIFICATION_ENABLED_LABEL,
+      IDS_SETTINGS_TAG_PERFORMANCE_ISSUE_ALERTS);
+  performance.Add(SettingId::kInactiveTabsAppearance,
+                  IDS_SETTINGS_PERFORMANCE_DISCARD_RING_TREATMENT_ENABLED_LABEL,
+                  IDS_SETTINGS_TAG_INACTIVE_TABS_APPEARANCE);
   performance.Add(SettingId::kAlwaysKeepSitesActive,
                   IDS_SETTINGS_PERFORMANCE_TAB_DISCARDING_EXCEPTIONS_HEADER);
   // Mirrors loadTimeData "showHoverCardImagesOption".
   if (base::FeatureList::IsEnabled(features::kTabHoverCardImages)) {
     performance.Add(SettingId::kShowTabPreviewImages,
-                    IDS_SETTINGS_SHOW_HOVER_CARD_IMAGES);
+                    IDS_SETTINGS_SHOW_HOVER_CARD_IMAGES,
+                    IDS_SETTINGS_TAG_SHOW_TAB_PREVIEW_IMAGES);
   }
   performance.Add(SettingId::kShowTabMemoryUsage,
-                  IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE);
+                  IDS_SETTINGS_SHOW_HOVER_CARD_MEMORY_USAGE,
+                  IDS_SETTINGS_TAG_SHOW_TAB_MEMORY_USAGE);
   performance.Add(SettingId::kMemorySaver,
                   IDS_SETTINGS_PERFORMANCE_MEMORY_SAVER_MODE_SETTING,
                   IDS_SETTINGS_TAG_MEMORY_SAVER);
-  performance.Add(SettingId::kPreloadPages, IDS_SETTINGS_PRELOAD_PAGES_TITLE);
+  performance.Add(SettingId::kPreloadPages, IDS_SETTINGS_PRELOAD_PAGES_TITLE,
+                  IDS_SETTINGS_TAG_PRELOAD_PAGES);
   // Mirrors loadTimeData "cpuPerformanceEnabled".
   if (base::FeatureList::IsEnabled(blink::features::kCpuPerformance)) {
     performance.Add(SettingId::kOverrideCpuPerformanceTier,

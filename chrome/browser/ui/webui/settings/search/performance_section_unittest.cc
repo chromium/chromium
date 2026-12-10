@@ -153,6 +153,9 @@ TEST_F(PerformanceSectionTest, RegistersPerformanceItems) {
           SettingId::kShowTabPreviewImages, SettingId::kShowTabMemoryUsage,
           SettingId::kMemorySaver, SettingId::kPreloadPages,
           SettingId::kOverrideCpuPerformanceTier));
+  EXPECT_THAT(
+      GetItem(SettingId::kShowTabPreviewImages).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_TAB_PREVIEW_IMAGES)));
 }
 
 TEST_F(PerformanceSectionTest, ItemMetadata) {
@@ -177,7 +180,18 @@ TEST_F(PerformanceSectionTest, ItemMetadata) {
   EXPECT_THAT(memory_saver.GetSynonyms(),
               ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_MEMORY_SAVER)));
 
-  EXPECT_THAT(GetItem(SettingId::kPerformanceIssueAlerts).GetSynonyms(),
+  EXPECT_THAT(
+      GetItem(SettingId::kPerformanceIssueAlerts).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PERFORMANCE_ISSUE_ALERTS)));
+  EXPECT_THAT(
+      GetItem(SettingId::kInactiveTabsAppearance).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_INACTIVE_TABS_APPEARANCE)));
+  EXPECT_THAT(
+      GetItem(SettingId::kShowTabMemoryUsage).GetSynonyms(),
+      ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_SHOW_TAB_MEMORY_USAGE)));
+  EXPECT_THAT(GetItem(SettingId::kPreloadPages).GetSynonyms(),
+              ElementsAreArray(GetSynonyms(IDS_SETTINGS_TAG_PRELOAD_PAGES)));
+  EXPECT_THAT(GetItem(SettingId::kAlwaysKeepSitesActive).GetSynonyms(),
               IsEmpty());
 }
 

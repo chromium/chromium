@@ -268,11 +268,26 @@
   <message name="IDS_SETTINGS_TAG_PERFORMANCE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Performance') that users might type in the Settings search bar to find the Performance settings page to manage memory usage, battery saving, tab alerts, and page preloading. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     speed, ram, lag, freeze, crash, resource, usage, battery, optimizer, slow
   </message>
+  <message name="IDS_SETTINGS_TAG_PERFORMANCE_ISSUE_ALERTS" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Performance issue alerts') that users might type in the Settings search bar to find the toggle for notifications that suggest ways to improve detected performance issues. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    battery, memory, notification, warning, cpu, slow
+  </message>
+  <message name="IDS_SETTINGS_TAG_INACTIVE_TABS_APPEARANCE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Inactive tabs appearance') that users might type in the Settings search bar to find the toggle that shows a dotted circle around inactive tab icons. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    dim, fade, layout, ring, sleeping
+  </message>
+  <message name="IDS_SETTINGS_TAG_SHOW_TAB_PREVIEW_IMAGES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show tab preview images') that users might type in the Settings search bar to find the toggle that shows thumbnail preview images on tab hover cards. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    image, hover, tooltip, thumbnail
+  </message>
+  <message name="IDS_SETTINGS_TAG_SHOW_TAB_MEMORY_USAGE" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Show tab memory usage') that users might type in the Settings search bar to find the toggle that shows tab memory usage on tab hover cards. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    memory, saver, hover, tooltip, usage
+  </message>
   <message name="IDS_SETTINGS_TAG_MEMORY_SAVER" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Memory Saver') that users might type in the Settings search bar to find the setting that frees up memory from inactive tabs to keep active tabs running smoothly. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     performance, ram, speed up, active, tabs, slow, browser, optimize, battery
   </message>
   <message name="IDS_SETTINGS_TAG_ENERGY_SAVER" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Energy Saver') that users might type in the Settings search bar to find the setting that conserves battery power by limiting background activity and visual effects. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
     activity, performance, battery, frame, rate, save, power, background, energy
+  </message>
+  <message name="IDS_SETTINGS_TAG_PRELOAD_PAGES" is_accessibility_with_no_ui="true" desc="Comma-separated list of search terms (other than the title 'Preload pages') that users might type in the Settings search bar to find the setting that preloads pages to make browsing and searching faster. Do not translate the list 1:1; list the terms users typing in the target language might search for, delimited by commas." translateable="false">
+    performance, cache, prediction, speed, faster
   </message>
 
   <!-- AI controls section. -->
