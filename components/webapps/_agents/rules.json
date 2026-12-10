@@ -1,0 +1,7 @@
+{
+  "inherits": [
+    {
+      "path": "internal/agents/teams/webapps/agents/rules.json"
+    }
+  ]
+}
