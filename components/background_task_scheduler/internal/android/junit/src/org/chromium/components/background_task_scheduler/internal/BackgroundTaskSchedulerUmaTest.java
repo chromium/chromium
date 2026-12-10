@@ -184,10 +184,10 @@ public class BackgroundTaskSchedulerUmaTest {
 
     @Test
     @Feature({"BackgroundTaskScheduler"})
-    public void testCacheEvent() {
+    public void testRecordOrCacheEvent_BeforeFlush() {
         String eventName = "event";
         int eventValue = 77;
-        mUmaSpy.cacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
 
         Set<String> cachedUmaEntries =
                 BackgroundTaskSchedulerUma.getCachedUmaEntries(
@@ -195,8 +195,8 @@ public class BackgroundTaskSchedulerUmaTest {
         assertTrue(cachedUmaEntries.contains("event:77:1"));
         assertEquals(1, cachedUmaEntries.size());
 
-        mUmaSpy.cacheEvent(eventName, eventValue);
-        mUmaSpy.cacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
 
         cachedUmaEntries =
                 BackgroundTaskSchedulerUma.getCachedUmaEntries(
@@ -205,7 +205,7 @@ public class BackgroundTaskSchedulerUmaTest {
         assertEquals(1, cachedUmaEntries.size());
 
         int eventValue2 = 50;
-        mUmaSpy.cacheEvent(eventName, eventValue2);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue2);
 
         cachedUmaEntries =
                 BackgroundTaskSchedulerUma.getCachedUmaEntries(
@@ -217,7 +217,28 @@ public class BackgroundTaskSchedulerUmaTest {
 
     @Test
     @Feature({"BackgroundTaskScheduler"})
-    public void testCacheEvent_StringStartWithNpe() {
+    public void testRecordOrCacheEvent_AfterFlush() {
+        doNothing().when(mUmaSpy).recordEnumeratedHistogram(anyString(), anyInt(), anyInt());
+
+        mUmaSpy.flushStats();
+
+        String eventName = "event";
+        int eventValue = 77;
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
+
+        verify(mUmaSpy, times(1))
+                .recordEnumeratedHistogram(
+                        eq(eventName),
+                        eq(eventValue),
+                        eq(BackgroundTaskSchedulerUma.BACKGROUND_TASK_COUNT));
+        assertFalse(
+                ContextUtils.getAppSharedPreferences()
+                        .contains(BackgroundTaskSchedulerUma.KEY_CACHED_UMA));
+    }
+
+    @Test
+    @Feature({"BackgroundTaskScheduler"})
+    public void testRecordOrCacheEvent_StringStartWithNpe() {
         // Set up preferences with a null entry.
         SharedPreferences.Editor editor = ContextUtils.getAppSharedPreferences().edit();
         HashSet<String> setWithNullValue = new HashSet<>();
@@ -230,7 +251,7 @@ public class BackgroundTaskSchedulerUmaTest {
                         ContextUtils.getAppSharedPreferences());
         assertTrue(cachedUmaEntries.isEmpty());
 
-        mUmaSpy.cacheEvent("NpeTestEvent", 77);
+        mUmaSpy.recordOrCacheEvent("NpeTestEvent", 77);
 
         cachedUmaEntries =
                 BackgroundTaskSchedulerUma.getCachedUmaEntries(
@@ -241,19 +262,26 @@ public class BackgroundTaskSchedulerUmaTest {
 
     @Test
     @Feature({"BackgroundTaskScheduler"})
-    public void testFlushStats() {
+    public void testFlushStats_Empty() {
         doNothing().when(mUmaSpy).recordEnumeratedHistogram(anyString(), anyInt(), anyInt());
 
         BackgroundTaskSchedulerUma.getInstance().flushStats();
         verify(mUmaSpy, times(0)).recordEnumeratedHistogram(anyString(), anyInt(), anyInt());
+        verify(mUmaSpy, times(1)).removeCachedStats();
+    }
+
+    @Test
+    @Feature({"BackgroundTaskScheduler"})
+    public void testFlushStats() {
+        doNothing().when(mUmaSpy).recordEnumeratedHistogram(anyString(), anyInt(), anyInt());
 
         String eventName = "event";
         int eventValue = 77;
         int eventValue2 = 50;
-        mUmaSpy.cacheEvent(eventName, eventValue);
-        mUmaSpy.cacheEvent(eventName, eventValue);
-        mUmaSpy.cacheEvent(eventName, eventValue);
-        mUmaSpy.cacheEvent(eventName, eventValue2);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue);
+        mUmaSpy.recordOrCacheEvent(eventName, eventValue2);
 
         BackgroundTaskSchedulerUma.getInstance().flushStats();
 
@@ -276,10 +304,10 @@ public class BackgroundTaskSchedulerUmaTest {
     @Test
     @Feature({"BackgroundTaskScheduler"})
     public void testReportTaskScheduledSuccess() {
-        doNothing().when(mUmaSpy).cacheEvent(anyString(), anyInt());
+        doNothing().when(mUmaSpy).recordOrCacheEvent(anyString(), anyInt());
         BackgroundTaskSchedulerUma.getInstance().reportTaskScheduled(TaskIds.TEST, true);
         verify(mUmaSpy, times(1))
-                .cacheEvent(
+                .recordOrCacheEvent(
                         eq("Android.BackgroundTaskScheduler.TaskScheduled.Success"),
                         ArgumentMatchers.eq(BackgroundTaskSchedulerUma.BACKGROUND_TASK_TEST));
     }
@@ -287,11 +315,11 @@ public class BackgroundTaskSchedulerUmaTest {
     @Test
     @Feature({"BackgroundTaskScheduler"})
     public void testReportTaskScheduledFailure() {
-        doNothing().when(mUmaSpy).cacheEvent(anyString(), anyInt());
+        doNothing().when(mUmaSpy).recordOrCacheEvent(anyString(), anyInt());
         BackgroundTaskSchedulerUma.getInstance()
                 .reportTaskScheduled(TaskIds.OFFLINE_PAGES_BACKGROUND_JOB_ID, false);
         verify(mUmaSpy, times(1))
-                .cacheEvent(
+                .recordOrCacheEvent(
                         eq("Android.BackgroundTaskScheduler.TaskScheduled.Failure"),
                         ArgumentMatchers.eq(
                                 BackgroundTaskSchedulerUma.BACKGROUND_TASK_OFFLINE_PAGES));
@@ -300,10 +328,10 @@ public class BackgroundTaskSchedulerUmaTest {
     @Test
     @Feature({"BackgroundTaskScheduler"})
     public void testReportTaskStarted() {
-        doNothing().when(mUmaSpy).cacheEvent(anyString(), anyInt());
+        doNothing().when(mUmaSpy).recordOrCacheEvent(anyString(), anyInt());
         BackgroundTaskSchedulerUma.getInstance().reportTaskStarted(TaskIds.OMAHA_JOB_ID);
         verify(mUmaSpy, times(1))
-                .cacheEvent(
+                .recordOrCacheEvent(
                         eq("Android.BackgroundTaskScheduler.TaskStarted"),
                         ArgumentMatchers.eq(BackgroundTaskSchedulerUma.BACKGROUND_TASK_OMAHA));
     }
@@ -311,11 +339,11 @@ public class BackgroundTaskSchedulerUmaTest {
     @Test
     @Feature({"BackgroundTaskScheduler"})
     public void testReportTaskStopped() {
-        doNothing().when(mUmaSpy).cacheEvent(anyString(), anyInt());
+        doNothing().when(mUmaSpy).recordOrCacheEvent(anyString(), anyInt());
         BackgroundTaskSchedulerUma.getInstance()
                 .reportTaskStopped(TaskIds.GCM_BACKGROUND_TASK_JOB_ID);
         verify(mUmaSpy, times(1))
-                .cacheEvent(
+                .recordOrCacheEvent(
                         eq("Android.BackgroundTaskScheduler.TaskStopped"),
                         ArgumentMatchers.eq(BackgroundTaskSchedulerUma.BACKGROUND_TASK_GCM));
     }
@@ -323,10 +351,10 @@ public class BackgroundTaskSchedulerUmaTest {
     @Test
     @Feature({"BackgroundTaskScheduler"})
     public void testReportTaskStartedNative() {
-        doNothing().when(mUmaSpy).cacheEvent(anyString(), anyInt());
+        doNothing().when(mUmaSpy).recordOrCacheEvent(anyString(), anyInt());
         mExternalUma.reportTaskStartedNative(TaskIds.DOWNLOAD_SERVICE_JOB_ID);
         verify(mUmaSpy, times(1))
-                .cacheEvent(
+                .recordOrCacheEvent(
                         eq("Android.BackgroundTaskScheduler.TaskLoadedNative"),
                         ArgumentMatchers.eq(
                                 BackgroundTaskSchedulerUma.BACKGROUND_TASK_DOWNLOAD_SERVICE));

@@ -28,6 +28,8 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
 
     private static @Nullable BackgroundTaskSchedulerUma sInstance;
 
+    private boolean mFlushed;
+
     private static class CachedUmaEntry {
         private static final String SEPARATOR = ":";
         private final String mEvent;
@@ -115,11 +117,11 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
     /** Reports metrics for task scheduling and whether it was successful. */
     public void reportTaskScheduled(int taskId, boolean success) {
         if (success) {
-            cacheEvent(
+            recordOrCacheEvent(
                     "Android.BackgroundTaskScheduler.TaskScheduled.Success",
                     toUmaEnumValueFromTaskId(taskId));
         } else {
-            cacheEvent(
+            recordOrCacheEvent(
                     "Android.BackgroundTaskScheduler.TaskScheduled.Failure",
                     toUmaEnumValueFromTaskId(taskId));
         }
@@ -127,28 +129,30 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
 
     /** Reports metrics for task canceling. */
     public void reportTaskCanceled(int taskId) {
-        cacheEvent(
+        recordOrCacheEvent(
                 "Android.BackgroundTaskScheduler.TaskCanceled", toUmaEnumValueFromTaskId(taskId));
     }
 
     /** Reports metrics for starting a task. */
     public void reportTaskStarted(int taskId) {
-        cacheEvent("Android.BackgroundTaskScheduler.TaskStarted", toUmaEnumValueFromTaskId(taskId));
+        recordOrCacheEvent(
+                "Android.BackgroundTaskScheduler.TaskStarted", toUmaEnumValueFromTaskId(taskId));
     }
 
     /** Reports metrics for stopping a task. */
     public void reportTaskStopped(int taskId) {
-        cacheEvent("Android.BackgroundTaskScheduler.TaskStopped", toUmaEnumValueFromTaskId(taskId));
+        recordOrCacheEvent(
+                "Android.BackgroundTaskScheduler.TaskStopped", toUmaEnumValueFromTaskId(taskId));
     }
 
     /** Reports metrics for rescheduling a task. */
     public void reportTaskRescheduled() {
-        cacheEvent("Android.BackgroundTaskScheduler.TaskRescheduled", 0);
+        recordOrCacheEvent("Android.BackgroundTaskScheduler.TaskRescheduled", 0);
     }
 
     @Override
     public void reportTaskFinished(int taskId, long taskDurationMs) {
-        cacheEvent(
+        recordOrCacheEvent(
                 "Android.BackgroundTaskScheduler.TaskFinished2", toUmaEnumValueFromTaskId(taskId));
         RecordHistogram.recordCustomTimesHistogram(
                 "Android.BackgroundTaskScheduler.TaskFinished."
@@ -162,7 +166,7 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
     @Override
     public void reportTaskStartedNative(int taskId) {
         int umaEnumValue = toUmaEnumValueFromTaskId(taskId);
-        cacheEvent("Android.BackgroundTaskScheduler.TaskLoadedNative", umaEnumValue);
+        recordOrCacheEvent("Android.BackgroundTaskScheduler.TaskLoadedNative", umaEnumValue);
     }
 
     @Override
@@ -171,7 +175,7 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
         // don't even reach here.
         if (startupMode < 0) return;
 
-        cacheEvent("Servicification.Startup3", startupMode);
+        recordOrCacheEvent("Servicification.Startup3", startupMode);
     }
 
     /** Method that actually invokes histogram recording. Extracted for testing. */
@@ -198,6 +202,7 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
 
         // Once all metrics are reported, we can simply remove the shared preference key.
         removeCachedStats();
+        mFlushed = true;
     }
 
     /** Removes all of the cached stats without reporting. */
@@ -206,9 +211,18 @@ public class BackgroundTaskSchedulerUma extends BackgroundTaskSchedulerExternalU
         ContextUtils.getAppSharedPreferences().edit().remove(KEY_CACHED_UMA).apply();
     }
 
-    /** Caches the event to be reported through UMA in shared preferences. */
+    /**
+     * Records the event directly through UMA if cached stats have already been flushed during
+     * foreground startup, or caches it in shared preferences to be flushed on the next foreground
+     * startup.
+     */
     @VisibleForTesting
-    void cacheEvent(String event, int value) {
+    void recordOrCacheEvent(String event, int value) {
+        ThreadUtils.assertOnUiThread();
+        if (mFlushed) {
+            recordEnumeratedHistogram(event, value, BACKGROUND_TASK_COUNT);
+            return;
+        }
         SharedPreferences prefs = ContextUtils.getAppSharedPreferences();
         Set<String> cachedUmaStrings = getCachedUmaEntries(prefs);
         String partialMatch = CachedUmaEntry.getStringForPartialMatching(event, value);

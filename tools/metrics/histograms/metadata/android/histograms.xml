@@ -1035,8 +1035,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records that a specific background task has been canceled.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
@@ -1061,8 +1062,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records that a specific background task has finished.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
 
     Differs from &quot;TaskFinished&quot; in that it is recorded in the same
     session as &quot;TaskStarted&quot;, making them comparable for success rate
@@ -1079,8 +1081,9 @@ chromium-metrics-reviews@google.com.
     Records that a task extending a NativeBackgroundTask started loading the
     native portion of Chrome.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
@@ -1091,8 +1094,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records that a specific background task has failed to be scheduled.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
@@ -1103,8 +1107,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records that a specific background task has been successfully scheduled.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
@@ -1115,8 +1120,9 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records that a specific background task has been started.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
@@ -1128,8 +1134,9 @@ chromium-metrics-reviews@google.com.
     Records that a specific background task has been stopped by Background Task
     Scheduler before it was able to complete itself.
 
-    Cached to SharedPreferences to be recorded in the next ChromeActivity start
-    instead of recorded immediately on background.
+    Recorded immediately if ChromeActivity deferred startup has already flushed
+    cached stats; otherwise cached to SharedPreferences to be recorded on the
+    next ChromeActivity start.
   </summary>
 </histogram>
 
