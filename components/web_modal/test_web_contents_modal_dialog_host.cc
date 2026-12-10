@@ -12,7 +12,9 @@ TestWebContentsModalDialogHost::TestWebContentsModalDialogHost(
     gfx::NativeView host_view)
     : host_view_(host_view) {}
 
-TestWebContentsModalDialogHost::~TestWebContentsModalDialogHost() = default;
+TestWebContentsModalDialogHost::~TestWebContentsModalDialogHost() {
+  observer_list_.Notify(&ModalDialogHostObserver::OnHostDestroying);
+}
 
 gfx::Size TestWebContentsModalDialogHost::GetMaximumDialogSize() {
   return max_dialog_size_;
@@ -28,9 +30,17 @@ gfx::Point TestWebContentsModalDialogHost::GetDialogPosition(
 }
 
 void TestWebContentsModalDialogHost::AddObserver(
-    ModalDialogHostObserver* observer) {}
+    ModalDialogHostObserver* observer) {
+  observer_list_.AddObserver(observer);
+}
 
 void TestWebContentsModalDialogHost::RemoveObserver(
-    ModalDialogHostObserver* observer) {}
+    ModalDialogHostObserver* observer) {
+  observer_list_.RemoveObserver(observer);
+}
+
+void TestWebContentsModalDialogHost::NotifyPositionRequiresUpdate() {
+  observer_list_.Notify(&ModalDialogHostObserver::OnPositionRequiresUpdate);
+}
 
 }  // namespace web_modal
