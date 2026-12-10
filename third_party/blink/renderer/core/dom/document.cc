@@ -5973,7 +5973,10 @@ void Document::RemoveFocusedElementOfSubtree(Node& node,
       const bool should_omit_blur =
           RuntimeEnabledFeatures::OmitBlurEventOnElementRemovalEnabled() ||
           (RuntimeEnabledFeatures::OmitBlurEventWhenScriptForbiddenEnabled() &&
-           ScriptForbiddenScope::IsScriptForbidden());
+           ScriptForbiddenScope::IsScriptForbidden()) ||
+          (RuntimeEnabledFeatures::
+               OmitBlurEventOnUserAgentShadowElementRemovalEnabled() &&
+           node.IsInUserAgentShadowRoot());
       BlurEventBehavior blur_event_behavior =
           should_omit_blur ? BlurEventBehavior::kDropWhenRemoving
                            : BlurEventBehavior::kFire;

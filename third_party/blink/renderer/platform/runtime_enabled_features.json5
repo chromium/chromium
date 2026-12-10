@@ -5242,6 +5242,12 @@
       status: "test"
     },
     {
+      // Partial rollout of OmitBlurEventOnElementRemoval for removals inside
+      // user-agent shadow trees (see https://crbug.com/593433180).
+      name: "OmitBlurEventOnUserAgentShadowElementRemoval",
+      status: "stable",
+    },
+    {
       // Killswitch M161 for https://crbug.com/593057701. Omits synchronous
       // blur/change events on element removal while script is forbidden and
       // forbids event dispatch while updating SVG <use> shadow trees.

@@ -1160,10 +1160,11 @@ TEST_F(InternalPopupMenuTest, DisconnectDuringPopupConstruction) {
     return;
   }
 
-  // Production Chrome has OmitBlurEventOnElementRemoval disabled (status:
-  // "test"), so removing the focused date-time sub-field fires `blur`. Disable
-  // the test-only flag here to match shipping behavior.
+  // Disable both OmitBlurEventOnElementRemoval and
+  // OmitBlurEventOnUserAgentShadowElementRemoval so removing the focused
+  // date-time sub-field fires `blur` and exercises the re-entrancy path.
   ScopedOmitBlurEventOnElementRemovalForTest omit_blur(false);
+  ScopedOmitBlurEventOnUserAgentShadowElementRemovalForTest omit_ua_blur(false);
 
   frame_test_helpers::WebViewHelper web_view_helper;
   WebViewImpl* web_view = web_view_helper.Initialize();

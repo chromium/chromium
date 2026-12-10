@@ -150,6 +150,8 @@ TEST(CueTimelineTest, CueEventTimerFiredWithPosterFlagSet) {
 TEST(CueTimelineTest, CueTransferDuringFocusoutDoesNotLeaveStaleCue) {
   test::TaskEnvironment task_environment;
   ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  ScopedOmitBlurEventOnUserAgentShadowElementRemovalForTest
+      omit_ua_blur_on_removal(false);
 
   Persistent<TestLocalFrameClient> frame_client =
       MakeGarbageCollected<TestLocalFrameClient>();
@@ -258,6 +260,8 @@ TEST(CueTimelineTest, CueTransferDuringFocusoutDoesNotLeaveStaleCue) {
 TEST(CueTimelineTest, ResetDuringFocusoutDoesNotLeaveStaleCue) {
   test::TaskEnvironment task_environment;
   ScopedOmitBlurEventOnElementRemovalForTest omit_blur_on_removal(false);
+  ScopedOmitBlurEventOnUserAgentShadowElementRemovalForTest
+      omit_ua_blur_on_removal(false);
 
   Persistent<TestLocalFrameClient> frame_client =
       MakeGarbageCollected<TestLocalFrameClient>();

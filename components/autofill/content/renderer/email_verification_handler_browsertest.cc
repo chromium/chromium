@@ -66,23 +66,28 @@ class FocusChangeObserver : public content::RenderFrameObserver {
   base::OnceClosure on_focus_changed_;
 };
 
-// `OmitBlurEventOnElementRemoval` has `status: "test"` in Blink, so it is
-// disabled in production builds (firing synchronous `blur` when `<input
-// type="time">` rebuilds its shadow subfields) but enabled by default in
-// `RenderViewTest`. Disable it in scope to exercise production `blur` dispatch,
-// and restore the test default (enabled) on destruction.
-class ScopedProductionBlurOnRemoval {
+// Disable both `OmitBlurEventOnElementRemoval` and
+// `OmitBlurEventOnUserAgentShadowElementRemoval` in scope so that rebuilding
+// `<input type="time">`'s shadow subfields fires synchronous `blur` and
+// exercises the re-entrancy path, and restore both defaults (enabled) on
+// destruction.
+class ScopedSynchronousBlurOnRemoval {
  public:
-  ScopedProductionBlurOnRemoval() {
+  ScopedSynchronousBlurOnRemoval() {
     blink::WebRuntimeFeatures::EnableFeatureFromString(
         "OmitBlurEventOnElementRemoval", false);
+    blink::WebRuntimeFeatures::EnableFeatureFromString(
+        "OmitBlurEventOnUserAgentShadowElementRemoval", false);
   }
-  ScopedProductionBlurOnRemoval(const ScopedProductionBlurOnRemoval&) = delete;
-  ScopedProductionBlurOnRemoval& operator=(
-      const ScopedProductionBlurOnRemoval&) = delete;
-  ~ScopedProductionBlurOnRemoval() {
+  ScopedSynchronousBlurOnRemoval(const ScopedSynchronousBlurOnRemoval&) =
+      delete;
+  ScopedSynchronousBlurOnRemoval& operator=(
+      const ScopedSynchronousBlurOnRemoval&) = delete;
+  ~ScopedSynchronousBlurOnRemoval() {
     blink::WebRuntimeFeatures::EnableFeatureFromString(
         "OmitBlurEventOnElementRemoval", true);
+    blink::WebRuntimeFeatures::EnableFeatureFromString(
+        "OmitBlurEventOnUserAgentShadowElementRemoval", true);
   }
 };
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
@@ -364,11 +369,12 @@ TEST_F(EmailVerificationHandlerTest,
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Tests that storing additional verification tokens while `SetValue()` fires
-// synchronous focus/blur events during `WillSendSubmitEvent()` preserves the
-// submitted email field's ID and keeps newly stored tokens intact. This is a
-// regression test for b/585341493: storing the tokens reallocates the backing
-// store of `email_verification_tokens_`, which used to leave a dangling
-// reference that was read after `SetValue()`.
+// synchronous focus/blur events during `WillSendSubmitEvent()` (which is no
+// longer our default behavior) preserves the submitted email field's ID and
+// keeps newly stored tokens intact. This is a regression test for b/585341493:
+// storing the tokens reallocates the backing store of
+// `email_verification_tokens_`, which used to leave a dangling reference that
+// was read after `SetValue()`.
 TEST_F(EmailVerificationHandlerTest,
        EmailVerificationHandlerSharesTokenWhenMapUpdatesDuringSubmit) {
   std::string html = R"(<body>
@@ -426,7 +432,7 @@ TEST_F(EmailVerificationHandlerTest,
   autofill_agent().SendEmailVerificationToken(email1_id, "one@example.com",
                                               "evt_token_1");
 
-  ScopedProductionBlurOnRemoval production_blur_behavior;
+  ScopedSynchronousBlurOnRemoval synchronous_blur_behavior;
   GetWebFrameWidget()->SetFocus(true);
   ForceLayoutUpdate();
   ExecuteJavaScriptForTests(R"(
