@@ -5,6 +5,7 @@
 #include "chrome/browser/renderer_preferences_util.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,6 +53,29 @@ TEST_F(RendererPreferencesUtilTest, WebRTCPostQuantumKeyAgreement) {
     EXPECT_EQ(renderer_preferences.webrtc_post_quantum_key_agreement,
               expected_values[i]);
   }
+}
+
+TEST_F(RendererPreferencesUtilTest, WebRTCRtpHeaderEncryptionEnabled) {
+  blink::RendererPreferences renderer_preferences;
+  renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                      &profile_);
+  EXPECT_FALSE(renderer_preferences.webrtc_rtp_header_encryption_enabled);
+
+  for (bool enabled : {false, true}) {
+    profile_.GetTestingPrefService()->SetManagedPref(
+        prefs::kWebRTCRtpHeaderEncryptionEnabled, base::Value(enabled));
+    renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                        &profile_);
+    EXPECT_EQ(renderer_preferences.webrtc_rtp_header_encryption_enabled,
+              enabled);
+  }
+
+  profile_.GetTestingPrefService()->RemoveManagedPref(
+      prefs::kWebRTCRtpHeaderEncryptionEnabled);
+  renderer_preferences_util::UpdateFromSystemSettings(&renderer_preferences,
+                                                      &profile_);
+  EXPECT_EQ(renderer_preferences.webrtc_rtp_header_encryption_enabled,
+            std::nullopt);
 }
 
 TEST_F(RendererPreferencesUtilTest, WebRTCIPHandlingPolicy) {

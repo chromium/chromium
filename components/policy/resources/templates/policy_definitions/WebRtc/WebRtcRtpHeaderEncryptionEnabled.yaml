@@ -1,0 +1,37 @@
+caption: Enable RTP header encryption (cryptex) for WebRTC
+default: null
+desc: |-
+  This policy controls RTP header encryption as defined in RFC 9335 ("cryptex")
+  for WebRTC.
+
+  If this policy is set to Enabled, RTP header encryption is negotiated for
+  WebRTC unless the site sets rtpHeaderEncryptionPolicy to "disable".
+
+  If this policy is set to Disabled, RTP header encryption is neither offered
+  nor accepted for WebRTC unless the site sets rtpHeaderEncryptionPolicy to
+  "require".
+
+  If this policy is not set, the value would be set by the default rollout
+  process for RTP header encryption for WebRTC.
+
+  This policy is a temporary measure and will be removed after some milestones.
+example_value: false
+features:
+  dynamic_refresh: true
+  per_profile: true
+owners:
+- file://third_party/blink/renderer/modules/peerconnection/OWNERS
+- guidou@chromium.org
+schema:
+  type: boolean
+items:
+- caption: Use default value for RTP header encryption for WebRTC
+  value: null
+- caption: Enable RTP header encryption for WebRTC
+  value: true
+- caption: Disable RTP header encryption for WebRTC
+  value: false
+supported_on:
+- chrome.*:161-
+- chrome_os:161-
+tags: []

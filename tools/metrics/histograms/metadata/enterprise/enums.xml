@@ -2727,6 +2727,7 @@ chromium-metrics-reviews@google.com.
   <int value="1500" label="IsolatedModeForceInstalledExtensionsSettings"/>
   <int value="1501"
       label="DeviceSystemNetworkRequestsAutoSelectCertificateForUrls"/>
+  <int value="1502" label="WebRtcRtpHeaderEncryptionEnabled"/>
 </enum>
 
 <enum name="EnterprisePoliciesSources">

@@ -5,6 +5,7 @@
 #include "third_party/blink/renderer/modules/peerconnection/rtc_peer_connection.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -45,6 +46,7 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_peer_connection_state.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_priority_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_rtp_encoding_parameters.h"
+#include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_rtp_header_encryption_policy.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_rtp_transceiver_init.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_sdp_type.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_rtc_session_description_callback.h"
@@ -53,6 +55,8 @@
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_mediastreamtrack_string.h"
 #include "third_party/blink/renderer/core/frame/policy_container.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
+#include "third_party/blink/renderer/core/loader/empty_clients.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream.h"
@@ -90,8 +94,10 @@
 #include "third_party/blink/renderer/platform/wtf/ref_counted.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/webrtc/api/crypto/crypto_options.h"
 #include "third_party/webrtc/api/peer_connection_interface.h"
 #include "third_party/webrtc/api/rtc_error.h"
+#include "ui/gfx/geometry/size.h"
 #include "v8/include/v8.h"
 
 namespace blink {
@@ -1593,6 +1599,71 @@ TEST_F(RTCPeerConnectionTest, AdministrativelyProhibited) {
   test::RunPendingTasks();
   EXPECT_EQ(V8RTCPeerConnectionState::Enum::kFailed,
             pc->connectionState().AsEnum());
+}
+
+namespace {
+
+class RtpHeaderEncryptionPolicyChromeClient : public EmptyChromeClient {
+ public:
+  explicit RtpHeaderEncryptionPolicyChromeClient(std::optional<bool> enabled)
+      : enabled_(enabled) {}
+
+  std::optional<bool> GetWebRTCRtpHeaderEncryptionEnabled() const override {
+    return enabled_;
+  }
+
+ private:
+  const std::optional<bool> enabled_;
+};
+
+class RTCPeerConnectionRtpHeaderEncryptionTest
+    : public RTCPeerConnectionConfigurationTest {
+ public:
+  webrtc::CryptoOptions::Srtp::CryptexPolicy CreateWithPolicy(
+      std::optional<bool> enterprise_policy,
+      std::optional<V8RTCRtpHeaderEncryptionPolicy::Enum> page_policy) {
+    V8TestingScope scope(std::make_unique<DummyPageHolder>(
+        gfx::Size(),
+        MakeGarbageCollected<RtpHeaderEncryptionPolicyChromeClient>(
+            enterprise_policy)));
+    RTCConfiguration* config = RTCConfiguration::Create();
+    if (page_policy) {
+      config->setRtpHeaderEncryptionPolicy(*page_policy);
+    }
+    RTCPeerConnection* pc = CreatePCWithConfiguration(scope, config);
+    CHECK(pc);
+    webrtc::CryptoOptions::Srtp::CryptexPolicy cryptex_policy =
+        handler()->GetConfiguration().crypto_options.srtp.cryptex_policy;
+    pc->close();
+    return cryptex_policy;
+  }
+};
+
+}  // namespace
+
+TEST_F(RTCPeerConnectionRtpHeaderEncryptionTest, FeatureEnabled) {
+  ScopedRtcRtpHeaderEncryptionPolicyForTest feature(true);
+  using CryptexPolicy = webrtc::CryptoOptions::Srtp::CryptexPolicy;
+  using PagePolicy = V8RTCRtpHeaderEncryptionPolicy::Enum;
+  EXPECT_EQ(CryptexPolicy::kNegotiate,
+            CreateWithPolicy(std::nullopt, std::nullopt));
+  EXPECT_EQ(CryptexPolicy::kNegotiate, CreateWithPolicy(true, std::nullopt));
+  EXPECT_EQ(CryptexPolicy::kDisabled, CreateWithPolicy(false, std::nullopt));
+  EXPECT_EQ(CryptexPolicy::kDisabled,
+            CreateWithPolicy(false, PagePolicy::kNegotiate));
+  EXPECT_EQ(CryptexPolicy::kRequire,
+            CreateWithPolicy(false, PagePolicy::kRequire));
+  EXPECT_EQ(CryptexPolicy::kDisabled,
+            CreateWithPolicy(true, PagePolicy::kDisable));
+}
+
+TEST_F(RTCPeerConnectionRtpHeaderEncryptionTest, FeatureDisabled) {
+  ScopedRtcRtpHeaderEncryptionPolicyForTest feature(false);
+  using CryptexPolicy = webrtc::CryptoOptions::Srtp::CryptexPolicy;
+  EXPECT_EQ(CryptexPolicy::kDisabled,
+            CreateWithPolicy(std::nullopt, std::nullopt));
+  EXPECT_EQ(CryptexPolicy::kNegotiate, CreateWithPolicy(true, std::nullopt));
+  EXPECT_EQ(CryptexPolicy::kDisabled, CreateWithPolicy(false, std::nullopt));
 }
 
 }  // namespace blink

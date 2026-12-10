@@ -407,6 +407,13 @@ std::optional<bool> ChromeClientImpl::GetWebRTCPostQuantumKeyAgreement() const {
   return web_view_->GetRendererPreferences().webrtc_post_quantum_key_agreement;
 }
 
+std::optional<bool> ChromeClientImpl::GetWebRTCRtpHeaderEncryptionEnabled()
+    const {
+  CHECK(web_view_);
+  return web_view_->GetRendererPreferences()
+      .webrtc_rtp_header_encryption_enabled;
+}
+
 Page* ChromeClientImpl::CreateWindowDelegate(
     LocalFrame* frame,
     const FrameLoadRequest& r,

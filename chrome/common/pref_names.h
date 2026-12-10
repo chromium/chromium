@@ -996,6 +996,9 @@ inline constexpr char kWebRTCIPHandlingUrl[] = "webrtc.ip_handling_url";
 // post-quantum key agreement for WebRTC.
 inline constexpr char kWebRTCPostQuantumKeyAgreement[] =
     "webrtc.post_quantum_key_agreement";
+// Controls RTP header encryption (cryptex) for WebRTC.
+inline constexpr char kWebRTCRtpHeaderEncryptionEnabled[] =
+    "webrtc.rtp_header_encryption_enabled";
 // Define the WebRTCDiagnosticLogCollectionAllowedForOrigins policy that
 // controls enabling diagnostic log collection for WebRTC.
 inline constexpr char kWebRTCDiagnosticLogCollectionAllowedForOrigins[] =

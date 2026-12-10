@@ -73,7 +73,6 @@
 #include "third_party/blink/renderer/platform/peerconnection/rtc_session_description_request.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_stats.h"
 #include "third_party/blink/renderer/platform/peerconnection/rtc_void_request.h"
-#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/scheduler/public/post_cross_thread_task.h"
 #include "third_party/blink/renderer/platform/wtf/bind_post_task.h"
 #include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
@@ -840,10 +839,8 @@ bool RTCPeerConnectionHandler::Initialize(
 
   // Configure optional SRTP configurations enabled via the command line.
   webrtc::CryptoOptions crypto_options;
-  if (RuntimeEnabledFeatures::RtcRtpHeaderEncryptionPolicyEnabled()) {
-    crypto_options.srtp.cryptex_policy =
-        configuration_.crypto_options.srtp.cryptex_policy;
-  }
+  crypto_options.srtp.cryptex_policy =
+      configuration_.crypto_options.srtp.cryptex_policy;
   crypto_options.srtp.enable_gcm_crypto_suites = true;
   crypto_options.srtp.enable_encrypted_rtp_header_extensions =
       base::FeatureList::IsEnabled(kWebRtcEncryptedRtpHeaderExtensions);

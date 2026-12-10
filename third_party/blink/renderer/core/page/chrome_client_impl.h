@@ -115,6 +115,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
                      const gfx::Rect& drag_obj_rect) override;
   bool AcceptsLoadDrops() const override;
   std::optional<bool> GetWebRTCPostQuantumKeyAgreement() const override;
+  std::optional<bool> GetWebRTCRtpHeaderEncryptionEnabled() const override;
   Page* CreateWindowDelegate(LocalFrame*,
                              const FrameLoadRequest&,
                              const AtomicString& name,

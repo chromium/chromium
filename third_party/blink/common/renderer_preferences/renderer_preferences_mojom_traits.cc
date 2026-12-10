@@ -65,6 +65,8 @@ bool StructTraits<blink::mojom::RendererPreferencesDataView,
   }
   out->webrtc_post_quantum_key_agreement =
       data.webrtc_post_quantum_key_agreement();
+  out->webrtc_rtp_header_encryption_enabled =
+      data.webrtc_rtp_header_encryption_enabled();
   out->webrtc_udp_min_port = data.webrtc_udp_min_port();
   out->webrtc_udp_max_port = data.webrtc_udp_max_port();
 

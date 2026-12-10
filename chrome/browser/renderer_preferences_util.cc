@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -197,6 +198,13 @@ void UpdateFromSystemSettings(blink::RendererPreferences* prefs,
           prefs::kWebRTCPostQuantumKeyAgreement)) {
     prefs->webrtc_post_quantum_key_agreement =
         pref_service->GetBoolean(prefs::kWebRTCPostQuantumKeyAgreement);
+  }
+  if (pref_service->IsManagedPreference(
+          prefs::kWebRTCRtpHeaderEncryptionEnabled)) {
+    prefs->webrtc_rtp_header_encryption_enabled =
+        pref_service->GetBoolean(prefs::kWebRTCRtpHeaderEncryptionEnabled);
+  } else {
+    prefs->webrtc_rtp_header_encryption_enabled = std::nullopt;
   }
 
   ParsePortRange(pref_service->GetString(prefs::kWebRTCUDPPortRange),

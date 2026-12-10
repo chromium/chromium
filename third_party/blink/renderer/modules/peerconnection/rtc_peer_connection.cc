@@ -110,6 +110,8 @@
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
+#include "third_party/blink/renderer/core/page/chrome_client.h"
+#include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/modules/crypto/normalize_algorithm.h"
 #include "third_party/blink/renderer/modules/mediastream/media_constraints_impl.h"
 #include "third_party/blink/renderer/modules/mediastream/media_stream.h"
@@ -364,6 +366,18 @@ bool AreIceCandidatesAdministrativelyProhibited(ExecutionContext* context) {
   return false;
 }
 
+std::optional<bool> GetRtpHeaderEncryptionEnterprisePolicy(
+    ExecutionContext* context) {
+  auto* window = DynamicTo<LocalDOMWindow>(context);
+  LocalFrame* frame = window ? window->GetFrame() : nullptr;
+  if (!frame || !frame->GetPage()) {
+    return std::nullopt;
+  }
+  return frame->GetPage()
+      ->GetChromeClient()
+      .GetWebRTCRtpHeaderEncryptionEnabled();
+}
+
 webrtc::PeerConnectionInterface::RTCConfiguration ParseConfiguration(
     ExecutionContext* context,
     const RTCConfiguration* configuration,
@@ -414,13 +428,20 @@ webrtc::PeerConnectionInterface::RTCConfiguration ParseConfiguration(
         break;
       case V8RTCRtpHeaderEncryptionPolicy::Enum::kNegotiate:
         web_configuration.crypto_options.srtp.cryptex_policy =
-            webrtc::CryptoOptions::Srtp::CryptexPolicy::kNegotiate;
+            GetRtpHeaderEncryptionEnterprisePolicy(context).value_or(true)
+                ? webrtc::CryptoOptions::Srtp::CryptexPolicy::kNegotiate
+                : webrtc::CryptoOptions::Srtp::CryptexPolicy::kDisabled;
         break;
       case V8RTCRtpHeaderEncryptionPolicy::Enum::kRequire:
         web_configuration.crypto_options.srtp.cryptex_policy =
             webrtc::CryptoOptions::Srtp::CryptexPolicy::kRequire;
         break;
     }
+  } else {
+    web_configuration.crypto_options.srtp.cryptex_policy =
+        GetRtpHeaderEncryptionEnterprisePolicy(context).value_or(false)
+            ? webrtc::CryptoOptions::Srtp::CryptexPolicy::kNegotiate
+            : webrtc::CryptoOptions::Srtp::CryptexPolicy::kDisabled;
   }
 
   // If RTC connections are blocked globally, communication with all ICE servers

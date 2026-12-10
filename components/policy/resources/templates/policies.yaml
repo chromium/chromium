@@ -1500,6 +1500,7 @@ policies:
   1499: SearchFromDesktopEnabled
   1500: IsolatedModeForceInstalledExtensionsSettings
   1501: DeviceSystemNetworkRequestsAutoSelectCertificateForUrls
+  1502: WebRtcRtpHeaderEncryptionEnabled
 
 atomic_groups:
   1: Homepage

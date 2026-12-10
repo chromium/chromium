@@ -4,4 +4,5 @@ WebRtc:
   - WebRtcIPHandling
   - WebRtcIPHandlingUrl
   - WebRtcPostQuantumKeyAgreement
+  - WebRtcRtpHeaderEncryptionEnabled
   - WebRtcDiagnosticLogCollectionAllowedForOrigins

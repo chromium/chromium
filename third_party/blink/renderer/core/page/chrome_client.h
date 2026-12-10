@@ -266,6 +266,9 @@ class CORE_EXPORT ChromeClient : public GarbageCollected<ChromeClient> {
   virtual std::optional<bool> GetWebRTCPostQuantumKeyAgreement() const {
     return std::nullopt;
   }
+  virtual std::optional<bool> GetWebRTCRtpHeaderEncryptionEnabled() const {
+    return std::nullopt;
+  }
 
   // The LocalFrame pointer provides the ChromeClient with context about which
   // LocalFrame wants to create the new Page. Also, the newly created window
