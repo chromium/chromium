@@ -157,7 +157,8 @@ BackgroundDownloadServiceFactory::BuildServiceInstanceFor(
   clients->insert(std::make_pair(
       download::DownloadClient::BACKGROUND_FETCH,
       std::make_unique<download::DeferredClientWrapper>(
-          base::BindOnce(&CreateBackgroundFetchDownloadClient), key)));
+          base::BindOnce(&CreateBackgroundFetchDownloadClient), key,
+          /*requires_custom_request_parameters=*/true)));
 
   if (!key->IsOffTheRecord()) {
     clients->insert(std::make_pair(

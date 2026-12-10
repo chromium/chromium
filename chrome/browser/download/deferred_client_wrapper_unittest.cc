@@ -6,7 +6,9 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/download/public/background_service/test/mock_client.h"
@@ -14,7 +16,27 @@
 #include "services/network/public/cpp/resource_request_body.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
+#if BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/transition_manager/full_browser_transition_manager.h"
+#include "components/keyed_service/core/simple_factory_key.h"
+#endif
+
 namespace download {
+namespace {
+
+class CustomParamsClient : public test::MockClient {
+ public:
+  explicit CustomParamsClient(bool requires_custom_params)
+      : requires_custom_params_(requires_custom_params) {}
+  bool RequiresCustomRequestParameters() const override {
+    return requires_custom_params_;
+  }
+
+ private:
+  const bool requires_custom_params_;
+};
+
+}  // namespace
 
 class DeferredClientWrapperTest : public testing::Test {
  public:
@@ -55,5 +77,66 @@ TEST_F(DeferredClientWrapperTest, Reentrancy) {
 
   deferred_wrapper_->OnDownloadUpdated("guid", 0, 0);
 }
+
+TEST_F(DeferredClientWrapperTest, ForwardsRequiresCustomRequestParameters) {
+  DeferredClientWrapper true_wrapper(
+      base::BindOnce([](Profile*) -> std::unique_ptr<Client> {
+        return std::make_unique<CustomParamsClient>(true);
+      }),
+      testing_profile_.GetProfileKey(),
+      /*requires_custom_request_parameters=*/false);
+  EXPECT_TRUE(true_wrapper.RequiresCustomRequestParameters());
+
+  DeferredClientWrapper false_wrapper(
+      base::BindOnce([](Profile*) -> std::unique_ptr<Client> {
+        return std::make_unique<CustomParamsClient>(false);
+      }),
+      testing_profile_.GetProfileKey(),
+      /*requires_custom_request_parameters=*/true);
+  EXPECT_FALSE(false_wrapper.RequiresCustomRequestParameters());
+}
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(DeferredClientWrapperTest,
+       RequiresCustomRequestParametersBeforeAndAfterInflation) {
+  // Unregister `testing_profile_`'s key to simulate reduced mode before full
+  // browser startup (`OnProfileCreated()`).
+  FullBrowserTransitionManager::Get()->OnProfileDestroyed(&testing_profile_);
+  SimpleFactoryKey* unregistered_key = testing_profile_.GetProfileKey();
+
+  bool true_factory_called = false;
+  DeferredClientWrapper true_wrapper(
+      base::BindOnce(
+          [](bool* factory_called, Profile*) -> std::unique_ptr<Client> {
+            *factory_called = true;
+            return std::make_unique<CustomParamsClient>(false);
+          },
+          base::Unretained(&true_factory_called)),
+      unregistered_key, /*requires_custom_request_parameters=*/true);
+
+  bool false_factory_called = false;
+  DeferredClientWrapper false_wrapper(
+      base::BindOnce(
+          [](bool* factory_called, Profile*) -> std::unique_ptr<Client> {
+            *factory_called = true;
+            return std::make_unique<CustomParamsClient>(true);
+          },
+          base::Unretained(&false_factory_called)),
+      unregistered_key, /*requires_custom_request_parameters=*/false);
+
+  EXPECT_FALSE(true_factory_called);
+  EXPECT_FALSE(false_factory_called);
+  EXPECT_TRUE(true_wrapper.RequiresCustomRequestParameters());
+  EXPECT_FALSE(false_wrapper.RequiresCustomRequestParameters());
+  EXPECT_FALSE(true_factory_called);
+  EXPECT_FALSE(false_factory_called);
+
+  FullBrowserTransitionManager::Get()->OnProfileCreated(&testing_profile_);
+  EXPECT_TRUE(true_factory_called);
+  EXPECT_TRUE(false_factory_called);
+  EXPECT_FALSE(true_wrapper.RequiresCustomRequestParameters());
+  EXPECT_TRUE(false_wrapper.RequiresCustomRequestParameters());
+}
+#endif
 
 }  // namespace download

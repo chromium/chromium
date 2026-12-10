@@ -43,13 +43,17 @@
 #include "components/download/public/background_service/test/empty_client.h"
 #include "components/download/public/background_service/test/empty_logger.h"
 #include "components/download/public/background_service/test/mock_client.h"
+#include "net/base/isolation_info.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_version.h"
 #include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
 #include "services/network/public/cpp/resource_request_body.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using testing::_;
 using testing::NiceMock;
@@ -64,6 +68,11 @@ const base::FilePath::CharType kDownloadDirPath[] =
     FILE_PATH_LITERAL("/test/downloads");
 constexpr char kKey[] = "k";
 constexpr char kValue[] = "v";
+constexpr char kInitialUrl[] = "https://initial.example/file";
+constexpr char kRetryUrl[] = "https://retry.example/secret";
+constexpr char kRedirectedUrl[] = "https://initial.example/redirected";
+constexpr char kExampleOriginUrl[] = "https://example.com";
+constexpr char kExampleFileUrl[] = "https://example.com/file";
 
 bool GuidInEntryList(const std::vector<Entry>& entries,
                      const std::string& guid) {
@@ -92,17 +101,39 @@ class UploadClient : public test::MockClient {
 
   void GetUploadData(const std::string& guid,
                      GetUploadDataCallback callback) override;
+  bool RequiresCustomRequestParameters() const override {
+    return requires_custom_request_parameters_;
+  }
   void SetUploadResponseDelayForGuid(const std::string& guid,
                                      unsigned int delay);
+  void set_requires_custom_request_parameters(bool value) {
+    requires_custom_request_parameters_ = value;
+  }
+  void set_include_post_body(bool value) { include_post_body_ = value; }
+  void set_custom_initiator(std::optional<url::Origin> initiator) {
+    custom_initiator_ = std::move(initiator);
+  }
+  void set_custom_isolation_info(
+      std::optional<net::IsolationInfo> isolation_info) {
+    custom_isolation_info_ = std::move(isolation_info);
+  }
 
  private:
   std::map<std::string, unsigned int> upload_response_delay_;
+  bool requires_custom_request_parameters_ = false;
+  bool include_post_body_ = true;
+  std::optional<url::Origin> custom_initiator_;
+  std::optional<net::IsolationInfo> custom_isolation_info_;
 };
 
 void UploadClient::GetUploadData(const std::string& guid,
                                  GetUploadDataCallback callback) {
   DownloadRequestParameters params;
-  params.post_body = base::MakeRefCounted<network::ResourceRequestBody>();
+  if (include_post_body_) {
+    params.post_body = base::MakeRefCounted<network::ResourceRequestBody>();
+  }
+  params.initiator = custom_initiator_;
+  params.isolation_info = custom_isolation_info_;
   unsigned int delay = upload_response_delay_[guid];
   base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
       FROM_HERE, base::BindOnce(std::move(callback), std::move(params)),
@@ -3050,6 +3081,364 @@ TEST_F(DownloadServiceControllerImplTest,
   EXPECT_EQ(nullptr, model_->Get(expired_entry.guid));
   EXPECT_EQ(nullptr, model_->Get(promoted_entry.guid));
   EXPECT_TRUE(driver_->Find(promoted_entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersAndUrlChainOnNonPartialSuccess) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Access-Control-Allow-Origin", "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kRetryUrl)};
+  dentry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("X-Retry", "1")
+          .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_EQ(completion_info.url_chain, std::vector<GURL>({GURL(kRetryUrl)}));
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_TRUE(completion_info.response_headers->HasHeaderValue("X-Retry", "1"));
+  EXPECT_FALSE(completion_info.response_headers->HasHeader(
+      "Access-Control-Allow-Origin"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       KeepsInitialHeadersOnPartialContentSuccess) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Access-Control-Allow-Origin", "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl)};
+  dentry.response_headers = net::HttpResponseHeaders::Builder(
+                                net::HttpVersion(1, 1), "206 Partial Content")
+                                .AddHeader("Content-Range", "bytes 10-19/20")
+                                .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->RunUntilIdle();
+
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(), 200);
+  EXPECT_TRUE(completion_info.response_headers->HasHeaderValue(
+      "Access-Control-Allow-Origin", "*"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       RefreshesHeadersOnPartialContentWhenUrlChainChanges) {
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.request_params.url = GURL(kInitialUrl);
+  entry.url_chain = {GURL(kInitialUrl)};
+  entry.response_headers =
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Access-Control-Allow-Origin", "*")
+          .Build();
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::IN_PROGRESS);
+  dentry.url_chain = {GURL(kInitialUrl), GURL(kRedirectedUrl)};
+  dentry.response_headers = net::HttpResponseHeaders::Builder(
+                                net::HttpVersion(1, 1), "206 Partial Content")
+                                .AddHeader("Content-Range", "bytes 0-19/20")
+                                .AddHeader("X-Restart-206", "1")
+                                .Build();
+
+  CompletionInfo completion_info;
+  EXPECT_CALL(*client_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client_, OnDownloadSucceeded(entry.guid, _))
+      .WillOnce(SaveArg<1>(&completion_info));
+  EXPECT_CALL(*task_scheduler_,
+              ScheduleTask(DownloadTaskType::CLEANUP_TASK, _, _, _, _, _))
+      .Times(1);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+
+  driver_->NotifyDownloadSucceeded(dentry);
+  task_runner_->RunUntilIdle();
+
+  EXPECT_EQ(completion_info.url_chain, dentry.url_chain);
+  ASSERT_TRUE(completion_info.response_headers);
+  EXPECT_EQ(completion_info.response_headers->response_code(), 206);
+  EXPECT_TRUE(
+      completion_info.response_headers->HasHeaderValue("X-Restart-206", "1"));
+  EXPECT_FALSE(completion_info.response_headers->HasHeader(
+      "Access-Control-Allow-Origin"));
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailsClosedWhenCustomParamsClientOmitsInitiator) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_isolation_info(
+      net::IsolationInfo::CreateForInternalRequest(origin));
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  EXPECT_CALL(*task_scheduler_, CancelTask(DownloadTaskType::CLEANUP_TASK))
+      .Times(testing::AnyNumber());
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(model_->Get(entry.guid), nullptr);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailsClosedWhenCustomParamsClientOmitsIsolationInfo) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_initiator(origin);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  EXPECT_CALL(*task_scheduler_, CancelTask(DownloadTaskType::CLEANUP_TASK))
+      .Times(testing::AnyNumber());
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(model_->Get(entry.guid), nullptr);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailsClosedWhenCustomParamsClientProvidesEmptyIsolationInfo) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_initiator(origin);
+  client3_->set_custom_isolation_info(net::IsolationInfo());
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  EXPECT_CALL(*task_scheduler_, CancelTask(DownloadTaskType::CLEANUP_TASK))
+      .Times(testing::AnyNumber());
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(model_->Get(entry.guid), nullptr);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(
+    DownloadServiceControllerImplTest,
+    FailsClosedWhenCustomParamsClientUsesNavigateModeWithoutSecurityContext) {
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode =
+      network::mojom::RequestMode::kNavigate;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  EXPECT_CALL(*task_scheduler_, CancelTask(DownloadTaskType::CLEANUP_TASK))
+      .Times(testing::AnyNumber());
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(model_->Get(entry.guid), nullptr);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       FailsClosedOnFreshStartWhenCustomParamsClientOmitsSecurityContext) {
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_, OnDownloadStarted(_, _, _)).Times(0);
+  EXPECT_CALL(*client3_,
+              OnDownloadFailed(entry.guid, _, Client::FailureReason::NETWORK))
+      .Times(1);
+  EXPECT_CALL(*task_scheduler_, CancelTask(DownloadTaskType::CLEANUP_TASK))
+      .Times(testing::AnyNumber());
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  EXPECT_EQ(model_->Get(entry.guid), nullptr);
+  EXPECT_FALSE(driver_->Find(entry.guid).has_value());
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       ResumesDownloadWhenCustomParamsClientSuppliesSecurityContext) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  const net::IsolationInfo isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(origin);
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_initiator(origin);
+  client3_->set_custom_isolation_info(isolation_info);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  DriverEntry dentry = BuildDriverEntry(entry, DriverEntry::State::INTERRUPTED);
+  dentry.can_resume = true;
+  dentry.paused = true;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_, OnDownloadFailed(_, _, _)).Times(0);
+
+  InitReadyController(
+      {entry}, {dentry},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  Entry* stored_entry = model_->Get(entry.guid);
+  ASSERT_NE(stored_entry, nullptr);
+  EXPECT_EQ(stored_entry->request_params.initiator, origin);
+  ASSERT_TRUE(stored_entry->request_params.isolation_info.has_value());
+  EXPECT_FALSE(stored_entry->request_params.isolation_info->IsEmpty());
+
+  std::optional<DriverEntry> resumed_entry = driver_->Find(entry.guid);
+  ASSERT_TRUE(resumed_entry.has_value());
+  EXPECT_FALSE(resumed_entry->paused);
+}
+
+TEST_F(DownloadServiceControllerImplTest,
+       StartsFreshDownloadWhenCustomParamsClientSuppliesSecurityContext) {
+  const url::Origin origin = url::Origin::Create(GURL(kExampleOriginUrl));
+  const net::IsolationInfo isolation_info =
+      net::IsolationInfo::CreateForInternalRequest(origin);
+  client3_->set_requires_custom_request_parameters(true);
+  client3_->set_include_post_body(false);
+  client3_->set_custom_initiator(origin);
+  client3_->set_custom_isolation_info(isolation_info);
+
+  Entry entry = test::BuildBasicEntry(Entry::State::ACTIVE);
+  entry.client = DownloadClient::TEST_3;
+  entry.request_params.url = GURL(kExampleFileUrl);
+  entry.request_params.fetch_request_mode = network::mojom::RequestMode::kCors;
+  entry.request_params.initiator = std::nullopt;
+  entry.request_params.isolation_info = std::nullopt;
+
+  EXPECT_CALL(*client3_, OnServiceInitialized(false, _)).Times(1);
+  EXPECT_CALL(*client3_, OnDownloadStarted(entry.guid, _, _)).Times(1);
+  EXPECT_CALL(*client3_, OnDownloadFailed(_, _, _)).Times(0);
+
+  InitReadyController(
+      {entry}, {},
+      DeviceStatus(BatteryStatus::CHARGING, NetworkStatus::UNMETERED));
+  task_runner_->FastForwardUntilNoTasksRemain();
+
+  ASSERT_NE(model_->Get(entry.guid), nullptr);
+  std::optional<DriverEntry> started_entry = driver_->Find(entry.guid);
+  ASSERT_TRUE(started_entry.has_value());
+  EXPECT_EQ(started_entry->state, DriverEntry::State::IN_PROGRESS);
 }
 
 }  // namespace download

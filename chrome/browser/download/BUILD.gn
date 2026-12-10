@@ -496,6 +496,7 @@ source_set("unit_tests") {
     "//chrome/browser/signin",
     "//chrome/browser/signin:identity_test_support",
     "//chrome/browser/tab_group_sync",
+    "//chrome/browser/transition_manager",
     "//chrome/browser/ui/color:color_headers",
     "//chrome/common:non_code_constants",
     "//chrome/test:test_support",

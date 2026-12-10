@@ -26,7 +26,12 @@ using ClientFactory = base::OnceCallback<std::unique_ptr<Client>(Profile*)>;
 
 class DeferredClientWrapper : public Client {
  public:
-  DeferredClientWrapper(ClientFactory factory, SimpleFactoryKey* key);
+  // `requires_custom_request_parameters` is returned by
+  // RequiresCustomRequestParameters() before the wrapped client is lazily
+  // instantiated (e.g. in reduced mode on Android).
+  DeferredClientWrapper(ClientFactory factory,
+                        SimpleFactoryKey* key,
+                        bool requires_custom_request_parameters = false);
   ~DeferredClientWrapper() override;
 
   // Client implementation.
@@ -83,6 +88,7 @@ class DeferredClientWrapper : public Client {
   std::vector<base::OnceClosure> deferred_closures_;
   ClientFactory client_factory_;
   raw_ptr<SimpleFactoryKey> key_;
+  const bool requires_custom_request_parameters_;
 
 #if BUILDFLAG(IS_ANDROID)
   // This is needed to record UMA for when DownloadClientWrapper requests a full

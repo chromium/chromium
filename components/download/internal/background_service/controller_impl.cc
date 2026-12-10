@@ -42,6 +42,8 @@
 #include "components/download/public/background_service/download_metadata.h"
 #include "components/download/public/background_service/features.h"
 #include "components/download/public/background_service/navigation_monitor.h"
+#include "net/base/isolation_info.h"
+#include "net/http/http_status_code.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "services/network/public/cpp/resource_request_body.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -1199,6 +1201,18 @@ void ControllerImpl::OnDownloadReadyToStart(const std::string& guid,
     entry->request_params.isolation_info = std::move(params.isolation_info);
   }
 
+  // Fail closed if a client that must supply custom request parameters (such as
+  // Background Fetch) omits initiator or has a missing or empty IsolationInfo,
+  // so it cannot be started or later resumed without security context.
+  download::Client* client = clients_->GetClient(entry->client);
+  if (client && client->RequiresCustomRequestParameters() &&
+      (!entry->request_params.initiator.has_value() ||
+       !entry->request_params.isolation_info.has_value() ||
+       entry->request_params.isolation_info->IsEmpty())) {
+    HandleCompleteDownload(CompletionType::FAIL, guid);
+    return;
+  }
+
   auto blockage_status = IsDownloadBlocked(entry);
   if (blockage_status.IsBlocked()) {
     stats::LogDownloadPauseReason(blockage_status,
@@ -1352,10 +1366,16 @@ void ControllerImpl::HandleCompleteDownload(CompletionType type,
            << ", file size:" << file_size;
 
   if (driver_entry.has_value()) {
+    const bool url_chain_changed = !driver_entry->url_chain.empty() &&
+                                   !entry->url_chain.empty() &&
+                                   driver_entry->url_chain != entry->url_chain;
     if (!driver_entry->url_chain.empty()) {
       entry->url_chain = driver_entry->url_chain;
     }
-    if (driver_entry->response_headers) {
+    if (driver_entry->response_headers &&
+        (!entry->response_headers || url_chain_changed ||
+         driver_entry->response_headers->response_code() !=
+             net::HTTP_PARTIAL_CONTENT)) {
       entry->response_headers = driver_entry->response_headers;
     }
   }

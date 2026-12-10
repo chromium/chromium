@@ -20,9 +20,13 @@
 
 namespace download {
 
-DeferredClientWrapper::DeferredClientWrapper(ClientFactory client_factory,
-                                             SimpleFactoryKey* key)
-    : client_factory_(std::move(client_factory)), key_(key) {
+DeferredClientWrapper::DeferredClientWrapper(
+    ClientFactory client_factory,
+    SimpleFactoryKey* key,
+    bool requires_custom_request_parameters)
+    : client_factory_(std::move(client_factory)),
+      key_(key),
+      requires_custom_request_parameters_(requires_custom_request_parameters) {
 #if BUILDFLAG(IS_ANDROID)
   full_browser_requested_ = false;
 #endif
@@ -126,7 +130,8 @@ void DeferredClientWrapper::GetUploadData(
 }
 
 bool DeferredClientWrapper::RequiresCustomRequestParameters() const {
-  return wrapped_client_ && wrapped_client_->RequiresCustomRequestParameters();
+  return wrapped_client_ ? wrapped_client_->RequiresCustomRequestParameters()
+                         : requires_custom_request_parameters_;
 }
 
 void DeferredClientWrapper::ForwardOnServiceInitialized(
