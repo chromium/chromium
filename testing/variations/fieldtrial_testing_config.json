@@ -20638,6 +20638,25 @@
             ]
         }
     ],
+    "ThrottleCrossOriginFrameTasksOnScroll": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_100ms_20261210",
+                    "params": {
+                        "wake_up_interval_millis": "100"
+                    },
+                    "enable_features": [
+                        "ThrottleCrossOriginFrameTasksOnScroll"
+                    ]
+                }
+            ]
+        }
+    ],
     "ThrottleMainFrameTo60HzWebView": [
         {
             "platforms": [
