@@ -70,11 +70,6 @@ namespace {
 using base::subtle::PlatformSharedMemoryRegion;
 using base::subtle::ScopedPlatformSharedMemoryHandle;
 
-// The max shared memory size is artificially limited. This serves as a sanity
-// check when serializing/deserializing the handle info. This value should be
-// slightly larger than the largest shared memory size used in practice.
-constexpr size_t kMaxSharedMemorySize = 8 << 20;  // 8 MiB
-
 #if BUILDFLAG(IS_FUCHSIA)
 // Return a scoped platform shared memory handle for |shmem_region|, possibly
 // with permissions reduced to make the handle read-only.
@@ -110,7 +105,7 @@ std::string Serialize(HandleType shmem_handle,
 
   CHECK(shmem_token);
   CHECK_NE(shmem_size, 0u);
-  CHECK_LE(shmem_size, kMaxSharedMemorySize);
+  CHECK_LE(shmem_size, kMaxSharedMemorySize.InBytes());
 
   // Reserve memory for the serialized value.
   // handle,method,hi,lo,size = 4 * 64-bit number + 1 char + 4 commas + NUL
@@ -302,7 +297,7 @@ expected<PlatformSharedMemoryRegion, SharedMemoryError> Deserialize(
   if (!StringToUint64(tokens[4], &size)) {
     return unexpected(SharedMemoryError::kParseInt4Failed);
   }
-  if (size == 0 || size > kMaxSharedMemorySize) {
+  if (size == 0 || size > kMaxSharedMemorySize.InBytes()) {
     return unexpected(SharedMemoryError::kUnexpectedSize);
   }
 

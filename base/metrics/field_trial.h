@@ -74,16 +74,15 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "base/base_export.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/read_only_shared_memory_region.h"
@@ -402,56 +401,13 @@ class BASE_EXPORT FieldTrial : public RefCounted<FieldTrial> {
 };
 
 //------------------------------------------------------------------------------
-// Shared-memory allocator storing serialized FieldTrial and FeatureList entries
-// for child processes, along with a leading generation metadata block used to
-// coordinate append-only runtime updates.
-class BASE_EXPORT FieldTrialAllocator : public PersistentMemoryAllocator {
- public:
-  FieldTrialAllocator(WritableSharedMemoryMapping memory,
-                      uint64_t id,
-                      std::string_view name);
-  FieldTrialAllocator(ReadOnlySharedMemoryMapping memory,
-                      uint64_t id,
-                      std::string_view name);
-
-  FieldTrialAllocator(const FieldTrialAllocator&) = delete;
-  FieldTrialAllocator& operator=(const FieldTrialAllocator&) = delete;
-
-  ~FieldTrialAllocator() override;
-
-  // Allocates and publishes a generation metadata block as the first iterable
-  // record in this allocator, initialized to `initial_generation_id`. Returns
-  // false if allocation fails.
-  bool InitializeGenerationId(uint64_t initial_generation_id = 0);
-
-  // Returns the generation ID stored in the leading metadata block, or
-  // `std::nullopt` if this allocator does not start with one.
-  std::optional<uint64_t> GetGenerationId() const;
-
-  // Updates the generation ID in the leading metadata block. Returns false if
-  // this allocator does not start with a valid generation metadata block (i.e.
-  // `InitializeGenerationId()` was not called before adding entries).
-  // CHECK-fails if the allocator is read-only or if `generation_id` is smaller
-  // than the previously stored value.
-  bool SetGenerationId(uint64_t generation_id);
-
-  // Resets the generation ID in the leading metadata block to 0. CHECK-fails if
-  // the allocator is read-only.
-  void ResetGenerationIdForTesting();
-
- private:
-  std::variant<WritableSharedMemoryMapping, ReadOnlySharedMemoryMapping>
-      shared_memory_;
-};
-
-//------------------------------------------------------------------------------
 // Class with a list of all active field trials.  A trial is active if it has
 // been registered, which includes evaluating its state based on its
 // probability. Only one instance of this class exists and outside of testing,
 // will live for the entire life time of the process.
 class BASE_EXPORT FieldTrialList {
  public:
-  using FieldTrialAllocator = ::base::FieldTrialAllocator;
+  using FieldTrialAllocator = PersistentMemoryAllocator;
 
   // Type for function pointer passed to |AllParamsToString| used to escape
   // special characters from |input|.
@@ -611,10 +567,46 @@ class BASE_EXPORT FieldTrialList {
 
   // Gets or sets the logical generation identifier for the process's active
   // field trial configuration; see `generation_id_`. Must only increase
-  // monotonically (unless reset for testing).
+  // monotonically (unless reset for testing). Writers (`SetGenerationId()` and
+  // `PublishRuntimeOverlayBlob()`) must be externally serialized; concurrent
+  // reads are safe.
   static uint64_t GetGenerationId();
   static void SetGenerationId(uint64_t generation_id);
   static void ResetGenerationIdForTesting();
+
+  // Publishes an opaque serialized runtime overlay `blob` at `generation_id`
+  // into a fresh exact-sized immutable `ReadOnlySharedMemoryRegion` (allocated
+  // outside `lock_`) and advances `generation_id_`. Requires a `FieldTrialList`
+  // singleton, a non-empty `blob`, and `generation_id > GetGenerationId()` (all
+  // enforced via CHECK). Calls must be externally serialized (single-writer,
+  // multi-reader).
+  //
+  // Returns true if the overlay region was created and stored. Calls
+  // `DumpWithoutCrashing()` (outside `lock_`) if `blob` exceeds the 256 KiB
+  // soft warning threshold. If `blob` exceeds the 8 MiB `SharedMemorySwitch`
+  // limit or OS shared memory allocation fails, still advances `generation_id_`
+  // while keeping any prior overlay region unchanged so newly launched children
+  // catch up via Mojo IPC, and returns false.
+  static bool PublishRuntimeOverlayBlob(uint64_t generation_id,
+                                        span<const uint8_t> blob);
+
+  // Duplicated immutable shared-memory region paired with the generation ID of
+  // the latest published runtime field trial overlay.
+  struct BASE_EXPORT RuntimeOverlayRegion {
+    RuntimeOverlayRegion();
+    RuntimeOverlayRegion(RuntimeOverlayRegion&&);
+    RuntimeOverlayRegion& operator=(RuntimeOverlayRegion&&);
+    ~RuntimeOverlayRegion();
+
+    uint64_t generation_id = 0;
+    ReadOnlySharedMemoryRegion region;
+  };
+
+  // Returns a duplicate of the latest published runtime overlay shared-memory
+  // region paired with its generation ID, or `{0, invalid}` if no overlay has
+  // been published or handle duplication fails. Requires a `FieldTrialList`
+  // singleton (enforced via CHECK). Thread-safe.
+  static RuntimeOverlayRegion DuplicateRuntimeOverlayRegion();
 
   // Create a FieldTrial with the given |name| and using 100% probability for
   // the FieldTrial, force FieldTrial to have the same group string as
@@ -778,8 +770,7 @@ class BASE_EXPORT FieldTrialList {
   // Populates `allocator` with all registered field trials and feature
   // overrides. Caller must hold `lock_` before calling this.
   static void PopulateSharedMemoryAllocatorWhileLocked(
-      FieldTrialAllocator* allocator,
-      uint64_t generation_id);
+      FieldTrialAllocator* allocator);
 
   // Adds the field trial to the allocator. Caller must hold a lock before
   // calling this.
@@ -879,12 +870,19 @@ class BASE_EXPORT FieldTrialList {
   ReadOnlySharedMemoryRegion readonly_allocator_region_;
 
   // Monotonically increasing sequence identifier for the process's active field
-  // trial state. Stamped into `field_trial_allocator_` metadata so the browser
-  // can append runtime field trial updates in place to the existing shared
-  // memory segment while newly launched child processes bound their reads to a
-  // consistent generation, and advanced via Mojo IPC as running child processes
-  // apply updates.
+  // trial state (0 before any runtime-mutable overlay update). In the browser
+  // process, this may lead `runtime_overlay_generation_id_` if a blob exceeds
+  // the 8 MiB limit, if overlay shared-memory allocation fails, or if a caller
+  // advances `generation_id_` via `SetGenerationId()`. Newly launched children
+  // compare their inherited overlay generation against this ID for Mojo
+  // catch-up.
   uint64_t generation_id_ GUARDED_BY(lock_) = 0;
+
+  // Generation ID and immutable exact-sized shared-memory region holding the
+  // latest serialized runtime overlay snapshot for newly launching children.
+  // Invalid (and generation 0) until `PublishRuntimeOverlayBlob()` succeeds.
+  uint64_t runtime_overlay_generation_id_ GUARDED_BY(lock_) = 0;
+  ReadOnlySharedMemoryRegion runtime_overlay_region_ GUARDED_BY(lock_);
 
   // Tracks whether CreateTrialsInChildProcess() has been called.
   bool create_trials_in_child_process_called_ = false;

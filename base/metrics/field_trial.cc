@@ -9,14 +9,15 @@
 #include <utility>
 
 #include "base/base_switches.h"
+#include "base/byte_size.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/span.h"
-#include "base/dcheck_is_on.h"
 #include "base/debug/crash_logging.h"
+#include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -77,39 +78,6 @@ const char kActivationMarker = '*';
 // Constants for the field trial allocator.
 const char kAllocatorName[] = "FieldTrialAllocator";
 
-// Metadata stored as the first iterable object in a FieldTrialAllocator
-// segment. Tracks the monotonically increasing generation identifier for
-// runtime-mutable field trial updates without modifying the generic
-// PersistentMemoryAllocator header shared with persistent histogram (.pma)
-// files.
-class alignas(8) FieldTrialAllocatorMetadata {
- public:
-  // SHA1(FieldTrialAllocatorMetadata): Increment this if structure changes!
-  static constexpr uint32_t kPersistentTypeId = 0x405CA2E0 + 1;
-
-  // Expected size for 32/64-bit check.
-  static constexpr size_t kExpectedInstanceSize = 8;
-
-  uint64_t GetGenerationId() const {
-    return generation_id_.load(std::memory_order_acquire);
-  }
-
-  void SetGenerationId(uint64_t generation_id) {
-    generation_id_.store(generation_id, std::memory_order_release);
-  }
-
-  uint64_t LoadRelaxed() const {
-    return generation_id_.load(std::memory_order_relaxed);
-  }
-
- private:
-  static_assert(std::atomic<uint64_t>::is_always_lock_free);
-
-  // Monotonically increasing sequence number identifying the generation of the
-  // variations data stored in this segment.
-  std::atomic<uint64_t> generation_id_{0};
-};
-
 // We allocate 256 KiB to hold all the field trial data. This should be enough,
 // as most people use 3 - 25 KiB for field trials (as of 11/25/2016).
 // This also doesn't allocate all 256 KiB at once -- the pages only get mapped
@@ -118,6 +86,19 @@ class alignas(8) FieldTrialAllocatorMetadata {
 // child processes, leading to an inconsistent view between browser and child
 // processes and possibly causing crashes (see crbug.com/661617).
 const size_t kFieldTrialAllocationSize = 256 << 10;  // 256 KiB
+
+// Soft warning threshold for serialized runtime overlay blobs. Typical overlays
+// are a few KiB, and even the entire Gen-0 `FieldTrialAllocator` fits in
+// 256 KiB; exceeding this triggers a throttled `DumpWithoutCrashing()`.
+constexpr ByteSize kSoftRuntimeOverlayBlobSizeWarning = KiB(256);
+
+// Maximum serialized runtime overlay blob size supported by
+// `SharedMemorySwitch`.
+constexpr ByteSize kMaxRuntimeOverlayBlobSize = MiB(8);
+#if BUILDFLAG(USE_BLINK)
+static_assert(kMaxRuntimeOverlayBlobSize <=
+              shared_memory::kMaxSharedMemorySize);
+#endif
 
 // Writes out string1 and then string2 to pickle.
 void WriteStringPair(Pickle* pickle,
@@ -478,102 +459,6 @@ void FieldTrial::GetStateWhileLocked(PickleState* field_trial_state) {
 }
 
 //------------------------------------------------------------------------------
-// FieldTrialAllocator methods.
-
-FieldTrialAllocator::FieldTrialAllocator(WritableSharedMemoryMapping memory,
-                                         uint64_t id,
-                                         std::string_view name)
-    : PersistentMemoryAllocator(Memory(memory.data(), MEM_SHARED),
-                                memory.size(),
-                                0,
-                                id,
-                                name,
-                                kReadWrite),
-      shared_memory_(std::move(memory)) {}
-
-FieldTrialAllocator::FieldTrialAllocator(ReadOnlySharedMemoryMapping memory,
-                                         uint64_t id,
-                                         std::string_view name)
-    : PersistentMemoryAllocator(
-          Memory(const_cast<uint8_t*>(memory.data()), MEM_SHARED),
-          memory.size(),
-          0,
-          id,
-          name,
-          kReadOnly),
-      shared_memory_(std::move(memory)) {}
-
-FieldTrialAllocator::~FieldTrialAllocator() = default;
-
-bool FieldTrialAllocator::InitializeGenerationId(
-    uint64_t initial_generation_id) {
-  CHECK(!IsReadonly());
-#if DCHECK_IS_ON()
-  Iterator iter(this);
-  uint32_t existing_type = 0;
-  DCHECK_EQ(iter.GetNext(&existing_type), kReferenceNull);
-#endif
-  auto* metadata = New<FieldTrialAllocatorMetadata>();
-  if (!metadata) {
-    return false;
-  }
-  CHECK_EQ(reinterpret_cast<uintptr_t>(metadata) %
-               alignof(FieldTrialAllocatorMetadata),
-           0u);
-  metadata->SetGenerationId(initial_generation_id);
-  Reference ref = GetAsReference(metadata);
-  MakeIterable(ref);
-  return true;
-}
-
-std::optional<uint64_t> FieldTrialAllocator::GetGenerationId() const {
-  Iterator iter(this);
-  uint32_t type_id = 0;
-  Reference ref = iter.GetNext(&type_id);
-  if (ref == kReferenceNull ||
-      type_id != FieldTrialAllocatorMetadata::kPersistentTypeId) {
-    return std::nullopt;
-  }
-  const auto* metadata = GetAsObject<FieldTrialAllocatorMetadata>(ref);
-  if (!metadata) {
-    return std::nullopt;
-  }
-  return metadata->GetGenerationId();
-}
-
-bool FieldTrialAllocator::SetGenerationId(uint64_t generation_id) {
-  CHECK(!IsReadonly());
-  Iterator iter(this);
-  uint32_t type_id = 0;
-  Reference ref = iter.GetNext(&type_id);
-  if (ref == kReferenceNull ||
-      type_id != FieldTrialAllocatorMetadata::kPersistentTypeId) {
-    return false;
-  }
-  auto* metadata = GetAsObject<FieldTrialAllocatorMetadata>(ref);
-  if (!metadata) {
-    return false;
-  }
-  CHECK_GE(generation_id, metadata->LoadRelaxed());
-  metadata->SetGenerationId(generation_id);
-  return true;
-}
-
-void FieldTrialAllocator::ResetGenerationIdForTesting() {
-  CHECK(!IsReadonly());
-  Iterator iter(this);
-  uint32_t type_id = 0;
-  Reference ref = iter.GetNext(&type_id);
-  if (ref == kReferenceNull ||
-      type_id != FieldTrialAllocatorMetadata::kPersistentTypeId) {
-    return;
-  }
-  if (auto* metadata = GetAsObject<FieldTrialAllocatorMetadata>(ref)) {
-    metadata->SetGenerationId(0);
-  }
-}
-
-//------------------------------------------------------------------------------
 // FieldTrialList methods and members.
 
 // static
@@ -898,10 +783,6 @@ void FieldTrialList::SetGenerationId(uint64_t generation_id) {
   AutoLock auto_lock(global_->lock_);
   CHECK_GE(generation_id, global_->generation_id_);
   global_->generation_id_ = generation_id;
-  if (global_->field_trial_allocator_ &&
-      !global_->field_trial_allocator_->IsReadonly()) {
-    CHECK(global_->field_trial_allocator_->SetGenerationId(generation_id));
-  }
 }
 
 // static
@@ -911,10 +792,90 @@ void FieldTrialList::ResetGenerationIdForTesting() {
   }
   AutoLock auto_lock(global_->lock_);
   global_->generation_id_ = 0;
-  if (global_->field_trial_allocator_ &&
-      !global_->field_trial_allocator_->IsReadonly()) {
-    global_->field_trial_allocator_->ResetGenerationIdForTesting();  // IN-TEST
+  global_->runtime_overlay_generation_id_ = 0;
+  global_->runtime_overlay_region_ = ReadOnlySharedMemoryRegion();
+}
+
+// static
+bool FieldTrialList::PublishRuntimeOverlayBlob(uint64_t generation_id,
+                                               span<const uint8_t> blob) {
+  CHECK(global_);
+  CHECK(!blob.empty());
+
+  // Emit a throttled report outside `lock_` if the overlay grows far beyond the
+  // expected few-KiB range (checked before OS allocation so OOM does not dump).
+  if (blob.size() > kSoftRuntimeOverlayBlobSizeWarning.InBytes()) {
+    SCOPED_CRASH_KEY_NUMBER("Variations", "runtime_overlay_blob_size",
+                            blob.size());
+    // TODO(b/536851532): If this fires, inspect the
+    // `Variations/runtime_overlay_blob_size` crash key to determine why
+    // serialized runtime-mutable overrides exceeded 256 KiB and reduce the
+    // active payload or revisit the threshold. Remove this call (or replace it
+    // with a UMA histogram for ongoing monitoring) once child-process runtime
+    // overlay rollout stabilizes on Stable.
+    debug::DumpWithoutCrashing();
   }
+
+  // Allocate and populate the immutable shared-memory region outside `lock_`
+  // so OS handle creation (and Windows commit-limit retry paths) never run
+  // while holding `global_->lock_`. `blob` is driven by server-pushed
+  // variations seeds, so exceeding `kMaxRuntimeOverlayBlobSize` (the
+  // `SharedMemorySwitch` cap) returns false instead of CHECK-crashing the
+  // browser; advancing `generation_id_` below still lets newly launched
+  // children catch up over Mojo IPC (128 MiB channel limit).
+  ReadOnlySharedMemoryRegion region;
+  if (blob.size() <= kMaxRuntimeOverlayBlobSize.InBytes()) {
+    MappedReadOnlyRegion shm = ReadOnlySharedMemoryRegion::Create(blob.size());
+    if (shm.IsValid()) {
+      shm.mapping.GetMemoryAsSpan<uint8_t>().copy_from(blob);
+      region = std::move(shm.region);
+    }
+  }
+
+  AutoLock auto_lock(global_->lock_);
+  CHECK_GT(generation_id, global_->generation_id_);
+  global_->generation_id_ = generation_id;
+  if (!region.IsValid()) {
+    return false;
+  }
+  global_->runtime_overlay_generation_id_ = generation_id;
+  // Swap the previous region into `region` so its OS handle closes after
+  // `auto_lock` releases `global_->lock_`.
+  region = std::exchange(global_->runtime_overlay_region_, std::move(region));
+  return true;
+}
+
+FieldTrialList::RuntimeOverlayRegion::RuntimeOverlayRegion() = default;
+FieldTrialList::RuntimeOverlayRegion::RuntimeOverlayRegion(
+    RuntimeOverlayRegion&&) = default;
+FieldTrialList::RuntimeOverlayRegion&
+FieldTrialList::RuntimeOverlayRegion::operator=(RuntimeOverlayRegion&&) =
+    default;
+FieldTrialList::RuntimeOverlayRegion::~RuntimeOverlayRegion() = default;
+
+// static
+FieldTrialList::RuntimeOverlayRegion
+FieldTrialList::DuplicateRuntimeOverlayRegion() {
+  CHECK(global_);
+  RuntimeOverlayRegion result;
+  {
+    AutoLock auto_lock(global_->lock_);
+    // Normal Gen-0 case before any runtime-mutable seed batch has been
+    // published in this session (or if the first `PublishRuntimeOverlayBlob()`
+    // failed, leaving `generation_id_` ahead so the child catches up via Mojo).
+    if (!global_->runtime_overlay_region_.IsValid()) {
+      return {};
+    }
+    result.region = global_->runtime_overlay_region_.Duplicate();
+    result.generation_id = global_->runtime_overlay_generation_id_;
+  }
+  // `Duplicate()` can fail under OS handle, FD, or Mach-port exhaustion even
+  // when `runtime_overlay_region_` is valid; returning `{0, invalid}` lets the
+  // caller omit the launch switch so the child catches up via Mojo IPC.
+  if (!result.region.IsValid()) {
+    return {};
+  }
+  return result;
 }
 
 // static
@@ -1056,7 +1017,8 @@ bool FieldTrialList::GetParamsFromSharedMemory(FieldTrial* field_trial,
           field_trial->ref_, &allocated_size);
   CHECK(entry);
 
-  base::CheckedNumeric<uint64_t> actual_size = sizeof(internal::FieldTrialEntry);
+  base::CheckedNumeric<uint64_t> actual_size =
+      sizeof(internal::FieldTrialEntry);
   actual_size += entry->pickle_size;
   if (!actual_size.IsValid() || allocated_size < actual_size.ValueOrDie()) {
     return false;
@@ -1208,15 +1170,10 @@ bool FieldTrialList::CreateTrialsFromSharedMemoryRegion(
 // static
 bool FieldTrialList::CreateTrialsFromSharedMemoryMapping(
     ReadOnlySharedMemoryMapping shm_mapping) {
-  global_->field_trial_allocator_ = std::make_unique<FieldTrialAllocator>(
-      std::move(shm_mapping), 0, kAllocatorName);
+  global_->field_trial_allocator_ =
+      std::make_unique<ReadOnlySharedPersistentMemoryAllocator>(
+          std::move(shm_mapping), 0, kAllocatorName);
   FieldTrialAllocator* shalloc = global_->field_trial_allocator_.get();
-  const uint64_t generation_id = shalloc->GetGenerationId().value_or(0);
-  {
-    AutoLock auto_lock(global_->lock_);
-    CHECK_GE(generation_id, global_->generation_id_);
-    global_->generation_id_ = generation_id;
-  }
   FieldTrialAllocator::Iterator mem_iter(shalloc);
 
   const internal::FieldTrialEntry* entry;
@@ -1262,26 +1219,20 @@ void FieldTrialList::InstantiateFieldTrialAllocatorIfNeeded() {
     OnOutOfMemory(kFieldTrialAllocationSize);
   }
 
-  global_->field_trial_allocator_ = std::make_unique<FieldTrialAllocator>(
-      std::move(shm.mapping), 0, kAllocatorName);
+  global_->field_trial_allocator_ =
+      std::make_unique<WritableSharedPersistentMemoryAllocator>(
+          std::move(shm.mapping), 0, kAllocatorName);
   global_->field_trial_allocator_->CreateTrackingHistograms(kAllocatorName);
   PopulateSharedMemoryAllocatorWhileLocked(
-      global_->field_trial_allocator_.get(), global_->generation_id_);
+      global_->field_trial_allocator_.get());
 
   global_->readonly_allocator_region_ = std::move(shm.region);
 }
 
 // static
 void FieldTrialList::PopulateSharedMemoryAllocatorWhileLocked(
-    FieldTrialAllocator* allocator,
-    uint64_t generation_id) {
+    FieldTrialAllocator* allocator) {
   global_->lock_.AssertAcquired();
-  // Allocate the leading metadata record at generation 0 first (before any
-  // trial or feature entries are added, as required by
-  // `InitializeGenerationId()`), then release-publish `generation_id` via
-  // `SetGenerationId()` below only after all entries in `allocator` have been
-  // written and made iterable.
-  CHECK(allocator->InitializeGenerationId(/*initial_generation_id=*/0));
   for (const auto& registered : global_->registered_) {
     registered.second->ref_ = FieldTrialAllocator::kReferenceNull;
     AddToAllocatorWhileLocked(allocator, registered.second);
@@ -1290,8 +1241,6 @@ void FieldTrialList::PopulateSharedMemoryAllocatorWhileLocked(
   if (auto* feature_list = FeatureList::GetInstance()) {
     feature_list->AddFeaturesToAllocator(allocator);
   }
-
-  CHECK(allocator->SetGenerationId(generation_id));
 }
 
 // static

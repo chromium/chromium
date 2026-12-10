@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/base_export.h"
+#include "base/byte_size.h"
 #include "base/memory/read_only_shared_memory_region.h"
 #include "base/memory/stack_allocated.h"
 #include "base/memory/unsafe_shared_memory_region.h"
@@ -34,6 +35,10 @@ class CommandLine;
 struct LaunchOptions;
 
 namespace shared_memory {
+
+// The max shared memory size supported by `SharedMemorySwitch`. This serves as
+// a sanity check when serializing/deserializing the handle info.
+inline constexpr ByteSize kMaxSharedMemorySize = MiB(8);
 
 // Indicates failure modes of deserializing a shared memory switch value.
 enum class SharedMemoryError {

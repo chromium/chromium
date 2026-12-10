@@ -6,16 +6,19 @@
 
 #include <stddef.h>
 
+#include <atomic>
 #include <limits>
 #include <memory>
 #include <set>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/base_switches.h"
 #include "base/build_time.h"
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/field_trial_entry.h"
@@ -33,6 +36,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_shared_memory_util.h"
 #include "base/test/test_timeouts.h"
+#include "base/threading/simple_thread.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -984,24 +988,17 @@ TEST_F(FieldTrialListTest, GenerationId) {
 
     EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
 
-    // Setting generation ID before allocator creation preserves it into the
-    // newly created shared memory allocator.
+    // `FieldTrialList::SetGenerationId()` tracks the logical runtime generation
+    // monotonically without modifying Gen-0 shared memory.
     FieldTrialList::SetGenerationId(7U);
     EXPECT_EQ(7U, FieldTrialList::GetGenerationId());
 
     FieldTrialList::CreateFieldTrial("Trial1", "Group1");
     FieldTrialList::InstantiateFieldTrialAllocatorIfNeeded();
     EXPECT_EQ(7U, FieldTrialList::GetGenerationId());
-    EXPECT_EQ(
-        7U, FieldTrialList::global_->field_trial_allocator_->GetGenerationId());
 
-    // Updating generation ID after allocator instantiation updates the shared
-    // memory metadata inherited by child processes.
     FieldTrialList::SetGenerationId(19U);
     EXPECT_EQ(19U, FieldTrialList::GetGenerationId());
-    EXPECT_EQ(
-        19U,
-        FieldTrialList::global_->field_trial_allocator_->GetGenerationId());
 
     // Decreasing the generation ID is disallowed.
     EXPECT_CHECK_DEATH(FieldTrialList::SetGenerationId(18U));
@@ -1018,28 +1015,135 @@ TEST_F(FieldTrialListTest, GenerationId) {
   ASSERT_TRUE(shm_mapping.IsValid());
   ASSERT_TRUE(FieldTrialList::CreateTrialsFromSharedMemoryMapping(
       std::move(shm_mapping)));
-  EXPECT_EQ(19U, FieldTrialList::GetGenerationId());
-
-  // Mutating generation metadata on a read-only child allocator is disallowed.
-  EXPECT_CHECK_DEATH(
-      FieldTrialList::global_->field_trial_allocator_->SetGenerationId(20U));
-
-  // An uninitialized standalone FieldTrialAllocator has no generation metadata
-  // until InitializeGenerationId() is called.
-  base::MappedReadOnlyRegion standalone_shm =
-      base::ReadOnlySharedMemoryRegion::Create(4 << 10);
-  ASSERT_TRUE(standalone_shm.IsValid());
-  FieldTrialAllocator standalone_allocator(std::move(standalone_shm.mapping), 1,
-                                           "");
-  EXPECT_EQ(std::nullopt, standalone_allocator.GetGenerationId());
-  EXPECT_FALSE(standalone_allocator.SetGenerationId(5U));
-  ASSERT_TRUE(standalone_allocator.InitializeGenerationId(0U));
-  EXPECT_EQ(0U, standalone_allocator.GetGenerationId());
-  ASSERT_TRUE(standalone_allocator.SetGenerationId(5U));
-  EXPECT_EQ(5U, standalone_allocator.GetGenerationId());
+  // Gen-0 startup shared memory leaves the child's runtime generation at 0;
+  // runtime overlay hydration or Mojo updates advance it.
+  EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
 
   FieldTrialList::ResetGenerationIdForTesting();
   EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
+}
+
+TEST_F(FieldTrialListTest,
+       RuntimeOverlaySharedMemory_PublishDuplicateAndReset) {
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+
+  EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
+  const FieldTrialList::RuntimeOverlayRegion initial_overlay =
+      FieldTrialList::DuplicateRuntimeOverlayRegion();
+  EXPECT_EQ(0U, initial_overlay.generation_id);
+  EXPECT_FALSE(initial_overlay.region.IsValid());
+
+  // Empty blobs are disallowed.
+  EXPECT_CHECK_DEATH(FieldTrialList::PublishRuntimeOverlayBlob(1U, {}));
+  EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
+  EXPECT_EQ(0U, FieldTrialList::DuplicateRuntimeOverlayRegion().generation_id);
+
+  // Publish generation 1 into an exact-sized immutable region.
+  const std::vector<uint8_t> blob_v1 = {'v', '1', '-', 'b', 'l', 'o', 'b'};
+  EXPECT_TRUE(FieldTrialList::PublishRuntimeOverlayBlob(1U, blob_v1));
+  EXPECT_EQ(1U, FieldTrialList::GetGenerationId());
+
+  FieldTrialList::RuntimeOverlayRegion dup_v1 =
+      FieldTrialList::DuplicateRuntimeOverlayRegion();
+  EXPECT_EQ(1U, dup_v1.generation_id);
+  ASSERT_TRUE(dup_v1.region.IsValid());
+  EXPECT_EQ(blob_v1.size(), dup_v1.region.GetSize());
+
+  // Non-increasing generation IDs are disallowed.
+  EXPECT_CHECK_DEATH(FieldTrialList::PublishRuntimeOverlayBlob(1U, blob_v1));
+
+  // Publishing generation 2 replaces the stored region while any previously
+  // duplicated generation-1 handle remains valid and intact.
+  const std::vector<uint8_t> blob_v2(128, 0xAB);
+  EXPECT_TRUE(FieldTrialList::PublishRuntimeOverlayBlob(2U, blob_v2));
+  EXPECT_EQ(2U, FieldTrialList::GetGenerationId());
+
+  ReadOnlySharedMemoryMapping map_v1 = dup_v1.region.Map();
+  ASSERT_TRUE(map_v1.IsValid());
+  EXPECT_EQ(base::span(blob_v1), map_v1.GetMemoryAsSpan<const uint8_t>());
+
+  FieldTrialList::RuntimeOverlayRegion dup_v2 =
+      FieldTrialList::DuplicateRuntimeOverlayRegion();
+  EXPECT_EQ(2U, dup_v2.generation_id);
+  ASSERT_TRUE(dup_v2.region.IsValid());
+  ReadOnlySharedMemoryMapping map_v2 = dup_v2.region.Map();
+  ASSERT_TRUE(map_v2.IsValid());
+  EXPECT_EQ(base::span(blob_v2), map_v2.GetMemoryAsSpan<const uint8_t>());
+
+  // Advancing logical generation via `SetGenerationId()` leaves the overlay
+  // shared-memory generation unchanged.
+  FieldTrialList::SetGenerationId(3U);
+  EXPECT_EQ(3U, FieldTrialList::GetGenerationId());
+  EXPECT_EQ(2U, FieldTrialList::DuplicateRuntimeOverlayRegion().generation_id);
+
+  // An oversized blob (> 8 MiB) advances logical generation and returns false
+  // while keeping the previous SHM region intact for Mojo catch-up.
+  std::vector<uint8_t> huge_blob((8 << 20) + 1, 0x5A);
+  EXPECT_FALSE(FieldTrialList::PublishRuntimeOverlayBlob(4U, huge_blob));
+  EXPECT_EQ(4U, FieldTrialList::GetGenerationId());
+  FieldTrialList::RuntimeOverlayRegion still_v2 =
+      FieldTrialList::DuplicateRuntimeOverlayRegion();
+  EXPECT_EQ(2U, still_v2.generation_id);
+  ASSERT_TRUE(still_v2.region.IsValid());
+  EXPECT_EQ(blob_v2.size(), still_v2.region.GetSize());
+
+  // Resetting for testing clears both generation counters and the region.
+  FieldTrialList::ResetGenerationIdForTesting();
+  EXPECT_EQ(0U, FieldTrialList::GetGenerationId());
+  const FieldTrialList::RuntimeOverlayRegion reset_overlay =
+      FieldTrialList::DuplicateRuntimeOverlayRegion();
+  EXPECT_EQ(0U, reset_overlay.generation_id);
+  EXPECT_FALSE(reset_overlay.region.IsValid());
+}
+
+TEST_F(FieldTrialListTest, RuntimeOverlaySharedMemory_ConcurrentPublish) {
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithEmptyFeatureAndFieldTrialLists();
+
+  class ReaderDelegate : public DelegateSimpleThread::Delegate {
+   public:
+    void Stop() { done_.store(true, std::memory_order_release); }
+
+    void Run() override {
+      while (!done_.load(std::memory_order_acquire)) {
+        FieldTrialList::RuntimeOverlayRegion overlay =
+            FieldTrialList::DuplicateRuntimeOverlayRegion();
+        if (!overlay.region.IsValid()) {
+          EXPECT_EQ(0U, overlay.generation_id);
+          continue;
+        }
+        ReadOnlySharedMemoryMapping map = overlay.region.Map();
+        ASSERT_TRUE(map.IsValid());
+        auto bytes = map.GetMemoryAsSpan<const uint8_t>();
+        ASSERT_FALSE(bytes.empty());
+        const uint8_t expected = bytes[0];
+        EXPECT_EQ(static_cast<uint64_t>(expected), overlay.generation_id);
+        for (uint8_t b : bytes) {
+          EXPECT_EQ(expected, b);
+        }
+      }
+    }
+
+   private:
+    std::atomic<bool> done_{false};
+  };
+
+  ReaderDelegate reader;
+  DelegateSimpleThread t1(&reader, "OverlayReader1");
+  DelegateSimpleThread t2(&reader, "OverlayReader2");
+  t1.Start();
+  t2.Start();
+  for (uint64_t gen = 1; gen <= 40; ++gen) {
+    std::vector<uint8_t> payload(64 + static_cast<size_t>(gen),
+                                 static_cast<uint8_t>(gen));
+    EXPECT_TRUE(FieldTrialList::PublishRuntimeOverlayBlob(gen, payload));
+  }
+  reader.Stop();
+  t1.Join();
+  t2.Join();
+  EXPECT_EQ(40U, FieldTrialList::GetGenerationId());
+  EXPECT_EQ(40U, FieldTrialList::DuplicateRuntimeOverlayRegion().generation_id);
 }
 
 TEST_F(FieldTrialListTest, DoNotAddSimulatedFieldTrialsToAllocator) {
