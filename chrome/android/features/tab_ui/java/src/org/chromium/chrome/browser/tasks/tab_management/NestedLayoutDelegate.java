@@ -59,6 +59,8 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
      * Spatial indexing helper for nested layouts. Maps a backend Tab's absolute index to its
      * corresponding UI list position.
      */
+    // TODO(crbug.com/562590772): Remove these TabModel observer methods, through onTabClose, once
+    // all surfaces use TabListDataProvider.
     @Override
     int getInsertionIndexOfTab(Tab tab) {
         TabModel tabModel = mMediator.getCurrentTabModelChecked();
@@ -205,6 +207,8 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         mMediator.updateColorForChildTabs(tabGroupId, newColor);
     }
 
+    // TODO(crbug.com/562590772): Remove these TabGroupObserver methods, through onTabGroupMoved,
+    // once all surfaces use TabListDataProvider.
     @Override
     public void didChangeTabGroupCollapsed(
             TabGroupId tabGroupId, boolean isCollapsed, boolean animate) {
@@ -313,6 +317,8 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
      * @param tab The tab whose group state is being updated.
      * @param oldTabGroupId The previous group ID of the tab, if any.
      */
+    // TODO(crbug.com/562590772): Remove these helpers, through getInsertionIndexOfGroup, once all
+    // surfaces use TabListDataProvider.
     private void syncChildTab(Tab tab, @Nullable TabGroupId oldTabGroupId) {
         int srcIndex = getIndexFromTabId(tab.getId());
 
@@ -396,6 +402,7 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
         return ModelType.TAB_GROUP;
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @Override
     boolean isGroupCollapsed(Token tabGroupId) {
         TabModel tabModel = mMediator.getCurrentTabModelChecked();

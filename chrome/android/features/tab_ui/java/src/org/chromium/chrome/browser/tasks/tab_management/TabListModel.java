@@ -124,6 +124,7 @@ public class TabListModel extends ModelList {
     }
 
     /** Returns the property model of the first tab card or null if one does not exist. */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     public @Nullable PropertyModel getFirstTabPropertyModel() {
         for (int i = 0; i < size(); i++) {
             PropertyModel model = get(i).model;
@@ -218,6 +219,7 @@ public class TabListModel extends ModelList {
      * @return The index of Nth TAB card in the {@link TabListModel} or the index after the last tab
      *     card if {@code n} exceeds the number of tabs.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     public int indexOfNthTabCard(int n) {
         if (n < 0) return TabModel.INVALID_TAB_INDEX;
         int tabCount = 0;

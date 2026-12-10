@@ -28,6 +28,10 @@ class FlatLayoutDelegate extends TabListLayoutDelegate {
         return false;
     }
 
+    // TODO(crbug.com/562590772): Remove all methods below once all surfaces use
+    // TabListDataProvider. They only run without a provider, from the TabModel and TabGroup
+    // observers.
+
     @Override
     int getInsertionIndexOfTab(Tab tab) {
         // Compute the index of the tab within the tab's group.

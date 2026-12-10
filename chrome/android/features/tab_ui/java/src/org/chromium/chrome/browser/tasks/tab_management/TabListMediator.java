@@ -1356,9 +1356,7 @@ public class TabListMediator implements TabListNotificationHandler {
         mInBatchReset = true;
         mTrackPricesOnTabsEnabledForBatch = null;
 
-        // TODO(crbug.com/562590772): Remove the legacy TabModel-backed tab/group path
-        // (addObservers, areTabsUnchanged, addTabCardToModel, insertChildTabs,
-        // mTabModelObserver, mTabGroupModelFilterObserver) once all surfaces use
+        // TODO(crbug.com/562590772): Remove this legacy TabModel-backed path once all surfaces use
         // TabListDataProvider. Saved tab groups (tabGroupSyncIds) move with archived tabs.
         if (tabs != null) {
             assert tabModel != null;
@@ -1495,6 +1493,7 @@ public class TabListMediator implements TabListNotificationHandler {
         }
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     void updateTab(int index, Tab tab, boolean isUpdatingId, boolean quickMode) {
         if (!mModelList.isValidIndex(index)) return;
 
@@ -1886,6 +1885,7 @@ public class TabListMediator implements TabListNotificationHandler {
                 : null;
     }
 
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     @TabActionState
     int getTabActionState() {
         return mTabActionState;

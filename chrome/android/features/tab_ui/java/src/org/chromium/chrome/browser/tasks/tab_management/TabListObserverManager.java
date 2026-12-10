@@ -27,6 +27,7 @@ import java.util.List;
 class TabListObserverManager {
     private final TabListLayoutDelegate mLayoutDelegate;
     private final SparseArray<Tab> mObservedTabs = new SparseArray<>();
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     private @Nullable TabModel mObservedTabModel;
 
     /**
@@ -41,6 +42,7 @@ class TabListObserverManager {
      *
      * @param tabModel The {@link TabModel} to observe.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     void addTabGroupObserver(TabModel tabModel) {
         mObservedTabModel = tabModel;
         tabModel.addTabGroupObserver(mLayoutDelegate);
@@ -51,6 +53,7 @@ class TabListObserverManager {
      *
      * @param tabModel The {@link TabModel} to unobserve.
      */
+    // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
     void removeTabGroupObserver(@Nullable TabModel tabModel) {
         if (tabModel == null) return;
         if (mObservedTabModel == tabModel) {
@@ -125,6 +128,7 @@ class TabListObserverManager {
         }
         mObservedTabs.clear();
 
+        // TODO(crbug.com/562590772): Remove once all surfaces use TabListDataProvider.
         if (mObservedTabModel != null) {
             mObservedTabModel.removeTabGroupObserver(mLayoutDelegate);
             mObservedTabModel = null;
