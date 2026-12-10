@@ -220,8 +220,8 @@ TEST_F(TrashServiceTest, InvalidPathKeyValueScenarios) {
       "Path=/foo/%2e/bar",       // Path references current dir in a sneaky way.
       "Path=relative/path.txt",  // Relative file path.
       "Path=",                   // Empty path.
-      "Path=bar"                 // Relative folder path.
-      "Path=foo/bar"             // Relative path.
+      "Path=bar",                // Relative folder path.
+      "Path=foo/bar",            // Relative path.
       "Path=/",                  // Root path.
       "Path=%2f",                // Root path in a sneaky way.
       "Path=/////",              // Root path.
