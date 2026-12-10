@@ -735,6 +735,22 @@ suite('<iwa-dev-install-dialog>', () => {
       return fetchEventResult;
     }
 
+    async function selectComboboxSuggestion(
+        combobox: IwaDevComboboxElement, expectedCount: number, index: number) {
+      const dropdownButton =
+          combobox.shadowRoot.querySelector<HTMLElement>('#dropdownButton')!;
+      dropdownButton.dispatchEvent(
+          new PointerEvent('pointerdown', {bubbles: true}));
+      await microtasksFinished();
+
+      const items = combobox.shadowRoot.querySelectorAll<HTMLButtonElement>(
+          '#suggestions .suggestion-item');
+      assertEquals(expectedCount, items.length);
+      items[index]!.dispatchEvent(
+          new PointerEvent('pointerdown', {bubbles: true}));
+      await microtasksFinished();
+    }
+
     test('disables install button and hides details initially', () => {
       assertTrue(installButton.disabled);
       assertFalse(!!manifestTab.shadowRoot!.querySelector('#details'));
@@ -840,7 +856,8 @@ suite('<iwa-dev-install-dialog>', () => {
     });
 
     test(
-        'hides channel dropdown when manifest has empty channels', async () => {
+        'displays error and disables install when manifest has empty channels',
+        async () => {
           await fetchUpdateManifest('http://localhost:8080/manifest.json', {
             success: {
               versions: [{
@@ -852,16 +869,191 @@ suite('<iwa-dev-install-dialog>', () => {
             },
           });
 
-          const versionSelect =
-              manifestTab.shadowRoot!.querySelector<IwaDevComboboxElement>(
-                  '#versionSelect');
-          assertTrue(!!versionSelect);
+          assertTrue(input.invalid);
+          assertEquals(
+              'Update manifest does not define any channels.',
+              input.errorMessage);
+          assertFalse(!!manifestTab.shadowRoot!.querySelector('#details'));
+          assertFalse(
+              !!manifestTab.shadowRoot!.querySelector('#fetchSuccessMessage'));
+          assertTrue(installButton.disabled);
+        });
+
+    test(
+        'prefers default channel, orders channel above version, and filters ' +
+            'versions by channel',
+        async () => {
+          await fetchUpdateManifest('http://localhost:8080/manifest.json', {
+            success: {
+              versions: [
+                {
+                  version: '2.0.0',
+                  src: 'http://localhost/app2.swbn',
+                  channels: ['canary'],
+                },
+                {
+                  version: '1.0.0',
+                  src: 'http://localhost/app1.swbn',
+                  channels: ['default', 'beta'],
+                },
+              ],
+              channels: [
+                {channel: 'canary', displayName: 'Canary'},
+                {channel: 'beta', displayName: 'Beta'},
+                {channel: 'default', displayName: 'Default'},
+              ],
+            },
+          });
+
+          const comboboxes =
+              manifestTab.shadowRoot!.querySelectorAll<IwaDevComboboxElement>(
+                  '#details iwa-dev-combobox');
+          assertEquals(2, comboboxes.length);
+          assertEquals('channelSelect', comboboxes[0]!.id);
+          assertEquals('versionSelect', comboboxes[1]!.id);
+
+          const channelSelect = comboboxes[0]!;
+          const versionSelect = comboboxes[1]!;
+          const channelRect = channelSelect.getBoundingClientRect();
+          const versionRect = versionSelect.getBoundingClientRect();
+          assertTrue(channelRect.height > 0);
+          assertTrue(versionRect.height > 0);
+          assertTrue(channelRect.bottom <= versionRect.top);
+
+          assertEquals(3, channelSelect.options.length);
+          assertEquals('default', channelSelect.options[0]!.value);
+          assertEquals('beta', channelSelect.options[1]!.value);
+          assertEquals('canary', channelSelect.options[2]!.value);
+          assertEquals('default', channelSelect.value);
+
+          assertEquals(1, versionSelect.options.length);
+          assertEquals('1.0.0', versionSelect.options[0]!.value);
+          assertEquals('1.0.0 (Latest)', versionSelect.options[0]!.label);
           assertEquals('1.0.0', versionSelect.value);
+          assertFalse(installButton.disabled);
+
+          // Switch to canary channel via combobox dropdown.
+          await selectComboboxSuggestion(channelSelect, 3, 2);
+
+          assertEquals('canary', channelSelect.value);
+          assertEquals(1, versionSelect.options.length);
+          assertEquals('2.0.0', versionSelect.options[0]!.value);
+          assertEquals('2.0.0 (Latest)', versionSelect.options[0]!.label);
+          assertEquals('2.0.0', versionSelect.value);
+          assertFalse(installButton.disabled);
+
+          const installEventPromise =
+              eventToPromise('request-install-from-update-manifest', dialog);
+          installButton.click();
+
+          const installEvent =
+              await installEventPromise as CustomEvent<{
+                webBundleUrl: string,
+                updateInfo: {updateManifestUrl: string, updateChannel: string},
+              }>;
+          assertEquals(
+              'http://localhost/app2.swbn', installEvent.detail.webBundleUrl);
+          assertEquals('canary', installEvent.detail.updateInfo.updateChannel);
+        });
+
+    test(
+        'falls back to first sorted channel when default channel is absent',
+        async () => {
+          await fetchUpdateManifest('http://localhost:8080/manifest.json', {
+            success: {
+              versions: [
+                {
+                  version: '2.0.0',
+                  src: 'http://localhost/app2.swbn',
+                  channels: ['stable'],
+                },
+                {
+                  version: '1.0.0',
+                  src: 'http://localhost/app1.swbn',
+                  channels: ['beta'],
+                },
+              ],
+              channels: [
+                {channel: 'stable', displayName: 'Stable'},
+                {channel: 'beta', displayName: 'Beta'},
+              ],
+            },
+          });
 
           const channelSelect =
               manifestTab.shadowRoot!.querySelector<IwaDevComboboxElement>(
-                  '#channelSelect');
-          assertFalse(!!channelSelect);
+                  '#channelSelect')!;
+          const versionSelect =
+              manifestTab.shadowRoot!.querySelector<IwaDevComboboxElement>(
+                  '#versionSelect')!;
+
+          assertEquals(2, channelSelect.options.length);
+          assertEquals('beta', channelSelect.options[0]!.value);
+          assertEquals('stable', channelSelect.options[1]!.value);
+          assertEquals('beta', channelSelect.value);
+
+          assertEquals(1, versionSelect.options.length);
+          assertEquals('1.0.0', versionSelect.options[0]!.value);
+          assertEquals('1.0.0 (Latest)', versionSelect.options[0]!.label);
+          assertEquals('1.0.0', versionSelect.value);
+        });
+
+    test(
+        'clears version selection and disables install when selected channel ' +
+            'has no versions',
+        async () => {
+          await fetchUpdateManifest('http://localhost:8080/manifest.json', {
+            success: {
+              versions: [{
+                version: '1.0.0',
+                src: 'http://localhost/app1.swbn',
+                channels: ['default'],
+              }],
+              channels: [
+                {channel: 'default', displayName: 'Default'},
+                {channel: 'empty', displayName: 'Empty'},
+              ],
+            },
+          });
+
+          const channelSelect =
+              manifestTab.shadowRoot!.querySelector<IwaDevComboboxElement>(
+                  '#channelSelect')!;
+          const versionSelect =
+              manifestTab.shadowRoot!.querySelector<IwaDevComboboxElement>(
+                  '#versionSelect')!;
+
+          assertFalse(installButton.disabled);
+          assertFalse(versionSelect.disabled);
+
+          channelSelect.dispatchEvent(
+              new CustomEvent('value-changed', {detail: {value: 'empty'}}));
+          await microtasksFinished();
+
+          assertEquals('empty', channelSelect.value);
+          assertEquals(0, versionSelect.options.length);
+          assertEquals('', versionSelect.value);
+          assertTrue(versionSelect.disabled);
+          assertTrue(installButton.disabled);
+
+          let installFired = false;
+          dialog.addEventListener(
+              'request-install-from-update-manifest', () => {
+                installFired = true;
+              });
+          channelSelect.dispatchEvent(
+              new KeyboardEvent('keydown', {key: 'Enter'}));
+          await microtasksFinished();
+          assertFalse(installFired);
+
+          // Switching back to a channel with versions restores validity.
+          channelSelect.dispatchEvent(
+              new CustomEvent('value-changed', {detail: {value: 'default'}}));
+          await microtasksFinished();
+
+          assertEquals('1.0.0', versionSelect.value);
+          assertFalse(versionSelect.disabled);
+          assertFalse(installButton.disabled);
         });
 
     test(
@@ -873,20 +1065,20 @@ suite('<iwa-dev-install-dialog>', () => {
                 {
                   version: '1.0.0',
                   src: 'http://localhost/app1.swbn',
-                  channels: [],
+                  channels: ['default'],
                 },
                 {
                   version: '2.1.0',
                   src: 'http://localhost/app3.swbn',
-                  channels: [],
+                  channels: ['default'],
                 },
                 {
                   version: '1.5.0',
                   src: 'http://localhost/app2.swbn',
-                  channels: [],
+                  channels: ['default'],
                 },
               ],
-              channels: [],
+              channels: [{channel: 'default', displayName: 'Default'}],
             },
           });
 
@@ -1115,41 +1307,15 @@ suite('<iwa-dev-install-dialog>', () => {
                   '#channelSelect')!;
           assertTrue(!!channelSelect);
 
-          // Open version suggestions and select 1.0.0 (index 1).
-          const versionDropdownButton =
-              versionSelect.shadowRoot.querySelector<HTMLElement>(
-                  '#dropdownButton')!;
-          versionDropdownButton.dispatchEvent(
-              new PointerEvent('pointerdown', {bubbles: true}));
-          await microtasksFinished();
+          // Open channel suggestions and select stable (index 1 after sorting).
+          await selectComboboxSuggestion(channelSelect, 2, 1);
 
-          const versionItems =
-              versionSelect.shadowRoot.querySelectorAll<HTMLButtonElement>(
-                  '#suggestions .suggestion-item');
-          assertEquals(2, versionItems.length);
-          versionItems[1]!.dispatchEvent(
-              new PointerEvent('pointerdown', {bubbles: true}));
-          await microtasksFinished();
+          assertEquals('stable', channelSelect.value);
+
+          // Open version suggestions and select 1.0.0 (index 1).
+          await selectComboboxSuggestion(versionSelect, 2, 1);
 
           assertEquals('1.0.0', versionSelect.value);
-
-          // Open channel suggestions and select beta (index 1).
-          const channelDropdownButton =
-              channelSelect.shadowRoot.querySelector<HTMLElement>(
-                  '#dropdownButton')!;
-          channelDropdownButton.dispatchEvent(
-              new PointerEvent('pointerdown', {bubbles: true}));
-          await microtasksFinished();
-
-          const channelItems =
-              channelSelect.shadowRoot.querySelectorAll<HTMLButtonElement>(
-                  '#suggestions .suggestion-item');
-          assertEquals(2, channelItems.length);
-          channelItems[1]!.dispatchEvent(
-              new PointerEvent('pointerdown', {bubbles: true}));
-          await microtasksFinished();
-
-          assertEquals('beta', channelSelect.value);
 
           // Submit install.
           const installButton =
@@ -1168,7 +1334,7 @@ suite('<iwa-dev-install-dialog>', () => {
 
           assertEquals(
               'http://localhost/app1.swbn', installEvent.detail.webBundleUrl);
-          assertEquals('beta', installEvent.detail.updateInfo.updateChannel);
+          assertEquals('stable', installEvent.detail.updateInfo.updateChannel);
         });
 
     test(

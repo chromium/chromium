@@ -23,28 +23,23 @@ export function getHtml(this: IwaDevInstallUpdateManifestTabElement) {
     Fetch
   </cr-button>
 </div>
-${this.isManifestFetched_ && !this.urlError_ ? html`
-  <div id="fetchSuccessMessage" class="success-message" aria-live="polite">
-    Manifest loaded successfully: ${this.versionOptions_.length} version${
-        this.versionOptions_.length === 1 ? '' : 's'} available.
-  </div>
-` : ''}
 ${this.isManifestFetched_ ? html`
+  <div id="fetchSuccessMessage" class="success-message" aria-live="polite">
+    Manifest loaded successfully: ${this.manifestVersions_.length} version${
+        this.manifestVersions_.length === 1 ? '' : 's'} available.
+  </div>
   <div id="details">
-    <div id="dropdowns-row">
-      <iwa-dev-combobox id="versionSelect" label="Version" readonly
-          .value="${this.selectedVersion_}" .options="${this.versionOptions_}"
-          @value-changed="${this.onVersionValueChanged_}"
-          @keydown="${this.onSelectKeydown_}" ?disabled="${this.disabled}">
-      </iwa-dev-combobox>
-      ${this.channelOptions_.length > 0 ? html`
-        <iwa-dev-combobox id="channelSelect" label="Update Channel" readonly
-            .value="${this.selectedChannel_}" .options="${this.channelOptions_}"
-            @value-changed="${this.onChannelValueChanged_}"
-            @keydown="${this.onSelectKeydown_}" ?disabled="${this.disabled}">
-        </iwa-dev-combobox>
-      ` : ''}
-    </div>
+    <iwa-dev-combobox id="channelSelect" label="Update Channel" readonly
+        .value="${this.selectedChannel_}" .options="${this.channelOptions_}"
+        @value-changed="${this.onChannelValueChanged_}"
+        @keydown="${this.onSelectKeydown_}" ?disabled="${this.disabled}">
+    </iwa-dev-combobox>
+    <iwa-dev-combobox id="versionSelect" label="Version" readonly
+        .value="${this.selectedVersion_}" .options="${this.versionOptions_}"
+        @value-changed="${this.onVersionValueChanged_}"
+        @keydown="${this.onSelectKeydown_}"
+        ?disabled="${this.disabled || this.versionOptions_.length === 0}">
+    </iwa-dev-combobox>
   </div>
 ` : ''}`;
 }

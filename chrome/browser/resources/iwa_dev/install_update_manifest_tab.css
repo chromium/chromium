@@ -28,18 +28,8 @@
 #details {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  margin-top: 12px;
-}
-
-#dropdowns-row {
-  display: flex;
   gap: 16px;
-  width: 100%;
-}
-
-#dropdowns-row iwa-dev-combobox {
-  flex: 1;
+  margin-top: 12px;
 }
 
 .success-message {

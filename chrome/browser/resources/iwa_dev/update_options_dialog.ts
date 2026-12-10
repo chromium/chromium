@@ -12,8 +12,9 @@ import {assert} from '//resources/js/assert.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {ComboboxOption, IwaDevComboboxElement} from './combobox.js';
-import type {IwaDevModeAppInfo, UpdateManifest} from './iwa_dev.mojom-webui.js';
+import type {IwaDevModeAppInfo, UpdateManifest, VersionEntry} from './iwa_dev.mojom-webui.js';
 import {getCss as getSharedCss} from './shared_style.css.js';
+import {DEFAULT_UPDATE_CHANNEL, getFilteredSortedVersions, getSortedChannelOptions} from './update_manifest_utils.js';
 import {getCss} from './update_options_dialog.css.js';
 import {getHtml} from './update_options_dialog.html.js';
 
@@ -93,6 +94,7 @@ export class IwaDevUpdateOptionsDialogElement extends CrLitElement {
   protected accessor selectedAllowDowngrades_: boolean = false;
   protected accessor channelError_: string = '';
   protected accessor pinnedVersionError_: string = '';
+  private manifestVersions_: VersionEntry[] = [];
 
   override connectedCallback() {
     super.connectedCallback();
@@ -111,8 +113,14 @@ export class IwaDevUpdateOptionsDialogElement extends CrLitElement {
   }
 
   protected onChannelValueChanged_(e: CustomEvent<{value: string}>) {
+    const prevChannel = this.selectedChannel_.trim();
     this.selectedChannel_ = e.detail.value;
     this.channelError_ = '';
+    if (this.manifestVersions_.length === 0 ||
+        this.selectedChannel_.trim() === prevChannel) {
+      return;
+    }
+    this.updateVersionOptions_();
   }
 
   protected onPinnedVersionValueChanged_(e: CustomEvent<{value: string}>) {
@@ -126,7 +134,7 @@ export class IwaDevUpdateOptionsDialogElement extends CrLitElement {
   }
 
   private getCurrentChannel_(): string {
-    return this.app.source.updateInfo?.updateChannel || 'default';
+    return this.app.source.updateInfo?.updateChannel || DEFAULT_UPDATE_CHANNEL;
   }
 
   private getCurrentPinnedVersion_(): string|null {
@@ -202,27 +210,24 @@ export class IwaDevUpdateOptionsDialogElement extends CrLitElement {
           return;
         }
         if (result.error) {
+          const detail = result.error.trim();
           this.fetchError_ =
-              'Failed to fetch suggestions from update manifest.';
+              detail || 'Failed to fetch suggestions from update manifest.';
         } else if (result.success) {
+          this.manifestVersions_ = result.success.versions;
           this.channelOptions_ =
-              (result.success.channels ||
-               []).map(item => ({
-                         value: item.channel,
-                         label: item.displayName || item.channel,
-                       }));
-          this.versionOptions_ =
-              [...(result.success.versions || [])]
-                  .sort((a, b) => this.compareVersions_(b.version, a.version))
-                  .map(v => ({value: v.version}));
+              getSortedChannelOptions(result.success.channels);
+          this.updateVersionOptions_();
         }
       },
     });
   }
 
-  private compareVersions_(v1: string, v2: string): number {
-    return v1.localeCompare(
-        v2, undefined, {numeric: true, sensitivity: 'base'});
+  private updateVersionOptions_() {
+    const channel = this.selectedChannel_.trim();
+    this.versionOptions_ =
+        getFilteredSortedVersions(this.manifestVersions_, channel)
+            .map(v => ({value: v.version}));
   }
 
   private hasChannelChange_(): boolean {

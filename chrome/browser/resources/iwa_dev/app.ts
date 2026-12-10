@@ -47,13 +47,18 @@ export function getStoredUpdateOptions(appId: string): UpdateManifestOptions {
     const raw = window.localStorage.getItem(getUpdateOptionsStorageKey(appId));
     return raw ? {...DEFAULT_UPDATE_OPTIONS, ...JSON.parse(raw)} :
                  {...DEFAULT_UPDATE_OPTIONS};
-  } catch {
+  } catch (err) {
+    console.warn('Failed to read stored update options:', err);
     return {...DEFAULT_UPDATE_OPTIONS};
   }
 }
 
 export function removeStoredUpdateOptions(appId: string) {
-  window.localStorage.removeItem(getUpdateOptionsStorageKey(appId));
+  try {
+    window.localStorage.removeItem(getUpdateOptionsStorageKey(appId));
+  } catch (err) {
+    console.warn('Failed to remove stored update options:', err);
+  }
 }
 
 export function saveStoredUpdateOptions(
@@ -62,8 +67,12 @@ export function saveStoredUpdateOptions(
     removeStoredUpdateOptions(appId);
     return;
   }
-  window.localStorage.setItem(
-      getUpdateOptionsStorageKey(appId), JSON.stringify(options));
+  try {
+    window.localStorage.setItem(
+        getUpdateOptionsStorageKey(appId), JSON.stringify(options));
+  } catch (err) {
+    console.warn('Failed to save stored update options:', err);
+  }
 }
 
 export class IwaDevAppElement extends CrLitElement {
@@ -358,6 +367,7 @@ export class IwaDevAppElement extends CrLitElement {
   }
 
   private onAppUninstalled_(appId: string) {
+    removeStoredUpdateOptions(appId);
     this.installedApps_ =
         this.installedApps_.filter(app => app.appId !== appId);
   }

@@ -127,20 +127,21 @@ suite('<iwa-dev-update-options-dialog>', () => {
   }
 
   test(
-      'fetches manifest on open, pre-fills current channel, and populates ' +
-          'comboboxes with all options',
+      'fetches manifest on open, orders default channel first, and filters ' +
+          'version suggestions by channel',
       async () => {
         await openDialog({
           currentChannel: 'default',
           currentPinnedVersion: '1.0.0',
           currentAllowDowngrades: true,
           channels: [
-            {channel: 'default', displayName: 'Default'},
-            {channel: 'beta', displayName: 'Beta Channel'},
             {channel: 'canary', displayName: 'Canary'},
+            {channel: 'beta', displayName: 'Beta Channel'},
+            {channel: 'default', displayName: 'Default'},
           ],
           versions: [
             {version: '1.0.0', src: '', channels: ['default']},
+            {version: '1.5.0', src: '', channels: ['default', 'beta']},
             {version: '2.0.0', src: '', channels: ['beta']},
             {version: '3.0.0', src: '', channels: ['canary']},
           ],
@@ -160,12 +161,54 @@ suite('<iwa-dev-update-options-dialog>', () => {
         assertEquals('canary', channelOptions[2]!.value);
         assertEquals('Canary', channelOptions[2]!.textContent?.trim());
 
-        const versionOptions = getPinnedVersionOptions();
-        assertEquals(3, versionOptions.length);
-        assertEquals('3.0.0', versionOptions[0]!.value);
-        assertEquals('2.0.0', versionOptions[1]!.value);
-        assertEquals('1.0.0', versionOptions[2]!.value);
+        let versionOptions = getPinnedVersionOptions();
+        assertEquals(2, versionOptions.length);
+        assertEquals('1.5.0', versionOptions[0]!.value);
+        assertEquals('1.0.0', versionOptions[1]!.value);
 
+        // Switching channel (with surrounding whitespace) filters version
+        // suggestions dynamically.
+        channelInput.value = '  beta  ';
+        channelInput.dispatchEvent(new Event('input'));
+        await microtasksFinished();
+
+        versionOptions = getPinnedVersionOptions();
+        assertEquals(2, versionOptions.length);
+        assertEquals('2.0.0', versionOptions[0]!.value);
+        assertEquals('1.5.0', versionOptions[1]!.value);
+
+        // Switching to canary shows only canary versions.
+        channelInput.value = 'canary';
+        channelInput.dispatchEvent(new Event('input'));
+        await microtasksFinished();
+
+        versionOptions = getPinnedVersionOptions();
+        assertEquals(1, versionOptions.length);
+        assertEquals('3.0.0', versionOptions[0]!.value);
+
+        // Entering a custom channel clears suggestions while still allowing
+        // free-text version entry.
+        channelInput.value = 'custom-channel';
+        channelInput.dispatchEvent(new Event('input'));
+        await microtasksFinished();
+
+        assertEquals(0, getPinnedVersionOptions().length);
+        assertEquals(
+            null,
+            dialog.$.pinnedVersionCombobox.shadowRoot.querySelector(
+                '#dropdownButton'));
+        assertFalse(pinnedVersionInput.disabled);
+
+        // Returning to original channel restores default suggestions and
+        // disables save again.
+        channelInput.value = 'default';
+        channelInput.dispatchEvent(new Event('input'));
+        await microtasksFinished();
+
+        versionOptions = getPinnedVersionOptions();
+        assertEquals(2, versionOptions.length);
+        assertEquals('1.5.0', versionOptions[0]!.value);
+        assertEquals('1.0.0', versionOptions[1]!.value);
         assertTrue(saveButton.hasAttribute('disabled'));
       });
 
@@ -175,14 +218,14 @@ suite('<iwa-dev-update-options-dialog>', () => {
       async () => {
         await openDialogWithError({
           currentChannel: 'default',
-          error: 'Failed to fetch manifest',
+          error: 'Manifest fetch failed: Failed to download update manifest',
         });
 
         const errorDiv =
             dialog.shadowRoot.querySelector<HTMLElement>('.error-message');
         assertTrue(!!errorDiv);
         assertEquals(
-            'Failed to fetch suggestions from update manifest.',
+            'Manifest fetch failed: Failed to download update manifest',
             errorDiv.textContent?.trim());
         assertTrue(saveButton.hasAttribute('disabled'));
 
@@ -426,6 +469,9 @@ suite('<iwa-dev-update-options-dialog>', () => {
 
     channelInput.value = 'custom-channel';
     channelInput.dispatchEvent(new Event('input'));
+    await microtasksFinished();
+    assertEquals(0, getPinnedVersionOptions().length);
+
     pinnedVersionInput.value = '99.0.0';
     pinnedVersionInput.dispatchEvent(new Event('input'));
     await microtasksFinished();
@@ -468,7 +514,7 @@ suite('<iwa-dev-update-options-dialog>', () => {
     await microtasksFinished();
 
     const callback2 = await createDialog({
-      ...createAppInfo('default'),
+      ...createAppInfo('app-2-channel'),
       appId: 'app-2',
     });
 
@@ -776,10 +822,17 @@ suite('<iwa-dev-update-options-dialog>', () => {
   test('opens channel suggestions and selects a channel', async () => {
     await openDialog({
       channels: [
-        {channel: 'default', displayName: 'Default'},
         {channel: 'beta', displayName: 'Beta Channel'},
+        {channel: 'default', displayName: 'Default'},
+      ],
+      versions: [
+        {version: '1.0.0', src: '', channels: ['default']},
+        {version: '2.0.0', src: '', channels: ['beta']},
       ],
     });
+
+    assertEquals(1, getPinnedVersionOptions().length);
+    assertEquals('1.0.0', getPinnedVersionOptions()[0]!.value);
 
     const suggestionsDiv =
         dialog.$.channelCombobox.shadowRoot.querySelector<HTMLElement>(
@@ -800,6 +853,8 @@ suite('<iwa-dev-update-options-dialog>', () => {
 
     const channelItems = getChannelOptions();
     assertEquals(2, channelItems.length);
+    assertEquals('default', channelItems[0]!.value);
+    assertEquals('beta', channelItems[1]!.value);
 
     channelItems[1]!.dispatchEvent(
         new PointerEvent('pointerdown', {bubbles: true}));
@@ -807,6 +862,8 @@ suite('<iwa-dev-update-options-dialog>', () => {
 
     assertFalse(suggestionsDiv.matches(':popover-open'));
     assertEquals('beta', channelInput.value);
+    assertEquals(1, getPinnedVersionOptions().length);
+    assertEquals('2.0.0', getPinnedVersionOptions()[0]!.value);
   });
 });
 

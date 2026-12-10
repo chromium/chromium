@@ -38,6 +38,7 @@ build_webui("build") {
     "install_update_manifest_tab.ts",
     "installed_app_list_item.html.ts",
     "installed_app_list_item.ts",
+    "update_manifest_utils.ts",
     "update_options_dialog.html.ts",
     "update_options_dialog.ts",
   ]

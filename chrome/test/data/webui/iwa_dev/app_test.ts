@@ -1347,6 +1347,26 @@ suite('<iwa-dev-app>', () => {
         window.localStorage.getItem(getUpdateOptionsStorageKey(appInfo.appId)));
   });
 
+  test(
+      'cleans up stored update options on external onAppUninstalled',
+      async () => {
+        const appInfo = await setupManifestInstalledApp(
+            {allowDowngrades: true, pinnedVersion: '1.2.0'});
+        assertTrue(
+            window.localStorage.getItem(
+                getUpdateOptionsStorageKey(appInfo.appId)) !== null);
+
+        assertTrue(uninstalledListener !== undefined);
+        uninstalledListener(appInfo.appId);
+        await microtasksFinished();
+
+        assertEquals(0, getListItems().length);
+        assertEquals(
+            null,
+            window.localStorage.getItem(
+                getUpdateOptionsStorageKey(appInfo.appId)));
+      });
+
   for (const [triggerName, triggerClick] of [
            ['app icon', clickAppIcon],
            ['app name', clickAppName],
