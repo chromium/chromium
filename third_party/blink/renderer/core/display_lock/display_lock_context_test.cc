@@ -6920,4 +6920,144 @@ TEST_F(DisplayLockContextTest,
   EXPECT_FALSE(GetDocument().View()->NeedsLayout());
 }
 
+// Regression test for crbug.com/591883275.
+TEST_F(DisplayLockContextTest,
+       BackdropTopLayerChangeDuringStyleRecalcDoesNotUnlockUnrelatedLock) {
+  ResizeAndFocus();
+  GetDocument().body()->SetHTMLUnsafeWithoutTrustedTypes(R"HTML(
+    <style>
+      .spacer { height: 5000px; }
+      #lock { content-visibility: auto; }
+      #dlg::backdrop { background: red; }
+      .hide-backdrop #dlg::backdrop { display: none; }
+    </style>
+    <dialog id="dlg">dialog</dialog>
+    <div id="host"><template shadowrootmode="open"><slot name="a"></slot></template></div>
+    <div class="spacer"></div>
+    <div id="lock"><div id="pop" popover>popover</div></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* dlg = DynamicTo<HTMLDialogElement>(
+      GetDocument().getElementById(AtomicString("dlg")));
+  auto* host = GetDocument().getElementById(AtomicString("host"));
+  auto* lock = GetDocument().getElementById(AtomicString("lock"));
+  auto* pop =
+      DynamicTo<HTMLElement>(GetDocument().getElementById(AtomicString("pop")));
+  ASSERT_TRUE(dlg && host && lock && pop);
+  auto* context = lock->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsLocked());
+
+  // Open #dlg so its ::backdrop is in the top layer.
+  dlg->showModal(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  auto* backdrop = dlg->GetPseudoElement(kPseudoIdBackdrop);
+  ASSERT_TRUE(backdrop);
+  EXPECT_TRUE(backdrop->IsInTopLayer());
+
+  // Dirty slot assignment with a new text node (so node-move tracking does not
+  // run `UpdateTopLayerElementAncestorLocks()` before style recalc) and add
+  // #pop to the top layer while slot recalc is forbidden, deferring #lock's
+  // top-layer check while keeping #lock locked.
+  host->appendChild(GetDocument().createTextNode("x"));
+  EXPECT_TRUE(GetDocument().IsSlotAssignmentDirty());
+  {
+    SlotAssignmentRecalcForbiddenScope forbid_slot_recalc;
+    GetDocument().AddToTopLayer(pop);
+  }
+  EXPECT_TRUE(context->IsLocked());
+
+  // Disposing #dlg's ::backdrop during style recalc must not call `Unlock()`
+  // on #lock mid-recalc.
+  GetDocument().body()->classList().Add(AtomicString("hide-backdrop"));
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_FALSE(dlg->GetPseudoElement(kPseudoIdBackdrop));
+  EXPECT_TRUE(context->IsLocked());
+
+  // The next lifecycle update runs the deferred top-layer check and cleanly
+  // unlocks #lock.
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(context->IsLocked());
+}
+
+// Regression test for crbug.com/591883275.
+TEST_F(DisplayLockContextTest,
+       ClosingModalDialogWithBackdropRelocksAutoAncestor) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      .spacer { height: 5000px; }
+      #lock { content-visibility: auto; }
+      #dlg::backdrop { background: red; }
+    </style>
+    <div class="spacer"></div>
+    <div id="lock"><dialog id="dlg">dialog</dialog></div>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* lock = GetDocument().getElementById(AtomicString("lock"));
+  auto* dlg = DynamicTo<HTMLDialogElement>(
+      GetDocument().getElementById(AtomicString("dlg")));
+  ASSERT_TRUE(lock && dlg);
+  auto* context = lock->GetDisplayLockContext();
+  ASSERT_TRUE(context);
+  EXPECT_TRUE(context->IsLocked());
+
+  // Opening #dlg creates a ::backdrop in the top layer and unlocks #lock.
+  dlg->showModal(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  auto* backdrop = dlg->GetPseudoElement(kPseudoIdBackdrop);
+  ASSERT_TRUE(backdrop);
+  EXPECT_TRUE(backdrop->IsInTopLayer());
+  EXPECT_TRUE(SubtreeHasTopLayerElement(context));
+  EXPECT_FALSE(context->IsLocked());
+
+  // Closing #dlg removes both ::backdrop and #dlg from the top layer so #lock
+  // clears its top-layer flag and re-locks on the next lifecycle update.
+  dlg->close();
+  EXPECT_TRUE(GetDocument().TopLayerElements().empty());
+  UpdateAllLifecyclePhasesForTest();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(SubtreeHasTopLayerElement(context));
+  EXPECT_TRUE(context->IsLocked());
+}
+
+// Regression test for crbug.com/591883275.
+TEST_F(DisplayLockContextTest,
+       BackdropWithContentVisibilityAutoDoesNotUnlockMidStyleRecalc) {
+  ResizeAndFocus();
+  SetHtmlInnerHTML(R"HTML(
+    <style>
+      #dlg::backdrop {
+        content-visibility: auto;
+        background: red;
+      }
+    </style>
+    <dialog id="dlg">dialog</dialog>
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+
+  auto* dlg = DynamicTo<HTMLDialogElement>(
+      GetDocument().getElementById(AtomicString("dlg")));
+  ASSERT_TRUE(dlg);
+
+  // Creating ::backdrop with content-visibility: auto during style recalc must
+  // not trigger an out-of-band Unlock() via AddToTopLayer().
+  dlg->showModal(ASSERT_NO_EXCEPTION);
+  UpdateAllLifecyclePhasesForTest();
+  auto* backdrop = dlg->GetPseudoElement(kPseudoIdBackdrop);
+  ASSERT_TRUE(backdrop);
+  EXPECT_TRUE(backdrop->IsInTopLayer());
+  auto* backdrop_context = backdrop->GetDisplayLockContext();
+  ASSERT_TRUE(backdrop_context);
+  EXPECT_FALSE(SubtreeHasTopLayerElement(backdrop_context));
+
+  dlg->close();
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_FALSE(dlg->GetPseudoElement(kPseudoIdBackdrop));
+}
+
 }  // namespace blink

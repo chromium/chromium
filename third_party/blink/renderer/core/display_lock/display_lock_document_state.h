@@ -256,9 +256,7 @@ class CORE_EXPORT DisplayLockDocumentState final
 
   // Mark element's ancestor contexts as having a top layer element. If
   // `contexts_with_top_layer` is non-null, inserts each marked ancestor
-  // context into it. If at least one of the contexts skips its descendants
-  // (excluding a locked element's own ::backdrop), this returns true.
-  // Otherwise, it returns false.
+  // context into it. Returns true if at least one ancestor context is locked.
   bool MarkAncestorContextsHaveTopLayerElement(
       Element*,
       HeapHashSet<Member<DisplayLockContext>>* contexts_with_top_layer =

@@ -8949,6 +8949,15 @@ void Document::RemoveFromTopLayerImmediately(Element* element) {
   if (!element->IsInTopLayer()) {
     return;
   }
+  // Remove any ::backdrop from the top layer before notifying observers so
+  // `top_layer_elements_` does not transiently contain a ::backdrop without its
+  // originating element.
+  if (PseudoElement* backdrop =
+          element->GetPseudoElement(PseudoId::kPseudoIdBackdrop,
+                                    /*pseudo_argument=*/g_null_atom)) {
+    CHECK(backdrop->IsInTopLayer());
+    RemoveFromTopLayerImmediately(backdrop);
+  }
   wtf_size_t position = top_layer_elements_.Find(element);
   DCHECK_NE(position, kNotFound);
   top_layer_elements_.EraseAt(position);
@@ -8967,16 +8976,6 @@ void Document::RemoveFromTopLayerImmediately(Element* element) {
   }
 
   probe::TopLayerElementsChanged(this);
-
-  // In case a top layer element is being synchronously removed and re-added,
-  // we need to do the same to the backdrop in order to keep it next to this
-  // element in the top layer list.
-  if (PseudoElement* backdrop =
-          element->GetPseudoElement(PseudoId::kPseudoIdBackdrop,
-                                    /*pseudo_argument=*/g_null_atom)) {
-    CHECK(backdrop->IsInTopLayer());
-    RemoveFromTopLayerImmediately(backdrop);
-  }
 }
 
 std::optional<Document::TopLayerReason> Document::IsScheduledForTopLayerRemoval(

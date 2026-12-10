@@ -468,6 +468,15 @@ class CORE_EXPORT DisplayLockContext final
   // in style adjustment.
   bool CanDirtyStyle() const;
 
+  // Returns true if this context is currently updating its own style
+  // (`UpdateStateForStyle()`, `SetRequestedState()`, or `DidStyleSelf()`), in
+  // which case synchronous lock/unlock transitions during style recalculation
+  // are valid because this element's style and child traversal are currently
+  // being processed.
+  bool CanTransitionLockDuringStyleRecalc() const {
+    return set_requested_state_scope_ || is_in_did_style_self_;
+  }
+
   // When a scroller becomes locked, we store off its current scroll offset, to
   // avoid losing the offset when the scroller becomes unlocked in the future.
   // The following functions enable this functionality.
@@ -635,11 +644,13 @@ class CORE_EXPORT DisplayLockContext final
 
   bool had_lifecycle_update_since_last_unlock_ = false;
 
-  // Tracks whether we're updating requested state, which can only happen from
-  // the style adjuster. Note that this is different from a InStyleRecalc check
-  // since we can also force update style outside of this call (via ensure
-  // computed style).
+  // Tracks whether we're updating state for style (`UpdateStateForStyle()` or
+  // `SetRequestedState()`). Note that this is separate from `InStyleRecalc()`
+  // because style can also be computed outside normal style recalc.
   bool set_requested_state_scope_ = false;
+
+  // Tracks whether we're executing `DidStyleSelf()` for `element_`.
+  bool is_in_did_style_self_ = false;
 
   std::optional<ScrollOffset> stashed_scroll_offset_;
 

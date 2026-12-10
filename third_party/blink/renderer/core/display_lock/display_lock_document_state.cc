@@ -324,6 +324,14 @@ bool DisplayLockDocumentState::NeedsNodeMoveUpdate() const {
 }
 
 void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
+  // ::backdrop is added to the top layer alongside or after its originating
+  // element, which already owns top-layer display-lock state. Updating locks
+  // when ::backdrop is created during style recalc would mutate unrelated locks
+  // while `CanDirtyStyle()` is false.
+  if (element->IsBackdropPseudoElement()) {
+    return;
+  }
+
   if (ShouldDeferFlatTreeTraversal()) {
     for (auto context : display_lock_contexts_) {
       // If making every DisplayLockContext check whether its in the top layer
@@ -354,8 +362,15 @@ void DisplayLockDocumentState::ElementAddedToTopLayer(Element* element) {
   }
 }
 
-void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element*) {
+void DisplayLockDocumentState::ElementRemovedFromTopLayer(Element* element) {
+  // Suppress re-entrant updates while detaching top-layer layout trees.
   if (detaching_top_layer_elements_) {
+    return;
+  }
+  // ::backdrop is disposed during style recalc and is removed from the top
+  // layer before its originating element notifies here. Recomputing locks for
+  // ::backdrop would risk unlocking an unrelated lock mid-recalc.
+  if (element->IsBackdropPseudoElement()) {
     return;
   }
   UpdateTopLayerElementAncestorLocks();
@@ -383,7 +398,14 @@ void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
   HeapVector<Member<Element>> top_layer_elements =
       document_->TopLayerElements();
   for (auto& element : top_layer_elements) {
+    // FlatTreeTraversal in a prior iteration can trigger a slot assignment
+    // recalc that removes another element from the top layer.
     if (!element->IsInTopLayer()) {
+      continue;
+    }
+    // ::backdrop's originating element is already in `TopLayerElements()` and
+    // owns top-layer display-lock state.
+    if (element->IsBackdropPseudoElement()) {
       continue;
     }
     if (auto* context = element->GetDisplayLockContext()) {
@@ -423,6 +445,7 @@ void DisplayLockDocumentState::UpdateTopLayerElementAncestorLocks() {
 bool DisplayLockDocumentState::MarkAncestorContextsHaveTopLayerElement(
     Element* element,
     HeapHashSet<Member<DisplayLockContext>>* contexts_with_top_layer) {
+  CHECK(!element->IsBackdropPseudoElement());
   if (display_lock_contexts_.empty()) {
     return false;
   }
@@ -435,11 +458,7 @@ bool DisplayLockDocumentState::MarkAncestorContextsHaveTopLayerElement(
         contexts_with_top_layer->insert(context);
       }
       context->NotifyHasTopLayerElement();
-      // Keep rendering the ::backdrop for a content-visibility:hidden element.
-      if (!element->IsBackdropPseudoElement() ||
-          element->parentElement() != ancestor) {
-        had_locked_ancestor |= context->IsLocked();
-      }
+      had_locked_ancestor |= context->IsLocked();
     }
   }
   return had_locked_ancestor;

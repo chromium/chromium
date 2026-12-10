@@ -7,8 +7,10 @@
 #include <string>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/not_fatal_until.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
 #include "third_party/blink/renderer/core/css/style_change_reason.h"
 #include "third_party/blink/renderer/core/css/style_engine.h"
@@ -77,6 +79,7 @@ DisplayLockContext::DisplayLockContext(Element* element)
 }
 
 void DisplayLockContext::UpdateStateForStyle(const ComputedStyle& style) {
+  base::AutoReset<bool> scope(&set_requested_state_scope_, true);
   SetRequestedState(style.ContentVisibility());
   if (!RequiresContainmentValidation()) {
     return;
@@ -287,6 +290,9 @@ void DisplayLockContext::Lock() {
     return;
   }
 
+  CHECK(CanDirtyStyle() || CanTransitionLockDuringStyleRecalc(),
+        base::NotFatalUntil::M165);
+
   // If there are any pending updates, we cancel them, as the fast updates
   // can't detect a locked display. See:
   // ../paint/README.md#Property-tree-update-optimization
@@ -368,6 +374,7 @@ void DisplayLockContext::Lock() {
 // lifecycle for self or for children.
 // =============================================================================
 void DisplayLockContext::DidStyleSelf() {
+  base::AutoReset<bool> scope(&is_in_did_style_self_, true);
   // If we don't have a style after styling self, it means that we should revert
   // to the default state of being visible. This will get updated when we gain
   // new style.
@@ -607,6 +614,9 @@ void DisplayLockContext::Unlock() {
 
   if (!ConnectedToView())
     return;
+
+  CHECK(CanDirtyStyle() || CanTransitionLockDuringStyleRecalc(),
+        base::NotFatalUntil::M165);
 
   // There are a few ways we can get unlocked:
   // 1. A new content-visibility property needs us to be ulocked.
@@ -1277,6 +1287,11 @@ void DisplayLockContext::DetermineIfSubtreeHasTopLayerElement() {
   HeapVector<Member<Element>> top_layer_elements =
       document_->TopLayerElements();
   for (auto& top_layer_element : top_layer_elements) {
+    // ::backdrop's originating element is already in `TopLayerElements()` and
+    // owns top-layer display-lock state.
+    if (top_layer_element->IsBackdropPseudoElement()) {
+      continue;
+    }
     auto* ancestor = top_layer_element.Get();
     do {
       if (ancestor == element_) {
@@ -1413,9 +1428,9 @@ void DisplayLockContext::DetachDescendantTopLayerElements() {
     if (!top_layer_element->IsInTopLayer()) {
       continue;
     }
-    if (top_layer_element->IsBackdropPseudoElement() &&
-        top_layer_element->parentElement() == element_) {
-      // Keep rendering the ::backdrop for a content-visibility:hidden element.
+    // Skipping ::backdrop keeps a locked element's own ::backdrop rendered,
+    // while detaching a descendant top-layer element disposes its ::backdrop.
+    if (top_layer_element->IsBackdropPseudoElement()) {
       continue;
     }
     Element* ancestor = top_layer_element.Get();
