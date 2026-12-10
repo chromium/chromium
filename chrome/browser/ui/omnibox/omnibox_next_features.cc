@@ -519,36 +519,6 @@ bool IsContentSharingEnabled(
   return session_handle->CheckSearchContentSharingSettings(profile->GetPrefs());
 }
 
-bool IsCreateImagesEnabled(Profile* profile) {
-  if (!profile) {
-    return false;
-  }
-
-  if (!IsAimPopupFeatureEnabled()) {
-    return false;
-  }
-
-  AimEligibilityService* aim_eligibility_service =
-      AimEligibilityServiceFactory::GetForProfile(profile);
-  return kShowToolsAndModels.Get() && aim_eligibility_service &&
-         aim_eligibility_service->IsCreateImagesEligible();
-}
-
-bool IsDeepSearchEnabled(Profile* profile) {
-  if (!profile) {
-    return false;
-  }
-
-  if (!IsAimPopupFeatureEnabled()) {
-    return false;
-  }
-
-  AimEligibilityService* aim_eligibility_service =
-      AimEligibilityServiceFactory::GetForProfile(profile);
-  return kShowToolsAndModels.Get() && aim_eligibility_service &&
-         aim_eligibility_service->IsDeepSearchEligible();
-}
-
 bool AreContextualTasksEligible(Profile* profile) {
 #if !BUILDFLAG(IS_ANDROID)
   return profile && contextual_tasks::IsContextualTasksUIEnabled();
@@ -605,10 +575,6 @@ const base::FeatureParam<bool> kShowLensSearchChip(
 const base::FeatureParam<bool> kShowSmartCompose(
     &internal::kWebUIOmniboxAimPopup,
     "Omnibox_ShowSmartCompose",
-    true);
-const base::FeatureParam<bool> kShowToolsAndModels(
-    &internal::kWebUIOmniboxAimPopup,
-    "Omnibox_ShowToolsAndModels",
     true);
 const base::FeatureParam<bool> kShowContextMenuHeaders(
     &internal::kWebUIOmniboxAimPopup,

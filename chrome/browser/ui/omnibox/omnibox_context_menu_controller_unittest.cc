@@ -33,10 +33,8 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/contextual_search/contextual_search_types.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/favicon_base/favicon_types.h"
-#include "components/lens/lens_overlay_mime_type.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/omnibox/common/composebox_features.h"
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
@@ -236,106 +234,6 @@ class OmniboxContextMenuControllerTest : public testing::Test {
   std::unique_ptr<content::WebContents> web_contents_;
   std::unique_ptr<TestOmniboxContextMenuController> controller_;
 };
-
-TEST_F(OmniboxContextMenuControllerTest,
-       IsCommandIdEnabledHelper_InitialState) {
-  std::vector<contextual_search::FileInfo> file_infos;
-  int max_num_files = 5;
-
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_IMAGE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_FILE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH,
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED, file_infos, max_num_files,
-      OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CREATE_IMAGES,
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED, file_infos, max_num_files,
-      OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CANVAS, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-}
-
-TEST_F(OmniboxContextMenuControllerTest,
-       IsCommandIdEnabledHelper_ImageGenMode) {
-  std::vector<contextual_search::FileInfo> file_infos;
-  int max_num_files = 5;
-
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_IMAGE, omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_FILE, omnibox::ToolMode::TOOL_MODE_IMAGE_GEN,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-}
-
-TEST_F(OmniboxContextMenuControllerTest,
-       IsCommandIdEnabledHelper_WithImageFile) {
-  std::vector<contextual_search::FileInfo> file_infos;
-  int max_num_files = 5;
-
-  contextual_search::FileInfo image_file;
-  image_file.mime_type = lens::MimeType::kImage;
-  file_infos.push_back(image_file);
-
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH,
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED, file_infos, max_num_files,
-      OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CREATE_IMAGES,
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED, file_infos, max_num_files,
-      OmniboxPopupState::kNone));
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CANVAS, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_IMAGE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-}
-
-TEST_F(OmniboxContextMenuControllerTest,
-       IsCommandIdEnabledHelper_WithNonImageFile) {
-  std::vector<contextual_search::FileInfo> file_infos;
-  int max_num_files = 5;
-
-  contextual_search::FileInfo pdf_file;
-  pdf_file.mime_type = lens::MimeType::kPdf;
-  file_infos.push_back(pdf_file);
-
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CREATE_IMAGES,
-      omnibox::ToolMode::TOOL_MODE_UNSPECIFIED, file_infos, max_num_files,
-      OmniboxPopupState::kNone));
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_CANVAS, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_TRUE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_IMAGE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-}
-
-TEST_F(OmniboxContextMenuControllerTest, IsCommandIdEnabledHelper_MaxFiles) {
-  std::vector<contextual_search::FileInfo> file_infos;
-  int max_num_files = 5;
-  contextual_search::FileInfo image_file;
-  image_file.mime_type = lens::MimeType::kImage;
-
-  for (int i = 0; i < max_num_files; ++i) {
-    file_infos.push_back(image_file);
-  }
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_IMAGE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-  EXPECT_FALSE(controller()->IsCommandIdEnabledHelper(
-      IDC_OMNIBOX_CONTEXT_ADD_FILE, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED,
-      file_infos, max_num_files, OmniboxPopupState::kNone));
-}
 
 TEST_F(OmniboxContextMenuControllerTest, GetMaxTabSuggestions_UsesServerLimit) {
   base::FieldTrialParams params;
@@ -668,7 +566,8 @@ TEST_F(OmniboxContextMenuControllerTest, IsTabCommandId_HandlesInfinity) {
     EXPECT_TRUE(controller()->IsTabCommandId(33001));
     EXPECT_FALSE(controller()->IsTabCommandId(33002));
     EXPECT_FALSE(controller()->IsTabCommandId(32999));
-    EXPECT_FALSE(controller()->IsTabCommandId(54010));
+    EXPECT_FALSE(
+        controller()->IsTabCommandId(IDC_OMNIBOX_CONTEXT_SHARED_TABS_SUBMENU));
   }
 
   // Test 2: ContextManagementInComposebox and ContextManagementInOmnibox
@@ -685,7 +584,8 @@ TEST_F(OmniboxContextMenuControllerTest, IsTabCommandId_HandlesInfinity) {
     EXPECT_TRUE(controller()->IsTabCommandId(33002));
     EXPECT_TRUE(controller()->IsTabCommandId(33005));
     EXPECT_FALSE(controller()->IsTabCommandId(32999));
-    EXPECT_FALSE(controller()->IsTabCommandId(54010));
+    EXPECT_FALSE(
+        controller()->IsTabCommandId(IDC_OMNIBOX_CONTEXT_SHARED_TABS_SUBMENU));
   }
 
   // Test 3: InputState limit = -1 -> returns std::nullopt
@@ -700,7 +600,8 @@ TEST_F(OmniboxContextMenuControllerTest, IsTabCommandId_HandlesInfinity) {
     EXPECT_TRUE(controller()->IsTabCommandId(33002));
     EXPECT_TRUE(controller()->IsTabCommandId(33005));
     EXPECT_FALSE(controller()->IsTabCommandId(32999));
-    EXPECT_FALSE(controller()->IsTabCommandId(54010));
+    EXPECT_FALSE(
+        controller()->IsTabCommandId(IDC_OMNIBOX_CONTEXT_SHARED_TABS_SUBMENU));
   }
 }
 

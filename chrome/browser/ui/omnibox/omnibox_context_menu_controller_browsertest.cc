@@ -133,8 +133,7 @@ class OmniboxContextMenuControllerBrowserTest : public InProcessBrowserTest {
         /*enabled_features=*/
         {{omnibox::internal::kWebUIOmniboxAimPopup,
           {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-            "inline"},
-           {omnibox::kShowToolsAndModels.name, "true"}}},
+            "inline"}}},
          {omnibox::internal::kWebUIOmniboxPopup, {}},
          {omnibox::kContextManagementInComposebox, {}},
          {omnibox::kContextManagementInOmnibox, {}},
@@ -534,8 +533,7 @@ class OmniboxContextMenuControllerPecBrowserTest : public InProcessBrowserTest {
         /*enabled_features=*/
         {{omnibox::internal::kWebUIOmniboxAimPopup,
           {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
-            "inline"},
-           {omnibox::kShowToolsAndModels.name, "true"}}},
+            "inline"}}},
          {omnibox::internal::kWebUIOmniboxPopup, {}},
          {omnibox::kForceDriveDisclaimerAccepted, {}},
          {omnibox::kComposeboxDriveContextMenuOption, {}},

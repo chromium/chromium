@@ -859,8 +859,7 @@ class LocationBarViewAddContextButtonBrowserTest
   LocationBarViewAddContextButtonBrowserTest() {
     feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
-        {{omnibox::internal::kWebUIOmniboxAimPopup,
-          {{omnibox::kShowToolsAndModels.name, "true"}}},
+        {{omnibox::internal::kWebUIOmniboxAimPopup, {}},
          {omnibox::internal::kWebUIOmniboxSimplification,
           {{omnibox::kWebUIOmniboxAimPopupAddContextButtonVariantParam.name,
             "inline"}}},

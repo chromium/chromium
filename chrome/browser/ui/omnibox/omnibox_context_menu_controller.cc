@@ -178,8 +178,6 @@ SearchboxContextData::Context* GetOrCreatePendingSearchboxContext(
 
 bool IsStaticOmniboxCommandId(int command_id) {
   switch (command_id) {
-    case IDC_OMNIBOX_CONTEXT_ADD_IMAGE:
-    case IDC_OMNIBOX_CONTEXT_ADD_FILE:
     case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES:
     case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH:
     case IDC_OMNIBOX_CONTEXT_CANVAS:
@@ -1296,10 +1294,6 @@ omnibox::ContextType OmniboxContextMenuController::CommandIdToEnum(
   }
 
   switch (command_id) {
-    case IDC_OMNIBOX_CONTEXT_ADD_IMAGE:
-      return omnibox::ContextType::kImage;
-    case IDC_OMNIBOX_CONTEXT_ADD_FILE:
-      return omnibox::ContextType::kFile;
     case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES:
       return omnibox::ContextType::kImageGen;
     case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH:
@@ -2036,87 +2030,6 @@ bool OmniboxContextMenuController::IsCommandIdEnabled(int command_id) const {
       base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
     }
     return model_enabled;
-  }
-
-  base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
-  return true;
-}
-
-bool OmniboxContextMenuController::IsCommandIdEnabledHelper(
-    int command_id,
-    omnibox::ToolKey aim_tool_mode,
-    const std::vector<contextual_search::FileInfo>& file_infos,
-    int max_num_files,
-    OmniboxPopupState popup_state) const {
-  const std::string prefix = popup_state == OmniboxPopupState::kClassic
-                                 ? kClassicContextTypeHistogramPrefix
-                                 : kAimContextTypeHistogramPrefix;
-  const std::string sliced_prefix = base::StrCat({prefix, ".Shown"});
-
-  if (IsTabCommandId(command_id)) {
-    std::vector<OmniboxContextMenuController::TabInfo> tabs = GetRecentTabs();
-    int tab_index_in_menu =
-        command_id - kMinOmniboxContextMenuRecentTabsCommandId;
-    if (static_cast<size_t>(tab_index_in_menu) < tabs.size()) {
-      const auto& tab_info = tabs[tab_index_in_menu];
-      if (tab_info.is_checked) {
-        base::UmaHistogramEnumeration(sliced_prefix,
-                                      CommandIdToEnum(command_id));
-        return true;
-      }
-    }
-    auto file_upload_count = static_cast<int>(file_infos.size());
-    if (file_upload_count < max_num_files) {
-      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
-    }
-    return file_upload_count < max_num_files;
-  }
-
-  if (aim_tool_mode == omnibox::ToolMode::TOOL_MODE_IMAGE_GEN) {
-    const bool command_enabled =
-        command_id == IDC_OMNIBOX_CONTEXT_ADD_IMAGE && file_infos.empty();
-    if (command_enabled) {
-      base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));
-    }
-    return command_enabled;
-  }
-
-  auto file_upload_count = static_cast<int>(file_infos.size());
-
-  if (file_upload_count > 0) {
-    switch (command_id) {
-      case IDC_OMNIBOX_CONTEXT_DEEP_RESEARCH:
-      case IDC_OMNIBOX_CONTEXT_CANVAS:
-        return false;
-      case IDC_OMNIBOX_CONTEXT_CREATE_IMAGES: {
-        const bool create_images_enabled =
-            file_upload_count == 1 &&
-            file_infos[0].mime_type == lens::MimeType::kImage;
-        if (create_images_enabled) {
-          base::UmaHistogramEnumeration(sliced_prefix,
-                                        CommandIdToEnum(command_id));
-        }
-        return create_images_enabled;
-      }
-      default: {
-        bool is_checked = false;
-        if (IsTabCommandId(command_id)) {
-          std::vector<OmniboxContextMenuController::TabInfo> tabs =
-              GetRecentTabs();
-          int tab_index_in_menu =
-              command_id - kMinOmniboxContextMenuRecentTabsCommandId;
-          if (static_cast<size_t>(tab_index_in_menu) < tabs.size()) {
-            is_checked = tabs[tab_index_in_menu].is_checked;
-          }
-        }
-        bool is_enabled = is_checked || file_upload_count < max_num_files;
-        if (is_enabled) {
-          base::UmaHistogramEnumeration(sliced_prefix,
-                                        CommandIdToEnum(command_id));
-        }
-        return is_enabled;
-      }
-    }
   }
 
   base::UmaHistogramEnumeration(sliced_prefix, CommandIdToEnum(command_id));

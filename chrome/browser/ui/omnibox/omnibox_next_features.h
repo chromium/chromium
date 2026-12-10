@@ -158,8 +158,6 @@ extern const base::FeatureParam<bool> kShowContextMenuTabPreviews;
 extern const base::FeatureParam<bool> kShowLensSearchChip;
 // Whether to show the smart compose in the composebox.
 extern const base::FeatureParam<bool> kShowSmartCompose;
-// Whether to show the tools and models in the composebox.
-extern const base::FeatureParam<bool> kShowToolsAndModels;
 // Whether to show section headers in the context menu.
 extern const base::FeatureParam<bool> kShowContextMenuHeaders;
 // Whether to use the grey oblong background for context menu entrypoint.
@@ -257,9 +255,6 @@ bool IsOmniboxEverywhereEnabled(Profile* profile);
 bool IsContentSharingEnabled(
     Profile* profile,
     contextual_search::ContextualSearchSessionHandle* session_handle);
-
-bool IsCreateImagesEnabled(Profile* profile);
-bool IsDeepSearchEnabled(Profile* profile);
 
 // Returns true on non-Android platforms if `profile` is non-null and
 // Contextual Tasks UI is enabled.
