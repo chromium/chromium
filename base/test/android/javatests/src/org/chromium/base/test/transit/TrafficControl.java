@@ -91,6 +91,31 @@ public class TrafficControl {
     }
 
     /**
+     * Hop off any active Stations bound to |activities|, leaving other active Stations intact.
+     *
+     * <p>Like {@link #hopOffPublicTransit()}, exit Conditions are not checked and the abandoned
+     * Stations (and their Facilities) are moved to {@link Phase#FINISHED} from any phase. Unlike
+     * {@link #hopOffPublicTransit()}, listeners registered via {@link #addHopOffListener(Runnable)}
+     * are not notified because remaining Stations stay active.
+     */
+    public static void hopOffActivities(List<Activity> activities) {
+        if (activities.isEmpty()) return;
+        List<Station<?>> stationsToRemove = new ArrayList<>();
+        for (Station<?> station : sActiveStations) {
+            ActivityElement<?> activityElement = station.getActivityElement();
+            if (activityElement == null) continue;
+            Activity activity = activityElement.get();
+            if (activity != null && activities.contains(activity)) {
+                stationsToRemove.add(station);
+            }
+        }
+        for (Station<?> station : stationsToRemove) {
+            station.setStateFinishedForcibly();
+        }
+        sActiveStations.removeAll(stationsToRemove);
+    }
+
+    /**
      * Hop on Public Transit at |destination| in |activity|, without performing any action.
      *
      * <p>For test utils whose UI is already in the state |destination| models, which is the common

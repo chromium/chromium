@@ -284,8 +284,9 @@ public class CtaPageStation extends BasePageStation<ChromeTabbedActivity> {
 
     /**
      * Creates a new secondary profile and opens a new window bound to it, arriving at its NTP.
-     * Callers must be {@code @DoNotBatch} and enable {@code AndroidMultiprofile} and {@code
-     * AndroidMultiprofileStartupData}.
+     * Callers must enable {@code AndroidMultiprofile} and either use {@link
+     * org.chromium.chrome.test.transit.MultiProfileCleanupRule} (batched with
+     * {@code @Batch(Batch.PER_CLASS)}) or be {@code @DoNotBatch}.
      */
     public RegularNewTabPageStation openNewWindowInNewProfileFast(String profileName) {
         assert profileName != null && !profileName.isEmpty() : "Expected a non-empty profile name";

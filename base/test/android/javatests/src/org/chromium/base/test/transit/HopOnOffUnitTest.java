@@ -32,6 +32,14 @@ public class HopOnOffUnitTest {
     /** An Activity subclass, to check hop-on matches by instance rather than by exact class. */
     public static class SubActivity extends Activity {}
 
+    /** An Activity in a different task than Robolectric's default task 0. */
+    public static class OtherTaskActivity extends Activity {
+        @Override
+        public int getTaskId() {
+            return 1;
+        }
+    }
+
     /** A Station in an Activity, with a single Element fulfilled as soon as it is checked. */
     private static class TestStation extends Station<Activity> {
         public final Element<String> valueElement;
@@ -191,6 +199,37 @@ public class HopOnOffUnitTest {
         TrafficControl.hopOffPublicTransit();
 
         assertEquals(Phase.FINISHED, station.getPhase());
+    }
+
+    @Test
+    public void testHopOffActivities_finishesOnlyMatchingStations() throws Throwable {
+        Activity firstActivity = resumeActivity(OtherTaskActivity.class);
+        Activity secondActivity = resumeActivity(Activity.class);
+        TestStation firstWindow = hopOnTo(firstActivity, new TestStation());
+        TestStation secondWindow = new TestStation();
+        TestFacility secondFacility = new TestFacility();
+        mTransitRule.runTransition(
+                () ->
+                        firstWindow
+                                .noopTo()
+                                .reach(
+                                        Outcome.enter(secondWindow)
+                                                .and(secondFacility)
+                                                .inNewTask()));
+        assertSame(secondActivity, secondWindow.getActivity());
+        TestStation activitylessWindow =
+                new TestStation(
+                        /* activityClass= */ null, /* withUnfulfillableExitCondition= */ false);
+        activitylessWindow.setStateActiveWithoutTransition();
+        TrafficControl.notifyActiveStationsChanged(List.of(), List.of(activitylessWindow));
+
+        TrafficControl.hopOffActivities(List.of(secondActivity));
+
+        assertEquals(Phase.ACTIVE, firstWindow.getPhase());
+        assertEquals(Phase.FINISHED, secondWindow.getPhase());
+        assertEquals(Phase.FINISHED, secondFacility.getPhase());
+        assertEquals(Phase.ACTIVE, activitylessWindow.getPhase());
+        assertEquals(List.of(firstWindow, activitylessWindow), TrafficControl.getActiveStations());
     }
 
     @Test

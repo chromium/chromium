@@ -158,6 +158,7 @@ android_library("chrome_java_transit") {
     "javatests/src/org/chromium/chrome/test/transit/CtaStateResetter.java",
     "javatests/src/org/chromium/chrome/test/transit/FreshCtaTransitTestRule.java",
     "javatests/src/org/chromium/chrome/test/transit/Journeys.java",
+    "javatests/src/org/chromium/chrome/test/transit/MultiProfileCleanupRule.java",
     "javatests/src/org/chromium/chrome/test/transit/ReusedCtaTransitTestRule.java",
     "javatests/src/org/chromium/chrome/test/transit/SoftKeyboardFacility.java",
     "javatests/src/org/chromium/chrome/test/transit/TabGroupsSubmenuFacility.java",

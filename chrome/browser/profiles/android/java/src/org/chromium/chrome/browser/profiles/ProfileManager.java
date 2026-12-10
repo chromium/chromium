@@ -217,6 +217,16 @@ public class ProfileManager {
         if (sObservers != null) sObservers.clear();
     }
 
+    /**
+     * Schedules all non-initial profiles in {@link ProfileAttributesStorage} for deletion and
+     * returns true once none remain in storage. Loaded regular profiles stay in memory until the
+     * process exits.
+     */
+    public static boolean deleteSecondaryProfilesForTesting() {
+        ThreadUtils.assertOnUiThread();
+        return ProfileManagerJni.get().deleteSecondaryProfilesForTesting();
+    }
+
     @NativeMethods
     public interface Natives {
         Profile getLastUsedRegularProfile();
@@ -232,5 +242,7 @@ public class ProfileManager {
                 @JniType("std::u16string") String name,
                 @JniType("base::OnceCallback<void(Profile*)>")
                         Callback<@Nullable Profile> initializedCallback);
+
+        boolean deleteSecondaryProfilesForTesting();
     }
 }

@@ -207,14 +207,15 @@ but not all bug fixes or tiny changes need this level of coverage.
     in (or create) a profile, and check `chrome://version` (`Profile Path`) to
     verify which profile a window is using.
   - **Preferred: Java instrumentation tests (Public Transit):** Follow
-    `MultiProfileWindowTest` under `chrome/android/javatests/.../profiles/`
-    (`@DoNotBatch`, `@MinAndroidSdkLevel(VERSION_CODES.S)`,
+    `MultiProfileWindowTest` under `chrome/android/javatests/.../profiles/` (
+    `@MinAndroidSdkLevel(VERSION_CODES.S)`,
     `@Restriction(DeviceRestriction.RESTRICTION_TYPE_NON_AUTO)`,
     `ANDROID_MULTIPROFILE`, `station.getOriginalProfile()`,
     `openNewWindowInNewProfileFast(name)`, and
-    `BasePageStation.Builder#inNewWindow(profile)`). Beware legacy helpers
-    (`SigninTestRule`, `SigninTestUtil`, `SyncTestUtil`, `BookmarkTestUtil`)
-    that call `getLastUsedRegularProfile()`.
+    `BasePageStation.Builder#inNewWindow(profile)`. In order to
+    `@Batch(Batch.PER_CLASS)`, you need `MultiProfileCleanupRule`). Beware
+    legacy helpers (`SigninTestRule`, `SigninTestUtil`, `SyncTestUtil`,
+    `BookmarkTestUtil`) that call `getLastUsedRegularProfile()`.
   - **Robolectric (Java unit tests):** Use two real profiles —
     `TestProfile.createRegular("Default")` and
     `TestProfile.createRegular("Profile 1")` (plus
