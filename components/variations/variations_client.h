@@ -24,7 +24,8 @@ class COMPONENT_EXPORT(VARIATIONS) VariationsClient {
 
   // Returns the variations headers that may be appended to eligible requests
   // to Google web properties. For more details, see GetClientDataHeaders() in
-  // variations_ids_provider.h.
+  // variations_ids_provider.h. Implementations must return nullptr when
+  // IsOffTheRecord() is true.
   virtual variations::mojom::VariationsHeadersPtr GetVariationsHeaders()
       const = 0;
 };

@@ -122,6 +122,10 @@ bool AppendVariationsHeaderUnknownSignedIn(const GURL& url,
                                            InIncognito incognito,
                                            network::ResourceRequest* request);
 
+// Returns true if the request to `url` on the given `incognito` mode should
+// include a variations header.
+bool ShouldAppendVariationsHeader(const GURL& url, InIncognito incognito);
+
 // Removes the variations header for requests when a redirect to a non-Google
 // URL occurs.
 void RemoveVariationsHeaderIfNeeded(
@@ -129,6 +133,11 @@ void RemoveVariationsHeaderIfNeeded(
     const network::mojom::URLResponseHead& response_head,
     InIncognito incognito,
     std::vector<std::string>* to_be_removed_headers);
+
+// Installs an OnRedirect callback on `loader` that strips the variations header
+// whenever a redirect targets an ineligible URL.
+void SetVariationsRedirectCallback(network::SimpleURLLoader* loader,
+                                   InIncognito incognito);
 
 // Creates a SimpleURLLoader that will include the variations header for
 // requests to Google and ensures they're removed if a redirect to a non-Google
@@ -162,10 +171,6 @@ bool HasVariationsHeader(const network::ResourceRequest& request);
 // and writes the value to |out|.
 bool GetVariationsHeader(const network::ResourceRequest& request,
                          std::string* out);
-
-// Calls the internal ShouldAppendVariationsHeader() for testing.
-bool ShouldAppendVariationsHeaderForTesting(const GURL& url,
-                                            InIncognito incognito);
 
 // Updates |cors_exempt_header_list| field of the given |param| to register the
 // variation headers.

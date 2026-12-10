@@ -654,6 +654,9 @@ class Profile::ChromeVariationsClient : public variations::VariationsClient {
 
   variations::mojom::VariationsHeadersPtr GetVariationsHeaders()
       const override {
+    if (IsOffTheRecord()) {
+      return nullptr;
+    }
     return variations::VariationsIdsProvider::GetInstance()
         ->GetClientDataHeaders(profile_->IsSignedIn());
   }

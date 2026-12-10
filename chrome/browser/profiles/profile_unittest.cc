@@ -7,6 +7,9 @@
 #include "build/build_config.h"
 #include "chrome/browser/profiles/profile_testing_helper.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/variations/scoped_variations_ids_provider.h"
+#include "components/variations/variations_client.h"
+#include "components/variations/variations_ids_provider.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 using ProfileTest = testing::Test;
@@ -98,3 +101,24 @@ TEST_F(ProfileTest, GetJavaObjectDuringDestruction) {
   helper.regular_profile()->DestroyOffTheRecordProfile(otr_profile);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
+
+TEST_F(ProfileTest, VariationsClientReturnsNullForOffTheRecord) {
+  variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider(
+      variations::VariationsIdsProvider::Mode::kUseSignedInState);
+  scoped_variations_ids_provider->ForceVariationIdsForTesting({"123"}, "");
+
+  ProfileTestingHelper helper;
+  helper.SetUp();
+
+  variations::VariationsClient* regular_client =
+      helper.regular_profile()->GetVariationsClient();
+  ASSERT_TRUE(regular_client);
+  EXPECT_FALSE(regular_client->IsOffTheRecord());
+  EXPECT_FALSE(regular_client->GetVariationsHeaders().is_null());
+
+  variations::VariationsClient* incognito_client =
+      helper.incognito_profile()->GetVariationsClient();
+  ASSERT_TRUE(incognito_client);
+  EXPECT_TRUE(incognito_client->IsOffTheRecord());
+  EXPECT_TRUE(incognito_client->GetVariationsHeaders().is_null());
+}

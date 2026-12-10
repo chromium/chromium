@@ -4,7 +4,6 @@
 
 #include "components/variations/net/variations_url_loader_throttle.h"
 
-#include "components/google/core/common/google_util.h"
 #include "components/variations/net/variations_http_headers.h"
 #include "components/variations/variations_client.h"
 #include "components/variations/variations_ids_provider.h"
@@ -25,8 +24,11 @@ Owner GetOwner(const url::Origin& top_frame_origin) {
   if (!url.is_valid()) {
     return Owner::kUnknownFromRenderer;
   }
-  return google_util::IsGoogleAssociatedDomainUrl(url) ? Owner::kGoogle
-                                                       : Owner::kNotGoogle;
+  // InIncognito::kNo is passed here solely to check URL eligibility (HTTPS +
+  // Google-associated domain); this throttle is never created in incognito.
+  return ShouldAppendVariationsHeader(url, InIncognito::kNo)
+             ? Owner::kGoogle
+             : Owner::kNotGoogle;
 }
 
 }  // namespace
@@ -61,15 +63,14 @@ void VariationsURLLoaderThrottle::DetachFromCurrentSequence() {}
 void VariationsURLLoaderThrottle::WillStartRequest(
     network::ResourceRequest* request,
     bool* defer) {
-  if (variations_headers_.is_null()) {
-    return;
-  }
-
   // InIncognito::kNo is passed because this throttle is never created in
   // incognito mode.
-  variations::AppendVariationsHeaderWithCustomValue(
-      request->url, InIncognito::kNo, variations_headers_.get(), owner_,
-      request);
+  if (variations_headers_.is_null() ||
+      !variations::AppendVariationsHeaderWithCustomValue(
+          request->url, InIncognito::kNo, variations_headers_.get(), owner_,
+          request)) {
+    request->cors_exempt_headers.RemoveHeader(kClientDataHeader);
+  }
 }
 
 void VariationsURLLoaderThrottle::WillRedirectRequest(

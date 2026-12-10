@@ -256,7 +256,7 @@ TEST(VariationsHttpHeadersTest, ShouldAppendVariationsHeader) {
   for (const auto& c : cases) {
     const GURL url(c.url);
     EXPECT_EQ(c.should_append_headers,
-              ShouldAppendVariationsHeaderForTesting(url, InIncognito::kNo))
+              ShouldAppendVariationsHeader(url, InIncognito::kNo))
         << url;
   }
 }
@@ -279,7 +279,7 @@ TEST(VariationsHttpHeadersTest, ShouldAppendVariationsHeaderLocalhost) {
   for (const auto& c : cases) {
     const GURL url(c.url);
     EXPECT_EQ(c.should_append_headers,
-              ShouldAppendVariationsHeaderForTesting(url, InIncognito::kNo))
+              ShouldAppendVariationsHeader(url, InIncognito::kNo))
         << url;
   }
 }
@@ -435,6 +435,25 @@ TEST_P(PopulateRequestContextHistogramURLRequestTest,
   // context category.
   const std::string histogram = "Variations.Headers.RequestContextCategory";
   tester.ExpectUniqueSample(histogram, data.bucket, 1);
+}
+
+TEST(VariationsHttpHeadersTest,
+     IsFirstPartyContext_IsolatedWorldOriginIsNotFirstParty) {
+  network::ResourceRequest request = CreateResourceRequest(
+      /*request_initiator_url=*/"https://www.google.com/",
+      /*is_outermost_main_frame=*/true,
+      /*has_trusted_params=*/false,
+      /*isolation_info_top_frame_origin_url=*/"",
+      /*isolation_info_frame_origin_url=*/"");
+  EXPECT_TRUE(IsFirstPartyContext(Owner::kGoogle, request));
+
+  request.isolated_world_origin =
+      url::Origin::Create(GURL("chrome-extension://abcdefghijklmnop/"));
+
+  base::HistogramTester tester;
+  EXPECT_FALSE(IsFirstPartyContext(Owner::kGoogle, request));
+  // Bucket 4 is kNonGooglePageInitiated.
+  tester.ExpectUniqueSample("Variations.Headers.RequestContextCategory", 4, 1);
 }
 
 }  // namespace variations

@@ -21,6 +21,9 @@ bool VariationsClientService::IsOffTheRecord() const {
 
 variations::mojom::VariationsHeadersPtr
 VariationsClientService::GetVariationsHeaders() const {
+  if (IsOffTheRecord()) {
+    return nullptr;
+  }
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile_);
   bool is_signed_in = identity_manager && identity_manager->HasPrimaryAccount(

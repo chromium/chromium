@@ -17,3 +17,17 @@ source_set("client") {
     "//ios/chrome/browser/signin/model",
   ]
 }
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "variations_client_service_unittest.mm" ]
+  deps = [
+    ":client",
+    "//components/variations",
+    "//components/variations:test_support",
+    "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/test:test_support",
+    "//ios/web/public/test",
+    "//testing/gtest",
+  ]
+}
