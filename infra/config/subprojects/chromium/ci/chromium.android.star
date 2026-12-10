@@ -3715,7 +3715,14 @@ ci.builder(
         per_test_modifications = {
             "android_browsertests": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 12,
+                    hard_timeout_sec = 7200,
+                    shards = 6,
+                ),
+            ),
+            "android_browsertests_no_fieldtrial": targets.mixin(
+                swarming = targets.swarming(
+                    hard_timeout_sec = 7200,
+                    shards = 5,
                 ),
             ),
             "android_sync_integration_tests": targets.mixin(
@@ -3731,12 +3738,22 @@ ci.builder(
             "base_unittests_android_death_tests": targets.mixin(
                 ci_only = True,
             ),
+            "blink_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 2,
+                ),
+            ),
             "chrome_public_test_apk": targets.mixin(
                 args = [
                     "--emulator-debug-tags=all",
                 ],
                 swarming = targets.swarming(
-                    shards = 50,
+                    shards = 21,
+                ),
+            ),
+            "components_unittests": targets.mixin(
+                swarming = targets.swarming(
+                    shards = 1,
                 ),
             ),
             "content_browsertests": targets.mixin(
@@ -3745,7 +3762,8 @@ ci.builder(
                 ],
                 ci_only = True,
                 swarming = targets.swarming(
-                    shards = 40,
+                    hard_timeout_sec = 7200,
+                    shards = 16,
                 ),
             ),
             "content_shell_test_apk": targets.mixin(
@@ -3797,7 +3815,7 @@ ci.builder(
             ),
             "webview_instrumentation_test_apk_multiple_process_mode": targets.mixin(
                 swarming = targets.swarming(
-                    shards = 12,
+                    shards = 3,
                 ),
             ),
         },
