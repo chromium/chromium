@@ -32,7 +32,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.mockito.quality.Strictness;
 
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
@@ -53,9 +52,7 @@ import org.chromium.ui.mojom.VirtualKeyboardMode;
 @EnableFeatures(ContentFeatures.TOUCH_DRAG_AND_CONTEXT_MENU)
 @DisableFeatures(ChromeFeatureList.ANIMATED_IMAGE_DRAG_SHADOW)
 public class TabViewAndroidDelegateTest {
-    @Rule
-    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
-
+    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     private final ArgumentCaptor<TabObserver> mTabObserverCaptor =
             ArgumentCaptor.forClass(TabObserver.class);
 
@@ -83,6 +80,7 @@ public class TabViewAndroidDelegateTest {
         when(mWindowAndroid.getApplicationBottomInsetTracker())
                 .thenReturn(mApplicationInsetSupplier);
         when(mTab.getWindowAndroid()).thenReturn(mWindowAndroid);
+        when(mTab.getWebContents()).thenReturn(mWebContents);
 
         mContentView =
                 ContentView.createContentView(
@@ -93,7 +91,6 @@ public class TabViewAndroidDelegateTest {
 
     @Test
     public void testInset() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         mVisualViewportInsetSupplier.set(10);
         assertEquals(
                 "The bottom inset for the tab should be non-zero.",
@@ -103,7 +100,6 @@ public class TabViewAndroidDelegateTest {
 
     @Test
     public void testInset_afterHidden() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         mVisualViewportInsetSupplier.set(10);
 
         when(mTab.isHidden()).thenReturn(true);
@@ -117,7 +113,6 @@ public class TabViewAndroidDelegateTest {
 
     @Test
     public void testInset_afterDetachAndAttach() {
-        when(mTab.getWebContents()).thenReturn(mWebContents);
         mVisualViewportInsetSupplier.set(10);
 
         assertEquals(

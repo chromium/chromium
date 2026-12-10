@@ -5,7 +5,6 @@
 package org.chromium.chrome.browser.tab;
 
 import static org.junit.Assert.assertEquals;
-import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,7 +16,6 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
-import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -29,7 +27,7 @@ import java.util.List;
 /** Unit tests for {@link TabWebContentsDelegateAndroidImpl}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabWebContentsDelegateAndroidImplUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private TabImpl mTab;
     @Mock private TabWebContentsDelegateAndroid mWrappedDelegate;
@@ -41,7 +39,7 @@ public class TabWebContentsDelegateAndroidImplUnitTest {
 
     @Before
     public void setUp() {
-        lenient().when(mTab.getTabObservers()).thenReturn(List.of(mObserver1, mObserver2));
+        when(mTab.getTabObservers()).thenReturn(List.of(mObserver1, mObserver2));
         mDelegate = new TabWebContentsDelegateAndroidImpl(mTab, mWrappedDelegate);
     }
 
@@ -80,7 +78,7 @@ public class TabWebContentsDelegateAndroidImplUnitTest {
         GURL pendingUrl = new GURL("https://pending.example/");
         when(mTab.getWebContents()).thenReturn(mWebContents);
         when(mWebContents.getLastCommittedUrl()).thenReturn(committedUrl);
-        lenient().when(mTab.getUrl()).thenReturn(pendingUrl);
+        when(mTab.getUrl()).thenReturn(pendingUrl);
 
         assertEquals(
                 committedUrl, TabWebContentsDelegateAndroidImpl.getUrlForDeviceNotifications(mTab));
