@@ -354,6 +354,9 @@ void MessagePumpEpoll::UpdateEpollEvent(EpollEventEntry& entry) {
         CHECK(poll_entry != pollfds_.end());
         poll_entry->events = 0;
       }
+      // Clear any pending event slot (in both epoll and poll modes) so a
+      // subsequent re-arm cannot dispatch a stale slot.
+      entry.InvalidateActiveEvent();
       return;
     }
     if (events == entry.registered_events && !(events & EPOLLONESHOT)) {
@@ -383,6 +386,7 @@ void MessagePumpEpoll::StopEpollEvent(EpollEventEntry& entry) {
     entry.stopped = true;
     entry.registered_events = 0;
     RemovePollEntry(entry.fd);
+    entry.InvalidateActiveEvent();
   }
 }
 
@@ -477,19 +481,23 @@ bool MessagePumpEpoll::WaitForEpollEvents(TimeDelta timeout) {
       continue;
     }
 
-    // To guard against one of the ready events unregistering and thus
-    // invalidating one of the others here, first link each entry to the
-    // corresponding epoll_event returned by epoll_wait(). We do this before
-    // dispatching any events, and the second pass below will only dispatch an
-    // event if its epoll_event data is still valid.
+    // To guard against one of the ready events unregistering, stopping, or
+    // destroying one of the others, first link each entry to the
+    // corresponding epoll_event returned by epoll_wait() or poll(). We do this
+    // before dispatching any events, and the second pass below will only
+    // dispatch an event if its epoll_event data is still valid.
+    //
+    // If `entry` is already pending in an outer WaitForEpollEvents() call,
+    // SetActiveEvent() clears the outer epoll_event's `data.ptr` so the outer
+    // call skips it and only `e` remains linked to `entry`.
     auto& entry = EpollEventEntry::FromEpollEvent(e);
-    DCHECK(!entry.active_event);
-    EpollEventEntry::FromEpollEvent(e).active_event = &e;
+    entry.SetActiveEvent(e);
   }
 
   for (auto& e : ready_events) {
     if (e.data.ptr) {
       auto& entry = EpollEventEntry::FromEpollEvent(e);
+      CHECK_EQ(entry.active_event.get(), &e);
       entry.active_event = nullptr;
       OnEpollEvent(entry, e.events);
     }
@@ -679,9 +687,20 @@ void MessagePumpEpoll::BeginNativeWorkBatch() {
 MessagePumpEpoll::EpollEventEntry::EpollEventEntry(int fd) : fd(fd) {}
 
 MessagePumpEpoll::EpollEventEntry::~EpollEventEntry() {
+  InvalidateActiveEvent();
+}
+
+void MessagePumpEpoll::EpollEventEntry::SetActiveEvent(epoll_event& event) {
+  InvalidateActiveEvent();
+  DCHECK_EQ(this, event.data.ptr);
+  active_event = &event;
+}
+
+void MessagePumpEpoll::EpollEventEntry::InvalidateActiveEvent() {
   if (active_event) {
-    DCHECK_EQ(this, active_event->data.ptr);
+    CHECK_EQ(this, active_event->data.ptr);
     active_event->data.ptr = nullptr;
+    active_event = nullptr;
   }
 }
 

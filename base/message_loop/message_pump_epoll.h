@@ -157,6 +157,15 @@ class BASE_EXPORT MessagePumpEpoll : public MessagePump,
     //   - EPOLLONESHOT is set if all active Interests are one-shot.
     uint32_t ComputeActiveEvents() const;
 
+    // Invalidates any previously linked `active_event` and links `event` as
+    // this entry's sole active event slot.
+    void SetActiveEvent(epoll_event& event);
+
+    // Clears `data.ptr` on any pending `epoll_event` referenced by
+    // `active_event` so its owning WaitForEpollEvents() call skips it and
+    // resets `active_event`.
+    void InvalidateActiveEvent();
+
     // The file descriptor to which this entry pertains.
     const int fd;
 
@@ -172,9 +181,11 @@ class BASE_EXPORT MessagePumpEpoll : public MessagePump,
     absl::InlinedVector<scoped_refptr<Interest>, 2> interests;
 
     // Temporary pointer to an active epoll_event structure which refers to
-    // this entry. This is set immediately upon returning from epoll_wait() and
-    // cleared again immediately before dispatching to any registered interests,
-    // so long as this entry isn't destroyed in the interim.
+    // this entry. This is set immediately upon returning from epoll_wait() or
+    // poll() and cleared immediately before dispatching to any registered
+    // interests, unless invalidated earlier when this entry is destroyed,
+    // stopped, deactivated, or superseded by a nested WaitForEpollEvents()
+    // call.
     raw_ptr<epoll_event> active_event = nullptr;
 
     // If the file descriptor is disconnected and no active `interests`, remove
