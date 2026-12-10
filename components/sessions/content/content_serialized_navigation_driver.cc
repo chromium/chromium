@@ -6,6 +6,8 @@
 
 #include <utility>
 
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/memory/singleton.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "services/network/public/mojom/referrer_policy.mojom.h"
@@ -44,11 +46,20 @@ void ContentSerializedNavigationDriver::SetInstance(
   g_instance = instance;
 }
 
-ContentSerializedNavigationDriver::ContentSerializedNavigationDriver() {
+// static
+base::AutoReset<ContentSerializedNavigationDriver*>
+ContentSerializedNavigationDriver::SetInstanceForTesting(
+    ContentSerializedNavigationDriver* instance) {
+  CHECK_IS_TEST();
+  return base::AutoReset<ContentSerializedNavigationDriver*>(&g_instance,
+                                                             instance);
 }
 
-ContentSerializedNavigationDriver::~ContentSerializedNavigationDriver() {
-}
+ContentSerializedNavigationDriver::ContentSerializedNavigationDriver() =
+    default;
+
+ContentSerializedNavigationDriver::~ContentSerializedNavigationDriver() =
+    default;
 
 int ContentSerializedNavigationDriver::GetDefaultReferrerPolicy() const {
   return static_cast<int>(network::mojom::ReferrerPolicy::kDefault);

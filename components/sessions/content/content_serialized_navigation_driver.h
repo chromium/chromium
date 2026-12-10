@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 
+#include "base/auto_reset.h"
 #include "components/sessions/content/extended_info_handler.h"
 #include "components/sessions/core/serialized_navigation_driver.h"
 #include "components/sessions/core/sessions_export.h"
@@ -37,6 +38,14 @@ class SESSIONS_EXPORT ContentSerializedNavigationDriver
 
   // Allows an embedder to override the instance returned by GetInstance().
   static void SetInstance(ContentSerializedNavigationDriver* instance);
+
+  // Allows tests to temporarily override the instance returned by GetInstance()
+  // and restores the previous instance when the returned AutoReset is
+  // destroyed. If non-null, `instance` must outlive the returned AutoReset.
+  // Passing nullptr clears the override so GetInstance() lazily returns the
+  // default singleton.
+  static base::AutoReset<ContentSerializedNavigationDriver*>
+  SetInstanceForTesting(ContentSerializedNavigationDriver* instance);
 
   // SerializedNavigationDriver implementation.
   int GetDefaultReferrerPolicy() const override;

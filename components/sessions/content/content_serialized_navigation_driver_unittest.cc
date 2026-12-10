@@ -4,11 +4,24 @@
 
 #include "components/sessions/content/content_serialized_navigation_driver.h"
 
+#include "base/auto_reset.h"
+#include "components/sessions/core/serialized_navigation_driver.h"
 #include "components/sessions/core/serialized_navigation_entry.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace sessions {
+
+namespace {
+
+class TestContentSerializedNavigationDriver
+    : public ContentSerializedNavigationDriver {
+ public:
+  TestContentSerializedNavigationDriver() = default;
+  ~TestContentSerializedNavigationDriver() override = default;
+};
+
+}  // namespace
 
 // Tests that PageState data is properly sanitized when post data is present.
 TEST(ContentSerializedNavigationDriverTest, PickleSanitizationWithPostData) {
@@ -36,6 +49,25 @@ TEST(ContentSerializedNavigationDriverTest, PickleSanitizationNoPostData) {
   std::string sanitized_page_state =
       driver->GetSanitizedPageStateForPickle(&navigation);
   EXPECT_EQ(test_data::kEncodedPageState, sanitized_page_state);
+}
+
+// Tests that SetInstanceForTesting() can override an already-initialized
+// singleton and restores the previous instance when the AutoReset is destroyed.
+TEST(ContentSerializedNavigationDriverTest, SetInstanceForTesting) {
+  ContentSerializedNavigationDriver* default_driver =
+      ContentSerializedNavigationDriver::GetInstance();
+  ASSERT_NE(nullptr, default_driver);
+
+  TestContentSerializedNavigationDriver test_driver;
+  {
+    base::AutoReset<ContentSerializedNavigationDriver*> reset =
+        ContentSerializedNavigationDriver::SetInstanceForTesting(&test_driver);
+    EXPECT_EQ(&test_driver, ContentSerializedNavigationDriver::GetInstance());
+    EXPECT_EQ(&test_driver, SerializedNavigationDriver::Get());
+  }
+
+  EXPECT_EQ(default_driver, ContentSerializedNavigationDriver::GetInstance());
+  EXPECT_EQ(default_driver, SerializedNavigationDriver::Get());
 }
 
 }  // namespace sessions

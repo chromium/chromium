@@ -4,6 +4,7 @@
 
 #include "chrome/browser/sessions/chrome_serialized_navigation_driver.h"
 
+#include "base/auto_reset.h"
 #include "build/build_config.h"
 #include "components/sessions/core/serialized_navigation_entry_test_helper.h"
 #include "content/public/browser/navigation_entry.h"
@@ -30,17 +31,16 @@ class ChromeSerializedNavigationDriverTest : public ::testing::Test {
 
   ~ChromeSerializedNavigationDriverTest() override = default;
 
-  void SetUp() override {
-    sessions::ContentSerializedNavigationDriver::SetInstance(
-        ChromeSerializedNavigationDriver::GetInstance());
-  }
-
   void TearDown() override {
 #if BUILDFLAG(IS_ANDROID)
     base::android::device_info::reset_is_desktop_for_testing();
 #endif
-    sessions::ContentSerializedNavigationDriver::SetInstance(nullptr);
   }
+
+ private:
+  base::AutoReset<sessions::ContentSerializedNavigationDriver*> driver_reset_{
+      sessions::ContentSerializedNavigationDriver::SetInstanceForTesting(
+          ChromeSerializedNavigationDriver::GetInstance())};
 };
 
 // Tests that the input data is left unsanitized when the referrer policy is
