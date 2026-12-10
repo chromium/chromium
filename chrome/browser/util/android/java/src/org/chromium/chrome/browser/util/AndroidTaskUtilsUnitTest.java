@@ -6,7 +6,11 @@ package org.chromium.chrome.browser.util;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
+import android.app.ActivityManager.AppTask;
 import android.os.Build;
 
 import org.junit.Test;
@@ -44,5 +48,15 @@ public class AndroidTaskUtilsUnitTest {
         Shadows.shadowOf(RuntimeEnvironment.getApplication())
                 .grantPermissions(REPOSITION_PERMISSION);
         assertFalse(AndroidTaskUtils.canRepositionSelfWindows());
+    }
+
+    @Test
+    public void testFinishAndRemoveTask_handlesIllegalArgumentException() {
+        AppTask task = mock(AppTask.class);
+        doThrow(new IllegalArgumentException("Unable to find task ID 1"))
+                .when(task)
+                .finishAndRemoveTask();
+        AndroidTaskUtils.finishAndRemoveTask(task);
+        verify(task).finishAndRemoveTask();
     }
 }

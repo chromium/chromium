@@ -133,9 +133,23 @@ public class AndroidTaskUtils {
         for (ActivityManager.AppTask task : tasksToFinish) {
             Log.d(TAG, "Removing task with duplicated data: %s", task);
             removedIntent = getBaseIntentFromTask(task);
-            task.finishAndRemoveTask();
+            finishAndRemoveTask(task);
         }
         return removedIntent;
+    }
+
+    /**
+     * Finishes and removes the given {@link AppTask}, ignoring {@link IllegalArgumentException} if
+     * Android has already removed the task before the IPC executes.
+     *
+     * @param task AppTask to finish and remove.
+     */
+    public static void finishAndRemoveTask(AppTask task) {
+        try {
+            task.finishAndRemoveTask();
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Failed to finish and remove task: ", e);
+        }
     }
 
     /**

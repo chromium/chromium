@@ -14,6 +14,7 @@ import org.chromium.base.TimeUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowAppSource;
+import org.chromium.chrome.browser.util.AndroidTaskUtils;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -67,7 +68,7 @@ import java.util.Set;
             }
             // Force-remove the live task before starting a new one, as moveTaskToFront() fails
             // when a task's activity was previously destroyed (e.g. after a crash).
-            task.finishAndRemoveTask();
+            AndroidTaskUtils.finishAndRemoveTask(task);
         }
         // Lazily record the start time and notify subclasses upon the first actual activity launch
         // in the restoration batch.
@@ -97,7 +98,7 @@ import java.util.Set;
     protected void cleanUpWindow(int windowId, @Nullable AppTask task) {
         ChromeMultiInstancePersistentStore.writeIsRecoverable(windowId, /* isRecoverable= */ false);
         if (task != null) {
-            task.finishAndRemoveTask();
+            AndroidTaskUtils.finishAndRemoveTask(task);
         }
     }
 
