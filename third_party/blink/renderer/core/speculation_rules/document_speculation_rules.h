@@ -140,6 +140,11 @@ class CORE_EXPORT DocumentSpeculationRules final
   // `DocumentStyleUpdated`.
   void UpdateSpeculationCandidates();
 
+  // Appends candidates populated from list rules (rules with explicit "urls")
+  // across all rule sets.
+  void AddListBasedSpeculationCandidates(
+      HeapVector<Member<SpeculationCandidate>>& candidates);
+
   // Appends all candidates populated from links in the document (based on
   // document rules in all the rule sets).
   void AddLinkBasedSpeculationCandidates(
