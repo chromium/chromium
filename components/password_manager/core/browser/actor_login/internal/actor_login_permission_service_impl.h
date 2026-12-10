@@ -34,6 +34,9 @@ class ActorLoginPermissionServiceImpl : public ActorLoginPermissionService {
       const ActorLoginPermissionServiceImpl&) = delete;
   ~ActorLoginPermissionServiceImpl() override;
 
+  // KeyedService:
+  void Shutdown() override;
+
   // ActorLoginPermissionService:
   void ListPermissions(const std::vector<FederatedOrigins>& origins,
                        ListPermissionsResult callback) override;

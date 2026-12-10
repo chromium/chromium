@@ -4,6 +4,8 @@
 
 #include "components/password_manager/core/browser/actor_login/internal/actor_login_permission_service_impl.h"
 
+#include <memory>
+
 #include "base/memory/scoped_refptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/task_environment.h"
@@ -437,6 +439,69 @@ TEST_F(ActorLoginPermissionServiceImplTest,
                                        net::HTTP_INTERNAL_SERVER_ERROR);
 
   EXPECT_FALSE(future.Get());
+}
+
+TEST_F(ActorLoginPermissionServiceImplTest,
+       DestroyServiceWithPendingListPermissionsAndNullIdentityManager) {
+  auto service = std::make_unique<ActorLoginPermissionServiceImpl>(
+      /*identity_manager=*/nullptr,
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory_));
+
+  base::test::TestFuture<std::vector<FederatedPermission>> future;
+  service->ListAllPermissions(future.GetCallback());
+  service.reset();
+
+  EXPECT_TRUE(future.Get().empty());
+}
+
+TEST_F(ActorLoginPermissionServiceImplTest,
+       DestroyServiceWithPendingDeletePermissionAndNullIdentityManager) {
+  auto service = std::make_unique<ActorLoginPermissionServiceImpl>(
+      /*identity_manager=*/nullptr,
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory_));
+
+  base::test::TestFuture<bool> future;
+  service->DeletePermission(url::Origin::Create(GURL("https://embedder.com")),
+                            "username", future.GetCallback());
+  service.reset();
+
+  EXPECT_FALSE(future.Get());
+}
+
+TEST_F(ActorLoginPermissionServiceImplTest,
+       DestroyServiceWithPendingGrantPermissionAndNullIdentityManager) {
+  auto service = std::make_unique<ActorLoginPermissionServiceImpl>(
+      /*identity_manager=*/nullptr,
+      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
+          &test_url_loader_factory_));
+
+  base::test::TestFuture<bool> future;
+  service->GrantPermission(CreateValidPermission(), future.GetCallback());
+  service.reset();
+
+  EXPECT_FALSE(future.Get());
+}
+
+TEST_F(ActorLoginPermissionServiceImplTest,
+       ShutdownCancelsInFlightRequestAndDropsIdentityManager) {
+  base::test::TestFuture<std::vector<FederatedPermission>> in_flight_future;
+  service_.ListAllPermissions(in_flight_future.GetCallback());
+  IssueAccessToken();
+  ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+
+  service_.Shutdown();
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  EXPECT_FALSE(in_flight_future.IsReady());
+
+  // Requests started after `Shutdown()` should complete with empty results
+  // without creating a new `Request` or accessing `IdentityManager`.
+  base::test::TestFuture<std::vector<FederatedPermission>> post_shutdown_future;
+  service_.ListAllPermissions(post_shutdown_future.GetCallback());
+  EXPECT_TRUE(post_shutdown_future.Get().empty());
+  EXPECT_EQ(0, test_url_loader_factory_.NumPending());
+  EXPECT_FALSE(in_flight_future.IsReady());
 }
 
 }  // namespace actor_login

@@ -7,10 +7,14 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
+#include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/strings/strcat.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "components/signin/public/base/consent_level.h"
@@ -257,7 +261,7 @@ std::vector<FederatedPermission> ParseFederatedPermissionsList(
 
 class ActorLoginPermissionServiceImpl::Request {
  public:
-  Request(signin::IdentityManager* identity_manager,
+  Request(signin::IdentityManager& identity_manager,
           const GURL& url,
           const std::string& post_data,
           scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -274,7 +278,7 @@ class ActorLoginPermissionServiceImpl::Request {
                                   signin::AccessTokenInfo access_token_info);
   void OnSimpleLoaderComplete(std::optional<std::string> response_body);
 
-  raw_ptr<signin::IdentityManager> identity_manager_ = nullptr;
+  const raw_ref<signin::IdentityManager> identity_manager_;
   GURL url_;
   std::string post_data_;
   std::unique_ptr<network::SimpleURLLoader> loader_;
@@ -286,7 +290,7 @@ class ActorLoginPermissionServiceImpl::Request {
 };
 
 ActorLoginPermissionServiceImpl::Request::Request(
-    signin::IdentityManager* identity_manager,
+    signin::IdentityManager& identity_manager,
     const GURL& url,
     const std::string& post_data,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
@@ -301,17 +305,10 @@ ActorLoginPermissionServiceImpl::Request::Request(
 ActorLoginPermissionServiceImpl::Request::~Request() = default;
 
 void ActorLoginPermissionServiceImpl::Request::Start() {
-  if (!identity_manager_) {
-    // If there is no `IdentityManager`, we cannot fetch an access token.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(completion_callback_), this, std::nullopt));
-    return;
-  }
-
   access_token_fetcher_ = std::make_unique<
       signin::PrimaryAccountAccessTokenFetcher>(
-      signin::OAuthConsumerId::kActorLoginPermissionService, identity_manager_,
+      signin::OAuthConsumerId::kActorLoginPermissionService,
+      &identity_manager_.get(),
       base::BindOnce(
           &ActorLoginPermissionServiceImpl::Request::OnAccessTokenFetchComplete,
           base::Unretained(this)),
@@ -371,14 +368,26 @@ ActorLoginPermissionServiceImpl::ActorLoginPermissionServiceImpl(
 
 ActorLoginPermissionServiceImpl::~ActorLoginPermissionServiceImpl() = default;
 
+void ActorLoginPermissionServiceImpl::Shutdown() {
+  pending_requests_.clear();
+  identity_manager_ = nullptr;
+}
+
 void ActorLoginPermissionServiceImpl::ListPermissions(
     const std::vector<FederatedOrigins>& origins,
     ListPermissionsResult callback) {
+  if (!identity_manager_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback),
+                                  std::vector<FederatedPermission>()));
+    return;
+  }
+
   GURL url(base::StrCat({kActorLoginPermissionServiceUrlBase, "list"}));
   std::string post_data = CreateListRequestBody(origins);
 
   StartRequest(std::make_unique<Request>(
-      identity_manager_, url, post_data, url_loader_factory_,
+      *identity_manager_, url, post_data, url_loader_factory_,
       base::BindOnce(&ActorLoginPermissionServiceImpl::OnListRequestCompleted,
                      base::Unretained(this))
           .Then(std::move(callback))));
@@ -406,12 +415,18 @@ void ActorLoginPermissionServiceImpl::DeletePermission(
     return;
   }
 
+  if (!identity_manager_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+    return;
+  }
+
   GURL url(base::StrCat({kActorLoginPermissionServiceUrlBase, "delete"}));
   std::string post_data =
       CreateDeleteRequestBody(embedder_origin, display_name);
 
   StartRequest(std::make_unique<Request>(
-      identity_manager_, url, post_data, url_loader_factory_,
+      *identity_manager_, url, post_data, url_loader_factory_,
       base::BindOnce(
           &ActorLoginPermissionServiceImpl::OnGenericRequestCompleted,
           base::Unretained(this))
@@ -421,6 +436,12 @@ void ActorLoginPermissionServiceImpl::DeletePermission(
 void ActorLoginPermissionServiceImpl::GrantPermission(
     const FederatedPermission& permission,
     GrantPermissionResult callback) {
+  if (!identity_manager_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+    return;
+  }
+
   GURL url(base::StrCat(
       // allow_missing means that if the permission does not exist, it will be
       // created. This effectively means that the request becomes a "Grant or
@@ -429,7 +450,7 @@ void ActorLoginPermissionServiceImpl::GrantPermission(
   std::string post_data = CreateGrantRequestBody(permission);
 
   StartRequest(std::make_unique<Request>(
-      identity_manager_, url, post_data, url_loader_factory_,
+      *identity_manager_, url, post_data, url_loader_factory_,
       base::BindOnce(
           &ActorLoginPermissionServiceImpl::OnGenericRequestCompleted,
           base::Unretained(this))
