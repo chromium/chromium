@@ -143,4 +143,28 @@ suite('ComposeboxToolChipTest', () => {
     assertEquals('', $$<CrIconElement>(toolChip, '.tool-icon')!.icon);
     assertEquals('', $$(toolChip, '.tool-label')!.textContent.trim());
   });
+
+  test(
+      'Shows trailing close icon when ancestor has energy-effect-enabled',
+      async () => {
+        const wrapper = document.createElement('div');
+        wrapper.appendChild(toolChip);
+        document.body.appendChild(wrapper);
+        toolChip.inputState = new MockInputState({
+          activeTool: ToolMode.kCanvas,
+          toolConfigs: [createToolConfig(ToolMode.kCanvas)],
+        });
+        await microtasksFinished();
+
+        const leftCloseIcon = $$(toolChip, '#leftCloseIcon');
+        const rightCloseIcon = $$(toolChip, '#rightCloseIcon');
+        assertTrue(!!leftCloseIcon);
+        assertTrue(!!rightCloseIcon);
+        assertEquals('block', getComputedStyle(leftCloseIcon).display);
+        assertEquals('none', getComputedStyle(rightCloseIcon).display);
+
+        wrapper.setAttribute('energy-effect-enabled', '');
+        assertEquals('none', getComputedStyle(leftCloseIcon).display);
+        assertEquals('block', getComputedStyle(rightCloseIcon).display);
+      });
 });

@@ -24,11 +24,11 @@
   padding-top: 6px;
 }
 
-:host-context([energy-effect-enabled_]) #toolEnabledButton {
+:host-context([energy-effect-enabled]) #toolEnabledButton {
   --cr-button-ripple-color: transparent;
 }
 
-:host-context([energy-effect-enabled_]) #toolEnabledButton:not(.clank) {
+:host-context([energy-effect-enabled]) #toolEnabledButton:not(.clank) {
   gap: 4px;
   padding: 8px;
   padding-inline-start: 12px;
@@ -69,8 +69,8 @@
   opacity: 0;
 }
 
-:host-context([energy-effect-enabled_]) #toolEnabledButton:hover .tool-icon,
-:host-context([energy-effect-enabled_]) #toolEnabledButton:focus .tool-icon {
+:host-context([energy-effect-enabled]) #toolEnabledButton:hover .tool-icon,
+:host-context([energy-effect-enabled]) #toolEnabledButton:focus .tool-icon {
   opacity: 1;
 }
 
@@ -92,21 +92,21 @@
   width: 24px;
 }
 
-:host-context([energy-effect-enabled_]) #leftCloseIcon {
+:host-context([energy-effect-enabled]) #leftCloseIcon {
   display: none;
 }
 
-:host-context([energy-effect-enabled_]) #rightCloseIcon {
+:host-context([energy-effect-enabled]) #rightCloseIcon {
   display: block;
 }
 
-:host-context([energy-effect-enabled_]) .tool-label {
+:host-context([energy-effect-enabled]) .tool-label {
   font-size: 14px;
   line-height: 18px;
 }
 
-:host-context([energy-effect-enabled_]) #toolEnabledButton .tool-icon,
-:host-context([energy-effect-enabled_]) #toolEnabledButton .icon-container {
+:host-context([energy-effect-enabled]) #toolEnabledButton .tool-icon,
+:host-context([energy-effect-enabled]) #toolEnabledButton .icon-container {
   height: 20px;
   width: 20px;
 }
