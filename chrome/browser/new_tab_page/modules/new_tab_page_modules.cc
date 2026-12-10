@@ -25,8 +25,48 @@
 
 namespace ntp {
 
+namespace {
+
+std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
+                                                Profile* profile) {
+  std::vector<ModuleIdDetail> details;
+
+  if (ntp_features::kNtpWidgetPlatformCalendarParam.Get()) {
+    details.emplace_back(ntp_modules::kGoogleCalendarModuleId,
+                         IDS_NTP_MODULES_GOOGLE_CALENDAR_TITLE);
+  }
+
+  if (IsDriveWidgetEnabled()) {
+    details.emplace_back(ntp_modules::kDriveModuleId,
+                         IDS_NTP_MODULES_DRIVE_NAME);
+  }
+
+  if (ntp_features::kNtpWidgetPlatformTabResumptionParam.Get()) {
+    details.emplace_back(ntp_modules::kMostRelevantTabResumptionModuleId,
+                         IDS_NTP_MODULES_MOST_RELEVANT_TAB_RESUMPTION_TITLE);
+  }
+
+  if (IsLaunchpadWidgetEnabled(is_managed_profile, profile)) {
+    details.emplace_back(ntp_modules::kLaunchpadModuleId,
+                         IDS_NTP_MODULES_LAUNCHPAD_TITLE);
+  }
+
+  if (ntp_features::kNtpRecentlyClosedWidgetParam.Get()) {
+    details.emplace_back(ntp_modules::kRecentlyClosedModuleId,
+                         IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE);
+  }
+
+  return details;
+}
+
+}  // namespace
+
 const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
                                                       Profile* profile) {
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+    return MakeWidgetIdDetails(is_managed_profile, profile);
+  }
+
   std::vector<ModuleIdDetail> details;
 
   if (IsGoogleCalendarModuleEnabled(is_managed_profile, profile)) {
@@ -61,7 +101,6 @@ const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
                          IDS_NTP_MODULES_MOST_RELEVANT_TAB_RESUMPTION_TITLE);
   }
 
-
 #if !defined(OFFICIAL_BUILD)
   if (base::FeatureList::IsEnabled(ntp_features::kNtpDummyModules)) {
     details.emplace_back(ntp_modules::kDummyModuleId,
@@ -72,17 +111,6 @@ const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
   if (base::FeatureList::IsEnabled(ntp_features::kNtpTabGroupsModule)) {
     details.emplace_back(ntp_modules::kTabGroupsModuleId,
                          IDS_NTP_MODULES_TAB_GROUPS_TITLE);
-  }
-
-  if (IsLaunchpadWidgetEnabled(is_managed_profile, profile)) {
-    details.emplace_back(ntp_modules::kLaunchpadModuleId,
-                         IDS_NTP_MODULES_LAUNCHPAD_TITLE);
-  }
-
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
-      ntp_features::kNtpRecentlyClosedWidgetParam.Get()) {
-    details.emplace_back(ntp_modules::kRecentlyClosedModuleId,
-                         IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE);
   }
 
   return details;

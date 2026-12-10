@@ -110,7 +110,6 @@ BASE_DECLARE_FEATURE(kNtpEnableInstantApiAndroid);
 BASE_DECLARE_FEATURE(kNtpShortcutsReorder);
 BASE_DECLARE_FEATURE(kNtpLazyLoadComposebox);
 BASE_DECLARE_FEATURE(kNtpWidgetPlatform);
-BASE_DECLARE_FEATURE(kNtpLaunchpadWidget);
 BASE_DECLARE_FEATURE(kKeepNtpRendererAlive);
 
 // Parameter for controlling the luminosity difference for NTP elements on light
@@ -318,6 +317,22 @@ extern const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam;
 // Parameter specifying the HTTPS URL opened by the "Provide feedback" link in
 // the NTP Launchpad widget. When empty or invalid, the link is hidden.
 extern const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam;
+
+// Parameter determining whether the Google Calendar widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformCalendarParam;
+
+// Parameter determining whether the Google Drive widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformDriveParam;
+
+// Parameter determining whether the Launchpad widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam;
+
+// Parameter determining whether the Continue with these tabs (tab resumption)
+// widget is enabled when `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam;
 
 // Parameter determining whether the Recently Closed widget is shown when
 // `kNtpWidgetPlatform` is enabled.

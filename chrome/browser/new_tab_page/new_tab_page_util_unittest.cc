@@ -184,7 +184,7 @@ TEST_F(NewTabPageUtilTest, NullIdentityManagerHandledSafely) {
 TEST_F(NewTabPageUtilTest, IsLaunchpadWidgetEnabled_EligibleConsumerAccount) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
+      {ntp_features::kNtpWidgetPlatform, launchpad::features::kLaunchpad}, {});
   identity_test_env()->SetCookieAccounts(
       {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
 
@@ -193,9 +193,24 @@ TEST_F(NewTabPageUtilTest, IsLaunchpadWidgetEnabled_EligibleConsumerAccount) {
 }
 
 TEST_F(NewTabPageUtilTest,
+       IsLaunchpadWidgetEnabled_FalseWhenLaunchpadParamDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformLaunchpadParam.name, "false"}}},
+       {launchpad::features::kLaunchpad, {}}},
+      {});
+  identity_test_env()->SetCookieAccounts(
+      {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
+
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, profile()));
+}
+
+TEST_F(NewTabPageUtilTest,
        IsLaunchpadWidgetEnabled_FalseWhenLaunchpadServiceUnavailable) {
   base::test::ScopedFeatureList features;
-  features.InitWithFeatures({ntp_features::kNtpLaunchpadWidget},
+  features.InitWithFeatures({ntp_features::kNtpWidgetPlatform},
                             {launchpad::features::kLaunchpad});
   identity_test_env()->SetCookieAccounts(
       {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
@@ -208,7 +223,7 @@ TEST_F(NewTabPageUtilTest,
        IsLaunchpadWidgetEnabled_FalseWhenPersonalContextServiceUnavailable) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
+      {ntp_features::kNtpWidgetPlatform, launchpad::features::kLaunchpad}, {});
   PersonalContextServiceFactory::GetInstance()->SetTestingFactory(
       profile(), PersonalContextServiceFactory::TestingFactory());
   identity_test_env()->SetCookieAccounts(
@@ -221,7 +236,7 @@ TEST_F(NewTabPageUtilTest,
 TEST_F(NewTabPageUtilTest, IsLaunchpadWidgetEnabled_FalseForManagedAccount) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures(
-      {ntp_features::kNtpLaunchpadWidget, launchpad::features::kLaunchpad}, {});
+      {ntp_features::kNtpWidgetPlatform, launchpad::features::kLaunchpad}, {});
   identity_test_env()->SetCookieAccounts(
       {{"user@example.com",
         signin::GetTestGaiaIdForEmail("user@example.com")}});
@@ -235,7 +250,7 @@ TEST_F(
     IsLaunchpadWidgetEnabled_DoesNotInstantiateLaunchpadServiceWhenWidgetFlagDisabled) {
   base::test::ScopedFeatureList features;
   features.InitWithFeatures({launchpad::features::kLaunchpad},
-                            {ntp_features::kNtpLaunchpadWidget});
+                            {ntp_features::kNtpWidgetPlatform});
   identity_test_env()->SetCookieAccounts(
       {{"user@gmail.com", signin::GetTestGaiaIdForEmail("user@gmail.com")}});
 

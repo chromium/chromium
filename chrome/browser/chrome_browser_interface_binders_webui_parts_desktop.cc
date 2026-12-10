@@ -356,7 +356,8 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   }
 
   if (base::FeatureList::IsEnabled(launchpad::features::kLaunchpad)) {
-    if (base::FeatureList::IsEnabled(ntp_features::kNtpLaunchpadWidget)) {
+    if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+        ntp_features::kNtpWidgetPlatformLaunchpadParam.Get()) {
       RegisterWebUIControllerInterfaceBinder<
           launchpad::mojom::PageHandlerFactory, NewTabPageUI, ContextHubUI>(
           map);

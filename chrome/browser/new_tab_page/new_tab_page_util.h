@@ -6,6 +6,8 @@
 #define CHROME_BROWSER_NEW_TAB_PAGE_NEW_TAB_PAGE_UTIL_H_
 
 #include <set>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -34,6 +36,7 @@ enum class NtpShortcutsAutoRemovalReason {
 bool IsCartModuleEnabled();
 bool IsDriveModuleEnabled();
 bool IsDriveModuleEnabledForProfile(bool is_managed_profile, Profile* profile);
+bool IsDriveWidgetEnabled();
 bool IsEnUSLocaleOnlyFeatureEnabled(const base::Feature& ntp_feature);
 bool IsFeatureEnabled(const base::Feature& feature);
 bool IsFeatureForceEnabled(const base::Feature& feature);
@@ -59,6 +62,9 @@ bool IsManagedProfile(Profile* profile);
 std::string GetVariationsServiceCountryCode(
     variations::VariationsService* variations_service);
 void LogModuleEnablement(const base::Feature& feature,
+                         bool enabled,
+                         const std::string& reason);
+void LogModuleEnablement(std::string_view name,
                          bool enabled,
                          const std::string& reason);
 void LogModuleDismissed(const base::Feature& feature,

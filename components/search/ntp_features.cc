@@ -361,9 +361,6 @@ BASE_FEATURE(kNtpLazyLoadComposebox, base::FEATURE_DISABLED_BY_DEFAULT);
 // If enabled, the customizable widget platform will be rendered on the NTP.
 BASE_FEATURE(kNtpWidgetPlatform, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// If enabled, the Launchpad widget will be shown on the NTP.
-BASE_FEATURE(kNtpLaunchpadWidget, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // If enabled, lazily pins the most recently committed desktop
 // `chrome://new-tab-page/` renderer process per profile for warm reuse,
 // releasing it under moderate or critical memory pressure.
@@ -597,7 +594,19 @@ const base::FeatureParam<int> kNtpThreadsRailPreloadDebounceMsParam{
     &ntp_features::kNtpThreadsRail, "NtpThreadsRailPreloadDebounceMs", 100};
 
 const base::FeatureParam<std::string> kNtpLaunchpadFeedbackUrlParam{
-    &ntp_features::kNtpLaunchpadWidget, "NtpLaunchpadFeedbackUrl", ""};
+    &ntp_features::kNtpWidgetPlatform, "NtpLaunchpadFeedbackUrl", ""};
+
+const base::FeatureParam<bool> kNtpWidgetPlatformCalendarParam{
+    &ntp_features::kNtpWidgetPlatform, "calendar", true};
+
+const base::FeatureParam<bool> kNtpWidgetPlatformDriveParam{
+    &ntp_features::kNtpWidgetPlatform, "drive", true};
+
+const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam{
+    &ntp_features::kNtpWidgetPlatform, "launchpad", true};
+
+const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam{
+    &ntp_features::kNtpWidgetPlatform, "tab_resumption", true};
 
 const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam{
     &ntp_features::kNtpWidgetPlatform, "NtpRecentlyClosedWidgetParam", true};

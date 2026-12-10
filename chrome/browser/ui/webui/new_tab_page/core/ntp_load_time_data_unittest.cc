@@ -335,7 +335,7 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(
             LaunchpadUrlParamConfig{
                 .suite_label = "FeedbackUrl",
-                .feature = &ntp_features::kNtpLaunchpadWidget,
+                .feature = &ntp_features::kNtpWidgetPlatform,
                 .param_name = ntp_features::kNtpLaunchpadFeedbackUrlParam.name,
                 .load_time_data_key = "launchpadFeedbackUrl",
             }

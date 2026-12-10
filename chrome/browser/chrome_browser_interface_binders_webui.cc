@@ -338,16 +338,20 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
         action_chips::mojom::ActionChipsHandlerFactory, NewTabPageUI>(map);
   }
   if (base::FeatureList::IsEnabled(
-          ntp_features::kNtpMostRelevantTabResumptionModule)) {
+          ntp_features::kNtpMostRelevantTabResumptionModule) ||
+      (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+       ntp_features::kNtpWidgetPlatformTabResumptionParam.Get())) {
     content::RegisterWebUIControllerInterfaceBinder<
         ntp::most_relevant_tab_resumption::mojom::PageHandler, NewTabPageUI>(
         map);
   }
-  if (IsDriveModuleEnabled()) {
+  if (IsDriveModuleEnabled() || IsDriveWidgetEnabled()) {
     content::RegisterWebUIControllerInterfaceBinder<
         file_suggestion::mojom::DriveSuggestionHandler, NewTabPageUI>(map);
   }
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpCalendarModule)) {
+  if (base::FeatureList::IsEnabled(ntp_features::kNtpCalendarModule) ||
+      (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+       ntp_features::kNtpWidgetPlatformCalendarParam.Get())) {
     content::RegisterWebUIControllerInterfaceBinder<
         ntp::calendar::mojom::GoogleCalendarPageHandler, NewTabPageUI>(map);
   }

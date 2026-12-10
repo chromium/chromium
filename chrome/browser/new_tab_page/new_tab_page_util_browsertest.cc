@@ -149,10 +149,9 @@ class NewTabPageUtilEnableFlagBrowserTest : public NewTabPageUtilBrowserTest {
     features().InitWithFeatures(
         {launchpad::features::kLaunchpad, ntp_features::kNtpChromeCartModule,
          ntp_features::kNtpDriveModule, ntp_features::kNtpCalendarModule,
-         ntp_features::kNtpLaunchpadWidget,
          ntp_features::kNtpMicrosoftAuthenticationModule,
          ntp_features::kNtpOutlookCalendarModule,
-         ntp_features::kNtpSharepointModule},
+         ntp_features::kNtpSharepointModule, ntp_features::kNtpWidgetPlatform},
         {});
   }
 };
@@ -163,10 +162,23 @@ class NewTabPageUtilDisableFlagBrowserTest : public NewTabPageUtilBrowserTest {
     features().InitWithFeatures(
         {},
         {ntp_features::kNtpChromeCartModule, ntp_features::kNtpDriveModule,
-         ntp_features::kNtpCalendarModule, ntp_features::kNtpLaunchpadWidget,
+         ntp_features::kNtpCalendarModule,
          ntp_features::kNtpMicrosoftAuthenticationModule,
          ntp_features::kNtpOutlookCalendarModule,
-         ntp_features::kNtpSharepointModule});
+         ntp_features::kNtpSharepointModule, ntp_features::kNtpWidgetPlatform});
+  }
+};
+
+class NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest
+    : public NewTabPageUtilBrowserTest {
+ public:
+  NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest() {
+    features().InitWithFeaturesAndParameters(
+        {{launchpad::features::kLaunchpad, {}},
+         {ntp_features::kNtpWidgetPlatform,
+          {{ntp_features::kNtpWidgetPlatformDriveParam.name, "false"},
+           {ntp_features::kNtpWidgetPlatformLaunchpadParam.name, "false"}}}},
+        {});
   }
 };
 
@@ -255,6 +267,47 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest, DriveIsNotManaged) {
                                 : " disabled: not signed in"));
 }
 
+IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableDriveWidgetByToT) {
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+  CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
+                    " disabled: default feature flag value");
+}
+
+IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
+                       EnableDriveWidgetByFlag) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  EXPECT_TRUE(IsDriveWidgetEnabled());
+  CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
+                    " enabled: feature flag forced on");
+#else
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: unsupported os");
+#endif
+}
+
+IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
+                       DisableDriveWidgetByFlag) {
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+  CheckInternalsLog(std::string(ntp_features::kNtpWidgetPlatform.name) +
+                    " disabled: feature flag forced off");
+}
+
+IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
+                       DisableDriveWidgetWhenParamDisabled) {
+  EXPECT_FALSE(IsDriveWidgetEnabled());
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: param disabled");
+#else
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformDriveParam.name) +
+      " disabled: unsupported os");
+#endif
+}
+
 IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
                        EnableGoogleCalendarByFlag) {
   EXPECT_EQ(
@@ -286,9 +339,12 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
 IN_PROC_BROWSER_TEST_P(NewTabPageUtilBrowserTest, DisableLaunchpadWidgetByToT) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
-  CheckInternalsLog(std::string(ntp_features::kNtpLaunchpadWidget.name) +
-                    (GetParam() ? " disabled: default feature flag value"
-                                : " disabled: not signed in"));
+  CheckInternalsLog(
+      GetParam()
+          ? std::string(ntp_features::kNtpWidgetPlatform.name) +
+                " disabled: default feature flag value"
+          : std::string(ntp_features::kNtpWidgetPlatformLaunchpadParam.name) +
+                " disabled: not signed in");
 }
 
 IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
@@ -296,18 +352,33 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
   EXPECT_EQ(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()),
       GetParam());
-  CheckInternalsLog(std::string(ntp_features::kNtpLaunchpadWidget.name) +
-                    (GetParam() ? " enabled: feature flag forced on"
-                                : " disabled: not signed in"));
+  CheckInternalsLog(
+      GetParam()
+          ? std::string(ntp_features::kNtpWidgetPlatform.name) +
+                " enabled: feature flag forced on"
+          : std::string(ntp_features::kNtpWidgetPlatformLaunchpadParam.name) +
+                " disabled: not signed in");
 }
 
 IN_PROC_BROWSER_TEST_P(NewTabPageUtilDisableFlagBrowserTest,
                        DisableLaunchpadWidgetByFlag) {
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
-  CheckInternalsLog(std::string(ntp_features::kNtpLaunchpadWidget.name) +
-                    (GetParam() ? " disabled: feature flag forced off"
-                                : " disabled: not signed in"));
+  CheckInternalsLog(
+      GetParam()
+          ? std::string(ntp_features::kNtpWidgetPlatform.name) +
+                " disabled: feature flag forced off"
+          : std::string(ntp_features::kNtpWidgetPlatformLaunchpadParam.name) +
+                " disabled: not signed in");
+}
+
+IN_PROC_BROWSER_TEST_P(NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
+                       DisableLaunchpadWidgetWhenParamDisabled) {
+  EXPECT_FALSE(
+      IsLaunchpadWidgetEnabled(/*is_managed_profile=*/false, GetProfile()));
+  CheckInternalsLog(
+      std::string(ntp_features::kNtpWidgetPlatformLaunchpadParam.name) +
+      (GetParam() ? " disabled: param disabled" : " disabled: not signed in"));
 }
 
 IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
@@ -315,7 +386,7 @@ IN_PROC_BROWSER_TEST_P(NewTabPageUtilEnableFlagBrowserTest,
   EXPECT_FALSE(
       IsLaunchpadWidgetEnabled(/*is_managed_profile=*/true, GetProfile()));
   CheckInternalsLog(
-      std::string(ntp_features::kNtpLaunchpadWidget.name) +
+      std::string(ntp_features::kNtpWidgetPlatformLaunchpadParam.name) +
       (GetParam() ? " disabled: managed account" : " disabled: not signed in"));
 }
 
@@ -1001,6 +1072,10 @@ INSTANTIATE_TEST_SUITE_P(All,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          NewTabPageUtilDisableFlagBrowserTest,
+                         testing::Bool());
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         NewTabPageUtilWidgetPlatformParamsDisabledBrowserTest,
                          testing::Bool());
 
 INSTANTIATE_TEST_SUITE_P(All,

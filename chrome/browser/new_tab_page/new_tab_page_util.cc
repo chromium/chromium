@@ -5,6 +5,7 @@
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
 
 #include <string>
+#include <string_view>
 
 #include "base/command_line.h"
 #include "base/hash/hash.h"
@@ -147,6 +148,26 @@ bool IsDriveModuleEnabledForProfile(bool is_managed_profile, Profile* profile) {
   return true;
 }
 
+bool IsDriveWidgetEnabled() {
+  if (!IsFeatureEnabled(ntp_features::kNtpWidgetPlatform)) {
+    return false;
+  }
+
+  if (!IsOsSupportedForDrive()) {
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformDriveParam.name, false,
+                        "unsupported os");
+    return false;
+  }
+
+  if (!ntp_features::kNtpWidgetPlatformDriveParam.Get()) {
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformDriveParam.name, false,
+                        "param disabled");
+    return false;
+  }
+
+  return true;
+}
+
 bool IsEnUSLocaleOnlyFeatureEnabled(const base::Feature& ntp_feature) {
   if (base::FeatureList::GetInstance()->IsFeatureOverridden(ntp_feature.name)) {
     return base::FeatureList::IsEnabled(ntp_feature);
@@ -200,24 +221,30 @@ bool IsGoogleCalendarModuleEnabled(bool is_managed_profile, Profile* profile) {
 
 bool IsLaunchpadWidgetEnabled(bool is_managed_profile, Profile* profile) {
   if (!IsProfileSignedIn(profile)) {
-    LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
-                        "not signed in");
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformLaunchpadParam.name,
+                        false, "not signed in");
     return false;
   }
 
   if (is_managed_profile) {
-    LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
-                        "managed account");
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformLaunchpadParam.name,
+                        false, "managed account");
     return false;
   }
 
-  if (!IsFeatureEnabled(ntp_features::kNtpLaunchpadWidget)) {
+  if (!IsFeatureEnabled(ntp_features::kNtpWidgetPlatform)) {
+    return false;
+  }
+
+  if (!ntp_features::kNtpWidgetPlatformLaunchpadParam.Get()) {
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformLaunchpadParam.name,
+                        false, "param disabled");
     return false;
   }
 
   if (!LaunchpadServiceFactory::GetForProfile(profile)) {
-    LogModuleEnablement(ntp_features::kNtpLaunchpadWidget, false,
-                        "launchpad service unavailable");
+    LogModuleEnablement(ntp_features::kNtpWidgetPlatformLaunchpadParam.name,
+                        false, "launchpad service unavailable");
     return false;
   }
 
@@ -327,10 +354,16 @@ std::string GetVariationsServiceCountryCode(
 void LogModuleEnablement(const base::Feature& feature,
                          bool enabled,
                          const std::string& reason) {
+  LogModuleEnablement(feature.name, enabled, reason);
+}
+
+void LogModuleEnablement(std::string_view name,
+                         bool enabled,
+                         const std::string& reason) {
   OPTIMIZATION_GUIDE_LOGGER(
       optimization_guide_common::mojom::LogSource::NTP_MODULE,
       OptimizationGuideLogger::GetInstance())
-      << feature.name << (enabled ? " enabled: " : " disabled: ") << reason;
+      << name << (enabled ? " enabled: " : " disabled: ") << reason;
 }
 
 void LogModuleDismissed(const base::Feature& feature,
