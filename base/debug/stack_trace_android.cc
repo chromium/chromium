@@ -7,11 +7,13 @@
 #include <android/log.h>
 #include <dlfcn.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <unwind.h>
 
 #include <algorithm>
 #include <ostream>
 
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/debug/debugging_buildflags.h"
 #include "base/debug/elf_reader.h"
@@ -48,23 +50,40 @@ struct StackCrawlState {
   size_t frame_count;
   size_t max_depth;
   bool have_skipped_self;
+  uintptr_t prev_ip = 0;
+  uintptr_t prev_sp = 0;
 };
 
-_Unwind_Reason_Code TraceStackFrame(_Unwind_Context* context, void* arg) {
-  StackCrawlState* state = static_cast<StackCrawlState*>(arg);
-  uintptr_t ip = _Unwind_GetIP(context);
+// Records one unwound frame (`ip`, `sp`) into `state`, skipping the first frame
+// (self) and stopping on a null IP or a repeated (`ip`, `sp`) pair. Returns
+// true if unwinding should continue, or false if unwinding should stop.
+bool RecordFrame(StackCrawlState* state, uintptr_t ip, uintptr_t sp) {
+  // Stop if we hit a null IP or made no progress (e.g. ARM32 EHABI loop).
+  if (ip == 0 || (ip == state->prev_ip && sp == state->prev_sp)) {
+    return false;
+  }
+  state->prev_ip = ip;
+  state->prev_sp = sp;
 
   // The first stack frame is this function itself.  Skip it.
-  if (ip != 0 && !state->have_skipped_self) {
+  if (!state->have_skipped_self) {
     state->have_skipped_self = true;
-    return _URC_NO_REASON;
+    return true;
+  }
+
+  if (state->frame_count >= state->max_depth) {
+    return false;
   }
 
   UNSAFE_TODO(state->frames[state->frame_count++] = ip);
-  if (state->frame_count >= state->max_depth) {
-    return _URC_END_OF_STACK;
-  }
-  return _URC_NO_REASON;
+  return state->frame_count < state->max_depth;
+}
+
+_Unwind_Reason_Code TraceStackFrame(_Unwind_Context* context, void* arg) {
+  auto* state = static_cast<StackCrawlState*>(arg);
+  return RecordFrame(state, _Unwind_GetIP(context), _Unwind_GetCFA(context))
+             ? _URC_NO_REASON
+             : _URC_END_OF_STACK;
 }
 #endif  // !UNWIND_WITH_FRAME_POINTERS
 
@@ -93,8 +112,24 @@ size_t CollectStackTrace(span<const void*> trace) {
   _Unwind_Backtrace(&TraceStackFrame, &state);
   return state.frame_count;
 #endif
-#undef UNWIND_WITH_FRAME_POINTERS
 }
+
+#if !UNWIND_WITH_FRAME_POINTERS
+size_t CollectStackTraceFromFramesForTesting(span<const uintptr_t> ips,
+                                             span<const uintptr_t> sps,
+                                             span<const void*> out_trace) {
+  CHECK_EQ(ips.size(), sps.size());
+  StackCrawlState state(reinterpret_cast<uintptr_t*>(out_trace.data()),
+                        out_trace.size());
+  for (size_t i = 0; i < ips.size(); ++i) {
+    if (!RecordFrame(&state, ips[i], sps[i])) {
+      break;
+    }
+  }
+  return state.frame_count;
+}
+#endif
+#undef UNWIND_WITH_FRAME_POINTERS
 
 // static
 void StackTrace::PrintMessageWithPrefix(cstring_view prefix_string,

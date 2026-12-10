@@ -28,16 +28,30 @@ struct StackCrawlState {
   size_t frame_count;
   size_t max_depth;
   bool have_skipped_self;
+  uintptr_t prev_ip = 0;
+  uintptr_t prev_sp = 0;
 };
 
 _Unwind_Reason_Code TraceStackFrame(_Unwind_Context* context, void* arg) {
   StackCrawlState* state = static_cast<StackCrawlState*>(arg);
   uintptr_t ip = _Unwind_GetIP(context);
+  uintptr_t sp = _Unwind_GetCFA(context);
+
+  // Stop if we hit a null IP or made no progress (e.g. ARM32 EHABI loop).
+  if (ip == 0 || (ip == state->prev_ip && sp == state->prev_sp)) {
+    return _URC_END_OF_STACK;
+  }
+  state->prev_ip = ip;
+  state->prev_sp = sp;
 
   // The first stack frame is this function itself.  Skip it.
-  if (ip != 0 && !state->have_skipped_self) {
+  if (!state->have_skipped_self) {
     state->have_skipped_self = true;
     return _URC_NO_REASON;
+  }
+
+  if (state->frame_count >= state->max_depth) {
+    return _URC_END_OF_STACK;
   }
 
   PA_UNSAFE_TODO(state->frames[state->frame_count++]) = ip;

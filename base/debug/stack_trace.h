@@ -6,6 +6,7 @@
 #define BASE_DEBUG_STACK_TRACE_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <array>
 #include <iosfwd>
@@ -183,6 +184,16 @@ BASE_EXPORT std::ostream& operator<<(std::ostream& os, const StackTrace& s);
 // Record a stack trace with up to |count| frames into |trace|. Returns the
 // number of frames read.
 BASE_EXPORT size_t CollectStackTrace(span<const void*> trace);
+
+#if BUILDFLAG(IS_ANDROID) && !(BUILDFLAG(EXCLUDE_UNWIND_TABLES) && \
+                               BUILDFLAG(CAN_UNWIND_WITH_FRAME_POINTERS))
+// Feeds synthetic (ip, sp) pairs into Android's _Unwind_Backtrace frame
+// collector for unit testing loop detection and termination conditions.
+BASE_EXPORT size_t
+CollectStackTraceFromFramesForTesting(span<const uintptr_t> ips,
+                                      span<const uintptr_t> sps,
+                                      span<const void*> out_trace);
+#endif
 
 // A helper for tests that must either override the default suppression of
 // symbolized stack traces in death tests, or the default generation of them in
