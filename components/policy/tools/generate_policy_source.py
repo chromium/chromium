@@ -558,6 +558,7 @@ def _WritePolicyConstantHeader(
 #include <cstdint>
 #include <string>
 
+#include "base/containers/span.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_map.h"
 
@@ -648,6 +649,9 @@ const policy::internal::SchemaData* GetChromeSchemaData();
   for protobuf_type in protobuf_types:
     _WriteChromePolicyAccessHeader(policies, f, protobuf_type, mutable)
 
+  if not mutable:
+    _WriteCloudPolicyFieldDescriptorsHeader(policies, f, chunking)
+
   f.write(
     'constexpr int64_t kDevicePolicyExternalDataResourceCacheSize = '
     '%d;\n' % _ComputeTotalDevicePolicyExternalDataMaxSize(policies)
@@ -687,6 +691,51 @@ def _WriteChromePolicyAccessHeader(policies, f, protobuf_type, mutable):
     'extern const std::array<%sPolicyAccess, %d> k%sPolicyAccess;\n\n'
     % (protobuf_type, len(supported_user_policies), protobuf_type)
   )
+
+
+def _WriteCloudPolicyFieldDescriptorsHeader(policies, f, chunking):
+  user_policies = [
+    p for p in policies if p.is_supported and not p.is_device_only
+  ]
+  max_chunk = max(
+    (_ChunkNumber(p.id, chunking) for p in user_policies), default=0
+  )
+  assert 0 <= max_chunk <= 0xFF
+  first_subproto_field = _LAST_TOP_LEVEL_POLICY_ID + RESERVED_IDS + 1
+  f.write(f'''// Wire-format descriptors for supported user policies, sorted by
+// (subproto_index, field_number).
+enum class CloudPolicyFieldType : uint8_t {{
+  kBoolean = 0,
+  kInteger = 1,
+  kString = 2,
+  kJson = 3,
+  kExternal = 4,
+  kStringList = 5,
+}};
+
+struct CloudPolicyFieldDescriptor {{
+  uint16_t field_number;
+  uint16_t property_node_index;
+  uint8_t subproto_index;
+  uint8_t type_raw : 3;
+  uint8_t per_profile_raw : 1;
+
+  constexpr CloudPolicyFieldType type() const {{
+    return static_cast<CloudPolicyFieldType>(type_raw);
+  }}
+  constexpr bool per_profile() const {{ return per_profile_raw != 0; }}
+}};
+static_assert(sizeof(CloudPolicyFieldDescriptor) == 6);
+
+inline constexpr uint16_t kFirstCloudPolicySubProtoFieldNumber =
+    {first_subproto_field};
+inline constexpr uint8_t kCloudPolicySubProtoCount = {max_chunk};
+
+base::span<const CloudPolicyFieldDescriptor> GetCloudPolicyFieldDescriptors();
+const char* GetCloudPolicyFieldName(
+    const CloudPolicyFieldDescriptor& descriptor);
+
+''')
 
 
 def _ComputeTotalDevicePolicyExternalDataMaxSize(policies):
@@ -1058,13 +1107,13 @@ class SchemaNodesGenerator:
       assert schema_node.extra >= MIN_INDEX and schema_node.extra <= MAX_INDEX
       comment = ('\n' + ' ' * 69 + '// ').join(sorted(schema_node.comments))
       f.write(
-        '  { base::Value::%-19s %4s %-16s %-5s },  // %s\n'
+        '  { base::Value::%-19s %4s %-16s %-5s },%s\n'
         % (
           schema_node.schema_type + ',',
           str(schema_node.extra) + ',',
           str(schema_node.is_sensitive_value).lower() + ',',
           str(schema_node.has_sensitive_children).lower(),
-          comment,
+          ('  // ' + comment) if comment else '',
         )
       )
     f.write('};\n\n')
@@ -1581,6 +1630,11 @@ void SetEnterpriseUsersDefaults(PolicyMap* policy_map) {
       policies, f, protobuf_type, chunking, mutable
     )
 
+  if not mutable:
+    _WriteCloudPolicyFieldDescriptorsSource(
+      policies, f, schema_generator, chunking
+    )
+
   f.write(f'\n}}  // namespace {namespace}\n')
 
 
@@ -1662,6 +1716,115 @@ def _WriteChromePolicyAccessSource(
       )
     f.write('%s\n  },\n' % extra_args)
   f.write('}};\n\n')
+
+
+def _GetCloudPolicyFieldType(policy):
+  if policy.policy_protobuf_type == 'Boolean':
+    return 0
+  if policy.policy_protobuf_type == 'Integer':
+    return 1
+  if policy.policy_protobuf_type == 'String':
+    if policy.policy_type == 'Type::STRING':
+      return 2
+    if policy.policy_type == 'Type::DICT':
+      return 3
+    if policy.policy_type == 'TYPE_EXTERNAL':
+      return 4
+    raise RuntimeError('Invalid string type: ' + policy.policy_type + '!\n')
+  if policy.policy_protobuf_type == 'StringList':
+    return 5
+  raise RuntimeError(
+    'Invalid protobuf type: ' + policy.policy_protobuf_type + '!\n'
+  )
+
+
+def _WriteCloudPolicyFieldDescriptorsSource(
+  policies, f, schema_generator, chunking
+):
+  property_node_index_by_key = {}
+  if schema_generator.property_nodes:
+    for i in range(
+      schema_generator.root_properties_begin,
+      schema_generator.root_properties_end,
+    ):
+      property_node_index_by_key[schema_generator.property_nodes[i].key] = i
+
+  entries = []
+  for policy in policies:
+    if not policy.is_supported or policy.is_device_only:
+      continue
+    subproto_index = _ChunkNumber(policy.id, chunking)
+    field_number = _FieldNumber(policy.id, subproto_index)
+    property_node_index = property_node_index_by_key['key::k' + policy.name]
+    field_type = _GetCloudPolicyFieldType(policy)
+    per_profile = 1 if policy.per_profile else 0
+    assert 0 <= subproto_index <= 0xFF
+    assert 0 <= field_number <= 0xFFFF
+    assert 0 <= property_node_index <= 0xFFFF
+    entries.append(
+      (
+        subproto_index,
+        field_number,
+        property_node_index,
+        field_type,
+        per_profile,
+        policy.name,
+      )
+    )
+  entries.sort(key=lambda e: (e[0], e[1]))
+
+  if entries:
+    f.write(
+      'constexpr CloudPolicyFieldDescriptor kCloudPolicyFieldDescriptors[]'
+      ' = {\n'
+    )
+    for (
+      subproto_index,
+      field_number,
+      prop_idx,
+      field_type,
+      per_profile,
+      name,
+    ) in entries:
+      f.write(
+        '  {%d, %d, %d, %d, %d},  // %s\n'
+        % (
+          field_number,
+          prop_idx,
+          subproto_index,
+          field_type,
+          per_profile,
+          name,
+        )
+      )
+    f.write('};\n\n')
+    f.write(
+      'base::span<const CloudPolicyFieldDescriptor>'
+      ' GetCloudPolicyFieldDescriptors() {\n'
+      '  return kCloudPolicyFieldDescriptors;\n'
+      '}\n\n'
+    )
+  else:
+    f.write(
+      'base::span<const CloudPolicyFieldDescriptor>'
+      ' GetCloudPolicyFieldDescriptors() {\n'
+      '  return {};\n'
+      '}\n\n'
+    )
+
+  f.write(
+    'const char* GetCloudPolicyFieldName(\n'
+    '    const CloudPolicyFieldDescriptor& descriptor) {\n'
+  )
+  if schema_generator.property_nodes:
+    f.write(
+      '  CHECK_LT(descriptor.property_node_index,'
+      ' std::size(kPropertyNodes));\n'
+      '  return kPropertyNodes[descriptor.property_node_index].key;\n'
+    )
+  else:
+    f.write('  return nullptr;\n')
+  f.write('}\n\n')
 
 
 def _WriteSensitivePoliciesSource(f, policies):

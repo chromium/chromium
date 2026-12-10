@@ -33,6 +33,10 @@ message CloudPolicySubProto3 {
   optional BooleanPolicyProto SensitivePolicyForChromeOSOnly = 4;
   optional BooleanPolicyProto SensitivePolicyForChromeOSFuture = 6;
   optional BooleanPolicyProto SensitivePolicyForChromeOSDeprecated = 7;
+  optional IntegerPolicyProto ExampleIntPolicy = 8;
+  optional StringListPolicyProto ExampleListPolicy = 9;
+  optional StringPolicyProto ExampleDictPolicy = 10;
+  optional StringPolicyProto ExampleExternalPolicy = 11;
 }
 
 message CloudPolicySettings {
@@ -78,6 +82,10 @@ message CloudPolicySettings {
   optional BooleanPolicyProto SensitivePolicyForChromeOSOnly = 2646;
   optional BooleanPolicyProto SensitivePolicyForChromeOSFuture = 2648;
   optional BooleanPolicyProto SensitivePolicyForChromeOSDeprecated = 2649;
+  optional IntegerPolicyProto ExampleIntPolicy = 2650;
+  optional StringListPolicyProto ExampleListPolicy = 2651;
+  optional StringPolicyProto ExampleDictPolicy = 2652;
+  optional StringPolicyProto ExampleExternalPolicy = 2653;
 }
 '''
 
@@ -285,6 +293,51 @@ message SensitivePolicyForChromeOSDeprecatedProto {
   optional bool SensitivePolicyForChromeOSDeprecated = 2;
 }
 
+// ExampleIntPolicy caption
+//
+// ExampleIntPolicy desc
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleIntPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional int64 ExampleIntPolicy = 2;
+}
+
+// ExampleListPolicy caption
+//
+// ExampleListPolicy desc
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleListPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional StringList ExampleListPolicy = 2;
+}
+
+// ExampleDictPolicy caption
+//
+// ExampleDictPolicy desc
+//
+// Value schema:
+// {
+//     "type": "object"
+// }
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleDictPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional string ExampleDictPolicy = 2;
+}
+
+// ExampleExternalPolicy caption
+//
+// ExampleExternalPolicy desc
+//
+// Supported on: chrome_os, linux, mac, win
+message ExampleExternalPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional string ExampleExternalPolicy = 2;
+}
+
 // --------------------------------------------------
 // PBs for policies with ID > 1040.
 
@@ -304,6 +357,10 @@ message ChromeSettingsSubProto3 {
   optional SensitivePolicyForUnsupportedPlatformProto SensitivePolicyForUnsupportedPlatform = 5;
   optional SensitivePolicyForChromeOSFutureProto SensitivePolicyForChromeOSFuture = 6;
   optional SensitivePolicyForChromeOSDeprecatedProto SensitivePolicyForChromeOSDeprecated = 7;
+  optional ExampleIntPolicyProto ExampleIntPolicy = 8;
+  optional ExampleListPolicyProto ExampleListPolicy = 9;
+  optional ExampleDictPolicyProto ExampleDictPolicy = 10;
+  optional ExampleExternalPolicyProto ExampleExternalPolicy = 11;
 }
 
 // --------------------------------------------------
@@ -530,6 +587,51 @@ message SensitivePolicyForChromeOSDeprecatedProto {
   optional bool SensitivePolicyForChromeOSDeprecated = 2;
 }
 
+// ExampleIntPolicy caption
+//
+// ExampleIntPolicy desc
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleIntPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional int64 ExampleIntPolicy = 2;
+}
+
+// ExampleListPolicy caption
+//
+// ExampleListPolicy desc
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleListPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional StringList ExampleListPolicy = 2;
+}
+
+// ExampleDictPolicy caption
+//
+// ExampleDictPolicy desc
+//
+// Value schema:
+// {
+//     "type": "object"
+// }
+//
+// Supported on: android, chrome_os, linux, mac, win
+message ExampleDictPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional string ExampleDictPolicy = 2;
+}
+
+// ExampleExternalPolicy caption
+//
+// ExampleExternalPolicy desc
+//
+// Supported on: chrome_os, linux, mac, win
+message ExampleExternalPolicyProto {
+  optional PolicyOptions policy_options = 1;
+  optional string ExampleExternalPolicy = 2;
+}
+
 // --------------------------------------------------
 // Big wrapper PB containing the above groups.
 
@@ -553,6 +655,10 @@ message ChromeSettingsProto {
   optional SensitivePolicyForUnsupportedPlatformProto SensitivePolicyForUnsupportedPlatform = 2647;
   optional SensitivePolicyForChromeOSFutureProto SensitivePolicyForChromeOSFuture = 2648;
   optional SensitivePolicyForChromeOSDeprecatedProto SensitivePolicyForChromeOSDeprecated = 2649;
+  optional ExampleIntPolicyProto ExampleIntPolicy = 2650;
+  optional ExampleListPolicyProto ExampleListPolicy = 2651;
+  optional ExampleDictPolicyProto ExampleDictPolicy = 2652;
+  optional ExampleExternalPolicyProto ExampleExternalPolicy = 2653;
 }
 """
 
@@ -575,6 +681,7 @@ EXPECTED_POLICY_CONSTANTS_HEADER = '''
 #include <cstdint>
 #include <string>
 
+#include "base/containers/span.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_map.h"
 
@@ -630,6 +737,11 @@ extern const char kSensitivePolicyForMultiplePlatforms[];
 extern const char kSensitivePolicyForChromeOSOnly[];
 extern const char kSensitivePolicyForChromeOSFuture[];
 extern const char kSensitivePolicyForChromeOSDeprecated[];
+extern const char kExampleIntPolicy[];
+extern const char kExampleListPolicy[];
+extern const char kExampleDictPolicy[];
+extern const char kExampleExternalPolicy[];
+extern const char kExampleDeviceOnlyPolicy[];
 
 }  // namespace key
 
@@ -685,7 +797,7 @@ struct IntegerPolicyAccess {
   const em::IntegerPolicyProto& (*get_proto)(
       const em::CloudPolicySettings& policy);
 };
-extern const std::array<IntegerPolicyAccess, 0> kIntegerPolicyAccess;
+extern const std::array<IntegerPolicyAccess, 1> kIntegerPolicyAccess;
 
 // Read access to the protobufs of all supported string user policies.
 struct StringPolicyAccess {
@@ -696,7 +808,7 @@ struct StringPolicyAccess {
       const em::CloudPolicySettings& policy);
   const StringPolicyType type;
 };
-extern const std::array<StringPolicyAccess, 4> kStringPolicyAccess;
+extern const std::array<StringPolicyAccess, 6> kStringPolicyAccess;
 
 // Read access to the protobufs of all supported stringlist user policies.
 struct StringListPolicyAccess {
@@ -706,7 +818,40 @@ struct StringListPolicyAccess {
   const em::StringListPolicyProto& (*get_proto)(
       const em::CloudPolicySettings& policy);
 };
-extern const std::array<StringListPolicyAccess, 0> kStringListPolicyAccess;
+extern const std::array<StringListPolicyAccess, 1> kStringListPolicyAccess;
+
+// Wire-format descriptors for supported user policies, sorted by
+// (subproto_index, field_number).
+enum class CloudPolicyFieldType : uint8_t {
+  kBoolean = 0,
+  kInteger = 1,
+  kString = 2,
+  kJson = 3,
+  kExternal = 4,
+  kStringList = 5,
+};
+
+struct CloudPolicyFieldDescriptor {
+  uint16_t field_number;
+  uint16_t property_node_index;
+  uint8_t subproto_index;
+  uint8_t type_raw : 3;
+  uint8_t per_profile_raw : 1;
+
+  constexpr CloudPolicyFieldType type() const {
+    return static_cast<CloudPolicyFieldType>(type_raw);
+  }
+  constexpr bool per_profile() const { return per_profile_raw != 0; }
+};
+static_assert(sizeof(CloudPolicyFieldDescriptor) == 6);
+
+inline constexpr uint16_t kFirstCloudPolicySubProtoFieldNumber =
+    1043;
+inline constexpr uint8_t kCloudPolicySubProtoCount = 3;
+
+base::span<const CloudPolicyFieldDescriptor> GetCloudPolicyFieldDescriptors();
+const char* GetCloudPolicyFieldName(
+    const CloudPolicyFieldDescriptor& descriptor);
 
 constexpr int64_t kDevicePolicyExternalDataResourceCacheSize = 0;
 
@@ -722,6 +867,7 @@ EXPECTED_POLICY_CONSTANTS_HEADER_MUTABLE = '''
 #include <cstdint>
 #include <string>
 
+#include "base/containers/span.h"
 #include "components/policy/core/common/policy_details.h"
 #include "components/policy/core/common/policy_map.h"
 
@@ -777,6 +923,11 @@ extern const char kSensitivePolicyForMultiplePlatforms[];
 extern const char kSensitivePolicyForChromeOSOnly[];
 extern const char kSensitivePolicyForChromeOSFuture[];
 extern const char kSensitivePolicyForChromeOSDeprecated[];
+extern const char kExampleIntPolicy[];
+extern const char kExampleListPolicy[];
+extern const char kExampleDictPolicy[];
+extern const char kExampleExternalPolicy[];
+extern const char kExampleDeviceOnlyPolicy[];
 
 }  // namespace key
 
@@ -836,7 +987,7 @@ struct IntegerPolicyAccess {
   em::IntegerPolicyProto* (*get_proto_mutable)(
       em::CloudPolicySettings& policy);
 };
-extern const std::array<IntegerPolicyAccess, 0> kIntegerPolicyAccess;
+extern const std::array<IntegerPolicyAccess, 1> kIntegerPolicyAccess;
 
 // Read/write access to the protobufs of all supported string user policies.
 struct StringPolicyAccess {
@@ -849,7 +1000,7 @@ struct StringPolicyAccess {
       em::CloudPolicySettings& policy);
   const StringPolicyType type;
 };
-extern const std::array<StringPolicyAccess, 4> kStringPolicyAccess;
+extern const std::array<StringPolicyAccess, 6> kStringPolicyAccess;
 
 // Read/write access to the protobufs of all supported stringlist user policies.
 struct StringListPolicyAccess {
@@ -861,7 +1012,7 @@ struct StringListPolicyAccess {
   em::StringListPolicyProto* (*get_proto_mutable)(
       em::CloudPolicySettings& policy);
 };
-extern const std::array<StringListPolicyAccess, 0> kStringListPolicyAccess;
+extern const std::array<StringListPolicyAccess, 1> kStringListPolicyAccess;
 
 constexpr int64_t kDevicePolicyExternalDataResourceCacheSize = 0;
 
@@ -928,6 +1079,16 @@ namespace policy {
   { false,        true,     true,            kBrowser,        kSourceRestrictionNone,       2646,                     0, {  }, false },
   // SensitivePolicyForChromeOSDeprecated
   { true,         false,    true,            kBrowser,        kSourceRestrictionNone,       2647,                     0, {  }, false },
+  // ExampleIntPolicy
+  { false,        false,    true,            kProfile,        kSourceRestrictionNone,       2648,                     0, {  }, false },
+  // ExampleListPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2649,                     0, {  }, false },
+  // ExampleDictPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2650,                     0, {  }, false },
+  // ExampleExternalPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2651,                     0, {  }, false },
+  // ExampleDeviceOnlyPolicy
+  { false,        false,    true,            kDevice,         kSourceRestrictionNone,       2652,                     0, {  }, false },
 };
 
 const char* const kSensitivePolicies[] = {
@@ -943,13 +1104,19 @@ base::span<const char* const> GetSensitivePolicies() {
 
 const internal::SchemaNode kSchemas[] = {
 //  Type                           Extra  IsSensitiveValue HasSensitiveChildren
-  { base::Value::Type::DICT,           0, false,           false },  // root node
+  { base::Value::Type::DICT,           2, false,           false },  // root node
   { base::Value::Type::BOOLEAN,       -1, false,           false },  // simple type: boolean
   { base::Value::Type::STRING,        -1, false,           false },  // simple type: string
+  { base::Value::Type::DICT,           0, false,           false },  // ExampleDictPolicy
+  { base::Value::Type::DICT,           1, false,           false },  // ExampleExternalPolicy
+  { base::Value::Type::INTEGER,       -1, false,           false },  // simple type: integer
+  { base::Value::Type::LIST,           2, false,           false },
 };
 
 const internal::PropertyNode kPropertyNodes[] = {
 //  Property                                                             Schema
+  { "hash",                                                               2 },
+  { "url",                                                                2 },
   { key::kChunkOneFirstFieldBooleanPolicy,                                1 },
   { key::kChunkOneLastFieldBooleanPolicy,                                 1 },
   { key::kChunkTwoFirstFieldStringPolicy,                                 2 },
@@ -961,6 +1128,11 @@ const internal::PropertyNode kPropertyNodes[] = {
   { key::kExampleBoolPolicy,                                              1 },
   { key::kExampleBoolPrecedenceMetapolicy,                                1 },
   { key::kExampleConflictingPolicy,                                       1 },
+  { key::kExampleDeviceOnlyPolicy,                                        1 },
+  { key::kExampleDictPolicy,                                              3 },
+  { key::kExampleExternalPolicy,                                          4 },
+  { key::kExampleIntPolicy,                                               5 },
+  { key::kExampleListPolicy,                                              6 },
   { key::kExampleStringPolicy,                                            2 },
   { key::kSensitivePolicyForChromeOSDeprecated,                           1 },
   { key::kSensitivePolicyForChromeOSFuture,                               1 },
@@ -970,7 +1142,9 @@ const internal::PropertyNode kPropertyNodes[] = {
 
 const internal::PropertiesNode kProperties[] = {
 //  Begin    End  PatternEnd  RequiredBegin  RequiredEnd  Additional CaseInsensitiveLookupBegin CaseInsensitiveLookupEnd
-  {     0,    16,    16,     0,          0,    -1,     0,    16 },  // root node
+  {     0,     0,     0,     0,          0,    -1,     0,     0 },  // ExampleDictPolicy
+  {     0,     2,     2,     0,          0,    -1,     0,     2 },  // ExampleExternalPolicy
+  {     2,    23,    23,     0,          0,    -1,     2,    23 },  // root node
 };
 
 const int16_t kCaseInsensitiveLookup[] = {
@@ -990,6 +1164,13 @@ const int16_t kCaseInsensitiveLookup[] = {
   13,
   14,
   15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
 };
 
 const internal::SchemaData* GetChromeSchemaData() {
@@ -1034,9 +1215,9 @@ void SetEnterpriseUsersDefaults(PolicyMap* policy_map) {
 
 const PolicyDetails* GetChromePolicyDetails(const std::string& policy) {
   // First index in kPropertyNodes of the Chrome policies.
-  static constexpr int begin_index = 0;
+  static constexpr int begin_index = 2;
   // One-past-the-end of the Chrome policies in kPropertyNodes.
-  static constexpr int end_index = 16;
+  static constexpr int end_index = 23;
   const internal::PropertyNode* begin =
      kPropertyNodes + begin_index;
   const internal::PropertyNode* end = kPropertyNodes + end_index;
@@ -1077,6 +1258,11 @@ const char kSensitivePolicyForMultiplePlatforms[] = "SensitivePolicyForMultipleP
 const char kSensitivePolicyForChromeOSOnly[] = "SensitivePolicyForChromeOSOnly";
 const char kSensitivePolicyForChromeOSFuture[] = "SensitivePolicyForChromeOSFuture";
 const char kSensitivePolicyForChromeOSDeprecated[] = "SensitivePolicyForChromeOSDeprecated";
+const char kExampleIntPolicy[] = "ExampleIntPolicy";
+const char kExampleListPolicy[] = "ExampleListPolicy";
+const char kExampleDictPolicy[] = "ExampleDictPolicy";
+const char kExampleExternalPolicy[] = "ExampleExternalPolicy";
+const char kExampleDeviceOnlyPolicy[] = "ExampleDeviceOnlyPolicy";
 
 }  // namespace key
 
@@ -1236,10 +1422,21 @@ const std::array<BooleanPolicyAccess, 12> kBooleanPolicyAccess {{
   },
 }};
 
-const std::array<IntegerPolicyAccess, 0> kIntegerPolicyAccess {{
+const std::array<IntegerPolicyAccess, 1> kIntegerPolicyAccess {{
+  {key::kExampleIntPolicy,
+   true,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampleintpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::IntegerPolicyProto& {
+     return policy.subproto3().exampleintpolicy();
+   }
+  },
 }};
 
-const std::array<StringPolicyAccess, 4> kStringPolicyAccess {{
+const std::array<StringPolicyAccess, 6> kStringPolicyAccess {{
   {key::kExampleStringPolicy,
    false,
    [](const em::CloudPolicySettings& policy) {
@@ -1286,10 +1483,78 @@ const std::array<StringPolicyAccess, 4> kStringPolicyAccess {{
    },
    StringPolicyType::STRING
   },
+  {key::kExampleDictPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampledictpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringPolicyProto& {
+     return policy.subproto3().exampledictpolicy();
+   },
+   StringPolicyType::JSON
+  },
+  {key::kExampleExternalPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampleexternalpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringPolicyProto& {
+     return policy.subproto3().exampleexternalpolicy();
+   },
+   StringPolicyType::EXTERNAL
+  },
 }};
 
-const std::array<StringListPolicyAccess, 0> kStringListPolicyAccess {{
+const std::array<StringListPolicyAccess, 1> kStringListPolicyAccess {{
+  {key::kExampleListPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_examplelistpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringListPolicyProto& {
+     return policy.subproto3().examplelistpolicy();
+   }
+  },
 }};
+
+constexpr CloudPolicyFieldDescriptor kCloudPolicyFieldDescriptors[] = {
+  {3, 18, 0, 2, 0},  // ExampleStringPolicy
+  {4, 10, 0, 0, 0},  // ExampleBoolPolicy
+  {5, 9, 0, 0, 0},  // ExampleBoolMergeMetapolicy
+  {6, 11, 0, 0, 0},  // ExampleBoolPrecedenceMetapolicy
+  {7, 8, 0, 0, 0},  // CloudOnlyPolicy
+  {8, 7, 0, 2, 0},  // CloudManagementEnrollmentToken
+  {12, 12, 0, 0, 0},  // ExampleConflictingPolicy
+  {1042, 6, 0, 0, 0},  // ChunkZeroLastFieldBooleanPolicy
+  {1, 2, 1, 0, 0},  // ChunkOneFirstFieldBooleanPolicy
+  {800, 3, 1, 0, 0},  // ChunkOneLastFieldBooleanPolicy
+  {1, 4, 2, 2, 0},  // ChunkTwoFirstFieldStringPolicy
+  {800, 5, 2, 2, 0},  // ChunkTwoLastFieldStringPolicy
+  {3, 22, 3, 0, 0},  // SensitivePolicyForMultiplePlatforms
+  {4, 21, 3, 0, 0},  // SensitivePolicyForChromeOSOnly
+  {6, 20, 3, 0, 0},  // SensitivePolicyForChromeOSFuture
+  {7, 19, 3, 0, 0},  // SensitivePolicyForChromeOSDeprecated
+  {8, 16, 3, 1, 1},  // ExampleIntPolicy
+  {9, 17, 3, 5, 0},  // ExampleListPolicy
+  {10, 14, 3, 3, 0},  // ExampleDictPolicy
+  {11, 15, 3, 4, 0},  // ExampleExternalPolicy
+};
+
+base::span<const CloudPolicyFieldDescriptor> GetCloudPolicyFieldDescriptors() {
+  return kCloudPolicyFieldDescriptors;
+}
+
+const char* GetCloudPolicyFieldName(
+    const CloudPolicyFieldDescriptor& descriptor) {
+  CHECK_LT(descriptor.property_node_index, std::size(kPropertyNodes));
+  return kPropertyNodes[descriptor.property_node_index].key;
+}
 
 
 }  // namespace policy
@@ -1351,6 +1616,16 @@ namespace internal = ::policy::internal;
   { false,        true,     true,            kBrowser,        kSourceRestrictionNone,       2646,                     0, {  }, false },
   // SensitivePolicyForChromeOSDeprecated
   { true,         false,    true,            kBrowser,        kSourceRestrictionNone,       2647,                     0, {  }, false },
+  // ExampleIntPolicy
+  { false,        false,    true,            kProfile,        kSourceRestrictionNone,       2648,                     0, {  }, false },
+  // ExampleListPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2649,                     0, {  }, false },
+  // ExampleDictPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2650,                     0, {  }, false },
+  // ExampleExternalPolicy
+  { false,        false,    true,            kBrowser,        kSourceRestrictionNone,       2651,                     0, {  }, false },
+  // ExampleDeviceOnlyPolicy
+  { false,        false,    true,            kDevice,         kSourceRestrictionNone,       2652,                     0, {  }, false },
 };
 
 const char* const kSensitivePolicies[] = {
@@ -1366,13 +1641,19 @@ base::span<const char* const> GetSensitivePolicies() {
 
 const internal::SchemaNode kSchemas[] = {
 //  Type                           Extra  IsSensitiveValue HasSensitiveChildren
-  { base::Value::Type::DICT,           0, false,           false },  // root node
+  { base::Value::Type::DICT,           2, false,           false },  // root node
   { base::Value::Type::BOOLEAN,       -1, false,           false },  // simple type: boolean
   { base::Value::Type::STRING,        -1, false,           false },  // simple type: string
+  { base::Value::Type::DICT,           0, false,           false },  // ExampleDictPolicy
+  { base::Value::Type::DICT,           1, false,           false },  // ExampleExternalPolicy
+  { base::Value::Type::INTEGER,       -1, false,           false },  // simple type: integer
+  { base::Value::Type::LIST,           2, false,           false },
 };
 
 const internal::PropertyNode kPropertyNodes[] = {
 //  Property                                                             Schema
+  { "hash",                                                               2 },
+  { "url",                                                                2 },
   { key::kChunkOneFirstFieldBooleanPolicy,                                1 },
   { key::kChunkOneLastFieldBooleanPolicy,                                 1 },
   { key::kChunkTwoFirstFieldStringPolicy,                                 2 },
@@ -1384,6 +1665,11 @@ const internal::PropertyNode kPropertyNodes[] = {
   { key::kExampleBoolPolicy,                                              1 },
   { key::kExampleBoolPrecedenceMetapolicy,                                1 },
   { key::kExampleConflictingPolicy,                                       1 },
+  { key::kExampleDeviceOnlyPolicy,                                        1 },
+  { key::kExampleDictPolicy,                                              3 },
+  { key::kExampleExternalPolicy,                                          4 },
+  { key::kExampleIntPolicy,                                               5 },
+  { key::kExampleListPolicy,                                              6 },
   { key::kExampleStringPolicy,                                            2 },
   { key::kSensitivePolicyForChromeOSDeprecated,                           1 },
   { key::kSensitivePolicyForChromeOSFuture,                               1 },
@@ -1393,7 +1679,9 @@ const internal::PropertyNode kPropertyNodes[] = {
 
 const internal::PropertiesNode kProperties[] = {
 //  Begin    End  PatternEnd  RequiredBegin  RequiredEnd  Additional CaseInsensitiveLookupBegin CaseInsensitiveLookupEnd
-  {     0,    16,    16,     0,          0,    -1,     0,    16 },  // root node
+  {     0,     0,     0,     0,          0,    -1,     0,     0 },  // ExampleDictPolicy
+  {     0,     2,     2,     0,          0,    -1,     0,     2 },  // ExampleExternalPolicy
+  {     2,    23,    23,     0,          0,    -1,     2,    23 },  // root node
 };
 
 const int16_t kCaseInsensitiveLookup[] = {
@@ -1413,6 +1701,13 @@ const int16_t kCaseInsensitiveLookup[] = {
   13,
   14,
   15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
 };
 
 const internal::SchemaData* GetChromeSchemaData() {
@@ -1457,9 +1752,9 @@ void SetEnterpriseUsersDefaults(PolicyMap* policy_map) {
 
 const PolicyDetails* GetChromePolicyDetails(const std::string& policy) {
   // First index in kPropertyNodes of the Chrome policies.
-  static constexpr int begin_index = 0;
+  static constexpr int begin_index = 2;
   // One-past-the-end of the Chrome policies in kPropertyNodes.
-  static constexpr int end_index = 16;
+  static constexpr int end_index = 23;
   const internal::PropertyNode* begin =
      kPropertyNodes + begin_index;
   const internal::PropertyNode* end = kPropertyNodes + end_index;
@@ -1500,6 +1795,11 @@ const char kSensitivePolicyForMultiplePlatforms[] = "SensitivePolicyForMultipleP
 const char kSensitivePolicyForChromeOSOnly[] = "SensitivePolicyForChromeOSOnly";
 const char kSensitivePolicyForChromeOSFuture[] = "SensitivePolicyForChromeOSFuture";
 const char kSensitivePolicyForChromeOSDeprecated[] = "SensitivePolicyForChromeOSDeprecated";
+const char kExampleIntPolicy[] = "ExampleIntPolicy";
+const char kExampleListPolicy[] = "ExampleListPolicy";
+const char kExampleDictPolicy[] = "ExampleDictPolicy";
+const char kExampleExternalPolicy[] = "ExampleExternalPolicy";
+const char kExampleDeviceOnlyPolicy[] = "ExampleDeviceOnlyPolicy";
 
 }  // namespace key
 
@@ -1707,10 +2007,25 @@ const std::array<BooleanPolicyAccess, 12> kBooleanPolicyAccess {{
   },
 }};
 
-const std::array<IntegerPolicyAccess, 0> kIntegerPolicyAccess {{
+const std::array<IntegerPolicyAccess, 1> kIntegerPolicyAccess {{
+  {key::kExampleIntPolicy,
+   true,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampleintpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::IntegerPolicyProto& {
+     return policy.subproto3().exampleintpolicy();
+   },
+   [](em::CloudPolicySettings& policy)
+       -> em::IntegerPolicyProto* {
+     return policy.mutable_subproto3()->mutable_exampleintpolicy();
+   }
+  },
 }};
 
-const std::array<StringPolicyAccess, 4> kStringPolicyAccess {{
+const std::array<StringPolicyAccess, 6> kStringPolicyAccess {{
   {key::kExampleStringPolicy,
    false,
    [](const em::CloudPolicySettings& policy) {
@@ -1773,9 +2088,56 @@ const std::array<StringPolicyAccess, 4> kStringPolicyAccess {{
    },
    StringPolicyType::STRING
   },
+  {key::kExampleDictPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampledictpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringPolicyProto& {
+     return policy.subproto3().exampledictpolicy();
+   },
+   [](em::CloudPolicySettings& policy)
+       -> em::StringPolicyProto* {
+     return policy.mutable_subproto3()->mutable_exampledictpolicy();
+   },
+   StringPolicyType::JSON
+  },
+  {key::kExampleExternalPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_exampleexternalpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringPolicyProto& {
+     return policy.subproto3().exampleexternalpolicy();
+   },
+   [](em::CloudPolicySettings& policy)
+       -> em::StringPolicyProto* {
+     return policy.mutable_subproto3()->mutable_exampleexternalpolicy();
+   },
+   StringPolicyType::EXTERNAL
+  },
 }};
 
-const std::array<StringListPolicyAccess, 0> kStringListPolicyAccess {{
+const std::array<StringListPolicyAccess, 1> kStringListPolicyAccess {{
+  {key::kExampleListPolicy,
+   false,
+   [](const em::CloudPolicySettings& policy) {
+     return policy.has_subproto3() &&
+              policy.subproto3().has_examplelistpolicy();
+   },
+   [](const em::CloudPolicySettings& policy)
+       -> const em::StringListPolicyProto& {
+     return policy.subproto3().examplelistpolicy();
+   },
+   [](em::CloudPolicySettings& policy)
+       -> em::StringListPolicyProto* {
+     return policy.mutable_subproto3()->mutable_examplelistpolicy();
+   }
+  },
 }};
 
 
@@ -2058,6 +2420,24 @@ EXPECTED_APP_RESTRICTIONS_XML = '''
         android:restrictionType="bool"/>
 
     <restriction
+        android:key="ExampleDictPolicy"
+        android:title="@string/ExampleDictPolicyTitle"
+        android:description="@string/ExampleDictPolicyDesc"
+        android:restrictionType="string"/>
+
+    <restriction
+        android:key="ExampleIntPolicy"
+        android:title="@string/ExampleIntPolicyTitle"
+        android:description="@string/ExampleIntPolicyDesc"
+        android:restrictionType="integer"/>
+
+    <restriction
+        android:key="ExampleListPolicy"
+        android:title="@string/ExampleListPolicyTitle"
+        android:description="@string/ExampleListPolicyDesc"
+        android:restrictionType="string"/>
+
+    <restriction
         android:key="ExampleStringPolicy"
         android:title="@string/ExampleStringPolicyTitle"
         android:description="@string/ExampleStringPolicyDesc"
@@ -2069,4 +2449,5 @@ EXPECTED_APP_RESTRICTIONS_XML = '''
         android:description="@string/SensitivePolicyForMultiplePlatformsDesc"
         android:restrictionType="bool"/>
 
-</restrictions>'''
+</restrictions>
+'''

@@ -243,6 +243,64 @@ class PolicyGenerationTest(unittest.TestCase):
         "caption": "SensitivePolicyForChromeOSDeprecated caption",
         "desc": "SensitivePolicyForChromeOSDeprecated desc",
       },
+      {
+        "name": "ExampleIntPolicy",
+        "type": "int",
+        "schema": {"type": "integer"},
+        "features": {"per_profile": True},
+        "supported_on": ["chrome_os:1-", "chrome.*:1-", "android:1-"],
+        "id": 2648,
+        "tags": [],
+        "caption": "ExampleIntPolicy caption",
+        "desc": "ExampleIntPolicy desc",
+      },
+      {
+        "name": "ExampleListPolicy",
+        "type": "list",
+        "schema": {"type": "array", "items": {"type": "string"}},
+        "supported_on": ["chrome_os:1-", "chrome.*:1-", "android:1-"],
+        "id": 2649,
+        "tags": [],
+        "caption": "ExampleListPolicy caption",
+        "desc": "ExampleListPolicy desc",
+      },
+      {
+        "name": "ExampleDictPolicy",
+        "type": "dict",
+        "schema": {"type": "object"},
+        "supported_on": ["chrome_os:1-", "chrome.*:1-", "android:1-"],
+        "id": 2650,
+        "tags": [],
+        "caption": "ExampleDictPolicy caption",
+        "desc": "ExampleDictPolicy desc",
+      },
+      {
+        "name": "ExampleExternalPolicy",
+        "type": "external",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "url": {"type": "string"},
+            "hash": {"type": "string"},
+          },
+        },
+        "supported_on": ["chrome_os:1-", "chrome.*:1-"],
+        "id": 2651,
+        "tags": [],
+        "caption": "ExampleExternalPolicy caption",
+        "desc": "ExampleExternalPolicy desc",
+      },
+      {
+        "name": "ExampleDeviceOnlyPolicy",
+        "type": "main",
+        "schema": {"type": "boolean"},
+        "device_only": True,
+        "supported_on": ["chrome_os:1-"],
+        "id": 2652,
+        "tags": [],
+        "caption": "ExampleDeviceOnlyPolicy caption",
+        "desc": "ExampleDeviceOnlyPolicy desc",
+      },
     ],
     "policy_atomic_group_definitions": [],
   }
@@ -683,6 +741,65 @@ class PolicyGenerationTest(unittest.TestCase):
         generate_policy_source._FieldNumber(policy_data.policy_id, 0),
         policy_data.policy_id + 2,
       )
+
+  def _renderHeaderAndSource(self, policies, chunking):
+    with patch('builtins.open', mock_open()) as mocked_header:
+      with open('mock_h', 'w', encoding='utf-8') as f:
+        generate_policy_source._WritePolicyConstantHeader(
+          policies,
+          [],
+          self.target_platform,
+          f,
+          self.risk_tags,
+          chunking=chunking,
+          mutable=False,
+        )
+    header = ''.join(c[0][0] for c in mocked_header().write.call_args_list)
+
+    with patch('builtins.open', mock_open()) as mocked_source:
+      with open('mock_cc', 'w', encoding='utf-8') as f:
+        generate_policy_source._WritePolicyConstantSource(
+          policies,
+          [],
+          self.target_platform,
+          f,
+          self.risk_tags,
+          chunking=chunking,
+          mutable=False,
+        )
+    source = ''.join(c[0][0] for c in mocked_source().write.call_args_list)
+    return header, source
+
+  def testCloudPolicyFieldDescriptorsNoChunking(self):
+    header, source = self._renderHeaderAndSource(self.policies, chunking=False)
+    self.assertIn(
+      'inline constexpr uint8_t kCloudPolicySubProtoCount = 0;', header
+    )
+    # ChunkOneFirstFieldBooleanPolicy (id 1041) is in subproto 0 at field 1043.
+    self.assertIn('1043,', source)
+    self.assertIn('// ChunkOneFirstFieldBooleanPolicy', source)
+    # Every descriptor row has subproto_index == 0.
+    table = source.split('kCloudPolicyFieldDescriptors[] = {\n')[1].split('};')[
+      0
+    ]
+    for line in table.splitlines():
+      fields = line.split('{')[1].split('}')[0].split(',')
+      self.assertEqual(fields[2].strip(), '0')
+
+  def testCloudPolicyFieldDescriptorsNoUserPolicies(self):
+    device_only = [p for p in self.policies if p.is_device_only]
+    for policies in ([], device_only):
+      with self.subTest(count=len(policies)):
+        header, source = self._renderHeaderAndSource(policies, chunking=True)
+        self.assertIn(
+          'inline constexpr uint8_t kCloudPolicySubProtoCount = 0;', header
+        )
+        self.assertNotIn('kCloudPolicyFieldDescriptors', source)
+        self.assertIn(
+          'base::span<const CloudPolicyFieldDescriptor>'
+          ' GetCloudPolicyFieldDescriptors() {\n  return {};\n}',
+          source,
+        )
 
 
 if __name__ == '__main__':
