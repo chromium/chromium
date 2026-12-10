@@ -11,12 +11,13 @@
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/prefs/pref_change_registrar.h"
 
-namespace base {
-class Time;
-}  // namespace base
-
 class Browser;
-class ProfileIOS;
+class BrowserList;
+class PrefService;
+
+namespace syncer {
+class DeviceInfoSyncService;
+}  // namespace syncer
 
 namespace user_prefs {
 class PrefRegistrySyncable;
@@ -25,8 +26,19 @@ class PrefRegistrySyncable;
 // A KeyedService that tracks user activity for cross-platform promos.
 class CrossPlatformPromosService : public KeyedService {
  public:
-  CrossPlatformPromosService(ProfileIOS* profile);
+  CrossPlatformPromosService(
+      PrefService* pref_service,
+      syncer::DeviceInfoSyncService* device_info_sync_service,
+      BrowserList* browser_list);
+
+  CrossPlatformPromosService(const CrossPlatformPromosService&) = delete;
+  CrossPlatformPromosService& operator=(const CrossPlatformPromosService&) =
+      delete;
+
   ~CrossPlatformPromosService() override;
+
+  // KeyedService:
+  void Shutdown() override;
 
   // Registers the profile prefs used by this service.
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
@@ -68,7 +80,9 @@ class CrossPlatformPromosService : public KeyedService {
   // and going to the oldest, and returns the Nth active day.
   base::Time FindActiveDay(size_t count);
 
-  raw_ptr<ProfileIOS> profile_;
+  raw_ptr<PrefService> pref_service_ = nullptr;
+  raw_ptr<syncer::DeviceInfoSyncService> device_info_sync_service_ = nullptr;
+  raw_ptr<BrowserList> browser_list_ = nullptr;
   PrefChangeRegistrar pref_change_registrar_;
   base::WeakPtrFactory<CrossPlatformPromosService> weak_factory_{this};
 };

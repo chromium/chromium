@@ -4,29 +4,26 @@
 
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service.h"
 
-#import <UIKit/UIKit.h>
+#import <memory>
+#import <optional>
+#import <string>
+#import <utility>
 
-#import "base/functional/bind.h"
 #import "base/json/values_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
-#import "base/test/task_environment.h"
 #import "base/time/clock.h"
 #import "base/time/time.h"
 #import "base/values.h"
 #import "components/desktop_to_mobile_promos/features.h"
 #import "components/desktop_to_mobile_promos/pref_names.h"
 #import "components/desktop_to_mobile_promos/promos_types.h"
-#import "components/keyed_service/core/keyed_service.h"
 #import "components/prefs/pref_service.h"
-#import "components/prefs/scoped_user_pref_update.h"
 #import "components/sync_device_info/device_info.h"
 #import "components/sync_device_info/fake_device_info_sync_service.h"
-#import "components/sync_device_info/fake_device_info_tracker.h"
 #import "components/sync_preferences/features.h"
-#import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
-#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -35,7 +32,6 @@
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
-#import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -56,35 +52,25 @@ class CrossPlatformPromosServiceTest : public PlatformTest {
          kMobilePromoOnDesktopWithReminder},
         {});
 
-    TestProfileIOS::Builder builder;
-
-    builder.AddTestingFactory(
-        DeviceInfoSyncServiceFactory::GetInstance(),
-        base::BindOnce(&std::make_unique<syncer::FakeDeviceInfoSyncService>));
-
-    profile_ = std::move(builder).Build();
+    profile_ = TestProfileIOS::Builder().Build();
     prefs_ = profile_->GetPrefs();
 
-    // Get the fake service instance created by the factory.
-    device_info_sync_service_ = static_cast<syncer::FakeDeviceInfoSyncService*>(
-        DeviceInfoSyncServiceFactory::GetForProfile(profile_.get()));
-
     browser_ = std::make_unique<TestBrowser>(profile_.get());
-    BrowserList* browser_list =
-        BrowserListFactory::GetForProfile(profile_.get());
-    browser_list->AddBrowser(browser_.get());
+    browser_list_.AddBrowser(browser_.get());
 
-    // Set local device info using the injected fake service.
-    fake_device_info_tracker_ = static_cast<syncer::FakeDeviceInfoTracker*>(
-        device_info_sync_service_->GetDeviceInfoTracker());
-    local_device_info_ = device_info_sync_service_->GetLocalDeviceInfoProvider()
-                             ->GetLocalDeviceInfo();
-    fake_device_info_tracker_->Add(local_device_info_);
-    local_device_guid_ = local_device_info_->guid();
+    local_device_guid_ = device_info_sync_service_.GetLocalDeviceInfoProvider()
+                             ->GetLocalDeviceInfo()
+                             ->guid();
 
-    service_ = std::make_unique<CrossPlatformPromosService>(profile_.get());
+    service_ = std::make_unique<CrossPlatformPromosService>(
+        prefs_, &device_info_sync_service_, &browser_list_);
 
     StubPrepareToPresentModal();
+  }
+
+  void TearDown() override {
+    service_->Shutdown();
+    PlatformTest::TearDown();
   }
 
   // Simulate that the app was foregrounded.
@@ -110,18 +96,17 @@ class CrossPlatformPromosServiceTest : public PlatformTest {
   }
 
  protected:
+  base::test::ScopedFeatureList feature_list_;
   web::WebTaskEnvironment task_environment_{
       web::WebTaskEnvironment::TimeSource::MOCK_TIME};
   base::HistogramTester histogram_tester_;
   std::unique_ptr<TestProfileIOS> profile_;
-  raw_ptr<PrefService> prefs_;
-  raw_ptr<syncer::FakeDeviceInfoSyncService> device_info_sync_service_;
-  raw_ptr<syncer::FakeDeviceInfoTracker> fake_device_info_tracker_;
-  raw_ptr<const syncer::DeviceInfo> local_device_info_;
-  std::unique_ptr<CrossPlatformPromosService> service_;
+  raw_ptr<PrefService> prefs_ = nullptr;
+  syncer::FakeDeviceInfoSyncService device_info_sync_service_;
+  BrowserList browser_list_;
   std::unique_ptr<TestBrowser> browser_;
+  std::unique_ptr<CrossPlatformPromosService> service_;
   std::string local_device_guid_;
-  base::test::ScopedFeatureList feature_list_;
 };
 
 // Tests that foregrounding the app records a new active day.

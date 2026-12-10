@@ -4,11 +4,13 @@
 
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_notification_client.h"
 
+#import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/task_environment.h"
 #import "components/desktop_to_mobile_promos/promos_types.h"
 #import "components/prefs/pref_service.h"
+#import "components/sync_device_info/fake_device_info_sync_service.h"
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service.h"
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service_factory.h"
 #import "ios/chrome/browser/push_notification/model/constants.h"
@@ -18,6 +20,7 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
@@ -29,7 +32,10 @@ namespace {
 class MockCrossPlatformPromosService : public CrossPlatformPromosService {
  public:
   explicit MockCrossPlatformPromosService(ProfileIOS& profile)
-      : CrossPlatformPromosService(&profile) {}
+      : CrossPlatformPromosService(
+            profile.GetPrefs(),
+            DeviceInfoSyncServiceFactory::GetForProfile(profile),
+            BrowserListFactory::GetForProfile(profile)) {}
   MOCK_METHOD1(ShowLensPromo, void(Browser*));
   MOCK_METHOD1(ShowESBPromo, void(Browser*));
   MOCK_METHOD1(ShowCPEPromo, void(Browser*));
@@ -42,6 +48,9 @@ class CrossPlatformPromosNotificationClientTest : public PlatformTest {
  public:
   void SetUp() override {
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        DeviceInfoSyncServiceFactory::GetInstance(),
+        base::BindOnce(&std::make_unique<syncer::FakeDeviceInfoSyncService>));
     builder.AddTestingFactory(
         CrossPlatformPromosServiceFactory::GetInstance(),
         base::BindOnce(

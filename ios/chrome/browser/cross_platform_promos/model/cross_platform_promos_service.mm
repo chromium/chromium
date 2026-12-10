@@ -4,10 +4,12 @@
 
 #import "ios/chrome/browser/cross_platform_promos/model/cross_platform_promos_service.h"
 
-#import <UIKit/UIKit.h>
+#import <optional>
+#import <set>
+#import <string>
 
-#import "base/functional/callback_helpers.h"
-#import "base/ios/block_types.h"
+#import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/json/values_util.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/time/time.h"
@@ -20,14 +22,10 @@
 #import "components/prefs/scoped_user_pref_update.h"
 #import "components/sync_device_info/device_info.h"
 #import "components/sync_device_info/device_info_sync_service.h"
-#import "components/sync_device_info/device_info_tracker.h"
 #import "components/sync_device_info/local_device_info_provider.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
-#import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/sync/model/device_info_sync_service_factory.h"
 #import "ios/chrome/browser/tips_notifications/model/tips_notification_presenter.h"
 #import "ios/chrome/browser/tips_notifications/model/utils.h"
 
@@ -54,9 +52,17 @@ void CrossPlatformPromosService::RegisterProfilePrefs(
       user_prefs::PrefRegistrySyncable::SYNCABLE_PREF);
 }
 
-CrossPlatformPromosService::CrossPlatformPromosService(ProfileIOS* profile)
-    : profile_(profile) {
-  pref_change_registrar_.Init(profile_->GetPrefs());
+CrossPlatformPromosService::CrossPlatformPromosService(
+    PrefService* pref_service,
+    syncer::DeviceInfoSyncService* device_info_sync_service,
+    BrowserList* browser_list)
+    : pref_service_(pref_service),
+      device_info_sync_service_(device_info_sync_service),
+      browser_list_(browser_list) {
+  CHECK(pref_service_);
+  CHECK(device_info_sync_service_);
+  CHECK(browser_list_);
+  pref_change_registrar_.Init(pref_service_);
   pref_change_registrar_.Add(
       prefs::kIOSPromoReminder,
       base::BindRepeating(&CrossPlatformPromosService::MaybeShowPromo,
@@ -64,6 +70,15 @@ CrossPlatformPromosService::CrossPlatformPromosService(ProfileIOS* profile)
 }
 
 CrossPlatformPromosService::~CrossPlatformPromosService() = default;
+
+void CrossPlatformPromosService::Shutdown() {
+  pref_change_registrar_.Reset();
+  weak_factory_.InvalidateWeakPtrs();
+  browser_list_ = nullptr;
+  device_info_sync_service_ = nullptr;
+  pref_service_ = nullptr;
+}
+
 void CrossPlatformPromosService::OnApplicationWillEnterForeground() {
   if (IsMobilePromoOnDesktopRecordActiveDaysEnabled()) {
     Update16thActiveDay();
@@ -105,7 +120,7 @@ void CrossPlatformPromosService::MaybeShowPromo() {
   }
 
   const base::DictValue& promo_reminder =
-      profile_->GetPrefs()->GetDict(prefs::kIOSPromoReminder);
+      pref_service_->GetDict(prefs::kIOSPromoReminder);
   std::optional<int> promo_type =
       promo_reminder.FindInt(prefs::kIOSPromoReminderPromoType);
 
@@ -122,8 +137,7 @@ void CrossPlatformPromosService::MaybeShowPromo() {
   }
 
   const syncer::DeviceInfo* local_device_info =
-      DeviceInfoSyncServiceFactory::GetForProfile(profile_)
-          ->GetLocalDeviceInfoProvider()
+      device_info_sync_service_->GetLocalDeviceInfoProvider()
           ->GetLocalDeviceInfo();
   if (!local_device_info || local_device_info->guid() != *promo_device_guid) {
     return;
@@ -132,10 +146,10 @@ void CrossPlatformPromosService::MaybeShowPromo() {
   const std::string* trigger_id =
       promo_reminder.FindString(prefs::kIOSPromoReminderTriggerId);
   if (trigger_id) {
-    const std::string& consumed_id = profile_->GetPrefs()->GetString(
-        prefs::kCrossPlatformPromosConsumedTriggerId);
+    const std::string& consumed_id =
+        pref_service_->GetString(prefs::kCrossPlatformPromosConsumedTriggerId);
     if (consumed_id == *trigger_id) {
-      profile_->GetPrefs()->ClearPref(prefs::kIOSPromoReminder);
+      pref_service_->ClearPref(prefs::kIOSPromoReminder);
       return;
     }
   }
@@ -160,7 +174,7 @@ void CrossPlatformPromosService::MaybeShowPromo() {
       break;
     default:
       // If the promo type is unknown, clear the pref to avoid re-triggering.
-      profile_->GetPrefs()->ClearPref(prefs::kIOSPromoReminder);
+      pref_service_->ClearPref(prefs::kIOSPromoReminder);
       return;
   }
 
@@ -168,22 +182,19 @@ void CrossPlatformPromosService::MaybeShowPromo() {
       "IOS.CrossPlatformPromos.Promo.Shown.FromAppForeground", type);
 
   if (trigger_id) {
-    profile_->GetPrefs()->SetString(
-        prefs::kCrossPlatformPromosConsumedTriggerId, *trigger_id);
+    pref_service_->SetString(prefs::kCrossPlatformPromosConsumedTriggerId,
+                             *trigger_id);
   }
 
   // Clear the promo reminder pref after showing the promo.
-  profile_->GetPrefs()->ClearPref(prefs::kIOSPromoReminder);
+  pref_service_->ClearPref(prefs::kIOSPromoReminder);
 }
 
 Browser* CrossPlatformPromosService::GetActiveBrowser() {
-  BrowserList* browser_list = BrowserListFactory::GetForProfile(profile_);
-  if (browser_list) {
-    std::set<Browser*> browsers =
-        browser_list->BrowsersOfType(BrowserList::BrowserType::kRegular);
-    if (!browsers.empty()) {
-      return *browsers.begin();
-    }
+  std::set<Browser*> browsers =
+      browser_list_->BrowsersOfType(BrowserList::BrowserType::kRegular);
+  if (!browsers.empty()) {
+    return *browsers.begin();
   }
   return nullptr;
 }
@@ -191,14 +202,13 @@ Browser* CrossPlatformPromosService::GetActiveBrowser() {
 void CrossPlatformPromosService::Update16thActiveDay() {
   if (RecordActiveDay()) {
     base::Time day = FindActiveDay(16);
-    profile_->GetPrefs()->SetTime(prefs::kCrossPlatformPromosIOS16thActiveDay,
-                                  day);
+    pref_service_->SetTime(prefs::kCrossPlatformPromosIOS16thActiveDay, day);
   }
 }
 
 bool CrossPlatformPromosService::RecordActiveDay(base::Time day) {
   day = day.LocalMidnight();
-  ScopedListPrefUpdate update(profile_->GetPrefs(),
+  ScopedListPrefUpdate update(pref_service_,
                               prefs::kCrossPlatformPromosActiveDays);
   base::ListValue& active_days = update.Get();
 
@@ -229,7 +239,7 @@ base::Time CrossPlatformPromosService::FindActiveDay(size_t count) {
   }
 
   const base::ListValue& active_days =
-      profile_->GetPrefs()->GetList(prefs::kCrossPlatformPromosActiveDays);
+      pref_service_->GetList(prefs::kCrossPlatformPromosActiveDays);
 
   if (active_days.size() < count) {
     return base::Time();
