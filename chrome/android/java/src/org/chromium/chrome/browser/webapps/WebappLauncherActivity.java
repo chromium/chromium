@@ -301,16 +301,32 @@ public class WebappLauncherActivity extends Activity {
         WebAppLaunchHandler.stripVerifiedDataTokens(launchIntent);
 
         // Stash verified share data if present
+        boolean attachedShareGrants = false;
         if (launchData.isForWebApk && isShareIntent(intent)) {
-            WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
-                    launchingActivity, intent, launchIntent, launchData.webApkPackageName);
+            attachedShareGrants =
+                    WebAppLaunchHandler.copyShareDataPermissionsForWebApk(
+                            launchingActivity, intent, launchIntent, launchData.webApkPackageName);
         }
 
         WarmupManager.getInstance()
                 .maybePrefetchDnsForUrlInBackground(launchingActivity, launchData.url);
 
         int reparentTabId = IntentHandler.getTabId(launchIntent);
-        boolean started = IntentUtils.safeStartActivity(launchingActivity, launchIntent);
+        boolean started;
+        try {
+            started = IntentUtils.safeStartActivity(launchingActivity, launchIntent);
+        } catch (SecurityException e) {
+            if (!attachedShareGrants) {
+                throw e;
+            }
+            // Intentional degrade: retry without forwarded URI read grants if a grant was revoked
+            // mid-flight or the provider disallows dynamic URI grant forwarding. Keep
+            // EXTRA_VERIFIED_SHARE_DATA_TOKEN intact because caller authorization already succeeded
+            // and the URI may still be readable without a forwarded grant.
+            Log.w(TAG, "Unable to forward shared URI grants, launching without them.", e);
+            WebAppLaunchHandler.detachShareUriReadGrants(launchIntent);
+            started = IntentUtils.safeStartActivity(launchingActivity, launchIntent);
+        }
         if (launchData.isForWebApk && reparentTabId != Tab.INVALID_TAB_ID) {
             // Only detach the tab once the WebappActivity that adopts it has been started, so the
             // tab stays in its window if the launch fails.
