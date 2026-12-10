@@ -278,6 +278,8 @@ if (is_win || is_mac || is_linux) {
         "mac/setup/wake_task.mm",
         "net/chunk_queue.h",
         "net/chunk_queue.mm",
+        "net/download_stream_writer.h",
+        "net/download_stream_writer.mm",
         "net/fetcher_callback_adapter.cc",
         "net/fetcher_callback_adapter.h",
         "net/network_fetcher_mac.mm",

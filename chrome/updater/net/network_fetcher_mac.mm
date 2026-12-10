@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #import <Foundation/Foundation.h>
-#include <stddef.h>
 #include <stdint.h>
 
 #include <memory>
@@ -41,7 +40,7 @@
 #include "base/time/time.h"
 #include "chrome/updater/constants.h"
 #include "chrome/updater/event_logger.h"
-#include "chrome/updater/net/chunk_queue.h"
+#import "chrome/updater/net/download_stream_writer.h"
 #include "chrome/updater/net/fallback_net_fetcher.h"
 #include "chrome/updater/net/fetcher_callback_adapter.h"
 #include "chrome/updater/net/mac/mojom/updater_fetcher.mojom.h"
@@ -60,7 +59,6 @@
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
 #include "mojo/public/cpp/system/invitation.h"
 #include "mojo/public/cpp/system/message_pipe.h"
-#include "mojo/public/cpp/system/simple_watcher.h"
 #include "mojo/public/cpp/system/wait.h"
 #import "net/base/apple/url_conversions.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
@@ -314,182 +312,6 @@ using DownloadCompleteCallback =
 }
 
 @end
-
-namespace updater {
-
-// DownloadStreamWriter receives bytes from a NSURLSessionTask and pushes them
-// to a ScopedDataPipeProducerHandle, applying back-pressure by suspending the
-// download task if the pipe is full.
-class DownloadStreamWriter {
- public:
-  DownloadStreamWriter(mojo::ScopedDataPipeProducerHandle destination,
-                       DownloadCompleteCallback download_complete_callback)
-      : destination_(std::move(destination)),
-        completion_callback_(std::move(download_complete_callback)),
-        callback_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
-        watcher_(FROM_HERE,
-                 mojo::SimpleWatcher::ArmingPolicy::MANUAL,
-                 callback_runner_) {}
-
-  DownloadStreamWriter(const DownloadStreamWriter&) = delete;
-  DownloadStreamWriter& operator=(const DownloadStreamWriter&) = delete;
-
-  ~DownloadStreamWriter() = default;
-
-  void OnDataReceived(NSURLSessionDataTask* data_task, NSData* data) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    CHECK(data_task);
-
-    // Because data is posted from the NSURLSession's queue to a sequence,
-    // chunks may be received even after the pipe has been closed due to a write
-    // error. Refuse chunks if the handle has been reset.
-    if (!destination_->is_valid()) {
-      return;
-    }
-
-    if (data.length == 0) {
-      return;
-    }
-
-    BOOL was_empty = pending_data_.empty();
-    pending_data_.Push(data);
-
-    if (was_empty) {
-      WritePendingData(data_task);
-    }
-  }
-
-  void OnNetworkComplete(NSURLSessionTask* task, NSError* error) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    CHECK(task);
-
-    NSInteger result = 0;
-    if (error) {
-      result = error.code;
-      VLOG(1) << "NSError code: " << result
-              << ". NSErrorDomain: " << base::SysNSStringToUTF8(error.domain)
-              << ". NSError description: "
-              << base::SysNSStringToUTF8(error.description);
-    } else {
-      NSHTTPURLResponse* response = (NSHTTPURLResponse*)task.response;
-      CHECK(response);
-      NSInteger statusCode = response.statusCode;
-      result = statusCode == 200 ? 0 : response.statusCode;
-    }
-
-    completed_ = true;
-    final_result_ = result;
-    final_bytes_received_ = task.countOfBytesReceived;
-
-    if (pending_data_.empty()) {
-      CompleteDownload();
-    }
-  }
-
- private:
-  void StartWatching(NSURLSessionDataTask* data_task) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    CHECK(data_task);
-    if (!watcher_.IsWatching()) {
-      watcher_.Watch(destination_.get(), MOJO_HANDLE_SIGNAL_WRITABLE,
-                     MOJO_TRIGGER_CONDITION_SIGNALS_SATISFIED,
-                     base::BindRepeating(&DownloadStreamWriter::OnPipeWritable,
-                                         base::Unretained(this), data_task));
-    }
-    watcher_.ArmOrNotify();
-  }
-
-  MojoResult WriteDataToPipe(base::span<const uint8_t> slice,
-                             size_t& bytes_written) {
-    MojoResult result = destination_->WriteData(
-        slice, MOJO_WRITE_DATA_FLAG_NONE, bytes_written);
-    if (result != MOJO_RESULT_OK) {
-      bytes_written = 0;
-    }
-    return result;
-  }
-
-  void WritePendingData(NSURLSessionDataTask* data_task) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    CHECK(data_task);
-
-    MojoResult result = pending_data_.Consume(base::BindRepeating(
-        &DownloadStreamWriter::WriteDataToPipe, base::Unretained(this)));
-
-    if (result == MOJO_RESULT_SHOULD_WAIT) {
-      CHECK(!pending_data_.empty());
-      [data_task suspend];
-      StartWatching(data_task);
-      return;
-    }
-
-    if (result != MOJO_RESULT_OK) {
-      [data_task cancel];
-      OnMojoError();
-      return;
-    }
-
-    CHECK(pending_data_.empty());
-    watcher_.Cancel();
-    if (completed_) {
-      CompleteDownload();
-      return;
-    }
-    [data_task resume];
-  }
-
-  void OnPipeWritable(NSURLSessionDataTask* data_task,
-                      MojoResult result,
-                      const mojo::HandleSignalsState& state) {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    CHECK(data_task);
-    if (result != MOJO_RESULT_OK) {
-      [data_task cancel];
-      OnMojoError();
-      return;
-    }
-    WritePendingData(data_task);
-  }
-
-  void OnMojoError() {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    destination_.reset();
-    watcher_.Cancel();
-    if (completion_callback_) {
-      callback_runner_->PostTask(FROM_HERE,
-                                 base::BindOnce(std::move(completion_callback_),
-                                                kErrorFailedToWriteFile, -1));
-    }
-  }
-
-  void CompleteDownload() {
-    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-    destination_.reset();
-    watcher_.Cancel();
-    // The completion callback may have already been posted if the pipe was
-    // closed due to a write error via `OnMojoError`. This function may still be
-    // reachable as canceling an NSURLDataSessionTask will invoke
-    // `URLSession:task:didCompleteWithError:`.
-    if (completion_callback_) {
-      callback_runner_->PostTask(
-          FROM_HERE, base::BindOnce(std::move(completion_callback_),
-                                    final_result_, final_bytes_received_));
-    }
-  }
-
-  SEQUENCE_CHECKER(sequence_checker_);
-  mojo::ScopedDataPipeProducerHandle destination_;
-  DownloadCompleteCallback completion_callback_;
-  scoped_refptr<base::SequencedTaskRunner> callback_runner_;
-  mojo::SimpleWatcher watcher_;
-
-  ChunkQueue pending_data_;
-  bool completed_ = false;
-  NSInteger final_result_ = 0;
-  int64_t final_bytes_received_ = 0;
-};
-
-}  // namespace updater
 
 @interface CRUUpdaterNetworkStreamDelegate
     : CRUUpdaterNetworkController <NSURLSessionDataDelegate>
