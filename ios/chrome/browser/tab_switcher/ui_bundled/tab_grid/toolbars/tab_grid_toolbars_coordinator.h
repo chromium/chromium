@@ -10,10 +10,9 @@
 @protocol GridToolbarsMutator;
 @class TabGridBottomToolbar;
 @class TabGridModeHolder;
-@protocol TabGridToolbarsCommandsWrangler;
 @protocol TabGridToolbarsMainTabGridDelegate;
 @class TabGridTopToolbar;
-@class TabGridVerticalSidebarViewController;
+@protocol TabGridToolbarsCommandsWrangler;
 
 // Coordinator to manage both TabGrid toolbars.
 @interface TabGridToolbarsCoordinator : ChromeCoordinator
@@ -24,9 +23,6 @@
 // The toolbars.
 @property(nonatomic, strong) TabGridTopToolbar* topToolbar;
 @property(nonatomic, strong) TabGridBottomToolbar* bottomToolbar;
-// The buttons shown in the system vertical bar column (iPhone Duo folded).
-@property(nonatomic, strong)
-    TabGridVerticalSidebarViewController* verticalSidebarViewController;
 
 // Mutator to handle toolbars modification.
 @property(nonatomic, readonly, weak) id<GridToolbarsMutator> toolbarsMutator;

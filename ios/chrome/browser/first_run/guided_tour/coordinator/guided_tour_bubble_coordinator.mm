@@ -191,24 +191,17 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 // YES if the bubble arrow should point down (e.g. the NTP step is pointing down
 // to the bottom toolbar).
 - (BOOL)shouldPointArrowDown {
-  switch (_step) {
-    case GuidedTourStep::kNTP:
-      // The sidebar's tab grid button can be anywhere along its column.
-      if ([self isVerticalBarColumnActive]) {
-        return [self isAnchorViewInBottomHalf];
-      }
-      return IsSplitToolbarMode(self.baseViewController);
-    case GuidedTourStep::kTabGridLongPress:
+  if (_step == GuidedTourStep::kNTP) {
+    // The sidebar's tab grid button can be anywhere along its column.
+    if ([self isVerticalBarColumnActive]) {
       return [self isAnchorViewInBottomHalf];
-    case GuidedTourStep::kTabGridIncognito:
-    case GuidedTourStep::kTabGridTabGroup:
-      // The tab grid page control floats at the bottom of the content column
-      // while the vertical bar column is active.
-      return
-          [self isVerticalBarColumnActive] && [self isAnchorViewInBottomHalf];
+    }
+    return IsSplitToolbarMode(self.baseViewController);
   }
-  NOTREACHED()
-      << "Need to define the arrow direction for each guided tour step";
+  if (_step == GuidedTourStep::kTabGridLongPress) {
+    return [self isAnchorViewInBottomHalf];
+  }
+  return NO;
 }
 
 // Returns the bubble alignment for each step.
@@ -240,8 +233,7 @@ const CGFloat kNTPTabGridPageControlCornerRadius = 13.0f;
 
 // Returns whether the system vertical bar column is active (iPhone Duo folded),
 // where the NTP step points at the vertical sidebar's tab grid button, next to
-// either edge of the screen, and the tab grid page control steps at the page
-// control floating at the bottom.
+// either edge of the screen.
 // TODO(crbug.com/585252907): Present the bubble again when its arrow direction
 // or alignment would change while it shows, e.g. when the device rotates and
 // the sidebar moves to the other edge, as the presenter keeps those from

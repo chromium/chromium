@@ -1062,8 +1062,6 @@ bool FindNavigatorShouldBePresentedInBrowser(Browser* browser) {
   [_toolbarsCoordinator start];
   _viewController.topToolbar = _toolbarsCoordinator.topToolbar;
   _viewController.bottomToolbar = _toolbarsCoordinator.bottomToolbar;
-  _viewController.verticalSidebarViewController =
-      _toolbarsCoordinator.verticalSidebarViewController;
 
   _regularGridCoordinator = [[RegularGridCoordinator alloc]
       initWithBaseViewController:_viewController

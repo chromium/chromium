@@ -24,7 +24,6 @@
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_main_tab_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_mediator.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
-#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_vertical_sidebar_view_controller.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
@@ -47,12 +46,9 @@
 
   [self setupTopToolbar];
   [self setupBottomToolbar];
-  self.verticalSidebarViewController =
-      [[TabGridVerticalSidebarViewController alloc] init];
 
   _mediator.topToolbarConsumer = self.topToolbar;
   _mediator.bottomToolbarConsumer = self.bottomToolbar;
-  _mediator.verticalSidebarConsumer = self.verticalSidebarViewController;
   _mediator.webStateList = browser->GetWebStateList();
 
   [browser->GetCommandDispatcher()
@@ -88,25 +84,6 @@
     return;
   }
 
-  UIViewController* baseViewController = self.baseViewController;
-  UIView* baseView = baseViewController.view;
-  // The tip is placed in window coordinates.
-  UIWindow* window = baseView.window;
-  if (!window) {
-    return;
-  }
-
-  // Point up at the page control, unless it floats at the bottom of the screen
-  // (iPhone Duo folded).
-  TabGridTopToolbar* topToolbar = self.topToolbar;
-  CGRect lastSegmentFrame = [topToolbar.pageControl lastSegmentFrame];
-  BOOL pointDown =
-      CGRectGetMidY(lastSegmentFrame) > CGRectGetMidY(window.bounds);
-  CGPoint anchorPoint =
-      CGPointMake(CGRectGetMidX(lastSegmentFrame),
-                  pointDown ? CGRectGetMinY(lastSegmentFrame)
-                            : CGRectGetMaxY(lastSegmentFrame));
-
   NSString* IPHTitle =
       l10n_util::GetNSString(IDS_IOS_TAB_GRID_SAVED_TAB_GROUPS);
   __weak __typeof(self) weakSelf = self;
@@ -114,8 +91,7 @@
       [[BubbleViewControllerPresenter alloc]
                initWithText:IPHTitle
                       title:nil
-             arrowDirection:pointDown ? BubbleArrowDirectionDown
-                                      : BubbleArrowDirectionUp
+             arrowDirection:BubbleArrowDirectionUp
                   alignment:BubbleAlignmentCenter
                  bubbleType:BubbleViewTypeDefault
             pageControlPage:BubblePageControlPageNone
@@ -123,14 +99,20 @@
             [weakSelf savedTabGroupIPHDismissed];
           }];
 
-  if (![presenter canPresentInView:baseView anchorPoint:anchorPoint] ||
+  CGRect lastSegmentFrame = [self.topToolbar.pageControl lastSegmentFrame];
+
+  CGPoint anchorPoint = CGPointMake(CGRectGetMidX(lastSegmentFrame),
+                                    CGRectGetMaxY(lastSegmentFrame));
+
+  if (![presenter canPresentInView:self.baseViewController.view
+                       anchorPoint:anchorPoint] ||
       !tracker->ShouldTriggerHelpUI(
           feature_engagement::kIPHiOSSavedTabGroupClosed)) {
     return;
   }
 
-  [topToolbar highlightPageControlItem:TabGridPageTabGroups];
-  [presenter presentInViewController:baseViewController
+  [self.topToolbar highlightPageControlItem:TabGridPageTabGroups];
+  [presenter presentInViewController:self.baseViewController
                          anchorPoint:anchorPoint];
 }
 
