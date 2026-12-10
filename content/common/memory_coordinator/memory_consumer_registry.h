@@ -12,7 +12,6 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
-#include "base/memory/raw_span.h"
 #include "base/memory_coordinator/memory_consumer.h"
 #include "base/memory_coordinator/memory_consumer_registry.h"
 #include "base/memory_coordinator/traits.h"
@@ -114,10 +113,9 @@ class CONTENT_EXPORT MemoryConsumerRegistry
       consumer_groups_;
 
   // The batches currently being applied by UpdateConsumers(), outermost first.
-  // Each span refers to the `updates` argument of a live UpdateConsumers()
-  // frame. A group that appears in any of these must not be destroyed (its
-  // consumers may be iterated over) and must not be updated re-entrantly.
-  std::vector<base::raw_span<const MemoryConsumerUpdate>> in_flight_updates_;
+  // A group that appears in any of these must not be destroyed (its consumers
+  // may be iterated over) and must not be updated re-entrantly.
+  std::vector<std::vector<MemoryConsumerUpdate>> in_flight_updates_;
 
   ReclaimMemoryCallback reclaim_memory_callback_;
 };

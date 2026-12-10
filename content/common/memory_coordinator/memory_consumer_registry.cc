@@ -5,6 +5,7 @@
 #include "content/common/memory_coordinator/memory_consumer_registry.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 #include "base/check.h"
@@ -95,8 +96,12 @@ void MemoryConsumerRegistry::UpdateConsumers(
 
   // While this batch is in flight, its groups are kept alive even if their
   // last consumer unregisters (see OnMemoryConsumerRemoved()).
-  in_flight_updates_.push_back(updates);
-  for (const auto& update : updates) {
+  in_flight_updates_.push_back(std::move(updates));
+  // Index into `back()` each time and copy the update: re-entrant
+  // UpdateConsumers() calls push and pop synchronously, which may reallocate
+  // `in_flight_updates_` and invalidate references to the inner vector.
+  for (size_t i = 0; i < in_flight_updates_.back().size(); ++i) {
+    const MemoryConsumerUpdate update = in_flight_updates_.back()[i];
     // Look up by key each time: re-entrant registrations may rehash
     // `consumer_groups_`. The group object itself is stable.
     auto it = consumer_groups_.find(update.consumer_id);
@@ -111,6 +116,7 @@ void MemoryConsumerRegistry::UpdateConsumers(
       consumer_group.ReleaseMemory();
     }
   }
+  updates = std::move(in_flight_updates_.back());
   in_flight_updates_.pop_back();
 
   // Empty groups are normally erased immediately in OnMemoryConsumerRemoved(),
