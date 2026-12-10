@@ -2352,21 +2352,32 @@ void PrerenderHostRegistry::RecordPotentialPrerenderProcessReuse(
 std::unique_ptr<PrerenderHost>
 PrerenderHostRegistry::FindAndTakePrerenderHostToReuse(
     const PrerenderAttributes& attributes) {
-  const GURL prerender_url = attributes.prerendering_url;
-  auto iter =
-      std::find_if(prerender_host_by_id_.begin(), prerender_host_by_id_.end(),
-                   [&prerender_url](const auto& pair) {
-                     return pair.second->IsUrlSameSite(prerender_url) &&
-                            pair.second->IsReusable();
-                   });
-  if (iter != prerender_host_by_id_.end()) {
-    PrerenderHostId reuse_host_id = iter->first;
-    std::unique_ptr<PrerenderHost> reuse_host = std::move(iter->second);
-    prerender_host_by_id_.erase(iter);
-    RemoveFromArrivalOrderQueues(reuse_host_id);
-    return reuse_host;
+  // Reusable hosts are created by the embedder (e.g. DSE prewarm), so only
+  // same-origin embedder triggers may take them over. Page-controlled
+  // speculation rules must not.
+  const bool scoped_host_reuse =
+      base::FeatureList::IsEnabled(features::kPrerender2ScopedHostReuse);
+  if (scoped_host_reuse &&
+      attributes.trigger_type != PreloadingTriggerType::kEmbedder) {
+    return nullptr;
   }
-  return nullptr;
+  const GURL prerender_url = attributes.prerendering_url;
+  auto iter = std::find_if(
+      prerender_host_by_id_.begin(), prerender_host_by_id_.end(),
+      [&prerender_url, scoped_host_reuse](const auto& pair) {
+        const bool url_matches =
+            scoped_host_reuse ? pair.second->IsUrlSameOrigin(prerender_url)
+                              : pair.second->IsUrlSameSite(prerender_url);
+        return url_matches && pair.second->IsReusable();
+      });
+  if (iter == prerender_host_by_id_.end()) {
+    return nullptr;
+  }
+  PrerenderHostId reuse_host_id = iter->first;
+  std::unique_ptr<PrerenderHost> reuse_host = std::move(iter->second);
+  prerender_host_by_id_.erase(iter);
+  RemoveFromArrivalOrderQueues(reuse_host_id);
+  return reuse_host;
 }
 
 int PrerenderHostRegistry::GetProcessReuseCount() const {

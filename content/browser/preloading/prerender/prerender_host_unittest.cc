@@ -120,6 +120,25 @@ class PrerenderHostTest : public RenderViewHostImplTestHarness {
         /*form_submission=*/false);
   }
 
+  PrerenderAttributes GenerateEmbedderPrerenderAttributes(const GURL& url,
+                                                          bool allow_reuse) {
+    return PrerenderAttributes(
+        url, PreloadingTriggerType::kEmbedder, "EmbedderSuffix",
+        /*speculation_rules_params=*/std::nullopt, Referrer(),
+        /*no_vary_search_hint=*/std::nullopt,
+        /*initiator_render_frame_host=*/nullptr, contents()->GetWeakPtr(),
+        ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
+        /*should_warm_up_compositor=*/false,
+        /*should_prepare_paint_tree=*/false,
+        blink::mojom::SpeculationAction::kPrerender,
+        /*url_match_predicate=*/{},
+        /*prerender_navigation_handle_callback=*/{},
+        PreloadPipelineInfoImpl::Create(
+            /*planned_max_preloading_type=*/PreloadingType::kPrerender),
+        allow_reuse,
+        /*form_submission=*/false);
+  }
+
   void ExpectFinalStatus(PrerenderFinalStatus status) {
     // Check FinalStatus in UMA.
     histogram_tester_.ExpectUniqueSample(
@@ -636,7 +655,9 @@ TEST_F(PrerenderHostTest, OverlappingMainFrameNavigationCancelsPrerender) {
 // `initial_navigation_id_` or `is_ready_for_activation_`.
 TEST_F(PrerenderHostTest,
        NavigationBeforeStartPrerenderingOnQueuedReusedHostCancelsPrerender) {
-  base::test::ScopedFeatureList feature_list(features::kPrerender2ReuseHost);
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kPrerender2ReuseHost},
+                                {features::kPrerender2ScopedHostReuse});
 
   const GURL kFirstSpecRuleUrl("https://example.com/first");
   const GURL kReusablePrewarmUrl("https://example.com/prewarm");
@@ -650,23 +671,9 @@ TEST_F(PrerenderHostTest,
   ASSERT_TRUE(first_host_id);
 
   // Create and commit a reusable embedder prewarm host on the same site.
-  PrerenderAttributes prewarm_attributes(
-      kReusablePrewarmUrl, PreloadingTriggerType::kEmbedder, "PrewarmSuffix",
-      /*speculation_rules_params=*/std::nullopt, Referrer(),
-      /*no_vary_search_hint=*/std::nullopt,
-      /*initiator_render_frame_host=*/nullptr, contents()->GetWeakPtr(),
-      ui::PAGE_TRANSITION_AUTO_TOPLEVEL,
-      /*should_warm_up_compositor=*/false,
-      /*should_prepare_paint_tree=*/false,
-      blink::mojom::SpeculationAction::kPrerender,
-      /*url_match_predicate=*/{},
-      /*prerender_navigation_handle_callback=*/{},
-      PreloadPipelineInfoImpl::Create(
-          /*planned_max_preloading_type=*/PreloadingType::kPrerender),
-      /*allow_reuse=*/true,
-      /*form_submission=*/false);
-  const PrerenderHostId prewarm_host_id =
-      registry().CreateAndStartHost(prewarm_attributes);
+  const PrerenderHostId prewarm_host_id = registry().CreateAndStartHost(
+      GenerateEmbedderPrerenderAttributes(kReusablePrewarmUrl,
+                                          /*allow_reuse=*/true));
   ASSERT_TRUE(prewarm_host_id);
   PrerenderHost* prewarm_host =
       registry().FindNonReservedHostById(prewarm_host_id);
@@ -702,6 +709,69 @@ TEST_F(PrerenderHostTest,
   ExpectFinalStatus(PrerenderFinalStatus::kUnexpectedMainFrameNavigation);
 
   registry().CancelHost(first_host_id, PrerenderFinalStatus::kTriggerDestroyed);
+}
+
+// With kPrerender2ScopedHostReuse, a page-controlled speculation-rule prerender
+// must not take over a reusable embedder host on the same site.
+TEST_F(PrerenderHostTest, ScopedHostReuse_SpeculationRuleDoesNotReuseHost) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kPrerender2ReuseHost, features::kPrerender2ScopedHostReuse},
+      {});
+
+  const PrerenderHostId reusable_host_id =
+      registry().CreateAndStartHost(GenerateEmbedderPrerenderAttributes(
+          GURL("https://example.com/prewarm"), /*allow_reuse=*/true));
+  ASSERT_TRUE(reusable_host_id);
+
+  const GURL kSpecRuleUrl("https://example.com/next");
+  ASSERT_TRUE(
+      registry().CreateAndStartHost(GeneratePrerenderAttributes(kSpecRuleUrl)));
+  PrerenderHost* spec_rule_host =
+      registry().FindHostByUrlForTesting(kSpecRuleUrl);
+  ASSERT_NE(spec_rule_host, nullptr);
+  EXPECT_FALSE(spec_rule_host->host_reused());
+  EXPECT_NE(registry().FindNonReservedHostById(reusable_host_id), nullptr);
+}
+
+// With kPrerender2ScopedHostReuse, an embedder prerender reuses a reusable host
+// only when it is same-origin, not merely same-site, even if a same-site
+// cross-origin reusable host was created earlier.
+TEST_F(PrerenderHostTest, ScopedHostReuse_EmbedderReuseRequiresSameOrigin) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {features::kPrerender2ReuseHost, features::kPrerender2ScopedHostReuse},
+      {});
+
+  const PrerenderHostId cross_origin_reusable_host_id =
+      registry().CreateAndStartHost(GenerateEmbedderPrerenderAttributes(
+          GURL("https://sub.example.com/prewarm"), /*allow_reuse=*/true));
+  ASSERT_TRUE(cross_origin_reusable_host_id);
+
+  // Same-site but cross-origin: not reused.
+  const PrerenderHostId same_origin_reusable_host_id =
+      registry().CreateAndStartHost(GenerateEmbedderPrerenderAttributes(
+          GURL("https://example.com/prewarm"), /*allow_reuse=*/true));
+  ASSERT_TRUE(same_origin_reusable_host_id);
+  PrerenderHost* same_origin_reusable_host =
+      registry().FindNonReservedHostById(same_origin_reusable_host_id);
+  ASSERT_NE(same_origin_reusable_host, nullptr);
+  EXPECT_FALSE(same_origin_reusable_host->host_reused());
+  EXPECT_NE(registry().FindNonReservedHostById(cross_origin_reusable_host_id),
+            nullptr);
+
+  // Same-origin: reused, skipping the earlier cross-origin reusable host.
+  const PrerenderHostId new_host_id =
+      registry().CreateAndStartHost(GenerateEmbedderPrerenderAttributes(
+          GURL("https://example.com/next"), /*allow_reuse=*/false));
+  ASSERT_TRUE(new_host_id);
+  PrerenderHost* new_host = registry().FindNonReservedHostById(new_host_id);
+  ASSERT_NE(new_host, nullptr);
+  EXPECT_TRUE(new_host->host_reused());
+  EXPECT_EQ(registry().FindNonReservedHostById(same_origin_reusable_host_id),
+            nullptr);
+  EXPECT_NE(registry().FindNonReservedHostById(cross_origin_reusable_host_id),
+            nullptr);
 }
 
 // Verifies the defense-in-depth check in PrerenderHost::DidFinishNavigation: if

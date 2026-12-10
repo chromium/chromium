@@ -430,7 +430,8 @@ class CONTENT_EXPORT PrerenderHostRegistry : public WebContentsObserver,
                                             const GURL& navigation_url);
 
   // Find a prerender host that is marked as reusable and under the
-  // same site as attributes.prerendering_url.
+  // same site as attributes.prerendering_url. With kPrerender2ScopedHostReuse,
+  // only embedder triggers may reuse a host, and it must be same-origin.
   std::unique_ptr<PrerenderHost> FindAndTakePrerenderHostToReuse(
       const PrerenderAttributes& attributes);
 

@@ -76,6 +76,11 @@ CONTENT_EXPORT extern const base::FeatureParam<std::string>
 CONTENT_EXPORT extern const base::FeatureParam<int>
     kPrerender2ReuseInitiatorProcessMaxReuseCount;
 
+// If enabled, a reusable prerender host (see kPrerender2ReuseHost) can only be
+// taken over by a same-origin embedder-triggered prerender. See
+// https://crbug.com/594444108.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kPrerender2ScopedHostReuse);
+
 CONTENT_EXPORT extern const base::FeatureParam<bool>
     kPrerender2CrossOriginIframesNesting;
 

@@ -76,6 +76,8 @@ const base::FeatureParam<std::string> kPrerender2ReuseInitiatorProcessEagerness{
 const base::FeatureParam<int> kPrerender2ReuseInitiatorProcessMaxReuseCount{
     &kPrerender2ReuseInitiatorProcess, "max_reuse_count", 2};
 
+BASE_FEATURE(kPrerender2ScopedHostReuse, base::FEATURE_DISABLED_BY_DEFAULT);
+
 const base::FeatureParam<bool> kPrerender2CrossOriginIframesNesting{
     &blink::features::kPrerender2CrossOriginIframes, "nesting", true};
 
