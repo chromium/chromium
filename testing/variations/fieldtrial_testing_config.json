@@ -306,6 +306,21 @@
             ]
         }
     ],
+    "AdpfRelaxFrameDeadlineOnFullscreenVideo": [
+        {
+            "platforms": [
+                "android"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AdpfRelaxFrameDeadlineOnFullscreenVideo"
+                    ]
+                }
+            ]
+        }
+    ],
     "AiSubscriptionAvatarRingAndroid": [
         {
             "platforms": [
