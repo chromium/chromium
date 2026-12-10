@@ -11,6 +11,7 @@
 
 #include "base/android/jni_string.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/string_util.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/android/exclusive_access/exclusive_access_context_android.h"
@@ -266,6 +267,7 @@ TEST_F(ExclusiveAccessBubbleAndroidTest,
           EXCLUSIVE_ACCESS_BUBBLE_TYPE_KEYBOARD_LOCK_EXIT_INSTRUCTION,
           l10n_util::GetStringUTF16(IDS_APP_ESC_KEY), std::nullopt,
           /*has_download=*/false, /*notify_overridden=*/false);
+  base::RemoveChars(expected_text, u"|", &expected_text);
   EXPECT_CALL(*mock_bridge_ptr, Update(expected_text, false)).Times(1);
   EXPECT_CALL(*mock_bridge_ptr, Show()).Times(1);
 
@@ -353,11 +355,14 @@ TEST_F(ExclusiveAccessBubbleAndroidTest,
   testing::Mock::VerifyAndClearExpectations(mock_bridge_ptr);
 
   const std::u16string esc = l10n_util::GetStringUTF16(IDS_APP_ESC_KEY);
-  EXPECT_EQ(captured_text,
-            exclusive_access_bubble::GetInstructionTextForType(
-                EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE, esc, std::nullopt,
-                /*has_download=*/true, /*notify_overridden=*/false));
+  std::u16string expected_text =
+      exclusive_access_bubble::GetInstructionTextForType(
+          EXCLUSIVE_ACCESS_BUBBLE_TYPE_NONE, esc, std::nullopt,
+          /*has_download=*/true, /*notify_overridden=*/false);
+  base::RemoveChars(expected_text, u"|", &expected_text);
+  EXPECT_EQ(captured_text, expected_text);
   EXPECT_NE(captured_text.find(esc), std::u16string::npos);
+  EXPECT_EQ(captured_text.find(u'|'), std::u16string::npos);
 }
 
 TEST(ExclusiveAccessBubbleAndroidOriginElisionTest, GetOriginString) {
@@ -467,8 +472,10 @@ TEST_F(ExclusiveAccessBubbleAndroidTest, LongOriginIsElidedInBubbleNotice) {
           l10n_util::GetStringUTF16(IDS_APP_ESC_KEY),
           u"\u2026ice-check.signin-attempt-4.evil.example",
           /*has_download=*/false, /*notify_overridden=*/false);
+  base::RemoveChars(expected_text, u"|", &expected_text);
   EXPECT_EQ(captured_text, expected_text);
   EXPECT_EQ(captured_text.find(u"accounts.google.com"), std::u16string::npos);
+  EXPECT_EQ(captured_text.find(u'|'), std::u16string::npos);
 }
 
 TEST_F(ExclusiveAccessBubbleAndroidTest,
@@ -592,6 +599,47 @@ TEST_F(ExclusiveAccessBubbleAndroidTest,
   EXPECT_CALL(*mock_bridge_ptr, Show()).Times(1);
   context.UpdateExclusiveAccessBubble(browser_params, base::DoNothing());
   testing::Mock::VerifyAndClearExpectations(mock_bridge_ptr);
+
+  EXPECT_CALL(*mock_bridge_ptr, Hide()).Times(1);
+}
+
+TEST_F(ExclusiveAccessBubbleAndroidTest,
+       KeyboardNoticeStripsKeyNameDelimiters) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kPressAndHoldEscToExitBrowserFullscreen);
+
+  const std::u16string esc = l10n_util::GetStringUTF16(IDS_APP_ESC_KEY);
+  const std::u16string raw_text =
+      exclusive_access_bubble::GetInstructionTextForType(
+          EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION, esc,
+          std::nullopt, /*has_download=*/false, /*notify_overridden=*/false);
+  ASSERT_NE(raw_text.find(u'|'), std::u16string::npos);
+
+  ExclusiveAccessBubbleParams params;
+  params.type =
+      EXCLUSIVE_ACCESS_BUBBLE_TYPE_BROWSER_FULLSCREEN_EXIT_INSTRUCTION;
+
+  auto mock_bridge = std::make_unique<MockBridge>();
+  auto* mock_bridge_ptr = mock_bridge.get();
+
+  std::u16string captured_text;
+  EXPECT_CALL(*mock_bridge_ptr, IsVisible()).WillOnce(Return(false));
+  EXPECT_CALL(*mock_bridge_ptr, IsKeyboardConnected()).WillOnce(Return(true));
+  EXPECT_CALL(*mock_bridge_ptr,
+              Update(_, /*is_browser_fullscreen_snackbar=*/true))
+      .WillOnce(testing::SaveArg<0>(&captured_text));
+  EXPECT_CALL(*mock_bridge_ptr, Show()).Times(1);
+
+  ExclusiveAccessBubbleAndroid bubble(params, base::DoNothing(),
+                                      std::move(mock_bridge));
+  testing::Mock::VerifyAndClearExpectations(mock_bridge_ptr);
+
+  std::u16string expected_text;
+  base::RemoveChars(raw_text, u"|", &expected_text);
+  EXPECT_EQ(captured_text, expected_text);
+  EXPECT_NE(captured_text.find(esc), std::u16string::npos);
+  EXPECT_EQ(captured_text.find(u'|'), std::u16string::npos);
 
   EXPECT_CALL(*mock_bridge_ptr, Hide()).Times(1);
 }

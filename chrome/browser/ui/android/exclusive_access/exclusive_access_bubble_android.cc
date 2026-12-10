@@ -7,6 +7,7 @@
 #include "base/android/device_info.h"
 #include "base/android/jni_string.h"
 #include "base/feature_list.h"
+#include "base/strings/string_util.h"
 #include "components/fullscreen_control/fullscreen_features.h"
 #include "components/url_formatter/elide_url.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -23,6 +24,13 @@ namespace {
 // subdomains cannot push the registrable domain and exit instructions off
 // screen.
 constexpr size_t kMaxOriginLength = 40;
+
+// The shared strings in `fullscreen_control_strings.grdp` wrap key names in
+// `|` (e.g. "press and hold |Esc|") as markup so Desktop's
+// `SubtleNotificationView` knows to draw the key inside a rounded keycap box.
+// Android renders these strings as plain text in a `Snackbar`, so we strip
+// `|` instead of displaying it literally.
+constexpr char16_t kKeyNameDelimiter[] = u"|";
 
 std::optional<std::u16string> GetOriginString(const url::Origin& origin) {
   if (origin.opaque() ||
@@ -233,10 +241,12 @@ std::u16string ExclusiveAccessBubbleAndroid::GetBubbleText(
 
   // Android has no browser-fullscreen accelerator (F11 equivalent); Esc is the
   // only hardware-keyboard exit for every exclusive access mode.
-  return exclusive_access_bubble::GetInstructionTextForType(
+  std::u16string text = exclusive_access_bubble::GetInstructionTextForType(
       bubble_type, l10n_util::GetStringUTF16(IDS_APP_ESC_KEY),
       GetOriginString(params_.origin), params_.has_download,
       notify_overridden_);
+  base::RemoveChars(text, kKeyNameDelimiter, &text);
+  return text;
 }
 
 bool ExclusiveAccessBubbleAndroid::IsVisible() const {
