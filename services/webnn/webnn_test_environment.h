@@ -12,7 +12,13 @@
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/unique_receiver_set.h"
+#include "services/webnn/buildflags.h"
 #include "services/webnn/webnn_context_provider_impl.h"
+
+#if BUILDFLAG(WEBNN_USE_LITERT)
+#include "base/memory/scoped_refptr.h"
+#include "services/webnn/public/cpp/webgpu_context_properties.h"
+#endif
 
 #if BUILDFLAG(IS_APPLE)
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -21,6 +27,12 @@
 
 #if BUILDFLAG(IS_WIN)
 #include "services/webnn/host/execution_provider_initializer.h"
+#endif
+
+#if BUILDFLAG(WEBNN_USE_LITERT)
+namespace base {
+class SingleThreadTaskRunner;
+}  // namespace base
 #endif
 
 namespace gpu {
@@ -132,6 +144,15 @@ class WebNNTestEnvironment {
   size_t destroyed_context_count_ = 0;
   base::WeakPtrFactory<WebNNTestEnvironment> weak_factory_{this};
 };
+
+#if BUILDFLAG(WEBNN_USE_LITERT)
+// Creates a WebGPU context backed by a pooled native Dawn instance and an
+// in-process Dawn wire client/server pair, and invokes `callback` with the
+// resulting `WebGpuContextProperties`.
+void CreateTestWebGpuContext(
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+    WebGpuContextHelperOnceCallback callback);
+#endif
 
 }  // namespace test
 

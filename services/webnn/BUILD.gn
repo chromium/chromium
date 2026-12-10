@@ -266,13 +266,20 @@ source_set("webnn_test_support") {
     "//services/webnn/public/mojom",
   ]
 
-  public_deps = [ ":buildflags" ]
+  public_deps = [
+    ":buildflags",
+    "//services/webnn/public/cpp",
+  ]
 
   if (webnn_use_tflite || webnn_use_litert) {
     deps += [ "//services/webnn/public/cpp:in_process_context_provider" ]
   }
 
   if (webnn_use_litert) {
+    sources += [
+      "webnn_dawn_wire_test_helper.cc",
+      "webnn_dawn_wire_test_helper.h",
+    ]
     deps += [
       "//gpu/webgpu:test_support",
       "//third_party/dawn/include/dawn:cpp_headers",
@@ -351,6 +358,7 @@ source_set("tests") {
   if (webnn_use_litert) {
     deps += [
       "//services/webnn/public/cpp:in_process_context_provider",
+      "//third_party/dawn/include/dawn:headers",
       "//third_party/litert:buildflags",
     ]
   }

@@ -6,8 +6,10 @@
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequence_manager/task_queue.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/run_until.h"
 #include "gpu/command_buffer/service/gpu_task_priority.h"
@@ -34,17 +36,14 @@
 #include <utility>
 #include <vector>
 
-#include "base/memory/raw_ptr.h"
-#include "base/memory/ref_counted.h"
+#include "base/check.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
 #include "base/thread_annotations.h"
 #include "build/build_config.h"
-#include "gpu/webgpu/dawn_testing_command_serializer.h"       // nogncheck
+#include "services/webnn/webnn_dawn_wire_test_helper.h"
 #include "third_party/dawn/include/dawn/native/DawnNative.h"  // nogncheck
 #include "third_party/dawn/include/dawn/webgpu_cpp.h"         // nogncheck
-#include "third_party/dawn/include/dawn/wire/WireClient.h"    // nogncheck
-#include "third_party/dawn/include/dawn/wire/WireServer.h"    // nogncheck
 #endif
 
 #if BUILDFLAG(IS_APPLE)
@@ -179,219 +178,38 @@ DawnNativeInstancePool& GetDawnNativeInstancePool() {
   return *pool;
 }
 
-class TestDawnWireContext
-    : public base::RefCountedThreadSafe<TestDawnWireContext> {
+class PooledDawnNativeInstance : public TestDawnNativeInstance {
  public:
-  TestDawnWireContext() = default;
-
-  bool Initialize() {
-    dawn::wire::WireServerDescriptor server_desc = {};
-    server_desc.procs = &dawn::native::GetProcs();
-    server_desc.serializer = &s2c_serializer_;
-    server_desc.useSpontaneousCallbacks = true;
-    wire_server_ = std::make_unique<dawn::wire::WireServer>(server_desc);
-    c2s_serializer_.SetHandler(wire_server_.get());
-
-    dawn::wire::WireClientDescriptor client_desc = {};
-    client_desc.serializer = &c2s_serializer_;
-    wire_client_ = std::make_unique<dawn::wire::WireClient>(client_desc);
-    s2c_serializer_.SetHandler(wire_client_.get());
-
-    static constexpr wgpu::InstanceFeatureName kTimedWaitAny =
-        wgpu::InstanceFeatureName::TimedWaitAny;
-    wgpu::InstanceDescriptor wire_instance_desc = {};
-    wire_instance_desc.requiredFeatureCount = 1;
-    wire_instance_desc.requiredFeatures = &kTimedWaitAny;
-
-    native_instance_ = GetDawnNativeInstancePool().Acquire();
-    if (!native_instance_) {
-      return false;
-    }
-
-    const DawnProcTable& wire_procs = dawn::wire::client::GetProcs();
-
-    dawn::wire::ReservedInstance reserved_instance =
-        wire_client_->ReserveInstance(
-            &static_cast<const WGPUInstanceDescriptor&>(wire_instance_desc));
-    client_instance_ = reserved_instance.instance;
-    if (!client_instance_ ||
-        !wire_server_->InjectInstance(native_instance_->Get(),
-                                      reserved_instance.handle)) {
-      return false;
-    }
-
-    auto request_adapter = [&](wgpu::BackendType backend_type,
-                               bool force_fallback) -> WGPUAdapter {
-      wgpu::RequestAdapterOptions adapter_options = {};
-      adapter_options.backendType = backend_type;
-      adapter_options.forceFallbackAdapter = force_fallback;
-      WGPUAdapter result = nullptr;
-      WGPURequestAdapterCallbackInfo adapter_callback_info =
-          WGPU_REQUEST_ADAPTER_CALLBACK_INFO_INIT;
-      adapter_callback_info.mode =
-          static_cast<WGPUCallbackMode>(wgpu::CallbackMode::AllowProcessEvents);
-      adapter_callback_info.userdata1 = &result;
-      adapter_callback_info.callback =
-          [](WGPURequestAdapterStatus status, WGPUAdapter result_adapter,
-             WGPUStringView /*message*/, void* userdata1, void* /*userdata2*/) {
-            if (static_cast<wgpu::RequestAdapterStatus>(status) ==
-                wgpu::RequestAdapterStatus::Success) {
-              *static_cast<WGPUAdapter*>(userdata1) = result_adapter;
-            } else if (result_adapter) {
-              dawn::wire::client::GetProcs().adapterRelease(result_adapter);
-            }
-          };
-      wire_procs.instanceRequestAdapter(
-          client_instance_,
-          &static_cast<const WGPURequestAdapterOptions&>(adapter_options),
-          adapter_callback_info);
-      Flush();
-      wire_procs.instanceProcessEvents(client_instance_);
-      return result;
-    };
-
-    constexpr wgpu::BackendType kPreferredBackend =
-        GetPreferredDawnBackendType();
-    constexpr bool kForceFallback = ShouldForceFallbackAdapter();
-    WGPUAdapter adapter = request_adapter(kPreferredBackend, kForceFallback);
-    if (!adapter &&
-        (kPreferredBackend != wgpu::BackendType::Undefined || kForceFallback)) {
-      adapter = request_adapter(wgpu::BackendType::Undefined, false);
-    }
-    if (!adapter) {
-      return false;
-    }
-
-    std::vector<wgpu::FeatureName> required_features;
-    for (wgpu::FeatureName feature : {
-             wgpu::FeatureName::ShaderF16,
-             wgpu::FeatureName::Subgroups,
-             wgpu::FeatureName::TimestampQuery,
-             wgpu::FeatureName::ChromiumExperimentalSubgroupMatrix,
-         }) {
-      if (wire_procs.adapterHasFeature(adapter,
-                                       static_cast<WGPUFeatureName>(feature))) {
-        required_features.push_back(feature);
-      }
-    }
-
-    wgpu::DeviceDescriptor dawn_desc = {};
-    if (!required_features.empty()) {
-      dawn_desc.requiredFeatures = required_features.data();
-      dawn_desc.requiredFeatureCount = required_features.size();
-    }
-
-    wgpu::Limits adapter_limits = {};
-    if (static_cast<wgpu::Status>(wire_procs.adapterGetLimits(
-            adapter, reinterpret_cast<WGPULimits*>(&adapter_limits))) ==
-        wgpu::Status::Success) {
-      dawn_desc.requiredLimits = &adapter_limits;
-    }
-
-    dawn_desc.SetDeviceLostCallback(
-        wgpu::CallbackMode::AllowSpontaneous,
-        [](const wgpu::Device&, wgpu::DeviceLostReason, wgpu::StringView) {});
-
-    WGPUDevice raw_device = nullptr;
-    WGPURequestDeviceCallbackInfo device_callback_info =
-        WGPU_REQUEST_DEVICE_CALLBACK_INFO_INIT;
-    device_callback_info.mode =
-        static_cast<WGPUCallbackMode>(wgpu::CallbackMode::AllowProcessEvents);
-    device_callback_info.userdata1 = &raw_device;
-    device_callback_info.callback =
-        [](WGPURequestDeviceStatus status, WGPUDevice result_device,
-           WGPUStringView /*message*/, void* userdata1, void* /*userdata2*/) {
-          if (static_cast<wgpu::RequestDeviceStatus>(status) ==
-              wgpu::RequestDeviceStatus::Success) {
-            *static_cast<WGPUDevice*>(userdata1) = result_device;
-          } else if (result_device) {
-            dawn::wire::client::GetProcs().deviceRelease(result_device);
-          }
-        };
-    wire_procs.adapterRequestDevice(
-        adapter, &static_cast<const WGPUDeviceDescriptor&>(dawn_desc),
-        device_callback_info);
-    Flush();
-    wire_procs.instanceProcessEvents(client_instance_);
-    wire_procs.adapterRelease(adapter);
-
-    client_device_ = raw_device;
-    return client_device_ != nullptr;
+  explicit PooledDawnNativeInstance(
+      std::unique_ptr<dawn::native::Instance> instance)
+      : instance_(std::move(instance)) {
+    CHECK(instance_);
+    CHECK(instance_->Get());
   }
 
-  void Flush() {
-    while (true) {
-      c2s_serializer_.Flush();
-      s2c_serializer_.Flush();
-      if (!dawn::native::InstanceProcessEvents(native_instance_->Get())) {
-        s2c_serializer_.Flush();
-        if (c2s_serializer_.Empty() && s2c_serializer_.Empty()) {
-          break;
-        }
-      }
-    }
+  ~PooledDawnNativeInstance() override {
+    GetDawnNativeInstancePool().Release(std::move(instance_));
   }
 
-  WGPUDevice device() const { return client_device_.get(); }
+  WGPUInstanceImpl* Get() override { return instance_->Get(); }
+  const DawnProcTable& GetProcs() const override {
+    return dawn::native::GetProcs();
+  }
+  bool ProcessEvents() override {
+    return dawn::native::InstanceProcessEvents(instance_->Get());
+  }
 
  private:
-  friend class base::RefCountedThreadSafe<TestDawnWireContext>;
-
-  ~TestDawnWireContext() {
-    const DawnProcTable& wire_procs = dawn::wire::client::GetProcs();
-    if (client_device_) {
-      wire_procs.deviceRelease(client_device_.ExtractAsDangling());
-    }
-    if (client_instance_) {
-      wire_procs.instanceRelease(client_instance_.ExtractAsDangling());
-    }
-    if (native_instance_ && native_instance_->Get()) {
-      Flush();
-    }
-    c2s_serializer_.SetHandler(nullptr);
-    s2c_serializer_.SetHandler(nullptr);
-    wire_client_.reset();
-    wire_server_.reset();
-    if (native_instance_ && native_instance_->Get()) {
-      dawn::native::InstanceProcessEvents(native_instance_->Get());
-    }
-    GetDawnNativeInstancePool().Release(std::move(native_instance_));
-  }
-
-  gpu::webgpu::DawnTestingCommandSerializer c2s_serializer_;
-  gpu::webgpu::DawnTestingCommandSerializer s2c_serializer_;
-  std::unique_ptr<dawn::native::Instance> native_instance_;
-  std::unique_ptr<dawn::wire::WireServer> wire_server_;
-  std::unique_ptr<dawn::wire::WireClient> wire_client_;
-  raw_ptr<WGPUInstanceImpl> client_instance_ = nullptr;
-  raw_ptr<WGPUDeviceImpl> client_device_ = nullptr;
+  std::unique_ptr<dawn::native::Instance> instance_;
 };
 
-void CreateTestWebGpuContext(
-    scoped_refptr<base::SingleThreadTaskRunner> task_runner,
-    WebGpuContextHelperOnceCallback callback) {
-  if (!task_runner->RunsTasksInCurrentSequence()) {
-    task_runner->PostTask(FROM_HERE,
-                          base::BindOnce(&CreateTestWebGpuContext, task_runner,
-                                         std::move(callback)));
-    return;
+std::unique_ptr<TestDawnNativeInstance> AcquirePooledDawnNativeInstance() {
+  std::unique_ptr<dawn::native::Instance> instance =
+      GetDawnNativeInstancePool().Acquire();
+  if (!instance || !instance->Get()) {
+    return nullptr;
   }
-
-  auto wire_context = base::MakeRefCounted<TestDawnWireContext>();
-  if (!wire_context->Initialize()) {
-    std::move(callback).Run(WebGpuContextProperties());
-    return;
-  }
-
-  WebGpuContextProperties properties{
-      .webgpu_flush = base::BindRepeating(
-          [](scoped_refptr<TestDawnWireContext> wire_context) {
-            wire_context->Flush();
-          },
-          wire_context),
-      .wgpu_device = wire_context->device(),
-      .dawn_procs = &dawn::wire::client::GetProcs()};
-  std::move(callback).Run(std::move(properties));
+  return std::make_unique<PooledDawnNativeInstance>(std::move(instance));
 }
 #endif  // BUILDFLAG(WEBNN_USE_LITERT)
 
@@ -497,6 +315,16 @@ class TaskEnvironmentWithGpuPriorities : public base::test::TaskEnvironment {
 };
 
 }  // namespace
+
+#if BUILDFLAG(WEBNN_USE_LITERT)
+void CreateTestWebGpuContext(
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+    WebGpuContextHelperOnceCallback callback) {
+  CreateTestDawnWireWebGpuContext(
+      base::BindOnce(&AcquirePooledDawnNativeInstance), std::move(task_runner),
+      std::move(callback));
+}
+#endif  // BUILDFLAG(WEBNN_USE_LITERT)
 
 FakeWebNNBrowserHostForTesting::FakeWebNNBrowserHostForTesting()
     : receiver_(this) {}
