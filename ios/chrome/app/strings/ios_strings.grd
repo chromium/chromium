@@ -5775,7 +5775,7 @@ You can restart anytime.
       <message name="IDS_IOS_OPTIONS_CONTINUITY_LABEL" desc="Title for group of items in the Privacy settings table, including Handoff. [Length: 10em] [iOS only]">
         Other Devices
       </message>
-      <message name="IDS_IOS_OPTIONS_DATA_USAGE_ALWAYS" desc="Title for the option to always send usage data and/or preload webpages. [Length: 20em] [iOS only]">
+      <message name="IDS_IOS_OPTIONS_DATA_USAGE_ALWAYS" desc="Title for the option to always preload webpages. [Length: 20em] [iOS only]" meaning="Setting option to always preload webpages (on Wi-Fi and cellular).">
         Always
       </message>
       <message name="IDS_IOS_OPTIONS_DATA_USAGE_NEVER" desc="Title for the option to never send usage data and/or preload webpages. [Length: 20em] [iOS only]">
