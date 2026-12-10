@@ -83,6 +83,7 @@ import org.chromium.base.test.RobolectricUtil;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
+import org.chromium.base.test.util.UserActionTester;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.IntentHandler;
@@ -3336,6 +3337,46 @@ public class MultiInstanceManagerApi31UnitTest {
 
         // Verify that initialize() clears the stale closureTime.
         assertEquals(0, ChromeMultiInstancePersistentStore.readClosureTime(instanceId));
+    }
+
+    @Test
+    public void testHandleMenuOrKeyboardAction_newIncognitoWindow_recordsUserAction() {
+        when(mTabModelOrchestrator.getTabModelSelector()).thenReturn(mTabModelSelector);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mNormalTabModel);
+        when(mProfile.getOrCreatePrimaryOtrProfile()).thenReturn(mIncognitoProfile);
+        when(mIncognitoProfile.isPrimaryOtrProfile()).thenReturn(true);
+        var userActionTester = new UserActionTester();
+        try {
+            // Incognito disabled should not record even when invoked from the menu.
+            IncognitoUtils.setEnabledForTesting(false);
+            assertTrue(
+                    mMultiInstanceManager.handleMenuOrKeyboardAction(
+                            R.id.new_incognito_window_menu_id, /* fromMenu= */ true));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuNewIncognitoWindow"));
+
+            // Null profile should not record even when invoked from the menu.
+            IncognitoUtils.setEnabledForTesting(true);
+            when(mNormalTabModel.getProfile()).thenReturn(null);
+            assertTrue(
+                    mMultiInstanceManager.handleMenuOrKeyboardAction(
+                            R.id.new_incognito_window_menu_id, /* fromMenu= */ true));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuNewIncognitoWindow"));
+
+            // Keyboard shortcut (fromMenu = false) should not record the menu action.
+            when(mNormalTabModel.getProfile()).thenReturn(mProfile);
+            assertTrue(
+                    mMultiInstanceManager.handleMenuOrKeyboardAction(
+                            R.id.new_incognito_window_menu_id, /* fromMenu= */ false));
+            assertEquals(0, userActionTester.getActionCount("MobileMenuNewIncognitoWindow"));
+
+            // Menu action with incognito enabled records MobileMenuNewIncognitoWindow once.
+            assertTrue(
+                    mMultiInstanceManager.handleMenuOrKeyboardAction(
+                            R.id.new_incognito_window_menu_id, /* fromMenu= */ true));
+            assertEquals(1, userActionTester.getActionCount("MobileMenuNewIncognitoWindow"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 
     private TestActivity createActivity(int taskId) {

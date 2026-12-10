@@ -382,6 +382,9 @@ public class MultiInstanceManagerImpl extends MultiInstanceManager
                     targetProfile = targetProfile.getOriginalProfile();
                 }
             }
+            if (fromMenu) {
+                RecordUserAction.record("MobileMenuNewWindow");
+            }
             mMultiInstanceOrchestrator.createNewWindow(
                     mActivity,
                     targetProfile,

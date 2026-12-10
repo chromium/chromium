@@ -110,6 +110,30 @@ public class MultiInstanceManagerImplUnitTest {
                         /* additionalIntentExtras= */ isNull(),
                         /* startActivityOptions= */ isNull(),
                         /* source= */ eq(NewWindowAppSource.MENU));
+        assertEquals(1, mUserActionTester.getActionCount("MobileMenuNewWindow"));
+    }
+
+    @Test
+    public void testCreateNewWindow_FromKeyboardShortcut_DoesNotRecordMenuAction() {
+        when(mTabModelOrchestrator.getTabModelSelector()).thenReturn(mTabModelSelector);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mTabModel);
+        when(mTabModel.getProfile()).thenReturn(mProfile);
+        mTabModelOrchestratorSupplier.set(mTabModelOrchestrator);
+
+        MultiInstanceManagerImpl multiInstanceManager = createMultiInstanceManager();
+
+        assertTrue(
+                multiInstanceManager.handleMenuOrKeyboardAction(
+                        R.id.new_window_menu_id, /* fromMenu= */ false));
+
+        verify(mMockMultiInstanceOrchestrator)
+                .createNewWindow(
+                        eq(mActivity),
+                        /* profile= */ eq(mProfile),
+                        /* additionalIntentExtras= */ isNull(),
+                        /* startActivityOptions= */ isNull(),
+                        /* source= */ eq(NewWindowAppSource.KEYBOARD_SHORTCUT));
+        assertEquals(0, mUserActionTester.getActionCount("MobileMenuNewWindow"));
     }
 
     @Test
@@ -120,6 +144,7 @@ public class MultiInstanceManagerImplUnitTest {
         assertTrue(multiInstanceManager.handleMenuOrKeyboardAction(R.id.new_window_menu_id, true));
 
         verifyNoInteractions(mMockMultiInstanceOrchestrator);
+        assertEquals(0, mUserActionTester.getActionCount("MobileMenuNewWindow"));
     }
 
     @Test
@@ -133,6 +158,7 @@ public class MultiInstanceManagerImplUnitTest {
         assertTrue(multiInstanceManager.handleMenuOrKeyboardAction(R.id.new_window_menu_id, true));
 
         verifyNoInteractions(mMockMultiInstanceOrchestrator);
+        assertEquals(0, mUserActionTester.getActionCount("MobileMenuNewWindow"));
     }
 
     @Test

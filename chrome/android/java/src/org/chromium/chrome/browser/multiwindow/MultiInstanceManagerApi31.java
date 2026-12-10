@@ -187,6 +187,9 @@ class MultiInstanceManagerApi31 extends MultiInstanceManagerImpl
             if (tabModelSelector == null) return true;
             Profile profile = tabModelSelector.getCurrentModel().getProfile();
             if (profile != null && IncognitoUtils.isIncognitoModeEnabled(profile)) {
+                if (fromMenu) {
+                    RecordUserAction.record("MobileMenuNewIncognitoWindow");
+                }
                 mMultiInstanceOrchestrator.createNewWindow(
                         mActivity,
                         profile.getOrCreatePrimaryOtrProfile(),

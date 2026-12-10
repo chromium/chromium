@@ -22683,6 +22683,15 @@ should be able to be added at any place in this file.
   </token>
 </action>
 
+<action name="MobileMenuNewIncognitoWindow">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>jinsukkim@chromium.org</owner>
+  <description>
+    User pressed 'New Incognito window' in the app menu or tab switcher long-tap
+    menu.
+  </description>
+</action>
+
 <action name="MobileMenuNewTab.BeforeTabRestore">
   <owner>skym@chromium.org</owner>
   <owner>clank-tab-dev@google.com</owner>
@@ -22722,7 +22731,9 @@ should be able to be added at any place in this file.
 <action name="MobileMenuNewWindow">
   <owner>jinsukkim@chromium.org</owner>
   <owner>twellington@chromium.org</owner>
-  <description>User pressed 'New Window' in the app menu.</description>
+  <description>
+    User pressed 'New Window' in the app menu or tab switcher long-tap menu.
+  </description>
 </action>
 
 <action name="MobileMenuNtpCustomization">
