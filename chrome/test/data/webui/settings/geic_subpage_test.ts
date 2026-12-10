@@ -221,6 +221,24 @@ suite('GeicSubpage', function() {
           prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
               .value);
 
+      // Clicking the sublabel text outside the link also expands and collapses
+      // without changing the pref or opening the learn-more URL.
+      const subLabel =
+          expandRow.querySelector<HTMLElement>('.cr-secondary-text');
+      assertTrue(!!subLabel);
+      subLabel.click();
+      await microtasksFinished();
+      assertTrue(infoCollapse.opened);
+      assertFalse(
+          prefService.getPref<boolean>(PrefName.DEFAULT_TAB_CONTEXT_ENABLED)
+              .value);
+      assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+
+      subLabel.click();
+      await microtasksFinished();
+      assertFalse(infoCollapse.opened);
+      assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+
       // Clicking anywhere on the toggle button host (right of the divider)
       // toggles the pref.
       toggle.click();

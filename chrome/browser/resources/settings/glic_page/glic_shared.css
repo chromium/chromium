@@ -27,6 +27,13 @@
       var(--cr-active-background-color));
 }
 
+@media (forced-colors: active) {
+  .expand-toggle-row:is(:hover, :active) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 .expand-toggle-label {
   padding: var(--cr-section-vertical-padding) 0;
 }
