@@ -131,6 +131,12 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
                             int num_temporal_layers = 1,
                             VideoCodecProfile profile = H264PROFILE_BASELINE);
 
+  bool ConfigureEncoderModesAndParametersForTesting(
+      const Bitrate& bitrate,
+      uint32_t framerate,
+      VideoCodecProfile output_profile = H264PROFILE_BASELINE,
+      bool is_constrained_h264 = false);
+
   void TriggerMediaEventForTesting(MediaEventType event_type,
                                    HRESULT status = S_OK);
 
@@ -205,6 +211,15 @@ class MEDIA_GPU_EXPORT MediaFoundationVideoEncodeAccelerator
 
   // Initializes encoder parameters for real-time use.
   bool SetEncoderModes();
+
+  // Returns true when encoding H.264 CBR via AMD's HMFT without SW BRC, where
+  // excessive CBR bitrates must be clamped to raw NV12 frame size.
+  bool ShouldClampAmdH264CbrBitrate() const;
+
+  // Computes the effective bitrate to configure on the HMFT after scaling for
+  // dynamic framerate changes and applying any AMD H.264 CBR limits.
+  uint32_t GetAdjustedBitrate(uint32_t bitrate_bps,
+                              uint32_t configured_framerate) const;
 
   // Helper function to notify the client of an error status. This also sets
   // the state to kError.

@@ -20,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/bits.h"
 #include "base/containers/fixed_flat_set.h"
 #include "base/containers/heap_array.h"
 #include "base/features.h"
@@ -27,6 +28,8 @@
 #include "base/memory/unsafe_shared_memory_region.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/native_library.h"
+#include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -149,6 +152,25 @@ uint32_t AdjustBitrateToFrameRate(uint32_t bitrate,
   }
 
   return bitrate * configured_framerate / requested_framerate;
+}
+
+// Computes the bitrate corresponding to uncompressed 8-bit 4:2:0 (NV12) frames
+// (12 bits per macroblock-aligned pixel = 1.5 bytes/pixel) at
+// `configured_framerate`. Used to cap AMD H.264 HMFT CBR bitrates so CBR filler
+// padding stays safely below the driver's internal 2.5 bytes/pixel ring-wrap
+// reassembly buffer (https://crbug.com/593747923).
+uint32_t MaxRawNV12Bitrate(const gfx::Size& frame_size,
+                           uint32_t configured_framerate) {
+  if (frame_size.IsEmpty() || configured_framerate == 0u) {
+    return 0u;
+  }
+  constexpr uint64_t kRawNV12BitsPerPixel = 12;
+  const uint64_t coded_width = base::bits::AlignUp(
+      base::checked_cast<uint64_t>(frame_size.width()), uint64_t{16});
+  const uint64_t coded_height = base::bits::AlignUp(
+      base::checked_cast<uint64_t>(frame_size.height()), uint64_t{16});
+  return base::ClampedNumeric<uint64_t>(coded_width) * coded_height *
+         kRawNV12BitsPerPixel * configured_framerate;
 }
 
 VideoRateControlWrapper::RateControlConfig CreateRateControllerConfig(
@@ -430,6 +452,22 @@ void MediaFoundationVideoEncodeAccelerator::SetEncoderForTesting(
   }
   input_format_ = PIXEL_FORMAT_NV12;
   encoder_needs_input_counter_ = 0;
+  min_resolution_ = GetMinResolution(codec_, vendor_);
+  max_framerate_and_resolutions_ = {kDefaultMaxFramerateAndResolution};
+}
+
+bool MediaFoundationVideoEncodeAccelerator::
+    ConfigureEncoderModesAndParametersForTesting(
+        const Bitrate& bitrate,
+        uint32_t framerate,
+        VideoCodecProfile output_profile,
+        bool is_constrained_h264) {
+  frame_rate_ = framerate > 0
+                    ? framerate
+                    : kDefaultFrameRateNumerator / kDefaultFrameRateDenominator;
+  bitrate_allocation_ = BitrateToBitrateAllocation(bitrate);
+  return SetEncoderModes() &&
+         InitializeInputOutputParameters(output_profile, is_constrained_h264);
 }
 
 void MediaFoundationVideoEncodeAccelerator::TriggerMediaEventForTesting(
@@ -1173,8 +1211,8 @@ void MediaFoundationVideoEncodeAccelerator::RequestEncodingParametersChange(
     HRESULT hr;
     switch (bitrate_allocation_.GetMode()) {
       case Bitrate::Mode::kVariable:
-        var.ulVal = AdjustBitrateToFrameRate(bitrate_allocation_.GetPeakBps(),
-                                             configured_frame_rate_, framerate);
+        var.ulVal = GetAdjustedBitrate(bitrate_allocation_.GetPeakBps(),
+                                       configured_frame_rate_);
         DVLOG(3) << "bitrate_allocation_.GetPeakBps() is "
                  << bitrate_allocation_.GetPeakBps();
         DVLOG(3) << "configured_frame_rate_ is " << configured_frame_rate_;
@@ -1188,8 +1226,8 @@ void MediaFoundationVideoEncodeAccelerator::RequestEncodingParametersChange(
         }
         [[fallthrough]];
       case Bitrate::Mode::kConstant:
-        var.ulVal = AdjustBitrateToFrameRate(bitrate_allocation_.GetSumBps(),
-                                             configured_frame_rate_, framerate);
+        var.ulVal = GetAdjustedBitrate(bitrate_allocation_.GetSumBps(),
+                                       configured_frame_rate_);
         DVLOG(3) << "bitrate_allocation_.GetSumBps() is "
                  << bitrate_allocation_.GetSumBps();
         DVLOG(3) << "configured_frame_rate_ is " << configured_frame_rate_;
@@ -1251,7 +1289,6 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(imf_output_media_type_);
   DCHECK(imf_input_media_type_);
-  DCHECK(activate_);
   DCHECK(encoder_);
   DCHECK_NE(input_visible_size_, frame_size);
 
@@ -1287,6 +1324,18 @@ bool MediaFoundationVideoEncodeAccelerator::UpdateFrameSize(
     NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
                        "Couldn't set output frame size: " + PrintHr(hr)});
     return false;
+  }
+  if (ShouldClampAmdH264CbrBitrate()) {
+    UINT32 bitrate = GetAdjustedBitrate(bitrate_allocation_.GetSumBps(),
+                                        configured_frame_rate_);
+    if (bitrate > 0) {
+      hr = imf_output_media_type_->SetUINT32(MF_MT_AVG_BITRATE, bitrate);
+      if (FAILED(hr)) {
+        NotifyErrorStatus({EncoderStatus::Codes::kSystemAPICallError,
+                           "Couldn't set output bitrate: " + PrintHr(hr)});
+        return false;
+      }
+    }
   }
   hr = encoder_->SetOutputType(output_stream_id_, imf_output_media_type_.Get(),
                                0);
@@ -1777,8 +1826,8 @@ bool MediaFoundationVideoEncodeAccelerator::InitializeInputOutputParameters(
   RETURN_ON_HR_FAILURE(hr, "Couldn't set video format", false);
 
   if (!rate_ctrl_) {
-    UINT32 bitrate = AdjustBitrateToFrameRate(bitrate_allocation_.GetSumBps(),
-                                              frame_rate_, frame_rate_);
+    UINT32 bitrate =
+        GetAdjustedBitrate(bitrate_allocation_.GetSumBps(), frame_rate_);
     DVLOG(3) << "MF_MT_AVG_BITRATE is " << bitrate;
     // Setting MF_MT_AVG_BITRATE to zero will make some encoders upset
     if (bitrate > 0) {
@@ -1947,6 +1996,34 @@ void MediaFoundationVideoEncodeAccelerator::SetSWRateControl() {
   }
 }
 
+bool MediaFoundationVideoEncodeAccelerator::ShouldClampAmdH264CbrBitrate()
+    const {
+  return vendor_ == DriverVendor::kAMD && codec_ == VideoCodec::kH264 &&
+         !rate_ctrl_ &&
+         bitrate_allocation_.GetMode() == Bitrate::Mode::kConstant;
+}
+
+uint32_t MediaFoundationVideoEncodeAccelerator::GetAdjustedBitrate(
+    uint32_t bitrate_bps,
+    uint32_t configured_framerate) const {
+  if (!ShouldClampAmdH264CbrBitrate()) {
+    return AdjustBitrateToFrameRate(bitrate_bps, configured_framerate,
+                                    frame_rate_);
+  }
+
+  if (frame_rate_ == 0u) {
+    return 0u;
+  }
+
+  // Use 64-bit saturated scaling in the AMD H.264 CBR path to avoid 32-bit
+  // overflow when scaling bitrates across framerate drops (fixing overflow in
+  // AdjustBitrateToFrameRate() globally is deferred to a follow-up CL).
+  const uint32_t adjusted = base::saturated_cast<uint32_t>(
+      uint64_t{bitrate_bps} * configured_framerate / frame_rate_);
+  return std::min(adjusted,
+                  MaxRawNV12Bitrate(input_visible_size_, configured_framerate));
+}
+
 bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   DCHECK(encoder_);
@@ -2021,8 +2098,14 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
 
   if (!rate_ctrl_ &&
       bitrate_allocation_.GetMode() != Bitrate::Mode::kExternal) {
-    var.ulVal = AdjustBitrateToFrameRate(bitrate_allocation_.GetSumBps(),
-                                         configured_frame_rate_, frame_rate_);
+    // For AMD H.264 CBR, use `frame_rate_` since `configured_frame_rate_` has
+    // not been updated by `InitializeInputOutputParameters()` yet; otherwise
+    // the raw NV12 cap would use the default 30 fps instead of the configured
+    // output framerate.
+    const uint32_t effective_configured_framerate =
+        ShouldClampAmdH264CbrBitrate() ? frame_rate_ : configured_frame_rate_;
+    var.ulVal = GetAdjustedBitrate(bitrate_allocation_.GetSumBps(),
+                                   effective_configured_framerate);
     DVLOG(3) << "bitrate_allocation_.GetSumBps() is "
              << bitrate_allocation_.GetSumBps();
     DVLOG(3) << "configured_frame_rate_ is " << configured_frame_rate_;
@@ -2033,8 +2116,8 @@ bool MediaFoundationVideoEncodeAccelerator::SetEncoderModes() {
   }
 
   if (bitrate_allocation_.GetMode() == Bitrate::Mode::kVariable) {
-    var.ulVal = AdjustBitrateToFrameRate(bitrate_allocation_.GetPeakBps(),
-                                         configured_frame_rate_, frame_rate_);
+    var.ulVal = GetAdjustedBitrate(bitrate_allocation_.GetPeakBps(),
+                                   configured_frame_rate_);
     DVLOG(3) << "bitrate_allocation_.GetPeakBps() is "
              << bitrate_allocation_.GetPeakBps();
     DVLOG(3) << "configured_frame_rate_ is " << configured_frame_rate_;

@@ -17,6 +17,7 @@
 #include <wrl/implements.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -32,6 +33,7 @@
 #include "base/win/scoped_handle.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
+#include "media/base/bitrate.h"
 #include "media/base/bitstream_buffer.h"
 #include "media/base/encoder_status.h"
 #include "media/base/media_log.h"
@@ -170,6 +172,8 @@ class TestDXGIDeviceManager : public DXGIDeviceManager {
 class TestMediaFoundationVideoEncodeAccelerator
     : public MediaFoundationVideoEncodeAccelerator {
  public:
+  using MediaFoundationVideoEncodeAccelerator::
+      ConfigureEncoderModesAndParametersForTesting;
   using MediaFoundationVideoEncodeAccelerator::InitializeForTesting;
   using MediaFoundationVideoEncodeAccelerator::
       SetDxgiResourceMappingRequiredForTesting;
@@ -230,7 +234,9 @@ class FakeMFTransform
   }
   STDMETHODIMP GetStreamCount(DWORD* input_streams,
                               DWORD* output_streams) override {
-    return E_NOTIMPL;
+    *input_streams = 1;
+    *output_streams = 1;
+    return S_OK;
   }
   STDMETHODIMP GetStreamIDs(DWORD input_ids_size,
                             DWORD* input_ids,
@@ -420,9 +426,15 @@ class FakeMFTransform
     return E_NOTIMPL;
   }
   STDMETHODIMP SetValue(const GUID* api, VARIANT* value) override {
-    if (api && IsEqualGUID(*api, CODECAPI_AVEncVideoForceKeyFrame) && value &&
-        value->vt == VT_UI4 && value->ulVal == 1) {
-      events.push_back("force_keyframe");
+    if (api && value && value->vt == VT_UI4) {
+      if (IsEqualGUID(*api, CODECAPI_AVEncVideoForceKeyFrame) &&
+          value->ulVal == 1) {
+        events.push_back("force_keyframe");
+      } else if (IsEqualGUID(*api, CODECAPI_AVEncCommonMeanBitRate)) {
+        mean_bitrate = value->ulVal;
+      } else if (IsEqualGUID(*api, CODECAPI_AVEncCommonMaxBitRate)) {
+        max_bitrate = value->ulVal;
+      }
     }
     return S_OK;
   }
@@ -454,6 +466,8 @@ class FakeMFTransform
   bool reject_full_range_input = false;
   ComMFMediaType current_input_type;
   ComMFMediaType current_output_type;
+  std::optional<uint32_t> mean_bitrate;
+  std::optional<uint32_t> max_bitrate;
   base::circular_deque<LONGLONG> queued_sample_times;
   std::vector<std::string> events;
 };
@@ -1377,6 +1391,169 @@ TEST_F(MediaFoundationVideoEncodeAcceleratorColorSpaceTest,
   fake_encoder_->events.clear();
   encoder_->TriggerMediaEventForTesting(METransformNeedInput);
   EXPECT_THAT(fake_encoder_->events, testing::IsEmpty());
+}
+
+class MediaFoundationVideoEncodeAcceleratorBitrateTest
+    : public ::testing::Test {
+ protected:
+  void ResetEncoder() {
+    if (encoder_) {
+      encoder_.release()->Destroy();
+    }
+  }
+
+  void SetUpEncoder(const gfx::Size& frame_size,
+                    const Bitrate& bitrate,
+                    uint32_t framerate,
+                    DriverVendor vendor = DriverVendor::kAMD,
+                    VideoCodecProfile profile = H264PROFILE_BASELINE) {
+    ResetEncoder();
+    ASSERT_TRUE(InitializeMediaFoundation());
+    fake_encoder_ = Microsoft::WRL::Make<FakeMFTransform>();
+    fake_event_generator_ = Microsoft::WRL::Make<FakeMFMediaEventGenerator>();
+
+    encoder_ = std::make_unique<TestMediaFoundationVideoEncodeAccelerator>(
+        gpu::GpuPreferences(), gpu::GpuDriverBugWorkarounds(),
+        CHROME_LUID{0, 0});
+    encoder_->InitializeForTesting(&client_, std::make_unique<NullMediaLog>(),
+                                   frame_size,
+                                   /*dxgi_device_manager=*/nullptr);
+    encoder_->SetEncoderForTesting(fake_encoder_, fake_event_generator_,
+                                   /*input_media_type=*/nullptr,
+                                   /*output_media_type=*/nullptr, vendor,
+                                   /*num_temporal_layers=*/1, profile);
+    EXPECT_CALL(client_, NotifyErrorStatus(_)).Times(0);
+    ASSERT_TRUE(encoder_->ConfigureEncoderModesAndParametersForTesting(
+        bitrate, framerate, profile));
+  }
+
+  void TearDown() override { ResetEncoder(); }
+
+  base::test::SingleThreadTaskEnvironment task_environment_;
+  testing::NiceMock<MockVideoEncodeAcceleratorClient> client_;
+  Microsoft::WRL::ComPtr<FakeMFTransform> fake_encoder_;
+  Microsoft::WRL::ComPtr<FakeMFMediaEventGenerator> fake_event_generator_;
+  std::unique_ptr<TestMediaFoundationVideoEncodeAccelerator> encoder_;
+};
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       ClampsInitialCbrBitrateForAmdH264) {
+  // 202x408 aligns to 208x416: raw NV12 cap at 15 fps is 208*416*12*15 bps.
+  constexpr uint32_t kExpected202x408Cap = 208u * 416u * 12u * 15u;
+  SetUpEncoder(gfx::Size(202, 408), Bitrate::ConstantBitrate(40'000'000u),
+               /*framerate=*/15u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, kExpected202x408Cap);
+  ASSERT_NE(fake_encoder_->current_output_type.Get(), nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(fake_encoder_->current_output_type.Get(),
+                                 MF_MT_AVG_BITRATE, 0u),
+            kExpected202x408Cap);
+
+  // 176x144 @ 30 fps: raw NV12 cap is 176*144*12*30 bps.
+  constexpr uint32_t kExpected176x144Cap = 176u * 144u * 12u * 30u;
+  SetUpEncoder(gfx::Size(176, 144), Bitrate::ConstantBitrate(30'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, kExpected176x144Cap);
+  ASSERT_NE(fake_encoder_->current_output_type.Get(), nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(fake_encoder_->current_output_type.Get(),
+                                 MF_MT_AVG_BITRATE, 0u),
+            kExpected176x144Cap);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       DoesNotScaleInitialBitrateByDefaultFramerateForAmdH264Cbr) {
+  // Initializing AMD H.264 CBR at 15 fps must use the actual framerate rather
+  // than the default 30 fps before InitializeInputOutputParameters() runs.
+  SetUpEncoder(gfx::Size(1280, 720), Bitrate::ConstantBitrate(5'000'000u),
+               /*framerate=*/15u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 5'000'000u);
+  ASSERT_NE(fake_encoder_->current_output_type.Get(), nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(fake_encoder_->current_output_type.Get(),
+                                 MF_MT_AVG_BITRATE, 0u),
+            5'000'000u);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       ClampsDynamicFramerateDropForAmdH264Cbr) {
+  SetUpEncoder(gfx::Size(176, 144), Bitrate::ConstantBitrate(4'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 4'000'000u);
+
+  // Dropping from 30 fps to 1 fps scales the MFT bitrate by 30x (120 Mbps),
+  // which must be clamped to the 176x144 raw NV12 cap at configured 30 fps.
+  constexpr uint32_t kExpectedCap = 176u * 144u * 12u * 30u;
+  encoder_->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(4'000'000u),
+      /*framerate=*/1u, std::nullopt);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, kExpectedCap);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       ClampsAndRestoresBitrateOnFrameSizeChangeForAmdH264Cbr) {
+  SetUpEncoder(gfx::Size(1920, 1080), Bitrate::ConstantBitrate(20'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 20'000'000u);
+
+  // Shrinking to 128x128 must clamp both MF_MT_AVG_BITRATE and
+  // CODECAPI_AVEncCommonMeanBitRate.
+  constexpr uint32_t kExpected128x128Cap = 128u * 128u * 12u * 30u;
+  encoder_->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(20'000'000u), /*framerate=*/30u,
+      gfx::Size(128, 128));
+  EXPECT_EQ(fake_encoder_->mean_bitrate, kExpected128x128Cap);
+  ASSERT_NE(fake_encoder_->current_output_type.Get(), nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(fake_encoder_->current_output_type.Get(),
+                                 MF_MT_AVG_BITRATE, 0u),
+            kExpected128x128Cap);
+
+  // Growing back to 1080p restores the full requested bitrate.
+  encoder_->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(20'000'000u), /*framerate=*/30u,
+      gfx::Size(1920, 1080));
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 20'000'000u);
+  ASSERT_NE(fake_encoder_->current_output_type.Get(), nullptr);
+  EXPECT_EQ(MFGetAttributeUINT32(fake_encoder_->current_output_type.Get(),
+                                 MF_MT_AVG_BITRATE, 0u),
+            20'000'000u);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       DoesNotClampVbrOrNonAmdOrNonH264) {
+  // AMD H.264 VBR is not clamped even when peak exceeds raw NV12 size
+  // (640*480*12*30 = 110,592,000 bps).
+  SetUpEncoder(gfx::Size(640, 480),
+               Bitrate::VariableBitrate(5'000'000u, 120'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 5'000'000u);
+  EXPECT_EQ(fake_encoder_->max_bitrate, 120'000'000u);
+
+  // Non-AMD H.264 CBR is not clamped (208*416*12*30 = 31,150,080 bps).
+  SetUpEncoder(gfx::Size(202, 408), Bitrate::ConstantBitrate(40'000'000u),
+               /*framerate=*/30u, DriverVendor::kIntel, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 40'000'000u);
+
+  // AMD non-H.264 CBR is not clamped.
+  SetUpEncoder(gfx::Size(202, 408), Bitrate::ConstantBitrate(40'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, VP9PROFILE_PROFILE0);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 40'000'000u);
+}
+
+TEST_F(MediaFoundationVideoEncodeAcceleratorBitrateTest,
+       Avoids32BitOverflowForAmdH264Cbr) {
+  SetUpEncoder(gfx::Size(1920, 1080), Bitrate::ConstantBitrate(200'000'000u),
+               /*framerate=*/30u, DriverVendor::kAMD, H264PROFILE_BASELINE);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 200'000'000u);
+
+  // 200,000,000 * 30 exceeds UINT32_MAX; 64-bit arithmetic yields 400 Mbps
+  // (below the 1080p raw NV12 cap of 1920*1088*12*30 = 752,025,600 bps).
+  encoder_->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(200'000'000u), /*framerate=*/15u, std::nullopt);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, 400'000'000u);
+
+  // Dropping further to 1 fps exceeds the 1080p raw NV12 cap and clamps.
+  constexpr uint32_t kExpected1080pCap = 1920u * 1088u * 12u * 30u;
+  encoder_->RequestEncodingParametersChange(
+      Bitrate::ConstantBitrate(200'000'000u), /*framerate=*/1u, std::nullopt);
+  EXPECT_EQ(fake_encoder_->mean_bitrate, kExpected1080pCap);
 }
 
 }  // namespace media

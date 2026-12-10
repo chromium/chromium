@@ -99,10 +99,10 @@ eAVEncH265VProfile GetHEVCProfile(VideoCodecProfile profile) {
 DriverVendor GetDriverVendor(IMFActivate* encoder) {
   DCHECK(encoder);
   base::win::ScopedCoMem<WCHAR> vendor_id;
-  UINT32 id_length;
-  encoder->GetAllocatedString(MFT_ENUM_HARDWARE_VENDOR_ID_Attribute, &vendor_id,
-                              &id_length);
-  if (id_length != 8) {  // Normal vendor ids have length 8.
+  UINT32 id_length = 0;
+  if (FAILED(encoder->GetAllocatedString(MFT_ENUM_HARDWARE_VENDOR_ID_Attribute,
+                                         &vendor_id, &id_length)) ||
+      !vendor_id || id_length != 8) {  // Normal vendor ids have length 8.
     return DriverVendor::kOther;
   }
   if (!_wcsnicmp(vendor_id.get(), L"VEN_10DE", id_length)) {
