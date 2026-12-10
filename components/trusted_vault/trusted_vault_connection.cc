@@ -4,6 +4,9 @@
 
 #include "components/trusted_vault/trusted_vault_connection.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "components/trusted_vault/securebox.h"
 
 namespace trusted_vault {
@@ -62,7 +65,9 @@ MemberKeys::~MemberKeys() = default;
 
 VaultMember::VaultMember(std::unique_ptr<SecureBoxPublicKey> public_key,
                          std::vector<MemberKeys> member_keys)
-    : public_key(std::move(public_key)), member_keys(std::move(member_keys)) {}
+    : public_key(std::move(public_key)), member_keys(std::move(member_keys)) {
+  std::ranges::sort(this->member_keys, {}, &MemberKeys::version);
+}
 
 VaultMember::VaultMember(VaultMember&&) = default;
 

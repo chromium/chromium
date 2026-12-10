@@ -26,7 +26,6 @@
 #include "base/time/time.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/download_keys_response_handler.h"
-#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/proto/vault.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/securebox.h"
@@ -389,6 +388,7 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
       const GURL& trusted_vault_service_url,
       std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
           recovery_factor_filter,
+      bool force_strong_read,
       const CoreAccountId& account_id,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
@@ -398,6 +398,7 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
       : security_domain_(security_domain),
         trusted_vault_service_url_(trusted_vault_service_url),
         recovery_factor_filter_(std::move(recovery_factor_filter)),
+        force_strong_read_(force_strong_read),
         account_id_(account_id),
         url_loader_factory_(std::move(url_loader_factory)),
         access_token_fetcher_(std::move(access_token_fetcher)),
@@ -414,8 +415,7 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
         account_id_, TrustedVaultRequest::HttpMethod::kGet,
         GetListSecurityDomainMembersURL(
             trusted_vault_service_url_, {security_domain_},
-            recovery_factor_filter_, next_page_token,
-            /*force_strong_read=*/false),
+            recovery_factor_filter_, next_page_token, force_strong_read_),
         /*serialized_request_proto=*/std::nullopt,
         /*max_retry_duration=*/base::Seconds(0), url_loader_factory_,
         access_token_fetcher_->Clone(),
@@ -544,6 +544,7 @@ class DownloadAuthenticationFactorsRegistrationStateRequest
   const GURL trusted_vault_service_url_;
   const std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
       recovery_factor_filter_;
+  const bool force_strong_read_;
   const CoreAccountId account_id_;
   const scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   const std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
@@ -1070,8 +1071,8 @@ TrustedVaultConnectionImpl::DownloadAuthenticationFactorsRegistrationState(
     DownloadAuthenticationFactorsRegistrationStateCallback callback,
     base::RepeatingClosure keep_alive_callback) {
   return DownloadAuthenticationFactorsRegistrationState(
-      account_info, security_domain, {}, std::move(callback),
-      std::move(keep_alive_callback));
+      account_info, security_domain, {}, /*force_strong_read=*/false,
+      std::move(callback), std::move(keep_alive_callback));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>
@@ -1080,14 +1081,16 @@ TrustedVaultConnectionImpl::DownloadAuthenticationFactorsRegistrationState(
     SecurityDomainId security_domain,
     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
         recovery_factor_filter,
+    bool force_strong_read,
     DownloadAuthenticationFactorsRegistrationStateCallback callback,
     base::RepeatingClosure keep_alive_callback) {
   return std::make_unique<
       DownloadAuthenticationFactorsRegistrationStateRequest>(
       security_domain, trusted_vault_service_url_,
-      std::move(recovery_factor_filter), account_info.account_id,
-      GetOrCreateURLLoaderFactory(), access_token_fetcher_->Clone(),
-      std::move(callback), std::move(keep_alive_callback));
+      std::move(recovery_factor_filter), force_strong_read,
+      account_info.account_id, GetOrCreateURLLoaderFactory(),
+      access_token_fetcher_->Clone(), std::move(callback),
+      std::move(keep_alive_callback));
 }
 
 std::unique_ptr<TrustedVaultConnection::Request>

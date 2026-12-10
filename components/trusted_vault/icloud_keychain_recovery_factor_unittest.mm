@@ -5,15 +5,19 @@
 #include "components/trusted_vault/icloud_keychain_recovery_factor.h"
 
 #include <memory>
+#include <optional>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "components/trusted_vault/features.h"
 #include "components/trusted_vault/icloud_recovery_key_mac.h"
 #include "components/trusted_vault/local_domains_storage.h"
 #include "components/trusted_vault/local_recovery_factor.h"
@@ -101,9 +105,24 @@ VaultMember CreateVaultMember(
   return CreateVaultMember(public_key, std::move(member_keys));
 }
 
+base::test::ScopedFeatureList MakeScopedFeatureList(
+    std::optional<bool> enable_clear_local_state_on_reset) {
+  base::test::ScopedFeatureList feature_list;
+  if (enable_clear_local_state_on_reset.has_value()) {
+    feature_list.InitWithFeatureState(kTrustedVaultClearLocalStateOnReset,
+                                      *enable_clear_local_state_on_reset);
+  }
+  return feature_list;
+}
+
 class ICloudKeychainRecoveryFactorTest : public testing::Test {
  public:
-  ICloudKeychainRecoveryFactorTest() { ResetRecoveryFactor(account_info()); }
+  explicit ICloudKeychainRecoveryFactorTest(
+      std::optional<bool> enable_clear_local_state_on_reset = std::nullopt)
+      : feature_list_(
+            MakeScopedFeatureList(enable_clear_local_state_on_reset)) {
+    ResetRecoveryFactor(account_info());
+  }
   ~ICloudKeychainRecoveryFactorTest() override = default;
 
   void ResetRecoveryFactor(const CoreAccountInfo account_info) {
@@ -190,7 +209,8 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
   void AttemptRecoveryAndExpectDownloadRegistrationState(
       DownloadAuthenticationFactorsRegistrationStateResult&&
           download_registration_state_result,
-      LocalRecoveryFactor::AttemptRecoveryCallback recovery_callback) {
+      LocalRecoveryFactor::AttemptRecoveryCallback recovery_callback,
+      std::optional<bool> expected_force_strong_read = std::nullopt) {
     base::RunLoop run_loop;
     TrustedVaultConnection::
         DownloadAuthenticationFactorsRegistrationStateCallback
@@ -199,14 +219,19 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
       // A dedicated, nested run loop is required for fetching keys from the
       // iCloud Keychain.
       base::RunLoop fetch_icloud_key_run_loop;
-      EXPECT_CALL(
-          *connection(),
-          DownloadAuthenticationFactorsRegistrationState(
-              account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+      EXPECT_CALL(*connection(),
+                  DownloadAuthenticationFactorsRegistrationState(
+                      account_info(), Eq(SecurityDomainId::kChromeSync), _,
+                      Eq(expected_force_strong_read
+                             ? *expected_force_strong_read
+                             : base::FeatureList::IsEnabled(
+                                   kTrustedVaultClearLocalStateOnReset)),
+                      _, _))
           .WillOnce(
               [&](const CoreAccountInfo& account_info, SecurityDomainId,
                   std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
                       recovery_factor_filter,
+                  bool force_strong_read,
                   TrustedVaultConnection::
                       DownloadAuthenticationFactorsRegistrationStateCallback
                           callback,
@@ -252,7 +277,8 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
 
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
   MaybeRegisterAndExpectDownloadRegistrationState(
-      LocalRecoveryFactor::RegisterCallback registration_callback) {
+      LocalRecoveryFactor::RegisterCallback registration_callback,
+      std::optional<bool> expected_force_strong_read = std::nullopt) {
     TrustedVaultConnection::
         DownloadAuthenticationFactorsRegistrationStateCallback
             download_state_callback;
@@ -262,11 +288,17 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
     base::RunLoop fetch_icloud_key_run_loop;
     EXPECT_CALL(*connection(),
                 DownloadAuthenticationFactorsRegistrationState(
-                    account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+                    account_info(), Eq(SecurityDomainId::kChromeSync), _,
+                    Eq(expected_force_strong_read
+                           ? *expected_force_strong_read
+                           : base::FeatureList::IsEnabled(
+                                 kTrustedVaultClearLocalStateOnReset)),
+                    _, _))
         .WillOnce(
             [&](const CoreAccountInfo& account_info, SecurityDomainId,
                 std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
                     recovery_factor_filter,
+                bool force_strong_read,
                 TrustedVaultConnection::
                     DownloadAuthenticationFactorsRegistrationStateCallback
                         callback,
@@ -292,14 +324,16 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
   void MaybeRegisterAndExpectDownloadRegistrationState(
       DownloadAuthenticationFactorsRegistrationStateResult&&
           download_registration_state_result,
-      LocalRecoveryFactor::RegisterCallback registration_callback) {
+      LocalRecoveryFactor::RegisterCallback registration_callback,
+      std::optional<bool> expected_force_strong_read = std::nullopt) {
     base::RunLoop run_loop;
     TrustedVaultConnection::
         DownloadAuthenticationFactorsRegistrationStateCallback
             download_state_callback =
                 MaybeRegisterAndExpectDownloadRegistrationState(
                     std::move(registration_callback)
-                        .Then(run_loop.QuitClosure()));
+                        .Then(run_loop.QuitClosure()),
+                    expected_force_strong_read);
     std::move(download_state_callback)
         .Run(std::move(download_registration_state_result));
     run_loop.Run();
@@ -433,6 +467,7 @@ class ICloudKeychainRecoveryFactorTest : public testing::Test {
   }
 
  private:
+  base::test::ScopedFeatureList feature_list_;
   std::unique_ptr<NiceMock<MockTrustedVaultThrottlingConnection>> connection_ =
       nullptr;
   std::unique_ptr<LocalDomainsStorage> storage_;
@@ -447,7 +482,7 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
        ShouldNotAttemptKeyRecoveryWithNonConstantKeys) {
   StoreKeys(account_info(), kVaultKeys, kLastKeyVersion);
   EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _))
+              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _, _))
       .Times(0);
 
   base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
@@ -476,7 +511,7 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
 TEST_F(ICloudKeychainRecoveryFactorTest,
        ShouldNotAttemptKeyRecoveryWithNoICloudKeys) {
   EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _))
+              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _, _))
       .Times(0);
 
   base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
@@ -508,7 +543,7 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
               AreRequestsThrottled(_, SecurityDomainId::kChromeSync))
       .WillOnce(Return(true));
   EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _))
+              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _, _))
       .Times(0);
 
   CreateICloudKey(SecurityDomainId::kChromeSync);
@@ -879,6 +914,33 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
 }
 
 TEST_F(ICloudKeychainRecoveryFactorTest,
+       RegistrationShouldCreateNewKeyWhenMatchingMemberHasNoKeys) {
+  std::unique_ptr<ICloudRecoveryKey> icloud_key =
+      CreateICloudKey(SecurityDomainId::kChromeSync);
+  StoreKeys(account_info(), kVaultKeys, kLastKeyVersion);
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback>
+      registration_callback;
+  EXPECT_CALL(
+      registration_callback,
+      Run(SecurityDomainId::kChromeSync,
+          TrustedVaultRegistrationStatus::kSuccess, kLastKeyVersion, _));
+
+  std::vector<VaultMember> vault_members;
+  vault_members.emplace_back(CreateVaultMember(icloud_key->key()->public_key(),
+                                               std::vector<MemberKeys>()));
+  MaybeRegisterAndExpectDownloadRegistrationStateAndRegisterAuthenticationFactor(
+      std::move(vault_members), TrustedVaultRegistrationStatus::kSuccess,
+      kLastKeyVersion, registration_callback.Get());
+
+  EXPECT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+  std::vector<std::unique_ptr<ICloudRecoveryKey>> icloud_keys =
+      RetrieveICloudKeys(SecurityDomainId::kChromeSync);
+  // The empty membership should be skipped and a new key created.
+  EXPECT_THAT(icloud_keys, SizeIs(2));
+}
+
+TEST_F(ICloudKeychainRecoveryFactorTest,
        MarkAsNotRegisteredShouldClearRegistrationData) {
   storage()->SetRecoveryFactorRegistered(
       account_info().gaia, SecurityDomainId::kChromeSync,
@@ -943,11 +1005,12 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       download_state_callback;
   base::RunLoop download_state_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1020,11 +1083,12 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       first_download_state_callback;
   base::RunLoop first_fetch_icloud_key_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1054,11 +1118,12 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       second_download_state_callback;
   base::RunLoop second_fetch_icloud_key_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1178,11 +1243,12 @@ TEST_F(
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       sync_download_state_callback;
   base::RunLoop sync_download_state_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1262,11 +1328,12 @@ TEST_F(
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       first_sync_download_state_callback;
   base::RunLoop first_sync_fetch_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1281,9 +1348,10 @@ TEST_F(
   base::RunLoop passkeys_fetch_run_loop;
   EXPECT_CALL(*connection(),
               DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kPasskeys), _, _, _))
+                  account_info(), Eq(SecurityDomainId::kPasskeys), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1324,11 +1392,12 @@ TEST_F(
   TrustedVaultConnection::DownloadAuthenticationFactorsRegistrationStateCallback
       second_sync_download_state_callback;
   base::RunLoop second_sync_fetch_run_loop;
-  EXPECT_CALL(*connection(),
-              DownloadAuthenticationFactorsRegistrationState(
-                  account_info(), Eq(SecurityDomainId::kChromeSync), _, _, _))
+  EXPECT_CALL(*connection(), DownloadAuthenticationFactorsRegistrationState(
+                                 account_info(),
+                                 Eq(SecurityDomainId::kChromeSync), _, _, _, _))
       .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
                     std::set<trusted_vault_pb::SecurityDomainMember_MemberType>,
+                    bool /*force_strong_read*/,
                     TrustedVaultConnection::
                         DownloadAuthenticationFactorsRegistrationStateCallback
                             callback,
@@ -1374,6 +1443,64 @@ TEST_F(
           std::move(sync_members)));
   second_sync_recovery_run_loop.Run();
 }
+
+class ICloudKeychainRecoveryFactorStrongReadTest
+    : public ICloudKeychainRecoveryFactorTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ICloudKeychainRecoveryFactorStrongReadTest()
+      : ICloudKeychainRecoveryFactorTest(
+            /*enable_clear_local_state_on_reset=*/GetParam()) {}
+};
+
+TEST_P(ICloudKeychainRecoveryFactorStrongReadTest,
+       RecoverySetsForceStrongReadBasedOnFeature) {
+  std::unique_ptr<ICloudRecoveryKey> icloud_key =
+      CreateICloudKey(SecurityDomainId::kChromeSync);
+
+  base::MockCallback<LocalRecoveryFactor::AttemptRecoveryCallback>
+      recovery_callback;
+  EXPECT_CALL(recovery_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  LocalRecoveryFactor::RecoveryStatus::kSuccess, kVaultKeys,
+                  kLastKeyVersion));
+  std::vector<VaultMember> vault_members;
+  vault_members.emplace_back(CreateVaultMember(icloud_key->key()->public_key(),
+                                               kVaultKeys, kLastKeyVersion));
+  AttemptRecoveryAndExpectDownloadRegistrationState(
+      CreateDownloadAuthenticationFactorsRegistrationStateResult(
+          DownloadAuthenticationFactorsRegistrationStateResult::State::
+              kRecoverable,
+          std::move(vault_members)),
+      recovery_callback.Get(), /*expected_force_strong_read=*/GetParam());
+}
+
+TEST_P(ICloudKeychainRecoveryFactorStrongReadTest,
+       RegistrationSetsForceStrongReadBasedOnFeature) {
+  StoreKeys(account_info(), kVaultKeys, kLastKeyVersion);
+  std::unique_ptr<ICloudRecoveryKey> icloud_key =
+      CreateICloudKey(SecurityDomainId::kChromeSync);
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback>
+      registration_callback;
+  EXPECT_CALL(registration_callback,
+              Run(SecurityDomainId::kChromeSync,
+                  TrustedVaultRegistrationStatus::kAlreadyRegistered,
+                  kLastKeyVersion, _));
+  std::vector<VaultMember> vault_members;
+  vault_members.emplace_back(CreateVaultMember(icloud_key->key()->public_key(),
+                                               kVaultKeys, kLastKeyVersion));
+  MaybeRegisterAndExpectDownloadRegistrationState(
+      CreateDownloadAuthenticationFactorsRegistrationStateResult(
+          DownloadAuthenticationFactorsRegistrationStateResult::State::
+              kRecoverable,
+          std::move(vault_members)),
+      registration_callback.Get(), /*expected_force_strong_read=*/GetParam());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ICloudKeychainRecoveryFactorStrongReadTest,
+                         testing::Bool());
 
 }  // namespace
 

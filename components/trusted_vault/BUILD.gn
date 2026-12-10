@@ -146,6 +146,7 @@ source_set("unit_tests") {
       "standalone_trusted_vault_server_constants_unittest.cc",
       "trusted_vault_access_token_fetcher_frontend_unittest.cc",
       "trusted_vault_connection_impl_unittest.cc",
+      "trusted_vault_connection_unittest.cc",
       "trusted_vault_crypto_unittest.cc",
       "trusted_vault_degraded_recoverability_handler_unittest.cc",
       "trusted_vault_request_unittest.cc",

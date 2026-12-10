@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/memory/ptr_util.h"
@@ -162,11 +163,12 @@ TrustedVaultThrottlingConnectionImpl::
         SecurityDomainId security_domain,
         std::set<trusted_vault_pb::SecurityDomainMember_MemberType>
             recovery_factor_filter,
+        bool force_strong_read,
         DownloadAuthenticationFactorsRegistrationStateCallback callback,
         base::RepeatingClosure keep_alive_callback) {
   return delegate_->DownloadAuthenticationFactorsRegistrationState(
-      account_info, security_domain, recovery_factor_filter,
-      std::move(callback), keep_alive_callback);
+      account_info, security_domain, std::move(recovery_factor_filter),
+      force_strong_read, std::move(callback), std::move(keep_alive_callback));
 }
 
 }  // namespace trusted_vault

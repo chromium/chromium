@@ -244,15 +244,15 @@ TEST_F(TrustedVaultThrottlingConnectionImplTest,
 
 TEST_F(TrustedVaultThrottlingConnectionImplTest,
        ShouldCallDownloadAuthenticationFactorsRegistrationStateWithFilter) {
-  EXPECT_CALL(*delegate(),
-              DownloadAuthenticationFactorsRegistrationState(_, _, _, _, _))
+  EXPECT_CALL(*delegate(), DownloadAuthenticationFactorsRegistrationState(
+                               _, _, _, /*force_strong_read=*/true, _, _))
       .WillOnce(
           []() { return std::make_unique<TrustedVaultConnection::Request>(); });
   std::unique_ptr<TrustedVaultConnection::Request> request =
       throttling_connection()->DownloadAuthenticationFactorsRegistrationState(
           account_info(), SecurityDomainId::kChromeSync,
           {trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE},
-          base::DoNothing(), base::DoNothing());
+          /*force_strong_read=*/true, base::DoNothing(), base::DoNothing());
   EXPECT_THAT(request, NotNull());
 }
 
