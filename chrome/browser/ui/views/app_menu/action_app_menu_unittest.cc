@@ -6739,6 +6739,157 @@ TEST_F(ActionAppMenuTest, BookmarkSearchResultShowsContextMenu) {
   menu.CloseMenu();
 }
 
+TEST_F(ActionAppMenuTest, BookmarksDynamicMenuMiddleClick) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(features::kChroMenuSearch);
+
+  ManagedBookmarkServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(), ManagedBookmarkServiceFactory::GetDefaultFactory());
+  BookmarkModelFactory::GetInstance()->SetTestingFactory(
+      profile_.get(), BookmarkModelFactory::GetDefaultFactory());
+  BookmarkMergedSurfaceServiceFactory::GetInstance()->SetTestingFactory(
+      profile_.get(), BookmarkMergedSurfaceServiceFactory::GetDefaultFactory());
+
+  bookmarks::BookmarkModel* bookmark_model =
+      BookmarkModelFactory::GetForBrowserContext(profile_.get());
+  ASSERT_TRUE(bookmark_model);
+  bookmark_model->LoadEmptyForTest();
+  BookmarkMergedSurfaceService* bookmark_service =
+      BookmarkMergedSurfaceServiceFactory::GetForProfile(profile_.get());
+  ASSERT_TRUE(bookmark_service);
+  bookmark_service->LoadForTesting({});
+
+  const bookmarks::BookmarkNode* bar_node = bookmark_model->bookmark_bar_node();
+  bookmark_model->AddURL(bar_node, 0, u"Bookmark A",
+                         GURL("https://a.example.com"));
+  const bookmarks::BookmarkNode* folder_b =
+      bookmark_model->AddFolder(bar_node, 1, u"Folder B");
+  bookmark_model->AddURL(folder_b, 0, u"Child B1",
+                         GURL("https://b1.example.com"));
+  bookmark_model->AddURL(bookmark_model->other_node(), 0, u"Other Bookmark",
+                         GURL("https://other.example.com"));
+
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  views::MenuItemView* root = menu.root_menu_item_for_testing();
+  views::MenuItemView* bookmarks_item =
+      root->GetMenuItemByID(kActionBookmarksSubmenu);
+  ASSERT_TRUE(bookmarks_item);
+  menu.WillShowMenu(bookmarks_item);
+
+  auto find_item = [](views::MenuItemView* parent,
+                      const std::u16string& title) -> views::MenuItemView* {
+    for (views::MenuItemView* item : parent->GetSubmenu()->GetMenuItems()) {
+      if (item->title() == title) {
+        return item;
+      }
+    }
+    return nullptr;
+  };
+
+  views::MenuItemView* item_a = find_item(bookmarks_item, u"Bookmark A");
+  views::MenuItemView* folder_b_item = find_item(bookmarks_item, u"Folder B");
+  views::MenuItemView* other_folder_item =
+      find_item(bookmarks_item, bookmark_model->other_node()->GetTitle());
+  views::MenuItemView* bookmark_this_tab =
+      root->GetMenuItemByID(kActionBookmarkThisTab);
+  ASSERT_TRUE(item_a && folder_b_item && other_folder_item &&
+              bookmark_this_tab);
+
+  auto mouse_release = [](int flags, int changed) {
+    return ui::MouseEvent(ui::EventType::kMouseReleased, gfx::Point(),
+                          gfx::Point(), base::TimeTicks(), flags, changed);
+  };
+  const ui::MouseEvent middle_click =
+      mouse_release(ui::EF_MIDDLE_MOUSE_BUTTON, ui::EF_MIDDLE_MOUSE_BUTTON);
+  const ui::MouseEvent shift_middle_click =
+      mouse_release(ui::EF_MIDDLE_MOUSE_BUTTON | ui::EF_SHIFT_DOWN,
+                    ui::EF_MIDDLE_MOUSE_BUTTON);
+  const ui::MouseEvent left_click =
+      mouse_release(ui::EF_LEFT_MOUSE_BUTTON, ui::EF_LEFT_MOUSE_BUTTON);
+  const ui::MouseEvent right_click =
+      mouse_release(ui::EF_RIGHT_MOUSE_BUTTON, ui::EF_RIGHT_MOUSE_BUTTON);
+  const ui::MouseEvent command_left_click = mouse_release(
+      ui::EF_LEFT_MOUSE_BUTTON | ui::EF_COMMAND_DOWN, ui::EF_LEFT_MOUSE_BUTTON);
+  const ui::GestureEvent tap_event(
+      0, 0, ui::EF_NONE, base::TimeTicks(),
+      ui::GestureEventDetails(ui::EventType::kGestureTap));
+
+  // Root "Bookmarks and lists" and static items do not trigger on middle click.
+  EXPECT_FALSE(menu.IsTriggerableEvent(bookmarks_item, middle_click));
+  EXPECT_FALSE(menu.IsTriggerableEvent(bookmark_this_tab, middle_click));
+  EXPECT_FALSE(menu.ShouldExecuteCommandWithoutClosingMenu(
+      bookmark_this_tab->GetCommand(), middle_click));
+
+  // Bookmark URLs trigger on middle click and stay open only for
+  // kNewBackgroundTab mouse clicks.
+  EXPECT_TRUE(menu.IsTriggerableEvent(item_a, middle_click));
+  EXPECT_TRUE(menu.ShouldExecuteCommandWithoutClosingMenu(item_a->GetCommand(),
+                                                          middle_click));
+  EXPECT_TRUE(menu.IsTriggerableEvent(item_a, shift_middle_click));
+  EXPECT_FALSE(menu.ShouldExecuteCommandWithoutClosingMenu(item_a->GetCommand(),
+                                                           shift_middle_click));
+  EXPECT_TRUE(menu.IsTriggerableEvent(item_a, left_click));
+  EXPECT_FALSE(menu.ShouldExecuteCommandWithoutClosingMenu(item_a->GetCommand(),
+                                                           left_click));
+  EXPECT_FALSE(menu.IsTriggerableEvent(item_a, right_click));
+  EXPECT_TRUE(menu.IsTriggerableEvent(item_a, tap_event));
+  EXPECT_FALSE(menu.ShouldExecuteCommandWithoutClosingMenu(item_a->GetCommand(),
+                                                           tap_event));
+
+  // Bookmark folders trigger on middle click and Cmd/Win+click and close
+  // before executing.
+  EXPECT_TRUE(menu.IsTriggerableEvent(folder_b_item, middle_click));
+  EXPECT_FALSE(menu.ShouldExecuteCommandWithoutClosingMenu(
+      folder_b_item->GetCommand(), middle_click));
+  EXPECT_TRUE(menu.IsTriggerableEvent(folder_b_item, command_left_click));
+  EXPECT_FALSE(menu.IsTriggerableEvent(folder_b_item, left_click));
+
+  class RecordingNavigationWrapper
+      : public bookmarks::BookmarkNavigationWrapper {
+   public:
+    base::WeakPtr<content::NavigationHandle> NavigateTo(
+        NavigateParams* params) override {
+      navigations.emplace_back(params->url, params->disposition);
+      return nullptr;
+    }
+    std::vector<std::pair<GURL, ui::mojom::WindowOpenDisposition>> navigations;
+  } nav_wrapper;
+  bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting(&nav_wrapper);
+
+  menu.ExecuteCommand(folder_b_item->GetCommand(), ui::EF_MIDDLE_MOUSE_BUTTON);
+  menu.ExecuteCommand(other_folder_item->GetCommand(),
+                      ui::EF_MIDDLE_MOUSE_BUTTON);
+  EXPECT_THAT(
+      nav_wrapper.navigations,
+      testing::ElementsAre(
+          std::make_pair(GURL("https://b1.example.com"),
+                         ui::mojom::WindowOpenDisposition::kNewBackgroundTab),
+          std::make_pair(GURL("https://other.example.com"),
+                         ui::mojom::WindowOpenDisposition::kNewBackgroundTab)));
+  bookmarks::BookmarkNavigationWrapper::SetInstanceForTesting(nullptr);
+
+  // Bookmark search results inherit middle-click behavior; action results do
+  // not.
+  menu.search_bar_for_testing()->SetText(u"Bookmark A");
+  views::MenuItemView* bookmark_result = find_item(root, u"Bookmark A");
+  ASSERT_TRUE(bookmark_result);
+  EXPECT_TRUE(menu.IsTriggerableEvent(bookmark_result, middle_click));
+  EXPECT_TRUE(menu.ShouldExecuteCommandWithoutClosingMenu(
+      bookmark_result->GetCommand(), middle_click));
+
+  menu.search_bar_for_testing()->SetText(u"Print");
+  views::MenuItemView* print_result = root->GetMenuItemByID(kActionPrint);
+  ASSERT_TRUE(print_result);
+  EXPECT_FALSE(menu.IsTriggerableEvent(print_result, middle_click));
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
+}
+
 TEST_F(ActionAppMenuTest, CreateOtherDeviceTabsActionsWithDevices) {
   RecentTabsDynamicMenu dynamic_menu(&mock_window_interface_,
                                      &mock_drag_and_drop_host_);

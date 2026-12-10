@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -18,6 +19,7 @@
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service.h"
 #include "chrome/browser/bookmarks/bookmark_merged_surface_service_factory.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/bookmarks/bookmark_node_types.h"
 #include "chrome/browser/bookmarks/bookmark_parent_folder_children.h"
 #include "chrome/browser/favicon/favicon_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -149,6 +151,26 @@ class BookmarkModelDropObserver : public BookmarkMergedSurfaceServiceObserver {
                           BookmarkMergedSurfaceServiceObserver>
       bookmark_service_observation_{this};
 };
+
+void OpenBookmarkSelection(
+    BrowserWindowInterface* browser,
+    const std::vector<const bookmarks::BookmarkNode*>& nodes,
+    const actions::ActionInvocationContext& context) {
+  if (nodes.empty()) {
+    return;
+  }
+  RecordBookmarkLaunch(
+      BookmarkLaunchLocation::kAppMenu,
+      profile_metrics::GetBrowserProfileType(browser->GetProfile()));
+  ui::mojom::WindowOpenDisposition disposition =
+      context.GetProperty(chrome::kDispositionKey);
+  if (disposition == ui::mojom::WindowOpenDisposition::kUnknown) {
+    disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
+  }
+  BookmarkContextMenuController::Selection selection(nodes.begin(),
+                                                     nodes.end());
+  bookmarks::OpenAllIfAllowed(browser, selection, disposition);
+}
 
 }  // namespace
 
@@ -750,24 +772,17 @@ actions::ActionItem* BookmarksDynamicMenu::AddBookmarkNodeAction(
 
   builder.SetProperty(AppMenuActionItem::kContainerColorKey,
                       ui::kColorMenuBackground);
+  builder.SetProperty(AppMenuActionItem::kSupportsMiddleClickKey, true);
 
   int64_t node_id = node->id();
   builder.SetInvokeActionCallback(base::BindRepeating(
       [](BrowserWindowInterface* browser, int64_t node_id,
          actions::ActionItem* item, actions::ActionInvocationContext context) {
-        RecordBookmarkLaunch(
-            BookmarkLaunchLocation::kAppMenu,
-            profile_metrics::GetBrowserProfileType(browser->GetProfile()));
-        ui::mojom::WindowOpenDisposition disposition =
-            context.GetProperty(chrome::kDispositionKey);
-        if (disposition == ui::mojom::WindowOpenDisposition::kUnknown) {
-          disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
-        }
         bookmarks::BookmarkModel* model =
             BookmarkModelFactory::GetForBrowserContext(browser->GetProfile());
         if (const bookmarks::BookmarkNode* bookmark_node =
                 bookmarks::GetBookmarkNodeByID(model, node_id)) {
-          bookmarks::OpenAllIfAllowed(browser, {bookmark_node}, disposition);
+          OpenBookmarkSelection(browser, {bookmark_node}, context);
         }
       },
       browser_window_interface_, node_id));
@@ -802,7 +817,31 @@ actions::ActionItem* BookmarksDynamicMenu::AddBookmarkFolderAction(
           chrome::GetBookmarkFolderIcon(folder_icon_type, ui::kColorMenuIcon))
       .SetProperty(AppMenuActionItem::kContainerColorKey,
                    ui::kColorMenuBackground)
-      .SetProperty(AppMenuActionItem::kIsSubmenuKey, true);
+      .SetProperty(AppMenuActionItem::kIsSubmenuKey, true)
+      .SetProperty(AppMenuActionItem::kSupportsMiddleClickKey, true);
+  bookmarks::BookmarkNodeId folder_id = bookmarks::ToNodeId(folder);
+  builder.SetInvokeActionCallback(base::BindRepeating(
+      [](BrowserWindowInterface* browser, bookmarks::BookmarkNodeId folder_id,
+         actions::ActionItem* item, actions::ActionInvocationContext context) {
+        BookmarkMergedSurfaceService* service =
+            BookmarkMergedSurfaceServiceFactory::GetForProfile(
+                browser->GetProfile());
+        if (!service) {
+          return;
+        }
+        if (const int64_t* node_id = std::get_if<int64_t>(&folder_id)) {
+          const bookmarks::BookmarkNode* node = bookmarks::GetBookmarkNodeByID(
+              service->bookmark_model(), *node_id);
+          if (!node || !node->is_folder()) {
+            return;
+          }
+        }
+        OpenBookmarkSelection(browser,
+                              service->GetUnderlyingNodes(bookmarks::ToFolder(
+                                  folder_id, service->bookmark_model())),
+                              context);
+      },
+      browser_window_interface_, folder_id));
   auto folder_action = std::move(builder).Build();
 
   for (const auto* child : children) {

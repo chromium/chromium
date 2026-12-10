@@ -46,6 +46,7 @@ class AppMenuSearchItem : public FuzzySearchItem {
     Builder& SetSecondaryText(std::u16string secondary_text);
     Builder& SetIconOverride(ui::ImageModel icon_override);
     Builder& SetIsCheckable(bool is_checkable);
+    Builder& SetSupportsMiddleClick(bool supports_middle_click);
 
     [[nodiscard]] std::unique_ptr<AppMenuSearchItem> Build();
 
@@ -56,6 +57,7 @@ class AppMenuSearchItem : public FuzzySearchItem {
     std::u16string secondary_text_;
     std::optional<ui::ImageModel> icon_override_;
     bool is_checkable_ = false;
+    bool supports_middle_click_ = false;
   };
 
   AppMenuSearchItem();
@@ -77,6 +79,9 @@ class AppMenuSearchItem : public FuzzySearchItem {
   // Whether the indexed menu row is a checkbox item (see
   // AppMenuActionItem::kIsCheckableKey).
   bool IsCheckable() const { return is_checkable_; }
+  // Whether the indexed menu row supports middle-clicking (see
+  // AppMenuActionItem::kSupportsMiddleClickKey).
+  bool SupportsMiddleClick() const { return supports_middle_click_; }
 
   void SetType(Type type) { type_ = type; }
   void SetActionItem(actions::ActionItem* action_item);
@@ -88,6 +93,9 @@ class AppMenuSearchItem : public FuzzySearchItem {
     icon_override_ = std::move(icon_override);
   }
   void SetIsCheckable(bool is_checkable) { is_checkable_ = is_checkable; }
+  void SetSupportsMiddleClick(bool supports_middle_click) {
+    supports_middle_click_ = supports_middle_click;
+  }
 
  private:
   Type type_;
@@ -96,6 +104,7 @@ class AppMenuSearchItem : public FuzzySearchItem {
   std::u16string secondary_text_;
   std::optional<ui::ImageModel> icon_override_;
   bool is_checkable_ = false;
+  bool supports_middle_click_ = false;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_APP_MENU_APP_MENU_SEARCH_ITEM_H_

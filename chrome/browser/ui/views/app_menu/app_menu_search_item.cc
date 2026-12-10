@@ -52,6 +52,12 @@ AppMenuSearchItem::Builder& AppMenuSearchItem::Builder::SetIsCheckable(
   return *this;
 }
 
+AppMenuSearchItem::Builder& AppMenuSearchItem::Builder::SetSupportsMiddleClick(
+    bool supports_middle_click) {
+  supports_middle_click_ = supports_middle_click;
+  return *this;
+}
+
 std::unique_ptr<AppMenuSearchItem> AppMenuSearchItem::Builder::Build() {
   CHECK(type_.has_value());
   CHECK(action_);
@@ -67,6 +73,7 @@ std::unique_ptr<AppMenuSearchItem> AppMenuSearchItem::Builder::Build() {
   search_item->SetSecondaryText(std::move(secondary_text_));
   search_item->SetIconOverride(std::move(icon_override_));
   search_item->SetIsCheckable(is_checkable_);
+  search_item->SetSupportsMiddleClick(supports_middle_click_);
   return search_item;
 }
 

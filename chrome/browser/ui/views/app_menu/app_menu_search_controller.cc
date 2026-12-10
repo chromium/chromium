@@ -561,7 +561,9 @@ void AppMenuSearchController::AddSearchItem(
       .SetAction(action)
       .SetTitle(std::u16string(title))
       .SetSecondaryText(std::u16string(secondary_text))
-      .SetIsCheckable(action->GetProperty(AppMenuActionItem::kIsCheckableKey));
+      .SetIsCheckable(action->GetProperty(AppMenuActionItem::kIsCheckableKey))
+      .SetSupportsMiddleClick(
+          action->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey));
   if (const ui::ImageModel* icon_override =
           action->GetProperty(AppMenuActionItem::kIconOverrideKey)) {
     builder.SetIconOverride(*icon_override);
@@ -592,6 +594,7 @@ AppMenuSearchController::ProcessSearchResults(
           .breadcrumb = search_item->GetSecondaryText(),
           .icon_override = search_item->GetIconOverride(),
           .is_checkable = search_item->IsCheckable(),
+          .supports_middle_click = search_item->SupportsMiddleClick(),
           .highlight_ranges = match.highlight_ranges,
           .match_source =
               ToWrenchMenuSearchResultMatchSource(match.match_source),
@@ -711,6 +714,10 @@ AppMenuSearchController::BuildSearchResultsTree(
       }
       if (item.is_checkable) {
         indirect_item->SetProperty(AppMenuActionItem::kIsCheckableKey, true);
+      }
+      if (item.supports_middle_click) {
+        indirect_item->SetProperty(AppMenuActionItem::kSupportsMiddleClickKey,
+                                   true);
       }
       container->AddChild(std::move(indirect_item));
     }

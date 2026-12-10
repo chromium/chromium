@@ -1306,6 +1306,38 @@ TEST_F(AppMenuSearchControllerTest, BuildSearchResultsTreePreservesCheckable) {
   }
 }
 
+TEST_F(AppMenuSearchControllerTest,
+       BuildSearchResultsTreePreservesSupportsMiddleClick) {
+  menu_root_->AddChild(
+      actions::ActionItem::Builder()
+          .SetText(u"Middle Clickable Item")
+          .SetProperty(AppMenuActionItem::kSupportsMiddleClickKey, true)
+          .Build());
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetText(u"Standard Clickable Item")
+                           .Build());
+
+  controller_->InitializeSearchIndex();
+  const auto& items = controller_->search_items_for_testing();
+  ASSERT_EQ(items.size(), 2u);
+  EXPECT_TRUE(items[0]->SupportsMiddleClick());
+  EXPECT_FALSE(items[1]->SupportsMiddleClick());
+
+  const std::unique_ptr<actions::ActionItem> results_root =
+      controller_->Search(u"Clickable Item");
+  ASSERT_NE(results_root, nullptr);
+  const auto& rows = results_root->GetChildren().children();
+  ASSERT_EQ(rows.size(), 2u + kSettingsSearchRowCount);
+
+  for (size_t i = 0; i < 2u; ++i) {
+    const std::u16string* title =
+        rows[i]->GetProperty(AppMenuActionItem::kTextOverrideKey);
+    ASSERT_NE(title, nullptr);
+    EXPECT_EQ(rows[i]->GetProperty(AppMenuActionItem::kSupportsMiddleClickKey),
+              *title == u"Middle Clickable Item");
+  }
+}
+
 TEST_F(AppMenuSearchControllerTest, FlattenHierarchyExtractsSynonyms) {
   std::vector<std::u16string> synonyms = {u"private", u"secret"};
   auto action_item = actions::ActionItem::Builder()

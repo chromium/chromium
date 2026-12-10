@@ -16,6 +16,7 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -52,6 +53,7 @@
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_model_observer.h"
+#include "components/bookmarks/browser/bookmark_node.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/history/core/test/history_service_test_util.h"
@@ -78,6 +80,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/action_id.h"
@@ -92,6 +95,7 @@
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/events/types/event_type.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/views/controls/menu/menu_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
@@ -102,6 +106,7 @@
 #include "ui/views/interaction/interaction_test_util_views.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -1145,3 +1150,133 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuOtherDeviceTabsInteractiveTest,
 
   menu_control->CloseMenu();
 }
+
+namespace {
+
+void MiddleClickMenuItem(views::MenuItemView* item) {
+  views::MenuItemView* parent_menu = item->GetParentMenuItem();
+  ASSERT_TRUE(parent_menu);
+  views::SubmenuView* submenu = parent_menu->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  views::Widget* menu_widget = submenu->GetWidget();
+  ASSERT_TRUE(menu_widget);
+  menu_widget->LayoutRootViewIfNecessary();
+  item->ScrollViewToVisible();
+
+  const gfx::Point point_in_screen = item->GetBoundsInScreen().CenterPoint();
+  gfx::Point point_in_menu = point_in_screen;
+  views::View::ConvertPointFromScreen(menu_widget->GetRootView(),
+                                      &point_in_menu);
+
+  ui::MouseEvent press_event(ui::EventType::kMousePressed, point_in_menu,
+                             point_in_screen, base::TimeTicks::Now(),
+                             ui::EF_MIDDLE_MOUSE_BUTTON,
+                             ui::EF_MIDDLE_MOUSE_BUTTON);
+  menu_widget->OnMouseEvent(&press_event);
+
+  ui::MouseEvent release_event(ui::EventType::kMouseReleased, point_in_menu,
+                               point_in_screen, base::TimeTicks::Now(),
+                               ui::EF_MIDDLE_MOUSE_BUTTON,
+                               ui::EF_MIDDLE_MOUSE_BUTTON);
+  menu_widget->OnMouseEvent(&release_event);
+}
+
+class ActionAppMenuInteractiveTest : public InteractiveBrowserTest {
+ public:
+  ActionAppMenuInteractiveTest() {
+    scoped_feature_list_.InitAndEnableFeature(features::kAppMenuGlowUp);
+  }
+  ~ActionAppMenuInteractiveTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// This test runs in interactive_ui_tests because it keeps the open menu popup
+// alive across navigation RunLoops, where concurrent browser_tests windows can
+// steal focus/capture on Windows and dismiss the menu.
+IN_PROC_BROWSER_TEST_F(
+    ActionAppMenuInteractiveTest,
+    MiddleClickBookmarkOpensInNewBackgroundTabWithoutClosingMenu) {
+  const GURL url_a("about:blank#a");
+  const GURL url_c1("about:blank#c1");
+  const GURL url_c2("about:blank#c2");
+
+  bookmarks::BookmarkModel* model =
+      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  bookmarks::test::WaitForBookmarkModelToLoad(model);
+  const bookmarks::BookmarkNode* bb_node = model->bookmark_bar_node();
+  model->AddURL(bb_node, 0, u"Bookmark A", url_a);
+  const bookmarks::BookmarkNode* folder_c =
+      model->AddFolder(bb_node, 1, u"Folder C");
+  model->AddURL(folder_c, 0, u"Child 1", url_c1);
+  model->AddURL(folder_c, 1, u"Child 2", url_c2);
+
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  views::MenuController::TurnOffMenuSelectionHoldForTest();
+
+  AppMenuControl* menu_control =
+      BrowserView::GetBrowserViewForBrowser(browser())
+          ->toolbar_button_provider()
+          ->GetAppMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu_control->IsMenuShowing());
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* root = action_menu->root_menu_item_for_testing();
+  ASSERT_TRUE(root);
+  views::MenuItemView* bookmarks_item =
+      root->GetMenuItemByID(kActionBookmarksSubmenu);
+  ASSERT_TRUE(bookmarks_item);
+
+  bookmarks_item->GetMenuController()->SelectItemAndOpenSubmenu(bookmarks_item);
+  ASSERT_TRUE(bookmarks_item->GetSubmenu()->IsShowing());
+
+  views::MenuItemView* item_a =
+      FindMenuItemWithTitle(bookmarks_item->GetSubmenu(), u"Bookmark A");
+  views::MenuItemView* item_folder_c =
+      FindMenuItemWithTitle(bookmarks_item->GetSubmenu(), u"Folder C");
+  ASSERT_TRUE(item_a);
+  ASSERT_TRUE(item_folder_c);
+
+  TabStripModel* tab_strip_model = browser()->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 1);
+  ASSERT_EQ(tab_strip_model->active_index(), 0);
+
+  // Middle-clicking a bookmark opens it in a new background tab and keeps the
+  // menu open.
+  {
+    content::TestNavigationObserver nav_observer(url_a);
+    nav_observer.StartWatchingNewWebContents();
+    MiddleClickMenuItem(item_a);
+    nav_observer.Wait();
+  }
+  EXPECT_TRUE(menu_control->IsMenuShowing());
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  EXPECT_EQ(tab_strip_model->active_index(), 0);
+  EXPECT_EQ(tab_strip_model->GetWebContentsAt(1)->GetLastCommittedURL(), url_a);
+
+  // Middle-clicking a bookmark folder closes the menu and opens all bookmarks
+  // in the folder in new background tabs.
+  {
+    content::TestNavigationObserver nav_observer_c1(url_c1);
+    content::TestNavigationObserver nav_observer_c2(url_c2);
+    nav_observer_c1.StartWatchingNewWebContents();
+    nav_observer_c2.StartWatchingNewWebContents();
+    MiddleClickMenuItem(item_folder_c);
+    ASSERT_TRUE(
+        base::test::RunUntil([&]() { return !menu_control->IsMenuShowing(); }));
+    nav_observer_c1.Wait();
+    nav_observer_c2.Wait();
+  }
+  ASSERT_EQ(tab_strip_model->count(), 4);
+  EXPECT_EQ(tab_strip_model->active_index(), 0);
+  EXPECT_EQ(tab_strip_model->GetWebContentsAt(2)->GetLastCommittedURL(),
+            url_c1);
+  EXPECT_EQ(tab_strip_model->GetWebContentsAt(3)->GetLastCommittedURL(),
+            url_c2);
+}
+
+}  // namespace
