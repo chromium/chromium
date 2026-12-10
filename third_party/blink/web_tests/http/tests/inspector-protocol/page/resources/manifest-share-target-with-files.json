@@ -1,0 +1,18 @@
+{
+  "name": "Share target test",
+  "start_url": "/",
+  "share_target": {
+    "action": "/share",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text",
+      "url": "shared_url",
+      "files": [
+        {"name": "shared_images", "accept": ["image/png", ".png"]},
+        {"name": "shared_text_files", "accept": ["text/plain", ".txt"]}
+      ]
+    }
+  }
+}

@@ -455,6 +455,20 @@ void GotManifest(std::optional<std::string> manifest_id,
       share_target.SetUrl(
           base::UTF16ToUTF8(input_share_target.params.url.value()));
     }
+    if (!input_share_target.params.files.empty()) {
+      auto files = std::make_unique<protocol::Array<Page::FileFilter>>();
+      for (const auto& input_file : input_share_target.params.files) {
+        auto accepts = std::make_unique<protocol::Array<std::string>>();
+        for (const auto& input_accept : input_file.accept) {
+          accepts->push_back(base::UTF16ToUTF8(input_accept));
+        }
+        files->push_back(Page::FileFilter::Create()
+                             .SetName(base::UTF16ToUTF8(input_file.name))
+                             .SetAccepts(std::move(accepts))
+                             .Build());
+      }
+      share_target.SetFiles(std::move(files));
+    }
     manifest.SetShareTarget(
         share_target
             .SetAction(input_share_target.action.possibly_invalid_spec())

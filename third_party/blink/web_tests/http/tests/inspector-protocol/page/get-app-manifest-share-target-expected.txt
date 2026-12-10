@@ -10,3 +10,31 @@ Share target: {
     url : shared_url
 }
 
+With files:
+Manifest errors: [
+]
+Share target: {
+    action : http://127.0.0.1:8000/share
+    enctype : kMultipartFormData
+    files : [
+        [0] : {
+            accepts : [
+                [0] : image/png
+                [1] : .png
+            ]
+            name : shared_images
+        }
+        [1] : {
+            accepts : [
+                [0] : text/plain
+                [1] : .txt
+            ]
+            name : shared_text_files
+        }
+    ]
+    method : kPost
+    text : shared_text
+    title : shared_title
+    url : shared_url
+}
+
