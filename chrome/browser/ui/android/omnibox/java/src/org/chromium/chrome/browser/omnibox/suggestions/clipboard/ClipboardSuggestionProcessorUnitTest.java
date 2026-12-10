@@ -155,14 +155,31 @@ public class ClipboardSuggestionProcessorUnitTest {
         assertEquals(
                 SuggestionViewProperties.TextLine2ContentDisplayType.URL,
                 mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
+        assertEquals(0, mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+
+        mSuggestion =
+                AutocompleteMatchBuilder.searchWithType(OmniboxSuggestionType.CLIPBOARD_URL)
+                        .setIsSearch(false)
+                        .setUrl(TEST_URL)
+                        .setDisplayText("https://www.example.com/some/path")
+                        .build();
+        mModel = mProcessor.createModel();
+        mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
+        mProcessor.revealButtonClickHandler(mSuggestion, mModel);
+        assertEquals(
+                "https://www.example.com".length(),
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+
         createClipboardSuggestion(OmniboxSuggestionType.CLIPBOARD_TEXT, GURL.emptyGURL());
         assertEquals(
                 SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
                 mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
+        assertEquals(0, mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
         createClipboardSuggestion(OmniboxSuggestionType.CLIPBOARD_IMAGE, GURL.emptyGURL());
         assertEquals(
                 SuggestionViewProperties.TextLine2ContentDisplayType.DESCRIPTION,
                 mModel.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE));
+        assertEquals(0, mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
     }
 
     @Test

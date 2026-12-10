@@ -244,4 +244,66 @@ public class UrlBarData {
         sShouldShowUrlForTesting = shouldShow;
         ResettersForTesting.register(() -> sShouldShowUrlForTesting = null);
     }
+
+    /**
+     * Returns the character index in {@code displayText} where the domain (host, before any port or
+     * path) ends, or 0 if {@code url} has no host or {@code displayText} is empty.
+     */
+    public static int getDomainEndIndex(@Nullable GURL url, @Nullable CharSequence displayText) {
+        if (url == null || TextUtils.isEmpty(displayText)) {
+            return 0;
+        }
+        String text = displayText.toString();
+        int searchStart = 0;
+        String scheme = url.getScheme();
+        if (UrlConstants.BLOB_SCHEME.equals(scheme)
+                || UrlConstants.FILESYSTEM_SCHEME.equals(scheme)) {
+            String outerPrefix = scheme + ":";
+            if (!text.regionMatches(
+                    /* ignoreCase= */ true, 0, outerPrefix, 0, outerPrefix.length())) {
+                return 0;
+            }
+            int innerStart = findFirstIndexAfterSchemeSeparator(text, scheme.length());
+            Uri innerUri = Uri.parse(text.substring(innerStart));
+            if (TextUtils.isEmpty(innerUri.getHost())) {
+                return 0;
+            }
+            String innerScheme = innerUri.getScheme();
+            int innerSchemeLen = innerScheme != null ? innerScheme.length() : 0;
+            searchStart = findFirstIndexAfterSchemeSeparator(text, innerStart + innerSchemeLen);
+        } else {
+            if (TextUtils.isEmpty(url.getHost())) {
+                return 0;
+            }
+            if (!TextUtils.isEmpty(scheme)) {
+                String schemePrefix = scheme + "://";
+                if (text.regionMatches(
+                        /* ignoreCase= */ true, 0, schemePrefix, 0, schemePrefix.length())) {
+                    searchStart = schemePrefix.length();
+                }
+            }
+        }
+        int authorityEnd = text.length();
+        for (int i = searchStart; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '/' || c == '?' || c == '#') {
+                authorityEnd = i;
+                break;
+            }
+        }
+        int atIndex = text.lastIndexOf('@', authorityEnd - 1);
+        int hostStart = atIndex >= searchStart ? atIndex + 1 : searchStart;
+        boolean inBrackets = false;
+        for (int i = hostStart; i < authorityEnd; i++) {
+            char c = text.charAt(i);
+            if (c == '[') {
+                inBrackets = true;
+            } else if (c == ']') {
+                inBrackets = false;
+            } else if (c == ':' && !inBrackets) {
+                return i;
+            }
+        }
+        return authorityEnd;
+    }
 }

@@ -107,6 +107,11 @@ public class ClipboardSuggestionProcessor extends BaseSuggestionViewProcessor {
             applyTextColor(textLine2, color2);
         }
         model.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, textLine2);
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX,
+                showContent && !suggestion.isSearchSuggestion()
+                        ? getSuggestionUrlDomainEndIndex(suggestion, displayText)
+                        : 0);
 
         updateSuggestionIcon(suggestion, model, showContent);
         updateActionButton(suggestion, model, showContent);

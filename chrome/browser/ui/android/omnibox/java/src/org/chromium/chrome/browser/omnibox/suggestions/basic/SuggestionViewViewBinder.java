@@ -54,6 +54,9 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
                     line2, !isUrl && model.get(SuggestionViewProperties.TEXT_LINE_2_WRAP));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_TEXT) {
             bindTextLine2Text(model, view);
+        } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX) {
+            view.setLine2ScrollOffset(
+                    model.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
         } else if (propertyKey == SuggestionViewProperties.TEXT_LINE_2_WRAP) {
             boolean isUrl =
                     model.get(SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE)
@@ -69,7 +72,9 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
         final SuggestionSpannable span = model.get(SuggestionViewProperties.TEXT_LINE_2_TEXT);
         final int minHeight;
         if (!TextUtils.isEmpty(span)) {
-            setTextIfChanged(line2, span);
+            if (setTextIfChanged(line2, span)) {
+                view.onLine2TextChanged();
+            }
             line2.setVisibility(View.VISIBLE);
             minHeight = getResourceProvider(model).getSuggestionMinHeight(2);
         } else {
@@ -91,15 +96,17 @@ public class SuggestionViewViewBinder extends BaseSuggestionViewBinder<TwoLineSu
      *
      * @param tv The TextView being bound.
      * @param text The text to show; null clears the view.
+     * @return Whether {@code tv.setText(text)} was called.
      */
     @VisibleForTesting
-    static void setTextIfChanged(TextView tv, @Nullable SuggestionSpannable text) {
+    static boolean setTextIfChanged(TextView tv, @Nullable SuggestionSpannable text) {
         if (text != null
                 && tv.getText() instanceof Spanned shown
                 && SuggestionSpannable.contentEquals(shown, text)) {
-            return;
+            return false;
         }
         tv.setText(text);
+        return true;
     }
 
     /**

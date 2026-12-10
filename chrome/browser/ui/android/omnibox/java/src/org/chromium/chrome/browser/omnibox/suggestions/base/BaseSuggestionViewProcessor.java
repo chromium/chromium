@@ -29,6 +29,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.MatchClassificationStyle;
 import org.chromium.chrome.browser.omnibox.OmniboxMetrics;
 import org.chromium.chrome.browser.omnibox.R;
+import org.chromium.chrome.browser.omnibox.UrlBarData;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxDrawableState;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxImageSupplier;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteUIContext;
@@ -457,6 +458,16 @@ public abstract class BaseSuggestionViewProcessor implements SuggestionProcessor
             }
         }
         return hasAtLeastOneMatch;
+    }
+
+    /**
+     * Returns the domain-end character index in {@code displayText} to scroll into view when {@link
+     * OmniboxFeatures#sOmniboxSuggestSecureUrls} is enabled, or 0 otherwise.
+     */
+    protected static int getSuggestionUrlDomainEndIndex(
+            AutocompleteMatch suggestion, @Nullable CharSequence displayText) {
+        if (!OmniboxFeatures.sOmniboxSuggestSecureUrls.isEnabled()) return 0;
+        return UrlBarData.getDomainEndIndex(suggestion.getUrl(), displayText);
     }
 
     /**

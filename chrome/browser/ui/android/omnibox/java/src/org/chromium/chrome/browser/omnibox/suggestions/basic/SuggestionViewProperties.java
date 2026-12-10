@@ -14,6 +14,7 @@ import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModel.WritableBooleanPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableIntDefPropertyKey;
+import org.chromium.ui.modelutil.PropertyModel.WritableIntPropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableObjectPropertyKey;
 
 import java.lang.annotation.Retention;
@@ -66,6 +67,12 @@ public @interface SuggestionViewProperties {
     WritableObjectPropertyKey<SuggestionSpannable> TEXT_LINE_2_TEXT =
             new WritableObjectPropertyKey<>();
 
+    /**
+     * Character index in {@link #TEXT_LINE_2_TEXT} where the URL domain ends (to scroll into view
+     * on overflow), or 0 when not applicable.
+     */
+    WritableIntPropertyKey TEXT_LINE_2_URL_DOMAIN_END_INDEX = new WritableIntPropertyKey();
+
     /** Whether suggestions can wrap-around secondary text to second line. */
     @VisibleForTesting
     WritableBooleanPropertyKey TEXT_LINE_2_WRAP = new WritableBooleanPropertyKey();
@@ -77,6 +84,7 @@ public @interface SuggestionViewProperties {
                 TEXT_LINE_1_WRAP,
                 TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
                 TEXT_LINE_2_TEXT,
+                TEXT_LINE_2_URL_DOMAIN_END_INDEX,
                 TEXT_LINE_2_WRAP
             };
 

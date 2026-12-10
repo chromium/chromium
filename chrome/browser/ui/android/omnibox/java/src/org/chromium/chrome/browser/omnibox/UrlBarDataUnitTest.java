@@ -290,6 +290,60 @@ public class UrlBarDataUnitTest {
                 upperData.originEndIndex);
     }
 
+    @Test
+    public void getDomainEndIndex_handlesSchemesPortsAndOpaqueUrls() {
+        assertEquals(
+                "google.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("https://www.google.com/search?q=test"),
+                        "google.com/search?q=test"));
+        assertEquals(
+                "http://example.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("http://example.com:8080/foo"), "http://example.com:8080/foo"));
+        assertEquals(
+                "example.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("http://example.com:8080?q=1"), "example.com:8080?q=1"));
+        assertEquals(
+                "http://[::1]".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("http://[::1]:8080/foo"), "http://[::1]:8080/foo"));
+        assertEquals(
+                "chrome://settings".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("chrome://settings/syncSetup"), "chrome://settings/syncSetup"));
+        assertEquals(
+                "blob:https://sub.attacker.example.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("blob:https://sub.attacker.example.com/uuid"),
+                        "blob:https://sub.attacker.example.com/uuid"));
+        assertEquals(
+                "blob:https://www.google.com:443@sub.attacker.example.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("blob:https://www.google.com:443@sub.attacker.example.com/uuid"),
+                        "blob:https://www.google.com:443@sub.attacker.example.com/uuid"));
+        assertEquals(
+                "blob:https://user:pass@[::1]".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("blob:https://user:pass@[::1]:8080/uuid"),
+                        "blob:https://user:pass@[::1]:8080/uuid"));
+        assertEquals(
+                "filesystem:https://sub.attacker.example.com".length(),
+                UrlBarData.getDomainEndIndex(
+                        new GURL("filesystem:https://sub.attacker.example.com/temporary/a.txt"),
+                        "filesystem:https://sub.attacker.example.com/temporary/a.txt"));
+        assertEquals(
+                "example.com".length(),
+                UrlBarData.getDomainEndIndex(new GURL("https://example.com"), "example.com"));
+        assertEquals(
+                0,
+                UrlBarData.getDomainEndIndex(
+                        new GURL("javascript:alert(1)"), "javascript:alert(1)"));
+        assertEquals(0, UrlBarData.getDomainEndIndex(null, "example.com"));
+        assertEquals(0, UrlBarData.getDomainEndIndex(new GURL("https://example.com"), ""));
+    }
+
     private void verifyOriginSpan(
             String expectedOrigin, @Nullable String expectedOriginSuffix, String url) {
         UrlBarData urlBarData = UrlBarData.forUrl(new GURL(url));

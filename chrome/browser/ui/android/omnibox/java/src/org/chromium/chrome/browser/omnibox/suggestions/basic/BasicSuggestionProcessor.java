@@ -315,6 +315,11 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
         model.set(SuggestionViewProperties.TEXT_LINE_2_WRAP, suggestion.shouldWrapSecondaryText());
         model.set(SuggestionViewProperties.TEXT_LINE_1_TEXT, textLine1);
         model.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, textLine2);
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX,
+                (!isSearchSuggestion && !isDocumentSuggestion)
+                        ? getSuggestionUrlDomainEndIndex(suggestion, textLine2)
+                        : 0);
 
         String header = model.get(SuggestionCommonProperties.HEADER_TITLE);
         // 1-based index for human-readable announcements.

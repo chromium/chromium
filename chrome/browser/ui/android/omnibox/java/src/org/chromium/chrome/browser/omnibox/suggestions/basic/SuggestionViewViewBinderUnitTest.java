@@ -30,16 +30,19 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
+import org.robolectric.annotation.GraphicsMode;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.omnibox.R;
 import org.chromium.chrome.browser.omnibox.styles.OmniboxResourceProvider;
 import org.chromium.chrome.browser.omnibox.styles.SuggestionSpannable;
 import org.chromium.chrome.browser.omnibox.suggestions.SuggestionCommonProperties;
 import org.chromium.chrome.browser.omnibox.suggestions.base.BaseSuggestionView;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
+import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.ui.accessibility.AccessibilityStateTestHelper;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
@@ -53,6 +56,7 @@ import java.util.function.Supplier;
  * getText() tells whether the last bind reached the TextView.
  */
 @RunWith(BaseRobolectricTestRunner.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class SuggestionViewViewBinderUnitTest {
     private static final String ANNOUNCEMENT = "Google. Search. 1 of 3 in the group Trending.";
 
@@ -85,8 +89,11 @@ public class SuggestionViewViewBinderUnitTest {
                 new PropertyModel.Builder(SuggestionViewProperties.ALL_KEYS)
                         .with(SuggestionCommonProperties.RESOURCE_PROVIDER, resourceProvider)
                         .build();
-        PropertyModelChangeProcessor.create(
-                mModel, new BaseSuggestionView<>(mView), new SuggestionViewViewBinder());
+        BaseSuggestionView<TwoLineSuggestionView> baseView = new BaseSuggestionView<>(mView);
+        context.getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+        Robolectric.buildActivity(Activity.class).setup().get().setContentView(baseView);
+        ShadowLooper.idleMainLooper();
+        PropertyModelChangeProcessor.create(mModel, baseView, new SuggestionViewViewBinder());
     }
 
     private static SuggestionSpannable colored(String text, int color) {
@@ -321,17 +328,16 @@ public class SuggestionViewViewBinderUnitTest {
 
     private static void measureAndLayout(View view) {
         view.measure(
-                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+        view.getViewTreeObserver().dispatchOnPreDraw();
     }
 
     @Test
     public void line2_layoutDirectionChangeTriggersRelayoutForLtrUrl() {
         mView.getContext().getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
         View suggestionView = (View) mView.getParent();
-        Robolectric.buildActivity(Activity.class).setup().get().setContentView(suggestionView);
-        ShadowLooper.idleMainLooper();
         mModel.set(
                 SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
                 SuggestionViewProperties.TextLine2ContentDisplayType.URL);
@@ -360,5 +366,232 @@ public class SuggestionViewViewBinderUnitTest {
         measureAndLayout(suggestionView);
         assertEquals(View.TEXT_DIRECTION_LTR, line2.getTextDirection());
         assertEquals(Layout.Alignment.ALIGN_LEFT, line2.getLayout().getAlignment());
+    }
+
+    @Test
+    public void line2_overflowingUrlScrollsDomainEndIntoView() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "sub.".repeat(100) + "attacker.example.com";
+        String url = domain + "/some/long/path";
+        int domainEndIndex = domain.length();
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(url, Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domainEndIndex);
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        assertTrue(line2.getScrollX() > 0);
+    }
+
+    @Test
+    public void line2_shortDomainWithOverflowingPathStaysAtStart() {
+        View suggestionView = (View) mView.getParent();
+        String url = "a.com" + "/long".repeat(85);
+        int domainEndIndex = "a.com".length();
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(url, Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domainEndIndex);
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        assertTrue(
+                line2.getLayout().getLineRight(0) - line2.getLayout().getLineLeft(0)
+                        > availableWidth);
+        assertEquals(0, line2.getScrollX());
+    }
+
+    @Test
+    public void line2_zeroDomainEndIndexDoesNotScroll() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "sub.".repeat(100) + "attacker.example.com";
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain, Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, 0);
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        assertTrue(
+                line2.getLayout().getLineRight(0) - line2.getLayout().getLineLeft(0)
+                        > availableWidth);
+        assertEquals(0, line2.getScrollX());
+    }
+
+    @Test
+    public void line2_rebindingRecycledViewResetsScrollPosition() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "sub.".repeat(100) + "attacker.example.com";
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain + "/path", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+        assertTrue(line2.getScrollX() > 0);
+
+        // Rebinding to a shorter domain with an overflowing path must reset scrollX to 0.
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_TEXT,
+                colored("a.com" + "/long".repeat(85), Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, "a.com".length());
+        measureAndLayout(suggestionView);
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        assertTrue(
+                line2.getLayout().getLineRight(0) - line2.getLayout().getLineLeft(0)
+                        > availableWidth);
+        assertEquals(0, line2.getScrollX());
+
+        // Scroll again, then reset only the offset to 0 without changing the text.
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain + "/path", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        measureAndLayout(suggestionView);
+        assertTrue(line2.getScrollX() > 0);
+
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, 0);
+        assertTrue(mView.isLayoutRequested());
+        measureAndLayout(suggestionView);
+        assertEquals(0, line2.getScrollX());
+    }
+
+    @Test
+    public void line2_sameDomainEndIndexRebindRequestsLayout() {
+        View suggestionView = (View) mView.getParent();
+        String domain1 = "a.".repeat(250) + "example.com";
+        String domain2 = "b.".repeat(250) + "example.org";
+        assertEquals(domain1.length(), domain2.length());
+
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain1 + "/path1", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain1.length());
+        measureAndLayout(suggestionView);
+        assertFalse(mView.isLayoutRequested());
+        assertTrue(mView.getLine2().getScrollX() > 0);
+
+        // Rebind to a different URL with the exact same domainEndIndex; onLine2TextChanged() must
+        // request layout so onLayout() recomputes scrollX for the new Layout.
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain2 + "/path2", Color.RED));
+        assertTrue(mView.isLayoutRequested());
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SUGGEST_SECURE_URLS)
+    public void line2_overflowingUrlDoesNotScrollWhenFeatureDisabled() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "sub.".repeat(100) + "attacker.example.com";
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain + "/path", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        assertEquals(0, line2.getScrollX());
+    }
+
+    @Test
+    public void line2_rtlPreservesNaturalAlignmentAndScrollsOverflowingDomain() {
+        mView.getContext().getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+        View suggestionView = (View) mView.getParent();
+        suggestionView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        TextView line2 = mView.getLine2();
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+
+        // Fitting URL with offset == 0 keeps TextView's natural RTL scroll position.
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored("google.com", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, 0);
+        ShadowLooper.idleMainLooper();
+        measureAndLayout(suggestionView);
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        int naturalRtlScrollX = line2.getScrollX();
+        assertTrue(naturalRtlScrollX > 0);
+        assertEquals(
+                Math.round(line2.getLayout().getLineRight(0)) - availableWidth, naturalRtlScrollX);
+
+        // Fitting URL with domainEndIndex > 0 preserves the same natural RTL scroll position.
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored("a.com/foo", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, "a.com".length());
+        measureAndLayout(suggestionView);
+        assertEquals(naturalRtlScrollX, line2.getScrollX());
+
+        // Overflowing domain scrolls so the domain end is visible at the right edge of the
+        // viewport.
+        String domain = "sub.".repeat(100) + "attacker.example.com";
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_TEXT,
+                colored(domain + "/some/long/path", Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        measureAndLayout(suggestionView);
+        int expectedDomainEndScrollX =
+                Math.round(line2.getLayout().getPrimaryHorizontal(domain.length()))
+                        - availableWidth;
+        assertEquals(expectedDomainEndScrollX, line2.getScrollX());
+    }
+
+    @Test
+    public void line2_rtlIdnDomainWithOverflowingRtlPathKeepsDomainVisible() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "مثال.إختبار";
+        String path = "/" + "مسار_".repeat(100);
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain + path, Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        // RTL domain sits on the right side of the RTL run (above domainEndX), so the viewport
+        // must include the domain on the right rather than scrolling left into the path.
+        float domainEndX = line2.getLayout().getPrimaryHorizontal(domain.length());
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        assertTrue(line2.getScrollX() <= domainEndX);
+        assertTrue(
+                line2.getScrollX() + availableWidth
+                        >= Math.floor(
+                                domainEndX + Layout.getDesiredWidth(domain, line2.getPaint())));
+    }
+
+    @Test
+    public void line2_rtlIdnDomainWithDigitsKeepsDomainVisible() {
+        View suggestionView = (View) mView.getParent();
+        String domain = "موقع24.مصر";
+        String path = "/" + "مسار_".repeat(100);
+        mModel.set(
+                SuggestionViewProperties.TEXT_LINE_2_CONTENT_DISPLAY_TYPE,
+                SuggestionViewProperties.TextLine2ContentDisplayType.URL);
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, colored(domain + path, Color.RED));
+        mModel.set(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX, domain.length());
+        TextView line2 = mView.getLine2();
+        measureAndLayout(suggestionView);
+
+        float domainEndX = line2.getLayout().getPrimaryHorizontal(domain.length());
+        int availableWidth =
+                line2.getWidth() - line2.getTotalPaddingLeft() - line2.getTotalPaddingRight();
+        assertTrue(line2.getScrollX() <= domainEndX);
+        assertTrue(
+                line2.getScrollX() + availableWidth
+                        >= Math.floor(
+                                domainEndX + Layout.getDesiredWidth(domain, line2.getPaint())));
     }
 }

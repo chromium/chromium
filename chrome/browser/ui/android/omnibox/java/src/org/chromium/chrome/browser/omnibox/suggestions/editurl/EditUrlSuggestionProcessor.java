@@ -125,6 +125,9 @@ public class EditUrlSuggestionProcessor extends BaseSuggestionViewProcessor {
             applyTextColor(textLine2, resourceProvider.getSuggestionUrlTextColor());
         }
         model.set(SuggestionViewProperties.TEXT_LINE_2_TEXT, textLine2);
+        model.set(
+                SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX,
+                !isSearch ? getSuggestionUrlDomainEndIndex(suggestion, textLine2) : 0);
 
         String pageTitle = isSearch ? suggestion.getDisplayText() : suggestion.getDescription();
         String pageDomain = suggestion.getUrl().getHost();

@@ -248,6 +248,14 @@ public final class EditUrlSuggestionProcessorUnitTest {
     }
 
     @Test
+    public void populateModel_setsDomainEndIndexForUrl() {
+        mProcessor.populateModel(mInput, mMatch, mModel, 0);
+        assertEquals(
+                "https://www.google.com".length(),
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+    }
+
+    @Test
     public void doesProcessSuggestion_rejectMatchForSadTab() {
         doReturn(true).when(mSadTab).isShowing();
         mTabUserData.setUserData(SadTab.class, mSadTab);

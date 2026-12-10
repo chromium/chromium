@@ -1279,4 +1279,26 @@ public class BasicSuggestionProcessorUnitTest {
                 "Ask Google - Search with Google Lens",
                 mModel.get(SuggestionViewProperties.TEXT_LINE_1_TEXT).toString());
     }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_SUGGEST_SECURE_URLS)
+    public void urlSuggestion_setsDomainEndIndexWhenFlagEnabled() {
+        createUrlSuggestion(
+                OmniboxSuggestionType.HISTORY_URL,
+                "google.com/search?q=test",
+                JUnitTestGURLs.SEARCH_URL);
+        assertEquals(
+                "google.com".length(),
+                mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+    }
+
+    @Test
+    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SUGGEST_SECURE_URLS)
+    public void urlSuggestion_doesNotSetDomainEndIndexWhenFlagDisabled() {
+        createUrlSuggestion(
+                OmniboxSuggestionType.HISTORY_URL,
+                "google.com/search?q=test",
+                JUnitTestGURLs.SEARCH_URL);
+        assertEquals(0, mModel.get(SuggestionViewProperties.TEXT_LINE_2_URL_DOMAIN_END_INDEX));
+    }
 }
