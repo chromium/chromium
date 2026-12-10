@@ -202,6 +202,7 @@ suite('NewTabPageRealboxNextTest', () => {
       searchboxSeparator: ' - ',
       searchboxVoiceSearch: true,
       energyEffectAnimationEnabled: false,
+      dynamicAimFulfillmentEnabled: false,
     });
   });
 

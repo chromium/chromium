@@ -62,6 +62,7 @@ suite('OmniboxComposeboxTest', () => {
       voiceSearchCoherenceComposeboxesEnabled: false,
       composeboxPersistentAimButton: false,
       composeboxPersistentAimButtonWithX: false,
+      dynamicAimFulfillmentEnabled: false,
     });
 
     testProxy = new TestSearchboxBrowserProxy();

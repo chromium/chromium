@@ -8317,6 +8317,39 @@
             ]
         }
     ],
+    "DynamicAimFulfillment": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DynamicAimFulfillment",
+                        "DynamicAimFulfillmentOmnibox",
+                        "DynamicAimFulfillmentRealbox"
+                    ]
+                }
+            ]
+        },
+        {
+            "platforms": [
+                "ios"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DynamicAimFulfillment"
+                    ]
+                }
+            ]
+        }
+    ],
     "DynamicPatching": [
         {
             "platforms": [
