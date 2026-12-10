@@ -585,6 +585,9 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 - (void)setUpBottomSheetMenuViewController {
   _viewController = [[ComposeboxMenuViewController alloc] init];
   _viewController.menuDelegate = self;
+  if (self.isOffTheRecord) {
+    _viewController.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  }
 
   _viewController.sheetPresentationController.prefersGrabberVisible = YES;
   _viewController.sheetPresentationController.delegate = self;
