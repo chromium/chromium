@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.ObserverList;
 import org.chromium.base.UserDataHost;
@@ -23,7 +24,9 @@ import org.chromium.cc.input.BrowserControlsSnapHintAction;
 /** Unit tests for {@link TabBrowserControlsOffsetHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabBrowserControlsOffsetHelperTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     private final UserDataHost mUserDataHost = new UserDataHost();
 
     @Mock public TabImpl mTab;
