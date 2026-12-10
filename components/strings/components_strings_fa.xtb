@@ -2912,6 +2912,7 @@
 <translation id="5841007907672481419">از <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">هنوز از این زبان پشتیبانی نمی‌شود.
     <ph name="BEGIN_LINK" />بیشتر بدانید<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">سازمانتان ترافیک شبکه را پایش می‌کند</translation>
 <translation id="5848445080378515710">‏پس‌از بررسی سفارشتان، باید به سیستم وارد شوید یا با <ph name="BNPL_ISSUER_NAME" /> حساب ایجاد کنید. این حساب به‌طور خودکار در «کیف پول Google» پیوند داده خواهد شد.</translation>
 <translation id="5848916806551637625">‏حساب Pix به <ph name="ACCOUNT_EMAIL" /> پیوند خواهد شد. برای خاموش کردن تشخیص کد Pix، به <ph name="BEGIN_LINK1" />تنظیمات Chrome<ph name="END_LINK1" /> بروید.</translation>
 <translation id="5851548754964597211">فهرست برگه</translation>
@@ -3340,6 +3341,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">دو سوراخ در چپ</translation>
 <translation id="6550245281449521513">قفل موشواره مجاز نیست</translation>
+<translation id="6550289909915742225">معامله‌های خوب و پاداش‌ها</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />، جدید</translation>
 <translation id="6552244083450538912">فعالیت شما ممکن است برای موارد زیر قابل‌رؤیت باشد: وب‌سایت‌هایی که بازدید می‌کنید، کارفرما یا مدرسه‌تان، فراهم‌ساز خدمات اینترنتی شما</translation>
 <translation id="6552566579578780089">پرداخت</translation>
@@ -4630,6 +4632,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">محتوای جاسازی‌شده</translation>
 <translation id="8757526089434340176">‏پیشنهادی از Google Pay دردسترس است</translation>
+<translation id="8757610766390556726">تکمیل کردن معامله‌ها و پاداش‌ها</translation>
 <translation id="8758529215314160755">‏می‌توانید نامتان را در <ph name="BEGIN_LINK" />حساب Google<ph name="END_LINK" /> خود (<ph name="ACCOUNT" />) ویرایش کنید</translation>
 <translation id="8759274551635299824">کارت منقضی شده است</translation>
 <translation id="87601671197631245">پیکربندی امنیتی این سایت قدیمی است و ممکن است اطلاعاتتان (برای مثال، گذرواژه‌ها، پیام‌ها، یا کارت‌های اعتباری) هنگام ارسال شدن به این سایت، درمعرض خطر قرار گیرد.</translation>

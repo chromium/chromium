@@ -590,7 +590,6 @@
 <translation id="3265093782546847662"><ph name="DOMAIN" /> 的所有頁面</translation>
 <translation id="3268048651973962414">向上拖曳即可查看搜尋結果</translation>
 <translation id="3268205181992599708">啟用麥克風即可使用語音指令</translation>
-<translation id="3269093882174072735">載入圖片</translation>
 <translation id="3280562213547448728">語音搜尋</translation>
 <translation id="3282801380074962248">展開區段</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{<ph name="TAB_GROUPS_PART" />，<ph name="TAB_COUNT_ONE" /> 個分頁}other{<ph name="TAB_GROUPS_PART" />，<ph name="TAB_COUNT_MANY" /> 個分頁}}</translation>
@@ -1431,6 +1430,7 @@
 <translation id="6481963882741794338">連結 Chrome 和其他 Google 服務，用於個人化等用途</translation>
 <translation id="6482749332252372425">儲存空間不足，因此無法下載 <ph name="FILE_NAME" />。</translation>
 <translation id="6486420406192123355">這個 PDF 檔的來源網站使用不安全連線</translation>
+<translation id="6492860247065516547">你可以使用相機拍攝相片，並與 Gemini 分享。使用 Gemini 拍攝時，相片會儲存到 Gemini 記錄 (如果此功能已開啟)。你的資料不會用於改良生成式 AI 模型。</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{已下載檔案}other{已完成 # 項下載作業}}</translation>
 <translation id="6502991525169604759">不包含你所做的變更</translation>
 <translation id="6508722015517270189">重新啟動 Chrome</translation>
@@ -1565,6 +1565,7 @@
 <translation id="6944854424004126054">還原視窗</translation>
 <translation id="6945221475159498467">選取</translation>
 <translation id="6955535239952325894">受管理的瀏覽器已停用這項設定</translation>
+<translation id="6958021969402497717">貴機構不允許其他帳戶</translation>
 <translation id="6963766334940102469">刪除書籤</translation>
 <translation id="6964300328304469089">目前已選取<ph name="NAME" />，<ph name="EMAIL" />。請選擇帳戶。</translation>
 <translation id="696447261358045621">退出無痕模式</translation>

@@ -2911,6 +2911,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="5841007907672481419">De <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Este idioma aínda non está dispoñible.
     <ph name="BEGIN_LINK" />Máis información<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">A túa organización supervisa o tráfico de rede</translation>
 <translation id="5848445080378515710">Unha vez que revises o pedido, debes iniciar sesión ou crear unha conta de <ph name="BNPL_ISSUER_NAME" />. Esta conta vincularase automaticamente a Google Wallet.</translation>
 <translation id="5848916806551637625">A conta de Pix vincularase a <ph name="ACCOUNT_EMAIL" />. Para desactivar a detección de código de Pix, vai á <ph name="BEGIN_LINK1" />configuración de Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista de pestanas</translation>
@@ -3339,6 +3340,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dúas perforacións na parte esquerda</translation>
 <translation id="6550245281449521513">Non está permitido bloquear o rato</translation>
+<translation id="6550289909915742225">Ofertas e recompensas</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, novidade</translation>
 <translation id="6552244083450538912">A túa actividade podería ser visible para: os sitios web que visites, a túa empresa ou centro educativo e o teu fornecedor de servizos de Internet</translation>
 <translation id="6552566579578780089">Pagos</translation>
@@ -4628,6 +4630,7 @@ Detalles adicionais:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">contido inserido</translation>
 <translation id="8757526089434340176">Hai unha oferta de Google Pay dispoñible</translation>
+<translation id="8757610766390556726">Completar ofertas e recompensas</translation>
 <translation id="8758529215314160755">Podes editar o teu nome na túa <ph name="BEGIN_LINK" />Conta de Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Esta tarxeta caducou</translation>
 <translation id="87601671197631245">Este sitio utiliza unha configuración de seguranza obsoleta que pode poñer en risco a túa información (por exemplo, contrasinais, mensaxes ou números de tarxetas de crédito) cando se lle envía.</translation>

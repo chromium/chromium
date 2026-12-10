@@ -12094,9 +12094,6 @@ M159 이전까지 이 기능은 앱, 웹페이지 등 볼 만한 신규 콘텐�
 <translation id="8399825694820904218">이 정책을 숫자로 설정하면 <ph name="PRODUCT_NAME" />에 숫자만큼의 밀리초 동안 메시지가 표시된 후 대체 브라우저가 실행됩니다.
 
 정책을 설정하지 않거나 0으로 설정하면 지정된 URL로 이동하는 즉시 대체 브라우저가 실행됩니다.</translation>
-<translation id="8400225642589806131">이 정책을 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" />(값 1)로 설정하면 <ph name="PRODUCT_NAME" />에서 관리 브라우저 세션을 사용하기 위해 기기 관리 서버의 클라이언트 인증서를 요청합니다. 이 인증서는 mTLS 연결 등에서 사용할 수 있습니다.
-
-정책을 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" />(값 0)로 설정하거나 설정하지 않으면 <ph name="PRODUCT_NAME" />에서 클라이언트 인증서를 요청할 수 없습니다. 브라우저의 관리형 클라이언트 인증서가 이미 프로비저닝된 경우, 이 정책이 이전에 사용 설정되었으므로 삭제되지는 않지만 mTLS 연결에 사용할 수 없으며 만료 시 갱신되지 않습니다.</translation>
 <translation id="8401567123761348600">정책을 설정하면 움직임 감지 센서, 조도 센서 등의 센서에 대한 액세스가 허용되는 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다.
 
       정책을 설정하지 않았을 때 <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" />이 설정되어 있으면 모든 사이트에 적용되며 설정되어 있지 않다면 사용자의 개인 설정이 적용됩니다.

@@ -2911,6 +2911,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="5841007907672481419">Nga <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Kjo gjuhë nuk mbështetet ende.
     <ph name="BEGIN_LINK" />Mëso më shumë<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Organizata jote monitoron trafikun e rrjetit</translation>
 <translation id="5848445080378515710">Pasi të rishikosh porosinë, duhet të identifikohesh ose të krijosh një llogari me <ph name="BNPL_ISSUER_NAME" />. Kjo llogari do të lidhet automatikisht te "Portofoli i Google".</translation>
 <translation id="5848916806551637625">Llogaria e Pix do të lidhet me <ph name="ACCOUNT_EMAIL" />. Për të çaktivizuar zbulimin e kodit Pix, shko te <ph name="BEGIN_LINK1" />cilësimet e Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Lista e skedave</translation>
@@ -3338,6 +3339,7 @@ Për të fshehur opsionet e "Paguaj më vonë", shko te <ph name="BEGIN_LINK" />
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Dy shpime majtas</translation>
 <translation id="6550245281449521513">Kyçja e miut nuk lejohet</translation>
+<translation id="6550289909915742225">Ofertat dhe shpërblimet</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, i ri</translation>
 <translation id="6552244083450538912">Aktiviteti yt mund të jetë i dukshëm për: uebsajtet që viziton, punëdhënësin ose shkollën tënde, ofruesin tënd të shërbimit të internetit</translation>
 <translation id="6552566579578780089">Pagesat</translation>
@@ -4627,6 +4629,7 @@ Detaje shtesë:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">përmbajtjet e integruara</translation>
 <translation id="8757526089434340176">Disponohet ofertë e Google Pay</translation>
+<translation id="8757610766390556726">Plotëso ofertat dhe shpërblimet</translation>
 <translation id="8758529215314160755">Mund ta modifikosh emrin tënd në <ph name="BEGIN_LINK" />Llogarinë tënde të Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Kjo kartë ka skaduar</translation>
 <translation id="87601671197631245">Ky sajt përdor një konfigurim të vjetruar të sigurisë, i cili mund t'i ekspozojë informacionet e tua (p.sh. fjalëkalimet, mesazhet ose kartat e kreditit) kur dërgohen te ky sajt.</translation>

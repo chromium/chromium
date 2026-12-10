@@ -407,6 +407,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="144518587530125858">Methu â llwytho '<ph name="IMAGE_PATH" />' ar gyfer y thema.</translation>
 <translation id="1447895950459090752">Cerdyn rhagolwg hofran tab</translation>
 <translation id="1450484535522155181">Agor Proffil Gwestai</translation>
+<translation id="1450831951450934841">Dysgu rhagor am awto-bori Gemini Enterprise</translation>
 <translation id="1451375123200651445">Tudalen we, Ffeil Sengl</translation>
 <translation id="1452651021404174820">Dewiswch ddyfais</translation>
 <translation id="1453561711872398978">Anfon <ph name="BEGIN_LINK" />
@@ -1150,6 +1151,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="2241634353105152135">Unwaith yn unig</translation>
 <translation id="2242687258748107519">Gwybodaeth am y Ffeil</translation>
 <translation id="2243452222143104807">Tab anweithredol</translation>
+<translation id="2243830411213202683">Bydd cynnwys tudalen a chyfeiriadau URL y mae Gemini Enterprise yn eu defnyddio yn ystod tasg yn cael eu rhannu â Google a gallant gael eu hadolygu ar gyfer diogelwch.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Newid cyfrineiriau yn awtomatig</translation>
 <translation id="2246549592927364792">Cael disgrifiadau o luniau gan Google?</translation>
@@ -3360,6 +3362,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4610022258080608778">Golygu llwybr byr dewis</translation>
 <translation id="4610493438923139095">Annibynadwy</translation>
 <translation id="4610637590575890427">Oeddech chi'n bwriadu mynd i <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Mae Gemini Enterprise yn defnyddio awto-bori i weithio yn eich tabiau a chwblhau tasgau rydych yn eu rhoi iddo. <ph name="LINK_BEGIN" />Dysgu rhagor<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Llusgwch a gollyngwch ffeiliau yma</translation>
 <translation id="461613135510474570">Brawddeg</translation>
 <translation id="4617001782309103936">Rhy fyr</translation>
@@ -3726,6 +3729,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="4994754230098574403">Wrthi'n gosod</translation>
 <translation id="4995676741161760215">Ymlaen, estyniad wedi'i alluogi</translation>
 <translation id="4997086284911172121">Dim cysylltiad rhyngrwyd.</translation>
+<translation id="4999850761179946438">Gofyn i Gemini am y llun hwn</translation>
 <translation id="5001526427543320409">Cwcis trydydd parti</translation>
 <translation id="5003993274120026347">Brawddeg nesaf</translation>
 <translation id="5005498671520578047">Copïo'r cyfrinair</translation>
@@ -4864,6 +4868,7 @@ Gwiriwch eich cyfrineiriau unrhyw bryd yn y <ph name="GOOGLE_PASSWORD_MANAGER" /
 <translation id="6303023592034094909">Mae fersiwn newydd o'r ap hwn ar gael</translation>
 <translation id="630308129961693966">Dewiswch safle eich bar cyfeiriad</translation>
 <translation id="6304017513498618504">Gallwch hefyd ofyn pethau fel “crynhoi”</translation>
+<translation id="6305257382500066042">Rhoi cynnig arni nawr</translation>
 <translation id="6307884029666635765">Creu &amp;cod QR</translation>
 <translation id="6307990684951724544">Mae'r system yn brysur</translation>
 <translation id="6308778163698400658">Ychwanegu at y bar offer</translation>
@@ -5646,6 +5651,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7130680050151101667">Peidio â dangos y cerdyn hwn</translation>
 <translation id="7131040479572660648">Darllen eich data ar <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> a <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ychwanegu tuda&amp;len…</translation>
+<translation id="7133176876277573225">Gall Gemini Enterprise eich helpu i lywio gwefannau, llenwi ffurflenni, neu wneud tasgau eraill rydych yn eu rhoi iddo.</translation>
 <translation id="7134227297966612037">Gofyn Am y Dudalen Hon</translation>
 <translation id="7134951043985383439">Ffeil beryglus wedi'i lawrlwytho</translation>
 <translation id="7135729336746831607">Troi Bluetooth ymlaen?</translation>
@@ -5820,6 +5826,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7312040805247765153">Methu â gosod yr ap</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Ni ellid dyddio 1 digwyddiad ac nid yw'n cael ei ddangos}zero{Nid oedd modd dyddio # digwyddiad ac nid ydynt yn cael eu dangos}two{Nid oedd modd dyddio # ddigwyddiad ac nid ydynt yn cael eu dangos}few{Nid oedd modd dyddio # digwyddiad ac nid ydynt yn cael eu dangos}many{Nid oedd modd dyddio # digwyddiad ac nid ydynt yn cael eu dangos}other{Nid oedd modd dyddio # digwyddiad ac nid ydynt yn cael eu dangos}}</translation>
+<translation id="7314814439604294185">Mae Gemini Enterprise yn dangos ei gamau ac yn ceisio cadarnhau cyn cymryd rhai sensitif. Gallwch stopio neu gymryd drosodd unrhyw bryd.</translation>
 <translation id="7314989823816739632">Rhamantus</translation>
 <translation id="7317342082064136423">Dilyswch eich cyfrif</translation>
 <translation id="731827437403763009">Arloesiadau AI</translation>
@@ -6082,6 +6089,7 @@ Mae gennych # cyfrinair arall sydd wedi'u darganfod. Mae Rheolwr Cyfrineiriau Go
 <translation id="7605594153474022051">Nid yw Cysoni yn gweithio</translation>
 <translation id="7606802863538485839">Chwarae effeithiau</translation>
 <translation id="7607002721634913082">Wedi seibio</translation>
+<translation id="7611951270190687683">Defnyddiwch Gemini Enterprise yn ofalus. Gall wneud camgymeriadau a chynhyrchu canlyniadau annisgwyl.</translation>
 <translation id="7612050744024016345">Pob Estyniad</translation>
 <translation id="7612497353238585898">Gwefan weithredol</translation>
 <translation id="7612989789287281429">Wrthi'n mewngofnodi…</translation>

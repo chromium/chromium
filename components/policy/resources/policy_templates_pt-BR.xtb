@@ -96,6 +96,26 @@ Se esta política for desativada, o recurso de correção automática no teclado
       Se esta política for definida, o usuário não poderá alterá-la ou substitui-la.</translation>
 <translation id="1053981429146436598">Um grupo de políticas relacionadas às configurações de solicitação de rede privada.  Consulte https://wicg.github.io/private-network-access/ (link em inglês).</translation>
 <translation id="1055159224864957792">Senha local</translation>
+<translation id="1055940369648449713">Uma lista de origens de apps cliente de Área de Trabalho remota que podem executar solicitações da API WebAuthn originadas de uma sessão de navegação em um host remoto.
+
+Qualquer origem configurada nesta política pode fazer solicitações WebAuthn para IDs de terceiros confiáveis (IDs RP) que normalmente não seriam permitidos.
+
+Somente origens HTTPS válidas são permitidas. Caracteres curinga não são aceitos.
+As entradas inválidas são ignoradas.
+
+Se essa política não estiver definida ou estiver definida como uma lista vazia, ela não permitirá que nenhuma origem faça essas solicitações.
+
+No <ph name="MS_WIN_NAME" />,
+<ph name="MAC_OS_NAME" />, <ph name="LINUX_OS_NAME" /> e
+<ph name="ANDROID_NAME" />, essa política será ignorada se for definida com
+uma conta gerenciada que não seja afiliada.
+
+No <ph name="PRODUCT_OS_NAME" />, esta política
+se aplica apenas a usuários afiliados e em sessões de quiosque.
+
+No <ph name="MS_WIN_NAME" />, esta política só está disponível em instâncias associadas a um domínio do <ph name="MS_AD_NAME" />, associadas ao <ph name="MS_AAD_NAME" /> ou registradas no <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+No <ph name="MAC_OS_NAME" />, esta política só está disponível em instâncias gerenciadas por MDM, associadas a um domínio via MCX ou registradas no <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="1059069692400941670">Desativar a importação do mecanismo de pesquisa padrão na primeira execução</translation>
 <translation id="1060020040574767394">Configurações de marca-d'água personalizada</translation>
 <translation id="1062011392452772310">Ativar declaração remota para o dispositivo</translation>
@@ -345,6 +365,11 @@ Entretanto, os padrões de correspondência de origem para esta política não p
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" />.</translation>
+<translation id="1233881218673732153">Se a política for definida como verdadeira ou não for definida, com as permissões adequadas, os usuários, apps e extensões poderão entrar no modo de tela cheia para que só o conteúdo da web seja exibido.
+
+      Se ela for definida como falsa, os usuários, apps e extensões não poderão entrar no modo de tela cheia.
+
+      No Android, a política controla o conteúdo da web em tela cheia, como a API Fullscreen e a reprodução de vídeo em tela cheia, e não afeta o modo imersivo de apps da web instalados (WebAPKs/PWAs que usam o modo de exibição em tela cheia) ou Atividades Confiáveis na Web (TWAs).</translation>
 <translation id="1238071290662886238">Controla a reabertura automática em segundo plano quando todas as janelas do navegador são fechadas</translation>
 <translation id="1238150413700645698">Conteúdo protegido</translation>
 <translation id="1238868319430505522">Configura o fluxo de <ph name="CLOUD_UPLOAD_NAME" /> para <ph name="GOOGLE_DRIVE_NAME" /> e <ph name="GOOGLE_WORKSPACE_NAME" /></translation>
@@ -3692,6 +3717,13 @@ Se a política for definida como desativada ou não for definida, o menu de aces
 Se for definida como 1, as políticas <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> e <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> serão aplicadas no escopo do usuário, mesmo que ele não seja afiliado.</translation>
 <translation id="3152135410085709340">Permitir que os arquivos locais sejam acessados pelos URLs file:// nesses sites no Visualizador de PDF</translation>
 <translation id="3152425128389603870">Disponibilizar e ativar por padrão a área de trabalho unificada</translation>
+<translation id="3153127294947769660">A definição da política especifica um período em milissegundos em que o serviço de gerenciamento do dispositivo recebe consultas sobre informações de políticas do usuário. O intervalo válido de valores é de 1.800.000 (30 minutos) até 86.400.000 (1 dia). Os valores fora desse intervalo são ajustados para o limite respectivo, exceto no Android e no iOS, em que os valores acima desse intervalo são ajustados para 604.800.000 (1 semana).
+
+      Se a política for deixada sem definição, o valor padrão de 3 horas será usado, ou 1 dia no Android e no iOS.
+
+      Observação: notificações sobre políticas forçam uma atualização quando a política muda, tornando atualizações frequentes desnecessárias. Por isso, se a plataforma oferecer compatibilidade com essas notificações, o atraso de atualização será de 24 horas, ignorando os padrões e os valores desta política.
+
+      Esta política pode ser definida para a máquina e para o usuário. Se for definida para o usuário, ela vai controlar a taxa de atualização da política para esse perfil de usuário e não vai afetar as atualizações da política da máquina em todo o navegador, que são controladas pelo valor no nível da máquina (ou <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> para políticas de dispositivos ChromeOS). Se esta política for definida nos níveis da máquina e do usuário, o valor no nível da máquina será aplicado, a menos que a <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" /> tenha mudado a ordem de precedência da política.</translation>
 <translation id="3159066598097162633">Esta política configura o certificado do cliente gerenciado provisionado quando <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> está ativado.
 
 O campo <ph name="COMMON_NAME_SOURCE_FIELD" /> especifica a origem do Nome Comum (CN, na sigla em inglês) do Assunto do certificado:
@@ -11779,6 +11811,25 @@ também é seguro.</translation>
 <translation id="8028814157747157754">Ativar o provedor de pesquisa padrão e permitir que os usuários modifiquem a lista de provedores de pesquisa</translation>
 <translation id="8029201909194194377">Duração máxima da seção permitida por conexões de acesso remoto</translation>
 <translation id="8030228699677851043">Alinhar o comportamento do URL do blob do SharedWorker com a especificação</translation>
+<translation id="8031430905328161822">Esta política controla o recurso de compartilhamento inteligente de guias do <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> pelo painel lateral ou pelas guias do <ph name="PRODUCT_NAME" />.
+
+Ela não afeta o <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> na web. Esta política só controla como os usuários podem compartilhar informações com esse recurso ao usar o <ph name="PRODUCT_NAME" />.
+
+Se ela for definida como 0, os usuários poderão compartilhar o conteúdo de páginas ou arquivos com o <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />.
+
+Se for definida como 1, os usuários não poderão compartilhar o conteúdo de páginas ou arquivos com o <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />. Os pontos de entrada para compartilhamento de contexto e o painel lateral serão desativados ou ocultados.
+
+Esta política será ignorada quando a <ph name="GOOGLE_SEARCH_PRODUCT_NAME" /> não for o mecanismo de pesquisa padrão dos usuários, já que o recurso está desativado.
+
+Esta política é independente da <ph name="AI_MODE_SETTINGS_POLICY_NAME" />. A política de <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> controla apenas os pontos de entrada na caixa de pesquisa da omnibox ou da página Nova Guia. Já esta política controla o compartilhamento de contexto pelo painel lateral ou pelas guias.
+
+Esta política também não controla a integração do <ph name="GOOGLE_GEMINI_PRODUCT_NAME" />, que pode ser desativada pela <ph name="GEMINI_SETTINGS_POLICY_NAME" />.
+
+Se a <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> for desativada, esta política será ignorada.
+
+Se esta política não for definida, o recurso será ativado (sujeito a <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />).
+
+Para mais informações sobre como tratar dados de recursos de IA generativa, consulte https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="8031651557770840616">Não permitir o plano de fundo de IA generativa</translation>
 <translation id="8035570672225663428">Permitir que o modelo de carregamento adaptável controle o processo de carregamento para prolongar a duração da bateria</translation>
 <translation id="8038007682032315784">Desativar o <ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" /> em todas as páginas da Web</translation>
@@ -12302,9 +12353,6 @@ Se esta política não for definida, as sugestões de novos conteúdos a conhece
 <translation id="8399825694820904218">Se a política for definida como um número, o <ph name="PRODUCT_NAME" /> vai mostrar uma mensagem de milésimos de segundo para o número e abrirá um navegador alternativo.
 
 Se ela não for definida ou for definida como "0", a navegação para um URL designado vai abri-lo imediatamente em um navegador alternativo.</translation>
-<translation id="8400225642589806131">Se a política for definida como <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (valor 1), o <ph name="PRODUCT_NAME" /> vai solicitar um certificado do cliente ao servidor do gerenciamento de dispositivos para uma sessão de navegador gerenciada. Esse certificado será disponibilizado para conexões mTLS, por exemplo.
-
-Se a política for definida como <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (valor 0) ou deixada sem definição, o <ph name="PRODUCT_NAME" /> não vai solicitar o certificado do cliente. Esta política foi ativada anteriormente. Assim, se o certificado do cliente gerenciado de um navegador já tiver sido provisionado, ele não será excluído, mas não vai ficar disponível para conexões mTLS nem será renovado quando expirar.</translation>
 <translation id="8401567123761348600">Se a política for definida, será possível configurar uma lista de padrões de URL que especifique os sites que podem acessar sensores de luz e movimento.
 
       Se a política não for definida, <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" /> será aplicada a todos os sites, se esta estiver configurada. Caso contrário, a configuração pessoal do usuário será aplicada.
@@ -12723,6 +12771,23 @@ Quando a política é configurada, o número de horas entre dois uploads sucessi
 <translation id="8637566476051166626">Portas de rede explicitamente permitidas</translation>
 <translation id="8643838501942693770">Permitir cookies de terceiros, mas deixar os usuários mudarem essa configuração</translation>
 <translation id="864611373241249369">Depois que o <ph name="LACROS_NAME" /> é desativado, tentamos migrar todos os dados.</translation>
+<translation id="864871124205426504">Controla se as extensões instaladas por políticas (de instalação forçada ou recomendadas) que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova Guia são permitidas em ambientes de baixa confiança.
+
+Esta política só se aplica a ambientes de baixa confiança, como dispositivos em que as políticas são configuradas localmente sem gerenciamento de domínio ou nuvem. Os ambientes de alta confiança não são afetados:
+
+No <ph name="MS_WIN_NAME" />, esta política não está disponível em instâncias associadas a um domínio do <ph name="MS_AD_NAME" />, associadas ao <ph name="MS_AAD_NAME" /> ou registradas no <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+No <ph name="MAC_OS_NAME" />, esta política não está disponível em instâncias gerenciadas por MDM, associadas a um domínio via MCX ou registradas no <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+As extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova Guia vão continuar ativadas nessas instâncias de alta confiança.
+
+Quando definido como Ativado, o <ph name="PRODUCT_NAME" /> vai permitir que extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova Guia sejam instaladas e permaneçam ativadas em ambientes de baixa confiança.
+
+Quando definido como Desativado ou não configurado, o <ph name="PRODUCT_NAME" /> vai impedir que extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova Guia sejam instaladas em ambientes de baixa confiança e vai removê-las se já estiverem instaladas.
+
+Se uma extensão afetada for atualizada para não substituir mais essas configurações, o <ph name="PRODUCT_NAME" /> vai instalá-la automaticamente em até 7 dias.
+
+Esta política foi removida na versão M161. A partir dessa versão, as extensões instaladas por políticas que substituem as configurações do mecanismo de pesquisa padrão ou da página Nova Guia serão bloqueadas e removidas em ambientes de baixa confiança.</translation>
 <translation id="8648844602494595665">Esta política controla o uso do ícone de bloqueio na omnibox.
        A partir do Chrome M93, um novo ícone para conexões seguras aparecerá na omnibox.
        Se a política for ativada, o Chrome usará o ícone de bloqueio já existente em conexões seguras.

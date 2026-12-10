@@ -98,6 +98,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1094158807129647987">Poser une question sur "<ph name="SELECTION" />"</translation>
 <translation id="1095879482467973146">Gestionnaire de mots de passe de Google sur le Web</translation>
 <translation id="1097016918605049747">Impossible de traduire cette page</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Partager}=1{Partager (1)}one{Partager (#)}other{Partager (#)}}</translation>
 <translation id="1099962274138857708">Image copiée depuis <ph name="DEVICE_NAME" /></translation>
 <translation id="1100040363679327583">Examiner la tâche. Demander à Gemini</translation>
 <translation id="1100504063505580045">Icône actuelle</translation>
@@ -249,6 +250,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1239841552505950173">Lancer l'application</translation>
 <translation id="1241066500170667906">Sélectionner l'état des tests pour <ph name="EXPERIMENT_NAME" /></translation>
 <translation id="1241968867980182121">Fermer la vue du haut</translation>
+<translation id="1242021766834951264">Partager des onglets avec Gemini</translation>
 <translation id="1242044645101871359">Se reconnecter</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> souhaite rétablir vos paramètres.</translation>
 <translation id="1243314992276662751">Importer</translation>
@@ -371,6 +373,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1396139853388185343">Erreur de configuration de l'imprimante</translation>
 <translation id="1398853756734560583">Agrandir</translation>
 <translation id="1402426911829176748">Connexion à votre appareil…</translation>
+<translation id="1404030265605479999">Gemini ne peut voir que les onglets sélectionnés</translation>
 <translation id="1405779994569073824">A planté.</translation>
 <translation id="1407135791313364759">Tout ouvrir</translation>
 <translation id="1407970155431887387">Cliquer pour ouvrir la boîte de dialogue de modification pour <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -550,6 +553,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="1601560923496285236">Appliquer</translation>
 <translation id="1603116295689434284">Informations système Chrome</translation>
 <translation id="1603914832182249871">(Navigation privée)</translation>
+<translation id="1604656450599422676">Audio inutile</translation>
 <translation id="1605744057217831567">Voir toutes les données et autorisations des sites</translation>
 <translation id="1606379448341930963">Pour reprendre là où vous en étiez, connectez-vous au même compte sur les deux appareils</translation>
 <translation id="1606566847233779212">Supprimer les sites précis que vous avez ajoutés ?</translation>
@@ -1589,6 +1593,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="2744221223678373668">Partagés</translation>
 <translation id="2744919074068076548">Ouvrir la vue fractionnée</translation>
 <translation id="2745080116229976798">Subordination qualifiée Microsoft</translation>
+<translation id="2747970947836470432">Partager des onglets avec <ph name="ORIGIN" /></translation>
 <translation id="2749881179542288782">Vérifier la grammaire et l'orthographe</translation>
 <translation id="2750602041558385535">Téléchargement non validé bloqué</translation>
 <translation id="2751320815618312249">+ <ph name="NUM" /> autre(s)</translation>
@@ -2025,6 +2030,7 @@ Vérifiez vos mots de passe à tout moment dans le <ph name="GOOGLE_PASSWORD_MAN
 <translation id="3209703592917353472">Un site que vous consultez peut enregistrer des informations sur ce que vous êtes en train de faire afin de fonctionner comme prévu, par exemple pour vous permettre de rester connecté à ce site ou pour enregistrer des articles dans votre panier. Les sites enregistrent souvent ces informations temporairement sur votre appareil.</translation>
 <translation id="3210736980143419785">Impossible de terminer le téléchargement</translation>
 <translation id="321084946921799184">Jaune et blanc</translation>
+<translation id="3212691651066766046">Pointez sur un onglet ou sélectionnez-le pour le prévisualiser</translation>
 <translation id="321367297115597343">Ajouter un favori à ce dossier</translation>
 <translation id="3213681682237645841">Téléchargement des voix en <ph name="LANGUAGE" />...</translation>
 <translation id="3217843140356091325">Créer un raccourci ?</translation>
@@ -2902,6 +2908,7 @@ Souhaitez-vous lancer <ph name="CONTROL_PANEL_APPLET_NAME" /> ?</translation>
 <translation id="4120817667028078560">Chemin d'accès trop long.</translation>
 <translation id="4124823734405044952">Votre clé de sécurité a été réinitialisée</translation>
 <translation id="4124935795427217608">Licorne</translation>
+<translation id="4125194502694636697">Le site ne peut voir que les onglets sélectionnés</translation>
 <translation id="412730574613779332">Super-héros</translation>
 <translation id="4130199216115862831">Journal d'appareils</translation>
 <translation id="4130948219446157616">Fermer la vue du bas</translation>
@@ -4592,6 +4599,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6027945736510816438">Vous vouliez dire <ph name="WEBSITE" /> ?</translation>
 <translation id="6028117231645531007">Ajouter une empreinte digitale</translation>
 <translation id="6032715498678347852">Pour autoriser l'accès à ce site pour une extension, cliquez sur celle-ci.</translation>
+<translation id="6034356080386006056">Autres fenêtres</translation>
 <translation id="6037727536002947990">Parc national de Zion</translation>
 <translation id="6038929619733116134">Bloquer si le site affiche des annonces intrusives ou trompeuses</translation>
 <translation id="6040143037577758943">Fermer</translation>
@@ -4659,6 +4667,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="611080676871930948">Envoyer des commentaires sur le mode Lecture</translation>
 <translation id="611445235536308485">Tâche sans titre</translation>
 <translation id="6119008366402292080">Aucune imprimante disponible</translation>
+<translation id="6120683816534325867">Faire défiler les onglets vers l'arrière</translation>
 <translation id="6121773125605585883">Afficher le mot de passe du nom d'utilisateur <ph name="USERNAME" /> pour <ph name="WEBSITE" /></translation>
 <translation id="6122093587541546701">E-mail (facultatif) :</translation>
 <translation id="6122095009389448667">Continuer à empêcher ce site de voir le contenu du presse-papiers</translation>
@@ -4839,6 +4848,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6303023592034094909">Une nouvelle version de cette appli est disponible</translation>
 <translation id="630308129961693966">Position de la barre d'adresse</translation>
 <translation id="6304017513498618504">Vous pouvez aussi demander des choses comme "fais un résumé"</translation>
+<translation id="6305257382500066042">Essayer</translation>
 <translation id="6307884029666635765">Créer un &amp;QR code</translation>
 <translation id="6307990684951724544">Système occupé.</translation>
 <translation id="6308778163698400658">Ajouter à la barre d'outils</translation>
@@ -5044,6 +5054,7 @@ Assurez-vous de ne pas dévoiler d'informations sensibles.</translation>
 <translation id="6543442716664192638">Créer un profil ?</translation>
 <translation id="654871471440386944">Activer la navigation au clavier ?</translation>
 <translation id="6549689063733911810">Récents</translation>
+<translation id="6550289909915742225">Offres et récompenses</translation>
 <translation id="6550675742724504774">Options</translation>
 <translation id="6550790536557204077">Votre <ph name="BEGIN_LINK" />profil est géré<ph name="END_LINK" /> par <ph name="MANAGER" /></translation>
 <translation id="6550891580932862748">Ce mode ne vous protège pas contre les téléchargements, les extensions et les sites Web dangereux. Vos paramètres de navigation sécurisée dans les autres produits Google ne seront pas affectés.</translation>
@@ -5381,6 +5392,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="6874986444867497677">Impossible de terminer l'installation. Veuillez réessayer ou fermer cette fenêtre.</translation>
 <translation id="6876155724392614295">Vélo</translation>
 <translation id="6876469544038980967">Inutile</translation>
+<translation id="6877400790008150835">Audio utile</translation>
 <translation id="6878422606530379992">Capteurs autorisés</translation>
 <translation id="6878862640969460273">Paysage</translation>
 <translation id="6880587130513028875">Des images ont été bloquées sur cette page.</translation>
@@ -5658,6 +5670,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="718427252411067142">Pour empêcher d'autres personnes d'utiliser votre mot de passe, modifiez-le en ouvrant l'appli</translation>
 <translation id="718512729823942418">Aucun micro disponible</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> ne peut pas ouvrir ce dossier, car il contient des fichiers système</translation>
+<translation id="7186467208993616698">Faire défiler les onglets vers l'avant</translation>
 <translation id="7186568385131859684">Contrôler la façon dont l'historique de navigation est utilisé avec vos autres données dans l'ensemble des services Google</translation>
 <translation id="7186903260115204164">Ajoutez des dessins à main levée, des signatures et des mises en surbrillance avec le nouvel outil Draw</translation>
 <translation id="7186935534137027449">Commande d'appli</translation>
@@ -5669,6 +5682,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7191063546666816478">Certains liens compatibles continueront à s'ouvrir dans <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> et <ph name="NUMBER_OF_OTHER_APPS" /> autres applis.</translation>
 <translation id="7191631508323321927">Couloir</translation>
 <translation id="7191632649590906354">Les membres de votre famille peuvent désormais se connecter avec votre nom d'utilisateur et votre mot de passe en utilisant le Gestionnaire de mots de passe de Google. Dites-leur d'accéder à <ph name="WEBSITE" /> pour se connecter.</translation>
+<translation id="7193316103691252734">Aucun onglet correspondant</translation>
 <translation id="7193374945610105795">Aucun mot de passe enregistré pour <ph name="ORIGIN" /></translation>
 <translation id="7193887851827841439">Enregistrez une image de l'image vidéo depuis les commandes multimédias</translation>
 <translation id="7194343495483122559">Développer les onglets</translation>
@@ -6053,6 +6067,7 @@ Vous avez # autres mots de passe compromis. Le Gestionnaire de mots de passe Go
 <translation id="7612989789287281429">Connexion…</translation>
 <translation id="76131528886466333">Installez l'extension Recherche Google pour Microsoft Edge</translation>
 <translation id="7613308212159091597">Curseur placé sur <ph name="GROUP_LABEL" /></translation>
+<translation id="7615983329033515783">Aucun onglet ouvert disponible</translation>
 <translation id="7616964248951412133">Les sites utilisent cette fonctionnalité pour capturer et utiliser votre saisie à la souris, comme pour les jeux ou les applications de bureau à distance</translation>
 <translation id="7617648809369507487">Activer les notifications discrètes</translation>
 <translation id="7620049858153799769">Les conversations concernant les onglets partagés peuvent être consultées par des réviseurs humains afin d'améliorer Gemini.</translation>

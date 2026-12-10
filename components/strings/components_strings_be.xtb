@@ -2910,6 +2910,7 @@
 <translation id="5841007907672481419">Крыніца: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Гэта мова пакуль што не падтрымліваецца.
     <ph name="BEGIN_LINK" />Даведацца больш<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Ваша арганізацыя адсочвае сеткавы трафік</translation>
 <translation id="5848445080378515710">Пасля таго як вы прагледзіце заказ, трэба будзе ўвайсці ва ўліковы запіс сэрвісу "<ph name="BNPL_ISSUER_NAME" />" або стварыць новы, калі ў вас яго няма. Гэты ўліковы запіс будзе аўтаматычна прывязаны ў Google Кашальку.</translation>
 <translation id="5848916806551637625">Уліковы запіс Pix будзе прывязаны да ўліковага запісу <ph name="ACCOUNT_EMAIL" />. Каб выключыць выяўленне кода Pix, перайдзіце ў <ph name="BEGIN_LINK1" />налады Chrome<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Спіс укладак</translation>
@@ -3338,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Дзве дзіркі злева</translation>
 <translation id="6550245281449521513">Блакіроўка мышы не дазволена</translation>
+<translation id="6550289909915742225">Прапановы і бонусы</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, новае</translation>
 <translation id="6552244083450538912">Вашы дзеянні могуць быць бачнымі для: вэб-сайтаў, якія вы наведваеце, вашага работадаўцы або навучальнай установы, вашага інтэрнэт-правайдара</translation>
 <translation id="6552566579578780089">Даныя для плацяжоў</translation>
@@ -4628,6 +4630,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">убудаванае змесціва</translation>
 <translation id="8757526089434340176">Прапанова Google Pay даступная</translation>
+<translation id="8757610766390556726">Запаўняць прапановы і бонусы</translation>
 <translation id="8758529215314160755">Вы можаце змяніць імя ва <ph name="BEGIN_LINK" />Уліковым запісе Google<ph name="END_LINK" /> <ph name="ACCOUNT" /></translation>
 <translation id="8759274551635299824">Тэрмін дзеяння гэтай карткі скончыўся</translation>
 <translation id="87601671197631245">Гэты сайт выкарыстоўвае ўстарэлую канфігурацыю бяспекі, таму звесткі пра вас (напрыклад, паролі, паведамленні або нумары крэдытных картак) пры іх адпраўцы на гэты сайт могуць быць раскрыты.</translation>

@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Polun <ph name="IMAGE_PATH" /> lataaminen teemalle ei onnistunut.</translation>
 <translation id="1447895950459090752">Välilehden kohdistuksen esikatselukortti</translation>
 <translation id="1450484535522155181">Avaa vierasprofiili</translation>
+<translation id="1450831951450934841">Lue lisää Gemini Enterprise ‑automaattiselauksesta</translation>
 <translation id="1451375123200651445">Verkkosivu, yksi tiedosto</translation>
 <translation id="1452651021404174820">Valitse laite</translation>
 <translation id="1453561711872398978">Lähetä <ph name="BEGIN_LINK" />
@@ -554,6 +555,7 @@
 <translation id="1601560923496285236">Käytä</translation>
 <translation id="1603116295689434284">Chrome-järjestelmän tiedot</translation>
 <translation id="1603914832182249871">(Incognito)</translation>
+<translation id="1604656450599422676">Hyödytön audio</translation>
 <translation id="1605744057217831567">Katso kaikki sivustojen data ja luvat</translation>
 <translation id="1606379448341930963">Jos haluat jatkaa siitä, mihin jäit, kirjaudu sisään samalle tilille molemmilla laitteilla</translation>
 <translation id="1606566847233779212">Poistetaanko lisäämäsi sivustot?</translation>
@@ -1148,6 +1150,7 @@
 <translation id="2241634353105152135">Vain kerran</translation>
 <translation id="2242687258748107519">Tiedoston tiedot</translation>
 <translation id="2243452222143104807">Ei-aktiivinen välilehti</translation>
+<translation id="2243830411213202683">Sivun sisältö ja URL-osoitteet, joita Gemini Enterprise käyttää tehtävän aikana, jaetaan Googlelle ja voidaan tarkastaa turvallisuuden takaamiseksi.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Vaihda salasanat automaattisesti</translation>
 <translation id="2246549592927364792">Käytetäänkö Googlen kuvaselityksiä?</translation>
@@ -3355,6 +3358,7 @@
 <translation id="4610022258080608778">Muokkaa valinnan pikanäppäintä</translation>
 <translation id="4610493438923139095">Ei luotettu</translation>
 <translation id="4610637590575890427">Halusitko siirtyä osoitteeseen <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise käyttää automaattiselausta välilehdillä työskentelyyn ja antamiesi tehtävien hoitamiseen. <ph name="LINK_BEGIN" />Lue lisää<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Vedä ja pudota tiedostoja tähän</translation>
 <translation id="461613135510474570">Virke</translation>
 <translation id="4617001782309103936">Liian lyhyt</translation>
@@ -3721,6 +3725,7 @@
 <translation id="4994754230098574403">Määritetään</translation>
 <translation id="4995676741161760215">Päällä, laajennus käytössä</translation>
 <translation id="4997086284911172121">Ei internetyhteyttä.</translation>
+<translation id="4999850761179946438">Kysy Geminiltä tästä kuvasta</translation>
 <translation id="5001526427543320409">Kolmannen osapuolen evästeet</translation>
 <translation id="5003993274120026347">Seuraava lause</translation>
 <translation id="5005498671520578047">Kopioi salasana</translation>
@@ -4859,6 +4864,7 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6303023592034094909">Sovelluksesta on saatavilla uusi versio</translation>
 <translation id="630308129961693966">Valitse osoitepalkin sijainti</translation>
 <translation id="6304017513498618504">Voit myös pyytää esimerkiksi "summarize" (yhteenveto).</translation>
+<translation id="6305257382500066042">Kokeile nyt</translation>
 <translation id="6307884029666635765">Luo &amp;QR-koodi</translation>
 <translation id="6307990684951724544">Järjestelmä on varattu</translation>
 <translation id="6308778163698400658">Lisää yläpalkkiin</translation>
@@ -5400,6 +5406,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6874986444867497677">Asennus ei onnistunut. Yritä uudelleen tai sulje tämä ikkuna.</translation>
 <translation id="6876155724392614295">Pyörä</translation>
 <translation id="6876469544038980967">Ei hyödyllinen</translation>
+<translation id="6877400790008150835">Hyödyllinen audio</translation>
 <translation id="6878422606530379992">Tunnistimet sallittu</translation>
 <translation id="6878862640969460273">Vaaka</translation>
 <translation id="6880587130513028875">Kuvat estettiin tällä sivulla.</translation>
@@ -5633,6 +5640,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7130680050151101667">Älä näytä tätä korttia</translation>
 <translation id="7131040479572660648">Lukea tietojasi sivuistoissa <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ja <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Lisää sivu...</translation>
+<translation id="7133176876277573225">Gemini Enterprise voi auttaa sinua siirtymään sivustoilla, täyttämään lomakkeita tai tekemään muita sille antamiasi tehtäviä.</translation>
 <translation id="7134227297966612037">Kysy tästä sivusta</translation>
 <translation id="7134951043985383439">Vaarallinen tiedosto ladattu</translation>
 <translation id="7135729336746831607">Laitetaanko Bluetooth päälle?</translation>
@@ -5807,6 +5815,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7312040805247765153">Sovelluksen asentaminen epäonnistui</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 tapahtumaa ei voitu päivätä, eikä sitä näytetä}other{# tapahtumaa ei voitu päivätä, eikä niitä näytetä}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise näyttää toiminnan eri vaiheet ja yrittää saada vahvistuksen ennen arkaluontoisten asioiden tekemistä. Voit missä tahansa vaiheessa pysäyttää sen ja ottaa ohjat käsiisi.</translation>
 <translation id="7314989823816739632">Romanttinen</translation>
 <translation id="7317342082064136423">Tilin todentaminen</translation>
 <translation id="731827437403763009">Tekoälyinnovaatiot</translation>
@@ -6069,6 +6078,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7605594153474022051">Synkronointi ei toimi</translation>
 <translation id="7606802863538485839">Toista tehosteet</translation>
 <translation id="7607002721634913082">Keskeytetty</translation>
+<translation id="7611951270190687683">Käytä Gemini Enterprisea harkiten. Se voi tehdä virheitä ja tuottaa odottamattomia tuloksia.</translation>
 <translation id="7612050744024016345">Kaikki laajennukset</translation>
 <translation id="7612497353238585898">Aktiivinen sivusto</translation>
 <translation id="7612989789287281429">Kirjaudutaan sisään…</translation>

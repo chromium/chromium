@@ -96,6 +96,22 @@ Si elle est désactivée, la fonctionnalité de correction automatique est désa
       Si cette règle est définie, l'utilisateur ne peut pas la modifier ni l'ignorer.</translation>
 <translation id="1053981429146436598">Groupe de règles liées aux paramètres des requêtes à un réseau privé.  Consultez https://wicg.github.io/private-network-access/.</translation>
 <translation id="1055159224864957792">Mot de passe local</translation>
+<translation id="1055940369648449713">Liste des origines des applications clientes de bureau à distance pouvant exécuter des requêtes API WebAuthn envoyées à partir d'une session de navigation sur un hôte à distance.
+
+Toute origine configurée dans cette règle peut envoyer des requêtes WebAuthn pour des ID de tiers de confiance qu'elle ne devrait normalement pas pouvoir réclamer.
+
+Seules les origines HTTPS valides sont autorisées. Les caractères génériques ne sont pas pris en charge.
+Les entrées non valides sont ignorées.
+
+Si cette règle n'est pas configurée ou si elle est définie sur une liste vide, aucune origine n'est autorisée à effectuer ces requêtes.
+
+Sous <ph name="MS_WIN_NAME" />, <ph name="MAC_OS_NAME" />, <ph name="LINUX_OS_NAME" /> et <ph name="ANDROID_NAME" />, cette règle est ignorée si elle est définie avec un compte géré qui n'est pas affilié.
+
+Sous <ph name="PRODUCT_OS_NAME" />, cette règle ne s'applique qu'aux utilisateurs affiliés et aux sessions kiosque.
+
+Sous <ph name="MS_WIN_NAME" />, cette règle n'est disponible que sur les instances associées à un domaine <ph name="MS_AD_NAME" /> ou à <ph name="MS_AAD_NAME" />, ou qui bénéficient de <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Sous <ph name="MAC_OS_NAME" />, cette règle n'est disponible que sur les instances gérées via MDM, associées à un domaine via MCX ou qui bénéficient de <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="1059069692400941670">Désactiver l'importation du moteur de recherche par défaut à la première exécution</translation>
 <translation id="1060020040574767394">Configurer les paramètres de filigrane personnalisés</translation>
 <translation id="1062011392452772310">Activer l'attestation à distance pour l'appareil</translation>
@@ -341,6 +357,11 @@ Toutefois, dans le cadre de cette règle, ces formats ne doivent pas inclure les
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" />.</translation>
+<translation id="1233881218673732153">Si cette règle est définie sur "True" ou qu'elle n'est pas configurée, les utilisateurs, les applications et les extensions peuvent utiliser le mode plein écran (dans lequel seul le contenu Web est affiché) à condition d'avoir les autorisations appropriées.
+
+      Si cette règle est définie sur "False", les utilisateurs, les applications et les extensions ne peuvent pas utiliser ce mode.
+
+      Sous Android, cette règle contrôle le plein écran pour le contenu Web (comme l'API Fullscreen et la lecture de vidéos en plein écran) et n'affecte pas le mode immersif pour les applications Web installées (WebAPK/PWA utilisant le mode d'affichage plein écran) ni les activités Web fiables (TWA).</translation>
 <translation id="1238071290662886238">Contrôle le relancement automatique en arrière-plan lorsque toutes les fenêtres du navigateur sont fermées</translation>
 <translation id="1238150413700645698">Contenu protégé</translation>
 <translation id="1238868319430505522">Configurer le flux <ph name="CLOUD_UPLOAD_NAME" /> pour <ph name="GOOGLE_DRIVE_NAME" /> et <ph name="GOOGLE_WORKSPACE_NAME" /></translation>
@@ -3545,6 +3566,13 @@ Si elle est désactivée ou n'est pas définie, le menu d'accessibilité flottan
 Si cette règle est définie sur 1, les règles <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> et <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> s'appliquent au niveau de l'utilisateur, même si celui-ci n'est pas affilié.</translation>
 <translation id="3152135410085709340">Autoriser l'accès aux fichiers locaux aux URL file:// sur ces sites dans le lecteur PDF</translation>
 <translation id="3152425128389603870">Rendre le mode bureau unifié disponible et l'activer par défaut</translation>
+<translation id="3153127294947769660">Cette règle permet d'indiquer, en millisecondes, la fréquence à laquelle le service de gestion des appareils est interrogé en vue d'obtenir des informations sur les règles relatives aux utilisateurs. Les valeurs valides sont comprises entre 1 800 000 (30 minutes) et 86,4 millions (1 jour). Toute valeur en dehors de cette plage sera remplacée par la valeur minimale ou maximale la plus proche autorisée, sauf sur Android et iOS, où les valeurs supérieures à cette plage sont limitées à 604,8 millions (1 semaine).
+
+      Si cette règle n'est pas configurée, la valeur par défaut de trois heures (ou un jour sur Android et iOS) est utilisée.
+
+      Remarque : Pour éviter toute actualisation inutile, chaque fois qu'une règle est modifiée, une actualisation est effectuée de façon forcée pour signaler ce changement. Par conséquent, si la plate-forme prend en charge ces notifications, le délai d'actualisation est de 24 heures (et toutes les valeurs par défaut ainsi que celle de cette règle sont ignorées).
+
+      Cette règle peut être définie pour la machine et pour l'utilisateur. Si elle est définie pour l'utilisateur, elle contrôle la fréquence d'actualisation des règles pour ce profil utilisateur et n'affecte pas les actualisations des règles de la machine à l'échelle du navigateur, qui sont contrôlées par la valeur au niveau de la machine (ou <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> pour les règles relatives aux appareils ChromeOS). Si cette règle est définie à la fois au niveau de la machine et de l'utilisateur, la valeur au niveau de la machine s'applique, sauf si l'ordre de priorité des règles a été modifié par la règle <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" />.</translation>
 <translation id="3159066598097162633">Cette règle configure le certificat client géré provisionné lorsque <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> est activée.
 
 Le champ <ph name="COMMON_NAME_SOURCE_FIELD" /> spécifie la source du nom commun (CN) de l'objet du certificat :
@@ -11837,9 +11865,6 @@ Si cette règle n'était pas configurée, les suggestions de nouveaux contenus �
 <translation id="8399825694820904218">Si cette règle est définie sur un nombre, <ph name="PRODUCT_NAME" /> affiche un message pendant le nombre de millisecondes défini, puis ouvre un navigateur secondaire.
 
 Si cette règle n'est pas configurée ou qu'elle est définie sur 0, l'URL sélectionnée s'ouvre automatiquement dans un navigateur secondaire.</translation>
-<translation id="8400225642589806131">Si cette règle est définie sur <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (valeur 1), <ph name="PRODUCT_NAME" /> demandera un certificat client au serveur de gestion des appareils pour une session de navigateur gérée. Ce certificat sera disponible, par exemple, pour les connexions mTLS.
-
-Si cette règle est définie sur <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (valeur 0) ou qu'elle n'est pas configurée, <ph name="PRODUCT_NAME" /> ne pourra pas demander de certificat client. Si le certificat client géré d'un navigateur a déjà été provisionné en raison de l'activation de cette règle auparavant, il ne sera pas supprimé. Toutefois, il ne sera pas disponible pour les connexions mTLS ni renouvelé quand il arrivera à expiration.</translation>
 <translation id="8401567123761348600">Permet de dresser la liste des formats d'URL pour lesquels les sites sont autorisés à accéder aux capteurs (de mouvement et de lumière, par exemple).
 
       Si cette règle n'est pas configurée, la règle <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" /> s'applique pour tous les sites, à condition qu'elle soit définie. Si ce n'est pas le cas, le paramètre défini par l'utilisateur s'applique.
@@ -12244,6 +12269,23 @@ Lorsqu'elle est définie, elle définit le nombre d'heures entre deux importatio
 <translation id="8637566476051166626">Ports réseau explicitement autorisés</translation>
 <translation id="8643838501942693770">Autoriser les cookies tiers, mais permettre aux utilisateurs de modifier ce paramètre</translation>
 <translation id="864611373241249369">Une fois <ph name="LACROS_NAME" /> désactivé, nous tentons de migrer toutes les données.</translation>
+<translation id="864871124205426504">Détermine si les extensions installées par le biais de règles (installées d'office ou recommandées) qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" sont autorisées dans les environnements peu fiables.
+
+Cette règle ne s'applique qu'aux environnements peu fiables (comme les appareils sur lesquels les règles sont configurées localement sans gestion de domaine ou cloud). Les environnements de confiance élevée ne sont pas concernés :
+
+Sous <ph name="MS_WIN_NAME" />, cette règle n'est pas disponible sur les instances associées à un domaine <ph name="MS_AD_NAME" />, à <ph name="MS_AAD_NAME" /> ou qui bénéficient de <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+Sous <ph name="MAC_OS_NAME" />, cette règle n'est pas disponible sur les instances gérées par MDM, associées à un domaine au moyen de MCX ou qui bénéficient de <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+Les extensions installées par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" resteront activées sur ces instances de confiance élevée.
+
+Si cette règle est activée, <ph name="PRODUCT_NAME" /> autorisera l'installation d'extensions par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet", et leur permettra de rester activées dans les environnements peu fiables.
+
+Si cette règle est désactivée ou n'est pas configurée, <ph name="PRODUCT_NAME" /> empêchera l'installation d'extensions par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" dans les environnements peu fiables, et les supprimera si elles sont déjà installées.
+
+Si une extension concernée est mise à jour de manière à ne plus remplacer ces paramètres, <ph name="PRODUCT_NAME" /> l'installera automatiquement dans un délai de sept jours.
+
+Cette règle a été supprimée dans M161. À partir de cette version, les extensions installées par le biais de règles qui remplacent les paramètres du moteur de recherche par défaut ou de la page "Nouvel onglet" seront bloquées et supprimées dans les environnements peu fiables.</translation>
 <translation id="8648844602494595665">Cette règle contrôle l'utilisation de l'icône en forme de cadenas dans l'omnibox.
        À partir de Chrome M93, il y aura une nouvelle icône dans l'omnibox pour les connexions sécurisées.
        Si cette règle est activée, Chrome utilisera l'icône en forme de cadenas existante pour les connexions sécurisées.

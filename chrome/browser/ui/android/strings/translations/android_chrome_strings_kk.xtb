@@ -590,7 +590,6 @@ Chrome тәжірибесін жақсарту үшін деректерді қ�
 <translation id="3265093782546847662"><ph name="DOMAIN" /> доменінің барлық беті</translation>
 <translation id="3268048651973962414">Іздеу нәтижелерін көру үшін жоғары сүйреңіз</translation>
 <translation id="3268205181992599708">Дауыспен теру үшін микрофонды қосыңыз.</translation>
-<translation id="3269093882174072735">Кескінді жүктеу</translation>
 <translation id="3280562213547448728">Дауыспен іздеу</translation>
 <translation id="3282801380074962248">Бөлімді жаю</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_ONE" /> қойынды}other{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> қойынды}}</translation>
@@ -1431,6 +1430,7 @@ Google аккаунтының шолу тарихы басқа Google қызме
 <translation id="6481963882741794338">Жекелендіру және басқа мақсаттарды орындау үшін Chrome мен басқа Google қызметтерін байланыстырыңыз.</translation>
 <translation id="6482749332252372425">Жад орны жеткіліксіз болғандықтан, <ph name="FILE_NAME" /> жүктелмеді.</translation>
 <translation id="6486420406192123355">Бұл PDF файлы қауіпті байланысты қолданатын сайттан алынған.</translation>
+<translation id="6492860247065516547">Суретке түсіру және суреттерді Gemini-мен бөлісу үшін камераңызды пайдаланыңыз. Gemini-мен суретке түсірген кезде, фотосуреттер Gemini тарихында (қосулы болса) сақталады. Деректеріңіз жасампаз ЖИ модельдерін жақсарту үшін пайдаланылмайды.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Файл жүктеп алынды.}other{# файл жүктеп алынды.}}</translation>
 <translation id="6502991525169604759">Өзгертулеріңізсіз</translation>
 <translation id="6508722015517270189">Chrome-ды өшіріп қосу</translation>
@@ -1565,6 +1565,7 @@ Google аккаунтының шолу тарихы басқа Google қызме
 <translation id="6944854424004126054">Терезені қалпына келтіру</translation>
 <translation id="6945221475159498467">Таңдау</translation>
 <translation id="6955535239952325894">Бұл параметр басқарылатын браузерлерде өшірілген.</translation>
+<translation id="6958021969402497717">Ұйымыңыз қосымша аккаунттарға рұқсат бермейді.</translation>
 <translation id="6963766334940102469">Бетбелгілерді жою</translation>
 <translation id="6964300328304469089"><ph name="NAME" />, <ph name="EMAIL" /> таңдалды. Аккаунт таңдаңыз.</translation>
 <translation id="696447261358045621">Инкогнито режимінен шығу</translation>

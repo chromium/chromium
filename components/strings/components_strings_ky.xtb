@@ -2910,6 +2910,7 @@
 <translation id="5841007907672481419"><ph name="TYPE_1" /> баштап</translation>
 <translation id="5843987376989109187">Бул тил азырынча колдоого алынбайт.
     <ph name="BEGIN_LINK" />Кеңири маалымат<ph name="END_LINK" /></translation>
+<translation id="5847430652732393677">Уюмуңуз тармак трафигин көзөмөлдөйт</translation>
 <translation id="5848445080378515710">Буйрутмаңызды карап чыккандан кийин, <ph name="BNPL_ISSUER_NAME" /> аккаунтуна кирип же түзүшүңүз керек. Бул аккаунт Google Капчык менен автоматтык түрдө байланыштырылат.</translation>
 <translation id="5848916806551637625">Pix аккаунту <ph name="ACCOUNT_EMAIL" /> менен байланыштырылат. Pix кодун аныктоону өчүрүү үчүн <ph name="BEGIN_LINK1" />Chrome параметрлерине<ph name="END_LINK1" /> өтүңүз.</translation>
 <translation id="5851548754964597211">Өтмөк тизмеси</translation>
@@ -3338,6 +3339,7 @@
 <translation id="654687379535971584"><ph name="ORIGIN" /> - <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Муштум менен сол жакка эки жолу уруу</translation>
 <translation id="6550245281449521513">Чычкан кулпусуна уруксат берилбейт</translation>
+<translation id="6550289909915742225">Арзандатылган баалар жана бонустар</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, жаңы</translation>
 <translation id="6552244083450538912">Аракеттериңиз төмөнкүлөргө көрүнүшү мүмкүн: сиз кирген вебсайттар, жумуш берүүчүңүз же мектебиңиз, Интернет провайдериңиз</translation>
 <translation id="6552566579578780089">Төлөмдөр</translation>
@@ -4627,6 +4629,7 @@
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">жалгаштырылган контент</translation>
 <translation id="8757526089434340176">Google Pay сунушу жеткиликтүү</translation>
+<translation id="8757610766390556726">Арзандатылган баалар жана бонустук карталарды автоматтык түрдө толтуруу</translation>
 <translation id="8758529215314160755">Аты-жөнүңүздү <ph name="BEGIN_LINK" />Google аккаунтуңузда<ph name="END_LINK" /> (<ph name="ACCOUNT" />) түзөтө аласыз</translation>
 <translation id="8759274551635299824">Бул карточканын мөөнөтү бүткөн</translation>
 <translation id="87601671197631245">Бул сайт эскирген коопсуздук конфигурациясын колдонуп жатат. Маалыматыңыз (мисалы, сырсөздөр, билдирүүлөр же насыя карталары) ушул сайтка жөнөтүлгөндө ачык көрүнүп калышы мүмкүн.</translation>

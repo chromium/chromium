@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 grŵp tabiau wedi'i gau a'i gadw}zero{{count} grŵp tabiau wedi'u cau a'u cadw}two{{count} grŵp tabiau wedi'u cau a'u cadw}few{{count} grŵp tabiau wedi'u cau a'u cadw}many{{count} grŵp tabiau wedi'u cau a'u cadw}other{{count} grŵp tabiau wedi'u cau a'u cadw}}</translation>
 <translation id="4180726336228139707">Ar y ddyfais hon yn unig</translation>
 <translation id="4181841719683918333">Ieithoedd</translation>
+<translation id="4182186201916145900">Os byddwch yn cau'r tab hwn bydd eich tasg yn dod i ben. I gadw'r dasg hon i fynd tra byddwch yn ymweld â gwefannau eraill, agorwch dab newydd.</translation>
 <translation id="4183350924949589798">Rhagor o ddiogelwch?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} cyfrinair gwan}zero{{count} cyfrinair gwan}two{{count} gyfrinair gwan}few{{count} cyfrinair gwan}many{{count} cyfrinair gwan}other{{count} cyfrinair gwan}}</translation>
 <translation id="4196758674971560031">Mae'r grwpiau tabiau rydych wedi'u creu yn cael eu cadw yn yr adran grŵp tab a'u diweddaru ar draws eich dyfeisiau.</translation>
@@ -2062,6 +2063,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="741204030948306876">Iawn, rwy'n cydsynio</translation>
 <translation id="7419565702166471774">Defnyddio cysylltiadau diogel bob tro</translation>
 <translation id="7423098979219808738">Gofyn yn gyntaf</translation>
+<translation id="7424722281312397605">Gorffen y dasg hon</translation>
 <translation id="7425053386765766120">Ychwanegu dull talu…</translation>
 <translation id="7425346204213733349">Ni fydd newidiadau yn eich nodau tudalen, eich hanes, eich cyfrineiriau na'ch gosodiadau eraill yn cael eu cysoni â'ch Cyfrif Google mwyach. Fodd bynnag, bydd eich data presennol yn parhau i gael eu cadw yn eich Cyfrif Google.</translation>
 <translation id="742664698522525515">Cadw'r grŵp?</translation>
@@ -2703,6 +2705,7 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="973788791897303708">Mae'r grŵp tabiau hwn yn llawn</translation>
 <translation id="981498610235328462">Mae eich sefydliad yn caniatáu i chi fewngofnodi gyda rhai cyfrifon yn unig Mae cyfrifon na chaniateir yn cael eu cuddio.</translation>
 <translation id="984275831282074731">Dulliau talu</translation>
+<translation id="98469283110283864">Cau'r tab a gorffen y dasg?</translation>
 <translation id="985379595344853742">Cau pob tab Anhysbys</translation>
 <translation id="988141524645182168">Dyfeisiau Eraill</translation>
 <translation id="994184244350700431">Yn Google Wallet ar gyfer <ph name="USER_EMAIL" /></translation>

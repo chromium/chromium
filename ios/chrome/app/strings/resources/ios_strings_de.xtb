@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 Tabgruppe geschlossen und gespeichert}other{{count} Tabgruppen geschlossen und gespeichert}}</translation>
 <translation id="4180726336228139707">Nur auf diesem Gerät</translation>
 <translation id="4181841719683918333">Sprachen</translation>
+<translation id="4182186201916145900">Wenn du diesen Tab schließt, wird deine Aufgabe beendet. Falls diese Aufgabe fortgeführt werden soll, während du andere Websites besuchst, öffne einen neuen Tab.</translation>
 <translation id="4183350924949589798">Mehr Sicherheit?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} schwaches Passwort}other{{count} schwache Passwörter}}</translation>
 <translation id="4196758674971560031">Von dir erstellte Tabgruppen sind im Bereich „Tabgruppen“ gespeichert und werden auf allen deinen Geräten aktualisiert.</translation>
@@ -2062,6 +2063,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="741204030948306876">Ja, bitte</translation>
 <translation id="7419565702166471774">Immer verschlüsselte Verbindungen verwenden</translation>
 <translation id="7423098979219808738">Zuerst fragen</translation>
+<translation id="7424722281312397605">Aufgabe beenden</translation>
 <translation id="7425053386765766120">Zahlungsmethode hinzufügen…</translation>
 <translation id="7425346204213733349">Änderungen an deinen Lesezeichen, dem Verlauf, deinen Passwörtern und anderen Einstellungen werden nicht mehr mit deinem Google-Konto synchronisiert. Deine vorhandenen Daten bleiben aber in deinem Google-Konto gespeichert.</translation>
 <translation id="742664698522525515">Gruppe beibehalten?</translation>
@@ -2703,6 +2705,7 @@ Du kannst „Level Up“ jederzeit wieder aktivieren.</translation>
 <translation id="973788791897303708">Diese Tabgruppe ist voll</translation>
 <translation id="981498610235328462">Deine Organisation lässt die Anmeldung nur mit bestimmten Konten zu. Unzulässige Konten sind ausgeblendet.</translation>
 <translation id="984275831282074731">Zahlungsmethoden</translation>
+<translation id="98469283110283864">Tab schließen und Aufgabe beenden?</translation>
 <translation id="985379595344853742">Alle Inkognitotabs schließen</translation>
 <translation id="988141524645182168">Andere Geräte</translation>
 <translation id="994184244350700431">In Google Wallet für <ph name="USER_EMAIL" /></translation>

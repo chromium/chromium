@@ -590,7 +590,6 @@
 <translation id="3265093782546847662"><ph name="DOMAIN" /> ၏ စာမျက်နှာအားလုံး</translation>
 <translation id="3268048651973962414">ရှာဖွေမှုရလဒ်များ ကြည့်ရန် အပေါ်ဖိဆွဲပါ</translation>
 <translation id="3268205181992599708">အသံသုံးရန် မိုက်ဖွင့်ပါ</translation>
-<translation id="3269093882174072735">ပုံကူးတင်ရန်</translation>
 <translation id="3280562213547448728">အသံဖြင့် ရှာဖွေခြင်း</translation>
 <translation id="3282801380074962248">ကဏ္ဍကို ပိုပြပါ</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{<ph name="TAB_GROUPS_PART" />၊ တဘ် <ph name="TAB_COUNT_ONE" /> ခု}other{<ph name="TAB_GROUPS_PART" />၊ တဘ် <ph name="TAB_COUNT_MANY" /> ခု}}</translation>
@@ -1430,6 +1429,7 @@
 <translation id="6481963882741794338">ပုဂ္ဂိုလ်ရေးသီးသန့်ပြုလုပ်ခြင်းနှင့် အခြားရည်ရွယ်ချက်များအတွက် Chrome နှင့် အခြား Google ဝန်ဆောင်မှုများကို လင့်ခ်ချိတ်ပါ</translation>
 <translation id="6482749332252372425"><ph name="FILE_NAME" /> ဒေါင်းလုဒ်မှာ သိုလှောင်ခန်း မလုံလောက်မှုကြောင့် မအောင်မြင်ခဲ့ပါ။</translation>
 <translation id="6486420406192123355">ဤ PDF ဖိုင်သည် မလုံခြုံသော ချိတ်ဆက်မှုသုံးသည့် ဝဘ်ဆိုက်တစ်ခုမှဖြစ်သည်။</translation>
+<translation id="6492860247065516547">Gemini ဖြင့် ဓာတ်ပုံရိုက်ပြီး မျှဝေရန် သင့်ကင်မရာကို သုံးပါ။ Gemini ဖြင့် ဓာတ်ပုံရိုက်သောအခါ ဓာတ်ပုံများကို ‘Gemini မှတ်တမ်း’ (ဖွင့်ထားပါက) တွင် သိမ်းသည်။ Generative AI မိုဒယ်များ ပိုကောင်းအောင်လုပ်ရန် သင်၏ဒေတာကို မသုံးပါ။</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{ဖိုင် ဒေါင်းလုဒ်လုပ်ပြီးပြီ}other{ဒေါင်းလုဒ် # ခု လုပ်ပြီးပါပြီ}}</translation>
 <translation id="6502991525169604759">သင့်အပြောင်းအလဲများ မပါဝင်ပါ</translation>
 <translation id="6508722015517270189">Chrome ကို ပိတ်ပြီးပြန်ဖွင့်ပါ</translation>
@@ -1564,6 +1564,7 @@
 <translation id="6944854424004126054">ဝင်ဒိုးကို ပြန်လည်ဖေါ်ထုတ်ရန်</translation>
 <translation id="6945221475159498467">ရွေးရန်</translation>
 <translation id="6955535239952325894">ကြီးကြပ်ထားသောဘရောင်ဇာများတွင် ဤဆက်တင်ကို ပိတ်ထားသည်</translation>
+<translation id="6958021969402497717">သင့်အဖွဲ့အစည်းသည် အခြားအကောင့်များ ထည့်ခွင့်မပြုပါ</translation>
 <translation id="6963766334940102469">မှတ်သားချက်များ ဖျက်မည်</translation>
 <translation id="6964300328304469089"><ph name="NAME" />၊ <ph name="EMAIL" /> ကို လောလောဆယ် ရွေးထားသည်။ အကောင့်ရွေးပါ။</translation>
 <translation id="696447261358045621">ရုပ်ဖျက်မုဒ်မှ ထွက်ရန်</translation>

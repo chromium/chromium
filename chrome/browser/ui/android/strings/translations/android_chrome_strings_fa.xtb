@@ -590,7 +590,6 @@
 <translation id="3265093782546847662">همه صفحه‌های <ph name="DOMAIN" /></translation>
 <translation id="3268048651973962414">برای دیدن نتایج جستجو، به بالا بکشید</translation>
 <translation id="3268205181992599708">برای استفاده از صدا، میکروفون را فعال کنید</translation>
-<translation id="3269093882174072735">بارگیری تصویر</translation>
 <translation id="3280562213547448728">جستجوی گفتاری</translation>
 <translation id="3282801380074962248">ازهم باز کردن بخش</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{‫<ph name="TAB_GROUPS_PART" />، <ph name="TAB_COUNT_ONE" /> زبانه}one{‫<ph name="TAB_GROUPS_PART" />، <ph name="TAB_COUNT_MANY" /> زبانه}other{‫<ph name="TAB_GROUPS_PART" />، <ph name="TAB_COUNT_MANY" /> زبانه}}</translation>
@@ -1431,6 +1430,7 @@
 <translation id="6481963882741794338">‏برای شخصی‌سازی و اهداف بیشتر، Chrome و دیگر سرویس‌های Google را به‌هم پیوند دهید</translation>
 <translation id="6482749332252372425">به‌دلیل نبودن فضای ذخیره‌سازی، بارگیری <ph name="FILE_NAME" /> انجام نشد.</translation>
 <translation id="6486420406192123355">‏این فایل PDF از سایتی دریافت شده است که از اتصال ناامن استفاده می‌کند</translation>
+<translation id="6492860247065516547">‏از دوربینتان برای گرفتن و هم‌رسانی عکس‌ها با Gemini استفاده کنید. وقتی با Gemini عکس می‌گیرید، عکس‌ها در «سابقه Gemini» (درصورت فعال بودن) ذخیره می‌شوند. از داده‌هایتان برای بهبود دادن مدل‌های هوشواره‌ای زایا استفاده نمی‌شود.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{فایل بارگیری شد}one{# بارگیری کامل شد}other{# بارگیری کامل شد}}</translation>
 <translation id="6502991525169604759">بدون تغییرات اعمال‌شده</translation>
 <translation id="6508722015517270189">‏بازراه‌اندازی Chrome</translation>
@@ -1565,6 +1565,7 @@
 <translation id="6944854424004126054">بازگرداندن پنجره</translation>
 <translation id="6945221475159498467">انتخاب</translation>
 <translation id="6955535239952325894">این تنظیم در مرورگرهای مدیریت‌شده غیرفعال است</translation>
+<translation id="6958021969402497717">سازمانتان اجازه نمی‌دهد حساب‌های دیگری اضافه شود</translation>
 <translation id="6963766334940102469">حذف نشانک‌ها</translation>
 <translation id="6964300328304469089">درحال‌حاضر <ph name="EMAIL" />، <ph name="NAME" /> انتخاب شده است. حسابی انتخاب کنید.</translation>
 <translation id="696447261358045621">خروج از «حالت ناشناس»</translation>

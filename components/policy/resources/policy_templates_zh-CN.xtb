@@ -11767,9 +11767,6 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
 <translation id="8399825694820904218">如果此政策设为一个数字，<ph name="PRODUCT_NAME" /> 会先按照与该数字等同的毫秒数显示一条消息，然后再打开备用浏览器。
 
 如果此政策未设置或设为 0，当用户要前往指定的网址时，系统会立即在备用浏览器中打开相应网页。</translation>
-<translation id="8400225642589806131">如果此政策设为 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" />（值 1），<ph name="PRODUCT_NAME" /> 会向设备管理服务器请求受管浏览器会话的客户端证书。此证书将可用于 mTLS 连接等。
-
-如果此政策设为 <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" />（值为 0）或未设置，<ph name="PRODUCT_NAME" /> 将无法请求客户端证书。如果浏览器的受管客户端证书在之前启用这项政策时已完成配置，该证书不会被删除，但将不适用于 mTLS 连接，也不会在过期后更新。</translation>
 <translation id="8401567123761348600">通过设置此政策，您可以设置一个网址格式列表，从而指定哪些网站可以使用传感器（例如移动传感器和光传感器）。
 
       未设置此政策时，如果已设置 <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" />，系统会将其应用于所有网站，否则就会应用用户的个人设置。

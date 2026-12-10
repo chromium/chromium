@@ -590,7 +590,6 @@
 <translation id="3265093782546847662">Усе старонкі дамена <ph name="DOMAIN" /></translation>
 <translation id="3268048651973962414">Перацягніце ўверх, каб убачыць вынікі пошуку</translation>
 <translation id="3268205181992599708">Каб выкарыстоўваць галасавы ўвод, уключыце мікрафон</translation>
-<translation id="3269093882174072735">Загрузіць відарыс</translation>
 <translation id="3280562213547448728">Галасавы пошук</translation>
 <translation id="3282801380074962248">Разгарнуць раздзел</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_ONE" /> укладка}one{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> укладка}few{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> укладкі}many{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> укладак}other{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> укладкі}}</translation>
@@ -1431,6 +1430,7 @@
 <translation id="6481963882741794338">Звяжыце Chrome з іншымі сэрвісамі Google для персаналізацыі і іншых мэт</translation>
 <translation id="6482749332252372425">Не ўдалося спампаваць файл <ph name="FILE_NAME" /> з-за недахопу месца ў сховішчы.</translation>
 <translation id="6486420406192123355">Гэты файл PDF атрыманы з сайта, які выкарыстоўвае неабароненае падключэнне</translation>
+<translation id="6492860247065516547">Выкарыстоўвайце камеру, каб рабіць фота і абагульваць іх з Gemini. Калі вы робіце фота з дапамогай Gemini, яны захоўваюцца ў Гісторыі Gemini (калі гэты параметр уключаны). Вашы даныя не выкарыстоўваюцца для паляпшэння мадэлей генератыўнага штучнага інтэлекту.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Файл спампаваны}one{Завершана # спампоўка}few{Завершана # спампоўкі}many{Завершана # спамповак}other{Завершана # спампоўкі}}</translation>
 <translation id="6502991525169604759">Без унесеных вамі змяненняў</translation>
 <translation id="6508722015517270189">Перазапусціце Chrome</translation>
@@ -1565,6 +1565,7 @@
 <translation id="6944854424004126054">Аднавіць акно</translation>
 <translation id="6945221475159498467">Выбраць</translation>
 <translation id="6955535239952325894">Гэта налада выключана ў браўзерах, якія знаходзяцца пад кіраваннем</translation>
+<translation id="6958021969402497717">Ваша арганізацыя не дазваляе дадаваць уліковыя запісы</translation>
 <translation id="6963766334940102469">Выдаліць закладкі</translation>
 <translation id="6964300328304469089">Зараз выбрана: <ph name="NAME" />, <ph name="EMAIL" />. Выберыце ўліковы запіс.</translation>
 <translation id="696447261358045621">Выйсці з рэжыму інкогніта</translation>

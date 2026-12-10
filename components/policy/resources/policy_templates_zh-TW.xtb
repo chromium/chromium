@@ -11054,6 +11054,25 @@ Topics API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NAME" /> 144 �
 <translation id="8028814157747157754">啟用預設搜尋引擎，並允許使用者修改搜尋引擎清單</translation>
 <translation id="8029201909194194377">遠端存取連線所允許的工作階段持續時間上限</translation>
 <translation id="8030228699677851043">使 SharedWorker blob 網址行為符合規格</translation>
+<translation id="8031430905328161822">這項政策控管能否透過 <ph name="PRODUCT_NAME" /> 的側邊面板或分頁，使用 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />的智慧分頁共用功能。
+
+請注意，這項政策不會影響 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />在網頁的運作方式，只會控管使用者在 <ph name="PRODUCT_NAME" /> 共用資訊的方式。
+
+0 = 使用者可以與 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />共用網頁或檔案內容。
+
+1 = 使用者無法與 <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />共用網頁或檔案內容。系統會停用或隱藏共用內容的進入點和側邊面板。
+
+如果預設搜尋引擎不是 <ph name="GOOGLE_SEARCH_PRODUCT_NAME" />，系統會因功能已停用而忽略這項政策。
+
+這項政策與 <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> 政策無關。<ph name="AI_MODE_SETTINGS_POLICY_NAME" /> 政策只會控管網址列或新分頁搜尋框的進入點，這項政策則控管透過側邊面板或分頁共用內容的功能。
+
+這項政策也不會控管 <ph name="GOOGLE_GEMINI_PRODUCT_NAME" /> 整合功能，該功能可由 <ph name="GEMINI_SETTINGS_POLICY_NAME" /> 停用。
+
+請注意，如果停用 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />，系統就會忽略這項政策。
+
+如果未設定這項政策，系統會啟用此功能 (但仍取決於 <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> 的狀態)。
+
+如要進一步瞭解生成式 AI 功能的資料處理方式，請參閱 https://support.google.com/chrome/a?p=generative_ai_settings。</translation>
 <translation id="8031651557770840616">不允許使用生成式 AI 桌布</translation>
 <translation id="8035570672225663428">啟用自動調節充電模式，調整充電速度以延長電池壽命</translation>
 <translation id="8038007682032315784">在所有網頁上停用 <ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" />功能</translation>
@@ -11552,9 +11571,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 <translation id="8399825694820904218">如果將這項政策設為數值，<ph name="PRODUCT_NAME" /> 在開啟替代瀏覽器前會先顯示一則等待訊息，並依據該數值 (以毫秒為單位) 來設定這則訊息要顯示多久的時間。
 
 如果未設定這項政策或設為 0，當使用者前往指定網址時，系統會立即在替代瀏覽器中開啟該網址。</translation>
-<translation id="8400225642589806131">如果將這項政策設為<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (值為 1)，<ph name="PRODUCT_NAME" /> 將向裝置管理伺服器要求受管理瀏覽器工作階段的用戶端憑證。這項憑證將可提供相互傳輸層安全性 (mTLS) 連線等用途。
-
-如果將這項政策設為<ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (值為 0) 或不設定，<ph name="PRODUCT_NAME" /> 將無法要求用戶端憑證。如果先前啟用這項政策時已佈建瀏覽器的受管理用戶端憑證，系統將不會刪除憑證，但該憑證無法用於 mTLS 連線，而且到期時不會更新。</translation>
 <translation id="8401567123761348600">設定這項政策後，你可以使用網址模式清單，指定能夠存取動作和光源感應器等感應器的網站。
 
       如果未設定這項政策，系統會將 <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" /> 政策套用至所有網站 (如果已設定)，否則會套用使用者的個人設定。

@@ -96,6 +96,28 @@ Se viene disattivata, la funzionalità di correzione automatica sulla tastiera f
       Se questa policy viene impostata, l'utente non può modificarla o ignorarla.</translation>
 <translation id="1053981429146436598">Un gruppo di policy relative alle impostazioni delle richieste di rete privata.  Visita la pagina https://wicg.github.io/private-network-access/.</translation>
 <translation id="1055159224864957792">Password locale</translation>
+<translation id="1055940369648449713">Un elenco di origini di app client Remote Desktop che potrebbero eseguire richieste
+API WebAuthn provenienti da una sessione di navigazione su un host remoto.
+
+Qualsiasi origine configurata in questa policy può inviare richieste WebAuthn per ID
+di terze parti attendibili (RP IDs) che normalmente non sarebbe autorizzata a richiedere.
+
+Sono consentite solo origini HTTPS valide. I caratteri jolly non sono supportati.
+Le voci non valide vengono ignorate.
+
+Se questa policy non viene impostata o se viene impostato un elenco vuoto, quest'ultima non consente a nessuna
+origine di inviare queste richieste.
+
+Su <ph name="MS_WIN_NAME" />,
+<ph name="MAC_OS_NAME" />, <ph name="LINUX_OS_NAME" /> e
+<ph name="ANDROID_NAME" />, questa policy viene ignorata se impostata con
+un account gestito non affiliato.
+
+Su <ph name="PRODUCT_OS_NAME" />, questa policy si applica solo agli utenti affiliati e nelle sessioni kiosk.
+
+Su <ph name="MS_WIN_NAME" />, questa policy è disponibile soltanto per le istanze che sono aggiunte a un dominio <ph name="MS_AD_NAME" />, aggiunte a <ph name="MS_AAD_NAME" /> o registrate in <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Su <ph name="MAC_OS_NAME" />, questa policy è disponibile soltanto per le istanze che sono gestite tramite MDM, aggiunte a un dominio tramite MCX o registrate in <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="1059069692400941670">Disabilita l'importazione del motore di ricerca predefinito alla prima esecuzione</translation>
 <translation id="1060020040574767394">Configura le impostazioni della filigrana personalizzata</translation>
 <translation id="1062011392452772310">Attivazione dell'attestazione da remoto per il dispositivo</translation>
@@ -349,6 +371,11 @@ I pattern corrispondenti alle origini di questa policy non possono però contene
       <ph name="IMAGE_SEARCH_SOURCE" />,
       <ph name="IMAGE_THUMBNAIL" />,
       <ph name="IMAGE_THUMBNAIL_BASE64" />.</translation>
+<translation id="1233881218673732153">Se la policy viene impostata su True o se non viene configurata, gli utenti, le app e le estensioni con le autorizzazioni appropriate possono attivare la modalità a schermo intero (in cui vengono visualizzati solo i contenuti web).
+
+      Se la policy viene impostata su False, utenti, app ed estensioni non possono attivare la modalità a schermo intero.
+
+      Su Android, questa policy gestisce la visualizzazione a schermo intero dei contenuti web (come l'API Fullscreen e la riproduzione video) e non influisce sulla modalità immersiva delle app web installate (WebAPK/PWA che utilizzano la modalità display a schermo intero) o delle Attività web attendibili (TWA).</translation>
 <translation id="1238071290662886238">Gestisce il riavvio automatico in background quando tutte le finestre del browser sono chiuse</translation>
 <translation id="1238150413700645698">Contenuti protetti</translation>
 <translation id="1238868319430505522">Configura il flusso <ph name="CLOUD_UPLOAD_NAME" /> per <ph name="GOOGLE_DRIVE_NAME" /> e <ph name="GOOGLE_WORKSPACE_NAME" /></translation>
@@ -3612,6 +3639,13 @@ Se la policy è impostata su Disattivata o non è impostata, il menu Accessibili
 Se questa policy viene impostata su 1, le policy <ph name="PROXY_OVERRIDE_RULES_POLICY_NAME" /> e <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> verranno applicate a livello di utente, anche se l'utente non è affiliato.</translation>
 <translation id="3152135410085709340">Consenti l'accesso ai file locali per gli URL file:// su questi siti nel visualizzatore PDF</translation>
 <translation id="3152425128389603870">Rendi disponibile la modalità Desktop unificato e attivala per impostazione predefinita</translation>
+<translation id="3153127294947769660">L'impostazione della policy specifica il periodo in millisecondi durante il quale il servizio di gestione dei dispositivi viene interrogato per informazioni sulle policy per gli utenti. I valori validi vanno da 1.800.000 (30 minuti) a 86.400.000 (1 giorno). I valori al di fuori di questo intervallo verranno clampati al rispettivo limite, tranne su Android e iOS, dove i valori al di sopra di questo intervallo sono clampati a 604.800.000 (1 settimana).
+
+      Se la policy non viene configurata, viene utilizzato il valore predefinito di 3 ore, o di 1 giorno su Android e iOS.
+
+      Nota: le notifiche relative alle policy forzano un aggiornamento automatico al variare delle stesse, rendendo superflui aggiornamenti troppo frequenti. Pertanto, se la piattaforma supporta queste notifiche, l'intervallo di aggiornamento viene fissato a 24 ore (ignorando i valori predefiniti e il valore di questa policy).
+
+      Questa policy può essere impostata per la macchina e per l'utente. Se impostata per l'utente, la policy controlla la frequenza di aggiornamento per quel profilo utente e non influisce sugli aggiornamenti a livello di browser dell'intera macchina; questi ultimi sono regolati dal valore a livello di macchina (o <ph name="DEVICE_POLICY_REFRESH_RATE_POLICY_NAME" /> per le policy dei dispositivi ChromeOS). Se questa policy viene impostata sia a livello di macchina sia a livello di utente, viene applicato il valore a livello di macchina, a meno che l'ordine di precedenza delle policy non sia stato modificato dalla policy <ph name="CLOUD_USER_POLICY_OVERRIDES_CLOUD_MACHINE_POLICY_POLICY_NAME" />.</translation>
 <translation id="3159066598097162633">Questa policy configura il certificato client gestito di cui viene fatto il provisioning quando l'opzione <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_POLICY_NAME" /> è attivata.
 
 Il campo <ph name="COMMON_NAME_SOURCE_FIELD" /> specifica l'origine del Subject Common Name (CN) del certificato:
@@ -11491,6 +11525,25 @@ In questo tipo di scenari non è garantita la corretta migrazione dei dati.
 <translation id="8028814157747157754">Attiva il provider di ricerca predefinito e consenti agli utenti di modificare l'elenco dei provider di ricerca</translation>
 <translation id="8029201909194194377">Durata massima della sessione consentita per le connessioni di accesso remoto</translation>
 <translation id="8030228699677851043">Allinea il comportamento dell'URL blob di SharedWorker alle specifiche</translation>
+<translation id="8031430905328161822">Questa policy consente di controllare la funzionalità di condivisione intelligente delle schede di <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> tramite il riquadro laterale o le schede di <ph name="PRODUCT_NAME" />.
+
+Tieni presente che questa policy non influisce su <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" /> sul web. Stabilisce solo il modo in cui gli utenti possono condividere le informazioni quando usano <ph name="PRODUCT_NAME" />.
+
+0 = gli utenti possono condividere contenuti di pagine o file con <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />.
+
+1 = gli utenti non possono condividere contenuti di pagine o file con <ph name="GOOGLE_AI_MODE_PRODUCT_NAME" />. Gli entry point per la condivisione del contesto e il riquadro laterale verranno disattivati o nascosti.
+
+Questa policy verrà ignorata quando <ph name="GOOGLE_SEARCH_PRODUCT_NAME" /> non è il motore di ricerca predefinito degli utenti perché la funzionalità è disattivata.
+
+Questa policy è indipendente dalla policy <ph name="AI_MODE_SETTINGS_POLICY_NAME" />. La policy <ph name="AI_MODE_SETTINGS_POLICY_NAME" /> consente di controllare solo gli entry point nella omnibox o nella casella di ricerca della pagina Nuova scheda, mentre questa policy consente di controllare la condivisione del contesto tramite il riquadro laterale o le schede.
+
+Questa policy non consente di controllare l'integrazione di <ph name="GOOGLE_GEMINI_PRODUCT_NAME" />, che può essere disattivata da <ph name="GEMINI_SETTINGS_POLICY_NAME" />.
+
+Tieni presente che questa policy viene ignorata, se <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" /> viene disattivata.
+
+Se questa policy non viene impostata, la funzionalità rimane attiva (fatto salvo quanto previsto da <ph name="SEARCH_CONTENT_SHARING_SETTINGS_POLICY_NAME" />).
+
+Per saperne di più sulla gestione dei dati per le funzionalità di AI generativa, consulta la pagina https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="8031651557770840616">Non consentire Sfondo AI generativa</translation>
 <translation id="8035570672225663428">Consenti al modello di ricarica adattiva di sospendere la procedura di ricarica per prolungare la durata della batteria</translation>
 <translation id="8038007682032315784">Disattiva <ph name="SEARCH_SIDE_PANEL_FEATURE_NAME" /> in tutte le pagine web</translation>
@@ -12004,9 +12057,6 @@ Se questa policy non veniva configurata, i suggerimenti sui nuovi contenuti da e
 <translation id="8399825694820904218">Se per la policy viene impostato un numero, <ph name="PRODUCT_NAME" /> mostra un messaggio relativo al numero di millisecondi impostato, quindi apre un browser alternativo.
 
 Se la policy non viene impostata o viene impostata su 0 e si passa a un URL definito, l'URL viene aperto subito in un browser alternativo.</translation>
-<translation id="8400225642589806131">Se questa policy viene impostata su <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_ENABLED" /> (valore 1), <ph name="PRODUCT_NAME" /> richiederà al server di gestione dispositivi un certificato client per una sessione del browser gestita. Questo certificato verrà reso disponibile, ad esempio, per le connessioni mTLS.
-
-Se questa policy viene impostata su <ph name="PROVISION_MANAGED_CLIENT_CERTIFICATE_FOR_BROWSER_DISABLED" /> (valore 0) o se non viene configurata, <ph name="PRODUCT_NAME" /> non potrà richiedere il certificato client. Se è già stato eseguito il provisioning del certificato client gestito di un browser, poiché questa policy è stata attivata in precedenza non verrà eliminato, ma non sarà disponibile per le connessioni mTLS e non verrà rinnovato alla scadenza.</translation>
 <translation id="8401567123761348600">Se la policy viene configurata, puoi impostare un elenco di pattern URL che specificano i siti che possono accedere ai sensori, come i sensori di movimento e di luce.
 
       Se la policy non viene configurata, <ph name="DEFAULT_SENSORS_SETTING_POLICY_NAME" /> si applica per tutti i siti, se impostata. In caso contrario, viene applicata l'impostazione personale dell'utente.
@@ -12417,6 +12467,23 @@ Quando la policy è configurata, il numero di ore tra due caricamenti di report 
 <translation id="8637566476051166626">Porte di rete esplicitamente consentite</translation>
 <translation id="8643838501942693770">Consente i cookie di terze parti, ma l'utente può modificare questa impostazione</translation>
 <translation id="864611373241249369">Dopo la disattivazione di <ph name="LACROS_NAME" /> tentiamo di eseguire la migrazione di tutti i dati.</translation>
+<translation id="864871124205426504">Consente di stabilire se le estensioni installate tramite policy (con installazione forzata o consigliate) che fanno l'override delle impostazioni del motore di ricerca predefinito o della pagina Nuova scheda sono consentite in ambienti a bassa affidabilità.
+
+Questa policy si applica solo agli ambienti a bassa affidabilità (ad esempio i dispositivi in cui le policy sono configurate localmente senza gestione del dominio o del cloud). Gli ambienti ad alta affidabilità non sono interessati:
+
+Su <ph name="MS_WIN_NAME" />, questa policy non è disponibile per le istanze aggiunte a un dominio <ph name="MS_AD_NAME" /> o a <ph name="MS_AAD_NAME" /> oppure registrate in <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+Su <ph name="MAC_OS_NAME" />, questa policy non è disponibile per le istanze gestite tramite MDM, aggiunte a un dominio tramite MCX o registrate in <ph name="CHROME_BROWSER_CLOUD_MANAGEMENT_NAME" />.
+
+Le estensioni installate tramite policy che fanno l'override delle impostazioni del motore di ricerca predefinito o della pagina Nuova scheda rimarranno attive in queste istanze ad alta affidabilità.
+
+Se viene impostata su Attivata, la policy <ph name="PRODUCT_NAME" /> consente l'installazione e l'attivazione di estensioni installate tramite policy che fanno l'override delle impostazioni del motore di ricerca predefinito o della pagina Nuova scheda in ambienti a bassa affidabilità.
+
+Se viene impostata su Disattivata o se non viene configurata, <ph name="PRODUCT_NAME" /> impedirà l'installazione di estensioni installate tramite policy che fanno l'override delle impostazioni del motore di ricerca predefinito o della pagina Nuova scheda in ambienti a bassa affidabilità e le rimuoverà se sono già installate.
+
+Se un'estensione interessata viene aggiornata in modo da non fare più l'override di queste impostazioni, <ph name="PRODUCT_NAME" /> la installerà automaticamente entro 7 giorni.
+
+Questa policy è stata rimossa nella versione M161. A partire da questa versione, le estensioni installate tramite policy che fanno l'override delle impostazioni del motore di ricerca predefinito o della pagina Nuova scheda verranno bloccate e rimosse in ambienti a bassa affidabilità.</translation>
 <translation id="8648844602494595665">Questa policy consente di stabilire il trattamento dell'icona lucchetto nella omnibox.
        A partire da Chrome M93, è presente una nuova icona nella omnibox per le connessioni sicure.
        Se la policy viene impostata su Attivata, in Chrome verrà usata l'icona lucchetto esistente per le connessioni sicure.

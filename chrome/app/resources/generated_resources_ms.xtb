@@ -404,6 +404,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="144518587530125858">Tidak dapat memuatkan '<ph name="IMAGE_PATH" />' untuk tema.</translation>
 <translation id="1447895950459090752">Kad pratonton tab tuding</translation>
 <translation id="1450484535522155181">Buka Profil Tetamu</translation>
+<translation id="1450831951450934841">Ketahui perihal semak imbas automatik Gemini Enterprise dengan lebih lanjut</translation>
 <translation id="1451375123200651445">Laman Web, Fail Tunggal</translation>
 <translation id="1452651021404174820">Pilih peranti</translation>
 <translation id="1453561711872398978">Hantar <ph name="BEGIN_LINK" />
@@ -1147,6 +1148,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="2241634353105152135">Hanya sekali</translation>
 <translation id="2242687258748107519">Maklumat Fail</translation>
 <translation id="2243452222143104807">Tab tidak aktif</translation>
+<translation id="2243830411213202683">Kandungan halaman dan URL yang digunakan oleh Gemini Enterprise semasa melaksanakan tugasan akan dikongsi dengan Google dan mungkin disemak untuk memastikan keselamatan.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Tukar kata laluan secara automatik</translation>
 <translation id="2246549592927364792">Dapatkan perihalan imej daripada Google?</translation>
@@ -3354,6 +3356,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4610022258080608778">Edit pintasan pilihan</translation>
 <translation id="4610493438923139095">Tidak Dipercayai</translation>
 <translation id="4610637590575890427">Adakah anda maksudkan pergi ke <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise menggunakan penyemakan imbas automatik untuk berfungsi dalam tab anda dan melengkapkan tugasan yang anda berikan kepada Gemini Enterprise. <ph name="LINK_BEGIN" />Ketahui lebih lanjut<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Seret dan lepaskan fail di sini</translation>
 <translation id="461613135510474570">Ayat</translation>
 <translation id="4617001782309103936">Terlalu pendek</translation>
@@ -3720,6 +3723,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4994754230098574403">Menyediakan</translation>
 <translation id="4995676741161760215">Dihidupkan, sambungan didayakan</translation>
 <translation id="4997086284911172121">Tiada sambungan Internet.</translation>
+<translation id="4999850761179946438">Tanya Gemini tentang imej ini</translation>
 <translation id="5001526427543320409">Kuki pihak ketiga</translation>
 <translation id="5003993274120026347">Ayat seterusnya</translation>
 <translation id="5005498671520578047">Salin kata laluan</translation>
@@ -4856,6 +4860,7 @@ Semak kata laluan anda pada bila-bila masa dalam <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6303023592034094909">Versi baharu apl ini tersedia</translation>
 <translation id="630308129961693966">Pilih kedudukan bar alamat anda</translation>
 <translation id="6304017513498618504">Anda juga boleh bertanya tentang perkara seperti “ringkaskan”</translation>
+<translation id="6305257382500066042">Cubalah sekarang</translation>
 <translation id="6307884029666635765">Buat &amp;Kod QR</translation>
 <translation id="6307990684951724544">Sistem sibuk</translation>
 <translation id="6308778163698400658">Tambahkan pada bar alat</translation>
@@ -5630,6 +5635,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7130680050151101667">Jangan paparkan kad ini</translation>
 <translation id="7131040479572660648">Baca data anda di <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> dan <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Tambah ha&amp;laman...</translation>
+<translation id="7133176876277573225">Gemini Enterprise boleh membantu anda menavigasi laman, mengisi borang atau melakukan tugasan lain yang anda berikan kepada Gemini Enterprise.</translation>
 <translation id="7134227297966612037">Tanya Perihal Halaman Ini</translation>
 <translation id="7134951043985383439">Fail berbahaya dimuat turun</translation>
 <translation id="7135729336746831607">Hidupkan Bluetooth?</translation>
@@ -5802,6 +5808,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7312040805247765153">Tidak dapat memasang apl</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 peristiwa tidak dapat diberikan tarikh dan tidak dipaparkan}other{# peristiwa tidak dapat diberikan tarikh dan tidak dipaparkan}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise menunjukkan langkah yang diambil dan cuba meminta pengesahan sebelum mengambil langkah yang sensitif. Anda boleh menghentikan atau mengambil alih proses pada bila-bila masa.</translation>
 <translation id="7314989823816739632">Romantik</translation>
 <translation id="7317342082064136423">Sahkan akaun anda</translation>
 <translation id="731827437403763009">Inovasi AI</translation>
@@ -6064,6 +6071,7 @@ Anda mempunyai # lagi kata laluan yang terjejas. Google Password Manager mengesy
 <translation id="7605594153474022051">Penyegerakan tidak berfungsi</translation>
 <translation id="7606802863538485839">Mainkan kesan</translation>
 <translation id="7607002721634913082">Dijeda</translation>
+<translation id="7611951270190687683">Gunakan Gemini Enterprise dengan berhati-hati. Gemini mungkin melakukan kesilapan dan memberikan hasil yang tidak dijangka.</translation>
 <translation id="7612050744024016345">Semua Sambungan</translation>
 <translation id="7612497353238585898">Laman aktif</translation>
 <translation id="7612989789287281429">Anda sedang log masuk…</translation>

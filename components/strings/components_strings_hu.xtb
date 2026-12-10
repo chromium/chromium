@@ -2908,6 +2908,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="5841007907672481419">Forrás: <ph name="TYPE_1" /></translation>
 <translation id="5843987376989109187">Ez a nyelv még nem támogatott.
     <ph name="BEGIN_LINK" />További információ<ph name="END_LINK" />.</translation>
+<translation id="5847430652732393677">A szervezete figyeli a hálózati forgalmat</translation>
 <translation id="5848445080378515710">A megrendelés ellenőrzését követően be kell jelentkeznie <ph name="BNPL_ISSUER_NAME" />-fiókjába, vagy létre kell hoznia egy újat. Ezt a fiókot automatikusan összekapcsoljuk a Google Wallet szolgáltatásban.</translation>
 <translation id="5848916806551637625">A Pix-fiók össze lesz kapcsolva a következővel: <ph name="ACCOUNT_EMAIL" />. A Pix-kód észlelésének kikapcsolásához nyissa meg a <ph name="BEGIN_LINK1" />Chrome-beállításokat<ph name="END_LINK1" />.</translation>
 <translation id="5851548754964597211">Laplista</translation>
@@ -3336,6 +3337,7 @@ A későbbi fizetési lehetőségek elrejtéséhez lépjen a <ph name="BEGIN_LIN
 <translation id="654687379535971584"><ph name="ORIGIN" /> – <ph name="DESTINATION" /></translation>
 <translation id="6547208576736763147">Kettő lyuk a bal oldalon</translation>
 <translation id="6550245281449521513">Az egér zárolása nem engedélyezett</translation>
+<translation id="6550289909915742225">Ajánlatok és jutalmak</translation>
 <translation id="6551737294564628267"><ph name="ATTRIBUTE_NAME" />, új</translation>
 <translation id="6552244083450538912">Tevékenységei láthatók lehetnek a következők számára: a felkeresett webhelyek, az Ön munkáltatója vagy iskolája, az Ön internetszolgáltatója.</translation>
 <translation id="6552566579578780089">Fizetések</translation>
@@ -4627,6 +4629,7 @@ További részletek:
 <translation id="8755125092386286553">A4x9</translation>
 <translation id="875657606603537618">beágyazott tartalom</translation>
 <translation id="8757526089434340176">Van ajánlat a Google Paytől</translation>
+<translation id="8757610766390556726">Ajánlatok és jutalmak kitöltése</translation>
 <translation id="8758529215314160755">Nevét a <ph name="BEGIN_LINK" />Google-fiókjában<ph name="END_LINK" /> (<ph name="ACCOUNT" />) szerkesztheti.</translation>
 <translation id="8759274551635299824">A kártya lejárt</translation>
 <translation id="87601671197631245">Ez a webhely elavult biztonsági konfigurációt használ, ezért előfordulhat, hogy mások látják az Ön adatait (például jelszavait, üzeneteit vagy hitelkártyaszámait), amikor elküldi őket a webhelynek.</translation>

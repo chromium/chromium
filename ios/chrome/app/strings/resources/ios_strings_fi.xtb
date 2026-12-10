@@ -1013,6 +1013,7 @@
 <translation id="417273154673973994">{count,plural, =1{Yksi välilehtiryhmä suljettu ja tallennettu}other{{count} välilehtiryhmää suljettu ja tallennettu}}</translation>
 <translation id="4180726336228139707">Vain tälle laitteelle</translation>
 <translation id="4181841719683918333">Kielet</translation>
+<translation id="4182186201916145900">Jos suljet tämän välilehden, tehtävä päättyy. Jos haluat säilyttää tämän tehtävän samalla, kun käyt muilla sivustoilla, avaa uusi välilehti.</translation>
 <translation id="4183350924949589798">Parempi tietoturva?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} heikko salasana}other{{count} heikkoa salasanaa}}</translation>
 <translation id="4196758674971560031">Luomasi välilehtiryhmät tallennetaan välilehtiryhmäosioon, ja ne päivittyvät kaikilla laitteillasi.</translation>
@@ -2062,6 +2063,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="741204030948306876">Kyllä</translation>
 <translation id="7419565702166471774">Käytä aina turvallisia yhteyksiä</translation>
 <translation id="7423098979219808738">Kysy ensin</translation>
+<translation id="7424722281312397605">Lopeta tehtävä</translation>
 <translation id="7425053386765766120">Lisää maksutapa…</translation>
 <translation id="7425346204213733349">Kirjanmerkkeihin, historiaan, salasanoihin ja muihin asetuksiin tehtäviä muutoksia ei enää synkronoida Google-tilillesi. Olemassa olevia tietojasi säilytetään kuitenkin Google-tililläsi.</translation>
 <translation id="742664698522525515">Säilytetäänkö ryhmä?</translation>
@@ -2703,6 +2705,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="973788791897303708">Välilehtiryhmä on täynnä</translation>
 <translation id="981498610235328462">Organisaatiosi sallii sinun kirjautua sisään vain tietyillä tileillä. Kielletyt tilit on piilotettu.</translation>
 <translation id="984275831282074731">Maksutavat</translation>
+<translation id="98469283110283864">Suljetaanko välilehti ja lopetetaanko tehtävä?</translation>
 <translation id="985379595344853742">Sulje kaikki incognito-välilehdet</translation>
 <translation id="988141524645182168">Muut laitteet</translation>
 <translation id="994184244350700431">Google Walletissa (<ph name="USER_EMAIL" />)</translation>

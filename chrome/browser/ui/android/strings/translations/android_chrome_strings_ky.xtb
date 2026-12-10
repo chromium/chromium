@@ -590,7 +590,6 @@ Chrome'дун ишин жакшыртуу үчүн маалыматтарды к
 <translation id="3265093782546847662"><ph name="DOMAIN" /> сайтынын бардык барактары</translation>
 <translation id="3268048651973962414">Табылган нерселерди көрүү үчүн жогору сүйрөңүз</translation>
 <translation id="3268205181992599708">Оозеки кайрылуу үчүн микрофонду иштетиңиз</translation>
-<translation id="3269093882174072735">Сүрөттү жүктөө</translation>
 <translation id="3280562213547448728">Айтып издөө</translation>
 <translation id="3282801380074962248">Бөлүмдү жайып көрсөтүү</translation>
 <translation id="3285065882678541460">{TAB_COUNT,plural, =1{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_ONE" /> өтмөк}other{<ph name="TAB_GROUPS_PART" />, <ph name="TAB_COUNT_MANY" /> өтмөк}}</translation>
@@ -1431,6 +1430,7 @@ Google аккаунтуңуздун башка Google кызматтарынан
 <translation id="6481963882741794338">Chrome жана башка Google кызматтарын жекелештирүү жана башка максаттар үчүн байланыштырыңыз</translation>
 <translation id="6482749332252372425"><ph name="FILE_NAME" /> кампада орун жоктугуна байланыштуу жүктөлбөй калды.</translation>
 <translation id="6486420406192123355">Бул PDF файлы корголбогон байланышты колдонгон сайттан алынды</translation>
+<translation id="6492860247065516547">Gemini менен сүрөткө тартып, бөлүшүү үчүн камераңызды колдонуңуз. Gemini менен сүрөткө түшкөнүңүздө, сүрөттөр Gemini таржымалында сакталат (эгер ал күйгүзүлсө). Маалыматтарыңыз генеративдик ЖИ үлгүлөрүн жакшыртуу үчүн колдонулбайт.</translation>
 <translation id="650224091954855786">{FILE_COUNT,plural, =1{Файл жүктөлүп алынды}other{# файл жүктөлүп алынды}}</translation>
 <translation id="6502991525169604759">Өзгөртүүлөрүңүз жок</translation>
 <translation id="6508722015517270189">Chrome’ду өчүрүп-күйгүзүңүз</translation>
@@ -1565,6 +1565,7 @@ Google аккаунтуңуздун башка Google кызматтарынан
 <translation id="6944854424004126054">Терезени калыбына келтирүү</translation>
 <translation id="6945221475159498467">Тандаңыз</translation>
 <translation id="6955535239952325894">Бул параметр көзөмөлдөнгөн серепчилерде өчүрүлгөн</translation>
+<translation id="6958021969402497717">Уюмуңуз кошумча аккаунттарды кошууга уруксат бербейт</translation>
 <translation id="6963766334940102469">Кыстармаларды жок кылуу</translation>
 <translation id="6964300328304469089">Учурда <ph name="NAME" />, <ph name="EMAIL" /> тандалды. Аккаунт тандаңыз.</translation>
 <translation id="696447261358045621">Жашыруун режимден чыгуу</translation>

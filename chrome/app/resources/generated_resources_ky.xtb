@@ -98,6 +98,7 @@
 <translation id="1094158807129647987">"<ph name="SELECTION" />" жөнүндө суроо</translation>
 <translation id="1095879482467973146">Интернеттеги Сырсөздөрдү башкаргыч</translation>
 <translation id="1097016918605049747">Бул барак которулган жок</translation>
+<translation id="1099464891222954946">{COUNT,plural, =0{Бөлүшүү}=1{Бөлүшүү (1)}other{Бөлүшүү (#)}}</translation>
 <translation id="1099962274138857708"><ph name="DEVICE_NAME" /> түзмөгүнөн көчүрүлгөн сүрөт</translation>
 <translation id="1100040363679327583">Тапшырманы карап чыгыңыз. Gemini'дан суроо</translation>
 <translation id="1100504063505580045">Учурдагы сүрөтчө</translation>
@@ -249,6 +250,7 @@
 <translation id="1239841552505950173">Колдонмону иштетүү</translation>
 <translation id="1241066500170667906"><ph name="EXPERIMENT_NAME" /> үчүн сынамык абалды тандаңыз</translation>
 <translation id="1241968867980182121">Жогорку көрүнүштү жабуу</translation>
+<translation id="1242021766834951264">Өтмөктөрдү Gemini менен бөлүшүү</translation>
 <translation id="1242044645101871359">Кайра кириңиз</translation>
 <translation id="1242633766021457174"><ph name="THIRD_PARTY_TOOL_NAME" /> параметрлерди баштапкы абалга келтиргени жатат.</translation>
 <translation id="1243314992276662751">Жүктөп берүү</translation>
@@ -371,6 +373,7 @@
 <translation id="1396139853388185343">Принтерди жөндөп жатканда ката кетти</translation>
 <translation id="1398853756734560583">Чоңойтуу</translation>
 <translation id="1402426911829176748">Түзмөгүңүзгө туташууда</translation>
+<translation id="1404030265605479999">Gemini тандалган өтмөктөрдү гана көрөт</translation>
 <translation id="1405779994569073824">Бузулду.</translation>
 <translation id="1407135791313364759">Баарын ачуу</translation>
 <translation id="1407970155431887387"><ph name="SEARCH_ENGINE_NAME" /> үчүн Түзөтүү диалогун ачуу үчүн чыкылдатыңыз</translation>
@@ -551,6 +554,7 @@
 <translation id="1601560923496285236">Колдонуу</translation>
 <translation id="1603116295689434284">Chrome тутумунун маалыматы</translation>
 <translation id="1603914832182249871">(Жашыруун)</translation>
+<translation id="1604656450599422676">Пайдасыз аудио</translation>
 <translation id="1605744057217831567">Сайттагы бардык маалыматты жана уруксаттарды көрүү</translation>
 <translation id="1606379448341930963">Токтогон жериңизден улантуу үчүн эки түзмөктө тең бир аккаунтка кириңиз</translation>
 <translation id="1606566847233779212">Сиз кошкон белгилүү бир сайттар өчүрүлсүнбү?</translation>
@@ -1602,6 +1606,7 @@
 <translation id="2744221223678373668">Бөлүшүлгөн</translation>
 <translation id="2744919074068076548">Экранды бөлүү режимин ачуу</translation>
 <translation id="2745080116229976798">Microsoft Квалификациялык көз карандылык</translation>
+<translation id="2747970947836470432">Өтмөктөрдү <ph name="ORIGIN" /> менен бөлүшүү</translation>
 <translation id="2749881179542288782">Орфография менен грамматиканы айкалыштырып текшерүү</translation>
 <translation id="2750602041558385535">Ырасталбаган жүктөп алуу аракети бөгөттөлдү</translation>
 <translation id="2751320815618312249">+ дагы <ph name="NUM" /></translation>
@@ -2040,6 +2045,7 @@
 <translation id="3209703592917353472">Сиз баш баккан сайт ойдогудай иштөө, мисалы, сайтка кирип туруу же товарларды арабага сактооңуз үчүн аракеттериңиз тууралуу маалыматты сакташы мүмкүн. Көбүнчө сайттар бул маалыматты түзмөгүңүзгө убактылуу сактап турат.</translation>
 <translation id="3210736980143419785">Жүктөлүп алынган жок</translation>
 <translation id="321084946921799184">Сары жана ак</translation>
+<translation id="3212691651066766046">Алдын ала көрүү үчүн курсорду өтмөктүн үстүнө алып келиңиз же тандаңыз</translation>
 <translation id="321367297115597343">Кыстарманы ушул папкага кошуу</translation>
 <translation id="3213681682237645841"><ph name="LANGUAGE" /> үндөр жүктөлүүдө...</translation>
 <translation id="3217843140356091325">Кыска жол түзүлсүнбү?</translation>
@@ -2917,6 +2923,7 @@
 <translation id="4120817667028078560">Жол өтө узун</translation>
 <translation id="4124823734405044952">Коопсуздук ачкычыңыз баштапкы абалга келтирилди</translation>
 <translation id="4124935795427217608">Жалгыз мүйүздүү ат</translation>
+<translation id="4125194502694636697">Сайт тандалган өтмөктөрдү гана көрөт</translation>
 <translation id="412730574613779332">Спандекс</translation>
 <translation id="4130199216115862831">Түзмөк таржымалы</translation>
 <translation id="4130948219446157616">Төмөнкү көрүнүштү жабуу</translation>
@@ -4608,6 +4615,7 @@
 <translation id="6027945736510816438"><ph name="WEBSITE" /> эмес беле?</translation>
 <translation id="6028117231645531007">Манжа изин кошуу</translation>
 <translation id="6032715498678347852">Кеңейтүүгө бул сайтка кирүү мүмкүнчүлүгүн берүү үчүн аны чыкылдатыңыз.</translation>
+<translation id="6034356080386006056">Башка терезелер</translation>
 <translation id="6037727536002947990">Сион улуттук паркы</translation>
 <translation id="6038929619733116134">Эгер сайт тажатма же адаштыруучу жарнамаларды көрсөтүп баштаса, бөгөттөлсүн</translation>
 <translation id="6040143037577758943">Жабуу</translation>
@@ -4675,6 +4683,7 @@
 <translation id="611080676871930948">Окуу режими жөнүндө пикир билдирүү</translation>
 <translation id="611445235536308485">Аталышы жок жасалчу иш</translation>
 <translation id="6119008366402292080">Принтерлер жеткиликсиз</translation>
+<translation id="6120683816534325867">Өтмөктөрдү артка сыдыруу</translation>
 <translation id="6121773125605585883"><ph name="WEBSITE" /> үчүн <ph name="USERNAME" /> колдонуучу аты менен сырсөзүн көрүү</translation>
 <translation id="6122093587541546701">Электрондук почта (милдеттүү эмес):</translation>
 <translation id="6122095009389448667">Бул сайт алмашуу буферин мындан ары да көрбөсүн</translation>
@@ -4855,6 +4864,7 @@
 <translation id="6303023592034094909">Бул колдонмонун жаңы версиясы жеткиликтүү</translation>
 <translation id="630308129961693966">Дарек тилкесинин ордун тандаңыз</translation>
 <translation id="6304017513498618504">Ошондой эле "кыскача айтып бер" деп сурасаңыз болот</translation>
+<translation id="6305257382500066042">Азыр байкап көрүү</translation>
 <translation id="6307884029666635765">&amp;QR кодун түзүү</translation>
 <translation id="6307990684951724544">Система бош эмес</translation>
 <translation id="6308778163698400658">Куралдар тилкесине кошуу</translation>
@@ -5060,6 +5070,7 @@
 <translation id="6543442716664192638">Профиль түзөсүзбү?</translation>
 <translation id="654871471440386944">Caret серептөөсү күйгүзүлсүнбү?</translation>
 <translation id="6549689063733911810">Акыркы</translation>
+<translation id="6550289909915742225">Арзандатылган баалар жана бонустар</translation>
 <translation id="6550675742724504774">Параметрлер</translation>
 <translation id="6550790536557204077">Профилиңиз <ph name="MANAGER" /> <ph name="BEGIN_LINK" />тарабынан тескелет<ph name="END_LINK" /></translation>
 <translation id="6550891580932862748">Кооптуу вебсайттардан, жүктөлүп алынган файлдардан жана кеңейтүүлөрдөн коргобойт. Мунун Google'дагы башка товарлардын Коопсуз серептөө параметрлерине кедергиси тийбейт.</translation>
@@ -5395,6 +5406,7 @@
 <translation id="6874986444867497677">Орнотуу процесси аягына чыккан жок. Кайталап көрүңүз же бул терезени жабыңыз.</translation>
 <translation id="6876155724392614295">Велосипед</translation>
 <translation id="6876469544038980967">Пайдасы жок</translation>
+<translation id="6877400790008150835">Пайдалуу аудио</translation>
 <translation id="6878422606530379992">Сенсорлорду колдонууга уруксат берилген</translation>
 <translation id="6878862640969460273">Туурасынан</translation>
 <translation id="6880587130513028875">Бул баракта сүрөттөр бөгөттөлгөн.</translation>
@@ -5671,6 +5683,7 @@
 <translation id="718427252411067142">Башкаларга сырсөзүңүздү колдонууга тыюу салуу үчүн колдонмону ачып, сырсөзүңүздү өзгөртүңүз</translation>
 <translation id="718512729823942418">Микрофон жок</translation>
 <translation id="7186303001964993981"><ph name="ORIGIN" /> бул папканы ача албайт, себеби анда тутум файлдары бар</translation>
+<translation id="7186467208993616698">Өтмөктөрдү алдыга сыдыруу</translation>
 <translation id="7186568385131859684">Көрүлгөн вебсайттар Google кызматтарындагы башка маалыматыңыз менен кантип колдонуларын көзөмөлдөңүз</translation>
 <translation id="7186903260115204164">Жаңы "Сүрөт тартуу" куралы менен кол менен сүрөт тартып, кол тамга коюп, керектүү жерлерди белгилей аласыз.</translation>
 <translation id="7186935534137027449">Колдонмо буйругу</translation>
@@ -5682,6 +5695,7 @@
 <translation id="7191063546666816478">Колдоого алынган айрым шилтемелер <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> жана дагы <ph name="NUMBER_OF_OTHER_APPS" /> колдонмодо ачыла берет.</translation>
 <translation id="7191631508323321927">Кире бериш</translation>
 <translation id="7191632649590906354">Үй-бүлөлүк тобуңуздун мүчөлөрү эми Сырсөздөрдү башкаргычка колдонуучу атыңызды жана сырсөзүңүздү колдонуп кире алышат. Аларга кирүү үчүн <ph name="WEBSITE" /> вебсайтына өтүштөрү керек экенин айтыңыз.</translation>
+<translation id="7193316103691252734">Дал келген өтмөктөр жок</translation>
 <translation id="7193374945610105795"><ph name="ORIGIN" /> үчүн бир да сырсөз сакталган эмес</translation>
 <translation id="7193887851827841439">Медиа файлды башкаруу параметрлеринен видео алкагынын сүрөтүн сактаңыз</translation>
 <translation id="7194343495483122559">Өтмөктөрдү жайып көрсөтүү</translation>
@@ -6066,6 +6080,7 @@
 <translation id="7612989789287281429">Кирип жатасыз…</translation>
 <translation id="76131528886466333">Microsoft Edge үчүн Google Издөө кеңейтүүсүн орнотуңуз</translation>
 <translation id="7613308212159091597"><ph name="GROUP_LABEL" /> тобуна өтүлдү</translation>
+<translation id="7615983329033515783">Ачык өтмөктөр жок</translation>
 <translation id="7616964248951412133">Сайттар бул функцияны оюндарда же алыскы иш такта колдонмолорунда чычкан менен киргизүүнү колдонуу үчүн колдонушат</translation>
 <translation id="7617648809369507487">Билдирүүлөрдүн үнүн басыңыз</translation>
 <translation id="7620049858153799769">Бөлүшүлгөн өтмөктөр тууралуу сүйлөшүүлөрдү адистерибиз Gemini'ды жакшыртуу үчүн карап көрүшү мүмкүн.</translation>
