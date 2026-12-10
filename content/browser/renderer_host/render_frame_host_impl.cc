@@ -135,6 +135,7 @@
 #include "content/browser/renderer_host/initiator_navigation_state_impl.h"
 #include "content/browser/renderer_host/ipc_utils.h"
 #include "content/browser/renderer_host/local_network_access_util.h"
+#include "content/browser/renderer_host/media/document_media_stream_host_tracker.h"
 #include "content/browser/renderer_host/media/peer_connection_tracker_host.h"
 #include "content/browser/renderer_host/mixed_content_checker.h"
 #include "content/browser/renderer_host/navigation_controller_impl.h"
@@ -5361,9 +5362,13 @@ void RenderFrameHostImpl::RenderFrameDeleted() {
   render_frame_state_ = RenderFrameState::kDeleting;
   render_frame_scoped_weak_ptr_factory_.InvalidateWeakPtrs();
   // Document-associated data outlives a crashed RenderFrame (see
-  // https://crbug.com/1099237), but its unbounded surface must not.
+  // https://crbug.com/1099237), but its unbounded surface and its media
+  // capture hosts must not.
   if (UnboundedSurfaceHostImpl::GetForCurrentDocument(this)) {
     UnboundedSurfaceHostImpl::DeleteForCurrentDocument(this);
+  }
+  if (DocumentMediaStreamHostTracker::GetForCurrentDocument(this)) {
+    DocumentMediaStreamHostTracker::DeleteForCurrentDocument(this);
   }
 
   // If the current status is different than the new status, the delegate
@@ -20417,10 +20422,11 @@ void RenderFrameHostImpl::SetLifecycleState(LifecycleStateImpl new_state) {
     GetStoragePartition()->DecrementActiveDocumentCount(
         GetNetworkIsolationKey());
     // The document is kept alive (e.g. BackForwardCache, unload), but it must
-    // not keep an unbounded surface on screen.
+    // not keep an unbounded surface on screen or retain active media captures.
     if (UnboundedSurfaceHostImpl::GetForCurrentDocument(this)) {
       UnboundedSurfaceHostImpl::DeleteForCurrentDocument(this);
     }
+    DocumentMediaStreamHostTracker::OnDocumentBecameInactive(this);
   } else if (old_state != LifecycleStateImpl::kActive &&
              new_state == LifecycleStateImpl::kActive) {
     GetSiteInstance()->IncrementActiveDocumentCount(

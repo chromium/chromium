@@ -37,19 +37,26 @@
 #include "content/browser/bad_message.h"
 #include "content/browser/media/media_devices_util.h"
 #include "content/browser/renderer_host/media/audio_input_device_manager.h"
+#include "content/browser/renderer_host/media/document_media_stream_host_tracker.h"
 #include "content/browser/renderer_host/media/media_stream_manager.h"
 #include "content/browser/renderer_host/media/media_stream_ui_proxy.h"
 #include "content/browser/renderer_host/media/mock_video_capture_provider.h"
 #include "content/browser/renderer_host/media/video_capture_manager.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/web_contents/web_contents_impl.h"
+#include "content/common/features.h"
+#include "content/public/browser/back_forward_cache.h"
+#include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/media_device_id.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_captured_surface_controller.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "media/audio/audio_device_description.h"
@@ -57,6 +64,7 @@
 #include "media/audio/mock_audio_manager.h"
 #include "media/audio/test_audio_thread.h"
 #include "media/base/media_switches.h"
+#include "media/capture/mojom/video_capture.mojom.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
@@ -86,7 +94,7 @@ using ::testing::InSequence;
 using ::testing::InvokeWithoutArgs;
 using ::testing::Return;
 
-using GenerateStreamsUIThreadCheckResult =
+using UIThreadCheckResult =
     ::base::expected<::content::MediaDeviceSaltAndOrigin,
                      ::blink::mojom::MediaStreamRequestResult>;
 
@@ -149,8 +157,11 @@ class MockMediaStreamDispatcherHost
       public blink::mojom::MediaStreamDeviceObserver {
  public:
   MockMediaStreamDispatcherHost(GlobalRenderFrameHostId render_frame_host_id,
-                                MediaStreamManager* manager)
-      : MediaStreamDispatcherHost(render_frame_host_id, manager),
+                                MediaStreamManager* manager,
+                                const blink::DocumentToken& document_token)
+      : MediaStreamDispatcherHost(render_frame_host_id,
+                                  manager,
+                                  document_token),
         task_runner_(base::SingleThreadTaskRunner::GetCurrentDefault()) {}
   // Requests that are still pending are failed when the host is destroyed,
   // which calls into this mock. Fail them while the mock is still intact.
@@ -375,7 +386,8 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
     RenderFrameHostTester::For(main_rfh())->InitializeRenderFrameIfNeeded();
 
     host_ = std::make_unique<MockMediaStreamDispatcherHost>(
-        main_rfh()->GetGlobalId(), media_stream_manager_.get());
+        main_rfh()->GetGlobalId(), media_stream_manager_.get(),
+        main_rfh()->GetDocumentToken());
     host_->set_get_salt_and_origin_cb_for_testing(
         base::BindRepeating(&MediaStreamDispatcherHostTest::GetSaltAndOrigin,
                             base::Unretained(this)));
@@ -584,6 +596,27 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
     salt_and_origin_.set_device_id_salt(CreateRandomMediaDeviceIDSalt());
   }
 
+  base::expected<std::string, MediaStreamRequestResult> GenerateDisplayStream(
+      mojo::Remote<blink::mojom::MediaStreamDispatcherHost>& remote,
+      int request_id) {
+    blink::StreamControls controls(/*request_audio=*/false,
+                                   /*request_video=*/true);
+    controls.video.stream_type =
+        blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE_THIS_TAB;
+    base::test::TestFuture<MediaStreamRequestResult, const std::string&,
+                           blink::mojom::StreamDevicesSetPtr, bool>
+        future;
+    remote->GenerateStreams(
+        request_id, controls, /*user_gesture=*/true,
+        blink::mojom::StreamSelectionInfo::NewSearchOnlyByDeviceId(
+            blink::mojom::SearchOnlyByDeviceId::New()),
+        future.GetCallback());
+    if (future.Get<0>() != MediaStreamRequestResult::OK) {
+      return base::unexpected(future.Get<0>());
+    }
+    return future.Get<1>();
+  }
+
   // Creates a mock host for the current document of main_rfh() and registers
   // it the way MediaStreamDispatcherHost::CreateForDocument() registers a real
   // host. The host is owned by `media_stream_manager_` and reports
@@ -591,7 +624,8 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
   MockMediaStreamDispatcherHost* CreateRegisteredHost(
       mojo::Remote<blink::mojom::MediaStreamDispatcherHost>& remote) {
     auto host = std::make_unique<MockMediaStreamDispatcherHost>(
-        main_rfh()->GetGlobalId(), media_stream_manager_.get());
+        main_rfh()->GetGlobalId(), media_stream_manager_.get(),
+        main_rfh()->GetDocumentToken());
     MockMediaStreamDispatcherHost* const raw_host = host.get();
     raw_host->set_get_salt_and_origin_cb_for_testing(
         base::BindRepeating(&MediaStreamDispatcherHostTest::GetSaltAndOrigin,
@@ -599,9 +633,35 @@ class MediaStreamDispatcherHostTest : public RenderViewHostTestHarness {
     raw_host->SetMediaStreamDeviceObserverForTesting(
         raw_host->BindNewPipeAndPassRemote());
     MediaStreamDispatcherHost::Register(std::move(host),
-                                        remote.BindNewPipeAndPassReceiver(),
-                                        main_rfh()->GetDocumentToken());
+                                        remote.BindNewPipeAndPassReceiver());
     return raw_host;
+  }
+
+  // Runs the tasks that are already posted to the UI thread, and the replies
+  // that they post back to this thread. This relies on the UI and IO threads
+  // sharing one thread in this fixture, so that tasks run in the order in
+  // which they were posted. Use it only to give something that should have no
+  // visible effect the chance to run. To wait for a condition, use
+  // base::test::RunUntil().
+  void RunPostedUIThreadTasksAndReplies() {
+    base::RunLoop run_loop;
+    GetUIThreadTaskRunner({})->PostTaskAndReply(FROM_HERE, base::DoNothing(),
+                                                run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Puts main_rfh() in the back/forward cache, which makes its document
+  // inactive.
+  void EnterBackForwardCache() {
+    RenderFrameHostImpl::From(main_rfh())
+        ->SetLifecycleState(
+            RenderFrameHostLifecycleStateImpl::kInBackForwardCache);
+  }
+
+  // Makes main_rfh() active again after EnterBackForwardCache().
+  void RestoreFromBackForwardCache() {
+    RenderFrameHostImpl::From(main_rfh())
+        ->SetLifecycleState(RenderFrameHostLifecycleStateImpl::kActive);
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
@@ -859,7 +919,8 @@ TEST_F(MediaStreamDispatcherHostTest, GenerateStreamsDifferentRenderId) {
   RenderFrameHostTester::For(other_rfh)->InitializeRenderFrameIfNeeded();
 
   host_ = std::make_unique<MockMediaStreamDispatcherHost>(
-      other_rfh->GetGlobalId(), media_stream_manager_.get());
+      other_rfh->GetGlobalId(), media_stream_manager_.get(),
+      other_rfh->GetDocumentToken());
   host_->set_get_salt_and_origin_cb_for_testing(
       base::BindRepeating(&MediaStreamDispatcherHostTest::GetSaltAndOrigin,
                           base::Unretained(this)));
@@ -1369,6 +1430,7 @@ TEST_F(MediaStreamDispatcherHostTest,
 TEST_F(MediaStreamDispatcherHostTest,
        HostCreatedForDocumentIsClosedWithItsDocument) {
   const blink::DocumentToken document_token = main_rfh()->GetDocumentToken();
+  const blink::DocumentToken other_document_token;
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> document_client;
   base::test::TestFuture<void> document_client_closed;
   MediaStreamDispatcherHost::CreateForDocument(
@@ -1377,9 +1439,9 @@ TEST_F(MediaStreamDispatcherHostTest,
   document_client.set_disconnect_handler(document_client_closed.GetCallback());
 
   mojo::Remote<blink::mojom::MediaStreamDispatcherHost> other_client;
-  MediaStreamDispatcherHost::Create(main_rfh()->GetGlobalId(),
-                                    media_stream_manager_.get(),
-                                    other_client.BindNewPipeAndPassReceiver());
+  MediaStreamDispatcherHost::CreateForDocument(
+      main_rfh()->GetGlobalId(), media_stream_manager_.get(),
+      other_document_token, other_client.BindNewPipeAndPassReceiver());
   EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 2u);
 
   media_stream_manager_->CloseHostsAndRequestsForDocument(document_token);
@@ -1493,12 +1555,6 @@ class MediaStreamDispatcherHostActiveRfhTest
   MediaStreamDispatcherHostActiveRfhTest() : active_rfh_(GetParam()) {}
   ~MediaStreamDispatcherHostActiveRfhTest() override = default;
 
-  void DeactivateMainRfh() {
-    RenderFrameHostImpl* const rfhi = RenderFrameHostImpl::From(main_rfh());
-    rfhi->SetLifecycleState(
-        RenderFrameHostLifecycleStateImpl::kInBackForwardCache);
-  }
-
  protected:
   const bool active_rfh_;
 };
@@ -1526,11 +1582,49 @@ TEST_P(MediaStreamDispatcherHostActiveRfhTest,
   if (active_rfh_) {
     GenerateStreamAndWaitForResult(kPageRequestId, controls, expectation);
   } else {
-    DeactivateMainRfh();
+    EnterBackForwardCache();
     GenerateStreamAndWaitForFailure(
         kPageRequestId, controls,
         MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER);
   }
+}
+
+TEST_F(MediaStreamDispatcherHostTest, GetOpenDeviceRejectedWhenRfhInactive) {
+  base::test::ScopedFeatureList feature_list(
+      features::kMediaStreamTrackTransfer);
+
+  EnterBackForwardCache();
+
+  base::test::TestFuture<MediaStreamRequestResult,
+                         blink::mojom::GetOpenDeviceResponsePtr>
+      future;
+  GetOpenDevice(/*request_id=*/1, base::UnguessableToken::Create(),
+                base::UnguessableToken::Create(), future.GetCallback());
+  EXPECT_EQ(
+      future.Get<0>(),
+      MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER);
+  EXPECT_FALSE(future.Get<1>());
+}
+
+TEST_F(MediaStreamDispatcherHostTest,
+       GetOpenDeviceRejectedWhenDocumentReplaced) {
+  base::test::ScopedFeatureList feature_list(
+      features::kMediaStreamTrackTransfer);
+
+  base::test::TestFuture<MediaStreamRequestResult,
+                         blink::mojom::GetOpenDeviceResponsePtr>
+      future;
+  GetOpenDevice(/*request_id=*/1, base::UnguessableToken::Create(),
+                base::UnguessableToken::Create(), future.GetCallback());
+
+  // Replace the document before the UI-thread check runs.
+  RenderFrameHostImpl::From(main_rfh())
+      ->ReinitializeDocumentAssociatedDataForTesting();
+
+  EXPECT_EQ(
+      future.Get<0>(),
+      MediaStreamRequestResult::FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER);
+  EXPECT_FALSE(future.Get<1>());
 }
 
 constexpr auto kAllMediaStreamTypes = [] {
@@ -1593,6 +1687,402 @@ INSTANTIATE_TEST_SUITE_P(
     ::testing::Combine(::testing::ValuesIn(kAllMediaStreamTypes),
                        ::testing::ValuesIn(kAllMediaStreamTypes)));
 
+class DocumentMediaStreamHostTrackerTest
+    : public MediaStreamDispatcherHostTest {
+ protected:
+  template <typename Interface>
+  struct BoundHost {
+    mojo::Remote<Interface> remote;
+    base::test::TestFuture<void> disconnected;
+  };
+
+  std::unique_ptr<BoundHost<blink::mojom::MediaStreamDispatcherHost>>
+  BindDispatcherHost(RenderFrameHost* rfh) {
+    auto host =
+        std::make_unique<BoundHost<blink::mojom::MediaStreamDispatcherHost>>();
+    DocumentMediaStreamHostTracker::BindMediaStreamDispatcherHost(
+        rfh, host->remote.BindNewPipeAndPassReceiver());
+    host->remote.set_disconnect_handler(host->disconnected.GetCallback());
+    return host;
+  }
+
+  std::unique_ptr<BoundHost<media::mojom::VideoCaptureHost>>
+  BindVideoCaptureHost(RenderFrameHost* rfh) {
+    auto host = std::make_unique<BoundHost<media::mojom::VideoCaptureHost>>();
+    DocumentMediaStreamHostTracker::BindVideoCaptureHost(
+        rfh, host->remote.BindNewPipeAndPassReceiver());
+    host->remote.set_disconnect_handler(host->disconnected.GetCallback());
+    return host;
+  }
+};
+
+TEST_F(DocumentMediaStreamHostTrackerTest,
+       CancelActiveStreamsAndKeepPipeOnBackForwardCacheEntryAndRestore) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/page1.html"));
+  SetupFakeUI(true);
+
+  auto dispatcher = BindDispatcherHost(main_rfh());
+  auto video_capture = BindVideoCaptureHost(main_rfh());
+
+  auto first_result = GenerateDisplayStream(dispatcher->remote, kPageRequestId);
+  ASSERT_TRUE(first_result.has_value());
+  EXPECT_EQ(
+      media_stream_manager_->GetDevicesOpenedByRequest(*first_result).size(),
+      1u);
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 1u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 1u);
+
+  // Entering BackForwardCache cancels active captures while keeping the idle
+  // MediaStreamDispatcherHost pipe connected for potential restoration.
+  EnterBackForwardCache();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return media_stream_manager_->GetDevicesOpenedByRequest(*first_result)
+        .empty();
+  }));
+  dispatcher->remote.FlushForTesting();
+  EXPECT_TRUE(dispatcher->remote.is_connected());
+  video_capture->remote.FlushForTesting();
+  EXPECT_TRUE(video_capture->remote.is_connected());
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 1u);
+
+  // Requests sent while in BackForwardCache are rejected.
+  EXPECT_EQ(GenerateDisplayStream(dispatcher->remote, kPageRequestId + 1),
+            base::unexpected(MediaStreamRequestResult::
+                                 FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER));
+
+  // Restoring from BackForwardCache allows the existing remote to be reused.
+  SetupFakeUI(true);
+  RestoreFromBackForwardCache();
+  auto restored_result =
+      GenerateDisplayStream(dispatcher->remote, kPageRequestId + 2);
+  ASSERT_TRUE(restored_result.has_value());
+  EXPECT_EQ(
+      media_stream_manager_->GetDevicesOpenedByRequest(*restored_result).size(),
+      1u);
+}
+
+// A document that starts to run its unload handlers is on its way out. Its
+// hosts are closed and its streams are cancelled, even though their pipes are
+// still open.
+TEST_F(DocumentMediaStreamHostTrackerTest, CloseHostsAndCancelStreamsOnUnload) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/page1.html"));
+  SetupFakeUI(true);
+
+  auto dispatcher = BindDispatcherHost(main_rfh());
+  auto video_capture = BindVideoCaptureHost(main_rfh());
+
+  auto result = GenerateDisplayStream(dispatcher->remote, kPageRequestId);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(media_stream_manager_->GetDevicesOpenedByRequest(*result).size(),
+            1u);
+
+  RenderFrameHostImpl::From(main_rfh())
+      ->SetLifecycleState(
+          RenderFrameHostLifecycleStateImpl::kRunningUnloadHandlers);
+  ASSERT_TRUE(dispatcher->disconnected.Wait());
+  ASSERT_TRUE(video_capture->disconnected.Wait());
+
+  EXPECT_TRUE(
+      media_stream_manager_->GetDevicesOpenedByRequest(*result).empty());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 0u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 0u);
+}
+
+TEST_F(DocumentMediaStreamHostTrackerTest,
+       CloseHostsAndCancelStreamsOnNavigation) {
+  web_contents()->GetController().GetBackForwardCache().DisableForTesting(
+      BackForwardCache::TEST_REQUIRES_NO_CACHING);
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/page1.html"));
+
+  auto main_dispatcher = BindDispatcherHost(main_rfh());
+  auto main_video = BindVideoCaptureHost(main_rfh());
+
+  std::unique_ptr<WebContents> other_tab = CreateTestWebContents();
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      other_tab.get(), GURL("https://other-tab.com/index.html"));
+  auto other_dispatcher = BindDispatcherHost(other_tab->GetPrimaryMainFrame());
+
+  SetupFakeUI(true);
+  auto main_result =
+      GenerateDisplayStream(main_dispatcher->remote, kPageRequestId);
+  ASSERT_TRUE(main_result.has_value());
+
+  SetupFakeUI(true);
+  auto other_result =
+      GenerateDisplayStream(other_dispatcher->remote, kPageRequestId + 1);
+  ASSERT_TRUE(other_result.has_value());
+
+  // Same-document navigation preserves active streams and Mojo pipes.
+  NavigationSimulator::CreateRendererInitiated(
+      GURL("https://test.com/page1.html#section"), main_rfh())
+      ->CommitSameDocument();
+  main_dispatcher->remote.FlushForTesting();
+  main_video->remote.FlushForTesting();
+
+  EXPECT_EQ(
+      media_stream_manager_->GetDevicesOpenedByRequest(*main_result).size(),
+      1u);
+  EXPECT_TRUE(main_dispatcher->remote.is_connected());
+  EXPECT_TRUE(main_video->remote.is_connected());
+
+  // Cross-document navigation cancels main_rfh's stream and closes its pipes,
+  // even though main_dispatcher and main_video are held open, while leaving
+  // other_tab's stream and pipe intact.
+  NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://other.example/page.html"), main_rfh());
+  ASSERT_TRUE(main_dispatcher->disconnected.Wait());
+  ASSERT_TRUE(main_video->disconnected.Wait());
+
+  EXPECT_TRUE(
+      media_stream_manager_->GetDevicesOpenedByRequest(*main_result).empty());
+  EXPECT_EQ(
+      media_stream_manager_->GetDevicesOpenedByRequest(*other_result).size(),
+      1u);
+  other_dispatcher->remote.FlushForTesting();
+  EXPECT_TRUE(other_dispatcher->remote.is_connected());
+}
+
+// Closing a tab deletes its frames. The hosts of their documents are closed
+// and their streams are cancelled, even though their pipes are still open.
+TEST_F(DocumentMediaStreamHostTrackerTest,
+       CloseHostsAndCancelStreamsOnFrameDeletion) {
+  std::unique_ptr<WebContents> other_tab = CreateTestWebContents();
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      other_tab.get(), GURL("https://other-tab.com/index.html"));
+  auto dispatcher = BindDispatcherHost(other_tab->GetPrimaryMainFrame());
+
+  SetupFakeUI(true);
+  auto result = GenerateDisplayStream(dispatcher->remote, kPageRequestId);
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(media_stream_manager_->GetDevicesOpenedByRequest(*result).size(),
+            1u);
+
+  other_tab.reset();
+  ASSERT_TRUE(dispatcher->disconnected.Wait());
+  EXPECT_TRUE(
+      media_stream_manager_->GetDevicesOpenedByRequest(*result).empty());
+}
+
+TEST_F(DocumentMediaStreamHostTrackerTest,
+       SameRfhDocumentReplacementDoesNotCancelNewDocumentStream) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/doc1.html"));
+
+  auto doc1 = BindDispatcherHost(main_rfh());
+
+  SetupFakeUI(true);
+  auto doc1_result = GenerateDisplayStream(doc1->remote, kPageRequestId);
+  ASSERT_TRUE(doc1_result.has_value());
+
+  // Simulate replacing DocumentAssociatedData on the exact same RenderFrameHost
+  // (identical GlobalRenderFrameHostId) and immediately binding and starting a
+  // stream for the new document before queued IO tasks run.
+  RenderFrameHostImpl::From(main_rfh())
+      ->ReinitializeDocumentAssociatedDataForTesting();
+
+  auto doc2 = BindDispatcherHost(main_rfh());
+
+  SetupFakeUI(true);
+  auto doc2_result = GenerateDisplayStream(doc2->remote, kPageRequestId + 1);
+  ASSERT_TRUE(doc2_result.has_value());
+  ASSERT_TRUE(doc1->disconnected.Wait());
+
+  EXPECT_TRUE(
+      media_stream_manager_->GetDevicesOpenedByRequest(*doc1_result).empty());
+  EXPECT_EQ(
+      media_stream_manager_->GetDevicesOpenedByRequest(*doc2_result).size(),
+      1u);
+  doc2->remote.FlushForTesting();
+  EXPECT_TRUE(doc2->remote.is_connected());
+}
+
+// A renderer that crashes takes its RenderFrame with it, but the
+// RenderFrameHost and its document data stay around until the next navigation.
+// The hosts must be closed even if their pipes are still open.
+TEST_F(DocumentMediaStreamHostTrackerTest,
+       CloseHostsAndCancelStreamsOnRendererCrash) {
+  NavigationSimulator::NavigateAndCommitFromBrowser(
+      web_contents(), GURL("https://test.com/page1.html"));
+  SetupFakeUI(true);
+
+  auto dispatcher = BindDispatcherHost(main_rfh());
+  auto video_capture = BindVideoCaptureHost(main_rfh());
+
+  auto result = GenerateDisplayStream(dispatcher->remote, kPageRequestId);
+  ASSERT_TRUE(result.has_value());
+
+  process()->SimulateCrash();
+  ASSERT_TRUE(dispatcher->disconnected.Wait());
+  ASSERT_TRUE(video_capture->disconnected.Wait());
+
+  EXPECT_TRUE(
+      media_stream_manager_->GetDevicesOpenedByRequest(*result).empty());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 0u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 0u);
+
+  // Binding new hosts on the crashed frame is rejected because the RenderFrame
+  // is no longer live.
+  auto crashed_msdh = BindDispatcherHost(main_rfh());
+  auto crashed_vch = BindVideoCaptureHost(main_rfh());
+
+  ASSERT_TRUE(crashed_msdh->disconnected.Wait());
+  ASSERT_TRUE(crashed_vch->disconnected.Wait());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 0u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 0u);
+}
+
+TEST_F(DocumentMediaStreamHostTrackerTest, RejectBindingWhenInactive) {
+  EnterBackForwardCache();
+
+  auto inactive_msdh = BindDispatcherHost(main_rfh());
+  auto inactive_vch = BindVideoCaptureHost(main_rfh());
+
+  ASSERT_TRUE(inactive_msdh->disconnected.Wait());
+  ASSERT_TRUE(inactive_vch->disconnected.Wait());
+  EXPECT_EQ(media_stream_manager_->num_dispatcher_hosts(), 0u);
+  EXPECT_EQ(media_stream_manager_->num_video_capture_hosts(), 0u);
+}
+
+// A request that waits for its tab to get focus is held by the host, not by
+// MediaStreamManager, so the host has to be told to fail it when its document
+// stops being active.
+TEST_F(MediaStreamDispatcherHostTest, CancelPendingFocusRequestsWhenInactive) {
+  salt_and_origin_.set_has_focus(false);
+  // Create the tracker as BindMediaStreamDispatcherHost() does in production.
+  DocumentMediaStreamHostTracker::GetOrCreateForCurrentDocument(main_rfh());
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  blink::StreamControls controls(/*request_audio=*/true,
+                                 /*request_video=*/false);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*host, OnStreamGenerationFailure(
+                         kPageRequestId,
+                         MediaStreamRequestResult::
+                             FAILED_DUE_TO_SHUTDOWN_NO_RFH_CANCELLED_REQUEST));
+  host->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+  // Wait until the request has passed its checks and waits for focus.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return host->num_requests_waiting_for_focus() == 1u; }));
+
+  EnterBackForwardCache();
+  run_loop.Run();
+}
+
+// A document can enter the back/forward cache while its host is being bound.
+// The host is kept for when the document is restored, so it must still be told
+// when its tab gets focus.
+TEST_F(MediaStreamDispatcherHostTest,
+       RequestGetsFocusAfterBackForwardCacheEntryDuringBind) {
+  salt_and_origin_.set_has_focus(false);
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  // The host starts to observe its WebContents from a task on the UI thread.
+  // Enter the cache before that task runs.
+  EnterBackForwardCache();
+  RunPostedUIThreadTasksAndReplies();
+  RestoreFromBackForwardCache();
+
+  SetupFakeUI(true);
+  blink::StreamControls controls(/*request_audio=*/false,
+                                 /*request_video=*/true);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*host, OnStreamGenerationSuccess(kPageRequestId, _));
+  host->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+  // Wait until the request has passed its checks and waits for focus.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return host->num_requests_waiting_for_focus() == 1u; }));
+
+  static_cast<WebContentsImpl*>(web_contents())
+      ->NotifyWebContentsFocused(main_rfh()->GetRenderWidgetHost());
+  run_loop.Run();
+}
+
+// A tab can get focus while one of its documents is in the back/forward cache.
+// That must not start a request of the cached document that waits for focus.
+TEST_F(MediaStreamDispatcherHostTest, FocusIsIgnoredWhileInBackForwardCache) {
+  salt_and_origin_.set_has_focus(false);
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  SetupFakeUI(true);
+  blink::StreamControls controls(/*request_audio=*/false,
+                                 /*request_video=*/true);
+  base::RunLoop run_loop;
+  host->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+  // Wait until the request has passed its checks and waits for focus.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return host->num_requests_waiting_for_focus() == 1u; }));
+
+  // This document has no DocumentMediaStreamHostTracker, so entering the cache
+  // does not cancel the request.
+  EnterBackForwardCache();
+  static_cast<WebContentsImpl*>(web_contents())
+      ->NotifyWebContentsFocused(main_rfh()->GetRenderWidgetHost());
+  RunPostedUIThreadTasksAndReplies();
+  EXPECT_EQ(host->num_requests_waiting_for_focus(), 1u);
+
+  RestoreFromBackForwardCache();
+  EXPECT_CALL(*host, OnStreamGenerationSuccess(kPageRequestId, _));
+  static_cast<WebContentsImpl*>(web_contents())
+      ->NotifyWebContentsFocused(main_rfh()->GetRenderWidgetHost());
+  run_loop.Run();
+}
+
+// A frame can commit another document between the moment a request is sent and
+// the moment it is checked on the UI thread. The request must not be served on
+// behalf of the new document.
+TEST_F(MediaStreamDispatcherHostTest,
+       RejectRequestSentBeforeDocumentWasReplaced) {
+  mojo::Remote<blink::mojom::MediaStreamDispatcherHost> remote;
+  MockMediaStreamDispatcherHost* const host = CreateRegisteredHost(remote);
+
+  blink::StreamControls controls(/*request_audio=*/false,
+                                 /*request_video=*/true);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*host, OnStreamGenerationFailure(
+                         kPageRequestId,
+                         MediaStreamRequestResult::
+                             FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER));
+  host->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+
+  // The request is checked by a task on the UI thread. Replace the document
+  // before that task runs.
+  RenderFrameHostImpl::From(main_rfh())
+      ->ReinitializeDocumentAssociatedDataForTesting();
+  run_loop.Run();
+}
+
+TEST_F(MediaStreamDispatcherHostTest, RejectInFlightSaltLookupWhenDeactivated) {
+  base::test::TestFuture<MediaDeviceSaltAndOriginCallback> salt_lookup_future;
+  host_->set_get_salt_and_origin_cb_for_testing(base::BindLambdaForTesting(
+      [&](GlobalRenderFrameHostId, MediaDeviceSaltAndOriginCallback cb) {
+        salt_lookup_future.SetValue(std::move(cb));
+      }));
+
+  blink::StreamControls controls(/*request_audio=*/true,
+                                 /*request_video=*/false);
+  base::RunLoop run_loop;
+  EXPECT_CALL(*host_, OnStreamGenerationFailure(
+                          kPageRequestId,
+                          MediaStreamRequestResult::
+                              FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER));
+  host_->OnGenerateStreams(kPageRequestId, controls, run_loop.QuitClosure());
+  MediaDeviceSaltAndOriginCallback deferred_salt_cb = salt_lookup_future.Take();
+
+  // Deactivate the frame while the async salt lookup is in flight.
+  EnterBackForwardCache();
+
+  // Completing the in-flight salt lookup now fails because the frame is no
+  // longer active.
+  std::move(deferred_salt_cb).Run(salt_and_origin_);
+  run_loop.Run();
+}
+
 class MediaStreamDispatcherHostMultiCaptureTest
     : public RenderViewHostTestHarness {
  public:
@@ -1639,7 +2129,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       main_rfh_global_id.child_id.GetUnsafeValue() - 1);
   int render_frame_id = main_rfh_global_id.frame_routing_id - 1;
 
-  base::test::TestFuture<GenerateStreamsUIThreadCheckResult> future;
+  base::test::TestFuture<UIThreadCheckResult> future;
   MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
       /*get_salt_and_origin_cb=*/
       base::BindOnce([](MediaDeviceSaltAndOriginCallback callback) {
@@ -1649,7 +2139,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       future.GetCallback(),
       RenderFrameHost::FromID({main_render_process_id, render_frame_id}));
   ASSERT_TRUE(future.Wait());
-  EXPECT_FALSE(future.Get<GenerateStreamsUIThreadCheckResult>().has_value());
+  EXPECT_FALSE(future.Get<UIThreadCheckResult>().has_value());
 }
 
 TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
@@ -1659,7 +2149,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       .Times(1)
       .WillOnce(Return(false));
 
-  base::test::TestFuture<GenerateStreamsUIThreadCheckResult> future;
+  base::test::TestFuture<UIThreadCheckResult> future;
   MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
       /*get_salt_and_origin_cb=*/
       base::BindOnce([](MediaDeviceSaltAndOriginCallback callback) {
@@ -1668,7 +2158,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       }),
       future.GetCallback(), main_rfh());
   ASSERT_TRUE(future.Wait());
-  EXPECT_FALSE(future.Get<GenerateStreamsUIThreadCheckResult>().has_value());
+  EXPECT_FALSE(future.Get<UIThreadCheckResult>().has_value());
 }
 
 TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
@@ -1678,7 +2168,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       .Times(1)
       .WillOnce(Return(true));
 
-  base::test::TestFuture<GenerateStreamsUIThreadCheckResult> future;
+  base::test::TestFuture<UIThreadCheckResult> future;
   MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
       /*get_salt_and_origin_cb=*/
       base::BindOnce([](MediaDeviceSaltAndOriginCallback callback) {
@@ -1687,14 +2177,14 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       }),
       future.GetCallback(), main_rfh());
   ASSERT_TRUE(future.Wait());
-  EXPECT_TRUE(future.Get<GenerateStreamsUIThreadCheckResult>().has_value());
+  EXPECT_TRUE(future.Get<UIThreadCheckResult>().has_value());
 }
 
 TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
        NotIsolatedContextMultiCaptureNotAllowed) {
   EXPECT_CALL(content_browser_client_, IsMultiCaptureAllowed(_)).Times(0);
 
-  base::test::TestFuture<GenerateStreamsUIThreadCheckResult> future;
+  base::test::TestFuture<UIThreadCheckResult> future;
   MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
       /*get_salt_and_origin_cb=*/
       base::BindOnce([](MediaDeviceSaltAndOriginCallback callback) {
@@ -1703,7 +2193,7 @@ TEST_F(MediaStreamDispatcherHostMultiCaptureTest,
       }),
       future.GetCallback(), main_rfh());
   ASSERT_TRUE(future.Wait());
-  EXPECT_FALSE(future.Get<GenerateStreamsUIThreadCheckResult>().has_value());
+  EXPECT_FALSE(future.Get<UIThreadCheckResult>().has_value());
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

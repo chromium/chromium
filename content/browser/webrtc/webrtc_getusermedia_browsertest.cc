@@ -25,11 +25,14 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/content_browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "media/audio/audio_manager.h"
 #include "media/audio/fake_audio_input_stream.h"
 #include "media/base/media_switches.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/audio/public/mojom/testing_api.mojom.h"
 
@@ -185,6 +188,72 @@ IN_PROC_BROWSER_TEST_F(WebRtcGetUserMediaBrowserTest,
 
   EXPECT_TRUE(ExecJs(
       shell(), base::StringPrintf("%s({video: true});", kGetUserMediaAndStop)));
+}
+
+// window.open(url) returns a window that is still on its initial empty document
+// while the load of `url` is in flight. If `url` is same-origin, that window
+// object is reused for the new document, so renderer state attached to the
+// window survives the commit. The browser ends the capture sessions of the
+// initial empty document at that point. getUserMedia() must keep working in the
+// new document.
+IN_PROC_BROWSER_TEST_F(WebRtcGetUserMediaBrowserTest,
+                       GetUserMediaAfterInitialEmptyDocumentIsReplaced) {
+  net::test_server::ControllableHttpResponse popup_response(
+      embedded_test_server(), "/popup.html");
+  ASSERT_TRUE(embedded_test_server()->Start());
+  EXPECT_TRUE(
+      NavigateToURL(shell(), embedded_test_server()->GetURL("/title1.html")));
+
+  ShellAddedObserver new_shell_observer;
+  EXPECT_TRUE(ExecJs(shell(), R"(
+      window.popup = window.open('/popup.html');
+      popup.setOnInitialEmptyDocument = true;)"));
+  WebContents* popup_contents = new_shell_observer.GetShell()->web_contents();
+  const GlobalRenderFrameHostId initial_popup_rfh_id =
+      popup_contents->GetPrimaryMainFrame()->GetGlobalId();
+  popup_response.WaitForRequest();
+
+  // Capture from the popup's initial empty document while its load is pending.
+  EXPECT_EQ("live", EvalJs(shell(), R"(
+      (async () => {
+        const stream =
+            await popup.navigator.mediaDevices.getUserMedia({video: true});
+        const [track] = stream.getVideoTracks();
+        window.oldTrackEnded = new Promise(resolve => {
+          track.addEventListener('ended', () => resolve(track.readyState));
+        });
+        return track.readyState;
+      })();)"));
+
+  TestNavigationObserver navigation_observer(popup_contents);
+  popup_response.Send(net::HTTP_OK, "text/html", "<html>popup</html>");
+  popup_response.Done();
+  navigation_observer.Wait();
+  EXPECT_EQ(embedded_test_server()->GetURL("/popup.html"),
+            popup_contents->GetLastCommittedURL());
+
+  // The premise of this test: the commit kept the RenderFrameHost and the
+  // window object.
+  EXPECT_EQ(initial_popup_rfh_id,
+            popup_contents->GetPrimaryMainFrame()->GetGlobalId());
+  EXPECT_EQ(true, EvalJs(popup_contents,
+                         "window.setOnInitialEmptyDocument === true"));
+
+  // The capture that belonged to the initial empty document has ended, and the
+  // page was told about it. Check this before the new document calls
+  // getUserMedia(), because that call makes the renderer end the old tracks on
+  // its own.
+  EXPECT_EQ("ended", EvalJs(shell(), "window.oldTrackEnded"));
+
+  // getUserMedia() keeps working in the new document.
+  EXPECT_EQ("live", EvalJs(popup_contents, R"(
+      (async () => {
+        const stream =
+            await navigator.mediaDevices.getUserMedia({video: true});
+        const state = stream.getVideoTracks()[0].readyState;
+        stream.getTracks().forEach(track => track.stop());
+        return state;
+      })();)"));
 }
 
 // Test fails under MSan, http://crbug.com/445745

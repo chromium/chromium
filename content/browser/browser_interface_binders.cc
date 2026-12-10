@@ -55,11 +55,10 @@
 #include "content/browser/quota/quota_internals_ui.h"
 #include "content/browser/renderer_host/clipboard_host_impl.h"
 #include "content/browser/renderer_host/file_utilities_host_impl.h"
+#include "content/browser/renderer_host/media/document_media_stream_host_tracker.h"
 #include "content/browser/renderer_host/media/media_devices_dispatcher_host.h"
-#include "content/browser/renderer_host/media/media_stream_dispatcher_host.h"
 #include "content/browser/renderer_host/media/media_stream_manager.h"
 #include "content/browser/renderer_host/media/rtc_logging_dispatcher.h"
-#include "content/browser/renderer_host/media/video_capture_host.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
@@ -1380,16 +1379,11 @@ void PopulateBinderMapWithContext(
                 nullptr),
         GetIOThreadTaskRunner({}));
 
-    map->Add<blink::mojom::MediaStreamDispatcherHost>(
-        base::BindRepeating(&MediaStreamDispatcherHost::Create,
-                            host->GetGlobalId(),
-                            base::Unretained(media_stream_manager)),
-        GetIOThreadTaskRunner({}));
+    map->Add<blink::mojom::MediaStreamDispatcherHost>(base::BindRepeating(
+        &DocumentMediaStreamHostTracker::BindMediaStreamDispatcherHost));
 
-    map->Add<media::mojom::VideoCaptureHost>(
-        base::BindRepeating(&VideoCaptureHost::Create, host->GetGlobalId(),
-                            base::Unretained(media_stream_manager)),
-        GetIOThreadTaskRunner({}));
+    map->Add<media::mojom::VideoCaptureHost>(base::BindRepeating(
+        &DocumentMediaStreamHostTracker::BindVideoCaptureHost));
   }
 
   map->Add<blink::mojom::RTCLoggingDispatcher>(

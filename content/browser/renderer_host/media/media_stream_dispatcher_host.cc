@@ -5,6 +5,7 @@
 #include "content/browser/renderer_host/media/media_stream_dispatcher_host.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/check_op.h"
 #include "base/command_line.h"
@@ -40,6 +41,7 @@
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/mediastream/media_devices.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "url/origin.h"
@@ -67,6 +69,22 @@ void BindMediaStreamDeviceObserverReceiver(
   }
 }
 
+// Returns the frame if it is active and (when `document_token` is set) still
+// hosts `document_token`. Otherwise returns nullptr.
+RenderFrameHostImpl* GetActiveFrameForDocument(
+    GlobalRenderFrameHostId render_frame_host_id,
+    std::optional<blink::DocumentToken> document_token) {
+  RenderFrameHostImpl* const rfh =
+      RenderFrameHostImpl::FromID(render_frame_host_id);
+  if (!rfh || !rfh->IsActive()) {
+    return nullptr;
+  }
+  if (document_token && rfh->GetDocumentToken() != *document_token) {
+    return nullptr;
+  }
+  return rfh;
+}
+
 std::unique_ptr<MediaStreamWebContentsObserver, BrowserThread::DeleteOnUIThread>
 StartObservingWebContents(GlobalRenderFrameHostId render_frame_host_id,
                           base::RepeatingClosure focus_callback) {
@@ -79,8 +97,9 @@ StartObservingWebContents(GlobalRenderFrameHostId render_frame_host_id,
       web_contents_observer;
   if (web_contents) {
     web_contents_observer.reset(new MediaStreamWebContentsObserver(
-        web_contents, base::BindPostTask(GetIOThreadTaskRunner({}),
-                                         std::move(focus_callback))));
+        render_frame_host_id, web_contents,
+        base::BindPostTask(GetIOThreadTaskRunner({}),
+                           std::move(focus_callback))));
   }
   return web_contents_observer;
 }
@@ -213,8 +232,10 @@ struct MediaStreamDispatcherHost::PendingAccessRequest {
 
 MediaStreamDispatcherHost::MediaStreamDispatcherHost(
     GlobalRenderFrameHostId render_frame_host_id,
-    MediaStreamManager* media_stream_manager)
+    MediaStreamManager* media_stream_manager,
+    std::optional<blink::DocumentToken> document_token)
     : render_frame_host_id_(render_frame_host_id),
+      document_token_(std::move(document_token)),
       requester_id_(next_requester_id_++),
       media_stream_manager_(media_stream_manager),
       get_salt_and_origin_cb_(
@@ -258,18 +279,18 @@ void MediaStreamDispatcherHost::CreateForDocument(
     mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::IO);
 
-  Register(std::make_unique<MediaStreamDispatcherHost>(render_frame_host_id,
-                                                       media_stream_manager),
-           std::move(receiver), document_token);
+  Register(std::make_unique<MediaStreamDispatcherHost>(
+               render_frame_host_id, media_stream_manager, document_token),
+           std::move(receiver));
 }
 
 void MediaStreamDispatcherHost::Register(
     std::unique_ptr<MediaStreamDispatcherHost> host,
-    mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver,
-    std::optional<blink::DocumentToken> document_token) {
+    mojo::PendingReceiver<blink::mojom::MediaStreamDispatcherHost> receiver) {
   CHECK_CURRENTLY_ON(BrowserThread::IO);
 
   MediaStreamManager* const media_stream_manager = host->media_stream_manager_;
+  std::optional<blink::DocumentToken> document_token = host->document_token_;
   base::RepeatingClosure cancel_callback =
       base::BindRepeating(&MediaStreamDispatcherHost::CancelAllRequests,
                           host->weak_factory_.GetWeakPtr());
@@ -383,40 +404,68 @@ void MediaStreamDispatcherHost::OnWebContentsFocused() {
   }
 }
 
-void MediaStreamDispatcherHost::GenerateStreamsChecksOnUIThread(
+void MediaStreamDispatcherHost::RunRequestChecksOnUIThread(
     GlobalRenderFrameHostId render_frame_host_id,
+    std::optional<blink::DocumentToken> document_token,
     bool request_all_screens,
     base::OnceCallback<void(MediaDeviceSaltAndOriginCallback)>
         get_salt_and_origin_cb,
-    base::OnceCallback<void(GenerateStreamsUIThreadCheckResult)>
-        result_callback) {
+    base::OnceCallback<void(UIThreadCheckResult)> result_callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
 
+  // The frame may have committed another document since the request was sent.
+  // `document_token` identifies the document that the host was bound for, and
+  // a request from that document must not be served on behalf of another one.
   RenderFrameHostImpl* const render_frame_host =
-      RenderFrameHostImpl::FromID(render_frame_host_id);
-  if (!render_frame_host || !render_frame_host->IsActive()) {
+      GetActiveFrameForDocument(render_frame_host_id, document_token);
+  if (!render_frame_host) {
     std::move(result_callback)
         .Run(base::unexpected(MediaStreamRequestResult::
                                   FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER));
     return;
   }
 
+  // The salt lookup is asynchronous, so check the document again when it
+  // completes. On success, record the document in the result:
+  // MediaStreamManager uses it to find the requests of a document when it
+  // cancels them.
+  auto wrapped_result_callback = base::BindOnce(
+      [](GlobalRenderFrameHostId render_frame_host_id,
+         std::optional<blink::DocumentToken> document_token,
+         base::OnceCallback<void(UIThreadCheckResult)> result_callback,
+         UIThreadCheckResult result) {
+        if (result.has_value()) {
+          if (!GetActiveFrameForDocument(render_frame_host_id,
+                                         document_token)) {
+            std::move(result_callback)
+                .Run(base::unexpected(
+                    MediaStreamRequestResult::
+                        FAILED_DUE_TO_SHUTDOWN_NO_RFH_IN_DISPATCHER));
+            return;
+          }
+          if (document_token) {
+            result->set_document_token(*document_token);
+          }
+        }
+        std::move(result_callback).Run(std::move(result));
+      },
+      render_frame_host_id, document_token, std::move(result_callback));
+
   if (request_all_screens) {
     CheckRequestAllScreensAllowed(std::move(get_salt_and_origin_cb),
-                                  std::move(result_callback),
+                                  std::move(wrapped_result_callback),
                                   render_frame_host);
     return;
   }
 
   CheckStreamsPermissionResultReceived(std::move(get_salt_and_origin_cb),
-                                       std::move(result_callback));
+                                       std::move(wrapped_result_callback));
 }
 
 void MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
     base::OnceCallback<void(MediaDeviceSaltAndOriginCallback)>
         get_salt_and_origin_cb,
-    base::OnceCallback<void(GenerateStreamsUIThreadCheckResult)>
-        result_callback,
+    base::OnceCallback<void(UIThreadCheckResult)> result_callback,
     RenderFrameHost* render_frame_host) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M152);
 
@@ -445,11 +494,9 @@ void MediaStreamDispatcherHost::CheckRequestAllScreensAllowed(
 void MediaStreamDispatcherHost::CheckStreamsPermissionResultReceived(
     base::OnceCallback<void(MediaDeviceSaltAndOriginCallback)>
         get_salt_and_origin_cb,
-    base::OnceCallback<void(GenerateStreamsUIThreadCheckResult)>
-        result_callback) {
+    base::OnceCallback<void(UIThreadCheckResult)> result_callback) {
   auto got_salt_and_origin = base::BindOnce(
-      [](base::OnceCallback<void(GenerateStreamsUIThreadCheckResult)>
-             result_callback,
+      [](base::OnceCallback<void(UIThreadCheckResult)> result_callback,
          const MediaDeviceSaltAndOrigin& salt_and_origin) {
         std::move(result_callback).Run(salt_and_origin);
       },
@@ -529,8 +576,9 @@ void MediaStreamDispatcherHost::GenerateStreams(
   GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(
-          &MediaStreamDispatcherHost::GenerateStreamsChecksOnUIThread,
-          render_frame_host_id_, sanitized_controls.request_all_screens,
+          &MediaStreamDispatcherHost::RunRequestChecksOnUIThread,
+          render_frame_host_id_, document_token_,
+          sanitized_controls.request_all_screens,
           base::BindOnce(get_salt_and_origin_cb_, render_frame_host_id_),
           base::BindPostTaskToCurrentDefault(base::BindOnce(
               &MediaStreamDispatcherHost::DoGenerateStreams,
@@ -546,7 +594,7 @@ void MediaStreamDispatcherHost::DoGenerateStreams(
     blink::mojom::StreamSelectionInfoPtr audio_stream_selection_info_ptr,
     GenerateStreamsCallback callback,
     uint64_t cancel_generation,
-    GenerateStreamsUIThreadCheckResult ui_check_result) {
+    UIThreadCheckResult ui_check_result) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
 
   if (!ui_check_result.has_value()) {
@@ -804,7 +852,9 @@ void MediaStreamDispatcherHost::GetOpenDevice(
   GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(
-          get_salt_and_origin_cb_, render_frame_host_id_,
+          &MediaStreamDispatcherHost::RunRequestChecksOnUIThread,
+          render_frame_host_id_, document_token_, /*request_all_screens=*/false,
+          base::BindOnce(get_salt_and_origin_cb_, render_frame_host_id_),
           base::BindPostTaskToCurrentDefault(base::BindOnce(
               &MediaStreamDispatcherHost::DoGetOpenDevice,
               weak_factory_.GetWeakPtr(), page_request_id, session_id,
@@ -817,14 +867,21 @@ void MediaStreamDispatcherHost::DoGetOpenDevice(
     const base::UnguessableToken& transfer_id,
     GetOpenDeviceCallback callback,
     uint64_t cancel_generation,
-    const MediaDeviceSaltAndOrigin& salt_and_origin) {
+    UIThreadCheckResult ui_check_result) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M152);
+  if (!ui_check_result.has_value()) {
+    std::move(callback).Run(ui_check_result.error(), nullptr);
+    return;
+  }
+
   if (cancel_generation != cancel_generation_) {
     std::move(callback).Run(MediaStreamRequestResult::
                                 FAILED_DUE_TO_SHUTDOWN_NO_RFH_CANCELLED_REQUEST,
                             nullptr);
     return;
   }
+
+  MediaDeviceSaltAndOrigin salt_and_origin = std::move(*ui_check_result);
   if (!MediaStreamManager::IsOriginAllowed(render_frame_host_id_.child_id,
                                            salt_and_origin.origin())) {
     std::move(callback).Run(MediaStreamRequestResult::INVALID_SECURITY_ORIGIN,
@@ -836,7 +893,7 @@ void MediaStreamDispatcherHost::DoGetOpenDevice(
 
   media_stream_manager_->GetOpenDevice(
       session_id, transfer_id, render_frame_host_id_, requester_id_,
-      page_request_id, salt_and_origin, std::move(callback),
+      page_request_id, std::move(salt_and_origin), std::move(callback),
       base::BindRepeating(&MediaStreamDispatcherHost::OnDeviceStopped,
                           weak_factory_.GetWeakPtr()),
       base::BindRepeating(&MediaStreamDispatcherHost::OnDeviceChanged,
