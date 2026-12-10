@@ -12,7 +12,7 @@ import {assert} from 'chrome://resources/js/assert.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {getDisplayHostnameForUrl, normalizeURL, SplitViewData, TabItemType} from './tab_data.js';
+import {getDisplayHostnameForUrl, SplitViewData, TabItemType} from './tab_data.js';
 import type {Tab} from './tab_search.mojom-webui.js';
 import {SplitTabLayout} from './tab_search.mojom-webui.js';
 import {getCss} from './tab_search_split_item.css.js';
@@ -67,15 +67,7 @@ export class TabSearchSplitItemElement extends TabSearchSplitItemBase {
   }
 
   get domainTexts_(): string[] {
-    return this.data.tabUrls.map(url => this.getDomainTextForUrl_(url));
-  }
-
-  private getDomainTextForUrl_(url: string): string {
-    try {
-      return getDisplayHostnameForUrl(new URL(normalizeURL(url)));
-    } catch (e) {
-      return 'about:blank';
-    }
+    return this.data.tabUrls.map(getDisplayHostnameForUrl);
   }
 
   protected isCloseable_(): boolean {

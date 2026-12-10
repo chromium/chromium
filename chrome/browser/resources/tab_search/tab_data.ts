@@ -185,8 +185,8 @@ export function ariaLabel(itemData: ItemData): string {
   }
 
   if (itemData instanceof SplitViewData) {
-    const hostnames = itemData.tabUrls.slice(0, 2).map(
-        url => getDisplayHostnameForUrl(new URL(normalizeURL(url))));
+    const hostnames =
+        itemData.tabUrls.slice(0, 2).map(getDisplayHostnameForUrl);
     const lastActive = itemData.lastActiveElapsedText;
     const lastActivePart = lastActive ? `, ${lastActive}` : '';
     return `${loadTimeData.getString('a11ySplitView')}, ${hostnames[0]}, ${
@@ -204,21 +204,18 @@ export function ariaLabel(itemData: ItemData): string {
   throw new Error('Invalid data provided.');
 }
 
-export function normalizeURL(url: string): string {
-  // When a navigation is cancelled before completion, the tab's URL can be
-  // empty, which leads to errors when attempting to construct a URL object with
-  // it. To handle this, we substitute any empty URL with 'about:blank'. This is
-  // consistent with how the Omnibox handles empty URLs.
-  return url || 'about:blank';
-}
-
-export function getDisplayHostnameForUrl(url: URL): string {
-  if (url.protocol === 'blob:') {
+export function getDisplayHostnameForUrl(urlString: string): string {
+  // When a navigation is cancelled before completion, or when a tab reports a
+  // malformed URL string, URL.parse() returns null. Substitute empty or
+  // invalid URLs with 'about:blank', consistent with how the Omnibox handles
+  // empty URLs.
+  const url = URL.parse(urlString);
+  if (!url || (url.protocol === 'about:' && url.pathname === 'blank')) {
+    return 'about:blank';
+  } else if (url.protocol === 'blob:') {
     return loadTimeData.getString('blobUrlSource');
   } else if (url.protocol === 'file:') {
     return loadTimeData.getString('fileUrlSource');
-  } else if (url.protocol === 'about:' && url.pathname === 'blank') {
-    return 'about:blank';
   } else if (url.protocol === 'view-source:') {
     return loadTimeData.getString('viewSourceSource');
   } else {
@@ -254,15 +251,7 @@ export function getHostname(data: TabData|TabGroupData|SplitViewData): string|
   if (data instanceof SplitViewData) {
     // Returns the joined display hostnames of both sub-tabs to allow search
     // matching against either tab's URL/domain.
-    return data.tabUrls
-        .map(url => {
-          try {
-            return getDisplayHostnameForUrl(new URL(normalizeURL(url)));
-          } catch (e) {
-            return 'about:blank';
-          }
-        })
-        .join(' ');
+    return data.tabUrls.map(getDisplayHostnameForUrl).join(' ');
   }
 
   return (data as TabData).hostname;

@@ -14,7 +14,7 @@ import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {normalizeURL, TabData, TabItemType} from './tab_data.js';
+import {TabData, TabItemType} from './tab_data.js';
 import type {Tab} from './tab_search.mojom-webui.js';
 import {getCss} from './tab_search_item.css.js';
 import {getHtml} from './tab_search_item.html.js';
@@ -212,8 +212,7 @@ export class TabSearchItemElement extends TabSearchItemBase {
         });
 
     // Show chrome:// if it's a chrome internal url
-    const protocol = new URL(normalizeURL(data.tab.url)).protocol;
-    if (protocol === 'chrome:') {
+    if (URL.parse(data.tab.url)?.protocol === 'chrome:') {
       this.$.secondaryTextInner.prepend(document.createTextNode('chrome://'));
     }
   }

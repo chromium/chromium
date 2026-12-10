@@ -976,6 +976,41 @@ suite('TabSearchAppTest', () => {
         loadTimeData.getString('blobUrlSource'), tabSearchItem.data.hostname);
   });
 
+  test('Handles empty and invalid URLs', async () => {
+    await setupTest(createProfileData({
+      windows: [{
+        active: true,
+        isHostWindow: true,
+        height: SAMPLE_WINDOW_HEIGHT,
+        tabs: [
+          createTab({
+            tabId: 1,
+            title: 'Empty URL',
+            url: '',
+            lastActiveTimeTicks: {internalValue: BigInt(5)},
+          }),
+          createTab({
+            tabId: 2,
+            title: 'Malformed URL',
+            url: 'http://[invalid',
+            lastActiveTimeTicks: {internalValue: BigInt(4)},
+          }),
+          createTab({
+            tabId: 3,
+            title: 'Invalid scheme URL',
+            url: 'not a valid url',
+            lastActiveTimeTicks: {internalValue: BigInt(3)},
+          }),
+        ],
+      }],
+    }));
+    const items = tabSearchPage.$.tabsList.querySelectorAll('tab-search-item');
+    assertEquals(3, items.length);
+    items.forEach(item => {
+      assertEquals('about:blank', item.data.hostname);
+    });
+  });
+
   test('group open split tabs by splitId', async () => {
     const token = sampleToken(1n, 1n);
     const tabs = [
