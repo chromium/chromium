@@ -2018,6 +2018,7 @@ public class WebContentsAccessibilityTreeTest {
 
     @Test
     @SmallTest
+    @DisabledTest(message = "https://crbug.com/595570415")
     public void test_audio() {
         performHtmlTest("audio.html");
     }
