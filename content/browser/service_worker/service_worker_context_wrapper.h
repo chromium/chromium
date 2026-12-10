@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/observer_list.h"
@@ -44,6 +45,8 @@ class Origin;
 }  // namespace url
 
 namespace content {
+
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kServiceWorkerScriptFetchOrb);
 
 class BrowserContext;
 class ChromeBlobStorageContext;
@@ -429,14 +432,18 @@ class CONTENT_EXPORT ServiceWorkerContextWrapper
 
   void SetLoaderFactoryForUpdateCheckForTest(
       scoped_refptr<network::SharedURLLoaderFactory> loader_factory);
-  // Returns nullptr on failure.
+  // Creates a browser-initiated loader factory for fetching service worker
+  // scripts during update checks, propagating `client_security_state` and
+  // `creator_network_restrictions_id` and enabling ORB by default when web
+  // security is enabled (subject to embedder overrides). Returns nullptr on
+  // failure.
   scoped_refptr<network::SharedURLLoaderFactory> GetLoaderFactoryForUpdateCheck(
       const GURL& scope,
       network::mojom::ClientSecurityStatePtr client_security_state,
       const base::UnguessableToken& creator_network_restrictions_id);
 
-  // Returns nullptr on failure.
-  // Note: This is currently only used for plzServiceWorker.
+  // Same as GetLoaderFactoryForUpdateCheck(), but for fetching a new service
+  // worker's main script with DevTools instrumentation for `version_id`.
   scoped_refptr<network::SharedURLLoaderFactory>
   GetLoaderFactoryForMainScriptFetch(
       const GURL& scope,

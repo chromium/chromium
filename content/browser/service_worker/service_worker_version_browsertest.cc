@@ -10,8 +10,11 @@
 #include <atomic>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/functional/bind.h"
@@ -25,11 +28,13 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/synchronization/lock.h"
 #include "base/task/task_traits.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "base/test/values_test_util.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "content/browser/service_worker/embedded_worker_instance.h"
@@ -43,6 +48,7 @@
 #include "content/browser/service_worker/service_worker_test_utils.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/child_process_host.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_process_host.h"
@@ -56,11 +62,16 @@
 #include "content/public/test/content_browser_test_content_browser_client.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
 #include "content/shell/browser/shell.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/receiver_set.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
+#include "net/base/net_errors.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "net/cookies/canonical_cookie.h"
 #include "net/cookies/cookie_access_result.h"
 #include "net/cookies/cookie_change_dispatcher.h"
@@ -73,9 +84,14 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
+#include "services/network/public/cpp/url_loader_factory_builder.h"
 #include "services/network/public/mojom/cookie_manager.mojom.h"
 #include "services/network/public/mojom/fetch_api.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/restricted_cookie_manager.mojom.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "storage/browser/test/blob_test_utils.h"
 #include "third_party/blink/public/common/service_worker/embedded_worker_status.h"
 #include "third_party/blink/public/common/service_worker/service_worker_status_code.h"
@@ -2499,5 +2515,408 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerRestrictedCookieManagerBrowserTest,
     EXPECT_FALSE(rcm_remote.is_connected());
   }
 }
+
+namespace {
+
+// Proxies URLLoaderFactory requests while setting kURLLoadOptionUseHeaderClient
+// and implementing TrustedURLLoaderHeaderClient + TrustedHeaderClient, matching
+// production header-client consumers (such as extensions WebRequest).
+class ProxyingHeaderClientBrowserClient
+    : public ContentBrowserTestContentBrowserClient,
+      public network::mojom::TrustedURLLoaderHeaderClient,
+      public network::mojom::TrustedHeaderClient {
+ public:
+  ProxyingHeaderClientBrowserClient() = default;
+  ~ProxyingHeaderClientBrowserClient() override = default;
+
+  bool saw_browser_initiated_sw_script_factory() const {
+    return saw_browser_initiated_sw_script_factory_;
+  }
+  bool saw_factory_override_and_secure_dns_ptrs() const {
+    return saw_factory_override_and_secure_dns_ptrs_;
+  }
+  size_t headers_received_count() const { return headers_received_count_; }
+
+  void ResetObservedFactoryFlags() {
+    saw_browser_initiated_sw_script_factory_ = false;
+    saw_factory_override_and_secure_dns_ptrs_ = false;
+  }
+
+  // ContentBrowserClient:
+  void WillCreateURLLoaderFactory(
+      BrowserContext* browser_context,
+      RenderFrameHost* frame,
+      int render_process_id,
+      URLLoaderFactoryType type,
+      const url::Origin& request_initiator,
+      const net::IsolationInfo& isolation_info,
+      std::optional<int64_t> navigation_id,
+      ukm::SourceIdObj ukm_source_id,
+      network::URLLoaderFactoryBuilder& factory_builder,
+      mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>*
+          header_client,
+      bool* bypass_redirect_checks,
+      bool* disable_secure_dns,
+      network::mojom::URLLoaderFactoryOverridePtr* factory_override,
+      scoped_refptr<base::SequencedTaskRunner> navigation_response_task_runner,
+      bool is_for_network_service) override {
+    ContentBrowserTestContentBrowserClient::WillCreateURLLoaderFactory(
+        browser_context, frame, render_process_id, type, request_initiator,
+        isolation_info, std::move(navigation_id), ukm_source_id,
+        factory_builder, header_client, bypass_redirect_checks,
+        disable_secure_dns, factory_override,
+        std::move(navigation_response_task_runner), is_for_network_service);
+    if (type != URLLoaderFactoryType::kServiceWorkerScript || !header_client ||
+        header_client->is_valid()) {
+      return;
+    }
+    if (render_process_id == ChildProcessHost::kInvalidUniqueID) {
+      saw_browser_initiated_sw_script_factory_ = true;
+      saw_factory_override_and_secure_dns_ptrs_ =
+          (factory_override != nullptr && disable_secure_dns != nullptr);
+    }
+    url_loader_header_client_receivers_.Add(
+        this, header_client->InitWithNewPipeAndPassReceiver());
+    auto [receiver, target_remote] = factory_builder.Append();
+    proxy_factories_.push_back(std::make_unique<HeaderClientOptionProxyFactory>(
+        std::move(receiver), std::move(target_remote)));
+  }
+
+  // network::mojom::TrustedURLLoaderHeaderClient:
+  void OnLoaderCreated(
+      int32_t request_id,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> receiver)
+      override {
+    header_client_receivers_.Add(this, std::move(receiver));
+  }
+  void OnLoaderForCorsPreflightCreated(
+      const network::ResourceRequest& request,
+      mojo::PendingReceiver<network::mojom::TrustedHeaderClient> receiver)
+      override {
+    header_client_receivers_.Add(this, std::move(receiver));
+  }
+  void OnLoaderFailedWithRemoteEndpoint(
+      int32_t request_id,
+      const net::IPEndPoint& remote_endpoint) override {}
+
+  // network::mojom::TrustedHeaderClient:
+  void OnBeforeSendHeaders(const GURL& request_url,
+                           const net::HttpRequestHeaders& headers,
+                           OnBeforeSendHeadersCallback callback) override {
+    std::move(callback).Run(net::OK, std::nullopt, std::nullopt);
+  }
+  void OnHeadersReceived(const std::string& headers,
+                         const net::IPEndPoint& remote_endpoint,
+                         const std::optional<net::SSLInfo>& ssl_info,
+                         OnHeadersReceivedCallback callback) override {
+    ++headers_received_count_;
+    std::move(callback).Run(net::OK, std::nullopt, std::nullopt);
+  }
+
+ private:
+  class HeaderClientOptionProxyFactory final
+      : public network::mojom::URLLoaderFactory {
+   public:
+    HeaderClientOptionProxyFactory(
+        mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver,
+        mojo::PendingRemote<network::mojom::URLLoaderFactory> target_factory)
+        : target_factory_(std::move(target_factory)) {
+      receivers_.Add(this, std::move(receiver));
+    }
+    ~HeaderClientOptionProxyFactory() override = default;
+
+    void CreateLoaderAndStart(
+        mojo::PendingReceiver<network::mojom::URLLoader> receiver,
+        int32_t request_id,
+        uint32_t options,
+        const network::ResourceRequest& url_request,
+        mojo::PendingRemote<network::mojom::URLLoaderClient> client,
+        const net::MutableNetworkTrafficAnnotationTag& traffic_annotation)
+        override {
+      target_factory_->CreateLoaderAndStart(
+          std::move(receiver), request_id,
+          options | network::mojom::kURLLoadOptionUseHeaderClient, url_request,
+          std::move(client), traffic_annotation);
+    }
+
+    void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory> receiver)
+        override {
+      receivers_.Add(this, std::move(receiver));
+    }
+
+   private:
+    mojo::ReceiverSet<network::mojom::URLLoaderFactory> receivers_;
+    mojo::Remote<network::mojom::URLLoaderFactory> target_factory_;
+  };
+
+  bool saw_browser_initiated_sw_script_factory_ = false;
+  bool saw_factory_override_and_secure_dns_ptrs_ = false;
+  size_t headers_received_count_ = 0;
+  std::vector<std::unique_ptr<HeaderClientOptionProxyFactory>> proxy_factories_;
+  mojo::ReceiverSet<network::mojom::TrustedURLLoaderHeaderClient>
+      url_loader_header_client_receivers_;
+  mojo::ReceiverSet<network::mojom::TrustedHeaderClient>
+      header_client_receivers_;
+};
+
+}  // namespace
+
+// Verifies that service worker update checks enforce Opaque Response Blocking
+// (ORB) in the network service on cross-site imported scripts, both with and
+// without a TrustedURLLoaderHeaderClient, while continuing to allow valid
+// cross-site JavaScript updates.
+class ServiceWorkerUpdateCheckOrbBrowserTest
+    : public ServiceWorkerVersionBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ServiceWorkerUpdateCheckOrbBrowserTest() = default;
+  ~ServiceWorkerUpdateCheckOrbBrowserTest() override = default;
+
+  bool UseHeaderClient() const { return GetParam(); }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    ServiceWorkerVersionBrowserTest::SetUpCommandLine(command_line);
+    IsolateAllSitesForTesting(command_line);
+  }
+
+  void SetUpOnMainThread() override {
+    host_resolver()->AddRule("*", "127.0.0.1");
+    ServiceWorkerVersionBrowserTest::SetUpOnMainThread();
+    https_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_TEST_NAMES);
+    https_server_.RegisterRequestHandler(base::BindRepeating(
+        &ServiceWorkerUpdateCheckOrbBrowserTest::HandleRequest,
+        base::Unretained(this)));
+    ASSERT_TRUE(https_server_.Start());
+
+    ASSERT_FALSE(net::registry_controlled_domains::SameDomainOrHost(
+        https_server_.GetURL("a.test", "/"),
+        https_server_.GetURL("b.test", "/"),
+        net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES));
+  }
+
+ protected:
+  void SetImportedScriptResponseAndResetCount(std::string content_type,
+                                              std::string body) {
+    base::AutoLock auto_lock(lock_);
+    imported_content_type_ = std::move(content_type);
+    imported_body_ = std::move(body);
+    imported_request_count_ = 0;
+  }
+
+  int GetImportedRequestCount() {
+    base::AutoLock auto_lock(lock_);
+    return imported_request_count_;
+  }
+
+  scoped_refptr<ServiceWorkerRegistration> FindReadyRegistration(
+      const GURL& scope) {
+    base::test::TestFuture<blink::ServiceWorkerStatusCode,
+                           scoped_refptr<ServiceWorkerRegistration>>
+        future;
+    wrapper()->FindReadyRegistrationForScope(
+        scope, blink::StorageKey::CreateFirstParty(url::Origin::Create(scope)),
+        future.GetCallback());
+    auto [status, registration] = future.Take();
+    EXPECT_EQ(blink::ServiceWorkerStatusCode::kOk, status);
+    return registration;
+  }
+
+ private:
+  std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
+      const net::test_server::HttpRequest& request) {
+    const GURL url = request.GetURL();
+    if (url.path() == "/page.html") {
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/html");
+      response->set_content("<!DOCTYPE html><title>test</title>");
+      return response;
+    }
+    if (url.path() == "/sw.js") {
+      const GURL cross_site_script_url =
+          https_server_.GetURL("b.test", "/imported.js");
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type("text/javascript");
+      response->AddCustomHeader("Cache-Control", "no-store");
+      response->set_content(base::StringPrintf(
+          R"(
+            self.importedState = 'initial';
+            try {
+              importScripts('%s');
+            } catch (e) {
+              self.importedState = 'error:' + e.name;
+            }
+            self.addEventListener('install', () => self.skipWaiting());
+            self.addEventListener('activate', event => {
+              event.waitUntil(self.clients.claim());
+            });
+            self.addEventListener('message', event => {
+              event.ports[0].postMessage(self.importedState);
+            });
+          )",
+          cross_site_script_url.spec().c_str()));
+      return response;
+    }
+    if (url.path() == "/imported.js") {
+      base::AutoLock auto_lock(lock_);
+      ++imported_request_count_;
+      auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+      response->set_code(net::HTTP_OK);
+      response->set_content_type(imported_content_type_);
+      response->AddCustomHeader("Cache-Control", "no-store");
+      response->set_content(imported_body_);
+      return response;
+    }
+    return nullptr;
+  }
+
+  // Declared before `https_server_` so shared state outlives the server's IO
+  // thread during teardown.
+  base::Lock lock_;
+  std::string imported_content_type_ GUARDED_BY(lock_) = "text/javascript";
+  std::string imported_body_ GUARDED_BY(lock_) = "self.importedState = 'v1';\n";
+  int imported_request_count_ GUARDED_BY(lock_) = 0;
+
+ protected:
+  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
+};
+
+IN_PROC_BROWSER_TEST_P(ServiceWorkerUpdateCheckOrbBrowserTest,
+                       CrossSiteImportedScriptOrbOnUpdate) {
+  std::optional<ProxyingHeaderClientBrowserClient> header_browser_client;
+  if (UseHeaderClient()) {
+    header_browser_client.emplace();
+  }
+
+  const GURL page_url = https_server_.GetURL("a.test", "/page.html");
+  const GURL scope_url = https_server_.GetURL("a.test", "/");
+  const GURL cross_site_import_url =
+      https_server_.GetURL("b.test", "/imported.js");
+  ASSERT_TRUE(NavigateToURL(shell(), page_url));
+
+  // 1. Register a service worker that imports a valid cross-site script.
+  SetImportedScriptResponseAndResetCount("text/javascript",
+                                         "self.importedState = 'v1';\n");
+  auto initial_activated =
+      base::MakeRefCounted<WorkerActivatedObserver>(wrapper());
+  initial_activated->Init();
+  ASSERT_EQ("DONE", EvalJs(shell(), R"(
+    (async () => {
+      await navigator.serviceWorker.register('/sw.js', {scope: '/'});
+      await navigator.serviceWorker.ready;
+      return 'DONE';
+    })();
+  )"));
+  initial_activated->Wait();
+  EXPECT_EQ(1, GetImportedRequestCount());
+
+  scoped_refptr<ServiceWorkerRegistration> registration =
+      FindReadyRegistration(scope_url);
+  ASSERT_TRUE(registration);
+  ASSERT_TRUE(registration->active_version());
+  const int64_t initial_version_id =
+      registration->active_version()->version_id();
+
+  static constexpr std::string_view kQueryActiveWorkerScript = R"(
+    (async () => {
+      const reg = await navigator.serviceWorker.ready;
+      return await new Promise(resolve => {
+        const channel = new MessageChannel();
+        channel.port1.onmessage = e => resolve(e.data);
+        reg.active.postMessage('ping', [channel.port2]);
+      });
+    })();
+  )";
+  EXPECT_EQ("v1", EvalJs(shell(), kQueryActiveWorkerScript));
+
+  // 2. Serve an XSSI-prefixed JSON payload with a JavaScript MIME type from the
+  // cross-site origin. During update check, ORB must block the response inside
+  // the network service with ERR_BLOCKED_BY_ORB so no new worker version is
+  // installed or streamed.
+  SetImportedScriptResponseAndResetCount("text/javascript",
+                                         ")]}'\n{\"item\":\"sample_data\"}\n");
+  {
+    if (UseHeaderClient()) {
+      EXPECT_TRUE(
+          header_browser_client->saw_browser_initiated_sw_script_factory());
+      EXPECT_TRUE(
+          header_browser_client->saw_factory_override_and_secure_dns_ptrs());
+      header_browser_client->ResetObservedFactoryFlags();
+    }
+    const size_t headers_received_before_update =
+        header_browser_client ? header_browser_client->headers_received_count()
+                              : 0;
+    base::Lock status_lock;
+    std::optional<network::URLLoaderCompletionStatus> imported_status;
+    URLLoaderInterceptor completion_observer(
+        base::BindRepeating(
+            [](URLLoaderInterceptor::RequestParams* params) { return false; }),
+        base::BindLambdaForTesting(
+            [&](const GURL& request_url,
+                const network::URLLoaderCompletionStatus& status) {
+              if (request_url == cross_site_import_url) {
+                base::AutoLock auto_lock(status_lock);
+                if (!imported_status.has_value()) {
+                  imported_status = status;
+                }
+              }
+            }));
+
+    ASSERT_EQ("UPDATED", EvalJs(shell(), R"(
+      (async () => {
+        const reg = await navigator.serviceWorker.getRegistration('/');
+        await reg.update();
+        return 'UPDATED';
+      })();
+    )"));
+
+    EXPECT_EQ(1, GetImportedRequestCount());
+    {
+      base::AutoLock auto_lock(status_lock);
+      ASSERT_TRUE(imported_status.has_value());
+      EXPECT_EQ(net::ERR_BLOCKED_BY_ORB, imported_status->error_code);
+      EXPECT_TRUE(imported_status->should_report_orb_blocking);
+      EXPECT_EQ(0u, imported_status->decoded_body_length.InBytes());
+    }
+    if (UseHeaderClient()) {
+      EXPECT_TRUE(
+          header_browser_client->saw_browser_initiated_sw_script_factory());
+      EXPECT_TRUE(
+          header_browser_client->saw_factory_override_and_secure_dns_ptrs());
+      EXPECT_GT(header_browser_client->headers_received_count(),
+                headers_received_before_update);
+    }
+  }
+  EXPECT_EQ(nullptr, registration->installing_version());
+  EXPECT_EQ(nullptr, registration->waiting_version());
+  ASSERT_TRUE(registration->active_version());
+  EXPECT_EQ(initial_version_id, registration->active_version()->version_id());
+  EXPECT_EQ("v1", EvalJs(shell(), kQueryActiveWorkerScript));
+
+  // 3. Serve valid updated JavaScript from the cross-site origin and verify
+  // that legitimate cross-site script updates still succeed.
+  SetImportedScriptResponseAndResetCount("text/javascript",
+                                         "self.importedState = 'v2';\n");
+  auto updated_activated =
+      base::MakeRefCounted<WorkerActivatedObserver>(wrapper());
+  updated_activated->Init();
+  ASSERT_EQ("UPDATED", EvalJs(shell(), R"(
+    (async () => {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      await reg.update();
+      return 'UPDATED';
+    })();
+  )"));
+  updated_activated->Wait();
+  EXPECT_GE(GetImportedRequestCount(), 1);
+  ASSERT_TRUE(registration->active_version());
+  EXPECT_NE(initial_version_id, registration->active_version()->version_id());
+  EXPECT_EQ("v2", EvalJs(shell(), kQueryActiveWorkerScript));
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ServiceWorkerUpdateCheckOrbBrowserTest,
+                         testing::Bool());
 
 }  // namespace content

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "base/barrier_closure.h"
+#include "base/check.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -27,6 +28,7 @@
 #include "base/task/thread_pool.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
+#include "base/unguessable_token.h"
 #include "content/browser/blob_storage/chrome_blob_storage_context.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
 #include "content/browser/loader/navigation_url_loader_impl.h"
@@ -66,6 +68,8 @@
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/cpp/url_loader_factory_builder.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/network_context.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "storage/browser/quota/quota_client_type.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/quota/special_storage_policy.h"
@@ -78,6 +82,10 @@
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 
 namespace content {
+
+// Enables Opaque Response Blocking (ORB) and unified factory parameter
+// configuration for browser-initiated service worker script fetches.
+BASE_FEATURE(kServiceWorkerScriptFetchOrb, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -1991,20 +1999,23 @@ ServiceWorkerContextWrapper::GetLoaderFactoryForBrowserInitiatedRequest(
   mojo::PendingRemote<network::mojom::TrustedURLLoaderHeaderClient>
       header_client;
   bool bypass_redirect_checks = false;
-  // Here we give nullptr for |factory_override|, because CORS is no-op for
-  // requests for this factory.
-  // TODO(yhirano): Use |factory_override| because someday not just CORS but
-  // ORB/CORP will use the factory and those are not no-ops for it
+  bool disable_secure_dns = false;
+  network::mojom::URLLoaderFactoryOverridePtr factory_override;
+
+  const bool enable_orb =
+      base::FeatureList::IsEnabled(kServiceWorkerScriptFetchOrb);
+  bool* disable_secure_dns_ptr = enable_orb ? &disable_secure_dns : nullptr;
+  network::mojom::URLLoaderFactoryOverridePtr* factory_override_ptr =
+      enable_orb ? &factory_override : nullptr;
+
   GetContentClient()->browser()->WillCreateURLLoaderFactory(
       storage_partition_->browser_context(), /*frame=*/nullptr,
       ChildProcessHost::kInvalidUniqueID,
       ContentBrowserClient::URLLoaderFactoryType::kServiceWorkerScript,
       scope_origin, net::IsolationInfo(),
       /*navigation_id=*/std::nullopt, ukm::kInvalidSourceIdObj, factory_builder,
-      &header_client, &bypass_redirect_checks,
-      /*disable_secure_dns=*/nullptr,
-      /*factory_override=*/nullptr,
-      /*navigation_response_task_runner=*/nullptr,
+      &header_client, &bypass_redirect_checks, disable_secure_dns_ptr,
+      factory_override_ptr, /*navigation_response_task_runner=*/nullptr,
       /*is_for_network_service=*/true);
 
   // If we have a version_id, we are fetching a worker main script. We have a
@@ -2014,11 +2025,35 @@ ServiceWorkerContextWrapper::GetLoaderFactoryForBrowserInitiatedRequest(
           ForServiceWorkerMainScript(this, version_id)) {
     params->Run(
         /*is_navigation=*/true, /*is_download=*/false, factory_builder,
-        /*factory_override=*/nullptr, &header_client);
+        factory_override_ptr, &header_client);
   }
 
-  bool use_client_header_factory = header_client.is_valid();
-  if (use_client_header_factory) {
+  if (enable_orb) {
+    network::mojom::URLLoaderFactoryParamsPtr params =
+        storage_partition_->CreateURLLoaderFactoryParams();
+    params->is_orb_enabled = !params->disable_web_security;
+    params->client_security_state = std::move(client_security_state);
+    params->network_restrictions_id = creator_network_restrictions_id;
+    GetContentClient()->browser()->OverrideURLLoaderFactoryParams(
+        storage_partition_->browser_context(), scope_origin,
+        /*is_for_isolated_world=*/false, /*is_for_service_worker=*/true,
+        params.get());
+    params->header_client = std::move(header_client);
+    params->factory_override = std::move(factory_override);
+    params->disable_secure_dns = disable_secure_dns;
+    // TODO(crbug.com/390003764): Apply devtools cookies setting overrides
+    // for a service worker.
+
+    if (url_loader_factory::GetTestingInterceptor()) {
+      url_loader_factory::GetTestingInterceptor().Run(
+          network::mojom::kBrowserProcessId, factory_builder);
+    }
+
+    remote =
+        std::move(factory_builder)
+            .Finish<mojo::PendingRemote<network::mojom::URLLoaderFactory>>(
+                storage_partition_->GetNetworkContext(), std::move(params));
+  } else if (header_client.is_valid()) {
     remote = NavigationURLLoaderImpl::CreateURLLoaderFactoryWithHeaderClient(
         std::move(header_client), std::move(factory_builder),
         storage_partition(),
@@ -2053,7 +2088,6 @@ ServiceWorkerContextWrapper::GetLoaderFactoryForBrowserInitiatedRequest(
   std::unique_ptr<network::PendingSharedURLLoaderFactory>
       loader_factory_bundle_info =
           context()->loader_factory_bundle_for_update_check()->Clone();
-
 
   static_cast<blink::PendingURLLoaderFactoryBundle*>(
       loader_factory_bundle_info.get())
