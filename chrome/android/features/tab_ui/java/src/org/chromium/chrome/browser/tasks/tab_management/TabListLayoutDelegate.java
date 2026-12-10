@@ -59,12 +59,15 @@ abstract class TabListLayoutDelegate implements TabGroupObserver, TabObserver {
     }
 
     /**
-     * Whether a child tab in a tab group is represented by a group card in the UI.
+     * Whether a child tab in a tab group is represented by a group card in the UI. False by
+     * default, since only grouped layouts show a tab group as one card.
      *
      * @param tab The {@link Tab} to check.
      * @return Whether the tab is represented by a group card.
      */
-    abstract boolean isChildTabRepresentedByGroupCard(Tab tab);
+    boolean isChildTabRepresentedByGroupCard(Tab tab) {
+        return false;
+    }
 
     /** Whether this layout displays Actor tab alert indicators on the tab item. */
     boolean supportsActorTabAlerts() {

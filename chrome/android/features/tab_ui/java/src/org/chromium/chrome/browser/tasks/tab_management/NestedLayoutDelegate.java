@@ -46,11 +46,6 @@ class NestedLayoutDelegate extends TabListLayoutDelegate {
     }
 
     @Override
-    boolean isChildTabRepresentedByGroupCard(Tab tab) {
-        return false;
-    }
-
-    @Override
     boolean supportsActorTabAlerts() {
         return true;
     }
