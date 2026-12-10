@@ -10,6 +10,7 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/compiler_specific.h"
 #include "base/containers/extend.h"
 #include "base/containers/span.h"
@@ -1445,15 +1446,12 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnMakeCredential(
                                 /*counter=*/1);
   if (request.resident_key_required) {
     // If there's already a registration for this RP and user ID, delete it.
-    for (const auto& reg : mutable_state()->registrations) {
-      if (reg.second.is_resident &&
-          rp_id_hash == reg.second.application_parameter &&
-          reg.second.user->id == request.user.id) {
-        std::vector<uint8_t> cred_id = reg.first;
-        mutable_state()->registrations.erase(reg.first);
-        mutable_state()->NotifyCredentialDeleted(cred_id);
-        break;
-      }
+    auto it = mutable_state()->resident_registrations.find(
+        {rp_id_hash, request.user.id});
+    if (it != mutable_state()->resident_registrations.end()) {
+      std::vector<uint8_t> cred_id = std::move(it->second.first);
+      mutable_state()->resident_registrations.erase(it);
+      mutable_state()->NotifyCredentialDeleted(cred_id);
     }
 
     if (remaining_resident_credentials() == 0) {
@@ -1595,12 +1593,11 @@ std::optional<CtapDeviceResponseCode> VirtualCtap2Device::OnGetAssertion(
   // that way. Thus this code mirrors that to better reflect reality.
   if (!request_map.contains(cbor::Value(3))) {
     DCHECK(config_.resident_key_support);
-    for (auto& registration : mutable_state()->registrations) {
-      if (registration.second.is_resident &&
-          registration.second.application_parameter == rp_id_hash) {
-        DCHECK(!registration.second.is_u2f);
-        found_registrations.emplace_back(registration.first,
-                                         &registration.second);
+    for (auto& [key, entry] : mutable_state()->resident_registrations) {
+      if (key.first == rp_id_hash) {
+        CHECK(entry.second.is_resident);
+        CHECK(!entry.second.is_u2f);
+        found_registrations.emplace_back(entry.first, &entry.second);
       }
     }
   }
@@ -2206,9 +2203,7 @@ CtapDeviceResponseCode VirtualCtap2Device::OnCredentialManagement(
         return pin_status;
       }
 
-      const size_t num_resident = std::ranges::count_if(
-          mutable_state()->registrations,
-          [](const auto& it) { return it.second.is_resident; });
+      const size_t num_resident = mutable_state()->NumResidentRegistrations();
       response_map.emplace(
           static_cast<int>(CredentialManagementResponseKey::
                                kExistingResidentCredentialsCount),
@@ -2362,10 +2357,9 @@ CtapDeviceResponseCode VirtualCtap2Device::OnCredentialManagement(
       if (!credential_id) {
         return CtapDeviceResponseCode::kCtap2ErrCBORUnexpectedType;
       }
-      if (!mutable_state()->registrations.contains(credential_id->id)) {
+      if (!mutable_state()->EraseRegistration(credential_id->id)) {
         return CtapDeviceResponseCode::kCtap2ErrNoCredentials;
       }
-      mutable_state()->registrations.erase(credential_id->id);
       *response = {};
       return CtapDeviceResponseCode::kSuccess;
     }
@@ -2403,7 +2397,9 @@ CtapDeviceResponseCode VirtualCtap2Device::OnCredentialManagement(
       if (!credential_id) {
         return CtapDeviceResponseCode::kCtap2ErrMissingParameter;
       }
-      if (!mutable_state()->registrations.contains(credential_id->id)) {
+      RegistrationData* registration =
+          mutable_state()->FindRegistration(credential_id->id);
+      if (!registration) {
         return CtapDeviceResponseCode::kCtap2ErrNoCredentials;
       }
 
@@ -2419,7 +2415,11 @@ CtapDeviceResponseCode VirtualCtap2Device::OnCredentialManagement(
         return CtapDeviceResponseCode::kCtap2ErrCBORUnexpectedType;
       }
 
-      mutable_state()->registrations[credential_id->id].user = new_user;
+      // Changing the user ID of a resident credential would desynchronize the
+      // `resident_registrations` map key.
+      CHECK(!registration->is_resident ||
+            (registration->user && new_user->id == registration->user->id));
+      registration->user = new_user;
       *response = {};
       return CtapDeviceResponseCode::kSuccess;
     }
@@ -2824,15 +2824,13 @@ CtapDeviceResponseCode VirtualCtap2Device::OnLargeBlobs(
 void VirtualCtap2Device::InitPendingRPs() {
   request_state_.Reset();
   absl::flat_hash_set<std::string> rp_ids;
-  for (const auto& registration : mutable_state()->registrations) {
-    if (!registration.second.is_resident) {
-      continue;
-    }
-    DCHECK(!registration.second.is_u2f);
-    DCHECK(registration.second.user);
-    DCHECK(registration.second.rp);
-    if (rp_ids.insert(registration.second.rp->id).second) {
-      request_state_.pending_rps.push_back(*registration.second.rp);
+  for (const auto& [key, entry] : mutable_state()->resident_registrations) {
+    CHECK(entry.second.is_resident);
+    CHECK(!entry.second.is_u2f);
+    CHECK(entry.second.user);
+    CHECK(entry.second.rp);
+    if (rp_ids.insert(entry.second.rp->id).second) {
+      request_state_.pending_rps.push_back(*entry.second.rp);
     }
   }
 }
@@ -2841,32 +2839,30 @@ void VirtualCtap2Device::InitPendingRegistrations(
     base::span<const uint8_t> rp_id_hash) {
   DCHECK_EQ(rp_id_hash.size(), kRpIdHashLength);
   request_state_.Reset();
-  for (const auto& registration : mutable_state()->registrations) {
-    if (!registration.second.is_resident ||
-        !std::ranges::equal(rp_id_hash,
-                            registration.second.application_parameter)) {
+  for (const auto& [key, entry] : mutable_state()->resident_registrations) {
+    if (!std::ranges::equal(rp_id_hash, entry.second.application_parameter)) {
       continue;
     }
-    DCHECK(!registration.second.is_u2f && registration.second.user &&
-           registration.second.rp);
+    CHECK(entry.second.is_resident);
+    CHECK(!entry.second.is_u2f && entry.second.user && entry.second.rp);
     cbor::Value::MapValue response_map;
     response_map.emplace(
         static_cast<int>(CredentialManagementResponseKey::kUser),
-        *UserEntityAsCBOR(*registration.second.user,
+        *UserEntityAsCBOR(*entry.second.user,
                           /* user_verification= */ true,
                           config_.allow_invalid_utf8_in_credential_entities));
     response_map.emplace(
         static_cast<int>(CredentialManagementResponseKey::kCredentialID),
         AsCBOR(PublicKeyCredentialDescriptor(CredentialType::kPublicKey,
-                                             registration.first)));
-    if (registration.second.large_blob_key) {
+                                             entry.first)));
+    if (entry.second.large_blob_key) {
       response_map.emplace(
           static_cast<int>(CredentialManagementResponseKey::kLargeBlobKey),
-          cbor::Value(cbor::Value(*registration.second.large_blob_key)));
+          cbor::Value(cbor::Value(*entry.second.large_blob_key)));
     }
 
     std::optional<cbor::Value> cose_key = cbor::Reader::Read(
-        registration.second.private_key->GetPublicKey()->cose_key_bytes);
+        entry.second.private_key->GetPublicKey()->cose_key_bytes);
     response_map.emplace(
         static_cast<int>(CredentialManagementResponseKey::kPublicKey),
         cose_key->GetMap());
@@ -2914,13 +2910,7 @@ AttestedCredentialData VirtualCtap2Device::ConstructAttestedCredentialData(
 }
 
 size_t VirtualCtap2Device::remaining_resident_credentials() const {
-  size_t num_resident_keys = 0;
-  for (const auto& registration : mutable_state()->registrations) {
-    if (registration.second.is_resident) {
-      num_resident_keys++;
-    }
-  }
-
+  size_t num_resident_keys = mutable_state()->NumResidentRegistrations();
   DCHECK_LE(num_resident_keys, config_.resident_credential_storage);
   return config_.resident_credential_storage - num_resident_keys;
 }

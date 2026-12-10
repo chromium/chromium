@@ -168,8 +168,16 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
   // necessary in order to provide continuity between requests.
   class COMPONENT_EXPORT(DEVICE_FIDO) State : public base::RefCounted<State> {
    public:
-    using RegistrationsMap =
-        std::map<std::vector<uint8_t>, RegistrationData, std::less<>>;
+    // Aliases for registration map keys and entries.
+    using CredentialId = std::vector<uint8_t>;
+    using RpIdHash = std::array<uint8_t, kRpIdHashLength>;
+    using UserId = std::vector<uint8_t>;
+    using NonResidentRegistrationsMap =
+        std::map<CredentialId, RegistrationData, std::less<>>;
+    using ResidentCredentialEntry = std::pair<CredentialId, RegistrationData>;
+    using ResidentRegistrationsKey = std::pair<RpIdHash, UserId>;
+    using ResidentRegistrationsMap =
+        std::map<ResidentRegistrationsKey, ResidentCredentialEntry>;
     using SimulatePressCallback =
         base::RepeatingCallback<bool(VirtualFidoDevice*)>;
 
@@ -185,8 +193,12 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     // is requested.
     std::string individual_attestation_cert_common_name;
 
-    // Registered keys. Keyed on key handle (a.k.a. "credential ID").
-    RegistrationsMap registrations;
+    // Registered non-resident keys. Keyed on key handle (a.k.a. "credential
+    // ID").
+    NonResidentRegistrationsMap non_resident_registrations;
+
+    // Registered resident (discoverable) keys. Keyed on (RP ID hash, user ID).
+    ResidentRegistrationsMap resident_registrations;
 
     // If set, this callback is called whenever a "press" is required. Returning
     // `true` will simulate a press and continue the request, returning `false`
@@ -342,21 +354,25 @@ class COMPONENT_EXPORT(DEVICE_FIDO) VirtualFidoDevice : public FidoDevice {
     void NotifyAssertion(const std::pair<base::span<const uint8_t>,
                                          RegistrationData*>& credential);
 
-    // Looks up a registration by credential ID. Returns nullptr if not found.
+    // Looks up a registration by `credential_id` across resident and
+    // non-resident registrations. Returns nullptr if not found.
     RegistrationData* FindRegistration(base::span<const uint8_t> credential_id);
 
-    // Erases a registration by credential ID. Returns true if a registration
-    // was found and erased.
+    // Erases a registration by `credential_id` from resident and non-resident
+    // registrations. Returns true if a registration was found and erased.
     bool EraseRegistration(base::span<const uint8_t> credential_id);
 
-    // Clears all registrations.
+    // Clears all resident and non-resident registrations.
     void ClearRegistrations();
 
-    // Returns all registrations.
+    // Returns all resident and non-resident registrations.
     std::vector<Credential> GetAllRegistrations();
 
-    // Returns the total number of stored registrations.
+    // Returns the number of resident and non-resident registrations.
     size_t NumRegistrations() const;
+
+    // Returns the number of resident registrations.
+    size_t NumResidentRegistrations() const;
 
     // Adds a new credential to the authenticator. Returns true on success,
     // false if there already exists a credential with the given ID.

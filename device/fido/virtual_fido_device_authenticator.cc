@@ -33,20 +33,31 @@ void VirtualFidoDeviceAuthenticator::GetPlatformCredentialInfoForRequest(
   std::vector<DiscoverableCredentialMetadata> credentials;
   std::array<uint8_t, kRpIdHashLength> rp_id_hash =
       crypto::hash::Sha256(request.rp_id);
-  for (const auto& [cred_id, registration] :
-       virtual_device->mutable_state()->GetAllRegistrations()) {
-    if (rp_id_hash == registration->application_parameter &&
-        // Discoverable credentials are found if the allow-list is empty.
-        ((request.allow_list.empty() && registration->is_resident) ||
-         // Otherwise any credentials are found if enumerated in the allowlist.
-         std::ranges::any_of(
-             request.allow_list, [&cred_id](const auto& cred_descriptor) {
-               return std::ranges::equal(cred_descriptor.id, cred_id);
-             }))) {
-      credentials.emplace_back(
-          AuthenticatorType::kOther, request.rp_id, base::ToVector(cred_id),
-          registration->user.value_or(PublicKeyCredentialUserEntity()),
-          std::nullopt);
+  if (request.allow_list.empty()) {
+    // Discoverable credentials are found if the allow-list is empty.
+    for (const auto& [key, entry] :
+         virtual_device->mutable_state()->resident_registrations) {
+      if (rp_id_hash == key.first) {
+        credentials.emplace_back(
+            AuthenticatorType::kOther, request.rp_id, entry.first,
+            entry.second.user.value_or(PublicKeyCredentialUserEntity()),
+            std::nullopt);
+      }
+    }
+  } else {
+    // Otherwise any credentials are found if enumerated in the allowlist.
+    for (const auto& [cred_id, registration] :
+         virtual_device->mutable_state()->GetAllRegistrations()) {
+      if (rp_id_hash == registration->application_parameter &&
+          std::ranges::any_of(
+              request.allow_list, [&cred_id](const auto& cred_descriptor) {
+                return std::ranges::equal(cred_descriptor.id, cred_id);
+              })) {
+        credentials.emplace_back(
+            AuthenticatorType::kOther, request.rp_id, base::ToVector(cred_id),
+            registration->user.value_or(PublicKeyCredentialUserEntity()),
+            std::nullopt);
+      }
     }
   }
   FidoRequestHandlerBase::RecognizedCredential has_credentials =
