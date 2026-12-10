@@ -58,6 +58,7 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "net/base/net_errors.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -426,6 +427,97 @@ TEST_F(ContextualTasksWebViewTest, RedirectToSearchUrlShowsGhostLoader) {
   // Redirect to a search URL: ghost loader should be shown.
   sim->Redirect(GURL("https://www.google.com/search?q=test"));
   EXPECT_TRUE(web_view_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       DisallowedExternalNavigationsDoNotShowGhostLoaderOrResetAiPage) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(
+      web_view_->toolbar_web_view()->GetWebContents());
+  ASSERT_NE(toolbar_ui, nullptr);
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_->SetWebContents(web_contents.get());
+
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?q=test"),
+      web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(toolbar_ui->IsAiPage());
+  ASSERT_FALSE(web_view_->IsGhostLoaderVisible());
+
+  const GURL kDisallowedUrls[] = {
+      GURL("https://example.com/product"),
+      GURL("https://www.google.com/aclk?sa=l&adurl=https://merchant.example/"),
+      GURL("https://www.google.com/search?udm=28&q=shoes"),
+  };
+  for (const GURL& url : kDisallowedUrls) {
+    auto sim = content::NavigationSimulator::CreateRendererInitiated(
+        url, web_contents->GetPrimaryMainFrame());
+    sim->Start();
+    EXPECT_FALSE(web_view_->IsGhostLoaderVisible()) << url;
+    EXPECT_TRUE(toolbar_ui->IsAiPage()) << url;
+    sim->Fail(net::ERR_ABORTED);
+    EXPECT_FALSE(web_view_->IsGhostLoaderVisible()) << url;
+    EXPECT_TRUE(toolbar_ui->IsAiPage()) << url;
+  }
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       SrpTextFragmentCitationDoesNotShowGhostLoader) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_->SetWebContents(web_contents.get());
+
+  auto sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://www.google.com/search?q=test#:~:text=highlight"),
+      web_contents->GetPrimaryMainFrame());
+  sim->Start();
+  EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       RedirectToDisallowedExternalUrlDoesNotShowGhostLoader) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  auto* toolbar_ui = ContextualTasksUIBase::FromWebContents(
+      web_view_->toolbar_web_view()->GetWebContents());
+  ASSERT_NE(toolbar_ui, nullptr);
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  web_view_->SetWebContents(web_contents.get());
+
+  content::NavigationSimulator::NavigateAndCommitFromDocument(
+      GURL("https://ai.google.com/search?q=test"),
+      web_contents->GetPrimaryMainFrame());
+  ASSERT_TRUE(toolbar_ui->IsAiPage());
+
+  auto sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://ai.google.com/search?q=next"),
+      web_contents->GetPrimaryMainFrame());
+  sim->Start();
+  EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
+
+  sim->Redirect(GURL("https://example.com/external"));
+  EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
+  EXPECT_TRUE(toolbar_ui->IsAiPage());
+}
+
+TEST_F(ContextualTasksWebViewTest,
+       SetWebContentsWithAlreadyLoadingExternalUrlDoesNotShowGhostLoader) {
+  web_view_ = std::make_unique<ContextualTasksWebView>(browser_window_.get());
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_, nullptr);
+  auto sim = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("https://example.com/product"), web_contents->GetPrimaryMainFrame());
+  sim->Start();
+  ASSERT_TRUE(web_contents->IsLoading());
+
+  web_view_->SetWebContents(web_contents.get());
+  EXPECT_FALSE(web_view_->IsGhostLoaderVisible());
 }
 
 class TestFileSelectListener : public content::FileSelectListener {

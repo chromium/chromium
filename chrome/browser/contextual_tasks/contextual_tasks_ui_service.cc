@@ -4257,6 +4257,11 @@ bool ContextualTasksUiService::IsValidSearchResultsPage(const GURL& url) {
           !value.empty());
 }
 
+bool ContextualTasksUiService::CanUrlCommitInSidePanel(const GURL& url) {
+  return IsAllowedSidePanelUrl(url) &&
+         shared_highlighting::ExtractTextFragments(url.GetRef()).empty();
+}
+
 bool ContextualTasksUiService::IsRestorableSidePanelUrl(const GURL& url) {
   return IsAiUrl(url) || IsValidSearchResultsPage(url);
 }

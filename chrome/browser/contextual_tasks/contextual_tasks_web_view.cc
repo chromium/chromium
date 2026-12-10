@@ -441,7 +441,8 @@ void ContextualTasksWebView::SetWebContents(content::WebContents* wc) {
           if (is_waiting) {
             should_show_ghost_loader = true;
           } else if (is_loading) {
-            if (!url.is_empty() && !url.IsAboutBlank() && !is_ai) {
+            if (!url.is_empty() && !url.IsAboutBlank() && !is_ai &&
+                ui_service->CanUrlCommitInSidePanel(url)) {
               should_show_ghost_loader = true;
             }
           }
@@ -583,23 +584,7 @@ void ContextualTasksWebView::DidStartNavigation(
   }
   ignore_next_stop_loading_for_about_blank_ = false;
 
-  bool is_ai_url = false;
-  if (browser_window_ && browser_window_->GetProfile()) {
-    auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-        browser_window_->GetProfile());
-    if (ui_service && ui_service->IsAiUrl(url)) {
-      is_ai_url = true;
-    }
-  }
-
-  if (is_ai_url) {
-    SetGhostLoaderVisible(false);
-  } else {
-    SetGhostLoaderVisible(true);
-    if (auto* toolbar_ui = GetToolbarUI()) {
-      toolbar_ui->SetIsAiPage(false);
-    }
-  }
+  UpdateGhostLoaderForPendingNavigation(url);
 }
 
 void ContextualTasksWebView::DidRedirectNavigation(
@@ -614,23 +599,7 @@ void ContextualTasksWebView::DidRedirectNavigation(
     return;
   }
 
-  bool is_ai_url = false;
-  if (browser_window_ && browser_window_->GetProfile()) {
-    auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-        browser_window_->GetProfile());
-    if (ui_service && ui_service->IsAiUrl(url)) {
-      is_ai_url = true;
-    }
-  }
-
-  if (is_ai_url) {
-    SetGhostLoaderVisible(false);
-  } else {
-    SetGhostLoaderVisible(true);
-    if (auto* toolbar_ui = GetToolbarUI()) {
-      toolbar_ui->SetIsAiPage(false);
-    }
-  }
+  UpdateGhostLoaderForPendingNavigation(url);
 }
 
 void ContextualTasksWebView::DidFinishNavigation(
@@ -1098,6 +1067,27 @@ void ContextualTasksWebView::UpdateScrimVisibility() {
   }
   scrim_view_->SetShowErrorPage(false);
   scrim_view_->SetVisible(is_ghost_loader_visible_);
+}
+
+void ContextualTasksWebView::UpdateGhostLoaderForPendingNavigation(
+    const GURL& url) {
+  if (!browser_window_ || !browser_window_->GetProfile()) {
+    return;
+  }
+  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
+      browser_window_->GetProfile());
+  if (!ui_service) {
+    return;
+  }
+
+  if (ui_service->IsAiUrl(url)) {
+    SetGhostLoaderVisible(false);
+  } else if (ui_service->CanUrlCommitInSidePanel(url)) {
+    SetGhostLoaderVisible(true);
+    if (auto* toolbar_ui = GetToolbarUI()) {
+      toolbar_ui->SetIsAiPage(false);
+    }
+  }
 }
 
 bool ContextualTasksWebView::ConsumeUserActivation(

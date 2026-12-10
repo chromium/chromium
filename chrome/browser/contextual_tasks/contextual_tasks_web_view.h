@@ -37,6 +37,7 @@ struct OpenURLParams;
 }  // namespace content
 
 class BrowserWindowInterface;
+class GURL;
 class InfoBarContainerView;
 class Profile;
 
@@ -206,6 +207,10 @@ class ContextualTasksWebView
   // Synchronizes `scrim_view_` mode and visibility with
   // `is_ghost_loader_visible_` and `is_error_page_visible_`.
   void UpdateScrimVisibility();
+
+  // Updates the ghost loader and toolbar AI state for a pending navigation or
+  // redirect to `url`.
+  void UpdateGhostLoaderForPendingNavigation(const GURL& url);
 
   // Consumes and returns whether `source_rfh` has a valid transient user
   // activation or a recent unconsumed browser-verified user interaction (when

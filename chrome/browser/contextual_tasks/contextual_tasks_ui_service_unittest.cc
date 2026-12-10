@@ -3523,6 +3523,40 @@ TEST_F(ContextualTasksUiServiceTest, IsAllowedSidePanelUrl) {
       GURL("file:///path/to/test.pdf")));
 }
 
+TEST_F(ContextualTasksUiServiceTest, CanUrlCommitInSidePanel) {
+  EXPECT_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
+      .WillRepeatedly(testing::Return(false));
+  EXPECT_CALL(*aim_eligibility_service_, IsAimUrl(GURL("https://g.ai/"), _))
+      .WillOnce(testing::Return(true));
+  EXPECT_CALL(*aim_eligibility_service_,
+              IsAimUrl(GURL("https://g.ai/#:~:text=highlight"), _))
+      .WillOnce(testing::Return(true));
+
+  // Allowed side panel URLs without text fragments can commit in the panel.
+  EXPECT_TRUE(service_for_nav_->CanUrlCommitInSidePanel(GURL("https://g.ai/")));
+  EXPECT_TRUE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://www.google.com/search?q=query")));
+  EXPECT_TRUE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://login.corp.google.com/signin")));
+  EXPECT_TRUE(service_for_nav_->CanUrlCommitInSidePanel(GURL(
+      "https://www.google.com/sorry/index?continue=https://www.google.com/")));
+
+  // Text-fragment citations are routed to the tab strip and cannot commit in
+  // the panel even on otherwise allowed hosts.
+  EXPECT_FALSE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://www.google.com/search?q=query#:~:text=highlight")));
+  EXPECT_FALSE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://g.ai/#:~:text=highlight")));
+
+  // Shopping mode, external domains, and non-HTTP(S) schemes cannot commit in
+  // the panel.
+  EXPECT_FALSE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://www.google.com/search?udm=28&q=shoes")));
+  EXPECT_FALSE(service_for_nav_->CanUrlCommitInSidePanel(
+      GURL("https://www.example.com")));
+  EXPECT_FALSE(service_for_nav_->CanUrlCommitInSidePanel(GURL("about:blank")));
+}
+
 TEST_F(ContextualTasksUiServiceTest, IsRestorableSidePanelUrl) {
   EXPECT_CALL(*aim_eligibility_service_, IsAimUrl(_, _))
       .WillRepeatedly(testing::Return(false));

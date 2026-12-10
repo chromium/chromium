@@ -360,6 +360,10 @@ class ContextualTasksUiService : public KeyedService {
   // correct params and isn't a shopping query.
   bool IsValidSearchResultsPage(const GURL& url);
 
+  // Returns whether `url` is allowed to commit in the side panel, excluding
+  // text-fragment citations routed to the browser tab strip.
+  virtual bool CanUrlCommitInSidePanel(const GURL& url);
+
   // Returns whether a recreated side panel can load the provided URL again,
   // e.g. for a reopened tab: a Google AI URL, or a valid Google Search results
   // page like a Lens search. Excludes pages that the side panel only shows
