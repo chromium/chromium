@@ -9,6 +9,8 @@
 #import "base/strings/utf_string_conversions.h"
 #import "components/translate/ios/browser/translate_controller.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 
 namespace {
 constexpr char kScriptName[] = "translate_ios";
@@ -79,15 +81,19 @@ TranslateJavaScriptFeature::GetScriptMessageHandlerName() const {
 void TranslateJavaScriptFeature::ScriptMessageReceived(
     web::WebState* web_state,
     const web::ScriptMessage& message) {
-  if (!message.is_main_frame() || !message.legacy_body() ||
-      !message.legacy_body()->is_dict()) {
+  if (!message.is_main_frame()) {
+    return;
+  }
+  const web::ScriptMessageValue& body = message.body();
+  const web::ScriptMessageDictValue* dict = body.GetIfDict();
+  if (!dict) {
     return;
   }
 
   TranslateController* translate_controller =
       TranslateController::FromWebState(web_state);
-  translate_controller->OnJavascriptCommandReceived(
-      message.security_origin(), message.legacy_body()->GetDict());
+  translate_controller->OnJavascriptCommandReceived(message.security_origin(),
+                                                    *dict);
 }
 
 }  // namespace translate

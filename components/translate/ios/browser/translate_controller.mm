@@ -20,6 +20,7 @@
 #import "components/translate/core/common/translate_util.h"
 #import "components/translate/ios/browser/translate_java_script_feature.h"
 #import "ios/web/public/browser_state.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_context.h"
@@ -42,7 +43,7 @@ static constexpr size_t kMaxTranslateScriptSize = 1024 * 1024;
 // Extracts a TranslateErrors value from `value` for the given `key`. Returns
 // std::nullopt if the value is missing or not convertible to TranslateErrors.
 std::optional<TranslateErrors> FindTranslateErrorsKey(
-    const base::DictValue& value,
+    const web::ScriptMessageDictValue& value,
     std::string_view key) {
   // Does `value` contains a double value for `key`?
   const std::optional<double> found_value = value.FindDouble(key);
@@ -125,7 +126,7 @@ void TranslateController::StartTranslation(const std::string& source_language,
 
 void TranslateController::OnJavascriptCommandReceived(
     url::Origin security_origin,
-    const base::DictValue& payload) {
+    const web::ScriptMessageDictValue& payload) {
   // Ignore messages until translate script is injected
   if (!translate_script_injected_frame_id_.has_value()) {
     return;
@@ -138,7 +139,7 @@ void TranslateController::OnJavascriptCommandReceived(
     return;
   }
 
-  const std::string* command = payload.FindString("command");
+  std::optional<std::string> command = payload.FindString("command");
   if (!command) {
     return;
   }
@@ -152,7 +153,8 @@ void TranslateController::OnJavascriptCommandReceived(
   }
 }
 
-void TranslateController::OnTranslateReady(const base::DictValue& payload) {
+void TranslateController::OnTranslateReady(
+    const web::ScriptMessageDictValue& payload) {
   std::optional<TranslateErrors> error_type =
       FindTranslateErrorsKey(payload, "errorCode");
   if (!error_type.has_value())
@@ -174,13 +176,14 @@ void TranslateController::OnTranslateReady(const base::DictValue& payload) {
   }
 }
 
-void TranslateController::OnTranslateComplete(const base::DictValue& payload) {
+void TranslateController::OnTranslateComplete(
+    const web::ScriptMessageDictValue& payload) {
   std::optional<TranslateErrors> error_type =
       FindTranslateErrorsKey(payload, "errorCode");
   if (!error_type.has_value())
     return;
 
-  const std::string* source_language = nullptr;
+  std::optional<std::string> source_language;
   std::optional<double> translation_time;
   if (*error_type == TranslateErrors::NONE) {
     source_language = payload.FindString("pageSourceLanguage");
@@ -191,16 +194,16 @@ void TranslateController::OnTranslateComplete(const base::DictValue& payload) {
   }
 
   for (Observer& observer : observers_) {
-    observer.OnTranslateComplete(
-        *error_type, source_language ? *source_language : std::string(),
-        translation_time.value_or(0.));
+    observer.OnTranslateComplete(*error_type, source_language.value_or(""),
+                                 translation_time.value_or(0.0));
   }
 }
 
-void TranslateController::OnLoadJavascript(url::Origin security_origin,
-                                           const base::DictValue& payload) {
-  const std::string* url_str = payload.FindString("url");
-  const std::string* frame_id = payload.FindString("frameId");
+void TranslateController::OnLoadJavascript(
+    url::Origin security_origin,
+    const web::ScriptMessageDictValue& payload) {
+  std::optional<std::string> url_str = payload.FindString("url");
+  std::optional<std::string> frame_id = payload.FindString("frameId");
   if (!url_str || !frame_id) {
     return;
   }

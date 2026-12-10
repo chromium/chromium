@@ -8,8 +8,9 @@
 
 #import "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/values.h"
+#import "base/strings/sys_string_conversions.h"
 #import "components/translate/ios/browser/translate_java_script_feature.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
 #include "ios/web/public/test/fakes/fake_browser_state.h"
 #include "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -97,14 +98,13 @@ class TranslateControllerTest : public PlatformTest,
 // Tests that OnTranslateScriptReady() is called when a timeout message is
 // received from the JS side.
 TEST_F(TranslateControllerTest, OnTranslateScriptReadyTimeoutCalled) {
-  base::DictValue command;
-  command.Set("command", "ready");
-  command.Set("errorCode",
-              static_cast<double>(TranslateErrors::TRANSLATION_TIMEOUT));
-  command.Set("loadTime", .0);
-  command.Set("readyTime", .0);
-  translate_controller()->OnJavascriptCommandReceived(
-      url::Origin(), base::DictValue(std::move(command)));
+  web::ScriptMessageDictValue command(@{
+    @"command" : @"ready",
+    @"errorCode" : @(static_cast<double>(TranslateErrors::TRANSLATION_TIMEOUT)),
+    @"loadTime" : @(0.0),
+    @"readyTime" : @(0.0),
+  });
+  translate_controller()->OnJavascriptCommandReceived(url::Origin(), command);
   EXPECT_TRUE(on_script_ready_called_);
   EXPECT_FALSE(on_translate_complete_called_);
   EXPECT_FALSE(error_type_ == TranslateErrors::NONE);
@@ -117,13 +117,13 @@ TEST_F(TranslateControllerTest, OnTranslateScriptReadyCalled) {
   double some_load_time = 23.1;
   double some_ready_time = 12.2;
 
-  base::DictValue command;
-  command.Set("command", "ready");
-  command.Set("errorCode", static_cast<double>(TranslateErrors::NONE));
-  command.Set("loadTime", some_load_time);
-  command.Set("readyTime", some_ready_time);
-  translate_controller()->OnJavascriptCommandReceived(
-      url::Origin(), base::DictValue(std::move(command)));
+  web::ScriptMessageDictValue command(@{
+    @"command" : @"ready",
+    @"errorCode" : @(static_cast<double>(TranslateErrors::NONE)),
+    @"loadTime" : @(some_load_time),
+    @"readyTime" : @(some_ready_time),
+  });
+  translate_controller()->OnJavascriptCommandReceived(url::Origin(), command);
   EXPECT_TRUE(on_script_ready_called_);
   EXPECT_FALSE(on_translate_complete_called_);
   EXPECT_TRUE(error_type_ == TranslateErrors::NONE);
@@ -138,13 +138,13 @@ TEST_F(TranslateControllerTest, TranslationSuccess) {
   std::string some_source_language("en");
   double some_translation_time = 12.9;
 
-  base::DictValue command;
-  command.Set("command", "status");
-  command.Set("errorCode", static_cast<double>(TranslateErrors::NONE));
-  command.Set("pageSourceLanguage", some_source_language);
-  command.Set("translationTime", some_translation_time);
-  translate_controller()->OnJavascriptCommandReceived(
-      url::Origin(), base::DictValue(std::move(command)));
+  web::ScriptMessageDictValue command(@{
+    @"command" : @"status",
+    @"errorCode" : @(static_cast<double>(TranslateErrors::NONE)),
+    @"pageSourceLanguage" : base::SysUTF8ToNSString(some_source_language),
+    @"translationTime" : @(some_translation_time),
+  });
+  translate_controller()->OnJavascriptCommandReceived(url::Origin(), command);
   EXPECT_FALSE(on_script_ready_called_);
   EXPECT_TRUE(on_translate_complete_called_);
   EXPECT_TRUE(error_type_ == TranslateErrors::NONE);
@@ -155,12 +155,12 @@ TEST_F(TranslateControllerTest, TranslationSuccess) {
 // Tests that OnTranslateComplete() is called with the right parameters when a
 // `status` message is received from the JS side.
 TEST_F(TranslateControllerTest, TranslationFailure) {
-  base::DictValue command;
-  command.Set("command", "status");
-  command.Set("errorCode",
-              static_cast<double>(TranslateErrors::INITIALIZATION_ERROR));
-  translate_controller()->OnJavascriptCommandReceived(
-      url::Origin(), base::DictValue(std::move(command)));
+  web::ScriptMessageDictValue command(@{
+    @"command" : @"status",
+    @"errorCode" :
+        @(static_cast<double>(TranslateErrors::INITIALIZATION_ERROR)),
+  });
+  translate_controller()->OnJavascriptCommandReceived(url::Origin(), command);
   EXPECT_FALSE(on_script_ready_called_);
   EXPECT_TRUE(on_translate_complete_called_);
   EXPECT_FALSE(error_type_ == TranslateErrors::NONE);

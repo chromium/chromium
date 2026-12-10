@@ -15,7 +15,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
-#include "base/values.h"
 #include "components/translate/core/common/translate_errors.h"
 #import "ios/web/public/web_state.h"
 #import "ios/web/public/web_state_user_data.h"
@@ -29,6 +28,7 @@ class Origin;
 }
 
 namespace web {
+class ScriptMessageDictValue;
 class WebFrame;
 }
 
@@ -80,7 +80,7 @@ class TranslateController : public web::WebStateUserData<TranslateController> {
 
   // Called when a JavaScript command is received.
   void OnJavascriptCommandReceived(url::Origin security_origin,
-                                   const base::DictValue& payload);
+                                   const web::ScriptMessageDictValue& payload);
 
  private:
   TranslateController(web::WebState* web_state);
@@ -89,10 +89,10 @@ class TranslateController : public web::WebStateUserData<TranslateController> {
 
   // Methods to handle specific JavaScript commands.
   // The command is ignored if `payload` format is unexpected.
-  void OnTranslateReady(const base::DictValue& payload);
-  void OnTranslateComplete(const base::DictValue& payload);
+  void OnTranslateReady(const web::ScriptMessageDictValue& payload);
+  void OnTranslateComplete(const web::ScriptMessageDictValue& payload);
   void OnLoadJavascript(url::Origin security_origin,
-                        const base::DictValue& payload);
+                        const web::ScriptMessageDictValue& payload);
 
   // The main frame of `web_state_`, if any.
   web::WebFrame* GetMainWebFrame();
