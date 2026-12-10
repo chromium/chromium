@@ -25,7 +25,6 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/sequence_checker.h"
 #include "base/strings/string_number_conversions.h"
@@ -81,40 +80,21 @@ void DidDeleteAllBuckets(
       FROM_HERE, base::BindOnce(std::move(callback), status));
 }
 
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-enum class IndexResult {
-  kOk = 0,
-  kFailedToParse = 1,
-  kMissingOrigin = 2,
-  kEmptyOriginUrl = 3,
-  kPathMismatch = 4,
-  kPathFileInfoFailed = 5,
-  kInvalidStorageKey = 6,
-  // Add new enums above
-  kMaxValue = kInvalidStorageKey,
-};
-
-IndexResult ValidateIndex(proto::CacheStorageIndex index) {
+bool ValidateIndex(const proto::CacheStorageIndex& index) {
   if (!index.has_origin()) {
-    return IndexResult::kMissingOrigin;
+    return false;
   }
 
   GURL url(index.origin());
   if (url.is_empty()) {
-    return IndexResult::kEmptyOriginUrl;
+    return false;
   }
 
   // TODO(crbug.com/40177656): Consider adding a
   // 'index.has_storage_key()' check here once we've ensured that a
   // sufficient number of CacheStorage instances have been migrated (or
   // verified that `ValidateIndex` won't be passed an unmigrated `index`).
-  return IndexResult::kOk;
-}
-
-void RecordIndexValidationResult(IndexResult value) {
-  base::UmaHistogramEnumeration("ServiceWorkerCache.ListOriginsIndexValidity",
-                                value);
+  return true;
 }
 
 base::FilePath ConstructOriginPath(const base::FilePath& profile_path,
@@ -135,8 +115,7 @@ void ValidateAndAddBucketFromPath(
     const base::FilePath& index_file_directory_path,
     storage::mojom::CacheStorageOwner owner,
     const base::FilePath& profile_path,
-    std::vector<storage::BucketLocator>& buckets,
-    bool is_origin_path = false) {
+    std::vector<storage::BucketLocator>& buckets) {
   if (!base::PathExists(index_file_directory_path)) {
     return;
   }
@@ -147,13 +126,10 @@ void ValidateAndAddBucketFromPath(
 
   proto::CacheStorageIndex index;
   if (!index.ParseFromString(protobuf)) {
-    RecordIndexValidationResult(IndexResult::kFailedToParse);
     return;
   }
 
-  IndexResult rv = ValidateIndex(index);
-  if (rv != IndexResult::kOk) {
-    RecordIndexValidationResult(rv);
+  if (!ValidateIndex(index)) {
     return;
   }
 
@@ -162,7 +138,6 @@ void ValidateAndAddBucketFromPath(
     std::optional<blink::StorageKey> result =
         blink::StorageKey::Deserialize(index.storage_key());
     if (!result) {
-      RecordIndexValidationResult(IndexResult::kInvalidStorageKey);
       return;
     }
     storage_key = result.value();
@@ -199,39 +174,10 @@ void ValidateAndAddBucketFromPath(
   auto bucket_path = CacheStorageManager::ConstructBucketPath(
       profile_path, bucket_locator, owner);
   if (index_file_directory_path != bucket_path) {
-    if (is_origin_path) {
-      // For paths corresponding to the legacy Cache Storage directory structure
-      // (where the bucket ID is not in the path),
-      // `ValidateAndAddBucketFromPath()` can get called with an
-      // `index_file_directory_path` that corresponds to a Cache Storage
-      // instance from a different `owner`. That is valid and expected because
-      // the directory entries from different owners are stored alongside each
-      // other and are not easily distinguishable (the directory name is a
-      // hash of the origin + the owner), so it's easiest to just compute the
-      // two possible origin paths here and compare. If the path doesn't match
-      // the calculated path for either `owner` then it is invalid. With the new
-      // directory structure for non-default buckets and third-party contexts,
-      // we only call `ValidateAndAddBucketFromPath()` with Cache Storage
-      // instances for the appropriate owner, so this check isn't needed in that
-      // case. We return early if this instance corresponds to another owner to
-      // avoid recording an index validation error and polluting the metrics
-      // derived from them.
-      storage::mojom::CacheStorageOwner other_owner =
-          owner == storage::mojom::CacheStorageOwner::kCacheAPI
-              ? storage::mojom::CacheStorageOwner::kBackgroundFetch
-              : storage::mojom::CacheStorageOwner::kCacheAPI;
-      auto other_owner_path = CacheStorageManager::ConstructBucketPath(
-          profile_path, bucket_locator, other_owner);
-      if (index_file_directory_path == other_owner_path) {
-        return;
-      }
-    }
-    RecordIndexValidationResult(IndexResult::kPathMismatch);
     return;
   }
 
   buckets.emplace_back(bucket_locator);
-  RecordIndexValidationResult(IndexResult::kOk);
 }
 
 // Open the various cache directories' index files and extract their bucket
@@ -253,8 +199,7 @@ std::vector<storage::BucketLocator> GetBucketsFromDisk(
 
     base::FilePath path;
     while (!(path = file_enum.Next()).empty()) {
-      ValidateAndAddBucketFromPath(path, owner, profile_path, buckets,
-                                   true /* is_origin_path */);
+      ValidateAndAddBucketFromPath(path, owner, profile_path, buckets);
     }
   }
 
