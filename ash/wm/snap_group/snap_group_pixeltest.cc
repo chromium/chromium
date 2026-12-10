@@ -168,7 +168,7 @@ TEST_F(SnapGroupPixelTest, OverviewGroupItem) {
   // Verify the `OverviewGroupItem` visuals.
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "overviewgroupitem",
-      /*revision_number=*/4, group_item_widget));
+      /*revision_number=*/5, group_item_widget));
 
   // Verify the visuals after one of the windows in the group got destroyed.
   w2.reset();
@@ -178,7 +178,7 @@ TEST_F(SnapGroupPixelTest, OverviewGroupItem) {
   ASSERT_TRUE(item_after_destruction);
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       "remaining_item_widget",
-      /*revision_number=*/4, remaining_item_widget));
+      /*revision_number=*/5, remaining_item_widget));
 }
 
 // Visual regression test for Snap Group in window cycle view.
@@ -242,7 +242,7 @@ TEST_P(SnapGroupWindowCyclePixelTest, WindowCycleView) {
 
   EXPECT_TRUE(GetPixelDiffer()->CompareUiComponentsOnPrimaryScreen(
       GenerateScreenshotName("window_cycle_with_snap_group_window_destruction"),
-      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 7 : 1,
+      /*revision_number=*/pixel_test_helper()->IsSystemBlurEnabled() ? 8 : 2,
       updated_window_cycle_widget));
 }
 
