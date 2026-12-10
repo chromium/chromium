@@ -59,6 +59,7 @@
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/url_loader_interceptor.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/switches.h"
@@ -286,7 +287,9 @@ void OtpManagerBrowserTest::SetUpCommandLine(base::CommandLine* command_line) {
 void OtpManagerBrowserTest::SetUpOnMainThread() {
   PlatformBrowserTest::SetUpOnMainThread();
   host_resolver()->AddRule("*", "127.0.0.1");
-  ASSERT_TRUE(embedded_test_server()->Start());
+  embedded_https_test_server().SetSSLConfig(
+      net::EmbeddedTestServer::CERT_TEST_NAMES);
+  ASSERT_TRUE(embedded_https_test_server().Start());
 }
 
 // Test fixture for back-forward cache behavior with both
@@ -329,10 +332,10 @@ IN_PROC_BROWSER_TEST_P(OtpManagerBackForwardCacheBrowserTest,
   // `initial_rfh` has entered BFCache.
   autofill_client().crowdsourcing_manager().set_defer_query_responses(true);
 
-  const GURL initial_url = embedded_test_server()->GetURL(
+  const GURL initial_url = embedded_https_test_server().GetURL(
       "a.test", "/autofill/autofill_test_form.html");
   const GURL next_url =
-      embedded_test_server()->GetURL("b.test", "/title1.html");
+      embedded_https_test_server().GetURL("b.test", "/title1.html");
 
   ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), initial_url));
   content::RenderFrameHostWrapper initial_rfh(
@@ -414,7 +417,8 @@ INSTANTIATE_TEST_SUITE_P(
 // autofilled if a website calls the WebOTP API before.
 IN_PROC_BROWSER_TEST_P(OtpManagerWithWebOtpApiBrowserTest,
                        SmsOtpAutofillIntegrationTest) {
-  GURL url = embedded_test_server()->GetURL("/autofill/sms_otp_form.html");
+  GURL url = embedded_https_test_server().GetURL("a.test",
+                                                 "/autofill/sms_otp_form.html");
 
   // Navigate to page and wait for form to be classified
   ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), url));
@@ -512,8 +516,8 @@ INSTANTIATE_TEST_SUITE_P(
 // `ContentAutofillDriver::renderer_events().AskForValuesToFill()`.
 IN_PROC_BROWSER_TEST_P(OtpManagerSmsFieldValueBrowserTest,
                        SmsOtpSuggestionsIgnoreFieldValue) {
-  const GURL url =
-      embedded_test_server()->GetURL("/autofill/sms_otp_form.html");
+  const GURL url = embedded_https_test_server().GetURL(
+      "a.test", "/autofill/sms_otp_form.html");
   ASSERT_TRUE(chrome_test_utils::NavigateToURL(web_contents(), url));
   ASSERT_TRUE(autofill_manager().WaitForFormsSeen(1));
   ASSERT_EQ(autofill_client().sms_otp_service().num_subscribers(), 1u);
