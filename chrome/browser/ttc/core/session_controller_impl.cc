@@ -639,9 +639,8 @@ void SessionControllerImpl::EnsureActorTaskCreated() {
   actor_task_holder_.EnsureTaskCreated();
 }
 
-void SessionControllerImpl::OnPageContextFetched(
-    content::Page& page,
-    const PageContextResult& result) {
+void SessionControllerImpl::OnPageContextFetched(content::Page& page,
+                                                 PageContextResult result) {
   // `page` is guaranteed to be the primary page of
   // `GetVoiceFocusedWebContents()` because:
   //
@@ -685,12 +684,11 @@ void SessionControllerImpl::OnPageContextFetched(
         base::UTF16ToUTF8(contents->GetTitle()), page.GetContentsMimeType())));
     return;
   }
-  const optimization_guide::proto::AnnotatedPageContent& apc =
-      result->annotated_page_content->data;
-  conversation_->SendContextUpdate(SharedPageContext(
-      TabContextInfo(GURL(apc.main_frame_data().url()),
-                     apc.main_frame_data().title(), page.GetContentsMimeType()),
-      apc));
+  TabContextInfo tab_info(GURL(result->main_frame_data().url()),
+                          result->main_frame_data().title(),
+                          page.GetContentsMimeType());
+  conversation_->SendContextUpdate(
+      SharedPageContext(std::move(tab_info), std::move(*result)));
 }
 
 void SessionControllerImpl::OnInactivityTimeout() {

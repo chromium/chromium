@@ -164,6 +164,7 @@ if (!is_android) {
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ttc/core",
       "//chrome/browser/ttc/core:impl",
+      "//chrome/browser/ttc/core:test_support",
       "//chrome/browser/ui/browser_window",
       "//chrome/browser/ui/tabs:tab_enums",
       "//chrome/browser/ui/tabs:tab_strip",

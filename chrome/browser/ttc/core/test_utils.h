@@ -92,6 +92,9 @@ class ScopedNullOutputVolumeMonitor {
   std::unique_ptr<Impl> impl_;
 };
 
+// Flushes all tasks currently queued on the default sequenced task runner.
+void FlushMessageLoop();
+
 // Runs the message loop for a short amount of time. Useful to check something
 // doesn't happen but, since it can't prove the thing won't happen later, use
 // this only when there's no event to wait on.

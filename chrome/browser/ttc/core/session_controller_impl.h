@@ -159,8 +159,7 @@ class SessionControllerImpl : public SessionController,
  private:
   // Sends the context `result` fetched for `page`, the primary page of the
   // voice-focused contents, to the conversation.
-  void OnPageContextFetched(content::Page& page,
-                            const PageContextResult& result);
+  void OnPageContextFetched(content::Page& page, PageContextResult result);
   // Moves page context and pointer tracking to `web_contents`, which may be
   // null.
   void UpdateVoiceFocusedContents(content::WebContents* web_contents);
