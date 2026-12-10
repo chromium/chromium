@@ -4858,6 +4858,81 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
+                       OnLinkClicked_SkipsRootlessUpdateOnEmptyTree) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/simple.html")));
+  content::WebContents* main_contents =
+      browser()->GetActiveTabInterface()->GetContents();
+  SetBodyHtml(main_contents, R"(<a id="link" href="#link">Link</a>)");
+
+  const ui::AXTreeID tree_id =
+      main_contents->GetPrimaryMainFrame()->GetAXTreeID();
+  constexpr std::array<std::string_view, 1> kHtmlIds = {"link"};
+  const base::flat_map<std::string, ui::AXNodeID> node_ids =
+      SetUpHandlerAndWaitForNodesByHtmlId(tree_id, kHtmlIds);
+  ASSERT_EQ(node_ids.size(), kHtmlIds.size());
+
+  static_cast<ui::AXActionHandlerObserver*>(handler_.get())
+      ->TreeRemoved(tree_id);
+
+  constexpr ui::AXNodeID kSyntheticRootId = 100001;
+  constexpr ui::AXNodeID kSyntheticLinkId = 100002;
+  ui::AXNodeData link;
+  link.id = kSyntheticLinkId;
+  link.role = ax::mojom::Role::kLink;
+  link.AddStringAttribute(ax::mojom::StringAttribute::kUrl,
+                          "https://example.test/#link");
+
+  ui::AXTreeUpdate rootless_update;
+  rootless_update.nodes.push_back(link);
+
+  // A rootless incremental update for an uninitialized tree is skipped without
+  // crashing or recreating the tree, while still forwarded to the renderer.
+  ui::AXUpdatesAndEvents rootless_details;
+  rootless_details.ax_tree_id = tree_id;
+  rootless_details.updates.push_back(rootless_update);
+  EXPECT_CALL(page_, AccessibilityEventReceived).Times(testing::AnyNumber());
+  EXPECT_CALL(page_, AccessibilityEventReceived(
+                         tree_id,
+                         testing::ElementsAre(testing::Field(
+                             &ui::AXTreeUpdate::root_id, ui::kInvalidAXNodeID)),
+                         _))
+      .Times(testing::AtLeast(1));
+  AccessibilityEventReceived(rootless_details);
+  page_.receiver_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+
+  GrantUserActivation(web_contents_->GetPrimaryMainFrame());
+  base::HistogramTester histogram_tester;
+  ClickLinkAndFlush(tree_id, kSyntheticLinkId);
+  histogram_tester.ExpectUniqueSample(
+      kLinkClickHistogram,
+      ReadAnythingRendererRequestResult::kDisallowedActionOnNode, 1);
+
+  // A later rooted update in the same batch still initializes the tree.
+  ui::AXTreeUpdate rooted_update;
+  rooted_update.has_tree_data = true;
+  rooted_update.tree_data.tree_id = tree_id;
+  rooted_update.root_id = kSyntheticRootId;
+  ui::AXNodeData& root = rooted_update.nodes.emplace_back();
+  root.id = kSyntheticRootId;
+  root.role = ax::mojom::Role::kRootWebArea;
+  root.child_ids = {kSyntheticLinkId};
+  rooted_update.nodes.push_back(std::move(link));
+
+  ui::AXUpdatesAndEvents batch_details;
+  batch_details.ax_tree_id = tree_id;
+  batch_details.updates.push_back(std::move(rootless_update));
+  batch_details.updates.push_back(std::move(rooted_update));
+  AccessibilityEventReceived(batch_details);
+
+  ClickLinkAndFlush(tree_id, kSyntheticLinkId);
+  histogram_tester.ExpectBucketCount(
+      kLinkClickHistogram, ReadAnythingRendererRequestResult::kAllowed, 1);
+}
+
+IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnSelectionChange_RequiresTransientUserActivation) {
   const std::string histogram_name =
       "Accessibility.ReadAnything.RendererRequestForSelection.Result";

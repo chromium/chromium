@@ -981,16 +981,28 @@ bool ReadAnythingUntrustedPageHandler::CheckAndRecordRendererRequestAllowed(
 
 void ReadAnythingUntrustedPageHandler::UpdateObservedTree(
     const ui::AXUpdatesAndEvents& details) {
-  std::unique_ptr<ui::AXTree>& tree = observed_trees_[details.ax_tree_id];
-  if (!tree) {
-    tree = std::make_unique<ui::AXTree>();
-  }
+  auto tree_entry = observed_trees_.find(details.ax_tree_id);
   for (const ui::AXTreeUpdate& update : details.updates) {
-    if (!tree->Unserialize(update)) {
+    if (tree_entry == observed_trees_.end()) {
+      if (update.root_id == ui::kInvalidAXNodeID) {
+        // Wait for an update with a root before unserializing into an empty
+        // tree, e.g. after TreeRemoved() or an earlier unserialize failure.
+        continue;
+      }
+      // Start tracking this tree now that an update with a root arrived.
+      tree_entry =
+          observed_trees_
+              .emplace(details.ax_tree_id, std::make_unique<ui::AXTree>())
+              .first;
+    }
+    ui::AXTree& tree = *tree_entry->second;
+    if (!tree.Unserialize(update)) {
       // Link clicks in this tree are rejected until it is sent again in full.
-      VLOG(1) << "Failed to apply accessibility update: " << tree->error();
-      observed_trees_.erase(details.ax_tree_id);
-      return;
+      VLOG(1) << "Failed to apply accessibility update: " << tree.error();
+      observed_trees_.erase(tree_entry);
+      // Reset the entry and continue the loop in case a later rooted update in
+      // this batch reinitializes the tree.
+      tree_entry = observed_trees_.end();
     }
   }
 }
