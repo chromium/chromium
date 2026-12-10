@@ -98,6 +98,10 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
       const override;
   std::optional<AccountPreviewPreference> GetPreferredAccountForSwitching()
       const override;
+  void GetPreferredAccountForSwitchingWhenReady(
+      base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
+          callback,
+      base::TimeDelta timeout) override;
   void GetPreviewPreferenceForAccount(
       const GaiaId& gaia_id,
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
@@ -151,6 +155,7 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
 
  private:
   bool IsRateLimited() const;
+  bool IsBatchFetchInProgress() const;
   void RefreshAllAccountPreviewData();
   void EnsureAllAccountsFetched(FetchTriggerCause cause);
   void FetchAccountPreviewData(const GaiaId& gaia_id);
@@ -270,17 +275,28 @@ class AccountPreviewDataServiceImpl : public AccountPreviewDataService,
   base::ScopedObservation<IdentityManager, IdentityManager::Observer>
       identity_manager_observation_{this};
 
+  struct PendingPreferenceRequest;
+
+  void OnPendingSwitchingAccountRequestTimedOut(
+      PendingPreferenceRequest* request);
+  void ResolvePendingSwitchingAccountRequests(
+      std::optional<AccountPreviewPreference> preference);
+  // Requests originating from `GetPreferredAccountForSwitchingWhenReady()` that
+  // wait for an in-flight batch fetch to finish computing the switching
+  // account.
+  std::vector<std::unique_ptr<PendingPreferenceRequest>>
+      pending_switching_account_requests_;
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-  struct PendingPreferredAccountRequest;
   // Called when a preferred account request times out.
   void OnPendingPreferredAccountRequestTimedOut(
-      PendingPreferredAccountRequest* request);
+      PendingPreferenceRequest* request);
   void ResolvePendingPreferredAccountRequests(
       std::optional<AccountPreviewPreference> preference,
       AsyncPreferredAccountResult result);
   // Requests originating from `GetPreferredAccountForSigninAsync()` that
   // wait for the preferred account computation to complete.
-  std::vector<std::unique_ptr<PendingPreferredAccountRequest>>
+  std::vector<std::unique_ptr<PendingPreferenceRequest>>
       pending_preferred_account_requests_;
 #endif
 

@@ -4916,4 +4916,291 @@ TEST_F(AccountPreviewDataServiceTest,
 }
 #endif
 
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyReturnsAsynchronouslyWhenIdle) {
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  // When no switching preference is stored and no batch fetch is in progress,
+  // resolves asynchronously with nullopt without triggering a new network
+  // fetch.
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> empty_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(empty_future.GetCallback(),
+                                                     base::Seconds(5));
+  EXPECT_FALSE(empty_future.IsReady());
+  EXPECT_EQ(empty_future.Take(), std::nullopt);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+
+  // Populate a stored switching preference, then recreate the service with cold
+  // in-memory caches and a fresh periodic timer.
+  AccountInfo primary;
+  AccountInfo secondary;
+  {
+    AllDataAvailableWaiter waiter(service_.get());
+    primary = MakeRegularPrimaryAccountAvailable("primary@gmail.com",
+                                                 ConsentLevel::kSignin);
+    secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+    identity_test_env_.SetCookieAccounts(
+        {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+         {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+#endif
+    SimulateSuccessfulFetch(&test_url_loader_factory_);
+    SimulateSuccessfulFetch(
+        &test_url_loader_factory_, {.password_count = 50},
+        {DevicePreview{
+            .cache_guid = "other_device",
+            .last_updated = base::Time::Now(),
+            .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+            .form_factor =
+                sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+    waiter.Wait();
+  }
+  const std::optional<AccountPreviewPreference> expected =
+      service_->GetPreferredAccountForSwitching();
+  ASSERT_TRUE(expected.has_value());
+
+  RecreateService();
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> stored_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(
+      stored_future.GetCallback(), base::Seconds(5));
+  EXPECT_FALSE(stored_future.IsReady());
+  EXPECT_EQ(stored_future.Take(), expected);
+  EXPECT_FALSE(service_->HasActiveFetcherForTesting(primary.GetGaiaId()));
+  EXPECT_FALSE(service_->HasActiveFetcherForTesting(secondary.GetGaiaId()));
+
+  // Even when a non-clearing batch fetch is in progress (e.g. adding another
+  // secondary account), an already-stored switching preference resolves
+  // asynchronously right away without waiting for the batch fetch.
+  network_delay_helper_->SetNetworkCallsDelayed(true);
+  MakeRegularAccountAvailable("third@gmail.com");
+  ASSERT_EQ(service_->GetPreferredAccountForSwitching(), expected);
+
+  base::test::TestFuture<std::optional<AccountPreviewPreference>>
+      cached_during_fetch_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(
+      cached_during_fetch_future.GetCallback(), base::Seconds(5));
+  EXPECT_FALSE(cached_during_fetch_future.IsReady());
+  EXPECT_EQ(cached_during_fetch_future.Take(), expected);
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyWaitsForPeriodicRefresh) {
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  AccountInfo primary;
+  AccountInfo secondary;
+  {
+    AllDataAvailableWaiter initial_waiter(service_.get());
+    primary = MakeRegularPrimaryAccountAvailable("primary@gmail.com",
+                                                 ConsentLevel::kSignin);
+    secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+    identity_test_env_.SetCookieAccounts(
+        {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+         {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+#endif
+    SimulateSuccessfulFetch(&test_url_loader_factory_);
+    SimulateSuccessfulFetch(
+        &test_url_loader_factory_, {.password_count = 50},
+        {DevicePreview{
+            .cache_guid = "other_device",
+            .last_updated = base::Time::Now(),
+            .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+            .form_factor =
+                sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+    initial_waiter.Wait();
+  }
+  ASSERT_TRUE(service_->GetPreferredAccountForSwitching().has_value());
+
+  // Simulate a cold restart after the periodic refresh interval has elapsed so
+  // the repeating timer fires immediately in the constructor and clears the
+  // stored switching preference while fetching fresh data.
+  network_delay_helper_->SetNetworkCallsDelayed(true);
+  prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
+                 base::Time::Now() -
+                     switches::kAccountPreviewDataPeriodicRefreshTiming.Get() -
+                     base::Hours(1));
+  network_delay_helper_ = nullptr;
+  service_.reset();
+  auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
+  helper->SetNetworkCallsDelayed(true);
+  network_delay_helper_ = helper.get();
+  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+      identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
+      &sync_service_, &local_state_, &prefs_,
+      test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
+      version_info::Channel::UNKNOWN, &profile_metrics_service_);
+
+  EXPECT_EQ(service_->GetPreferredAccountForSwitching(), std::nullopt);
+
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
+  service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
+                                                     base::Seconds(5));
+  EXPECT_FALSE(future.IsReady());
+
+  // Completing the periodic refresh resolves the pending callback with the
+  // newly computed switching account and populates the in-memory cache.
+  network_delay_helper_->SetNetworkCallsDelayed(false);
+  SimulateSuccessfulFetch(&test_url_loader_factory_);
+  SimulateSuccessfulFetch(
+      &test_url_loader_factory_, {.password_count = 50},
+      {DevicePreview{
+          .cache_guid = "other_device",
+          .last_updated = base::Time::Now(),
+          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+          .form_factor =
+              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+  ASSERT_TRUE(future.Wait());
+  EXPECT_THAT(future.Take(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+  EXPECT_TRUE(service_->GetAccountPreviewData(primary.GetGaiaId()).has_value());
+  EXPECT_TRUE(
+      service_->GetAccountPreviewData(secondary.GetGaiaId()).has_value());
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyWaitsForDeferredStartupRefresh) {
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  // Destroy the service created in `SetUp()` before seeding accounts so it does
+  // not start fetches prior to the simulated cold startup below.
+  network_delay_helper_ = nullptr;
+  service_.reset();
+
+  AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  AccountInfo secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  identity_test_env_.SetCookieAccounts(
+      {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+       {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+#endif
+
+  // Simulate cold startup with refresh tokens not yet loaded and periodic
+  // refresh due immediately, so the service defers fetching until
+  // `OnRefreshTokensLoaded()`.
+  identity_test_env_.ResetToAccountsNotYetLoadedFromDiskState();
+  prefs_.SetTime(prefs::kAccountPreviewDataLastUpdatePref,
+                 base::Time::Now() -
+                     switches::kAccountPreviewDataPeriodicRefreshTiming.Get() -
+                     base::Hours(1));
+  auto helper = std::make_unique<TestWaitForNetworkCallbackHelper>();
+  network_delay_helper_ = helper.get();
+  service_ = std::make_unique<AccountPreviewDataServiceImpl>(
+      identity_test_env_.signin_client(), identity_test_env_.identity_manager(),
+      &sync_service_, &local_state_, &prefs_,
+      test_url_loader_factory_.GetSafeWeakWrapper(), std::move(helper),
+      version_info::Channel::UNKNOWN, &profile_metrics_service_);
+
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
+  service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
+                                                     base::Seconds(5));
+  EXPECT_FALSE(future.IsReady());
+
+  identity_test_env_.ReloadAccountsFromDisk();
+  SimulateSuccessfulFetch(&test_url_loader_factory_);
+  SimulateSuccessfulFetch(
+      &test_url_loader_factory_, {.password_count = 50},
+      {DevicePreview{
+          .cache_guid = "other_device",
+          .last_updated = base::Time::Now(),
+          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+          .form_factor =
+              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+  ASSERT_TRUE(future.Wait());
+  EXPECT_THAT(future.Take(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyTimeoutsAndMultipleRequests) {
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  network_delay_helper_->SetNetworkCallsDelayed(true);
+  AccountInfo primary = MakeRegularPrimaryAccountAvailable(
+      "primary@gmail.com", ConsentLevel::kSignin);
+  AccountInfo secondary = MakeRegularAccountAvailable("secondary@gmail.com");
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  identity_test_env_.SetCookieAccounts(
+      {{std::string(primary.GetEmail()), primary.GetGaiaId()},
+       {std::string(secondary.GetEmail()), secondary.GetGaiaId()}});
+#endif
+
+  // Non-positive timeout resolves asynchronously with nullopt while in flight.
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> zero_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(zero_future.GetCallback(),
+                                                     base::TimeDelta());
+  EXPECT_FALSE(zero_future.IsReady());
+  EXPECT_EQ(zero_future.Take(), std::nullopt);
+
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> short_future;
+  base::test::TestFuture<std::optional<AccountPreviewPreference>> long_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(short_future.GetCallback(),
+                                                     base::Seconds(2));
+  service_->GetPreferredAccountForSwitchingWhenReady(long_future.GetCallback(),
+                                                     base::Seconds(10));
+  EXPECT_FALSE(short_future.IsReady());
+  EXPECT_FALSE(long_future.IsReady());
+
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_TRUE(short_future.IsReady());
+  EXPECT_EQ(short_future.Take(), std::nullopt);
+  EXPECT_FALSE(long_future.IsReady());
+
+  // Completing the fetch resolves the remaining request and persists the
+  // computed switching preference.
+  network_delay_helper_->SetNetworkCallsDelayed(false);
+  SimulateSuccessfulFetch(&test_url_loader_factory_);
+  SimulateSuccessfulFetch(
+      &test_url_loader_factory_, {.password_count = 50},
+      {DevicePreview{
+          .cache_guid = "other_device",
+          .last_updated = base::Time::Now(),
+          .os_type = sync_pb::SyncEnums_OsType_OS_TYPE_ANDROID,
+          .form_factor =
+              sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE}});
+  ASSERT_TRUE(long_future.Wait());
+  EXPECT_THAT(long_future.Take(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+  EXPECT_THAT(service_->GetPreferredAccountForSwitching(),
+              testing::Optional(testing::Field(
+                  &AccountPreviewPreference::gaia_id, secondary.GetGaiaId())));
+}
+
+TEST_F(AccountPreviewDataServiceTest,
+       GetPreferredAccountForSwitchingWhenReadyDisabledOrDisallowed) {
+  signin::WaitForRefreshTokensLoaded(identity_test_env_.identity_manager());
+
+  network_delay_helper_->SetNetworkCallsDelayed(true);
+  MakeRegularPrimaryAccountAvailable("primary@gmail.com",
+                                     ConsentLevel::kSignin);
+  MakeRegularAccountAvailable("secondary@gmail.com");
+
+  // Feature disabled resolves asynchronously with nullopt even while fetching.
+  {
+    base::test::ScopedFeatureList disabled_feature;
+    disabled_feature.InitAndDisableFeature(
+        switches::kEnableAccountPreviewSwitchingAccount);
+    base::test::TestFuture<std::optional<AccountPreviewPreference>> future;
+    service_->GetPreferredAccountForSwitchingWhenReady(future.GetCallback(),
+                                                       base::Seconds(5));
+    EXPECT_FALSE(future.IsReady());
+    EXPECT_EQ(future.Take(), std::nullopt);
+  }
+
+  // Disallowing sign-in cancels pending requests with nullopt.
+  base::test::TestFuture<std::optional<AccountPreviewPreference>>
+      pending_future;
+  service_->GetPreferredAccountForSwitchingWhenReady(
+      pending_future.GetCallback(), base::Seconds(5));
+  EXPECT_FALSE(pending_future.IsReady());
+
+  prefs_.SetBoolean(prefs::kSigninAllowed, false);
+  EXPECT_FALSE(pending_future.IsReady());
+  EXPECT_EQ(pending_future.Take(), std::nullopt);
+}
+
 }  // namespace signin

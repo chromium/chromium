@@ -94,6 +94,17 @@ class AccountPreviewDataService : public KeyedService {
   virtual std::optional<AccountPreviewPreference>
   GetPreferredAccountForSwitching() const = 0;
 
+  // Asynchronously returns the preferred account for switching. Unlike
+  // `GetPreferredAccountForSigninAsync()`, this never triggers a new network
+  // fetch: if a preference is already stored, it is returned via a posted task;
+  // otherwise, if a batch fetch is in progress, waits up to `timeout` for it to
+  // finish before returning the result (or `std::nullopt` on timeout,
+  // cancellation, or shutdown).
+  virtual void GetPreferredAccountForSwitchingWhenReady(
+      base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
+          callback,
+      base::TimeDelta timeout) = 0;
+
   // Retrieves the preview preference for a single account specified by
   // `gaia_id`. If data is already cached in memory or stored in prefs (as the
   // preferred signin or switching account), or if sign-in is disallowed/the

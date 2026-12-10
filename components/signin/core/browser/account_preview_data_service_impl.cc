@@ -7,6 +7,7 @@
 #include <absl/container/flat_hash_set.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <utility>
 
@@ -242,22 +243,18 @@ void WriteAccountPreviewPreferenceToPrefs(
 
 }  // namespace
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
-struct AccountPreviewDataServiceImpl::PendingPreferredAccountRequest {
-  explicit PendingPreferredAccountRequest(
+struct AccountPreviewDataServiceImpl::PendingPreferenceRequest {
+  explicit PendingPreferenceRequest(
       base::OnceCallback<void(std::optional<AccountPreviewPreference>)>
           callback)
       : callback(std::move(callback)) {}
-  PendingPreferredAccountRequest(const PendingPreferredAccountRequest&) =
-      delete;
-  PendingPreferredAccountRequest& operator=(
-      const PendingPreferredAccountRequest&) = delete;
-  ~PendingPreferredAccountRequest() = default;
+  PendingPreferenceRequest(const PendingPreferenceRequest&) = delete;
+  PendingPreferenceRequest& operator=(const PendingPreferenceRequest&) = delete;
+  ~PendingPreferenceRequest() = default;
 
   base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback;
   base::OneShotTimer timeout_timer;
 };
-#endif
 
 AccountPreviewDataServiceImpl::AccountPreviewDataServiceImpl(
     SigninClient* signin_client,
@@ -324,6 +321,11 @@ bool AccountPreviewDataServiceImpl::IsRateLimited() const {
   return (now - last_429_time) < rate_limit_duration;
 }
 
+bool AccountPreviewDataServiceImpl::IsBatchFetchInProgress() const {
+  return !all_accounts_fetched_barrier_.is_null() ||
+         !deferred_fetch_on_loaded_tokens_callback_.is_null();
+}
+
 std::optional<AccountPreviewDataService::AccountPreviewPreference>
 AccountPreviewDataServiceImpl::GetPreferredAccountForSignin() const {
   return ReadPreferredAccountFromPrefs();
@@ -332,6 +334,62 @@ AccountPreviewDataServiceImpl::GetPreferredAccountForSignin() const {
 std::optional<AccountPreviewDataService::AccountPreviewPreference>
 AccountPreviewDataServiceImpl::GetPreferredAccountForSwitching() const {
   return ReadSwitchingAccountFromPrefs();
+}
+
+void AccountPreviewDataServiceImpl::GetPreferredAccountForSwitchingWhenReady(
+    base::OnceCallback<void(std::optional<AccountPreviewPreference>)> callback,
+    base::TimeDelta timeout) {
+  auto post_result = [&](std::optional<AccountPreviewPreference> result) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), std::move(result)));
+  };
+
+  if (!base::FeatureList::IsEnabled(
+          switches::kEnableAccountPreviewSwitchingAccount) ||
+      !identity_manager_ || !IsSigninAllowed()) {
+    post_result(std::nullopt);
+    return;
+  }
+
+  if (std::optional<AccountPreviewPreference> result =
+          GetPreferredAccountForSwitching()) {
+    post_result(std::move(result));
+    return;
+  }
+
+  if (!IsBatchFetchInProgress() || !timeout.is_positive()) {
+    post_result(std::nullopt);
+    return;
+  }
+
+  auto request =
+      std::make_unique<PendingPreferenceRequest>(std::move(callback));
+  request->timeout_timer.Start(
+      FROM_HERE, timeout,
+      base::BindOnce(&AccountPreviewDataServiceImpl::
+                         OnPendingSwitchingAccountRequestTimedOut,
+                     weak_ptr_factory_.GetWeakPtr(), request.get()));
+  pending_switching_account_requests_.push_back(std::move(request));
+}
+
+void AccountPreviewDataServiceImpl::OnPendingSwitchingAccountRequestTimedOut(
+    PendingPreferenceRequest* request) {
+  auto it = std::ranges::find_if(pending_switching_account_requests_,
+                                 base::MatchesUniquePtr(request));
+  CHECK(it != pending_switching_account_requests_.end());
+  auto pending_request = std::move(*it);
+  pending_switching_account_requests_.erase(it);
+  std::move(pending_request->callback).Run(std::nullopt);
+}
+
+void AccountPreviewDataServiceImpl::ResolvePendingSwitchingAccountRequests(
+    std::optional<AccountPreviewPreference> preference) {
+  auto requests = std::exchange(pending_switching_account_requests_, {});
+  for (auto& request : requests) {
+    request->timeout_timer.Stop();
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(request->callback), preference));
+  }
 }
 
 void AccountPreviewDataServiceImpl::GetPreviewPreferenceForAccount(
@@ -480,7 +538,7 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSigninAsync(
   }
 
   auto request =
-      std::make_unique<PendingPreferredAccountRequest>(std::move(callback));
+      std::make_unique<PendingPreferenceRequest>(std::move(callback));
   request->timeout_timer.Start(
       FROM_HERE, timeout,
       base::BindOnce(&AccountPreviewDataServiceImpl::
@@ -492,7 +550,7 @@ void AccountPreviewDataServiceImpl::GetPreferredAccountForSigninAsync(
 }
 
 void AccountPreviewDataServiceImpl::OnPendingPreferredAccountRequestTimedOut(
-    PendingPreferredAccountRequest* request) {
+    PendingPreferenceRequest* request) {
   auto it = std::ranges::find_if(pending_preferred_account_requests_,
                                  base::MatchesUniquePtr(request));
   CHECK(it != pending_preferred_account_requests_.end());
@@ -1128,6 +1186,8 @@ void AccountPreviewDataServiceImpl::OnAllAccountsFetchCanceled() {
 
 void AccountPreviewDataServiceImpl::FinalizeAllAccountsFetch(
     bool fetch_completed) {
+  ResolvePendingSwitchingAccountRequests(GetPreferredAccountForSwitching());
+
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
   if (!pending_preferred_account_requests_.empty()) {
     std::optional<AccountPreviewPreference> preference =
@@ -1322,6 +1382,7 @@ void AccountPreviewDataServiceImpl::ClearMemoryData() {
   account_id_to_gaia_id_.clear();
   waiting_for_primary_account_token_ = false;
   deferred_fetch_on_loaded_tokens_callback_.Reset();
+  ResolvePendingSwitchingAccountRequests(/*preference=*/std::nullopt);
 #if BUILDFLAG(IS_ANDROID)
   deferred_external_app_account_update_callback_.Reset();
 #endif
