@@ -5540,7 +5540,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de",
+            "gpu": "10de|8086|1002:7340|1002:744c|1002:7480|1002:7550",
             "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
@@ -5589,7 +5589,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de",
+            "gpu": "10de|8086|1002:7340|1002:744c|1002:7480|1002:7550",
             "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
@@ -5732,7 +5732,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de",
+            "gpu": "10de|8086|1002:7340|1002:744c|1002:7480|1002:7550",
             "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },
@@ -5779,7 +5779,7 @@
           "dimensions": {
             "cpu": "x86-64",
             "gce": "0",
-            "gpu": "10de",
+            "gpu": "10de|8086|1002:7340|1002:744c|1002:7480|1002:7550",
             "os": "Windows",
             "pool": "chrome.tests.intelligence"
           },

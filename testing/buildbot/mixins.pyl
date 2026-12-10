@@ -1167,16 +1167,6 @@
       },
     },
   },
-  'win_gpu_gemma4_ai_wpt_dimensions': {
-    'fail_if_unused': False,
-    'swarming': {
-      'dimensions': {
-        'cpu': 'x86-64',
-        'gpu': '10de',
-        'os': 'Windows',
-      },
-    },
-  },
   'win_high_perf_amd_gpu': {
     'fail_if_unused': False,
     'swarming': {

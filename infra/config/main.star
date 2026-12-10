@@ -299,7 +299,6 @@ chromium_luci.configure_targets(
             "win10-any": True,
             "win_cpu_ai_wpt_dimensions": targets.IGNORE_UNUSED,
             "win_gpu_ai_wpt_dimensions": targets.IGNORE_UNUSED,
-            "win_gpu_gemma4_ai_wpt_dimensions": targets.IGNORE_UNUSED,
             "win_high_perf_amd_gpu": targets.IGNORE_UNUSED,
             "win_high_perf_nvidia_gpu": targets.IGNORE_UNUSED,
             "xcode_27_main": True,
