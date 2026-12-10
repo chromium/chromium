@@ -123,10 +123,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
     base::UmaHistogramEnumeration(kAppLaunchSource, AppLaunchSource::HANDOFF);
     if (![connection_information_ startupParameters]) {
       AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-           initWithExternalURL:net::GURLWithNSURL(webpage_url)
-                   completeURL:net::GURLWithNSURL(webpage_url)
-               applicationMode:ApplicationModeForTabOpening::NORMAL
-          forceApplicationMode:NO];
+          initWithExternalURL:net::GURLWithNSURL(webpage_url)
+                  completeURL:net::GURLWithNSURL(webpage_url)
+              applicationMode:ApplicationModeForTabOpening::NORMAL];
       [connection_information_ setStartupParameters:startup_params];
     }
   } else if (spotlight::IsSpotlightAvailable() &&
@@ -148,10 +147,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
       webpage_url =
           [NSURL URLWithString:base::SysUTF8ToNSString(kChromeUINewTabURL)];
       AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-           initWithExternalURL:GURL(kChromeUINewTabURL)
-                   completeURL:GURL(kChromeUINewTabURL)
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+          initWithExternalURL:GURL(kChromeUINewTabURL)
+                  completeURL:GURL(kChromeUINewTabURL)
+              applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
       BOOL startup_params_set =
           spotlight::SetStartupParametersForSpotlightAction(item_id,
                                                             startup_params);
@@ -180,22 +178,19 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
     if (IsIncognitoModeForced(profile_->GetPrefs())) {
       // Set incognito mode to yes if only incognito mode is available.
       startup_params = [[AppStartupParameters alloc]
-           initWithExternalURL:GURL(kChromeUINewTabURL)
-                   completeURL:GURL(kChromeUINewTabURL)
-               applicationMode:ApplicationModeForTabOpening::INCOGNITO
-          forceApplicationMode:YES];
+          initWithExternalURL:GURL(kChromeUINewTabURL)
+                  completeURL:GURL(kChromeUINewTabURL)
+              applicationMode:ApplicationModeForTabOpening::INCOGNITO];
     } else if (IsIncognitoModeDisabled(profile_->GetPrefs())) {
       startup_params = [[AppStartupParameters alloc]
-           initWithExternalURL:GURL(kChromeUINewTabURL)
-                   completeURL:GURL(kChromeUINewTabURL)
-               applicationMode:ApplicationModeForTabOpening::NORMAL
-          forceApplicationMode:YES];
+          initWithExternalURL:GURL(kChromeUINewTabURL)
+                  completeURL:GURL(kChromeUINewTabURL)
+              applicationMode:ApplicationModeForTabOpening::NORMAL];
     } else {
       startup_params = [[AppStartupParameters alloc]
-           initWithExternalURL:GURL(kChromeUINewTabURL)
-                   completeURL:GURL(kChromeUINewTabURL)
-               applicationMode:ApplicationModeForTabOpening::NORMAL
-          forceApplicationMode:NO];
+          initWithExternalURL:GURL(kChromeUINewTabURL)
+                  completeURL:GURL(kChromeUINewTabURL)
+              applicationMode:ApplicationModeForTabOpening::NORMAL];
     }
 
     SearchInChromeIntent* intent =
@@ -310,10 +305,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
   } else if ([user_activity.activityType isEqualToString:kSiriOpenLatestTab]) {
     RecordMetricsForSiriShortcut(IntentType::kOpenLatestTab);
     AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-         initWithExternalURL:GURL()
-                 completeURL:GURL()
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:NO];
+        initWithExternalURL:GURL()
+                completeURL:GURL()
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
 
     startup_params.postOpeningAction = OPEN_LATEST_TAB;
     [connection_information_ setStartupParameters:startup_params];
@@ -364,10 +358,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
                  isEqualToString:kSiriOpenNewIncognitoTab]) {
     RecordMetricsForSiriShortcut(IntentType::kOpenNewIncognitoTab);
     AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-                 completeURL:GURL(kChromeUINewTabURL)
-             applicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:NO];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+                completeURL:GURL(kChromeUINewTabURL)
+            applicationMode:ApplicationModeForTabOpening::INCOGNITO];
     [connection_information_ setStartupParameters:startup_params];
   } else if ([user_activity.activityType
                  isEqualToString:kSiriManagePaymentMethods]) {
@@ -414,10 +407,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivity(
     }
 
     AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-         initWithExternalURL:GURL()
-                 completeURL:GURL()
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:NO];
+        initWithExternalURL:GURL()
+                completeURL:GURL()
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     startup_params.postOpeningAction = CREDENTIAL_EXCHANGE_IMPORT;
     startup_params.credentialExchangeImportUUID = (NSUUID*)UUID;
     [connection_information_ setStartupParameters:startup_params];
@@ -509,10 +501,9 @@ UserActivityBrowserAgent::StartupParametersForOpeningNewTab(
     TabOpeningPostOpeningAction action) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL(kChromeUINewTabURL)
-               completeURL:GURL(kChromeUINewTabURL)
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL(kChromeUINewTabURL)
+              completeURL:GURL(kChromeUINewTabURL)
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   startup_params.postOpeningAction = action;
   return startup_params;
@@ -539,10 +530,9 @@ BOOL UserActivityBrowserAgent::HandleShortcutItem(
           : GURL(kChromeUINewTabURL);
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:startup_url
-               completeURL:startup_url
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:startup_url
+              completeURL:startup_url
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   if ([shortcut_item.type isEqualToString:kShortcutNewSearch]) {
     base::RecordAction(
@@ -554,8 +544,7 @@ BOOL UserActivityBrowserAgent::HandleShortcutItem(
   } else if ([shortcut_item.type isEqualToString:kShortcutNewIncognitoSearch]) {
     base::RecordAction(
         UserMetricsAction("ApplicationShortcut.NewIncognitoSearchPressed"));
-    [startup_params setApplicationMode:ApplicationModeForTabOpening::INCOGNITO
-                  forceApplicationMode:NO];
+    [startup_params setApplicationMode:ApplicationModeForTabOpening::INCOGNITO];
     startup_params.postOpeningAction = FOCUS_OMNIBOX;
     connection_information_.startupParameters = startup_params;
     return YES;
@@ -612,8 +601,7 @@ void UserActivityBrowserAgent::OpenRequestedURLs(
   }
   AppStartupParameters* startup_params =
       [[AppStartupParameters alloc] initWithURLs:webpage_urls
-                                 applicationMode:application_mode
-                            forceApplicationMode:NO];
+                                 applicationMode:application_mode];
   [connection_information_ setStartupParameters:startup_params];
 
   if (application_is_active && IsProfileStateReady(browser_)) {
@@ -629,11 +617,10 @@ void UserActivityBrowserAgent::OpenRequestedURLs(
 
   if (![connection_information_ startupParameters]) {
     [startup_params
-          setApplicationMode:ApplicationModeForTabOpening::UNDETERMINED
-        forceApplicationMode:NO];
+        setApplicationMode:ApplicationModeForTabOpening::UNDETERMINED];
     if (incognito) {
-      [startup_params setApplicationMode:ApplicationModeForTabOpening::INCOGNITO
-                    forceApplicationMode:NO];
+      [startup_params
+          setApplicationMode:ApplicationModeForTabOpening::INCOGNITO];
     }
     [connection_information_ setStartupParameters:startup_params];
   }
@@ -676,10 +663,9 @@ BOOL UserActivityBrowserAgent::ContinueUserActivityURL(
 
   if (![connection_information_ startupParameters]) {
     AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-         initWithExternalURL:webpage_GURL
-                 completeURL:webpage_GURL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:NO];
+        initWithExternalURL:webpage_GURL
+                completeURL:webpage_GURL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     startup_params.openExistingTab = open_existing_tab;
     startup_params.openedViaSiriShortcut = opened_via_siri_shortcut;
     [connection_information_ setStartupParameters:startup_params];
@@ -729,10 +715,9 @@ void UserActivityBrowserAgent::OverloadContinueUserActivityURL(
                    UIApplicationStateActive;
   if (!connection_information_.startupParameters) {
     AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-         initWithExternalURL:net::GURLWithNSURL(webpage_url)
-                 completeURL:net::GURLWithNSURL(webpage_url)
-             applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-        forceApplicationMode:NO];
+        initWithExternalURL:net::GURLWithNSURL(webpage_url)
+                completeURL:net::GURLWithNSURL(webpage_url)
+            applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
     connection_information_.startupParameters = startup_params;
   }
   ContinueUserActivityURL(webpage_url, is_active, open_existing_tab, NO);

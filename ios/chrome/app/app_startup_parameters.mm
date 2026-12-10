@@ -18,15 +18,9 @@
 
 namespace {
 
-// Returns a `AppSwitcherParamsRequestStatus` based on the source `app_ID`, the
-// `AppSwitcherParamsRequestStatus` and if the mode is forced or not.
-AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
-    NSString* app_id,
-    ApplicationModeForTabOpening mode,
-    bool application_mode_forced) {
-  bool is_incognito_forced = application_mode_forced &&
-                             mode == ApplicationModeForTabOpening::INCOGNITO;
-  return ShouldFetchAppSwitcherParams(app_id, is_incognito_forced)
+// Returns an `AppSwitcherParamsRequestStatus` for `app_id`.
+AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(NSString* app_id) {
+  return ShouldFetchAppSwitcherParams(app_id, /*is_incognito_forced=*/false)
              ? AppSwitcherParamsRequestStatus::kUnavailable
              : AppSwitcherParamsRequestStatus::kAvailable;
 }
@@ -72,8 +66,7 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
 
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
-                    applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode {
+                    applicationMode:(ApplicationModeForTabOpening)mode {
   CHECK(!IsEnableNewStartupFlowEnabled());
   self = [super init];
   if (self) {
@@ -89,8 +82,7 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
                         sourceAppID:(NSString*)sourceAppID
-                    applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode {
+                    applicationMode:(ApplicationModeForTabOpening)mode {
   CHECK(!IsEnableNewStartupFlowEnabled());
   self = [super init];
   if (self) {
@@ -99,24 +91,21 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
     _sourceAppID = [sourceAppID copy];
     _applicationMode = mode;
     _appSwitcherParamsRequestStatus =
-        AppSwitcherParamsAvailability(sourceAppID, mode, forceApplicationMode);
+        AppSwitcherParamsAvailability(sourceAppID);
   }
   return self;
 }
 
 - (instancetype)initWithURLs:(const std::vector<GURL>&)URLs
-             applicationMode:(ApplicationModeForTabOpening)mode
-        forceApplicationMode:(BOOL)forceApplicationMode {
+             applicationMode:(ApplicationModeForTabOpening)mode {
   if (URLs.empty()) {
     self = [self initWithExternalURL:GURL(kChromeUINewTabURL)
                          completeURL:GURL(kChromeUINewTabURL)
-                     applicationMode:mode
-                forceApplicationMode:forceApplicationMode];
+                     applicationMode:mode];
   } else {
     self = [self initWithExternalURL:URLs.front()
                          completeURL:URLs.front()
-                     applicationMode:mode
-                forceApplicationMode:forceApplicationMode];
+                     applicationMode:mode];
   }
 
   if (self) {
@@ -298,18 +287,7 @@ AppSwitcherParamsRequestStatus AppSwitcherParamsAvailability(
   }
 }
 
-- (void)setApplicationMode:(ApplicationModeForTabOpening)applicationMode
-      forceApplicationMode:(BOOL)forceApplicationMode {
-  if (forceApplicationMode) {
-    if (applicationMode == ApplicationModeForTabOpening::INCOGNITO) {
-      self.unexpectedMode =
-          _applicationMode == ApplicationModeForTabOpening::NORMAL;
-
-    } else if (applicationMode == ApplicationModeForTabOpening::NORMAL) {
-      self.unexpectedMode =
-          _applicationMode == ApplicationModeForTabOpening::INCOGNITO;
-    }
-  }
+- (void)setApplicationMode:(ApplicationModeForTabOpening)applicationMode {
   _applicationMode = applicationMode;
 }
 

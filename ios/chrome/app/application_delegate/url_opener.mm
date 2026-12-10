@@ -49,8 +49,7 @@ const char* const kUMAShowDefaultPromoFromAppsHistogram =
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:URL
              sourceApplication:sourceApplication
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   MobileSessionCallerApp callerApp = [params callerApp];
 

@@ -562,10 +562,9 @@ TEST_F(SceneControllerTest,
   FirstRun::ClearStateForTesting();
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   RemoteActorRequest actor_request;
   actor_request.request.emplace();
   actor_request.request->set_task_id("task-123");
@@ -692,10 +691,9 @@ TEST_F(SceneControllerTest,
       signin::ConsentLevel::kSignin);
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   startup_params.postOpeningAction = REMOTE_ACTOR_CREDENTIAL_SHARING;
   RemoteActorRequest actor_request;
   actor_request.request.emplace();
@@ -745,10 +743,9 @@ TEST_F(SceneControllerTest,
   // Opening a tab without a `remoteActorRequest` clears any previously cached
   // request.
   AppStartupParameters* empty_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   empty_params.remoteActorRequest = actor_request;
   [connection_information_ setStartupParameters:empty_params];
   [(id<TabOpening>)scene_controller_
@@ -807,10 +804,9 @@ TEST_F(SceneControllerTest,
   ASSERT_TRUE(encrypted.has_value());
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   RemoteActorRequest actor_request;
   actor_request.payload = encrypted->first;
   actor_request.nonce = encrypted->second;
@@ -891,10 +887,9 @@ TEST_F(SceneControllerTest,
   scene_controller_.simulateTabOpening = YES;
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   startup_params.postOpeningAction = START_GEMINI_AI_SUMMARIZATION;
   [connection_information_ setStartupParameters:startup_params];
 
@@ -950,10 +945,9 @@ TEST_F(SceneControllerTest,
   ASSERT_TRUE(encrypted.has_value());
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   RemoteActorRequest actor_request;
   actor_request.payload = encrypted->first;
   actor_request.nonce = encrypted->second;
@@ -1003,10 +997,9 @@ TEST_F(
   ASSERT_TRUE(encrypted.has_value());
 
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL()
-               completeURL:GURL()
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL()
+              completeURL:GURL()
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   RemoteActorRequest actor_request;
   actor_request.payload = encrypted->first;
   actor_request.nonce = encrypted->second;

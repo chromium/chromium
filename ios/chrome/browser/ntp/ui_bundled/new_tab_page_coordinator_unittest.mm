@@ -1039,10 +1039,9 @@ TEST_F(NewTabPageCoordinatorTest, TestIsNTPBypassed) {
   // (e.g. app icon long-press "Search" or "Voice Search" shortcut) should be
   // treated as an NTP bypass.
   AppStartupParameters* startup_params = [[AppStartupParameters alloc]
-       initWithExternalURL:GURL(kChromeUINewTabURL)
-               completeURL:GURL(kChromeUINewTabURL)
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:GURL(kChromeUINewTabURL)
+              completeURL:GURL(kChromeUINewTabURL)
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
   startup_params.postOpeningAction = FOCUS_OMNIBOX;
   id scene_controller_mock = OCMClassMock([SceneController class]);
   OCMStub([scene_controller_mock startupParameters]).andReturn(startup_params);

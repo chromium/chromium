@@ -22,8 +22,7 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   return 0;
 }

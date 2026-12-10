@@ -514,11 +514,10 @@ UrlLoadParams UpdateParamsForDinoGame(UrlLoadParams params) {
     return;
   }
 
-  // Perform the action in incognito when only incognito mode is available.
+  // Update `unexpectedMode` when only incognito mode is available.
   if ([self isIncognitoForced]) {
-    [self.startupParameters
-          setApplicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:YES];
+    [self.startupParameters updateUnexpectedModeForIncognitoForced:YES
+                                                 incognitoDisabled:NO];
   }
   UserActivityBrowserAgent* userActivityBrowserAgent =
       UserActivityBrowserAgent::FromBrowser(self.currentInterface.browser);

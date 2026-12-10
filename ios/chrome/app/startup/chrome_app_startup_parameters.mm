@@ -86,14 +86,12 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                   declaredSourceApp:(NSString*)declaredSourceApp
                     secureSourceApp:(NSString*)secureSourceApp
                         completeURL:(NSURL*)completeURL
-                    applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode {
+                    applicationMode:(ApplicationModeForTabOpening)mode {
   CHECK(!IsEnableNewStartupFlowEnabled());
   self = [super initWithExternalURL:externalURL
                         completeURL:net::GURLWithNSURL(completeURL)
                         sourceAppID:declaredSourceApp
-                    applicationMode:mode
-               forceApplicationMode:forceApplicationMode];
+                    applicationMode:mode];
   if (self) {
     _declaredSourceApp = [declaredSourceApp copy];
     _secureSourceApp = [secureSourceApp copy];
@@ -103,8 +101,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 
 + (instancetype)startupParametersWithURL:(NSURL*)completeURL
                        sourceApplication:(NSString*)appID
-                         applicationMode:(ApplicationModeForTabOpening)mode
-                    forceApplicationMode:(BOOL)forceApplicationMode {
+                         applicationMode:(ApplicationModeForTabOpening)mode {
   GURL parsedURL = net::GURLWithNSURL(completeURL);
 
   if (!parsedURL.is_valid() || parsedURL.GetScheme().length() == 0) {
@@ -158,12 +155,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
           base::StringPrintf("%s://%s", kChromeUIScheme, kChromeUIDinoHost));
       ChromeAppStartupParameters* appStartupParameters =
           [[ChromeAppStartupParameters alloc]
-               initWithExternalURL:URL
-                 declaredSourceApp:appID
-                   secureSourceApp:sourceWidget
-                       completeURL:completeURL
-                   applicationMode:ApplicationModeForTabOpening::NORMAL
-              forceApplicationMode:forceApplicationMode];
+              initWithExternalURL:URL
+                declaredSourceApp:appID
+                  secureSourceApp:sourceWidget
+                      completeURL:completeURL
+                  applicationMode:ApplicationModeForTabOpening::NORMAL];
       appStartupParameters.openedViaWidgetScheme = YES;
       return appStartupParameters;
     }
@@ -176,15 +172,13 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                                     index:0
                                       URL:nil
                         sourceApplication:appID
-                  secureSourceApplication:sourceWidget
-                     forceApplicationMode:forceApplicationMode];
+                  secureSourceApplication:sourceWidget];
     appStartupParameters.openedViaWidgetScheme = YES;
     return appStartupParameters;
     // LINT.ThenChange(//ios/chrome/app/task_request_for_widget_url_context.mm)
   } else if ([self isRemoteActorURL:completeURL]) {
     return [self startupParametersForRemoteActorWithAppID:appID
-                                              completeURL:completeURL
-                                     forceApplicationMode:forceApplicationMode];
+                                              completeURL:completeURL];
     // LINT.IfChange
     // TODO(crbug.com/462018636): This code will be soon migrated to
     // task_request_for_xcallback_url_context.mm, so any change should be
@@ -202,8 +196,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                                 MOBILE_SESSION_START_ACTION_COUNT);
       return [ChromeAppStartupParameters
           startupParametersForExtensionCommandWithURL:completeURL
-                                    sourceApplication:appID
-                                 forceApplicationMode:forceApplicationMode];
+                                    sourceApplication:appID];
     }
 
     if (!IsXCallbackOpenCommandPath(action)) {
@@ -232,12 +225,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 
     ChromeAppStartupParameters* startupParameters =
         [[ChromeAppStartupParameters alloc]
-             initWithExternalURL:URLQueryParam
-               declaredSourceApp:appID
-                 secureSourceApp:nil
-                     completeURL:completeURL
-                 applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-            forceApplicationMode:forceApplicationMode];
+            initWithExternalURL:URLQueryParam
+              declaredSourceApp:appID
+                secureSourceApp:nil
+                    completeURL:completeURL
+                applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
     // postOpeningAction can only be NO_ACTION or SHOW_DEFAULT_BROWSER_SETTINGS
     // (these are the only values returned by `XCallbackPoaToPostOpeningAction`)
     // so this assignment should not DCHECK, no matter what the URL is.
@@ -252,10 +244,8 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     base::UmaHistogramEnumeration(kAppLaunchSource,
                                   AppLaunchSource::EXTERNAL_ACTION);
 
-    return
-        [self startupParametersForExternalActionWithAppID:appID
-                                              completeURL:completeURL
-                                     forceApplicationMode:forceApplicationMode];
+    return [self startupParametersForExternalActionWithAppID:appID
+                                                 completeURL:completeURL];
     // LINT.IfChange
     // TODO(crbug.com/462018636): This code will be soon migrated to
     // task_request_for_standard_url_context.mm, so any change should be
@@ -277,12 +267,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       return nil;
     }
     return [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:externalURL
-           declaredSourceApp:appID
-             secureSourceApp:nil
-                 completeURL:completeURL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:externalURL
+          declaredSourceApp:appID
+            secureSourceApp:nil
+                completeURL:completeURL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
   } else {
     GURL externalURL = parsedURL;
     BOOL openedViaSpecificScheme = NO;
@@ -335,13 +324,12 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       urlToOpen = GURL();
       completeURL = net::NSURLWithGURL(googleOneURL);
     }
-    ChromeAppStartupParameters* params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:urlToOpen
-           declaredSourceApp:appID
-             secureSourceApp:nil
-                 completeURL:completeURL
-             applicationMode:mode
-        forceApplicationMode:forceApplicationMode];
+    ChromeAppStartupParameters* params =
+        [[ChromeAppStartupParameters alloc] initWithExternalURL:urlToOpen
+                                              declaredSourceApp:appID
+                                                secureSourceApp:nil
+                                                    completeURL:completeURL
+                                                applicationMode:mode];
     params.openedWithURL = YES;
     params.openedViaFirstPartyScheme =
         openedViaSpecificScheme && IsCallerAppFirstParty(params.callerApp);
@@ -361,9 +349,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 // the feature flag is disabled or if the payload or nonce query parameters are
 // missing.
 + (instancetype)startupParametersForRemoteActorWithAppID:(NSString*)appID
-                                             completeURL:(NSURL*)completeURL
-                                    forceApplicationMode:
-                                        (BOOL)forceApplicationMode {
+                                             completeURL:(NSURL*)completeURL {
   if (!password_manager::features::
           RemoteActorCredentialSharingGeminiEnabled()) {
     return nil;
@@ -377,12 +363,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
   }
 
   ChromeAppStartupParameters* params = [[ChromeAppStartupParameters alloc]
-       initWithExternalURL:GURL()
-         declaredSourceApp:appID
-           secureSourceApp:nil
-               completeURL:completeURL
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:forceApplicationMode];
+      initWithExternalURL:GURL()
+        declaredSourceApp:appID
+          secureSourceApp:nil
+              completeURL:completeURL
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   params.postOpeningAction =
       TabOpeningPostOpeningAction::REMOTE_ACTOR_CREDENTIAL_SHARING;
   params.remoteActorRequest = std::move(request);
@@ -401,15 +386,13 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 + (ChromeAppStartupParameters*)
     startupParametersForExternalActionWithAppID:(NSString*)appID
                                     completeURL:(NSURL*)completeURL
-                                    externalURL:(const GURL&)externalURL
-                           forceApplicationMode:(BOOL)forceApplicationMode {
+                                    externalURL:(const GURL&)externalURL {
   return [[ChromeAppStartupParameters alloc]
-       initWithExternalURL:externalURL
-         declaredSourceApp:appID
-           secureSourceApp:nil
-               completeURL:completeURL
-           applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-      forceApplicationMode:forceApplicationMode];
+      initWithExternalURL:externalURL
+        declaredSourceApp:appID
+          secureSourceApp:nil
+              completeURL:completeURL
+          applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 }
 
 // Returns the correct startup parameters for a given external action passed as
@@ -420,9 +403,8 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 // task_request_for_standard_url_context.mm, so any change should be reflected
 // also there. Contact fedegermi for additional information or support.
 + (instancetype)startupParametersForExternalActionWithAppID:(NSString*)appID
-                                                completeURL:(NSURL*)completeURL
-                                       forceApplicationMode:
-                                           (BOOL)forceApplicationMode {
+                                                completeURL:
+                                                    (NSURL*)completeURL {
   ChromeAppStartupParameters* params;
   IOSExternalAction action;
   NSString* path;
@@ -441,8 +423,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     params = [self
         startupParametersForExternalActionWithAppID:appID
                                         completeURL:completeURL
-                                        externalURL:GURL(kChromeUINewTabURL)
-                               forceApplicationMode:forceApplicationMode];
+                                        externalURL:GURL(kChromeUINewTabURL)];
   } else if ([path isEqualToString:kExternalActionDefaultBrowserSettings]) {
     base::RecordAction(base::UserMetricsAction(
         "MobileExternalActionURLOpenedWithDefaultBrowserSettings"));
@@ -454,15 +435,12 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       params = [self
           startupParametersForExternalActionWithAppID:appID
                                           completeURL:completeURL
-                                          externalURL:GURL(kChromeUINewTabURL)
-                                 forceApplicationMode:forceApplicationMode];
+                                          externalURL:GURL(kChromeUINewTabURL)];
     } else {
       action = IOSExternalAction::ACTION_DEFAULT_BROWSER_SETTINGS;
-      params = [self
-          startupParametersForExternalActionWithAppID:appID
-                                          completeURL:completeURL
-                                          externalURL:GURL()
-                                 forceApplicationMode:forceApplicationMode];
+      params = [self startupParametersForExternalActionWithAppID:appID
+                                                     completeURL:completeURL
+                                                     externalURL:GURL()];
       params.postOpeningAction = EXTERNAL_ACTION_SHOW_BROWSER_SETTINGS;
     }
   } else if ([path isEqualToString:kExternalActionAppStoreGeminiPromo]) {
@@ -472,9 +450,8 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     params = [self
         startupParametersForExternalActionWithAppID:appID
                                         completeURL:completeURL
-                                        externalURL:GURL(
-                                                        kGeminiAppStorePromoURL)
-                               forceApplicationMode:forceApplicationMode];
+                                        externalURL:
+                                            GURL(kGeminiAppStorePromoURL)];
     params.postOpeningAction = TRIGGER_GEMINI_PROMO;
   } else if (IsAppSwitcherAISummarizationTestingExternalURLEnabled() &&
              [path isEqualToString:kExternalActionAppSwitcherTesting]) {
@@ -492,11 +469,9 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       }
     }
 
-    params =
-        [self startupParametersForExternalActionWithAppID:appID
-                                              completeURL:completeURL
-                                              externalURL:externalURL
-                                     forceApplicationMode:forceApplicationMode];
+    params = [self startupParametersForExternalActionWithAppID:appID
+                                                   completeURL:completeURL
+                                                   externalURL:externalURL];
     params.postOpeningAction = START_GEMINI_AI_SUMMARIZATION;
 
     std::string hashedUserIDString;
@@ -517,9 +492,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
 // LINT.ThenChange(//ios/chrome/app/task_request_for_standard_url_context.mm)
 
 + (instancetype)startupParametersForExtensionCommandWithURL:(NSURL*)URL
-                                          sourceApplication:(NSString*)appID
-                                       forceApplicationMode:
-                                           (BOOL)forceApplicationMode {
+                                          sourceApplication:(NSString*)appID {
   AppGroupCommandPayload payload = ConsumeAppGroupCommandPayload();
   // Expired commands are discarded to avoid an app intercepting an old open
   // URL request and replaying it later.
@@ -533,8 +506,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                             index:payload.index
                               URL:URL
                 sourceApplication:appID
-          secureSourceApplication:payload.caller_app
-             forceApplicationMode:forceApplicationMode];
+          secureSourceApplication:payload.caller_app];
 }
 
 + (instancetype)startupParametersForCommand:(NSString*)command
@@ -543,8 +515,7 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                                       index:(NSNumber*)index
                                         URL:(NSURL*)URL
                           sourceApplication:(NSString*)appID
-                    secureSourceApplication:(NSString*)secureAppID
-                       forceApplicationMode:(BOOL)forceApplicationMode {
+                    secureSourceApplication:(NSString*)secureAppID {
   ExtensionAction action = ACTION_NO_ACTION;
   ChromeAppStartupParameters* params = nil;
 
@@ -553,12 +524,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
           isEqualToString:base::SysUTF8ToNSString(
                               app_group::kChromeAppGroupVoiceSearchCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     [params setPostOpeningAction:START_VOICE_SEARCH];
     action = ACTION_NEW_VOICE_SEARCH;
   }
@@ -566,12 +536,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
   if ([command isEqualToString:base::SysUTF8ToNSString(
                                    app_group::kChromeAppGroupNewTabCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     action = ACTION_NO_ACTION;
   }
 
@@ -579,12 +548,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
           isEqualToString:base::SysUTF8ToNSString(
                               app_group::kChromeAppGroupFocusOmniboxCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     [params setPostOpeningAction:FOCUS_OMNIBOX];
     action = ACTION_NEW_SEARCH;
   }
@@ -599,12 +567,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       return nil;
     }
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:externalGURL
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:externalGURL
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
     action = ACTION_OPEN_URL;
   }
 
@@ -618,12 +585,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
       return nil;
     }
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:externalGURL
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:externalGURL
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::INCOGNITO];
     action = ACTION_OPEN_URL;
   }
 
@@ -635,12 +601,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     }
 
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
     params.textQuery = externalText;
     params.openedViaShareExtensionScheme = YES;
@@ -654,12 +619,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     }
 
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::INCOGNITO];
 
     params.textQuery = externalText;
     params.openedViaShareExtensionScheme = YES;
@@ -674,12 +638,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     }
 
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
     params.imageSearchData = externalData;
     params.openedViaShareExtensionScheme = YES;
@@ -694,12 +657,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
     }
 
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::INCOGNITO];
 
     params.imageSearchData = externalData;
     params.openedViaShareExtensionScheme = YES;
@@ -710,12 +672,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
           isEqualToString:base::SysUTF8ToNSString(
                               app_group::kChromeAppGroupQRScannerCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     [params setPostOpeningAction:START_QR_CODE_SCANNER];
 
     action = ACTION_NEW_QR_CODE_SEARCH;
@@ -724,12 +685,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
   if ([command isEqualToString:base::SysUTF8ToNSString(
                                    app_group::kChromeAppGroupLensCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL()
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL()
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     [params setPostOpeningAction:START_LENS_FROM_HOME_SCREEN_WIDGET];
     action = ACTION_LENS;
   }
@@ -738,12 +698,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                    base::SysUTF8ToNSString(
                        app_group::kChromeAppGroupIncognitoSearchCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL(kChromeUINewTabURL)
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::INCOGNITO
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL(kChromeUINewTabURL)
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::INCOGNITO];
     [params setPostOpeningAction:FOCUS_OMNIBOX];
     action = ACTION_NEW_INCOGNITO_SEARCH;
   }
@@ -752,12 +711,11 @@ TabOpeningPostOpeningAction XCallbackPoaToPostOpeningAction(
                    base::SysUTF8ToNSString(
                        app_group::kChromeAppGroupSearchPasswordsCommand)]) {
     params = [[ChromeAppStartupParameters alloc]
-         initWithExternalURL:GURL()
-           declaredSourceApp:appID
-             secureSourceApp:secureAppID
-                 completeURL:URL
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:forceApplicationMode];
+        initWithExternalURL:GURL()
+          declaredSourceApp:appID
+            secureSourceApp:secureAppID
+                completeURL:URL
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
     [params setPostOpeningAction:SEARCH_PASSWORDS];
     action = ACTION_NO_ACTION;
   }

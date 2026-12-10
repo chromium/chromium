@@ -169,10 +169,9 @@ class SyncedSetUpMediatorTest : public PlatformTest {
 
     GURL gurl(on_ntp ? "chrome://newtab" : "https://chromium.org");
     startup_params_ = [[AppStartupParameters alloc]
-         initWithExternalURL:gurl
-                 completeURL:gurl
-             applicationMode:ApplicationModeForTabOpening::NORMAL
-        forceApplicationMode:NO];
+        initWithExternalURL:gurl
+                completeURL:gurl
+            applicationMode:ApplicationModeForTabOpening::NORMAL];
 
     snackbar_handler_mock_ = OCMStrictProtocolMock(@protocol(SnackbarCommands));
 

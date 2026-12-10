@@ -62,28 +62,24 @@ BOOL SetStartupParametersForSpotlightAction(
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_NEW_INCOGNITO_TAB_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
-    [startupParams setApplicationMode:ApplicationModeForTabOpening::INCOGNITO
-                 forceApplicationMode:NO];
+    [startupParams setApplicationMode:ApplicationModeForTabOpening::INCOGNITO];
   } else if ([action isEqualToString:kSpotlightActionVoiceSearch]) {
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_VOICE_SEARCH_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
-    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL
-                 forceApplicationMode:NO];
+    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL];
     [startupParams setPostOpeningAction:START_VOICE_SEARCH];
   } else if ([action isEqualToString:kSpotlightActionQRScanner]) {
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_QR_CODE_SCANNER_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
-    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL
-                 forceApplicationMode:NO];
+    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL];
     [startupParams setPostOpeningAction:START_QR_CODE_SCANNER];
   } else if ([action isEqualToString:kSpotlightActionNewTab]) {
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_NEW_TAB_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
-    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL
-                 forceApplicationMode:NO];
+    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL];
   } else if ([action isEqualToString:kSpotlightActionSetDefaultBrowser]) {
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_SET_DEFAULT_BROWSER_PRESSED,
@@ -97,8 +93,7 @@ BOOL SetStartupParametersForSpotlightAction(
     UMA_HISTOGRAM_ENUMERATION(kSpotlightActionsHistogram,
                               SPOTLIGHT_ACTION_LENS_PRESSED,
                               SPOTLIGHT_ACTION_COUNT);
-    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL
-                 forceApplicationMode:NO];
+    [startupParams setApplicationMode:ApplicationModeForTabOpening::NORMAL];
     [startupParams setPostOpeningAction:START_LENS_FROM_SPOTLIGHT];
   } else {
     return NO;

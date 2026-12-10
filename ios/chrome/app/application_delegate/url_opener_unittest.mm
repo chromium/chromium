@@ -206,8 +206,7 @@ TEST_F(URLOpenerTest, HandleOpenURL) {
               startupParametersWithURL:testUrl
                      sourceApplication:nil
                        applicationMode:ApplicationModeForTabOpening::
-                                           UNDETERMINED
-                  forceApplicationMode:NO];
+                                           UNDETERMINED];
 
           // Action.
           BOOL result = [URLOpener openURL:urlOpenerParams

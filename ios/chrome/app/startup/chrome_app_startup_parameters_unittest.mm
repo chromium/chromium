@@ -41,8 +41,7 @@ void CheckLaunchSourceForURL(first_run::ExternalLaunch expectedSource,
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.apple.mobilesafari"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_EQ(expectedSource, [params launchSource]);
 }
 
@@ -74,8 +73,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithEmptyURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_FALSE(params);
 }
@@ -85,8 +83,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithOneProtocol) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   // Here "protocol" opens the app and no protocol is given for the parsed URL,
   // which defaults to be "http".
   EXPECT_EQ("http://www.google.com/", [params externalURL].spec());
@@ -98,8 +95,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithEmptyParsedURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_FALSE(params);
 }
@@ -109,8 +105,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithParsedURLDefaultToHttp) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ("http://www.google.com/", [params externalURL].spec());
 }
@@ -120,8 +115,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithInvalidParsedURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_FALSE(params);
 }
@@ -131,8 +125,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithHttpsParsedURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ("https://www.google.com/", [params externalURL].spec());
 }
@@ -143,8 +136,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithHttpURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ("http://www.google.com/", [params externalURL]);
 }
@@ -155,8 +147,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithHttpsURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ("https://www.google.com/", [params externalURL]);
 }
@@ -168,8 +159,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithXCallbackURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_EQ("https://www.google.com/", [params externalURL].spec());
 }
 
@@ -181,8 +171,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithXCallbackURLAndExtraParams) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_EQ("https://www.google.com/", [params externalURL].spec());
 }
 
@@ -193,8 +182,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithMalformedXCallbackURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.myapp"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_FALSE(params);
 }
 
@@ -206,8 +194,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithJavascriptURLInXCallbackURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.myapp"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_FALSE(params);
 }
 
@@ -218,8 +205,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithChromeURLInXCallbackURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.myapp"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_FALSE(params);
 }
 
@@ -228,8 +214,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithFileParsedURL) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string = base::StringPrintf(
       "%s://%s/file.pdf", kChromeUIScheme, kChromeUIExternalFileHost);
@@ -245,8 +230,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupVoiceSearch) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -263,8 +247,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupQRCode) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -281,8 +264,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupFocusOmbnibox) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -299,8 +281,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupNewTab) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
 
@@ -316,8 +297,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupOpenURL) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
 
   EXPECT_EQ("http://foo/bar", [params externalURL].spec());
 }
@@ -330,8 +310,7 @@ TEST_F(AppStartupParametersTest, ParseURLWithAppGroupGarbage) {
                                                         index:0
                                                           URL:nil
                                             sourceApplication:nil
-                                      secureSourceApplication:nil
-                                         forceApplicationMode:NO];
+                                      secureSourceApplication:nil];
   EXPECT_FALSE(params);
 }
 
@@ -381,8 +360,7 @@ TEST_F(AppStartupParametersTest, ParseSearchWidgetKit) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -406,8 +384,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitSearch) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -430,8 +407,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitIncognito) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -454,8 +430,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitVoiceSearch) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -474,8 +449,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitQRReader) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -494,8 +468,7 @@ TEST_F(AppStartupParametersTest, ParseQuickActionsWidgetKitLens) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_TRUE(params.externalURL.is_empty());
   EXPECT_EQ(params.postOpeningAction, START_LENS_FROM_HOME_SCREEN_WIDGET);
@@ -511,8 +484,7 @@ TEST_F(AppStartupParametersTest, ParseShortcutWidgetSearch) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.externalURL, kChromeUINewTabURL);
   EXPECT_EQ(params.postOpeningAction, FOCUS_OMNIBOX);
@@ -528,8 +500,7 @@ TEST_F(AppStartupParametersTest, ParseShortcutWidgetOpen) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.externalURL, "https://www.example.org/");
   EXPECT_EQ(params.postOpeningAction, NO_ACTION);
@@ -545,8 +516,7 @@ TEST_F(AppStartupParametersTest, ParseShortcutWidgetOpenInvalid) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params, nil);
   histogram_tester.ExpectTotalCount(kWidgetKitActionHistogram, 0);
@@ -560,8 +530,7 @@ TEST_F(AppStartupParametersTest, ParseDinoWidgetKit) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   GURL expected_url =
       GURL(base::StringPrintf("%s://%s", kChromeUIScheme, kChromeUIDinoHost));
@@ -578,8 +547,7 @@ TEST_F(AppStartupParametersTest, ParseLockscreenLauncherSearch) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -601,8 +569,7 @@ TEST_F(AppStartupParametersTest, ParseLockscreenLauncherIncognito) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -626,8 +593,7 @@ TEST_F(AppStartupParametersTest, ParseLockscreenLauncherVoiceSearch) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   std::string expected_url_string =
       base::StringPrintf("%s://%s/", kChromeUIScheme, kChromeUINewTabHost);
@@ -645,8 +611,7 @@ TEST_F(AppStartupParametersTest, ParseLockscreenLauncherGame) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   GURL expected_url =
       GURL(base::StringPrintf("%s://%s", kChromeUIScheme, kChromeUIDinoHost));
@@ -665,8 +630,7 @@ TEST_F(AppStartupParametersTest, ParseSearchPasswordsWidgetKit) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_TRUE(params.externalURL.is_empty());
   EXPECT_EQ(params.postOpeningAction, SEARCH_PASSWORDS);
@@ -691,8 +655,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeOpenNTP) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.externalURL, GURL("chrome://newtab/"));
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -713,8 +676,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeDefaultBrowserSettings) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.postOpeningAction, EXTERNAL_ACTION_SHOW_BROWSER_SETTINGS);
   EXPECT_TRUE(params.externalURL.is_empty());
@@ -737,8 +699,7 @@ TEST_F(AppStartupParametersTest,
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.externalURL, GURL("chrome://newtab/"));
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -761,8 +722,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeAppStoreGeminiPromo) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_TRUE(params);
   EXPECT_EQ(kGeminiAppStorePromoURL, params.externalURL.spec());
@@ -783,8 +743,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeChromiumURLHandled) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params.externalURL, GURL("chrome://newtab/"));
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -802,8 +761,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeInvalidAction) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params, nil);
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -822,8 +780,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeInvalidActionLongPath) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params, nil);
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -840,8 +797,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeInvalidActionNoAction) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params, nil);
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -858,8 +814,7 @@ TEST_F(AppStartupParametersTest, ExternalActionSchemeInvalidActionNoPath) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:nil
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(params, nil);
   histogram_tester.ExpectBucketCount(kAppLaunchSource,
@@ -874,8 +829,7 @@ TEST_F(AppStartupParametersTest, GoogleOneDeepLink) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.apple.mobilesafari"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   ASSERT_TRUE(params);
   EXPECT_TRUE([params externalURL].is_empty());
@@ -924,8 +878,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_Success) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:test_data.url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   ASSERT_TRUE(params);
   EXPECT_TRUE([params externalURL].is_empty());
@@ -948,8 +901,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_DifferentScheme) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:test_data.url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   ASSERT_TRUE(params);
   EXPECT_TRUE([params externalURL].is_empty());
@@ -976,8 +928,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_FeatureDisabled) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(nil, params);
   histogram_tester.ExpectTotalCount(kRemoteActorRequestParsingResultHistogram,
@@ -997,8 +948,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_OnlySearchFeatureEnabled) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:test_data.url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   EXPECT_EQ(nil, params);
 }
@@ -1017,8 +967,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_MissingPayloadOrNonce) {
   ChromeAppStartupParameters* params1 = [ChromeAppStartupParameters
       startupParametersWithURL:missing_nonce_url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_EQ(nil, params1);
 
   NSString* missing_payload_string = [NSString
@@ -1028,8 +977,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_MissingPayloadOrNonce) {
   ChromeAppStartupParameters* params2 = [ChromeAppStartupParameters
       startupParametersWithURL:missing_payload_url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
   EXPECT_EQ(nil, params2);
   histogram_tester.ExpectUniqueSample(
       kRemoteActorRequestParsingResultHistogram,
@@ -1052,8 +1000,7 @@ TEST_F(AppStartupParametersTest, RemoteActorURL_DefersPayloadDecryption) {
   ChromeAppStartupParameters* params = [ChromeAppStartupParameters
       startupParametersWithURL:url
              sourceApplication:@"com.google.gemini"
-               applicationMode:ApplicationModeForTabOpening::UNDETERMINED
-          forceApplicationMode:NO];
+               applicationMode:ApplicationModeForTabOpening::UNDETERMINED];
 
   ASSERT_TRUE(params);
   EXPECT_EQ(REMOTE_ACTOR_CREDENTIAL_SHARING, [params postOpeningAction]);

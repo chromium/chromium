@@ -160,11 +160,10 @@ TEST_P(AppStartupParamsTest,
   GURL incognito_url = GURL(kIncognitoModeUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:incognito_url
-               completeURL:incognito_url
-               sourceAppID:youtubeAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:incognito_url
+              completeURL:incognito_url
+              sourceAppID:youtubeAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -188,11 +187,10 @@ TEST_P(AppStartupParamsTest,
   GURL error_url = GURL(kErrorUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:error_url
-               completeURL:error_url
-               sourceAppID:youtubeAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:error_url
+              completeURL:error_url
+              sourceAppID:youtubeAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -215,11 +213,10 @@ TEST_P(AppStartupParamsTest, TestNonIncognitoModeRequestForAllowedSourceApp) {
   base::HistogramTester histogram_tester;
   GURL url = GURL("");
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:url
-               completeURL:url
-               sourceAppID:youtubeAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:url
+              completeURL:url
+              sourceAppID:youtubeAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -242,11 +239,10 @@ TEST_P(AppStartupParamsTest, TestAppModeRequestTimeOutForAllowedSourceApp) {
   GURL timeout_url = GURL(kTimeOutErrorUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:timeout_url
-               completeURL:timeout_url
-               sourceAppID:youtubeAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:timeout_url
+              completeURL:timeout_url
+              sourceAppID:youtubeAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -271,11 +267,10 @@ TEST_P(AppStartupParamsTest,
   GURL incognito_url = GURL(kIncognitoModeUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:incognito_url
-               completeURL:incognito_url
-               sourceAppID:nil
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:incognito_url
+              completeURL:incognito_url
+              sourceAppID:nil
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -296,11 +291,10 @@ TEST_P(AppStartupParamsTest,
   GURL error_url = GURL(kErrorUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:error_url
-               completeURL:error_url
-               sourceAppID:nil
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:error_url
+              completeURL:error_url
+              sourceAppID:nil
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -320,11 +314,10 @@ TEST_P(AppStartupParamsTest, TestNonIncognitoModeRequestForUnallowedSourceApp) {
   GURL url = GURL("");
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:url
-               completeURL:url
-               sourceAppID:nil
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:url
+              completeURL:url
+              sourceAppID:nil
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   FetchParams(params);
 
@@ -352,11 +345,10 @@ TEST_P(AppStartupParamsTest,
   GURL summarize_url = GURL(kAISummarizationUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:summarize_url
-               completeURL:summarize_url
-               sourceAppID:gmailAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:summarize_url
+              completeURL:summarize_url
+              sourceAppID:gmailAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   EXPECT_EQ([params postOpeningAction], TabOpeningPostOpeningAction::NO_ACTION);
 
@@ -387,11 +379,10 @@ TEST_P(AppStartupParamsTest,
   GURL error_url = GURL(kErrorUrl);
 
   AppStartupParameters* params = [[AppStartupParameters alloc]
-       initWithExternalURL:error_url
-               completeURL:error_url
-               sourceAppID:gmailAppID
-           applicationMode:ApplicationModeForTabOpening::NORMAL
-      forceApplicationMode:NO];
+      initWithExternalURL:error_url
+              completeURL:error_url
+              sourceAppID:gmailAppID
+          applicationMode:ApplicationModeForTabOpening::NORMAL];
 
   EXPECT_EQ([params postOpeningAction], TabOpeningPostOpeningAction::NO_ACTION);
 

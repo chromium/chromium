@@ -16,20 +16,19 @@
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
                     applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode NS_UNAVAILABLE;
+    NS_UNAVAILABLE;
 
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
                         sourceAppID:(NSString*)sourceAppID
                     applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode NS_UNAVAILABLE;
+    NS_UNAVAILABLE;
 
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                   declaredSourceApp:(NSString*)declaredSourceApp
                     secureSourceApp:(NSString*)secureSourceApp
                         completeURL:(NSURL*)completeURL
                     applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode
     NS_DESIGNATED_INITIALIZER;
 
 // Returns a ChromeAppStartupParameters instance containing the URL to
@@ -77,8 +76,7 @@
 // returns nil.
 + (instancetype)startupParametersWithURL:(NSURL*)URL
                        sourceApplication:(NSString*)appID
-                         applicationMode:(ApplicationModeForTabOpening)mode
-                    forceApplicationMode:(BOOL)forceApplicationMode;
+                         applicationMode:(ApplicationModeForTabOpening)mode;
 
 // Returns the MobileSessionCallerApp for the given bundle ID.
 - (MobileSessionCallerApp)callerApp;
@@ -98,8 +96,7 @@
                                       index:(NSNumber*)index
                                         URL:(NSURL*)URL
                           sourceApplication:(NSString*)appID
-                    secureSourceApplication:(NSString*)secureAppID
-                       forceApplicationMode:(BOOL)forceApplicationMode;
+                    secureSourceApplication:(NSString*)secureAppID;
 
 @end
 

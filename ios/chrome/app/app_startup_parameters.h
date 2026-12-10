@@ -134,28 +134,23 @@ struct RemoteActorRequest;
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
                     applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithExternalURL:(const GURL&)externalURL
                         completeURL:(const GURL&)completeURL
                         sourceAppID:(NSString*)sourceAppID
                     applicationMode:(ApplicationModeForTabOpening)mode
-               forceApplicationMode:(BOOL)forceApplicationMode
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)initWithURLs:(const std::vector<GURL>&)URLs
-             applicationMode:(ApplicationModeForTabOpening)mode
-        forceApplicationMode:(BOOL)forceApplicationMode;
+             applicationMode:(ApplicationModeForTabOpening)mode;
 
 // Initiates the request to fetch all App Switcher parameters (e.g. application
 // mode, AI summarization) if needed and invokes `block` when complete.
 - (void)fetchAppSwitcherParamsWithBlock:(AppSwitcherParamsRequestBlock)block;
 
-// Sets the application mode. The application mode will be forced if
-// `forceApplicationMode` is YES.
-- (void)setApplicationMode:(ApplicationModeForTabOpening)applicationMode
-      forceApplicationMode:(BOOL)forceApplicationMode;
+// Sets the requested application mode.
+- (void)setApplicationMode:(ApplicationModeForTabOpening)applicationMode;
 
 // Updates `unexpectedMode` if the requested mode conflicts with incognito
 // enterprise policy, without overwriting the requested mode itself.
