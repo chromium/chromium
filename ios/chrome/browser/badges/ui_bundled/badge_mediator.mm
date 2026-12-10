@@ -7,6 +7,7 @@
 #import <map>
 
 #import "base/apple/foundation_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/metrics/user_metrics.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_button_factory.h"
@@ -150,6 +151,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
   // Factory for badge buttons. Used to send badge updates to Location Bar
   // Badge.
   BadgeButtonFactory* _badgeButtonFactory;
+
+  raw_ptr<WebStateList> _webStateList;
+  raw_ptr<web::WebState> _webState;
+  raw_ptr<OverlayPresenter> _overlayPresenter;
 }
 
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
@@ -231,6 +236,14 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
 }
 
 #pragma mark - Accessors
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
+}
+
+- (OverlayPresenter*)overlayPresenter {
+  return _overlayPresenter.get();
+}
 
 - (void)setActive:(BOOL)active {
   if (_active == active) {
@@ -335,6 +348,10 @@ LocationBarBadgeType LocationBarBadgeTypeFromBadgeType(BadgeType badgeType) {
   }
   _consumer = consumer;
   [self updateConsumer];
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
 }
 
 - (void)setWebState:(web::WebState*)webState {

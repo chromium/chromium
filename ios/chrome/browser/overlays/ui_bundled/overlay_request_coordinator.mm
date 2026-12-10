@@ -27,6 +27,7 @@
   OverlayRequestMediator* _mediator;
   raw_ptr<OverlayRequest> _request;
   OverlayRequestId _requestId;
+  raw_ptr<OverlayRequestCoordinatorDelegate> _delegate;
 }
 
 - (void)dealloc {
@@ -69,6 +70,14 @@
         }));
   }
   return self;
+}
+
+- (OverlayRequestCoordinatorDelegate*)delegate {
+  return _delegate.get();
+}
+
+- (void)setDelegate:(OverlayRequestCoordinatorDelegate*)delegate {
+  _delegate = delegate;
 }
 
 - (OverlayRequest*)request {

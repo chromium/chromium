@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_edit_menu_handler.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/search_engines/template_url_service.h"
@@ -275,7 +276,17 @@ void RemoveShareMenu(NSMutableArray* menu) {
 @property(nonatomic, assign) web::WebState* webState;
 @end
 
-@implementation TestViewController
+@implementation TestViewController {
+  raw_ptr<web::WebState> _webState;
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (void)setWebState:(web::WebState*)webState {
+  _webState = webState;
+}
 
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder {
   [super buildMenuWithBuilder:builder];

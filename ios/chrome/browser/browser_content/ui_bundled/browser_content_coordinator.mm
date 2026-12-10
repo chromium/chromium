@@ -228,6 +228,7 @@
   [_partialTranslateMediator shutdown];
   [_searchWithMediator shutdown];
   self.viewController = nil;
+  [_mediator disconnect];
   _mediator = nil;
   _linkToTextMediator = nil;
   _partialTranslateMediator = nil;

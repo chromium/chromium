@@ -9,6 +9,7 @@
 #import <ostream>
 
 #import "base/check.h"
+#import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_consumer.h"
@@ -22,7 +23,9 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/non_modal_signin_promo_commands.h"
 
-@implementation InfobarBannerOverlayMediator
+@implementation InfobarBannerOverlayMediator {
+  raw_ptr<feature_engagement::Tracker> _engagementTracker;
+}
 
 - (instancetype)initWithRequest:(OverlayRequest*)request {
   if ((self = [super initWithRequest:request])) {
@@ -58,6 +61,14 @@
   if (_consumer) {
     [self configureConsumer];
   }
+}
+
+- (feature_engagement::Tracker*)engagementTracker {
+  return _engagementTracker.get();
+}
+
+- (void)setEngagementTracker:(feature_engagement::Tracker*)engagementTracker {
+  _engagementTracker = engagementTracker;
 }
 
 #pragma mark - InfobarBannerDelegate

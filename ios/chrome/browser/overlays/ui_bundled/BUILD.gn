@@ -134,6 +134,7 @@ source_set("unit_tests") {
     ":ui",
     ":ui_bundled",
     ":util",
+    "//base",
     "//base/test:test_support",
     "//build:branding_buildflags",
     "//ios/chrome/browser/fullscreen/ui_bundled",

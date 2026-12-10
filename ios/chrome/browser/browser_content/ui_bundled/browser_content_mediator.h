@@ -26,6 +26,9 @@ class WebStateList;
 // The consumer.  Setting to a new value configures the new consumer.
 @property(nonatomic, weak) id<BrowserContentConsumer> consumer;
 
+// Disconnects the mediator.
+- (void)disconnect;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_BROWSER_CONTENT_UI_BUNDLED_BROWSER_CONTENT_MEDIATOR_H_

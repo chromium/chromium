@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/browser_view/ui_bundled/tab_lifecycle_mediator.h"
 
+#import "base/memory/raw_ptr.h"
 #import "components/webauthn/ios/ios_passkey_client_commands.h"
 #import "components/webauthn/ios/passkey_tab_helper.h"
 #import "ios/chrome/browser/app_launcher/model/app_launcher_tab_helper.h"
@@ -77,6 +78,8 @@
 @implementation TabLifecycleMediator {
   // Bridge to observe the web state list from Objective-C.
   TabsDependencyInstallerBridge _dependencyInstallerBridge;
+  raw_ptr<TabInsertionBrowserAgent> _tabInsertionBrowserAgent;
+  raw_ptr<Browser> _browser;
 }
 
 - (instancetype)initWithBrowser:(Browser*)browser {
@@ -90,6 +93,27 @@
 - (void)disconnect {
   // Stop observing the WebStateList before destroying the bridge object.
   _dependencyInstallerBridge.StopObserving();
+  _browser = nullptr;
+  _tabInsertionBrowserAgent = nullptr;
+}
+
+#pragma mark - Properties
+
+- (TabInsertionBrowserAgent*)tabInsertionBrowserAgent {
+  return _tabInsertionBrowserAgent.get();
+}
+
+- (void)setTabInsertionBrowserAgent:
+    (TabInsertionBrowserAgent*)tabInsertionBrowserAgent {
+  _tabInsertionBrowserAgent = tabInsertionBrowserAgent;
+}
+
+- (Browser*)browser {
+  return _browser.get();
+}
+
+- (void)setBrowser:(Browser*)browser {
+  _browser = browser;
 }
 
 #pragma mark - TabsDependencyInstalling

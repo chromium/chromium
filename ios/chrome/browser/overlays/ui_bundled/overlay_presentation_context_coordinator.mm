@@ -8,6 +8,7 @@
 
 #import "base/check.h"
 #import "base/ios/block_types.h"
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_impl.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_view_controller.h"
 
@@ -20,7 +21,9 @@
     OverlayPresentationContextImpl* presentationContext;
 @end
 
-@implementation OverlayPresentationContextCoordinator
+@implementation OverlayPresentationContextCoordinator {
+  raw_ptr<OverlayPresentationContextImpl> _presentationContext;
+}
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
@@ -76,6 +79,12 @@
   // Dismiss the presentation context view controller.
   [self.baseViewController dismissViewControllerAnimated:NO completion:nil];
   _viewController = nil;
+}
+
+#pragma mark - Private
+
+- (OverlayPresentationContextImpl*)presentationContext {
+  return _presentationContext.get();
 }
 
 @end

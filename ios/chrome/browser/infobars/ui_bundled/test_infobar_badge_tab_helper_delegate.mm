@@ -6,6 +6,7 @@
 
 #import <map>
 
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/badges/ui_bundled/badge_tappable_item.h"
 
 @interface TestInfobarTabHelperDelegate () {
@@ -14,13 +15,23 @@
 
 @end
 
-@implementation TestInfobarTabHelperDelegate
+@implementation TestInfobarTabHelperDelegate {
+  raw_ptr<InfobarBadgeTabHelper> _badgeTabHelper;
+}
 
 - (void)dealloc {
   self.badgeTabHelper = nil;
 }
 
 #pragma mark - Public
+
+- (InfobarBadgeTabHelper*)badgeTabHelper {
+  return _badgeTabHelper.get();
+}
+
+- (void)setBadgeTabHelper:(InfobarBadgeTabHelper*)badgeTabHelper {
+  _badgeTabHelper = badgeTabHelper;
+}
 
 - (id<BadgeItem>)itemForInfobarType:(InfobarType)type {
   return _badgeItems[type];

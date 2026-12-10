@@ -191,6 +191,7 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
   [self.overflowMenuMediator disconnect];
   self.overflowMenuMediator = nil;
   self.contentBlockerMediator.consumer = nil;
+  [self.contentBlockerMediator disconnect];
   self.contentBlockerMediator = nil;
 }
 
@@ -547,6 +548,7 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
     [self.overflowMenuMediator disconnect];
     self.overflowMenuMediator = nil;
     self.contentBlockerMediator.consumer = nil;
+    [self.contentBlockerMediator disconnect];
     self.contentBlockerMediator = nil;
   } else if (completion) {
     completion();

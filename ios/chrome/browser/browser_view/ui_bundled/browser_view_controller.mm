@@ -411,7 +411,9 @@ bool IsFullscreenNextIAEnabled() {
 
 @end
 
-@implementation BrowserViewController
+@implementation BrowserViewController {
+  raw_ptr<FullscreenController> _fullscreenController;
+}
 
 @synthesize topToolbarInset = _topToolbarInset;
 
@@ -500,6 +502,14 @@ bool IsFullscreenNextIAEnabled() {
 }
 
 #pragma mark - Private Properties
+
+- (FullscreenController*)fullscreenController {
+  return _fullscreenController.get();
+}
+
+- (void)setFullscreenController:(FullscreenController*)fullscreenController {
+  _fullscreenController = fullscreenController;
+}
 
 - (BOOL)isContentAreaObstructed {
   return _visibilityState ==

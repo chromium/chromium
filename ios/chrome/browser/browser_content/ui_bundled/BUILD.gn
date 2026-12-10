@@ -115,6 +115,7 @@ source_set("unit_tests") {
     ":edit_menu_alert_delegate",
     ":ui",
     ":ui_bundled",
+    "//base",
     "//base/test:test_support",
     "//components/search_engines",
     "//components/sync_preferences:test_support",

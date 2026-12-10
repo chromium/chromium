@@ -7,6 +7,7 @@
 #import <memory>
 
 #import "base/check_op.h"
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_container_coordinator+initialization.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_container_view_controller.h"
 #import "ios/chrome/browser/overlays/ui_bundled/overlay_presentation_context_coordinator.h"
@@ -30,7 +31,9 @@
     OverlayPresentationContextCoordinator* presentationContextCoordinator;
 @end
 
-@implementation OverlayContainerCoordinator
+@implementation OverlayContainerCoordinator {
+  raw_ptr<OverlayPresentationContextImpl> _presentationContext;
+}
 
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser
@@ -127,6 +130,12 @@
   } else {
     [self.presentationContextCoordinator stop];
   }
+}
+
+#pragma mark - Private
+
+- (OverlayPresentationContextImpl*)presentationContext {
+  return _presentationContext.get();
 }
 
 @end

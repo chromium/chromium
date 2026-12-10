@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_mediator.h"
 
 #import "base/check_op.h"
+#import "base/memory/raw_ptr.h"
 #import "base/scoped_observation.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_consumer.h"
 #import "ios/chrome/browser/browser_content/ui_bundled/browser_content_view_controller.h"
@@ -64,7 +65,9 @@ bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
     BOOL showingAuthDialogForNonCommittedURL;
 @end
 
-@implementation BrowserContentMediator
+@implementation BrowserContentMediator {
+  raw_ptr<WebStateList> _webStateList;
+}
 
 - (instancetype)initWithWebStateList:(WebStateList*)webStateList
       webContentAreaOverlayPresenter:(OverlayPresenter*)overlayPresenter {
@@ -89,7 +92,17 @@ bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
   return self;
 }
 
+- (void)disconnect {
+  _scopedOverlayPresenterObservation.reset();
+  _overlayPresenterObserver.reset();
+  _webStateList = nullptr;
+}
+
 #pragma mark - Accessors
+
+- (WebStateList*)webStateList {
+  return _webStateList.get();
+}
 
 - (void)setConsumer:(id<BrowserContentConsumer>)consumer {
   if (_consumer == consumer) {
@@ -125,8 +138,7 @@ bool IsActiveOverlayRequestForNonCommittedHttpAuthentication(
 }
 
 - (void)overlayPresenterDestroyed:(OverlayPresenter*)presenter {
-  _scopedOverlayPresenterObservation = nullptr;
-  _overlayPresenterObserver = nullptr;
+  [self disconnect];
 }
 
 #pragma mark - Private

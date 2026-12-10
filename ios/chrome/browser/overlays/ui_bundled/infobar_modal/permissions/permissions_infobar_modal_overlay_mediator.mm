@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/overlays/ui_bundled/infobar_modal/permissions/permissions_infobar_modal_overlay_mediator.h"
 
+#import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "ios/chrome/browser/overlays/model/public/default/default_infobar_overlay_request_config.h"
@@ -29,7 +30,9 @@
 
 @end
 
-@implementation PermissionsInfobarModalOverlayMediator
+@implementation PermissionsInfobarModalOverlayMediator {
+  raw_ptr<web::WebState> _webState;
+}
 
 #pragma mark - Public
 
@@ -79,6 +82,14 @@
   return self.request
              ? self.request->GetConfig<DefaultInfobarOverlayRequestConfig>()
              : nullptr;
+}
+
+- (web::WebState*)webState {
+  return _webState.get();
+}
+
+- (void)setWebState:(web::WebState*)webState {
+  _webState = webState;
 }
 
 #pragma mark - OverlayRequestMediator

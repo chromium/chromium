@@ -7,6 +7,7 @@
 #import <ostream>
 
 #import "base/functional/bind.h"
+#import "base/memory/raw_ptr.h"
 #import "base/notreached.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_callback_manager.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request.h"
@@ -18,7 +19,9 @@
 @property(nonatomic, readwrite) OverlayRequest* request;
 @end
 
-@implementation OverlayRequestMediator
+@implementation OverlayRequestMediator {
+  raw_ptr<OverlayRequest> _request;
+}
 
 - (instancetype)initWithRequest:(OverlayRequest*)request {
   if ((self = [super init])) {
@@ -35,10 +38,18 @@
   NOTREACHED() << "Subclasses implement.";
 }
 
+- (OverlayRequest*)request {
+  return _request.get();
+}
+
 - (void)disconnect {
 }
 
 #pragma mark - Private
+
+- (void)setRequest:(OverlayRequest*)request {
+  _request = request;
+}
 
 // Returns an OverlayCompletionCallback to reset the request pointer upon
 // destruction to prevent it from being used in the event of overlay UI user

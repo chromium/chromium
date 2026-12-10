@@ -73,6 +73,7 @@ class InfobarBadgeTabHelperTest : public PlatformTest {
   // and creates `LocationBarBadgeTabHelper` for `web_state_`, asserting that it
   // starts with no displayed badge request.
   LocationBarBadgeTabHelper* CreateLocationBarBadgeTabHelper() {
+    delegate_.badgeTabHelper = nullptr;
     web_state_.RemoveUserData(InfobarBadgeTabHelper::UserDataKey());
     InfobarBadgeTabHelper::CreateForWebState(&web_state_);
     delegate_.badgeTabHelper = tab_helper();

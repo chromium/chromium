@@ -8,6 +8,7 @@
 
 #import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
+#import "base/memory/raw_ptr.h"
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_controller.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_presentation_context_observer.h"
@@ -210,7 +211,17 @@ class OverlayPresentationContextImplTest : public PlatformTest {
 
 // `FakeOverlayPresentationContextDelegate` implementation needs to be declared
 // after the test fixture so that it can call its public API.
-@implementation FakeOverlayPresentationContextDelegate
+@implementation FakeOverlayPresentationContextDelegate {
+  raw_ptr<OverlayPresentationContextImplTest> _test;
+}
+
+- (OverlayPresentationContextImplTest*)test {
+  return _test.get();
+}
+
+- (void)setTest:(OverlayPresentationContextImplTest*)test {
+  _test = test;
+}
 
 - (void)updatePresentationContext:(OverlayPresentationContextImpl*)context
       forPresentationCapabilities:

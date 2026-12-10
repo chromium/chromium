@@ -53,6 +53,7 @@ class BrowserContentMediatorTest : public PlatformTest {
   }
   ~BrowserContentMediatorTest() override {
     overlay_presenter_->SetPresentationContext(nullptr);
+    [mediator_ disconnect];
   }
 
  protected:

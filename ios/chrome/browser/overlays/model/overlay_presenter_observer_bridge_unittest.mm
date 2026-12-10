@@ -6,6 +6,7 @@
 
 #import <Foundation/Foundation.h>
 
+#import "base/memory/raw_ptr.h"
 #import "ios/chrome/browser/overlays/model/public/overlay_request_support.h"
 #import "ios/chrome/browser/overlays/model/test/fake_overlay_user_data.h"
 #import "testing/platform_test.h"
@@ -21,7 +22,17 @@
 @property(nonatomic, readonly) BOOL destroyedCalled;
 @end
 
-@implementation FakeOverlayPresenterObserver
+@implementation FakeOverlayPresenterObserver {
+  raw_ptr<const OverlayRequestSupport> _support;
+}
+
+- (const OverlayRequestSupport*)support {
+  return _support.get();
+}
+
+- (void)setSupport:(const OverlayRequestSupport*)support {
+  _support = support;
+}
 
 - (const OverlayRequestSupport*)overlayRequestSupportForPresenter:
     (OverlayPresenter*)presenter {
@@ -69,6 +80,7 @@ TEST_F(OverlayPresenterObserverBridgeTest, GetRequestSupport) {
       std::make_unique<SupportsOverlayRequest<FakeOverlayUserData>>();
   observer_.support = support.get();
   EXPECT_EQ(support.get(), bridge_.GetRequestSupport(/*request=*/nullptr));
+  observer_.support = nullptr;
 }
 
 // Tests that OverlayPresenterObserver::WillShowOverlay() is correctly
