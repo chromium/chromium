@@ -265,14 +265,16 @@ TEST_F(AgentManifestTest, AvailableOnStableChannel) {
             AgentInfo::GetHomepageURL(*extension));
 }
 
-// Tests that the "agent" key is restricted to unpacked extensions.
-TEST_F(AgentManifestTest, RequiresUnpackedLocation) {
-  scoped_refptr<Extension> extension = LoadAndExpectWarning(
-      ManifestData::FromJSON(GetManifestJson("{}")),
-      "'agent' is not allowed for specified install location.",
-      mojom::ManifestLocation::kInternal);
+// Tests that the "agent" key is available for regular (internal / Chrome Web
+// Store) extensions when `kApiAgent` is enabled.
+TEST_F(AgentManifestTest, AvailableForInternalLocation) {
+  ScopedCurrentChannel stable(version_info::Channel::STABLE);
+  scoped_refptr<Extension> extension =
+      LoadAndExpectSuccess(ManifestData::FromJSON(GetManifestJson("{}")),
+                           mojom::ManifestLocation::kInternal);
   ASSERT_TRUE(extension);
-  EXPECT_FALSE(AgentInfo::IsAgent(*extension));
+  EXPECT_TRUE(extension->install_warnings().empty());
+  EXPECT_TRUE(AgentInfo::IsAgent(*extension));
 }
 
 // Tests that the "agent" key requires Manifest V3.

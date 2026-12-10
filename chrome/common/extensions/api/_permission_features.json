@@ -279,7 +279,7 @@
     "channel": "stable",
     "extension_types": ["extension"]
   },
-  "driver": {
+  "driver": [{
     // Not restricted by channel: gated by both a command-line switch and a
     // default-off feature flag.
     "channel": "stable",
@@ -289,7 +289,17 @@
     "feature_flag": "ChromeDriverExtensionApi",
     // "desktop_android" is not supported.
     "platforms": ["chromeos", "linux", "mac", "win"]
-  },
+  }, {
+    // Agent extensions can also use `driver` without the command-line switch
+    // when both `ApiAgent` and `ChromeDriverExtensionApi` are enabled.
+    "channel": "stable",
+    "dependencies": ["manifest:agent"],
+    "extension_types": ["extension"],
+    "min_manifest_version": 3,
+    "feature_flag": "ChromeDriverExtensionApi",
+    // "desktop_android" is not supported.
+    "platforms": ["chromeos", "linux", "mac", "win"]
+  }],
   "enterprise.deviceAttributes": [{
     "channel": "stable",
     "extension_types": ["extension", "platform_app"],

@@ -51,6 +51,7 @@
 #include "extensions/common/api/messaging/port_context.h"
 #include "extensions/common/api/messaging/port_id.h"
 #include "extensions/common/extension.h"
+#include "extensions/common/extension_features.h"
 #include "extensions/common/manifest_constants.h"
 #include "extensions/common/mojom/message_port.mojom.h"
 #include "extensions/test/test_extension_dir.h"
@@ -764,6 +765,51 @@ class DriverApiMissingSwitchTest : public DriverApiTestBase {
 };
 
 IN_PROC_BROWSER_TEST_F(DriverApiMissingSwitchTest, MissingSwitch) {
+  const Extension* driver_extension =
+      LoadTestExtension(kDriverManifest, {.ignore_manifest_warnings = true});
+  ASSERT_TRUE(driver_extension);
+  EXPECT_EQ(Evaluate(*driver_extension, "typeof chrome.driver"), "undefined");
+
+  const std::vector<WorkerId> workers =
+      ProcessManager::Get(profile())->GetServiceWorkersForExtension(
+          driver_extension->id());
+  ASSERT_EQ(workers.size(), 1u);
+
+  FakeMessagePort fake_port;
+  mojo::AssociatedRemote<mojom::MessagePortHost> port_host_remote;
+  PortId port_id(base::UnguessableToken::Create(), 0, /*is_opener=*/true,
+                 mojom::SerializationFormat::kJson);
+  ChannelEndpoint source(
+      profile(), workers[0].render_process_id,
+      PortContext::ForWorker(workers[0].thread_id, workers[0].version_id,
+                             workers[0].render_process_id.GetUnsafeValue(),
+                             driver_extension->id()));
+  MessageService::Get(profile())->OpenChannelToDriver(
+      source, port_id, fake_port.BindNewRemote(),
+      port_host_remote.BindNewEndpointAndPassDedicatedReceiver());
+  EXPECT_EQ(fake_port.WaitForDisconnect(),
+            "Access to driver API requires driver permission.");
+  EXPECT_EQ(GetConnectionCount(), 0u);
+}
+
+class DriverApiMissingSwitchWithApiAgentTest : public DriverApiTestBase {
+ public:
+  DriverApiMissingSwitchWithApiAgentTest() {
+    feature_list_.InitWithFeatures(
+        {bidi_mapper::features::kChromeDriverExtensionApi,
+         extensions_features::kApiAgent},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// With both `kChromeDriverExtensionApi` and `kApiAgent` enabled but no
+// `--enable-extension-driver-api` switch, a non-agent extension requesting
+// "driver" must not receive the permission or open a BiDi channel.
+IN_PROC_BROWSER_TEST_F(DriverApiMissingSwitchWithApiAgentTest,
+                       NonAgentExtensionBlockedWithoutSwitch) {
   const Extension* driver_extension =
       LoadTestExtension(kDriverManifest, {.ignore_manifest_warnings = true});
   ASSERT_TRUE(driver_extension);

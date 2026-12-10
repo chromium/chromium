@@ -13,7 +13,6 @@
     "channel": "stable",
     "extension_types": ["extension"],
     "feature_flag": "ApiAgent",
-    "location": "unpacked",
     "min_manifest_version": 3
   },
   "app.linked_icons": {
