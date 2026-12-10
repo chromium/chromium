@@ -4825,6 +4825,80 @@ TEST_P(SchedulerTest,
             viz::BeginFrameArgs::kManualSourceId);
 }
 
+// When `StartOrStopBeginFrames()` subscribes to a BeginFrameSource inside
+// `ProcessScheduledActions()` and `AddObserver()` synchronously replays a
+// `MISSED` BeginFrame, `ProcessScheduledActions()` must post
+// `HandlePendingBeginFrame` afterwards instead of stranding the `MISSED` args
+// in `pending_begin_frame_args_`.
+TEST_P(SchedulerTest, AddObserverMissedBeginFramePostsPendingTask) {
+  SetUpScheduler(EXTERNAL_BFS);
+  ASSERT_FALSE(scheduler_->begin_frames_expected());
+
+  // Deliver a BeginFrame to the source while the scheduler is unsubscribed so
+  // it is cached as a non-expired `MISSED` frame to replay on `AddObserver()`.
+  const base::TimeDelta interval = viz::BeginFrameArgs::DefaultInterval();
+  task_runner_->AdvanceMockTickClock(interval);
+  const base::TimeTicks now = task_runner_->NowTicks();
+  viz::BeginFrameArgs missed_args = viz::BeginFrameArgs::Create(
+      BEGINFRAME_FROM_HERE, fake_external_begin_frame_source_->source_id(),
+      client_->last_begin_impl_frame_args().frame_id.sequence_number + 1, now,
+      now + interval, interval, viz::BeginFrameArgs::NORMAL);
+  fake_external_begin_frame_source_->TestOnBeginFrame(missed_args);
+  client_->Reset();
+
+  // Subscribing via a single `ProcessScheduledActions()` call receives the
+  // replayed `MISSED` frame and must post `HandlePendingBeginFrame`.
+  scheduler_->SetNeedsRedraw();
+  EXPECT_ACTIONS("AddObserver(this)");
+  client_->Reset();
+
+  task_runner_->RunPendingTasks();
+  EXPECT_ACTIONS("WillBeginImplFrame");
+}
+
+// When `StartOrStopBeginFrames()` subscribes to a BeginFrameSource that became
+// paused while the scheduler was unsubscribed, `AddObserver()` synchronously
+// invokes `OnBeginFrameSourcePausedChanged(true)`. `ProcessScheduledActions()`
+// must re-run actions (forcing activation and aborting the draw) and
+// unsubscribe instead of leaving `ACTIVATE_SYNC_TREE` unprocessed.
+TEST_P(SchedulerTest, AddObserverToPausedBeginFrameSourceForcesActivation) {
+  SetUpScheduler(EXTERNAL_BFS);
+
+  // Send a BeginMainFrame, finish the impl frame, and defer new main frames so
+  // the scheduler unsubscribes while the BeginMainFrame is still in flight.
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  scheduler_->SetDeferBeginMainFrame(true);
+  EXPECT_ACTIONS("RemoveObserver(this)");
+  ASSERT_FALSE(scheduler_->begin_frames_expected());
+  ASSERT_FALSE(scheduler_->state_machine().begin_frame_source_paused());
+  client_->Reset();
+
+  // Pause the BeginFrameSource while the scheduler is not observing it.
+  fake_external_begin_frame_source_->SetPaused(true);
+  EXPECT_FALSE(scheduler_->state_machine().begin_frame_source_paused());
+  client_->Reset();
+
+  // Committing creates a pending tree, which causes `StartOrStopBeginFrames()`
+  // to call `AddObserver(this)`. Receiving `OnBeginFrameSourcePausedChanged`
+  // synchronously inside `AddObserver()` must immediately force activation,
+  // abort the draw, and unsubscribe.
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->NotifyReadyToCommit(nullptr);
+  EXPECT_ACTIONS("ScheduledActionCommit", "ScheduledActionPostCommit",
+                 "AddObserver(this)", "ScheduledActionActivateSyncTree",
+                 "RemoveObserver(this)");
+  EXPECT_TRUE(scheduler_->state_machine().begin_frame_source_paused());
+  EXPECT_FALSE(scheduler_->state_machine().has_pending_tree());
+  EXPECT_EQ(scheduler_->state_machine().NextAction(),
+            SchedulerStateMachine::Action::NONE);
+}
+
 INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);
 
 }  // namespace

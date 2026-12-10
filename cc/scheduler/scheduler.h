@@ -384,9 +384,10 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   void ScheduleBeginImplFrameDeadline();
 
   // Starts or stops begin frames as needed by checking
-  // SchedulerStateMachine::BeginFrameNeeded(). This only happens when the
-  // scheduler is not processing a begin frame (BeginImplFrameState::IDLE).
-  void StartOrStopBeginFrames();
+  // SchedulerStateMachine::ShouldSubscribeToBeginFrames(). This only happens
+  // when the scheduler is not processing a begin frame
+  // (BeginImplFrameState::IDLE). Returns true if observation state changed.
+  bool StartOrStopBeginFrames();
 
   // This will only post a task if the args are valid and there's no existing
   // task. That implies that we're still expecting begin frames. If begin frames
