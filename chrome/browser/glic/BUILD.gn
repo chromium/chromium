@@ -962,6 +962,8 @@ source_set("impl") {
       "widget/glic_floating_ui_android.h",
       "widget/glic_inactive_side_panel_ui_android.cc",
       "widget/glic_inactive_side_panel_ui_android.h",
+      "widget/glic_media_permission_helper_android.cc",
+      "widget/glic_media_permission_helper_android.h",
       "widget/glic_side_panel_coordinator_android.cc",
       "widget/glic_side_panel_coordinator_desktop_android.cc",
       "widget/glic_side_panel_ui_android.cc",
@@ -1310,6 +1312,7 @@ source_set("unit_tests") {
       "common/glic_tab_observer_android_unittest.cc",
       "experimental_triggering/glic_background_opt_in_notifier_android_unittest.cc",
       "public/glic_enabling_native_fre_unittest.cc",
+      "widget/glic_media_permission_helper_android_unittest.cc",
       "widget/glic_side_panel_ui_android_unittest.cc",
     ]
 

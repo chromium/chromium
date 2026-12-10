@@ -5,11 +5,11 @@
 #ifndef CHROME_BROWSER_GLIC_WIDGET_GLIC_SIDE_PANEL_UI_ANDROID_H_
 #define CHROME_BROWSER_GLIC_WIDGET_GLIC_SIDE_PANEL_UI_ANDROID_H_
 
-#include <cstdint>
-#include <set>
+#include <memory>
+#include <string>
 
 #include "base/functional/callback_helpers.h"
-#include "base/gtest_prod_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -41,7 +41,6 @@ namespace content {
 class FileSelectListener;
 class RenderFrameHost;
 struct DropData;
-class WeakDocumentPtr;
 }  // namespace content
 
 namespace url {
@@ -56,8 +55,7 @@ namespace glic {
 
 class GlicCoBrowseViews;
 class GlicInstanceMetrics;
-class MicPermissionUi;
-enum class CameraDialogResult : int32_t;
+class GlicMediaPermissionHelper;
 class PanelVisibilityDependentHotkeyManager;
 class PanelFocusDependentHotkeyManager;
 
@@ -156,125 +154,16 @@ class GlicSidePanelUi
     return panel_visibility_dependent_hotkey_manager_.get();
   }
 
-  void SetMicPermissionUiForTesting(MicPermissionUi* mic_permission_ui) {
-    mic_permission_ui_for_testing_ = mic_permission_ui;
+  GlicMediaPermissionHelper* GetMediaPermissionHelperForTesting() {
+    return media_permission_helper_.get();
   }
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           MicPermissionDialogDenied);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           MicPermissionDialogAcceptedWithDeadWebContents);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           MicPermissionDialogAcceptedAndSystemGranted);
-  FRIEND_TEST_ALL_PREFIXES(
-      GlicSidePanelUiAndroidTest,
-      MicPermissionDialogAcceptedWhenMicSettingDisabledSkipsOsPrompt);
-  FRIEND_TEST_ALL_PREFIXES(
-      GlicSidePanelUiAndroidTest,
-      MicPermissionDialogAcceptedAndSystemGrantedUpdatesMicPref);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           MicPermissionDialogAcceptedButSystemDenied);
-  FRIEND_TEST_ALL_PREFIXES(
-      GlicSidePanelUiAndroidTest,
-      MicPermissionDialogAcceptedButSystemDeniedDoesNotUpdateMicPref);
-  FRIEND_TEST_ALL_PREFIXES(
-      GlicSidePanelUiAndroidTest,
-      WindowDeactivatedDuringPermissionRequestIsSuppressed);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           SuppressedDeactivationDeliveredAfterDialogDismissed);
-  FRIEND_TEST_ALL_PREFIXES(
-      GlicSidePanelUiAndroidTest,
-      SuppressedDeactivationDeliveredAfterSystemPromptCompletes);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           NoDeactivationWhenWindowRegainsFocusAfterPrompt);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidTest,
-                           MicOsPermissionResultRejectsWhenWebContentsGone);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidCameraTest,
-                           DialogSuppressesDeactivation);
-  FRIEND_TEST_ALL_PREFIXES(GlicSidePanelUiAndroidCameraTest,
-                           OsPromptSuppressesDeactivation);
-
   GlicSidePanelCoordinator* GetGlicSidePanelCoordinator() const;
-
-  // Called with the user's answer to Chrome's microphone pre-prompt. Requests
-  // the Android RECORD_AUDIO permission when `allowed`, otherwise fails the
-  // request.
-  void OnMicPermissionDialogResult(
-      base::WeakPtr<content::WebContents> web_contents,
-      const content::MediaStreamRequest& request,
-      content::MediaResponseCallback callback,
-      bool allowed);
-
-  // Called with the result of the Android RECORD_AUDIO permission request.
-  // Continues the request when `granted`, otherwise shows the "microphone
-  // disabled" snackbar and fails the request.
-  void OnMicOsPermissionResult(base::WeakPtr<content::WebContents> web_contents,
-                               const content::MediaStreamRequest& request,
-                               content::MediaResponseCallback callback,
-                               bool granted);
-
-  // Called with the user's answer to Chrome's camera pre-prompt. Turns the Glic
-  // camera setting on and continues to the Android CAMERA permission check if
-  // allowed. Otherwise cancels the file chooser, and remembers a "Don't allow"
-  // so the next request shows a snackbar instead of the dialog.
-  void OnCameraPermissionDialogResult(
-      content::WeakDocumentPtr document,
-      blink::mojom::FileChooserParamsPtr params,
-      scoped_refptr<content::FileSelectListener> listener,
-      CameraDialogResult result);
-
-  // Opens the camera if the Android CAMERA permission is granted. Otherwise
-  // shows Android's prompt if it can still be shown, or the "camera disabled"
-  // snackbar if it can't, and cancels the file chooser.
-  void RunCameraFileChooserIfOsPermitted(
-      content::WeakDocumentPtr document,
-      scoped_refptr<content::FileSelectListener> listener,
-      blink::mojom::FileChooserParamsPtr params);
-
-  // Called with the result of the Android CAMERA permission request. Opens the
-  // camera when `granted`, otherwise cancels the file chooser.
-  void OnCameraOsPermissionResult(
-      content::WeakDocumentPtr document,
-      blink::mojom::FileChooserParamsPtr params,
-      scoped_refptr<content::FileSelectListener> listener,
-      bool granted);
-
-  // Returns the GlicKeyedService's microphone and camera permission UI, or null
-  // if there is no service.
-  MicPermissionUi* GetMicPermissionUi();
-
-  // Returns true when GlicVoice is disabled or the Glic microphone setting is
-  // on.
-  bool IsMicSettingEnabled() const;
-
-  // Forwards `request` to MediaCaptureDevicesDispatcher. For the mic, the OS
-  // permission is requested beforehand (see OnMicPermissionDialogResult()).
-  void RequestSystemMediaAccessPermission(
-      content::WebContents* web_contents,
-      const content::MediaStreamRequest& request,
-      content::MediaResponseCallback callback);
-
-  // Handles the outcome of the OS permission flow, updating the Glic microphone
-  // pref if granted or showing a snackbar if microphone access ended up denied.
-  void OnMediaAccessPermissionResult(
-      base::WeakPtr<content::WebContents> web_contents,
-      blink::mojom::MediaStreamType audio_type,
-      content::MediaResponseCallback callback,
-      const blink::mojom::StreamDevicesSet& stream_devices_set,
-      blink::mojom::MediaStreamRequestResult result,
-      std::unique_ptr<content::MediaStreamUI> ui);
-
-  // Fails `callback` with `result` without consulting the OS.
-  void RejectMediaAccessRequest(content::MediaResponseCallback callback,
-                                blink::mojom::MediaStreamRequestResult result);
 
   // Notifies the delegate if the embedder window is no longer active. Used to
   // catch up on deactivations suppressed during a permission prompt.
   void SyncEmbedderWindowActivation();
-
-  // Whether a microphone or camera permission prompt is in front of the window.
-  bool IsShowingPermissionPrompt() const;
 
   void OnNativeFreAccepted();
 
@@ -290,15 +179,7 @@ class GlicSidePanelUi
   std::unique_ptr<PanelFocusDependentHotkeyManager>
       panel_focus_dependent_hotkey_manager_;
   raw_ptr<Profile> profile_;
-  raw_ptr<MicPermissionUi> mic_permission_ui_for_testing_ = nullptr;
-
-  // True while a microphone/camera permission prompt is in front of the
-  // window. Deactivation notifications are suppressed during this time so the
-  // panel is not treated as backgrounded by the prompt itself.
-  bool is_requesting_media_permission_ = false;
-  // Number of camera permission prompts for the "+" menu's camera in front of
-  // the window, for the same purpose.
-  int camera_permission_prompts_ = 0;
+  std::unique_ptr<GlicMediaPermissionHelper> media_permission_helper_;
 
   base::ScopedObservation<Host, Host::Observer> host_observation_{this};
 
