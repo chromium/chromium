@@ -183,11 +183,12 @@ public final class TabLaunchTypeUtils {
 
     /**
      * Converts a {@link TabLaunchType} to a histogram key used in the {@code
-     * Android.Tab.CreateNewTabDuration.{TabLaunchType}} histogram. These must be kept in sync.
+     * Android.Tab.CreateNewTabDuration.{TabLaunchType}2} histogram. These must be kept in sync.
      *
      * @param tabLaunchType The tab launch type.
      * @return The histogram suffix string.
      */
+    // LINT.IfChange(TabLaunchTypeHistogramKey)
     public static String tabLaunchTypeToHistogramKey(@TabLaunchType int tabLaunchType) {
         assertValidLaunchType(tabLaunchType);
         return switch (tabLaunchType) {
@@ -195,8 +196,7 @@ public final class TabLaunchTypeUtils {
             case TabLaunchType.FROM_EXTERNAL_APP -> "ExternalApp";
             case TabLaunchType.FROM_CHROME_UI -> "ChromeUI";
             case TabLaunchType.FROM_RESTORE -> "Restore";
-            case TabLaunchType.FROM_LONGPRESS_FOREGROUND ->
-                    "LongressForeground"; // Preserved typo for UMA continuity
+            case TabLaunchType.FROM_LONGPRESS_FOREGROUND -> "LongpressForeground";
             case TabLaunchType.FROM_LONGPRESS_BACKGROUND -> "LongpressBackground";
             case TabLaunchType.FROM_REPARENTING -> "Reparenting";
             case TabLaunchType.FROM_LAUNCHER_SHORTCUT -> "LauncherShortcut";
@@ -224,12 +224,12 @@ public final class TabLaunchTypeUtils {
                     "CollaborationBackgroundInGroup";
             case TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND -> "BookmarkBarBackground";
             case TabLaunchType.FROM_REPARENTING_BACKGROUND -> "ReparentingBackground";
-            case TabLaunchType.FROM_HISTORY_NAVIGATION_BACKGROUND -> "HistoryNavigationBackground";
-            case TabLaunchType.FROM_HISTORY_NAVIGATION_FOREGROUND ->
-                    "HistoryNavigationBackground"; // Preserved legacy alias
+            case TabLaunchType.FROM_HISTORY_NAVIGATION_BACKGROUND ->
+                    "HistoryNavigationBackgroundOnly";
+            case TabLaunchType.FROM_HISTORY_NAVIGATION_FOREGROUND -> "HistoryNavigationForeground";
             case TabLaunchType.FROM_LONGPRESS_FOREGROUND_IN_GROUP -> "LongpressForegroundInGroup";
             case TabLaunchType.FROM_TAB_LIST_INTERFACE -> "TabListInterface";
-            case TabLaunchType.FROM_LINK_CREATING_NEW_WINDOW -> "LinkToNewWindow";
+            case TabLaunchType.FROM_LINK_CREATING_NEW_WINDOW -> "LinkCreatingNewWindow";
             case TabLaunchType.FROM_TIPS_NOTIFICATIONS -> "TipsNotifications";
             case TabLaunchType.FROM_TAB_LIST_INTERFACE_BACKGROUND -> "TabListInterfaceBackground";
             case TabLaunchType.FROM_UNDO_CLOSURE -> "UndoClosure";
@@ -240,6 +240,8 @@ public final class TabLaunchTypeUtils {
             }
         };
     }
+
+    // LINT.ThenChange(//tools/metrics/histograms/metadata/android/histograms.xml:TabLaunchType)
 
     /**
      * Returns the default {@link PageTransition} for a tab launched with the given {@link

@@ -292,6 +292,8 @@ chromium-metrics-reviews@google.com.
   <variant name="Glic" summary="Glic"/>
 </variants>
 
+<!-- LINT.IfChange(TabLaunchType) -->
+
 <variants name="TabLaunchType">
   <variant name="AppWidget" summary="tabs opened from an app widget"/>
   <variant name="AutoToplevel"
@@ -305,7 +307,7 @@ chromium-metrics-reviews@google.com.
   <variant name="CollaborationBackgroundInGroup"
       summary="tabs opened from collaboration protection mechanism"/>
   <variant name="ExternalApp" summary="tabs opened from an external app"/>
-  <variant name="HistoryNavigationBackground"
+  <variant name="HistoryNavigationBackgroundOnly"
       summary="tabs opened in background from back/forward history navigation"/>
   <variant name="HistoryNavigationForeground"
       summary="tabs opened in foreground from back/forward history navigation"/>
@@ -345,6 +347,9 @@ chromium-metrics-reviews@google.com.
       summary="tabs opened in background from changing windows"/>
   <variant name="Restore" summary="tabs opened from restores"/>
   <variant name="RestoreTabsUI" summary="tabs opened from restore tabs UI"/>
+  <variant name="SessionStartupWithUrlsPref"
+      summary="tabs opened to load the first URL specified in the session
+               startup URLs user preference"/>
   <variant name="SpeculativeBackgroundCreation"
       summary="tabs opened from CCT in the background"/>
   <variant name="StartSurface" summary="tabs opened from the start surface"/>
@@ -354,6 +359,8 @@ chromium-metrics-reviews@google.com.
   <variant name="TabGroupUI" summary="tabs opened from Tab group UI"/>
   <variant name="TabListInterface"
       summary="tabs opened from tab list interface"/>
+  <variant name="TabListInterfaceBackground"
+      summary="tabs opened from tab list interface in the background"/>
   <variant name="TabSwitcherUI" summary="tabs opened from Tab Switcher UI"/>
   <variant name="TipsNotifications"
       summary="tabs opened from Tips Notifications"/>
@@ -363,6 +370,8 @@ chromium-metrics-reviews@google.com.
       summary="tabs restored in the background by undoing their closure"/>
   <variant name="Unset" summary="pre-warmed tabs without creation reason"/>
 </variants>
+
+<!-- LINT.ThenChange(//chrome/browser/tab/java/src/org/chromium/chrome/browser/tab/TabLaunchTypeUtils.java:TabLaunchTypeHistogramKey) -->
 
 <variants name="TabObjectType">
   <variant name=".MultiTab" summary="multi-tab"/>
