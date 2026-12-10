@@ -277,15 +277,13 @@ bool ShouldGroupItems(NSArray<IntelligenceHeaderItem*>* items) {
   _title = [title copy];
   _titleLabel.text = _title;
   _titleLabel.hidden = (_title.length == 0);
-  // TODO(crbug.com/552512657): Configure accessibility properties and labels.
+  // TODO(crbug.com/595584390): Configure accessibility properties and labels.
 }
 
 - (void)setSubtitle:(NSString*)subtitle {
   _subtitle = [subtitle copy];
   _subtitleLabel.text = _subtitle;
   _subtitleLabel.hidden = (_subtitle.length == 0);
-  // TODO(crbug.com/552512657): Add support for layout progress and
-  // interpolation of subtitle visibility during detent changes.
 }
 
 - (void)setActivity:(IntelligenceHeaderActivity)activity {
