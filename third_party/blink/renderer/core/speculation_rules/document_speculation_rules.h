@@ -150,6 +150,13 @@ class CORE_EXPORT DocumentSpeculationRules final
   void AddLinkBasedSpeculationCandidates(
       HeapVector<Member<SpeculationCandidate>>& candidates);
 
+  // Appends candidates for a single eligible `link` matching document rules
+  // across `rule_sets_`.
+  void MatchLinkAgainstRuleSets(
+      HTMLAnchorElementBase& link,
+      const KURL& href_url,
+      HeapVector<Member<SpeculationCandidate>>& out_candidates);
+
   // Returns true if `link` (with `href_url`) has a valid HTTP-family URL, a
   // computed style, and is not under a display-locked ancestor.
   bool IsLinkEligibleForSpeculation(const HTMLAnchorElementBase& link,
