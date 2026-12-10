@@ -72,6 +72,7 @@ if (enable_rlz_support) {
       ":rlz_utils",
       "//base",
       "//build:chromeos_buildflags",
+      "//crypto",
     ]
 
     if (is_chromeos) {

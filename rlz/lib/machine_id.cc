@@ -5,20 +5,27 @@
 #include "rlz/lib/machine_id.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <algorithm>
+#include <array>
 
+#include "base/check_op.h"
 #include "base/containers/span.h"
-#include "base/hash/sha1.h"
 #include "base/no_destructor.h"
 #include "base/rand_util.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
-#include "rlz/lib/assert.h"
+#include "crypto/obsolete/sha1.h"
 #include "rlz/lib/crc8.h"
 #include "rlz/lib/string_utils.h"
 
 namespace rlz_lib {
+
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForMachineId(
+    base::span<const uint8_t> data) {
+  return crypto::obsolete::Sha1::Hash(data);
+}
 
 bool GetMachineId(std::string* machine_id) {
   if (!machine_id)
@@ -77,30 +84,23 @@ bool GetMachineIdImpl(const std::u16string& sid_string,
   machine_id->clear();
 
   // The ID should be the SID hash + the Hard Drive SNo. + checksum byte.
-  static const size_t kSizeWithoutChecksum = base::kSHA1Length + sizeof(int);
+  static constexpr size_t kSizeWithoutChecksum =
+      crypto::obsolete::kSha1Size + sizeof(int);
   std::vector<unsigned char> id_binary(kSizeWithoutChecksum + 1, 0);
 
   if (!sid_string.empty()) {
     // In order to be compatible with the old version of RLZ, the hash of the
     // SID must be done with all the original bytes from the unicode string.
-    // However, the chromebase SHA1 hash function takes only an std::string as
-    // input, so the unicode string needs to be converted to std::string
-    // "as is".
-    size_t byte_count = sid_string.size() * sizeof(std::u16string::value_type);
-    const char* buffer = reinterpret_cast<const char*>(sid_string.c_str());
-    std::string sid_string_buffer(buffer, byte_count);
-
-    // Note that digest can have embedded nulls.
-    std::string digest(base::SHA1HashString(sid_string_buffer));
-    VERIFY(digest.size() == base::kSHA1Length);
+    std::array<uint8_t, crypto::obsolete::kSha1Size> digest =
+        Sha1ForMachineId(base::as_byte_span(sid_string));
     std::ranges::copy(digest, id_binary.begin());
   }
 
   // Convert from int to binary (makes big-endian).
   for (size_t i = 0; i < sizeof(int); i++) {
     int shift_bits = 8 * (sizeof(int) - i - 1);
-    id_binary[base::kSHA1Length + i] = static_cast<unsigned char>(
-        (volume_id >> shift_bits) & 0xFF);
+    id_binary[crypto::obsolete::kSha1Size + i] =
+        static_cast<unsigned char>((volume_id >> shift_bits) & 0xFF);
   }
 
   // Append the checksum byte.

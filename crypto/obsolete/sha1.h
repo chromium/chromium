@@ -149,6 +149,11 @@ namespace request_header_integrity {
 std::string Sha1AsBase64ForRequestHeaderIntegrity(std::string_view data);
 }  // namespace request_header_integrity
 
+namespace rlz_lib {
+std::array<uint8_t, crypto::obsolete::kSha1Size> Sha1ForMachineId(
+    base::span<const uint8_t> data);
+}  // namespace rlz_lib
+
 namespace safe_browsing {
 std::string Sha1ForExtensionJSCallStacks(std::string_view data);
 }  // namespace safe_browsing
@@ -281,6 +286,8 @@ class CRYPTO_EXPORT Sha1 {
   friend std::string
   request_header_integrity::Sha1AsBase64ForRequestHeaderIntegrity(
       std::string_view data);
+  friend std::array<uint8_t, crypto::obsolete::kSha1Size>
+  rlz_lib::Sha1ForMachineId(base::span<const uint8_t> data);
   friend std::string safe_browsing::Sha1ForExtensionJSCallStacks(
       std::string_view data);
   friend std::array<uint8_t, crypto::obsolete::kSha1Size>

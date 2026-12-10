@@ -13,3 +13,9 @@ include_rules = [
   "+services/network/public",
   "+services/network/test",
 ]
+
+specific_include_rules = {
+  "machine_id\\.cc": [
+    "+crypto/obsolete/sha1.h",
+  ],
+}
