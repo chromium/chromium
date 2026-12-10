@@ -40,6 +40,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
@@ -125,6 +126,16 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
         {syncer::PASSWORDS, signin::SyncDataQuartile::kAboveQ3});
     GetTestAccountPreviewDataService()->SetPreferredAccountForSwitching(pref);
 
+    signin::AccountPreviewData primary_preview;
+    primary_preview.counts[syncer::PASSWORDS] = 1;
+    GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
+        primary_account_.GetGaiaId(), primary_preview);
+
+    signin::AccountPreviewData target_preview;
+    target_preview.counts[syncer::PASSWORDS] = 36;
+    GetTestAccountPreviewDataService()->SetPreviewDataForAccount(
+        target_account_.GetGaiaId(), target_preview);
+
     AvatarToolbarButtonTestAccessor avatar_accessor(browser());
     if (avatar_accessor.GetState() != AvatarToolbarButtonState::kNormal) {
       GetAvatarButton()->ClearActiveStateForTesting();
@@ -171,6 +182,13 @@ class AccountSwitchingBubbleBrowserTest : public SigninBrowserTestBase {
 
   signin::AccountSwitchingManager* GetAccountSwitchingManager() {
     return AccountSwitchingManagerFactory::GetForProfile(GetProfile());
+  }
+
+  AccountSwitchingBubbleData MakeBubbleData() const {
+    AccountSwitchingBubbleData bubble_data;
+    bubble_data.primary.account_info = primary_account_;
+    bubble_data.target.account_info = target_account_;
+    return bubble_data;
   }
 
   views::Widget* ShowPromoViaManagerAndWaitForBubble() {
@@ -409,7 +427,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account_, target_account_, result_future.GetCallback());
+            MakeBubbleData(), result_future.GetCallback());
 
     views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
@@ -452,7 +470,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account_, target_account_, result_future.GetCallback());
+            MakeBubbleData(), result_future.GetCallback());
     views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
     ExpectAvatarPillExpanded(true);
@@ -473,7 +491,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account_, target_account_, result_future.GetCallback());
+            MakeBubbleData(), result_future.GetCallback());
     views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
 
@@ -635,7 +653,7 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account_, target_account_, result_future.GetCallback());
+            MakeBubbleData(), result_future.GetCallback());
     views::Widget* bubble_widget = waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
 

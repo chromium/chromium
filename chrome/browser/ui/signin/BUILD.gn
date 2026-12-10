@@ -55,6 +55,8 @@ source_set("signin") {
       "//chrome/browser/signin",
       "//chrome/browser/ui/profiles",
       "//chrome/browser/ui/views/location_bar",
+      "//components/signin/core/browser",
+      "//components/signin/public/identity_manager",
     ]
   }
 }
@@ -112,6 +114,7 @@ source_set("impl") {
   if (enable_dice_support) {
     sources += [
       "account_preview_utils.cc",
+      "account_switching_bubble.cc",
       "chrome_signout_confirmation_prompt.cc",
       "dice_migration_service.cc",
       "dice_migration_service_factory.cc",

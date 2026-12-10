@@ -5,13 +5,16 @@
 #include "chrome/browser/signin/account_switching_manager.h"
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
 
+#include "base/barrier_closure.h"
 #include "base/check.h"
 #include "base/check_deref.h"
 #include "base/check_is_test.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -28,12 +31,14 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/common/pref_names.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/account_reconcilor.h"
 #include "components/signin/public/base/consent_level.h"
@@ -48,6 +53,7 @@
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/primary_account_change_event.h"
 #include "components/signin/public/identity_manager/tribool.h"
+#include "components/sync/base/data_type.h"
 #include "google_apis/gaia/core_account_id.h"
 
 namespace signin {
@@ -103,7 +109,10 @@ bool IsCooldownActive(const base::DictValue& state_dict,
 bool IsEligibleBrowserWindow(BrowserWindowInterface* browser) {
   return browser &&
          browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
-         !browser->IsDeleteScheduled();
+         !browser->IsDeleteScheduled() &&
+         !signin_ui_util::IsShowingSigninAvatarUi(browser) &&
+         (g_show_bubble_callback_for_testing ||
+          SigninViewController::From(browser));
 }
 
 BrowserWindowInterface* FindEligibleBrowserWindow(
@@ -123,6 +132,18 @@ BrowserWindowInterface* FindEligibleBrowserWindow(
       },
       BrowserCollection::Order::kActivation);
   return eligible_browser;
+}
+
+void PopulateAccountCounts(
+    const AccountPreviewData& data,
+    AccountSwitchingBubbleData::AccountData& account_data) {
+  auto get_count = [&data](syncer::DataType type) -> size_t {
+    auto it = data.counts.find(type);
+    return it != data.counts.end() ? it->second : 0u;
+  };
+  account_data.passwords_count = get_count(syncer::PASSWORDS);
+  account_data.bookmarks_count = get_count(syncer::BOOKMARKS);
+  account_data.autofill_count = get_count(syncer::AUTOFILL);
 }
 
 }  // namespace
@@ -176,7 +197,7 @@ AccountSwitchingManager::AccountSwitchingManager(
       profile_metrics_service_(CHECK_DEREF(profile_metrics_service)),
       browser_collection_(browser_collection),
       profile_(profile) {
-  if (!IsFeatureEnabled()) {
+  if (!IsFeatureEnabled() || !browser_collection_) {
     return;
   }
   identity_manager_observation_.Observe(&identity_manager_.get());
@@ -190,6 +211,7 @@ void AccountSwitchingManager::Shutdown() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   identity_manager_observation_.Reset();
   is_waiting_for_startup_candidate_ = false;
+  CancelPendingPromoFetch();
   startup_delay_timer_.Stop();
   browser_collection_ = nullptr;
   profile_ = nullptr;
@@ -310,51 +332,6 @@ void AccountSwitchingManager::TriggerStartupEvaluationForTesting() {
   TryShowStartupPromo();
 }
 
-void AccountSwitchingManager::ShowPromo(
-    BrowserWindowInterface* browser_window) {
-  CHECK(browser_window);
-
-  std::optional<AccountPair> promo_pair = GetEligiblePromoPair();
-  if (!promo_pair.has_value() ||
-      signin_ui_util::IsShowingSigninAvatarUi(browser_window)) {
-    return;
-  }
-
-  const AccountInfo primary_account =
-      identity_manager_->FindExtendedAccountInfoByGaiaId(
-          promo_pair->primary_gaia_id);
-  const AccountInfo target_account =
-      identity_manager_->FindExtendedAccountInfoByGaiaId(
-          promo_pair->target_gaia_id);
-  CHECK(!primary_account.IsEmpty());
-  CHECK(!target_account.IsEmpty());
-  CHECK(!primary_account.GetEmail().empty());
-  CHECK(!target_account.GetEmail().empty());
-
-  if (!g_show_bubble_callback_for_testing &&
-      !SigninViewController::From(browser_window)) {
-    return;
-  }
-
-  active_promo_ = std::move(*promo_pair);
-  base::OnceCallback<void(AccountSwitchingPromoResult)> result_callback =
-      base::BindOnce(&AccountSwitchingManager::OnPromoResult,
-                     weak_ptr_factory_.GetWeakPtr());
-  base::ScopedClosureRunner close_bubble =
-      g_show_bubble_callback_for_testing
-          ? g_show_bubble_callback_for_testing->Run(
-                browser_window, primary_account, target_account,
-                std::move(result_callback))
-          : SigninViewController::From(browser_window)
-                ->ShowAccountSwitchingBubble(primary_account, target_account,
-                                             std::move(result_callback));
-  if (!active_promo_.has_value()) {
-    // The promo resolved synchronously before returning (e.g. `kNotDisplayed`).
-    return;
-  }
-  close_promo_bubble_ = std::move(close_bubble);
-}
-
 void AccountSwitchingManager::OnPromoResult(
     AccountSwitchingPromoResult result) {
   CHECK(active_promo_.has_value());
@@ -388,6 +365,10 @@ void AccountSwitchingManager::CompleteSwitchForTesting(bool success) {
   OnSwitchFinished(success);
 }
 
+bool AccountSwitchingManager::IsPromoFetchInProgressForTesting() const {
+  return preview_data_fetch_timeout_timer_.IsRunning();
+}
+
 bool AccountSwitchingManager::IsPromoActiveForTesting() const {
   return active_promo_.has_value();
 }
@@ -401,11 +382,11 @@ bool AccountSwitchingManager::IsSwitchBackWindowActiveForTesting() const {
 }
 
 bool AccountSwitchingManager::HasCompletedStartupEvaluationForTesting() const {
-  return (!browser_collection_ ||
-          !identity_manager_observation_.IsObserving() ||
+  return (!identity_manager_observation_.IsObserving() ||
           has_evaluated_startup_) &&
          !is_waiting_for_startup_candidate_ &&
-         !startup_delay_timer_.IsRunning();
+         !startup_delay_timer_.IsRunning() &&
+         !preview_data_fetch_timeout_timer_.IsRunning();
 }
 
 std::optional<AccountSwitchingManager::AccountPair>
@@ -494,7 +475,9 @@ bool AccountSwitchingManager::IsAccountEligible(
 }
 
 bool AccountSwitchingManager::PassesPreliminaryPromoChecks() const {
-  if (active_promo_.has_value() || !IsProfileEligibleForSwitching() ||
+  if (active_promo_.has_value() ||
+      preview_data_fetch_timeout_timer_.IsRunning() ||
+      !IsProfileEligibleForSwitching() ||
       !identity_manager_->AreRefreshTokensLoaded()) {
     return false;
   }
@@ -780,8 +763,7 @@ void AccountSwitchingManager::OnSwitchFinished(bool success) {
 }
 
 void AccountSwitchingManager::MaybeEvaluateStartupEligibility() {
-  if (has_evaluated_startup_ || !IsFeatureEnabled() || !browser_collection_ ||
-      !identity_manager_->AreRefreshTokensLoaded()) {
+  if (has_evaluated_startup_ || !identity_manager_->AreRefreshTokensLoaded()) {
     return;
   }
   has_evaluated_startup_ = true;
@@ -809,8 +791,12 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
   }
   is_waiting_for_startup_candidate_ = false;
 
-  if (!candidate.has_value() || !IsFeatureEnabled() || !browser_collection_ ||
-      !GetEligiblePromoPair().has_value()) {
+  if (!candidate.has_value()) {
+    return;
+  }
+
+  std::optional<AccountPair> eligible_pair = GetEligiblePromoPair();
+  if (!eligible_pair.has_value()) {
     return;
   }
 
@@ -820,25 +806,157 @@ void AccountSwitchingManager::OnStartupSwitchingCandidateReady(
   const base::TimeDelta elapsed =
       base::TimeTicks::Now() - evaluation_start_time;
   const base::TimeDelta remaining_delay = GetStartupEvaluationDelay() - elapsed;
-  if (remaining_delay.is_positive()) {
-    startup_delay_timer_.Start(
-        FROM_HERE, remaining_delay,
-        base::BindOnce(&AccountSwitchingManager::TryShowStartupPromo,
-                       base::Unretained(this)));
+  if (!remaining_delay.is_positive()) {
+    TryShowStartupPromo();
     return;
   }
 
-  TryShowStartupPromo();
+  // Warm `AccountPreviewDataService`'s in-memory cache while waiting for the
+  // remaining startup avatar greeting delay so `FetchPreviewDataForPromo()` can
+  // read it without extra latency once the delay elapses.
+  CHECK(account_preview_data_service_);
+  account_preview_data_service_->GetPreviewDataForAccount(
+      eligible_pair->primary_gaia_id, base::DoNothing());
+  account_preview_data_service_->GetPreviewDataForAccount(
+      eligible_pair->target_gaia_id, base::DoNothing());
+
+  // Wait for the remaining startup avatar greeting delay to finish before
+  // checking for an eligible browser window and competing UI.
+  startup_delay_timer_.Start(
+      FROM_HERE, remaining_delay,
+      base::BindOnce(&AccountSwitchingManager::TryShowStartupPromo,
+                     base::Unretained(this)));
 }
 
 void AccountSwitchingManager::TryShowStartupPromo() {
-  if (!IsFeatureEnabled() || !browser_collection_) {
+  std::optional<AccountPair> promo_pair = GetEligiblePromoPair();
+  if (!promo_pair.has_value()) {
     return;
   }
-  if (BrowserWindowInterface* browser =
-          FindEligibleBrowserWindow(browser_collection_)) {
-    ShowPromo(browser);
+
+  BrowserWindowInterface* browser_window =
+      FindEligibleBrowserWindow(browser_collection_);
+  if (!browser_window) {
+    return;
   }
+
+  FetchPreviewDataForPromo(browser_window, *promo_pair);
+}
+
+void AccountSwitchingManager::FetchPreviewDataForPromo(
+    BrowserWindowInterface* browser_window,
+    const AccountPair& promo_pair) {
+  CHECK(browser_window);
+  CHECK(account_preview_data_service_);
+  CHECK(!preview_data_fetch_timeout_timer_.IsRunning());
+  CHECK(!pending_promo_bubble_data_);
+
+  std::optional<AccountPreviewDataService::AccountPreviewPreference>
+      target_preference = GetEligibleAccountForSwitching();
+  CHECK(target_preference.has_value());
+  CHECK_EQ(target_preference->gaia_id, promo_pair.target_gaia_id);
+
+  const AccountInfo primary_account =
+      identity_manager_->FindExtendedAccountInfoByGaiaId(
+          promo_pair.primary_gaia_id);
+  const AccountInfo target_account =
+      identity_manager_->FindExtendedAccountInfoByGaiaId(
+          promo_pair.target_gaia_id);
+  CHECK(!primary_account.IsEmpty());
+  CHECK(!target_account.IsEmpty());
+  CHECK(!primary_account.GetEmail().empty());
+  CHECK(!target_account.GetEmail().empty());
+
+  pending_promo_bubble_data_ = std::make_unique<AccountSwitchingBubbleData>();
+  pending_promo_bubble_data_->primary.account_info = primary_account;
+  pending_promo_bubble_data_->target.account_info = target_account;
+  pending_promo_bubble_data_->target_preference = std::move(*target_preference);
+
+  preview_data_fetch_timeout_timer_.Start(
+      FROM_HERE, kPreviewDataFetchTimeout,
+      base::BindOnce(&AccountSwitchingManager::CancelPendingPromoFetch,
+                     base::Unretained(this)));
+
+  base::RepeatingClosure barrier_closure = base::BarrierClosure(
+      /*num_closures=*/2,
+      base::BindOnce(&AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo,
+                     pending_fetch_weak_factory_.GetWeakPtr(),
+                     browser_window->GetWeakPtr()));
+
+  account_preview_data_service_->GetPreviewDataForAccount(
+      promo_pair.primary_gaia_id,
+      base::BindOnce(&AccountSwitchingManager::OnAccountPreviewDataFetched,
+                     pending_fetch_weak_factory_.GetWeakPtr(),
+                     /*is_primary=*/true, barrier_closure));
+  // If the primary fetch failed synchronously, `OnAccountPreviewDataFetched()`
+  // already cancelled the pending fetch and cleared
+  // `pending_promo_bubble_data_`; stop waiting and skip showing the promo.
+  if (!pending_promo_bubble_data_) {
+    return;
+  }
+  account_preview_data_service_->GetPreviewDataForAccount(
+      promo_pair.target_gaia_id,
+      base::BindOnce(&AccountSwitchingManager::OnAccountPreviewDataFetched,
+                     pending_fetch_weak_factory_.GetWeakPtr(),
+                     /*is_primary=*/false, std::move(barrier_closure)));
+}
+
+void AccountSwitchingManager::OnAccountPreviewDataFetched(
+    bool is_primary,
+    base::OnceClosure barrier_closure,
+    std::optional<AccountPreviewData> data) {
+  if (!data.has_value()) {
+    CancelPendingPromoFetch();
+    return;
+  }
+
+  CHECK(pending_promo_bubble_data_);
+  PopulateAccountCounts(*data, is_primary ? pending_promo_bubble_data_->primary
+                                          : pending_promo_bubble_data_->target);
+  std::move(barrier_closure).Run();
+}
+
+void AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo(
+    base::WeakPtr<BrowserWindowInterface> browser_window) {
+  CHECK(preview_data_fetch_timeout_timer_.IsRunning());
+  CHECK(pending_promo_bubble_data_);
+  std::unique_ptr<AccountSwitchingBubbleData> bubble_data =
+      std::move(pending_promo_bubble_data_);
+  CancelPendingPromoFetch();
+
+  if (!IsEligibleBrowserWindow(browser_window.get())) {
+    return;
+  }
+
+  const AccountPair expected_pair{bubble_data->primary.account_info.GetGaiaId(),
+                                  bubble_data->target.account_info.GetGaiaId()};
+  std::optional<AccountPair> current_pair = GetEligiblePromoPair();
+  if (!current_pair.has_value() || *current_pair != expected_pair) {
+    return;
+  }
+
+  active_promo_ = expected_pair;
+  base::OnceCallback<void(AccountSwitchingPromoResult)> result_callback =
+      base::BindOnce(&AccountSwitchingManager::OnPromoResult,
+                     weak_ptr_factory_.GetWeakPtr());
+  base::ScopedClosureRunner close_bubble =
+      g_show_bubble_callback_for_testing
+          ? g_show_bubble_callback_for_testing->Run(
+                browser_window.get(), *bubble_data, std::move(result_callback))
+          : SigninViewController::From(browser_window.get())
+                ->ShowAccountSwitchingBubble(*bubble_data,
+                                             std::move(result_callback));
+  if (!active_promo_.has_value()) {
+    // The promo resolved synchronously before returning (e.g. `kNotDisplayed`).
+    return;
+  }
+  close_promo_bubble_ = std::move(close_bubble);
+}
+
+void AccountSwitchingManager::CancelPendingPromoFetch() {
+  preview_data_fetch_timeout_timer_.Stop();
+  pending_fetch_weak_factory_.InvalidateWeakPtrs();
+  pending_promo_bubble_data_.reset();
 }
 
 }  // namespace signin

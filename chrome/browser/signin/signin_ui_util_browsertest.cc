@@ -41,6 +41,7 @@
 #include "chrome/browser/sync/sync_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/signin/dice_migration_service.h"
 #include "chrome/browser/ui/signin/dice_migration_service_factory.h"
 #include "chrome/browser/ui/signin/promos/signin_promo_tab_helper.h"
@@ -1076,9 +1077,12 @@ IN_PROC_BROWSER_TEST_F(SigninUiUtilSigninAvatarUiBrowserTest,
       signin::MakeAccountAvailable(GetIdentityManager(), "target@gmail.com");
   ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
 
+  AccountSwitchingBubbleData bubble_data;
+  bubble_data.primary.account_info = primary_account;
+  bubble_data.target.account_info = target_account;
   base::ScopedClosureRunner close_handle =
       SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-          primary_account, target_account, base::DoNothing());
+          bubble_data, base::DoNothing());
   EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
 

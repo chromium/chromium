@@ -12,6 +12,8 @@
 #include "base/auto_reset.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -38,11 +40,16 @@
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/sync/base/data_type.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/test_utils.h"
+#include "content/public/test/url_loader_interceptor.h"
+#include "google_apis/gaia/gaia_constants.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "google_apis/gaia/gaia_urls.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace signin {
 
@@ -103,6 +110,85 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
     }
   }
 
+  void SetUpInProcessBrowserTestFixture() override {
+    InProcessBrowserTest::SetUpInProcessBrowserTestFixture();
+    if (!std::string_view(
+             testing::UnitTest::GetInstance()->current_test_info()->name())
+             .starts_with("PRE_")) {
+      // Install the interceptor before profile creation so cold-startup
+      // `AccountPreviewDataServiceImpl::GetPreviewDataForAccount()` cache
+      // warming and promo fetches are deterministically intercepted.
+      url_loader_interceptor_ = std::make_unique<content::URLLoaderInterceptor>(
+          base::BindRepeating([](content::URLLoaderInterceptor::RequestParams*
+                                     params) {
+            const GURL& url = params->url_request.url;
+            if (url == GaiaUrls::GetInstance()->oauth2_token_url() ||
+                url == GaiaUrls::GetInstance()->mtls_oauth2_token_url()) {
+              content::URLLoaderInterceptor::WriteResponse(
+                  "HTTP/1.1 200 OK\r\n"
+                  "Content-Type: application/json\r\n\r\n",
+                  R"({"access_token":"fake_token","expires_in":3600,)"
+                  R"("token_type":"Bearer"})",
+                  params->client.get());
+              return true;
+            }
+            if (url == GaiaUrls::GetInstance()->oauth2_issue_token_url() ||
+                url == GaiaUrls::GetInstance()->mtls_oauth2_issue_token_url()) {
+              const std::string response = base::StrCat(
+                  {R"({"issueAdvice":"auto","expiresIn":"3600",)"
+                   R"("token":"fake_minted_token","grantedScopes":")",
+                   GaiaConstants::kChromeSyncPreviewOAuth2Scope, R"("})"});
+              content::URLLoaderInterceptor::WriteResponse(
+                  "HTTP/1.1 200 OK\r\n"
+                  "Content-Type: application/json\r\n\r\n",
+                  response, params->client.get());
+              return true;
+            }
+            if (url.path() == "/v1/dataTypes/-/dataTypesStatistics") {
+              const std::string response = base::StrCat(
+                  {R"({"dataTypeStatistics":[)", R"({"name":"dataTypes/)",
+                   base::NumberToString(
+                       syncer::GetSpecificsFieldNumberFromDataType(
+                           syncer::PASSWORDS)),
+                   R"(/dataTypeStatistics","count":"12"},)",
+                   R"({"name":"dataTypes/)",
+                   base::NumberToString(
+                       syncer::GetSpecificsFieldNumberFromDataType(
+                           syncer::BOOKMARKS)),
+                   R"(/dataTypeStatistics","count":"34"},)",
+                   R"({"name":"dataTypes/)",
+                   base::NumberToString(
+                       syncer::GetSpecificsFieldNumberFromDataType(
+                           syncer::AUTOFILL)),
+                   R"(/dataTypeStatistics","count":"5"}]})"});
+              content::URLLoaderInterceptor::WriteResponse(
+                  "HTTP/1.1 200 OK\r\n"
+                  "Content-Type: application/json\r\n\r\n",
+                  response, params->client.get());
+              return true;
+            }
+            if (url.path() ==
+                base::StrCat({"/v1/dataTypes/",
+                              base::NumberToString(
+                                  syncer::GetSpecificsFieldNumberFromDataType(
+                                      syncer::DEVICE_INFO)),
+                              "/entitiesPreviews"})) {
+              content::URLLoaderInterceptor::WriteResponse(
+                  "HTTP/1.1 200 OK\r\n"
+                  "Content-Type: application/json\r\n\r\n",
+                  R"({"entitiesPreviews":[]})", params->client.get());
+              return true;
+            }
+            return false;
+          }));
+    }
+  }
+
+  void TearDownOnMainThread() override {
+    url_loader_interceptor_.reset();
+    InProcessBrowserTest::TearDownOnMainThread();
+  }
+
   IdentityManager* GetIdentityManager() {
     return IdentityManagerFactory::GetForProfile(browser()->GetProfile());
   }
@@ -141,6 +227,7 @@ class AccountSwitchingManagerBrowserTest : public InProcessBrowserTest {
 
  private:
   base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<content::URLLoaderInterceptor> url_loader_interceptor_;
 };
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingManagerBrowserTest,

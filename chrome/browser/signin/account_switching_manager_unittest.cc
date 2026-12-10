@@ -48,6 +48,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -58,6 +59,7 @@
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
+#include "components/signin/core/browser/account_preview_data.h"
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/signin/public/base/consent_level.h"
@@ -219,6 +221,7 @@ class AccountSwitchingManagerTest : public testing::Test {
 
     SetUpMockPromoBubble();
     SetCandidate(secondary_account_.GetGaiaId());
+    SetDefaultPreviewData();
   }
 
   void TearDown() override {
@@ -253,6 +256,50 @@ class AccountSwitchingManagerTest : public testing::Test {
         sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE;
     pref.other_device_info.enabled_data_types = {syncer::PASSWORDS};
     return pref;
+  }
+
+  AccountPreviewData MakePreviewData(
+      size_t passwords,
+      size_t bookmarks,
+      size_t autofill,
+      sync_pb::SyncEnums_DeviceFormFactor form_factor =
+          sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED)
+      const {
+    AccountPreviewData data;
+    data.counts[syncer::PASSWORDS] = passwords;
+    data.counts[syncer::BOOKMARKS] = bookmarks;
+    data.counts[syncer::AUTOFILL] = autofill;
+    if (form_factor !=
+        sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_UNSPECIFIED) {
+      DevicePreview device;
+      device.cache_guid = "remote-device";
+      device.last_updated = base::Time::Now();
+      device.form_factor = form_factor;
+      device.interested_data_types = {syncer::PASSWORDS, syncer::BOOKMARKS,
+                                      syncer::AUTOFILL};
+      data.devices.push_back(std::move(device));
+    }
+    return data;
+  }
+
+  void SetDefaultPreviewData() {
+    preview_service_->SetPreviewDataForAccount(primary_account_.GetGaiaId(),
+                                               MakePreviewData(1, 5, 2));
+    preview_service_->SetPreviewDataForAccount(
+        secondary_account_.GetGaiaId(),
+        MakePreviewData(
+            36, 124, 15,
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE));
+    preview_service_->SetPreviewDataForAccount(
+        third_account_.GetGaiaId(),
+        MakePreviewData(
+            20, 40, 10,
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_TABLET));
+    preview_service_->SetPreviewDataForAccount(
+        fourth_account_.GetGaiaId(),
+        MakePreviewData(
+            12, 30, 8,
+            sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_DESKTOP));
   }
 
   void SetCandidate(const GaiaId& gaia_id) {
@@ -293,13 +340,14 @@ class AccountSwitchingManagerTest : public testing::Test {
   void SetUpMockPromoBubble() {
     ON_CALL(mock_show_bubble_callback_, Run)
         .WillByDefault(
-            [this](BrowserWindowInterface*, const AccountInfo& primary_account,
-                   const AccountInfo& target_account,
+            [this](BrowserWindowInterface*,
+                   const AccountSwitchingBubbleData& bubble_data,
                    base::OnceCallback<void(AccountSwitchingPromoResult)>
                        callback) {
               ++promo_show_count_;
-              last_promo_primary_account_ = primary_account;
-              last_promo_target_account_ = target_account;
+              last_promo_bubble_data_ = bubble_data;
+              last_promo_primary_account_ = bubble_data.primary.account_info;
+              last_promo_target_account_ = bubble_data.target.account_info;
               last_promo_result_callback_ = std::move(callback);
               return base::ScopedClosureRunner(base::BindLambdaForTesting(
                   [this]() { ++promo_close_handle_count_; }));
@@ -439,6 +487,7 @@ class AccountSwitchingManagerTest : public testing::Test {
       show_bubble_callback_override_;
   int promo_show_count_ = 0;
   int promo_close_handle_count_ = 0;
+  AccountSwitchingBubbleData last_promo_bubble_data_;
   AccountInfo last_promo_primary_account_;
   AccountInfo last_promo_target_account_;
   base::OnceCallback<void(AccountSwitchingPromoResult)>
@@ -475,8 +524,8 @@ TEST_F(AccountSwitchingManagerTest, PromoNotDisplayedDoesNotThrottle) {
        {AccountSwitchingPromoResult::kNotDisplayed,
         AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton}) {
     EXPECT_CALL(mock_show_bubble_callback_, Run)
-        .WillOnce([result](BrowserWindowInterface*, const AccountInfo&,
-                           const AccountInfo&,
+        .WillOnce([result](BrowserWindowInterface*,
+                           const AccountSwitchingBubbleData&,
                            base::OnceCallback<void(AccountSwitchingPromoResult)>
                                callback) {
           std::move(callback).Run(result);
@@ -2234,9 +2283,17 @@ TEST_F(AccountSwitchingManagerTest,
   GetProfileEntry(auto_profile)
       ->SetAuthInfo(primary.GetGaiaId(), u"auto_primary@gmail.com",
                     /*is_consented_primary_account=*/false);
-  static_cast<TestAccountPreviewDataService*>(
-      AccountPreviewDataServiceFactory::GetForProfile(auto_profile))
-      ->SetPreferredAccountForSwitching(MakePreference(secondary.GetGaiaId()));
+  auto* auto_preview_service = static_cast<TestAccountPreviewDataService*>(
+      AccountPreviewDataServiceFactory::GetForProfile(auto_profile));
+  auto_preview_service->SetPreferredAccountForSwitching(
+      MakePreference(secondary.GetGaiaId()));
+  auto_preview_service->SetPreviewDataForAccount(primary.GetGaiaId(),
+                                                 MakePreviewData(1, 5, 2));
+  auto_preview_service->SetPreviewDataForAccount(
+      secondary.GetGaiaId(),
+      MakePreviewData(
+          36, 124, 15,
+          sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE));
 
   // Without calling `AccountSwitchingManagerFactory::GetForProfile()`, loading
   // refresh tokens and opening a normal browser triggers the cold-startup promo
@@ -2387,7 +2444,7 @@ TEST_F(AccountSwitchingManagerTest,
   testing::NiceMock<MockBrowserUserEducationInterface> user_education(browser);
   EXPECT_CALL(user_education, IsAnyFeaturePromoActive())
       .WillOnce(testing::Return(true))
-      .WillOnce(testing::Return(false));
+      .WillRepeatedly(testing::Return(false));
 
   ASSERT_TRUE(manager_->CanShowPromoForTesting());
   EXPECT_FALSE(TriggerPromo());
@@ -3014,6 +3071,405 @@ TEST_F(AccountSwitchingManagerNewProfileArmTest,
       base::NullCallback());
   EXPECT_FALSE(TriggerPromo(standalone_manager.get()));
   EXPECT_FALSE(standalone_manager->IsSwitchInProgressForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupPrefetchesPreviewDataDuringStartupDelay) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+
+  // Before refresh tokens load, neither the timer nor preview prefetches start.
+  EXPECT_FALSE(standalone_manager->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  // Once refresh tokens load for an eligible profile, both accounts' preview
+  // data prefetches start alongside the startup delay timer.
+  identity_test_env()->ReloadAccountsFromDisk();
+  FlushPostedTasks();
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  // Completing the prefetches before the startup delay elapses warms the
+  // service cache without showing the bubble prematurely.
+  task_environment_.FastForwardBy(base::Seconds(1));
+  const AccountPreviewData primary_data = MakePreviewData(1, 5, 2);
+  const AccountPreviewData target_data = MakePreviewData(
+      36, 124, 15,
+      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE);
+  preview_service_->SetPreviewDataForAccount(primary_account_.GetGaiaId(),
+                                             primary_data);
+  preview_service_->SetPreviewDataForAccount(secondary_account_.GetGaiaId(),
+                                             target_data);
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                primary_data);
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                target_data);
+  preview_service_->set_defer_preview_data_callbacks(false);
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+
+  // Once the remaining startup delay elapses, the bubble shows immediately
+  // using the cached preview data.
+  task_environment_.FastForwardBy(
+      switches::kAccountPreviewSwitchingAccountStartupDelay.Get() -
+      base::Seconds(1));
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 1);
+  EXPECT_EQ(last_promo_bubble_data_.primary.account_info.GetGaiaId(),
+            primary_account_.GetGaiaId());
+  EXPECT_EQ(last_promo_bubble_data_.target.account_info.GetGaiaId(),
+            secondary_account_.GetGaiaId());
+  EXPECT_EQ(last_promo_bubble_data_.primary.passwords_count, 1u);
+  EXPECT_EQ(last_promo_bubble_data_.primary.bookmarks_count, 5u);
+  EXPECT_EQ(last_promo_bubble_data_.primary.autofill_count, 2u);
+  EXPECT_EQ(last_promo_bubble_data_.target.passwords_count, 36u);
+  EXPECT_EQ(last_promo_bubble_data_.target.bookmarks_count, 124u);
+  EXPECT_EQ(last_promo_bubble_data_.target.autofill_count, 15u);
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupDoesNotFetchPreviewDataWhenIneligible) {
+  ClearCandidate();
+  preview_service_->set_defer_preview_data_callbacks(true);
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+
+  identity_test_env()->ReloadAccountsFromDisk();
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupPrefetchCompletingAfterShortDelayShowsPromo) {
+  base::AutoReset<std::optional<base::TimeDelta>> delay_override =
+      AccountSwitchingManager::SetStartupEvaluationDelayForTesting(
+          base::Seconds(2));
+  preview_service_->set_defer_preview_data_callbacks(true);
+  ScopedTestBrowser test_browser(profile_);
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  FlushPostedTasks();
+  ASSERT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  ASSERT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  // After the 2s startup delay elapses while the fetch is still in flight,
+  // `FetchPreviewDataForPromo()` attaches to the fetch and waits within its
+  // timeout.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  FlushPostedTasks();
+  EXPECT_TRUE(standalone_manager->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_FALSE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+  EXPECT_FALSE(standalone_manager->IsPromoFetchInProgressForTesting());
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+  EXPECT_TRUE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 1);
+  standalone_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       AsyncPreviewDataFetchPopulatesCountsAndDevicePreference) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  EnsureTestBrowser();
+
+  manager_->TriggerStartupEvaluationForTesting();
+  EXPECT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_FALSE(manager_->CanShowPromoForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  // A second trigger while a fetch is already in flight is ignored.
+  manager_->TriggerStartupEvaluationForTesting();
+  EXPECT_EQ(promo_show_count_, 0);
+
+  // Include `AUTOFILL_WALLET_METADATA` on primary to verify only `AUTOFILL` is
+  // reflected in `autofill_count`.
+  AccountPreviewData primary_data = MakePreviewData(3, 0, 7);
+  primary_data.counts[syncer::AUTOFILL_WALLET_METADATA] = 99;
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                primary_data);
+  EXPECT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+
+  // Resolve target with zero bookmarks; `target_preference` stays populated
+  // from the stored switching candidate preference rather than being
+  // recomputed from `target_data`.
+  AccountPreviewData target_data = MakePreviewData(42, 0, 18);
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                target_data);
+
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_TRUE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 1);
+  EXPECT_EQ(last_promo_bubble_data_.primary.account_info.GetGaiaId(),
+            primary_account_.GetGaiaId());
+  EXPECT_EQ(last_promo_bubble_data_.target.account_info.GetGaiaId(),
+            secondary_account_.GetGaiaId());
+  EXPECT_EQ(last_promo_bubble_data_.primary.passwords_count, 3u);
+  EXPECT_EQ(last_promo_bubble_data_.primary.bookmarks_count, 0u);
+  EXPECT_EQ(last_promo_bubble_data_.primary.autofill_count, 7u);
+  EXPECT_EQ(last_promo_bubble_data_.target.passwords_count, 42u);
+  EXPECT_EQ(last_promo_bubble_data_.target.bookmarks_count, 0u);
+  EXPECT_EQ(last_promo_bubble_data_.target.autofill_count, 18u);
+  EXPECT_EQ(
+      last_promo_bubble_data_.target_preference.other_device_info.form_factor,
+      sync_pb::SyncEnums_DeviceFormFactor_DEVICE_FORM_FACTOR_PHONE);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       MissingPreviewDataSkipsPromoWithoutThrottling) {
+  // Synchronous failure for primary skips showing the promo without throttling.
+  preview_service_->SetPreviewDataForAccount(primary_account_.GetGaiaId(),
+                                             std::nullopt);
+  EXPECT_FALSE(TriggerPromo());
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+
+  // Synchronous failure for target skips showing the promo without throttling.
+  SetDefaultPreviewData();
+  preview_service_->SetPreviewDataForAccount(secondary_account_.GetGaiaId(),
+                                             std::nullopt);
+  EXPECT_FALSE(TriggerPromo());
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+
+  // Asynchronous failure for primary cancels the pending fetch immediately
+  // without showing or throttling, and ignores target's late response.
+  SetDefaultPreviewData();
+  preview_service_->set_defer_preview_data_callbacks(true);
+  EnsureTestBrowser();
+  manager_->TriggerStartupEvaluationForTesting();
+  ASSERT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                std::nullopt);
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       PreviewDataFetchTimeoutCancelsWithoutThrottling) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  EnsureTestBrowser();
+
+  manager_->TriggerStartupEvaluationForTesting();
+  ASSERT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  // Only primary arrives before timeout; timeout cancels the pending fetch.
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  task_environment_.FastForwardBy(
+      AccountSwitchingManager::kPreviewDataFetchTimeout -
+      base::Milliseconds(1));
+  EXPECT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(manager_->CanShowPromoForTesting());
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+
+  // Late callback after timeout is safely ignored.
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       BrowserClosedDuringPendingPreviewDataFetchSkipsPromo) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  ScopedTestBrowser test_browser(profile_);
+
+  manager_->TriggerStartupEvaluationForTesting();
+  ASSERT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  test_browser.Close();
+  // Even if another browser opens before the fetch completes, the promo does
+  // not switch to a different browser window.
+  ScopedTestBrowser replacement_browser(profile_);
+
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       CandidateChangedDuringPendingPreviewDataFetchSkipsPromo) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  EnsureTestBrowser();
+
+  manager_->TriggerStartupEvaluationForTesting();
+  ASSERT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  SetCandidate(third_account_.GetGaiaId());
+
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       ShutdownDuringPendingPreviewDataFetchCancelsCleanly) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  EnsureTestBrowser();
+
+  std::unique_ptr<AccountSwitchingManager> standalone_manager =
+      CreateStandaloneManager();
+  EnsureStartupEvaluationFlushed();
+  ASSERT_TRUE(standalone_manager->IsPromoFetchInProgressForTesting());
+
+  standalone_manager->Shutdown();
+  EXPECT_FALSE(standalone_manager->IsPromoFetchInProgressForTesting());
+  EXPECT_TRUE(standalone_manager->HasCompletedStartupEvaluationForTesting());
+
+  // Late callbacks after `Shutdown()` are ignored safely.
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+  EXPECT_FALSE(standalone_manager->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       CompetingUiAppearingDuringPendingPreviewDataFetchSkipsPromo) {
+  preview_service_->set_defer_preview_data_callbacks(true);
+  BrowserWindowInterface* browser = EnsureTestBrowser();
+  testing::NiceMock<MockBrowserUserEducationInterface> user_education(browser);
+  // First check in `TryShowStartupPromo()` sees no competing UI; second check
+  // in `OnAllPreviewDataFetchedShowPromo()` sees competing UI active and
+  // aborts.
+  EXPECT_CALL(user_education, IsAnyFeaturePromoActive())
+      .WillOnce(testing::Return(false))
+      .WillOnce(testing::Return(true));
+
+  manager_->TriggerStartupEvaluationForTesting();
+  ASSERT_TRUE(manager_->IsPromoFetchInProgressForTesting());
+
+  preview_service_->TriggerPreviewDataCallbacks(primary_account_.GetGaiaId(),
+                                                MakePreviewData(1, 5, 2));
+  preview_service_->TriggerPreviewDataCallbacks(secondary_account_.GetGaiaId(),
+                                                MakePreviewData(36, 124, 15));
+
+  EXPECT_FALSE(manager_->IsPromoFetchInProgressForTesting());
+  EXPECT_FALSE(manager_->IsPromoActiveForTesting());
+  EXPECT_EQ(promo_show_count_, 0);
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(prefs::kAccountSwitchingPromoState)
+                  .empty());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       StartupDoesNotPrefetchWhileWaitingForOngoingRefresh) {
+  ClearCandidate();
+  preview_service_->set_defer_switching_account_requests(true);
+  preview_service_->set_defer_preview_data_callbacks(true);
+  ScopedTestBrowser test_browser(profile_);
+
+  // 1. Waiting for an in-flight refresh that returns no candidate never
+  // triggers `GetPreviewDataForAccount()` prefetches.
+  auto manager_no_candidate = CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  preview_service_->RunPendingSwitchingAccountRequests(std::nullopt);
+  EXPECT_TRUE(manager_no_candidate->HasCompletedStartupEvaluationForTesting());
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+  manager_no_candidate->Shutdown();
+
+  // 2. Waiting for an in-flight refresh that succeeds triggers prefetches only
+  // after an eligible candidate is confirmed.
+  auto manager_with_candidate = CreateStandaloneManager();
+  ASSERT_TRUE(preview_service_->HasPendingSwitchingAccountRequests());
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_FALSE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+
+  task_environment_.FastForwardBy(base::Seconds(1));
+  preview_service_->RunPendingSwitchingAccountRequests(
+      MakePreference(secondary_account_.GetGaiaId()));
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      primary_account_.GetGaiaId()));
+  EXPECT_TRUE(preview_service_->HasPendingPreviewDataCallbacks(
+      secondary_account_.GetGaiaId()));
+  manager_with_candidate->Shutdown();
 }
 
 }  // namespace

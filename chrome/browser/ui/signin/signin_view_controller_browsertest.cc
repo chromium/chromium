@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/signin/account_switching_bubble.h"
 #include "chrome/browser/ui/signin/chrome_signout_confirmation_prompt.h"
 #include "chrome/browser/ui/signin/cross_device_signin_qr_bubble.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -2984,6 +2985,19 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
   intercept_handle.reset();
 }
 
+namespace {
+
+AccountSwitchingBubbleData MakeAccountSwitchingBubbleData(
+    const AccountInfo& primary_account,
+    const AccountInfo& target_account) {
+  AccountSwitchingBubbleData bubble_data;
+  bubble_data.primary.account_info = primary_account;
+  bubble_data.target.account_info = target_account;
+  return bubble_data;
+}
+
+}  // namespace
+
 IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
                        ShowAccountSwitchingBubble_PopupWithoutAvatarButton) {
   AccountInfo primary_account = SetPrimaryAccount();
@@ -3005,8 +3019,9 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
   base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
   base::ScopedClosureRunner close_handle =
       SigninViewController::From(popup_browser)
-          ->ShowAccountSwitchingBubble(primary_account, target_account,
-                                       result_future.GetCallback());
+          ->ShowAccountSwitchingBubble(
+              MakeAccountSwitchingBubbleData(primary_account, target_account),
+              result_future.GetCallback());
   EXPECT_TRUE(result_future.IsReady());
   EXPECT_EQ(result_future.Get(),
             signin::AccountSwitchingPromoResult::kNotDisplayedNoAvatarButton);
@@ -3026,7 +3041,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account, target_account, result_future.GetCallback());
+            MakeAccountSwitchingBubbleData(primary_account, target_account),
+            result_future.GetCallback());
     EXPECT_FALSE(result_future.IsReady());
     SigninViewController::From(browser())->CloseBubbleSignin();
     EXPECT_TRUE(result_future.IsReady());
@@ -3051,7 +3067,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account, target_account, result_future.GetCallback());
+            MakeAccountSwitchingBubbleData(primary_account, target_account),
+            result_future.GetCallback());
 
     views::Widget* bubble_widget = widget_waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
@@ -3098,7 +3115,8 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> switch_future;
     base::ScopedClosureRunner switch_handle =
         SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-            primary_account, target_account, switch_future.GetCallback());
+            MakeAccountSwitchingBubbleData(primary_account, target_account),
+            switch_future.GetCallback());
     EXPECT_FALSE(switch_future.IsReady());
 
     WebSigninInterceptor::Delegate::BubbleParameters intercept_params(
@@ -3134,8 +3152,9 @@ IN_PROC_BROWSER_TEST_F(SigninViewControllerWebUIAvatarOverflowBrowserTest,
     base::test::TestFuture<signin::AccountSwitchingPromoResult> result_future;
     base::ScopedClosureRunner close_handle =
         SigninViewController::From(other_browser)
-            ->ShowAccountSwitchingBubble(primary_account, target_account,
-                                         result_future.GetCallback());
+            ->ShowAccountSwitchingBubble(
+                MakeAccountSwitchingBubbleData(primary_account, target_account),
+                result_future.GetCallback());
     EXPECT_FALSE(result_future.IsReady());
     CloseBrowserSynchronously(other_browser);
     EXPECT_TRUE(result_future.IsReady());
@@ -3160,7 +3179,8 @@ IN_PROC_BROWSER_TEST_F(
             result_future;
         base::ScopedClosureRunner close_handle =
             SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-                primary_account, target_account, result_future.GetCallback());
+                MakeAccountSwitchingBubbleData(primary_account, target_account),
+                result_future.GetCallback());
         EXPECT_FALSE(result_future.IsReady());
 
         std::move(mutate_accounts).Run(primary_account, target_account);
@@ -3270,7 +3290,8 @@ IN_PROC_BROWSER_TEST_F(
   base::test::TestFuture<signin::AccountSwitchingPromoResult> switch_future;
   base::ScopedClosureRunner switch_handle =
       SigninViewController::From(browser())->ShowAccountSwitchingBubble(
-          primary_account, target_account, switch_future.GetCallback());
+          MakeAccountSwitchingBubbleData(primary_account, target_account),
+          switch_future.GetCallback());
   intercept_destroyed.Wait();
   EXPECT_TRUE(intercept_future.IsReady());
   EXPECT_EQ(intercept_future.Get(), SigninInterceptionResult::kIgnored);

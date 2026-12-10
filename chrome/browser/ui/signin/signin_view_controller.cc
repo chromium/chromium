@@ -841,15 +841,8 @@ void SigninViewController::OnCrossDeviceSigninQrBubbleClosing(
 }
 
 base::ScopedClosureRunner SigninViewController::ShowAccountSwitchingBubble(
-    const AccountInfo& primary_account,
-    const AccountInfo& target_account,
+    const AccountSwitchingBubbleData& bubble_data,
     base::OnceCallback<void(signin::AccountSwitchingPromoResult)> callback) {
-  CHECK(!primary_account.IsEmpty());
-  CHECK(!target_account.IsEmpty());
-  CHECK(!primary_account.GetEmail().empty());
-  CHECK(!target_account.GetEmail().empty());
-  CHECK_NE(primary_account.GetAccountId(), target_account.GetAccountId());
-
   BrowserView* browser_view =
       BrowserView::GetBrowserViewForBrowser(&browser_.get());
   AvatarToolbarButtonInterface* avatar_button =
@@ -874,14 +867,12 @@ base::ScopedClosureRunner SigninViewController::ShowAccountSwitchingBubble(
 
   avatar_button->RunWhenVisible(base::BindOnce(
       &SigninViewController::OnAccountSwitchingBubbleAnchorResolved,
-      account_switching_bubble_weak_factory_.GetWeakPtr(), primary_account,
-      target_account));
+      account_switching_bubble_weak_factory_.GetWeakPtr(), bubble_data));
   return close_handle;
 }
 
 void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
-    const AccountInfo& primary_account,
-    const AccountInfo& target_account,
+    const AccountSwitchingBubbleData& bubble_data,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
   auto abort_with_result = [&](signin::AccountSwitchingPromoResult result) {
@@ -919,6 +910,8 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
   // `AccountSwitchingBubbleDelegate`'s `IdentityManager::Observer` checks)
   // before creating the bubble so stale promos are not shown after an account
   // signs out, loses its refresh token, or enters a persistent auth error.
+  const AccountInfo& primary_account = bubble_data.primary.account_info;
+  const AccountInfo& target_account = bubble_data.target.account_info;
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(GetProfile());
   if (!identity_manager ||
@@ -934,8 +927,7 @@ void SigninViewController::OnAccountSwitchingBubbleAnchorResolved(
 
   bubble_widget_ = ::CreateAccountSwitchingBubble(
       *identity_manager, *avatar_button, anchor, std::move(keep_visible),
-      primary_account, target_account,
-      std::move(pending_account_switching_bubble_callback_),
+      bubble_data, std::move(pending_account_switching_bubble_callback_),
       base::BindOnce(&SigninViewController::OnAccountSwitchingBubbleClosed,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
   bubble_widget_->Show();

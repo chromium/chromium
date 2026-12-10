@@ -215,13 +215,14 @@ std::unique_ptr<views::Widget> CreateAccountSwitchingBubble(
     AvatarToolbarButtonInterface& avatar_button,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible,
-    const AccountInfo& primary_account,
-    const AccountInfo& target_account,
+    const AccountSwitchingBubbleData& bubble_data,
     base::OnceCallback<void(signin::AccountSwitchingPromoResult)>
         result_callback,
     views::Widget::ClosedCallback on_close) {
   CHECK(!anchor.IsNull());
 
+  const AccountInfo& primary_account = bubble_data.primary.account_info;
+  const AccountInfo& target_account = bubble_data.target.account_info;
   auto model_delegate = std::make_unique<AccountSwitchingBubbleDelegate>(
       identity_manager, avatar_button, primary_account.GetAccountId(),
       target_account.GetAccountId(), std::move(keep_visible),
