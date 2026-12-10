@@ -48,6 +48,14 @@ class TabCollectionZOrderManager : public views::View {
   // Called when a child view's kTabZOrderKey changes.
   void OnChildZOrderChanged(views::View* child);
 
+  // Recomputes this container's z-order cache, property, and layer ordering.
+  void InvalidateZOrder();
+
+  // When true, skips z-order property propagation and layer reordering while
+  // still clearing the cache on hierarchy changes so it never retains dangling
+  // pointers. Callers should call InvalidateZOrder() after clearing this flag.
+  void set_suppress_updates(bool suppress) { suppress_updates_ = suppress; }
+
   // views::View:
   views::View::Views GetChildrenInZOrder() override;
   void ViewHierarchyChanged(
@@ -56,9 +64,6 @@ class TabCollectionZOrderManager : public views::View {
   bool is_z_order_cache_empty_for_testing() const {
     return z_order_cache_.empty();
   }
-
- protected:
-  void InvalidateZOrder();
 
  private:
   // Clears the z-order cache after a child has been erased from `children()`
@@ -91,6 +96,7 @@ class TabCollectionZOrderManager : public views::View {
   bool UpdateOwnZOrderProperty(const views::View* excluded_child = nullptr);
 
   bool z_order_dirty_ = true;
+  bool suppress_updates_ = false;
   views::View::Views z_order_cache_;
   ChildObserver child_observer_{*this};
 };

@@ -357,6 +357,18 @@ void TabCollectionNode::RemoveChildNode(NodeChildren::iterator child_it,
   }
 }
 
+void TabCollectionNode::DeinitializeWithoutRemovingViews() {
+  while (!children_.empty()) {
+    children_.back()->DeinitializeWithoutRemovingViews();
+    // Remove from `children_` before destroying the node to prevent UAF issues
+    // from listeners fired in its destructor (see crbug.com/491286738).
+    std::unique_ptr<TabCollectionNode> node_to_remove =
+        std::move(children_.back());
+    children_.pop_back();
+    node_to_remove.reset();
+  }
+}
+
 void TabCollectionNode::EnsureFocusOrder(size_t child_index) {
   if (type() == Type::TABSTRIP) {
     return;

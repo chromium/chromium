@@ -242,6 +242,11 @@ class TabCollectionNode {
   void RemoveChildNode(NodeChildren::iterator child_it,
                        RemoveChildReason remove_reason);
 
+  // Destroys all descendant nodes bottom-up without detaching their views. Used
+  // by RootTabCollectionNode::Reset() so the caller can delete the root view
+  // subtree in one pass.
+  void DeinitializeWithoutRemovingViews();
+
   // Creates node_view_, then returns the unique_ptr to the view.
   std::unique_ptr<views::View> CreateAndSetView();
 

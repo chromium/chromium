@@ -1138,6 +1138,18 @@ base::AutoReset<bool> TabStripCollectionController::ScopedAnimateLayout() {
   return base::AutoReset<bool>(&is_animating_layout_change_, true);
 }
 
+void TabStripCollectionController::OnWillCloseAllTabs() {
+  animation_coordinator_.BeginFastRemoval();
+  if (tab_closing_helper_) {
+    // Clear closing mode without scheduling a layout pass or animation.
+    tab_closing_helper_->ResetTabClosingMode();
+  }
+}
+
+void TabStripCollectionController::OnCloseAllTabsStopped() {
+  animation_coordinator_.EndFastRemoval();
+}
+
 void TabStripCollectionController::OnHoverStateRefreshed() {
   hover_state_needs_refresh_ = false;
 }

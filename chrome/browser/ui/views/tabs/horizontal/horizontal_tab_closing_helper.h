@@ -36,6 +36,9 @@ class HorizontalTabClosingHelper : public views::MouseWatcherListener {
   void MaybeEnterTabClosingMode(std::optional<int> override_width,
                                 CloseTabSource source);
   void ExitTabClosingMode();
+  // Clears tab closing mode state and stops timers/watchers without triggering
+  // a layout pass or animation. Used when beginning close-all fast removal.
+  void ResetTabClosingMode();
   void SetOverrideAvailableWidth(int override_width);
 
   // Returns the constrained available width if in tab closing mode.

@@ -52,6 +52,19 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     // animation progress to the end state.
     void StopAllAnimationsForTesting();
 
+    // Disables layout animations, target recalculations, z-order updates, and
+    // deferred child removal across all registered managers until
+    // EndFastRemoval() is called (or the managers are destroyed). Used during
+    // teardown and close-all sequences so removing many views stays linear.
+    void BeginFastRemoval();
+
+    // Restores normal layout, animation, and z-order behavior after
+    // BeginFastRemoval() and schedules a single layout and z-order refresh for
+    // any surviving views.
+    void EndFastRemoval();
+
+    bool fast_removal_enabled() const { return fast_removal_enabled_; }
+
     double current_offset() const { return current_offset_; }
     double starting_offset() const { return starting_offset_; }
     double GetCurrentProgress() const;
@@ -70,6 +83,7 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     double starting_offset_ = 0.0;
     // The current animation progress.
     double current_offset_ = 1.0;
+    bool fast_removal_enabled_ = false;
   };
 
   // Controls along which axis view bounds are animated during animate-in and
@@ -270,6 +284,10 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
   // between independent TabCollectionNodes. Invoked after the current
   // `animation_coordinator_` animation has ended.
   void ClearViewAnimationMetadata();
+
+  // Clears cached layouts and lookup maps so removed views cannot leave
+  // dangling pointers or incur repeated pruning during fast removal.
+  void ClearLayoutCaches();
 
   // Start, target, and current offsets of `host_view()` in its parent's space.
   struct HostAnimationOffsets {

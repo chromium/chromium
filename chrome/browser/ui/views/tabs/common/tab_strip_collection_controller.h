@@ -178,6 +178,11 @@ class TabStripCollectionController
 
   [[nodiscard]] base::AutoReset<bool> ScopedAnimateLayout();
 
+  // Enters/exits fast removal for an in-progress close-all attempt (unlike
+  // TabStripModel::closing_all(), which stays true if close-all is canceled).
+  void OnWillCloseAllTabs();
+  void OnCloseAllTabsStopped();
+
   void OnHoverStateRefreshed();
   bool hover_state_needs_refresh() const { return hover_state_needs_refresh_; }
 

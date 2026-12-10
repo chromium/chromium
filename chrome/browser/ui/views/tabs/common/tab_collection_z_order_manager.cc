@@ -62,6 +62,9 @@ void TabCollectionZOrderManager::InvalidateZOrder() {
 void TabCollectionZOrderManager::OnChildZOrderChanged(views::View* child) {
   CHECK(child);
   z_order_dirty_ = true;
+  if (suppress_updates_) {
+    return;
+  }
   const bool notified_parent = UpdateOwnZOrderProperty();
   // If `this` has no layer and bubbled up to a parent container, the parent's
   // `OnChildZOrderChanged(this)` already reordered the same ancestor layer.
@@ -126,6 +129,9 @@ void TabCollectionZOrderManager::ViewHierarchyChanged(
 
   if (details.parent == this) {
     ClearZOrderCache();
+    if (suppress_updates_) {
+      return;
+    }
     // The view to be removed shouldn't be part of the z-order calculation.
     UpdateOwnZOrderProperty(!details.is_add ? details.child.get() : nullptr);
     if (!details.is_add) {

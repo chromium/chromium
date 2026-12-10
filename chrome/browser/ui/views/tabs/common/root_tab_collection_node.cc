@@ -47,9 +47,24 @@ void RootTabCollectionNode::Init() {
 void RootTabCollectionNode::Reset() {
   tab_strip_model_->Root()->RemoveObserver(this);
   tab_strip_model_->RemoveObserver(this);
-  Deinitialize();
+  TabCollectionAnimatingLayoutManager::AnimationCoordinator*
+      animation_coordinator =
+          tab_strip_controller_
+              ? &tab_strip_controller_->animation_coordinator()
+              : nullptr;
+  if (animation_coordinator) {
+    animation_coordinator->BeginFastRemoval();
+  }
+  // Drop the index before destroying nodes so lookups cannot return dangling
+  // pointers, then let `remove_node_view_from_parent_` delete the entire view
+  // subtree in one pass instead of removing each descendant individually.
+  handle_to_node_map_.clear();
+  DeinitializeWithoutRemovingViews();
   views::View* view = std::exchange(node_view_, nullptr);
   remove_node_view_from_parent_.Run(view);
+  if (animation_coordinator) {
+    animation_coordinator->EndFastRemoval();
+  }
 }
 
 void RootTabCollectionNode::Deinitialize() {
@@ -67,8 +82,8 @@ TabCollectionNode* RootTabCollectionNode::GetNodeForHandle(
 
 const TabCollectionNode* RootTabCollectionNode::GetNodeForHandle(
     const tabs::TabCollectionNodeHandle& handle) const {
-  // The index is filled in Init() and dropped in Deinitialize(); nothing looks
-  // nodes up outside that window.
+  // The index is filled in Init() and dropped in Deinitialize() or Reset();
+  // nothing looks nodes up outside that window.
   CHECK(!handle_to_node_map_.empty());
   const auto it = handle_to_node_map_.find(handle);
   return it != handle_to_node_map_.end() ? it->second.get() : nullptr;
@@ -335,6 +350,23 @@ void RootTabCollectionNode::OnTabGroupPromoted(
   }
 }
 
+void RootTabCollectionNode::WillCloseAllTabs(TabStripModel* tab_strip_model) {
+  if (tab_strip_controller_) {
+    tab_strip_controller_->OnWillCloseAllTabs();
+  }
+}
+
+void RootTabCollectionNode::CloseAllTabsStopped(TabStripModel* tab_strip_model,
+                                                CloseAllStoppedReason reason) {
+  if (tab_strip_controller_) {
+    tab_strip_controller_->OnCloseAllTabsStopped();
+  }
+  if (reason == CloseAllStoppedReason::kCloseAllCanceled) {
+    UpdateAccessibleTabIndices();
+    on_children_removed_callback_list_.Notify();
+  }
+}
+
 void RootTabCollectionNode::NotifyTabSelectionChanged(
     const std::set<tabs::TabInterface*>& changed_tabs) {
   std::set<TabCollectionNode*> nodes_to_notify;
@@ -370,7 +402,8 @@ void RootTabCollectionNode::NotifyTabSelectionChanged(
 }
 
 void RootTabCollectionNode::UpdateAccessibleTabIndices() {
-  if (tab_strip_model_->closing_all()) {
+  if (tab_strip_controller_ &&
+      tab_strip_controller_->animation_coordinator().fast_removal_enabled()) {
     return;
   }
 

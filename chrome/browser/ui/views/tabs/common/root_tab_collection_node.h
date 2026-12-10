@@ -98,6 +98,9 @@ class RootTabCollectionNode : public TabCollectionNode,
       std::optional<tab_groups::TabGroupId> new_focused_group_id,
       std::optional<tab_groups::TabGroupId> old_focused_group_id) override;
   void OnTabGroupPromoted(const tab_groups::TabGroupId& group_id) override;
+  void WillCloseAllTabs(TabStripModel* tab_strip_model) override;
+  void CloseAllTabsStopped(TabStripModel* tab_strip_model,
+                           CloseAllStoppedReason reason) override;
 
   void NotifyTabSelectionChanged(
       const std::set<tabs::TabInterface*>& changed_tabs);

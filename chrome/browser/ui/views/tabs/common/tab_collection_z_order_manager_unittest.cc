@@ -547,4 +547,61 @@ TEST_F(TabCollectionZOrderManagerTest,
               ElementsAre(child2->layer(), child1->layer()));
 }
 
+TEST_F(TabCollectionZOrderManagerTest,
+       SuppressUpdatesSkipsPropertyAndLayerUpdatesUntilInvalidated) {
+  TestZOrderContainer parent_container;
+  parent_container.SetPaintToLayer();
+  TestZOrderContainer* child_container =
+      parent_container.AddChildView(std::make_unique<TestZOrderContainer>());
+  views::View* sibling =
+      parent_container.AddChildView(CreateChild(ZOrderLevel::kSelected));
+  sibling->SetPaintToLayer();
+  views::View* default_child =
+      child_container->AddChildView(CreateChild(ZOrderLevel::kDefault));
+  default_child->SetPaintToLayer();
+  views::View* active_child =
+      child_container->AddChildView(CreateChild(ZOrderLevel::kActive));
+  active_child->SetPaintToLayer();
+
+  // Populate caches and verify initial z-order propagation and layer order.
+  ASSERT_THAT(child_container->GetChildrenInZOrder(),
+              ElementsAre(default_child, active_child));
+  ASSERT_EQ(child_container->GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+  ASSERT_EQ(parent_container.GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+  ASSERT_THAT(parent_container.layer()->children(),
+              ElementsAre(sibling->layer(), default_child->layer(),
+                          active_child->layer()));
+
+  parent_container.set_suppress_updates(true);
+  child_container->set_suppress_updates(true);
+
+  // Removing the active child must still clear the cache so it cannot retain
+  // dangling pointers, while skipping property and layer updates.
+  child_container->RemoveChildViewT(active_child);
+  EXPECT_TRUE(child_container->is_z_order_cache_empty_for_testing());
+  EXPECT_EQ(child_container->GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+  EXPECT_EQ(parent_container.GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+  EXPECT_THAT(parent_container.layer()->children(),
+              ElementsAre(sibling->layer(), default_child->layer()));
+
+  // Changing a remaining child's z-order is also deferred while suppressed.
+  default_child->SetProperty(kTabZOrderKey, ZOrderLevel::kHovered);
+  child_container->OnChildZOrderChanged(default_child);
+  EXPECT_EQ(child_container->GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+  EXPECT_EQ(parent_container.GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
+
+  parent_container.set_suppress_updates(false);
+  child_container->set_suppress_updates(false);
+  child_container->InvalidateZOrder();
+  parent_container.InvalidateZOrder();
+
+  EXPECT_EQ(child_container->GetProperty(kTabZOrderKey), ZOrderLevel::kHovered);
+  EXPECT_EQ(parent_container.GetProperty(kTabZOrderKey),
+            ZOrderLevel::kSelected);
+  EXPECT_THAT(child_container->GetChildrenInZOrder(),
+              ElementsAre(default_child));
+  EXPECT_THAT(parent_container.layer()->children(),
+              ElementsAre(default_child->layer(), sibling->layer()));
+}
+
 }  // namespace

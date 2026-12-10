@@ -158,14 +158,18 @@ void HorizontalTabClosingHelper::ExitTabClosingMode() {
     return;
   }
 
+  ResetTabClosingMode();
+  auto allow_animation = root_node_->GetController()->ScopedAnimateLayout();
+  InvalidateLayout();
+}
+
+void HorizontalTabClosingHelper::ResetTabClosingMode() {
   in_tab_close_ = false;
   override_available_width_for_tabs_.reset();
   closing_split_handle_.reset();
   closing_split_tab_handle_.reset();
   StopMouseWatcher();
   touch_resize_timer_.Stop();
-  auto allow_animation = root_node_->GetController()->ScopedAnimateLayout();
-  InvalidateLayout();
 }
 
 void HorizontalTabClosingHelper::SetOverrideAvailableWidth(int override_width) {

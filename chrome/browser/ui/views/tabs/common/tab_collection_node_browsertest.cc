@@ -1109,6 +1109,54 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
   }
 }
 
+IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
+                       CloseAllTabsCanceledRestoresStateAndAnimations) {
+  const gfx::AnimationTestApi::RenderModeResetter enable_rich_animations =
+      gfx::AnimationTestApi::SetRichAnimationRenderMode(
+          gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const gfx::ScopedAnimationDurationScaleMode duration_scale_mode(
+      gfx::ScopedAnimationDurationScaleMode::NON_ZERO_DURATION);
+
+  content::WebContents* tab_to_close = AppendTab();
+  AppendTab();
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->GetWidget()
+      ->LayoutRootViewIfNecessary();
+  TabStripCollectionController* controller = root_node()->GetController();
+  controller->animation_coordinator().StopAllAnimationsForTesting();
+  BrowserView::GetBrowserViewForBrowser(browser())
+      ->GetWidget()
+      ->LayoutRootViewIfNecessary();
+
+  auto* observer = static_cast<TabStripModelObserver*>(root_node());
+  observer->WillCloseAllTabs(GetTabStripModel());
+  EXPECT_TRUE(controller->animation_coordinator().fast_removal_enabled());
+
+  const int close_index =
+      GetTabStripModel()->GetIndexOfWebContents(tab_to_close);
+  ASSERT_NE(close_index, TabStripModel::kNoTab);
+  views::View* tab_view =
+      root_node()
+          ->GetNodeForHandle(
+              GetTabStripModel()->GetTabAtIndex(close_index)->GetHandle())
+          ->view();
+  views::ViewTracker tracker(tab_view);
+  GetTabStripModel()->CloseWebContentsAt(close_index,
+                                         TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(tracker.view(), nullptr);
+  EXPECT_FALSE(TabCollectionAnimatingLayoutManager::IsViewAnimating(
+      unpinned_collection_node()->view()));
+
+  observer->CloseAllTabsStopped(GetTabStripModel(),
+                                TabStripModelObserver::kCloseAllCanceled);
+  EXPECT_FALSE(controller->animation_coordinator().fast_removal_enabled());
+
+  // Adding a tab after close-all is canceled still animates normally.
+  AppendTab();
+  EXPECT_TRUE(TabCollectionAnimatingLayoutManager::IsViewAnimating(
+      unpinned_collection_node()->view()));
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          TabCollectionNodeBrowserTest,
                          testing::Values(TabStripOrientation::kVertical,

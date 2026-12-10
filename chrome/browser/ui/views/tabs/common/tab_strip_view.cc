@@ -450,6 +450,11 @@ void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
 }
 
 void TabStripView::OnChildrenRemoved() {
+  if (collection_node_->GetController()
+          ->animation_coordinator()
+          .fast_removal_enabled()) {
+    return;
+  }
   UpdateSeparatorVisibility();
 }
 

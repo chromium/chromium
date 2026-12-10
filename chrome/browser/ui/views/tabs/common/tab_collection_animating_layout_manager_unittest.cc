@@ -26,6 +26,7 @@
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
+#include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -1235,6 +1236,161 @@ TEST_P(TabCollectionAnimatingLayoutManagerTest,
   task_environment()->FastForwardBy(base::Seconds(1));
   widget()->LayoutRootViewIfNecessary();
   ASSERT_FALSE(layout_manager()->is_animating());
+}
+
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       FastRemovalRemovesImmediatelyAndRecalculatesOnceOnEnd) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+  auto* const child1 =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  auto* const child2 =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  auto* const child3 =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_FALSE(layout_manager()->is_animating());
+
+  auto* test_layout = static_cast<TestLayoutManager*>(
+      layout_manager()->target_layout_manager());
+  animation_coordinator().BeginFastRemoval();
+  EXPECT_TRUE(animation_coordinator().fast_removal_enabled());
+  const int layout_count_during_fast_removal =
+      test_layout->calculate_proposed_layout_count();
+
+  layout_manager()->AnimateAndDestroyChildView(child1);
+  layout_manager()->AnimateAndDestroyChildView(child2);
+
+  EXPECT_THAT(host_view()->children(), testing::ElementsAre(child3));
+  EXPECT_FALSE(layout_manager()->is_animating());
+  EXPECT_FALSE(animation_coordinator().IsAnimating());
+  EXPECT_EQ(test_layout->calculate_proposed_layout_count(),
+            layout_count_during_fast_removal);
+
+  animation_coordinator().EndFastRemoval();
+  EXPECT_FALSE(animation_coordinator().fast_removal_enabled());
+  EXPECT_EQ(test_layout->calculate_proposed_layout_count(),
+            layout_count_during_fast_removal + 1);
+  EXPECT_NE(layout_manager()->target_layout().GetLayoutFor(child3), nullptr);
+  EXPECT_EQ(layout_manager()->target_layout().child_layouts.size(), 1u);
+
+  // Adding a child after fast removal ends animates normally again.
+  host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(layout_manager()->is_animating());
+}
+
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       BeginFastRemovalEndsActiveAnimationsAndRemovesPendingDeleteNested) {
+  ON_CALL(*layout_manager_delegate(), ShouldAnimateOpacityForAddAndRemove)
+      .WillByDefault(testing::Return(true));
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+
+  testing::NiceMock<MockAnimatingLayoutManagerDelegate> nested_delegate;
+  auto* const nested_host =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  nested_host->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()),
+          nested_delegate, *layout_manager_controller(),
+          animation_coordinator(), animation_axis()));
+  auto* const surviving_child =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  host_view()->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(layout_manager()->is_animating());
+  ASSERT_NE(surviving_child->layer(), nullptr);
+
+  // Mark the nested container as pending deletion while both are mid-animation
+  // so BeginFastRemoval() destroys a registered manager during iteration.
+  layout_manager()->AnimateAndDestroyChildView(nested_host);
+  views::ViewTracker nested_tracker(nested_host);
+
+  EXPECT_CALL(*layout_manager_delegate(), OnAnimationEnded()).Times(1);
+  animation_coordinator().BeginFastRemoval();
+
+  EXPECT_EQ(nested_tracker.view(), nullptr);
+  EXPECT_EQ(surviving_child->layer(), nullptr);
+  EXPECT_FALSE(layout_manager()->is_animating());
+  EXPECT_FALSE(animation_coordinator().IsAnimating());
+
+  // Adding or reparenting views during fast removal must not allocate layers.
+  auto* const added_during_fast_removal =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  EXPECT_EQ(added_during_fast_removal->layer(), nullptr);
+  auto reparented_owned = std::make_unique<views::View>();
+  views::View* const reparented_raw = reparented_owned.get();
+  layout_manager()->AnimateAndReparentView(std::move(reparented_owned),
+                                           gfx::Rect(0, 0, 20, 20));
+  EXPECT_EQ(reparented_raw->layer(), nullptr);
+
+  animation_coordinator().EndFastRemoval();
+  EXPECT_THAT(host_view()->children(),
+              testing::ElementsAre(surviving_child, added_during_fast_removal,
+                                   reparented_raw));
+}
+
+TEST_P(TabCollectionAnimatingLayoutManagerTest,
+       EndFastRemovalInvalidatesSurvivingNestedManagerWithUnchangedBounds) {
+  gfx::ScopedAnimationDurationScaleMode normal_duration_mode(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  const bool is_vertical =
+      animation_axis() ==
+      TabCollectionAnimatingLayoutManager::AnimationAxis::kVertical;
+  widget()->SetBounds(gfx::Rect(0, 0, 100, 100));
+
+  testing::NiceMock<MockAnimatingLayoutManagerDelegate> nested_delegate;
+  auto* const nested_host =
+      host_view()->AddChildView(std::make_unique<views::View>());
+  auto* const nested_layout_manager = nested_host->SetLayoutManager(
+      std::make_unique<TabCollectionAnimatingLayoutManager>(
+          std::make_unique<TestLayoutManager>(animation_axis()),
+          nested_delegate, *layout_manager_controller(),
+          animation_coordinator(), animation_axis()));
+  auto* const child1 =
+      nested_host->AddChildView(std::make_unique<views::View>());
+  auto* const child2 =
+      nested_host->AddChildView(std::make_unique<views::View>());
+
+  host_view()->InvalidateLayout();
+  nested_host->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Seconds(1));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_FALSE(nested_layout_manager->is_animating());
+
+  const gfx::Rect nested_bounds_before = nested_host->bounds();
+  ASSERT_EQ(is_vertical ? child1->bounds().y() : child1->bounds().x(), 0);
+  ASSERT_EQ(is_vertical ? child2->bounds().y() : child2->bounds().x(), 20);
+
+  // Reorder children inside `nested_host` so its outer bounds stay unchanged,
+  // then advance one frame so `needs_layout_` is cleared while children sit at
+  // intermediate bounds.
+  nested_host->ReorderChildView(child2, 0);
+  nested_host->InvalidateLayout();
+  widget()->LayoutRootViewIfNecessary();
+  task_environment()->FastForwardBy(base::Milliseconds(50));
+  widget()->LayoutRootViewIfNecessary();
+  ASSERT_TRUE(nested_layout_manager->is_animating());
+  ASSERT_EQ(nested_host->bounds(), nested_bounds_before);
+  ASSERT_GT(is_vertical ? child2->bounds().y() : child2->bounds().x(), 0);
+  ASSERT_LT(is_vertical ? child2->bounds().y() : child2->bounds().x(), 20);
+
+  animation_coordinator().BeginFastRemoval();
+  animation_coordinator().EndFastRemoval();
+  widget()->LayoutRootViewIfNecessary();
+
+  EXPECT_FALSE(nested_layout_manager->is_animating());
+  EXPECT_EQ(nested_host->bounds(), nested_bounds_before);
+  EXPECT_EQ(is_vertical ? child2->bounds().y() : child2->bounds().x(), 0);
+  EXPECT_EQ(is_vertical ? child1->bounds().y() : child1->bounds().x(), 20);
 }
 
 INSTANTIATE_TEST_SUITE_P(
