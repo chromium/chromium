@@ -20,6 +20,9 @@
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_tab_helper.h"
 #import "ios/web/public/js_messaging/java_script_feature_util.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_list_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 
 namespace {
 constexpr char kPerformanceMetricsScript[] = "web_performance_metrics";
@@ -69,25 +72,25 @@ void WebPerformanceMetricsJavaScriptFeature::ScriptMessageReceived(
   DCHECK(web_state);
 
   // Verify that the message is well-formed before using it
-  if (!message.legacy_body()->is_dict()) {
+  const web::ScriptMessageValue& body = message.body();
+  const web::ScriptMessageDictValue* body_dict = body.GetIfDict();
+  if (!body_dict) {
     return;
   }
 
-  const base::DictValue& body_dict = message.legacy_body()->GetDict();
-
-  const std::string* metric =
-      body_dict.FindString(web_performance_metrics::kMetricKey);
+  std::optional<std::string> metric =
+      body_dict->FindString(web_performance_metrics::kMetricKey);
   if (!metric || metric->empty()) {
     return;
   }
 
   if (*metric == web_performance_metrics::kFirstContentfulPaintMetric) {
     std::optional<double> value =
-        body_dict.FindDouble(web_performance_metrics::kValueKey);
+        body_dict->FindDouble(web_performance_metrics::kValueKey);
     if (!value.has_value()) {
       return;
     }
-    std::optional<double> frame_navigation_start_time = body_dict.FindDouble(
+    std::optional<double> frame_navigation_start_time = body_dict->FindDouble(
         web_performance_metrics::kFrameNavigationStartTimeKey);
     if (!frame_navigation_start_time.has_value()) {
       return;
@@ -99,12 +102,12 @@ void WebPerformanceMetricsJavaScriptFeature::ScriptMessageReceived(
                                      value.value(), message.is_main_frame());
   } else if (*metric == web_performance_metrics::kFirstInputDelayMetric) {
     std::optional<double> value =
-        body_dict.FindDouble(web_performance_metrics::kValueKey);
+        body_dict->FindDouble(web_performance_metrics::kValueKey);
     if (!value.has_value()) {
       return;
     }
     std::optional<bool> loaded_from_cache =
-        body_dict.FindBool(web_performance_metrics::kCachedKey);
+        body_dict->FindBool(web_performance_metrics::kCachedKey);
     if (!loaded_from_cache.has_value()) {
       return;
     }
@@ -115,13 +118,13 @@ void WebPerformanceMetricsJavaScriptFeature::ScriptMessageReceived(
                                 loaded_from_cache.value());
   } else if (*metric ==
              web_performance_metrics::kInteractionToNextPaintMetric) {
-    LogInteractionToNextPaint(web_state, body_dict, message.is_main_frame());
+    LogInteractionToNextPaint(web_state, *body_dict, message.is_main_frame());
   }
 }
 
 void WebPerformanceMetricsJavaScriptFeature::LogInteractionToNextPaint(
     web::WebState* web_state,
-    const base::DictValue& body_dict,
+    const web::ScriptMessageDictValue& body_dict,
     bool is_main_frame) {
   if (!base::FeatureList::IsEnabled(kIOSWebPerformanceMetricsINP)) {
     return;
@@ -139,19 +142,19 @@ void WebPerformanceMetricsJavaScriptFeature::LogInteractionToNextPaint(
 
   // Extract durations data for the frame.
   std::vector<base::TimeDelta> durations;
-  if (const base::ListValue* durations_list =
+  if (std::optional<web::ScriptMessageListValue> durations_list =
           body_dict.FindList(web_performance_metrics::kDurationsKey)) {
     durations.reserve(durations_list->size());
     for (const auto& val : *durations_list) {
-      std::optional<double> duration = val.GetIfDouble();
-      if (duration.has_value()) {
-        durations.push_back(base::Milliseconds(duration.value()));
+      if (val.type() == base::Value::Type::DOUBLE ||
+          val.type() == base::Value::Type::INTEGER) {
+        durations.push_back(base::Milliseconds(val.GetValue().GetDouble()));
       }
     }
   }
 
-  const std::string* frame_id =
-      body_dict.FindString(web_performance_metrics::kFrameIdKey);
+  const std::string frame_id =
+      body_dict.FindString(web_performance_metrics::kFrameIdKey).value_or("");
   const bool loaded_from_cache =
       body_dict.FindBool(web_performance_metrics::kCachedKey).value_or(false);
 
@@ -159,13 +162,12 @@ void WebPerformanceMetricsJavaScriptFeature::LogInteractionToNextPaint(
   if (WebPerformanceMetricsTabHelper* tab_helper =
           WebPerformanceMetricsTabHelper::FromWebState(web_state)) {
     tab_helper->SetFrameInteractionData(
-        frame_id ? *frame_id : "",
-        {
-            .longest_durations = std::move(durations),
-            .interaction_count = interaction_count,
-            .is_main_frame = is_main_frame,
-            .loaded_from_cache = loaded_from_cache,
-        });
+        frame_id, {
+                      .longest_durations = std::move(durations),
+                      .interaction_count = interaction_count,
+                      .is_main_frame = is_main_frame,
+                      .loaded_from_cache = loaded_from_cache,
+                  });
   }
 }
 

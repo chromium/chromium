@@ -4,16 +4,22 @@
 
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_java_script_feature.h"
 
-#import <memory>
+#import <Foundation/Foundation.h>
 
+#import <memory>
+#import <string_view>
+#import <utility>
+
+#import "base/strings/sys_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
-#import "base/values.h"
 #import "ios/chrome/browser/web/model/web_performance_metrics/features.h"
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_java_script_feature_util.h"
 #import "ios/chrome/browser/web/model/web_performance_metrics/web_performance_metrics_tab_helper.h"
 #import "ios/web/public/js_messaging/script_message.h"
+#import "ios/web/public/js_messaging/script_message_dict_value.h"
+#import "ios/web/public/js_messaging/script_message_value.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -65,18 +71,19 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
 
-  base::DictValue main_frame_dict;
-  main_frame_dict.Set(web_performance_metrics::kMetricKey,
-                      web_performance_metrics::kInteractionToNextPaintMetric);
-  base::ListValue main_durations;
-  main_durations.Append(base::Milliseconds(85).InMillisecondsF());
-  main_frame_dict.Set(web_performance_metrics::kDurationsKey,
-                      std::move(main_durations));
-  main_frame_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
-  main_frame_dict.Set(web_performance_metrics::kFrameIdKey,
-                      web::kMainFakeFrameId);
+  NSDictionary* main_frame_ns_dict = @{
+    base::SysUTF8ToNSString(web_performance_metrics::kMetricKey) :
+        base::SysUTF8ToNSString(
+            web_performance_metrics::kInteractionToNextPaintMetric),
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) :
+        @[ @(base::Milliseconds(85).InMillisecondsF()) ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(1.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+  };
   web::ScriptMessage main_frame_message(
-      std::make_unique<base::Value>(std::move(main_frame_dict)),
+      web::ScriptMessageValue(main_frame_ns_dict),
       /*is_user_interacting=*/true, /*is_main_frame=*/true,
       /*request_url=*/GURL("https://chromium.org"),
       url::Origin::Create(GURL("https://chromium.org")));
@@ -108,18 +115,19 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
   WebPerformanceMetricsTabHelper* tab_helper =
       WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
 
-  base::DictValue main_frame_dict;
-  main_frame_dict.Set(web_performance_metrics::kMetricKey,
-                      web_performance_metrics::kInteractionToNextPaintMetric);
-  base::ListValue main_durations;
-  main_durations.Append(base::Milliseconds(85).InMillisecondsF());
-  main_frame_dict.Set(web_performance_metrics::kDurationsKey,
-                      std::move(main_durations));
-  main_frame_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
-  main_frame_dict.Set(web_performance_metrics::kFrameIdKey,
-                      web::kMainFakeFrameId);
+  NSDictionary* main_frame_ns_dict = @{
+    base::SysUTF8ToNSString(web_performance_metrics::kMetricKey) :
+        base::SysUTF8ToNSString(
+            web_performance_metrics::kInteractionToNextPaintMetric),
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) :
+        @[ @(base::Milliseconds(85).InMillisecondsF()) ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(1.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+  };
   web::ScriptMessage main_frame_message(
-      std::make_unique<base::Value>(std::move(main_frame_dict)),
+      web::ScriptMessageValue(main_frame_ns_dict),
       /*is_user_interacting=*/true, /*is_main_frame=*/true,
       /*request_url=*/GURL("https://chromium.org"),
       url::Origin::Create(GURL("https://chromium.org")));
@@ -149,26 +157,28 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest, LogInteractionToNextPaint) {
   SetUpWebStateWithTabHelper(fake_web_state);
 
   // 1. Direct call with main frame dictionary.
-  base::DictValue main_dict;
-  base::ListValue main_durations;
-  main_durations.Append(base::Milliseconds(110).InMillisecondsF());
-  main_dict.Set(web_performance_metrics::kDurationsKey,
-                std::move(main_durations));
-  main_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
-  main_dict.Set(web_performance_metrics::kFrameIdKey, web::kMainFakeFrameId);
+  web::ScriptMessageDictValue main_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) :
+        @[ @(base::Milliseconds(110).InMillisecondsF()) ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(1.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+  });
 
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, main_dict,
                                   /*is_main_frame=*/true);
 
   // 2. Direct call with subframe dictionary.
-  base::DictValue sub_dict;
-  base::ListValue sub_durations;
-  sub_durations.Append(base::Milliseconds(75).InMillisecondsF());
-  sub_dict.Set(web_performance_metrics::kDurationsKey,
-               std::move(sub_durations));
-  sub_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
-  sub_dict.Set(web_performance_metrics::kFrameIdKey, web::kChildFakeFrameId);
+  web::ScriptMessageDictValue sub_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) :
+        @[ @(base::Milliseconds(75).InMillisecondsF()) ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(1.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kChildFakeFrameId),
+  });
 
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, sub_dict,
@@ -177,22 +187,23 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest, LogInteractionToNextPaint) {
   // 3. Direct call with a missing interaction count (safely ignored). The frame
   // id is distinct so that a regression dropping the early return would
   // register an extra frame entry in the tab helper.
-  base::DictValue missing_count_dict;
-  missing_count_dict.Set(web_performance_metrics::kDurationsKey,
-                         base::ListValue());
-  missing_count_dict.Set(web_performance_metrics::kFrameIdKey,
-                         "missing_count_frame_1");
+  web::ScriptMessageDictValue missing_count_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) : @[],
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        @"missing_count_frame_1",
+  });
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, missing_count_dict,
                                   /*is_main_frame=*/false);
 
   // 4. Direct call with an explicit zero interaction count (safely ignored).
-  base::DictValue zero_count_dict;
-  zero_count_dict.Set(web_performance_metrics::kDurationsKey,
-                      base::ListValue());
-  zero_count_dict.Set(web_performance_metrics::kInteractionCountKey, 0.0);
-  zero_count_dict.Set(web_performance_metrics::kFrameIdKey,
-                      "zero_count_frame_1");
+  web::ScriptMessageDictValue zero_count_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) : @[],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(0.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        @"zero_count_frame_1",
+  });
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, zero_count_dict,
                                   /*is_main_frame=*/false);
@@ -226,10 +237,13 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
   web::FakeWebState fake_web_state;
   SetUpWebStateWithTabHelper(fake_web_state);
 
-  base::DictValue main_dict;
-  main_dict.Set(web_performance_metrics::kDurationsKey, base::ListValue());
-  main_dict.Set(web_performance_metrics::kInteractionCountKey, 5.0);
-  main_dict.Set(web_performance_metrics::kFrameIdKey, web::kMainFakeFrameId);
+  web::ScriptMessageDictValue main_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) : @[],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(5.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+  });
 
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, main_dict,
@@ -260,13 +274,15 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
   web::FakeWebState fake_web_state;
   SetUpWebStateWithTabHelper(fake_web_state);
 
-  base::DictValue main_dict;
-  base::ListValue durations;
-  durations.Append(base::Milliseconds(90).InMillisecondsF());
-  main_dict.Set(web_performance_metrics::kDurationsKey, std::move(durations));
-  main_dict.Set(web_performance_metrics::kInteractionCountKey, 1.0);
-  main_dict.Set(web_performance_metrics::kFrameIdKey, web::kMainFakeFrameId);
-  main_dict.Set(web_performance_metrics::kCachedKey, true);
+  web::ScriptMessageDictValue main_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) :
+        @[ @(base::Milliseconds(90).InMillisecondsF()) ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) :
+        @(1.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+    base::SysUTF8ToNSString(web_performance_metrics::kCachedKey) : @YES,
+  });
 
   WebPerformanceMetricsJavaScriptFeature::GetInstance()
       ->LogInteractionToNextPaint(&fake_web_state, main_dict,
@@ -280,6 +296,180 @@ TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
       base::Milliseconds(90), 1);
   histogram_tester.ExpectTotalCount(
       web_performance_metrics::kInteractionToNextPaintMainFrameHistogram, 0);
+}
+
+// Tests that `LogInteractionToNextPaint` handles integer and floating-point
+// durations while safely ignoring non-numeric entries (including booleans,
+// strings, null, and nested containers).
+TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
+       LogInteractionToNextPaint_IntegerAndInvalidDurations) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kIOSWebPerformanceMetricsINP);
+
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  SetUpWebStateWithTabHelper(fake_web_state);
+
+  web::ScriptMessageDictValue main_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) : @[
+      @120,
+      @45.0,
+      @"invalid",
+      @YES,
+      [NSNull null],
+      @{@"nested" : @999},
+      @[ @999 ],
+    ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) : @2,
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kMainFakeFrameId),
+  });
+  WebPerformanceMetricsJavaScriptFeature::GetInstance()
+      ->LogInteractionToNextPaint(&fake_web_state, main_dict,
+                                  /*is_main_frame=*/true);
+
+  // Subframe whose durations list contains only non-numeric entries falls back
+  // to the sub-threshold duration rather than treating booleans or nested
+  // values as numbers.
+  web::ScriptMessageDictValue sub_dict(@{
+    base::SysUTF8ToNSString(web_performance_metrics::kDurationsKey) : @[
+      @"invalid",
+      @YES,
+      [NSNull null],
+      @{@"nested" : @500},
+      @[ @500 ],
+    ],
+    base::SysUTF8ToNSString(web_performance_metrics::kInteractionCountKey) : @1,
+    base::SysUTF8ToNSString(web_performance_metrics::kFrameIdKey) :
+        base::SysUTF8ToNSString(web::kChildFakeFrameId),
+  });
+  WebPerformanceMetricsJavaScriptFeature::GetInstance()
+      ->LogInteractionToNextPaint(&fake_web_state, sub_dict,
+                                  /*is_main_frame=*/false);
+
+  WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state)
+      ->FlushInteractionToNextPaintMetrics();
+
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::kInteractionToNextPaintMainFrameHistogram,
+      base::Milliseconds(120), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::kInteractionToNextPaintSubFrameHistogram,
+      web_performance_metrics::kSubThresholdInteractionDuration, 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      web_performance_metrics::kAggregateInteractionToNextPaintHistogram,
+      base::Milliseconds(120), 1);
+}
+
+// Tests that `ScriptMessageReceived` safely ignores non-dictionary message
+// bodies.
+TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
+       ScriptMessageReceived_IgnoresNonDictBody) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(kIOSWebPerformanceMetricsINP);
+
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  SetUpWebStateWithTabHelper(fake_web_state);
+  WebPerformanceMetricsTabHelper* tab_helper =
+      WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
+
+  const GURL kUrl("https://chromium.org");
+  const url::Origin kOrigin = url::Origin::Create(kUrl);
+  auto send_body = [&](web::ScriptMessageValue body) {
+    web::ScriptMessage message(std::move(body),
+                               /*is_user_interacting=*/true,
+                               /*is_main_frame=*/true,
+                               /*request_url=*/kUrl, kOrigin);
+    WebPerformanceMetricsJavaScriptFeature::GetInstance()
+        ->ScriptMessageReceived(&fake_web_state, message);
+  };
+
+  send_body(web::ScriptMessageValue());
+  send_body(web::ScriptMessageValue(true));
+  send_body(web::ScriptMessageValue(42));
+  send_body(web::ScriptMessageValue(std::string_view("not a dict")));
+  send_body(web::ScriptMessageValue(@[ @1 ]));
+
+  tab_helper->FlushInteractionToNextPaintMetrics();
+
+  histogram_tester.ExpectTotalCount("IOS.Frame.FirstContentfulPaint.MainFrame",
+                                    0);
+  histogram_tester.ExpectTotalCount("IOS.Frame.FirstInputDelay.MainFrame2", 0);
+  histogram_tester.ExpectTotalCount(
+      web_performance_metrics::kInteractionToNextPaintMainFrameHistogram, 0);
+}
+
+// Tests that `ScriptMessageReceived` parses a First Contentful Paint message
+// and records both relative and aggregate histograms.
+TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
+       ScriptMessageReceived_FirstContentfulPaint) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  SetUpWebStateWithTabHelper(fake_web_state);
+  WebPerformanceMetricsTabHelper* tab_helper =
+      WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
+
+  NSDictionary* fcp_dict = @{
+    base::SysUTF8ToNSString(web_performance_metrics::kMetricKey) :
+        base::SysUTF8ToNSString(
+            web_performance_metrics::kFirstContentfulPaintMetric),
+    base::SysUTF8ToNSString(web_performance_metrics::kValueKey) : @(50.0),
+    base::SysUTF8ToNSString(
+        web_performance_metrics::kFrameNavigationStartTimeKey) : @(100.0),
+  };
+  web::ScriptMessage message(web::ScriptMessageValue(fcp_dict),
+                             /*is_user_interacting=*/false,
+                             /*is_main_frame=*/true,
+                             /*request_url=*/GURL("https://chromium.org"),
+                             url::Origin::Create(GURL("https://chromium.org")));
+
+  WebPerformanceMetricsJavaScriptFeature::GetInstance()->ScriptMessageReceived(
+      &fake_web_state, message);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "IOS.Frame.FirstContentfulPaint.MainFrame", base::Milliseconds(50), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "PageLoad.PaintTiming.NavigationToFirstContentfulPaint",
+      base::Milliseconds(50), 1);
+  EXPECT_DOUBLE_EQ(tab_helper->GetAggregateAbsoluteFirstContentfulPaint(),
+                   150.0);
+}
+
+// Tests that `ScriptMessageReceived` parses a First Input Delay message and
+// records both relative and aggregate histograms.
+TEST_F(WebPerformanceMetricsJavaScriptFeatureTest,
+       ScriptMessageReceived_FirstInputDelay) {
+  base::HistogramTester histogram_tester;
+  web::FakeWebState fake_web_state;
+  SetUpWebStateWithTabHelper(fake_web_state);
+  WebPerformanceMetricsTabHelper* tab_helper =
+      WebPerformanceMetricsTabHelper::FromWebState(&fake_web_state);
+
+  NSDictionary* fid_dict = @{
+    base::SysUTF8ToNSString(web_performance_metrics::kMetricKey) :
+        base::SysUTF8ToNSString(
+            web_performance_metrics::kFirstInputDelayMetric),
+    base::SysUTF8ToNSString(web_performance_metrics::kValueKey) : @(25.0),
+    base::SysUTF8ToNSString(web_performance_metrics::kCachedKey) : @NO,
+  };
+  web::ScriptMessage message(web::ScriptMessageValue(fid_dict),
+                             /*is_user_interacting=*/true,
+                             /*is_main_frame=*/true,
+                             /*request_url=*/GURL("https://chromium.org"),
+                             url::Origin::Create(GURL("https://chromium.org")));
+
+  WebPerformanceMetricsJavaScriptFeature::GetInstance()->ScriptMessageReceived(
+      &fake_web_state, message);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "IOS.Frame.FirstInputDelay.MainFrame2", base::Milliseconds(25), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "PageLoad.InteractiveTiming.FirstInputDelay4", base::Milliseconds(25), 1);
+  histogram_tester.ExpectUniqueTimeSample(
+      "PageLoad.InteractiveTiming.FirstInputDelay4_iOSFixed",
+      base::Milliseconds(25), 1);
+  EXPECT_TRUE(tab_helper->GetFirstInputDelayLoggingStatus());
 }
 
 class MockObserver : public WebPerformanceMetricsTabHelper::Observer {

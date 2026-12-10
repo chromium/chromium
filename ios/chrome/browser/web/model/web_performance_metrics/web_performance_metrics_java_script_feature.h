@@ -7,8 +7,11 @@
 
 #include <optional>
 
-#include "base/values.h"
 #include "ios/web/public/js_messaging/java_script_feature.h"
+
+namespace web {
+class ScriptMessageDictValue;
+}  // namespace web
 
 // A feature which captures Web Vitals metrics that determine
 // JavaScript injected logic's affect on a user's perception
@@ -49,7 +52,7 @@ class WebPerformanceMetricsJavaScriptFeature : public web::JavaScriptFeature {
   // the tab helper. Metrics are flushed to UMA when navigating to a new page
   // or when the tab is closed.
   void LogInteractionToNextPaint(web::WebState* web_state,
-                                 const base::DictValue& body_dict,
+                                 const web::ScriptMessageDictValue& body_dict,
                                  bool is_main_frame);
 };
 
