@@ -8,9 +8,12 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/streams/miscellaneous_operations.h"
 #include "third_party/blink/renderer/core/streams/readable_stream.h"
 #include "third_party/blink/renderer/core/streams/underlying_byte_source_base.h"
+#include "third_party/blink/renderer/core/streams/writable_stream.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/to_blink_string.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -138,6 +141,88 @@ TEST(StreamsExceptionHandlingTest,
 
   isolate->CancelTerminateExecution();
   outer_try_catch.Reset();
+}
+
+// `TerminateExecution()` only requests a stack-guard interrupt; V8 does not
+// enter the `IsExecutionTerminating()` state until JS executes and throws the
+// termination exception.
+void TriggerExecutionTermination(ScriptState* script_state) {
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> context = script_state->GetContext();
+  v8::Local<v8::Script> script =
+      v8::Script::Compile(context, V8String(isolate, "0")).ToLocalChecked();
+  isolate->TerminateExecution();
+  ASSERT_TRUE(script->Run(context).IsEmpty());
+  ASSERT_TRUE(isolate->IsExecutionTerminating());
+}
+
+// Regression test for https://crbug.com/593891795.
+// When V8 execution is already terminating, ScriptPromise::FromV8Value returns
+// an empty promise without triggering a fresh TryRethrowScope.
+TEST(StreamsExceptionHandlingTest, CreateByteStreamWhileAlreadyTerminating) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  v8::Isolate* isolate = scope.GetIsolate();
+  auto* source = MakeGarbageCollected<DummyUnderlyingByteSource>(script_state);
+
+  v8::TryCatch try_catch(isolate);
+  TriggerExecutionTermination(script_state);
+
+  ReadableStream* stream =
+      ReadableStream::CreateByteStream(script_state, source);
+  EXPECT_NE(stream, nullptr);
+  EXPECT_TRUE(isolate->IsExecutionTerminating());
+  EXPECT_TRUE(try_catch.HasTerminated());
+
+  isolate->CancelTerminateExecution();
+}
+
+TEST(StreamsExceptionHandlingTest,
+     CreateReadableStreamWhileAlreadyTerminating) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  v8::Isolate* isolate = scope.GetIsolate();
+
+  v8::TryCatch try_catch(isolate);
+  TriggerExecutionTermination(script_state);
+
+  DummyExceptionStateForTesting exception_state;
+  ReadableStream* stream = ReadableStream::Create(
+      script_state, CreateTrivialStartAlgorithm(),
+      CreateTrivialStreamAlgorithm(), CreateTrivialStreamAlgorithm(), 1,
+      CreateDefaultSizeAlgorithm(), exception_state);
+  EXPECT_NE(stream, nullptr);
+  EXPECT_FALSE(exception_state.HadException());
+  EXPECT_TRUE(isolate->IsExecutionTerminating());
+  EXPECT_TRUE(try_catch.HasTerminated());
+
+  isolate->CancelTerminateExecution();
+}
+
+TEST(StreamsExceptionHandlingTest,
+     CreateWritableStreamWhileAlreadyTerminating) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  ScriptState* script_state = scope.GetScriptState();
+  v8::Isolate* isolate = scope.GetIsolate();
+
+  v8::TryCatch try_catch(isolate);
+  TriggerExecutionTermination(script_state);
+
+  DummyExceptionStateForTesting exception_state;
+  WritableStream* stream = WritableStream::Create(
+      script_state, CreateTrivialStartAlgorithm(),
+      CreateTrivialStreamAlgorithm(), CreateTrivialStreamAlgorithm(),
+      CreateTrivialStreamAlgorithm(), 1, CreateDefaultSizeAlgorithm(),
+      exception_state);
+  EXPECT_NE(stream, nullptr);
+  EXPECT_FALSE(exception_state.HadException());
+  EXPECT_TRUE(isolate->IsExecutionTerminating());
+  EXPECT_TRUE(try_catch.HasTerminated());
+
+  isolate->CancelTerminateExecution();
 }
 
 }  // namespace
