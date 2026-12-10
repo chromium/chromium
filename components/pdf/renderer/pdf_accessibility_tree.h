@@ -122,12 +122,11 @@ class PdfAccessibilityTree : public ui::AXTreeSource<const ui::AXNode*,
 
   // Given the AXNode and the character offset within the AXNode, finds the
   // respective page index and character index within the page. Returns
-  // false if the `node` is not a valid static text or inline text box
+  // `std::nullopt` if `node` is not a valid static text or inline text box
   // AXNode. Used to find the character offsets of selection.
-  bool FindCharacterOffset(
+  std::optional<chrome_pdf::PageCharacterIndex> FindCharacterOffset(
       const ui::AXNode& node,
-      uint32_t char_offset_in_node,
-      chrome_pdf::PageCharacterIndex& page_char_index) const;
+      uint32_t char_offset_in_node) const;
 
   // ui::AXTreeSource:
   bool GetTreeData(ui::AXTreeData* tree_data) const override;

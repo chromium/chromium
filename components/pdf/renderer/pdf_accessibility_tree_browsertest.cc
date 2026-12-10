@@ -40,6 +40,7 @@
 #include "content/public/test/render_view_test.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "pdf/accessibility_structs.h"
+#include "pdf/page_character_index.h"
 #include "pdf/pdf_accessibility_action_handler.h"
 #include "pdf/pdf_accessibility_image_fetcher.h"
 #include "pdf/pdf_features.h"
@@ -13860,22 +13861,18 @@ TEST_P(PdfAccessibilityTreeStructuredModeTest,
   ui::AXNode* static_text = FindFirstStaticTextNode();
   ASSERT_NE(nullptr, static_text);
   EXPECT_EQ(ax::mojom::Role::kStaticText, static_text->GetRole());
-  chrome_pdf::PageCharacterIndex page_char_index;
 
   // Offset 0 (start of Line 1 "Jellicle songs ") -> PDFium char index 0.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 0,
-                                                           page_char_index));
-  EXPECT_EQ(0u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 0u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 0));
 
   // Offset 15 (start of Line 2 "for Jellicle cats") -> PDFium char index 15.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 15,
-                                                           page_char_index));
-  EXPECT_EQ(15u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 15u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 15));
 
   // Offset 16 (second char of Line 2 'o') -> PDFium char index 16.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 16,
-                                                           page_char_index));
-  EXPECT_EQ(16u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 16u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 16));
 }
 
 TEST_P(PdfAccessibilityTreeStructuredModeTest,
@@ -13971,22 +13968,18 @@ TEST_P(PdfAccessibilityTreeStructuredModeTest,
   ui::AXNode* static_text = FindFirstStaticTextNode();
   ASSERT_NE(nullptr, static_text);
   EXPECT_EQ(ax::mojom::Role::kStaticText, static_text->GetRole());
-  chrome_pdf::PageCharacterIndex page_char_index;
 
   // Offset 0 (start of Line 1 "It’s a cat ") -> PDFium char index 0.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 0,
-                                                           page_char_index));
-  EXPECT_EQ(0u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 0u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 0));
 
   // Offset 11 (start of Line 2 "named Oliver") -> PDFium char index 11.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 11,
-                                                           page_char_index));
-  EXPECT_EQ(11u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 11u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 11));
 
   // Offset 12 (second char of Line 2 'a') -> PDFium char index 12.
-  EXPECT_TRUE(pdf_accessibility_tree_->FindCharacterOffset(*static_text, 12,
-                                                           page_char_index));
-  EXPECT_EQ(12u, page_char_index.char_index);
+  EXPECT_EQ((chrome_pdf::PageCharacterIndex{0u, 12u}),
+            pdf_accessibility_tree_->FindCharacterOffset(*static_text, 12));
 }
 
 TEST_P(PdfAccessibilityTreeStructuredModeTest,

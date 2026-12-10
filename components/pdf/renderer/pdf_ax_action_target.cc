@@ -4,8 +4,11 @@
 
 #include "components/pdf/renderer/pdf_ax_action_target.h"
 
+#include <optional>
+
 #include "components/pdf/renderer/pdf_accessibility_tree.h"
 #include "pdf/accessibility_structs.h"
+#include "pdf/page_character_index.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -141,15 +144,21 @@ bool PdfAXActionTarget::SetSelection(
       focus_offset < 0) {
     return false;
   }
-  chrome_pdf::AccessibilityActionData pdf_action_data;
-  if (!pdf_accessibility_tree_source_->FindCharacterOffset(
-          pdf_anchor_object->AXNode(), anchor_offset,
-          pdf_action_data.selection_start_index) ||
-      !pdf_accessibility_tree_source_->FindCharacterOffset(
-          pdf_focus_object->AXNode(), focus_offset,
-          pdf_action_data.selection_end_index)) {
+  std::optional<chrome_pdf::PageCharacterIndex> selection_start =
+      pdf_accessibility_tree_source_->FindCharacterOffset(
+          pdf_anchor_object->AXNode(), anchor_offset);
+  if (!selection_start) {
     return false;
   }
+  std::optional<chrome_pdf::PageCharacterIndex> selection_end =
+      pdf_accessibility_tree_source_->FindCharacterOffset(
+          pdf_focus_object->AXNode(), focus_offset);
+  if (!selection_end) {
+    return false;
+  }
+  chrome_pdf::AccessibilityActionData pdf_action_data;
+  pdf_action_data.selection_start_index = *selection_start;
+  pdf_action_data.selection_end_index = *selection_end;
   pdf_action_data.action = chrome_pdf::AccessibilityAction::kSetSelection;
   pdf_action_data.target_rect =
       gfx::ToEnclosingRect(target_plugin_node_->data().relative_bounds.bounds);

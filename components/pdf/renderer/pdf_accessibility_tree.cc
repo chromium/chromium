@@ -1028,10 +1028,9 @@ bool PdfAccessibilityTree::RecursiveFindNodeOffset(
   return false;
 }
 
-bool PdfAccessibilityTree::FindCharacterOffset(
-    const ui::AXNode& node,
-    uint32_t char_offset_in_node,
-    chrome_pdf::PageCharacterIndex& page_char_index) const {
+std::optional<chrome_pdf::PageCharacterIndex>
+PdfAccessibilityTree::FindCharacterOffset(const ui::AXNode& node,
+                                          uint32_t char_offset_in_node) const {
   // If the target node is a static text node with inline text box children,
   // break down `char_offset_in_node` across its child inline text box nodes.
   // Each child inline text box has a distinct PDFium start index in
@@ -1054,9 +1053,9 @@ bool PdfAccessibilityTree::FindCharacterOffset(
         // `node_id_to_page_char_index_`.
         CHECK(iter != node_id_to_page_char_index_.end());
         uint32_t offset_in_child = std::min(remaining_offset, child_len);
-        page_char_index.char_index = iter->second.char_index + offset_in_child;
-        page_char_index.page_index = iter->second.page_index;
-        return true;
+        return chrome_pdf::PageCharacterIndex{
+            iter->second.page_index,
+            iter->second.char_index + offset_in_child};
       }
       remaining_offset -= child_len;
     }
@@ -1065,11 +1064,11 @@ bool PdfAccessibilityTree::FindCharacterOffset(
   // Fallback for nodes directly registered in `node_id_to_page_char_index_`
   // (e.g. inline text box nodes or static text nodes without children).
   auto iter = node_id_to_page_char_index_.find(GetId(&node));
-  if (iter == node_id_to_page_char_index_.end())
-    return false;
-  page_char_index.char_index = iter->second.char_index + char_offset_in_node;
-  page_char_index.page_index = iter->second.page_index;
-  return true;
+  if (iter == node_id_to_page_char_index_.end()) {
+    return std::nullopt;
+  }
+  return chrome_pdf::PageCharacterIndex{
+      iter->second.page_index, iter->second.char_index + char_offset_in_node};
 }
 
 void PdfAccessibilityTree::ClearAccessibilityNodes() {
