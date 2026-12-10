@@ -20,11 +20,15 @@
 }
 
 + (id<GREYMatcher>)backButton {
-  return grey_accessibilityLabel(kWebShellBackButtonAccessibilityLabel);
+  return grey_allOf(
+      grey_accessibilityLabel(kWebShellBackButtonAccessibilityLabel),
+      grey_userInteractionEnabled(), nil);
 }
 
 + (id<GREYMatcher>)forwardButton {
-  return grey_accessibilityLabel(kWebShellForwardButtonAccessibilityLabel);
+  return grey_allOf(
+      grey_accessibilityLabel(kWebShellForwardButtonAccessibilityLabel),
+      grey_userInteractionEnabled(), nil);
 }
 
 @end
