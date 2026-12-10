@@ -7300,6 +7300,10 @@
       status: "stable",
     },
     {
+      name: "SvgImageDeferRelease",
+      status: "stable",
+    },
+    {
       name: "SvgImageDeferShutdown",
       status: "stable",
     },

@@ -69,6 +69,7 @@ class CORE_EXPORT ImageResourceContent final
   static ImageResourceContent* Fetch(FetchParameters&, ResourceFetcher*);
 
   explicit ImageResourceContent(scoped_refptr<blink::Image> = nullptr);
+  ~ImageResourceContent() override;
 
   // Returns the NullImage() if the image is not available yet.
   blink::Image* GetImage() const;

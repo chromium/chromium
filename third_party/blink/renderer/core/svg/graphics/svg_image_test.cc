@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_root.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_time_container.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
@@ -32,6 +33,7 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/timer.h"
@@ -1340,6 +1342,77 @@ TEST_F(SVGImageTest, AllowedDuringOuterSlotAssignmentRecalcForbiddenScope) {
   ASSERT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
   PumpFrame();
   EXPECT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
+}
+
+TEST_F(SVGImageSimTest, ClearImageDefersSVGImageRelease) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimSubresourceRequest image_resource("https://example.com/image.svg",
+                                       "image/svg+xml");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<img id="img" src="image.svg">)HTML");
+  image_resource.Complete(
+      R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="green"/>
+            </svg>)SVG");
+  Compositor().BeginFrame();
+
+  auto* img =
+      To<HTMLImageElement>(GetDocument().getElementById(AtomicString("img")));
+  ASSERT_TRUE(img);
+  ImageResourceContent* content = img->CachedImage();
+  ASSERT_TRUE(content);
+  auto* svg_image = DynamicTo<SVGImage>(content->GetImage());
+  ASSERT_TRUE(svg_image);
+  Persistent<SVGImageChromeClient> chrome_client =
+      &svg_image->ChromeClientForTesting();
+
+  // Clearing the image drops ImageResourceContent's reference, but the
+  // SVGImage must stay alive on CleanupTaskRunner until the current task ends.
+  EXPECT_EQ(
+      ImageResourceContent::UpdateImageResult::kNoDecodeError,
+      content->UpdateImage(nullptr, ResourceStatus::kLoadError,
+                           ImageResourceContent::kClearImageAndNotifyObservers,
+                           /*all_data_received=*/true, /*is_multipart=*/false));
+  EXPECT_FALSE(content->HasImage());
+  ASSERT_EQ(svg_image, chrome_client->GetImage());
+  EXPECT_EQ(nullptr, svg_image->GetImageObserver());
+
+  // Raw SVGImage* accesses during the same task must not UAF.
+  EXPECT_TRUE(svg_image->PaintImageForCurrentFrame());
+
+  // Once CleanupTaskRunner runs, ~SVGImage() detaches SVGImageChromeClient.
+  test::RunPendingTasks();
+  EXPECT_EQ(nullptr, chrome_client->GetImage());
+}
+
+TEST_F(SVGImageTest, ImageResourceContentDestructorDefersSVGImageRelease) {
+  static constexpr char kStaticDocument[] =
+      R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="green"/>
+            </svg>)SVG";
+  scoped_refptr<SVGImage> owned_image = SVGImage::CreateForTesting();
+  owned_image->SetData(
+      SharedBuffer::Create(base::span_from_cstring(kStaticDocument)),
+      /*all_data_received=*/true);
+  SVGImage* raw_svg_image = owned_image.get();
+  Persistent<SVGImageChromeClient> chrome_client =
+      &raw_svg_image->ChromeClientForTesting();
+
+  WeakPersistent<ImageResourceContent> weak_content =
+      ImageResourceContent::CreateLoaded(std::move(owned_image));
+  ASSERT_TRUE(weak_content);
+
+  // Sweeping ImageResourceContent must defer releasing SVGImage onto
+  // CleanupTaskRunner rather than destroying it synchronously mid-sweep.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_EQ(nullptr, weak_content.Get());
+  ASSERT_EQ(raw_svg_image, chrome_client->GetImage());
+
+  EXPECT_TRUE(raw_svg_image->PaintImageForCurrentFrame());
+
+  test::RunPendingTasks();
+  EXPECT_EQ(nullptr, chrome_client->GetImage());
 }
 
 }  // namespace blink
