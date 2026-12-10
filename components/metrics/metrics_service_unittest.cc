@@ -30,6 +30,7 @@
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "build/build_config.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/clean_exit_beacon.h"
 #include "components/metrics/client_info.h"
 #include "components/metrics/cloned_install_detector.h"
@@ -2050,9 +2051,8 @@ TEST_F(MetricsServiceTest, PurgeLogsOnClonedInstallDetected) {
 TEST_F(MetricsServiceTest, EarlyOptOutAndReOptInReplacesStaleCurrentLog) {
   constexpr char kRecoveredClientId[] = "11111111-1111-4111-8111-111111111111";
   GetLocalState()->SetString(prefs::kMetricsClientID, kRecoveredClientId);
-  GetLocalState()->SetInteger(
-      prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              BirthYearOffsetState::kUnavailableValue);
 
   EnableMetricsReporting();
   TestMetricsServiceClient client;
@@ -2066,7 +2066,7 @@ TEST_F(MetricsServiceTest, EarlyOptOutAndReOptInReplacesStaleCurrentLog) {
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(kRecoveredClientId),
             service.GetCurrentLogForTest()->uma_proto()->client_id());
-  EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+  EXPECT_EQ(BirthYearOffsetState::kUnavailableValue,
             GetLocalState()->GetInteger(
                 prefs::kMetricsUserDemographicsBirthYearOffset));
 
@@ -2081,7 +2081,7 @@ TEST_F(MetricsServiceTest, EarlyOptOutAndReOptInReplacesStaleCurrentLog) {
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(kRecoveredClientId),
             service.GetCurrentLogForTest()->uma_proto()->client_id());
-  EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+  EXPECT_EQ(BirthYearOffsetState::kUnavailableValue,
             GetLocalState()->GetInteger(
                 prefs::kMetricsUserDemographicsBirthYearOffset));
 
@@ -2095,8 +2095,8 @@ TEST_F(MetricsServiceTest, EarlyOptOutAndReOptInReplacesStaleCurrentLog) {
   EXPECT_NE(kRecoveredClientId, new_client_id);
   const int offset = GetLocalState()->GetInteger(
       prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(new_client_id),
             service.GetCurrentLogForTest()->uma_proto()->client_id());
@@ -2131,9 +2131,8 @@ TEST_F(MetricsServiceTest,
 
   constexpr char kRecoveredClientId[] = "11111111-1111-4111-8111-111111111111";
   GetLocalState()->SetString(prefs::kMetricsClientID, kRecoveredClientId);
-  GetLocalState()->SetInteger(
-      prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              BirthYearOffsetState::kUnavailableValue);
 
   EnableMetricsReporting();
   TestMetricsServiceClient client;
@@ -2163,9 +2162,9 @@ TEST_F(MetricsServiceTest,
   service.Stop();
 
   EXPECT_EQ(calls_before_opt_out + 1, provider_ptr->provide_calls());
-  EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+  EXPECT_EQ(BirthYearOffsetState::kUnavailableValue,
             provider_ptr->last_offset());
-  EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+  EXPECT_EQ(BirthYearOffsetState::kUnavailableValue,
             GetLocalState()->GetInteger(
                 prefs::kMetricsUserDemographicsBirthYearOffset));
   EXPECT_EQ(nullptr, service.GetCurrentLogForTest());
@@ -2186,9 +2185,8 @@ TEST_F(MetricsServiceTest,
 TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   constexpr char kRecoveredClientId[] = "11111111-1111-4111-8111-111111111111";
   GetLocalState()->SetString(prefs::kMetricsClientID, kRecoveredClientId);
-  GetLocalState()->SetInteger(
-      prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              BirthYearOffsetState::kUnavailableValue);
 
   EnableMetricsReporting();
   TestMetricsServiceClient client;
@@ -2212,8 +2210,8 @@ TEST_F(MetricsServiceTest, ResetClientIdReplacesOpenCurrentLog) {
   EXPECT_NE(kRecoveredClientId, new_client_id);
   const int offset = GetLocalState()->GetInteger(
       prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
   ASSERT_NE(nullptr, service.GetCurrentLogForTest());
   EXPECT_EQ(MetricsLog::Hash(new_client_id),
             service.GetCurrentLogForTest()->uma_proto()->client_id());

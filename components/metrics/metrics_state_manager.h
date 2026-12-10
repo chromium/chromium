@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "build/build_config.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/clean_exit_beacon.h"
 #include "components/metrics/client_info.h"
 #include "components/metrics/cloned_install_detector.h"
@@ -148,26 +149,6 @@ class MetricsStateManager final {
   void LogHasSessionShutdownCleanly(bool has_session_shutdown_cleanly,
                                     bool is_extended_safe_mode = false);
 
-  // Default value for `prefs::kMetricsUserDemographicsBirthYearOffset` when no
-  // offset has been generated yet. Must remain outside
-  // `[-kBirthYearOffsetRange, kBirthYearOffsetRange]`.
-  static constexpr int kBirthYearOffsetUnsetValue = 100;
-
-  // Sentinel value persisted in
-  // `prefs::kMetricsUserDemographicsBirthYearOffset` when the offset cannot be
-  // safely determined for the current client ID (for example, after external
-  // client ID recovery or a cloned-install reset before an offset was
-  // persisted). Distinct from `kBirthYearOffsetUnsetValue` so older Chrome
-  // milestones also fail closed on downgrade without rolling a new offset, and
-  // large enough that `year - (birth_year + offset)` stays below the minimum
-  // eligible age (21) even for bogus historical birth years while staying well
-  // clear of 32-bit integer overflow.
-  static constexpr int kBirthYearOffsetUnavailableValue = 10000;
-
-  // Inclusive +/- range in years for randomly choosing the birth-year noise
-  // offset.
-  static constexpr int kBirthYearOffsetRange = 2;
-
   // Forces the client ID to be generated. This is useful in case it's needed
   // before recording.
   void ForceClientIdCreation();
@@ -229,8 +210,8 @@ class MetricsStateManager final {
   // suppressing, resetting, and flushing it alongside the client ID). Defaults
   // to false so embedders that do not collect user demographics (such as
   // Android WebView, Chromecast, and Headless) do not touch the pref. The pref
-  // remains registered with `kBirthYearOffsetUnsetValue` so any unexpected
-  // reader fails closed.
+  // remains registered with `BirthYearOffsetState::kUnsetValue` so any
+  // unexpected reader fails closed.
   static std::unique_ptr<MetricsStateManager> Create(
       PrefService* local_state,
       EnabledStateProvider* enabled_state_provider,
@@ -345,10 +326,6 @@ class MetricsStateManager final {
   // `LoadClientInfo()`), minting a brand-new client ID instead.
   void ForceClientIdCreationInternal(bool allow_backup_recovery);
 
-  // Ensures `prefs::kMetricsUserDemographicsBirthYearOffset` is populated when
-  // demographics are not suppressed. Returns true if a new offset was written.
-  bool EnsureBirthYearOffset();
-
   // Backs up the current client info via |store_client_info_|.
   void BackUpCurrentClientInfo();
 
@@ -416,9 +393,9 @@ class MetricsStateManager final {
   // its typical location and wants to attempt loading it from this backup.
   const LoadClientInfoCallback load_client_info_;
 
-  // Whether this embedder manages
-  // `prefs::kMetricsUserDemographicsBirthYearOffset`.
-  const bool enable_birth_year_offset_;
+  // Manages `prefs::kMetricsUserDemographicsBirthYearOffset` alongside the
+  // client ID lifecycle.
+  BirthYearOffsetState birth_year_offset_state_;
 
   // A beacon used to determine whether the previous Chrome browser session
   // terminated gracefully.

@@ -21,6 +21,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/client_info.h"
 #include "components/metrics/metrics_data_validation.h"
 #include "components/metrics/metrics_features.h"
@@ -1040,7 +1041,7 @@ TEST_F(MetricsStateManagerTest,
     std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
     EXPECT_EQ(state_manager->client_id(), backup.client_id);
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+              BirthYearOffsetState::kUnavailableValue);
   }
 
   // Subsequent normal loads from Local State (and matching
@@ -1051,7 +1052,7 @@ TEST_F(MetricsStateManagerTest,
     state_manager->ForceClientIdCreation();
     EXPECT_EQ(state_manager->client_id(), backup.client_id);
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+              BirthYearOffsetState::kUnavailableValue);
   }
 
   // Opting out (clearing client ID + backup) and opting back in mints a
@@ -1064,8 +1065,8 @@ TEST_F(MetricsStateManagerTest,
     EXPECT_NE(state_manager->client_id(), backup.client_id);
     const int offset =
         prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-    EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-    EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+    EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+    EXPECT_LE(offset, BirthYearOffsetState::kRange);
   }
 }
 
@@ -1078,15 +1079,15 @@ TEST_F(MetricsStateManagerTest,
   SetClientInfoPrefs(client_info);
 
   ASSERT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-            MetricsStateManager::kBirthYearOffsetUnsetValue);
+            BirthYearOffsetState::kUnsetValue);
 
   EnableMetricsReporting();
   std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
 
   const int offset =
       prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
 }
 
 TEST_F(MetricsStateManagerTest,
@@ -1124,7 +1125,7 @@ TEST_F(
 
     EXPECT_NE(state_manager->client_id(), client_info.client_id);
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+              BirthYearOffsetState::kUnavailableValue);
   }
 
   // Case 2: already suppressed before clone reset -> stays suppressed.
@@ -1132,7 +1133,7 @@ TEST_F(
     prefs_.SetBoolean(prefs::kMetricsResetIds, true);
     std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnavailableValue);
+              BirthYearOffsetState::kUnavailableValue);
   }
 }
 
@@ -1172,8 +1173,8 @@ TEST_F(MetricsStateManagerTest,
   EXPECT_FALSE(state_manager->client_id().empty());
   const int offset =
       prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
 }
 
 TEST_F(MetricsStateManagerTest,
@@ -1181,7 +1182,7 @@ TEST_F(MetricsStateManagerTest,
   const std::string provisional_id = "22222222-3333-4444-5555-666666666666";
   prefs_.SetString(prefs::kMetricsProvisionalClientID, provisional_id);
   prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
-                    MetricsStateManager::kBirthYearOffsetUnavailableValue);
+                    BirthYearOffsetState::kUnavailableValue);
 
   EnableMetricsReporting();
   std::unique_ptr<MetricsStateManager> state_manager(CreateStateManager());
@@ -1189,8 +1190,8 @@ TEST_F(MetricsStateManagerTest,
   EXPECT_EQ(state_manager->client_id(), provisional_id);
   const int offset =
       prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1203,7 +1204,7 @@ TEST_F(MetricsStateManagerTest,
   SetClientInfoPrefs(client_info);
   SetFakeClientInfoBackup(client_info);
   prefs_.SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
-                    MetricsStateManager::kBirthYearOffsetUnavailableValue);
+                    BirthYearOffsetState::kUnavailableValue);
   const std::string stale_provisional_id =
       "33333333-4444-5555-6666-777777777777";
   prefs_.SetString(prefs::kMetricsProvisionalClientID, stale_provisional_id);
@@ -1227,8 +1228,8 @@ TEST_F(MetricsStateManagerTest,
   EXPECT_EQ(stored_client_info_backup_->client_id, state_manager->client_id());
   const int offset =
       prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  EXPECT_GE(offset, -MetricsStateManager::kBirthYearOffsetRange);
-  EXPECT_LE(offset, MetricsStateManager::kBirthYearOffsetRange);
+  EXPECT_GE(offset, -BirthYearOffsetState::kRange);
+  EXPECT_LE(offset, BirthYearOffsetState::kRange);
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -1247,7 +1248,7 @@ TEST_F(MetricsStateManagerTest,
     EXPECT_FALSE(
         prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnsetValue);
+              BirthYearOffsetState::kUnsetValue);
   }
 
   // 2. Existing client ID loaded from Local State.
@@ -1288,7 +1289,7 @@ TEST_F(MetricsStateManagerTest,
         prefs_.HasPrefPath(prefs::kMetricsUserDemographicsBirthYearOffset));
 #endif  // BUILDFLAG(IS_CHROMEOS)
     EXPECT_EQ(prefs_.GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset),
-              MetricsStateManager::kBirthYearOffsetUnsetValue);
+              BirthYearOffsetState::kUnsetValue);
   }
 }
 

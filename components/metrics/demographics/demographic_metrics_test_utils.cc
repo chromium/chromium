@@ -8,10 +8,10 @@
 #include "base/strings/stringprintf.h"
 #include "base/time/default_clock.h"
 #include "base/time/default_tick_clock.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/demographics/user_demographics.h"
 #include "components/metrics/log_decoder.h"
 #include "components/metrics/metrics_pref_names.h"
-#include "components/metrics/metrics_state_manager.h"
 #include "components/sync/engine/loopback_server/persistent_unique_client_entity.h"
 #include "components/sync/protocol/entity_specifics.pb.h"
 #include "third_party/metrics_proto/chrome_user_metrics_extension.pb.h"
@@ -62,8 +62,8 @@ void UpdateNetworkTime(const base::Time& now,
 }
 
 int GetMaximumEligibleBirthYear(const base::Time& now) {
-  constexpr int kEligibleAge = kUserDemographicsMinAgeInYears +
-                               MetricsStateManager::kBirthYearOffsetRange;
+  constexpr int kEligibleAge =
+      kUserDemographicsMinAgeInYears + BirthYearOffsetState::kRange;
 
   base::Time::Exploded exploded_time;
   now.UTCExplode(&exploded_time);
@@ -80,9 +80,8 @@ int GetMaximumEligibleBirthYear(const base::Time& now) {
 int GetNoisedBirthYear(const PrefService* local_state, int raw_birth_year) {
   int birth_year_offset =
       local_state->GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  CHECK_NE(birth_year_offset, MetricsStateManager::kBirthYearOffsetUnsetValue);
-  CHECK_NE(birth_year_offset,
-           MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  CHECK_NE(birth_year_offset, BirthYearOffsetState::kUnsetValue);
+  CHECK_NE(birth_year_offset, BirthYearOffsetState::kUnavailableValue);
   return birth_year_offset + raw_birth_year;
 }
 

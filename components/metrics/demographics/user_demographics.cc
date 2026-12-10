@@ -10,8 +10,8 @@
 #include "base/check.h"
 #include "base/values.h"
 #include "build/build_config.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/metrics_pref_names.h"
-#include "components/metrics/metrics_state_manager.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 
@@ -161,7 +161,7 @@ void RegisterDemographicsProfilePrefs(PrefRegistrySimple* registry) {
                                    kSyncDemographicsPrefFlags);
   registry->RegisterIntegerPref(
       kDeprecatedDemographicsBirthYearOffsetPrefName,
-      MetricsStateManager::kBirthYearOffsetUnsetValue,
+      BirthYearOffsetState::kUnsetValue,
       kDeprecatedDemographicsBirthYearOffsetPrefFlags);
 }
 
@@ -193,8 +193,8 @@ UserDemographicsResult GetUserNoisedBirthYearAndGenderFromPrefs(
   // of failing open.
   const int offset =
       local_state->GetInteger(prefs::kMetricsUserDemographicsBirthYearOffset);
-  if (offset == MetricsStateManager::kBirthYearOffsetUnsetValue ||
-      offset == MetricsStateManager::kBirthYearOffsetUnavailableValue) {
+  if (offset == BirthYearOffsetState::kUnsetValue ||
+      offset == BirthYearOffsetState::kUnavailableValue) {
     return UserDemographicsResult::ForStatus(
         UserDemographicsStatus::kBirthYearOffsetUnavailable);
   }

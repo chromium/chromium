@@ -189,7 +189,7 @@ void UpdateMetricsPrefsOnPermissionChange(
   local_state->ClearPref(metrics::prefs::kMetricsProvisionalClientID);
   local_state->ClearPref(metrics::prefs::kMetricsLogRecordId);
   // Intentionally do NOT clear `kMetricsUserDemographicsBirthYearOffset` here
-  // (even when it holds `kBirthYearOffsetUnavailableValue`):
+  // (even when it holds `BirthYearOffsetState::kUnavailableValue`):
   // `MetricsService::Stop()` -> `CloseCurrentLog()` still runs after this call
   // while the open log holds the in-memory client ID. `MetricsStateManager`
   // clears the unavailable sentinel only when minting a brand-new, unlinked

@@ -11,6 +11,7 @@
 #include "base/test/simple_test_clock.h"
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/demographics/user_demographics.h"
 #include "components/metrics/metrics_log_uploader.h"
 #include "components/metrics/metrics_pref_names.h"
@@ -452,7 +453,7 @@ TEST_F(DemographicMetricsProviderTest,
   client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
   client->GetLocalState()->SetInteger(
       prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+      BirthYearOffsetState::kUnavailableValue);
 
   // Run UMA demographics provider.
   DemographicMetricsProvider provider(
@@ -478,7 +479,7 @@ TEST_F(
   client->SetDemographicsInPrefs(kTestBirthYear, kTestGender);
   client->GetLocalState()->SetInteger(
       prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+      BirthYearOffsetState::kUnavailableValue);
 
   DemographicMetricsProvider provider(
       std::move(client), MetricsLogUploader::MetricServiceType::UKM);

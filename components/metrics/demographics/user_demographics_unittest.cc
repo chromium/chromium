@@ -8,6 +8,7 @@
 
 #include "base/time/time.h"
 #include "base/values.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/metrics_pref_names.h"
 #include "components/metrics/metrics_state_manager.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -206,9 +207,8 @@ TEST_F(UserDemographicsPrefsTest, ReadAndClearUserDemographicPreferences) {
 
 TEST_F(UserDemographicsPrefsTest,
        SuppressesDemographicsWhenBirthYearOffsetUnavailable) {
-  GetLocalState()->SetInteger(
-      prefs::kMetricsUserDemographicsBirthYearOffset,
-      MetricsStateManager::kBirthYearOffsetUnavailableValue);
+  GetLocalState()->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
+                              BirthYearOffsetState::kUnavailableValue);
 
   // Eligible demographics: must return kBirthYearOffsetUnavailable and must
   // leave the unavailable sentinel untouched.
@@ -219,7 +219,7 @@ TEST_F(UserDemographicsPrefsTest,
     EXPECT_FALSE(result.IsSuccess());
     EXPECT_EQ(UserDemographicsStatus::kBirthYearOffsetUnavailable,
               result.status());
-    EXPECT_EQ(MetricsStateManager::kBirthYearOffsetUnavailableValue,
+    EXPECT_EQ(BirthYearOffsetState::kUnavailableValue,
               GetLocalState()->GetInteger(
                   prefs::kMetricsUserDemographicsBirthYearOffset));
   }
@@ -276,7 +276,7 @@ struct DemographicsTestParam {
   int birth_year = kUserDemographicsBirthYearDefaultValue;
 
   // Non-random offset to apply to |birth_year| as noise.
-  int birth_year_offset = MetricsStateManager::kBirthYearOffsetUnsetValue;
+  int birth_year_offset = BirthYearOffsetState::kUnsetValue;
 
   // Gender of the user.
   UserDemographicsProto_Gender gender = kUserDemographicGenderDefaultEnumValue;

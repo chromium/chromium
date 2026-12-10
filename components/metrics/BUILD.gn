@@ -165,6 +165,7 @@ if (!is_cronet_build || is_ios) {
 
   source_set("metrics") {
     sources = [
+      "birth_year_offset_state.cc",
       "cached_metrics_provider.cc",
       "call_stacks/call_stack_profile_metrics_provider.cc",
       "child_histogram_fetcher_impl.cc",
@@ -225,6 +226,7 @@ if (!is_cronet_build || is_ios) {
     # Headers that are exposed to other targets. Headers used by tests should
     # also be included here.
     public = [
+      "birth_year_offset_state.h",
       "cached_metrics_provider.h",
       "call_stacks/call_stack_profile_metrics_provider.h",
       "call_stacks/stack_sampling_recorder.h",
@@ -597,6 +599,7 @@ if (!is_cronet_build) {
     testonly = true
     sources = [
       "android_metrics_helper_unittest.cc",
+      "birth_year_offset_state_unittest.cc",
       "cached_metrics_provider_unittest.cc",
       "call_stacks/call_stack_profile_builder_unittest.cc",
       "call_stacks/call_stack_profile_metadata_unittest.cc",

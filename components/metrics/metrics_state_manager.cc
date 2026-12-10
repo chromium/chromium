@@ -25,7 +25,6 @@
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/numerics/safe_conversions.h"
-#include "base/rand_util.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/threading/thread_restrictions.h"
@@ -33,6 +32,7 @@
 #include "base/uuid.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "components/metrics/birth_year_offset_state.h"
 #include "components/metrics/clean_exit_beacon.h"
 #include "components/metrics/cloned_install_detector.h"
 #include "components/metrics/enabled_state_provider.h"
@@ -217,7 +217,7 @@ MetricsStateManager::MetricsStateManager(
       entropy_params_(entropy_params),
       store_client_info_(std::move(store_client_info)),
       load_client_info_(std::move(retrieve_client_info)),
-      enable_birth_year_offset_(enable_birth_year_offset),
+      birth_year_offset_state_(local_state, enable_birth_year_offset),
       clean_exit_beacon_(backup_registry_key, user_data_dir, local_state),
       entropy_state_(local_state),
       entropy_source_returned_(ENTROPY_SOURCE_NONE),
@@ -400,7 +400,7 @@ void MetricsStateManager::ForceClientIdCreationInternal(
     if (!client_id_from_prefs.empty() && client_id_from_prefs == client_id_) {
       base::UmaHistogramEnumeration("UMA.ClientIdSource",
                                     ClientIdSource::kClientIdMatches);
-      if (EnsureBirthYearOffset()) {
+      if (birth_year_offset_state_.EnsureOffset()) {
         local_state_->CommitPendingWrite();
       }
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_IOS)
@@ -414,7 +414,7 @@ void MetricsStateManager::ForceClientIdCreationInternal(
   if (!client_id_.empty()) {
     base::UmaHistogramEnumeration("UMA.ClientIdSource",
                                   ClientIdSource::kClientIdFromLocalState);
-    if (EnsureBirthYearOffset()) {
+    if (birth_year_offset_state_.EnsureOffset()) {
       local_state_->CommitPendingWrite();
     }
 #if BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_IOS)
@@ -426,7 +426,7 @@ void MetricsStateManager::ForceClientIdCreationInternal(
   // Skip backup recovery when `metrics_ids_were_reset_` is true because
   // `ResetMetricsIDsIfNecessary()` clears the external backup asynchronously;
   // reading it here could restore the stale client ID and overwrite a preserved
-  // birth-year offset with `kBirthYearOffsetUnavailableValue`.
+  // birth-year offset with `BirthYearOffsetState::kUnavailableValue`.
   const std::unique_ptr<ClientInfo> client_info_backup =
       (allow_backup_recovery && !metrics_ids_were_reset_) ? LoadClientInfo()
                                                           : nullptr;
@@ -440,17 +440,6 @@ void MetricsStateManager::ForceClientIdCreationInternal(
     // weird scenarios where we could report an old client id with a recent
     // install date.
     local_state_->SetString(prefs::kMetricsClientID, client_id_);
-    bool wrote_birth_year_offset = false;
-    if (enable_birth_year_offset_) {
-      // The external client ID backup does not carry the Local State birth-year
-      // noise offset. Persist the unavailable sentinel for this recovered
-      // client ID rather than rolling a fresh random offset under the same
-      // client ID (also keeping older Chrome milestones fail-closed on
-      // downgrade).
-      local_state_->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
-                               kBirthYearOffsetUnavailableValue);
-      wrote_birth_year_offset = true;
-    }
     local_state_->SetInt64(prefs::kInstallDate,
                            client_info_backup->installation_date != 0
                                ? client_info_backup->installation_date
@@ -459,7 +448,7 @@ void MetricsStateManager::ForceClientIdCreationInternal(
                            client_info_backup->reporting_enabled_date != 0
                                ? client_info_backup->reporting_enabled_date
                                : now.ToTimeT());
-    if (wrote_birth_year_offset) {
+    if (birth_year_offset_state_.OnClientIdBackupRecovered()) {
       local_state_->CommitPendingWrite();
     }
 
@@ -497,26 +486,17 @@ void MetricsStateManager::ForceClientIdCreationInternal(
   }
   local_state_->SetString(prefs::kMetricsClientID, client_id_);
 
-  bool wrote_birth_year_offset = false;
-  if (enable_birth_year_offset_) {
-    // A brand-new, unlinked client ID can safely report demographics again.
-    // Preserve suppression across cloned-install resets that had a prior client
-    // ID because the new ID is linked to `previous_client_id_` via
-    // `cloned_install_info.cloned_from_client_id`.
-    if (!metrics_ids_were_reset_ || previous_client_id_.empty()) {
-      if (local_state_->GetInteger(
-              prefs::kMetricsUserDemographicsBirthYearOffset) ==
-          kBirthYearOffsetUnavailableValue) {
-        local_state_->ClearPref(prefs::kMetricsUserDemographicsBirthYearOffset);
-      }
-    }
-    wrote_birth_year_offset = EnsureBirthYearOffset();
-  }
-
   // Record the timestamp of when the user opted in to UMA.
   local_state_->SetInt64(prefs::kMetricsReportingEnabledTimestamp,
                          base::Time::Now().ToTimeT());
-  if (wrote_birth_year_offset) {
+
+  // A brand-new, unlinked client ID can safely report demographics again.
+  // Preserve suppression across cloned-install resets that had a prior client
+  // ID because the new ID is linked to `previous_client_id_` via
+  // `cloned_install_info.cloned_from_client_id`.
+  if (birth_year_offset_state_.OnNewClientIdCreated(
+          /*clear_suppression=*/!metrics_ids_were_reset_ ||
+          previous_client_id_.empty())) {
     local_state_->CommitPendingWrite();
   }
 
@@ -525,24 +505,6 @@ void MetricsStateManager::ForceClientIdCreationInternal(
   base::UmaHistogramEnumeration("UMA.ClientIdBackupFixMethod",
                                 ClientIdBackupFixMethod::kBackupNewlyCreated);
 #endif  // BUILDFLAG(IS_POSIX) && !BUILDFLAG(IS_IOS)
-}
-
-bool MetricsStateManager::EnsureBirthYearOffset() {
-  if (!enable_birth_year_offset_) {
-    return false;
-  }
-  // Leave both already-persisted offsets and `kBirthYearOffsetUnavailableValue`
-  // untouched.
-  if (local_state_->GetInteger(
-          prefs::kMetricsUserDemographicsBirthYearOffset) !=
-      kBirthYearOffsetUnsetValue) {
-    return false;
-  }
-  const int offset =
-      base::RandIntInclusive(-kBirthYearOffsetRange, kBirthYearOffsetRange);
-  local_state_->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
-                           offset);
-  return true;
 }
 
 const ClonedInstallDetector& MetricsStateManager::GetClonedInstallDetector()
@@ -613,8 +575,6 @@ void MetricsStateManager::RegisterPrefs(PrefRegistrySimple* registry) {
   registry->RegisterStringPref(prefs::kMetricsClientID, std::string());
   registry->RegisterInt64Pref(prefs::kMetricsReportingEnabledTimestamp, 0);
   registry->RegisterInt64Pref(prefs::kInstallDate, 0);
-  registry->RegisterIntegerPref(prefs::kMetricsUserDemographicsBirthYearOffset,
-                                kBirthYearOffsetUnsetValue);
 #if BUILDFLAG(IS_ANDROID)
   registry->RegisterBooleanPref(prefs::kUsePostFREFixSamplingTrial, false);
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -622,6 +582,7 @@ void MetricsStateManager::RegisterPrefs(PrefRegistrySimple* registry) {
   EntropyState::RegisterPrefs(registry);
   ClonedInstallDetector::RegisterPrefs(registry);
   CleanExitBeacon::RegisterPrefs(registry);
+  BirthYearOffsetState::RegisterPrefs(registry);
 }
 
 void MetricsStateManager::BackUpCurrentClientInfo() {
@@ -727,19 +688,8 @@ void MetricsStateManager::ResetMetricsIDsIfNecessary() {
   metrics_ids_were_reset_ = true;
   previous_client_id_ = ReadClientId(local_state_);
 
-  // Preserve any existing birth-year noise offset across a cloned-install reset
-  // so the new client ID (which is linked to `previous_client_id_` via
-  // `cloned_install_info.cloned_from_client_id`) uses the same offset. If this
-  // install had a prior client ID and no offset was persisted prior to cloning,
-  // suppress demographics so the clone cannot roll a second offset that differs
-  // from the original install.
-  if (enable_birth_year_offset_ && !previous_client_id_.empty() &&
-      local_state_->GetInteger(
-          prefs::kMetricsUserDemographicsBirthYearOffset) ==
-          kBirthYearOffsetUnsetValue) {
-    local_state_->SetInteger(prefs::kMetricsUserDemographicsBirthYearOffset,
-                             kBirthYearOffsetUnavailableValue);
-  }
+  birth_year_offset_state_.OnMetricsIdsReset(
+      /*had_prior_client_id=*/!previous_client_id_.empty());
 
   base::UmaHistogramBoolean("UMA.MetricsIDsReset", true);
 
