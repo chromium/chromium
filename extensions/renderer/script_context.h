@@ -290,9 +290,6 @@ class ScriptContext {
   // Gets the current stack trace in a structured form instead of a string.
   std::optional<StackTrace> GetStackTrace(int frame_limit);
 
-  // Generate a unique integer value. This is only unique within this instance.
-  int32_t GetNextIdFromCounter() { return id_counter++; }
-
   // Runs `code`, labelling the script that gets created as `name` (the name is
   // used in the devtools and stack traces). `exception_handler` will be called
   // re-entrantly if an exception is thrown during the script's execution.
@@ -365,9 +362,6 @@ class ScriptContext {
   GURL service_worker_scope_;
 
   int64_t service_worker_version_id_;
-
-  // A counter to generate unique IDs. IDs must start at 1.
-  int32_t id_counter = 1;
 
   // Whether this context belongs to the frame's main DOM world. Cannot be
   // inferred from `!blink_isolated_world_id_.has_value()`, since non-extension

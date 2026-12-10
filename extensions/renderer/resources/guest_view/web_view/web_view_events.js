@@ -30,7 +30,7 @@ function WebViewEvents(webViewImpl) {
 
 function createOnMessageEvent(name, schema, options, webviewId) {
   // There is a dependency on these IDs between the renderer and
-  // the browser, so this cannot use GetNextScopedId.
+  // the browser, so they must be unique within the renderer process.
   var subEventName = name + '/' + IdGenerator.GetNextId();
   var newEvent = bindingUtil.createCustomEvent(
       subEventName, false /* supports filters */,

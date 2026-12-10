@@ -32,7 +32,6 @@
 #include "extensions/renderer/resource_bundle_source_map.h"
 #include "extensions/renderer/runtime_custom_bindings.h"
 #include "extensions/renderer/script_context.h"
-#include "extensions/renderer/service_worker_natives.h"
 #include "extensions/renderer/set_icon_natives.h"
 #include "extensions/renderer/storage_area.h"
 #include "extensions/renderer/test_api_standardized_behavior_native_handler.h"
@@ -99,9 +98,6 @@ void CoreExtensionsRendererAPIProvider::RegisterNativeHandlers(
   // Natives used by multiple APIs.
   module_system->RegisterNativeHandler(
       "file_system_natives", std::make_unique<FileSystemNatives>(context));
-  module_system->RegisterNativeHandler(
-      "service_worker_natives",
-      std::make_unique<ServiceWorkerNatives>(context));
 
   // Custom bindings.
 #if BUILDFLAG(ENABLE_PLATFORM_APPS)

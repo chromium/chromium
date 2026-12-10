@@ -8,7 +8,6 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "extensions/renderer/script_context.h"
 #include "v8/include/v8-function-callback.h"
 
 namespace extensions {
@@ -20,10 +19,6 @@ void IdGeneratorCustomBindings::AddRoutes() {
   RouteHandlerFunction(
       "GetNextId", base::BindRepeating(&IdGeneratorCustomBindings::GetNextId,
                                        base::Unretained(this)));
-  RouteHandlerFunction(
-      "GetNextScopedId",
-      base::BindRepeating(&IdGeneratorCustomBindings::GetNextScopedId,
-                          base::Unretained(this)));
 }
 
 void IdGeneratorCustomBindings::GetNextId(
@@ -32,11 +27,6 @@ void IdGeneratorCustomBindings::GetNextId(
   // have special meaning for 0 IDs.
   static int32_t next_id = 1;
   args.GetReturnValue().Set(next_id++);
-}
-
-void IdGeneratorCustomBindings::GetNextScopedId(
-    const v8::FunctionCallbackInfo<v8::Value>& args) {
-  args.GetReturnValue().Set(context()->GetNextIdFromCounter());
 }
 
 }  // namespace extensions
