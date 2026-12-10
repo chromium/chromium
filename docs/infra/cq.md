@@ -394,6 +394,15 @@ all unrelated CQ attempts would flakily fail. This effect is cumulative across
 different flaky tests. Since the CQ has roughly ~20,000 unique flaky tests,
 without retries, pretty much no CL would ever pass the CQ.
 
+## Traffic
+
+The amount of traffic on the CQ has grown substantially over the course of 2026.
+Throughout 2025, a typical weekday saw roughly 2,400 CQ attempts (dry-runs +
+full-runs). By November 2026, that had more than doubled to roughly 5,500. And
+early December 2026 saw days with over 7,000:
+
+![CQ attempts per 24h](images/cq_attempts_per_24h.png)
+
 ## Help!
 
 Have other questions? Run into any issues with the CQ? Email
