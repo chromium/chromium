@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/apps/app_info_dialog/app_info_dialog_views.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,7 @@
 #include "chromeos/ash/experiences/arc/app/arc_app_constants.h"
 #include "components/account_id/account_id.h"
 #include "components/account_id/account_id_literal.h"  // nogncheck
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/user_manager/user_manager.h"
 #include "google_apis/gaia/gaia_id.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
@@ -89,6 +91,18 @@ class AppInfoDialogViewsTest : public ChromeViewsTestBase,
     ChromeViewsTestBase::SetUp();
 
 #if BUILDFLAG(IS_CHROMEOS)
+    // Create the profile annotated with the AccountId, so that the
+    // AppServiceProxy created together with the profile is registered to
+    // the AppServiceRegistry.
+    profile_manager_.emplace(TestingBrowserProcess::GetGlobal());
+    ASSERT_TRUE(profile_manager_->SetUp());
+    {
+      ash::ScopedAccountIdAnnotator annotator(
+          profile_manager_->profile_manager(),
+          arc_app_test_->user()->GetAccountId());
+      extension_environment_.SetProfile(profile_manager_->CreateTestingProfile(
+          TestingProfile::kDefaultProfileUserName));
+    }
     arc_app_test_->PostProfileSetUp(extension_environment_.profile());
 
     shelf_model_ = std::make_unique<ash::ShelfModel>();
@@ -120,6 +134,9 @@ class AppInfoDialogViewsTest : public ChromeViewsTestBase,
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
     extension_environment_.DeleteProfile();
+#if BUILDFLAG(IS_CHROMEOS)
+    profile_manager_.reset();
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
     ChromeViewsTestBase::TearDown();
 
@@ -176,12 +193,20 @@ class AppInfoDialogViewsTest : public ChromeViewsTestBase,
       nullptr;  // Owned by |widget_|'s views hierarchy.
   scoped_refptr<const extensions::Extension> extension_;
   scoped_refptr<const extensions::Extension> chrome_app_;
+#if BUILDFLAG(IS_CHROMEOS)
+  // Must outlive the profiles.
+  apps::AppServiceRegistry app_service_registry_;
+  std::optional<TestingProfileManager> profile_manager_;
+#endif
   extensions::TestExtensionEnvironment extension_environment_{
       extensions::TestExtensionEnvironment::Type::
           kInheritExistingTaskEnvironment,
-      extensions::TestExtensionEnvironment::ProfileCreationType::kCreate,
 #if BUILDFLAG(IS_CHROMEOS)
+      // The profile is created in SetUp().
+      extensions::TestExtensionEnvironment::ProfileCreationType::kNoCreate,
       extensions::TestExtensionEnvironment::OSSetupType::kNoSetUp,
+#else
+      extensions::TestExtensionEnvironment::ProfileCreationType::kCreate,
 #endif
   };
 #if BUILDFLAG(IS_CHROMEOS)
@@ -279,12 +304,12 @@ TEST_F(AppInfoDialogViewsTest, ArcAppInfoLinks) {
   CloseAppInfo();
   ASSERT_TRUE(user_manager::UserManager::Get()->FindUser(kOtherAccountId));
 
-  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
-  ASSERT_TRUE(profile_manager.SetUp());
-  ash::ScopedAccountIdAnnotator annotator(profile_manager.profile_manager(),
-                                          kOtherAccountId);
-  TestingProfile* other_profile =
-      profile_manager.CreateTestingProfile(kOtherProfileEmail);
+  TestingProfile* other_profile = nullptr;
+  {
+    ash::ScopedAccountIdAnnotator annotator(profile_manager_->profile_manager(),
+                                            kOtherAccountId);
+    other_profile = profile_manager_->CreateTestingProfile(kOtherProfileEmail);
+  }
 
   extension_environment_.CreateExtensionServiceForProfile(other_profile);
   // We're adding the extension to the second profile, so don't install it

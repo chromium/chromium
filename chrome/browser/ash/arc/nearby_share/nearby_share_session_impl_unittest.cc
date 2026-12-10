@@ -5,27 +5,36 @@
 #include "chrome/browser/ash/arc/nearby_share/nearby_share_session_impl.h"
 
 #include <memory>
+#include <optional>
 
 #include "ash/public/cpp/shelf_model.h"
 #include "base/command_line.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_test.h"
 #include "chrome/browser/ash/arc/fileapi/arc_file_system_mounter.h"
 #include "chrome/browser/ash/browser_delegate/browser_controller_impl.h"
+#include "chrome/browser/ash/login/test/chrome_user_session_test_environment_delegate.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller.h"
-#include "chrome/test/base/testing_profile.h"
+#include "chrome/test/base/testing_browser_process.h"
+#include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/experiences/arc/arc_features.h"
 #include "chromeos/ash/experiences/arc/mojom/nearby_share.mojom.h"
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
 #include "chromeos/ash/experiences/arc/test/arc_util_test_support.h"
 #include "chromeos/ui/base/app_types.h"
 #include "chromeos/ui/base/window_properties.h"
+#include "components/account_id/account_id.h"
 #include "components/exo/shell_surface_util.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
+#include "components/session_manager/test/user_session_test_environment.h"
+#include "components/user_manager/user_names.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
@@ -39,6 +48,32 @@ constexpr uint32_t kTaskId = 100;
 
 class NearbyShareSessionImplTest : public testing::Test {
  public:
+  void SetUp() override {
+    auto* browser_process = TestingBrowserProcess::GetGlobal();
+    user_session_test_environment_.emplace(
+        browser_process->local_state(),
+        std::make_unique<ash::test::ChromeUserSessionTestEnvironmentDelegate>(
+            browser_process));
+    const AccountId& account_id = user_manager::StubAccountId();
+    ASSERT_TRUE(user_session_test_environment_->AddRegularUser(account_id));
+    user_session_test_environment_->LogIn(account_id);
+    profile_ = Profile::FromBrowserContext(
+        ash::BrowserContextHelper::Get()->GetBrowserContextByAccountId(
+            account_id));
+    ASSERT_TRUE(profile_);
+  }
+
+  void TearDown() override {
+    window_.reset();
+    session_.reset();
+    shelf_controller_.reset();
+    shelf_model_.reset();
+    wm_helper_.reset();
+    browser_controller_.reset();
+    profile_ = nullptr;
+    user_session_test_environment_.reset();
+  }
+
   // Create a NearbyShareSessionImpl for sharing |share_info|. The share will
   // not commence until an ARC window is visible.
   NearbyShareSessionImpl* MakeSession(mojom::ShareIntentInfoPtr share_info) {
@@ -46,11 +81,11 @@ class NearbyShareSessionImplTest : public testing::Test {
     wm_helper_ = std::make_unique<exo::WMHelper>();
     shelf_model_ = std::make_unique<ash::ShelfModel>();
     shelf_controller_ =
-        std::make_unique<ChromeShelfController>(&profile_, shelf_model_.get());
+        std::make_unique<ChromeShelfController>(profile_, shelf_model_.get());
     shelf_controller_->Init();
 
     session_ = std::make_unique<NearbyShareSessionImpl>(
-        &profile_, kTaskId, std::move(share_info),
+        profile_, kTaskId, std::move(share_info),
         mojo::PendingRemote<mojom::NearbyShareSessionInstance>(),
         host_remote_.InitWithNewPipeAndPassReceiver(),
         /*session_finished_callback=*/base::BindOnce([](uint32_t) {}));
@@ -66,11 +101,15 @@ class NearbyShareSessionImplTest : public testing::Test {
     session_->OnExoWindowCreated(window_.get());
   }
 
-  Profile* profile() { return &profile_; }
+  Profile* profile() { return profile_; }
 
  private:
   content::BrowserTaskEnvironment task_environment_;
-  TestingProfile profile_;
+  // Must outlive the profiles.
+  apps::AppServiceRegistry app_service_registry_;
+  std::optional<ash::test::UserSessionTestEnvironment>
+      user_session_test_environment_;
+  raw_ptr<Profile> profile_ = nullptr;
 
   std::optional<ash::BrowserControllerImpl> browser_controller_;
   std::unique_ptr<exo::WMHelper> wm_helper_;

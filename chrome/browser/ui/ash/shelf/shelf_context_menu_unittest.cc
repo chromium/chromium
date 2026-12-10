@@ -65,6 +65,7 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/testing_pref_service.h"
+#include "components/services/app_service/public/cpp/app_service_registry.h"
 #include "components/session_manager/test/user_session_test_environment.h"
 #include "components/user_manager/user_manager.h"
 #include "components/viz/test/test_gpu_service_holder.h"
@@ -300,6 +301,8 @@ class ShelfContextMenuTest : public ChromeAshTestBase {
   viz::TestGpuServiceHolder::ScopedAllowRacyFeatureListOverrides
       gpu_thread_allow_racy_overrides_;
   base::test::ScopedCommandLine scoped_command_line_;
+  // Must outlive the profiles, which are destroyed in TearDown().
+  apps::AppServiceRegistry app_service_registry_;
   std::unique_ptr<ash::test::UserSessionTestEnvironment>
       user_session_test_environment_;
   std::unique_ptr<TestingProfileManager> profile_manager_;

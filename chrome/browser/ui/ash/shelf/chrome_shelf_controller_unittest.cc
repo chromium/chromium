@@ -649,6 +649,19 @@ class ChromeShelfControllerTestBase : public BrowserWithTestWindowTest,
             &browser_controller_.value());
   }
 
+  // Override BrowserWithTestWindowTest:
+  TestingProfile* CreateProfile(const std::string& profile_name) override {
+    const user_manager::User* user =
+        user_manager()->FindUser(AccountId::FromUserEmail(profile_name));
+    CHECK(user);
+
+    // Annotate the AccountId at the profile creation, so that keyed services
+    // created together with the profile, such as AppServiceProxy, can find it.
+    ash::ScopedAccountIdAnnotator annotator(
+        profile_manager()->profile_manager(), user->GetAccountId());
+    return BrowserWithTestWindowTest::CreateProfile(profile_name);
+  }
+
   virtual bool StartWebAppProviderForMainProfile() const { return true; }
 
   void StartWebAppProvider(Profile* profile) {
@@ -1406,6 +1419,8 @@ class ChromeShelfControllerTestBase : public BrowserWithTestWindowTest,
       app_registry_cache_observer_{this};
 
  private:
+  // Must outlive the profiles, which are destroyed in TearDown().
+  apps::AppServiceRegistry app_service_registry_;
   ash::SessionTerminationManager session_termination_manager_;
   std::unique_ptr<ash::MultiUserWindowManagerBrowserAdaptor>
       multi_user_window_manager_browser_adaptor_;
@@ -1571,13 +1586,8 @@ class MultiProfileMultiBrowserShelfLayoutChromeShelfControllerTest
         user_manager()->FindUser(AccountId::FromUserEmail(profile_name));
     CHECK(user);
 
-    // TODO: move to the parent class.
-    TestingProfile* profile = nullptr;
-    {
-      ash::ScopedAccountIdAnnotator annotator(
-          profile_manager()->profile_manager(), user->GetAccountId());
-      profile = BrowserWithTestWindowTest::CreateProfile(profile_name);
-    }
+    TestingProfile* profile =
+        ChromeShelfControllerTestBase::CreateProfile(profile_name);
     StartWebAppProvider(profile);
 
     multi_user_window_manager_browser_adaptor()->AddUser(user->GetAccountId());
@@ -4148,17 +4158,7 @@ class ChromeShelfControllerArcDefaultAppsTest
     ChromeShelfControllerTestBase::SetUp();
   }
 
-  TestingProfile* CreateProfile(const std::string& profile_name) override {
-    ash::ScopedAccountIdAnnotator annotator(
-        profile_manager()->profile_manager(),
-        session_manager::SessionManager::Get()
-            ->GetPrimarySession()
-            ->account_id());
-    return ChromeShelfControllerTestBase::CreateProfile(profile_name);
-  }
-
  private:
-  apps::AppServiceRegistry app_service_registry_;
   std::optional<base::ScopedPathOverride> arc_default_apps_dir_override_;
 };
 

@@ -91,6 +91,7 @@ source_set("unit_tests") {
       "//chromeos/ash/experiences/arc:arc_app_constants",
       "//components/account_id",
       "//components/account_id:test_support",
+      "//components/services/app_service",
       "//components/user_manager",
       "//google_apis",
     ]
