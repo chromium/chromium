@@ -10,7 +10,6 @@
 #include "base/android/scoped_java_ref.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/weak_ptr.h"
-#include "base/token.h"
 #include "cc/resources/scoped_ui_resource.h"
 #include "cc/resources/ui_resource_bitmap.h"
 #include "cc/resources/ui_resource_manager.h"
@@ -20,6 +19,7 @@
 #include "chrome/browser/android/compositor/layer/group_indicator_layer.h"
 #include "chrome/browser/android/compositor/layer/tab_handle_layer.h"
 #include "chrome/browser/android/compositor/layer_title_cache.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/android/resources/nine_patch_resource.h"
@@ -316,7 +316,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
   constexpr int kAlertOverlayResId = 34;
 
   constexpr int kTabId = 42;
-  constexpr base::Token kGroupToken(1, 2);
+  const tab_groups::TabGroupId kGroupId = tab_groups::TabGroupId::GenerateNew();
 
   JNIEnv* env = base::android::AttachCurrentThread();
   layer_title_cache_ = std::make_unique<LayerTitleCache>(
@@ -330,7 +330,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
                                   /*is_incognito=*/false, /*is_rtl=*/false,
                                   /*show_bubble=*/false);
   layer_title_cache_->UpdateGroupLayer(
-      kGroupToken, kTitleResId, kGroupAvatarResId, /*avatar_padding=*/2,
+      kGroupId, kTitleResId, kGroupAvatarResId, /*avatar_padding=*/2,
       /*is_incognito=*/false, /*is_rtl=*/false);
 
   auto push_frame = [&](bool shown, bool is_close_keyboard_focused,
@@ -370,7 +370,7 @@ TEST_F(TabStripSceneLayerTest, UnshownTabAndGroupResourcesSkippedSafely) {
         /*underline_width_threshold=*/0);
     scene_layer_->PutGroupIndicatorLayer(
         /*incognito=*/false, /*foreground=*/false, /*collapsed=*/false,
-        /*show_bubble=*/false, kGroupToken, SK_ColorBLUE, SK_ColorGRAY,
+        /*show_bubble=*/false, kGroupId, SK_ColorBLUE, SK_ColorGRAY,
         SK_ColorRED, /*x=*/130.0f, /*y=*/4.0f, /*width=*/100.0f,
         /*height=*/32.0f, /*title_start_padding=*/8.0f,
         /*title_end_padding=*/8.0f, /*corner_radius=*/8.0f,

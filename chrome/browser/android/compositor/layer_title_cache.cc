@@ -8,12 +8,12 @@
 
 #include <memory>
 
-#include "base/android/token_android.h"
 #include "cc/layers/layer.h"
 #include "cc/layers/ui_resource_layer.h"
 #include "chrome/browser/android/compositor/decoration_icon_title.h"
 #include "chrome/browser/android/compositor/decoration_tab_title.h"
 #include "chrome/browser/android/compositor/decoration_title.h"
+#include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/resources/resource_manager.h"
@@ -91,18 +91,17 @@ void LayerTitleCache::UpdateLayer(int32_t tab_id,
   }
 }
 
-void LayerTitleCache::UpdateGroupLayer(std::optional<base::Token> group_token,
-                                       int32_t title_resource_id,
-                                       int32_t avatar_resource_id,
-                                       int32_t avatar_padding,
-                                       bool is_incognito,
-                                       bool is_rtl) {
-  if (!group_token) {
+void LayerTitleCache::UpdateGroupLayer(
+    std::optional<tab_groups::TabGroupId> group_id,
+    int32_t title_resource_id,
+    int32_t avatar_resource_id,
+    int32_t avatar_padding,
+    bool is_incognito,
+    bool is_rtl) {
+  if (!group_id) {
     return;
   }
-  const tab_groups::TabGroupId& group_id =
-      tab_groups::TabGroupId::FromRawToken(*group_token);
-  auto it = group_layer_cache_.find(group_id);
+  auto it = group_layer_cache_.find(*group_id);
   if (it != group_layer_cache_.end()) {
     DecorationIconTitle* title_layer = it->second.get();
     if (title_resource_id != ui::Resource::kInvalidResourceId) {
@@ -113,7 +112,7 @@ void LayerTitleCache::UpdateGroupLayer(std::optional<base::Token> group_token,
     }
   } else {
     group_layer_cache_.emplace(
-        group_id,
+        *group_id,
         std::make_unique<DecorationIconTitle>(
             resource_manager_, title_resource_id, avatar_resource_id,
             fade_width_, kEmptyWidth, avatar_padding, is_incognito, is_rtl));
@@ -156,19 +155,19 @@ DecorationTabTitle* LayerTitleCache::GetTitleLayer(int tab_id) {
 }
 
 DecorationIconTitle* LayerTitleCache::GetGroupTitleLayer(
-    const tab_groups::TabGroupId& group_token,
+    const tab_groups::TabGroupId& group_id,
     bool incognito) {
-  auto it = group_layer_cache_.find(group_token);
+  auto it = group_layer_cache_.find(group_id);
   if (it != group_layer_cache_.end()) {
     return it->second.get();
   }
 
   JNIEnv* env = base::android::AttachCurrentThread();
   Java_LayerTitleCache_buildUpdatedGroupTitle(
-      env, weak_java_title_cache_.get(env), group_token.token(), incognito);
+      env, weak_java_title_cache_.get(env), group_id, incognito);
 
   // Retry the find.
-  it = group_layer_cache_.find(group_token);
+  it = group_layer_cache_.find(group_id);
   return it == group_layer_cache_.end() ? nullptr : it->second.get();
 }
 

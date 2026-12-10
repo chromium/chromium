@@ -253,9 +253,7 @@ public class GroupReorderStrategyTest extends ReorderStrategyTestBase {
 
         // 3. Attempting to drag further past PinnedTab2 fails.
         testUpdateReorder_fail(mExpandedGroup, -DRAG_PAST_TAB_SUCCESS);
-        verify(mModel, never())
-                .moveGroupToIndex(
-                        eq(TabGroupId.fromRawToken(mInteractingGroupTitle.getTabGroupId())), eq(1));
+        verify(mModel, never()).moveGroupToIndex(eq(mInteractingGroupTitle.getTabGroupId()), eq(1));
     }
 
     @Test
@@ -365,10 +363,7 @@ public class GroupReorderStrategyTest extends ReorderStrategyTestBase {
 
     @SuppressWarnings("DirectInvocationOnMock")
     private void verifySuccessfulDrag(int expectedIndex, float expectedOffset) {
-        verify(mModel)
-                .moveGroupToIndex(
-                        TabGroupId.fromRawToken(mInteractingGroupTitle.getTabGroupId()),
-                        expectedIndex);
+        verify(mModel).moveGroupToIndex(mInteractingGroupTitle.getTabGroupId(), expectedIndex);
         verify(mAnimationHost).startAnimations(anyList(), isNull());
 
         for (StripLayoutView view : mDraggedGroup) {
@@ -379,9 +374,7 @@ public class GroupReorderStrategyTest extends ReorderStrategyTestBase {
     @SuppressWarnings("DirectInvocationOnMock")
     private void verifyFailedDrag(float expectedOffset) {
         verify(mModel, never())
-                .moveGroupToIndex(
-                        eq(TabGroupId.fromRawToken(mInteractingGroupTitle.getTabGroupId())),
-                        anyInt());
+                .moveGroupToIndex(eq(mInteractingGroupTitle.getTabGroupId()), anyInt());
         verify(mAnimationHost, never()).startAnimations(anyList(), isNull());
 
         for (StripLayoutView view : mDraggedGroup) {
@@ -391,10 +384,7 @@ public class GroupReorderStrategyTest extends ReorderStrategyTestBase {
 
     @SuppressWarnings("DirectInvocationOnMock")
     private void verifySuccessfulRestore(int initialIndex) {
-        verify(mModel)
-                .moveGroupToIndex(
-                        TabGroupId.fromRawToken(mInteractingGroupTitle.getTabGroupId()),
-                        initialIndex);
+        verify(mModel).moveGroupToIndex(mInteractingGroupTitle.getTabGroupId(), initialIndex);
     }
 
     // ============================================================================================

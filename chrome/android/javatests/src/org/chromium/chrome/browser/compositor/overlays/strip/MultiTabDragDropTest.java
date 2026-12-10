@@ -445,8 +445,7 @@ public class MultiTabDragDropTest extends TabStripDragDropTestBase {
         float dropXPx =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            StripLayoutGroupTitle title =
-                                    destHelper.findGroupTitle(destGroupId.getToken());
+                            StripLayoutGroupTitle title = destHelper.findGroupTitle(destGroupId);
                             float density = destActivity.getResources().getDisplayMetrics().density;
                             return (title.getDrawX() + title.getWidth() / 2) * density;
                         });

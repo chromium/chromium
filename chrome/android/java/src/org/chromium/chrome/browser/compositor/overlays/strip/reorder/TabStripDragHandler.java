@@ -22,7 +22,6 @@ import android.view.ViewGroup;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
-import org.chromium.base.Token;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
@@ -220,23 +219,20 @@ public class TabStripDragHandler extends TabDragHandlerBase {
      */
     public boolean startGroupDragAction(
             View dragSourceView,
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             PointF startPoint,
             float positionX,
             float widthDp) {
-        if (!canStartGroupDrag(tabGroupId)) {
+        if (!canStartGroupDrag(tabGroupId.getToken())) {
             return false;
         }
 
-        ChromeDropDataAndroid dropData = prepareGroupDropData(tabGroupId);
+        ChromeDropDataAndroid dropData = prepareGroupDropData(tabGroupId.getToken());
 
         // Initialize drag shadow.
         initShadowView(dragSourceView);
         if (mShadowView != null) {
-            Tab firstTabInGroup =
-                    getCurrentModel()
-                            .getTabsInGroup(TabGroupId.fromOptionalToken(tabGroupId))
-                            .get(0);
+            Tab firstTabInGroup = getCurrentModel().getTabsInGroup(tabGroupId).get(0);
             mShadowView.prepareForGroupDrag(firstTabInGroup, (int) (widthDp / mPxToDp));
         }
         return startDragInternal(dropData, startPoint, positionX, dragSourceView);

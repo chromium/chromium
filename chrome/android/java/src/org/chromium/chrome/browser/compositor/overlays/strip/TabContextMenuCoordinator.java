@@ -972,7 +972,8 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         List<Integer> tabIds = anchorInfo.getAllTabIds();
         TabModel tabModel = getTabModel();
         List<Tab> liveTabs = TabModelUtils.getTabsById(tabIds, tabModel, /* allowClosing= */ false);
-        @Nullable Token groupToNotBeIncluded = TabGroupUtils.findSingleTabGroupIfPresent(liveTabs);
+        @Nullable TabGroupId groupToNotBeIncluded =
+                TabGroupId.fromOptionalToken(TabGroupUtils.findSingleTabGroupIfPresent(liveTabs));
 
         // "Add to new group" item
         OnClickListener newGroupClickListener = (v) -> onAddToNewGroupClicked(tabIds, isIncognito);
@@ -1298,7 +1299,7 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
     }
 
     private List<ListItem> getTabGroups(
-            List<Integer> tabIds, @Nullable Token groupToNotBeIncluded, boolean isIncognito) {
+            List<Integer> tabIds, @Nullable TabGroupId groupToNotBeIncluded, boolean isIncognito) {
         TabModel tabModel = getTabModel();
         Profile profile = tabModel.getProfile();
         if (profile == null) {
@@ -1313,7 +1314,9 @@ public class TabContextMenuCoordinator extends TabStripReorderingHelper<AnchorIn
         for (GroupWindowInfo tabGroup : sortedTabGroups) {
             boolean isExcludedGroup =
                     groupToNotBeIncluded != null
-                            && Objects.equals(groupToNotBeIncluded, tabGroup.localId);
+                            && Objects.equals(
+                                    groupToNotBeIncluded,
+                                    TabGroupId.fromOptionalToken(tabGroup.localId));
             if (isExcludedGroup) {
                 continue;
             }

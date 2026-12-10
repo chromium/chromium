@@ -10,12 +10,12 @@ import android.view.View;
 
 import androidx.annotation.IntDef;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tabmodel.TabModelActionListener;
 import org.chromium.components.browser_ui.widget.ActionConfirmationResult;
+import org.chromium.components.tab_groups.TabGroupId;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -40,10 +40,10 @@ public class StripTabModelActionListener implements TabModelActionListener {
         int CLOSE = 2;
     }
 
-    private final Token mTabGroupId;
+    private final TabGroupId mTabGroupId;
     private final @ActionType int mActionType;
     private final @Nullable View mToolbarContainerView;
-    private final SettableNullableObservableSupplier<Token> mGroupIdToHideSupplier;
+    private final SettableNullableObservableSupplier<TabGroupId> mGroupIdToHideSupplier;
     private final @Nullable Runnable mBeforeSyncDialogRunnable;
     private final @Nullable Runnable mOnSuccess;
 
@@ -59,9 +59,9 @@ public class StripTabModelActionListener implements TabModelActionListener {
      *     action.
      */
     public StripTabModelActionListener(
-            Token tabGroupId,
+            TabGroupId tabGroupId,
             @ActionType int actionType,
-            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
             @Nullable View toolbarContainerView,
             @Nullable Runnable beforeSyncDialogRunnable,
             @Nullable Runnable onSuccess) {

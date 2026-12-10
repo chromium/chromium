@@ -37,7 +37,6 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabGroupMergeNotificationType;
 import org.chromium.chrome.browser.tabmodel.TabGroupMetadata;
 import org.chromium.chrome.browser.tasks.tab_management.TabDragHandlerBase;
-import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.ui.dragdrop.DragDropGlobalState;
 
 import java.util.ArrayList;
@@ -287,10 +286,7 @@ public class ExternalViewDragDropReorderStrategyTest extends ReorderStrategyTest
         setupDragDropState(/* isGroupDrag= */ true);
 
         // Group tabs.
-        mockTabGroup(
-                GROUP_ID1,
-                mModel.getTabById(INTERACTING_VIEW_ID),
-                mModel.getTabById(TAB_ID2));
+        mockTabGroup(GROUP_ID1, mModel.getTabById(INTERACTING_VIEW_ID), mModel.getTabById(TAB_ID2));
         float initialBottomIndicatorWidth = mInteractingGroupTitle.getBottomIndicatorWidth();
 
         // Start reorder to set interacting view - bottom indicator width should be 0 for
@@ -390,7 +386,7 @@ public class ExternalViewDragDropReorderStrategyTest extends ReorderStrategyTest
         verify(mModel)
                 .mergeListOfTabsToExistingGroup(
                         mTabListCaptor.capture(),
-                        eq(TabGroupId.fromRawToken(GROUP_ID1)),
+                        eq(GROUP_ID1),
                         eq(expectedMergeIndex),
                         eq(TabGroupMergeNotificationType.DONT_NOTIFY));
         List<Tab> mergedTabs = mTabListCaptor.getValue();

@@ -38,7 +38,7 @@ class GroupIndicatorLayer : public Layer {
   GroupIndicatorLayer(const GroupIndicatorLayer&) = delete;
   GroupIndicatorLayer& operator=(const GroupIndicatorLayer&) = delete;
 
-  void SetProperties(const tab_groups::TabGroupId& jgroup_token,
+  void SetProperties(const tab_groups::TabGroupId& group_id,
                      int tint,
                      int reorder_background_tint,
                      int bubble_tint,

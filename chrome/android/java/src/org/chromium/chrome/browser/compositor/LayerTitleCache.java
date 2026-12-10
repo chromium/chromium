@@ -22,7 +22,6 @@ import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.Token;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -65,8 +64,8 @@ public class LayerTitleCache {
     private final TabModelSelector mTabModelSelector;
 
     private final SparseArray<FaviconTitle> mTabTitles = new SparseArray<>();
-    private final Map<Token, Title> mGroupTitles = new HashMap<>();
-    private final Map<Token, Integer> mSharedAvatarResIds = new HashMap<>();
+    private final Map<TabGroupId, Title> mGroupTitles = new HashMap<>();
+    private final Map<TabGroupId, Integer> mSharedAvatarResIds = new HashMap<>();
     private final HashSet<Integer> mTabBubbles = new HashSet<>();
     private final BitmapDynamicResource mGlicButtonTextRes;
     private final BitmapDynamicResource mGlicActorButtonTextRes;
@@ -315,18 +314,17 @@ public class LayerTitleCache {
     }
 
     @CalledByNative
-    private void buildUpdatedGroupTitle(@JniType("base::Token") Token groupId, boolean incognito) {
+    private void buildUpdatedGroupTitle(
+            @JniType("tab_groups::TabGroupId") TabGroupId groupId, boolean incognito) {
         TabModel tabModel = mTabModelSelector.getModel(incognito);
-        if (!tabModel.containsTabGroup(TabGroupId.fromOptionalToken(groupId))) return;
+        if (!tabModel.containsTabGroup(groupId)) return;
 
-        String titleString =
-                TabGroupTitleUtils.getDisplayableTitle(
-                        mContext, tabModel, TabGroupId.fromOptionalToken(groupId));
+        String titleString = TabGroupTitleUtils.getDisplayableTitle(mContext, tabModel, groupId);
         getUpdatedGroupTitle(groupId, titleString, incognito);
     }
 
     public @Nullable String getUpdatedGroupTitle(
-            Token groupId, @Nullable String titleString, boolean incognito) {
+            TabGroupId groupId, @Nullable String titleString, boolean incognito) {
         if (TextUtils.isEmpty(titleString)) return null;
 
         getUpdatedGroupTitleInternal(groupId, titleString, incognito);
@@ -334,7 +332,7 @@ public class LayerTitleCache {
     }
 
     private void getUpdatedGroupTitleInternal(
-            Token groupId, String titleString, boolean incognito) {
+            TabGroupId groupId, String titleString, boolean incognito) {
         TitleBitmapFactory titleBitmapFactory =
                 incognito ? mDarkTitleBitmapFactory : mStandardTitleBitmapFactory;
 
@@ -482,7 +480,7 @@ public class LayerTitleCache {
         return (ViewResourceAdapter) dynamicResourceLoader.getResource(resId);
     }
 
-    public void registerSharedGroupAvatar(Token groupId, ViewResourceAdapter avatarResource) {
+    public void registerSharedGroupAvatar(TabGroupId groupId, ViewResourceAdapter avatarResource) {
         DynamicResourceLoader dynamicResourceLoader = mResourceManager.getDynamicResourceLoader();
         int resId = View.generateViewId();
         dynamicResourceLoader.registerResource(resId, avatarResource);
@@ -546,7 +544,7 @@ public class LayerTitleCache {
                         false);
     }
 
-    public void removeGroupTitle(@Nullable Token groupId) {
+    public void removeGroupTitle(@Nullable TabGroupId groupId) {
         Title title = mGroupTitles.get(groupId);
         if (title == null) return;
         title.unregister();
@@ -563,7 +561,7 @@ public class LayerTitleCache {
                         false);
     }
 
-    public void removeSharedGroupAvatar(Token groupId) {
+    public void removeSharedGroupAvatar(TabGroupId groupId) {
         Integer resId = mSharedAvatarResIds.get(groupId);
         if (resId == null) return;
         unregisterSharedGroupAvatar(resId);
@@ -679,7 +677,7 @@ public class LayerTitleCache {
 
         void updateGroupLayer(
                 JniPtr<NativeLayerTitleCache> self,
-                @JniType("std::optional<base::Token>") @Nullable Token groupId,
+                @JniType("std::optional<tab_groups::TabGroupId>") @Nullable TabGroupId groupId,
                 int titleResId,
                 int avatarResId,
                 int avatarPadding,

@@ -8,7 +8,6 @@ import android.animation.AnimatorListenerAdapter;
 import android.graphics.PointF;
 import android.view.View;
 
-import org.chromium.base.Token;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -48,7 +47,7 @@ public class ExternalViewDragDropReorderStrategy extends ReorderStrategyBase {
             ScrollDelegate scrollDelegate,
             TabModel model,
             View containerView,
-            SettableNullableObservableSupplier<Token> groupIdToHideSupplier,
+            SettableNullableObservableSupplier<TabGroupId> groupIdToHideSupplier,
             Supplier<Float> tabWidthSupplier,
             Supplier<Long> lastReorderScrollTimeSupplier) {
         super(
@@ -208,9 +207,7 @@ public class ExternalViewDragDropReorderStrategy extends ReorderStrategyBase {
         if (mInteractingViewDuringStop instanceof StripLayoutTab interactingStripTab) {
             Tab interactingTab = mModel.getTabByIdChecked(interactingStripTab.getTabId());
             groupTitle =
-                    StripLayoutUtils.findGroupTitle(
-                            groupTitles,
-                            TabGroupId.toOptionalToken(interactingTab.getTabGroupId()));
+                    StripLayoutUtils.findGroupTitle(groupTitles, interactingTab.getTabGroupId());
         } else {
             groupTitle = (StripLayoutGroupTitle) mInteractingViewDuringStop;
         }
@@ -227,13 +224,12 @@ public class ExternalViewDragDropReorderStrategy extends ReorderStrategyBase {
             // Need to reverse, since the list of tab ids was reversed.
             tabsToMerge.add(0, mModel.getTabByIdChecked(tabId));
         }
-        Token destinationTabGroupId = groupTitle.getTabGroupId();
-        List<Tab> destinationTabList =
-                mModel.getTabsInGroup(TabGroupId.fromOptionalToken(destinationTabGroupId));
+        TabGroupId destinationTabGroupId = groupTitle.getTabGroupId();
+        List<Tab> destinationTabList = mModel.getTabsInGroup(destinationTabGroupId);
         int mergeIndex = dropIndex - mModel.indexOf(destinationTabList.get(0));
         mModel.mergeListOfTabsToExistingGroup(
                 tabsToMerge,
-                TabGroupId.fromRawToken(destinationTabGroupId),
+                destinationTabGroupId,
                 /* indexInGroup= */ mergeIndex,
                 TabGroupMergeNotificationType.DONT_NOTIFY);
 
