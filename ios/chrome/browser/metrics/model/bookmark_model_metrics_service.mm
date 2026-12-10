@@ -4,13 +4,15 @@
 
 #import "ios/chrome/browser/metrics/model/bookmark_model_metrics_service.h"
 
+#import "base/check.h"
+#import "base/notreached.h"
+#import "base/numerics/safe_conversions.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "ios/chrome/browser/crash_report/model/crash_keys_helper.h"
 
 BookmarkModelMetricsService::BookmarkModelMetricsService(
-    bookmarks::BookmarkModel* bookmark_model,
-    ProfileIOS* profile)
-    : bookmark_model_(bookmark_model), profile_(profile) {
+    bookmarks::BookmarkModel* bookmark_model)
+    : bookmark_model_(bookmark_model) {
   CHECK(bookmark_model_);
   if (bookmark_model_->loaded()) {
     UpdateBookmarkNodesCrashKey();
@@ -27,9 +29,8 @@ void BookmarkModelMetricsService::UpdateBookmarkNodesCrashKey() {
     return;
   }
 
-  crash_keys::SetBookmarkNodesCount(
-      bookmark_model_->GetTotalNumberOfUrlsAndFoldersIncludingManagedNodes(),
-      profile_);
+  crash_keys::SetBookmarkNodesCount(base::saturated_cast<int>(
+      bookmark_model_->GetTotalNumberOfUrlsAndFoldersIncludingManagedNodes()));
 }
 
 void BookmarkModelMetricsService::BookmarkNodeAdded(

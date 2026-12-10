@@ -13,16 +13,15 @@
 namespace bookmarks {
 class BookmarkModel;
 }
-class ProfileIOS;
 
 // Bookmark model service, used to monitor metrics related to the bookmark
 // model.
 class BookmarkModelMetricsService : public KeyedService,
                                     public bookmarks::BookmarkModelObserver {
  public:
-  // Constructor. The `bookmark_model` must be non-nil.
-  explicit BookmarkModelMetricsService(bookmarks::BookmarkModel* bookmark_model,
-                                       ProfileIOS* profile);
+  // Constructor. The `bookmark_model` must be non-null.
+  explicit BookmarkModelMetricsService(
+      bookmarks::BookmarkModel* bookmark_model);
   ~BookmarkModelMetricsService() override;
 
   // Disallow copy/assign.
@@ -62,7 +61,6 @@ class BookmarkModelMetricsService : public KeyedService,
   bool in_extensive_changes_ = false;
 
   const raw_ptr<bookmarks::BookmarkModel> bookmark_model_;
-  raw_ptr<ProfileIOS> profile_;
   base::ScopedObservation<bookmarks::BookmarkModel,
                           bookmarks::BookmarkModelObserver>
       bookmark_model_observer_{this};

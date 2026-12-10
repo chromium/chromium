@@ -8,7 +8,6 @@
 
 #import "ios/chrome/browser/bookmarks/model/bookmark_model_factory.h"
 #import "ios/chrome/browser/metrics/model/bookmark_model_metrics_service.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 BookmarkModelMetricsServiceFactory::BookmarkModelMetricsServiceFactory(
     PassKey key)
@@ -23,5 +22,5 @@ std::unique_ptr<KeyedService>
 BookmarkModelMetricsServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
   return std::make_unique<BookmarkModelMetricsService>(
-      ios::BookmarkModelFactory::GetForProfile(profile), &profile);
+      ios::BookmarkModelFactory::GetForProfile(profile));
 }

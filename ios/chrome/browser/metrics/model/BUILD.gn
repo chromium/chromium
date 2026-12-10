@@ -67,7 +67,6 @@ source_set("bookmark_model_metrics") {
     "//components/keyed_service/core",
     "//ios/chrome/browser/bookmarks/model",
     "//ios/chrome/browser/crash_report/model",
-    "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
   ]
 }

@@ -5,8 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_CRASH_REPORT_MODEL_CRASH_KEYS_HELPER_H_
 #define IOS_CHROME_BROWSER_CRASH_REPORT_MODEL_CRASH_KEYS_HELPER_H_
 
-class ProfileIOS;
-
 namespace crash_keys {
 
 // Sets a key if `background` is true, unset if false. This will allow tracking
@@ -79,9 +77,8 @@ void SetIncognitoTabCount(int tabCount);
 // state is in progress, otherwise remove the key.
 void SetDestroyingAndRebuildingIncognitoBrowserState(bool in_progress);
 
-// Sets a key in profile dictionary to store the count of bookmark nodes in
-// `profile`.
-void SetBookmarkNodesCount(int bookmarks_count, ProfileIOS* profile);
+// Sets a crash key to store the count of bookmark nodes.
+void SetBookmarkNodesCount(int bookmarks_count);
 
 // Sets whether VoiceOver is currently running or not.
 void SetVoiceOverRunning(bool running);

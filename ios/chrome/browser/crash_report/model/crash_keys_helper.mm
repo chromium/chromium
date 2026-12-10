@@ -211,7 +211,7 @@ void SetDestroyingAndRebuildingIncognitoBrowserState(bool in_progress) {
   key.Update(in_progress);
 }
 
-void SetBookmarkNodesCount(int bookmarks_count, ProfileIOS* profile) {
+void SetBookmarkNodesCount(int bookmarks_count) {
   static IntegerCrashKey<> key(kBookmarkNodesCount);
   key.Update(bookmarks_count);
 }
