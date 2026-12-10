@@ -10,8 +10,6 @@ from contrib.system_health_scroll_jank import janky_story_set
 _BENCHMARK_UMA = [
   'Browser.MainThreadsCongestion',
   'Compositing.Display.DrawToSwapUs',
-  'CompositorLatency.TotalLatency',
-  'CompositorLatency.Type',
   'Event.ScrollJank.DelayedFramesPercentage.FixedWindow',
   'Event.ScrollJank.MissedVsyncsSum.FixedWindow',
   'Event.Jank.PredictorJankyFramePercentage2',
