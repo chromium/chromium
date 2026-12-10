@@ -19,6 +19,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "components/prefs/pref_service.h"
 #import "components/sync/test/test_sync_service.h"
+#import "ios/chrome/browser/download/model/auto_deletion/auto_deletion_service.h"
 #import "ios/chrome/browser/download/model/confirm_download_closing_overlay.h"
 #import "ios/chrome/browser/download/model/confirm_download_replacing_overlay.h"
 #import "ios/chrome/browser/download/model/document_download_tab_helper.h"
@@ -1147,4 +1148,93 @@ TEST_F(DownloadManagerCoordinatorTest,
   EXPECT_TRUE(tab_helper()->has_download_task());
   EXPECT_TRUE(coordinator_.viewController);
   EXPECT_EQ(1U, base_view_controller_.childViewControllers.count);
+}
+
+// Tests that starting a download does not present the Auto-deletion action
+// sheet when another download task is already tracked, preserving the first
+// tracked task while still starting the second download.
+TEST_F(DownloadManagerCoordinatorTest,
+       DoesNotPresentAutoDeletionActionSheetWhenAnotherTaskIsTracked) {
+  base::test::ScopedFeatureList feature_list(
+      kDownloadAutoDeletionFeatureEnabled);
+  GetApplicationContext()->GetLocalState()->SetBoolean(
+      prefs::kDownloadAutoDeletionEnabled, true);
+
+  std::unique_ptr<web::FakeDownloadTask> first_task = CreateTestTask();
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(first_task.get());
+
+  web_state_->WasShown();
+  tab_helper()->SetDelegate(coordinator_);
+  std::unique_ptr<web::FakeDownloadTask> second_task = CreateTestTask();
+  web::FakeDownloadTask* second_task_ptr = second_task.get();
+  tab_helper()->SetCurrentDownload(std::move(second_task));
+
+  DownloadManagerViewController* view_controller =
+      base::apple::ObjCCastStrict<DownloadManagerViewController>(
+          base_view_controller_.childViewControllers.firstObject);
+  ASSERT_TRUE(view_controller);
+
+  @autoreleasepool {
+    [view_controller.delegate
+        downloadManagerViewControllerDidStartDownload:view_controller];
+  }
+
+  EXPECT_EQ(web::DownloadTask::State::kInProgress, second_task_ptr->GetState());
+  EXPECT_EQ(nil, base_view_controller_.presentedViewController);
+  EXPECT_TRUE(service->IsTrackingTask(first_task.get()));
+  EXPECT_FALSE(service->IsTrackingTask(second_task_ptr));
+}
+
+// Tests that starting a download whose banner was created while another task
+// held the tracking slot claims the slot and presents the Auto-deletion action
+// sheet once the prior task has cleared.
+TEST_F(DownloadManagerCoordinatorTest,
+       PresentsAutoDeletionActionSheetWhenPriorTrackedTaskCleared) {
+  base::test::ScopedFeatureList feature_list(
+      kDownloadAutoDeletionFeatureEnabled);
+  GetApplicationContext()->GetLocalState()->SetBoolean(
+      prefs::kDownloadAutoDeletionEnabled, true);
+
+  std::unique_ptr<web::FakeDownloadTask> first_task = CreateTestTask();
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(first_task.get());
+
+  web_state_->WasShown();
+  tab_helper()->SetDelegate(coordinator_);
+  std::unique_ptr<web::FakeDownloadTask> second_task = CreateTestTask();
+  web::FakeDownloadTask* second_task_ptr = second_task.get();
+  tab_helper()->SetCurrentDownload(std::move(second_task));
+  ASSERT_FALSE(service->IsTrackingTask(second_task_ptr));
+
+  // Destroying the first task frees the single tracking slot before the user
+  // starts the second download.
+  first_task.reset();
+
+  DownloadManagerViewController* view_controller =
+      base::apple::ObjCCastStrict<DownloadManagerViewController>(
+          base_view_controller_.childViewControllers.firstObject);
+  ASSERT_TRUE(view_controller);
+
+  @autoreleasepool {
+    [view_controller.delegate
+        downloadManagerViewControllerDidStartDownload:view_controller];
+  }
+
+  EXPECT_EQ(web::DownloadTask::State::kInProgress, second_task_ptr->GetState());
+  EXPECT_TRUE(service->IsTrackingTask(second_task_ptr));
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+    UIViewController* presented_view_controller =
+        base_view_controller_.presentedViewController;
+    return
+        [presented_view_controller isKindOfClass:[UIAlertController class]] &&
+        !presented_view_controller.beingPresented;
+  }));
+
+  [coordinator_ clearPresentedState];
+  ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, ^{
+    return base_view_controller_.presentedViewController == nil;
+  }));
 }

@@ -120,6 +120,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/browser_view/ui_bundled",
     "//ios/chrome/browser/download/model",
     "//ios/chrome/browser/download/model:test_support",
+    "//ios/chrome/browser/download/model/auto_deletion",
     "//ios/chrome/browser/download/ui",
     "//ios/chrome/browser/download/ui:features",
     "//ios/chrome/browser/download/ui/download_list",

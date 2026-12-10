@@ -96,6 +96,14 @@ constexpr CGFloat kLargeFileSizeThreshold = 20.0;
     return;
   }
 
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(_downloadTask.get());
+  if (!service->IsTrackingTask(_downloadTask.get())) {
+    [self dismiss];
+    return;
+  }
+
   [self presentActionSheet];
 }
 

@@ -129,14 +129,18 @@ class AutoDeletionCoordinatorTest : public PlatformTest {
   AutoDeletionCoordinator* coordinator_;
 };
 
-// Tests that starting the coordinator when auto-deletion is enabled presents
-// the enrollment action sheet.
+// Tests that starting the coordinator when auto-deletion is enabled claims
+// an idle tracking slot and presents the enrollment action sheet.
 TEST_F(AutoDeletionCoordinatorTest, PresentsActionSheetWhenEnabled) {
   local_state()->SetBoolean(prefs::kDownloadAutoDeletionEnabled, true);
   AutoDeletionCoordinator* coordinator = CreateCoordinator();
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  ASSERT_FALSE(service->IsTrackingTask(download_task_.get()));
 
   [coordinator start];
 
+  EXPECT_TRUE(service->IsTrackingTask(download_task_.get()));
   ASSERT_TRUE(WaitForPresentedViewControllerOfClass([UIAlertController class]));
   EXPECT_NSEQ(kAutoDeletionActionSheetAccessibilityIdentifier,
               base_view_controller_.presentedViewController.view
@@ -194,6 +198,30 @@ TEST_F(AutoDeletionCoordinatorTest,
       });
   [coordinator start];
   EXPECT_EQ(nil, detached_view_controller.presentedViewController);
+  EXPECT_FALSE(service->IsTrackingTask(download_task_.get()));
+}
+
+// Tests that starting the coordinator when another download task is already
+// tracked suppresses the action sheet, preserves the first task, and notifies
+// the delegate to stop immediately.
+TEST_F(AutoDeletionCoordinatorTest, StopsImmediatelyWhenAnotherTaskIsTracked) {
+  local_state()->SetBoolean(prefs::kDownloadAutoDeletionEnabled, true);
+  auto first_task = std::make_unique<web::FakeDownloadTask>(
+      GURL("https://example.test/first"), "application/pdf");
+  auto_deletion::AutoDeletionService* service =
+      GetApplicationContext()->GetAutoDeletionService();
+  service->SetDownloadTask(first_task.get());
+
+  AutoDeletionCoordinator* coordinator = CreateCoordinator();
+
+  OCMExpect(
+      [delegate_mock_ autoDeletionCoordinatorWantsToBeStopped:coordinator])
+      .andDo(^(NSInvocation*) {
+        [coordinator stop];
+      });
+  [coordinator start];
+  EXPECT_EQ(nil, base_view_controller_.presentedViewController);
+  EXPECT_TRUE(service->IsTrackingTask(first_task.get()));
   EXPECT_FALSE(service->IsTrackingTask(download_task_.get()));
 }
 
