@@ -6,6 +6,9 @@
 
 #import <UIKit/UIKit.h>
 
+#import <algorithm>
+#import <initializer_list>
+#import <string_view>
 #import <vector>
 
 #import "base/logging.h"
@@ -32,12 +35,114 @@ GetAnnotationsReplacements(bool trusted_event_check_enabled) {
                                                                     : @"true"
   };
 }
+
+// Returns whether all the keys in `dict` are contained in `allowed_keys`.
+bool HasOnlyAllowedKeys(const base::DictValue& dict,
+                        std::initializer_list<std::string_view> allowed_keys) {
+  for (const auto pair : dict) {
+    if (!std::ranges::contains(allowed_keys, pair.first)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// Validates an `annotations.extractedText` message payload and forwards it to
+// `manager`. Invalid or oversized payloads are ignored.
+void HandleExtractedText(web::WebState* web_state,
+                         const base::DictValue& dict,
+                         web::AnnotationsTextManagerImpl* manager) {
+  if (!HasOnlyAllowedKeys(dict, {"command", "text", "seqId", "metadata"})) {
+    return;
+  }
+  const std::string* text = dict.FindString("text");
+  std::optional<double> seq_id = dict.FindDouble("seqId");
+  const base::DictValue* metadata = dict.FindDict("metadata");
+  if (!text || !seq_id || !metadata) {
+    return;
+  }
+  if (!HasOnlyAllowedKeys(
+          *metadata, {"htmlLang", "httpContentLanguage", "wkNoTelephone",
+                      "wkNoEmail", "wkNoAddress", "wkNoDate", "wkNoUnit"})) {
+    return;
+  }
+  if (text->size() > web::kMaxAnnotationsTextLength) {
+    return;
+  }
+  const std::string* html_lang = metadata->FindString("htmlLang");
+  if (html_lang && html_lang->size() > web::kMaxAnnotationsMetadataLength) {
+    return;
+  }
+  const std::string* http_content_language =
+      metadata->FindString("httpContentLanguage");
+  if (http_content_language &&
+      http_content_language->size() > web::kMaxAnnotationsMetadataLength) {
+    return;
+  }
+  manager->OnTextExtracted(web_state, *text, static_cast<int>(seq_id.value()),
+                           *metadata);
+}
+
+// Validates an `annotations.decoratingComplete` message payload and forwards
+// the decoration results to `manager`. Invalid payloads are ignored.
+void HandleDecoratingComplete(web::WebState* web_state,
+                              const base::DictValue& dict,
+                              web::AnnotationsTextManagerImpl* manager) {
+  if (!HasOnlyAllowedKeys(dict, {"command", "annotations", "successes",
+                                 "failures", "cancelled"})) {
+    return;
+  }
+  std::optional<double> optional_annotations = dict.FindDouble("annotations");
+  std::optional<double> optional_successes = dict.FindDouble("successes");
+  std::optional<double> optional_failures = dict.FindDouble("failures");
+  const base::ListValue* cancelled = dict.FindList("cancelled");
+  if (!optional_annotations || !optional_successes || !optional_failures ||
+      !cancelled) {
+    return;
+  }
+  int annotations = static_cast<int>(optional_annotations.value());
+  int successes = static_cast<int>(optional_successes.value());
+  int failures = static_cast<int>(optional_failures.value());
+  manager->OnDecorated(web_state, annotations, successes, failures, *cancelled);
+}
+
+// Returns whether an `annotations.onClick` `script_message` is allowed to
+// trigger native UI. When `trusted_event_check_enabled` is true, requires
+// either active user interaction or VoiceOver.
+bool IsClickAllowed(const web::ScriptMessage& script_message,
+                    bool trusted_event_check_enabled) {
+  return !trusted_event_check_enabled || script_message.is_user_interacting() ||
+         UIAccessibilityIsVoiceOverRunning();
+}
+
+// Validates an `annotations.onClick` message payload and forwards non-cancelled
+// user taps to `manager`. Invalid payloads are ignored.
+void HandleClick(web::WebState* web_state,
+                 const base::DictValue& dict,
+                 web::AnnotationsTextManagerImpl* manager) {
+  if (!HasOnlyAllowedKeys(dict,
+                          {"command", "data", "rect", "text", "cancel"})) {
+    return;
+  }
+  const std::string* data = dict.FindString("data");
+  std::optional<CGRect> rect =
+      shared_highlighting::ParseRect(dict.FindDict("rect"));
+  const std::string* text = dict.FindString("text");
+  std::optional<bool> cancel = dict.FindBool("cancel");
+  if (!data || !rect || !text || !cancel) {
+    return;
+  }
+  UMA_HISTOGRAM_BOOLEAN("IOS.Annotations.UserTap.Cancelled", *cancel);
+  if (!*cancel) {
+    manager->OnClick(
+        web_state, *text,
+        shared_highlighting::ConvertToBrowserRect(*rect, web_state), *data);
+  }
+}
+
 }  // namespace
 
 namespace web {
-
-const int kMaxAnnotationsTextLength = 65535;
-const int kMaxAnnotationsMetadataLength = 256;
 
 AnnotationsJavaScriptFeature::AnnotationsJavaScriptFeature()
     : AnnotationsJavaScriptFeature(true) {}
@@ -141,13 +246,12 @@ void AnnotationsJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
+  // Discard messages if malformed.
   base::Value* response = script_message.legacy_body();
   if (!response || !response->is_dict()) {
     return;
   }
-
   const base::DictValue& dict = response->GetDict();
-
   const std::string* command = dict.FindString("command");
   if (!command) {
     return;
@@ -160,89 +264,14 @@ void AnnotationsJavaScriptFeature::ScriptMessageReceived(
     return;
   }
 
+  // Handle command execution.
   if (*command == "annotations.extractedText") {
-    for (const auto pair : dict) {
-      const std::string& key = pair.first;
-      if (key != "command" && key != "text" && key != "seqId" &&
-          key != "metadata") {
-        return;
-      }
-    }
-    const std::string* text = dict.FindString("text");
-    std::optional<double> seq_id = dict.FindDouble("seqId");
-    const base::DictValue* metadata = dict.FindDict("metadata");
-    if (!text || !seq_id || !metadata) {
-      return;
-    }
-    for (const auto pair : *metadata) {
-      const std::string& key = pair.first;
-      if (key != "htmlLang" && key != "httpContentLanguage" &&
-          key != "wkNoTelephone" && key != "wkNoEmail" &&
-          key != "wkNoAddress" && key != "wkNoDate" && key != "wkNoUnit") {
-        return;
-      }
-    }
-    if (text->size() > kMaxAnnotationsTextLength) {
-      return;
-    }
-    const std::string* html_lang = metadata->FindString("htmlLang");
-    if (html_lang && html_lang->size() > kMaxAnnotationsMetadataLength) {
-      return;
-    }
-    const std::string* http_content_language =
-        metadata->FindString("httpContentLanguage");
-    if (http_content_language &&
-        http_content_language->size() > kMaxAnnotationsMetadataLength) {
-      return;
-    }
-    manager->OnTextExtracted(web_state, *text, static_cast<int>(seq_id.value()),
-                             *metadata);
+    HandleExtractedText(web_state, dict, manager);
   } else if (*command == "annotations.decoratingComplete") {
-    for (const auto pair : dict) {
-      const std::string& key = pair.first;
-      if (key != "command" && key != "annotations" && key != "successes" &&
-          key != "failures" && key != "cancelled") {
-        return;
-      }
-    }
-    std::optional<double> optional_annotations = dict.FindDouble("annotations");
-    std::optional<double> optional_successes = dict.FindDouble("successes");
-    std::optional<double> optional_failures = dict.FindDouble("failures");
-    const base::ListValue* cancelled = dict.FindList("cancelled");
-    if (!optional_annotations || !optional_successes || !optional_failures ||
-        !cancelled) {
-      return;
-    }
-    int annotations = static_cast<int>(optional_annotations.value());
-    int successes = static_cast<int>(optional_successes.value());
-    int failures = static_cast<int>(optional_failures.value());
-    manager->OnDecorated(web_state, annotations, successes, failures,
-                         *cancelled);
+    HandleDecoratingComplete(web_state, dict, manager);
   } else if (*command == "annotations.onClick") {
-    if (trusted_event_check_enabled_ && !script_message.is_user_interacting() &&
-        !UIAccessibilityIsVoiceOverRunning()) {
-      return;
-    }
-    for (const auto pair : dict) {
-      const std::string& key = pair.first;
-      if (key != "command" && key != "data" && key != "rect" && key != "text" &&
-          key != "cancel") {
-        return;
-      }
-    }
-    const std::string* data = dict.FindString("data");
-    std::optional<CGRect> rect =
-        shared_highlighting::ParseRect(dict.FindDict("rect"));
-    const std::string* text = dict.FindString("text");
-    std::optional<bool> cancel = dict.FindBool("cancel");
-    if (!data || !rect || !text || !cancel) {
-      return;
-    }
-    UMA_HISTOGRAM_BOOLEAN("IOS.Annotations.UserTap.Cancelled", *cancel);
-    if (!*cancel) {
-      manager->OnClick(
-          web_state, *text,
-          shared_highlighting::ConvertToBrowserRect(*rect, web_state), *data);
+    if (IsClickAllowed(script_message, trusted_event_check_enabled_)) {
+      HandleClick(web_state, dict, manager);
     }
   }
 }

@@ -16,8 +16,8 @@ namespace web {
 
 class AnnotationTextManagerTest;
 
-extern const int kMaxAnnotationsTextLength;
-extern const int kMaxAnnotationsMetadataLength;
+inline constexpr int kMaxAnnotationsTextLength = 65535;
+inline constexpr int kMaxAnnotationsMetadataLength = 256;
 
 /**
  * Handles JS communication for the annotations feature.
