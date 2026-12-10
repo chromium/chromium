@@ -180,13 +180,14 @@ TEST(
 
   NigoriState state = NigoriState::CreateFromLocalProto(nigori_model);
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      state.cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = state.cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span("should encrypt this message"),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());
 
-  EXPECT_TRUE(encrypted_message.has_value());
+  ASSERT_TRUE(encrypted_message.has_value());
+  EXPECT_EQ(encrypted_message->sender_key_version, 5u);
 }
 
 TEST(NigoriStateTest,
@@ -204,8 +205,8 @@ TEST(NigoriStateTest,
 
   NigoriState state = NigoriState::CreateFromLocalProto(nigori_model);
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      state.cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = state.cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span("should encrypt this message"),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());

@@ -240,7 +240,7 @@ bool CryptographerImpl::DecryptToString(const sync_pb::EncryptedData& encrypted,
   return key_bag_.Decrypt(encrypted, decrypted);
 }
 
-std::optional<std::vector<uint8_t>>
+std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
 CryptographerImpl::AuthEncryptForCrossUserSharing(
     base::span<const uint8_t> plaintext,
     base::span<const uint8_t> recipient_public_key) const {
@@ -258,8 +258,14 @@ CryptographerImpl::AuthEncryptForCrossUserSharing(
       cross_user_sharing_keys_.GetKeyPair(
           primary_cross_user_sharing_key_version_.value());
 
-  return encryption_key_pair.HpkeAuthEncrypt(plaintext, recipient_public_key,
-                                             {});
+  std::optional<std::vector<uint8_t>> encrypted_data =
+      encryption_key_pair.HpkeAuthEncrypt(plaintext, recipient_public_key, {});
+  if (!encrypted_data) {
+    return std::nullopt;
+  }
+  return CrossUserSharingAuthEncryptedData(
+      std::move(*encrypted_data),
+      primary_cross_user_sharing_key_version_.value());
 }
 
 std::optional<std::vector<uint8_t>>

@@ -137,13 +137,13 @@ CreateIncomingPasswordSharingInvitation(const std::string& invitation_guid,
 
   std::array<uint8_t, 32> raw_public_key =
       cryptographer->GetCrossUserSharingRawPublicKey();
-  std::optional<std::vector<uint8_t>> encrypted_data =
-      cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_data = cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span(serialized_data), raw_public_key);
   CHECK(encrypted_data);
 
   invitation.set_encrypted_password_sharing_invitation_data(
-      encrypted_data->data(), encrypted_data->size());
+      encrypted_data->ciphertext.data(), encrypted_data->ciphertext.size());
   invitation.mutable_sender_info()
       ->mutable_cross_user_sharing_public_key()
       ->CopyFrom(PublicKeyToProto(raw_public_key, /*version=*/0));
@@ -3617,7 +3617,9 @@ TEST_F(DataTypeWorkerTest, DropHintsAtServer_WithOtherInvalidations) {
 }
 
 TEST_F(DataTypeWorkerTest, ShouldEncryptOutgoingPasswordSharingInvitation) {
+  constexpr uint32_t kSenderKeyVersion = 5;
   InitializeCommitOnly(OUTGOING_PASSWORD_SHARING_INVITATION);
+  cryptographer()->SelectPrimaryCrossUserSharingKeyVersion(kSenderKeyVersion);
 
   EntitySpecifics specifics;
   specifics.mutable_outgoing_password_sharing_invitation()
@@ -3638,6 +3640,13 @@ TEST_F(DataTypeWorkerTest, ShouldEncryptOutgoingPasswordSharingInvitation) {
   EXPECT_FALSE(entity.specifics()
                    .outgoing_password_sharing_invitation()
                    .has_client_only_unencrypted_data());
+  EXPECT_TRUE(entity.specifics()
+                  .outgoing_password_sharing_invitation()
+                  .has_sender_key_version());
+  EXPECT_EQ(entity.specifics()
+                .outgoing_password_sharing_invitation()
+                .sender_key_version(),
+            kSenderKeyVersion);
 }
 
 class DataTypeWorkerIncomingPasswordSharingInvitationTest

@@ -5,7 +5,9 @@
 #include "components/sync/test/fake_cryptographer.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <iterator>
+#include <utility>
 
 #include "base/containers/span.h"
 #include "base/strings/strcat.h"
@@ -96,7 +98,12 @@ std::array<uint8_t, 32> FakeCryptographer::GetCrossUserSharingRawPublicKey()
   return cross_user_sharing_key_pair_.GetRawPublicKey();
 }
 
-std::optional<std::vector<uint8_t>>
+void FakeCryptographer::SelectPrimaryCrossUserSharingKeyVersion(
+    uint32_t version) {
+  cross_user_sharing_key_version_ = version;
+}
+
+std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
 FakeCryptographer::AuthEncryptForCrossUserSharing(
     base::span<const uint8_t> plaintext,
     base::span<const uint8_t> recipient_public_key) const {
@@ -106,7 +113,8 @@ FakeCryptographer::AuthEncryptForCrossUserSharing(
   result.reserve(plaintext.size() + recipient_public_key.size());
   std::ranges::copy(recipient_public_key, std::back_inserter(result));
   std::ranges::copy(plaintext, std::back_inserter(result));
-  return result;
+  return CrossUserSharingAuthEncryptedData(std::move(result),
+                                           cross_user_sharing_key_version_);
 }
 
 std::optional<std::vector<uint8_t>>

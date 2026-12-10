@@ -142,7 +142,8 @@ class CryptographerImpl : public Cryptographer {
                      sync_pb::EncryptedData* encrypted) const override;
   bool DecryptToString(const sync_pb::EncryptedData& encrypted,
                        std::string* decrypted) const override;
-  std::optional<std::vector<uint8_t>> AuthEncryptForCrossUserSharing(
+  std::optional<CrossUserSharingAuthEncryptedData>
+  AuthEncryptForCrossUserSharing(
       base::span<const uint8_t> plaintext,
       base::span<const uint8_t> recipient_public_key) const override;
   std::optional<std::vector<uint8_t>> AuthDecryptForCrossUserSharing(

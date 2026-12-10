@@ -6,6 +6,7 @@
 #define COMPONENTS_SYNC_TEST_FAKE_CRYPTOGRAPHER_H_
 
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <string>
@@ -43,6 +44,7 @@ class FakeCryptographer : public Cryptographer {
   void InvalidatePrimaryEncryptionKey();
 
   std::array<uint8_t, 32> GetCrossUserSharingRawPublicKey() const;
+  void SelectPrimaryCrossUserSharingKeyVersion(uint32_t version);
 
   // Cryptographer implementation.
   bool CanEncrypt() const override;
@@ -52,7 +54,8 @@ class FakeCryptographer : public Cryptographer {
                      sync_pb::EncryptedData* encrypted) const override;
   bool DecryptToString(const sync_pb::EncryptedData& encrypted,
                        std::string* decrypted) const override;
-  std::optional<std::vector<uint8_t>> AuthEncryptForCrossUserSharing(
+  std::optional<CrossUserSharingAuthEncryptedData>
+  AuthEncryptForCrossUserSharing(
       base::span<const uint8_t> plaintext,
       base::span<const uint8_t> recipient_public_key) const override;
   std::optional<std::vector<uint8_t>> AuthDecryptForCrossUserSharing(
@@ -66,6 +69,7 @@ class FakeCryptographer : public Cryptographer {
   std::string primary_key_name_;
   CrossUserSharingPublicPrivateKeyPair cross_user_sharing_key_pair_ =
       CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair();
+  uint32_t cross_user_sharing_key_version_ = 0;
 };
 
 }  // namespace syncer

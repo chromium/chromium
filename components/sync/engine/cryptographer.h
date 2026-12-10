@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SYNC_ENGINE_CRYPTOGRAPHER_H_
 #define COMPONENTS_SYNC_ENGINE_CRYPTOGRAPHER_H_
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
@@ -25,6 +26,21 @@ namespace syncer {
 // Interface used to encrypt and decrypt sensitive sync data (eg. passwords).
 class Cryptographer {
  public:
+  // Data encrypted and authenticated for cross-user sharing using the sender's
+  // key pair at `sender_key_version`.
+  struct CrossUserSharingAuthEncryptedData {
+    CrossUserSharingAuthEncryptedData(std::vector<uint8_t> ciphertext,
+                                      uint32_t sender_key_version);
+    CrossUserSharingAuthEncryptedData(
+        CrossUserSharingAuthEncryptedData&&) noexcept;
+    CrossUserSharingAuthEncryptedData& operator=(
+        CrossUserSharingAuthEncryptedData&&) noexcept;
+    ~CrossUserSharingAuthEncryptedData();
+
+    std::vector<uint8_t> ciphertext;
+    uint32_t sender_key_version = 0;
+  };
+
   Cryptographer();
 
   Cryptographer& operator=(const Cryptographer&) = delete;
@@ -58,9 +74,11 @@ class Cryptographer {
                                std::string* decrypted) const = 0;
 
   // Encrypts `plaintext` using Auth HPKE using `recipient_public_key`.
-  // Authentication is added with the current sender's authentication key.
-  // Empty optional is returned upon failure.
-  virtual std::optional<std::vector<uint8_t>> AuthEncryptForCrossUserSharing(
+  // Authentication is added with the current sender's authentication key, whose
+  // version is returned alongside the ciphertext. Empty optional is returned
+  // upon failure.
+  virtual std::optional<CrossUserSharingAuthEncryptedData>
+  AuthEncryptForCrossUserSharing(
       base::span<const uint8_t> plaintext,
       base::span<const uint8_t> recipient_public_key) const = 0;
 

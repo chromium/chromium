@@ -4,11 +4,32 @@
 
 #include "components/sync/engine/cryptographer.h"
 
+#include <cstdint>
+#include <utility>
+#include <vector>
+
 #include "base/check.h"
 #include "base/logging.h"
 #include "components/sync/protocol/encryption.pb.h"
 
 namespace syncer {
+
+Cryptographer::CrossUserSharingAuthEncryptedData::
+    CrossUserSharingAuthEncryptedData(std::vector<uint8_t> ciphertext,
+                                      uint32_t sender_key_version)
+    : ciphertext(std::move(ciphertext)),
+      sender_key_version(sender_key_version) {}
+
+Cryptographer::CrossUserSharingAuthEncryptedData::
+    CrossUserSharingAuthEncryptedData(
+        CrossUserSharingAuthEncryptedData&&) noexcept = default;
+
+Cryptographer::CrossUserSharingAuthEncryptedData&
+Cryptographer::CrossUserSharingAuthEncryptedData::operator=(
+    CrossUserSharingAuthEncryptedData&&) noexcept = default;
+
+Cryptographer::CrossUserSharingAuthEncryptedData::
+    ~CrossUserSharingAuthEncryptedData() = default;
 
 Cryptographer::Cryptographer() = default;
 

@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/containers/span.h"
@@ -65,13 +66,13 @@ std::vector<uint8_t> EncryptInvitationData(
   bool success = unencrypted_password_data.SerializeToString(&serialized_data);
   CHECK(success);
 
-  std::optional<std::vector<uint8_t>> result =
-      sender_cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<syncer::Cryptographer::CrossUserSharingAuthEncryptedData>
+      result = sender_cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span(serialized_data),
           base::as_byte_span(recipient_public_key.x25519_public_key()));
   CHECK(result);
 
-  return result.value();
+  return std::move(result->ciphertext);
 }
 }  // namespace
 

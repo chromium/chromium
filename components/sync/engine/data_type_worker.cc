@@ -1496,8 +1496,8 @@ void DataTypeWorker::EncryptOutgoingPasswordSharingInvitations(
     specifics->clear_client_only_unencrypted_data();
     CHECK(success);
 
-    std::optional<std::vector<uint8_t>> encrypted_data =
-        cryptographer_->AuthEncryptForCrossUserSharing(
+    std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+        encrypted_data = cryptographer_->AuthEncryptForCrossUserSharing(
             base::as_byte_span(serialized_password_data),
             base::as_byte_span(
                 entity_data->recipient_public_key.x25519_public_key()));
@@ -1506,9 +1506,10 @@ void DataTypeWorker::EncryptOutgoingPasswordSharingInvitations(
     // empty specifics (no unencrypted data will be committed to the server).
     if (encrypted_data) {
       specifics->set_encrypted_password_sharing_invitation_data(
-          encrypted_data->data(), encrypted_data->size());
+          encrypted_data->ciphertext.data(), encrypted_data->ciphertext.size());
       specifics->set_recipient_key_version(
           entity_data->recipient_public_key.version());
+      specifics->set_sender_key_version(encrypted_data->sender_key_version);
     } else {
       DLOG(ERROR) << "Failed to encrypt outgoing password sharing invitation";
     }

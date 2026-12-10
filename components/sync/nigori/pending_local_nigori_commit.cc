@@ -62,11 +62,8 @@ void InitNewOrFixCorruptedKeyPair(
 
 // Drops all existing cross-user sharing key pairs and installs
 // `cross_user_sharing_key_pair` at the current key version (or 0 if unset),
-// keeping version compatibility with older clients that do not populate
-// `sender_key_version`.
-//
-// TODO(crbug.com/574904060): Populate `sender_key_version` explicitly when
-// encrypting outgoing password sharing invitations.
+// keeping version compatibility with older clients (before M161) that do not
+// populate `sender_key_version`.
 void ReplaceCrossUserSharingKeyPair(
     const CrossUserSharingPublicPrivateKeyPair& cross_user_sharing_key_pair,
     NigoriState& state) {

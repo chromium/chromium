@@ -3,10 +3,12 @@
 // found in the LICENSE file.
 
 #include <array>
+#include <cstdint>
 #include <string>
 #include <vector>
 
 #include "base/containers/span.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
@@ -156,6 +158,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientOutgoingPasswordSharingInvitationTest,
   EXPECT_FALSE(specifics.has_client_only_unencrypted_data());
   EXPECT_FALSE(specifics.encrypted_password_sharing_invitation_data().empty());
   EXPECT_EQ(specifics.recipient_key_version(), kRecipientPublicKeyVersion);
+  EXPECT_TRUE(specifics.has_sender_key_version());
+  EXPECT_EQ(specifics.sender_key_version(),
+            base::checked_cast<uint32_t>(GetPublicKeyFromServer().version()));
 }
 
 IN_PROC_BROWSER_TEST_P(SingleClientOutgoingPasswordSharingInvitationTest,
@@ -188,6 +193,9 @@ IN_PROC_BROWSER_TEST_P(SingleClientOutgoingPasswordSharingInvitationTest,
   EXPECT_FALSE(specifics.has_client_only_unencrypted_data());
   EXPECT_FALSE(specifics.encrypted_password_sharing_invitation_data().empty());
   EXPECT_EQ(specifics.recipient_key_version(), kRecipientPublicKeyVersion);
+  EXPECT_TRUE(specifics.has_sender_key_version());
+  EXPECT_EQ(specifics.sender_key_version(),
+            base::checked_cast<uint32_t>(GetPublicKeyFromServer().version()));
 
   // Verify the invitation data fields.
   sync_pb::PasswordSharingInvitationData decrypted_invitation_data =

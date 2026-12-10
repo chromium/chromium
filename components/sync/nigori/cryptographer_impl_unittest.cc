@@ -108,13 +108,14 @@ TEST(CryptographerImplTest, ShouldSelectPrimaryCrossUserSharingKey) {
 
   const std::string plaintext = "Sharing is caring";
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span(plaintext),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());
 
-  EXPECT_TRUE(encrypted_message.has_value());
+  ASSERT_TRUE(encrypted_message.has_value());
+  EXPECT_EQ(encrypted_message->sender_key_version, 4u);
 }
 
 TEST(CryptographerImplTest, ShouldFailOnNonSetEncryptionKeyPair) {
@@ -127,8 +128,8 @@ TEST(CryptographerImplTest, ShouldFailOnNonSetEncryptionKeyPair) {
 
   const std::string plaintext = "Sharing is caring";
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span(plaintext),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());
@@ -147,8 +148,8 @@ TEST(CryptographerImplTest, ShouldFailOnNonExistentPrimaryEncryptionKeyPair) {
 
   const std::string plaintext = "Sharing is caring";
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      cryptographer->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = cryptographer->AuthEncryptForCrossUserSharing(
           base::as_byte_span(plaintext),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());
@@ -411,17 +412,18 @@ TEST(CryptographerImplTest, ShouldEncryptAndDecryptForCrossUserSharing) {
 
   const std::string plaintext = "Sharing is caring";
 
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      cryptographer_sender->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = cryptographer_sender->AuthEncryptForCrossUserSharing(
           base::as_byte_span(plaintext),
           cryptographer_recipient->GetCrossUserSharingKeyPair(0)
               .GetRawPublicKey());
 
-  EXPECT_TRUE(encrypted_message.has_value());
+  ASSERT_TRUE(encrypted_message.has_value());
+  EXPECT_EQ(encrypted_message->sender_key_version, 0u);
 
   std::optional<std::vector<uint8_t>> decrypted_message =
       cryptographer_recipient->AuthDecryptForCrossUserSharing(
-          encrypted_message.value(),
+          encrypted_message->ciphertext,
           cryptographer_sender->GetCrossUserSharingKeyPair(0).GetRawPublicKey(),
           0);
 
@@ -457,13 +459,14 @@ TEST(CryptographerImplTest, ShouldClonePrimaryCrossUserSharingKeyVersion) {
   ASSERT_THAT(cloned, NotNull());
 
   const std::string plaintext = "Sharing is caring";
-  std::optional<std::vector<uint8_t>> encrypted_message =
-      cloned->AuthEncryptForCrossUserSharing(
+  std::optional<Cryptographer::CrossUserSharingAuthEncryptedData>
+      encrypted_message = cloned->AuthEncryptForCrossUserSharing(
           base::as_byte_span(plaintext),
           CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair()
               .GetRawPublicKey());
 
-  EXPECT_TRUE(encrypted_message.has_value());
+  ASSERT_TRUE(encrypted_message.has_value());
+  EXPECT_EQ(encrypted_message->sender_key_version, 4u);
 }
 
 TEST(CryptographerImplTest, ShouldSerializeToLocalProto) {
