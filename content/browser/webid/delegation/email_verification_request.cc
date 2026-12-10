@@ -448,13 +448,13 @@ void EmailVerificationRequest::OnDnsRequestComplete(
 
   auto well_known = base::MakeRefCounted<WellKnownOrError>();
   auto accounts = base::MakeRefCounted<AccountsOrError>();
-  auto brand_icon = base::MakeRefCounted<BrandIcon>();
+  auto brand_icon = base::MakeRefCounted<base::RefCountedData<BrandIcon>>();
 
   // Create a barrier closure that will run OnAccountStatusFetched when called
-  // three times: once for the .well-known/email-verification file, once for
-  // the accounts, and once for the issuer logo.
+  // twice: once for the .well-known/email-verification file and once for the
+  // .well-known/web-identity branch (accounts and optional issuer logo).
   base::RepeatingClosure barrier = base::BarrierClosure(
-      3, base::BindOnce(&EmailVerificationRequest::OnAccountStatusFetched,
+      2, base::BindOnce(&EmailVerificationRequest::OnAccountStatusFetched,
                         weak_ptr_factory_.GetWeakPtr(), well_known, accounts,
                         brand_icon, issuer_origin, email, std::move(callback)));
 
@@ -469,15 +469,14 @@ void EmailVerificationRequest::OnDnsRequestComplete(
   // unnecessarily. We only stop if we explicitly know the user is logged out.
   bool is_logged_in = login_status.value_or(true);
 
-  // --- Task 1: Fetch .well-known/email-verification and the issuer logo ---
+  // --- Task 1: Fetch .well-known/email-verification ---
   network_manager_->FetchWellKnown(
       issuer,
       base::BindOnce(
           &EmailVerificationRequest::OnEmailVerificationWellKnownFetched,
-          weak_ptr_factory_.GetWeakPtr(), barrier, well_known, brand_icon,
-          is_logged_in));
+          weak_ptr_factory_.GetWeakPtr(), barrier, well_known));
 
-  // --- Task 2: Verify User is Logged In with the provided Email ---
+  // --- Task 2: Verify User is Logged In and fetch the issuer logo ---
   // If the issuer is found, the browser fetches the issuer's
   // .well-known/web-identity file:
   if (!is_logged_in) {
@@ -491,53 +490,34 @@ void EmailVerificationRequest::OnDnsRequestComplete(
       issuer,
       base::BindOnce(&EmailVerificationRequest::OnWebIdentityWellKnownFetched,
                      weak_ptr_factory_.GetWeakPtr(), std::move(issuer_origin),
-                     barrier, accounts));
+                     std::move(barrier), std::move(accounts),
+                     std::move(brand_icon)));
 }
 
 void EmailVerificationRequest::OnEmailVerificationWellKnownFetched(
     base::RepeatingClosure barrier,
     scoped_refptr<WellKnownOrError> well_known,
-    scoped_refptr<BrandIcon> brand_icon,
-    bool is_logged_in,
     FetchStatus status,
     EmailVerifierNetworkRequestManager::WellKnown fetched_well_known) {
-  GURL brand_icon_url;
   if (status.parse_status != ParseStatus::kSuccess) {
     well_known->data = base::unexpected(
         EmailVerificationWellKnownParseStatusToEvpRequestStatus(
             status.parse_status));
   } else {
-    brand_icon_url = fetched_well_known.brand_icon_url;
     well_known->data = std::move(fetched_well_known);
   }
   barrier.Run();
-
-  // If the issuer provides a logo, download it so that the embedder can show it
-  // in the permission prompt.
-  //
-  // Note: this must not depend on whether the email matches one of the user's
-  // accounts. The relying party knows the email (it was entered in its form)
-  // and can observe which requests are made on its behalf (e.g. through
-  // Connection-Allowlist reports), so a logo that is fetched only on a match
-  // would tell it that the user is signed in to the issuer with this email
-  // before the user consents. The request being uncredentialed does not help,
-  // as the signal is that the request happens at all.
-  if (!is_logged_in || !brand_icon_url.is_valid()) {
-    barrier.Run();
-    return;
-  }
-  idp_network_manager_->DownloadAndDecodeImage(
-      brand_icon_url,
-      base::BindOnce(&EmailVerificationRequest::OnBrandIconFetched,
-                     weak_ptr_factory_.GetWeakPtr(), std::move(barrier),
-                     std::move(brand_icon)));
 }
 
 void EmailVerificationRequest::OnBrandIconFetched(
     base::RepeatingClosure barrier,
-    scoped_refptr<BrandIcon> brand_icon,
+    scoped_refptr<base::RefCountedData<BrandIcon>> brand_icon,
+    const GURL& brand_icon_url,
     const gfx::Image& image) {
-  brand_icon->data = image;
+  if (!image.IsEmpty()) {
+    brand_icon->data.image = image;
+    brand_icon->data.url = brand_icon_url;
+  }
   barrier.Run();
 }
 
@@ -545,6 +525,7 @@ void EmailVerificationRequest::OnWebIdentityWellKnownFetched(
     const url::Origin& issuer,
     base::RepeatingClosure barrier,
     scoped_refptr<AccountsOrError> accounts,
+    scoped_refptr<base::RefCountedData<BrandIcon>> brand_icon,
     FetchStatus status,
     const IdpNetworkRequestManager::WellKnown& well_known) {
   if (status.parse_status != ParseStatus::kSuccess) {
@@ -568,10 +549,32 @@ void EmailVerificationRequest::OnWebIdentityWellKnownFetched(
     return;
   }
 
+  // If the issuer provides a logo, download it in parallel with the accounts
+  // request so that the embedder can show it in the permission prompt.
+  //
+  // Note: this must not depend on whether the email matches one of the user's
+  // accounts. The relying party knows the email (it was entered in its form)
+  // and can observe which requests are made on its behalf (e.g. through
+  // Connection-Allowlist reports), so a logo that is fetched only on a match
+  // would tell it that the user is signed in to the issuer with this email
+  // before the user consents. The request being uncredentialed does not help,
+  // as the signal is that the request happens at all.
+  if (well_known.brand_icon_url.is_valid()) {
+    // Wrap `barrier` in a 2-count sub-barrier so both the brand icon fetch and
+    // the accounts request must complete before signaling the outer barrier.
+    barrier = base::BarrierClosure(2, std::move(barrier));
+    idp_network_manager_->DownloadAndDecodeImage(
+        well_known.brand_icon_url,
+        base::BindOnce(&EmailVerificationRequest::OnBrandIconFetched,
+                       weak_ptr_factory_.GetWeakPtr(), barrier,
+                       std::move(brand_icon), well_known.brand_icon_url));
+  }
+
   idp_network_manager_->SendAccountsRequest(
       url::Origin::Create(well_known.accounts), well_known.accounts,
       base::BindOnce(&EmailVerificationRequest::OnAccountsResponseReceived,
-                     weak_ptr_factory_.GetWeakPtr(), barrier, accounts));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(barrier),
+                     std::move(accounts)));
 }
 
 void EmailVerificationRequest::OnAccountsResponseReceived(
@@ -591,7 +594,7 @@ void EmailVerificationRequest::OnAccountsResponseReceived(
 void EmailVerificationRequest::OnAccountStatusFetched(
     scoped_refptr<WellKnownOrError> well_known,
     scoped_refptr<AccountsOrError> accounts,
-    scoped_refptr<BrandIcon> brand_icon,
+    scoped_refptr<base::RefCountedData<BrandIcon>> brand_icon,
     const url::Origin& issuer_origin,
     const std::string& email,
     EmailVerifier::IsVerifiableCallback callback) {
@@ -647,9 +650,9 @@ void EmailVerificationRequest::OnAccountStatusFetched(
       well_known->data->signing_alg_values_supported;
 
   // A logo that fails to download or decode does not fail the request.
-  if (!brand_icon->data.IsEmpty()) {
-    result.brand_icon = brand_icon->data;
-    result.brand_icon_url = well_known->data->brand_icon_url;
+  if (!brand_icon->data.image.IsEmpty()) {
+    result.brand_icon = brand_icon->data.image;
+    result.brand_icon_url = brand_icon->data.url;
   }
 
   CompleteIsVerifiableRequest(std::move(callback), std::move(result),

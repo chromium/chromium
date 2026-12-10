@@ -120,6 +120,9 @@ class CONTENT_EXPORT IdpNetworkRequestManager : public NetworkRequestManager {
     std::string account_management_url;
     std::string privacy_policy_url;
     std::string terms_of_service_url;
+    // The best matching potentially-trustworthy icon URL from the optional
+    // `branding.icons` list, or empty if absent/invalid.
+    GURL brand_icon_url;
   };
 
   struct CONTENT_EXPORT ClientMetadata {

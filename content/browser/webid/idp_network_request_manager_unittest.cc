@@ -1138,6 +1138,68 @@ TEST_F(IdpNetworkRequestManagerTest, ParseWellKnown) {
             well_known.provider_urls);
 }
 
+// The optional `branding.icons` list in `.well-known/web-identity` uses the
+// FedCM config format. The best matching icon is selected and resolved against
+// the well-known URL, and a missing or malformed `branding` does not fail the
+// fetch.
+TEST_F(IdpNetworkRequestManagerTest, FetchWellKnownParsesBranding) {
+  struct {
+    const char* name;
+    const char* branding_member;  // Raw JSON, or nullptr to omit `branding`.
+    const char* expected_icon_url;
+  } kCases[] = {
+      {"absent", nullptr, ""},
+      {"not a dict", R"("logo.png")", ""},
+      {"no icons", R"({"background_color": "#fff"})", ""},
+      {"icons not a list", R"({"icons": "logo.png"})", ""},
+      {"single absolute icon",
+       R"({"icons": [{"url": "https://cdn.example/logo.png", "size": 40}]})",
+       "https://cdn.example/logo.png"},
+      {"relative icon is resolved",
+       R"({"icons": [{"url": "/logo.png", "size": 40}]})",
+       "https://idp.test/logo.png"},
+      {"prefers the ideal size",
+       R"({"icons": [{"url": "/32.png", "size": 32},
+                     {"url": "/40.png", "size": 40},
+                     {"url": "/96.png", "size": 96}]})",
+       "https://idp.test/40.png"},
+      {"accepts icon at minimum size",
+       R"({"icons": [{"url": "/20.png", "size": 20}]})",
+       "https://idp.test/20.png"},
+      {"rejects icons below the minimum size",
+       R"({"icons": [{"url": "/16.png", "size": 16}]})", ""},
+      {"rejects non-http icons",
+       R"({"icons": [{"url": "data:image/png;base64,AAAA", "size": 40}]})", ""},
+      {"rejects insecure icons",
+       R"({"icons": [{"url": "http://cdn.example/logo.png", "size": 40}]})",
+       ""},
+  };
+
+  for (const auto& test : kCases) {
+    SCOPED_TRACE(test.name);
+    std::string body = R"({"provider_urls": ["https://idp.test/fedcm.json"])";
+    if (test.branding_member) {
+      body += base::StrCat({R"(, "branding": )", test.branding_member});
+    }
+    body += "}";
+
+    auto [fetch_status, well_known] =
+        SendWellKnownRequestAndWaitForResponse(body.c_str());
+    EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+    EXPECT_EQ(GURL(test.expected_icon_url), well_known.brand_icon_url);
+  }
+
+  // Also parsed when `provider_urls` is omitted in favor of
+  // `accounts_endpoint` and `login_url`.
+  auto [fetch_status, well_known] = SendWellKnownRequestAndWaitForResponse(R"({
+    "accounts_endpoint": "/accounts.php",
+    "login_url": "/login",
+    "branding": {"icons": [{"url": "/logo.png", "size": 40}]}
+  })");
+  EXPECT_EQ(ParseStatus::kSuccess, fetch_status.parse_status);
+  EXPECT_EQ(GURL("https://idp.test/logo.png"), well_known.brand_icon_url);
+}
+
 // Test that the "alpha" value in the "branding" JSON is ignored.
 TEST_F(IdpNetworkRequestManagerTest, ParseConfigBrandingRemoveAlpha) {
   const char test_json[] = R"({

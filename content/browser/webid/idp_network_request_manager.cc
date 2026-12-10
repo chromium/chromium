@@ -97,7 +97,6 @@ constexpr char kIdpPrivacyPolicyKey[] = "privacy_policy_url";
 constexpr char kIdpTermsOfServiceKey[] = "terms_of_service_url";
 
 // fedcm.json configuration keys.
-constexpr char kIdpBrandingKey[] = "branding";
 constexpr char kIdAssertionEndpoint[] = "id_assertion_endpoint";
 constexpr char kVcIssuanceEndpoint[] = "vc_issuance_endpoint";
 constexpr char kClientMetadataEndpointKey[] = "client_metadata_endpoint";
@@ -112,7 +111,17 @@ constexpr char kSupportsUseOtherAccountKey[] = "supports_use_other_account";
 
 // Shared between the well-known files and config files
 constexpr char kAccountsEndpointKey[] = "accounts_endpoint";
+constexpr char kIdpBrandingKey[] = "branding";
 constexpr char kLoginUrlKey[] = "login_url";
+
+// Size constraints, in pixels, for selecting the issuer logo from
+// `branding.icons` in the well-known file. The desktop EVP permission popup
+// renders the logo at 20x20 DIPs: prefer an icon that is crisp on 2x displays,
+// but accept any icon that covers at least 1x.
+// TODO(crbug.com/576739997): Let the embedder provide these sizes once the
+// Android bottom sheet (32dp) also shows the logo.
+constexpr int kWellKnownBrandIconIdealSize = 40;
+constexpr int kWellKnownBrandIconMinimumSize = 20;
 
 // Keys in fedcm.json 'branding' dictionary.
 constexpr char kIdpBrandingBackgroundColorKey[] = "background_color";
@@ -124,8 +133,9 @@ constexpr char kTermsOfServiceKey[] = "terms_of_service_url";
 constexpr char kClientIsThirdPartyToTopFrameOriginKey[] =
     "client_is_third_party_to_top_frame_origin";
 
-// Key of the icons list in the config's 'branding' dictionary for the IDP icon,
-// and in the client metadata endpoint response for the RP icon.
+// Key of the icons list in the well-known and config files' 'branding'
+// dictionary for the IDP icon, and in the client metadata endpoint response for
+// the RP icon.
 constexpr char kBrandingIconsKey[] = "icons";
 
 // The id assertion endpoint contains a token result.
@@ -242,6 +252,21 @@ void OnWellKnownParsed(
   well_known.privacy_policy_url = ExtractString(*result, kIdpPrivacyPolicyKey);
   well_known.terms_of_service_url =
       ExtractString(*result, kIdpTermsOfServiceKey);
+
+  // A missing or malformed `branding` is not an error.
+  if (const base::DictValue* branding = result->FindDict(kIdpBrandingKey)) {
+    if (const base::ListValue* icons = branding->FindList(kBrandingIconsKey)) {
+      GURL icon_url = FindBestMatchingIconUrl(
+          *icons, kWellKnownBrandIconIdealSize, kWellKnownBrandIconMinimumSize,
+          well_known_url);
+      // The logo is shown in browser UI, so don't fetch it over an insecure
+      // connection.
+      if (network::IsUrlPotentiallyTrustworthy(icon_url)) {
+        well_known.brand_icon_url = std::move(icon_url);
+      }
+    }
+  }
+
   if (!well_known.accounts.is_empty() && !well_known.login_url.is_empty() &&
       !result->Find(kProviderUrlListKey)) {
     std::move(callback).Run(fetch_status, std::move(well_known));

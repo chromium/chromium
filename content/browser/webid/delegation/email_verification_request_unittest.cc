@@ -30,11 +30,13 @@
 #include "content/browser/webid/delegation/jwt_signer.h"
 #include "content/browser/webid/delegation/sd_jwt.h"
 #include "content/browser/webid/test/mock_idp_network_request_manager.h"
+#include "content/browser/webid/test/mock_permission_delegate.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_render_frame_host.h"
 #include "crypto/ecdsa_utils.h"
@@ -425,6 +427,24 @@ class EmailVerificationRequestTest : public RenderViewHostTestHarness {
   EmailVerificationRequestTest() = default;
 
  protected:
+  std::unique_ptr<BrowserContext> CreateBrowserContext() override {
+    class PermissionTestBrowserContext : public TestBrowserContext {
+     public:
+      explicit PermissionTestBrowserContext(
+          FederatedIdentityPermissionContextDelegate* delegate)
+          : delegate_(delegate) {}
+      FederatedIdentityPermissionContextDelegate*
+      GetFederatedIdentityPermissionContext() override {
+        return delegate_;
+      }
+
+     private:
+      raw_ptr<FederatedIdentityPermissionContextDelegate> delegate_;
+    };
+    return std::make_unique<PermissionTestBrowserContext>(
+        &mock_permission_delegate_);
+  }
+
   // Drives a full CheckIfVerifiable() + Verify() against an issuer that
   // advertises `signing_alg_values_supported` and signs the EVT with
   // `issuer_key` under the header `alg` `evt_alg`, verifying that the browser
@@ -447,6 +467,7 @@ class EmailVerificationRequestTest : public RenderViewHostTestHarness {
 
   const url::Origin kRpOrigin =
       url::Origin::Create(GURL("https://rp.example.com"));
+  NiceMock<MockPermissionDelegate> mock_permission_delegate_;
   data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
 };
 
@@ -989,7 +1010,6 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
                 GURL("https://issuer.example.com/token");
             well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
             well_known.signing_alg_values_supported.push_back("EdDSA");
-            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -999,6 +1019,7 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsDownloaded) {
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
+            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -1078,7 +1099,6 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoDownloadFailureIsIgnored) {
                 GURL("https://issuer.example.com/token");
             well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
             well_known.signing_alg_values_supported.push_back("EdDSA");
-            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -1088,6 +1108,7 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoDownloadFailureIsIgnored) {
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
+            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -1254,7 +1275,6 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
                 GURL("https://issuer.example.com/token");
             well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
             well_known.signing_alg_values_supported.push_back("EdDSA");
-            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -1264,6 +1284,7 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
           [&](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
             IdpNetworkRequestManager::WellKnown well_known;
             well_known.accounts = kAccountsEndpoint;
+            well_known.brand_icon_url = kLogoUrl;
             std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
                                     well_known);
           }));
@@ -1301,6 +1322,202 @@ TEST_F(EmailVerificationRequestTest, IssuerLogoIsFetchedIfEmailDoesNotMatch) {
   // The email is not verifiable, so no result, and no logo, is returned.
   EXPECT_FALSE(future.Get<0>().has_value());
   EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
+}
+
+// When the issuer's login status is explicitly logged-out, neither
+// .well-known/web-identity nor the issuer logo is fetched.
+TEST_F(EmailVerificationRequestTest,
+       LoggedOutStatusSkipsWebIdentityAndLogoFetch) {
+  NavigateAndCommit(GURL("https://rp.example.com"));
+
+  auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
+  NiceMock<MockDnsRequest>* mock_dns_request = mock_dns_request_ptr.get();
+  auto mock_network_manager_ptr =
+      std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+  NiceMock<MockEmailVerifierNetworkRequestManager>* mock_network_manager =
+      mock_network_manager_ptr.get();
+  auto mock_idp_network_manager_ptr =
+      std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+  NiceMock<MockIdpNetworkRequestManager>* mock_idp_network_manager =
+      mock_idp_network_manager_ptr.get();
+  EmailVerificationRequest email_verification_request(
+      std::move(mock_network_manager_ptr),
+      std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
+      static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+  const std::string kEmail = "test@example.com";
+  const GURL kIssuerUrl = GURL("https://issuer.example.com");
+
+  EXPECT_CALL(mock_permission_delegate_,
+              GetIdpSigninStatus(url::Origin::Create(kIssuerUrl)))
+      .WillOnce(Return(false));
+
+  EXPECT_CALL(*mock_dns_request,
+              SendRequest("_email-verification.example.com", _))
+      .WillOnce(WithArgs<1>([](DnsRequest::DnsRequestCallback callback) {
+        std::move(callback).Run(
+            std::vector<std::string>{"iss=issuer.example.com"});
+      }));
+
+  EXPECT_CALL(*mock_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [](EmailVerifierNetworkRequestManager::FetchWellKnownCallback
+                 callback) {
+            EmailVerifierNetworkRequestManager::WellKnown well_known;
+            well_known.issuance_endpoint =
+                GURL("https://issuer.example.com/token");
+            well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown).Times(0);
+  EXPECT_CALL(*mock_idp_network_manager, DownloadAndDecodeImage).Times(0);
+
+  base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                         blink::mojom::EmailVerificationRequestResult,
+                         base::TimeDelta>
+      future;
+  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
+                                               future.GetCallback());
+  EXPECT_FALSE(future.Get<0>().has_value());
+  EXPECT_EQ(future.Get<1>(), EmailVerificationRequestResult::kUserLoggedOut);
+}
+
+// A .well-known/web-identity file missing accounts_endpoint fails without
+// downloading the issuer logo.
+TEST_F(EmailVerificationRequestTest,
+       WebIdentityWellKnownMissingAccountsEndpointSkipsLogoFetch) {
+  NavigateAndCommit(GURL("https://rp.example.com"));
+
+  auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
+  NiceMock<MockDnsRequest>* mock_dns_request = mock_dns_request_ptr.get();
+  auto mock_network_manager_ptr =
+      std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+  NiceMock<MockEmailVerifierNetworkRequestManager>* mock_network_manager =
+      mock_network_manager_ptr.get();
+  auto mock_idp_network_manager_ptr =
+      std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+  NiceMock<MockIdpNetworkRequestManager>* mock_idp_network_manager =
+      mock_idp_network_manager_ptr.get();
+  EmailVerificationRequest email_verification_request(
+      std::move(mock_network_manager_ptr),
+      std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
+      static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+  const std::string kEmail = "test@example.com";
+  const GURL kIssuerUrl = GURL("https://issuer.example.com");
+
+  EXPECT_CALL(*mock_dns_request,
+              SendRequest("_email-verification.example.com", _))
+      .WillOnce(WithArgs<1>([](DnsRequest::DnsRequestCallback callback) {
+        std::move(callback).Run(
+            std::vector<std::string>{"iss=issuer.example.com"});
+      }));
+
+  EXPECT_CALL(*mock_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [](EmailVerifierNetworkRequestManager::FetchWellKnownCallback
+                 callback) {
+            EmailVerifierNetworkRequestManager::WellKnown well_known;
+            well_known.issuance_endpoint =
+                GURL("https://issuer.example.com/token");
+            well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
+            IdpNetworkRequestManager::WellKnown well_known;
+            well_known.brand_icon_url =
+                GURL("https://issuer.example.com/logo.png");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, DownloadAndDecodeImage).Times(0);
+  EXPECT_CALL(*mock_idp_network_manager, SendAccountsRequest).Times(0);
+
+  base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                         blink::mojom::EmailVerificationRequestResult,
+                         base::TimeDelta>
+      future;
+  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
+                                               future.GetCallback());
+  EXPECT_FALSE(future.Get<0>().has_value());
+  EXPECT_EQ(future.Get<1>(),
+            EmailVerificationRequestResult::kWellKnownMissingAccountsEndpoint);
+}
+
+// A .well-known/web-identity file with a cross-origin accounts_endpoint fails
+// without downloading the issuer logo.
+TEST_F(EmailVerificationRequestTest,
+       WebIdentityWellKnownCrossOriginAccountsEndpointSkipsLogoFetch) {
+  NavigateAndCommit(GURL("https://rp.example.com"));
+
+  auto mock_dns_request_ptr = std::make_unique<NiceMock<MockDnsRequest>>();
+  NiceMock<MockDnsRequest>* mock_dns_request = mock_dns_request_ptr.get();
+  auto mock_network_manager_ptr =
+      std::make_unique<NiceMock<MockEmailVerifierNetworkRequestManager>>();
+  NiceMock<MockEmailVerifierNetworkRequestManager>* mock_network_manager =
+      mock_network_manager_ptr.get();
+  auto mock_idp_network_manager_ptr =
+      std::make_unique<NiceMock<MockIdpNetworkRequestManager>>();
+  NiceMock<MockIdpNetworkRequestManager>* mock_idp_network_manager =
+      mock_idp_network_manager_ptr.get();
+  EmailVerificationRequest email_verification_request(
+      std::move(mock_network_manager_ptr),
+      std::move(mock_idp_network_manager_ptr), std::move(mock_dns_request_ptr),
+      static_cast<RenderFrameHostImpl&>(*main_rfh()));
+
+  const std::string kEmail = "test@example.com";
+  const GURL kIssuerUrl = GURL("https://issuer.example.com");
+
+  EXPECT_CALL(*mock_dns_request,
+              SendRequest("_email-verification.example.com", _))
+      .WillOnce(WithArgs<1>([](DnsRequest::DnsRequestCallback callback) {
+        std::move(callback).Run(
+            std::vector<std::string>{"iss=issuer.example.com"});
+      }));
+
+  EXPECT_CALL(*mock_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [](EmailVerifierNetworkRequestManager::FetchWellKnownCallback
+                 callback) {
+            EmailVerifierNetworkRequestManager::WellKnown well_known;
+            well_known.issuance_endpoint =
+                GURL("https://issuer.example.com/token");
+            well_known.jwks_uri = GURL("https://issuer.example.com/jwks");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, FetchWellKnown(kIssuerUrl, _))
+      .WillOnce(WithArgs<1>(
+          [](IdpNetworkRequestManager::FetchWellKnownCallback callback) {
+            IdpNetworkRequestManager::WellKnown well_known;
+            well_known.accounts = GURL("https://other.example.com/accounts");
+            well_known.brand_icon_url =
+                GURL("https://issuer.example.com/logo.png");
+            std::move(callback).Run(FetchStatus{ParseStatus::kSuccess},
+                                    well_known);
+          }));
+
+  EXPECT_CALL(*mock_idp_network_manager, DownloadAndDecodeImage).Times(0);
+  EXPECT_CALL(*mock_idp_network_manager, SendAccountsRequest).Times(0);
+
+  base::test::TestFuture<std::optional<EmailVerifier::Result>,
+                         blink::mojom::EmailVerificationRequestResult,
+                         base::TimeDelta>
+      future;
+  email_verification_request.CheckIfVerifiable(kEmail, base::DoNothing(),
+                                               future.GetCallback());
+  EXPECT_FALSE(future.Get<0>().has_value());
+  EXPECT_EQ(
+      future.Get<1>(),
+      EmailVerificationRequestResult::kWellKnownAccountsEndpointCrossOrigin);
 }
 
 TEST_F(EmailVerificationRequestTest, CaseInsensitiveEmailMatch) {
