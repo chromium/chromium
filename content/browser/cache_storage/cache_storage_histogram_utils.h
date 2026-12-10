@@ -55,7 +55,6 @@ enum class CacheStorageSchedulerUMA {
 // without triggering template code bloat.
 void RecordCacheStorageSchedulerUMA(CacheStorageSchedulerUMA uma_type,
                                     CacheStorageSchedulerClient client_type,
-                                    CacheStorageSchedulerOp op_type,
                                     int value);
 
 void RecordCacheStorageSchedulerUMA(CacheStorageSchedulerUMA uma_type,

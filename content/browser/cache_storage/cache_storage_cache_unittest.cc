@@ -955,7 +955,6 @@ class CacheStorageCacheTest : public testing::Test {
     histogram_tester.ExpectTotalCount(base + "OperationDuration2." + op_name,
                                       1);
     histogram_tester.ExpectTotalCount(base + "QueueDuration2." + op_name, 1);
-    histogram_tester.ExpectTotalCount(base + "QueueLength." + op_name, 1);
   }
 
   bool Put(const blink::mojom::FetchAPIRequestPtr& request,

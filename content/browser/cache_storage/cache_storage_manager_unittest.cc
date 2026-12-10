@@ -459,7 +459,6 @@ class CacheStorageManagerTest : public testing::Test {
     histogram_tester.ExpectTotalCount(base + "OperationDuration2." + op_name,
                                       1);
     histogram_tester.ExpectTotalCount(base + "QueueDuration2." + op_name, 1);
-    histogram_tester.ExpectTotalCount(base + "QueueLength." + op_name, 1);
   }
 
   bool Open(const storage::BucketLocator& bucket_locator,

@@ -78,8 +78,7 @@ void CacheStorageScheduler::ScheduleOperation(
     base::OnceClosure closure) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   RecordCacheStorageSchedulerUMA(CacheStorageSchedulerUMA::kQueueLength,
-                                 client_type_, op_type,
-                                 pending_operations_.size());
+                                 client_type_, pending_operations_.size());
 
   pending_operations_.push_back(std::make_unique<CacheStorageOperation>(
       std::move(closure), id, client_type_, mode, op_type, priority));

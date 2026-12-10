@@ -2559,20 +2559,6 @@ chromium-metrics-reviews@google.com.
   <token key="ServiceWorkerSchedulerOp" variants="ServiceWorkerSchedulerOp"/>
 </histogram>
 
-<histogram
-    name="ServiceWorkerCache.{ServiceWorkerCacheSchedulerOpClientType}.Scheduler.QueueLength.{ServiceWorkerSchedulerOp}"
-    units="operations" expires_after="2025-08-10">
-  <owner>ayui@chromium.org</owner>
-  <owner>chrome-owp-storage@google.com</owner>
-  <summary>
-    The number of operations in the scheduling queue just before enqueuing a new
-    operation for the {ServiceWorkerCacheSchedulerOpClientType} instance.
-  </summary>
-  <token key="ServiceWorkerCacheSchedulerOpClientType"
-      variants="ServiceWorkerCacheSchedulerOpClientType"/>
-  <token key="ServiceWorkerSchedulerOp" variants="ServiceWorkerSchedulerOp"/>
-</histogram>
-
 <histogram name="Worker.BrowserProcess.DevToolsCreateTime" units="ms"
     expires_after="2026-12-27">
   <owner>yyanagisawa@chromium.org</owner>
