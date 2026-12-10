@@ -12,8 +12,12 @@
 #include <utility>
 
 #include "base/callback_list.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/memory_coordinator/memory_coordinator_features.h"
 #include "base/memory_coordinator/utils.h"
+#include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -21,6 +25,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -2366,6 +2371,56 @@ IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorRemoveBlankInstancesTest,
   ASSERT_OK(WaitForGlicClose());
 
   // Wait for the blank instance to be deleted asynchronously.
+  ASSERT_OK(WaitForInstanceDeletion(weak_instance));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorRemoveBlankInstancesTest,
+                       KeepInstanceWithClientDataAliveOnCloseAndReopen) {
+  tabs::TabInterface* tab = GetTabListInterface()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  base::WeakPtr<GlicInstanceImpl> weak_instance = instance->GetWeakPtr();
+
+  auto conversation_info = mojom::ConversationInfo::New();
+  conversation_info->client_data = "canned_turn_1";
+  instance->RegisterConversation(std::move(conversation_info),
+                                 base::DoNothing());
+  ASSERT_FALSE(instance->IsBlankAndUncommitted());
+
+  // Close the single-tab side panel and wait past the 100ms blank-instance
+  // removal delay.
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose());
+
+  base::RunLoop wait_past_blank_timer;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, wait_past_blank_timer.QuitClosure(), base::Milliseconds(250));
+  wait_past_blank_timer.Run();
+
+  // The instance and its client_data must remain alive and bound on reopen.
+  ASSERT_TRUE(weak_instance);
+  EXPECT_NE(instance->GetEmbedderForTab(tab), nullptr);
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * reopened_instance,
+                       OpenGlicForActiveTab());
+  EXPECT_EQ(reopened_instance, instance);
+  EXPECT_EQ(reopened_instance->GetConversationInfo()->client_data,
+            "canned_turn_1");
+}
+
+IN_PROC_BROWSER_TEST_F(GlicInstanceCoordinatorRemoveBlankInstancesTest,
+                       RemoveInstanceWithEmptyClientDataOnClose) {
+  ASSERT_OK_AND_ASSIGN(GlicInstanceImpl * instance, OpenGlicForActiveTab());
+  base::WeakPtr<GlicInstanceImpl> weak_instance = instance->GetWeakPtr();
+
+  auto conversation_info = mojom::ConversationInfo::New();
+  conversation_info->client_data = "";
+  instance->RegisterConversation(std::move(conversation_info),
+                                 base::DoNothing());
+  ASSERT_TRUE(instance->IsBlankAndUncommitted());
+
+  instance->CloseAllEmbedders({});
+  ASSERT_OK(WaitForGlicClose());
+
   ASSERT_OK(WaitForInstanceDeletion(weak_instance));
 }
 

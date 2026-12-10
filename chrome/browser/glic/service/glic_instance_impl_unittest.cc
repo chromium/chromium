@@ -795,5 +795,31 @@ TEST_F(GlicInstanceHibernationEligibilityKillswitchDisabledTest,
   EXPECT_TRUE(instance->HibernateIfEligible());
   EXPECT_TRUE(instance->IsHibernated());
 }
+
+TEST_F(GlicInstanceImplTestBase, IsBlankAndUncommittedReflectsClientData) {
+  auto instance = std::make_unique<GlicInstanceImpl>(
+      profile_, InstanceId("test-instance"), coordinator_->GetWeakPtr(),
+      /*contextual_cueing_service=*/nullptr);
+  EXPECT_TRUE(instance->IsBlankAndUncommitted());
+
+  // Empty client_data with an empty conversation_id is still blank.
+  auto empty_client_data_info = mojom::ConversationInfo::New();
+  empty_client_data_info->client_data = "";
+  instance->RegisterConversation(std::move(empty_client_data_info),
+                                 base::DoNothing());
+  EXPECT_TRUE(instance->IsBlankAndUncommitted());
+
+  // Non-empty client_data with an empty conversation_id is not blank.
+  auto client_data_info = mojom::ConversationInfo::New();
+  client_data_info->client_data = "canned_turn_1";
+  instance->RegisterConversation(std::move(client_data_info),
+                                 base::DoNothing());
+  EXPECT_FALSE(instance->IsBlankAndUncommitted());
+
+  // Clearing client_data returns the uncommitted instance to blank.
+  auto cleared_info = mojom::ConversationInfo::New();
+  instance->RegisterConversation(std::move(cleared_info), base::DoNothing());
+  EXPECT_TRUE(instance->IsBlankAndUncommitted());
+}
 }  // namespace
 }  // namespace glic

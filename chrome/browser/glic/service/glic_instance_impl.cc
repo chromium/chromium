@@ -2283,6 +2283,13 @@ bool GlicInstanceImpl::IsBlankAndUncommitted() const {
   if (conversation_id().has_value()) {
     return false;
   }
+  // If non-empty client data is persisted on the conversation (for example,
+  // local state stored before a server conversation id is assigned), the
+  // instance isn't blank.
+  if (conversation_info_->client_data.has_value() &&
+      !conversation_info_->client_data->empty()) {
+    return false;
+  }
   // If an invocation or experimental triggering session is active, do not
   // remove the instance.
   if (IsInvoking() || HasActiveExperimentalTriggeringSession()) {
