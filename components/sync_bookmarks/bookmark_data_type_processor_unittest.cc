@@ -21,6 +21,7 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/uuid.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/test/test_bookmark_client.h"
 #include "components/bookmarks/test/test_matchers.h"
 #include "components/favicon/core/test/mock_favicon_service.h"
@@ -42,7 +43,6 @@
 #include "components/sync_bookmarks/test_bookmark_model_view.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/base/models/tree_node_iterator.h"
 
 namespace sync_bookmarks {
 
@@ -291,8 +291,7 @@ class BookmarkDataTypeProcessorTest : public testing::Test {
     syncer::UniquePosition next_unique_position =
         syncer::UniquePosition::InitialPosition(
             syncer::UniquePosition::RandomSuffix());
-    ui::TreeNodeIterator<const bookmarks::BookmarkNode> iterator(
-        bookmark_model_->root_node());
+    bookmarks::BookmarkNodeIterator iterator(bookmark_model_->root_node());
     while (iterator.has_next()) {
       const bookmarks::BookmarkNode* node = iterator.Next();
       if (node->is_permanent_node()) {

@@ -15,9 +15,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/power_bookmarks/core/proto/power_bookmark_meta.pb.h"
-#include "ui/base/models/tree_node_iterator.h"
 #include "url/gurl.h"
 
 namespace power_bookmarks {
@@ -225,9 +225,8 @@ std::vector<const bookmarks::BookmarkNode*> GetBookmarksMatchingProperties(
         iterator, model, query, query_words, max_count);
   }
 
-  ui::TreeNodeIterator<const bookmarks::BookmarkNode> iterator(search_folder);
-  return GetBookmarksMatchingPropertiesImpl<
-      ui::TreeNodeIterator<const bookmarks::BookmarkNode>>(
+  bookmarks::BookmarkNodeIterator iterator(search_folder);
+  return GetBookmarksMatchingPropertiesImpl<bookmarks::BookmarkNodeIterator>(
       iterator, model, query, query_words, max_count);
 }
 

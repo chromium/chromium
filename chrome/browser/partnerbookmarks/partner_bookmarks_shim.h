@@ -20,7 +20,6 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/supports_user_data.h"
 #include "components/url_formatter/url_formatter.h"
-#include "ui/base/models/tree_node_iterator.h"
 #include "url/gurl.h"
 
 class PrefService;

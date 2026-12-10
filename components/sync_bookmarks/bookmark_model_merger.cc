@@ -16,6 +16,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/uuid.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_uuids.h"
 #include "components/sync/base/data_type.h"
 #include "components/sync/base/server_defined_unique_tags.h"
@@ -29,7 +30,6 @@
 #include "components/sync_bookmarks/synced_bookmark_tracker.h"
 #include "components/sync_bookmarks/synced_bookmark_tracker_entity.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
-#include "ui/base/models/tree_node_iterator.h"
 
 namespace sync_bookmarks {
 
@@ -671,8 +671,7 @@ BookmarkModelMerger::FindGuidMatchesOrReassignLocal(
   // Because ReplaceBookmarkNodeUuid() cannot be used while iterating the local
   // bookmark model, a temporary list is constructed first to reassign later.
   std::vector<const bookmarks::BookmarkNode*> nodes_to_replace_uuid;
-  ui::TreeNodeIterator<const bookmarks::BookmarkNode> iterator(
-      bookmark_model->root_node());
+  bookmarks::BookmarkNodeIterator iterator(bookmark_model->root_node());
   while (iterator.has_next()) {
     const bookmarks::BookmarkNode* const node = iterator.Next();
     DCHECK(node->uuid().is_valid());

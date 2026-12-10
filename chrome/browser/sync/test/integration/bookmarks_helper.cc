@@ -43,6 +43,7 @@
 #include "chrome/common/chrome_paths.h"
 #include "components/bookmarks/browser/bookmark_client.h"
 #include "components/bookmarks/browser/bookmark_model.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/browser/bookmark_utils.h"
 #include "components/bookmarks/common/bookmark_metrics.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
@@ -59,7 +60,6 @@
 #include "components/sync/test/entity_builder_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
-#include "ui/base/models/tree_node_iterator.h"
 #include "ui/gfx/favicon_size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -203,7 +203,7 @@ class FaviconChangeObserver : public bookmarks::BookmarkModelObserver {
 size_t CountNodesWithTitlesMatching(BookmarkModel* model,
                                     BookmarkNode::Type node_type,
                                     const std::u16string& title) {
-  ui::TreeNodeIterator<const BookmarkNode> iterator(model->root_node());
+  bookmarks::BookmarkNodeIterator iterator(model->root_node());
   // Walk through the model tree looking for bookmark nodes of node type
   // |node_type| whose titles match |title|.
   size_t count = 0;
@@ -218,7 +218,7 @@ size_t CountNodesWithTitlesMatching(BookmarkModel* model,
 
 // Returns the number of nodes of node type |node_type| in |model|.
 size_t CountNodes(BookmarkModel* model, BookmarkNode::Type node_type) {
-  ui::TreeNodeIterator<const BookmarkNode> iterator(model->root_node());
+  bookmarks::BookmarkNodeIterator iterator(model->root_node());
   // Walk through the model tree looking for bookmark nodes of node type
   // |node_type|.
   size_t count = 0;
@@ -412,11 +412,11 @@ bool NodesMatch(const BookmarkNode* node_a, const BookmarkNode* node_b) {
 // Note: Some peripheral fields like creation times are allowed to mismatch.
 bool BookmarkModelsMatch(BookmarkModel* model_a, BookmarkModel* model_b) {
   // base::Unretained() is safe because these iterators are short-lived.
-  ui::TreeNodeIterator<const BookmarkNode> iterator_a(
+  bookmarks::BookmarkNodeIterator iterator_a(
       model_a->root_node(),
       base::BindRepeating(&bookmarks::BookmarkClient::IsNodeManaged,
                           base::Unretained(model_a->client())));
-  ui::TreeNodeIterator<const BookmarkNode> iterator_b(
+  bookmarks::BookmarkNodeIterator iterator_b(
       model_b->root_node(),
       base::BindRepeating(&bookmarks::BookmarkClient::IsNodeManaged,
                           base::Unretained(model_b->client())));
@@ -449,7 +449,7 @@ std::vector<raw_ptr<const BookmarkNode>> GetAllBookmarkNodes(
   // Add root node separately as iterator does not include it.
   all_nodes.push_back(model->root_node());
 
-  ui::TreeNodeIterator<const BookmarkNode> iterator(model->root_node());
+  bookmarks::BookmarkNodeIterator iterator(model->root_node());
   while (iterator.has_next()) {
     all_nodes.push_back(iterator.Next());
   }
@@ -746,7 +746,7 @@ bool AllModelsMatch() {
 }
 
 bool ContainsDuplicateBookmarks(int profile) {
-  ui::TreeNodeIterator<const BookmarkNode> iterator(
+  bookmarks::BookmarkNodeIterator iterator(
       GetBookmarkModel(profile)->root_node());
   while (iterator.has_next()) {
     const BookmarkNode* node = iterator.Next();
@@ -1149,7 +1149,7 @@ bool BookmarkModelMatchesFakeServerChecker::IsExitConditionSatisfied(
   // less nodes than the fake server.
   size_t bookmarks_count = 0;
   const bookmarks::BookmarkNode* root_node = model_view_->root_node();
-  ui::TreeNodeIterator<const bookmarks::BookmarkNode> iterator(root_node);
+  bookmarks::BookmarkNodeIterator iterator(root_node);
   while (iterator.has_next()) {
     const BookmarkNode* node = iterator.Next();
 

@@ -18,6 +18,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/browser/bookmark_node_iterator.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
@@ -25,7 +26,6 @@
 #include "components/sync_bookmarks/bookmark_model_view.h"
 #include "components/sync_bookmarks/local_bookmark_to_account_merger.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/models/tree_node_iterator.h"
 #include "url/gurl.h"
 
 namespace sync_bookmarks {
@@ -187,7 +187,7 @@ std::vector<GURL> BookmarkLocalDataBatchUploader::GetBookmarkedUrlsInSubtree(
     bookmarked_urls.push_back(subtree_root->url());
   }
 
-  ui::TreeNodeIterator<const bookmarks::BookmarkNode> iterator(subtree_root);
+  bookmarks::BookmarkNodeIterator iterator(subtree_root);
   while (iterator.has_next()) {
     const bookmarks::BookmarkNode* node = iterator.Next();
     if (!local_or_syncable_bookmark_model_view.IsNodeSyncable(node)) {
