@@ -146,14 +146,20 @@ synced_sessions::DistantTab* BringAndroidTabsToIOSService::GetTabAtIndex(
 void BringAndroidTabsToIOSService::OpenTabsAtIndices(
     const std::vector<size_t>& indices,
     UrlLoadingBrowserAgent* url_loader) {
-  const int tab_count = static_cast<int>(indices.size());
   const bool in_incognito = false;
   const int maximum_instant_load_tabs =
       GetDefaultNumberOfTabsToLoadSimultaneously();
-  for (int i = 0; i < tab_count; i++) {
-    const bool instant_load = i < maximum_instant_load_tabs;
-    OpenDistantTab(GetTabAtIndex(indices[i]), in_incognito, instant_load,
-                   url_loader, UrlLoadStrategy::NORMAL);
+  int opened_tab_count = 0;
+  for (size_t index : indices) {
+    // `LoadTabs()` can clear `position_of_tabs_in_synced_sessions_` while the
+    // review sheet still holds stale indices.
+    if (index >= position_of_tabs_in_synced_sessions_.size()) {
+      continue;
+    }
+    const bool instant_load = opened_tab_count < maximum_instant_load_tabs;
+    OpenDistantTab(GetTabAtIndex(index), in_incognito, instant_load, url_loader,
+                   UrlLoadStrategy::NORMAL);
+    ++opened_tab_count;
   }
 }
 

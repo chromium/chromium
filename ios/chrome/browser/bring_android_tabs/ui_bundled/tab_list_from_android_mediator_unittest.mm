@@ -152,3 +152,24 @@ TEST_F(TabListFromAndroidMediatorTest, SwipeToDismiss) {
   EXPECT_EQ(fake_bring_android_tabs_service_->opened_tabs_at_indices().size(),
             0u);
 }
+
+// Tests that tapping "Open" after the service's cached tab list has been
+// cleared does not underflow the deselected tab count metric or open tabs.
+TEST_F(TabListFromAndroidMediatorTest,
+       OpenTabsWhenServiceHasNoTabsDoesNotUnderflowOrOpen) {
+  fake_bring_android_tabs_service_->OnUserInteractWithBringAndroidTabsPrompt();
+  fake_bring_android_tabs_service_->LoadTabs();
+  ASSERT_EQ(fake_bring_android_tabs_service_->GetNumberOfAndroidTabs(), 0u);
+
+  base::HistogramTester histogram_tester;
+  [mediator_ tabListFromAndroidViewControllerDidTapOpenButtonWithTabIndices:@[
+    @0, @1
+  ]];
+
+  EXPECT_TRUE(
+      fake_bring_android_tabs_service_->opened_tabs_at_indices().empty());
+  histogram_tester.ExpectTotalCount(
+      bring_android_tabs::kTabListActionHistogramName, 0);
+  histogram_tester.ExpectTotalCount(
+      bring_android_tabs::kDeselectedTabCountHistogramName, 0);
+}

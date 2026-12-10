@@ -59,7 +59,7 @@ class BringAndroidTabsToIOSService : public KeyedService {
   //
   //  Note that the recency of the session the tab is in takes precedence over
   //  the recency of the tab.
-  void LoadTabs();
+  virtual void LoadTabs();
 
   // Returns the number of recent tabs / the tab at the given index.
   // `GetNumberOfAndroidTabs() > 0` could be used to determine whether the

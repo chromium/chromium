@@ -449,3 +449,52 @@ TEST_F(BringAndroidTabsToIOSServiceTest, AvoidOpenDuplicateTabs) {
   EXPECT_EQ(GetTestTitle(last_tab_index),
             url_loader->last_params.placeholder_title);
 }
+
+// Tests that calling `OpenTabsAtIndices` after `LoadTabs()` has cleared the
+// cached tabs (e.g. after user interaction with the prompt) does not crash and
+// opens no tabs.
+TEST_F(BringAndroidTabsToIOSServiceTest,
+       OpenTabsAtIndicesAfterCacheClearedDoesNotCrash) {
+  if (ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_PHONE) {
+    GTEST_SKIP() << "Feature unsupported on iPad";
+  }
+  int tab_per_session = 2;
+  SetUpOpenTabsUIDelegate(tab_per_session, /*tabs_recently_active=*/true);
+  SetUpBringAndroidTabsServiceAndLoadTabs(/*is_android_switcher=*/true);
+  ASSERT_EQ(bring_android_tabs_to_ios_service()->GetNumberOfAndroidTabs(),
+            static_cast<size_t>(tab_per_session * kPhoneSessionCount));
+
+  // Simulate user tapping "Review" on the prompt, followed by a subsequent
+  // `LoadTabs()` call (such as tapping "Cancel", swiping to dismiss, or Tab
+  // Grid re-entry) clearing the cached tab list.
+  bring_android_tabs_to_ios_service()
+      ->OnUserInteractWithBringAndroidTabsPrompt();
+  bring_android_tabs_to_ios_service()->LoadTabs();
+  ASSERT_EQ(bring_android_tabs_to_ios_service()->GetNumberOfAndroidTabs(), 0u);
+
+  FakeUrlLoadingBrowserAgent* url_loader = GetTestUrlLoader();
+  bring_android_tabs_to_ios_service()->OpenTabsAtIndices({0, 1}, url_loader);
+  EXPECT_EQ(0, url_loader->load_new_tab_call_count);
+}
+
+// Tests that `OpenTabsAtIndices` ignores out-of-bounds indices without
+// crashing while still opening valid indices.
+TEST_F(BringAndroidTabsToIOSServiceTest,
+       OpenTabsAtIndicesSkipsOutOfBoundsIndices) {
+  if (ui::GetDeviceFormFactor() != ui::DEVICE_FORM_FACTOR_PHONE) {
+    GTEST_SKIP() << "Feature unsupported on iPad";
+  }
+  int tab_per_session = 2;
+  SetUpOpenTabsUIDelegate(tab_per_session, /*tabs_recently_active=*/true);
+  SetUpBringAndroidTabsServiceAndLoadTabs(/*is_android_switcher=*/true);
+  size_t tab_count =
+      bring_android_tabs_to_ios_service()->GetNumberOfAndroidTabs();
+  ASSERT_EQ(tab_count,
+            static_cast<size_t>(tab_per_session * kPhoneSessionCount));
+
+  FakeUrlLoadingBrowserAgent* url_loader = GetTestUrlLoader();
+  bring_android_tabs_to_ios_service()->OpenTabsAtIndices(
+      {tab_count, 0, tab_count + 5}, url_loader);
+  EXPECT_EQ(1, url_loader->load_new_tab_call_count);
+  EXPECT_EQ(GetTestURLSpec(0), url_loader->last_params.web_params.url.spec());
+}

@@ -21,6 +21,7 @@ class FakeBringAndroidTabsToIOSService : public BringAndroidTabsToIOSService {
   ~FakeBringAndroidTabsToIOSService() override;
 
   // BringAndroidTabsToIOSService implementation.
+  void LoadTabs() override;
   size_t GetNumberOfAndroidTabs() const override;
   synced_sessions::DistantTab* GetTabAtIndex(size_t index) const override;
   void OpenTabsAtIndices(const std::vector<size_t>& indices,

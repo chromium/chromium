@@ -86,15 +86,23 @@ typedef NS_ENUM(NSInteger, ItemType) {
 
 - (void)tabListFromAndroidViewControllerDidTapOpenButtonWithTabIndices:
     (NSArray<NSNumber*>*)tabIndices {
+  // `LoadTabs()` can clear the cached tabs while the review sheet is still
+  // open; skip metrics and opening tabs if nothing remains cached.
+  size_t availableTabs = _bringAndroidTabsService->GetNumberOfAndroidTabs();
+  if (availableTabs == 0) {
+    return;
+  }
+
   base::UmaHistogramEnumeration(
       bring_android_tabs::kTabListActionHistogramName,
       bring_android_tabs::TabsListActionType::kOpenTabs);
 
   size_t numTabs = static_cast<size_t>([tabIndices count]);
-  int deselected = static_cast<int>(
-      _bringAndroidTabsService->GetNumberOfAndroidTabs() - numTabs);
+  size_t deselectedCount =
+      availableTabs > numTabs ? availableTabs - numTabs : 0;
   base::UmaHistogramCounts1000(
-      bring_android_tabs::kDeselectedTabCountHistogramName, deselected);
+      bring_android_tabs::kDeselectedTabCountHistogramName,
+      static_cast<int>(deselectedCount));
 
   std::vector<size_t> indicesVector;
   for (size_t i = 0; i < numTabs; i++) {

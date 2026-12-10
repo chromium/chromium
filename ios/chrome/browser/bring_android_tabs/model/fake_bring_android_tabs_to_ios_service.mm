@@ -25,6 +25,12 @@ FakeBringAndroidTabsToIOSService::FakeBringAndroidTabsToIOSService(
 
 FakeBringAndroidTabsToIOSService::~FakeBringAndroidTabsToIOSService() {}
 
+void FakeBringAndroidTabsToIOSService::LoadTabs() {
+  if (interacted_) {
+    tabs_.clear();
+  }
+}
+
 size_t FakeBringAndroidTabsToIOSService::GetNumberOfAndroidTabs() const {
   return tabs_.size();
 }
