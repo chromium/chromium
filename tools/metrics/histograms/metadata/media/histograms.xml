@@ -7034,16 +7034,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Media.MojoVideoEncodeAccelerator.InputStorageType"
-    enum="VideoFrameStorageType" expires_after="2024-05-26">
-  <owner>hiroh@chromium.org</owner>
-  <owner>chromeos-gfx-video@chromium.org</owner>
-  <summary>
-    The storage type of media::VideoFrame passed to MojoVideoEncodeAccelerator
-    for encoding. The histogram is recorded every frame encode request.
-  </summary>
-</histogram>
-
 <histogram name="Media.MSE.AudioCodec" enum="MSECodec" expires_after="never">
 <!-- expires-never: Codec support planning metric. -->
 

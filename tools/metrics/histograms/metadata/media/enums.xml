@@ -3232,20 +3232,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//media/base/video_types.h:VideoChromaSampling) -->
 
-<!-- LINT.IfChange(VideoFrameStorageType) -->
-
-<enum name="VideoFrameStorageType">
-  <int value="0" label="Invalid"/>
-  <int value="1" label="Unknown"/>
-  <int value="2" label="External, non owned memory"/>
-  <int value="3" label="Internal, owned memory"/>
-  <int value="4" label="Read-only shared memory region"/>
-  <int value="5" label="Dmabuf file descriptor"/>
-  <int value="6" label="GpuMemoryBuffer"/>
-</enum>
-
-<!-- LINT.ThenChange(//media/base/video_frame.h:StorageType) -->
-
 <!-- LINT.IfChange(VideoPixelFormatUnion) -->
 
 <enum name="VideoPixelFormatUnion">
