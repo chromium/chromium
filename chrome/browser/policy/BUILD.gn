@@ -749,6 +749,7 @@ source_set("browser_tests") {
       "policy_initialization_browsertest.cc",
       "test/cast_policy_browsertest.cc",
       "test/content_settings_policy_browsertest.cc",
+      "test/default_notifications_setting_browsertest.cc",
       "test/default_search_provider_policy_browsertest.cc",
       "test/force_google_safe_search_policy_browsertest.cc",
       "test/history_clusters_policy_browsertest.cc",
