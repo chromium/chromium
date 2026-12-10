@@ -53,7 +53,7 @@ GURL StructuredMetricsReportingService::GetUploadUrl() const {
   return client()->GetMetricsServerUrl();
 }
 GURL StructuredMetricsReportingService::GetInsecureUploadUrl() const {
-  return client()->GetInsecureMetricsServerUrl();
+  return GURL();
 }
 
 std::string_view StructuredMetricsReportingService::upload_mime_type() const {
@@ -76,9 +76,9 @@ void StructuredMetricsReportingService::LogActualUploadInterval(
 void StructuredMetricsReportingService::LogResponseOrErrorCode(
     int response_code,
     int error_code,
-    bool /*was_http*/) {
-  // TODO(crbug.com/40268040) Do we assume |was_https| is always true? UMA
-  // doesn't but UKM does.
+    bool was_https) {
+  // `was_https` is ignored since all Structured Metrics logs are sent over
+  // HTTPS.
   if (response_code >= 0) {
     base::UmaHistogramSparse("StructuredMetrics.Reporting.HTTPResponseCode",
                              response_code);

@@ -40,6 +40,8 @@ class StructuredMetricsReportingService : public metrics::ReportingService {
  private:
   // Getters for MetricsLogUploader parameters.
   GURL GetUploadUrl() const override;
+  // Returns an empty URL since retrying over HTTP is not enabled for
+  // Structured Metrics.
   GURL GetInsecureUploadUrl() const override;
   std::string_view upload_mime_type() const override;
   MetricsLogUploader::MetricServiceType service_type() const override;

@@ -341,6 +341,7 @@ source_set("unit_tests") {
     "//components/prefs",
     "//components/prefs:test_support",
     "//testing/gtest",
+    "//url",
   ]
 
   if (is_chromeos) {

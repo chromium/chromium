@@ -5,6 +5,7 @@
 #include "components/metrics/structured/structured_metrics_service.h"
 
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "base/files/file_path.h"
@@ -33,6 +34,7 @@
 #include "components/prefs/testing_pref_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace metrics::structured {
 namespace {
@@ -499,6 +501,68 @@ TEST_F(StructuredMetricsServiceTest, RotateLogsWithUnsentLogsExtractsEvents) {
   // though the store already had a log.
   service_->reporting_service_->log_store()->TrimAndPersistUnsentLogs(true);
   EXPECT_EQ(GetPersistedLogCount(), 2);
+}
+
+TEST_F(StructuredMetricsServiceTest, ReportingServiceDisablesHttpFallback) {
+  class CapturingMetricsServiceClient
+      : public metrics::TestMetricsServiceClient {
+   public:
+    GURL GetMetricsServerUrl() override {
+      return GURL("https://example.test/uma");
+    }
+
+    GURL GetInsecureMetricsServerUrl() override {
+      return GURL("http://example.test/uma");
+    }
+
+    std::unique_ptr<metrics::MetricsLogUploader> CreateUploader(
+        const GURL& server_url,
+        const GURL& insecure_server_url,
+        std::string_view mime_type,
+        metrics::MetricsLogUploader::MetricServiceType service_type,
+        const metrics::MetricsLogUploader::UploadCallback& on_upload_complete)
+        override {
+      captured_server_url_ = server_url;
+      captured_insecure_server_url_ = insecure_server_url;
+      return metrics::TestMetricsServiceClient::CreateUploader(
+          server_url, insecure_server_url, mime_type, service_type,
+          on_upload_complete);
+    }
+
+    const GURL& captured_server_url() const { return captured_server_url_; }
+    const GURL& captured_insecure_server_url() const {
+      return captured_insecure_server_url_;
+    }
+
+   private:
+    GURL captured_server_url_;
+    GURL captured_insecure_server_url_;
+  };
+
+  TestingPrefServiceSimple local_prefs;
+  reporting::StructuredMetricsReportingService::RegisterPrefs(
+      local_prefs.registry());
+
+  CapturingMetricsServiceClient capturing_client;
+  reporting::StructuredMetricsReportingService reporting_service(
+      &capturing_client, &local_prefs,
+      metrics::UnsentLogStore::UnsentLogStoreLimits{
+          .min_log_count = 3,
+      });
+  reporting_service.Initialize();
+  reporting_service.EnableReporting();
+  reporting_service.StoreLog(
+      "serialized_log",
+      metrics::MetricsLogsEventManager::CreateReason::kUnknown);
+
+  task_environment_.FastForwardBy(base::Minutes(2));
+  Wait();
+
+  ASSERT_TRUE(capturing_client.uploader());
+  EXPECT_TRUE(capturing_client.uploader()->is_uploading());
+  EXPECT_EQ(capturing_client.captured_server_url(),
+            GURL("https://example.test/uma"));
+  EXPECT_TRUE(capturing_client.captured_insecure_server_url().is_empty());
 }
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
