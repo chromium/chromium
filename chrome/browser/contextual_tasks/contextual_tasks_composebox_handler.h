@@ -11,6 +11,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/uuid.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_composebox_handler_interface.h"
@@ -182,11 +183,23 @@ class ContextualTasksComposeboxHandler
 
  protected:
   virtual contextual_tasks::ContextualTasksService* GetContextualTasksService();
+
+  // Whether to override the feature flag and force allow tab suggestions.
+  // This is done when the initial active tab was already uploaded to initiate
+  // the session as in Lens contextual queries.
+  bool ShouldForceAllowTabSuggestion(int32_t tab_id);
+
 #if !BUILDFLAG(IS_ANDROID)
   virtual std::optional<base::UnguessableToken> GetLensOverlayToken();
+  virtual LensSearchController* GetLensSearchController() const;
 #endif
 
  private:
+#if !BUILDFLAG(IS_ANDROID)
+  void OnLensThumbnailCreatedForController(
+      base::WeakPtr<LensSearchController> source_controller,
+      const std::string& thumbnail_data);
+#endif
   void OnTabDisassociated(SessionID tab_session_id,
                           std::optional<int32_t> tab_handle_id);
 
@@ -195,11 +208,6 @@ class ContextualTasksComposeboxHandler
 
   // Returns the context ID for the active tab, if any.
   std::optional<int64_t> GetActiveTabContextId();
-
-  // Whether to override the feature flag and force allow tab suggestions.
-  // This is done when the initial active tab was already uploaded to initiate
-  // the session as in Lens contextual queries.
-  bool ShouldForceAllowTabSuggestion(int32_t tab_id);
 
   // Called when all tabs have been re-uploaded, to continue query
   // submission. `overlay_token` is the token of the initial objects request for
@@ -218,8 +226,6 @@ class ContextualTasksComposeboxHandler
       base::UnguessableToken overlay_token,
       base::expected<base::UnguessableToken,
                      contextual_search::ContextUploadErrorType> token);
-
-  virtual LensSearchController* GetLensSearchController() const;
 #endif  // !BUILDFLAG(IS_ANDROID)
 
   // Called when a non-delayed context upload (file or tab) has finished.

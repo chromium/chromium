@@ -1362,15 +1362,40 @@ void ContextualTasksComposeboxHandler::HandleLensButtonClick() {
       }
     }
     controller->SetThumbnailCreatedCallback(base::BindRepeating(
-        &ContextualTasksComposeboxHandler::OnLensThumbnailCreated,
-        weak_factory_.GetWeakPtr()));
+        &ContextualTasksComposeboxHandler::OnLensThumbnailCreatedForController,
+        weak_factory_.GetWeakPtr(), controller->GetWeakPtr()));
     controller->OpenLensOverlay(
         lens::LensOverlayInvocationSource::kContextualTasksComposebox);
   }
 }
 
+void ContextualTasksComposeboxHandler::OnLensThumbnailCreatedForController(
+    base::WeakPtr<LensSearchController> source_controller,
+    const std::string& thumbnail_data) {
+  if (!source_controller ||
+      source_controller.get() != GetLensSearchController()) {
+    return;
+  }
+  OnLensThumbnailCreated(thumbnail_data);
+}
+
 void ContextualTasksComposeboxHandler::OnLensThumbnailCreated(
     const std::string& thumbnail_data) {
+  // Lens will handle the creation of the interaction request needed for this
+  // context. Add the visual selection to the composebox UI. The overlay token
+  // is needed to ensure that the visual selection is associated with the
+  // correct viewport upload. Check Lens state before modifying any existing
+  // visual selection, as the active tab or overlay may have changed before this
+  // callback ran.
+  auto* controller = GetLensSearchController();
+  auto* query_router = controller ? controller->query_router() : nullptr;
+  std::optional<base::UnguessableToken> overlay_token =
+      query_router ? query_router->overlay_tab_context_file_token()
+                   : std::nullopt;
+  if (!overlay_token.has_value()) {
+    return;
+  }
+
   searchbox::mojom::SelectedFileInfoPtr file_info =
       searchbox::mojom::SelectedFileInfo::New();
   file_info->file_name = "Visual Selection";
@@ -1385,21 +1410,10 @@ void ContextualTasksComposeboxHandler::OnLensThumbnailCreated(
         contextual_search::ContextUploadStatus::kUploadReplaced, std::nullopt);
   }
 
-  // Lens will handle the creation of the interaction request needed for this
-  // context. Add the visual selection to the composebox UI. The overlay token
-  // is needed to ensure that the visual selection is associated with the
-  // correct viewport upload.
-  auto* controller = GetLensSearchController();
-  CHECK(controller);
-  CHECK(controller->query_router());
-  CHECK(
-      controller->query_router()->overlay_tab_context_file_token().has_value());
-  base::UnguessableToken overlay_token =
-      controller->query_router()->overlay_tab_context_file_token().value();
   AddFileContextFromBrowser(
       std::move(file_info),
       base::BindOnce(&ContextualTasksComposeboxHandler::OnVisualSelectionAdded,
-                     weak_factory_.GetWeakPtr(), overlay_token));
+                     weak_factory_.GetWeakPtr(), *overlay_token));
 }
 
 // Only runs for non-delayed context. DeleteContext here runs
@@ -1594,12 +1608,17 @@ ContextualTasksComposeboxHandler::GetLensSearchController() const {
     return nullptr;
   }
 
-  if (auto* controller = LensSearchController::FromTabWebContents(
-          TabListInterface::From(browser)->GetActiveTab()->GetContents());
-      controller) {
-    return controller;
+  auto* tab_list = TabListInterface::From(browser);
+  if (!tab_list) {
+    return nullptr;
   }
-  return nullptr;
+
+  auto* active_tab = tab_list->GetActiveTab();
+  if (!active_tab) {
+    return nullptr;
+  }
+
+  return LensSearchController::From(active_tab);
 }
 
 std::optional<base::UnguessableToken>
@@ -1674,7 +1693,11 @@ bool ContextualTasksComposeboxHandler::ShouldForceAllowTabSuggestion(
   if (!browser) {
     return false;
   }
-  auto* active_tab = TabListInterface::From(browser)->GetActiveTab();
+  auto* tab_list = TabListInterface::From(browser);
+  if (!tab_list) {
+    return false;
+  }
+  auto* active_tab = tab_list->GetActiveTab();
   if (!active_tab) {
     return false;
   }
