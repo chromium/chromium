@@ -12,10 +12,13 @@
 #include <utility>
 #include <vector>
 
+#include "base/command_line.h"
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/i18n/tag_converters.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/gmock_move_support.h"
@@ -23,6 +26,9 @@
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
+#include "chrome/browser/extensions/extension_url_overrides.h"
+#include "chrome/browser/extensions/test_extension_system.h"
 #include "chrome/browser/global_features.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
@@ -61,8 +67,12 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
+#include "extensions/browser/extension_registrar.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_registry_observer.h"
+#include "extensions/browser/extension_system.h"
 #include "extensions/common/extension_builder.h"
+#include "extensions/common/manifest_handlers/chrome_url_overrides_handler.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
@@ -1861,4 +1871,60 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
   ASSERT_NE(refreshed_it, settings.end());
   EXPECT_TRUE((*refreshed_it)->enabled);
   EXPECT_TRUE((*refreshed_it)->visible);
+}
+
+TEST_F(CustomizeChromePageHandlerTest,
+       FileSelectedSurvivesHandlerDestructionOnExtensionDisable) {
+  auto* extension_system = static_cast<extensions::TestExtensionSystem*>(
+      extensions::ExtensionSystem::Get(&profile()));
+  extension_system->CreateExtensionService(
+      base::CommandLine::ForCurrentProcess(), base::FilePath(),
+      /*autoupdate_enabled=*/false);
+  auto* registrar = extensions::ExtensionRegistrar::Get(&profile());
+  auto* registry = extensions::ExtensionRegistry::Get(&profile());
+
+  auto extension =
+      extensions::ExtensionBuilder("NTP Extension")
+          .SetManifestKey("chrome_url_overrides",
+                          base::DictValue().Set("newtab", "ext.html"))
+          .Build();
+  registrar->AddExtension(extension.get());
+  ExtensionUrlOverrides::RegisterOrActivateChromeURLOverrides(
+      &profile(),
+      extensions::URLOverrides::GetChromeURLOverrides(extension.get()));
+
+  ntp_background_service_observer_ = nullptr;
+  ntp_custom_background_service_observer_ = nullptr;
+  struct DestroyHandlerOnUnload : public extensions::ExtensionRegistryObserver {
+    DestroyHandlerOnUnload(extensions::ExtensionRegistry* registry,
+                           std::unique_ptr<CustomizeChromePageHandler>& handler)
+        : handler_(handler) {
+      observation_.Observe(registry);
+    }
+    void OnExtensionUnloaded(content::BrowserContext*,
+                             const extensions::Extension*,
+                             extensions::UnloadedExtensionReason) override {
+      handler_->reset();
+    }
+    const raw_ref<std::unique_ptr<CustomizeChromePageHandler>> handler_;
+    base::ScopedObservation<extensions::ExtensionRegistry,
+                            extensions::ExtensionRegistryObserver>
+        observation_{this};
+  } observer(registry, handler_);
+
+  ui::ScopedSetSelectFileDialogFactory dialog_factory(
+      std::make_unique<TestSelectFileDialogFactory>(/*auto_cancel=*/false));
+  base::MockCallback<
+      CustomizeChromePageHandler::ChooseLocalCustomBackgroundCallback>
+      callback;
+  EXPECT_CALL(callback, Run(true)).Times(1);
+  EXPECT_CALL(mock_ntp_custom_background_service_,
+              SelectLocalBackgroundImage(An<const base::FilePath&>()))
+      .Times(1);
+
+  handler().ChooseLocalCustomBackground(callback.Get());
+  EXPECT_EQ(nullptr, handler_);
+  EXPECT_EQ(1, user_action_tester().GetActionCount(
+                   "NTPRicherPicker.Backgrounds.UploadConfirmed"));
+  EXPECT_TRUE(registry->disabled_extensions().Contains(extension->id()));
 }

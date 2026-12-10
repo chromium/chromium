@@ -65,10 +65,20 @@ source_set("interactive_ui_tests") {
   sources = [ "wallpaper_search_interactive_uitest.cc" ]
   deps = [
     ":wallpaper_search",
+    "//chrome/app:command_ids",
+    "//chrome/browser/extensions:test_support",
     "//chrome/browser/optimization_guide:test_support",
+    "//chrome/browser/ui:browser_commands",
+    "//chrome/browser/ui/interaction",
+    "//chrome/browser/ui/side_panel:side_panel_views_dependent",
+    "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/webui/feedback",
     "//chrome/test:test_support",
     "//content/test:test_support",
+    "//extensions:test_support",
+    "//extensions/browser",
     "//testing/gtest",
+    "//ui/actions:actions_headers",
+    "//ui/base/interaction",
   ]
 }

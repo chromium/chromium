@@ -448,8 +448,10 @@ void WallpaperSearchHandler::SetBackgroundToWallpaperSearchResult(
   }
   wallpaper_search_background_manager_->SelectLocalBackgroundImage(
       result_id, bitmap, /*is_inspiration_image=*/false, base::ElapsedTimer());
-  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
+  // Notify before disabling the extension, which can synchronously close the
+  // active extension tab and destroy `this`.
   on_customization_applied_callback_.Run();
+  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
 }
 
 void WallpaperSearchHandler::SetBackgroundToInspirationImage(
@@ -808,8 +810,10 @@ void WallpaperSearchHandler::OnInspirationImageDecoded(
   inspiration_token_ = id;
   wallpaper_search_background_manager_->SelectLocalBackgroundImage(
       id, image.AsBitmap(), /*is_inspiration_image=*/true, std::move(timer));
-  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
+  // Notify before disabling the extension, which can synchronously close the
+  // active extension tab and destroy `this`.
   on_customization_applied_callback_.Run();
+  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
 }
 
 void WallpaperSearchHandler::OnInspirationsRetrieved(
@@ -950,8 +954,10 @@ void WallpaperSearchHandler::SelectHistoryImage(
   }
   wallpaper_search_background_manager_->SelectHistoryImage(id, image,
                                                            std::move(timer));
-  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
+  // Notify before disabling the extension, which can synchronously close the
+  // active extension tab and destroy `this`.
   on_customization_applied_callback_.Run();
+  customize_chrome::MaybeDisableExtensionOverridingNtp(profile_);
 }
 
 void WallpaperSearchHandler::OnWallpaperSearchResultsRetrieved(

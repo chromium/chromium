@@ -2,19 +2,31 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+#include <type_traits>
+
 #include "base/containers/span.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_view_util.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/app/chrome_command_ids.h"
+#include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/media/webrtc/desktop_capture_access_handler.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/optimization_guide/mock_optimization_guide_keyed_service.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/webui/feedback/feedback_dialog.h"
 #include "chrome/browser/ui/webui/side_panel/customize_chrome/wallpaper_search/wallpaper_search_string_map.h"
 #include "chrome/common/pref_names.h"
@@ -33,8 +45,13 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/browser/install_verifier.h"
+#include "extensions/test/test_extension_dir.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/actions/actions.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/interaction/interaction_sequence.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/codec/png_codec.h"
@@ -524,6 +541,89 @@ IN_PROC_BROWSER_TEST_F(WallpaperSearchOptimizationGuideInteractiveTest,
                 "(el) => el.querySelectorAll('.result').length === 1")),
       // 11. Ensure that the NTP has a background.
       WaitForStateChange(kNewTabPageElementId, ntp_has_background));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    WallpaperSearchOptimizationGuideInteractiveTest,
+    SelectResultOnExtensionNtpTabDoesNotCrashWhenTabClosesOnDisable) {
+  auto descriptors_fetch_interceptor = SetUpDescriptorsResponseWithData();
+
+  extensions::ScopedInstallVerifierBypassForTest install_verifier_bypass;
+  extensions::TestExtensionDir extension_dir;
+  extension_dir.WriteFile(FILE_PATH_LITERAL("ext.html"), "<body>NTP</body>");
+  extension_dir.WriteManifest(R"({
+    "chrome_url_overrides": {"newtab": "ext.html"},
+    "name": "Extension-overridden NTP",
+    "manifest_version": 3,
+    "version": "0.1"
+  })");
+  extensions::ChromeTestExtensionLoader loader(browser()->GetProfile());
+  loader.set_ignore_manifest_warnings(true);
+  auto extension = loader.LoadExtension(extension_dir.Pack());
+  ASSERT_TRUE(extension);
+  const std::string extension_id = extension->id();
+
+  int customization_applied_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kCustomizeChromeCustomizationAppliedEventId, kBrowserViewElementId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++customization_applied_count; }));
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kExtensionTabElementId);
+  const DeepQuery kEditThemeButton = {"customize-chrome-app",
+                                      "#appearanceElement", "#editThemeButton"};
+  const DeepQuery kWallpaperSearchTile = {
+      "customize-chrome-app", "#categoriesPage", "#wallpaperSearchTile"};
+  const DeepQuery kSubmitButton = {"customize-chrome-app",
+                                   "#wallpaperSearchPage", "#wallpaperSearch",
+                                   "#submitButton"};
+  const DeepQuery kWallpaperSearchResult = {"customize-chrome-app",
+                                            "#wallpaperSearchPage", ".result"};
+
+  RunTestSequence(
+      Do([this]() {
+        ON_CALL(
+            mock_optimization_guide_keyed_service(),
+            ShouldFeatureBeCurrentlyEnabledForUser(
+                optimization_guide::UserVisibleFeatureKey::kWallpaperSearch))
+            .WillByDefault(testing::Return(true));
+      }),
+      AddInstrumentedTab(kExtensionTabElementId,
+                         GURL(base::StrCat({"chrome-extension://", extension_id,
+                                            "/ext.html"}))),
+      Do([this]() {
+        chrome::ExecuteCommandWithContext(
+            browser(), IDC_SHOW_CUSTOMIZE_CHROME_SIDE_PANEL,
+            actions::ActionInvocationContext::Builder()
+                .SetProperty(
+                    kSidePanelOpenTriggerKey,
+                    static_cast<std::underlying_type_t<SidePanelOpenTrigger>>(
+                        SidePanelOpenTrigger::kToolbarButton))
+                .Build());
+      }),
+      WaitForShow(kCustomizeChromeSidePanelWebViewElementId),
+      InstrumentNonTabWebView(kCustomizeChromeElementId,
+                              kCustomizeChromeSidePanelWebViewElementId),
+      ClickElement(kCustomizeChromeElementId, kEditThemeButton),
+      ClickElement(kCustomizeChromeElementId, kWallpaperSearchTile),
+      MockWallpaperSearchSuccess(),
+      ClickElement(kCustomizeChromeElementId, kSubmitButton),
+      WaitForElementToRender(kCustomizeChromeElementId, kWallpaperSearchResult),
+      ExecuteJsAt(kCustomizeChromeElementId, kWallpaperSearchResult,
+                  "(el) => el.click()", ExecuteJsMode::kFireAndForget),
+      WaitForHide(kCustomizeChromeSidePanelWebViewElementId),
+      CheckResult([this]() { return browser()->tab_strip_model()->count(); },
+                  1),
+      CheckResult(
+          [this, extension_id]() {
+            return extensions::ExtensionRegistry::Get(browser()->GetProfile())
+                ->disabled_extensions()
+                .Contains(extension_id);
+          },
+          true),
+      CheckResult([&]() { return customization_applied_count; }, 1));
 }
 
 // The feedback dialog on Cros happens at the system level, which cannot be

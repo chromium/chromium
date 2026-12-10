@@ -18,7 +18,10 @@ namespace customize_chrome {
 // Whether the wallpaper search feature is available for |profile|.
 bool IsWallpaperSearchEnabledForProfile(Profile* profile);
 
-// Disables the current NTP extension for |browser_context| if there is one.
+// Disables all extensions overriding the NTP for `browser_context`.
+// Disabling an extension can synchronously close extension tabs and destroy
+// tab-scoped UI such as the Customize Chrome side panel; callers owned by such
+// UI must not access `this` after calling this.
 void MaybeDisableExtensionOverridingNtp(
     content::BrowserContext* browser_context);
 

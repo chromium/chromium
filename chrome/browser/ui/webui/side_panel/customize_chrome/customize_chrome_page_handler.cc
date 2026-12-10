@@ -292,8 +292,10 @@ void CustomizeChromePageHandler::SetBackgroundImage(
   ntp_custom_background_service_->SetCustomBackgroundInfo(
       image_url, thumbnail_url, attribution_1, attribution_2, attribution_url,
       collection_id);
-  MaybeDisableExtensionOverridingNtp();
   NotifyCustomizationApplied();
+  // Must be last: disabling an NTP extension can synchronously close the active
+  // extension tab and destroy `this`.
+  MaybeDisableExtensionOverridingNtp();
 }
 
 void CustomizeChromePageHandler::SetDailyRefreshCollectionId(
@@ -304,8 +306,10 @@ void CustomizeChromePageHandler::SetDailyRefreshCollectionId(
       /* image_url */ GURL(), /* thumbnail_url */ GURL(),
       /* attribution_line_1= */ "", /* attribution_line_2= */ "",
       /* action_url= */ GURL(), collection_id);
-  MaybeDisableExtensionOverridingNtp();
   NotifyCustomizationApplied();
+  // Must be last: disabling an NTP extension can synchronously close the active
+  // extension tab and destroy `this`.
+  MaybeDisableExtensionOverridingNtp();
 }
 
 void CustomizeChromePageHandler::GetBackgroundCollections(
@@ -382,8 +386,10 @@ void CustomizeChromePageHandler::ChooseLocalCustomBackground(
 void CustomizeChromePageHandler::RemoveBackgroundImage() {
   if (ntp_custom_background_service_) {
     ntp_custom_background_service_->ResetCustomBackgroundInfo();
-    MaybeDisableExtensionOverridingNtp();
     NotifyCustomizationApplied();
+    // Must be last: disabling an NTP extension can synchronously close the
+    // active extension tab and destroy `this`.
+    MaybeDisableExtensionOverridingNtp();
   }
 }
 
@@ -1004,6 +1010,7 @@ void CustomizeChromePageHandler::OnFooterVisibilityUpdated(bool visible) {
 void CustomizeChromePageHandler::FileSelected(const ui::SelectedFileInfo& file,
                                               int index) {
   CHECK(choose_local_custom_background_callback_, base::NotFatalUntil::M162);
+  bool should_disable_extension = false;
   if (ntp_custom_background_service_) {
     // Use the default theme color if wallpaper search is disabled.
     // If wallpaper search is enabled, |ntp_custom_background_service_|
@@ -1017,12 +1024,17 @@ void CustomizeChromePageHandler::FileSelected(const ui::SelectedFileInfo& file,
 
     profile_->set_last_selected_directory(file.path().DirName());
     ntp_custom_background_service_->SelectLocalBackgroundImage(file.path());
-    MaybeDisableExtensionOverridingNtp();
     NotifyCustomizationApplied();
+    should_disable_extension = true;
   }
   select_file_dialog_ = nullptr;
   LogEvent(NTP_BACKGROUND_UPLOAD_DONE);
   std::move(choose_local_custom_background_callback_).Run(true);
+  if (should_disable_extension) {
+    // Must be last: disabling an NTP extension can synchronously close the
+    // active extension tab and destroy `this`.
+    MaybeDisableExtensionOverridingNtp();
+  }
 }
 
 void CustomizeChromePageHandler::FileSelectionCanceled() {

@@ -2,6 +2,10 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <string>
+
+#include "base/strings/strcat.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
@@ -10,8 +14,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/side_panel/side_panel_action_callback.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/new_tab_footer/footer_web_view.h"
 #include "chrome/browser/ui/webui/test_support/webui_interactive_test_mixin.h"
@@ -24,9 +30,11 @@
 #include "components/themes/ntp_background_data.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/url_loader_interceptor.h"
+#include "extensions/browser/extension_registry.h"
 #include "extensions/browser/install_verifier.h"
 #include "extensions/test/test_extension_dir.h"
 #include "ui/actions/actions.h"
+#include "ui/base/interaction/element_tracker.h"
 
 namespace {
 DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewTabElementId);
@@ -102,9 +110,9 @@ class CustomizeChromeInteractiveTest
         CheckJsResultAt(contents_id, kFooterToggle, "el => el.checked"));
   }
 
-  // Loads an extensions overriding the NTP. `index` is used to differentiate
+  // Loads an extension overriding the NTP. `index` is used to differentiate
   // multiple installed extensions.
-  void LoadNtpOverridingExtension(int index = 0) {
+  std::string LoadNtpOverridingExtension(int index = 0) {
     extensions::TestExtensionDir extension_dir;
     extension_dir.WriteFile(FILE_PATH_LITERAL("ext.html"),
                             "<body>Extension-overridden NTP</body>");
@@ -126,7 +134,8 @@ class CustomizeChromeInteractiveTest
     extension_loader.set_ignore_manifest_warnings(true);
     const extensions::Extension* extension =
         extension_loader.LoadExtension(extension_dir.Pack()).get();
-    ASSERT_TRUE(extension);
+    EXPECT_TRUE(extension);
+    return extension ? extension->id() : std::string();
   }
 
   std::unique_ptr<content::URLLoaderInterceptor> SetUpThemesResponses() {
@@ -282,6 +291,53 @@ IN_PROC_BROWSER_TEST_F(CustomizeChromeInteractiveTest,
       Steps(AddInstrumentedTab(kLocalNewTabElementId,
                                chrome::ChromeUINewTabURLAsGURL()),
             WaitForStateChange(kLocalNewTabElementId, ntp_has_background)));
+}
+
+IN_PROC_BROWSER_TEST_F(CustomizeChromeInteractiveTest,
+                       EditThemeOnExtensionUrlTabDoesNotCrashWhenTabCloses) {
+  std::unique_ptr<content::URLLoaderInterceptor> fetch_interceptor =
+      SetUpThemesResponses();
+
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kLocalCustomizeChromeElementId);
+  const DeepQuery kEditThemeButton = {"customize-chrome-app",
+                                      "#appearanceElement", "#editThemeButton"};
+  const DeepQuery kCollectionButton = {"customize-chrome-app",
+                                       "#categoriesPage", ".collection"};
+  const DeepQuery kThemeButton = {"customize-chrome-app", "#themesPage",
+                                  ".theme"};
+
+  const std::string extension_id = LoadNtpOverridingExtension(0);
+  ASSERT_FALSE(extension_id.empty());
+  const GURL extension_url(
+      base::StrCat({"chrome-extension://", extension_id, "/ext.html"}));
+
+  int customization_applied_count = 0;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()->AddCustomEventCallback(
+          kCustomizeChromeCustomizationAppliedEventId, kBrowserViewElementId,
+          BrowserElements::From(browser())->GetContext(),
+          base::BindLambdaForTesting(
+              [&](ui::TrackedElement*) { ++customization_applied_count; }));
+
+  RunTestSequence(
+      AddInstrumentedTab(kNewTabElementId, extension_url),
+      OpenCustomizeChromeSidePanel(kLocalCustomizeChromeElementId),
+      ClickElement(kLocalCustomizeChromeElementId, kEditThemeButton),
+      ClickElement(kLocalCustomizeChromeElementId, kCollectionButton),
+      WaitForElementToRender(kLocalCustomizeChromeElementId, kThemeButton),
+      ExecuteJsAt(kLocalCustomizeChromeElementId, kThemeButton,
+                  "el => el.click()", ExecuteJsMode::kFireAndForget),
+      WaitForHide(kCustomizeChromeSidePanelWebViewElementId),
+      CheckResult([this]() { return browser()->tab_strip_model()->count(); },
+                  1),
+      CheckResult(
+          [this, extension_id]() {
+            return extensions::ExtensionRegistry::Get(browser()->GetProfile())
+                ->disabled_extensions()
+                .Contains(extension_id);
+          },
+          true),
+      CheckResult([&]() { return customization_applied_count; }, 1));
 }
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
