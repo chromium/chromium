@@ -417,6 +417,7 @@ void Window::SetTransparent(bool transparent) {
     return;
   transparent_ = transparent;
 
+  ScopedDeleteBlocker blocker(this);
   layer()->SetFillsBoundsOpaquely(!transparent_);
   TriggerChangedCallback(&transparent_);
 }
@@ -1933,12 +1934,14 @@ void Window::OnLayerBoundsChanged(const gfx::Rect& old_bounds,
 }
 
 void Window::OnLayerOpacityChanged(ui::PropertyChangeReason reason) {
+  ScopedDeleteBlocker blocker(this);
   WindowOcclusionTracker::ScopedPause pause_occlusion_tracking;
   for (WindowObserver& observer : observers_)
     observer.OnWindowOpacitySet(this, reason);
 }
 
 void Window::OnLayerAlphaShapeChanged() {
+  ScopedDeleteBlocker blocker(this);
   WindowOcclusionTracker::ScopedPause pause_occlusion_tracking;
   for (WindowObserver& observer : observers_)
     observer.OnWindowAlphaShapeSet(this);
@@ -1948,6 +1951,7 @@ void Window::OnLayerFillsBoundsOpaquelyChanged(
     ui::PropertyChangeReason reason) {
   // Let observers know that this window's transparent status has changed.
   // Transparent status can affect the occlusion computed for windows.
+  ScopedDeleteBlocker blocker(this);
   WindowOcclusionTracker::ScopedPause pause_occlusion_tracking;
 
   // Non-transparent windows should not have opaque regions for occlusion set.
@@ -1963,6 +1967,7 @@ void Window::OnLayerFillsBoundsOpaquelyChanged(
 
 void Window::OnLayerTransformed(const gfx::Transform& old_transform,
                                 ui::PropertyChangeReason reason) {
+  ScopedDeleteBlocker blocker(this);
   WindowOcclusionTracker::ScopedPause pause_occlusion_tracking;
   for (WindowObserver& observer : observers_)
     observer.OnWindowTransformed(this, reason);
