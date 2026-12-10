@@ -14,7 +14,6 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
-#include "ui/color/color_provider.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/checkbox.h"
@@ -33,21 +32,8 @@ namespace {
 
 constexpr int kLayoutExampleVerticalSpacing = 3;
 constexpr int kLayoutExampleLeftPadding = 8;
+constexpr int kLayoutExampleBorderWidth = 1;
 constexpr gfx::Size kLayoutExampleDefaultChildSize(180, 90);
-
-class LayoutPanel : public View {
-  METADATA_HEADER(LayoutPanel, View)
-
- protected:
-  void OnThemeChanged() override {
-    View::OnThemeChanged();
-    SetBorder(CreateSolidBorder(
-        1, GetColorProvider()->GetColor(ui::kColorFocusableBorderUnfocused)));
-  }
-};
-
-BEGIN_METADATA(LayoutPanel)
-END_METADATA
 
 std::unique_ptr<Textfield> CreateCommonTextfield(
     TextfieldController* container) {
@@ -93,6 +79,7 @@ LayoutExampleBase::ChildPanel::ChildPanel(LayoutExampleBase* example)
   flex_ = CreateTextfield(u"Flex");
   flex_->SetText(std::u16string());
   SetLayoutManager(std::make_unique<DelegatingLayoutManager>(this));
+  UpdateBorder();
 }
 
 LayoutExampleBase::ChildPanel::~ChildPanel() = default;
@@ -155,7 +142,7 @@ ProposedLayout LayoutExampleBase::ChildPanel::CalculateProposedLayout(
 void LayoutExampleBase::ChildPanel::SetSelected(bool value) {
   if (value != selected_) {
     selected_ = value;
-    OnThemeChanged();
+    UpdateBorder();
     if (selected_ && parent()) {
       for (View* child : parent()->children()) {
         if (child != this && child->GetGroup() == GetGroup()) {
@@ -178,12 +165,10 @@ int LayoutExampleBase::ChildPanel::GetFlex() const {
   return base::StringToInt(flex_->GetText(), &flex) ? flex : -1;
 }
 
-void LayoutExampleBase::ChildPanel::OnThemeChanged() {
-  View::OnThemeChanged();
-  SetBorder(CreateSolidBorder(
-      1, GetColorProvider()->GetColor(
-             selected_ ? ui::kColorFocusableBorderFocused
-                       : ui::kColorFocusableBorderUnfocused)));
+void LayoutExampleBase::ChildPanel::UpdateBorder() {
+  SetBorder(CreateSolidBorder(kLayoutExampleBorderWidth,
+                              selected_ ? ui::kColorFocusableBorderFocused
+                                        : ui::kColorFocusableBorderUnfocused));
 }
 
 void LayoutExampleBase::ChildPanel::ContentsChanged(
@@ -321,7 +306,9 @@ void LayoutExampleBase::CreateExampleView(View* container) {
 
   auto* const manager = full_panel->SetLayoutManager(
       std::make_unique<BoxLayout>(views::BoxLayout::Orientation::kHorizontal));
-  layout_panel_ = full_panel->AddChildView(std::make_unique<LayoutPanel>());
+  layout_panel_ = full_panel->AddChildView(std::make_unique<View>());
+  layout_panel_->SetBorder(CreateSolidBorder(
+      kLayoutExampleBorderWidth, ui::kColorFocusableBorderUnfocused));
   // Expand the layout panel as much as possible.
   manager->SetFlexForView(layout_panel_, 1);
 

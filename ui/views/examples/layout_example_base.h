@@ -65,16 +65,13 @@ class VIEWS_EXAMPLES_EXPORT LayoutExampleBase : public ExampleBase,
 
     int GetFlex() const;
 
-   protected:
-    // View:
-    void OnThemeChanged() override;
-
    private:
     // TextfieldController
     void ContentsChanged(Textfield* sender,
                          const std::u16string& new_contents) override;
 
     Textfield* CreateTextfield(const std::u16string& name);
+    void UpdateBorder();
 
     raw_ptr<LayoutExampleBase> example_;
     bool selected_ = false;
