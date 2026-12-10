@@ -49,7 +49,7 @@ import type {NtpComposeboxElement} from './ntp_composebox.js';
 import {BrowserPromoType, browserProxyFactory as ntpPromoProxyFactory, ShowNtpPromosResult} from './ntp_promo.mojom-webui.js';
 import type {NtpSearchboxElement} from './ntp_searchbox.js';
 import {$$, ActionChipsRetrievalState} from './utils.js';
-import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface} from './widget_platform.mojom-webui.js';
+import type {PageCallbackRouter as WidgetPlatformPageCallbackRouter, PageHandlerInterface as WidgetPlatformPageHandlerInterface, WidgetPlatformState} from './widget_platform.mojom-webui.js';
 import {browserProxyFactory as widgetPlatformProxyFactory} from './widget_platform.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
@@ -473,7 +473,8 @@ export class AppElement extends AppElementBase {
       loadTimeData.getBoolean('contextMenuAnimationLimitingEnabled');
   protected accessor searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   protected accessor rhsWidth_: number|null = null;
-  private accessor browseWidgetsDismissed_: boolean = false;
+  private accessor browseWidgetsDismissed_: boolean =
+      loadTimeData.getBoolean('browseWidgetsDismissed');
   protected accessor focusModeEnabled_: boolean = this.widgetPlatformEnabled_ &&
       loadTimeData.valueExists('focusModeEnabled') &&
       loadTimeData.getBoolean('focusModeEnabled');
@@ -497,6 +498,7 @@ export class AppElement extends AppElementBase {
   private setCustomizeChromeSidePanelVisibilityListener_: number|null = null;
   private setWallpaperSearchButtonVisibilityListener_: number|null = null;
   private footerVisibilityUpdatedListener_: number|null = null;
+  private setWidgetPlatformStateListenerId_: number|null = null;
   private setFocusModeEnabledListenerId_: number|null = null;
   private eventTracker_: EventTracker = new EventTracker();
   private shouldPrintPerformance_: boolean = false;
@@ -633,6 +635,14 @@ export class AppElement extends AppElementBase {
       const widgetPlatformProxy = widgetPlatformProxyFactory.getInstance();
       this.widgetPlatformCallbackRouter_ = widgetPlatformProxy.callbackRouter;
       this.widgetPlatformHandler_ = widgetPlatformProxy.handler;
+      // Initial state comes from loadTimeData; WidgetPlatformProxy fetches the
+      // initial snapshot so we avoid a duplicate updateWidgetPlatformState()
+      // call.
+      this.setWidgetPlatformStateListenerId_ =
+          this.widgetPlatformCallbackRouter_.setWidgetPlatformState.addListener(
+              (state: WidgetPlatformState) => {
+                this.browseWidgetsDismissed_ = state.browseWidgetsDismissed;
+              });
       this.setFocusModeEnabledListenerId_ =
           this.widgetPlatformCallbackRouter_.setFocusModeEnabled.addListener(
               enabled => {
@@ -710,6 +720,11 @@ export class AppElement extends AppElementBase {
     this.customizeButtonsCallbackRouter_.removeListener(
         this.setCustomizeChromeSidePanelVisibilityListener_!);
     this.callbackRouter_.removeListener(this.footerVisibilityUpdatedListener_!);
+    if (this.setWidgetPlatformStateListenerId_ !== null) {
+      this.widgetPlatformCallbackRouter_?.removeListener(
+          this.setWidgetPlatformStateListenerId_);
+      this.setWidgetPlatformStateListenerId_ = null;
+    }
     if (this.setFocusModeEnabledListenerId_ !== null) {
       this.widgetPlatformCallbackRouter_?.removeListener(
           this.setFocusModeEnabledListenerId_);
@@ -2024,11 +2039,13 @@ export class AppElement extends AppElementBase {
 
   protected onBrowseWidgetsDismissClick_() {
     this.browseWidgetsDismissed_ = true;
+    this.widgetPlatformHandler_?.setBrowseWidgetsDismissed(true);
     this.showUndoToast_(new CustomEvent('browse-widgets-dismissed', {
       detail: {
         message: this.i18n('browseWidgetsDismissedToast'),
         undo: () => {
           this.browseWidgetsDismissed_ = false;
+          this.widgetPlatformHandler_?.setBrowseWidgetsDismissed(false);
         },
       },
     }));

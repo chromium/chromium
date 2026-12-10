@@ -282,6 +282,10 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
       ntp_prefs::kNtpFocusModeEnabled,
       base::BindRepeating(&WidgetPlatformPageHandler::UpdateFocusModeEnabled,
                           base::Unretained(this)));
+  pref_change_registrar_.Add(
+      ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed,
+      base::BindRepeating(&WidgetPlatformPageHandler::PushWidgetPlatformState,
+                          base::Unretained(this)));
 }
 
 WidgetPlatformPageHandler::~WidgetPlatformPageHandler() = default;
@@ -442,12 +446,23 @@ void WidgetPlatformPageHandler::UpdateFocusModeEnabled() {
   page_->SetFocusModeEnabled(IsFocusModeEnabled());
 }
 
+void WidgetPlatformPageHandler::SetBrowseWidgetsDismissed(bool dismissed) {
+  if (pref_service_->GetBoolean(
+          ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed) == dismissed) {
+    return;
+  }
+  pref_service_->SetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed,
+                            dismissed);
+}
+
 void WidgetPlatformPageHandler::PushWidgetPlatformState() {
   const base::DictValue& root =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
   auto state = WidgetPlatformState::New();
   state->active_preset_id = GetStoredActivePresetId(root);
   state->previewing = IsPreviewing(root);
+  state->browse_widgets_dismissed = pref_service_->GetBoolean(
+      ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed);
 
   if (state->active_preset_id.has_value()) {
     std::vector<WidgetLayoutItemPtr> stored =

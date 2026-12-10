@@ -875,6 +875,9 @@ base::DictValue BuildNavigationLoadTimeData(
       "focusModeEnabled",
       base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
           profile->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  update.Set("browseWidgetsDismissed",
+             profile->GetPrefs()->GetBoolean(
+                 ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));
 
   // Used to split NTP request timing metrics by startup and non-startup loads.
   update.Set("ntpLoadDuringStartup",

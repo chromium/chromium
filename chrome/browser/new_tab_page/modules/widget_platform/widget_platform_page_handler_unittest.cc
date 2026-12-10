@@ -208,6 +208,7 @@ TEST_F(WidgetPlatformPageHandlerTest,
   // previewing `classic`, and sends exactly ONE push.
   WidgetPlatformStatePtr state = CaptureUpdateState();
   ASSERT_TRUE(state);
+  EXPECT_FALSE(state->browse_widgets_dismissed);
   EXPECT_EQ(state->active_preset_id, ntp::kClassicWidgetPresetId);
   EXPECT_THAT(state->layout, IsEmpty());
   EXPECT_TRUE(state->previewing);
@@ -1216,4 +1217,70 @@ TEST_F(WidgetPlatformPageHandlerTest, GetEnabledWidgetModuleIds) {
                   ntp_modules::kLaunchpadModuleId));
 }
 
+TEST_F(WidgetPlatformPageHandlerTest, SetBrowseWidgetsDismissed) {
+  WidgetPlatformStatePtr initial_state = CaptureUpdateState();
+  ASSERT_TRUE(initial_state);
+  EXPECT_FALSE(initial_state->browse_widgets_dismissed);
+  EXPECT_FALSE(
+      prefs_.GetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));
+
+  // No-op write (already false) does not push state.
+  handler_->SetBrowseWidgetsDismissed(false);
+  task_environment_.RunUntilIdle();
+
+  // Dismissing persists the pref and pushes state.
+  WidgetPlatformStatePtr dismissed_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce(
+          [&](WidgetPlatformStatePtr s) { dismissed_state = std::move(s); });
+  handler_->SetBrowseWidgetsDismissed(true);
+  task_environment_.RunUntilIdle();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  ASSERT_TRUE(dismissed_state);
+  EXPECT_TRUE(dismissed_state->browse_widgets_dismissed);
+  EXPECT_TRUE(
+      prefs_.GetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));
+
+  // Repeating true is a no-op.
+  handler_->SetBrowseWidgetsDismissed(true);
+  task_environment_.RunUntilIdle();
+
+  // Undoing dismissal resets the pref and pushes state.
+  WidgetPlatformStatePtr restored_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce(
+          [&](WidgetPlatformStatePtr s) { restored_state = std::move(s); });
+  handler_->SetBrowseWidgetsDismissed(false);
+  task_environment_.RunUntilIdle();
+
+  ASSERT_TRUE(restored_state);
+  EXPECT_FALSE(restored_state->browse_widgets_dismissed);
+  EXPECT_FALSE(
+      prefs_.GetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       SyncsBrowseWidgetsDismissedAcrossMultipleHandlers) {
+  testing::StrictMock<MockPage> second_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> second_remote;
+  WidgetPlatformPageHandler second_handler(
+      second_remote.BindNewPipeAndPassReceiver(),
+      second_page.BindAndGetRemote(), &prefs_, module_id_details_);
+
+  WidgetPlatformStatePtr first_state;
+  WidgetPlatformStatePtr second_state;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { first_state = std::move(s); });
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_))
+      .WillOnce([&](WidgetPlatformStatePtr s) { second_state = std::move(s); });
+
+  handler_->SetBrowseWidgetsDismissed(true);
+  task_environment_.RunUntilIdle();
+
+  ASSERT_TRUE(first_state);
+  ASSERT_TRUE(second_state);
+  EXPECT_TRUE(first_state->browse_widgets_dismissed);
+  EXPECT_TRUE(second_state->browse_widgets_dismissed);
+}
 }  // namespace

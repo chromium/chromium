@@ -40,6 +40,7 @@ suite('NewTabPagePresetChipTest', () => {
       activePresetId,
       layout: [],
       previewing,
+      browseWidgetsDismissed: false,
     });
     await widgetPlatformCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();

@@ -54,6 +54,7 @@ suite('NewTabPageModulesWidgetPlatformProxyTest', () => {
           activePresetId: 'classic',
           layout: [],
           previewing: true,
+          browseWidgetsDismissed: false,
         };
         callbackRouterRemote.setWidgetPlatformState(initialState);
         await callbackRouterRemote.$.flushForTesting();
@@ -77,6 +78,7 @@ suite('NewTabPageModulesWidgetPlatformProxyTest', () => {
             {moduleId: 'drive', size: {colSpan: 1, rowSpan: 1}, enabled: true},
           ],
           previewing: false,
+          browseWidgetsDismissed: false,
         };
         callbackRouterRemote.setWidgetPlatformState(updatedState);
         await callbackRouterRemote.$.flushForTesting();
@@ -144,6 +146,7 @@ suite('NewTabPageModulesWidgetPlatformProxyTest', () => {
            activePresetId: 'classic',
            layout: [],
            previewing: true,
+           browseWidgetsDismissed: false,
          };
          callbackRouterRemote.setWidgetPlatformState(initialState);
          assertDeepEquals(initialState, await pendingState);
@@ -154,6 +157,7 @@ suite('NewTabPageModulesWidgetPlatformProxyTest', () => {
              {moduleId: 'drive', size: {colSpan: 1, rowSpan: 1}, enabled: true},
            ],
            previewing: false,
+           browseWidgetsDismissed: false,
          };
          callbackRouterRemote.setWidgetPlatformState(updatedState);
          await callbackRouterRemote.$.flushForTesting();

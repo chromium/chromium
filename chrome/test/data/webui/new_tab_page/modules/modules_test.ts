@@ -1409,6 +1409,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
                                      })),
         ],
         previewing: false,
+        browseWidgetsDismissed: false,
       });
       await widgetPlatformCallbackRouterRemote.$.flushForTesting();
       await moduleRegistry.whenCalled('initializeWidgetPlatformModules');
@@ -1583,6 +1584,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
               {moduleId: 'foo', size: {colSpan: 2, rowSpan: 1}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await moduleRegistry.whenCalled('initializeWidgetPlatformModules');
@@ -1638,6 +1640,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
               {moduleId: 'bar', size: {colSpan: 1, rowSpan: 1}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -1655,6 +1658,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
               {moduleId: 'foo', size: {colSpan: 2, rowSpan: 3}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -1676,6 +1680,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
               {moduleId: 'foo', size: {colSpan: 3, rowSpan: 1}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -1692,6 +1697,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
             activePresetId: 'classic',
             layout: [],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await microtasksFinished();
@@ -1725,6 +1731,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
             activePresetId: 'classic',
             layout: [],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await moduleRegistry.whenCalled('initializeWidgetPlatformModules');
@@ -1761,6 +1768,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
               {moduleId: 'foo', size: {colSpan: 1, rowSpan: 1}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           await widgetPlatformCallbackRouterRemote.$.flushForTesting();
           await moduleRegistry.whenCalled('initializeWidgetPlatformModules');

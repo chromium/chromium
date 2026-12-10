@@ -6871,6 +6871,7 @@ suite('NewTabPageAppTest', () => {
       loadTimeData.overrideValues({
         widgetPlatformEnabled: false,
         focusModeEnabled: origFocusModeEnabled,
+        browseWidgetsDismissed: false,
         modulesEnabled: origModulesEnabled,
         browserPromosEnabled: origBrowserPromosEnabled,
         shortcutsEnabled: origShortcutsEnabled,
@@ -7578,6 +7579,9 @@ suite('NewTabPageAppTest', () => {
           await microtasksFinished();
 
           assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+          assertDeepEquals(
+              [true],
+              widgetPlatformHandler.getArgs('setBrowseWidgetsDismissed'));
           const undoToast =
               app.shadowRoot.querySelector<CrToastElement>('#undoToast');
           assertTrue(!!undoToast);
@@ -7591,6 +7595,62 @@ suite('NewTabPageAppTest', () => {
           await microtasksFinished();
 
           assertFalse(undoToast.open);
+          assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+          assertDeepEquals(
+              [true, false],
+              widgetPlatformHandler.getArgs('setBrowseWidgetsDismissed'));
+        });
+
+    test(
+        'browse widgets is not rendered when browseWidgetsDismissed ' +
+            'loadTimeData is true',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            browseWidgetsDismissed: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+          await dispatchModulesLoaded();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+        });
+
+    test(
+        'setWidgetPlatformState updates browse widgets dismissed state',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            browseWidgetsDismissed: false,
+            modulesEnabled: true,
+          });
+          handler.setResultFor('getModulesIdNames', {data: []});
+          moduleRegistry.setResultFor('initializeWidgetPlatformModules', []);
+          await recreateApp();
+          await dispatchModulesLoaded();
+
+          assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: null,
+            layout: [],
+            previewing: false,
+            browseWidgetsDismissed: true,
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
+          assertFalse(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
+
+          widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
+            activePresetId: null,
+            layout: [],
+            previewing: false,
+            browseWidgetsDismissed: false,
+          });
+          await widgetPlatformCallbackRouterRemote.$.flushForTesting();
+          await microtasksFinished();
+
           assertTrue(!!app.shadowRoot.querySelector('ntp-browse-widgets'));
         });
 

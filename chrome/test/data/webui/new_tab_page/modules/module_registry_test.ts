@@ -337,6 +337,7 @@ suite('NewTabPageModulesModuleRegistryTest', () => {
               {moduleId: 'foo', size: {colSpan: 2, rowSpan: 1}, enabled: true},
             ],
             previewing: false,
+            browseWidgetsDismissed: false,
           });
           const modules = await modulesPromise;
 

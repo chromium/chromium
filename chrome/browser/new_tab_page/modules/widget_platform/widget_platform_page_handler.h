@@ -94,6 +94,7 @@ class WidgetPlatformPageHandler
   void UpdatePresetDetails() override;
   void SetFocusModeEnabled(bool enabled) override;
   void UpdateFocusModeEnabled() override;
+  void SetBrowseWidgetsDismissed(bool dismissed) override;
 
  private:
   // Pushes the current `WidgetPlatformState` snapshot to `page_` without

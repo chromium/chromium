@@ -1212,6 +1212,7 @@ TEST_F(ProfileResetterTest, ResetNTPCustomizationsTest) {
                  base::DictValue().Set("previewing", true));
   prefs->SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount, 5);
   prefs->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  prefs->SetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed, true);
   prefs->SetDict(prefs::kContextMenuAnimationState,
                  base::DictValue().Set("state", 1));
 
@@ -1232,6 +1233,8 @@ TEST_F(ProfileResetterTest, ResetNTPCustomizationsTest) {
   EXPECT_EQ(0,
             prefs->GetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount));
   EXPECT_FALSE(prefs->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_FALSE(
+      prefs->GetBoolean(ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));
   EXPECT_TRUE(prefs->GetDict(prefs::kContextMenuAnimationState).empty());
 }
 

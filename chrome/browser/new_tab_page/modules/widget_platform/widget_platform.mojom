@@ -40,6 +40,8 @@ struct WidgetPlatformState {
   // Whether the active preset is an onboarding preview the user has not kept.
   // Layout edits are ignored while true.
   bool previewing;
+  // Whether the user has dismissed the browse widgets discovery card.
+  bool browse_widgets_dismissed;
 };
 
 // Used by WebUI pages to create a `PageHandler`.
@@ -79,6 +81,9 @@ interface PageHandler {
   SetFocusModeEnabled(bool enabled);
   // Triggers a call to `Page.SetFocusModeEnabled()`.
   UpdateFocusModeEnabled();
+
+  // Persists whether the browse widgets discovery card has been dismissed.
+  SetBrowseWidgetsDismissed(bool dismissed);
 };
 
 // WebUI-side interface pushed from the browser.

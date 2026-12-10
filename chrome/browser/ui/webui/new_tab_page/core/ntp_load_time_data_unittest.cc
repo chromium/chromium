@@ -133,6 +133,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
+  EXPECT_EQ(dict.FindBool("browseWidgetsDismissed"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
   EXPECT_EQ(dict.FindString("backgroundImageUrl"), nullptr);
 }
@@ -152,6 +153,13 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
   EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), "");
   EXPECT_EQ(update.FindStr("userGivenName"), "");
   EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
+  EXPECT_EQ(update.FindBool("browseWidgetsDismissed"), false);
+
+  profile()->GetPrefs()->SetBoolean(
+      ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed, true);
+  base::DictValue dismissed_update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(dismissed_update.FindBool("browseWidgetsDismissed"), true);
 }
 
 TEST_F(NtpLoadTimeDataTest, UserGivenNameEmptyWithoutGivenName) {

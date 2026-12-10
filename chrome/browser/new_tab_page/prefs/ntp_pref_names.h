@@ -100,6 +100,10 @@ inline constexpr char kNtpWidgetOnboardingImpressionCount[] =
 // Tracks whether the user has enabled Focus Mode on the NTP.
 inline constexpr char kNtpFocusModeEnabled[] = "ntp.focus_mode_enabled";
 
+// Tracks whether the user has dismissed the browse widgets card on the NTP.
+inline constexpr char kNtpWidgetPlatformBrowseWidgetsDismissed[] =
+    "ntp.widget_platform_browse_widgets_dismissed";
+
 #if BUILDFLAG(IS_ANDROID)
 // Boolean that is true once the NTP content suggestions surface has been shown,
 // so the first-time user action is only recorded once. Migrated from the
