@@ -427,6 +427,16 @@ bool ChromeContentBrowserClientExtensionsPart::CanCommitURL(
     return true;
   }
 
+  // Dedicated PDF content processes are excluded from ProcessMap so they never
+  // receive extension privileges, even when their SiteInfo carries an
+  // extension site URL (e.g., chrome-extension://<id>/doc.pdf or
+  // blob:chrome-extension://<id>/...). Allow the commit here and rely on
+  // ChildProcessSecurityPolicyImpl::CanCommitOriginAndUrl() (checked
+  // separately) to validate the ProcessLock, which includes the `is_pdf` bit.
+  if (process_host->IsPdf()) {
+    return true;
+  }
+
   // Most hosted apps (except for the Chrome Web Store) can commit anywhere.
   // The Chrome Web Store should never commit outside its process, regardless of
   // the other exceptions below.
@@ -484,7 +494,7 @@ bool ChromeContentBrowserClientExtensionsPart::IsSuitableHost(
   // capture SiteInstances for both extensions and hosted apps.
   const Extension* extension =
       GetEnabledExtensionFromSecurityPrincipal(profile, security_principal);
-  if (extension &&
+  if (extension && !process_host->IsPdf() &&
       !process_map->Contains(extension->id(), process_host->GetID())) {
     return false;
   }
@@ -789,6 +799,10 @@ void ChromeContentBrowserClientExtensionsPart::
 void ChromeContentBrowserClientExtensionsPart::SiteInstanceGotProcessAndSite(
     SiteInstance* site_instance) {
   BrowserContext* context = site_instance->GetProcess()->GetBrowserContext();
+
+  if (site_instance->GetProcess()->IsPdf()) {
+    return;
+  }
 
   // Only add the process to the map if the SiteInstance's site URL is a
   // chrome-extension:// URL. This includes hosted apps, except in rare cases

@@ -5,6 +5,7 @@
 #include "extensions/browser/user_script_loader.h"
 
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -21,6 +22,8 @@
 #include "extensions/browser/extensions_test.h"
 #include "extensions/browser/guest_view/web_view/web_view_renderer_state.h"
 #include "extensions/browser/renderer_startup_helper.h"
+#include "extensions/browser/script_injection_tracker.h"
+#include "extensions/common/extension_id.h"
 #include "extensions/common/mojom/host_id.mojom.h"
 #include "extensions/common/mojom/renderer.mojom.h"
 #include "extensions/common/user_script.h"
@@ -193,6 +196,26 @@ class UserScriptLoaderUnitTest : public ExtensionsTest {
     base::RunLoop().RunUntilIdle();
   }
 
+  base::ScopedClosureRunner RegisterGuestForTesting(
+      int process_id,
+      const std::string& owner_host,
+      std::optional<std::string> script_id = std::nullopt) {
+    WebViewRendererState::WebViewInfo web_view_info;
+    web_view_info.owner_host = owner_host;
+    if (script_id.has_value()) {
+      web_view_info.content_script_ids.insert(*script_id);
+    }
+    constexpr int kDummyRoutingId = 1;
+    WebViewRendererState::GetInstance()->AddGuestForTesting(
+        process_id, kDummyRoutingId, web_view_info);
+    return base::ScopedClosureRunner(base::BindOnce(
+        [](int guest_process_id, int routing_id) {
+          WebViewRendererState::GetInstance()->RemoveGuestForTesting(
+              guest_process_id, routing_id);
+        },
+        process_id, kDummyRoutingId));
+  }
+
  private:
   raw_ptr<TestRendererStartupHelper> helper_ = nullptr;
 };
@@ -206,18 +229,8 @@ TEST_F(UserScriptLoaderUnitTest, EmbedderScriptsSentToGuestRenderer) {
 
   const std::string owner_host = "isolated-app://embedder.example";
   const std::string script_id = UserScript::GenerateUserScriptID();
-  WebViewRendererState::WebViewInfo web_view_info;
-  web_view_info.owner_host = owner_host;
-  web_view_info.content_script_ids.insert(script_id);
-  const int dummy_routing_id = 1;
-  WebViewRendererState::GetInstance()->AddGuestForTesting(
-      guest_process->GetDeprecatedID(), dummy_routing_id, web_view_info);
-  base::ScopedClosureRunner cleanup_guest(base::BindOnce(
-      [](int process_id, int routing_id) {
-        WebViewRendererState::GetInstance()->RemoveGuestForTesting(process_id,
-                                                                   routing_id);
-      },
-      guest_process->GetDeprecatedID(), dummy_routing_id));
+  base::ScopedClosureRunner cleanup_guest = RegisterGuestForTesting(
+      guest_process->GetDeprecatedID(), owner_host, script_id);
 
   EmbedderUserScriptLoader loader(
       browser_context(),
@@ -269,19 +282,10 @@ TEST_F(UserScriptLoaderUnitTest,
   ASSERT_TRUE(helper()->IsProcessInitializedForTesting(guest_process.get()));
 
   const std::string owner_host = "isolated-app://embedder.example";
-  // Deliberately do NOT add the script_id to web_view_info.content_script_ids.
-  // This simulates a sibling guest process that shouldn't receive the script.
-  WebViewRendererState::WebViewInfo web_view_info;
-  web_view_info.owner_host = owner_host;
-  const int dummy_routing_id = 1;
-  WebViewRendererState::GetInstance()->AddGuestForTesting(
-      guest_process->GetDeprecatedID(), dummy_routing_id, web_view_info);
-  base::ScopedClosureRunner cleanup_guest(base::BindOnce(
-      [](int process_id, int routing_id) {
-        WebViewRendererState::GetInstance()->RemoveGuestForTesting(process_id,
-                                                                   routing_id);
-      },
-      guest_process->GetDeprecatedID(), dummy_routing_id));
+  // Deliberately omit script_id to simulate a sibling guest process that
+  // shouldn't receive the script.
+  base::ScopedClosureRunner cleanup_guest =
+      RegisterGuestForTesting(guest_process->GetDeprecatedID(), owner_host);
 
   EmbedderUserScriptLoader loader(
       browser_context(),
@@ -291,6 +295,51 @@ TEST_F(UserScriptLoaderUnitTest,
 
   EXPECT_TRUE(loader.initial_load_complete());
   EXPECT_FALSE(helper()->ProcessReceivedUpdateUserScripts(guest_process.get()));
+}
+
+// Dedicated PDF content processes must never receive user/content script
+// updates or be reported by ScriptInjectionTracker as having run scripts.
+TEST_F(UserScriptLoaderUnitTest, PdfProcessExcludedFromUserScriptsAndTracker) {
+  std::unique_ptr<content::MockRenderProcessHost> pdf_guest_process =
+      CreateAndInitializeProcess(/*is_for_guests_only=*/true);
+  ASSERT_TRUE(
+      helper()->IsProcessInitializedForTesting(pdf_guest_process.get()));
+  pdf_guest_process->SetIsPdf(true);
+
+  const std::string owner_host = "isolated-app://embedder.example";
+  const std::string script_id = UserScript::GenerateUserScriptID();
+  base::ScopedClosureRunner cleanup_guest = RegisterGuestForTesting(
+      pdf_guest_process->GetDeprecatedID(), owner_host, script_id);
+
+  EmbedderUserScriptLoader loader(
+      browser_context(),
+      mojom::HostID(mojom::HostID::HostType::kControlledFrameEmbedder,
+                    owner_host));
+  LoadScriptsAndWait(&loader, pdf_guest_process.get(), script_id);
+
+  EXPECT_TRUE(loader.initial_load_complete());
+  EXPECT_FALSE(
+      helper()->ProcessReceivedUpdateUserScripts(pdf_guest_process.get()));
+
+  const ExtensionId kExtId(32, 'a');
+  ScriptInjectionTracker::AddExtensionThatRanContentScriptsInProcessForTesting(
+      *pdf_guest_process, kExtId);
+
+  pdf_guest_process->SetIsPdf(false);
+  EXPECT_TRUE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *pdf_guest_process, kExtId));
+  EXPECT_FALSE(
+      ScriptInjectionTracker::GetExtensionsThatRanContentScriptsInProcess(
+          *pdf_guest_process)
+          .empty());
+
+  pdf_guest_process->SetIsPdf(true);
+  EXPECT_FALSE(ScriptInjectionTracker::DidProcessRunContentScriptFromExtension(
+      *pdf_guest_process, kExtId));
+  EXPECT_TRUE(
+      ScriptInjectionTracker::GetExtensionsThatRanContentScriptsInProcess(
+          *pdf_guest_process)
+          .empty());
 }
 
 }  // namespace

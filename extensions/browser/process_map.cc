@@ -16,6 +16,7 @@
 #include "content/public/common/child_process_id.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/process_map_factory.h"
 #include "extensions/browser/script_injection_tracker.h"
 #include "extensions/buildflags/buildflags.h"
@@ -129,7 +130,8 @@ bool ProcessMap::IsWebViewProcessForExtension(
   // TODO(crbug.com/379869738) Remove GetUnsafeValue.
   bool found_info = web_view_state->GetOwnerInfo(
       process_id.GetUnsafeValue(), &owner_process_id, &webview_owner);
-  return found_info && webview_owner == extension_id;
+  return found_info && webview_owner == extension_id &&
+         !util::IsPdfProcess(process_id);
 #else
   return false;
 #endif
@@ -140,6 +142,12 @@ bool ProcessMap::CanProcessHostContextType(
     const content::RenderProcessHost& process,
     mojom::ContextType context_type) {
   const content::ChildProcessId process_id = process.GetID();
+  // Dedicated PDF content processes are never allowed to host extension, web
+  // page, or WebUI API contexts.
+  if (util::IsPdfProcess(process_id)) {
+    return false;
+  }
+
   switch (context_type) {
     case mojom::ContextType::kUnspecified:
       // We never consider unspecified contexts valid. Even though they would be
@@ -191,6 +199,10 @@ mojom::ContextType ProcessMap::GetMostLikelyContextType(
     const GURL* url) const {
   // WARNING: This logic must match ScriptContextSet::ClassifyJavaScriptContext,
   // as much as possible.
+
+  if (util::IsPdfProcess(process_id)) {
+    return mojom::ContextType::kUnspecified;
+  }
 
   // TODO(crbug.com/40676105): Move this into the !extension if statement below
   // or document why we want to return WEBUI_CONTEXT for content scripts in

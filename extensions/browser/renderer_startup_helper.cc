@@ -139,6 +139,13 @@ bool CanRendererLogAPIForExtension(const Extension& extension,
 bool CanRendererLocalizeResource(const Extension& extension,
                                  content::RenderProcessHost& process,
                                  const std::optional<GURL>& resource_url) {
+  // Dedicated PDF content processes are unprivileged and never legitimately
+  // localize extension CSS resources; rejecting them avoids treating their
+  // extension origin (or opaque precursor) as an extension initiator in
+  // `WebAccessibleResourcesInfo`.
+  if (process.IsPdf()) {
+    return false;
+  }
   if (!resource_url || !resource_url->is_valid() ||
       !resource_url->SchemeIs(kExtensionScheme) ||
       (resource_url->host() != extension.id() &&

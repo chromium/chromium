@@ -60,6 +60,7 @@ bool AllowCrossRendererResourceLoadHelper(bool is_guest,
                                           const std::string& partition_id,
                                           std::string_view resource_path,
                                           ui::PageTransition page_transition,
+                                          bool is_pdf_process,
                                           bool* allowed);
 
 // Returns the `$i18n{key}` template replacements registered for `extension_id`

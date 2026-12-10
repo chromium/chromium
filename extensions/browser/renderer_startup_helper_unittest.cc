@@ -993,6 +993,15 @@ TEST_F(RendererMessageBundleTest, WebAccessibleLocalization) {
     ExpectBundle(*frame->GetProcess(), extension->id(),
                  extension->GetResourceURL("style.css"));
   }
+  {
+    SCOPED_TRACE("pdf content process");
+    auto* pdf_rph =
+        static_cast<content::MockRenderProcessHost*>(frame->GetProcess());
+    pdf_rph->SetIsPdf(true);
+    ExpectRejected(*pdf_rph, extension->id(),
+                   extension->GetResourceURL("style.css"));
+    pdf_rph->SetIsPdf(false);
+  }
   auto incognito_contents = content::WebContentsTester::CreateTestWebContents(
       incognito_context(), nullptr);
   content::NavigationSimulator::NavigateAndCommitFromBrowser(

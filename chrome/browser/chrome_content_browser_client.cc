@@ -2497,15 +2497,15 @@ bool ChromeContentBrowserClient::ShouldAllowMojoJsBindingsForFrame(
     return true;
   }
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
-  const content::SecurityPrincipal& security_principal =
-      render_frame_host.GetSiteInstance()->GetSecurityPrincipal();
-  if (security_principal.SchemeIs(extensions::kExtensionScheme)) {
+  if (extensions::ExtensionId extension_id =
+          extensions::util::GetExtensionIdFromFrame(&render_frame_host);
+      !extension_id.empty()) {
     content::BrowserContext* browser_context =
         render_frame_host.GetBrowserContext();
     const extensions::Extension* extension =
         extensions::ExtensionRegistry::Get(browser_context)
             ->enabled_extensions()
-            .GetByID(extensions::ExtensionId(security_principal.GetHost()));
+            .GetByID(extension_id);
     if (!extension) {
       return false;
     }
@@ -7038,50 +7038,56 @@ void ChromeContentBrowserClient::
         // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  content::RenderProcessHost* render_process_host =
+      content::RenderProcessHost::FromID(render_process_id);
   content::BrowserContext* browser_context =
-      content::RenderProcessHost::FromID(render_process_id)
-          ->GetBrowserContext();
+      render_process_host->GetBrowserContext();
   if (ChromeContentBrowserClientExtensionsPart::AreExtensionsDisabledForProfile(
           browser_context)) {
     return;
   }
 
-  // TODO(crbug.com/379869738) Remove FromUnsafeValue.
-  factories->emplace(
-      extensions::kExtensionScheme,
-      extensions::CreateExtensionURLLoaderFactory(
-          content::ChildProcessId::FromUnsafeValue(render_process_id),
-          render_frame_id));
+  // Dedicated PDF content processes are unprivileged and do not need
+  // chrome-extension://, extension file://, or extension chrome:// subresource
+  // factories (their PDF stream is delivered via a subresource override).
+  if (!render_process_host->IsPdf()) {
+    // TODO(crbug.com/379869738) Remove FromUnsafeValue.
+    factories->emplace(
+        extensions::kExtensionScheme,
+        extensions::CreateExtensionURLLoaderFactory(
+            content::ChildProcessId::FromUnsafeValue(render_process_id),
+            render_frame_id));
 
-  const extensions::Extension* extension = nullptr;
-  if (request_initiator_origin != std::nullopt) {
-    extensions::ExtensionRegistry* registry =
-        extensions::ExtensionRegistry::Get(
-            Profile::FromBrowserContext(browser_context));
-    CHECK(registry, base::NotFatalUntil::M163);
-    extension = registry->enabled_extensions().GetExtensionOrAppByURL(
-        request_initiator_origin->GetURL());
-  }
+    const extensions::Extension* extension = nullptr;
+    if (request_initiator_origin != std::nullopt) {
+      extensions::ExtensionRegistry* registry =
+          extensions::ExtensionRegistry::Get(
+              Profile::FromBrowserContext(browser_context));
+      CHECK(registry, base::NotFatalUntil::M163);
+      extension = registry->enabled_extensions().GetExtensionOrAppByURL(
+          request_initiator_origin->GetURL());
+    }
 
-  // For service worker contexts, we only allow file access. The remainder of
-  // this code is used to allow extensions to access chrome:-scheme
-  // resources, which we are moving away from.
-  // TODO(crbug.com/40811448) Factories should not be created for unloaded
-  // extensions.
-  if (extension) {
-    InitializeFileURLLoaderFactoryForExtension(
-        render_process_id, browser_context, extension, factories);
-  }
+    // For service worker contexts, we only allow file access. The remainder of
+    // this code is used to allow extensions to access chrome:-scheme
+    // resources, which we are moving away from.
+    // TODO(crbug.com/40811448) Factories should not be created for unloaded
+    // extensions.
+    if (extension) {
+      InitializeFileURLLoaderFactoryForExtension(
+          render_process_id, browser_context, extension, factories);
+    }
 
-  // The chrome:// hosts allowed here and the ChildProcessSecurityPolicy grants
-  // in ChromeExtensionWebContentsObserver::SetUpRenderFrameHost are both
-  // defined by extensions::GetAllowedWebUIOrigins().
-  if (web_contents) {
-    AddChromeSchemeFactories(render_process_id, frame_host, web_contents,
-                             extension, factories);
-  } else {
-    AddChromeSchemeFactoriesForWorker(browser_context, request_initiator_origin,
-                                      factories);
+    // The chrome:// hosts allowed here and the ChildProcessSecurityPolicy
+    // grants in ChromeExtensionWebContentsObserver::SetUpRenderFrameHost are
+    // both defined by extensions::GetAllowedWebUIOrigins().
+    if (web_contents) {
+      AddChromeSchemeFactories(render_process_id, frame_host, web_contents,
+                               extension, factories);
+    } else {
+      AddChromeSchemeFactoriesForWorker(browser_context,
+                                        request_initiator_origin, factories);
+    }
   }
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 

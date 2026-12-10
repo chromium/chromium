@@ -127,6 +127,14 @@ bool IsValidMessagingSource(
     const std::optional<ExtensionId>& source_endpoint_extension_id,
     const PortContext& source_context,
     bool allow_unprivileged_context) {
+  // Dedicated PDF content processes are never allowed to initiate extension
+  // messaging (for extensions, content/user scripts, or web pages).
+  if (process.IsPdf()) {
+    bad_message::ReceivedBadMessage(
+        &process, bad_message::EMF_INVALID_CHANNEL_SOURCE_TYPE);
+    return false;
+  }
+
   switch (source_endpoint_type) {
     case MessagingEndpoint::Type::kNativeApp:
       // Requests for channels initiated by native applications don't originate
@@ -250,6 +258,12 @@ bool IsValidMessagingTarget(RenderProcessHost& process,
 // untrustworthy `source_context`).
 bool IsValidSourceContext(RenderProcessHost& process,
                           const PortContext& source_context) {
+  if (process.IsPdf()) {
+    bad_message::ReceivedBadMessage(
+        &process, bad_message::EMF_INVALID_CHANNEL_SOURCE_TYPE);
+    return false;
+  }
+
   if (source_context.is_for_service_worker()) {
     const PortContext::WorkerContext& worker_context =
         source_context.worker.value();

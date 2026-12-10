@@ -5,11 +5,13 @@
 #ifndef EXTENSIONS_BROWSER_EXTENSION_UTIL_H_
 #define EXTENSIONS_BROWSER_EXTENSION_UTIL_H_
 
+#include <optional>
 #include <string>
 
 #include "content/public/common/child_process_id.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
+#include "url/origin.h"
 
 class GURL;
 
@@ -168,6 +170,21 @@ void InitializeFileSchemeAccessForExtension(
 const gfx::ImageSkia& GetDefaultExtensionIcon();
 const gfx::ImageSkia& GetDefaultAppIcon();
 
+// Returns true if `process_id` corresponds to a live dedicated PDF content
+// renderer process. Must be called on the UI thread when browser threads are
+// initialized. Returns false if `process_id` is null or the process is no
+// longer alive.
+bool IsPdfProcess(content::ChildProcessId process_id);
+
+// Returns a fresh opaque origin with no precursor if `initiator_origin` has an
+// extension scheme (directly or as an opaque origin's precursor), and otherwise
+// returns `initiator_origin` unchanged. Used when an unprivileged PDF content
+// process initiates a request or navigation so downstream checks (e.g.,
+// web_accessible_resources) do not treat it as acting on behalf of an
+// extension.
+std::optional<url::Origin> SanitizeInitiatorOriginForPdfProcess(
+    std::optional<url::Origin> initiator_origin);
+
 // Gets the ExtensionId associated with the given `site_instance`.  An empty
 // string is returned when `site_instance` is not associated with an extension.
 ExtensionId GetExtensionIdForSiteInstance(content::SiteInstance& site_instance);
@@ -182,6 +199,7 @@ std::string GetExtensionIdFromFrame(
 // *does* host this specific extension at this point in time.) `is_sandboxed`
 // specifies whether this is asking about a sandboxed extension document and is
 // needed to accurately compute the expected extension origin for that case.
+// Must be called on the UI thread when browser threads are initialized.
 bool CanRendererHostExtensionOrigin(int render_process_id,
                                     const ExtensionId& extension_id,
                                     bool is_sandboxed);

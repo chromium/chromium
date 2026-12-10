@@ -16,6 +16,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/browser_thread.h"
 #include "content/public/browser/child_process_security_policy.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -24,6 +25,7 @@
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/child_process_id.h"
 #include "extensions/browser/extension_host.h"
 #include "extensions/browser/extension_management_client.h"
 #include "extensions/browser/extension_prefs.h"
@@ -55,6 +57,7 @@
 #include "mojo/public/cpp/bindings/clone_traits.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/constants/chromeos_features.h"
@@ -534,8 +537,34 @@ const gfx::ImageSkia& GetDefaultExtensionIcon() {
       IDR_EXTENSION_DEFAULT_ICON);
 }
 
+bool IsPdfProcess(content::ChildProcessId process_id) {
+  if (process_id.is_null() || !content::BrowserThread::IsThreadInitialized(
+                                  content::BrowserThread::UI)) {
+    return false;
+  }
+  content::RenderProcessHost* process =
+      content::RenderProcessHost::FromID(process_id);
+  return process && process->IsPdf();
+}
+
+std::optional<url::Origin> SanitizeInitiatorOriginForPdfProcess(
+    std::optional<url::Origin> initiator_origin) {
+  if (initiator_origin &&
+      initiator_origin->GetTupleOrPrecursorTupleIfOpaque().scheme() ==
+          kExtensionScheme) {
+    return url::Origin();
+  }
+  return initiator_origin;
+}
+
 ExtensionId GetExtensionIdForSiteInstance(
     content::SiteInstance& site_instance) {
+  // Dedicated PDF content processes are unprivileged even when their SiteInfo
+  // carries an extension site URL (or a <webview> guest's partition domain).
+  if (site_instance.HasProcess() && site_instance.GetProcess()->IsPdf()) {
+    return ExtensionId();
+  }
+
   // <webview> guests always store the ExtensionId in the partition domain.
   const content::SecurityPrincipal& security_principal =
       site_instance.GetSecurityPrincipal();
@@ -570,6 +599,9 @@ ExtensionId GetExtensionIdForSiteInstance(
 
 std::string GetExtensionIdFromFrame(
     content::RenderFrameHost* render_frame_host) {
+  if (render_frame_host->GetProcess()->IsPdf()) {
+    return std::string();
+  }
   const content::SiteInstance* site_instance =
       render_frame_host->GetSiteInstance();
   if (!site_instance->GetSecurityPrincipal().SchemeIs(kExtensionScheme)) {
@@ -582,6 +614,20 @@ std::string GetExtensionIdFromFrame(
 bool CanRendererHostExtensionOrigin(int render_process_id,
                                     const ExtensionId& extension_id,
                                     bool is_sandboxed) {
+  // Dedicated PDF content processes are locked to `{site_url, is_pdf}` so
+  // `HostsOrigin()` returns true for extension PDFs, but they must never be
+  // treated as hosting an extension origin. Fail closed if the process has
+  // already entered teardown (`UnregisterHost()`) while
+  // `ChildProcessSecurityPolicy` still retains its lock.
+  // TODO(crbug.com/379869738): Remove FromUnsafeValue.
+  if (content::BrowserThread::IsThreadInitialized(content::BrowserThread::UI)) {
+    content::RenderProcessHost* process = content::RenderProcessHost::FromID(
+        content::ChildProcessId::FromUnsafeValue(render_process_id));
+    if (!process || process->IsPdf()) {
+      return false;
+    }
+  }
+
   url::Origin extension_origin =
       Extension::CreateOriginFromExtensionId(extension_id);
   if (is_sandboxed) {
@@ -600,6 +646,11 @@ bool CanRendererActOnBehalfOfExtension(
     content::RenderFrameHost* render_frame_host,
     content::RenderProcessHost& render_process_host,
     bool include_user_scripts) {
+  // Dedicated PDF content processes must never act on behalf of an extension
+  // (or invoke extension APIs with an empty extension ID).
+  if (render_process_host.IsPdf()) {
+    return false;
+  }
   // TODO(lukasza): Some of the checks below can be restricted to specific
   // context types (e.g. an empty `extension_id` should not happen in an
   // extension context;  and the SiteInstance-based check should only be needed

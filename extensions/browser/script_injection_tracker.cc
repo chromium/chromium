@@ -27,6 +27,7 @@
 #include "extensions/browser/browser_frame_context_data.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_system.h"
+#include "extensions/browser/extension_util.h"
 #include "extensions/browser/url_loader_factory_manager.h"
 #include "extensions/browser/user_script_manager.h"
 #include "extensions/common/constants.h"
@@ -276,11 +277,11 @@ GURL GetEffectiveDocumentURL(
 // Returns whether the extension's scripts can run on `frame`.
 bool CanExtensionScriptsAffectFrame(content::RenderFrameHost& frame,
                                     const Extension& extension) {
-  // User and content scripts are never delivered to privileged processes (see
-  // `UserScriptLoader::SendUpdate`), so `ScriptInjectionTracker` must not
-  // record script execution or grant extension-script `URLLoaderFactory` access
-  // on privileged processes.
-  if (frame.GetProcess()->IsPrivileged()) {
+  // User and content scripts are never delivered to privileged or dedicated PDF
+  // content processes (see `UserScriptLoader::SendUpdate`), so
+  // `ScriptInjectionTracker` must not record script execution or grant
+  // extension-script `URLLoaderFactory` access on them.
+  if (frame.GetProcess()->IsPrivileged() || frame.GetProcess()->IsPdf()) {
     return false;
   }
 #if BUILDFLAG(ENABLE_GUEST_VIEW)
@@ -524,6 +525,9 @@ std::vector<const Extension*> GetExtensionsInjectingContentScripts(
 void AddMatchingScriptsToProcess(base::PassKey<ScriptInjectionTracker> pass_key,
                                  const Extension& extension,
                                  content::RenderProcessHost& process) {
+  if (process.IsPdf()) {
+    return;
+  }
   bool any_frame_matches_content_scripts = false;
   bool any_frame_matches_user_scripts = false;
   auto* existing_process_data = RenderProcessHostUserData::Get(process);
@@ -741,6 +745,10 @@ bool DidProcessRunScriptFromExtension(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   DCHECK(!extension_id.empty());
 
+  if (util::IsPdfProcess(process.GetID())) {
+    return false;
+  }
+
   // Check if we've been notified about the content script injection via
   // ReadyToCommitNavigation or WillExecuteCode methods.
   const auto* process_data = RenderProcessHostUserData::Get(process);
@@ -777,6 +785,10 @@ ExtensionIdSet
 ScriptInjectionTracker::GetExtensionsThatRanContentScriptsInProcess(
     const content::RenderProcessHost& process) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+
+  if (util::IsPdfProcess(process.GetID())) {
+    return {};
+  }
 
   const auto* process_data = RenderProcessHostUserData::Get(process);
   if (!process_data) {
@@ -815,6 +827,9 @@ void ScriptInjectionTracker::ReadyToCommitNavigation(
 
   content::RenderFrameHost& frame = *navigation->GetRenderFrameHost();
   content::RenderProcessHost& process = *frame.GetProcess();
+  if (process.IsPdf()) {
+    return;
+  }
   TRACE_EVENT("extensions", "ScriptInjectionTracker::ReadyToCommitNavigation",
               ChromeTrackEvent::kRenderProcessHost, process);
 
@@ -879,6 +894,9 @@ void ScriptInjectionTracker::DidFinishNavigation(
 
   content::RenderFrameHost& frame = *navigation->GetRenderFrameHost();
   content::RenderProcessHost& process = *frame.GetProcess();
+  if (process.IsPdf()) {
+    return;
+  }
   TRACE_EVENT("extensions", "ScriptInjectionTracker::DidFinishNavigation",
               ChromeTrackEvent::kRenderProcessHost, process);
 
@@ -918,6 +936,9 @@ void ScriptInjectionTracker::WillExecuteCode(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   content::RenderProcessHost& process = *frame->GetProcess();
+  if (process.IsPdf()) {
+    return;
+  }
   TRACE_EVENT("extensions", "ScriptInjectionTracker::WillExecuteCode/1",
               ChromeTrackEvent::kRenderProcessHost, process,
               ChromeTrackEvent::kChromeExtensionId,
@@ -947,6 +968,9 @@ void ScriptInjectionTracker::WillExecuteCode(
     bool is_withheld) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   content::RenderProcessHost& process = *frame->GetProcess();
+  if (process.IsPdf()) {
+    return;
+  }
   TRACE_EVENT("extensions", "ScriptInjectionTracker::WillExecuteCode/2",
               ChromeTrackEvent::kRenderProcessHost, process,
               ChromeTrackEvent::kChromeExtensionId,

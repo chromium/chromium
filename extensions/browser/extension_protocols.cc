@@ -610,6 +610,7 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
       const network::ResourceRequest& request,
       bool is_web_view_request,
       content::ChildProcessId render_process_id,
+      bool is_pdf_process,
       content::BrowserContext* browser_context,
       const std::optional<url::Origin>& initiator_origin) {
     DCHECK(browser_context);
@@ -618,7 +619,7 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
     // the URLLoader or the URLLoaderClient connection gets dropped).
     auto* url_loader = new ExtensionURLLoader(
         std::move(loader), std::move(client), request, is_web_view_request,
-        render_process_id, browser_context, initiator_origin);
+        render_process_id, is_pdf_process, browser_context, initiator_origin);
     url_loader->Start();
   }
 
@@ -650,12 +651,14 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
       const network::ResourceRequest& request,
       bool is_web_view_request,
       content::ChildProcessId render_process_id,
+      bool is_pdf_process,
       content::BrowserContext* browser_context,
       const std::optional<url::Origin>& initiator_origin)
       : request_(request),
         browser_context_(browser_context),
         is_web_view_request_(is_web_view_request),
-        render_process_id_(render_process_id) {
+        render_process_id_(render_process_id),
+        is_pdf_process_(is_pdf_process) {
     if (base::FeatureList::IsEnabled(
             features::kEnforceDedicatedWorkerSameOriginCheck)) {
       if (initiator_origin && initiator_origin->scheme() == kExtensionScheme) {
@@ -693,6 +696,15 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
     // destruction and stop the execution of in-flight calls.
     if (!browser_context_) {
       CompleteRequestAndDeleteThis(net::ERR_FAILED);
+      return;
+    }
+
+    // Fail closed if a dedicated PDF content process has already entered
+    // teardown (`UnregisterHost()`), so `util::IsPdfProcess()` cannot fail
+    // open while `ChildProcessSecurityPolicy` still retains its lock.
+    if (is_pdf_process_ &&
+        !content::RenderProcessHost::FromID(render_process_id_)) {
+      CompleteRequestAndDeleteThis(net::ERR_BLOCKED_BY_CLIENT);
       return;
     }
 
@@ -1067,6 +1079,7 @@ class ExtensionURLLoader : public network::mojom::URLLoader {
   // avoid holding on to stale pointers if we get requests past the lifetime of
   // the objects.
   const content::ChildProcessId render_process_id_;
+  const bool is_pdf_process_;
 
   // Tracker for favicon callback.
   std::unique_ptr<base::CancelableTaskTracker> tracker_;
@@ -1130,6 +1143,7 @@ class ExtensionURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
         browser_context_(browser_context),
         is_web_view_request_(is_web_view_request),
         render_process_id_(render_process_id),
+        is_pdf_process_(util::IsPdfProcess(render_process_id)),
         initiator_origin_(std::move(initiator_origin)) {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -1162,9 +1176,10 @@ class ExtensionURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
       override {
     DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
     DCHECK_EQ(kExtensionScheme, request.url.GetScheme());
-    ExtensionURLLoader::CreateAndStart(
-        std::move(loader), std::move(client), request, is_web_view_request_,
-        render_process_id_, browser_context_, initiator_origin_);
+    ExtensionURLLoader::CreateAndStart(std::move(loader), std::move(client),
+                                       request, is_web_view_request_,
+                                       render_process_id_, is_pdf_process_,
+                                       browser_context_, initiator_origin_);
   }
 
   void OnBrowserContextDestroyed() {
@@ -1180,6 +1195,7 @@ class ExtensionURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
   // avoid holding on to stale pointers if we get requests past the lifetime of
   // the objects.
   const content::ChildProcessId render_process_id_;
+  const bool is_pdf_process_;
 
   const std::optional<url::Origin> initiator_origin_;
 

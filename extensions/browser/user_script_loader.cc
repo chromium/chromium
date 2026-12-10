@@ -543,11 +543,11 @@ UserScriptLoader::SendUpdateResult UserScriptLoader::SendUpdate(
     return SendUpdateResult::kNoActionTaken;
   }
 
-  // Never deliver user scripts (content scripts) to a privileged renderer
-  // process (see //chrome's PrivilegedWebContents), so extensions cannot inject
-  // into privileged content. Privileged content always gets its own dedicated
-  // process, so this is a clean per-process decision.
-  if (process->IsPrivileged()) {
+  // Never deliver user scripts (content scripts) to privileged renderer
+  // processes (see //chrome's PrivilegedWebContents) or dedicated PDF content
+  // processes, so extensions cannot inject into them. Both always get dedicated
+  // processes, so this is a clean per-process decision.
+  if (process->IsPrivileged() || process->IsPdf()) {
     return SendUpdateResult::kNoActionTaken;
   }
 
