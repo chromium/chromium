@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "base/location.h"
+#include "base/memory/ref_counted.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/observer_list.h"
 #include "base/types/optional_util.h"
@@ -199,23 +200,19 @@ PrinterProviderInternalGetPrintDataFunction::Run() {
     return RespondNow(Error("Job data not set"));
   }
 
-  // |job->document_bytes| are passed to the callback to make sure the ref
-  // counted memory does not go away before the memory backed blob is created.
   browser_context()->CreateMemoryBackedBlob(
-      base::span(*job->document_bytes), job->content_type,
-      base::BindOnce(&PrinterProviderInternalGetPrintDataFunction::OnBlob, this,
-                     job->document_bytes));
+      // Create a copy since the shared memory may still be writable in the
+      // renderer, and Blobs generally assume immutability.
+      base::MakeRefCounted<base::RefCountedBytes>(*job->document_bytes),
+      job->content_type,
+      base::BindOnce(&PrinterProviderInternalGetPrintDataFunction::OnBlob,
+                     this));
   return RespondLater();
 }
 
 void PrinterProviderInternalGetPrintDataFunction::OnBlob(
-    const scoped_refptr<base::RefCountedMemory>& data,
     std::unique_ptr<content::BlobHandle> blob) {
-  if (!blob) {
-    Respond(Error("Unable to create the blob."));
-    return;
-  }
-
+  CHECK(blob);
   std::vector<blink::mojom::SerializedBlobPtr> blobs;
   blobs.push_back(blob->Serialize());
 

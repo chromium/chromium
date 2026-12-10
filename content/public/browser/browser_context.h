@@ -38,6 +38,7 @@ class GURL;
 namespace base {
 class ByteSize;
 class FilePath;
+class RefCountedMemory;
 }  // namespace base
 
 namespace download {
@@ -268,8 +269,10 @@ class CONTENT_EXPORT BrowserContext : public base::SupportsUserData {
 
   // This method should be called on UI thread and calls back on UI thread
   // as well. Note that retrieving a blob ptr out of BlobHandle can only be
-  // done on IO. |callback| returns a nullptr on failure.
-  void CreateMemoryBackedBlob(base::span<const uint8_t> data,
+  // done on IO. `data` must be non-null and must not be mutated after calling
+  // this method. `callback` always receives a non-null BlobHandle, though the
+  // underlying blob may be broken (e.g., if quota is exceeded).
+  void CreateMemoryBackedBlob(scoped_refptr<base::RefCountedMemory> data,
                               const std::string& content_type,
                               BlobCallback callback);
 

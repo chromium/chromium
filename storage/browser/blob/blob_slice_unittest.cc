@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "storage/browser/blob/blob_storage_context.h"
-
 #include <memory>
 
 #include "base/files/file_path.h"
+#include "base/memory/ref_counted_memory.h"
 #include "storage/browser/blob/blob_data_builder.h"
 #include "storage/browser/blob/blob_data_item.h"
 #include "storage/browser/blob/blob_entry.h"
+#include "storage/browser/blob/blob_storage_context.h"
 #include "storage/browser/blob/shareable_blob_data_item.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -32,7 +32,9 @@ class BlobSliceTest : public testing::Test {
     for (size_t i = 0; i < size; ++i)
       bytes[i] = i;
     return scoped_refptr<ShareableBlobDataItem>(new ShareableBlobDataItem(
-        BlobDataItem::CreateBytes(bytes), ShareableBlobDataItem::QUOTA_NEEDED,
+        BlobDataItem::CreateBytesFromImmutable(
+            base::MakeRefCounted<base::RefCountedBytes>(std::move(bytes))),
+        ShareableBlobDataItem::QUOTA_NEEDED,
         /*creator_identity=*/nullptr));
   }
 

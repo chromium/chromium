@@ -11,12 +11,14 @@
 #include <optional>
 #include <ostream>
 #include <string>
+#include <vector>
 
 #include "base/component_export.h"
 #include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/ref_counted.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/time/time.h"
 #include "components/file_access/scoped_file_access.h"
 #include "components/file_access/scoped_file_access_delegate.h"
@@ -33,10 +35,10 @@ class FileSystemContext;
 using ScopedBackingFile = base::RefCountedData<ScopedFile>;
 
 // Ref counted blob item. This class owns the backing data of the blob item. The
-// backing data is immutable, and cannot change after creation. The purpose of
-// this class is to allow the resource to stick around in the snapshot even
-// after the resource was swapped in the blob (either to disk or to memory) by
-// the BlobStorageContext.
+// backing data cannot change after it finishes building. The purpose of this
+// class is to allow the resource to stick around in the snapshot even after the
+// resource was swapped in the blob (either to disk or to memory) by the
+// BlobStorageContext.
 class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
     : public base::RefCounted<BlobDataItem> {
  public:
@@ -78,8 +80,10 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
     friend class base::RefCounted<DataHandle>;
   };
 
-  static scoped_refptr<BlobDataItem> CreateBytes(
-      base::span<const uint8_t> bytes);
+  // Retains `bytes` by reference. `bytes` must be non-null and must not be
+  // mutated later.
+  static scoped_refptr<BlobDataItem> CreateBytesFromImmutable(
+      scoped_refptr<base::RefCountedMemory> bytes);
   static scoped_refptr<BlobDataItem> CreateBytesDescription(size_t length);
   static scoped_refptr<BlobDataItem> CreateFile(
       base::FilePath path,
@@ -112,33 +116,34 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   std::optional<uint64_t> length() const { return length_; }
 
   base::span<const uint8_t> bytes() const {
-    DCHECK_EQ(type_, Type::kBytes);
-    return base::span(bytes_);
+    CHECK_EQ(type_, Type::kBytes);
+    return immutable_bytes_ ? base::span(*immutable_bytes_)
+                            : base::span(bytes_);
   }
 
   const base::FilePath& path() const {
-    DCHECK_EQ(type_, Type::kFile);
+    CHECK_EQ(type_, Type::kFile);
     return path_;
   }
 
   const FileSystemURL& filesystem_url() const {
-    DCHECK_EQ(type_, Type::kFileFilesystem);
+    CHECK_EQ(type_, Type::kFileFilesystem);
     return filesystem_url_;
   }
 
   FileSystemContext* file_system_context() const {
-    DCHECK_EQ(type_, Type::kFileFilesystem);
+    CHECK_EQ(type_, Type::kFileFilesystem);
     return file_system_context_.get();
   }
 
   const base::Time& expected_modification_time() const {
-    DCHECK(type_ == Type::kFile || type_ == Type::kFileFilesystem)
+    CHECK(type_ == Type::kFile || type_ == Type::kFileFilesystem)
         << static_cast<int>(type_);
     return expected_modification_time_;
   }
 
   DataHandle* data_handle() const {
-    DCHECK_EQ(type_, Type::kReadableDataHandle) << static_cast<int>(type_);
+    CHECK_EQ(type_, Type::kReadableDataHandle) << static_cast<int>(type_);
     return data_handle_.get();
   }
 
@@ -149,7 +154,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
 
   file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
   file_access() const {
-    DCHECK(type_ == Type::kFile || type_ == Type::kFileFilesystem);
+    CHECK(type_ == Type::kFile || type_ == Type::kFileFilesystem);
     return file_access_;
   }
 
@@ -165,7 +170,8 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   virtual ~BlobDataItem();
 
   base::span<uint8_t> mutable_bytes() {
-    DCHECK_EQ(type_, Type::kBytes);
+    CHECK_EQ(type_, Type::kBytes);
+    CHECK(!immutable_bytes_);
     return base::span(bytes_);
   }
 
@@ -179,7 +185,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   void ShrinkFile(uint64_t new_length);
   void GrowFile(uint64_t new_length);
   void SetFileModificationTime(base::Time time) {
-    DCHECK_EQ(type_, Type::kFile);
+    CHECK_EQ(type_, Type::kFile);
     expected_modification_time_ = time;
   }
 
@@ -191,7 +197,15 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataItem
   uint64_t offset_;
   std::optional<uint64_t> length_;
 
-  std::vector<uint8_t> bytes_;    // For Type::kBytes.
+  // For Type::kBytes. Used when bytes are copied/set dynamically, such as for
+  // `BlobBuilderFromStream`.
+  std::vector<uint8_t> bytes_;
+  // For Type::kBytes. Mutually exclusive with `bytes_`. Used when bytes are
+  // passed once at object construction time, and MAY be shared with components
+  // outside of Blob Storage. It is NOT expected that this is shared between
+  // multiple `BlobDataItem` items, and these bytes are still charged against
+  // quota.
+  scoped_refptr<base::RefCountedMemory> immutable_bytes_;
   base::FilePath path_;           // For Type::kFile.
   FileSystemURL filesystem_url_;  // For Type::kFileFilesystem.
   base::Time

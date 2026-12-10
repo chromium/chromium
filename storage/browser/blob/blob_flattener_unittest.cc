@@ -9,6 +9,7 @@
 #include "base/files/file_path.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/run_loop.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_simple_task_runner.h"
@@ -73,7 +74,8 @@ class BlobFlattenerTest : public testing::Test {
   }
 
   scoped_refptr<BlobDataItem> CreateDataItem(std::string_view memory) {
-    return BlobDataItem::CreateBytes(base::as_byte_span(memory));
+    return BlobDataItem::CreateBytesFromImmutable(
+        base::MakeRefCounted<base::RefCountedString>(std::string(memory)));
   }
 
   scoped_refptr<BlobDataItem> CreateFileItem(size_t offset, size_t size) {

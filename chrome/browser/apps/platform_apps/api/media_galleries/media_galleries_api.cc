@@ -20,6 +20,7 @@
 #include "base/lazy_instance.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -729,7 +730,9 @@ void MediaGalleriesGetMetadataFunction::OnSafeMediaMetadataParserDone(
 
   metadata::AttachedImage* first_image = &attached_images->front();
   browser_context()->CreateMemoryBackedBlob(
-      base::as_byte_span(first_image->data), first_image->type,
+      base::MakeRefCounted<base::RefCountedString>(
+          std::move(first_image->data)),
+      first_image->type,
       base::BindOnce(&MediaGalleriesGetMetadataFunction::ConstructNextBlob,
                      this, std::move(result_dictionary),
                      std::move(attached_images),
@@ -760,7 +763,9 @@ void MediaGalleriesGetMetadataFunction::ConstructNextBlob(
   if (blobs.size() < attached_images->size()) {
     metadata::AttachedImage* next_image = &(*attached_images)[blobs.size()];
     browser_context()->CreateMemoryBackedBlob(
-        base::as_byte_span(next_image->data), next_image->type,
+        base::MakeRefCounted<base::RefCountedString>(
+            std::move(next_image->data)),
+        next_image->type,
         base::BindOnce(&MediaGalleriesGetMetadataFunction::ConstructNextBlob,
                        this, std::move(result_dictionary),
                        std::move(attached_images), std::move(blobs)));

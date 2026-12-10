@@ -14,6 +14,7 @@
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/supports_user_data.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
@@ -202,19 +203,19 @@ void ChromeBlobStorageContext::BindMojoContext(
 }
 
 std::unique_ptr<BlobHandle> ChromeBlobStorageContext::CreateMemoryBackedBlob(
-    base::span<const uint8_t> data,
+    scoped_refptr<base::RefCountedMemory> data,
     const std::string& content_type) {
   CHECK_CURRENTLY_ON(BrowserThread::IO, base::NotFatalUntil::M159);
 
   std::string uuid(base::Uuid::GenerateRandomV4().AsLowercaseString());
-  auto blob_data_builder = std::make_unique<storage::BlobDataBuilder>(uuid);
+  std::unique_ptr<storage::BlobDataBuilder> blob_data_builder =
+      std::make_unique<storage::BlobDataBuilder>(uuid);
   blob_data_builder->set_content_type(content_type);
-  blob_data_builder->AppendData(data);
+  blob_data_builder->AppendData(std::move(data));
 
   std::unique_ptr<storage::BlobDataHandle> blob_data_handle =
       context_->AddFinishedBlob(std::move(blob_data_builder));
-  if (!blob_data_handle)
-    return nullptr;
+  CHECK(blob_data_handle);
 
   std::unique_ptr<BlobHandle> blob_handle(
       new BlobHandleImpl(std::move(blob_data_handle)));

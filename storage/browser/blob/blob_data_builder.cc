@@ -97,10 +97,13 @@ BlobDataBuilder::FutureFile::FutureFile(scoped_refptr<BlobDataItem> item)
 BlobDataBuilder::BlobDataBuilder(const std::string& uuid) : uuid_(uuid) {}
 BlobDataBuilder::~BlobDataBuilder() = default;
 
-void BlobDataBuilder::AppendData(base::span<const uint8_t> data) {
-  if (!data.size())
+void BlobDataBuilder::AppendData(scoped_refptr<base::RefCountedMemory> data) {
+  CHECK(data);
+  if (!data->size()) {
     return;
-  auto item = BlobDataItem::CreateBytes(data);
+  }
+  size_t size = data->size();
+  auto item = BlobDataItem::CreateBytesFromImmutable(std::move(data));
   auto shareable_item = base::MakeRefCounted<ShareableBlobDataItem>(
       std::move(item), ShareableBlobDataItem::QUOTA_NEEDED, creator_identity_);
   // Even though we already prepopulate this data, we treat it as needing
@@ -108,9 +111,9 @@ void BlobDataBuilder::AppendData(base::span<const uint8_t> data) {
   pending_transport_items_.push_back(shareable_item);
   items_.push_back(std::move(shareable_item));
 
-  AddSize(data.size());
-  total_memory_size_ += data.size();
-  transport_quota_needed_ += data.size();
+  AddSize(size);
+  total_memory_size_ += size;
+  transport_quota_needed_ += size;
   found_memory_transport_ = true;
 }
 

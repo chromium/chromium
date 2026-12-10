@@ -14,6 +14,7 @@
 #include "ash/constants/ash_pref_names.h"
 #include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/test_future.h"
@@ -297,7 +298,8 @@ mojo::PendingRemote<blink::mojom::Blob> CreateMemoryBackedBlob(
     const std::string& content_type) {
   base::test::TestFuture<std::unique_ptr<content::BlobHandle>> blob_future;
   browser_context->CreateMemoryBackedBlob(
-      base::as_byte_span(content), content_type, blob_future.GetCallback());
+      base::MakeRefCounted<base::RefCountedString>(content), content_type,
+      blob_future.GetCallback());
   return blob_future.Take()->PassBlob();
 }
 

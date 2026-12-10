@@ -14,10 +14,6 @@
 #include "extensions/browser/extension_function.h"
 #include "extensions/common/api/printer_provider_internal.h"
 
-namespace base {
-class RefCountedMemory;
-}  // namespace base
-
 namespace content {
 class BlobHandle;
 class BrowserContext;
@@ -163,8 +159,7 @@ class PrinterProviderInternalGetPrintDataFunction : public ExtensionFunction {
   ExtensionFunction::ResponseAction Run() override;
 
  private:
-  void OnBlob(const scoped_refptr<base::RefCountedMemory>& data,
-              std::unique_ptr<content::BlobHandle> blob);
+  void OnBlob(std::unique_ptr<content::BlobHandle> blob);
   DECLARE_EXTENSION_FUNCTION("printerProviderInternal.getPrintData",
                              PRINTERPROVIDERINTERNAL_GETPRINTDATA)
 };

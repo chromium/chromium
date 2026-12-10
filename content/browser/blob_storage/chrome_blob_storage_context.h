@@ -28,6 +28,7 @@
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
 
 namespace base {
+class RefCountedMemory;
 class TaskRunner;
 }
 
@@ -78,9 +79,11 @@ class CONTENT_EXPORT ChromeBlobStorageContext
   void BindMojoContext(
       mojo::PendingReceiver<storage::mojom::BlobStorageContext> receiver);
 
-  // Returns a NULL scoped_ptr on failure.
+  // `data` must be non-null and must not be mutated after calling this method.
+  // Always returns a non-null BlobHandle, though the underlying blob may be
+  // broken (e.g., if quota is exceeded).
   std::unique_ptr<BlobHandle> CreateMemoryBackedBlob(
-      base::span<const uint8_t> data,
+      scoped_refptr<base::RefCountedMemory> data,
       const std::string& content_type);
 
   // Takes ownership of `file`, retaining it while the blob's file data is

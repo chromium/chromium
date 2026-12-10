@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "mojo/public/cpp/system/data_pipe.h"
@@ -35,9 +36,11 @@ class NoneNeededTransportStrategy : public BlobTransportStrategy {
   void AddBytesElement(
       blink::mojom::DataElementBytes* bytes,
       const mojo::Remote<blink::mojom::BytesProvider>& data) override {
-    DCHECK(bytes->embedded_data);
-    DCHECK_EQ(bytes->length, bytes->embedded_data->size());
-    builder_->AppendData(base::span(*bytes->embedded_data));
+    CHECK(bytes->embedded_data);
+    CHECK_EQ(bytes->length, bytes->embedded_data->size());
+    builder_->AppendData(base::MakeRefCounted<base::RefCountedBytes>(
+        std::move(*bytes->embedded_data)));
+    bytes->embedded_data.reset();
   }
 
   void BeginTransport(

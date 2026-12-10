@@ -55,11 +55,12 @@ class MojoDataItem : public BlobDataItem::DataHandle {
 BlobDataItem::DataHandle::~DataHandle() = default;
 
 // static
-scoped_refptr<BlobDataItem> BlobDataItem::CreateBytes(
-    base::span<const uint8_t> bytes) {
+scoped_refptr<BlobDataItem> BlobDataItem::CreateBytesFromImmutable(
+    scoped_refptr<base::RefCountedMemory> bytes) {
+  CHECK(bytes);
   auto item =
-      base::WrapRefCounted(new BlobDataItem(Type::kBytes, 0, bytes.size()));
-  item->bytes_.assign(bytes.begin(), bytes.end());
+      base::WrapRefCounted(new BlobDataItem(Type::kBytes, 0, bytes->size()));
+  item->immutable_bytes_ = std::move(bytes);
   return item;
 }
 
@@ -173,20 +174,23 @@ BlobDataItem::BlobDataItem(Type type,
 BlobDataItem::~BlobDataItem() = default;
 
 void BlobDataItem::AllocateBytes() {
-  DCHECK_EQ(type_, Type::kBytesDescription);
+  CHECK_EQ(type_, Type::kBytesDescription);
+  CHECK(!immutable_bytes_);
   bytes_.resize(length_.value());
   type_ = Type::kBytes;
 }
 
 void BlobDataItem::PopulateBytes(base::span<const uint8_t> data) {
-  DCHECK_EQ(type_, Type::kBytesDescription);
+  CHECK_EQ(type_, Type::kBytesDescription);
+  CHECK(!immutable_bytes_);
   CHECK_EQ(length_.value(), data.size());
   type_ = Type::kBytes;
   bytes_.assign(data.begin(), data.end());
 }
 
 void BlobDataItem::ShrinkBytes(size_t new_length) {
-  DCHECK_EQ(type_, Type::kBytes);
+  CHECK_EQ(type_, Type::kBytes);
+  CHECK(!immutable_bytes_);
   length_ = new_length;
   bytes_.resize(length_.value());
   bytes_.shrink_to_fit();

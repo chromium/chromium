@@ -55,11 +55,12 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) BlobDataBuilder {
 
   // Copies the given data into the blob.
   void AppendData(std::string_view data) {
-    AppendData(base::as_byte_span(data));
+    AppendData(base::MakeRefCounted<base::RefCountedString>(std::string(data)));
   }
 
-  // Copies the given data into the blob.
-  void AppendData(base::span<const uint8_t> data);
+  // Appends the given data into the blob without copying. `data` must be
+  // non-null and must not be mutated after calling this method.
+  void AppendData(scoped_refptr<base::RefCountedMemory> data);
 
   // Represents a piece of unpopulated data.
   class COMPONENT_EXPORT(STORAGE_BROWSER) FutureData {

@@ -24,6 +24,7 @@
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
@@ -309,17 +310,20 @@ bool BrowserContext::IsPrefetchDuplicate(
   return prefetch_service->IsPrefetchDuplicate(url, no_vary_search_hint);
 }
 
-void BrowserContext::CreateMemoryBackedBlob(base::span<const uint8_t> data,
-                                            const std::string& content_type,
-                                            BlobCallback callback) {
+void BrowserContext::CreateMemoryBackedBlob(
+    scoped_refptr<base::RefCountedMemory> data,
+    const std::string& content_type,
+    BlobCallback callback) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
+  CHECK(data);
 
   ChromeBlobStorageContext* blob_context =
       ChromeBlobStorageContext::GetFor(this);
   GetIOThreadTaskRunner({})->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&ChromeBlobStorageContext::CreateMemoryBackedBlob,
-                     base::WrapRefCounted(blob_context), data, content_type),
+                     base::WrapRefCounted(blob_context), std::move(data),
+                     content_type),
       std::move(callback));
 }
 

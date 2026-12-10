@@ -10,6 +10,7 @@
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/ref_counted_memory.h"
 #include "base/no_destructor.h"
 #include "base/task/bind_post_task.h"
 #include "base/time/time.h"
@@ -380,27 +381,21 @@ void IdbFactoryTestcase::CreateAndAddIdbFactory(
 void IdbFactoryTestcase::CreateAndAddBlob(uint32_t id,
                                           const std::string& content,
                                           base::OnceClosure done_closure) {
-  std::vector<uint8_t> owned_bytes(content.begin(), content.end());
-  base::span<const uint8_t> data = base::as_byte_span(owned_bytes);
-  base::OnceClosure release_bytes =
-      base::DoNothingWithBoundArgs(std::move(owned_bytes));
   content::GetUIThreadTaskRunner({})->PostTask(
       FROM_HERE,
       base::BindOnce(
           &content::BrowserContext::CreateMemoryBackedBlob,
-          base::Unretained(browser_context_.get()), data, "text/plain",
+          base::Unretained(browser_context_.get()),
+          base::MakeRefCounted<base::RefCountedString>(content), "text/plain",
           base::BindPostTask(
               GetFuzzerTaskRunner(),
               base::BindOnce(
                   [](uint32_t id, std::unique_ptr<content::BlobHandle> handle) {
-                    if (handle) {
-                      mojolpm::GetContext()->AddInstance(
-                          id,
-                          mojo::Remote<blink::mojom::Blob>(handle->PassBlob()));
-                    }
+                    mojolpm::GetContext()->AddInstance(
+                        id,
+                        mojo::Remote<blink::mojom::Blob>(handle->PassBlob()));
                   },
                   id)
-                  .Then(std::move(release_bytes))
                   .Then(std::move(done_closure)))));
 }
 
