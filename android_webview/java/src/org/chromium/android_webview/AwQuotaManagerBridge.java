@@ -67,7 +67,11 @@ public class AwQuotaManagerBridge {
         public final long[] mUsages;
         public final long[] mQuotas;
 
-        Origins(String[] origins, long[] usages, long[] quotas) {
+        @CalledByNative
+        Origins(
+                @JniType("std::vector<std::string>") String[] origins,
+                @JniType("std::vector<int64_t>") long[] usages,
+                @JniType("std::vector<int64_t>") long[] quotas) {
             mOrigins = origins;
             mUsages = usages;
             mQuotas = quotas;
@@ -201,8 +205,7 @@ public class AwQuotaManagerBridge {
      */
     public void getOrigins(@NonNull Callback<Origins> callback) {
         ThreadUtils.assertOnUiThread();
-        AwQuotaManagerBridgeJni.get()
-                .getOrigins(mNativeAwQuotaManagerBridge, AwQuotaManagerBridge.this, callback);
+        AwQuotaManagerBridgeJni.get().getOrigins(mNativeAwQuotaManagerBridge, callback);
     }
 
     /**
@@ -225,15 +228,6 @@ public class AwQuotaManagerBridge {
                 .getUsageAndQuotaForOrigin(mNativeAwQuotaManagerBridge, origin, callback, false);
     }
 
-    @CalledByNative
-    private void onGetOriginsCallback(
-            Callback<Origins> callback,
-            @JniType("std::vector<std::string>") String[] origin,
-            @JniType("std::vector<int64_t>") long[] usages,
-            @JniType("std::vector<int64_t>") long[] quotas) {
-        callback.onResult(new Origins(origin, usages, quotas));
-    }
-
     @NativeMethods
     interface Natives {
         void deleteAllDataFramework(long nativeAwQuotaManagerBridge);
@@ -241,14 +235,16 @@ public class AwQuotaManagerBridge {
         void deleteOriginFramework(
                 long nativeAwQuotaManagerBridge, @JniType("std::u16string") String origin);
 
-        void deleteBrowsingData(long nativeAwQuotaManagerBridge, Callback<Boolean> callback);
+        void deleteBrowsingData(
+                long nativeAwQuotaManagerBridge,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         @NonNull
         @JniType("std::string")
         String deleteBrowsingDataForSite(
                 long nativeAwQuotaManagerBridge,
                 @JniType("std::string") String domain,
-                Callback<Boolean> callback);
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void getBrowsingDataSites(
                 long nativeAwQuotaManagerBridge,
@@ -257,13 +253,12 @@ public class AwQuotaManagerBridge {
 
         void getOrigins(
                 long nativeAwQuotaManagerBridge,
-                AwQuotaManagerBridge caller,
-                Callback<Origins> callback);
+                @JniType("AwQuotaManagerBridge::OriginsCallback") Callback<Origins> callback);
 
         void getUsageAndQuotaForOrigin(
                 long nativeAwQuotaManagerBridge,
                 @JniType("std::u16string") String origin,
-                Callback<Long> callback,
+                @JniType("base::OnceCallback<void(int64_t)>") Callback<Long> callback,
                 boolean isQuota);
     }
 }
