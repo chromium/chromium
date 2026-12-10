@@ -349,14 +349,6 @@ fuzzer_test("angle_translator_fuzzer") {
   dict = "dicts/webgl-glsl.dict"
 }
 
-fuzzer_test("sha1_fuzzer") {
-  sources = [ "sha1_fuzzer.cc" ]
-  deps = [
-    "//base",
-    "//testing/libfuzzer:libfuzzer_base_wrappers",
-  ]
-}
-
 fuzzer_test("hash_fuzzer") {
   sources = [ "hash_fuzzer.cc" ]
   deps = [

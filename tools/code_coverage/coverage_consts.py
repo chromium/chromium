@@ -341,7 +341,6 @@ FUZZERS_WITH_CORPORA = [
   'sdp_parser_fuzzer',
   'search_suggestion_parser_fuzzer',
   'seven_zip_reader_fuzzer',
-  'sha1_fuzzer',
   'skia_image_filter_proto_fuzzer',
   'skia_path_fuzzer',
   'skia_pathop_fuzzer',
