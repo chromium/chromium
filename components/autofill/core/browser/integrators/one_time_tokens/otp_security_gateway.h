@@ -56,7 +56,7 @@ class OtpSecurityGateway {
   // Evaluates synchronous policy checks for proactive triggering of a
   // `candidate` that has already passed `ValidateDelivery` for `target`. Fails
   // closed if `candidate.verified_frame != target.frame` or if live consent,
-  // origin, WebOTP, or UX preconditions are not met.
+  // origin, secure context, WebOTP, or UX preconditions are not met.
   OtpDeliveryPolicy::Decision EvaluateProactiveTrigger(
       const OtpTarget& target,
       const OtpCandidate& candidate,
@@ -65,7 +65,7 @@ class OtpSecurityGateway {
   // Evaluates synchronous eligibility for serving a `candidate` on a reactive
   // UI request after it has already passed `ValidateDelivery` for `target`.
   // Fails closed if `candidate.verified_frame != target.frame` or if live
-  // consent, origin, or WebOTP preconditions are not met.
+  // consent, origin, secure context, or WebOTP preconditions are not met.
   OtpDeliveryPolicy::Decision EvaluateReactiveServing(
       const OtpTarget& target,
       const OtpCandidate& candidate) const;

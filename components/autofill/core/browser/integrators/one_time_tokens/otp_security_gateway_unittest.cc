@@ -120,6 +120,17 @@ class OtpSecurityGatewayTest : public Test,
                         verified_origin, frame);
   }
 
+  OtpSecurityGateway::ProactiveTriggerContext MakeValidProactiveContext() {
+    return {
+        .target_field_exists = true,
+        .frame_active = true,
+        .is_otp_field_focused = true,
+        .is_keyboard_visible = true,
+        .has_non_otp_focus_anywhere = false,
+        .any_otp_field_has_typed_input = false,
+    };
+  }
+
   base::test::TaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   test::AutofillUnitTestEnvironment autofill_test_environment_;
@@ -467,14 +478,8 @@ TEST_F(OtpSecurityGatewayTest,
           target, candidate, OtpSecurityGateway::ProactiveTriggerContext{});
   EXPECT_FALSE(default_decision.allowed);
 
-  const OtpSecurityGateway::ProactiveTriggerContext valid_context{
-      .target_field_exists = true,
-      .frame_active = true,
-      .is_otp_field_focused = true,
-      .is_keyboard_visible = true,
-      .has_non_otp_focus_anywhere = false,
-      .any_otp_field_has_typed_input = false,
-  };
+  const OtpSecurityGateway::ProactiveTriggerContext valid_context =
+      MakeValidProactiveContext();
   EXPECT_TRUE(gateway.EvaluateProactiveTrigger(target, candidate, valid_context)
                   .allowed);
 
@@ -571,14 +576,8 @@ TEST_F(OtpSecurityGatewayTest,
   EXPECT_TRUE(
       gateway.EvaluateReactiveServing(target_a, bound_sms_candidate).allowed);
 
-  const OtpSecurityGateway::ProactiveTriggerContext valid_context{
-      .target_field_exists = true,
-      .frame_active = true,
-      .is_otp_field_focused = true,
-      .is_keyboard_visible = true,
-      .has_non_otp_focus_anywhere = false,
-      .any_otp_field_has_typed_input = false,
-  };
+  const OtpSecurityGateway::ProactiveTriggerContext valid_context =
+      MakeValidProactiveContext();
 
   // Cross-frame or unverified frame (`verified_frame != target.frame`) fails
   // closed with `kPhishingVerdict`.
@@ -645,6 +644,100 @@ TEST_F(OtpSecurityGatewayTest,
             (OtpDeliveryPolicy::Decision{
                 .allowed = false,
                 .reason = OtpDeliveryPolicy::SkipReason::kWebOtpBlocked,
+            }));
+}
+
+// Verifies that `ValidateDelivery`, `EvaluateReactiveServing`, and
+// `EvaluateProactiveTrigger` fail closed with `kInsecureContext` without
+// invoking PhishGuard when either the target origin is non-cryptographic or
+// the client context is not secure.
+TEST_F(OtpSecurityGatewayTest,
+       RejectsPlaintextOriginAndInsecureClientContextWithoutPhishGuard) {
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), true);
+  OtpSecurityGateway gateway(autofill_client());
+
+  const LocalFrameToken frame = test::MakeLocalFrameToken();
+  const url::Origin http_origin =
+      url::Origin::Create(GURL("http://example.test"));
+  const url::Origin https_origin =
+      url::Origin::Create(GURL("https://example.test"));
+
+  EXPECT_CALL(*phish_guard_delegate_, StartOtpPhishGuardCheck).Times(0);
+
+  // Plaintext HTTP target origin fails closed for both SMS and Gmail.
+  {
+    base::test::TestFuture<OtpTarget, OtpCandidate, OtpDeliveryPolicy::Decision>
+        sms_future;
+    gateway.ValidateDelivery(MakeTarget(http_origin, frame),
+                             MakeSmsCandidate(frame), sms_future.GetCallback());
+    ASSERT_TRUE(sms_future.Wait());
+    EXPECT_EQ(sms_future.Get<2>(),
+              (OtpDeliveryPolicy::Decision{
+                  .allowed = false,
+                  .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+              }));
+  }
+  {
+    base::test::TestFuture<OtpTarget, OtpCandidate, OtpDeliveryPolicy::Decision>
+        gmail_future;
+    gateway.ValidateDelivery(MakeTarget(http_origin, frame),
+                             MakeGmailCandidate(http_origin, frame),
+                             gmail_future.GetCallback());
+    ASSERT_TRUE(gmail_future.Wait());
+    EXPECT_EQ(gmail_future.Get<2>(),
+              (OtpDeliveryPolicy::Decision{
+                  .allowed = false,
+                  .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+              }));
+  }
+
+  // Reactive and proactive evaluation also fail closed for plaintext HTTP.
+  const OtpSecurityGateway::ProactiveTriggerContext valid_context =
+      MakeValidProactiveContext();
+  EXPECT_EQ(
+      gateway.EvaluateReactiveServing(MakeTarget(http_origin, frame),
+                                      MakeGmailCandidate(http_origin, frame)),
+      (OtpDeliveryPolicy::Decision{
+          .allowed = false,
+          .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+      }));
+  EXPECT_EQ(gateway.EvaluateProactiveTrigger(
+                MakeTarget(http_origin, frame),
+                MakeGmailCandidate(http_origin, frame), valid_context),
+            (OtpDeliveryPolicy::Decision{
+                .allowed = false,
+                .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+            }));
+
+  // Insecure client context blocks even HTTPS target origins.
+  autofill_client().set_last_committed_primary_main_frame_url(
+      GURL("http://example.test"));
+  {
+    base::test::TestFuture<OtpTarget, OtpCandidate, OtpDeliveryPolicy::Decision>
+        insecure_client_future;
+    gateway.ValidateDelivery(MakeTarget(https_origin, frame),
+                             MakeSmsCandidate(frame),
+                             insecure_client_future.GetCallback());
+    ASSERT_TRUE(insecure_client_future.Wait());
+    EXPECT_EQ(insecure_client_future.Get<2>(),
+              (OtpDeliveryPolicy::Decision{
+                  .allowed = false,
+                  .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+              }));
+  }
+  EXPECT_EQ(
+      gateway.EvaluateReactiveServing(MakeTarget(https_origin, frame),
+                                      MakeGmailCandidate(https_origin, frame)),
+      (OtpDeliveryPolicy::Decision{
+          .allowed = false,
+          .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
+      }));
+  EXPECT_EQ(gateway.EvaluateProactiveTrigger(
+                MakeTarget(https_origin, frame),
+                MakeGmailCandidate(https_origin, frame), valid_context),
+            (OtpDeliveryPolicy::Decision{
+                .allowed = false,
+                .reason = OtpDeliveryPolicy::SkipReason::kInsecureContext,
             }));
 }
 

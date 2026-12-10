@@ -30,6 +30,7 @@ class OtpDeliveryPolicy {
     kUserNotOptedIn,
     kOriginMismatch,
     kWebOtpBlocked,
+    kInsecureContext,
     kPhishingVerdict,
     kPhishGuardTimedOut,
     kPhishGuardCheckFailed,
@@ -52,6 +53,9 @@ class OtpDeliveryPolicy {
     // the target field's origin.
     bool origin_matches = false;
     bool web_otp_used = true;
+    // True only when the page context is secure and the target origin uses a
+    // cryptographic scheme.
+    bool is_context_secure = false;
     bool target_field_exists = false;
     bool frame_active = false;
     bool has_non_otp_focus_anywhere = true;

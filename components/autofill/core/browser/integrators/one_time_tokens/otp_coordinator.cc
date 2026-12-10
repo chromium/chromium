@@ -53,11 +53,14 @@ MapSkipReasonToSuppressionReason(OtpDeliveryPolicy::SkipReason reason) {
   switch (reason) {
     // `kNone` only accompanies allowed decisions. `kOriginMismatch`,
     // `kPhishingVerdict`, `kPhishGuardTimedOut` and `kPhishGuardCheckFailed`
-    // are verification-stage reasons that cannot occur at the proactive stage:
-    // only verified candidates are offered, and only to targets in the
-    // `SiteFrame` they were verified for.
+    // are verification-stage reasons (only verified candidates are offered, and
+    // only to targets in the `SiteFrame` they were verified for).
+    // `kInsecureContext` can also occur at the proactive stage if the context
+    // changes after verification, and is intentionally not logged as a
+    // proactive trigger suppression.
     case OtpDeliveryPolicy::SkipReason::kNone:
     case OtpDeliveryPolicy::SkipReason::kOriginMismatch:
+    case OtpDeliveryPolicy::SkipReason::kInsecureContext:
     case OtpDeliveryPolicy::SkipReason::kPhishingVerdict:
     case OtpDeliveryPolicy::SkipReason::kPhishGuardTimedOut:
     case OtpDeliveryPolicy::SkipReason::kPhishGuardCheckFailed:

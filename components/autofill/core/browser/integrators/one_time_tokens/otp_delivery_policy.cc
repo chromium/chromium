@@ -32,6 +32,10 @@ OtpDeliveryPolicy::Decision OtpDeliveryPolicy::Evaluate(const Input& input) {
       break;
   }
 
+  if (!input.is_context_secure) {
+    return {.allowed = false, .reason = SkipReason::kInsecureContext};
+  }
+
   switch (input.phish_guard_verdict) {
     case OneTimeTokensPhishGuardVerdict::kPhishing:
       return {.allowed = false, .reason = SkipReason::kPhishingVerdict};
@@ -89,6 +93,8 @@ std::string_view OtpDeliveryPolicy::SkipReasonToStringView(SkipReason reason) {
       return "Reason: Verified origin does not match target field origin.";
     case SkipReason::kWebOtpBlocked:
       return "Reason: OTP delivery is blocked due to the WebOTP API.";
+    case SkipReason::kInsecureContext:
+      return "Reason: Page context or target origin is not secure.";
     case SkipReason::kPhishingVerdict:
       return "Reason: PhishGuard verdict is phishing.";
     case SkipReason::kPhishGuardTimedOut:

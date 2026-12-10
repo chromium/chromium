@@ -32,6 +32,7 @@ Input MakeAllowedInput(OneTimeTokenType source, Stage stage) {
       .user_opted_into_gmail = true,
       .origin_matches = true,
       .web_otp_used = false,
+      .is_context_secure = true,
       .target_field_exists = true,
       .frame_active = true,
       .has_non_otp_focus_anywhere = false,
@@ -69,13 +70,14 @@ TEST(OtpDeliveryPolicyDefaultsTest, OmittedFieldsFailClosed) {
   EXPECT_FALSE(OtpDeliveryPolicy::Evaluate(Input{}).allowed);
 
   // Minimal SMS verification requires explicit `source`, `stage`,
-  // `web_otp_used`, and `phish_guard_verdict`.
+  // `web_otp_used`, `is_context_secure`, and `phish_guard_verdict`.
   EXPECT_EQ(
       (Decision{.allowed = true, .reason = SkipReason::kNone}),
       OtpDeliveryPolicy::Evaluate(
           {.source = OneTimeTokenType::kSmsOtp,
            .stage = Stage::kVerification,
            .web_otp_used = false,
+           .is_context_secure = true,
            .phish_guard_verdict = OneTimeTokensPhishGuardVerdict::kUnknown}));
   // Omitting `web_otp_used` fails closed with `kWebOtpBlocked`.
   EXPECT_EQ(
@@ -83,28 +85,40 @@ TEST(OtpDeliveryPolicyDefaultsTest, OmittedFieldsFailClosed) {
       OtpDeliveryPolicy::Evaluate(
           {.source = OneTimeTokenType::kSmsOtp,
            .stage = Stage::kVerification,
+           .is_context_secure = true,
+           .phish_guard_verdict = OneTimeTokensPhishGuardVerdict::kUnknown}));
+  // Omitting `is_context_secure` fails closed with `kInsecureContext`.
+  EXPECT_EQ(
+      (Decision{.allowed = false, .reason = SkipReason::kInsecureContext}),
+      OtpDeliveryPolicy::Evaluate(
+          {.source = OneTimeTokenType::kSmsOtp,
+           .stage = Stage::kVerification,
+           .web_otp_used = false,
            .phish_guard_verdict = OneTimeTokensPhishGuardVerdict::kUnknown}));
   // Omitting `phish_guard_verdict` fails closed with `kPhishingVerdict`.
   EXPECT_EQ(
       (Decision{.allowed = false, .reason = SkipReason::kPhishingVerdict}),
       OtpDeliveryPolicy::Evaluate({.source = OneTimeTokenType::kSmsOtp,
                                    .stage = Stage::kVerification,
-                                   .web_otp_used = false}));
+                                   .web_otp_used = false,
+                                   .is_context_secure = true}));
   // Omitting `stage` runs proactive checks, which fail closed.
   EXPECT_FALSE(
       OtpDeliveryPolicy::Evaluate(
           {.source = OneTimeTokenType::kSmsOtp,
            .web_otp_used = false,
+           .is_context_secure = true,
            .phish_guard_verdict = OneTimeTokensPhishGuardVerdict::kNotPhishing})
           .allowed);
 
-  // Minimal Gmail verification requires `user_opted_into_gmail` and
-  // `origin_matches`; omitting either fails closed.
+  // Minimal Gmail verification requires `user_opted_into_gmail`,
+  // `origin_matches`, and `is_context_secure`; omitting any fails closed.
   EXPECT_EQ((Decision{.allowed = false, .reason = SkipReason::kUserNotOptedIn}),
             OtpDeliveryPolicy::Evaluate(
                 {.source = OneTimeTokenType::kGmail,
                  .stage = Stage::kVerification,
                  .origin_matches = true,
+                 .is_context_secure = true,
                  .phish_guard_verdict =
                      OneTimeTokensPhishGuardVerdict::kNotPhishing}));
   EXPECT_EQ((Decision{.allowed = false, .reason = SkipReason::kOriginMismatch}),
@@ -112,8 +126,18 @@ TEST(OtpDeliveryPolicyDefaultsTest, OmittedFieldsFailClosed) {
                 {.source = OneTimeTokenType::kGmail,
                  .stage = Stage::kVerification,
                  .user_opted_into_gmail = true,
+                 .is_context_secure = true,
                  .phish_guard_verdict =
                      OneTimeTokensPhishGuardVerdict::kNotPhishing}));
+  EXPECT_EQ(
+      (Decision{.allowed = false, .reason = SkipReason::kInsecureContext}),
+      OtpDeliveryPolicy::Evaluate(
+          {.source = OneTimeTokenType::kGmail,
+           .stage = Stage::kVerification,
+           .user_opted_into_gmail = true,
+           .origin_matches = true,
+           .phish_guard_verdict =
+               OneTimeTokensPhishGuardVerdict::kNotPhishing}));
 
   // Omitting `is_android` on Desktop proactive triggers enforces Android focus
   // and keyboard gates by default (`is_android = true`).
@@ -123,6 +147,7 @@ TEST(OtpDeliveryPolicyDefaultsTest, OmittedFieldsFailClosed) {
                 {.source = OneTimeTokenType::kSmsOtp,
                  .stage = Stage::kProactiveTrigger,
                  .web_otp_used = false,
+                 .is_context_secure = true,
                  .target_field_exists = true,
                  .frame_active = true,
                  .has_non_otp_focus_anywhere = false,
@@ -141,6 +166,7 @@ INSTANTIATE_TEST_SUITE_P(
             .input = {.source = OneTimeTokenType::kSmsOtp,
                       .stage = Stage::kVerification,
                       .web_otp_used = false,
+                      .is_context_secure = true,
                       .phish_guard_verdict =
                           OneTimeTokensPhishGuardVerdict::kUnknown},
             .expected = {.allowed = true, .reason = SkipReason::kNone},
@@ -151,6 +177,7 @@ INSTANTIATE_TEST_SUITE_P(
                       .stage = Stage::kVerification,
                       .origin_matches = false,
                       .web_otp_used = false,
+                      .is_context_secure = true,
                       .phish_guard_verdict =
                           OneTimeTokensPhishGuardVerdict::kNotPhishing},
             .expected = {.allowed = true, .reason = SkipReason::kNone},
@@ -161,6 +188,7 @@ INSTANTIATE_TEST_SUITE_P(
                       .stage = Stage::kVerification,
                       .user_opted_into_gmail = true,
                       .origin_matches = true,
+                      .is_context_secure = true,
                       .phish_guard_verdict =
                           OneTimeTokensPhishGuardVerdict::kNotPhishing},
             .expected = {.allowed = true, .reason = SkipReason::kNone},
@@ -170,6 +198,7 @@ INSTANTIATE_TEST_SUITE_P(
             .input = {.source = OneTimeTokenType::kSmsOtp,
                       .stage = Stage::kProactiveTrigger,
                       .web_otp_used = false,
+                      .is_context_secure = true,
                       .target_field_exists = true,
                       .frame_active = true,
                       .has_non_otp_focus_anywhere = false,
@@ -187,6 +216,7 @@ INSTANTIATE_TEST_SUITE_P(
                       .stage = Stage::kProactiveTrigger,
                       .user_opted_into_gmail = true,
                       .origin_matches = true,
+                      .is_context_secure = true,
                       .target_field_exists = true,
                       .frame_active = true,
                       .has_non_otp_focus_anywhere = false,
@@ -204,6 +234,7 @@ INSTANTIATE_TEST_SUITE_P(
                       .stage = Stage::kProactiveTrigger,
                       .user_opted_into_gmail = true,
                       .origin_matches = true,
+                      .is_context_secure = true,
                       .target_field_exists = true,
                       .frame_active = true,
                       .has_non_otp_focus_anywhere = false,
@@ -357,6 +388,7 @@ INSTANTIATE_TEST_SUITE_P(
             .input = {.source = OneTimeTokenType::kSmsOtp,
                       .stage = Stage::kVerification,
                       .web_otp_used = false,
+                      .is_context_secure = true,
                       .phish_guard_verdict =
                           OneTimeTokensPhishGuardVerdict::kTimedOut},
             .expected = {.allowed = false,
@@ -367,10 +399,35 @@ INSTANTIATE_TEST_SUITE_P(
             .input = {.source = OneTimeTokenType::kSmsOtp,
                       .stage = Stage::kVerification,
                       .web_otp_used = false,
+                      .is_context_secure = true,
                       .phish_guard_verdict =
                           OneTimeTokensPhishGuardVerdict::kCheckFailed},
             .expected = {.allowed = false,
                          .reason = SkipReason::kPhishGuardCheckFailed},
+        },
+        PolicyTestCase{
+            .test_name = "InsecureContextBlocksSmsVerification",
+            .input =
+                [] {
+                  Input input = MakeAllowedInput(OneTimeTokenType::kSmsOtp,
+                                                 Stage::kVerification);
+                  input.is_context_secure = false;
+                  return input;
+                }(),
+            .expected = {.allowed = false,
+                         .reason = SkipReason::kInsecureContext},
+        },
+        PolicyTestCase{
+            .test_name = "InsecureContextBlocksGmailProactive",
+            .input =
+                [] {
+                  Input input = MakeAllowedInput(OneTimeTokenType::kGmail,
+                                                 Stage::kProactiveTrigger);
+                  input.is_context_secure = false;
+                  return input;
+                }(),
+            .expected = {.allowed = false,
+                         .reason = SkipReason::kInsecureContext},
         },
 
         // --- Proactive-only UX preconditions (and verification-stage pass) ---
@@ -551,6 +608,20 @@ INSTANTIATE_TEST_SUITE_P(
                 }(),
             .expected = {.allowed = false,
                          .reason = SkipReason::kWebOtpBlocked},
+        },
+        PolicyTestCase{
+            .test_name = "PrecedenceInsecureContextBeforePhishing",
+            .input =
+                [] {
+                  Input input = MakeAllowedInput(OneTimeTokenType::kSmsOtp,
+                                                 Stage::kVerification);
+                  input.is_context_secure = false;
+                  input.phish_guard_verdict =
+                      OneTimeTokensPhishGuardVerdict::kPhishing;
+                  return input;
+                }(),
+            .expected = {.allowed = false,
+                         .reason = SkipReason::kInsecureContext},
         },
         PolicyTestCase{
             .test_name = "PrecedencePhishingBeforeProactiveChecks",

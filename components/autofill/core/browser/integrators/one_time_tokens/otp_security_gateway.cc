@@ -17,6 +17,7 @@
 #include "components/autofill/core/common/logging/log_macros.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/prefs/pref_service.h"
+#include "url/gurl.h"
 
 namespace autofill {
 
@@ -69,6 +70,12 @@ bool DocumentUsedWebOtp(AutofillClient& client) {
   return manager && manager->DocumentUsedWebOtp();
 }
 
+bool IsContextAndTargetSecure(const AutofillClient& client,
+                              const OtpTarget& target) {
+  return client.IsContextSecure() && !target.origin.opaque() &&
+         GURL::SchemeIsCryptographic(target.origin.scheme());
+}
+
 }  // namespace
 
 OtpSecurityGateway::OtpSecurityGateway(AutofillClient& client)
@@ -80,9 +87,10 @@ void OtpSecurityGateway::ValidateDelivery(OtpTarget target,
                                           OtpCandidate candidate,
                                           ValidationCallback callback) {
   // Fast-fail synchronous policy preconditions (Gmail consent, origin match,
-  // WebOTP) before starting an asynchronous PhishGuard check. `kNotPhishing` is
-  // passed only for this synchronous pre-check; the actual PhishGuard verdict
-  // is evaluated in `OnPhishGuardVerdict`.
+  // WebOTP, secure context and target origin) before starting an asynchronous
+  // PhishGuard check. `kNotPhishing` is passed only for this synchronous
+  // pre-check; the actual PhishGuard verdict is evaluated in
+  // `OnPhishGuardVerdict`.
   if (OtpDeliveryPolicy::Decision precheck = EvaluateVerificationPolicy(
           target, candidate, OneTimeTokensPhishGuardVerdict::kNotPhishing);
       !precheck.allowed) {
@@ -122,6 +130,7 @@ OtpDeliveryPolicy::Decision OtpSecurityGateway::EvaluateProactiveTrigger(
                 .user_opted_into_gmail = UserOptedIntoGmailOtpFilling(),
                 .origin_matches = OriginsMatch(target, candidate),
                 .web_otp_used = web_otp_used,
+                .is_context_secure = IsContextAndTargetSecure(*client_, target),
                 .target_field_exists = context.target_field_exists,
                 .frame_active = context.frame_active,
                 .has_non_otp_focus_anywhere =
@@ -148,7 +157,8 @@ OtpDeliveryPolicy::Decision OtpSecurityGateway::EvaluateReactiveServing(
   // PhishGuard verification in `ValidateDelivery`.
   // `EffectiveVerdictForVerifiedCandidate` supplies `kNotPhishing` only when
   // `candidate.verified_frame == target.frame` (failing closed otherwise) while
-  // re-evaluating live consent, origin match, and WebOTP usage.
+  // re-evaluating live consent, origin match, WebOTP usage, and secure context
+  // and target origin.
   return EvaluateVerificationPolicy(
       target, candidate,
       EffectiveVerdictForVerifiedCandidate(target, candidate));
@@ -190,6 +200,7 @@ OtpDeliveryPolicy::Decision OtpSecurityGateway::EvaluateVerificationPolicy(
                 .user_opted_into_gmail = UserOptedIntoGmailOtpFilling(),
                 .origin_matches = OriginsMatch(target, candidate),
                 .web_otp_used = web_otp_used,
+                .is_context_secure = IsContextAndTargetSecure(*client_, target),
                 .phish_guard_verdict = verdict,
             });
   if (!decision.allowed) {
