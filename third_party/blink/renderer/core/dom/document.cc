@@ -7983,8 +7983,10 @@ KURL Document::OpenSearchDescriptionURL() {
         !EqualIgnoringAsciiCase(link_element->Rel(), kOpenSearchRelation)) {
       continue;
     }
-    if (link_element->Href().IsEmpty())
+    if (link_element->Href().IsEmpty() ||
+        link_element->Href().PotentiallyDanglingMarkup()) {
       continue;
+    }
 
     // Count usage; perhaps we can lock this to secure contexts.
     WebFeature osd_disposition;

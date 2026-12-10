@@ -1462,6 +1462,37 @@ TEST_F(DocumentSimTest, LastModified) {
   EXPECT_EQ(time, GetDocument().lastModifiedTime());
 }
 
+TEST_F(DocumentSimTest, OpenSearchDescriptionURLIgnoresDanglingMarkup) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(
+      "<!doctype html><head>"
+      "<link rel=search type=application/opensearchdescription+xml"
+      " href='https://attacker.test/osd?\n<input value=secret>'>"
+      "</head>");
+  test::RunPendingTasks();
+  ASSERT_TRUE(GetDocument().LoadEventFinished());
+
+  EXPECT_TRUE(GetDocument().OpenSearchDescriptionURL().IsEmpty());
+}
+
+TEST_F(DocumentSimTest, OpenSearchDescriptionURLSkipsDanglingMarkup) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(
+      "<!doctype html><head>"
+      "<link rel=search type=application/opensearchdescription+xml"
+      " href='https://attacker.test/osd?\n<input value=secret>'>"
+      "<link rel=search type=application/opensearchdescription+xml"
+      " href='https://example.com/osd.xml'>"
+      "</head>");
+  test::RunPendingTasks();
+  ASSERT_TRUE(GetDocument().LoadEventFinished());
+
+  EXPECT_EQ("https://example.com/osd.xml",
+            GetDocument().OpenSearchDescriptionURL().GetString());
+}
+
 TEST_F(DocumentSimTest, DuplicatedDocumentPolicyViolationsAreIgnored) {
   SimRequest::Params params;
   params.response_http_headers = {{"Document-Policy", "force-load-at-top=?0"}};
