@@ -2311,13 +2311,16 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Media.Audio.MakeAudioInputStreamStatus"
-    enum="MakeAudioStreamStatus" expires_after="2026-08-30">
+    enum="MakeAudioStreamStatus" expires_after="2027-12-08">
   <owner>yuhsuan@chromium.org</owner>
   <owner>media-dev-uma@chromium.org</owner>
   <owner>webrtc-audio-uma@google.com</owner>
   <summary>
     Logged at each call to AudioManagerBase::MakeAudioInputStream to indicate
     any errors.
+
+    Warning: this histogram was expired from 2026-08-30 to 2026-12-09; data may
+    be missing.
   </summary>
 </histogram>
 
