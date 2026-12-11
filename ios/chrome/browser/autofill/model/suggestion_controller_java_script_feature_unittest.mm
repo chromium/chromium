@@ -360,4 +360,75 @@ TEST_F(SuggestionControllerJavaScriptFeatureTest,
   SequentialNavigationSkipCheck(@"type='checkbox'", YES);
 }
 
+// Tests that sequential navigation does not move focus into a frame when no
+// element in the frame is currently focused.
+TEST_F(SuggestionControllerJavaScriptFeatureTest,
+       NavigationIgnoredWhenNoElementFocused) {
+  web::test::LoadHtml(@"<html><body><form name='testform' method='post'>"
+                       "<input type='text' name='firstname'/>"
+                       "<input type='text' name='lastname'/>"
+                       "</form></body></html>",
+                      web_state());
+  ASSERT_NSEQ(@"BODY", ExecuteJavaScript(@"document.activeElement.tagName"));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('suggestion')."
+                                      "getFunction('hasNextElement')()"));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('suggestion')."
+                                      "getFunction('hasPreviousElement')()"));
+
+  ASSERT_TRUE(GetMainFrame());
+  autofill::SuggestionControllerJavaScriptFeature::GetInstance()
+      ->SelectNextElementInFrame(GetMainFrame());
+  EXPECT_NSEQ(@"BODY", ExecuteJavaScript(@"document.activeElement.tagName"));
+
+  autofill::SuggestionControllerJavaScriptFeature::GetInstance()
+      ->SelectPreviousElementInFrame(GetMainFrame());
+  EXPECT_NSEQ(@"BODY", ExecuteJavaScript(@"document.activeElement.tagName"));
+}
+
+// Tests that sequential navigation does not move focus into an unfocused frame
+// even when its `<body>` is `contenteditable`.
+TEST_F(SuggestionControllerJavaScriptFeatureTest,
+       NavigationIgnoredWhenContentEditableBodyUnfocused) {
+  web::test::LoadHtml(
+      @"<html><body contenteditable='true'><form name='testform'>"
+       "<input type='text' name='firstname'/>"
+       "</form></body></html>",
+      web_state());
+  ASSERT_NSEQ(@NO, ExecuteJavaScript(@"document.hasFocus()"));
+  ASSERT_NSEQ(@"BODY", ExecuteJavaScript(@"document.activeElement.tagName"));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('suggestion')."
+                                      "getFunction('hasNextElement')()"));
+
+  ASSERT_TRUE(GetMainFrame());
+  autofill::SuggestionControllerJavaScriptFeature::GetInstance()
+      ->SelectNextElementInFrame(GetMainFrame());
+  EXPECT_NSEQ(@"BODY", ExecuteJavaScript(@"document.activeElement.tagName"));
+}
+
+// Tests that sequential navigation does not move focus into a frame when
+// `document.activeElement` is `document.documentElement`.
+TEST_F(SuggestionControllerJavaScriptFeatureTest,
+       NavigationIgnoredWhenDocumentElementActive) {
+  web::test::LoadHtml(@"<html tabindex='-1'><body><form name='testform'>"
+                       "<input type='text' name='firstname'/>"
+                       "<input type='text' name='lastname'/>"
+                       "</form></body></html>",
+                      web_state());
+  ExecuteJavaScript(@"document.documentElement.focus();");
+  ASSERT_NSEQ(@"HTML", ExecuteJavaScript(@"document.activeElement.tagName"));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('suggestion')."
+                                      "getFunction('hasNextElement')()"));
+  EXPECT_NSEQ(@NO, ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('suggestion')."
+                                      "getFunction('hasPreviousElement')()"));
+
+  ASSERT_TRUE(GetMainFrame());
+  autofill::SuggestionControllerJavaScriptFeature::GetInstance()
+      ->SelectNextElementInFrame(GetMainFrame());
+  EXPECT_NSEQ(@"HTML", ExecuteJavaScript(@"document.activeElement.tagName"));
+
+  autofill::SuggestionControllerJavaScriptFeature::GetInstance()
+      ->SelectPreviousElementInFrame(GetMainFrame());
+  EXPECT_NSEQ(@"HTML", ExecuteJavaScript(@"document.activeElement.tagName"));
+}
+
 }  // namespace

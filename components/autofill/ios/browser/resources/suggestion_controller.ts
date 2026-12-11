@@ -302,12 +302,37 @@ function getFormElement(formName: string, fieldName: string): Element|null {
 }
 
 /**
+ * Returns the starting element for sequential focus navigation: either
+ * `fieldName` in `formName`, or `document.activeElement` when no form is
+ * specified. Returns null if the frame has no focused element (i.e.
+ * `document.activeElement` fell back to a non-editable or unfocused `body` or
+ * `documentElement`), preventing focus traversal from entering an unfocused
+ * frame.
+ */
+function getCurrentElement(formName: string, fieldName: string): Element|null {
+  // TODO(crbug.com/594808585): Remove unused (form_name, field_name) overloads.
+  if (formName) {
+    return getFormElement(formName, fieldName);
+  }
+  const activeElement = document.activeElement;
+  if (!activeElement) {
+    return null;
+  }
+  if ((activeElement === document.body ||
+       activeElement === document.documentElement) &&
+      !(activeElement instanceof HTMLElement &&
+        activeElement.isContentEditable && document.hasFocus())) {
+    return null;
+  }
+  return activeElement;
+}
+
+/**
  * Focuses the next element in the sequential focus navigation. No operation
  * if there is no such element.
  */
 function selectNextElement(formName: string, fieldName: string) {
-  const currentElement =
-      formName ? getFormElement(formName, fieldName) : document.activeElement;
+  const currentElement = getCurrentElement(formName, fieldName);
   if (!currentElement) {
     return;
   }
@@ -323,8 +348,7 @@ function selectNextElement(formName: string, fieldName: string) {
  * operation if there is no such element.
  */
 function selectPreviousElement(formName: string, fieldName: string) {
-  const currentElement =
-      formName ? getFormElement(formName, fieldName) : document.activeElement;
+  const currentElement = getCurrentElement(formName, fieldName);
   if (!currentElement) {
     return;
   }
@@ -342,8 +366,7 @@ function selectPreviousElement(formName: string, fieldName: string) {
  *     currently active element.
  */
 function hasNextElement(formName: string, fieldName: string): boolean {
-  const currentElement =
-      formName ? getFormElement(formName, fieldName) : document.activeElement;
+  const currentElement = getCurrentElement(formName, fieldName);
   if (!currentElement) {
     return false;
   }
@@ -358,8 +381,7 @@ function hasNextElement(formName: string, fieldName: string): boolean {
  *     currently active element.
  */
 function hasPreviousElement(formName: string, fieldName: string): boolean {
-  const currentElement =
-      formName ? getFormElement(formName, fieldName) : document.activeElement;
+  const currentElement = getCurrentElement(formName, fieldName);
   if (!currentElement) {
     return false;
   }
