@@ -215,6 +215,7 @@ public class NativeTestInstrumentationTestRunner extends Instrumentation {
                     }
                 });
 
+        finishAllAppTasks(getContext());
         mHandler.post(new ShardStarter());
     }
 
@@ -285,6 +286,23 @@ public class NativeTestInstrumentationTestRunner extends Instrumentation {
             if (processInfo.pid == pid) return true;
         }
         return false;
+    }
+
+    // Finish leftover AppTasks so a timed-out or killed shard cannot leave behind an orphaned task
+    // with stale Intent extras (e.g. EXTRA_PENDING_BROWSER_WINDOW_TASK_ID) that Android surfaces
+    // when a subsequent shard finishes its activity.
+    private static void finishAllAppTasks(Context context) {
+        ActivityManager activityManager =
+                (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (activityManager == null) return;
+
+        for (ActivityManager.AppTask appTask : activityManager.getAppTasks()) {
+            try {
+                appTask.finishAndRemoveTask();
+            } catch (IllegalArgumentException e) {
+                Log.w(TAG, "Failed to finish app task.", e);
+            }
+        }
     }
 
     protected Intent createShardMainIntent() {
@@ -381,6 +399,7 @@ public class NativeTestInstrumentationTestRunner extends Instrumentation {
                     }
                 }
             }
+            finishAllAppTasks(getContext());
             if (hasMoreShards) {
                 mHandler.post(new ShardStarter());
             } else {
