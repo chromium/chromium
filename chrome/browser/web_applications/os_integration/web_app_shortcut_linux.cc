@@ -78,7 +78,7 @@
 namespace web_app {
 
 BASE_FEATURE(kWebAppsUseDynamicLauncherPortal,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool ShouldUseDynamicLauncherPortal() {
   // Host installs keep writing .desktop files directly, which also allows

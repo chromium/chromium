@@ -35,7 +35,7 @@ BASE_DECLARE_FEATURE(kWebAppsUseDynamicLauncherPortal);
 
 // Returns whether web app launchers are installed through the XDG
 // DynamicLauncher portal. This requires kWebAppsUseDynamicLauncherPortal and
-// running in an app sandbox such as Flatpak or Snap.
+// running inside a Flatpak sandbox.
 bool ShouldUseDynamicLauncherPortal();
 
 enum class PrepareInstallError;

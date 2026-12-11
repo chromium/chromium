@@ -1463,6 +1463,27 @@ TEST_P(WebAppShortcutLinuxTest, GetShortcutIconBytesDoesNotUpscale) {
 
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(WebAppShortcutLinuxTest);
 
+// Verifies the default state of kWebAppsUseDynamicLauncherPortal without
+// WithFeatureOverride: enabled in Flatpak, disabled in Snap and on the host.
+TEST(WebAppShortcutLinuxDefaultFeatureTest,
+     ShouldUseDynamicLauncherPortalEnabledByDefaultInFlatpak) {
+  {
+    base::nix::ScopedAppSandboxOverrideForTesting flatpak(
+        base::nix::AppSandbox::kFlatpak);
+    EXPECT_TRUE(ShouldUseDynamicLauncherPortal());
+  }
+  {
+    base::nix::ScopedAppSandboxOverrideForTesting snap(
+        base::nix::AppSandbox::kSnap);
+    EXPECT_FALSE(ShouldUseDynamicLauncherPortal());
+  }
+  {
+    base::nix::ScopedAppSandboxOverrideForTesting none(
+        base::nix::AppSandbox::kNone);
+    EXPECT_FALSE(ShouldUseDynamicLauncherPortal());
+  }
+}
+
 // Runs in a snap with a fake $SNAP_REAL_HOME.
 class WebAppShortcutLinuxSnapTest : public WebAppShortcutLinuxTest {
  public:
