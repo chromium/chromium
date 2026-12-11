@@ -47,7 +47,13 @@
 namespace gpu {
 namespace {
 
+using ::testing::_;
 using ::testing::Each;
+using ::testing::ElementsAre;
+using ::testing::PrintToStringParamName;
+using ::testing::StrictMock;
+using ::testing::ValuesIn;
+using ::testing::WithParamInterface;
 
 class MockBufferMapCallback {
  public:
@@ -55,8 +61,7 @@ class MockBufferMapCallback {
               Call,
               (wgpu::MapAsyncStatus status, wgpu::StringView message));
 };
-std::unique_ptr<testing::StrictMock<MockBufferMapCallback>>
-    mock_buffer_map_callback;
+std::unique_ptr<StrictMock<MockBufferMapCallback>> mock_buffer_map_callback;
 
 void ToMockBufferMapCallback(wgpu::MapAsyncStatus status,
                              wgpu::StringView message) {
@@ -124,8 +129,7 @@ class WebGPUMailboxTestBase : public WebGPUTest {
     static_assert(T::kArgFlags == cmd::kFixed,
                   "T::kArgFlags should equal cmd::kFixed");
     int entries_processed = 0;
-    return decoder->DoCommands(1, (const void*)&cmd,
-                               ComputeNumEntries(sizeof(cmd)),
+    return decoder->DoCommands(1, &cmd, ComputeNumEntries(sizeof(cmd)),
                                &entries_processed);
   }
 
@@ -136,32 +140,34 @@ class WebGPUMailboxTestBase : public WebGPUTest {
     static_assert(T::kArgFlags == cmd::kAtLeastN,
                   "T::kArgFlags should equal cmd::kAtLeastN");
     int entries_processed = 0;
-    return decoder->DoCommands(1, (const void*)&cmd,
+    return decoder->DoCommands(1, &cmd,
                                ComputeNumEntries(sizeof(cmd) + data_size),
                                &entries_processed);
   }
 
-  base::span<const uint8_t> MapBufferForReadback(const wgpu::Device& device,
-                                                 const wgpu::Buffer& buffer) {
+  template <typename T = uint8_t>
+  [[nodiscard]] base::span<const T> MapBufferForReadback(
+      const wgpu::Device& device,
+      const wgpu::Buffer& buffer) {
     const size_t size = static_cast<size_t>(buffer.GetSize());
     wgpu::FutureWaitInfo wait_info{buffer.MapAsync(
         wgpu::MapMode::Read, 0, size, wgpu::CallbackMode::AllowSpontaneous,
         ToMockBufferMapCallback)};
     EXPECT_CALL(*mock_buffer_map_callback,
-                Call(wgpu::MapAsyncStatus::Success, testing::_))
+                Call(wgpu::MapAsyncStatus::Success, _))
         .Times(1);
     WaitForFutureCompletion(device, wait_info);
     // SAFETY: `buffer.GetConstMappedRange(0, size)` returns a valid pointer to
     // `size` mapped bytes after `MapAsync` succeeds.
-    return UNSAFE_BUFFERS(base::span(
+    return base::subtle::reinterpret_span<const T>(UNSAFE_BUFFERS(base::span(
         static_cast<const uint8_t*>(buffer.GetConstMappedRange(0, size)),
-        size));
+        size)));
   }
 };
 
 class WebGPUMailboxTextureTest
     : public WebGPUMailboxTestBase,
-      public testing::WithParamInterface<WebGPUMailboxTextureTestParams> {
+      public WithParamInterface<WebGPUMailboxTextureTestParams> {
  public:
   static std::vector<WebGPUMailboxTextureTestParams> TestParams() {
     WebGPUMailboxTextureTestParams options = {};
@@ -219,7 +225,7 @@ class WebGPUMailboxTextureTest
     device_ = GetNewDevice();
 
     mock_buffer_map_callback =
-        std::make_unique<testing::StrictMock<MockBufferMapCallback>>();
+        std::make_unique<StrictMock<MockBufferMapCallback>>();
   }
 
   void TearDown() override {
@@ -380,15 +386,8 @@ class WebGPUMailboxTextureTest
 };
 
 TEST_P(WebGPUMailboxTextureTest, AssociateMailboxCmd) {
-  // Create the shared image
-  SharedImageInterface* sii = GetSharedImageInterface();
   scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::Read),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+      CreateSharedImage(AccessType::Read);
 
   webgpu::ReservedTexture reservation = webgpu()->ReserveTexture(device_.Get());
 
@@ -580,15 +579,8 @@ TEST_P(WebGPUMailboxTextureTest, AssociateMailboxCmdInvalidUsage) {
        }) {
     SCOPED_TRACE(base::StringPrintf("usage=%d internal_usage=%d", usage.usage,
                                     usage.internal_usage));
-    // Create the shared image
-    SharedImageInterface* sii = GetSharedImageInterface();
     scoped_refptr<gpu::ClientSharedImage> shared_image =
-        sii->CreateSharedImage({GetParam().format,
-                                {1, 1},
-                                gfx::ColorSpace::CreateSRGB(),
-                                GetSharedImageUsage(AccessType::Write),
-                                "TestLabel"},
-                               kNullSurfaceHandle);
+        CreateSharedImage(AccessType::Write);
 
     webgpu::ReservedTexture reservation =
         webgpu()->ReserveTexture(device_.Get());
@@ -639,15 +631,8 @@ TEST_P(WebGPUMailboxTextureTest, AssociateMailboxCmdInvalidUsage) {
 // Test that AssociateMailbox with a bad mailbox produces an error texture.
 TEST_P(WebGPUMailboxTextureTest,
        AssociateMailboxCmdBadMailboxMakesErrorTexture) {
-  // Create the shared image
-  SharedImageInterface* sii = GetSharedImageInterface();
   scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::Read),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+      CreateSharedImage(AccessType::Read);
 
   webgpu::ReservedTexture reservation = webgpu()->ReserveTexture(device_.Get());
 
@@ -679,15 +664,8 @@ TEST_P(WebGPUMailboxTextureTest,
 }
 
 TEST_P(WebGPUMailboxTextureTest, DissociateMailboxCmd) {
-  // Create the shared image
-  SharedImageInterface* sii = GetSharedImageInterface();
   scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::Read),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+      CreateSharedImage(AccessType::Read);
 
   webgpu::ReservedTexture reservation = webgpu()->ReserveTexture(device_.Get());
 
@@ -751,15 +729,7 @@ TEST_P(WebGPUMailboxTextureTest, DissociateMailboxCmd) {
 TEST_P(WebGPUMailboxTextureTest, WriteToMailboxThenReadFromIt) {
   SKIP_TEST_IF(GetParam().format == viz::SinglePlaneFormat::kRGBA_F16);
 
-  // Create the shared image
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   // Part 1: Write to the texture using Dawn
   InitializeTextureColor(device_, shared_image, {0.0, 0.0, 1.0, 1.0});
@@ -775,26 +745,9 @@ TEST_P(WebGPUMailboxTextureTest, WriteToMailboxThenReadFromIt) {
                                                device_, desc, /*usage=*/0,
                                                webgpu::WEBGPU_MAILBOX_NONE);
 
-    // Copy the texture in a mappable buffer.
-    wgpu::BufferDescriptor buffer_desc;
-    buffer_desc.size = 4;
-    buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-    wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-    wgpu::TexelCopyTextureInfo copy_src = {};
-    copy_src.texture = webgpu_scoped_access->texture();
-    copy_src.mipLevel = 0;
-    copy_src.origin = {0, 0, 0};
-
-    wgpu::TexelCopyBufferInfo copy_dst = {};
-    copy_dst.buffer = readback_buffer;
-    copy_dst.layout.offset = 0;
-    copy_dst.layout.bytesPerRow = 256;
-
-    wgpu::Extent3D copy_size = {1, 1, 1};
-
     wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
-    encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+    wgpu::Buffer readback_buffer =
+        EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
     wgpu::CommandBuffer commands = encoder.Finish();
 
     wgpu::Queue queue = device_.GetQueue();
@@ -803,19 +756,12 @@ TEST_P(WebGPUMailboxTextureTest, WriteToMailboxThenReadFromIt) {
     WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
     // Map the buffer and assert the pixel is the correct value.
-    wgpu::FutureWaitInfo wait_info{readback_buffer.MapAsync(
-        wgpu::MapMode::Read, 0, 4, wgpu::CallbackMode::AllowSpontaneous,
-        ToMockBufferMapCallback)};
-    EXPECT_CALL(*mock_buffer_map_callback,
-                Call(wgpu::MapAsyncStatus::Success, testing::_))
-        .Times(1);
-    WaitForFutureCompletion(device_, wait_info);
-
-    const void* data = readback_buffer.GetConstMappedRange();
+    base::span<const uint32_t> data =
+        MapBufferForReadback<uint32_t>(device_, readback_buffer);
     if (GetParam().format == viz::SinglePlaneFormat::kRGBA_8888) {
-      EXPECT_EQ(0xFFFF0000u, *static_cast<const uint32_t*>(data));
+      EXPECT_THAT(data, ElementsAre(0xFFFF0000u));
     } else if (GetParam().format == viz::SinglePlaneFormat::kBGRA_8888) {
-      EXPECT_EQ(0xFF0000FFu, *static_cast<const uint32_t*>(data));
+      EXPECT_THAT(data, ElementsAre(0xFF0000FFu));
     } else {
       NOTREACHED();
     }
@@ -825,15 +771,8 @@ TEST_P(WebGPUMailboxTextureTest, WriteToMailboxThenReadFromIt) {
 // Test that passing WEBGPU_MAILBOX_DISCARD when associating a mailbox fails if
 // the SharedImage associated with the mailbox doesn't have WEBGPU_WRITE access.
 TEST_P(WebGPUMailboxTextureTest, PassDiscardWhenAssociatingReadOnlyMailbox) {
-  // Create the shared image.
-  SharedImageInterface* sii = GetSharedImageInterface();
   scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::Read),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+      CreateSharedImage(AccessType::Read);
 
   wgpu::TextureDescriptor desc = {
       .usage = wgpu::TextureUsage::CopySrc,
@@ -841,29 +780,12 @@ TEST_P(WebGPUMailboxTextureTest, PassDiscardWhenAssociatingReadOnlyMailbox) {
 
   std::unique_ptr<WebGPUTextureScopedAccess> webgpu_scoped_access =
       shared_image->BeginWebGPUTextureAccess(
-          webgpu(), sii->GenVerifiedSyncToken(), device_, desc, /*usage=*/0,
-          webgpu::WEBGPU_MAILBOX_DISCARD);
-
-  // Copy the texture in a mappable buffer.
-  wgpu::BufferDescriptor buffer_desc;
-  buffer_desc.size = BytesPerTexel(GetParam().format);
-  buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-  wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-  wgpu::TexelCopyTextureInfo copy_src = {};
-  copy_src.texture = webgpu_scoped_access->texture();
-  copy_src.mipLevel = 0;
-  copy_src.origin = {0, 0, 0};
-
-  wgpu::TexelCopyBufferInfo copy_dst = {};
-  copy_dst.buffer = readback_buffer;
-  copy_dst.layout.offset = 0;
-  copy_dst.layout.bytesPerRow = 256;
-
-  wgpu::Extent3D copy_size = {1, 1, 1};
+          webgpu(), GetSharedImageInterface()->GenVerifiedSyncToken(), device_,
+          desc, /*usage=*/0, webgpu::WEBGPU_MAILBOX_DISCARD);
 
   wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
-  encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer =
+      EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
 
   EXPECT_WEBGPU_ERROR(device_, wgpu::ErrorType::Validation, encoder.Finish());
 
@@ -875,15 +797,7 @@ TEST_P(WebGPUMailboxTextureTest, PassDiscardWhenAssociatingReadOnlyMailbox) {
 // the client doesn't pass a usage supporting lazy clearing.
 TEST_P(WebGPUMailboxTextureTest,
        PassDiscardWhenAssociatingMailboxWithoutUsageSupportingClearing) {
-  // Create the shared image.
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   wgpu::TextureDescriptor desc = {
       .usage = wgpu::TextureUsage::CopySrc,
@@ -891,29 +805,12 @@ TEST_P(WebGPUMailboxTextureTest,
 
   std::unique_ptr<WebGPUTextureScopedAccess> webgpu_scoped_access =
       shared_image->BeginWebGPUTextureAccess(
-          webgpu(), sii->GenVerifiedSyncToken(), device_, desc, /*usage=*/0,
-          webgpu::WEBGPU_MAILBOX_DISCARD);
-
-  // Copy the texture in a mappable buffer.
-  wgpu::BufferDescriptor buffer_desc;
-  buffer_desc.size = BytesPerTexel(GetParam().format);
-  buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-  wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-  wgpu::TexelCopyTextureInfo copy_src = {};
-  copy_src.texture = webgpu_scoped_access->texture();
-  copy_src.mipLevel = 0;
-  copy_src.origin = {0, 0, 0};
-
-  wgpu::TexelCopyBufferInfo copy_dst = {};
-  copy_dst.buffer = readback_buffer;
-  copy_dst.layout.offset = 0;
-  copy_dst.layout.bytesPerRow = 256;
-
-  wgpu::Extent3D copy_size = {1, 1, 1};
+          webgpu(), GetSharedImageInterface()->GenVerifiedSyncToken(), device_,
+          desc, /*usage=*/0, webgpu::WEBGPU_MAILBOX_DISCARD);
 
   wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
-  encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer =
+      EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
 
   EXPECT_WEBGPU_ERROR(device_, wgpu::ErrorType::Validation, encoder.Finish());
 
@@ -927,13 +824,7 @@ TEST_P(WebGPUMailboxTextureTest,
        ReadWritableUninitializedSharedImageWhenAccessedWithInternalWriteUsage) {
   // Create the shared image. Note that it is uncleared by default.
   SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   wgpu::TextureDescriptor desc = {
       .usage = wgpu::TextureUsage::CopySrc,
@@ -945,26 +836,8 @@ TEST_P(WebGPUMailboxTextureTest,
           WGPUTextureUsage_RenderAttachment, webgpu::WEBGPU_MAILBOX_NONE);
 
   wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
-
-  // Copy the texture in a mappable buffer.
-  wgpu::BufferDescriptor buffer_desc;
-  buffer_desc.size = BytesPerTexel(GetParam().format);
-  buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-  wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-  wgpu::TexelCopyTextureInfo copy_src = {};
-  copy_src.texture = webgpu_scoped_access->texture();
-  copy_src.mipLevel = 0;
-  copy_src.origin = {0, 0, 0};
-
-  wgpu::TexelCopyBufferInfo copy_dst = {};
-  copy_dst.buffer = readback_buffer;
-  copy_dst.layout.offset = 0;
-  copy_dst.layout.bytesPerRow = 256;
-
-  wgpu::Extent3D copy_size = {1, 1, 1};
-
-  encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer =
+      EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
   wgpu::CommandBuffer commands = encoder.Finish();
 
   wgpu::Queue queue = device_.GetQueue();
@@ -972,21 +845,8 @@ TEST_P(WebGPUMailboxTextureTest,
 
   WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
-  // Map the buffer and assert the pixel is the correct value.
-  wgpu::FutureWaitInfo wait_info{readback_buffer.MapAsync(
-      wgpu::MapMode::Read, 0, buffer_desc.size,
-      wgpu::CallbackMode::AllowSpontaneous, ToMockBufferMapCallback)};
-  EXPECT_CALL(*mock_buffer_map_callback,
-              Call(wgpu::MapAsyncStatus::Success, testing::_))
-      .Times(1);
-  WaitForFutureCompletion(device_, wait_info);
-
-  const uint8_t* data = static_cast<const uint8_t*>(
-      readback_buffer.GetConstMappedRange(0, buffer_desc.size));
   // Contents should be black because the texture was lazily cleared.
-  for (uint32_t i = 0; i < buffer_desc.size; ++i) {
-    UNSAFE_TODO(EXPECT_EQ(data[i], uint8_t(0)));
-  }
+  EXPECT_THAT(MapBufferForReadback(device_, readback_buffer), Each(0));
 
   // Associate the SharedImage with a new Dawn texture in a read-only access.
   // The SharedImage should have been cleared at the end of the previous access,
@@ -997,40 +857,23 @@ TEST_P(WebGPUMailboxTextureTest,
       webgpu(), sii->GenVerifiedSyncToken(), device_, desc, /*usage=*/0,
       webgpu::WEBGPU_MAILBOX_NONE);
 
-  copy_src.texture = webgpu_scoped_access->texture();
-  wgpu::Buffer readback_buffer2 = device_.CreateBuffer(&buffer_desc);
-  copy_dst.buffer = readback_buffer2;
   wgpu::CommandEncoder encoder2 = device_.CreateCommandEncoder();
-  encoder2.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer2 =
+      EncodeT2BForReadback(encoder2, webgpu_scoped_access->texture());
   commands = encoder2.Finish();
 
   queue.Submit(1, &commands);
 
   WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
-  // Map the buffer.
-  wgpu::FutureWaitInfo wait_info2{readback_buffer2.MapAsync(
-      wgpu::MapMode::Read, 0, buffer_desc.size,
-      wgpu::CallbackMode::AllowSpontaneous, ToMockBufferMapCallback)};
-  EXPECT_CALL(*mock_buffer_map_callback,
-              Call(wgpu::MapAsyncStatus::Success, testing::_))
-      .Times(1);
-  WaitForFutureCompletion(device_, wait_info2);
+  EXPECT_THAT(MapBufferForReadback(device_, readback_buffer2), Each(0));
 }
 
 // Test that an uninitialized writable shared image is lazily cleared by Dawn
 // when it is read if a usage supporting lazy clearing is passed.
 TEST_P(WebGPUMailboxTextureTest,
        ReadWritableUninitializedSharedImageWithUsageSupportingLazyClearing) {
-  // Create the shared image.
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   // Set the texture contents to non-zero so we can test a lazy clear occurs.
   InitializeTextureColor(device_, shared_image, {1.0, 0, 0, 1.0});
@@ -1060,25 +903,8 @@ TEST_P(WebGPUMailboxTextureTest,
   wgpu::RenderPassEncoder pass = encoder.BeginRenderPass(&render_pass_desc);
   pass.End();
 
-  // Copy the texture in a mappable buffer.
-  wgpu::BufferDescriptor buffer_desc;
-  buffer_desc.size = BytesPerTexel(GetParam().format);
-  buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-  wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-  wgpu::TexelCopyTextureInfo copy_src = {};
-  copy_src.texture = webgpu_scoped_access->texture();
-  copy_src.mipLevel = 0;
-  copy_src.origin = {0, 0, 0};
-
-  wgpu::TexelCopyBufferInfo copy_dst = {};
-  copy_dst.buffer = readback_buffer;
-  copy_dst.layout.offset = 0;
-  copy_dst.layout.bytesPerRow = 256;
-
-  wgpu::Extent3D copy_size = {1, 1, 1};
-
-  encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer =
+      EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
   wgpu::CommandBuffer commands = encoder.Finish();
 
   wgpu::Queue queue = device_.GetQueue();
@@ -1086,21 +912,8 @@ TEST_P(WebGPUMailboxTextureTest,
 
   WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
-  // Map the buffer and assert the pixel is the correct value.
-  wgpu::FutureWaitInfo wait_info{readback_buffer.MapAsync(
-      wgpu::MapMode::Read, 0, buffer_desc.size,
-      wgpu::CallbackMode::AllowSpontaneous, ToMockBufferMapCallback)};
-  EXPECT_CALL(*mock_buffer_map_callback,
-              Call(wgpu::MapAsyncStatus::Success, testing::_))
-      .Times(1);
-  WaitForFutureCompletion(device_, wait_info);
-
-  const uint8_t* data = static_cast<const uint8_t*>(
-      readback_buffer.GetConstMappedRange(0, buffer_desc.size));
   // Contents should be black because the texture was lazily cleared.
-  for (uint32_t i = 0; i < buffer_desc.size; ++i) {
-    UNSAFE_TODO(EXPECT_EQ(data[i], uint8_t(0)));
-  }
+  EXPECT_THAT(MapBufferForReadback(device_, readback_buffer), Each(0));
 }
 
 // Test that an uninitialized writable shared image is lazily cleared by Dawn
@@ -1108,15 +921,7 @@ TEST_P(WebGPUMailboxTextureTest,
 TEST_P(
     WebGPUMailboxTextureTest,
     ReadWritableUninitializedSharedImageWithInternalUsageSupportingLazyClearing) {
-  // Create the shared image.
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   // Set the texture contents to non-zero so we can test a lazy clear occurs.
   InitializeTextureColor(device_, shared_image, {1.0, 0, 0, 1.0});
@@ -1130,26 +935,9 @@ TEST_P(
           webgpu(), gpu::SyncToken(), device_, desc,
           WGPUTextureUsage_RenderAttachment, webgpu::WEBGPU_MAILBOX_DISCARD);
 
-  // Copy the texture in a mappable buffer.
-  wgpu::BufferDescriptor buffer_desc;
-  buffer_desc.size = BytesPerTexel(GetParam().format);
-  buffer_desc.usage = wgpu::BufferUsage::MapRead | wgpu::BufferUsage::CopyDst;
-  wgpu::Buffer readback_buffer = device_.CreateBuffer(&buffer_desc);
-
-  wgpu::TexelCopyTextureInfo copy_src = {};
-  copy_src.texture = webgpu_scoped_access->texture();
-  copy_src.mipLevel = 0;
-  copy_src.origin = {0, 0, 0};
-
-  wgpu::TexelCopyBufferInfo copy_dst = {};
-  copy_dst.buffer = readback_buffer;
-  copy_dst.layout.offset = 0;
-  copy_dst.layout.bytesPerRow = 256;
-
-  wgpu::Extent3D copy_size = {1, 1, 1};
-
   wgpu::CommandEncoder encoder = device_.CreateCommandEncoder();
-  encoder.CopyTextureToBuffer(&copy_src, &copy_dst, &copy_size);
+  wgpu::Buffer readback_buffer =
+      EncodeT2BForReadback(encoder, webgpu_scoped_access->texture());
   wgpu::CommandBuffer commands = encoder.Finish();
 
   wgpu::Queue queue = device_.GetQueue();
@@ -1157,21 +945,8 @@ TEST_P(
 
   WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
-  // Map the buffer and assert the pixel is the correct value.
-  wgpu::FutureWaitInfo wait_info{readback_buffer.MapAsync(
-      wgpu::MapMode::Read, 0, buffer_desc.size,
-      wgpu::CallbackMode::AllowSpontaneous, ToMockBufferMapCallback)};
-  EXPECT_CALL(*mock_buffer_map_callback,
-              Call(wgpu::MapAsyncStatus::Success, testing::_))
-      .Times(1);
-  WaitForFutureCompletion(device_, wait_info);
-
-  const uint8_t* data = static_cast<const uint8_t*>(
-      readback_buffer.GetConstMappedRange(0, buffer_desc.size));
   // Contents should be black because the texture was lazily cleared.
-  for (uint32_t i = 0; i < buffer_desc.size; ++i) {
-    UNSAFE_TODO(EXPECT_EQ(data[i], uint8_t(0)));
-  }
+  EXPECT_THAT(MapBufferForReadback(device_, readback_buffer), Each(0));
 }
 
 // Tests that using a shared image aftr it is dissociated produces an error.
@@ -1181,14 +956,7 @@ TEST_P(WebGPUMailboxTextureTest, ErrorWhenUsingTextureAfterDissociate) {
   // will be uncleared and hence require lazy clearing on access.
   // WebGPUDecoderImpl might also need to fall back to using Skia to read and
   // write, making it necessary to add those usages as well.
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   // NOTE: Accessing an uncleared Dawn texture requires passing a usage that
   // supports lazy clearing (otherwise AssociateMailbox() will generate an
@@ -1200,8 +968,8 @@ TEST_P(WebGPUMailboxTextureTest, ErrorWhenUsingTextureAfterDissociate) {
   // Associate and immediately dissociate the image.
   std::unique_ptr<WebGPUTextureScopedAccess> webgpu_scoped_access =
       shared_image->BeginWebGPUTextureAccess(
-          webgpu(), sii->GenVerifiedSyncToken(), device_, desc, /*usage=*/0,
-          webgpu::WEBGPU_MAILBOX_NONE);
+          webgpu(), GetSharedImageInterface()->GenVerifiedSyncToken(), device_,
+          desc, /*usage=*/0, webgpu::WEBGPU_MAILBOX_NONE);
   wgpu::Texture texture = webgpu_scoped_access->texture();
   WebGPUTextureScopedAccess::EndAccess(std::move(webgpu_scoped_access));
 
@@ -1252,22 +1020,9 @@ TEST_P(WebGPUMailboxTextureTest, ErrorWhenUsingTextureAfterDissociate) {
 // move-assignment would first move `representation` then `access`. Causing
 // incorrect member destruction order for the move-to object.
 TEST_P(WebGPUMailboxTextureTest, UseA_UseB_DestroyA_DestroyB) {
-  // Create a the shared images.
   SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image_a =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
-  scoped_refptr<gpu::ClientSharedImage> shared_image_b =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image_a = CreateSharedImage();
+  scoped_refptr<gpu::ClientSharedImage> shared_image_b = CreateSharedImage();
 
   // Associate both mailboxes
   wgpu::TextureDescriptor desc = {.usage =
@@ -1295,23 +1050,9 @@ TEST_P(WebGPUMailboxTextureTest, UseA_UseB_DestroyA_DestroyB) {
 // devices tried to create shared images with the same (id, generation) (which
 // is possible because they can be on different Dawn wires) they would conflict.
 TEST_P(WebGPUMailboxTextureTest, AssociateOnTwoDevicesAtTheSameTime) {
-  // Create a the shared images.
   SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image_a =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
-
-  scoped_refptr<gpu::ClientSharedImage> shared_image_b =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image_a = CreateSharedImage();
+  scoped_refptr<gpu::ClientSharedImage> shared_image_b = CreateSharedImage();
 
   // Two WebGPU devices to associate the shared images to.
   wgpu::Device device_a = GetNewDevice();
@@ -1347,20 +1088,9 @@ TEST_P(WebGPUMailboxTextureTest, ReflectionOfDescriptor) {
   // since the textures are not used in this test except for frontend
   // reflection.
   SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image1 =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image1 = CreateSharedImage();
   scoped_refptr<gpu::ClientSharedImage> shared_image2 =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::Read),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+      CreateSharedImage(AccessType::Read);
 
   // Check that reserving a texture with a full descriptor give the same data
   // back through reflection.
@@ -1428,14 +1158,7 @@ TEST_P(WebGPUMailboxTextureTest, AssociateInvalidViewFormats) {
   desc.sampleCount = 1;
   desc.mipLevelCount = 1;
 
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
   wgpu::TextureFormat view_formats = wgpu::TextureFormat::R8Unorm;
   desc.viewFormats = &view_formats;
   desc.viewFormatCount = 1;
@@ -1446,8 +1169,8 @@ TEST_P(WebGPUMailboxTextureTest, AssociateInvalidViewFormats) {
 
   std::unique_ptr<WebGPUTextureScopedAccess> webgpu_scoped_access =
       shared_image->BeginWebGPUTextureAccess(
-          webgpu(), sii->GenVerifiedSyncToken(), device_, desc, /*usage=*/0,
-          webgpu::WEBGPU_MAILBOX_NONE);
+          webgpu(), GetSharedImageInterface()->GenVerifiedSyncToken(), device_,
+          desc, /*usage=*/0, webgpu::WEBGPU_MAILBOX_NONE);
 
   device_.PopErrorScope(
       wgpu::CallbackMode::AllowSpontaneous,
@@ -1462,15 +1185,7 @@ TEST_P(WebGPUMailboxTextureTest, AssociateInvalidViewFormats) {
 // shared image backings rely on GL and need to be responsible for making the
 // context current.
 TEST_P(WebGPUMailboxTextureTest, AssociateDissociateMailboxWhenNotCurrent) {
-  // Create the shared image
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
 
   scoped_refptr<gl::GLContext> gl_context1;
   scoped_refptr<gl::GLContext> gl_context2;
@@ -1569,14 +1284,7 @@ TEST_P(WebGPUMailboxTextureTest,
   SKIP_TEST_IF(!graphite_shared_context);
 
   // Create the shared image and fill it with a non-zero sentinel.
-  SharedImageInterface* sii = GetSharedImageInterface();
-  scoped_refptr<gpu::ClientSharedImage> shared_image =
-      sii->CreateSharedImage({GetParam().format,
-                              {1, 1},
-                              gfx::ColorSpace::CreateSRGB(),
-                              GetSharedImageUsage(AccessType::ReadWrite),
-                              "TestLabel"},
-                             kNullSurfaceHandle);
+  scoped_refptr<gpu::ClientSharedImage> shared_image = CreateSharedImage();
   InitializeTextureColor(device_, shared_image, {1.0, 0, 0, 1.0});
   WaitForCompletion(device_);
 
@@ -1765,11 +1473,10 @@ TEST_P(WebGPUMailboxTextureTest,
   }
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ,
-    WebGPUMailboxTextureTest,
-    ::testing::ValuesIn(WebGPUMailboxTextureTest::TestParams()),
-    ::testing::PrintToStringParamName());
+INSTANTIATE_TEST_SUITE_P(,
+                         WebGPUMailboxTextureTest,
+                         ValuesIn(WebGPUMailboxTextureTest::TestParams()),
+                         PrintToStringParamName());
 
 // Runs WebGPU on Dawn's OpenGLES backend, which makes its own GL context
 // natively current without going through ui/gl.
@@ -1949,7 +1656,7 @@ class WebGPUMailboxBufferTest : public WebGPUMailboxTestBase {
     device_ = GetNewDevice(requiredFeatures);
 
     mock_buffer_map_callback =
-        std::make_unique<testing::StrictMock<MockBufferMapCallback>>();
+        std::make_unique<StrictMock<MockBufferMapCallback>>();
   }
 
   scoped_refptr<gpu::ClientSharedImage> MakeSharedImage() {
@@ -2344,16 +2051,8 @@ TEST_F(WebGPUMailboxBufferTest, WriteToMailboxThenReadFromIt) {
   webgpu()->DissociateMailboxForBuffer(reservation.id, reservation.generation);
 
   // Map the readback buffer and check that it contains the correct value.
-  wgpu::FutureWaitInfo wait_info{readback_buffer.MapAsync(
-      wgpu::MapMode::Read, 0, 4, wgpu::CallbackMode::AllowSpontaneous,
-      ToMockBufferMapCallback)};
-  EXPECT_CALL(*mock_buffer_map_callback,
-              Call(wgpu::MapAsyncStatus::Success, testing::_))
-      .Times(1);
-  WaitForFutureCompletion(device_, wait_info);
-
-  const void* readback_data = readback_buffer.GetConstMappedRange();
-  EXPECT_EQ(kBufferData, *static_cast<const uint32_t*>(readback_data));
+  EXPECT_THAT(MapBufferForReadback<uint32_t>(device_, readback_buffer),
+              ElementsAre(kBufferData));
 }
 
 // Tests that using a mailbox buffer after it is dissociated produces an

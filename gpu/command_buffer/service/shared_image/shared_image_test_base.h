@@ -52,7 +52,7 @@ class SharedImageTestBase : public testing::Test {
   static std::vector<SkPixmap> GetSkPixmaps(
       const std::vector<SkBitmap>& bitmaps);
 
-  SharedImageTestBase();
+  explicit SharedImageTestBase(bool is_thread_safe = false);
   ~SharedImageTestBase() override;
 
   bool use_passthrough() const;
@@ -110,7 +110,7 @@ class SharedImageTestBase : public testing::Test {
   scoped_refptr<SharedContextState> context_state_;
 
   MemoryTypeTracker memory_type_tracker_{nullptr};
-  SharedImageManager shared_image_manager_{/*thread_safe=*/false};
+  SharedImageManager shared_image_manager_;
   SharedImageRepresentationFactory shared_image_representation_factory_{
       &shared_image_manager_, nullptr};
 

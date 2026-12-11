@@ -4,10 +4,9 @@
 
 #include "gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.h"
 
-#include <thread>
 #include <vector>
 
-#include "base/command_line.h"
+#include "base/containers/span.h"
 #include "build/build_config.h"
 #include "cc/test/pixel_comparator.h"
 #include "cc/test/pixel_test_utils.h"
@@ -15,7 +14,6 @@
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
-#include "gpu/command_buffer/service/service_utils.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
@@ -49,10 +47,15 @@
 #include <dawn/webgpu_cpp.h>
 #endif  // BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
 
-using testing::AtLeast;
-
 namespace gpu {
 namespace {
+
+using ::testing::AtLeast;
+using ::testing::NiceMock;
+using ::testing::TestParamInfo;
+using ::testing::Values;
+using ::testing::ValuesIn;
+using ::testing::WithParamInterface;
 
 class MockProgressReporter : public gl::ProgressReporter {
  public:
@@ -60,7 +63,7 @@ class MockProgressReporter : public gl::ProgressReporter {
   ~MockProgressReporter() override = default;
 
   // gl::ProgressReporter implementation.
-  MOCK_METHOD0(ReportProgress, void());
+  MOCK_METHOD(void, ReportProgress, ());
 };
 
 class GLTextureImageBackingFactoryTestBase : public SharedImageTestBase {
@@ -121,8 +124,48 @@ class GLTextureImageBackingFactoryTestBase : public SharedImageTestBase {
     return true;
   }
 
+  bool CanCreateSharedImage(SharedImageUsageSet usage,
+                            viz::SharedImageFormat format,
+                            const gfx::Size& size = gfx::Size(256, 256),
+                            GrContextType gr_context_type = GrContextType::kGL,
+                            base::span<const uint8_t> initial_data = {}) {
+    return backing_factory_->CanCreateSharedImage(
+        usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
+        gr_context_type, initial_data);
+  }
+
+  std::unique_ptr<SharedImageBacking> CreateBacking(
+      SharedImageUsageSet usage,
+      viz::SharedImageFormat format = viz::SinglePlaneFormat::kRGBA_8888,
+      const gfx::Size& size = gfx::Size(256, 256),
+      base::span<const uint8_t> initial_data = {}) {
+    SharedImageInfo info(format, size, gfx::ColorSpace::CreateSRGB(),
+                         kTopLeft_GrSurfaceOrigin, GetAlphaType(format), usage,
+                         "TestLabel");
+    if (!initial_data.empty()) {
+      return backing_factory_->CreateSharedImage(
+          Mailbox::Generate(), info, /*is_thread_safe=*/false, initial_data);
+    }
+    return backing_factory_->CreateSharedImage(Mailbox::Generate(), info,
+                                               kNullSurfaceHandle,
+                                               /*is_thread_safe=*/false);
+  }
+
+  std::unique_ptr<SharedImageRepresentationFactoryRef> CreateSharedImage(
+      SharedImageUsageSet usage,
+      viz::SharedImageFormat format = viz::SinglePlaneFormat::kRGBA_8888,
+      const gfx::Size& size = gfx::Size(256, 256),
+      base::span<const uint8_t> initial_data = {}) {
+    auto backing = CreateBacking(usage, format, size, initial_data);
+    if (!backing) {
+      return nullptr;
+    }
+    return shared_image_manager_.Register(std::move(backing),
+                                          &memory_type_tracker_);
+  }
+
  protected:
-  ::testing::NiceMock<MockProgressReporter> progress_reporter_;
+  NiceMock<MockProgressReporter> progress_reporter_;
   bool supports_r_rg_ = false;
   bool supports_rgba_f16_ = false;
   bool supports_ar30_ = false;
@@ -137,7 +180,7 @@ class GLTextureImageBackingFactoryTest
 // SharedImageFormat parameterized tests.
 class GLTextureImageBackingFactoryWithFormatTest
     : public GLTextureImageBackingFactoryTest,
-      public testing::WithParamInterface<viz::SharedImageFormat> {
+      public WithParamInterface<viz::SharedImageFormat> {
  public:
   viz::SharedImageFormat get_format() { return GetParam(); }
 };
@@ -156,7 +199,7 @@ using GLTextureImageBackingFactoryUncompressedFormatTest =
 // upload.
 class GLTextureImageBackingFactoryWithUploadTest
     : public GLTextureImageBackingFactoryTestBase,
-      public testing::WithParamInterface<viz::SharedImageFormat> {
+      public WithParamInterface<viz::SharedImageFormat> {
  public:
   viz::SharedImageFormat get_format() { return GetParam(); }
 };
@@ -165,15 +208,10 @@ using GLTextureImageBackingFactoryWithReadbackTest =
     GLTextureImageBackingFactoryWithUploadTest;
 
 TEST_F(GLTextureImageBackingFactoryTest, InvalidFormat) {
-  auto format = viz::SinglePlaneFormat::kBGR_565;
-  gfx::Size size(256, 256);
   // Note: The specific usage doesn't matter here as long as it's supported by
   // GLTextureImageBacking.
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_FALSE(supported);
+  EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ,
+                                    viz::SinglePlaneFormat::kBGR_565));
 }
 
 // Y210 has no SkColorType at the image size: its GL format is the half-width
@@ -182,38 +220,27 @@ TEST_F(GLTextureImageBackingFactoryTest, InvalidFormat) {
 TEST_F(GLTextureImageBackingFactoryTest, Y210Unsupported) {
   auto format = viz::SinglePlaneFormat::kY210;
   gfx::Size size(256, 256);
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
-  EXPECT_FALSE(backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {}));
+  EXPECT_FALSE(
+      CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size));
 
   std::vector<uint8_t> initial_data(
       format.MaybeEstimatedSizeInBytes(size).value());
-  EXPECT_FALSE(backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, initial_data));
+  EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size,
+                                    GrContextType::kGL, initial_data));
 }
 
 TEST_F(GLTextureImageBackingFactoryTest, InvalidUsageWithANGLEMetal) {
   auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  gfx::Size size(256, 256);
-
-  for (gpu::SharedImageUsageSet metal_invalid_usage :
+  for (SharedImageUsageSet metal_invalid_usage :
        {SHARED_IMAGE_USAGE_DISPLAY_READ, SHARED_IMAGE_USAGE_GLES2_READ,
         SHARED_IMAGE_USAGE_GLES2_WRITE}) {
-    bool supported = backing_factory_->CanCreateSharedImage(
-        metal_invalid_usage, format, size, /*thread_safe=*/false,
-        gfx::EMPTY_BUFFER, GrContextType::kGL, {});
-    EXPECT_TRUE(supported) << CreateLabelForSharedImageUsage(
-        metal_invalid_usage);
+    EXPECT_TRUE(CanCreateSharedImage(metal_invalid_usage, format))
+        << CreateLabelForSharedImageUsage(metal_invalid_usage);
 
     backing_factory()->ForceSetUsingANGLEMetalForTesting(true);
     backing_factory()->EnableSupportForAllMetalUsagesForTesting(false);
 
-    supported = backing_factory_->CanCreateSharedImage(
-        metal_invalid_usage, format, size, /*thread_safe=*/false,
-        gfx::EMPTY_BUFFER, GrContextType::kGL, {});
-    EXPECT_FALSE(supported)
+    EXPECT_FALSE(CanCreateSharedImage(metal_invalid_usage, format))
         << CreateLabelForSharedImageUsage(metal_invalid_usage);
 
     backing_factory()->ForceSetUsingANGLEMetalForTesting(false);
@@ -228,18 +255,14 @@ TEST_F(GLTextureImageBackingFactoryTest, InvalidUsageWithGraphite) {
   auto format = viz::SinglePlaneFormat::kRGBA_8888;
   gfx::Size size(256, 256);
 
-  for (gpu::SharedImageUsageSet graphite_invalid_usage :
+  for (SharedImageUsageSet graphite_invalid_usage :
        {SHARED_IMAGE_USAGE_DISPLAY_READ, SHARED_IMAGE_USAGE_DISPLAY_WRITE,
         SHARED_IMAGE_USAGE_RASTER_READ, SHARED_IMAGE_USAGE_RASTER_WRITE}) {
-    bool supported = backing_factory_->CanCreateSharedImage(
-        graphite_invalid_usage, format, size, /*thread_safe=*/false,
-        gfx::EMPTY_BUFFER, GrContextType::kGL, {});
-    EXPECT_TRUE(supported) << CreateLabelForSharedImageUsage(
-        graphite_invalid_usage);
+    EXPECT_TRUE(CanCreateSharedImage(graphite_invalid_usage, format, size))
+        << CreateLabelForSharedImageUsage(graphite_invalid_usage);
 
-    supported = backing_factory_->CanCreateSharedImage(
-        graphite_invalid_usage, format, size, /*thread_safe=*/false,
-        gfx::EMPTY_BUFFER, GrContextType::kGraphiteDawn, {});
+    bool supported = CanCreateSharedImage(graphite_invalid_usage, format, size,
+                                          GrContextType::kGraphiteDawn);
     if (gl::GetGLImplementation() == gl::kGLImplementationEGLANGLE &&
         gl::GetANGLEImplementation() == gl::ANGLEImplementation::kOpenGL) {
       EXPECT_TRUE(supported)
@@ -249,10 +272,8 @@ TEST_F(GLTextureImageBackingFactoryTest, InvalidUsageWithGraphite) {
           << CreateLabelForSharedImageUsage(graphite_invalid_usage);
     }
 
-    supported = backing_factory_->CanCreateSharedImage(
-        graphite_invalid_usage, format, size, /*thread_safe=*/false,
-        gfx::EMPTY_BUFFER, GrContextType::kVulkan, {});
-    EXPECT_FALSE(supported)
+    EXPECT_FALSE(CanCreateSharedImage(graphite_invalid_usage, format, size,
+                                      GrContextType::kVulkan))
         << CreateLabelForSharedImageUsage(graphite_invalid_usage);
   }
 }
@@ -260,27 +281,12 @@ TEST_F(GLTextureImageBackingFactoryTest, InvalidUsageWithGraphite) {
 // Ensures that GLTextureImageBacking registers it's estimated size
 // with memory tracker.
 TEST_F(GLTextureImageBackingFactoryTest, EstimatedSize) {
-  auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  auto mailbox = Mailbox::Generate();
-  gfx::Size size(256, 256);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  SkAlphaType alpha_type = kPremul_SkAlphaType;
-  gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
   // Note: The specific usage doesn't matter here as long as it's supported by
   // GLTextureImageBacking.
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
+  SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
+  ASSERT_TRUE(CanCreateSharedImage(usage, viz::SinglePlaneFormat::kRGBA_8888));
 
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  ASSERT_TRUE(supported);
-
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
+  auto backing = CreateBacking(usage);
   ASSERT_TRUE(backing);
 
   size_t backing_estimated_size = backing->GetEstimatedSize();
@@ -355,33 +361,20 @@ TEST_P(GLTextureImageBackingFactoryUncompressedFormatTest, ImmutableStorage) {
   }
 
   gfx::Size size(64, 64);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  gpu::SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_GLES2_READ,
-                                    SHARED_IMAGE_USAGE_GLES2_WRITE};
-  if (!backing_factory_->CanCreateSharedImage(
-          usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-          GrContextType::kGL, {})) {
+  SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_GLES2_READ,
+                               SHARED_IMAGE_USAGE_GLES2_WRITE};
+  if (!CanCreateSharedImage(usage, format, size)) {
     GTEST_SKIP();
   }
 
-  auto mailbox = Mailbox::Generate();
-  SkAlphaType alpha_type = GetAlphaType(format);
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_TRUE(backing) << format.ToString();
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
-      shared_image_manager_.Register(std::move(backing), &memory_type_tracker_);
+      CreateSharedImage(usage, format, size);
   ASSERT_TRUE(shared_image) << format.ToString();
 
   if (!use_passthrough()) {
     auto gl_representation =
-        shared_image_representation_factory_.ProduceGLTexture(mailbox);
+        shared_image_representation_factory_.ProduceGLTexture(
+            shared_image->mailbox());
     ASSERT_TRUE(gl_representation) << format.ToString();
     auto* texture = gl_representation->GetTexture(/*plane_index=*/0);
     ASSERT_TRUE(texture) << format.ToString();
@@ -389,7 +382,7 @@ TEST_P(GLTextureImageBackingFactoryUncompressedFormatTest, ImmutableStorage) {
   } else {
     auto gl_representation =
         shared_image_representation_factory_.ProduceGLTexturePassthrough(
-            mailbox);
+            shared_image->mailbox());
     ASSERT_TRUE(gl_representation) << format.ToString();
     auto texture = gl_representation->GetTexturePassthrough(/*plane_index=*/0);
     ASSERT_TRUE(texture) << format.ToString();
@@ -407,15 +400,10 @@ TEST_P(GLTextureImageBackingFactoryUncompressedFormatTest, ImmutableStorage) {
 
 TEST_P(GLTextureImageBackingFactoryWithFormatTest, IsSupported) {
   auto format = get_format();
-  gfx::Size size(256, 256);
   // Note: The specific usage doesn't matter here as long as it's supported by
   // GLTextureImageBacking.
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
-
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_EQ(IsFormatSupport(format), supported);
+  EXPECT_EQ(IsFormatSupport(format),
+            CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format));
 }
 
 TEST_P(GLTextureImageBackingFactoryWithFormatTest, Basic) {
@@ -433,38 +421,24 @@ TEST_P(GLTextureImageBackingFactoryWithFormatTest, Basic) {
 #endif  // BUILDFLAG(IS_IOS)
 
   EXPECT_CALL(progress_reporter_, ReportProgress).Times(AtLeast(1));
-  auto mailbox = Mailbox::Generate();
   gfx::Size size(256, 256);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  SkAlphaType alpha_type = GetAlphaType(format);
   SharedImageUsageSet usage = {SHARED_IMAGE_USAGE_GLES2_READ,
                                SHARED_IMAGE_USAGE_RASTER_READ,
                                SHARED_IMAGE_USAGE_RASTER_WRITE};
-  gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
+  ASSERT_TRUE(CanCreateSharedImage(usage, format, size));
 
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  ASSERT_TRUE(supported);
-
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_TRUE(backing);
+  std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
+      CreateSharedImage(usage, format, size);
+  ASSERT_TRUE(shared_image);
 
   // Check clearing.
-  if (!backing->IsCleared()) {
-    backing->SetCleared();
-    EXPECT_TRUE(backing->IsCleared());
+  if (!shared_image->IsCleared()) {
+    shared_image->SetCleared();
+    EXPECT_TRUE(shared_image->IsCleared());
   }
 
   // First, validate via a GLTextureImageRepresentation.
-  std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
-      shared_image_manager_.Register(std::move(backing), &memory_type_tracker_);
-  EXPECT_TRUE(shared_image);
+  const Mailbox& mailbox = shared_image->mailbox();
   GLenum expected_target = GL_TEXTURE_2D;
   if (!use_passthrough()) {
     auto gl_representation =
@@ -475,7 +449,7 @@ TEST_P(GLTextureImageBackingFactoryWithFormatTest, Basic) {
     EXPECT_EQ(expected_target, texture->target());
     EXPECT_EQ(size, gl_representation->size());
     EXPECT_EQ(format, gl_representation->format());
-    EXPECT_EQ(color_space, gl_representation->color_space());
+    EXPECT_EQ(gfx::ColorSpace::CreateSRGB(), gl_representation->color_space());
     EXPECT_EQ(usage, gl_representation->usage());
     gl_representation.reset();
   }
@@ -491,7 +465,7 @@ TEST_P(GLTextureImageBackingFactoryWithFormatTest, Basic) {
     EXPECT_EQ(expected_target, texture->target());
     EXPECT_EQ(size, gl_representation->size());
     EXPECT_EQ(format, gl_representation->format());
-    EXPECT_EQ(color_space, gl_representation->color_space());
+    EXPECT_EQ(gfx::ColorSpace::CreateSRGB(), gl_representation->color_space());
     EXPECT_EQ(usage, gl_representation->usage());
     gl_representation.reset();
   }
@@ -547,20 +521,12 @@ TEST_P(GLTextureImageBackingFactoryWithFormatTest, InvalidSize) {
     GTEST_SKIP();
   }
 
-  gfx::Size size(0, 0);
   // Note: The specific usage doesn't matter here as long as it's supported by
   // GLTextureImageBacking.
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_FALSE(supported);
-
-  size = gfx::Size(INT_MAX, INT_MAX);
-  supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_FALSE(supported);
+  EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format,
+                                    gfx::Size(0, 0)));
+  EXPECT_FALSE(CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format,
+                                    gfx::Size(INT_MAX, INT_MAX)));
 }
 
 TEST_P(GLTextureImageBackingFactoryInitialDataTest, InitialData) {
@@ -569,32 +535,21 @@ TEST_P(GLTextureImageBackingFactoryInitialDataTest, InitialData) {
     GTEST_SKIP();
   }
 
-  auto mailbox = Mailbox::Generate();
   gfx::Size size(256, 256);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  SkAlphaType alpha_type = GetAlphaType(format);
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
+  SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
   size_t required_size = format.MaybeEstimatedSizeInBytes(size).value();
   std::vector<uint8_t> initial_data(required_size);
 
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, initial_data);
-  ASSERT_TRUE(supported);
+  ASSERT_TRUE(CanCreateSharedImage(usage, format, size, GrContextType::kGL,
+                                   initial_data));
 
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      /*is_thread_safe=*/false, initial_data);
-  ASSERT_TRUE(backing);
-  EXPECT_TRUE(backing->IsCleared());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
+      CreateSharedImage(usage, format, size, initial_data);
+  ASSERT_TRUE(shared_image);
+  EXPECT_TRUE(shared_image->IsCleared());
 
   // Validate via a GLTextureImageRepresentation(Passthrough).
-  std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
-      shared_image_manager_.Register(std::move(backing), &memory_type_tracker_);
-  EXPECT_TRUE(shared_image);
+  const Mailbox& mailbox = shared_image->mailbox();
   GLenum expected_target = GL_TEXTURE_2D;
   if (!use_passthrough()) {
     auto gl_representation =
@@ -604,7 +559,7 @@ TEST_P(GLTextureImageBackingFactoryInitialDataTest, InitialData) {
     EXPECT_EQ(expected_target, gl_representation->GetTexture()->target());
     EXPECT_EQ(size, gl_representation->size());
     EXPECT_EQ(format, gl_representation->format());
-    EXPECT_EQ(color_space, gl_representation->color_space());
+    EXPECT_EQ(gfx::ColorSpace::CreateSRGB(), gl_representation->color_space());
     EXPECT_EQ(usage, gl_representation->usage());
     gl_representation.reset();
   } else {
@@ -617,7 +572,7 @@ TEST_P(GLTextureImageBackingFactoryInitialDataTest, InitialData) {
               gl_representation->GetTexturePassthrough()->target());
     EXPECT_EQ(size, gl_representation->size());
     EXPECT_EQ(format, gl_representation->format());
-    EXPECT_EQ(color_space, gl_representation->color_space());
+    EXPECT_EQ(gfx::ColorSpace::CreateSRGB(), gl_representation->color_space());
     EXPECT_EQ(usage, gl_representation->usage());
     gl_representation.reset();
   }
@@ -632,40 +587,26 @@ TEST_P(GLTextureImageBackingFactoryInitialDataTest, InitialDataWrongSize) {
   gfx::Size size(256, 256);
   // Note: The specific usage doesn't matter here as long as it's supported by
   // GLTextureImageBacking.
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
+  SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_READ;
   size_t required_size = format.MaybeEstimatedSizeInBytes(size).value();
   std::vector<uint8_t> initial_data_small(required_size / 2);
   std::vector<uint8_t> initial_data_large(required_size * 2);
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size,
-      /*thread_safe=*/false, gfx::EMPTY_BUFFER, GrContextType::kGL,
-      initial_data_small);
-  EXPECT_FALSE(supported);
-  supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size,
-      /*thread_safe=*/false, gfx::EMPTY_BUFFER, GrContextType::kGL,
-      initial_data_large);
-  EXPECT_FALSE(supported);
+  EXPECT_FALSE(CanCreateSharedImage(usage, format, size, GrContextType::kGL,
+                                    initial_data_small));
+  EXPECT_FALSE(CanCreateSharedImage(usage, format, size, GrContextType::kGL,
+                                    initial_data_large));
 }
 
 TEST_F(GLTextureImageBackingFactoryWithUploadTest, InvalidUsageWithANGLEMetal) {
   auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  gfx::Size size(256, 256);
+  SharedImageUsageSet usage = SHARED_IMAGE_USAGE_DISPLAY_READ;
 
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_DISPLAY_READ;
-
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_TRUE(supported);
+  EXPECT_TRUE(CanCreateSharedImage(usage, format));
 
   backing_factory()->ForceSetUsingANGLEMetalForTesting(true);
   backing_factory()->EnableSupportForAllMetalUsagesForTesting(false);
 
-  supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  EXPECT_FALSE(supported);
+  EXPECT_FALSE(CanCreateSharedImage(usage, format));
 }
 
 TEST_P(GLTextureImageBackingFactoryWithUploadTest, UploadFromMemory) {
@@ -674,38 +615,18 @@ TEST_P(GLTextureImageBackingFactoryWithUploadTest, UploadFromMemory) {
     GTEST_SKIP();
   }
 
-  auto mailbox = Mailbox::Generate();
   gfx::Size size(9, 9);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  SkAlphaType alpha_type = GetAlphaType(format);
-  gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_CPU_UPLOAD;
-  gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
+  SharedImageUsageSet usage = SHARED_IMAGE_USAGE_CPU_UPLOAD;
+  ASSERT_TRUE(CanCreateSharedImage(usage, format, size));
 
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  ASSERT_TRUE(supported);
-
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
+  auto backing = CreateBacking(usage, format, size);
   ASSERT_TRUE(backing);
 
-  // Upload from bitmap with expected stride.
-  {
+  // Upload from bitmap with expected and larger-than-expected strides.
+  for (size_t added_stride : {0u, 25u}) {
+    SCOPED_TRACE(added_stride);
     std::vector<SkBitmap> bitmaps =
-        AllocateRedBitmaps(format, size, /*added_stride=*/0);
-    EXPECT_TRUE(backing->UploadFromMemory(GetSkPixmaps(bitmaps)));
-    EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
-  }
-
-  // Upload from bitmap with larger than expected stride.
-  {
-    std::vector<SkBitmap> bitmaps =
-        AllocateRedBitmaps(format, size, /*added_stride=*/25);
+        AllocateRedBitmaps(format, size, added_stride);
     EXPECT_TRUE(backing->UploadFromMemory(GetSkPixmaps(bitmaps)));
     EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
   }
@@ -718,25 +639,12 @@ TEST_P(GLTextureImageBackingFactoryWithReadbackTest, ReadbackToMemory) {
     GTEST_SKIP();
   }
 
-  auto mailbox = Mailbox::Generate();
   gfx::Size size(9, 9);
-  auto color_space = gfx::ColorSpace::CreateSRGB();
-  GrSurfaceOrigin surface_origin = kTopLeft_GrSurfaceOrigin;
-  SkAlphaType alpha_type = GetAlphaType(format);
-  gpu::SharedImageUsageSet usage =
+  SharedImageUsageSet usage =
       SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_CPU_UPLOAD;
-  gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
+  ASSERT_TRUE(CanCreateSharedImage(usage, format, size));
 
-  bool supported = backing_factory_->CanCreateSharedImage(
-      usage, format, size, /*thread_safe=*/false, gfx::EMPTY_BUFFER,
-      GrContextType::kGL, {});
-  ASSERT_TRUE(supported);
-
-  auto backing = backing_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, surface_origin, alpha_type, usage,
-       "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
+  auto backing = CreateBacking(usage, format, size);
   ASSERT_TRUE(backing);
 
   std::vector<SkBitmap> src_bitmaps =
@@ -748,34 +656,14 @@ TEST_P(GLTextureImageBackingFactoryWithReadbackTest, ReadbackToMemory) {
 
   const int num_planes = format.NumberOfPlanes();
 
-  {
-    // Do readback into bitmap with same stride and validate pixels match what
-    // was uploaded.
+  // Do readback into bitmaps with expected and larger-than-required strides
+  // and validate pixels match what was uploaded.
+  for (size_t added_stride : {0u, 25u}) {
+    SCOPED_TRACE(added_stride);
     std::vector<SkBitmap> readback_bitmaps(num_planes);
     for (int plane = 0; plane < num_planes; ++plane) {
       auto& info = src_bitmaps[plane].info();
-      size_t stride = info.minRowBytes();
-      readback_bitmaps[plane].allocPixels(info, stride);
-    }
-
-    std::vector<SkPixmap> pixmaps = GetSkPixmaps(readback_bitmaps);
-    ASSERT_TRUE(backing->ReadbackToMemory(pixmaps));
-    EXPECT_EQ(glGetError(), static_cast<GLenum>(GL_NO_ERROR));
-
-    for (int plane = 0; plane < num_planes; ++plane) {
-      EXPECT_TRUE(cc::MatchesBitmap(readback_bitmaps[plane], src_bitmaps[plane],
-                                    cc::ExactPixelComparator()))
-          << "plane_index=" << plane;
-    }
-  }
-
-  {
-    // Do readback into a bitmap with larger than required stride and validate
-    // pixels match what was uploaded.
-    std::vector<SkBitmap> readback_bitmaps(num_planes);
-    for (int plane = 0; plane < num_planes; ++plane) {
-      auto& info = src_bitmaps[plane].info();
-      size_t stride = info.minRowBytes() + 25 * info.bytesPerPixel();
+      size_t stride = info.minRowBytes() + added_stride * info.bytesPerPixel();
       readback_bitmaps[plane].allocPixels(info, stride);
     }
 
@@ -792,36 +680,34 @@ TEST_P(GLTextureImageBackingFactoryWithReadbackTest, ReadbackToMemory) {
 }
 
 std::string TestParamToString(
-    const testing::TestParamInfo<viz::SharedImageFormat>& param_info) {
+    const TestParamInfo<viz::SharedImageFormat>& param_info) {
   return param_info.param.ToTestParamString();
 }
 
-const auto kInitialDataFormats =
-    ::testing::Values(viz::SinglePlaneFormat::kRGBA_8888,
-                      viz::SinglePlaneFormat::kBGRA_8888,
-                      viz::SinglePlaneFormat::kRGBA_4444,
-                      viz::SinglePlaneFormat::kR_8,
-                      viz::SinglePlaneFormat::kBGRA_1010102,
-                      viz::SinglePlaneFormat::kRGBA_1010102);
+const auto kInitialDataFormats = Values(viz::SinglePlaneFormat::kRGBA_8888,
+                                        viz::SinglePlaneFormat::kBGRA_8888,
+                                        viz::SinglePlaneFormat::kRGBA_4444,
+                                        viz::SinglePlaneFormat::kR_8,
+                                        viz::SinglePlaneFormat::kBGRA_1010102,
+                                        viz::SinglePlaneFormat::kRGBA_1010102);
 
 INSTANTIATE_TEST_SUITE_P(,
                          GLTextureImageBackingFactoryInitialDataTest,
                          kInitialDataFormats,
                          TestParamToString);
 
-const auto kSharedImageFormats =
-    ::testing::Values(viz::SinglePlaneFormat::kRGBA_8888,
-                      viz::SinglePlaneFormat::kBGRA_8888,
-                      viz::SinglePlaneFormat::kRGBA_4444,
-                      viz::SinglePlaneFormat::kR_8,
-                      viz::SinglePlaneFormat::kBGRA_1010102,
-                      viz::SinglePlaneFormat::kRGBA_1010102,
-                      viz::SinglePlaneFormat::kRGBX_8888,
-                      viz::SinglePlaneFormat::kBGRX_8888,
-                      viz::SinglePlaneFormat::kRGBA_F16,
-                      viz::MultiPlaneFormat::kNV12,
-                      viz::MultiPlaneFormat::kYV12,
-                      viz::MultiPlaneFormat::kI420);
+const auto kSharedImageFormats = Values(viz::SinglePlaneFormat::kRGBA_8888,
+                                        viz::SinglePlaneFormat::kBGRA_8888,
+                                        viz::SinglePlaneFormat::kRGBA_4444,
+                                        viz::SinglePlaneFormat::kR_8,
+                                        viz::SinglePlaneFormat::kBGRA_1010102,
+                                        viz::SinglePlaneFormat::kRGBA_1010102,
+                                        viz::SinglePlaneFormat::kRGBX_8888,
+                                        viz::SinglePlaneFormat::kBGRX_8888,
+                                        viz::SinglePlaneFormat::kRGBA_F16,
+                                        viz::MultiPlaneFormat::kNV12,
+                                        viz::MultiPlaneFormat::kYV12,
+                                        viz::MultiPlaneFormat::kI420);
 
 INSTANTIATE_TEST_SUITE_P(,
                          GLTextureImageBackingFactoryWithFormatTest,
@@ -832,15 +718,14 @@ INSTANTIATE_TEST_SUITE_P(,
                          kSharedImageFormats,
                          TestParamToString);
 
-const auto kReadbackFormats =
-    ::testing::Values(viz::SinglePlaneFormat::kRGBA_8888,
-                      viz::SinglePlaneFormat::kBGRA_8888,
-                      viz::SinglePlaneFormat::kR_8,
-                      viz::SinglePlaneFormat::kRGBX_8888,
-                      viz::SinglePlaneFormat::kBGRX_8888,
-                      viz::MultiPlaneFormat::kNV12,
-                      viz::MultiPlaneFormat::kYV12,
-                      viz::MultiPlaneFormat::kI420);
+const auto kReadbackFormats = Values(viz::SinglePlaneFormat::kRGBA_8888,
+                                     viz::SinglePlaneFormat::kBGRA_8888,
+                                     viz::SinglePlaneFormat::kR_8,
+                                     viz::SinglePlaneFormat::kRGBX_8888,
+                                     viz::SinglePlaneFormat::kBGRX_8888,
+                                     viz::MultiPlaneFormat::kNV12,
+                                     viz::MultiPlaneFormat::kYV12,
+                                     viz::MultiPlaneFormat::kI420);
 
 INSTANTIATE_TEST_SUITE_P(,
                          GLTextureImageBackingFactoryWithReadbackTest,
@@ -849,7 +734,7 @@ INSTANTIATE_TEST_SUITE_P(,
 
 INSTANTIATE_TEST_SUITE_P(,
                          GLTextureImageBackingFactoryUncompressedFormatTest,
-                         ::testing::ValuesIn(viz::SinglePlaneFormat::kAll),
+                         ValuesIn(viz::SinglePlaneFormat::kAll),
                          TestParamToString);
 
 #if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
@@ -875,23 +760,6 @@ class GLTextureImageBackingFactoryDawnTest
     }
 
     GLTextureImageBackingFactoryTestBase::SetUp();
-  }
-
-  std::unique_ptr<SharedImageRepresentationFactoryRef> CreateSharedImage(
-      SharedImageUsageSet usage,
-      const gfx::Size& size = gfx::Size(4, 4),
-      viz::SharedImageFormat format = viz::SinglePlaneFormat::kRGBA_8888,
-      const gfx::ColorSpace& color_space = gfx::ColorSpace::CreateSRGB()) {
-    auto backing = backing_factory_->CreateSharedImage(
-        Mailbox::Generate(),
-        {format, size, color_space, kTopLeft_GrSurfaceOrigin,
-         kPremul_SkAlphaType, usage, "TestLabel"},
-        kNullSurfaceHandle, /*is_thread_safe=*/false);
-    if (!backing) {
-      return nullptr;
-    }
-    return shared_image_manager_.Register(std::move(backing),
-                                          &memory_type_tracker_);
   }
 
   wgpu::Device CreateDawnOpenGLESDevice() {
@@ -977,7 +845,7 @@ TEST_F(GLTextureImageBackingFactoryDawnTest,
       CreateSharedImage(SHARED_IMAGE_USAGE_WEBGPU_READ |
                             SHARED_IMAGE_USAGE_WEBGPU_WRITE |
                             SHARED_IMAGE_USAGE_RASTER_READ,
-                        size);
+                        viz::SinglePlaneFormat::kRGBA_8888, size);
   ASSERT_TRUE(shared_image);
   ASSERT_FALSE(shared_image->IsCleared());
 

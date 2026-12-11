@@ -127,7 +127,8 @@ std::vector<SkPixmap> SharedImageTestBase::GetSkPixmaps(
   return pixmaps;
 }
 
-SharedImageTestBase::SharedImageTestBase() {
+SharedImageTestBase::SharedImageTestBase(bool is_thread_safe)
+    : shared_image_manager_(is_thread_safe) {
   gpu_preferences_.use_passthrough_cmd_decoder =
       gles2::UsePassthroughCommandDecoder(
           base::CommandLine::ForCurrentProcess());

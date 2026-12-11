@@ -83,6 +83,11 @@
 namespace gpu {
 namespace {
 
+using ::testing::Test;
+using ::testing::TestParamInfo;
+using ::testing::Values;
+using ::testing::WithParamInterface;
+
 static const char* kVertexShaderSrc =
     "attribute vec2 a_position;\n"
     "varying vec2 v_texCoord;\n"
@@ -150,7 +155,7 @@ HRESULT CreateD3D12Texture(ID3D12Device* device,
 
 }  // anonymous namespace
 
-class D3DImageBackingFactoryTestBase : public testing::Test {
+class D3DImageBackingFactoryTestBase : public Test {
  public:
   void SetUp() override {
     surface_ = gl::init::CreateOffscreenGLSurface(gl::GetDefaultDisplayEGL(),
@@ -182,8 +187,7 @@ class D3DImageBackingFactoryTestBase : public testing::Test {
 
 class D3DImageBackingFactoryTest
     : public D3DImageBackingFactoryTestBase,
-      public testing::WithParamInterface<
-          std::pair<GrContextType, SkiaBackendType>> {
+      public WithParamInterface<std::pair<GrContextType, SkiaBackendType>> {
  public:
   void SetUp() override {
     D3DImageBackingFactoryTestBase::SetUp();
@@ -364,7 +368,6 @@ class D3DImageBackingFactoryTest
 
   void CheckDawnPixels(
       DawnImageRepresentation::ScopedAccess* scoped_read_access,
-      const wgpu::Instance& instance,
       const wgpu::Device& device,
       const gfx::Size& size,
       const std::vector<uint8_t>& expected_color) const;
@@ -372,7 +375,6 @@ class D3DImageBackingFactoryTest
   // Helper for opening multiple Dawn and Skia scoped access on given mailbox,
   // and checking for the expected color using both APIs concurrently.
   void DawnConcurrentReadTestHelper(const Mailbox& mailbox,
-                                    const wgpu::Instance& instance,
                                     const wgpu::Device& device,
                                     const gfx::Size& size,
                                     const std::vector<uint8_t>& expected_color);
@@ -507,31 +509,16 @@ TEST_F(NativeD3D12ImageBackingTest, GLHandleExportFailureReturnsNull) {
 // We write to a GL texture using gl representation and then read from skia
 // representation.
 TEST_P(D3DImageBackingFactoryTest, GL_SkiaGL) {
-  // Create a backing using mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_GLES2_WRITE | SHARED_IMAGE_USAGE_DISPLAY_READ;
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
-  GLenum expected_target = GL_TEXTURE_2D;
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_GLES2_WRITE |
+                        SHARED_IMAGE_USAGE_DISPLAY_READ);
+  ASSERT_NE(factory_ref, nullptr);
 
   // Create a GLTextureImageRepresentation.
   auto gl_representation =
       shared_image_representation_factory_->ProduceGLTexturePassthrough(
-          mailbox);
-  EXPECT_EQ(expected_target,
+          factory_ref->mailbox());
+  EXPECT_EQ(static_cast<GLenum>(GL_TEXTURE_2D),
             gl_representation->GetTexturePassthrough()->target());
 
   std::unique_ptr<GLTexturePassthroughImageRepresentation::ScopedAccess>
@@ -560,53 +547,29 @@ TEST_P(D3DImageBackingFactoryTest, GL_SkiaGL) {
   scoped_access.reset();
   gl_representation.reset();
 
-  CheckSkiaPixels(mailbox, size, {0, 255, 0, 255});
+  CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(),
+                  {0, 255, 0, 255});
 
   factory_ref.reset();
 }
 
 // Test to check interaction between Dawn and skia GL representations.
 TEST_P(D3DImageBackingFactoryTest, Dawn_SkiaGL) {
-  // Find a Dawn D3D12 adapter
-  dawn::native::Instance instance;
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
-
-  // Create a backing using mailbox.
-  const auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_WEBGPU_WRITE | SHARED_IMAGE_USAGE_DISPLAY_READ;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
 
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_WEBGPU_WRITE |
+                        SHARED_IMAGE_USAGE_DISPLAY_READ);
+  ASSERT_NE(factory_ref, nullptr);
 
   // Clear the shared image to green using Dawn.
   {
     // Create a DawnImageRepresentation.
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     auto scoped_access = dawn_representation->BeginScopedAccess(
@@ -637,13 +600,13 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_SkiaGL) {
     queue.Submit(1, &commands);
   }
 
-  CheckSkiaPixels(mailbox, size, {0, 255, 0, 255});
+  CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(),
+                  {0, 255, 0, 255});
   factory_ref.reset();
 }
 
 void D3DImageBackingFactoryTest::CheckDawnPixels(
     DawnImageRepresentation::ScopedAccess* scoped_read_access,
-    const wgpu::Instance& instance,
     const wgpu::Device& device,
     const gfx::Size& size,
     const std::vector<uint8_t>& expected_color) const {
@@ -678,8 +641,8 @@ void D3DImageBackingFactoryTest::CheckDawnPixels(
       [&](wgpu::MapAsyncStatus status, wgpu::StringView) {
         ASSERT_EQ(status, wgpu::MapAsyncStatus::Success);
       })};
-  wgpu::WaitStatus status =
-      instance.WaitAny(1, &wait_info, std::numeric_limits<uint64_t>::max());
+  wgpu::WaitStatus status = device.GetAdapter().GetInstance().WaitAny(
+      1, &wait_info, std::numeric_limits<uint64_t>::max());
   DCHECK(status == wgpu::WaitStatus::Success);
 
   // SAFETY: buffer.GetConstMappedRange() returns a pointer to a mapped range
@@ -703,7 +666,6 @@ void D3DImageBackingFactoryTest::CheckDawnPixels(
 // using both APIs.
 void D3DImageBackingFactoryTest::DawnConcurrentReadTestHelper(
     const Mailbox& mailbox,
-    const wgpu::Instance& instance,
     const wgpu::Device& device,
     const gfx::Size& size,
     const std::vector<uint8_t>& expected_color) {
@@ -741,8 +703,8 @@ void D3DImageBackingFactoryTest::DawnConcurrentReadTestHelper(
       skia_representation2->BeginScopedReadAccess(nullptr, nullptr);
   EXPECT_TRUE(skia_access2);
 
-  CheckDawnPixels(dawn_access1.get(), instance, device, size, expected_color);
-  CheckDawnPixels(dawn_access2.get(), instance, device, size, expected_color);
+  CheckDawnPixels(dawn_access1.get(), device, size, expected_color);
+  CheckDawnPixels(dawn_access2.get(), device, size, expected_color);
   CheckSkiaPixels(skia_access1.get(), size, expected_color);
   CheckSkiaPixels(skia_access2.get(), size, expected_color);
 }
@@ -754,51 +716,20 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ConcurrentReads) {
     GTEST_SKIP();
   }
 
-  // Find a Dawn D3D12 adapter
-  static constexpr auto kTimedWaitAny = wgpu::InstanceFeatureName::TimedWaitAny;
-  wgpu::InstanceDescriptor instance_desc = {
-      .requiredFeatureCount = 1,
-      .requiredFeatures = &kTimedWaitAny,
-  };
-  dawn::native::Instance instance(&instance_desc);
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
-
-  // Create a backing using mailbox.
-  const auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_WEBGPU_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE |
-      SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_DISPLAY_WRITE;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
 
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(
+          SHARED_IMAGE_USAGE_WEBGPU_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE |
+          SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_DISPLAY_WRITE);
+  ASSERT_NE(factory_ref, nullptr);
 
   // Clear to red using Skia.
   {
     auto skia_representation =
-        shared_image_representation_factory_->ProduceSkia(mailbox,
-                                                          context_state_);
+        shared_image_representation_factory_->ProduceSkia(
+            factory_ref->mailbox(), context_state_);
     ASSERT_NE(skia_representation, nullptr);
 
     auto scoped_write_access = skia_representation->BeginScopedWriteAccess(
@@ -820,14 +751,15 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ConcurrentReads) {
   }
 
   // Check if pixels are red using concurrent reads.
-  DawnConcurrentReadTestHelper(mailbox, instance.Get(), device, size,
-                               {255, 0, 0, 255});
+  DawnConcurrentReadTestHelper(factory_ref->mailbox(), device,
+                               factory_ref->size(), {255, 0, 0, 255});
 
   // Clear the shared image to green using Dawn.
   {
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     auto scoped_access = dawn_representation->BeginScopedAccess(
@@ -859,8 +791,8 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ConcurrentReads) {
   }
 
   // Check if pixels are green using concurrent reads.
-  DawnConcurrentReadTestHelper(mailbox, instance.Get(), device, size,
-                               {0, 255, 0, 255});
+  DawnConcurrentReadTestHelper(factory_ref->mailbox(), device,
+                               factory_ref->size(), {0, 255, 0, 255});
 }
 
 // 1. Draw a color to texture through GL
@@ -868,32 +800,17 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ConcurrentReads) {
 // 3. Begin render pass in Dawn, but do not do anything
 // 4. Verify through CheckSkiaPixel that GL drawn color not seen
 TEST_P(D3DImageBackingFactoryTest, GL_Dawn_Skia_UnclearTexture) {
-  // Create a backing using mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage = SHARED_IMAGE_USAGE_GLES2_WRITE |
-                                         SHARED_IMAGE_USAGE_DISPLAY_READ |
-                                         SHARED_IMAGE_USAGE_WEBGPU_WRITE;
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
-  GLenum expected_target = GL_TEXTURE_2D;
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_GLES2_WRITE |
+                        SHARED_IMAGE_USAGE_DISPLAY_READ |
+                        SHARED_IMAGE_USAGE_WEBGPU_WRITE);
+  ASSERT_NE(factory_ref, nullptr);
   {
     // Create a GLTextureImageRepresentation.
     auto gl_representation =
         shared_image_representation_factory_->ProduceGLTexturePassthrough(
-            mailbox);
-    EXPECT_EQ(expected_target,
+            factory_ref->mailbox());
+    EXPECT_EQ(static_cast<GLenum>(GL_TEXTURE_2D),
               gl_representation->GetTexturePassthrough()->target());
 
     std::unique_ptr<GLTexturePassthroughImageRepresentation::ScopedAccess>
@@ -922,25 +839,14 @@ TEST_P(D3DImageBackingFactoryTest, GL_Dawn_Skia_UnclearTexture) {
     EXPECT_FALSE(factory_ref->IsCleared());
   }
 
-  // Find a Dawn D3D12 adapter
-  dawn::native::Instance instance;
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
 
   {
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     auto dawn_scoped_access = dawn_representation->BeginScopedAccess(
@@ -971,7 +877,7 @@ TEST_P(D3DImageBackingFactoryTest, GL_Dawn_Skia_UnclearTexture) {
 
   // Check skia pixels returns black since texture was lazy cleared in Dawn
   EXPECT_TRUE(factory_ref->IsCleared());
-  CheckSkiaPixels(mailbox, size, {0, 0, 0, 0});
+  CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(), {0, 0, 0, 0});
   factory_ref.reset();
 }
 
@@ -981,43 +887,18 @@ TEST_P(D3DImageBackingFactoryTest, GL_Dawn_Skia_UnclearTexture) {
 // 3. Expect skia to fail to access the texture because texture is not
 // initialized
 TEST_P(D3DImageBackingFactoryTest, UnclearDawn_SkiaFails) {
-  // Create a backing using mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE;
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_DISPLAY_READ |
+                        SHARED_IMAGE_USAGE_WEBGPU_WRITE);
+  ASSERT_NE(factory_ref, nullptr);
 
-  // Find a Dawn D3D12 adapter
-  dawn::native::Instance instance;
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
   {
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     auto dawn_scoped_access = dawn_representation->BeginScopedAccess(
@@ -1051,7 +932,7 @@ TEST_P(D3DImageBackingFactoryTest, UnclearDawn_SkiaFails) {
 
   // Produce skia representation
   auto skia_representation = shared_image_representation_factory_->ProduceSkia(
-      mailbox, context_state_);
+      factory_ref->mailbox(), context_state_);
   ASSERT_NE(skia_representation, nullptr);
 
   // Expect BeginScopedReadAccess to fail because sharedImage is uninitialized
@@ -1118,27 +999,13 @@ TEST_P(D3DImageBackingFactoryTest,
 
 // Test that Skia trying to access uninitialized SharedImage will fail
 TEST_P(D3DImageBackingFactoryTest, SkiaAccessFirstFails) {
-  // Create a mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage = GetDisplayReadUsage();
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(GetDisplayReadUsage());
+  ASSERT_NE(factory_ref, nullptr);
 
   // Produce skia representation
   auto skia_representation = shared_image_representation_factory_->ProduceSkia(
-      mailbox, context_state_);
+      factory_ref->mailbox(), context_state_);
   ASSERT_NE(skia_representation, nullptr);
   EXPECT_FALSE(skia_representation->IsCleared());
 
@@ -1630,39 +1497,13 @@ TEST_P(D3DImageBackingFactoryTest, SkiaWriteReadWithSharedHandle) {
 
 // Test to check external image stored in the backing can be reused
 TEST_P(D3DImageBackingFactoryTest, Dawn_ReuseExternalImage) {
-  // Create a backing using mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE;
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_DISPLAY_READ |
+                        SHARED_IMAGE_USAGE_WEBGPU_WRITE);
+  ASSERT_NE(factory_ref, nullptr);
 
-  // Find a Dawn D3D12 adapter
-  dawn::native::Instance instance;
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
 
   const wgpu::TextureUsage texture_usage = wgpu::TextureUsage::RenderAttachment;
 
@@ -1670,7 +1511,8 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ReuseExternalImage) {
   {
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     auto scoped_access = dawn_representation->BeginScopedAccess(
@@ -1700,17 +1542,20 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ReuseExternalImage) {
     queue.Submit(1, &commands);
   }
 
-  CheckSkiaPixels(mailbox, size, {0, 255, 0, 255});
+  CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(),
+                  {0, 255, 0, 255});
 
   // Create another Dawn texture then clear it with another color.
   {
     auto dawn_representation =
         shared_image_representation_factory_->ProduceDawn(
-            mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+            factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+            context_state_);
     ASSERT_TRUE(dawn_representation);
 
     // Check again that the texture is still green
-    CheckSkiaPixels(mailbox, size, {0, 255, 0, 255});
+    CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(),
+                    {0, 255, 0, 255});
 
     auto scoped_access = dawn_representation->BeginScopedAccess(
         texture_usage, SharedImageRepresentation::AllowUnclearedAccess::kYes);
@@ -1739,53 +1584,29 @@ TEST_P(D3DImageBackingFactoryTest, Dawn_ReuseExternalImage) {
     queue.Submit(1, &commands);
   }
 
-  CheckSkiaPixels(mailbox, size, {255, 0, 0, 255});
+  CheckSkiaPixels(factory_ref->mailbox(), factory_ref->size(),
+                  {255, 0, 0, 255});
 
   factory_ref.reset();
 }
 
 // Check if making Dawn have the last ref works without a current GL context.
 TEST_P(D3DImageBackingFactoryTest, Dawn_HasLastRef) {
-  // Create a backing using mailbox.
-  auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
-  const gfx::Size size(1, 1);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const gpu::SharedImageUsageSet usage =
-      SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_WEBGPU_READ;
-  const gpu::SurfaceHandle surface_handle = gpu::kNullSurfaceHandle;
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestLabel"},
-      surface_handle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
-      shared_image_manager_.Register(std::move(backing),
-                                     memory_type_tracker_.get());
+      CreateSharedImage(SHARED_IMAGE_USAGE_DISPLAY_READ |
+                        SHARED_IMAGE_USAGE_WEBGPU_READ);
+  ASSERT_NE(factory_ref, nullptr);
 
-  // Find a Dawn D3D12 adapter
-  dawn::native::Instance instance;
-  wgpu::RequestAdapterOptions adapter_options;
-  adapter_options.backendType = wgpu::BackendType::D3D12;
-  std::vector<dawn::native::Adapter> adapters =
-      instance.EnumerateAdapters(&adapter_options);
-  ASSERT_GT(adapters.size(), 0u);
-
-  wgpu::DeviceDescriptor device_descriptor;
-  device_descriptor.requiredFeatureCount = std::size(kRequiredFeatures);
-  device_descriptor.requiredFeatures = kRequiredFeatures;
-
-  wgpu::Device device =
-      wgpu::Device::Acquire(adapters[0].CreateDevice(&device_descriptor));
+  wgpu::Device device = CreateDawnD3D12Device();
+  ASSERT_NE(device, nullptr);
   auto dawn_representation = shared_image_representation_factory_->ProduceDawn(
-      mailbox, device, wgpu::BackendType::D3D12, {}, context_state_);
+      factory_ref->mailbox(), device, wgpu::BackendType::D3D12, {},
+      context_state_);
   ASSERT_NE(dawn_representation, nullptr);
 
   // Creating the Skia representation will also create a temporary GL texture.
   auto skia_representation = shared_image_representation_factory_->ProduceSkia(
-      mailbox, context_state_);
+      factory_ref->mailbox(), context_state_);
   ASSERT_NE(skia_representation, nullptr);
 
   // Drop Skia representation and factory ref so that the Dawn representation
@@ -2359,8 +2180,7 @@ TEST_P(D3DImageBackingFactoryTest, NativeD3D12VideoWriteGLAndDawnRead) {
       wgpu::TextureUsage::CopySrc,
       SharedImageRepresentation::AllowUnclearedAccess::kNo);
   ASSERT_TRUE(read_access);
-  CheckDawnPixels(read_access.get(), dawn_context_provider->GetInstance(),
-                  dawn_device, size, {0, 255, 0, 255});
+  CheckDawnPixels(read_access.get(), dawn_device, size, {0, 255, 0, 255});
 }
 
 TEST_P(D3DImageBackingFactoryTest,
@@ -3118,33 +2938,20 @@ TEST_P(D3DImageBackingFactoryTest, CanProduceDCompTextureOverlay) {
     GTEST_SKIP() << "IDCompositionTexture not supported";
   }
 
-  constexpr gfx::Size size(32, 32);
-  constexpr SkAlphaType alpha_type = kPremul_SkAlphaType;
-  constexpr gfx::ColorSpace color_space;
-  constexpr gpu::SharedImageUsageSet usage =
-      gpu::SHARED_IMAGE_USAGE_RASTER_READ |
-      gpu::SHARED_IMAGE_USAGE_DISPLAY_READ | gpu::SHARED_IMAGE_USAGE_SCANOUT;
-  constexpr auto format = viz::SinglePlaneFormat::kBGRA_8888;
-  const gpu::Mailbox mailbox = gpu::Mailbox::Generate();
-
-  auto owned_backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, alpha_type, usage,
-       "TestLabel"},
-      kNullSurfaceHandle, /*is_thread_safe=*/false);
-  ASSERT_NE(owned_backing, nullptr);
-  SharedImageBacking* backing = owned_backing.get();
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image_ref =
-      shared_image_manager_.Register(std::move(owned_backing),
-                                     memory_type_tracker_.get());
-  ASSERT_TRUE(shared_image_ref);
+      CreateSharedImage(gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+                            gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+                            gpu::SHARED_IMAGE_USAGE_SCANOUT,
+                        gfx::Size(32, 32), viz::SinglePlaneFormat::kBGRA_8888,
+                        gfx::ColorSpace());
+  ASSERT_NE(shared_image_ref, nullptr);
 
   // Mark it as initialized-- we won't be reading the actual pixels.
-  backing->SetCleared();
+  shared_image_ref->SetCleared();
 
   auto overlay_representation =
-      shared_image_representation_factory_->ProduceOverlay(mailbox);
+      shared_image_representation_factory_->ProduceOverlay(
+          shared_image_ref->mailbox());
 
   auto scoped_read_access = overlay_representation->BeginScopedReadAccess();
   ASSERT_TRUE(scoped_read_access) << "Can begin overlay read access";
@@ -3161,26 +2968,12 @@ TEST_P(D3DImageBackingFactoryTest, CanProduceDCompTextureOverlay) {
 }
 
 TEST_P(D3DImageBackingFactoryTest, CanProduceVideoForExternalDevice) {
-  constexpr gfx::Size size(32, 32);
-  constexpr SkAlphaType alpha_type = kPremul_SkAlphaType;
-  constexpr gfx::ColorSpace color_space;
-  constexpr gpu::SharedImageUsageSet usage =
-      gpu::SHARED_IMAGE_USAGE_RASTER_READ |
-      gpu::SHARED_IMAGE_USAGE_DISPLAY_READ;
-  constexpr auto format = viz::SinglePlaneFormat::kBGRA_8888;
-  const gpu::Mailbox mailbox = gpu::Mailbox::Generate();
-
-  auto owned_backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, alpha_type, usage,
-       "TestLabel"},
-      kNullSurfaceHandle, /*is_thread_safe=*/false);
-  ASSERT_NE(owned_backing, nullptr);
-
   std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image_ref =
-      shared_image_manager_.Register(std::move(owned_backing),
-                                     memory_type_tracker_.get());
-  ASSERT_TRUE(shared_image_ref);
+      CreateSharedImage(gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+                            gpu::SHARED_IMAGE_USAGE_DISPLAY_READ,
+                        gfx::Size(32, 32), viz::SinglePlaneFormat::kBGRA_8888,
+                        gfx::ColorSpace());
+  ASSERT_NE(shared_image_ref, nullptr);
   shared_image_ref->SetCleared();
 
   Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device;
@@ -3204,7 +2997,7 @@ TEST_P(D3DImageBackingFactoryTest, CanProduceVideoForExternalDevice) {
   }
 
   auto representation = shared_image_manager_.ProduceVideo(
-      d3d11_device, mailbox, memory_type_tracker_.get());
+      d3d11_device, shared_image_ref->mailbox(), memory_type_tracker_.get());
   EXPECT_NE(representation, nullptr);
   auto read_access = representation->BeginScopedReadAccess();
   D3D11TextureAndArrayIndex input_texture = read_access->GetD3D11Texture();
@@ -3335,29 +3128,19 @@ TEST_P(D3DImageBackingFactoryTest,
     GTEST_SKIP();
   }
 
-  const auto mailbox = Mailbox::Generate();
-  const auto format = viz::SinglePlaneFormat::kRGBA_8888;
   const gfx::Size size(16, 16);
-  const auto color_space = gfx::ColorSpace::CreateSRGB();
-  const auto usage = SHARED_IMAGE_USAGE_RASTER_WRITE |
-                     SHARED_IMAGE_USAGE_GLES2_READ |
-                     SHARED_IMAGE_USAGE_GLES2_WRITE;
-
-  auto backing = shared_image_factory_->CreateSharedImage(
-      mailbox,
-      {format, size, color_space, kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
-       usage, "TestDeferredGraphiteGLProduce"},
-      kNullSurfaceHandle, /*is_thread_safe=*/false);
-  ASSERT_NE(backing, nullptr);
-
-  auto factory_ref = shared_image_manager_.Register(std::move(backing),
-                                                    memory_type_tracker_.get());
+  std::unique_ptr<SharedImageRepresentationFactoryRef> factory_ref =
+      CreateSharedImage(SHARED_IMAGE_USAGE_RASTER_WRITE |
+                            SHARED_IMAGE_USAGE_GLES2_READ |
+                            SHARED_IMAGE_USAGE_GLES2_WRITE,
+                        size);
+  ASSERT_NE(factory_ref, nullptr);
 
   // Record a Graphite clear to green without forcing a synchronous submit.
   {
     auto skia_representation =
-        shared_image_representation_factory_->ProduceSkia(mailbox,
-                                                          context_state_);
+        shared_image_representation_factory_->ProduceSkia(
+            factory_ref->mailbox(), context_state_);
     ASSERT_NE(skia_representation, nullptr);
 
     auto scoped_write_access = skia_representation->BeginScopedWriteAccess(
@@ -3378,7 +3161,7 @@ TEST_P(D3DImageBackingFactoryTest,
   // without calling BeginScopedAccess().
   auto gl_representation =
       shared_image_representation_factory_->ProduceGLTexturePassthrough(
-          mailbox);
+          factory_ref->mailbox());
   ASSERT_NE(gl_representation, nullptr);
 
   GLuint fbo = 0;
@@ -3409,14 +3192,12 @@ TEST_P(D3DImageBackingFactoryTest,
 INSTANTIATE_TEST_SUITE_P(
     All,
     D3DImageBackingFactoryTest,
-    ::testing::Values(std::make_pair(GrContextType::kGL,
-                                     SkiaBackendType::kUnknown),
-                      std::make_pair(GrContextType::kGraphiteDawn,
-                                     SkiaBackendType::kGraphiteDawnD3D11),
-                      std::make_pair(GrContextType::kGraphiteDawn,
-                                     SkiaBackendType::kGraphiteDawnD3D12)),
-    [](const testing::TestParamInfo<std::pair<GrContextType, SkiaBackendType>>&
-           info) {
+    Values(std::make_pair(GrContextType::kGL, SkiaBackendType::kUnknown),
+           std::make_pair(GrContextType::kGraphiteDawn,
+                          SkiaBackendType::kGraphiteDawnD3D11),
+           std::make_pair(GrContextType::kGraphiteDawn,
+                          SkiaBackendType::kGraphiteDawnD3D12)),
+    [](const TestParamInfo<std::pair<GrContextType, SkiaBackendType>>& info) {
       switch (info.param.first) {
         case GrContextType::kGL:
           return "GaneshGL";
