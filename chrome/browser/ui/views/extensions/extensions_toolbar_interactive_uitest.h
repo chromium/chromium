@@ -42,6 +42,7 @@ class ExtensionsToolbarUITest : public DialogBrowserTest {
   ~ExtensionsToolbarUITest() override;
 
   void SetUpOnMainThread() override;
+  void TearDownOnMainThread() override;
 
   Profile* profile();
 
@@ -125,8 +126,7 @@ class ExtensionsToolbarUITest : public DialogBrowserTest {
   void WaitForAnimation();
 
  private:
-  raw_ptr<BrowserWindowInterface, AcrossTasksDanglingUntriaged>
-      incognito_browser_ = nullptr;
+  raw_ptr<BrowserWindowInterface> incognito_browser_ = nullptr;
   std::vector<scoped_refptr<const extensions::Extension>> extensions_;
 
   // TODO(https://crbug.com/40804030): Remove this when updated to use MV3.

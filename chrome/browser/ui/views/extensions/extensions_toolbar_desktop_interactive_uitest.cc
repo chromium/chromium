@@ -1009,7 +1009,6 @@ class ExtensionsToolbarDesktopFeatureUITest
   void SetUpOnMainThread() override {
     ExtensionsToolbarDesktopUITest::SetUpOnMainThread();
     ASSERT_TRUE(embedded_test_server()->Start());
-    web_contents_ = browser()->GetTabStripModel()->GetActiveWebContents();
   }
 
   void NavigateToUrl(const GURL& url) {
@@ -1052,13 +1051,6 @@ class ExtensionsToolbarDesktopFeatureUITest
     }
     return visible_children;
   }
-
-  content::WebContents* web_contents() { return web_contents_; }
-
- private:
-
-  raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged> web_contents_ =
-      nullptr;
 };
 
 class ExtensionsToolbarDesktopFeatureUIReloadBubbleAcceptanceTest

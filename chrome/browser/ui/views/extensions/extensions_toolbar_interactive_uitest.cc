@@ -142,6 +142,11 @@ void ExtensionsToolbarUITest::SetUpOnMainThread() {
   views::test::ReduceAnimationDuration(GetExtensionsToolbarDesktop());
 }
 
+void ExtensionsToolbarUITest::TearDownOnMainThread() {
+  incognito_browser_ = nullptr;
+  DialogBrowserTest::TearDownOnMainThread();
+}
+
 ExtensionsToolbarDesktop* ExtensionsToolbarUITest::GetExtensionsToolbarDesktop()
     const {
   return GetExtensionsToolbarDesktopForBrowser(browser());

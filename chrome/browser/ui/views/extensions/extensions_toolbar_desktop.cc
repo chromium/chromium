@@ -297,6 +297,8 @@ ExtensionsToolbarDesktop::~ExtensionsToolbarDesktop() {
   manage_site_access_menu_close_pin_.reset();
   CancelManageSiteAccessTutorialIfRunning();
 
+  extensions_button_ = nullptr;
+  request_access_button_ = nullptr;
   close_side_panel_button_ = nullptr;
 
   // The child views hold pointers to the |actions_|, and thus need to be

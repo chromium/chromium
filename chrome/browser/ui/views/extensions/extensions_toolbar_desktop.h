@@ -421,10 +421,8 @@ class ExtensionsToolbarDesktop
   // Coordinator to show and hide the ExtensionsMenuView.
   const std::unique_ptr<ExtensionsMenuCoordinator> extensions_menu_coordinator_;
 
-  const raw_ptr<ExtensionsToolbarButton, AcrossTasksDanglingUntriaged>
-      extensions_button_;
-  raw_ptr<ExtensionsRequestAccessButton, DanglingUntriaged>
-      request_access_button_ = nullptr;
+  raw_ptr<ExtensionsToolbarButton> extensions_button_ = nullptr;
+  raw_ptr<ExtensionsRequestAccessButton> request_access_button_ = nullptr;
 
   // View for every action, does not imply pinned or currently shown.
   ToolbarIcons icons_;
