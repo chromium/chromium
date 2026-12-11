@@ -30,6 +30,9 @@
 //   Tab Groups page: [                                                  ]
 //   Remote page:     [                                                  ]
 //   Selection mode:  [CloseTabButton       shareButton       AddToButton]
+//
+// While `verticalSidebarActive`, a vertical sidebar shows New Tab and Done
+// instead, and the toolbar only shows in selection mode.
 @interface TabGridBottomToolbar : UIView <KeyCommandActions>
 
 // This property together with `mode` and self.traitCollection control the items
@@ -51,6 +54,10 @@
 @property(nonatomic, assign) BOOL hideScrolledToEdgeBackground;
 // The layout state.
 @property(nonatomic, weak) SceneLayoutState* layoutState;
+// Whether a vertical sidebar (iPhone Duo folded) shows New Tab and Done. The
+// toolbar then hides its own.
+@property(nonatomic, assign, getter=isVerticalSidebarActive)
+    BOOL verticalSidebarActive;
 
 // Sets `enabled` on the new tab button.
 - (void)setNewTabButtonEnabled:(BOOL)enabled;

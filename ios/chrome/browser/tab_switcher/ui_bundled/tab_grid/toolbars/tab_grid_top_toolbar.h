@@ -98,6 +98,11 @@
 - (void)setIncognitoBackgroundHidden:(BOOL)hidden;
 // Sets whether the search button is hidden or not
 - (void)setSearchButtonHidden:(BOOL)hidden;
+// Puts `pageControl` back in the toolbar, after its owner laid it out
+// elsewhere (floating while the toolbar is hidden for a vertical sidebar). The
+// toolbar keeps controlling its visibility meanwhile. No-op if it's already in
+// the toolbar.
+- (void)restorePageControl;
 
 @end
 

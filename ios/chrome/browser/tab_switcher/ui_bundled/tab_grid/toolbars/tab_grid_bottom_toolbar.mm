@@ -116,10 +116,9 @@ CGFloat CompactButtonHorizontalPadding() {
   if (!_largeNewTabButton.hidden) {
     return CGSizeZero;
   }
-  if (IsChromeNextIaEnabled()) {
-    if (self.mode != TabGridMode::kSelection) {
-      return CGSizeZero;
-    }
+  if ((self.verticalSidebarActive || IsChromeNextIaEnabled()) &&
+      self.mode != TabGridMode::kSelection) {
+    return CGSizeZero;
   }
   return _containerToolbar.intrinsicContentSize;
 }
@@ -157,6 +156,14 @@ CGFloat CompactButtonHorizontalPadding() {
 - (void)setSelectedTabsCount:(int)count {
   _selectedTabsCount = count;
   [self updateCloseTabsButtonTitle];
+}
+
+- (void)setVerticalSidebarActive:(BOOL)verticalSidebarActive {
+  if (_verticalSidebarActive == verticalSidebarActive) {
+    return;
+  }
+  _verticalSidebarActive = verticalSidebarActive;
+  [self updateLayout];
 }
 
 - (void)setNewTabButtonEnabled:(BOOL)enabled {
@@ -476,6 +483,12 @@ CGFloat CompactButtonHorizontalPadding() {
     // be hidden in the Tab Grid's non-selection states.
     hideToolbar =
         self.mode == TabGridMode::kSearch || self.mode == TabGridMode::kNormal;
+  }
+
+  if (self.verticalSidebarActive) {
+    // The vertical sidebar shows Done in every mode (and New Tab in normal
+    // mode), leaving only the selection row to the toolbar.
+    hideToolbar = self.mode != TabGridMode::kSelection;
   }
 
   _viewTopConstraint.active = NO;

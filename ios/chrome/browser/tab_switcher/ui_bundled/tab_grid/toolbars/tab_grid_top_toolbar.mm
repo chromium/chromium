@@ -111,6 +111,9 @@ CGFloat HorizontalMargin() {
   NSLayoutConstraint* _containerLeadingConstraint;
   NSLayoutConstraint* _containerTrailingConstraint;
   NSLayoutConstraint* _containerTopConstraint;
+
+  // The view holding the toolbar's items.
+  UIView* _containerView;
 }
 
 - (instancetype)initWithLayoutGuideCenter:
@@ -377,6 +380,12 @@ CGFloat HorizontalMargin() {
 }
 
 #pragma mark - Private
+
+// Returns whether the page control is in the toolbar, rather than floating
+// outside of it.
+- (BOOL)isPageControlInToolbar {
+  return self.pageControl.superview == _containerView;
+}
 
 // Constraints for the selection mode.
 - (NSArray<NSLayoutConstraint*>*)constraintsForSelectionModeWithContainerView:
@@ -681,6 +690,7 @@ CGFloat HorizontalMargin() {
 
 // Adds the different views to the view hierarchy and setup their constraints.
 - (void)setUpConstraintsForContainerView:(UIView*)containerView {
+  _containerView = containerView;
   [self addSubview:containerView];
   UILayoutGuide* safeAreaLayoutGuide = self.safeAreaLayoutGuide;
   CGFloat containerSideMargin =
@@ -825,6 +835,16 @@ CGFloat HorizontalMargin() {
                                  animated:animated];
 }
 
+- (void)restorePageControl {
+  if ([self isPageControlInToolbar]) {
+    return;
+  }
+  TabGridPageControl* pageControl = self.pageControl;
+  // Moving the page control out dropped its constraints to the toolbar.
+  [_containerView addSubview:pageControl];
+  AddSameCenterConstraints(_containerView, pageControl);
+}
+
 #pragma mark - UIResponder
 
 - (NSArray<UIKeyCommand*>*)keyCommands {
@@ -918,7 +938,8 @@ CGFloat HorizontalMargin() {
   if (_searchButton && !_searchButton.hidden) {
     [elements addObject:_searchButton];
   }
-  if (_pageControl && !_pageControl.hidden) {
+  // While floating outside the toolbar, the page control is accessed there.
+  if (_pageControl && !_pageControl.hidden && [self isPageControlInToolbar]) {
     [elements addObject:_pageControl];
   }
   if (_selectedTabsLabel && !_selectedTabsLabel.hidden) {

@@ -45,10 +45,13 @@ constexpr CGSize kFoldedPortraitSize = {437, 678};
 constexpr CGRect kRightSidebarTabGridFrame = {{399, 520}, {38, 38}};
 constexpr CGRect kLeftSidebarTabGridFrame = {{0, 520}, {38, 38}};
 constexpr CGRect kTopRightSidebarTabGridFrame = {{399, 100}, {38, 38}};
+// Frame of the tab grid page control floating at the bottom of the content
+// column, next to a column on the right.
+constexpr CGRect kFloatingPageControlFrame = {{86, 600}, {180, 36}};
 
-// Tests `GuidedTourBubbleCoordinator`'s NTP step while the vertical bar column
-// is active (iPhone Duo folded), where it points at the vertical sidebar's tab
-// grid button.
+// Tests `GuidedTourBubbleCoordinator` while the vertical bar column is active
+// (iPhone Duo folded), where the NTP step points at the vertical sidebar's tab
+// grid button, and the tab grid steps at the floating page control.
 class GuidedTourBubbleCoordinatorTest : public PlatformTest {
  protected:
   GuidedTourBubbleCoordinatorTest()
@@ -153,6 +156,36 @@ TEST_F(GuidedTourBubbleCoordinatorTest, NTPStepAlignmentInRTL) {
   OCMockObject* mock = SetUpSidebarTabGridButton(kRightSidebarTabGridFrame);
   EXPECT_EQ(BubbleAlignmentTopOrLeading, [coordinator_ bubbleAlignment]);
   [mock stopMocking];
+}
+
+// Tests that the tab grid page control steps point down at the page control
+// floating at the bottom while the vertical bar column is active, and keep
+// pointing up otherwise.
+TEST_F(GuidedTourBubbleCoordinatorTest, PageControlStepsAtFloatingPageControl) {
+  UIView* page_control =
+      [[UIView alloc] initWithFrame:kFloatingPageControlFrame];
+  [base_view_controller_.view addSubview:page_control];
+  for (GuidedTourStep step :
+       {GuidedTourStep::kTabGridIncognito, GuidedTourStep::kTabGridTabGroup}) {
+    for (bool column_active : {true, false}) {
+      GuidedTourBubbleCoordinator* coordinator =
+          [[GuidedTourBubbleCoordinator alloc]
+                    initWithStep:step
+              baseViewController:base_view_controller_
+                         browser:&browser_
+                 completionBlock:nil];
+      id mock = OCMPartialMock(coordinator);
+      OCMStub([mock anchorView]).andReturn(page_control);
+      OCMStub([mock isVerticalBarColumnActive])
+          .andReturn(static_cast<BOOL>(column_active));
+
+      EXPECT_EQ(column_active, [coordinator shouldPointArrowDown]);
+      EXPECT_EQ(column_active ? CGRectGetMinY(kFloatingPageControlFrame)
+                              : CGRectGetMaxY(kFloatingPageControlFrame),
+                [coordinator anchorPointForAnchorView:page_control].y);
+      [mock stopMocking];
+    }
+  }
 }
 
 }  // namespace

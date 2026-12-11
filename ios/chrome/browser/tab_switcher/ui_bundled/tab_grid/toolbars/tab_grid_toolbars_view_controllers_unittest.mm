@@ -8,14 +8,44 @@
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/tab_grid_constants.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_bottom_toolbar.h"
+#import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_page_control.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_toolbars_grid_delegate.h"
 #import "ios/chrome/browser/tab_switcher/ui_bundled/tab_grid/toolbars/tab_grid_top_toolbar.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
 #import "ui/base/l10n/l10n_util.h"
+
+namespace {
+
+// Returns the number of views with `identifier` in `view`'s hierarchy that
+// aren't hidden, nor in a hidden ancestor up to `view`.
+int CountVisibleViews(UIView* view, NSString* identifier) {
+  return chrome_test_util::FindViewsWithPredicate(
+             view,
+             ^BOOL(UIView* candidate) {
+               if (![candidate.accessibilityIdentifier
+                       isEqualToString:identifier]) {
+                 return NO;
+               }
+               for (UIView* ancestor = candidate; ancestor;
+                    ancestor = ancestor.superview) {
+                 if (ancestor.hidden) {
+                   return NO;
+                 }
+                 if (ancestor == view) {
+                   break;
+                 }
+               }
+               return YES;
+             })
+      .count;
+}
+
+}  // namespace
 
 class TabGridToolbarsViewControllersTest : public PlatformTest {
  protected:
@@ -154,6 +184,52 @@ TEST_F(TabGridToolbarsViewControllersTest, TopToolbarButtonVisibility) {
   EXPECT_TRUE(overflow_button.hidden);
 }
 
+// Tests that the bottom toolbar hides New Tab and Done while a vertical sidebar
+// shows them, only showing up for the selection mode row, and brings them back
+// once the sidebar goes away.
+TEST_F(TabGridToolbarsViewControllersTest,
+       BottomToolbarHidesButtonsWhileVerticalSidebarActive) {
+  // Use the compact layout, as folded, where New Tab and Done are in the
+  // toolbar. Changing the page lays the toolbar out for it.
+  bottom_toolbar_.traitOverrides.horizontalSizeClass =
+      UIUserInterfaceSizeClassCompact;
+  bottom_toolbar_.traitOverrides.verticalSizeClass =
+      UIUserInterfaceSizeClassRegular;
+  // Outside a window, trait overrides only apply on the next trait update.
+  [bottom_toolbar_ updateTraitsIfNeeded];
+  bottom_toolbar_.page = TabGridPageRegularTabs;
+  ASSERT_FALSE(bottom_toolbar_.hidden);
+  // The compact layout shows the small New Tab button and Done, not the large
+  // floating New Tab button.
+  ASSERT_EQ(1,
+            CountVisibleViews(bottom_toolbar_, kTabGridNewTabButtonIdentifier));
+  ASSERT_EQ(1, CountVisibleViews(bottom_toolbar_,
+                                 kTabGridExitTabGridButtonIdentifier));
+  CGSize toolbar_size = bottom_toolbar_.intrinsicContentSize;
+
+  bottom_toolbar_.verticalSidebarActive = YES;
+  EXPECT_TRUE(bottom_toolbar_.hidden);
+  EXPECT_TRUE(
+      CGSizeEqualToSize(CGSizeZero, bottom_toolbar_.intrinsicContentSize));
+  bottom_toolbar_.mode = TabGridMode::kSelection;
+  EXPECT_FALSE(bottom_toolbar_.hidden);
+  EXPECT_EQ(0,
+            CountVisibleViews(bottom_toolbar_, kTabGridNewTabButtonIdentifier));
+  EXPECT_EQ(0, CountVisibleViews(bottom_toolbar_,
+                                 kTabGridExitTabGridButtonIdentifier));
+  bottom_toolbar_.mode = TabGridMode::kNormal;
+  EXPECT_TRUE(bottom_toolbar_.hidden);
+
+  bottom_toolbar_.verticalSidebarActive = NO;
+  EXPECT_FALSE(bottom_toolbar_.hidden);
+  EXPECT_TRUE(
+      CGSizeEqualToSize(toolbar_size, bottom_toolbar_.intrinsicContentSize));
+  EXPECT_EQ(1,
+            CountVisibleViews(bottom_toolbar_, kTabGridNewTabButtonIdentifier));
+  EXPECT_EQ(1, CountVisibleViews(bottom_toolbar_,
+                                 kTabGridExitTabGridButtonIdentifier));
+}
+
 // Tests that the top toolbar's overflow menu is rebuilt for a new buttons
 // delegate, as its actions go to the delegate it was made with.
 TEST_F(TabGridToolbarsViewControllersTest,
@@ -183,4 +259,20 @@ TEST_F(TabGridToolbarsViewControllersTest,
   OCMExpect([delegate createNewTabGroupButtonTapped:nil]);
   [create_group_action performWithSender:nil target:nil];
   EXPECT_OCMOCK_VERIFY((id)delegate);
+}
+
+// Tests that the top toolbar takes back its page control, laid out elsewhere
+// while the toolbar is hidden for a vertical sidebar.
+TEST_F(TabGridToolbarsViewControllersTest, TopToolbarRestoresPageControl) {
+  UIView* container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 466, 678)];
+  [container addSubview:top_toolbar_];
+  UIView* page_control = top_toolbar_.pageControl;
+  [container addSubview:page_control];
+  ASSERT_FALSE([page_control isDescendantOfView:top_toolbar_]);
+  EXPECT_FALSE(
+      [top_toolbar_.accessibilityElements containsObject:page_control]);
+
+  [top_toolbar_ restorePageControl];
+  EXPECT_TRUE([page_control isDescendantOfView:top_toolbar_]);
+  EXPECT_TRUE([top_toolbar_.accessibilityElements containsObject:page_control]);
 }

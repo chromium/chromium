@@ -42,10 +42,11 @@ enum class IPHDismissalReasonType;
 @protocol TabGridCommands;
 @protocol TabGridConsumer;
 @protocol TabGridMutator;
-@protocol TabGridToolbarsCommandsWrangler;
 @class TabGridState;
-@class TabGridViewController;
+@protocol TabGridToolbarsCommandsWrangler;
 @class TabGridTopToolbar;
+@class TabGridVerticalSidebarViewController;
+@class TabGridViewController;
 @class TabGroupsPanelViewController;
 
 // Configurations for tab grid pages.
@@ -162,6 +163,11 @@ enum class TabGridPageConfiguration {
 // Top and bottom toolbars. Those must be set before -viewDidLoad is called.
 @property(nonatomic, strong) TabGridTopToolbar* topToolbar;
 @property(nonatomic, strong) TabGridBottomToolbar* bottomToolbar;
+// Shows the toolbars' buttons in the system vertical bar column (iPhone Duo
+// folded) instead of the toolbars. Hosted as a child view controller once the
+// column is first active. Must be set before `-viewDidLoad` is called.
+@property(nonatomic, strong)
+    TabGridVerticalSidebarViewController* verticalSidebarViewController;
 
 // Whether the primary signed-in account is subject to parental controls.
 @property(nonatomic, assign) BOOL isSubjectToParentalControls;
