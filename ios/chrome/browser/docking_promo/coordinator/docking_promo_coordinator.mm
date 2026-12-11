@@ -17,8 +17,6 @@
 #import "ios/chrome/browser/docking_promo/model/utils.h"
 #import "ios/chrome/browser/docking_promo/ui/docking_promo_metrics.h"
 #import "ios/chrome/browser/docking_promo/ui/docking_promo_view_controller.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
-#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -101,7 +99,6 @@
 
 // Dismisses the feature.
 - (void)hidePromo {
-  [self.promosUIHandler promoWasDismissed];
   id<DockingPromoCommands> handler = HandlerForProtocol(
       self.browser->GetCommandDispatcher(), DockingPromoCommands);
   [handler dismissDockingPromo];

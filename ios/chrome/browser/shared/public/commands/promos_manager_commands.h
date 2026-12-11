@@ -35,9 +35,6 @@ enum class CredentialProviderPromoTrigger;
 // Shows the Home Background Customization Promo.
 - (void)showHomeBackgroundCustomizationPromo;
 
-// Shows the Docking promo.
-- (void)showDockingPromo;
-
 // Shows the Credential Provider Promo with `trigger`.
 - (void)showCredentialProviderPromoWithTrigger:
     (CredentialProviderPromoTrigger)trigger;

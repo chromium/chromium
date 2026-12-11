@@ -52,9 +52,6 @@
 - (void)showHomeBackgroundCustomizationPromo {
 }
 
-- (void)showDockingPromo {
-}
-
 - (void)showCredentialProviderPromoWithTrigger:
     (CredentialProviderPromoTrigger)trigger {
 }

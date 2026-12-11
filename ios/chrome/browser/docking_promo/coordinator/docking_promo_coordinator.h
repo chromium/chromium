@@ -7,14 +7,9 @@
 
 #import "ios/chrome/browser/shared/coordinator/chrome_coordinator/chrome_coordinator.h"
 
-@protocol PromosManagerUIHandler;
-
 // Presents a fullscreen, animated, instructional promo informing users how to
 // drag the Chrome icon to their iOS homescreen dock.
 @interface DockingPromoCoordinator : ChromeCoordinator
-
-// The promos manager UI handler to alert about UI changes.
-@property(nonatomic, weak) id<PromosManagerUIHandler> promosUIHandler;
 
 @end
 

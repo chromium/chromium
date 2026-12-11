@@ -1596,13 +1596,11 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 
 #pragma mark - DockingPromoCommands
 
-- (void)showDockingPromoWithPromosUIHandler:
-    (id<PromosManagerUIHandler>)promosUIHandler {
+- (void)showDockingPromo {
   [_dockingPromoCoordinator stop];
   _dockingPromoCoordinator = [[DockingPromoCoordinator alloc]
       initWithBaseViewController:_baseViewController
                          browser:_browser];
-  _dockingPromoCoordinator.promosUIHandler = promosUIHandler;
   [_dockingPromoCoordinator start];
 }
 
@@ -2419,13 +2417,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
       showHomeBackgroundCustomizationPromoWithUIHandler:
           _promosManagerCoordinator
                               shouldAlertFETOfDismissal:YES];
-}
-
-- (void)showDockingPromo {
-  // TODO(crbug.com/557066085): Do not pass the promosUIHandler and directly
-  // call the command.
-  [HandlerForProtocol(self.dispatcher, DockingPromoCommands)
-      showDockingPromoWithPromosUIHandler:_promosManagerCoordinator];
 }
 
 - (void)showCredentialProviderPromoWithTrigger:
