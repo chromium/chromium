@@ -93,7 +93,7 @@ source_set("unit_tests") {
     "//ash/constants",
     "//base",
     "//base/test:test_support",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/prefs",
     "//components/signin/public/identity_manager:test_support",
     "//content/test:test_support",

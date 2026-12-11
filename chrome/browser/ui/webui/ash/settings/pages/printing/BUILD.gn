@@ -64,7 +64,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/printing:test_support",
     "//chrome/browser/ui/select_file_policy",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/dbus/concierge",
     "//chromeos/ash/components/dbus/printscanmgr",
     "//content/test:test_support",

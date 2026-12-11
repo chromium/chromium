@@ -51,7 +51,7 @@ source_set("unit_tests") {
     "//chrome/browser/profiles:profile",
     "//chrome/browser/search/background",
     "//chrome/browser/search_engines",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//content/test:test_support",
     "//mojo/public/cpp/bindings",
     "//services/network:test_support",

@@ -14,7 +14,8 @@ source_set("browser_tests") {
   deps = [
     "//base",
     "//chrome/browser/profiles:profile",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:ui_test_utils",
     "//content/public/browser",
     "//content/test:test_support",
   ]

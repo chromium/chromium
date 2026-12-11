@@ -56,7 +56,6 @@ source_set("unit_tests") {
 
   deps = [
     ":main",
-    "//chrome/test:test_support",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",

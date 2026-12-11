@@ -103,7 +103,7 @@ source_set("unit_tests") {
     "//chrome/browser/apps/app_service:test_support",
     "//chrome/browser/ui/webui/ash/settings/pages/apps/mojom",
     "//chrome/common",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/services/app_service",
     "//content/test:test_support",
     "//testing/gmock",

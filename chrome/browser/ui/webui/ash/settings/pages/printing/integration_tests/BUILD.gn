@@ -19,7 +19,7 @@ if (is_chromeos_device) {
       "//base/test:test_support",
       "//chrome/browser/ash/login/test:test_support",
       "//chrome/browser/profiles:profile",
-      "//chrome/test:test_support",
+      "//chrome/browser/ui:browser_commands",
       "//chrome/test/base/chromeos/crosier:ash_test_support",
       "//chrome/test/base/chromeos/crosier:test_support",
       "//chrome/test/interaction",
