@@ -2731,6 +2731,44 @@ TEST_F(NigoriSyncBridgeImplTest,
 }
 
 TEST_F(NigoriSyncBridgeImplTest,
+       ShouldIgnoreLocalDataWithUnknownPassphraseAndEncryptionKeys) {
+  ASSERT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+  sync_pb::NigoriLocalData local_data = nigori_local_data();
+  ASSERT_GT(local_data.nigori_model().keystore_key_size(), 0);
+  ASSERT_GT(local_data.nigori_model().cryptographer_data().key_bag().key_size(),
+            0);
+
+  // Mimic local data whose passphrase type became UNKNOWN (e.g., due to
+  // corruption or removal of a deprecated enum value) while encryption keys are
+  // still present.
+  local_data.mutable_nigori_model()->set_passphrase_type(
+      sync_pb::NigoriSpecifics::UNKNOWN);
+
+  EXPECT_CALL(*processor(),
+              ModelReadyToSync(NotNull(), IsEmptyMetadataBatch()));
+  MimicRestartWithLocalData(local_data);
+  EXPECT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldIgnoreLocalDataWithUnknownPassphraseAndPendingKeys) {
+  ASSERT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+  sync_pb::NigoriLocalData local_data = nigori_local_data();
+  ASSERT_GT(local_data.nigori_model().keystore_key_size(), 0);
+
+  local_data.mutable_nigori_model()->set_passphrase_type(
+      sync_pb::NigoriSpecifics::UNKNOWN);
+  local_data.mutable_nigori_model()->clear_cryptographer_data();
+  local_data.mutable_nigori_model()->mutable_pending_keys()->set_blob(
+      "pending");
+
+  EXPECT_CALL(*processor(),
+              ModelReadyToSync(NotNull(), IsEmptyMetadataBatch()));
+  MimicRestartWithLocalData(local_data);
+  EXPECT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
        ShouldIgnoreLocalDataWithCustomPassphraseWithoutKeyDerivationParams) {
   ASSERT_TRUE(PerformInitialSyncWithNigori(BuildCustomPassphraseNigoriSpecifics(
       Pbkdf2PassphraseKeyParamsForTesting("passphrase"))));

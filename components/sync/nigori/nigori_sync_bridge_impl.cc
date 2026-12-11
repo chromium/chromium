@@ -292,8 +292,11 @@ bool IsValidLocalData(const sync_pb::NigoriLocalData& local_data) {
     case NigoriSpecifics::UNKNOWN:
       // The only legit way to persist UNKNOWN passphrase type is to not
       // complete keystore initialization upon initial sync, the keystore keys
-      // are supposed to be available - otherwise bridge issues ModelError.
-      return nigori_model.keystore_key_size() > 0;
+      // are supposed to be available (and no encryption keys should have been
+      // populated yet) - otherwise bridge issues ModelError.
+      return nigori_model.keystore_key_size() > 0 &&
+             nigori_model.cryptographer_data().key_bag().key_size() == 0 &&
+             !nigori_model.has_pending_keys();
     case NigoriSpecifics::CUSTOM_PASSPHRASE:
       if (nigori_model.custom_passphrase_key_derivation_params()
               .custom_passphrase_key_derivation_method() ==
