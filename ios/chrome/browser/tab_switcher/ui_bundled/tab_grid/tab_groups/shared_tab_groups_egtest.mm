@@ -6,6 +6,7 @@
 
 #import "base/feature_list.h"
 #import "base/functional/bind.h"
+#import "base/ios/block_types.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "components/collaboration/public/features.h"
@@ -123,6 +124,50 @@ void LongPressOn(id<GREYMatcher> matcher) {
 
   GREYAssert(WaitUntilConditionOrTimeout(kWaitForUIElementTimeout, condition),
              @"Long press failed.");
+}
+
+// Returns a matcher for the enabled "Close Tab" context menu item.
+id<GREYMatcher> EnabledCloseTabContextMenuButton() {
+  return grey_allOf(
+      chrome_test_util::ButtonWithAccessibilityLabelId(
+          IDS_IOS_CONTENT_CONTEXT_CLOSETAB),
+      grey_not(grey_accessibilityTrait(UIAccessibilityTraitNotEnabled)), nil);
+}
+
+// Long presses on `matcher` and taps the "Close Tab" item of the context menu.
+// On simulator bots, the long press is sometimes recognized as a tap, which
+// navigates away (e.g. opens the tab instead of its context menu). In that
+// case, `restore_ui` is run to get back to the UI showing `matcher` before
+// retrying the long press. `matcher` is considered gone when it no longer
+// matches a sufficiently visible element.
+void CloseTabUsingContextMenuOn(id<GREYMatcher> matcher,
+                                ProceduralBlock restore_ui) {
+  constexpr int kMaxLongPressAttempts = 3;
+  for (int attempt = 0; attempt < kMaxLongPressAttempts; ++attempt) {
+    if (attempt > 0 &&
+        ![ChromeEarlGrey
+            testUIElementAppearanceWithMatcher:grey_allOf(
+                                                   matcher,
+                                                   grey_sufficientlyVisible(),
+                                                   nil)]) {
+      restore_ui();
+    }
+    [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:matcher];
+    [ChromeEarlGreyUI waitForAppToIdle];
+    // Long press for a pre-determined duration to force the context menu to
+    // open, as the default long press can be too short on slow bots.
+    [[EarlGrey selectElementWithMatcher:matcher]
+        performAction:grey_longPressWithDuration(base::Seconds(1))];
+    if ([ChromeEarlGrey testUIElementAppearanceWithMatcher:
+                            EnabledCloseTabContextMenuButton()
+                                                   timeout:base::Seconds(3)]) {
+      [[EarlGrey selectElementWithMatcher:EnabledCloseTabContextMenuButton()]
+          performAction:grey_tap()];
+      return;
+    }
+  }
+  GREYFail(@"Context menu did not open after %d long presses.",
+           kMaxLongPressAttempts);
 }
 
 // Opens the Share flow of the group at `index` from its context menu.
@@ -755,14 +800,20 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
       performAction:grey_tap()];
   [ChromeEarlGrey waitForMainTabCount:1];
 
+  // Opens the tab group view from the tab grid, unless it is already displayed.
+  ProceduralBlock showTabGroupView = ^{
+    if (![ChromeEarlGrey
+            testUIElementAppearanceWithMatcher:TabGridCellAtIndex(0)
+                                       timeout:base::Seconds(2)]) {
+      OpenTabGroupAtIndex(0);
+    }
+  };
+
   // Close the tab by using the context menu and check the alert.
-  LongPressOn(TabGridCellAtIndex(0));
-  [[EarlGrey selectElementWithMatcher:
-                 grey_allOf(chrome_test_util::ButtonWithAccessibilityLabelId(
-                                IDS_IOS_CONTENT_CONTEXT_CLOSETAB),
-                            grey_not(grey_accessibilityTrait(
-                                UIAccessibilityTraitNotEnabled)),
-                            nil)] performAction:grey_tap()];
+  CloseTabUsingContextMenuOn(TabGridCellAtIndex(0), ^{
+    [ChromeEarlGreyUI openTabGrid];
+    showTabGroupView();
+  });
   [[EarlGrey selectElementWithMatcher:KeepSharedConfirmationButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
   // Cancel the action.
@@ -771,16 +822,18 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
   [ChromeEarlGrey waitForMainTabCount:1];
 
   // Open the tab and try to close it with the tab grid icon context menu.
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:TabGridCellAtIndex(0)];
-  [[EarlGrey selectElementWithMatcher:TabGridCellAtIndex(0)]
-      performAction:grey_tap()];
-  LongPressOn(chrome_test_util::ShowTabsButton());
-  [[EarlGrey selectElementWithMatcher:
-                 grey_allOf(chrome_test_util::ButtonWithAccessibilityLabelId(
-                                IDS_IOS_CONTENT_CONTEXT_CLOSETAB),
-                            grey_not(grey_accessibilityTrait(
-                                UIAccessibilityTraitNotEnabled)),
-                            nil)] performAction:grey_tap()];
+  ProceduralBlock openTabFromTabGroupView = ^{
+    showTabGroupView();
+    [[EarlGrey selectElementWithMatcher:TabGridCellAtIndex(0)]
+        performAction:grey_tap()];
+    // Wait for the tab grid to be dismissed before interacting with the
+    // toolbar.
+    [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                        chrome_test_util::ShowTabsButton()];
+  };
+  openTabFromTabGroupView();
+  CloseTabUsingContextMenuOn(chrome_test_util::ShowTabsButton(),
+                             openTabFromTabGroupView);
   [[EarlGrey selectElementWithMatcher:KeepSharedConfirmationButton()]
       assertWithMatcher:grey_sufficientlyVisible()];
   // Cancel the action.
