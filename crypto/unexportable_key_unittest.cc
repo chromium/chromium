@@ -482,7 +482,9 @@ TEST_P(UnexportableKeyTest, AttestationKeyCanSignSlowly) {
 
   const sign::SignatureKind algorithms[] = {algorithm()};
   auto attestation_key = provider->GenerateAttestationKeySlowly(algorithms);
-  if (!attestation_key) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(attestation_key);
+  } else if (!attestation_key) {
     GTEST_SKIP()
         << "Provider does not support the requested attestation algorithm.";
   }
@@ -515,7 +517,9 @@ TEST_P(UnexportableKeyTest, AttestationKeyCanSignArbitraryPayloadSizes) {
 
   const sign::SignatureKind algorithms[] = {algorithm()};
   auto attestation_key = provider->GenerateAttestationKeySlowly(algorithms);
-  if (!attestation_key) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(attestation_key);
+  } else if (!attestation_key) {
     GTEST_SKIP()
         << "Provider does not support the requested attestation algorithm.";
   }
@@ -599,7 +603,9 @@ TEST_P(UnexportableKeyTest, AttestationKeySignFailsForTpmGeneratedValue) {
 
   const sign::SignatureKind algorithms[] = {algorithm()};
   auto attestation_key = provider->GenerateAttestationKeySlowly(algorithms);
-  if (!attestation_key) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(attestation_key);
+  } else if (!attestation_key) {
     GTEST_SKIP() << "Skipping test because of lack of attestation key support.";
   }
 
@@ -629,18 +635,24 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
   if (!provider) {
     GTEST_SKIP() << "Skipping test because of lack of hardware support.";
   }
-  if (!CurrentAlgorithmSupported(provider.get())) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(CurrentAlgorithmSupported(provider.get()));
+  } else if (!CurrentAlgorithmSupported(provider.get())) {
     GTEST_SKIP() << "Algorithm not supported by provider.";
   }
 
   auto attestation_key = provider->GenerateAttestationKeySlowly({algorithm()});
-  if (!attestation_key) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(attestation_key);
+  } else if (!attestation_key) {
     GTEST_SKIP() << "Attestation key generation failed (see "
                     "https://crbug.com/41494935).";
   }
 
   auto signing_key = provider->GenerateSigningKeySlowly({algorithm()});
-  if (!signing_key) {
+  if (provider_type() == Provider::kFake) {
+    ASSERT_TRUE(signing_key);
+  } else if (!signing_key) {
     GTEST_SKIP()
         << "Signing key generation failed (see https://crbug.com/41494935).";
   }
@@ -788,9 +800,8 @@ TEST_P(UnexportableKeyTest, CertifySlowly) {
   EXPECT_EQ(loaded_attestation_key->Algorithm(), attestation_key->Algorithm());
 }
 
-// The software provider has no P-384 attestation keys, so `CertifySlowly`
-// above never certifies a P-384 signing key. This covers the P-384 TPMT_PUBLIC
-// with a P-256 attestation key.
+// Covers cross-curve certification: a P-256 software attestation key
+// certifying a P-384 signing key and emitting its P-384 TPMT_PUBLIC.
 TEST(SoftwareUnexportableKeyProviderTest, CertifiesP384SigningKey) {
   std::unique_ptr<UnexportableKeyProvider> provider =
       GetSoftwareUnsecureUnexportableKeyProvider();

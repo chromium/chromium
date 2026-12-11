@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/compiler_specific.h"
@@ -36,30 +38,36 @@ void WriteTpm2b(base::SpanWriter<uint8_t>& writer,
 }
 
 // Generates a fake TPM 2.0 certification statement (TPMS_ATTEST) for the
-// given signing key and challenge.
+// given signing key and challenge. `extraData` holds the challenge hashed with
+// the attestation key's hash, matching `AttestationKeyWin::CertifySlowly()`,
+// while the certified key's `name` always uses SHA-256 (matching
+// `CreateTpmtPublic()`).
 // See TCG TPM 2.0 Library Specification, Part 2: Structures
 // (https://trustedcomputinggroup.org/wp-content/uploads/Trusted-Platform-Module-2.0-Library-Part-2-Structures_Version-185_pub.pdf).
 std::vector<uint8_t> CreateTpm2bAttestationStatement(
     base::span<const uint8_t> subject_key,
-    base::span<const uint8_t> challenge) {
+    base::span<const uint8_t> challenge,
+    hash::HashKind challenge_hash) {
   // TPM_ALG_SHA256 + hash
   static constexpr size_t kNameBufSize = 2 + hash::kSha256Size;
-  static constexpr size_t kExtraDataBufSize = 2 + hash::kSha256Size;
+  const std::vector<uint8_t> challenge_digest =
+      hash::Hash(challenge_hash, challenge);
+  const size_t extra_data_buf_size = 2 + challenge_digest.size();
 
   // TPMS_ATTEST structure size:
   // - magic: 4 bytes (TPM_GENERATED)
   // - type: 2 bytes (TPMI_ST_ATTEST)
   // - qualifiedSigner: 2 bytes (TPM2B_NAME header, empty name)
-  // - extraData: 34 bytes (TPM2B_DATA with 32-byte SHA-256 digest of challenge)
+  // - extraData: 2 + digest size (TPM2B_DATA with digest of challenge)
   // - clockInfo: 17 bytes (TPMS_CLOCK_INFO)
   // - firmwareVersion: 8 bytes (uint64_t)
   // - attested (TPMS_CERTIFY_INFO):
   //   - name: 36 bytes (TPM2B_NAME with SHA-256 algorithm ID + 32-byte digest)
   //   - qualifiedName: 2 bytes (TPM2B_NAME header, empty name)
-  static constexpr size_t kAttestationStatementFixedSize =
-      4 + 2 + 2 + kExtraDataBufSize + 17 + 8 + (2 + kNameBufSize) + 2;
+  const size_t attestation_statement_size =
+      4 + 2 + 2 + extra_data_buf_size + 17 + 8 + (2 + kNameBufSize) + 2;
 
-  std::vector<uint8_t> attestation_statement(kAttestationStatementFixedSize);
+  std::vector<uint8_t> attestation_statement(attestation_statement_size);
   base::SpanWriter<uint8_t> attest_writer(attestation_statement);
   attest_writer.WriteEnumBigEndian(tpm::TPM_GENERATED_VALUE);
   attest_writer.WriteEnumBigEndian(tpm::TPM_ST_ATTEST_CERTIFY);
@@ -67,7 +75,7 @@ std::vector<uint8_t> CreateTpm2bAttestationStatement(
   attest_writer.WriteU16BigEndian(0);
 
   // extraData
-  WriteTpm2b(attest_writer, hash::Sha256(challenge));
+  WriteTpm2b(attest_writer, challenge_digest);
 
   // TPMS_CLOCK_INFO (17 bytes)
   attest_writer.WriteU64BigEndian(0);  // clock
@@ -159,30 +167,40 @@ std::vector<uint8_t> CreateTpmtPublic(const keypair::PublicKey& public_key) {
 }
 
 // Converts a DER-encoded ECDSA signature to a TPM-compatible signature
-// (TPMT_SIGNATURE) format for P-256 keys.
+// (TPMT_SIGNATURE) format for P-256 and P-384 keys.
 // See TPMT_SIGNATURE specification in TCG TPM 2.0 Library Specification,
 // Part 2: Structures
 // (https://trustedcomputinggroup.org/wp-content/uploads/Trusted-Platform-Module-2.0-Library-Part-2-Structures_Version-185_pub.pdf#page=187).
 std::vector<uint8_t> CreateTpmEcdsaSignature(
     const keypair::PrivateKey& key,
     base::span<const uint8_t> der_signature) {
-  // For P-256, R and S are 32 bytes each.
-  static constexpr size_t kPrimeSize = 32;
+  struct EcdsaSignatureParams {
+    size_t field_size;
+    tpm::TpmAlgHash hash_alg;
+  };
+  const auto [field_size, hash_alg] = [&]() -> EcdsaSignatureParams {
+    if (key.IsEcP256()) {
+      return {.field_size = 32u, .hash_alg = tpm::TPM_ALG_SHA256};
+    }
+    if (key.IsEcP384()) {
+      return {.field_size = 48u, .hash_alg = tpm::TPM_ALG_SHA384};
+    }
+    NOTREACHED();
+  }();
 
   std::optional<std::vector<uint8_t>> raw_sig = ConvertEcdsaDerSignatureToRaw(
       keypair::PublicKey::FromPrivateKey(key), der_signature);
   CHECK(raw_sig.has_value());
-  CHECK_EQ(raw_sig->size(), kPrimeSize * 2);
+  CHECK_EQ(raw_sig->size(), field_size * 2);
 
-  base::span<const uint8_t, kPrimeSize * 2> sig_span(*raw_sig);
-  auto [r_bytes, s_bytes] = sig_span.split_at<kPrimeSize>();
+  auto [r_bytes, s_bytes] = base::span(*raw_sig).split_at(field_size);
 
-  constexpr size_t kEcdsaTpmSigSize = 2 + 2 + 2 * (2 + kPrimeSize);
+  const size_t ecdsa_tpm_sig_size = 2 + 2 + 2 * (2 + field_size);
 
-  std::vector<uint8_t> signature(kEcdsaTpmSigSize);
+  std::vector<uint8_t> signature(ecdsa_tpm_sig_size);
   base::SpanWriter<uint8_t> sig_writer(signature);
   sig_writer.WriteEnumBigEndian(tpm::TPM_ALG_ECDSA);
-  sig_writer.WriteEnumBigEndian(tpm::TPM_ALG_SHA256);
+  sig_writer.WriteEnumBigEndian(hash_alg);
 
   WriteTpm2b(sig_writer, r_bytes);
   WriteTpm2b(sig_writer, s_bytes);
@@ -207,6 +225,26 @@ std::vector<uint8_t> CreateTpmRsaSignature(
   WriteTpm2b(sig_writer, der_signature);
   CHECK_EQ(sig_writer.remaining(), 0u);
   return signature;
+}
+
+// Imports a wrapped software key created by `SoftwareKeyImpl::GetWrappedKey()`.
+std::optional<keypair::PrivateKey> UnwrapSoftwareKey(
+    base::span<const uint8_t> wrapped_key) {
+  if (auto key = keypair::PrivateKey::FromEcP256PrivateKey(wrapped_key)) {
+    return key;
+  }
+
+  if (auto key = keypair::PrivateKey::FromRSAPrivateKey(wrapped_key)) {
+    return key;
+  }
+
+  // P-384 keys are wrapped as PKCS#8 PrivateKeyInfo.
+  if (auto key = keypair::PrivateKey::FromPrivateKeyInfo(wrapped_key);
+      key && key->IsEcP384()) {
+    return key;
+  }
+
+  return std::nullopt;
 }
 
 template <typename BaseInterface>
@@ -326,20 +364,56 @@ class SoftwareAttestationKey
                      keypair::PublicKey::FromSubjectPublicKeyInfo(
                          signing_key.GetSubjectPublicKeyInfo()));
 
+    const sign::SignatureKind algorithm = GetSignatureKind();
+    const hash::HashKind challenge_hash = [&]() {
+      switch (algorithm) {
+        case sign::ECDSA_SHA256:
+        case sign::RSA_PKCS1_SHA256:
+          return hash::kSha256;
+        case sign::ECDSA_SHA384:
+          return hash::kSha384;
+        case sign::RSA_PKCS1_SHA1:
+        case sign::RSA_PKCS1_SHA384:
+        case sign::RSA_PKCS1_SHA512:
+        case sign::RSA_PSS_SHA256:
+        case sign::RSA_PSS_SHA384:
+        case sign::RSA_PSS_SHA512:
+        case sign::ECDSA_SHA1:
+        case sign::ECDSA_SHA512:
+        case sign::ED25519:
+        case sign::MLDSA_44:
+        case sign::MLDSA_65:
+        case sign::MLDSA_87:
+          NOTREACHED();
+      }
+    }();
+
     std::vector<uint8_t> tpmt_public = CreateTpmtPublic(public_key);
     std::vector<uint8_t> attestation_statement =
-        CreateTpm2bAttestationStatement(tpmt_public, challenge);
+        CreateTpm2bAttestationStatement(tpmt_public, challenge, challenge_hash);
 
     const std::vector<uint8_t> der_signature =
-        sign::Sign(GetSignatureKind(), key(), attestation_statement);
+        sign::Sign(algorithm, key(), attestation_statement);
 
     std::vector<uint8_t> tpm_signature = [&]() {
-      switch (GetSignatureKind()) {
+      switch (algorithm) {
         case sign::ECDSA_SHA256:
+        case sign::ECDSA_SHA384:
           return CreateTpmEcdsaSignature(key(), der_signature);
         case sign::RSA_PKCS1_SHA256:
           return CreateTpmRsaSignature(der_signature);
-        default:
+        case sign::RSA_PKCS1_SHA1:
+        case sign::RSA_PKCS1_SHA384:
+        case sign::RSA_PKCS1_SHA512:
+        case sign::RSA_PSS_SHA256:
+        case sign::RSA_PSS_SHA384:
+        case sign::RSA_PSS_SHA512:
+        case sign::ECDSA_SHA1:
+        case sign::ECDSA_SHA512:
+        case sign::ED25519:
+        case sign::MLDSA_44:
+        case sign::MLDSA_65:
+        case sign::MLDSA_87:
           NOTREACHED();
       }
     }();
@@ -427,23 +501,9 @@ class SoftwareProvider : public UnexportableKeyProvider {
 
   std::unique_ptr<UnexportableSigningKey> FromWrappedSigningKeySlowly(
       base::span<const uint8_t> wrapped_key) override {
-    if (auto key =
-            crypto::keypair::PrivateKey::FromEcP256PrivateKey(wrapped_key)) {
-      return std::make_unique<SoftwareSigningKey>(std::move(*key));
-    }
-
-    if (auto key =
-            crypto::keypair::PrivateKey::FromRSAPrivateKey(wrapped_key)) {
-      return std::make_unique<SoftwareSigningKey>(std::move(*key));
-    }
-
-    // P-384 keys are wrapped as PKCS#8 PrivateKeyInfo.
-    if (auto key = crypto::keypair::PrivateKey::FromPrivateKeyInfo(wrapped_key);
-        key && key->IsEcP384()) {
-      return std::make_unique<SoftwareSigningKey>(std::move(*key));
-    }
-
-    return nullptr;
+    std::optional<keypair::PrivateKey> key = UnwrapSoftwareKey(wrapped_key);
+    return key ? std::make_unique<SoftwareSigningKey>(std::move(*key))
+               : nullptr;
   }
 
   std::unique_ptr<UnexportableAttestationKey> GenerateAttestationKeySlowly(
@@ -456,12 +516,17 @@ class SoftwareProvider : public UnexportableKeyProvider {
       switch (algo) {
         case sign::ECDSA_SHA256: {
           return std::make_unique<SoftwareAttestationKey>(
-              crypto::keypair::PrivateKey::GenerateEcP256());
+              keypair::PrivateKey::GenerateEcP256());
+        }
+
+        case sign::ECDSA_SHA384: {
+          return std::make_unique<SoftwareAttestationKey>(
+              keypair::PrivateKey::GenerateEcP384());
         }
 
         case sign::RSA_PKCS1_SHA256: {
           return std::make_unique<SoftwareAttestationKey>(
-              crypto::keypair::PrivateKey::GenerateRsa2048());
+              keypair::PrivateKey::GenerateRsa2048());
         }
         case sign::RSA_PKCS1_SHA1:
         case sign::RSA_PKCS1_SHA384:
@@ -470,7 +535,6 @@ class SoftwareProvider : public UnexportableKeyProvider {
         case sign::RSA_PSS_SHA384:
         case sign::RSA_PSS_SHA512:
         case sign::ECDSA_SHA1:
-        case sign::ECDSA_SHA384:
         case sign::ECDSA_SHA512:
         case sign::ED25519:
         case sign::MLDSA_44:
@@ -485,17 +549,9 @@ class SoftwareProvider : public UnexportableKeyProvider {
 
   std::unique_ptr<UnexportableAttestationKey> FromWrappedAttestationKeySlowly(
       base::span<const uint8_t> wrapped_key) override {
-    if (auto key =
-            crypto::keypair::PrivateKey::FromEcP256PrivateKey(wrapped_key)) {
-      return std::make_unique<SoftwareAttestationKey>(std::move(*key));
-    }
-
-    if (auto key =
-            crypto::keypair::PrivateKey::FromRSAPrivateKey(wrapped_key)) {
-      return std::make_unique<SoftwareAttestationKey>(std::move(*key));
-    }
-
-    return nullptr;
+    std::optional<keypair::PrivateKey> key = UnwrapSoftwareKey(wrapped_key);
+    return key ? std::make_unique<SoftwareAttestationKey>(std::move(*key))
+               : nullptr;
   }
 
   StatefulUnexportableKeyProvider* AsStatefulUnexportableKeyProvider()
