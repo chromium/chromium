@@ -103,8 +103,6 @@ void UIBaseTestSuite::Initialize() {
 }
 
 void UIBaseTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-
 #if BUILDFLAG(IS_MAC)
   base::apple::SetOverrideFrameworkBundlePath({});
 #endif
