@@ -201,7 +201,8 @@ Compositor::Compositor(const viz::FrameSinkId& frame_sink_id,
   // Rasterized tiles must be overlay candidates to be forwarded.
   // This is very similar to the line above for Apple.
   settings.use_gpu_memory_buffer_resources =
-      features::IsDelegatedCompositingEnabled();
+      features::ShouldEnableGpuMemoryBufferCompositorResources(
+          /*is_for_ui=*/true);
 #endif
 
   settings.memory_policy.bytes_limit_when_visible =

@@ -223,7 +223,9 @@ VIZ_COMMON_EXPORT int DrawQuadSplitLimit();
 VIZ_COMMON_EXPORT bool IsRenderPassDrawQuadCullingOptimizationEnabled();
 VIZ_COMMON_EXPORT bool IsDelegatedCompositingEnabled();
 // Returns whether Viz expects compositor resources to use GPU memory buffers.
-VIZ_COMMON_EXPORT bool ShouldEnableGpuMemoryBufferCompositorResources();
+// TODO(crbug.com/324460866): `is_for_ui` is used for partial delegation on Win.
+VIZ_COMMON_EXPORT bool ShouldEnableGpuMemoryBufferCompositorResources(
+    bool is_for_ui);
 VIZ_COMMON_EXPORT bool IsVizDirectCompositorThreadIpcNonRootEnabled();
 VIZ_COMMON_EXPORT bool IsVizDirectCompositorThreadIpcFrameSinkManagerEnabled();
 VIZ_COMMON_EXPORT bool IsVizWithIoMessagePumpEnabled();

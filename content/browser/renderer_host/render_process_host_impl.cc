@@ -3906,7 +3906,8 @@ static void AppendCompositorCommandLineFlags(base::CommandLine* command_line) {
   if (!IsPartialRasterEnabled())
     command_line->AppendSwitch(blink::switches::kDisablePartialRaster);
 
-  if (features::ShouldEnableGpuMemoryBufferCompositorResources()) {
+  if (features::ShouldEnableGpuMemoryBufferCompositorResources(
+          /*is_for_ui=*/false)) {
     command_line->AppendSwitch(
         switches::kEnableGpuMemoryBufferCompositorResources);
   }

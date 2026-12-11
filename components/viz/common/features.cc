@@ -534,7 +534,7 @@ bool IsDelegatedCompositingEnabled() {
   return base::FeatureList::IsEnabled(kDelegatedCompositing);
 }
 
-bool ShouldEnableGpuMemoryBufferCompositorResources() {
+bool ShouldEnableGpuMemoryBufferCompositorResources(bool is_for_ui) {
   const base::CommandLine& command_line =
       *base::CommandLine::ForCurrentProcess();
   if (command_line.HasSwitch(
@@ -550,8 +550,8 @@ bool ShouldEnableGpuMemoryBufferCompositorResources() {
   return true;
 #elif BUILDFLAG(IS_WIN)
   return IsDelegatedCompositingEnabled() &&
-         kDelegatedCompositingModeParam.Get() ==
-             DelegatedCompositingMode::kFull;
+         (is_for_ui || kDelegatedCompositingModeParam.Get() ==
+                           DelegatedCompositingMode::kFull);
 #else
   return false;
 #endif
