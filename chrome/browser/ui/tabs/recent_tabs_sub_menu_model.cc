@@ -578,7 +578,9 @@ void RecentTabsSubMenuModel::BuildTabsFromOtherDevices() {
     }
 
     // Add the header for the device session.
-    CHECK(!session->GetSessionName().empty(), base::NotFatalUntil::M162);
+    // TODO(crbug.com/587171888): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK(!session->GetSessionName().empty());
     std::unique_ptr<ui::SimpleMenuModel> device_menu_model =
         CreateOtherDeviceSubMenu(session, tabs_in_session);
     const int command_id = GetAndIncrementNextMenuID();
