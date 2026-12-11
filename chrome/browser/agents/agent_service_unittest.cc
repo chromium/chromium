@@ -71,6 +71,16 @@ Agent::Conversation::Task MakeSampleTask() {
   return task;
 }
 
+bool CheckNavigationAllowed(AgentService* service,
+                            tabs::TabHandle tab,
+                            const GURL& source,
+                            const GURL& destination) {
+  base::test::TestFuture<bool> future;
+  service->IsNavigationAllowed(tab, source, destination, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+  return future.Get();
+}
+
 class TestObserver : public AgentService::Observer {
  public:
   void OnAgentsChanged() override { ++change_count_; }
@@ -83,9 +93,11 @@ class TestObserver : public AgentService::Observer {
 
 class AgentServiceTest : public testing::Test {
  protected:
-  AgentServiceTest() {
-    feature_list_.InitWithFeatures(
-        {features::kAgents, extensions_features::kApiAgent}, {});
+  AgentServiceTest()
+      : AgentServiceTest({features::kAgents, extensions_features::kApiAgent}) {}
+  explicit AgentServiceTest(
+      const std::vector<base::test::FeatureRef>& enabled_features) {
+    feature_list_.InitWithFeatures(enabled_features, {});
   }
 
   void LoadExtension(
@@ -1389,6 +1401,188 @@ TEST_F(AgentServiceTest, AutoApprovePermissions) {
 
   pref_service->SetBoolean(prefs::kAgentsAutoApprovePermissions, false);
   EXPECT_FALSE(service->GetAutoApprovePermissions());
+}
+
+TEST_F(AgentServiceTest, IsTabInAnyActiveTaskWriteSet) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1"});
+
+  EXPECT_FALSE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(1)));
+  EXPECT_FALSE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(2)));
+
+  ASSERT_TRUE(service->StartTask(id, "conv-1", MakeSampleTask()));
+  EXPECT_FALSE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(1)));
+  EXPECT_TRUE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(2)));
+  EXPECT_FALSE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(3)));
+
+  ASSERT_TRUE(service->StopTask(id, "conv-1"));
+  EXPECT_FALSE(service->IsTabInAnyActiveTaskWriteSet(tabs::TabHandle(2)));
+}
+
+class AgentServiceOriginGatingTest : public AgentServiceTest {
+ protected:
+  AgentServiceOriginGatingTest()
+      : AgentServiceTest({features::kAgents, extensions_features::kApiAgent,
+                          features::kAgentsOriginGating}) {}
+};
+
+TEST_F(AgentServiceOriginGatingTest, IsNavigationAllowedPredicateOrdering) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1"});
+  const tabs::TabHandle kWriteTab(2);
+  ASSERT_TRUE(service->StartTask(id, "conv-1", MakeSampleTask()));
+
+  // about:blank is always allowed.
+  EXPECT_TRUE(CheckNavigationAllowed(
+      service, kWriteTab, GURL("https://other.example/"), GURL("about:blank")));
+
+  // Allowed origin succeeds; other origins and schemes are blocked.
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                     GURL("https://example.com/path")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL(),
+                                     GURL("https://example.com/path")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("https://other.example/path")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL(),
+                                      GURL("https://other.example/path")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("http://example.com/path")));
+
+  // Same-origin http(s) navigations are allowed even when unlisted.
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab,
+                                     GURL("https://current.example/a"),
+                                     GURL("https://current.example/b")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab,
+                                      GURL("https://current.example/a"),
+                                      GURL("https://other.example/b")));
+
+  // Non-http(s) schemes are blocked before same-origin and allowlist checks.
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab,
+                                      GURL("chrome://settings"),
+                                      GURL("chrome://settings/privacy")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab,
+                                      GURL("https://example.com/"),
+                                      GURL("blob:https://example.com/123")));
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       IsNavigationAllowedAutoApproveAllowsHttpOnly) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id =
+      LoadAgentWithConversations(service, {"conv-1"});
+  const tabs::TabHandle kWriteTab(1);
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {kWriteTab};
+  ASSERT_TRUE(service->StartTask(id, "conv-1", task));
+
+  service->SetAutoApprovePermissions(true);
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                     GURL("https://unlisted.example/")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                     GURL("http://unlisted.example/")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("chrome://settings/")));
+  EXPECT_FALSE(
+      CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                             GURL("chrome-extension://abcdef/a.html")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("file:///tmp/test.html")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("data:text/html,hello")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab,
+                                      GURL("https://unlisted.example/"),
+                                      GURL("blob:https://unlisted.example/1")));
+
+  // Decisions are not cached when auto-approve is turned back off.
+  service->SetAutoApprovePermissions(false);
+  EXPECT_FALSE(CheckNavigationAllowed(service, kWriteTab, GURL("about:blank"),
+                                      GURL("https://unlisted.example/")));
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       IsNavigationAllowedUnionsActiveWriteTasksLive) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  const extensions::ExtensionId id1 =
+      LoadAgentWithConversations(service, {"conv-1", "conv-2", "conv-3"});
+  scoped_refptr<const extensions::Extension> ext2 =
+      extensions::ExtensionBuilder("Second Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(ext2);
+  Agent::Conversation conv_other;
+  conv_other.id = "other-conv";
+  ASSERT_TRUE(service->SetConversations(ext2->id(), {conv_other}));
+
+  const tabs::TabHandle kTab(1);
+  const tabs::TabHandle kOtherTab(2);
+
+  Agent::Conversation::Task task1;
+  task1.permissions.allowed_write_tabs = {kTab};
+  task1.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://a.example"))};
+  ASSERT_TRUE(service->StartTask(id1, "conv-1", task1));
+
+  // Read-only access to `kTab` must not grant its origins.
+  Agent::Conversation::Task read_only_task;
+  read_only_task.permissions.allowed_read_tabs = {kTab};
+  read_only_task.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://read-only.example"))};
+  ASSERT_TRUE(service->StartTask(id1, "conv-2", read_only_task));
+
+  // Write access to a different tab must not grant its origins to `kTab`.
+  Agent::Conversation::Task other_tab_task;
+  other_tab_task.permissions.allowed_write_tabs = {kOtherTab};
+  other_tab_task.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://other-tab.example"))};
+  ASSERT_TRUE(service->StartTask(id1, "conv-3", other_tab_task));
+
+  Agent::Conversation::Task task2;
+  task2.permissions.allowed_write_tabs = {kTab};
+  task2.permissions.allowed_origins = {
+      url::Origin::Create(GURL("https://b.example"))};
+  ASSERT_TRUE(service->StartTask(ext2->id(), "other-conv", task2));
+
+  EXPECT_TRUE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                     GURL("https://a.example/")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                     GURL("https://b.example/")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                      GURL("https://read-only.example/")));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                      GURL("https://other-tab.example/")));
+
+  // Updating permissions or stopping a task takes effect immediately.
+  Agent::Conversation::Permissions updated;
+  updated.allowed_write_tabs = {kTab};
+  updated.allowed_origins = {url::Origin::Create(GURL("https://c.example"))};
+  ASSERT_TRUE(service->UpdateTaskPermissions(id1, "conv-1", updated));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                      GURL("https://a.example/")));
+  EXPECT_TRUE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                     GURL("https://c.example/")));
+
+  ASSERT_TRUE(service->StopTask(ext2->id(), "other-conv"));
+  EXPECT_FALSE(CheckNavigationAllowed(service, kTab, GURL("about:blank"),
+                                      GURL("https://b.example/")));
+}
+
+TEST_F(AgentServiceOriginGatingTest,
+       IsNavigationAllowedReturnsFalseAfterShutdown) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  service->SetAutoApprovePermissions(true);
+
+  static_cast<KeyedService*>(service)->Shutdown();
+
+  EXPECT_FALSE(CheckNavigationAllowed(service, tabs::TabHandle(1),
+                                      GURL("about:blank"),
+                                      GURL("https://example.com/")));
 }
 
 }  // namespace

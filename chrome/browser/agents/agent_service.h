@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/containers/flat_map.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -21,9 +22,14 @@
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/origin_gating/core/decision.h"
+#include "components/origin_gating/core/origin_gating_checker.h"
+#include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/extension_registry_observer.h"
 #include "extensions/common/extension_id.h"
+
+class GURL;
 
 namespace content {
 class BrowserContext;
@@ -32,6 +38,12 @@ class BrowserContext;
 namespace gfx {
 class Image;
 }  // namespace gfx
+
+namespace origin_gating {
+class GateableEvent;
+class GatingDecisionContext;
+class OriginGatingRegistration;
+}  // namespace origin_gating
 
 namespace agents {
 
@@ -42,7 +54,8 @@ class AgentPermissionsManager;
 // agents are added, removed, or updated. Disabled, blocked, and uninstalled
 // extensions are omitted.
 class AgentService : public KeyedService,
-                     public extensions::ExtensionRegistryObserver {
+                     public extensions::ExtensionRegistryObserver,
+                     public origin_gating::OriginGatingChecker::Delegate {
  public:
   // Partial update to an existing conversation. Omitted fields are left
   // unchanged.
@@ -176,6 +189,20 @@ class AgentService : public KeyedService,
   // Updates the persisted auto-approve permissions preference.
   void SetAutoApprovePermissions(bool auto_approve);
 
+  // Returns whether `tab` is in `allowed_write_tabs` of any active task.
+  bool IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const;
+
+  // Asynchronously checks whether an API-initiated navigation in `tab` from
+  // `source` to `destination` is allowed by the active tasks that include `tab`
+  // in `allowed_write_tabs` (and `GetAutoApprovePermissions()` for `http(s)`
+  // destinations). Non-`http(s)` schemes other than `about:blank` are always
+  // blocked. Returns false asynchronously if `features::kAgentsOriginGating` is
+  // disabled or after `Shutdown()`.
+  void IsNavigationAllowed(tabs::TabHandle tab,
+                           const GURL& source,
+                           const GURL& destination,
+                           base::OnceCallback<void(bool)> callback);
+
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
   // afterwards still add and remove agents.
   void SetAgentsForTesting(std::vector<Agent> agents);
@@ -207,6 +234,11 @@ class AgentService : public KeyedService,
   Agent::Conversation* GetMutableConversation(
       const extensions::ExtensionId& extension_id,
       std::string_view conversation_id);
+  // Origin-gating predicate checking whether the destination origin is in
+  // `allowed_origins` of any active task granting write access to the tab.
+  origin_gating::Decision EvaluateTaskAllowedOrigins(
+      origin_gating::GatingDecisionContext* context,
+      const origin_gating::GateableEvent& event) const;
 
   // KeyedService:
   void Shutdown() override;
@@ -218,6 +250,19 @@ class AgentService : public KeyedService,
                            const extensions::Extension* extension,
                            extensions::UnloadedExtensionReason reason) override;
 
+  // origin_gating::OriginGatingChecker::Delegate:
+  void DoesOriginRequireUserConfirmation(
+      origin_gating::GatingDecisionContext* context,
+      const origin_gating::GateableEvent& event,
+      DoesOriginRequireUserConfirmationCallback callback) const override;
+  void EvaluateEnterprisePolicy(
+      const GURL& destination,
+      EvaluateEnterprisePolicyCallback callback) const override;
+  void OnNoVerdict(origin_gating::GatingDecisionContext* context,
+                   const origin_gating::GateableEvent& event,
+                   bool requires_user_confirmation,
+                   base::OnceCallback<void(NoVerdictResult)> callback) override;
+
   const raw_ptr<content::BrowserContext> context_;
   // Sorted by extension ID.
   std::vector<Agent> agents_;
@@ -225,6 +270,12 @@ class AgentService : public KeyedService,
   base::flat_map<extensions::ExtensionId,
                  std::unique_ptr<AgentPermissionsManager>>
       permissions_managers_;
+  // Stateless checker registration used to gate API-initiated navigations in
+  // active task write tabs. Declared after `agents_` so it is destroyed before
+  // `agents_` even if `Shutdown()` is not called.
+  // TODO(b/590118107): Move the checker and Delegate to a task-scoped class.
+  std::unique_ptr<origin_gating::OriginGatingRegistration>
+      origin_gating_registration_;
   base::ObserverList<Observer> observers_;
   base::ScopedObservation<extensions::ExtensionRegistry,
                           extensions::ExtensionRegistryObserver>

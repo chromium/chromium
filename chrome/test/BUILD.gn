@@ -1888,6 +1888,7 @@ if (!is_android) {
 
     if (enable_extensions) {
       deps += [
+        "//chrome/browser/agents:browser_tests",
         "//chrome/browser/apps/platform_apps:browser_tests",
         "//chrome/browser/controlled_frame:browser_tests",
         "//chrome/browser/extensions:browser_tests",

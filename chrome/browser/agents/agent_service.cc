@@ -13,15 +13,31 @@
 #include "base/check.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/origin_gating/origin_gating_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
+#include "components/origin_gating/core/decision.h"
+#include "components/origin_gating/core/decision_attribution.h"
+#include "components/origin_gating/core/decision_source.h"
+#include "components/origin_gating/core/gateable_event.h"
+#include "components/origin_gating/core/gating_decision.h"
+#include "components/origin_gating/core/origin_gating_configuration.h"
+#include "components/origin_gating/core/origin_gating_registration.h"
+#include "components/origin_gating/core/origin_gating_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -31,6 +47,25 @@
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image.h"
+#include "url/gurl.h"
+#include "url/origin.h"
+
+namespace {
+
+enum class AgentCustomPredicate {
+  kTaskAllowedOrigins,
+};
+
+struct TabGatingContext : public origin_gating::GatingDecisionContext {
+  explicit TabGatingContext(tabs::TabHandle tab) : tab(tab) {}
+  tabs::TabHandle tab;
+};
+
+}  // namespace
+
+template <>
+const origin_gating::CustomPredicateDomain
+    origin_gating::CustomPredicateDomain::kInstance<AgentCustomPredicate>{};
 
 namespace agents {
 
@@ -78,6 +113,39 @@ AgentService::AgentService(content::BrowserContext* context)
     if (extensions::AgentInfo::IsAgent(*extension)) {
       AddAgent(*extension);
     }
+  }
+
+  if (base::FeatureList::IsEnabled(features::kAgentsOriginGating)) {
+    origin_gating::OriginGatingService* origin_gating_service =
+        origin_gating::OriginGatingServiceFactory::GetForBrowserContext(
+            context_);
+    CHECK(origin_gating_service);
+    constexpr origin_gating::GateableEventSet kNavigationRequestOnly = {
+        origin_gating::GateableEvent::kNavigationRequest};
+    // No cache predicates are configured, so one stateless checker is shared
+    // across tasks in the profile and always evaluates live task permissions.
+    // `base::Unretained(this)` is safe because `origin_gating_registration_`
+    // unregisters and destroys the checker in `Shutdown()` and on destruction
+    // before `agents_` is cleared or destroyed.
+    origin_gating_registration_ =
+        origin_gating_service->CreateAndRegisterChecker(
+            weak_ptr_factory_.GetWeakPtr(),
+            origin_gating::OriginGatingConfiguration(
+                {
+                    {origin_gating::DecisionSource::kAllowAboutBlank,
+                     kNavigationRequestOnly},
+                    {origin_gating::DecisionSource::kRequireHttpsOrHttp,
+                     kNavigationRequestOnly},
+                    {origin_gating::DecisionSource::kAllowSameOrigin,
+                     kNavigationRequestOnly},
+                    {origin_gating::CustomPredicate(
+                         base::BindRepeating(
+                             &AgentService::EvaluateTaskAllowedOrigins,
+                             base::Unretained(this)),
+                         AgentCustomPredicate::kTaskAllowedOrigins),
+                     kNavigationRequestOnly},
+                },
+                origin_gating::OriginGatingConfiguration::CacheScope::kOrigin));
   }
 }
 
@@ -310,6 +378,43 @@ void AgentService::SetAutoApprovePermissions(bool auto_approve) {
   }
 }
 
+bool AgentService::IsTabInAnyActiveTaskWriteSet(tabs::TabHandle tab) const {
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (conversation.active_task &&
+          conversation.active_task->permissions.allowed_write_tabs.contains(
+              tab)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+void AgentService::IsNavigationAllowed(
+    tabs::TabHandle tab,
+    const GURL& source,
+    const GURL& destination,
+    base::OnceCallback<void(bool)> callback) {
+  if (!origin_gating_registration_) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), false));
+    return;
+  }
+  origin_gating::OriginGatingChecker* checker =
+      origin_gating_registration_->service().GetChecker(
+          origin_gating_registration_->id());
+  CHECK(checker);
+  checker->ComputeGatingDecision(
+      std::make_unique<TabGatingContext>(tab),
+      origin_gating::GateableEvent(origin_gating::NavigationRequestEvent{
+          .source = source, .destination = destination}),
+      base::BindOnce([](std::unique_ptr<origin_gating::GatingDecisionContext>,
+                        origin_gating::GatingDecision decision) {
+        return decision.is_allowed;
+      }).Then(std::move(callback)));
+}
+
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
   std::ranges::sort(agents, {}, &Agent::extension_id);
   agents_ = std::move(agents);
@@ -398,9 +503,32 @@ Agent::Conversation* AgentService::GetMutableConversation(
       GetConversation(extension_id, conversation_id));
 }
 
+origin_gating::Decision AgentService::EvaluateTaskAllowedOrigins(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event) const {
+  CHECK(context);
+  const tabs::TabHandle tab = static_cast<TabGatingContext*>(context)->tab;
+  const url::Origin destination = url::Origin::Create(event.destination());
+  for (const Agent& agent : agents_) {
+    for (const Agent::Conversation& conversation : agent.conversations) {
+      if (!conversation.active_task) {
+        continue;
+      }
+      const Agent::Conversation::Permissions& permissions =
+          conversation.active_task->permissions;
+      if (permissions.allowed_write_tabs.contains(tab) &&
+          permissions.allowed_origins.contains(destination)) {
+        return origin_gating::Decision::kAllowed;
+      }
+    }
+  }
+  return origin_gating::Decision::kNoDecision;
+}
+
 void AgentService::Shutdown() {
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
+  origin_gating_registration_.reset();
   // Destroying the managers drops their pending `RequestAccess()` replies. The
   // managers go first because their conversation lookup reads `agents_`.
   permissions_managers_.clear();
@@ -432,6 +560,28 @@ void AgentService::OnExtensionUnloaded(
     permissions_managers_.erase(extension->id());
     observers_.Notify(&Observer::OnAgentsChanged);
   }
+}
+
+void AgentService::DoesOriginRequireUserConfirmation(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event,
+    DoesOriginRequireUserConfirmationCallback callback) const {
+  std::move(callback).Run(false);
+}
+
+void AgentService::EvaluateEnterprisePolicy(
+    const GURL& destination,
+    EvaluateEnterprisePolicyCallback callback) const {
+  NOTREACHED();
+}
+
+void AgentService::OnNoVerdict(
+    origin_gating::GatingDecisionContext* context,
+    const origin_gating::GateableEvent& event,
+    bool requires_user_confirmation,
+    base::OnceCallback<void(NoVerdictResult)> callback) {
+  std::move(callback).Run(
+      {.is_allowed = GetAutoApprovePermissions(), .did_prompt_user = false});
 }
 
 }  // namespace agents
