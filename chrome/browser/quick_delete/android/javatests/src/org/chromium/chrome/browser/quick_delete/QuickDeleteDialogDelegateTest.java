@@ -36,7 +36,6 @@ import org.chromium.chrome.browser.browsing_data.BrowsingDataType;
 import org.chromium.chrome.browser.browsing_data.TimePeriod;
 import org.chromium.chrome.browser.browsing_data.TimePeriodUtils;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -98,7 +97,8 @@ public class QuickDeleteDialogDelegateTest {
         // Clear history.
         runOnUiThreadBlocking(
                 () -> {
-                    BrowsingDataBridge.getForProfile(ProfileManager.getLastUsedRegularProfile())
+                    BrowsingDataBridge.getForProfile(
+                                    mCtaTestRule.getProfile(/* incognito= */ false))
                             .clearBrowsingData(
                                     callbackHelper::notifyCalled,
                                     new int[] {BrowsingDataType.HISTORY},

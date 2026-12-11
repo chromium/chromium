@@ -91,7 +91,6 @@ import org.chromium.chrome.browser.password_manager.PasswordStoreBridge;
 import org.chromium.chrome.browser.password_manager.PasswordStoreCredential;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingBridge;
 import org.chromium.chrome.browser.safe_browsing.SafeBrowsingState;
 import org.chromium.chrome.browser.safety_hub.SafetyHubMetricUtils.DashboardInteractions;
@@ -2377,8 +2376,7 @@ public final class SafetyHubTest {
     private void setSafeBrowsingState(@SafeBrowsingState int state) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    new SafeBrowsingBridge(ProfileManager.getLastUsedRegularProfile())
-                            .setSafeBrowsingState(state);
+                    new SafeBrowsingBridge(mProfile).setSafeBrowsingState(state);
                 });
     }
 }
