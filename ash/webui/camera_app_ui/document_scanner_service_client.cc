@@ -5,7 +5,9 @@
 #include "ash/webui/camera_app_ui/document_scanner_service_client.h"
 
 #include "ash/webui/camera_app_ui/document_scanner_installer.h"
+#include "base/check.h"
 #include "base/command_line.h"
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/memory/ptr_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
@@ -132,7 +134,7 @@ DocumentScannerServiceClient::AddDetectCornersCallback(
   std::unique_ptr<DetectCornersCallback> detect_callback =
       std::make_unique<DetectCornersCallback>(std::move(callback));
   DetectCornersCallback* callback_id = detect_callback.get();
-  detect_corners_callbacks_[callback_id] = std::move(detect_callback);
+  detect_corners_callbacks_.insert(std::move(detect_callback));
   return callback_id;
 }
 
@@ -140,8 +142,8 @@ void DocumentScannerServiceClient::ConsumeDetectCornersCallback(
     DetectCornersCallback* callback_id,
     DetectCornersResultPtr result) {
   std::unique_ptr<DetectCornersCallback> detect_callback =
-      std::move(detect_corners_callbacks_[callback_id]);
-  detect_corners_callbacks_.erase(callback_id);
+      base::TakeUniquePtrOrNull(detect_corners_callbacks_, callback_id);
+  CHECK(detect_callback);
   std::move(*detect_callback)
       .Run(result->status == DocumentScannerResultStatus::OK, result->corners);
 }
@@ -171,8 +173,7 @@ DocumentScannerServiceClient::AddDoPostProcessingCallback(
   std::unique_ptr<DoPostProcessingCallback> do_post_processing_callback =
       std::make_unique<DoPostProcessingCallback>(std::move(callback));
   DoPostProcessingCallback* callback_id = do_post_processing_callback.get();
-  do_post_processing_callbacks_[callback_id] =
-      std::move(do_post_processing_callback);
+  do_post_processing_callbacks_.insert(std::move(do_post_processing_callback));
   return callback_id;
 }
 
@@ -180,8 +181,8 @@ void DocumentScannerServiceClient::ConsumeDoPostProcessingCallback(
     DoPostProcessingCallback* callback_id,
     DoPostProcessingResultPtr result) {
   std::unique_ptr<DoPostProcessingCallback> do_post_processing_callback =
-      std::move(do_post_processing_callbacks_[callback_id]);
-  do_post_processing_callbacks_.erase(callback_id);
+      base::TakeUniquePtrOrNull(do_post_processing_callbacks_, callback_id);
+  CHECK(do_post_processing_callback);
   std::move(*do_post_processing_callback)
       .Run(result->status == DocumentScannerResultStatus::OK,
            result->processed_jpeg_image);
@@ -206,12 +207,12 @@ void DocumentScannerServiceClient::OnMojoDisconnected() {
 }
 
 void DocumentScannerServiceClient::CleanupCallbacks() {
-  for (const auto& [_, detect_corners_callback] : detect_corners_callbacks_) {
+  for (const auto& detect_corners_callback : detect_corners_callbacks_) {
     std::move(*detect_corners_callback).Run(false, {});
   }
   detect_corners_callbacks_.clear();
 
-  for (const auto& [_, do_post_processing_callback] :
+  for (const auto& do_post_processing_callback :
        do_post_processing_callbacks_) {
     std::move(*do_post_processing_callback).Run(false, {});
   }

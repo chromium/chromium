@@ -6,8 +6,10 @@
 #define ASH_WEBUI_CAMERA_APP_UI_DOCUMENT_SCANNER_SERVICE_CLIENT_H_
 
 #include <memory>
+#include <set>
 #include <vector>
 
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
@@ -98,12 +100,10 @@ class DocumentScannerServiceClient {
 
   std::vector<OnReadyCallback> on_ready_callbacks_;
 
-  std::unordered_map<DetectCornersCallback*,
-                     std::unique_ptr<DetectCornersCallback>>
+  std::set<std::unique_ptr<DetectCornersCallback>, base::UniquePtrComparator>
       detect_corners_callbacks_;
 
-  std::unordered_map<DoPostProcessingCallback*,
-                     std::unique_ptr<DoPostProcessingCallback>>
+  std::set<std::unique_ptr<DoPostProcessingCallback>, base::UniquePtrComparator>
       do_post_processing_callbacks_;
 
   mojo::Remote<chromeos::machine_learning::mojom::MachineLearningService>

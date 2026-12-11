@@ -10,6 +10,8 @@
 
 #include "ash/ash_export.h"
 #include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/unique_ptr_adapters.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "media/capture/video/video_capture_device_info.h"
@@ -114,9 +116,9 @@ class ASH_EXPORT FakeCameraDevice
   mojo::ReceiverSet<video_capture::mojom::VideoFrameAccessHandler>
       access_handler_receiver_set_;
 
-  // Maps each owned subscription instance by its instance ptr.
-  base::flat_map<Subscription*, std::unique_ptr<Subscription>>
-      subscriptions_map_;
+  // Owned subscription instances.
+  base::flat_set<std::unique_ptr<Subscription>, base::UniquePtrComparator>
+      subscriptions_;
 
   // The current settings used to open this device. It's a nullopt until a
   // subscription is created to this device.

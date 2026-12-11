@@ -388,8 +388,7 @@ void FakeCameraDevice::Bind(
 }
 
 void FakeCameraDevice::TriggerFatalError() {
-  for (auto& pair : subscriptions_map_) {
-    auto* subscription = pair.first;
+  for (const auto& subscription : subscriptions_) {
     subscription->TriggerFatalError();
   }
 }
@@ -401,10 +400,8 @@ void FakeCameraDevice::CreatePushSubscription(
     mojo::PendingReceiver<video_capture::mojom::PushVideoStreamSubscription>
         subscription,
     CreatePushSubscriptionCallback callback) {
-  auto new_subscription = std::make_unique<FakeCameraDevice::Subscription>(
-      this, std::move(subscription), std::move(subscriber));
-  auto* new_subscription_ptr = new_subscription.get();
-  subscriptions_map_.emplace(new_subscription_ptr, std::move(new_subscription));
+  subscriptions_.insert(std::make_unique<FakeCameraDevice::Subscription>(
+      this, std::move(subscription), std::move(subscriber)));
 
   DCHECK(requested_settings.IsValid());
   const bool has_current_settings = current_settings_.has_value();
@@ -437,11 +434,11 @@ FakeCameraDevice::GetNewAccessHandlerRemote() {
 }
 
 void FakeCameraDevice::OnSubscriberDisconnected(Subscription* subscription) {
-  DCHECK(subscriptions_map_.contains(subscription));
+  DCHECK(subscriptions_.contains(subscription));
 
-  subscriptions_map_.erase(subscription);
+  subscriptions_.erase(subscription);
 
-  if (subscriptions_map_.empty()) {
+  if (subscriptions_.empty()) {
     frame_timer_.Stop();
     current_settings_.reset();
     RetireAllBuffers();
@@ -474,9 +471,10 @@ void FakeCameraDevice::OnSubscriptionActivationChanged(
 }
 
 bool FakeCameraDevice::IsAnySubscriptionActive() const {
-  for (const auto& pair : subscriptions_map_) {
-    if (pair.first->is_active())
+  for (const auto& subscription : subscriptions_) {
+    if (subscription->is_active()) {
       return true;
+    }
   }
   return false;
 }
@@ -494,8 +492,7 @@ void FakeCameraDevice::OnNextFrame() {
 
   buffer->DrawFrame();
 
-  for (auto& pair : subscriptions_map_) {
-    auto* subscription = pair.first;
+  for (const auto& subscription : subscriptions_) {
     if (!subscription->is_active() || subscription->is_suspended())
       return;
 
@@ -530,8 +527,7 @@ FakeCameraDevice::Buffer* FakeCameraDevice::AllocateOrReuseBuffer() {
   }
 
   if (buffer_pool_.size() >= FakeCameraDevice::kMaxBufferCount) {
-    for (auto& pair : subscriptions_map_) {
-      auto* subscription = pair.first;
+    for (const auto& subscription : subscriptions_) {
       if (subscription->is_active() && !subscription->is_suspended())
         subscription->OnFrameDropped();
     }
@@ -544,8 +540,7 @@ FakeCameraDevice::Buffer* FakeCameraDevice::AllocateOrReuseBuffer() {
   buffer_ptr->set_is_in_use(true);
   buffer_pool_.emplace(buffer_id, std::move(unique_buffer));
 
-  for (auto& pair : subscriptions_map_) {
-    auto* subscription = pair.first;
+  for (const auto& subscription : subscriptions_) {
     if (subscription->is_active())
       subscription->OnNewBuffer(buffer_id, buffer_ptr->GetHandle());
   }
@@ -556,8 +551,7 @@ FakeCameraDevice::Buffer* FakeCameraDevice::AllocateOrReuseBuffer() {
 void FakeCameraDevice::RetireAllBuffers() {
   for (auto& pair : buffer_pool_) {
     const int buffer_id = pair.first;
-    for (auto& subscription_pair : subscriptions_map_) {
-      auto* subscription = subscription_pair.first;
+    for (const auto& subscription : subscriptions_) {
       if (subscription->is_active())
         subscription->OnBufferRetired(buffer_id);
     }
