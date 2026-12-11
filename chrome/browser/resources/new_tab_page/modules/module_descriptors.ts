@@ -9,6 +9,7 @@
 import {microsoftAuthModuleDescriptor} from './authentication/microsoft_auth_module.js';
 import {googleCalendarDescriptor} from './calendar/google_calendar_module.js';
 import {outlookCalendarDescriptor} from './calendar/outlook_calendar_module.js';
+import {chromeShortcutsDescriptor} from './chrome_shortcuts/chrome_shortcuts_widget.js';
 // <if expr="not is_official_build">
 import {dummyV2Descriptor} from './dummy/module.js';
 // </if>
@@ -30,6 +31,7 @@ descriptors.push(microsoftFilesModuleDescriptor);
 descriptors.push(tabGroupsDescriptor);
 descriptors.push(launchpadDescriptor);
 descriptors.push(recentlyClosedDescriptor);
+descriptors.push(chromeShortcutsDescriptor);
 
 // <if expr="not is_official_build">
 descriptors.push(dummyV2Descriptor);

@@ -340,6 +340,10 @@ extern const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam;
 // widget is enabled when `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam;
 
+// Parameter determining whether the Chrome Shortcuts widget is enabled when
+// `kNtpWidgetPlatform` is enabled.
+extern const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam;
+
 // Parameter determining whether the Recently Closed widget is shown when
 // `kNtpWidgetPlatform` is enabled.
 extern const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam;

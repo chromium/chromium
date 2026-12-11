@@ -565,6 +565,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       {"modulesLaunchpadTitle", IDS_NTP_MODULES_LAUNCHPAD_TITLE},
       {"modulesLaunchpadZeroStateGreeting",
        IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING},
+      {"modulesChromeShortcutsTitle", IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE},
 
       // Widget platform onboarding.
       {"widgetPlatformOnboardingCurrentPreset",

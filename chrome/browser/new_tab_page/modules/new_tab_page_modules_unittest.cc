@@ -170,7 +170,7 @@ TEST_F(NewTabPageModulesTest,
   const std::vector<ntp::ModuleIdDetail> module_id_details =
       ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
                                /*profile=*/&profile());
-  ASSERT_EQ(IsDriveSupportedOnOs() ? 5u : 4u, module_id_details.size());
+  ASSERT_EQ(IsDriveSupportedOnOs() ? 6u : 5u, module_id_details.size());
   size_t index = 0;
   const auto& calendar_details = module_id_details[index++];
   EXPECT_EQ(ntp_modules::kGoogleCalendarModuleId, calendar_details.id_);
@@ -199,6 +199,12 @@ TEST_F(NewTabPageModulesTest,
   EXPECT_EQ(IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE,
             recently_closed_details.name_message_id_);
   EXPECT_EQ(std::nullopt, recently_closed_details.description_message_id_);
+  const auto& chrome_shortcuts_details = module_id_details[index++];
+  EXPECT_EQ(ntp_modules::kChromeShortcutsModuleId,
+            chrome_shortcuts_details.id_);
+  EXPECT_EQ(IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE,
+            chrome_shortcuts_details.name_message_id_);
+  EXPECT_EQ(std::nullopt, chrome_shortcuts_details.description_message_id_);
 }
 
 TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_CalendarParamDisabled) {
@@ -322,6 +328,45 @@ TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadParamDisabled) {
   EXPECT_FALSE(HasModuleId(module_id_details, ntp_modules::kLaunchpadModuleId));
   EXPECT_TRUE(
       HasModuleId(module_id_details, ntp_modules::kRecentlyClosedModuleId));
+  EXPECT_TRUE(
+      HasModuleId(module_id_details, ntp_modules::kChromeShortcutsModuleId));
+}
+
+TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_ChromeShortcutsSignedOut) {
+  base::test::ScopedFeatureList features;
+  const std::vector<base::test::FeatureRef>& enabled_features = {
+      ntp_features::kNtpWidgetPlatform};
+  features.InitWithFeatures(
+      /*enabled_features=*/enabled_features,
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, enabled_features));
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_TRUE(
+      HasModuleId(module_id_details, ntp_modules::kChromeShortcutsModuleId));
+}
+
+TEST_F(NewTabPageModulesTest,
+       MakeModuleIdDetails_ChromeShortcutsParamDisabled) {
+  base::test::ScopedFeatureList features;
+  features.InitWithFeaturesAndParameters(
+      /*enabled_features=*/
+      {{ntp_features::kNtpWidgetPlatform,
+        {{ntp_features::kNtpWidgetPlatformChromeShortcutsParam.name, "false"}}},
+       {launchpad::features::kLaunchpad, {}}},
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, {ntp_features::kNtpWidgetPlatform}));
+  identity_test_env().SetCookieAccounts(
+      {{kSampleUserEmail, signin::GetTestGaiaIdForEmail(kSampleUserEmail)}});
+
+  const std::vector<ntp::ModuleIdDetail> module_id_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_FALSE(
+      HasModuleId(module_id_details, ntp_modules::kChromeShortcutsModuleId));
+  EXPECT_TRUE(HasModuleId(module_id_details, ntp_modules::kLaunchpadModuleId));
 }
 
 TEST_F(NewTabPageModulesTest, MakeModuleIdDetails_LaunchpadSignedOut) {

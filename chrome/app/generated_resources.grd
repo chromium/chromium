@@ -8597,6 +8597,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_OPEN_HISTORY" desc="Link label in the Recently Closed widget on the New Tab Page that opens chrome://history.">
         Open History
       </message>
+      <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE" desc="Title for the Chrome shortcuts module on the New Tab Page.">
+        Chrome shortcuts
+      </message>
 
       <!-- NTP Widget Platform Preset Chip -->
       <message name="IDS_NTP_PRESET_CHIP_ARIA_LABEL" translateable="false" desc="Accessibility label for a button on the New Tab Page that shows the active layout preset and opens a menu to switch presets. PRESET_NAME is the name of the active preset (for example, Classic).">

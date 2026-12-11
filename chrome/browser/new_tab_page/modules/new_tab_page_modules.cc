@@ -56,6 +56,11 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
                          IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE);
   }
 
+  if (ntp_features::kNtpWidgetPlatformChromeShortcutsParam.Get()) {
+    details.emplace_back(ntp_modules::kChromeShortcutsModuleId,
+                         IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE);
+  }
+
   return details;
 }
 

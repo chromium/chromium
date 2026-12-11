@@ -72,6 +72,7 @@ export {googleCalendarDescriptor, GoogleCalendarModuleElement} from './modules/c
 export {GoogleCalendarProxyImpl} from './modules/calendar/google_calendar_proxy.js';
 export {outlookCalendarDescriptor, OutlookCalendarModuleElement} from './modules/calendar/outlook_calendar_module.js';
 export {OutlookCalendarProxyImpl} from './modules/calendar/outlook_calendar_proxy.js';
+export {chromeShortcutsDescriptor, ChromeShortcutsWidgetElement} from './modules/chrome_shortcuts/chrome_shortcuts_widget.js';
 // <if expr="not is_official_build">
 export {FooProxy} from './modules/dummy/foo_proxy.js';
 export {dummyV2Descriptor, ModuleElement as DummyModuleElement} from './modules/dummy/module.js';

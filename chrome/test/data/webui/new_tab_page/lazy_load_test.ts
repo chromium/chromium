@@ -91,6 +91,7 @@ const LAZY_ELEMENTS = [
   'ntp-browse-widgets',
   'ntp-calendar',
   'ntp-calendar-event',
+  'ntp-chrome-shortcuts-widget',
   'ntp-composebox',
   'ntp-customize-buttons',
   'ntp-doodle-share-dialog',

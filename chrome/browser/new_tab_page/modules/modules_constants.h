@@ -10,6 +10,7 @@
 namespace ntp_modules {
 
 inline constexpr char kAllModulesId[] = "all";
+inline constexpr char kChromeShortcutsModuleId[] = "chrome_shortcuts";
 inline constexpr char kDriveModuleId[] = "drive";
 inline constexpr char kDummyModuleId[] = "dummy";
 inline constexpr char kGoogleCalendarModuleId[] = "google_calendar";

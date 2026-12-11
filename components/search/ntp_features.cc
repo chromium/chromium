@@ -616,6 +616,9 @@ const base::FeatureParam<bool> kNtpWidgetPlatformLaunchpadParam{
 const base::FeatureParam<bool> kNtpWidgetPlatformTabResumptionParam{
     &ntp_features::kNtpWidgetPlatform, "tab_resumption", true};
 
+const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam{
+    &ntp_features::kNtpWidgetPlatform, "chrome_shortcuts", true};
+
 const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam{
     &ntp_features::kNtpWidgetPlatform, "NtpRecentlyClosedWidgetParam", true};
 
