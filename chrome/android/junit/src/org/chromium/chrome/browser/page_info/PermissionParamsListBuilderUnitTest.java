@@ -14,12 +14,8 @@ import android.content.Context;
 import android.os.Process;
 
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mock;
-import org.mockito.junit.MockitoJUnit;
-import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.RuntimeEnvironment;
 import org.robolectric.Shadows;
@@ -29,7 +25,6 @@ import org.chromium.base.ContextUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
-import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.test.util.browser.LocationSettingsTestUtil;
 import org.chromium.components.content_settings.ContentSettingsType;
 import org.chromium.components.page_info.PageInfoPermissionsController.PermissionObject;
@@ -47,10 +42,7 @@ import java.util.List;
 /** Unit tests for PermissionParamsListBuilder. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PermissionParamsListBuilderUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     private PermissionParamsListBuilder mPermissionParamsListBuilder;
-
-    @Mock Profile mProfileMock;
 
     @Before
     public void setUp() {
