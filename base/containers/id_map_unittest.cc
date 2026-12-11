@@ -209,6 +209,55 @@ TEST(IDMapTest, CopyIterator) {
   EXPECT_EQ(0, map.iteration_depth());
 }
 
+TEST(IDMapTest, CopyIteratorOnRemovedEntry) {
+  using Iterator = IDMap<std::unique_ptr<DestructorCounter>>::const_iterator;
+
+  int destruction_count = 0;
+  IDMap<std::unique_ptr<DestructorCounter>> map;
+  map.Add(std::make_unique<DestructorCounter>(&destruction_count));
+  map.Add(std::make_unique<DestructorCounter>(&destruction_count));
+
+  {
+    auto iter1 = std::make_unique<Iterator>(&map);
+
+    const int32_t removed_key = iter1->GetCurrentKey();
+    map.Remove(removed_key);
+    EXPECT_EQ(removed_key, iter1->GetCurrentKey());
+    EXPECT_EQ(nullptr, iter1->GetCurrentValue());
+
+    // Copying an iterator preserves its position rather than advancing over
+    // the removed entry.
+    Iterator iter2(*iter1);
+    EXPECT_FALSE(iter2.IsAtEnd());
+    EXPECT_EQ(removed_key, iter2.GetCurrentKey());
+    EXPECT_EQ(nullptr, iter2.GetCurrentValue());
+
+    // A freshly constructed iterator still skips entries already queued for
+    // removal.
+    {
+      Iterator fresh(&map);
+      EXPECT_FALSE(fresh.IsAtEnd());
+      EXPECT_NE(removed_key, fresh.GetCurrentKey());
+      EXPECT_NE(nullptr, fresh.GetCurrentValue());
+    }
+
+    // Destroying the original leaves the entry uncompacted while `iter2` is
+    // still alive.
+    iter1.reset();
+    EXPECT_EQ(0, destruction_count);
+    EXPECT_FALSE(iter2.IsAtEnd());
+    EXPECT_EQ(removed_key, iter2.GetCurrentKey());
+    EXPECT_EQ(nullptr, iter2.GetCurrentValue());
+
+    iter2.Advance();
+    EXPECT_FALSE(iter2.IsAtEnd());
+    EXPECT_NE(removed_key, iter2.GetCurrentKey());
+    EXPECT_NE(nullptr, iter2.GetCurrentValue());
+  }
+
+  EXPECT_EQ(1, destruction_count);
+}
+
 TEST(IDMapTest, AssignIterator) {
   IDMap<TestObject*> map;
 
