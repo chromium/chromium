@@ -57,7 +57,9 @@ public class NtpThemePromoCoordinatorUnitTest {
     @Test
     public void testClickNtpThemePromoCard() {
         mNtpThemePromoCoordinator.onCardClicked();
-        assertEquals(SnackBarState.PROMO_OPEN, NtpCustomizationPromoManager.getStateForTesting());
+        assertEquals(
+                SnackBarState.PROMO_OPEN,
+                NtpCustomizationPromoManager.getForProfile(mProfile).getStateForTesting());
         verify(mActionDelegate).openNtpThemeCustomizationBottomSheet();
         verify(mOnModuleClickedCallback).run();
     }

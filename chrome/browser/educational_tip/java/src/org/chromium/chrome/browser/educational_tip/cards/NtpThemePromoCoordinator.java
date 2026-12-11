@@ -69,10 +69,9 @@ public class NtpThemePromoCoordinator implements EducationalTipCardProvider {
 
     @Override
     public void onCardClicked() {
-        NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                assumeNonNull(mActionDelegate.getProfileSupplier().get()),
-                SnackBarState.PROMO_OPEN,
-                /* taskId= */ 0);
+        NtpCustomizationPromoManager.getForProfile(
+                        assumeNonNull(mActionDelegate.getProfileSupplier().get()))
+                .maybeUpdateShowThemeTipSnackbarState(SnackBarState.PROMO_OPEN, /* taskId= */ 0);
         mOnClickedRunnable.run();
     }
 

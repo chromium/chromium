@@ -872,7 +872,8 @@ public class NtpCustomizationMediatorUnitTest {
                 SnackBarState.PENDING_ON_RECREATE);
         assertEquals(
                 activity.getTaskId(),
-                NtpCustomizationPromoManager.getTaskIdForRecreateForTesting());
+                NtpCustomizationPromoManager.getForProfile(mProfile)
+                        .getTaskIdForRecreateForTesting());
     }
 
     @Test
@@ -892,7 +893,8 @@ public class NtpCustomizationMediatorUnitTest {
             boolean expectSnackbarShown,
             @SnackBarState int expectedState) {
         // Set initial state to PROMO_OPEN so transition to PENDING_ON_RECREATE can happen.
-        NtpCustomizationPromoManager.setStateForTesting(SnackBarState.PROMO_OPEN);
+        NtpCustomizationPromoManager.getForProfile(mProfile)
+                .setStateForTesting(SnackBarState.PROMO_OPEN);
 
         BottomSheetObserver observer = mediator.getBottomSheetObserverForTesting();
 
@@ -913,6 +915,8 @@ public class NtpCustomizationMediatorUnitTest {
             verify(mConfigManager).maybeSaveUserSelectedBackgroundTypeToSharedPreference(any());
         }
 
-        assertEquals(expectedState, NtpCustomizationPromoManager.getStateForTesting());
+        assertEquals(
+                expectedState,
+                NtpCustomizationPromoManager.getForProfile(mProfile).getStateForTesting());
     }
 }

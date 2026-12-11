@@ -172,18 +172,18 @@ public class NtpCustomizationMediator implements TemplateUrlServiceObserver {
                             configManager.maybeSaveUserSelectedBackgroundTypeToSharedPreference(
                                     mContext);
                             if (context instanceof Activity activity) {
-                                NtpCustomizationPromoManager.maybeUpdateShowThemeTipSnackbarState(
-                                        assumeNonNull(mProfile),
-                                        SnackBarState.PENDING_ON_RECREATE,
-                                        ApplicationStatus.getTaskId(activity));
+                                NtpCustomizationPromoManager.getForProfile(assumeNonNull(mProfile))
+                                        .maybeUpdateShowThemeTipSnackbarState(
+                                                SnackBarState.PENDING_ON_RECREATE,
+                                                ApplicationStatus.getTaskId(activity));
                             }
                             NtpCustomizationUtils.setLastApplyThemeTimestampToSharedPreference(
                                     TimeUtils.currentTimeMillis());
                             NtpThemeStateProvider.getInstance().notifyApplyThemeChanges();
                         } else {
-                            NtpCustomizationPromoManager
+                            NtpCustomizationPromoManager.getForProfile(assumeNonNull(mProfile))
                                     .maybeShowHomepageCustomizationSnackbarOnDismiss(
-                                            context, snackbarManager, assumeNonNull(mProfile));
+                                            context, snackbarManager);
                         }
                     }
                 };

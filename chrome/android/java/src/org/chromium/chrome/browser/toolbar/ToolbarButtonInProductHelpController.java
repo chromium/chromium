@@ -169,10 +169,11 @@ public class ToolbarButtonInProductHelpController {
 
     /** Attempts to show an IPH for New Tab Page theme customization. */
     private void maybeShowNewTabPageThemeCustomizationIph(Tab tab) {
-        if (NtpCustomizationPromoManager.canShowCustomizationIph(
-                tab,
-                mWindowAndroid,
-                DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity))) {
+        if (NtpCustomizationPromoManager.getForProfile(tab.getProfile())
+                .canShowCustomizationIph(
+                        tab,
+                        mWindowAndroid,
+                        DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity))) {
             showNewTabPageThemeCustomizationIph();
         }
     }

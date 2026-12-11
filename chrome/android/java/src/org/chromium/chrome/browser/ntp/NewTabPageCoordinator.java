@@ -273,6 +273,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
     private boolean mUseLightIconTint;
     private @Nullable HomepageStateListener mHomepageStateListener;
     private @Nullable NtpCustomizationConfigManager mNtpCustomizationConfigManager;
+    private @Nullable NtpCustomizationPromoManager mNtpCustomizationPromoManager;
     private @Nullable OnLayoutChangeListener mOnLayoutChangeListener;
     private @Nullable NtpSigninPromoCoordinator mSigninPromoCoordinator;
 
@@ -414,8 +415,9 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
             initUseLightIconTint();
         }
 
-        NtpCustomizationPromoManager.maybeShowHomepageCustomizationSnackbarOnRecreate(
-                mActivity, mSnackbarManager, ApplicationStatus.getTaskId(mActivity), mProfile);
+        getNtpCustomizationPromoManager()
+                .maybeShowHomepageCustomizationSnackbarOnRecreate(
+                        mActivity, mSnackbarManager, ApplicationStatus.getTaskId(mActivity));
     }
 
     /**
@@ -1337,8 +1339,8 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
      */
     void maybeTriggerCustomizationBottomSheet() {
         if (!BottomBarEducationCoordinator.hasEducationShownThisSession()
-                && NtpCustomizationPromoManager.canTriggerCustomizationBottomSheet(
-                        mProfile, mWindowAndroid, mIsLff, sCount)) {
+                && getNtpCustomizationPromoManager()
+                        .canTriggerCustomizationBottomSheet(mWindowAndroid, mIsLff, sCount)) {
             triggerCustomizationBottomSheet();
         }
     }
@@ -2135,6 +2137,13 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
             mNtpCustomizationConfigManager = NtpCustomizationConfigManager.getInstance();
         }
         return mNtpCustomizationConfigManager;
+    }
+
+    private NtpCustomizationPromoManager getNtpCustomizationPromoManager() {
+        if (mNtpCustomizationPromoManager == null) {
+            mNtpCustomizationPromoManager = NtpCustomizationPromoManager.getForProfile(mProfile);
+        }
+        return mNtpCustomizationPromoManager;
     }
 
     // Called when NTP theme customization is enabled to add a HomepageStateListener.
