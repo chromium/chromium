@@ -214,8 +214,12 @@
   width: calc(100% + 2 * var(--alignment-inset-horizontal));
 }
 
+/* The keyword label gets the same box as the input, so that both share a
+ * baseline at every scale factor, like the Views omnibox's keyword label and
+ * text do. */
 cr-searchbox-input::part(searchbox-input),
-cr-searchbox-input::part(mirror) {
+cr-searchbox-input::part(mirror),
+cr-searchbox-input::part(keyword) {
   align-self: center;
   box-sizing: border-box;
   font-weight: inherit;
@@ -223,6 +227,37 @@ cr-searchbox-input::part(mirror) {
   padding-bottom: 2px;
   padding-inline: 0;
   padding-top: 0;
+}
+
+/* Like the Views omnibox, the separator is as tall as the icon and centered in
+ * the location bar, whatever the label's font. A border on the label would be
+ * as tall as the label's box instead. The 8px end padding holds the 7px gap
+ * and the separator. */
+cr-searchbox-input::part(keyword) {
+  align-content: center;
+  border-inline-end: none;
+  padding-inline-end: 8px;
+  position: relative;
+}
+
+cr-searchbox-input::part(keyword)::after {
+  border-inline-end: 1px solid var(--color-omnibox-keyword-selected);
+  content: '';
+  height: var(--location-bar-icon-size);
+  inset-block: 0;
+  inset-inline-end: 0;
+  margin-block: auto;
+  position: absolute;
+}
+
+/* Like the Views omnibox, the keyword's icon and label line up with the icons
+ * and text of the suggestions, whether or not the dropdown is visible. */
+cr-searchbox-input[in-keyword-mode] {
+  --cr-searchbox-icon-container-size: 28px;
+  --cr-searchbox-icon-left-position: calc(
+      16px - var(--alignment-inset-horizontal));
+  --cr-searchbox-icon-right-position: var(
+      --cr-searchbox-match-text-padding-inline-start);
 }
 
 /* Like the Views omnibox, the default search engine placeholder (shown while

@@ -17,7 +17,9 @@ export function getHtml(this: SearchboxInputElement) {
   </cr-searchbox-icon>
   <slot name="thumbnail"></slot>
   ${this.inKeywordMode_() ? html`
-    <span id="keyword">${this.inputKeywordModel!.displayText}</span>
+    <span id="keyword" part="keyword">
+      ${this.inputKeywordModel!.displayText}
+    </span>
   ` : ''}
   <!-- Target of the input's aria-activedescendant while a selection is
        active. It distracts screen readers from the input's value, which

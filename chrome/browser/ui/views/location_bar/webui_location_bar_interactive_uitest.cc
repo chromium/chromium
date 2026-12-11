@@ -757,7 +757,7 @@ class WebUILocationBarInteractiveUiTest
     DEFINE_LOCAL_CUSTOM_ELEMENT_EVENT_TYPE(kKeywordTextOK);
     const char kTemplate[] = R"(
       (el) => {
-        return el.textContent === $1;
+        return el.textContent.trim() === $1;
       }
     )";
 
