@@ -264,7 +264,10 @@ rust_static_library("rustfft_ffi") {
   crate_root = "audio/rustfft_ffi.rs"
   sources = [ crate_root ]
   cxx_bindings = [ crate_root ]
-  deps = [ "//third_party/rust/rustfft/v6:lib" ]
+  deps = [
+    "//base:safe_conversions",
+    "//third_party/rust/rustfft/v6:lib",
+  ]
 }
 
 rust_static_library("rustfft_ffi_unittests") {

@@ -7,8 +7,13 @@
 //! This module provides helper functions to plan and execute FFTs using the
 //! `rustfft` crate, designed to be called from C++ WebAudio code.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
 use rustfft::num_complex::Complex;
 use rustfft::{Fft, FftPlanner};
+use safe_conversions::FloatCast;
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock, RwLock};
 
@@ -89,13 +94,14 @@ pub fn rustfft_new(size: usize) -> Box<RustFft> {
             fft_inverse.get_inplace_scratch_len(),
         );
         let scratch = vec![Complex::new(0.0, 0.0); scratch_len];
-        let scale = 1.0 / (half_size as f32);
+        let scale = 1.0 / half_size.lossy_as::<f32>();
 
         let twiddles: Vec<Complex<f32>> = (0..half_size)
             .map(|k| {
-                let angle = -2.0 * std::f64::consts::PI * (k as f64) / (size as f64);
+                let angle =
+                    -2.0 * std::f64::consts::PI * k.lossy_as::<f64>() / size.lossy_as::<f64>();
                 let (sin, cos) = angle.sin_cos();
-                Complex::new((0.5 * cos) as f32, (0.5 * sin) as f32)
+                Complex::new((0.5 * cos).lossy_as::<f32>(), (0.5 * sin).lossy_as::<f32>())
             })
             .collect();
 
@@ -124,7 +130,7 @@ pub fn rustfft_new(size: usize) -> Box<RustFft> {
             fft_inverse.get_inplace_scratch_len(),
         );
         let scratch = vec![Complex::new(0.0, 0.0); scratch_len];
-        let scale = 1.0 / (size as f32);
+        let scale = 1.0 / size.lossy_as::<f32>();
         Box::new(RustFft {
             strategy: FftStrategy::Odd { fft_forward, fft_inverse },
             complex_data,
@@ -247,12 +253,12 @@ impl RustFft {
         assert!(real_data.len() >= *half_size);
         assert!(imag_data.len() >= *half_size);
 
-        // SAFETY: `Complex<f32>` is layout-compatible with `[f32; 2]` and has the same
-        // alignment as `f32`. `self.complex_data` has length `half_size`, so casting it
-        // to `f32` slice yields a slice of length `2 * half_size`, which is equal to
-        // `self.size` (since `self.size` is even). The memory is valid and aligned to
-        // `f32` boundary, and no other references to it exist while `flat_complex` is
-        // alive.
+        // SAFETY: `Complex<f32>` is layout-compatible with `[f32; 2]` and has
+        // the same alignment as `f32`. `self.complex_data` has length
+        // `half_size`, so casting it to `f32` slice yields a slice of length
+        // `2 * half_size`, which is equal to `self.size` (since `self.size` is
+        // even). The memory is valid and aligned to `f32` boundary, and no
+        // other references to it exist while `flat_complex` is alive.
         let flat_complex: &mut [f32] = unsafe {
             std::slice::from_raw_parts_mut(self.complex_data.as_mut_ptr() as *mut f32, self.size)
         };
@@ -351,9 +357,9 @@ impl RustFft {
 
         fft_inverse.process_with_scratch(&mut self.complex_data, &mut self.scratch);
 
-        // SAFETY: `Complex<f32>` is layout-compatible with `[f32; 2]` and has the same
-        // alignment as `f32`. `z` (which is `self.complex_data`) has length
-        // `half_size`, so casting it to `f32` slice yields a slice of
+        // SAFETY: `Complex<f32>` is layout-compatible with `[f32; 2]` and has
+        // the same alignment as `f32`. `z` (which is `self.complex_data`) has
+        // length `half_size`, so casting it to `f32` slice yields a slice of
         // length `2 * half_size`, which is equal to `self.size` (since
         // `self.size` is even). The memory is valid and aligned to
         // `f32` boundary, and is not mutated while `flat_z` is alive.
