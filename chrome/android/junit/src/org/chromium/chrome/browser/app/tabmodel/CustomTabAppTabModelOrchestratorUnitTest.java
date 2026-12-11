@@ -378,8 +378,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertEquals(1, appOrch1.getActiveActivityCountForTesting());
         assertEquals(List.of(selector2), appOrch1.getActivityTabModelSelectors());
         assertSame(
-                appOrch1,
-                CustomTabAppTabModelOrchestrator.getInstanceForPackageForTesting(CLIENT_PACKAGE));
+                appOrch1, CustomTabAppTabModelOrchestrator.getInstanceForPackage(CLIENT_PACKAGE));
 
         // Destroying the last activity destroys and unregisters the app orchestrator.
         appOrch1.releaseActivity(mActivity2);
@@ -388,8 +387,22 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertTrue(appOrch1.isDestroyedForTesting());
         assertEquals(0, appOrch1.getActiveActivityCountForTesting());
         assertTrue(appOrch1.getActivityTabModelSelectors().isEmpty());
+        assertNull(CustomTabAppTabModelOrchestrator.getInstanceForPackage(CLIENT_PACKAGE));
+    }
+
+    @Test
+    public void testGetInstanceForPackageAndAccount() {
+        CustomTabAppTabModelOrchestrator orchestrator =
+                CustomTabAppTabModelOrchestrator.getOrCreate(mActivity1, CLIENT_PACKAGE, ACCOUNT_A);
+
+        assertSame(
+                orchestrator,
+                CustomTabAppTabModelOrchestrator.getInstanceForPackage(CLIENT_PACKAGE, ACCOUNT_A));
         assertNull(
-                CustomTabAppTabModelOrchestrator.getInstanceForPackageForTesting(CLIENT_PACKAGE));
+                CustomTabAppTabModelOrchestrator.getInstanceForPackage(CLIENT_PACKAGE, ACCOUNT_B));
+        assertNull(
+                CustomTabAppTabModelOrchestrator.getInstanceForPackage(
+                        "com.example.other", ACCOUNT_A));
     }
 
     @Test
@@ -525,8 +538,7 @@ public class CustomTabAppTabModelOrchestratorUnitTest {
         assertTrue(appOrchA.isDestroyedForTesting());
         assertEquals(ACCOUNT_B, appOrchB.getAccountId());
         assertSame(
-                appOrchB,
-                CustomTabAppTabModelOrchestrator.getInstanceForPackageForTesting(CLIENT_PACKAGE));
+                appOrchB, CustomTabAppTabModelOrchestrator.getInstanceForPackage(CLIENT_PACKAGE));
 
         // Verify Account A's active metadata was saved and retired for initialized activities only,
         // its CCTs were finished, and its live tabs were closed.

@@ -160,10 +160,25 @@ public class CustomTabAppTabModelOrchestrator {
         mAccountId = accountId;
     }
 
-    /** Returns the active orchestrator instance for {@code clientPackageName}, or null. */
-    public static @Nullable CustomTabAppTabModelOrchestrator getInstanceForPackageForTesting(
+    /**
+     * Returns the active orchestrator instance for {@code clientPackageName}, or null. Used by the
+     * Tab Switcher activity, which runs on top of the Custom Tab and has no direct reference.
+     */
+    public static @Nullable CustomTabAppTabModelOrchestrator getInstanceForPackage(
             String clientPackageName) {
+        ThreadUtils.assertOnUiThread();
         return sInstancesByPackage.get(clientPackageName);
+    }
+
+    /**
+     * Returns the active orchestrator for {@code clientPackageName} if it belongs to {@code
+     * accountId}, or null. An orchestrator for another account is about to be torn down, so it must
+     * not be used.
+     */
+    public static @Nullable CustomTabAppTabModelOrchestrator getInstanceForPackage(
+            String clientPackageName, @Nullable String accountId) {
+        CustomTabAppTabModelOrchestrator orchestrator = getInstanceForPackage(clientPackageName);
+        return orchestrator != null && orchestrator.isSameAccount(accountId) ? orchestrator : null;
     }
 
     /** Returns the client package name associated with this orchestrator. */
@@ -618,6 +633,16 @@ public class CustomTabAppTabModelOrchestrator {
     /** Returns whether this orchestrator has been destroyed. */
     public boolean isDestroyedForTesting() {
         return mTornDown;
+    }
+
+    /**
+     * Drops the closed-tab state cached by {@link #createTabModel} for {@link #switchToTab}. Call
+     * when the Tab Switcher closes without restoring a tab, so the cached state isn't kept in
+     * memory for the rest of the Custom Tab session.
+     */
+    public void clearPersistedTabsCache() {
+        ThreadUtils.assertOnUiThread();
+        mPersistedTabs.clear();
     }
 
     /** Destroys this orchestrator and unregisters it from the active singleton map. */

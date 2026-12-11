@@ -1211,6 +1211,14 @@ public abstract class BaseCustomTabActivity extends ChromeActivity {
     }
 
     /**
+     * Returns the {@link CustomTabAppTabModelOrchestrator} this activity is attached to, or null if
+     * Tabbed Custom Tabs is disabled or the activity has been released.
+     */
+    protected @Nullable CustomTabAppTabModelOrchestrator getAppTabModelOrchestrator() {
+        return mAppTabModelOrchestrator;
+    }
+
+    /**
      * Releases this activity from its {@link CustomTabAppTabModelOrchestrator}, if attached. Safe
      * to call multiple times (e.g. when retiring tabs on finish in {@code onStopWithNative()} and
      * later during {@link #destroyTabModels()}).
