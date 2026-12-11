@@ -24,6 +24,7 @@
 #include "components/autofill/core/browser/foundations/test_autofill_driver.h"
 #include "components/autofill/core/browser/foundations/test_autofill_driver_factory.h"
 #include "components/autofill/core/browser/foundations/test_browser_autofill_manager.h"
+#include "components/autofill/core/browser/foundations/with_test_autofill_client_driver_manager.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/otp_types.h"
 #include "components/autofill/core/common/autofill_prefs.h"
 #include "components/autofill/core/common/autofill_test_util.h"
@@ -97,19 +98,24 @@ class TestObserver : public OtpSource::Observer {
   std::optional<Result> last_result_;
 };
 
-class GmailOtpSourceTest : public Test {
+class GmailOtpSourceTest : public Test,
+                           public WithTestAutofillClientDriverManager<> {
  protected:
   void SetUp() override {
-    prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+    InitAutofillClient();
+    CreateAndActivateAutofillDriver();
+    prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(),
+                                             true);
     auto service = std::make_unique<FakeGmailOtpService>();
     service_ = service.get();
-    client_.set_gmail_otp_service(std::move(service));
+    autofill_client().set_gmail_otp_service(std::move(service));
   }
 
   void TearDown() override {
     task_environment_.RunUntilIdle();
     service_ = nullptr;
-    client_.set_gmail_otp_service(nullptr);
+    autofill_client().set_gmail_otp_service(nullptr);
+    DestroyAutofillClient();
   }
 
   OtpTarget MakeTarget(std::string_view url = "https://a.test") const {
@@ -141,7 +147,6 @@ class GmailOtpSourceTest : public Test {
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   test::AutofillUnitTestEnvironment autofill_test_environment_;
   raw_ptr<FakeGmailOtpService> service_ = nullptr;
-  TestAutofillClient client_;
   TestObserver observer_;
 };
 
@@ -152,7 +157,7 @@ class GmailOtpSourceTest : public Test {
 TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -170,7 +175,7 @@ TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_SingleOrigin) {
 TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_TwoOrigins) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -190,7 +195,7 @@ TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_TwoOrigins) {
 TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_OpaqueOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget opaque_target = MakeOpaqueTarget();
@@ -209,7 +214,7 @@ TEST_F(GmailOtpSourceTest, EmitsCachedTokenOnStart_OpaqueOrigin) {
 // -----------------------------------------------------------------------------
 
 TEST_F(GmailOtpSourceTest, EmitsIncomingToken_SingleOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -228,7 +233,7 @@ TEST_F(GmailOtpSourceTest, EmitsIncomingToken_SingleOrigin) {
 }
 
 TEST_F(GmailOtpSourceTest, EmitsIncomingToken_TwoOrigins) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -253,7 +258,7 @@ TEST_F(GmailOtpSourceTest, EmitsIncomingToken_TwoOrigins) {
 }
 
 TEST_F(GmailOtpSourceTest, EmitsIncomingToken_OpaqueOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget opaque_target = MakeOpaqueTarget();
@@ -277,7 +282,7 @@ TEST_F(GmailOtpSourceTest, FresherTokenWins_SingleOrigin) {
   const base::TimeTicks ticks0 = base::TimeTicks::Now();
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0, ticks0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -302,7 +307,7 @@ TEST_F(GmailOtpSourceTest, FresherTokenWins_TwoOrigins) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0, ticks0),
                              MakeToken("222222", "otp@b.test", t0, ticks0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -328,7 +333,7 @@ TEST_F(GmailOtpSourceTest, FresherTokenWins_OpaqueOrigin) {
   const base::Time t0 = base::Time::Now();
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget opaque_target = MakeOpaqueTarget();
@@ -350,7 +355,7 @@ TEST_F(GmailOtpSourceTest, IgnoresOutdatedToken_SingleOrigin) {
   const base::TimeTicks ticks0 = base::TimeTicks::Now();
   service_->SetCachedTokens({MakeToken("222222", "otp@a.test", t0, ticks0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -383,7 +388,7 @@ TEST_F(GmailOtpSourceTest, IgnoresOutdatedToken_TwoOrigins) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0, ticks0),
                              MakeToken("222222", "otp@b.test", t0, ticks0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -411,7 +416,7 @@ TEST_F(GmailOtpSourceTest, IgnoresOutdatedToken_OpaqueOrigin) {
   const base::Time t0 = base::Time::Now();
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget opaque_target = MakeOpaqueTarget();
@@ -431,7 +436,7 @@ TEST_F(GmailOtpSourceTest, IgnoresOutdatedToken_OpaqueOrigin) {
 TEST_F(GmailOtpSourceTest, MarkConsumedExcludesToken_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target = MakeTarget("https://a.test");
   source.Start(target);
   task_environment_.RunUntilIdle();
@@ -449,7 +454,7 @@ TEST_F(GmailOtpSourceTest, MarkConsumedExcludesToken_TwoOrigins) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test", t0, ticks0),
                              MakeToken("222222", "otp@b.test", t0, ticks0)});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   const OtpTarget target_b = MakeTarget("https://b.test");
   source.Start(target_a);
@@ -473,7 +478,7 @@ TEST_F(GmailOtpSourceTest,
        DisablingConsentStopsSubscriptionAndClearsCache_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -483,7 +488,7 @@ TEST_F(GmailOtpSourceTest,
   ASSERT_EQ(source.GetAvailable(target).size(), 1u);
 
   observer_.Reset();
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
   EXPECT_EQ(service_->num_callbacks(), 0u);
   EXPECT_THAT(source.GetAvailable(target), IsEmpty());
 
@@ -499,7 +504,7 @@ TEST_F(GmailOtpSourceTest,
   service_->SetCachedTokens(
       {MakeToken("111111", "otp@a.test"), MakeToken("222222", "otp@b.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -509,7 +514,7 @@ TEST_F(GmailOtpSourceTest,
   task_environment_.RunUntilIdle();
   ASSERT_EQ(service_->num_callbacks(), 2u);
 
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
   EXPECT_EQ(service_->num_callbacks(), 0u);
   EXPECT_THAT(source.GetAvailable(target_a), IsEmpty());
   EXPECT_THAT(source.GetAvailable(target_b), IsEmpty());
@@ -521,8 +526,8 @@ TEST_F(GmailOtpSourceTest,
 
 TEST_F(GmailOtpSourceTest,
        EnablingConsentMidPageStartsSubscription_SingleOrigin) {
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
-  GmailOtpSource source(client_);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -533,7 +538,7 @@ TEST_F(GmailOtpSourceTest,
   EXPECT_EQ(service_->num_callbacks(), 0u);
   EXPECT_FALSE(observer_.last_result().has_value());
 
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), true);
   task_environment_.RunUntilIdle();
 
   EXPECT_EQ(service_->num_callbacks(), 1u);
@@ -543,8 +548,8 @@ TEST_F(GmailOtpSourceTest,
 
 TEST_F(GmailOtpSourceTest,
        EnablingConsentMidPageStartsSubscription_TwoOrigins) {
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
-  GmailOtpSource source(client_);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -557,7 +562,7 @@ TEST_F(GmailOtpSourceTest,
   EXPECT_EQ(service_->num_callbacks(), 0u);
   EXPECT_FALSE(observer_.last_result().has_value());
 
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), true);
   task_environment_.RunUntilIdle();
 
   EXPECT_EQ(service_->num_callbacks(), 2u);
@@ -572,7 +577,7 @@ TEST_F(GmailOtpSourceTest,
 TEST_F(GmailOtpSourceTest, ClearVerifiedCacheForOrigin_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -589,7 +594,7 @@ TEST_F(GmailOtpSourceTest, ClearVerifiedCacheForOrigin_TwoOrigins) {
   service_->SetCachedTokens(
       {MakeToken("111111", "otp@a.test"), MakeToken("222222", "otp@b.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -608,7 +613,7 @@ TEST_F(GmailOtpSourceTest, ClearVerifiedCacheForOrigin_TwoOrigins) {
 TEST_F(GmailOtpSourceTest, ClearVerifiedCacheForOrigin_OpaqueOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -632,7 +637,7 @@ TEST_F(GmailOtpSourceTest, ClearVerifiedCacheForOrigin_OpaqueOrigin) {
 TEST_F(GmailOtpSourceTest, Stop_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -650,7 +655,7 @@ TEST_F(GmailOtpSourceTest, Stop_TwoOrigins) {
   service_->SetCachedTokens(
       {MakeToken("111111", "otp@a.test"), MakeToken("222222", "otp@b.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -673,7 +678,7 @@ TEST_F(GmailOtpSourceTest, Stop_TwoOrigins) {
 TEST_F(GmailOtpSourceTest, StopListeningForOrigin_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -690,7 +695,7 @@ TEST_F(GmailOtpSourceTest, StopListeningForOrigin_TwoOrigins) {
   service_->SetCachedTokens(
       {MakeToken("111111", "otp@a.test"), MakeToken("222222", "otp@b.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -714,7 +719,7 @@ TEST_F(GmailOtpSourceTest, StopListeningForOrigin_TwoOrigins) {
 TEST_F(GmailOtpSourceTest, StopListeningForOrigin_OpaqueOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target_a = MakeTarget("https://a.test");
@@ -735,7 +740,7 @@ TEST_F(GmailOtpSourceTest, StopListeningForOrigin_OpaqueOrigin) {
 
 TEST_F(GmailOtpSourceTest,
        RenewsSubscriptionOnRepeatedStartAndExpiration_SingleOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target = MakeTarget("https://a.test");
 
   source.Start(target);
@@ -760,7 +765,7 @@ TEST_F(GmailOtpSourceTest,
 
 TEST_F(GmailOtpSourceTest,
        RenewsSubscriptionOnRepeatedStartAndExpiration_TwoOrigins) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   const OtpTarget target_b = MakeTarget("https://b.test");
 
@@ -778,7 +783,7 @@ TEST_F(GmailOtpSourceTest,
 
 TEST_F(GmailOtpSourceTest,
        RenewsSubscriptionOnRepeatedStartAndExpiration_OpaqueOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget opaque_target = MakeOpaqueTarget();
 
   source.Start(opaque_target);
@@ -800,7 +805,7 @@ TEST_F(GmailOtpSourceTest,
 TEST_F(GmailOtpSourceTest, ExpiresCachedTokenAfterCacheDuration_SingleOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target = MakeTarget("https://a.test");
   source.Start(target);
   task_environment_.RunUntilIdle();
@@ -818,7 +823,7 @@ TEST_F(GmailOtpSourceTest, ExpiresCachedTokenAfterCacheDuration_TwoOrigins) {
        MakeToken("222222", "otp@b.test", t0 + base::Seconds(20),
                  ticks0 + base::Seconds(20))});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   const OtpTarget target_b = MakeTarget("https://b.test");
   source.Start(target_a);
@@ -837,7 +842,7 @@ TEST_F(GmailOtpSourceTest, ExpiresCachedTokenAfterCacheDuration_TwoOrigins) {
 TEST_F(GmailOtpSourceTest, ExpiresCachedTokenAfterCacheDuration_OpaqueOrigin) {
   service_->SetCachedTokens({MakeToken("111111", "otp@a.test")});
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget opaque_target = MakeOpaqueTarget();
   source.Start(opaque_target);
   task_environment_.FastForwardBy(kGmailOtpCacheDuration + base::Seconds(1));
@@ -848,7 +853,7 @@ TEST_F(GmailOtpSourceTest, ExpiresCachedTokenAfterCacheDuration_OpaqueOrigin) {
 
 TEST_F(GmailOtpSourceTest,
        ExpiresIncomingTokenAfterCacheDuration_SingleOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target = MakeTarget("https://a.test");
   source.Start(target);
   task_environment_.RunUntilIdle();
@@ -862,7 +867,7 @@ TEST_F(GmailOtpSourceTest,
 }
 
 TEST_F(GmailOtpSourceTest, ExpiresIncomingTokenAfterCacheDuration_TwoOrigins) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   const OtpTarget target_b = MakeTarget("https://b.test");
   source.Start(target_a);
@@ -885,7 +890,7 @@ TEST_F(GmailOtpSourceTest, ExpiresIncomingTokenAfterCacheDuration_TwoOrigins) {
 
 TEST_F(GmailOtpSourceTest,
        ExpiresIncomingTokenAfterCacheDuration_OpaqueOrigin) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget opaque_target = MakeOpaqueTarget();
   source.Start(opaque_target);
   service_->ProcessCallbacks(MakeToken("111111", "otp@a.test"));
@@ -896,7 +901,7 @@ TEST_F(GmailOtpSourceTest,
 }
 
 TEST_F(GmailOtpSourceTest, ForwardsBackendRetrievalErrorToObserver) {
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   source.SetObserver(&observer_);
 
   const OtpTarget target = MakeTarget("https://a.test");
@@ -915,15 +920,12 @@ TEST_F(GmailOtpSourceTest, RecordsSenderDomainMatchUkmAgainstPage) {
   affiliations::FakeAffiliationService affiliation_service;
   one_time_tokens::FakeGmailOtpBackend backend;
   service_ = nullptr;
-  client_.set_gmail_otp_service(
+  autofill_client().set_gmail_otp_service(
       std::make_unique<one_time_tokens::GmailOtpServiceImpl>(
           &backend, &affiliation_service, std::nullopt));
 
-  TestAutofillDriver& driver =
-      client_.GetAutofillDriverFactory().CreateAndActivate();
-
   {
-    GmailOtpSource source(client_);
+    GmailOtpSource source(autofill_client());
     source.SetObserver(&observer_);
 
     const OtpTarget target = MakeTarget("https://a.test");
@@ -935,16 +937,16 @@ TEST_F(GmailOtpSourceTest, RecordsSenderDomainMatchUkmAgainstPage) {
                 Optional(ValueIs(IsGmailCandidate(target.origin, "654321"))));
   }
 
-  auto entries =
-      client_.GetUkmRecorder()->GetEntriesByName(UkmEntry::kEntryName);
+  auto entries = autofill_client().GetUkmRecorder()->GetEntriesByName(
+      UkmEntry::kEntryName);
   ASSERT_EQ(entries.size(), 1u);
-  EXPECT_EQ(entries[0]->source_id, driver.GetPageUkmSourceId());
-  client_.GetUkmRecorder()->ExpectEntryMetric(
+  EXPECT_EQ(entries[0]->source_id, autofill_driver().GetPageUkmSourceId());
+  autofill_client().GetUkmRecorder()->ExpectEntryMetric(
       entries[0],
       UkmEntry::kGmail_SenderDomainMatchAcceptedMatchType_ReceivedName,
       std::to_underlying(one_time_tokens::GmailOtpSenderDomainMatchType::kPsl));
 
-  client_.set_gmail_otp_service(nullptr);
+  autofill_client().set_gmail_otp_service(nullptr);
 }
 
 // -----------------------------------------------------------------------------
@@ -985,9 +987,9 @@ TEST_F(GmailOtpSourceTest,
   auto reentrant_service = std::make_unique<ReentrantGmailOtpService>();
   ReentrantGmailOtpService* reentrant_service_ptr = reentrant_service.get();
   service_ = reentrant_service_ptr;
-  client_.set_gmail_otp_service(std::move(reentrant_service));
+  autofill_client().set_gmail_otp_service(std::move(reentrant_service));
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   source.Start(target_a);
   ASSERT_EQ(reentrant_service_ptr->num_callbacks(), 1u);
@@ -1017,13 +1019,13 @@ TEST_F(GmailOtpSourceTest,
 
 TEST_F(GmailOtpSourceTest,
        OnGmailOtpFillingEnabledPrefChanged_ReentrantMapReallocationSafe) {
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), false);
   auto reentrant_service = std::make_unique<ReentrantGmailOtpService>();
   ReentrantGmailOtpService* reentrant_service_ptr = reentrant_service.get();
   service_ = reentrant_service_ptr;
-  client_.set_gmail_otp_service(std::move(reentrant_service));
+  autofill_client().set_gmail_otp_service(std::move(reentrant_service));
 
-  GmailOtpSource source(client_);
+  GmailOtpSource source(autofill_client());
   const OtpTarget target_a = MakeTarget("https://a.test");
   const OtpTarget target_b = MakeTarget("https://b.test");
   source.Start(target_a);
@@ -1044,7 +1046,7 @@ TEST_F(GmailOtpSourceTest,
         }
       }));
 
-  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+  prefs::SetAutofillGmailOtpFillingEnabled(autofill_client().GetPrefs(), true);
 
   EXPECT_TRUE(triggered_reentrancy);
   EXPECT_TRUE(source.HasActiveSubscriptionForOriginForTesting(target_a.origin));
@@ -1082,15 +1084,17 @@ TEST_F(GmailOtpSourceTest, DoesNotCallGetParentWhenResolvingPageUkmSourceId) {
   affiliations::FakeAffiliationService affiliation_service;
   one_time_tokens::FakeGmailOtpBackend backend;
   service_ = nullptr;
-  client_.set_gmail_otp_service(
+  autofill_client().set_gmail_otp_service(
       std::make_unique<one_time_tokens::GmailOtpServiceImpl>(
           &backend, &affiliation_service, std::nullopt));
 
   const ukm::SourceId expected_source_id = ukm::UkmRecorder::GetNewSourceID();
-  client_.GetUkmRecorder()->UpdateSourceURL(expected_source_id,
-                                            GURL("https://a.test"));
+  autofill_client().GetUkmRecorder()->UpdateSourceURL(expected_source_id,
+                                                      GURL("https://a.test"));
 
-  TestAutofillDriverFactory& factory = client_.GetAutofillDriverFactory();
+  DeleteAllAutofillDrivers();
+  TestAutofillDriverFactory& factory =
+      autofill_client().GetAutofillDriverFactory();
   // `CheckValidFrameTree()` calls `GetParent()`, which would trip
   // `GetParentCountingAutofillDriver`.
   TestAutofillDriverFactory::ScopedValidationSuppressor suppressor(factory);
@@ -1112,7 +1116,7 @@ TEST_F(GmailOtpSourceTest, DoesNotCallGetParentWhenResolvingPageUkmSourceId) {
   factory.Activate(active_child_driver);
 
   {
-    GmailOtpSource source(client_);
+    GmailOtpSource source(autofill_client());
     source.SetObserver(&observer_);
 
     const OtpTarget target = MakeTarget("https://a.test");
@@ -1135,8 +1139,8 @@ TEST_F(GmailOtpSourceTest, DoesNotCallGetParentWhenResolvingPageUkmSourceId) {
   EXPECT_EQ(active_child_driver.get_parent_calls(), 0u);
   EXPECT_EQ(main_driver.get_parent_calls(), 0u);
 
-  auto entries =
-      client_.GetUkmRecorder()->GetEntriesByName(UkmEntry::kEntryName);
+  auto entries = autofill_client().GetUkmRecorder()->GetEntriesByName(
+      UkmEntry::kEntryName);
   ASSERT_EQ(entries.size(), 1u);
   EXPECT_EQ(entries[0]->source_id, expected_source_id);
 
@@ -1144,7 +1148,7 @@ TEST_F(GmailOtpSourceTest, DoesNotCallGetParentWhenResolvingPageUkmSourceId) {
   // `main_driver` (LIFO) ahead of `active_child_driver`.
   factory.Deactivate(active_child_driver);
   active_child_driver.SetParent(nullptr);
-  client_.set_gmail_otp_service(nullptr);
+  autofill_client().set_gmail_otp_service(nullptr);
 }
 
 }  // namespace
