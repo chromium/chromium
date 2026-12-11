@@ -1,7 +1,7 @@
 Name: common
 Short Name: common
-URL: https://dl.google.com/dl/android/maven2/com/google/mlkit/common/18.11.0/common-18.11.0.aar
-Version: 18.11.0
+URL: https://dl.google.com/dl/android/maven2/com/google/mlkit/common/18.11.1/common-18.11.1.aar
+Version: 18.11.1
 Update Mechanism: Autoroll
 License: Apache-2.0
 License File: LICENSE

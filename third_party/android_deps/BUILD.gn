@@ -1728,7 +1728,10 @@ if (!limit_android_deps) {
         ":*",
         "//third_party/androidx:*",
       ]
-      deps = [ "//third_party/android_deps:kotlin_stdlib_java" ]
+      deps = [
+        "$google_play_services_package:google_play_services_basement_java",
+        "//third_party/android_deps:kotlin_stdlib_java",
+      ]
     }
   }
 

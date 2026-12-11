@@ -1672,22 +1672,22 @@
     {
         "name": "common",
         "group": "com.google.mlkit",
-        "version": "18.11.0"
+        "version": "18.11.1"
     },
     {
         "name": "genai-common",
         "group": "com.google.mlkit",
-        "version": "1.0.0-beta5"
+        "version": "1.0.0"
     },
     {
         "name": "genai-prompt",
         "group": "com.google.mlkit",
-        "version": "1.0.0-beta5"
+        "version": "1.0.0"
     },
     {
         "name": "genai-schema",
         "group": "com.google.mlkit",
-        "version": "1.0.0-alpha2"
+        "version": "1.0.0"
     },
     {
         "name": "protobuf-javalite",
@@ -2043,11 +2043,6 @@
         "name": "kotlinx-coroutines-play-services",
         "group": "org.jetbrains.kotlinx",
         "version": "1.10.2"
-    },
-    {
-        "name": "kotlinx-coroutines-reactive",
-        "group": "org.jetbrains.kotlinx",
-        "version": "1.11.0"
     },
     {
         "name": "kotlinx-coroutines-test",
