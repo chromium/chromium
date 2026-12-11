@@ -421,7 +421,31 @@ TEST_F(TabContextSyncServiceImplTest,
   service_->UploadPageContext(ContainerId(base::Uuid::GenerateRandomV4()),
                               "entry_1", "page_context",
                               upload_future.GetCallback());
+  EXPECT_FALSE(upload_future.IsReady());
   EXPECT_EQ(upload_future.Get(), UploadOutcome::kFailed);
+  EXPECT_EQ(item_worker_->GetNumPendingCommits(), 0u);
+}
+
+TEST_F(TabContextSyncServiceImplTest,
+       ShouldFailUploadPageContextAsynchronouslyOnInvalidInput) {
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return service_->IsActiveForTesting(); }));
+
+  const std::optional<ContainerId> container_id = service_->CreateContainer();
+  ASSERT_TRUE(container_id.has_value());
+
+  base::test::TestFuture<UploadOutcome> invalid_container_future;
+  service_->UploadPageContext(ContainerId(), "entry_1", "page_context",
+                              invalid_container_future.GetCallback());
+  EXPECT_FALSE(invalid_container_future.IsReady());
+
+  base::test::TestFuture<UploadOutcome> empty_entry_future;
+  service_->UploadPageContext(*container_id, "", "page_context",
+                              empty_entry_future.GetCallback());
+  EXPECT_FALSE(empty_entry_future.IsReady());
+
+  EXPECT_EQ(invalid_container_future.Get(), UploadOutcome::kFailed);
+  EXPECT_EQ(empty_entry_future.Get(), UploadOutcome::kFailed);
   EXPECT_EQ(item_worker_->GetNumPendingCommits(), 0u);
 }
 

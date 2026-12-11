@@ -234,15 +234,18 @@ void TabContextSyncServiceImpl::UploadPageContext(
     const std::string& entry_id,
     std::string page_context,
     base::OnceCallback<void(UploadOutcome)> callback) {
+  CHECK(callback);
   if (!container_id.value().is_valid() || entry_id.empty()) {
-    std::move(callback).Run(UploadOutcome::kFailed);
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), UploadOutcome::kFailed));
     return;
   }
 
   const syncer::AgileSymmetricKeySet* key_set =
       GetEncryptionKeyForContainer(container_id);
   if (!key_set || key_set->size() == 0) {
-    std::move(callback).Run(UploadOutcome::kFailed);
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(std::move(callback), UploadOutcome::kFailed));
     return;
   }
 

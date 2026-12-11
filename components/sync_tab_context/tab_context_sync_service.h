@@ -55,6 +55,8 @@ class TabContextSyncService : public KeyedService {
   // `container_id`. `entry_id` acts as uniqueness key within the container.
   // Invokes `callback` with `UploadOutcome::kSucceeded` once the item is
   // committed to the server, or `UploadOutcome::kFailed` on failure.
+  // `callback` must be non-null and is never invoked synchronously from within
+  // `UploadPageContext()`.
   virtual void UploadPageContext(
       const ContainerId& container_id,
       const std::string& entry_id,
