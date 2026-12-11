@@ -195,13 +195,14 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
   }
 
   template <typename Action>
-  WidgetPlatformStatePtr CapturePush(Action action) {
+  WidgetPlatformStatePtr CapturePush(Action action, MockPage* page = nullptr) {
+    MockPage* target = page ? page : mock_page_.get();
     WidgetPlatformStatePtr state;
-    EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_))
+    EXPECT_CALL(*target, SetWidgetPlatformState(_))
         .WillOnce([&](WidgetPlatformStatePtr s) { state = std::move(s); });
     action();
     task_environment_.RunUntilIdle();
-    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+    testing::Mock::VerifyAndClearExpectations(target);
     return state;
   }
 
@@ -935,6 +936,32 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_FALSE(state->previewing);
   EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), false);
   EXPECT_EQ(impression_count(), kExpectedImpressionCap);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       UpdateKeepsPreviewingAtImpressionCapWhenEndingDisabled) {
+  ASSERT_TRUE(CaptureUpdateState());
+
+  prefs_.SetInteger(ntp_prefs::kNtpWidgetOnboardingImpressionCount,
+                    kExpectedImpressionCap);
+
+  // Updating a secondary handler keeps the preview active without mutating
+  // the pref or notifying an open NTP.
+  testing::StrictMock<MockPage> secondary_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> secondary_remote;
+  WidgetPlatformPageHandler secondary_handler(
+      secondary_remote.BindNewPipeAndPassReceiver(),
+      secondary_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter(), /*end_preview_at_impression_cap=*/false);
+
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(0);
+  WidgetPlatformStatePtr secondary_state = CapturePush(
+      [&] { secondary_handler.UpdateWidgetPlatformState(); }, &secondary_page);
+
+  ASSERT_TRUE(secondary_state);
+  EXPECT_EQ(secondary_state->active_preset_id, ntp::kClassicWidgetPresetId);
+  EXPECT_TRUE(secondary_state->previewing);
+  EXPECT_EQ(presets_pref().FindBool(ntp::kWidgetPlatformPreviewingKey), true);
 }
 
 TEST_F(WidgetPlatformPageHandlerTest, SetActiveWidgetPresetTogglesPreviewing) {

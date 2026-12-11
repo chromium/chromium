@@ -4,6 +4,8 @@
 
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/chrome_browser_interface_binders_webui.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/search/background/ntp_custom_background_service_factory.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
@@ -22,8 +24,12 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "mojo/public/cpp/bindings/binder_map.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "ui/base/interaction/element_tracker.h"
 
 class CustomizeChromeSidePanelBrowserTest : public PlatformBrowserTest {
@@ -292,6 +298,48 @@ IN_PROC_BROWSER_TEST_P(CustomizeChromeRefreshBrowserTest, PageDrawsNoHeader) {
 
 INSTANTIATE_TEST_SUITE_P(All,
                          CustomizeChromeRefreshBrowserTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "Enabled" : "Disabled";
+                         });
+
+class CustomizeChromeWidgetPlatformBrowserTest
+    : public PlatformBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  CustomizeChromeWidgetPlatformBrowserTest() {
+    feature_list_.InitWithFeatureState(ntp_features::kNtpWidgetPlatform,
+                                       GetParam());
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_P(CustomizeChromeWidgetPlatformBrowserTest,
+                       RegistersPageHandlerFactoryByFeatureState) {
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents, GURL(chrome::kChromeUICustomizeChromeSidePanelURL)));
+
+  content::RenderFrameHost* frame = web_contents->GetPrimaryMainFrame();
+  mojo::BinderMapWithContext<content::RenderFrameHost*> map;
+  chrome::internal::PopulateChromeWebUIFrameBinders(&map, frame);
+
+  mojo::Remote<ntp::widget_platform::mojom::PageHandlerFactory> remote;
+  mojo::GenericPendingReceiver receiver(remote.BindNewPipeAndPassReceiver());
+  if (GetParam()) {
+    EXPECT_TRUE(map.TryBind(frame, &receiver));
+    remote.FlushForTesting();
+    EXPECT_TRUE(remote.is_connected());
+  } else {
+    EXPECT_FALSE(map.TryBind(frame, &receiver));
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         CustomizeChromeWidgetPlatformBrowserTest,
                          testing::Bool(),
                          [](const testing::TestParamInfo<bool>& info) {
                            return info.param ? "Enabled" : "Disabled";

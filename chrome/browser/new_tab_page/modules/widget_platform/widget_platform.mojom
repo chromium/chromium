@@ -59,8 +59,8 @@ interface PageHandlerFactory {
 // Browser-side handler for NTP and Customize Chrome widget platform requests.
 interface PageHandler {
   // Initializes missing built-in presets, starts previewing `classic` if no
-  // preset is active, and triggers `Page.SetWidgetPlatformState()`. Ends the
-  // preview if the onboarding impression count is already at the cap.
+  // preset is active, and triggers `Page.SetWidgetPlatformState()`. On the
+  // NTP, ends the preview if the onboarding impression cap has been reached.
   UpdateWidgetPlatformState();
 
   // Counts one onboarding impression; called when the onboarding banner is

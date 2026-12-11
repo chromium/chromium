@@ -357,7 +357,8 @@ void PopulateChromeWebUIFrameBindersPartsAllPlatforms(
   }
   if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
     content::RegisterWebUIControllerInterfaceBinder<
-        ntp::widget_platform::mojom::PageHandlerFactory, NewTabPageUI>(map);
+        ntp::widget_platform::mojom::PageHandlerFactory, NewTabPageUI,
+        CustomizeChromeUI>(map);
   }
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 

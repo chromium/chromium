@@ -351,9 +351,11 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
     mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
     PrefService* pref_service,
     const std::vector<ntp::ModuleIdDetail>& module_id_details,
-    LegacyModuleIdsGetter legacy_module_ids_getter)
+    LegacyModuleIdsGetter legacy_module_ids_getter,
+    bool end_preview_at_impression_cap)
     : pref_service_(pref_service),
       legacy_module_ids_getter_(std::move(legacy_module_ids_getter)),
+      end_preview_at_impression_cap_(end_preview_at_impression_cap),
       page_(std::move(pending_page)),
       receiver_(this, std::move(pending_page_handler)) {
   CHECK(pref_service_);
@@ -397,7 +399,7 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   }
 
   // The impression cap ends the preview; the previewed preset stays active.
-  if (IsPreviewing(updated) &&
+  if (end_preview_at_impression_cap_ && IsPreviewing(updated) &&
       pref_service_->GetInteger(
           ntp_prefs::kNtpWidgetOnboardingImpressionCount) >=
           kWidgetOnboardingMaxImpressionCount) {

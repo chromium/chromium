@@ -85,14 +85,16 @@ class WidgetPlatformPageHandler
   // `pref_service` must outlive this handler. `module_id_details` lists widgets
   // eligible on the widget platform; `legacy_module_ids_getter` returns enabled
   // legacy NTP module IDs and is invoked lazily only when initializing the
-  // `classic` preset for the first time.
+  // `classic` preset for the first time. Pass false for
+  // `end_preview_at_impression_cap` to keep an active preview at the cap.
   WidgetPlatformPageHandler(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler,
       mojo::PendingRemote<ntp::widget_platform::mojom::Page> pending_page,
       PrefService* pref_service,
       const std::vector<ntp::ModuleIdDetail>& module_id_details,
-      LegacyModuleIdsGetter legacy_module_ids_getter);
+      LegacyModuleIdsGetter legacy_module_ids_getter,
+      bool end_preview_at_impression_cap = true);
 
   WidgetPlatformPageHandler(const WidgetPlatformPageHandler&) = delete;
   WidgetPlatformPageHandler& operator=(const WidgetPlatformPageHandler&) =
@@ -130,6 +132,7 @@ class WidgetPlatformPageHandler
   raw_ptr<PrefService> const pref_service_;
   base::flat_map<std::string, int> eligible_module_name_ids_;
   LegacyModuleIdsGetter legacy_module_ids_getter_;
+  const bool end_preview_at_impression_cap_;
   // Last details pushed to `page_`; `std::nullopt` until
   // `UpdatePresetDetails()` is called, gating and deduplicating re-pushes.
   std::optional<std::vector<ntp::widget_platform::mojom::PresetDetailsPtr>>
