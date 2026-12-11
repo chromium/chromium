@@ -6,6 +6,9 @@
 
 #include <stddef.h>
 
+#include <optional>
+#include <string_view>
+
 #include "base/containers/flat_set.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
@@ -28,6 +31,7 @@
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
+#include "components/signin/public/identity_manager/tribool.h"
 #include "content/public/browser/storage_partition.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/skia/include/core/SkBitmap.h"
@@ -125,8 +129,13 @@ void GAIAInfoUpdateService::UpdatePrimaryAccount() {
 }
 
 void GAIAInfoUpdateService::UpdatePrimaryAccount(const AccountInfo& info) {
-  if (!info.IsValid()) {
+  if (info.GetGaiaId().empty()) {
     return;
+  }
+
+  if (!gaia_id_of_profile_attribute_entry_.empty() &&
+      info.GetGaiaId() != gaia_id_of_profile_attribute_entry_) {
+    ClearProfileEntry();
   }
 
   ProfileAttributesEntry* entry =
@@ -135,10 +144,18 @@ void GAIAInfoUpdateService::UpdatePrimaryAccount(const AccountInfo& info) {
     return;
   }
   gaia_id_of_profile_attribute_entry_ = info.GetGaiaId();
-  entry->SetGAIAGivenName(base::UTF8ToUTF16(info.GetGivenName().value_or("")));
-  entry->SetGAIAName(base::UTF8ToUTF16(info.GetFullName().value_or("")));
-  entry->SetHostedDomain(info.GetHostedDomain());
-  entry->SetIsManaged(info.IsManaged());
+  if (std::optional<std::string_view> given_name = info.GetGivenName()) {
+    entry->SetGAIAGivenName(base::UTF8ToUTF16(*given_name));
+  }
+  if (std::optional<std::string_view> full_name = info.GetFullName()) {
+    entry->SetGAIAName(base::UTF8ToUTF16(*full_name));
+  }
+  if (std::optional<std::string_view> hosted_domain = info.GetHostedDomain()) {
+    entry->SetHostedDomain(hosted_domain);
+  }
+  if (info.IsManaged() != signin::Tribool::kUnknown) {
+    entry->SetIsManaged(info.IsManaged());
+  }
 
   if (info.GetAvatarUrl().has_value() && info.GetAvatarUrl()->empty()) {
     entry->SetGAIAPicture(std::string(), gfx::Image());

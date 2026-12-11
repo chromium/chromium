@@ -46,6 +46,7 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
+#include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync_preferences/pref_service_syncable.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
@@ -217,6 +218,126 @@ TEST_F(GAIAInfoUpdateServiceTest, LogInLogOut) {
   EXPECT_TRUE(entry->GetGAIAGivenName().empty());
   EXPECT_TRUE(entry->GetGAIAName().empty());
   EXPECT_EQ(nullptr, entry->GetGAIAPicture());
+  EXPECT_FALSE(entry->GetHostedDomain().has_value());
+  EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kFalse);
+}
+
+TEST_F(GAIAInfoUpdateServiceTest, UpdatePrimaryAccountWithPartialMetadata) {
+  AccountInfo info =
+      signin::MakeAccountAvailable(identity_manager(), "pat@example.com");
+  signin::SetPrimaryAccount(identity_manager(), info.GetEmail(),
+                            signin::ConsentLevel::kSignin);
+
+  ASSERT_EQ(1u, storage()->GetNumberOfProfiles());
+  ProfileAttributesEntry* entry = storage()->GetAllProfilesAttributes().front();
+
+  // Pre-populate persisted fields (including a GAIA picture) for the same
+  // account to verify that partial updates with unknown fields do not
+  // overwrite existing attributes.
+  gfx::Image persisted_picture = gfx::test::CreateImage(100, 50);
+  entry->SetGAIAName(u"Persisted Name");
+  entry->SetGAIAGivenName(u"Persisted");
+  entry->SetHostedDomain("persisted.example.com");
+  entry->SetIsManaged(signin::Tribool::kTrue);
+  entry->SetGAIAPicture("PERSISTED_URL", persisted_picture);
+
+  // An update with all persisted GAIA attributes unknown (only `locale` set)
+  // leaves every already-persisted field intact.
+  AccountInfo unrelated_update =
+      AccountInfo::Builder(info).SetLocale("en").Build();
+  ASSERT_FALSE(unrelated_update.IsValid());
+  signin::UpdateAccountInfoForAccount(identity_manager(), unrelated_update);
+
+  EXPECT_EQ(entry->GetGAIAName(), u"Persisted Name");
+  EXPECT_EQ(entry->GetGAIAGivenName(), u"Persisted");
+  EXPECT_EQ(entry->GetHostedDomain(), "persisted.example.com");
+  EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kTrue);
+  ASSERT_NE(entry->GetGAIAPicture(), nullptr);
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(persisted_picture, *entry->GetGAIAPicture()));
+
+  // Updating a subset of metadata fields without an avatar image (and missing
+  // `given_name` so `!IsValid()`) updates only the available fields and keeps
+  // the persisted GAIA picture and given name intact.
+  AccountInfo partial_update = AccountInfo::Builder(info)
+                                   .SetFullName("Pat Foo")
+                                   .SetHostedDomain(std::string())
+                                   .Build();
+  ASSERT_FALSE(partial_update.IsValid());
+  signin::UpdateAccountInfoForAccount(identity_manager(), partial_update);
+
+  EXPECT_EQ(entry->GetGAIAName(), u"Pat Foo");
+  EXPECT_EQ(entry->GetGAIAGivenName(), u"Persisted");
+  EXPECT_EQ(entry->GetHostedDomain(), "");
+  EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kFalse);
+  ASSERT_NE(entry->GetGAIAPicture(), nullptr);
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(persisted_picture, *entry->GetGAIAPicture()));
+}
+
+TEST_F(GAIAInfoUpdateServiceTest,
+       UpdatePrimaryAccountAvatarWithPartialAccountInfo) {
+  AccountInfo info =
+      signin::MakeAccountAvailable(identity_manager(), "pat@example.com");
+  signin::SetPrimaryAccount(identity_manager(), info.GetEmail(),
+                            signin::ConsentLevel::kSignin);
+
+  ASSERT_EQ(1u, storage()->GetNumberOfProfiles());
+  ProfileAttributesEntry* entry = storage()->GetAllProfilesAttributes().front();
+
+  // Fetching an avatar image on an incomplete `AccountInfo` persists the GAIA
+  // picture even when `!IsValid()`.
+  gfx::Image gaia_picture = gfx::test::CreateImage(256, 256);
+  signin::SimulateAccountImageFetch(identity_manager(), info.GetAccountId(),
+                                    "GAIA_IMAGE_URL_WITH_SIZE", gaia_picture);
+  ASSERT_FALSE(identity_manager()
+                   ->FindExtendedAccountInfoByAccountId(info.GetAccountId())
+                   .IsValid());
+  ASSERT_NE(entry->GetGAIAPicture(), nullptr);
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(gaia_picture, *entry->GetGAIAPicture()));
+
+  // Explicitly setting an empty avatar URL clears the GAIA picture even when
+  // `AccountInfo::IsValid()` is still false.
+  AccountInfo no_picture_update =
+      AccountInfo::Builder(info).SetAvatarUrl(std::string()).Build();
+  ASSERT_FALSE(no_picture_update.IsValid());
+  signin::UpdateAccountInfoForAccount(identity_manager(), no_picture_update);
+
+  EXPECT_EQ(entry->GetGAIAPicture(), nullptr);
+}
+
+TEST_F(GAIAInfoUpdateServiceTest,
+       PartialUpdateClearsStaleAttributesOnGaiaIdMismatch) {
+  AccountInfo info =
+      signin::MakeAccountAvailable(identity_manager(), "pat@example.com");
+  signin::SetPrimaryAccount(identity_manager(), info.GetEmail(),
+                            signin::ConsentLevel::kSignin);
+
+  ASSERT_EQ(1u, storage()->GetNumberOfProfiles());
+  ProfileAttributesEntry* entry = storage()->GetAllProfilesAttributes().front();
+
+  // Simulate Local State still holding attributes for a different Gaia ID when
+  // GAIAInfoUpdateService initializes.
+  entry->SetAuthInfo(GaiaId("stale_gaia_id"), u"stale@example.com",
+                     /*is_consented_primary_account=*/false);
+  entry->SetGAIAName(u"Stale Name");
+  entry->SetGAIAGivenName(u"Stale");
+  entry->SetHostedDomain("stale.example.com");
+  entry->SetIsManaged(signin::Tribool::kTrue);
+  RecreateGAIAInfoUpdateService();
+
+  // A partial update (image only, `!IsValid()`) for the primary account must
+  // clear the stale account's attributes before persisting the new image.
+  gfx::Image gaia_picture = gfx::test::CreateImage(256, 256);
+  signin::SimulateAccountImageFetch(identity_manager(), info.GetAccountId(),
+                                    "GAIA_IMAGE_URL_WITH_SIZE", gaia_picture);
+
+  ASSERT_NE(entry->GetGAIAPicture(), nullptr);
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(gaia_picture, *entry->GetGAIAPicture()));
+  EXPECT_TRUE(entry->GetGAIAName().empty());
+  EXPECT_TRUE(entry->GetGAIAGivenName().empty());
   EXPECT_FALSE(entry->GetHostedDomain().has_value());
   EXPECT_EQ(entry->GetIsManaged(), signin::Tribool::kFalse);
 }
