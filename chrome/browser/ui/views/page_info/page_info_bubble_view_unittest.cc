@@ -92,8 +92,8 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/test/button_test_api.h"
-#include "ui/views/test/scoped_views_test_helper.h"
 #include "ui/views/test/test_views.h"
+#include "ui/views/test/views_test_helper.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
 
@@ -467,7 +467,7 @@ class PageInfoBubbleViewTest : public testing::Test {
     web_contents_helper_ =
         std::make_unique<ScopedWebContentsTestHelper>(off_the_record_);
 
-    views_helper_ = std::make_unique<views::ScopedViewsTestHelper>(
+    views_helper_ = views::ViewsTestHelper::Create(
         std::make_unique<ChromeTestViewsDelegate<>>());
     views::Widget::InitParams parent_params(
         views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);
@@ -498,7 +498,7 @@ class PageInfoBubbleViewTest : public testing::Test {
   bool off_the_record_ = false;
 
   std::unique_ptr<ScopedWebContentsTestHelper> web_contents_helper_;
-  std::unique_ptr<views::ScopedViewsTestHelper> views_helper_;
+  std::unique_ptr<views::ViewsTestHelper> views_helper_;
   raw_ptr<MockTrustSafetySentimentService> mock_sentiment_service_;
 
   raw_ptr<views::Widget, DanglingUntriaged> parent_window_ =

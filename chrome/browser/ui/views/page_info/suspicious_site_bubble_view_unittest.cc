@@ -25,7 +25,7 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/test/button_test_api.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 #include "ui/views/test/views_test_utils.h"
 
 namespace {
@@ -63,7 +63,7 @@ class SuspiciousSiteBubbleViewTest : public testing::Test {
   void SetUp() override {
     views::Widget::InitParams parent_params(
         views::Widget::InitParams::CLIENT_OWNS_WIDGET);
-    parent_params.context = views_helper_.GetContext();
+    parent_params.context = views_helper_->GetContext();
     parent_window_ = std::make_unique<views::Widget>();
     parent_window_->Init(std::move(parent_params));
 
@@ -90,8 +90,9 @@ class SuspiciousSiteBubbleViewTest : public testing::Test {
 
  protected:
   ScopedWebContentsTestHelper web_contents_helper_;
-  views::ScopedViewsTestHelper views_helper_{
-      std::make_unique<ChromeTestViewsDelegate<>>()};
+  std::unique_ptr<views::ViewsTestHelper> views_helper_ =
+      views::ViewsTestHelper::Create(
+          std::make_unique<ChromeTestViewsDelegate<>>());
 
   raw_ptr<SuspiciousSiteBubbleView> bubble_ = nullptr;
   std::unique_ptr<views::Widget> parent_window_;

@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ash/app_restore/arc_ghost_window_view.h"
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/test/bind.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
@@ -27,8 +29,8 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
-#include "ui/views/test/scoped_views_test_helper.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/test/views_test_helper.h"
 
 namespace ash::full_restore {
 
@@ -121,8 +123,9 @@ class ArcGhostWindowViewTest : public testing::Test {
       profile_user_manager_controller_;
   raw_ptr<TestingProfile> profile_ = nullptr;
 
-  views::ScopedViewsTestHelper test_helper_{
-      std::make_unique<ChromeTestViewsDelegate<>>()};
+  std::unique_ptr<views::ViewsTestHelper> test_helper_ =
+      views::ViewsTestHelper::Create(
+          std::make_unique<ChromeTestViewsDelegate<>>());
 
   std::unique_ptr<ArcGhostWindowView> view_;
 };

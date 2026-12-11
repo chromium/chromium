@@ -8,13 +8,13 @@
 #include <utility>
 
 #include "chrome/test/views/chrome_test_views_delegate.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 
 namespace {
 
 // Owned. Created by SetUpViewsEnvironmentForTesting() and destroyed by
 // TearDownViewsEnvironmentForTesting().
-views::ScopedViewsTestHelper* g_views_helper = nullptr;
+views::ViewsTestHelper* g_views_helper = nullptr;
 
 // ViewsDelegate to provide context to dialog creation functions which do not
 // allow InitParams to be set, and pass a null |context| argument to
@@ -50,7 +50,8 @@ namespace crostini {
 void SetUpViewsEnvironmentForTesting() {
   auto views_delegate = std::make_unique<TestViewsDelegateWithContext>();
   TestViewsDelegateWithContext* views_delegate_weak = views_delegate.get();
-  g_views_helper = new views::ScopedViewsTestHelper(std::move(views_delegate));
+  g_views_helper =
+      views::ViewsTestHelper::Create(std::move(views_delegate)).release();
   views_delegate_weak->set_context(g_views_helper->GetContext());
 }
 

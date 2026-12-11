@@ -1138,8 +1138,6 @@ source_set("test_support") {
     "test/mock_native_widget.h",
     "test/native_widget_factory.cc",
     "test/native_widget_factory.h",
-    "test/scoped_views_test_helper.cc",
-    "test/scoped_views_test_helper.h",
     "test/slider_test_api.cc",
     "test/slider_test_api.h",
     "test/test_layout_manager.cc",

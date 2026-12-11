@@ -42,7 +42,7 @@
 #include "components/user_manager/scoped_user_manager.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #else
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 #endif
 #endif
 
@@ -281,8 +281,8 @@ class BrowserWithTestWindowTest : public testing::Test, public ProfileObserver {
   std::unique_ptr<views::TestViewsDelegate> test_views_delegate_ =
       std::make_unique<ChromeTestViewsDelegate<ash::AshTestViewsDelegate>>();
 #elif defined(TOOLKIT_VIEWS)
-  std::unique_ptr<views::ScopedViewsTestHelper> views_test_helper_ =
-      std::make_unique<views::ScopedViewsTestHelper>(
+  std::unique_ptr<views::ViewsTestHelper> views_test_helper_ =
+      views::ViewsTestHelper::Create(
           std::make_unique<ChromeTestViewsDelegate<>>());
 #endif
 

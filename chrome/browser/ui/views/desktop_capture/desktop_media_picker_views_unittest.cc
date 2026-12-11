@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -47,7 +48,7 @@
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/test/button_test_api.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
 #include "ui/views/widget/widget.h"
@@ -207,7 +208,7 @@ class DesktopMediaPickerViewsTestBase
 
     const std::u16string kAppName = u"foo";
     DesktopMediaPicker::Params picker_params{request_source};
-    picker_params.context = test_helper_.GetContext();
+    picker_params.context = test_helper_->GetContext();
     picker_params.app_name = kAppName;
     picker_params.target_name = kAppName;
     picker_params.request_audio = request_audio;
@@ -265,8 +266,9 @@ class DesktopMediaPickerViewsTestBase
 
  protected:
   content::BrowserTaskEnvironment task_environment_;
-  views::ScopedViewsTestHelper test_helper_{
-      std::make_unique<ChromeTestViewsDelegate<>>()};
+  std::unique_ptr<views::ViewsTestHelper> test_helper_ =
+      views::ViewsTestHelper::Create(
+          std::make_unique<ChromeTestViewsDelegate<>>());
   std::map<DesktopMediaList::Type,
            raw_ptr<FakeDesktopMediaList, DanglingUntriaged>>
       media_lists_;

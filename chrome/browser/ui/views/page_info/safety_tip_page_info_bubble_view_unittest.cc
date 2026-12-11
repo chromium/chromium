@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/page_info/safety_tip_page_info_bubble_view.h"
 
+#include <memory>
 #include <optional>
 
 #include "base/functional/bind.h"
@@ -16,7 +17,7 @@
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_contents_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 
 namespace {
 
@@ -62,7 +63,7 @@ class SafetyTipPageInfoBubbleViewTest : public testing::Test {
   void SetUp() override {
     views::Widget::InitParams parent_params(
         views::Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET);
-    parent_params.context = views_helper_.GetContext();
+    parent_params.context = views_helper_->GetContext();
     parent_window_ = new views::Widget();
     parent_window_->Init(std::move(parent_params));
 
@@ -85,8 +86,9 @@ class SafetyTipPageInfoBubbleViewTest : public testing::Test {
 
  protected:
   ScopedWebContentsTestHelper web_contents_helper_;
-  views::ScopedViewsTestHelper views_helper_{
-      std::make_unique<ChromeTestViewsDelegate<>>()};
+  std::unique_ptr<views::ViewsTestHelper> views_helper_ =
+      views::ViewsTestHelper::Create(
+          std::make_unique<ChromeTestViewsDelegate<>>());
 
   raw_ptr<PageInfoBubbleViewBase, DanglingUntriaged> bubble_ = nullptr;
   raw_ptr<views::Widget, DanglingUntriaged> parent_window_ =

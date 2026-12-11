@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/desktop_capture/desktop_media_tab_list.h"
 
+#include <memory>
+
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,7 +27,7 @@
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/controls/table/table_view.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 #include "ui/views/test/widget_test.h"
 #include "ui/views/widget/any_widget_observer.h"
 
@@ -50,7 +52,7 @@ class DesktopMediaTabListTest : public testing::Test {
     const std::u16string kAppName = u"foo";
     DesktopMediaPicker::Params picker_params{
         DesktopMediaPicker::Params::RequestSource::kUnknown};
-    picker_params.context = test_helper_.GetContext();
+    picker_params.context = test_helper_->GetContext();
     picker_params.app_name = kAppName;
     picker_params.target_name = kAppName;
     picker_params.request_audio = true;
@@ -111,8 +113,9 @@ class DesktopMediaTabListTest : public testing::Test {
 
  protected:
   content::BrowserTaskEnvironment task_environment_;
-  views::ScopedViewsTestHelper test_helper_{
-      std::make_unique<ChromeTestViewsDelegate<>>()};
+  std::unique_ptr<views::ViewsTestHelper> test_helper_ =
+      views::ViewsTestHelper::Create(
+          std::make_unique<ChromeTestViewsDelegate<>>());
   raw_ptr<FakeDesktopMediaList, DanglingUntriaged> media_list_;
   std::unique_ptr<DesktopMediaPickerImpl> picker_views_;
   DesktopMediaPickerViewsTestApi test_api_;

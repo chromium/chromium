@@ -48,7 +48,7 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/test_menu_item_view.h"
-#include "ui/views/test/scoped_views_test_helper.h"
+#include "ui/views/test/views_test_helper.h"
 #include "ui/views/widget/widget.h"
 
 using bookmarks::BookmarkModel;
@@ -122,7 +122,8 @@ class BookmarkContextMenuTest : public testing::Test,
   // before background threads start.
   base::test::ScopedFeatureList ntp_simplification_feature_list_;
   content::BrowserTaskEnvironment task_environment_;
-  views::ScopedViewsTestHelper views_test_helper_;
+  std::unique_ptr<views::ViewsTestHelper> views_test_helper_ =
+      views::ViewsTestHelper::Create();
   std::unique_ptr<TestingProfile> profile_;
   raw_ptr<BookmarkModel> model_;
   TestingBookmarkNavigationWrapper wrapper_;
@@ -531,7 +532,7 @@ TEST_P(BookmarkContextMenuTest, ParentWidgetDestroyedBeforeMenu) {
   views::Widget::InitParams params(
       views::Widget::InitParams::CLIENT_OWNS_WIDGET,
       views::Widget::InitParams::TYPE_WINDOW);
-  params.context = views_test_helper_.GetContext();
+  params.context = views_test_helper_->GetContext();
   auto widget = std::make_unique<views::Widget>();
   widget->Init(std::move(params));
 
