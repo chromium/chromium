@@ -29,11 +29,6 @@ inline constexpr char kAIMEligibilityRefreshNTPModulesName[] =
 inline constexpr char kAIMEligibilityRefreshNTPModulesDescription[] =
     "Enables the AIMEligibilityRefreshNTPModules feature.";
 
-inline constexpr char kAIMEligibilityServiceStartWithProfileName[] =
-    "AIMEligibilityServiceStartWithProfile";
-inline constexpr char kAIMEligibilityServiceStartWithProfileDescription[] =
-    "Start the AIM eligibility service with the profile.";
-
 inline constexpr char kAIMNTPEntrypointTabletName[] = "AIMNTPEntrypointTablet";
 inline constexpr char kAIMNTPEntrypointTabletDescription[] =
     "Enables the AIMNTPEntrypointTablet feature.";

@@ -8,6 +8,7 @@
 #import <string_view>
 #import <utility>
 
+#import "base/feature_list.h"
 #import "base/functional/bind.h"
 #import "base/strings/strcat.h"
 #import "build/branding_buildflags.h"
@@ -19,7 +20,6 @@
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/web/public/browser_state.h"
@@ -101,13 +101,9 @@ IOSChromeAimEligibilityServiceFactory::IOSChromeAimEligibilityServiceFactory(
     : TypedProfileKeyedServiceFactoryIOS(
           std::move(key),
           "AimEligibilityService",
-          IsAIMEligibilityServiceStartWithProfileEnabled()
-              ? ServiceCreation::kCreateWithProfile
-              : ServiceCreation::kDefault,
+          ServiceCreation::kCreateWithProfile,
           ProfileSelection::kOwnInstanceInIncognito,
-          IsAIMEligibilityServiceStartWithProfileEnabled()
-              ? TestingCreation::kNoServiceForTests
-              : TestingCreation::kDefault) {
+          TestingCreation::kNoServiceForTests) {
   DependsOn(ios::TemplateURLServiceFactory::GetInstance());
   DependsOn(IdentityManagerFactory::GetInstance());
 }

@@ -574,12 +574,6 @@ BASE_DECLARE_FEATURE(kOmniboxCrashFixKillSwitch);
 // Returns true if the OmniboxCrashFixKillSwitch feature is enabled.
 bool IsOmniboxCrashFixKillSwitchEnabled();
 
-// Enables the AIMEligibilityServiceStartWithProfile feature.
-BASE_DECLARE_FEATURE(kAIMEligibilityServiceStartWithProfile);
-
-// Returns true if the AIMEligibilityServiceStartWithProfile feature is enabled.
-bool IsAIMEligibilityServiceStartWithProfileEnabled();
-
 // Enables the AIMNTPEntrypointTablet feature.
 BASE_DECLARE_FEATURE(kAIMNTPEntrypointTablet);
 

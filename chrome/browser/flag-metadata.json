@@ -249,11 +249,6 @@
     "expiry_milestone": 149
   },
   {
-    "name": "aim-eligibility-service-start-with-profile",
-    "owners": [ "christianxu@chromium.org", "bling-search@google.com" ],
-    "expiry_milestone": 149
-  },
-  {
     "name": "aim-entry-point-direct-navigation",
     "owners": [
       "pauladedeji@google.com",
