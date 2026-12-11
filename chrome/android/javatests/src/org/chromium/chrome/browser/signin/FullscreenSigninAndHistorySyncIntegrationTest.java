@@ -70,7 +70,6 @@ import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.AccountPreviewDataService;
 import org.chromium.chrome.browser.signin.services.AccountPreviewPreference;
 import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
@@ -888,7 +887,10 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                 () -> {
                     Assert.assertTrue(
                             ForcedSigninStatusProvider.getForProfile(
-                                            ProfileManager.getLastUsedRegularProfile())
+                                            mActivity
+                                                    .getProfileProviderSupplier()
+                                                    .get()
+                                                    .getOriginalProfile())
                                     .isForcedSigninShowing());
                 });
         policyLoadedHistogram.assertExpected();
@@ -901,7 +903,10 @@ public class FullscreenSigninAndHistorySyncIntegrationTest {
                 () -> {
                     Assert.assertFalse(
                             ForcedSigninStatusProvider.getForProfile(
-                                            ProfileManager.getLastUsedRegularProfile())
+                                            mActivity
+                                                    .getProfileProviderSupplier()
+                                                    .get()
+                                                    .getOriginalProfile())
                                     .isForcedSigninShowing());
                 });
     }

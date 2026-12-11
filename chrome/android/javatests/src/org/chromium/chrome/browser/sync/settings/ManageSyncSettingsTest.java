@@ -106,7 +106,6 @@ import org.chromium.chrome.browser.multiwindow.MultiInstanceManager.NewWindowApp
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridge;
 import org.chromium.chrome.browser.password_manager.PasswordManagerUtilBridgeJni;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.regional_capabilities.RegionalCapabilitiesServiceFactory;
 import org.chromium.chrome.browser.settings.MainSettings;
 import org.chromium.chrome.browser.settings.SettingsActivityInterface;
@@ -269,7 +268,8 @@ public class ManageSyncSettingsTest {
                     Mockito.when(
                                     mUnifiedConsentServiceBridgeMock
                                             .isUrlKeyedAnonymizedDataCollectionEnabled(
-                                                    ProfileManager.getLastUsedRegularProfile()))
+                                                    mCtaTestRule.getProfile(
+                                                            /* incognito= */ false)))
                             .thenReturn(true);
                 });
         ServiceLoaderUtil.setInstanceForTesting(
@@ -1629,7 +1629,7 @@ public class ManageSyncSettingsTest {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     PrefService prefService =
-                            UserPrefs.get(ProfileManager.getLastUsedRegularProfile());
+                            UserPrefs.get(mCtaTestRule.getProfile(/* incognito= */ false));
                     prefService.setBoolean(SyncPrefNames.SYNC_MANAGED, true);
                     Assert.assertTrue(syncService.isSyncDisabledByEnterprisePolicy());
                 });
@@ -2065,6 +2065,6 @@ public class ManageSyncSettingsTest {
     /** Returns whether the extensions sync item should be shown. */
     private boolean shouldShowExtensionsItem() {
         return ThreadUtils.runOnUiThreadBlocking(
-                () -> ExtensionUi.isEnabled(ProfileManager.getLastUsedRegularProfile()));
+                () -> ExtensionUi.isEnabled(mCtaTestRule.getProfile(/* incognito= */ false)));
     }
 }
