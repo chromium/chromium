@@ -54,6 +54,7 @@
 #include "chrome/browser/actor/execution_engine_dispatcher.h"
 #include "chrome/browser/actor/javascript_dialog_interceptor.h"
 #include "chrome/browser/actor/site_policy.h"
+#include "chrome/browser/actor/tools/file_picker_interceptor.h"
 #include "chrome/browser/actor/tools/page_target_util.h"
 #include "chrome/browser/actor/tools/page_tool_request.h"
 #include "chrome/browser/actor/tools/password_manager/attempt_login/attempt_login_tool.h"
@@ -2329,6 +2330,14 @@ ExecutionEngine::GetActionSequenceDelegate() {
 void ExecutionEngine::OnActionTargetFrameResolved(
     RenderFrameHost& target_frame) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (WebContents* web_contents =
+          WebContents::FromRenderFrameHost(&target_frame)) {
+    if (FilePickerInterceptor* interceptor =
+            FilePickerInterceptor::FromWebContents(web_contents);
+        interceptor && !interceptor->IsStagedForDocument(target_frame)) {
+      FilePickerInterceptor::Remove(*web_contents);
+    }
+  }
   if (!base::FeatureList::IsEnabled(kGlicActorSubframeGatingDryRun)) {
     return;
   }

@@ -6,7 +6,9 @@
 
 #include <variant>
 
+#include "base/feature_list.h"
 #include "chrome/browser/actor/actor_surface.h"
+#include "components/actor/core/actor_features.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/content/browser/page_content_proto_util.h"
 #include "content/public/browser/render_frame_host.h"
@@ -160,6 +162,51 @@ RenderFrameHost* FindTargetLocalRootFrame(
 
   // After finding the target frame, walk up to its local root.
   return GetLocalRoot(target_frame);
+}
+
+bool ValidateTargetFrameCandidate(
+    const PageTarget& target,
+    RenderFrameHost* candidate_frame,
+    content::WebContents& web_contents,
+    base::optional_ref<const TargetNodeInfo> target_node_info) {
+  // Frame validation is performed only when targeting using coordinates.
+  CHECK(std::holds_alternative<gfx::Point>(target));
+
+  if (!target_node_info || !candidate_frame) {
+    return false;
+  }
+
+  RenderFrameHost* apc_target_frame =
+      optimization_guide::GetRenderFrameForDocumentIdentifier(
+          web_contents,
+          target_node_info->document_identifier.serialized_token());
+
+  // Only return the candidate if its RenderWidgetHost matches the target
+  // and it's also a local root frame (i.e. has no parent or parent has
+  // a different RenderWidgetHost).
+  return apc_target_frame && apc_target_frame->GetRenderWidgetHost() ==
+                                 candidate_frame->GetRenderWidgetHost();
+}
+
+RenderFrameHost& GetMostSpecificTargetFrame(
+    const PageTarget& target,
+    RenderFrameHost& local_root,
+    content::WebContents& web_contents,
+    base::optional_ref<const TargetNodeInfo> observed_target_node_info) {
+  RenderFrameHost* frame = nullptr;
+  if (const DomNode* node = std::get_if<DomNode>(&target)) {
+    frame = optimization_guide::GetRenderFrameForDocumentIdentifier(
+        web_contents, node->document_identifier);
+  } else if (observed_target_node_info) {
+    frame = optimization_guide::GetRenderFrameForDocumentIdentifier(
+        web_contents,
+        observed_target_node_info->document_identifier.serialized_token());
+  }
+  if (!frame ||
+      frame->GetRenderWidgetHost() != local_root.GetRenderWidgetHost()) {
+    return local_root;
+  }
+  return *frame;
 }
 
 autofill::FieldGlobalId GetFieldIdFromPageTarget(

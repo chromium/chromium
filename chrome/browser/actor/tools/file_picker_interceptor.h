@@ -7,7 +7,9 @@
 
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "content/public/browser/weak_document_ptr.h"
@@ -16,8 +18,13 @@
 #include "storage/browser/file_system/in_memory_file_registry.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
 
+namespace actor_login {
+class ActionSequenceDelegate;
+}  // namespace actor_login
+
 namespace content {
 class FileSelectListener;
+class NavigationHandle;
 class Page;
 class RenderFrameHost;
 class WebContents;
@@ -59,15 +66,22 @@ class FilePickerInterceptor
 
   // Stages `files` for the current document of `target_frame`, replacing any
   // staging in its tab that has not been used yet. If no file chooser request
-  // arrives within `timeout`, or before the page is navigated away from, the
-  // staging is discarded.
+  // arrives within `timeout`, if `sequence_delegate` reports sequence failure,
+  // or before the target document navigates or is destroyed, the staging is
+  // discarded.
   static void Install(content::RenderFrameHost& target_frame,
                       std::vector<StagedFile> files,
-                      base::TimeDelta timeout);
+                      base::TimeDelta timeout,
+                      base::WeakPtr<actor_login::ActionSequenceDelegate>
+                          sequence_delegate = nullptr);
 
   // Discards the staging on `web_contents`, if any. Files that were already
   // handed to a page are not affected.
   static void Remove(content::WebContents& web_contents);
+
+  // Returns whether files are staged for `render_frame_host`'s current
+  // document.
+  bool IsStagedForDocument(content::RenderFrameHost& render_frame_host) const;
 
   // Fulfills a file chooser request using the staged files, then removes the
   // interceptor, deleting `this`. Returns false if the request cannot be
@@ -81,20 +95,29 @@ class FilePickerInterceptor
  private:
   friend class content::WebContentsUserData<FilePickerInterceptor>;
 
-  FilePickerInterceptor(content::WebContents* web_contents,
-                        content::WeakDocumentPtr target_document,
-                        std::vector<StagedFile> files,
-                        base::TimeDelta timeout);
+  FilePickerInterceptor(
+      content::WebContents* web_contents,
+      content::WeakDocumentPtr target_document,
+      std::vector<StagedFile> files,
+      base::TimeDelta timeout,
+      base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate);
 
   void OnStagingTimeout();
+  void OnActionSequenceEnded(bool success);
 
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
+  void DidFinishNavigation(
+      content::NavigationHandle* navigation_handle) override;
+  void RenderFrameHostChanged(content::RenderFrameHost* old_host,
+                              content::RenderFrameHost* new_host) override;
+  void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
 
   // The only document whose file chooser requests are answered.
   const content::WeakDocumentPtr target_document_;
   std::vector<StagedFile> files_;
   base::OneShotTimer staging_timer_;
+  base::CallbackListSubscription sequence_ended_subscription_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };
