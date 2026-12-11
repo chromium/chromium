@@ -82,9 +82,9 @@ public class AwProxyController {
     interface Natives {
         @JniType("std::string")
         String setProxyOverride(
-                String[] urlSchemes,
-                String[] proxyUrls,
-                String[] bypassRules,
+                @JniType("std::vector<std::string>") String[] urlSchemes,
+                @JniType("std::vector<std::string>") String[] proxyUrls,
+                @JniType("std::vector<std::string>") String[] bypassRules,
                 Runnable listener,
                 Executor executor,
                 boolean reverseBypass);

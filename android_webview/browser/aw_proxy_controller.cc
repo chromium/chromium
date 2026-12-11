@@ -2,18 +2,20 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "android_webview/browser/aw_browser_context.h"
-#include "android_webview/browser/aw_browser_process.h"
+#include <cstddef>
+#include <string>
+#include <vector>
+
 #include "android_webview/browser/network_service/aw_proxy_config_monitor.h"
-#include "base/android/jni_array.h"
+#include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "base/android/scoped_java_ref.h"
-#include "base/feature_list.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback.h"
 #include "base/task/current_thread.h"
 #include "content/public/browser/browser_thread.h"
 #include "net/proxy_resolution/proxy_config_service_android.h"
+#include "third_party/jni_zero/default_conversions.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "android_webview/browser_jni_headers/AwProxyController_jni.h"
@@ -22,20 +24,20 @@ using base::android::AttachCurrentThread;
 using base::android::HasException;
 using base::android::JavaRef;
 using base::android::ScopedJavaGlobalRef;
-using base::android::ScopedJavaLocalRef;
 using content::BrowserThread;
 
 namespace android_webview {
 
 namespace {
 
-void ProxyOverrideChanged(const JavaRef<jobject>& listener,
-                          const JavaRef<jobject>& executor) {
+void ProxyOverrideChanged(JavaRef<JRunnable> listener,
+                          JavaRef<JExecutor> executor) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  if (!listener)
+  if (!listener) {
     return;
+  }
   JNIEnv* env = AttachCurrentThread();
-  Java_AwProxyController_proxyOverrideChanged(env, listener, executor);
+  AwProxyControllerJni::proxyOverrideChanged(env, listener, executor);
   if (HasException(env)) {
     // Tell the chromium message loop to not perform any tasks after the current
     // one - we want to make sure we return to Java cleanly without first making
@@ -47,45 +49,31 @@ void ProxyOverrideChanged(const JavaRef<jobject>& listener,
 }  // namespace
 
 static std::string JNI_AwProxyController_SetProxyOverride(
-    JNIEnv* env,
-    const base::android::JavaRef<jobjectArray>& jurl_schemes,
-    const base::android::JavaRef<jobjectArray>& jproxy_urls,
-    const base::android::JavaRef<jobjectArray>& jbypass_rules,
-    const JavaRef<jobject>& listener,
-    const JavaRef<jobject>& executor,
+    const std::vector<std::string>& url_schemes,
+    const std::vector<std::string>& proxy_urls,
+    const std::vector<std::string>& bypass_rules,
+    JavaRef<JRunnable> listener,
+    JavaRef<JExecutor> executor,
     const bool reverse_bypass) {
-  std::vector<std::string> url_schemes;
-  base::android::AppendJavaStringArrayToStringVector(env, jurl_schemes,
-                                                     &url_schemes);
-  std::vector<std::string> proxy_urls;
-  base::android::AppendJavaStringArrayToStringVector(env, jproxy_urls,
-                                                     &proxy_urls);
   std::vector<net::ProxyConfigServiceAndroid::ProxyOverrideRule> proxy_rules;
-  int size = url_schemes.size();
-  DCHECK(url_schemes.size() == proxy_urls.size());
-  proxy_rules.reserve(size);
-  for (int i = 0; i < size; i++) {
+  DCHECK_EQ(url_schemes.size(), proxy_urls.size());
+  proxy_rules.reserve(url_schemes.size());
+  for (size_t i = 0; i < url_schemes.size(); ++i) {
     proxy_rules.emplace_back(url_schemes[i], proxy_urls[i]);
   }
-  std::vector<std::string> bypass_rules;
-  base::android::AppendJavaStringArrayToStringVector(env, jbypass_rules,
-                                                     &bypass_rules);
-  std::string result;
-  result = AwProxyConfigMonitor::GetInstance()->SetProxyOverride(
+  return AwProxyConfigMonitor::GetInstance()->SetProxyOverride(
       proxy_rules, bypass_rules, reverse_bypass,
       base::BindOnce(&ProxyOverrideChanged,
-                     ScopedJavaGlobalRef<jobject>(env, listener),
-                     ScopedJavaGlobalRef<jobject>(env, executor)));
-  return result;
+                     ScopedJavaGlobalRef<JRunnable>(listener),
+                     ScopedJavaGlobalRef<JExecutor>(executor)));
 }
 
 static void JNI_AwProxyController_ClearProxyOverride(
-    JNIEnv* env,
-    const JavaRef<jobject>& listener,
-    const JavaRef<jobject>& executor) {
+    JavaRef<JRunnable> listener,
+    JavaRef<JExecutor> executor) {
   AwProxyConfigMonitor::GetInstance()->ClearProxyOverride(base::BindOnce(
-      &ProxyOverrideChanged, ScopedJavaGlobalRef<jobject>(env, listener),
-      ScopedJavaGlobalRef<jobject>(env, executor)));
+      &ProxyOverrideChanged, ScopedJavaGlobalRef<JRunnable>(listener),
+      ScopedJavaGlobalRef<JExecutor>(executor)));
 }
 
 }  // namespace android_webview
