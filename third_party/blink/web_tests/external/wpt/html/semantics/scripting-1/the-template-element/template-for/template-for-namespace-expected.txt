@@ -1,0 +1,31 @@
+This is a testharness.js-based test.
+[FAIL] <template for> content gets the SVG or MathML namespace of its patch target, with foreign tag and attribute adjustments
+  assert_not_equals: got disallowed value null
+[FAIL] Direct-child CDATA sections inside <template for> follow target parser namespace
+  assert_equals: expected "<raw>&text</raw>" but got ""
+[FAIL] SVG <template for> pushes 'in body' template insertion mode and restores outer mode on </template>
+  assert_not_equals: got disallowed value null
+[FAIL] <template for> respects SVG HTML integration points
+  Cannot read properties of null (reading 'namespaceURI')
+[FAIL] Stray end tags and unclosed foreign elements inside <template for> stop at the <template> boundary
+  assert_not_equals: got disallowed value null
+[FAIL] HTML breakout tags inside SVG and MathML <template for> are ignored without aborting patching
+  assert_not_equals: got disallowed value null
+[FAIL] Breakout stops at <foreignObject> and restores table mode when ignored in SVG <template for>
+  assert_not_equals: breakout inside <foreignObject><svg> must stop at <foreignObject> and insert HTML got disallowed value null
+[FAIL] Breakout inside a MathML text integration point in MathML <template for> stops at that element
+  assert_not_equals: got disallowed value null
+[FAIL] Breakout inside SVG <template for> with a <?start>/<?end> range ignores the breakout tag and removes both markers
+  assert_equals: old content between <?start> and <?end> must be removed expected null but got Element node <circle id="breakout-range-old"></circle>
+[FAIL] Ignored breakout tags inside SVG <template for> do not close open foreign elements
+  assert_not_equals: got disallowed value null
+[FAIL] <font> without color, face, or size inside SVG <template for> stays SVG; <font> with them is ignored
+  assert_not_equals: got disallowed value null
+[FAIL] <template for> with no matching marker keeps HTML content, and fragment <template for> gets the SVG namespace of its patch target
+  Cannot read properties of null (reading 'namespaceURI')
+[FAIL] <template for> targeting an element in another namespace parses its content as HTML
+  Cannot read properties of null (reading 'namespaceURI')
+[FAIL] SVG <template for> parses <style> as foreign SVG <style> rather than HTML raw text
+  assert_not_equals: got disallowed value null
+Harness: the test ran to completion.
+

@@ -1,0 +1,81 @@
+This is a testharness.js-based test.
+[FAIL] allowed prototypes (struct)
+  assert_equals: expected object "[object Object]" but got null
+[FAIL] inherited property access (struct)
+  assert_equals: expected (number) 42 but got (undefined) undefined
+[FAIL] in operator (struct)
+  assert_true: expected true got false
+[FAIL] instanceof (struct)
+  assert_true: expected true got false
+[FAIL] inherited setter (struct)
+  WebAssembly objects are opaque
+[FAIL] property assignment with prototype (struct)
+  WebAssembly objects are opaque
+[FAIL] property assignment on child object with prototype (struct)
+  assert_equals: expected (number) 1 but got (undefined) undefined
+[FAIL] delete with prototype (struct)
+  WebAssembly objects are opaque
+[FAIL] setPrototypeOf with prototype (struct)
+  WebAssembly objects are opaque
+[FAIL] integrity levels with prototype (struct)
+  WebAssembly objects are opaque
+[FAIL] for-in and Object.keys with prototype (struct)
+  assert_array_equals: lengths differ, expected array ["enumProp"] length 1, got [] length 0
+[FAIL] JSON.stringify with prototype (struct)
+  assert_equals: expected (string) "{}" but got (undefined) undefined
+[FAIL] allowed prototypes (struct with meta-descriptor)
+  assert_equals: expected object "[object Object]" but got null
+[FAIL] inherited property access (struct with meta-descriptor)
+  assert_equals: expected (number) 42 but got (undefined) undefined
+[FAIL] in operator (struct with meta-descriptor)
+  assert_true: expected true got false
+[FAIL] instanceof (struct with meta-descriptor)
+  assert_true: expected true got false
+[FAIL] inherited setter (struct with meta-descriptor)
+  WebAssembly objects are opaque
+[FAIL] property assignment with prototype (struct with meta-descriptor)
+  WebAssembly objects are opaque
+[FAIL] property assignment on child object with prototype (struct with meta-descriptor)
+  assert_equals: expected (number) 1 but got (undefined) undefined
+[FAIL] delete with prototype (struct with meta-descriptor)
+  WebAssembly objects are opaque
+[FAIL] setPrototypeOf with prototype (struct with meta-descriptor)
+  WebAssembly objects are opaque
+[FAIL] integrity levels with prototype (struct with meta-descriptor)
+  WebAssembly objects are opaque
+[FAIL] for-in and Object.keys with prototype (struct with meta-descriptor)
+  assert_array_equals: lengths differ, expected array ["enumProp"] length 1, got [] length 0
+[FAIL] JSON.stringify with prototype (struct with meta-descriptor)
+  assert_equals: expected (string) "{}" but got (undefined) undefined
+[FAIL] allowed prototypes (descriptor)
+  assert_equals: expected object "[object Object]" but got null
+[FAIL] inherited property access (descriptor)
+  assert_equals: expected (number) 42 but got (undefined) undefined
+[FAIL] in operator (descriptor)
+  assert_true: expected true got false
+[FAIL] instanceof (descriptor)
+  assert_true: expected true got false
+[FAIL] inherited setter (descriptor)
+  WebAssembly objects are opaque
+[FAIL] property assignment with prototype (descriptor)
+  WebAssembly objects are opaque
+[FAIL] property assignment on child object with prototype (descriptor)
+  assert_equals: expected (number) 1 but got (undefined) undefined
+[FAIL] delete with prototype (descriptor)
+  WebAssembly objects are opaque
+[FAIL] setPrototypeOf with prototype (descriptor)
+  WebAssembly objects are opaque
+[FAIL] integrity levels with prototype (descriptor)
+  WebAssembly objects are opaque
+[FAIL] for-in and Object.keys with prototype (descriptor)
+  assert_array_equals: lengths differ, expected array ["enumProp"] length 1, got [] length 0
+[FAIL] JSON.stringify with prototype (descriptor)
+  assert_equals: expected (string) "{}" but got (undefined) undefined
+[FAIL] global prototype
+  assert_equals: expected object "[object Object]" but got null
+[FAIL] non-nullable field
+  assert_equals: expected object "[object Object]" but got null
+[FAIL] independent prototypes on struct and descriptor
+  assert_equals: expected object "[object Object]" but got null
+Harness: the test ran to completion.
+

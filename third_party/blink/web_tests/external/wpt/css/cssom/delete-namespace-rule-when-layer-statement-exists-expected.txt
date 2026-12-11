@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Deleting a @namespace rule preceded by a @layer statement rule should throw InvalidStateError.
+  assert_throws_dom: function "() => sheet.deleteRule(1)" did not throw
+[FAIL] Deleting a @namespace rule when a @layer statement rule precedes @import should throw InvalidStateError.
+  assert_throws_dom: function "() => sheet.deleteRule(2)" did not throw
+Harness: the test ran to completion.
+

@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Customized built-in <template for> does not patch, but one with an undefined 'is' value does (document parsing)
+  assert_not_equals: unregistered 'is' attribute does not apply as a custom element, so patching succeeds got disallowed value null
+[FAIL] Customized built-in <template for> does not patch, but one with an undefined 'is' value does (fragment parsing)
+  assert_not_equals: unregistered 'is' attribute still patches in fragment parsing got disallowed value null
+Harness: the test ran to completion.
+

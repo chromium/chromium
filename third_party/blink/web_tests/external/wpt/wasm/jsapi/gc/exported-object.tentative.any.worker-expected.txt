@@ -1,0 +1,23 @@
+This is a testharness.js-based test.
+[FAIL] property assignment (non-strict mode)
+  WebAssembly objects are opaque
+[FAIL] Reflect.set with receiver
+  WebAssembly objects are opaque
+[FAIL] defineProperty
+  WebAssembly objects are opaque
+[FAIL] delete (strict mode)
+  WebAssembly objects are opaque
+[FAIL] delete (non-strict mode)
+  WebAssembly objects are opaque
+[FAIL] setPrototypeOf
+  WebAssembly objects are opaque
+[FAIL] preventExtensions
+  WebAssembly objects are opaque
+[FAIL] sealing
+  WebAssembly objects are opaque
+[FAIL] freezing
+  WebAssembly objects are opaque
+[FAIL] JSON.stringify
+  assert_equals: expected (string) "{}" but got (undefined) undefined
+Harness: the test ran to completion.
+

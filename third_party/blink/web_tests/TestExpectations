@@ -2548,6 +2548,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+[ Linux ] external/wpt/encoding/unsupported-labels.window.html [ Timeout ]
 crbug.com/595906135 [ Android ] external/wpt/webdriver/tests/bidi/browser/create_user_context/unhandled_prompt_behavior.py [ Failure ]
 crbug.com/595745123 external/wpt/css/css-content/quotes-036.html [ Failure ]
 crbug.com/595675725 external/wpt/css/css-text/word-break/word-break-keep-hangul-001.html [ Failure ]
@@ -9069,7 +9070,6 @@ crbug.com/513302107 http/tests/devtools/console/console-object-preview.js [ Fail
 # Gardener 2026-11-28
 crbug.com/591173527 [ Debug Linux ] external/wpt/webdriver/tests/classic/perform_actions/key_events.py [ Failure Pass Timeout ]
 crbug.com/590646349 [ Debug Linux ] external/wpt/webdriver/tests/classic/set_window_rect/user_prompts.py [ Failure Pass Timeout ]
-crbug.com/591308488 [ Debug Linux ] external/wpt/encoding/unsupported-labels.window.html [ Crash Pass ]
 
 # Gardener 2026-12-01
 crbug.com/592280800 [ Linux ] external/wpt/webdriver/tests/classic/take_screenshot/user_prompts.py [ Failure Pass Timeout ]
