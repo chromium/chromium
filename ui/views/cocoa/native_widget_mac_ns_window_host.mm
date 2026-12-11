@@ -1163,7 +1163,9 @@ void NativeWidgetMacNSWindowHost::SetLayerAndCompositorOpaque(bool opaque) {
 // NativeWidgetMacNSWindowHost, remote_cocoa::ApplicationHost::Observer:
 void NativeWidgetMacNSWindowHost::OnApplicationHostDestroying(
     remote_cocoa::ApplicationHost* host) {
-  CHECK_EQ(host, application_host_, base::NotFatalUntil::M163);
+  // TODO(crbug.com/593238755): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_EQ(host, application_host_);
   application_host_->RemoveObserver(this);
   application_host_ = nullptr;
 
