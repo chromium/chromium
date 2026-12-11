@@ -30,6 +30,9 @@ export class SettingsAiInfoCardElement extends CrLitElement {
     return getHtml.bind(this)();
   }
 
+  protected readonly settingsRefresh2026Enabled_: boolean =
+      loadTimeData.getString('settingsRefresh2026') !== '';
+
   protected isManaged_(): boolean {
     return loadTimeData.getBoolean('isManaged');
   }

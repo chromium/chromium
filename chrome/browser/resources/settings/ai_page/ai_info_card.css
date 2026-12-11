@@ -4,10 +4,9 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
- * #import=chrome://resources/cr_elements/cr_shared_style_lit.css.js
  * #import=../settings_columned_section_lit.css.js
  * #import=../settings_shared_lit.css.js
- * #include=cr-shared-style-lit settings-shared-lit settings-columned-section-lit
+ * #include=settings-shared-lit settings-columned-section-lit
  * #css_wrapper_metadata_end */
 
 :host {
@@ -26,32 +25,57 @@
   --iron-icon-fill-color: var(--cr-secondary-text-color);
 }
 
-.settings-columned-section {
-  background-color: var(--info-card-background-color);
-}
+:host-context(html:not([settings-refresh-2026])) {
+  .settings-columned-section {
+    background-color: var(--info-card-background-color);
+  }
 
-.title {
-  color: var(--cr-primary-text-color);
-  font-size: 1rem;
-  font-weight: 500;
-  letter-spacing: .25px;
-}
+  .title {
+    color: var(--cr-primary-text-color);
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: .25px;
+  }
 
-.settings-columned-section h3.description-header {
-  color: var(--cr-primary-text-color);
-  font-weight: 500;
-}
+  .settings-columned-section h3.description-header {
+    color: var(--cr-primary-text-color);
+    font-weight: 500;
+  }
 
-.icon-bulleted-list li {
-  margin: 8px 0;
-}
+  .icon-bulleted-list li {
+    margin: 8px 0;
+  }
 
-settings-section {
-  --cr-card-shadow: none;
+  settings-section {
+    --cr-card-shadow: none;
+  }
 }
 
 @media (forced-colors: active) {
-  settings-section {
-    --cr-border-hcm: none;
+  :host-context(html:not([settings-refresh-2026])) {
+    settings-section {
+      --cr-border-hcm: none;
+    }
+  }
+}
+
+:host-context([settings-refresh-2026]) {
+  #editorialHeader {
+    margin-bottom: 24px;
+    padding: 0 var(--cr-section-padding);
+  }
+
+  #editorialHeader .title {
+    color: var(--color-settings-title-text);
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 24px;
+    margin: 0;
+    padding: 16px 0;
+  }
+
+  #editorialHeader .description {
+    font-size: 14px;
+    line-height: 20px;
   }
 }
