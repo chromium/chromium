@@ -230,42 +230,47 @@ import java.util.Map;
         boolean didLastSessionCrash = didLastSessionCrashWithRecoverableWindows();
         boolean shouldInitializeMetadata = isRecoveryPending || didLastSessionCrash;
 
-        if (shouldInitializeMetadata) {
-            Log.i(
-                    TAG,
-                    "Crash recovery initiated. Pending recovery: %b, New crash detected: %b",
-                    isRecoveryPending,
-                    didLastSessionCrash);
-            // Lazy load mCrashedWindows if it was not loaded yet (e.g. if shouldInitializeMetadata
-            // evaluated to true due to a pending recovery flag from a prior session, which
-            // short-circuited it during didLastSessionCrashWithRecoverableWindows() evaluation).
-            if (mCrashedWindows == null) {
-                mCrashedWindows = ChromeMultiInstancePersistentStore.readCrashRecoveryData();
-            }
-
-            assert !mCrashedWindows.isEmpty()
-                    : "Expected crash-recoverable window list to be non-empty.";
-
-            // Log metric immediately upon caching. Placing it here guarantees that all crash starts
-            // (including single-window post-crash launches) are logged accurately, while preventing
-            // any metric pollution from normal non-crash launches.
-            RecordHistogram.recordExactLinearHistogram(
-                    "Android.MultiWindow.CrashRecoveryWindowCount",
-                    mCrashedWindows.size(),
-                    TabWindowManager.MAX_SELECTORS_1000 + 1);
-
-            // Potentially show the crash recovery dialog if there is at least one crashed window.
-            // At this time, we cannot always evaluate whether the host activity is also a crashed
-            // window (e.g. on desktop devices, a brand new window is likely to be launched in a new
-            // process), so we will defer to until we have this information to decide whether the
-            // recovery dialog needs to be shown.
-            mIsCrashRecoveryEligible = true;
-            Log.i(
-                    TAG,
-                    "Multi-window crash recovery metadata initialized. Total crashed windows: %d.",
-                    mCrashedWindows.size());
+        if (!shouldInitializeMetadata) {
+            resetStateExceptIdsPendingRestoration();
+            return false;
         }
-        return mIsCrashRecoveryEligible;
+
+        List<CrashRecoveryWindowInfo> crashedWindows =
+                ChromeMultiInstancePersistentStore.readCrashRecoveryData();
+        if (crashedWindows.isEmpty()) {
+            // A deferred recovery flag can outlive the windows it was set for (e.g. if they
+            // were closed or pruned before a tabbed window evaluated it), so clear it.
+            Log.i(TAG, "No recoverable windows for pending crash recovery, resetting state.");
+            resetState();
+            return false;
+        }
+
+        Log.i(
+                TAG,
+                "Crash recovery initiated. Pending recovery: %b, New crash detected: %b",
+                isRecoveryPending,
+                didLastSessionCrash);
+        mCrashedWindows = crashedWindows;
+
+        // Log metric immediately upon caching. Placing it here guarantees that all crash starts
+        // (including single-window post-crash launches) are logged accurately, while preventing
+        // any metric pollution from normal non-crash launches.
+        RecordHistogram.recordExactLinearHistogram(
+                "Android.MultiWindow.CrashRecoveryWindowCount",
+                mCrashedWindows.size(),
+                TabWindowManager.MAX_SELECTORS_1000 + 1);
+
+        // Potentially show the crash recovery dialog if there is at least one crashed window.
+        // At this time, we cannot always evaluate whether the host activity is also a crashed
+        // window (e.g. on desktop devices, a brand new window is likely to be launched in a new
+        // process), so we will defer to until we have this information to decide whether the
+        // recovery dialog needs to be shown.
+        mIsCrashRecoveryEligible = true;
+        Log.i(
+                TAG,
+                "Multi-window crash recovery metadata initialized. Total crashed windows: %d.",
+                mCrashedWindows.size());
+        return true;
     }
 
     @VisibleForTesting
@@ -286,10 +291,7 @@ import java.util.Map;
             return false;
         }
 
-        if (mCrashedWindows == null) {
-            mCrashedWindows = ChromeMultiInstancePersistentStore.readCrashRecoveryData();
-        }
-        return !mCrashedWindows.isEmpty();
+        return !ChromeMultiInstancePersistentStore.readCrashRecoveryData().isEmpty();
     }
 
     @VisibleForTesting

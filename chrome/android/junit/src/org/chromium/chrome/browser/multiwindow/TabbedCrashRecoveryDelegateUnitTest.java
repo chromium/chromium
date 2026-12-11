@@ -361,6 +361,19 @@ public class TabbedCrashRecoveryDelegateUnitTest {
     }
 
     @Test
+    public void testMaybeDeferCrashRecovery_afterHostWindowClosed_doesNotSetPending() {
+        // Setup: A tabbed window initializes crash recovery, then closes before the prompt and
+        // before deferred startup runs maybeDeferCrashRecovery() in the same process.
+        writeCrashExitReasonToPrefs();
+        mDelegate.initializeCrashRecoveryMetadata();
+        ChromeMultiInstancePersistentStore.writeIsRecoverable(HOST_WINDOW_ID, false);
+
+        // Act & Verify.
+        mDelegate.maybeDeferCrashRecovery();
+        assertFalse(ChromeMultiInstancePersistentStore.readIsCrashRecoveryPending());
+    }
+
+    @Test
     @DisableFeatures(ChromeFeatureList.SESSION_RESTORE_AFTER_CRASH)
     public void testInitializeCrashRecoveryMetadata_featureDisabled_noOp() {
         // Setup.
@@ -445,6 +458,47 @@ public class TabbedCrashRecoveryDelegateUnitTest {
                 mDelegate.maybeShowCrashRecoveryDialog(mModalDialogManagerSupplier, mHostActivity);
         assertTrue(shown);
         assertFalse(ChromeMultiInstancePersistentStore.readIsCrashRecoveryPending());
+    }
+
+    @Test
+    public void
+            testInitializeCrashRecoveryMetadata_pendingRecoveryWithNoRecoverableWindows_resetsState() {
+        // Setup: Simulate a pending recovery flag that outlived its recoverable windows.
+        ChromeMultiInstancePersistentStore.writeIsCrashRecoveryPending(true);
+        ChromeMultiInstancePersistentStore.writeIsRecoverable(HOST_WINDOW_ID, false);
+        var histogramWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.MultiWindow.CrashRecoveryWindowCount")
+                        .build();
+
+        // Act & Verify.
+        assertFalse(mDelegate.initializeCrashRecoveryMetadata());
+        assertFalse(ChromeMultiInstancePersistentStore.readIsCrashRecoveryPending());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void testInitializeCrashRecoveryMetadata_notEligibleAfterPriorInit_resetsStaleState() {
+        // First window initializes crash recovery with another crashed window (window 1), then
+        // closes before the dialog runs and after the exit reason pref has been cleared.
+        setupOtherCrashedWindows(
+                /* numNonVisibleWindows= */ 0,
+                /* numDefaultDisplayWindows= */ 1,
+                /* numNonDefaultDisplayWindows= */ 0);
+        writeCrashExitReasonToPrefs();
+        assertTrue(mDelegate.initializeCrashRecoveryMetadata());
+        ChromeSharedPreferences.getInstance()
+                .removeKey(ChromePreferenceKeys.LAST_SESSION_BROWSER_EXIT_REASON);
+        ChromeMultiInstancePersistentStore.writeIsRecoverable(HOST_WINDOW_ID, false);
+
+        // A subsequent window launches in the same process when crash recovery is no longer
+        // eligible and should clear the stale in-memory state instead of prompting.
+        assertFalse(mDelegate.initializeCrashRecoveryMetadata());
+        assertNull(mDelegate.getCrashedWindowsForTesting());
+        mHostActivity.mWindowId = 2;
+        assertFalse(
+                mDelegate.maybeShowCrashRecoveryDialog(mModalDialogManagerSupplier, mHostActivity));
+        verifyNoInteractions(mModalDialogManager);
     }
 
     @Test
