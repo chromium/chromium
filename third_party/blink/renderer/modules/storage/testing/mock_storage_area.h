@@ -131,14 +131,25 @@ class MockStorageArea : public mojom::blink::StorageArea {
     return observed_delete_alls_;
   }
 
-  size_t observer_count() const { return observer_count_; }
+  size_t observer_count() const { return observers_.size(); }
+
+  // Return the connected subset of `observers_`.  Observer pointer values
+  // remain valid for the lifetime of `MockStorageArea`.
+  Vector<mojo::Remote<mojom::blink::StorageAreaObserver>*>
+  GetConnectedObservers();
 
  private:
   int observed_get_alls_ = 0;
   Vector<ObservedPut> observed_puts_;
   Vector<ObservedDelete> observed_deletes_;
   Vector<mojom::blink::StorageAreaSourcePtr> observed_delete_alls_;
-  size_t observer_count_ = 0;
+
+  // Record every bound `StorageAreaObserver`.  Does not remove disconnected
+  // observers.  Uses a vector of unique pointers to make pointer values
+  // returned by `GetConnectedObservers()` valid for the lifetime of
+  // `MockStorageArea`.
+  Vector<std::unique_ptr<mojo::Remote<mojom::blink::StorageAreaObserver>>>
+      observers_;
 
   Vector<KeyValue> key_values_;
 
