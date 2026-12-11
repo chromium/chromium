@@ -8,8 +8,7 @@
 #include <memory>
 
 #include "base/check_op.h"
-#include "base/containers/flat_set.h"
-#include "base/containers/unique_ptr_adapters.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 namespace performance_manager {
 
@@ -55,10 +54,8 @@ class OwnedObjects {
   template <typename... ArgTypes>
   void PassObject(std::unique_ptr<OwnedType> object, ArgTypes... args) {
     auto* raw = object.get();
-    CHECK(!objects_.contains(raw));
-    objects_.insert(std::move(object));
-    // We should stop using a flat_set at this point.
-    CHECK_GE(100u, objects_.size());
+    bool inserted = objects_.insert(std::move(object)).second;
+    CHECK(inserted);
     ((raw)->*(OnPassedMemberFunction))(std::forward<ArgTypes>(args)...);
   }
 
@@ -67,13 +64,9 @@ class OwnedObjects {
   template <typename... ArgTypes>
   std::unique_ptr<OwnedType> TakeObject(OwnedType* raw, ArgTypes... args) {
     std::unique_ptr<OwnedType> object;
-    auto it = objects_.find(raw);
-    if (it != objects_.end()) {
-      CHECK_EQ(raw, it->get());
-      // base::flat_set doesn't yet support "extract", but this is the approved
-      // way of doing this for now.
-      object = std::move(*it);
-      objects_.erase(it);
+    if (auto node = objects_.extract(raw)) {
+      object = std::move(node.value());
+      CHECK_EQ(raw, object.get());
       ((raw)->*(OnTakenMemberFunction))(std::forward<ArgTypes>(args)...);
     }
     return object;
@@ -83,10 +76,9 @@ class OwnedObjects {
   // OnTakenFunctionPtr as they are released.
   template <typename... ArgTypes>
   void ReleaseObjects(ArgTypes... args) {
-    // Release the last object first to be friendly with base::flat_set, which
-    // is actually a std::vector.
-    while (!objects_.empty())
-      TakeObject(objects_.rbegin()->get(), std::forward<ArgTypes>(args)...);
+    while (!objects_.empty()) {
+      TakeObject(objects_.begin()->get(), std::forward<ArgTypes>(args)...);
+    }
   }
 
   // Returns the current size of this container.
@@ -96,10 +88,7 @@ class OwnedObjects {
   bool empty() const { return objects_.empty(); }
 
  private:
-  // If this ever uses an STL compliant set with "extract", then modify
-  // TakeObject to use that instead!
-  base::flat_set<std::unique_ptr<OwnedType>, base::UniquePtrComparator>
-      objects_;
+  absl::flat_hash_set<std::unique_ptr<OwnedType>> objects_;
 };
 
 }  // namespace performance_manager
