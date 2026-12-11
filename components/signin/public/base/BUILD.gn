@@ -89,6 +89,7 @@ static_library("base") {
     ":signin_prefs_internal",
     "//components/contextual_tasks/public:feature_list",
     "//components/metrics",
+    "//components/personal_context/core:features",
     "//components/prefs",
 
     # TODO(crbug.com/478783796): Remove once kWalletApiPrivatePassesEnabled

@@ -30,6 +30,10 @@ BASE_DECLARE_FEATURE(kAutofillAmbientAutofillDriversLicense);
 // Controls whether Passport entities are supported in Ambient Autofill.
 BASE_DECLARE_FEATURE(kAutofillAmbientAutofillPassport);
 
+// Controls whether OAuth tokens requested for the Context Memory Service
+// include read-only Google Workspace scopes (Calendar and Drive).
+BASE_DECLARE_FEATURE(kPersonalContextWorkspaceScopes);
+
 }  // namespace personal_context::features
 
 #endif  // COMPONENTS_PERSONAL_CONTEXT_CORE_PERSONAL_CONTEXT_FEATURES_H_

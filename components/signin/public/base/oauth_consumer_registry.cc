@@ -7,6 +7,8 @@
 #include "base/feature_list.h"
 #include "base/notreached.h"
 #include "components/contextual_tasks/public/features.h"
+#include "components/personal_context/core/personal_context_features.h"
+#include "components/signin/public/base/oauth_consumer.h"
 #include "components/wallet/core/common/wallet_features.h"
 #include "google_apis/gaia/gaia_constants.h"
 
@@ -767,11 +769,16 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
           /*scopes=*/{GaiaConstants::kSecureGatewayOAuth2Scope});
     case OAuthConsumerId::kDrivePickerHost:
       return GetOAuthConsumerForDrivePickerHost();
-    case OAuthConsumerId::kContextMemoryService:
-      return OAuthConsumer(
-          /*name=*/kContextMemoryServiceName,
-          /*scopes=*/{kContextMemoryServiceOAuth2Scope,
-                      kWebHistoryOAuth2Scope});
+    case OAuthConsumerId::kContextMemoryService: {
+      signin::ScopeSet scopes = {kContextMemoryServiceOAuth2Scope,
+                                 kWebHistoryOAuth2Scope};
+      if (base::FeatureList::IsEnabled(
+              personal_context::features::kPersonalContextWorkspaceScopes)) {
+        scopes.insert(kCalendarReadOnlyOAuth2Scope);
+        scopes.insert(kDriveReadOnlyOAuth2Scope);
+      }
+      return OAuthConsumer(/*name=*/kContextMemoryServiceName, scopes);
+    }
     case OAuthConsumerId::kSyncPreview:
       return OAuthConsumer(
           /*name=*/kSyncPreviewName,

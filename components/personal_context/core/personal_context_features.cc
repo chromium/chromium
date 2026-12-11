@@ -27,4 +27,7 @@ BASE_FEATURE(kAutofillAmbientAutofillDriversLicense,
 BASE_FEATURE(kAutofillAmbientAutofillPassport,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+BASE_FEATURE(kPersonalContextWorkspaceScopes,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 }  // namespace personal_context::features
