@@ -31,6 +31,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/themes/theme_syncable_service.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/signin/account_switching_confirmation_bubble.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/profiles/avatar_toolbar_button_state_manager.h"
@@ -85,6 +86,8 @@
 namespace {
 
 constexpr char kBubbleWidgetName[] = "AccountSwitchingBubbleViews";
+constexpr char kConfirmationBubbleWidgetName[] =
+    "AccountSwitchingConfirmationBubbleViews";
 constexpr char kPrimaryEmail[] = "primary@gmail.com";
 constexpr char16_t kPrimaryEmail16[] = u"primary@gmail.com";
 constexpr char kTargetEmail[] = "target@gmail.com";
@@ -627,11 +630,12 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   ASSERT_TRUE(accept_button);
 
   base::HistogramTester histogram_tester;
+  views::NamedWidgetShownWaiter confirmation_waiter(
+      views::test::AnyWidgetTestPasskey{}, kConfirmationBubbleWidgetName);
   views::test::WidgetDestroyedWaiter destroyed_waiter(bubble_widget);
   views::test::ButtonTestApi(accept_button).NotifyClick(ui::test::TestEvent());
   destroyed_waiter.Wait();
 
-  ExpectAvatarPillExpanded(false, /*expect_empty_when_collapsed=*/false);
   EXPECT_FALSE(GetAccountSwitchingManager()->IsPromoActiveForTesting());
   EXPECT_FALSE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
   EXPECT_EQ(
@@ -646,6 +650,37 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.SignIn.Completed",
       signin_metrics::AccessPoint::kAccountSwitchingPromo, 1);
+
+  // Post-switch in-profile confirmation bubble and "Account changed" avatar
+  // pill appear on the current browser window and collapse on "Got it".
+  views::Widget* confirmation_widget = confirmation_waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(confirmation_widget);
+  EXPECT_TRUE(confirmation_widget->IsVisible());
+  AvatarToolbarButtonInterface* avatar_button = GetAvatarButton();
+  ASSERT_TRUE(avatar_button);
+  EXPECT_TRUE(avatar_button->HasExplicitButtonState());
+  AvatarToolbarButtonTestAccessor avatar_accessor(browser());
+  EXPECT_TRUE(avatar_accessor.WaitForText(
+      l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_ACCOUNT_SWITCHED)));
+  EXPECT_EQ(confirmation_widget->widget_delegate()->GetWindowTitle(),
+            l10n_util::GetStringFUTF16(
+                IDS_ACCOUNT_SWITCHING_IN_PROFILE_CONFIRMATION_BUBBLE_TITLE,
+                kTargetEmail16));
+
+  ui::ElementContext confirmation_context =
+      views::ElementTrackerViews::GetContextForWidget(confirmation_widget);
+  auto* got_it_button = views::AsViewClass<views::LabelButton>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingConfirmationBubbleActionButtonElementId,
+          confirmation_context));
+  ASSERT_TRUE(got_it_button);
+  views::test::WidgetDestroyedWaiter confirmation_destroyed(
+      confirmation_widget);
+  views::test::ButtonTestApi(got_it_button).NotifyClick(ui::test::TestEvent());
+  confirmation_destroyed.Wait();
+
+  EXPECT_FALSE(avatar_button->HasExplicitButtonState());
+  EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
 }
 
 IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleBrowserTest,
@@ -1045,6 +1080,14 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmCreationBrowserTest,
       [&]() { return new_controller->ShowsModalDialog(); }));
   EXPECT_TRUE(GetAccountSwitchingManager()->IsSwitchInProgressForTesting());
 
+  // While the new profile's conditional FRE is active (before the confirmation
+  // bubble appears), the avatar pill must not show "Making Chrome yours".
+  AvatarToolbarButtonTestAccessor new_avatar_accessor(new_browser);
+  EXPECT_EQ(new_avatar_accessor.GetState(), AvatarToolbarButtonState::kNormal);
+  EXPECT_TRUE(new_avatar_accessor.WaitForText(std::u16string()));
+
+  views::NamedWidgetShownWaiter confirmation_waiter(
+      views::test::AnyWidgetTestPasskey{}, kConfirmationBubbleWidgetName);
   ThemeService* new_theme_service =
       ThemeServiceFactory::GetForProfile(new_profile);
   new_theme_service->SetUserColorAndBrowserColorVariant(
@@ -1060,6 +1103,44 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingBubbleNewProfileArmCreationBrowserTest,
           .IsAccountSwitchingPromoSuppressedBySwitch(
               primary_account_.GetGaiaId(), target_account_.GetGaiaId()));
   EXPECT_FALSE(GetAccountSwitchingManager()->CanShowPromoForTesting());
+
+  // Post-creation new-profile confirmation bubble and "Profile created" avatar
+  // pill appear on the newly created profile's browser window.
+  views::Widget* confirmation_widget = confirmation_waiter.WaitIfNeededAndGet();
+  ASSERT_TRUE(confirmation_widget);
+  EXPECT_TRUE(confirmation_widget->IsVisible());
+  EXPECT_TRUE(new_controller->IsShowingBubbleWidget(confirmation_widget));
+  EXPECT_FALSE(
+      SigninViewController::From(browser())->ShowsOrHasPendingBubble());
+
+  ToolbarButtonProvider* new_provider =
+      ToolbarButtonProvider::From(new_browser);
+  ASSERT_TRUE(new_provider);
+  AvatarToolbarButtonInterface* new_avatar_button =
+      new_provider->GetAvatarToolbarButtonInterface();
+  ASSERT_TRUE(new_avatar_button);
+  EXPECT_TRUE(new_avatar_button->HasExplicitButtonState());
+  EXPECT_TRUE(new_avatar_accessor.WaitForText(
+      l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_PROFILE_CREATED)));
+  EXPECT_EQ(confirmation_widget->widget_delegate()->GetWindowTitle(),
+            l10n_util::GetStringUTF16(
+                IDS_ACCOUNT_SWITCHING_NEW_PROFILE_CONFIRMATION_BUBBLE_TITLE));
+
+  ui::ElementContext confirmation_context =
+      views::ElementTrackerViews::GetContextForWidget(confirmation_widget);
+  auto* close_button = views::AsViewClass<views::LabelButton>(
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingConfirmationBubbleActionButtonElementId,
+          confirmation_context));
+  ASSERT_TRUE(close_button);
+  views::test::WidgetDestroyedWaiter confirmation_destroyed(
+      confirmation_widget);
+  views::test::ButtonTestApi(close_button).NotifyClick(ui::test::TestEvent());
+  confirmation_destroyed.Wait();
+
+  EXPECT_FALSE(new_avatar_button->HasExplicitButtonState());
+  EXPECT_TRUE(new_avatar_accessor.WaitForText(std::u16string()));
+  EXPECT_FALSE(new_controller->ShowsOrHasPendingBubble());
 }
 
 }  // namespace

@@ -21,11 +21,13 @@
 #include "base/functional/callback_helpers.h"
 #include "base/json/values_util.h"
 #include "base/numerics/clamped_math.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/account_switching_metrics.h"
 #include "chrome/browser/signin/chrome_signin_pref_names.h"
+#include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_ui_util.h"
 #include "chrome/browser/signin/signin_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
@@ -63,6 +65,8 @@ namespace {
 
 AccountSwitchingManager::ShowBubbleCallback*
     g_show_bubble_callback_for_testing = nullptr;
+AccountSwitchingManager::ShowConfirmationBubbleCallback*
+    g_show_confirmation_bubble_callback_for_testing = nullptr;
 std::optional<base::TimeDelta> g_startup_evaluation_delay_for_testing;
 
 base::TimeDelta GetStartupEvaluationDelay() {
@@ -116,12 +120,22 @@ bool IsCooldownActive(const base::DictValue& state_dict,
                               now, cooldown);
 }
 
-bool IsEligibleBrowserWindow(BrowserWindowInterface* browser) {
+bool IsUsableNormalBrowserWindow(BrowserWindowInterface* browser) {
   return browser &&
          browser->GetType() == BrowserWindowInterface::Type::TYPE_NORMAL &&
-         !browser->IsDeleteScheduled() &&
+         !browser->IsDeleteScheduled();
+}
+
+bool IsEligibleBrowserWindow(BrowserWindowInterface* browser) {
+  return IsUsableNormalBrowserWindow(browser) &&
          !signin_ui_util::IsShowingSigninAvatarUi(browser) &&
          (g_show_bubble_callback_for_testing ||
+          SigninViewController::From(browser));
+}
+
+bool IsEligibleConfirmationBrowserWindow(BrowserWindowInterface* browser) {
+  return IsUsableNormalBrowserWindow(browser) &&
+         (g_show_confirmation_bubble_callback_for_testing ||
           SigninViewController::From(browser));
 }
 
@@ -135,6 +149,25 @@ BrowserWindowInterface* FindEligibleBrowserWindow(
   browser_collection->ForEach(
       [&eligible_browser](BrowserWindowInterface* browser) {
         if (IsEligibleBrowserWindow(browser)) {
+          eligible_browser = browser;
+          return false;
+        }
+        return true;
+      },
+      BrowserCollection::Order::kActivation);
+  return eligible_browser;
+}
+
+BrowserWindowInterface* FindEligibleConfirmationBrowserWindow(
+    ProfileBrowserCollection* browser_collection) {
+  if (!browser_collection) {
+    return nullptr;
+  }
+
+  BrowserWindowInterface* eligible_browser = nullptr;
+  browser_collection->ForEach(
+      [&eligible_browser](BrowserWindowInterface* browser) {
+        if (IsEligibleConfirmationBrowserWindow(browser)) {
           eligible_browser = browser;
           return false;
         }
@@ -171,6 +204,14 @@ AccountSwitchingManager::SetShowBubbleCallbackForTesting(
     ShowBubbleCallback* callback) {
   return base::AutoReset<ShowBubbleCallback*>(
       &g_show_bubble_callback_for_testing, callback);
+}
+
+// static
+base::AutoReset<AccountSwitchingManager::ShowConfirmationBubbleCallback*>
+AccountSwitchingManager::SetShowConfirmationBubbleCallbackForTesting(
+    ShowConfirmationBubbleCallback* callback) {
+  return base::AutoReset<ShowConfirmationBubbleCallback*>(
+      &g_show_confirmation_bubble_callback_for_testing, callback);
 }
 
 // static
@@ -353,6 +394,7 @@ void AccountSwitchingManager::TriggerStartupEvaluationForTesting() {
 }
 
 void AccountSwitchingManager::OnPromoResult(
+    base::WeakPtr<BrowserWindowInterface> promo_browser,
     AccountSwitchingPromoResult result) {
   CHECK(active_promo_.has_value());
   AccountPair promo = std::move(*active_promo_);
@@ -361,7 +403,7 @@ void AccountSwitchingManager::OnPromoResult(
 
   switch (result) {
     case AccountSwitchingPromoResult::kAccepted:
-      StartSwitching(std::move(promo));
+      StartSwitching(std::move(promo), std::move(promo_browser));
       break;
     case AccountSwitchingPromoResult::kDeclined:
       RecordPromoExplicitlyDismissed(promo);
@@ -703,7 +745,9 @@ void AccountSwitchingManager::ClearSwitchBackWindow() {
   SigninPrefs(*prefs_).ClearAllAccountSwitchingSwitchBackWindows();
 }
 
-bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
+bool AccountSwitchingManager::StartSwitching(
+    AccountPair pair,
+    base::WeakPtr<BrowserWindowInterface> promo_browser) {
   std::optional<AccountPair> eligible_pair =
       GetEligiblePromoPair(/*check_promo_eligibility=*/false);
   if (!eligible_pair.has_value() || *eligible_pair != pair) {
@@ -726,13 +770,24 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
               &profile_metrics_service_.get(), target_account_id,
               signin_metrics::AccessPoint::kAccountSwitchingPromo) ==
           signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
+      const GaiaId target_gaia_id = active_switch_->target_gaia_id;
       if (success) {
         const base::Time now = base::Time::Now();
         MarkInProfileAccountSwitch(*prefs_, active_switch_->primary_gaia_id,
-                                   active_switch_->target_gaia_id, now);
+                                   target_gaia_id, now);
         ActivateSwitchBackWindow(*active_switch_, now);
       }
       OnSwitchFinished(success);
+      if (success) {
+        // Post so the accepting prompt bubble finishes its synchronous close
+        // before the confirmation bubble replaces it in `SigninViewController`.
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE,
+            base::BindOnce(
+                &AccountSwitchingManager::ShowInProfileConfirmationBubble,
+                weak_ptr_factory_.GetWeakPtr(), std::move(promo_browser),
+                target_gaia_id));
+      }
       return success;
     }
     case switches::AccountPreviewSwitchingAccountDesktopArm::kNewProfile: {
@@ -758,19 +813,60 @@ bool AccountSwitchingManager::StartSwitching(AccountPair pair) {
 
 void AccountSwitchingManager::OnNewProfileCreated(
     AccountSwitchingProfileCreationResult result) {
-  // TODO(crbug.com/590788681): Show the post-creation confirmation UI when
-  // `result.new_browser` is non-null.
+  CHECK(active_switch_.has_value());
+  const GaiaId target_gaia_id = active_switch_->target_gaia_id;
   // Count the switch as completed once the new profile was created (even if
   // `result.new_browser` is null, e.g. window closed mid-FRE) so cooldown and
   // pair suppression still apply.
   if (result.new_profile && result.new_profile->GetPrefs()) {
-    CHECK(active_switch_.has_value());
     MarkNewProfileAccountSwitch(*prefs_, *result.new_profile->GetPrefs(),
-                                active_switch_->primary_gaia_id,
-                                active_switch_->target_gaia_id,
+                                active_switch_->primary_gaia_id, target_gaia_id,
                                 base::Time::Now());
   }
   OnSwitchFinished(static_cast<bool>(result.new_profile));
+
+  if (!result.new_profile || !result.new_browser ||
+      !IsEligibleConfirmationBrowserWindow(result.new_browser.get())) {
+    return;
+  }
+  IdentityManager* new_identity_manager =
+      IdentityManagerFactory::GetForProfile(result.new_profile.get());
+  if (!new_identity_manager ||
+      new_identity_manager->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia !=
+          target_gaia_id) {
+    return;
+  }
+  ShowConfirmationBubble(result.new_browser.get());
+}
+
+void AccountSwitchingManager::ShowInProfileConfirmationBubble(
+    base::WeakPtr<BrowserWindowInterface> preferred_browser,
+    const GaiaId& expected_gaia_id) {
+  if (identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia !=
+      expected_gaia_id) {
+    return;
+  }
+  BrowserWindowInterface* target_browser =
+      IsEligibleConfirmationBrowserWindow(preferred_browser.get())
+          ? preferred_browser.get()
+          : FindEligibleConfirmationBrowserWindow(browser_collection_);
+  if (!target_browser) {
+    return;
+  }
+  ShowConfirmationBubble(target_browser);
+}
+
+void AccountSwitchingManager::ShowConfirmationBubble(
+    BrowserWindowInterface* browser_window) {
+  CHECK(browser_window);
+  if (g_show_confirmation_bubble_callback_for_testing) {
+    g_show_confirmation_bubble_callback_for_testing->Run(browser_window);
+    return;
+  }
+  if (SigninViewController* controller =
+          SigninViewController::From(browser_window)) {
+    controller->ShowAccountSwitchingConfirmationBubble();
+  }
 }
 
 void AccountSwitchingManager::OnSwitchFinished(bool success) {
@@ -970,7 +1066,7 @@ void AccountSwitchingManager::OnAllPreviewDataFetchedShowPromo(
   active_promo_ = expected_pair;
   base::OnceCallback<void(AccountSwitchingPromoResult)> result_callback =
       base::BindOnce(&AccountSwitchingManager::OnPromoResult,
-                     weak_ptr_factory_.GetWeakPtr());
+                     weak_ptr_factory_.GetWeakPtr(), browser_window);
   base::ScopedClosureRunner close_bubble =
       g_show_bubble_callback_for_testing
           ? g_show_bubble_callback_for_testing->Run(

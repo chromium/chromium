@@ -3863,6 +3863,128 @@ TEST_F(AccountSwitchingManagerTest,
   manager_with_candidate->Shutdown();
 }
 
+TEST_F(AccountSwitchingManagerTest,
+       InProfileSwitchShowsConfirmationBubbleOnPromoBrowser) {
+  std::vector<BrowserWindowInterface*> confirmation_browsers;
+  AccountSwitchingManager::ShowConfirmationBubbleCallback
+      confirmation_callback =
+          base::BindLambdaForTesting([&](BrowserWindowInterface* browser) {
+            confirmation_browsers.push_back(browser);
+          });
+  auto confirmation_override =
+      AccountSwitchingManager::SetShowConfirmationBubbleCallbackForTesting(
+          &confirmation_callback);
+
+  // 1. Failed in-profile switch does not show the confirmation bubble.
+  {
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
+    ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+    FlushPostedTasks();
+    EXPECT_TRUE(confirmation_browsers.empty());
+  }
+
+  // 2. Successful in-profile switch posts confirmation on the promo's browser
+  // window (not synchronously inside `OnPromoResult`).
+  BrowserWindowInterface* promo_browser = EnsureTestBrowser();
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  EXPECT_TRUE(confirmation_browsers.empty());
+  FlushPostedTasks();
+  EXPECT_THAT(confirmation_browsers, testing::ElementsAre(promo_browser));
+  confirmation_browsers.clear();
+
+  // 3. Profile Menu switch-back does not trigger the confirmation bubble.
+  ASSERT_TRUE(manager_->SwitchBackAccount());
+  FlushPostedTasks();
+  EXPECT_TRUE(confirmation_browsers.empty());
+
+  // 4. If the promo browser closes before the posted confirmation task runs,
+  // falls back to another eligible normal browser window.
+  SetCandidate(third_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  ScopedTestBrowser fallback_browser(profile_);
+  ASSERT_TRUE(TriggerPromo());
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  default_test_browser_->Close();
+  FlushPostedTasks();
+  EXPECT_THAT(confirmation_browsers,
+              testing::ElementsAre(fallback_browser.browser()));
+  confirmation_browsers.clear();
+
+  // 5. If the primary account changes before the posted task runs, skips
+  // showing the stale confirmation bubble.
+  SetCandidate(secondary_account_.GetGaiaId());
+  task_environment_.AdvanceClock(
+      AccountSwitchingManager::kPrimaryAccountSigninGracePeriod);
+  ASSERT_TRUE(TriggerPromo());
+  ResolvePendingPromo(AccountSwitchingPromoResult::kAccepted);
+  SwitchPrimaryAccountInProfile(primary_account_);
+  FlushPostedTasks();
+  EXPECT_TRUE(confirmation_browsers.empty());
+}
+
+TEST_F(AccountSwitchingManagerNewProfileArmTest,
+       NewProfileCreatedShowsConfirmationBubbleOnNewBrowser) {
+  std::vector<BrowserWindowInterface*> confirmation_browsers;
+  AccountSwitchingManager::ShowConfirmationBubbleCallback
+      confirmation_callback =
+          base::BindLambdaForTesting([&](BrowserWindowInterface* browser) {
+            confirmation_browsers.push_back(browser);
+          });
+  auto confirmation_override =
+      AccountSwitchingManager::SetShowConfirmationBubbleCallbackForTesting(
+          &confirmation_callback);
+
+  AccountSwitchingProfileCreationCallback creation_callback;
+  manager_->SetNewProfileCreationCallbackForTesting(base::BindLambdaForTesting(
+      [&](const CoreAccountId&,
+          AccountSwitchingProfileCreationCallback callback) {
+        creation_callback = std::move(callback);
+      }));
+
+  TestingProfile* new_profile = profile_manager_.CreateTestingProfile(
+      "NewProfileForConfirmation", IdentityTestEnvironmentProfileAdaptor::
+                                       GetIdentityTestEnvironmentFactories());
+  IdentityTestEnvironmentProfileAdaptor new_profile_adaptor(new_profile);
+
+  // 1. Completing with a usable new browser and matching primary account
+  // triggers the confirmation bubble in `new_browser`.
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+  new_profile_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      secondary_account_.GetEmail(), ConsentLevel::kSignin);
+  ScopedTestBrowser new_browser(new_profile);
+  std::exchange(creation_callback, {})
+      .Run(AccountSwitchingProfileCreationResult(
+          new_profile->GetWeakPtr(), new_browser.browser()->GetWeakPtr()));
+  EXPECT_THAT(confirmation_browsers,
+              testing::ElementsAre(new_browser.browser()));
+  confirmation_browsers.clear();
+
+  // 2. Completing with a null `new_browser` (e.g. window closed mid-FRE) does
+  // not trigger confirmation.
+  SetCandidate(third_account_.GetGaiaId());
+  task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+  std::exchange(creation_callback, {})
+      .Run(AccountSwitchingProfileCreationResult(new_profile->GetWeakPtr(),
+                                                 nullptr));
+  EXPECT_TRUE(confirmation_browsers.empty());
+
+  // 3. Completing when `new_profile`'s primary account no longer matches the
+  // target account (e.g. signed out during FRE) does not trigger confirmation.
+  SetCandidate(fourth_account_.GetGaiaId());
+  task_environment_.AdvanceClock(AccountSwitchingManager::kPostSwitchCooldown);
+  new_profile_adaptor.identity_test_env()->ClearPrimaryAccount();
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(creation_callback);
+  std::exchange(creation_callback, {})
+      .Run(AccountSwitchingProfileCreationResult(
+          new_profile->GetWeakPtr(), new_browser.browser()->GetWeakPtr()));
+  EXPECT_TRUE(confirmation_browsers.empty());
+}
+
 }  // namespace
 
 }  // namespace signin

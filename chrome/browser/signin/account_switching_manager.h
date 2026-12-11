@@ -78,6 +78,8 @@ class AccountSwitchingManager : public KeyedService,
       BrowserWindowInterface*,
       const AccountSwitchingBubbleData&,
       base::OnceCallback<void(AccountSwitchingPromoResult)>)>;
+  using ShowConfirmationBubbleCallback =
+      base::RepeatingCallback<void(BrowserWindowInterface*)>;
   using NewProfileCreationCallback =
       base::RepeatingCallback<void(const CoreAccountId&,
                                    AccountSwitchingProfileCreationCallback)>;
@@ -102,6 +104,9 @@ class AccountSwitchingManager : public KeyedService,
   static void RegisterProfilePrefs(PrefRegistrySimple* registry);
   static base::AutoReset<ShowBubbleCallback*> SetShowBubbleCallbackForTesting(
       ShowBubbleCallback* callback);
+  static base::AutoReset<ShowConfirmationBubbleCallback*>
+  SetShowConfirmationBubbleCallbackForTesting(
+      ShowConfirmationBubbleCallback* callback);
   static base::AutoReset<std::optional<base::TimeDelta>>
   SetStartupEvaluationDelayForTesting(base::TimeDelta delay);
 
@@ -211,7 +216,8 @@ class AccountSwitchingManager : public KeyedService,
   bool CanShowPromoForPair(const AccountPair& pair) const;
 
   // Promo result handling and throttling state updates.
-  void OnPromoResult(AccountSwitchingPromoResult result);
+  void OnPromoResult(base::WeakPtr<BrowserWindowInterface> promo_browser,
+                     AccountSwitchingPromoResult result);
   void RecordPromoIgnored();
   void RecordPromoExplicitlyDismissed(const AccountPair& pair);
 
@@ -222,9 +228,14 @@ class AccountSwitchingManager : public KeyedService,
   void ActivateSwitchBackWindow(const AccountPair& pair, base::Time start_time);
   void ValidateOrClearSwitchBackWindow();
   void ClearSwitchBackWindow();
-  bool StartSwitching(AccountPair pair);
+  bool StartSwitching(AccountPair pair,
+                      base::WeakPtr<BrowserWindowInterface> promo_browser);
   void OnNewProfileCreated(AccountSwitchingProfileCreationResult result);
   void OnSwitchFinished(bool success);
+  void ShowInProfileConfirmationBubble(
+      base::WeakPtr<BrowserWindowInterface> preferred_browser,
+      const GaiaId& expected_gaia_id);
+  void ShowConfirmationBubble(BrowserWindowInterface* browser_window);
 
   // Cold-startup promo trigger, preview-data fetch, and presentation.
   void MaybeEvaluateStartupEligibility();
