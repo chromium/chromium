@@ -110,6 +110,12 @@ inline constexpr char kNtpWidgetPlatformBrowseWidgetsDismissed[] =
 // Android SharedPreferences key "content_suggestions_shown".
 inline constexpr char kContentSuggestionsShown[] =
     "suggestions.content_suggestions_shown";
+
+// Integer storing the position of the AI Mode tile in the NTP Most Visited
+// Tiles: 0 by default, N (> 0) after the user reordered it among custom
+// shortcuts, or -1 if the user removed it. Migrated from the Android
+// SharedPreferences key "Chrome.NtpAurora.AiModeTileIndex".
+inline constexpr char kNtpMvtAiModeTileIndex[] = "ntp.mvt_ai_mode_tile_index";
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace ntp_prefs

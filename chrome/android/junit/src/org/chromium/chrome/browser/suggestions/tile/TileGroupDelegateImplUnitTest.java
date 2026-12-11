@@ -41,7 +41,6 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.base.supplier.SettableNullableObservableSupplier;
@@ -53,8 +52,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils.LayoutType;
 import org.chromium.chrome.browser.omnibox.SearchEngineService;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
@@ -65,6 +63,8 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.util.browser.suggestions.SuggestionsDependenciesRule;
 import org.chromium.components.omnibox.OmniboxFeatureList;
+import org.chromium.components.prefs.PrefChangeRegistrar;
+import org.chromium.components.prefs.PrefChangeRegistrar.PrefObserver;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.mojom.WindowOpenDisposition;
@@ -95,6 +95,7 @@ public class TileGroupDelegateImplUnitTest {
     @Mock private SnackbarManager mSnackbarManager;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private SearchEngineService mSearchEngineService;
+    @Mock private PrefChangeRegistrar mPrefChangeRegistrar;
 
     private final SettableNullableObservableSupplier<AiModeButtonUiConfig>
             mAiModeButtonUiConfigSupplier = ObservableSuppliers.createNullable();
@@ -109,6 +110,7 @@ public class TileGroupDelegateImplUnitTest {
     public void setUp() {
         mContext = ApplicationProvider.getApplicationContext();
         mContext.setTheme(R.style.Theme_BrowserUI_DayNight);
+        TileGroupDelegateImpl.setPrefChangeRegistrarForTesting(mPrefChangeRegistrar);
 
         lenient()
                 .when(mSuggestionsDependencyFactory.createMostVisitedSites(any(Profile.class)))
@@ -149,10 +151,6 @@ public class TileGroupDelegateImplUnitTest {
         // testDestroy_RemovesAiModeSupplierObservers destroys the delegate itself and nulls the
         // field.
         if (mTileGroupDelegateImpl != null) mTileGroupDelegateImpl.destroy();
-        // Clears the key only after destroy() unregisters the AI Mode tile index preference
-        // listener, so removeKey() does not notify the mocked observer.
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX);
     }
 
     @Test
@@ -398,53 +396,51 @@ public class TileGroupDelegateImplUnitTest {
     @Test
     @EnableFeatures({ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.INSIDE_MVT})
     public void testAiModeTileIndexPrefListener_NotifiesIndexChanged() {
-        // Verifies that a write to the AI Mode tile index preference (e.g. the tile being removed
-        // or restored on another NTP in split screen) notifies TileGroup via
-        // onAiModeTileIndexChanged(), while writes to unrelated keys do not.
+        // Verifies that a change to the AI Mode tile index pref (e.g. the tile being removed or
+        // restored on another NTP in split screen) notifies TileGroup via
+        // onAiModeTileIndexChanged().
         mTileGroupDelegateImpl.setMostVisitedSitesObserver(mMostVisitedSitesObserver, MAX_RESULTS);
         clearInvocations(mMostVisitedSitesObserver);
+        PrefObserver prefObserver = captureAiModeTileIndexPrefObserver();
 
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1);
+        prefObserver.onPreferenceChange();
         verify(mMostVisitedSitesObserver).onAiModeTileIndexChanged();
-
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 2);
-        verify(mMostVisitedSitesObserver, times(2)).onAiModeTileIndexChanged();
-
-        // Bypasses ChromeSharedPreferences so the unrelated key does not need to be registered.
-        ContextUtils.getAppSharedPreferences().edit().putBoolean("unrelated_key", true).apply();
-        verify(mMostVisitedSitesObserver, times(2)).onAiModeTileIndexChanged();
         verify(mMostVisitedSitesObserver, never()).onAiModeTileConfigChanged();
         verify(mMostVisitedSitesObserver, never()).onSiteSuggestionsAvailable(anyBoolean(), any());
     }
 
     @Test
     public void testAiModeTileIndexPrefListener_NotRegisteredWhenTileNotInsideMvt() {
-        // Verifies that without the inside-MVT layout the delegate does not listen to the AI Mode
-        // tile index preference at all.
+        // Verifies that without the inside-MVT layout the delegate does not observe the AI Mode
+        // tile index pref at all.
         mTileGroupDelegateImpl.setMostVisitedSitesObserver(mMostVisitedSitesObserver, MAX_RESULTS);
-        clearInvocations(mMostVisitedSitesObserver);
 
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1);
-        verify(mMostVisitedSitesObserver, never()).onAiModeTileIndexChanged();
+        verify(mPrefChangeRegistrar, never()).addObserver(any(), any());
     }
 
     @Test
     @EnableFeatures({ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.INSIDE_MVT})
     public void testDestroy_UnregistersAiModeTileIndexPrefListener() {
-        // Verifies that destroy() unregisters the preference listener so a later write from
-        // another NTP cannot reach a destroyed TileGroup.
+        // Verifies that destroy() unregisters the pref observer so a later write from another NTP
+        // cannot reach a destroyed TileGroup.
         mTileGroupDelegateImpl.setMostVisitedSitesObserver(mMostVisitedSitesObserver, MAX_RESULTS);
         clearInvocations(mMostVisitedSitesObserver);
+        PrefObserver prefObserver = captureAiModeTileIndexPrefObserver();
 
         mTileGroupDelegateImpl.destroy();
         mTileGroupDelegateImpl = null;
+        verify(mPrefChangeRegistrar).destroy();
 
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1);
+        // A notification already in flight is ignored.
+        prefObserver.onPreferenceChange();
         verify(mMostVisitedSitesObserver, never()).onAiModeTileIndexChanged();
+    }
+
+    private PrefObserver captureAiModeTileIndexPrefObserver() {
+        ArgumentCaptor<PrefObserver> captor = ArgumentCaptor.forClass(PrefObserver.class);
+        verify(mPrefChangeRegistrar)
+                .addObserver(eq(Pref.NTP_MVT_AI_MODE_TILE_INDEX), captor.capture());
+        return captor.getValue();
     }
 
     private Tile makeTile(String title, GURL url, int index) {

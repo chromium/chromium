@@ -85,6 +85,7 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterIntegerPref(prefs::kImageDescriptionsJustOnceCount, 0);
   registry->RegisterBooleanPref(prefs::kIncognitoReauthPromoCardEnabled, true);
   registry->RegisterIntegerPref(prefs::kIncognitoReauthPromoShowCount, 0);
+  registry->RegisterIntegerPref(ntp_prefs::kNtpMvtAiModeTileIndex, 0);
   registry->RegisterStringPref(
       commerce::kPriceTrackingChromeManagedNotificationsTimestamps,
       std::string());
@@ -163,6 +164,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.IncognitoReauth.PromoShowCount",
        prefs::kIncognitoReauthPromoShowCount, kInt},
+      // Added 12/2026.
+      {"Chrome.NtpAurora.AiModeTileIndex", ntp_prefs::kNtpMvtAiModeTileIndex,
+       kInt},
       // Added 12/2026.
       {"Chrome.PriceTracking.ChromeManagedNotificationsTimestamps",
        commerce::kPriceTrackingChromeManagedNotificationsTimestamps, kString},

@@ -140,6 +140,7 @@ public class MostVisitedTilesMediator implements TileGroup.Observer {
         mRenderer = renderer;
         mTileGroup =
                 new TileGroup(
+                        profile,
                         renderer,
                         suggestionsUiDelegate,
                         contextMenuManager,

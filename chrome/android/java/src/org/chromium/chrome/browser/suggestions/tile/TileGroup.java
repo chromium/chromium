@@ -21,15 +21,17 @@ import org.chromium.chrome.browser.native_page.ContextMenuManager;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
 import org.chromium.chrome.browser.offlinepages.OfflinePageItem;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.suggestions.SuggestionsOfflineModelObserver;
 import org.chromium.chrome.browser.suggestions.SuggestionsUiDelegate;
 import org.chromium.chrome.browser.suggestions.mostvisited.CustomLinkOperations;
 import org.chromium.chrome.browser.suggestions.mostvisited.MostVisitedSites;
 import org.chromium.chrome.browser.suggestions.tile.tile_edit_dialog.CustomTileEditCoordinator;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.url.GURL;
 
 import java.lang.annotation.Retention;
@@ -315,6 +317,7 @@ public class TileGroup implements MostVisitedSites.Observer {
     private final Observer mObserver;
     private final TileRenderer mTileRenderer;
     private final CustomTileModificationDelegate mCustomTileModificationDelegate;
+    private final PrefService mPrefs;
 
     /**
      * Tracks the tasks currently in flight.
@@ -390,6 +393,7 @@ public class TileGroup implements MostVisitedSites.Observer {
             };
 
     /**
+     * @param profile The {@link Profile} whose prefs store the AI Mode tile position.
      * @param tileRenderer Used to render icons.
      * @param uiDelegate Delegate used to interact with the rest of the system.
      * @param contextMenuManager Used to handle context menu invocations on the tiles.
@@ -398,6 +402,7 @@ public class TileGroup implements MostVisitedSites.Observer {
      * @param offlinePageBridge Used to update the offline badge of the tiles.
      */
     public TileGroup(
+            Profile profile,
             TileRenderer tileRenderer,
             SuggestionsUiDelegate uiDelegate,
             ContextMenuManager contextMenuManager,
@@ -413,6 +418,7 @@ public class TileGroup implements MostVisitedSites.Observer {
         mTileRenderer = tileRenderer;
         mOfflineModelObserver = new OfflineModelObserver(offlinePageBridge);
         mCustomTileModificationDelegate = new CustomTileModificationDelegateImpl();
+        mPrefs = UserPrefs.get(profile.getOriginalProfile());
     }
 
     @Override
@@ -442,7 +448,7 @@ public class TileGroup implements MostVisitedSites.Observer {
     public void onAiModeTileIndexChanged() {
         // This is the only path that applies AI Mode tile index writes to the UI, both for this
         // NTP and for other live NTPs. Code reached from here must never write
-        // NTP_MVT_AI_MODE_TILE_INDEX, or the preference listener would re-enter this method.
+        // Pref.NTP_MVT_AI_MODE_TILE_INDEX, or the pref observer would re-enter this method.
         reloadTilesFromCurrentSuggestions();
     }
 
@@ -718,11 +724,9 @@ public class TileGroup implements MostVisitedSites.Observer {
         return newTileData;
     }
 
-    private static void injectAiModeTile(
+    private void injectAiModeTile(
             SparseArray<List<Tile>> tileSections, String aiModeTileTitle, GURL aiModeTileUrl) {
-        int savedIndex =
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 0);
+        int savedIndex = mPrefs.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX);
         if (savedIndex < 0) {
             return;
         }
@@ -883,7 +887,7 @@ public class TileGroup implements MostVisitedSites.Observer {
          *   <li>If no AI Mode tile is present, delegates directly to C++ {@code
          *       CustomLinksManager}.
          *   <li>Computes the AI Mode tile's new screen index after the move and persists it to
-         *       {@code SharedPreferences} (saving the previous preference value for undo).
+         *       profile prefs (saving the previous pref value for undo).
          *   <li>If the C++ Custom Links order did not change (moving the AI Mode tile itself, or
          *       swapping an adjacent Custom Link with the AI Mode tile), updates the tile list and
          *       refreshes the UI locally in Java.
@@ -906,9 +910,9 @@ public class TileGroup implements MostVisitedSites.Observer {
             int toIndex = toTile.getIndex();
 
             // Reads the AI Mode tile's actual rendered position from personalTiles rather than
-            // SharedPreferences: injectAiModeTile() clamps savedIndex without writing it back
-            // (e.g., SharedPreferences can still store 5 after custom links are deleted and the
-            // tile is clamped to slot 2).
+            // the pref: injectAiModeTile() clamps savedIndex without writing it back (e.g., the
+            // pref can still store 5 after custom links are deleted and the tile is clamped to
+            // slot 2).
             int oldAiIndex = findAiModeTile(personalTiles);
             if (oldAiIndex < 0) {
                 return reorderCustomLinkAndUpdateOnSuccess(
@@ -932,13 +936,8 @@ public class TileGroup implements MostVisitedSites.Observer {
             // preference before reorderCustomLinkAndUpdateOnSuccess() returns.
             @Nullable Integer savedAiIndex = null;
             if (newAiIndex != oldAiIndex) {
-                savedAiIndex =
-                        ChromeSharedPreferences.getInstance()
-                                .readInt(
-                                        ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX,
-                                        /* defaultValue= */ 0);
-                ChromeSharedPreferences.getInstance()
-                        .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, newAiIndex);
+                savedAiIndex = mPrefs.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX);
+                mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, newAiIndex);
             }
 
             // If the moved tile is (1) the AI Mode tile, or (2) a Custom Link that performed an
@@ -962,8 +961,7 @@ public class TileGroup implements MostVisitedSites.Observer {
                             /* visualPos= */ toIndex,
                             onSuccessCallback);
             if (!success && savedAiIndex != null) {
-                ChromeSharedPreferences.getInstance()
-                        .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, savedAiIndex);
+                mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, savedAiIndex);
             }
             return success;
         }
@@ -1042,23 +1040,19 @@ public class TileGroup implements MostVisitedSites.Observer {
             // which rebuilds mTileSections, so personalTiles is stale by the time Undo runs.
             int customLinkIndexForUndo =
                     countCustomLinksBeforeIndex(personalTiles, tile.getIndex());
-            var prefs = ChromeSharedPreferences.getInstance();
-
             // Non-null only when the AI Mode tile sits to the right of the unpinned custom link,
             // so its stored index goes stale and needs to shift left by 1. Reads the stored index
             // rather than oldAiIndex: injectAiModeTile() clamps the stored index without writing
             // it back. Null means the stored index stays fresh and no change is needed.
             @Nullable Integer staleAiIndex =
                     (oldAiIndex > tile.getIndex())
-                            ? prefs.readInt(
-                                    ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX,
-                                    /* defaultValue= */ 0)
+                            ? mPrefs.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX)
                             : null;
             if (staleAiIndex != null) {
                 // Saves the new index now: mTileGroupDelegate.deleteCustomLink() below
                 // synchronously triggers loadTiles() -> injectAiModeTile(), which reads this
                 // preference to place the AI Mode tile.
-                prefs.writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex - 1);
+                mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex - 1);
             }
 
             // 3. Deletes the custom link in C++; onSiteSuggestionsAvailable() triggers on success.
@@ -1066,7 +1060,7 @@ public class TileGroup implements MostVisitedSites.Observer {
             if (!success) {
                 // Rolls back the AI Mode index if deleting the custom link in C++ failed.
                 if (staleAiIndex != null) {
-                    prefs.writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex);
+                    mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex);
                 }
                 return;
             }
@@ -1075,8 +1069,7 @@ public class TileGroup implements MostVisitedSites.Observer {
             mTileGroupDelegate.showTileUnpinSnackbar(
                     () -> {
                         if (staleAiIndex != null) {
-                            prefs.writeInt(
-                                    ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex);
+                            mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex);
                         }
                         // Performs undo by adding the tile back at its original C++ index.
                         boolean undoSuccess =
@@ -1084,29 +1077,23 @@ public class TileGroup implements MostVisitedSites.Observer {
                                         tile.getTitle(), tile.getUrl(), customLinkIndexForUndo);
                         // Rolls back if re-inserting the custom link in C++ failed.
                         if (!undoSuccess && staleAiIndex != null) {
-                            prefs.writeInt(
-                                    ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX,
-                                    staleAiIndex - 1);
+                            mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, staleAiIndex - 1);
                         }
                     });
         }
 
         /** Hides the AI Mode tile by resetting its stored index and shows an Undo snackbar. */
         private void deleteAiModeTileAndUpdateOnSuccess() {
-            var prefs = ChromeSharedPreferences.getInstance();
-            int savedAiIndex =
-                    prefs.readInt(
-                            ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, /* defaultValue= */ 0);
-            // Only updates the preference here. The listener in TileGroupDelegateImpl reacts to the
-            // write by calling onAiModeTileIndexChanged() on every live NTP, including this one, so
-            // the AI Mode tile is removed (or restored on Undo) everywhere.
-            prefs.writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, /* value= */ -1);
+            int savedAiIndex = mPrefs.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX);
+            // Only updates the pref here. The observer in TileGroupDelegateImpl reacts to the write
+            // by calling onAiModeTileIndexChanged() on every live NTP, including this one, so the
+            // AI Mode tile is removed (or restored on Undo) everywhere.
+            mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, /* value= */ -1);
             RecordUserAction.record("Suggestions.AIM.Unpinned");
 
             mTileGroupDelegate.showTileRemovedSnackbar(
                     () -> {
-                        prefs.writeInt(
-                                ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, savedAiIndex);
+                        mPrefs.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, savedAiIndex);
                         RecordUserAction.record("Suggestions.AIM.UndoUnpin");
                     });
         }

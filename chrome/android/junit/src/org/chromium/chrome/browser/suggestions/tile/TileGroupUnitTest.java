@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -63,8 +64,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.native_page.ContextMenuManager;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils.LayoutType;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -77,7 +77,9 @@ import org.chromium.chrome.browser.suggestions.mostvisited.MostVisitedSites;
 import org.chromium.chrome.test.util.browser.suggestions.mostvisited.FakeMostVisitedSites;
 import org.chromium.components.favicon.IconType;
 import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -142,10 +144,13 @@ public class TileGroupUnitTest {
     private FakeImageFetcher mImageFetcher;
     private TileRenderer mTileRenderer;
     private UserActionTester mUserActionTester;
+    private PrefService mPrefService;
 
     @Before
     public void setUp() {
-
+        mPrefService = PrefService.createForTesting();
+        lenient().when(mProfile.getOriginalProfile()).thenReturn(mProfile);
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
         mContext =
                 new ContextThemeWrapper(
                         ContextUtils.getApplicationContext(), R.style.Theme_BrowserUI_DayNight);
@@ -170,8 +175,6 @@ public class TileGroupUnitTest {
         AndroidPrerenderManager.clearAndroidPrerenderManagerForTesting();
         TemplateUrlServiceFactory.setInstanceForTesting(null);
         mUserActionTester.tearDown();
-        ChromeSharedPreferences.getInstance()
-                .removeKey(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX);
     }
 
     @Test
@@ -180,6 +183,7 @@ public class TileGroupUnitTest {
 
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -205,6 +209,7 @@ public class TileGroupUnitTest {
     public void testInitialiseWithEmptyTileList() {
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -302,6 +307,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.isVisible()).thenReturn(true);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -323,6 +329,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.isVisible()).thenReturn(true);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -343,6 +350,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.isVisible()).thenReturn(true);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -390,6 +398,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.getImageFetcher()).thenReturn(mImageFetcher);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -422,6 +431,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.getImageFetcher()).thenReturn(mMockImageFetcher);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -448,6 +458,7 @@ public class TileGroupUnitTest {
         when(uiDelegate.getImageFetcher()).thenReturn(mMockImageFetcher);
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         uiDelegate,
                         mContextMenuManager,
@@ -483,6 +494,7 @@ public class TileGroupUnitTest {
         List<SiteSuggestion> sites = mMostVisitedSites.getCurrentSites();
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -643,6 +655,7 @@ public class TileGroupUnitTest {
 
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -732,8 +745,7 @@ public class TileGroupUnitTest {
     @EnableFeatures({ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.INSIDE_MVT})
     public void testAiModeTile_suppressedWhenSavedIndexNegativeOne() {
         enableAiModeTileInsideMvt();
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, -1);
 
         assertAiModeTileSuppressed(createSiteSuggestions(8));
     }
@@ -806,7 +818,7 @@ public class TileGroupUnitTest {
     public void testAiModeTile_removeAndUndo_writesPreferenceOnly() {
         // Verifies that removing the AI Mode tile and undoing it only write the stored index.
         // Applying the index to the UI is the job of onAiModeTileIndexChanged(), which the real
-        // TileGroupDelegateImpl calls from its preference listener (mocked out here); that path is
+        // TileGroupDelegateImpl calls from its pref observer (mocked out here); that path is
         // covered by testAiModeTile_onAiModeTileIndexChangedAppliesPrefWrites().
         enableAiModeTileInsideMvt();
         SiteSuggestion[] sites = createSiteSuggestions(8);
@@ -824,10 +836,7 @@ public class TileGroupUnitTest {
                 .getCustomTileModificationDelegate()
                 .remove(aiTile.getData());
 
-        assertEquals(
-                -1,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 0));
+        assertEquals(-1, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
         assertEquals(1, mUserActionTester.getActionCount("Suggestions.AIM.Unpinned"));
         assertEquals(0, mUserActionTester.getActionCount("Suggestions.AIM.UndoUnpin"));
         verify(mTileGroupObserver, never()).onTileCountChanged();
@@ -838,10 +847,7 @@ public class TileGroupUnitTest {
 
         undoCaptor.getValue().run();
 
-        assertEquals(
-                0,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1));
+        assertEquals(0, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
         assertEquals(1, mUserActionTester.getActionCount("Suggestions.AIM.Unpinned"));
         assertEquals(1, mUserActionTester.getActionCount("Suggestions.AIM.UndoUnpin"));
         verify(mTileGroupObserver, never()).onTileCountChanged();
@@ -869,8 +875,7 @@ public class TileGroupUnitTest {
     @EnableFeatures({ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.INSIDE_MVT})
     public void testDeleteCustomLink_undoTranslatesIndexAfterAiModeTile() {
         enableAiModeTileInsideMvt();
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 1);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, 1);
 
         GURL custom0Url = JUnitTestGURLs.URL_2;
         GURL custom1Url = JUnitTestGURLs.URL_3;
@@ -938,8 +943,7 @@ public class TileGroupUnitTest {
     @EnableFeatures({ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.INSIDE_MVT})
     public void testDeleteCustomLink_beforeAiModeTile_shiftsAndRestoresAiModeIndex() {
         enableAiModeTileInsideMvt();
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 1);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, 1);
 
         GURL custom0Url = JUnitTestGURLs.URL_2;
         GURL custom1Url = JUnitTestGURLs.URL_3;
@@ -966,19 +970,13 @@ public class TileGroupUnitTest {
 
         verify(mTileGroupDelegate).deleteCustomLink(custom0Url);
         // Deleting Custom 0 before the AI Mode tile shifts the AI Mode tile index from 1 to 0.
-        assertEquals(
-                0,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1));
+        assertEquals(0, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
 
         ArgumentCaptor<Runnable> undoCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(mTileGroupDelegate).showTileUnpinSnackbar(undoCaptor.capture());
 
         undoCaptor.getValue().run();
-        assertEquals(
-                1,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1));
+        assertEquals(1, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
         verify(mTileGroupDelegate).addCustomLink(eq("Custom 0"), eq(custom0Url), eq(0));
     }
 
@@ -1053,8 +1051,7 @@ public class TileGroupUnitTest {
         assertTrue(getPersonalizedTiles(tileGroup).get(0).isAiMode());
 
         // 1. Another NTP removes the tile.
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, -1);
         reset(mTileGroupObserver);
         tileGroup.onAiModeTileIndexChanged();
 
@@ -1067,8 +1064,7 @@ public class TileGroupUnitTest {
         verify(mTileGroupObserver).onTileDataChanged();
 
         // 2. Another NTP restores the tile at a different index.
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 1);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, 1);
         reset(mTileGroupObserver);
         tileGroup.onAiModeTileIndexChanged();
 
@@ -1091,8 +1087,7 @@ public class TileGroupUnitTest {
     public void testDeleteCustomLink_beforeAiModeTile_preservesClampedLogicalIndex() {
         enableAiModeTileInsideMvt();
         // Stores a logical index larger than the custom-link count so injectAiModeTile() clamps it.
-        ChromeSharedPreferences.getInstance()
-                .writeInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, 10);
+        mPrefService.setInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX, 10);
 
         GURL custom0Url = JUnitTestGURLs.URL_2;
         SiteSuggestion[] sites = new SiteSuggestion[2];
@@ -1118,19 +1113,13 @@ public class TileGroupUnitTest {
                 .remove(custom0Tile.getData());
 
         // The stored index shifts from 10 to 9, not from the rendered index 1 to 0.
-        assertEquals(
-                9,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1));
+        assertEquals(9, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
 
         ArgumentCaptor<Runnable> undoCaptor = ArgumentCaptor.forClass(Runnable.class);
         verify(mTileGroupDelegate).showTileUnpinSnackbar(undoCaptor.capture());
 
         undoCaptor.getValue().run();
-        assertEquals(
-                10,
-                ChromeSharedPreferences.getInstance()
-                        .readInt(ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX, -1));
+        assertEquals(10, mPrefService.getInteger(Pref.NTP_MVT_AI_MODE_TILE_INDEX));
         verify(mTileGroupDelegate).addCustomLink(eq("Custom 0"), eq(custom0Url), eq(0));
     }
 
@@ -1239,6 +1228,7 @@ public class TileGroupUnitTest {
 
         TileGroup tileGroup =
                 new TileGroup(
+                        mProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,

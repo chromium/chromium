@@ -7,13 +7,12 @@ package org.chromium.chrome.browser.suggestions.tile;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
-import android.content.SharedPreferences.OnSharedPreferenceChangeListener;
 import android.graphics.drawable.Drawable;
 
 import androidx.core.content.res.ResourcesCompat;
 
 import org.chromium.base.Callback;
-import org.chromium.base.ContextUtils;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.NullableObservableSupplier;
@@ -25,7 +24,8 @@ import org.chromium.chrome.browser.ntp.NewTabPageUma;
 import org.chromium.chrome.browser.ntp.NewTabPageUtils;
 import org.chromium.chrome.browser.omnibox.SearchEngineService;
 import org.chromium.chrome.browser.omnibox.status.StatusProperties.StatusIconResource;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.preferences.PrefServiceUtil;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
@@ -40,6 +40,7 @@ import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.chrome.browser.util.BrowserUiUtils.ModuleTypeOnStartAndNtp;
 import org.chromium.components.browser_ui.modaldialog.AppModalPresenter;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.search_engines.AiModeButtonUiConfig;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.modaldialog.ModalDialogManager;
@@ -64,6 +65,8 @@ public class TileGroupDelegateImpl implements TileGroup.Delegate {
                             WindowOpenDisposition.CURRENT_TAB,
                             WindowOpenDisposition.OFF_THE_RECORD));
 
+    private static @Nullable PrefChangeRegistrar sPrefChangeRegistrarForTesting;
+
     private final Context mContext;
     private final Profile mProfile;
     private final SnackbarManager mSnackbarManager;
@@ -80,7 +83,7 @@ public class TileGroupDelegateImpl implements TileGroup.Delegate {
     private @Nullable NonNullObservableSupplier<StatusIconResource> mAiModeButtonIconSupplier;
     private @Nullable Callback<@Nullable AiModeButtonUiConfig> mAiModeButtonConfigObserver;
     private @Nullable Callback<StatusIconResource> mAiModeButtonIconObserver;
-    private @Nullable OnSharedPreferenceChangeListener mAiModeTileIndexPrefListener;
+    private @Nullable PrefChangeRegistrar mAiModeTileIndexPrefChangeRegistrar;
 
     public TileGroupDelegateImpl(
             Context context,
@@ -210,20 +213,23 @@ public class TileGroupDelegateImpl implements TileGroup.Delegate {
             assumeNonNull(mAiModeButtonIconSupplier).addSyncObserver(mAiModeButtonIconObserver);
         }
 
-        if (NewTabPageUtils.isAiModeTileInsideMvt() && mAiModeTileIndexPrefListener == null) {
-            // The AI Mode tile's position and hidden state live in a Java preference rather than
-            // in native MostVisitedSites data, so a change made on another NTP (e.g. the other
-            // half of a split screen) never arrives via onSiteSuggestionsAvailable(). Listens for
-            // the preference directly so every live TileGroup re-evaluates the AI Mode tile.
-            mAiModeTileIndexPrefListener =
-                    (unusedPrefs, key) -> {
+        if (NewTabPageUtils.isAiModeTileInsideMvt()
+                && mAiModeTileIndexPrefChangeRegistrar == null) {
+            // The AI Mode tile's position and hidden state live in a profile pref rather than in
+            // native MostVisitedSites data, so a change made on another NTP (e.g. the other half
+            // of a split screen) never arrives via onSiteSuggestionsAvailable(). Observes the pref
+            // directly so every live TileGroup re-evaluates the AI Mode tile.
+            mAiModeTileIndexPrefChangeRegistrar =
+                    sPrefChangeRegistrarForTesting != null
+                            ? sPrefChangeRegistrarForTesting
+                            : PrefServiceUtil.createFor(mProfile);
+            mAiModeTileIndexPrefChangeRegistrar.addObserver(
+                    Pref.NTP_MVT_AI_MODE_TILE_INDEX,
+                    () -> {
                         if (mIsDestroyed) return;
-                        if (!ChromePreferenceKeys.NTP_MVT_AI_MODE_TILE_INDEX.equals(key)) return;
 
                         observer.onAiModeTileIndexChanged();
-                    };
-            ContextUtils.getAppSharedPreferences()
-                    .registerOnSharedPreferenceChangeListener(mAiModeTileIndexPrefListener);
+                    });
         }
 
         mMostVisitedSites.setObserver(observer, maxResults);
@@ -307,14 +313,19 @@ public class TileGroupDelegateImpl implements TileGroup.Delegate {
             assumeNonNull(mAiModeButtonIconSupplier).removeObserver(mAiModeButtonIconObserver);
             mAiModeButtonIconObserver = null;
         }
-        if (mAiModeTileIndexPrefListener != null) {
-            ContextUtils.getAppSharedPreferences()
-                    .unregisterOnSharedPreferenceChangeListener(mAiModeTileIndexPrefListener);
-            mAiModeTileIndexPrefListener = null;
+        if (mAiModeTileIndexPrefChangeRegistrar != null) {
+            mAiModeTileIndexPrefChangeRegistrar.destroy();
+            mAiModeTileIndexPrefChangeRegistrar = null;
         }
 
         dismissAllSnackbars();
         mMostVisitedSites.destroy();
+    }
+
+    /** Sets the {@link PrefChangeRegistrar} used to observe the AI Mode tile index in tests. */
+    static void setPrefChangeRegistrarForTesting(PrefChangeRegistrar prefChangeRegistrar) {
+        sPrefChangeRegistrarForTesting = prefChangeRegistrar;
+        ResettersForTesting.register(() -> sPrefChangeRegistrarForTesting = null);
     }
 
     private void dismissAllSnackbars() {

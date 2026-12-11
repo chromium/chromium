@@ -42,8 +42,12 @@ import org.chromium.chrome.browser.native_page.ContextMenuManager;
 import org.chromium.chrome.browser.native_page.ContextMenuManager.ContextMenuItemId;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
 import org.chromium.chrome.browser.preloading.AndroidPrerenderManager;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.TestProfile;
 import org.chromium.chrome.browser.suggestions.SiteSuggestion;
 import org.chromium.chrome.browser.suggestions.SuggestionsUiDelegate;
+import org.chromium.components.prefs.PrefService;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.MotionEventTestUtils;
 import org.chromium.ui.mojom.WindowOpenDisposition;
 import org.chromium.url.GURL;
@@ -51,11 +55,13 @@ import org.chromium.url.GURL;
 /** Tests for {@link TileInteractionDelegateTest}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TileInteractionDelegateTest {
+    private final TestProfile mRegularProfile = TestProfile.createRegular();
 
     private static class TileGroupForTest extends TileGroup {
         private Tile mTile;
 
         public TileGroupForTest(
+                Profile profile,
                 TileRenderer tileRenderer,
                 SuggestionsUiDelegate uiDelegate,
                 ContextMenuManager contextMenuManager,
@@ -64,6 +70,7 @@ public class TileInteractionDelegateTest {
                 Observer observer,
                 OfflinePageBridge offlinePageBridge) {
             super(
+                    profile,
                     tileRenderer,
                     uiDelegate,
                     contextMenuManager,
@@ -101,6 +108,7 @@ public class TileInteractionDelegateTest {
 
     @Before
     public void setUp() {
+        UserPrefs.setPrefServiceForTesting(mRegularProfile, PrefService.createForTesting());
         Context context = ContextUtils.getApplicationContext();
         mTileView = new SuggestionsTileView(context, null);
         // View.performLongClick() falls back to showContextMenu(), which needs a parent.
@@ -223,6 +231,7 @@ public class TileInteractionDelegateTest {
 
         TileGroup tileGroup =
                 new TileGroup(
+                        mRegularProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -248,6 +257,7 @@ public class TileInteractionDelegateTest {
     public void testTileInteractionDelegate_longClick() {
         TileGroup tileGroup =
                 new TileGroup(
+                        mRegularProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -276,6 +286,7 @@ public class TileInteractionDelegateTest {
 
         TileGroup tileGroup =
                 new TileGroup(
+                        mRegularProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
@@ -300,6 +311,7 @@ public class TileInteractionDelegateTest {
         AndroidPrerenderManager.setAndroidPrerenderManagerForTesting(mAndroidPrerenderManager);
         TileGroupForTest tileGroup =
                 new TileGroupForTest(
+                        mRegularProfile,
                         mTileRenderer,
                         mSuggestionsUiDelegate,
                         mContextMenuManager,
