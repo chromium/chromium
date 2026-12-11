@@ -9,9 +9,11 @@
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
+#include "components/fcm/engine/checkin_info.h"
 #include "components/fcm/engine/fcm_stats_recorder_impl.h"
 #include "components/gcm_driver/fake_gcm_registration_manager.h"
 #include "components/gcm_driver/gcm_client.h"
+#include "google_apis/gcm/engine/gservices_settings.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 
 namespace fcm {
@@ -68,6 +70,8 @@ class FakeGCMClient : public GCMClient {
   void ClearActivityLogs() override;
   GCMStatistics GetStatistics() const override;
   void WaitForInitialConnectionReady(base::OnceClosure callback) override;
+  const fcm::CheckinInfo& GetDeviceCheckinInfo() const override;
+  const GServicesSettings& GetGServicesSettings() const override;
   GCMRegistrationManager* GetRegistrationManager() override;
 
   // Initiate the start that has been delayed.
@@ -83,6 +87,11 @@ class FakeGCMClient : public GCMClient {
   void set_start_mode_overridding(StartModeOverridding overridding) {
     start_mode_overridding_ = overridding;
   }
+
+  void set_device_checkin_info(const fcm::CheckinInfo& device_checkin_info);
+  void set_gservices_settings(const GServicesSettings& gservices_settings);
+
+  bool started() const { return started_; }
 
  private:
   // Called on IO thread.
@@ -101,6 +110,8 @@ class FakeGCMClient : public GCMClient {
   StartModeOverridding start_mode_overridding_;
   scoped_refptr<base::SequencedTaskRunner> ui_thread_;
   scoped_refptr<base::SequencedTaskRunner> io_thread_;
+  fcm::CheckinInfo device_checkin_info_;
+  GServicesSettings gservices_settings_;
   FakeGCMRegistrationManager registration_manager_;
   fcm::FcmStatsRecorderImpl recorder_;
   base::WeakPtrFactory<FakeGCMClient> weak_ptr_factory_{this};

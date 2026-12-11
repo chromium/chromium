@@ -16,13 +16,12 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/sequence_checker.h"
-#include "components/fcm/engine/checkin_info.h"
 #include "components/fcm/engine/chrome_build_info.h"
 #include "components/gcm_driver/gcm_client.h"
 #include "components/gcm_driver/gcm_registration_manager.h"
 #include "google_apis/gcm/engine/gcm_store.h"
-#include "google_apis/gcm/engine/gservices_settings.h"
 #include "google_apis/gcm/engine/registration_request.h"
 #include "google_apis/gcm/engine/unregistration_request.h"
 
@@ -43,8 +42,10 @@ class GCMStatsRecorder;
 // and Instance ID data in `GCMStore`.
 class GCMRegistrationManagerImpl : public GCMRegistrationManager {
  public:
-  // `gcm_store`, `clock`, and `recorder` must outlive this instance.
+  // `gcm_client`, `gcm_store`, `clock`, and `recorder` must outlive this
+  // instance.
   GCMRegistrationManagerImpl(
+      GCMClient& gcm_client,
       GCMStore& gcm_store,
       base::Clock& clock,
       fcm::ChromeBuildInfo chrome_build_info,
@@ -57,25 +58,6 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
       delete;
 
   ~GCMRegistrationManagerImpl() override;
-
-  // Updates the device check-in credentials used for registration requests.
-  void SetDeviceCheckinInfo(const fcm::CheckinInfo& device_checkin_info);
-
-  // Updates the G-services settings used to look up the registration URL.
-  void SetGServicesSettings(const GServicesSettings& gservices_settings);
-
-  // Populates cached registration and Instance ID data from `load_result`.
-  void OnRegistrationDataLoaded(const GCMStore::LoadResult& load_result);
-
-  // Marks cached store data as unloaded when the client stops or destroys the
-  // store.
-  void OnStoreClosed();
-
-  // Returns true if at least one standalone app is registered for GCM.
-  bool HasStandaloneRegisteredApp() const;
-
-  // Cancels all pending registration and unregistration requests.
-  void CancelPendingRequests();
 
   // Returns the cached registration ID if a matching, non-stale registration
   // exists in `registrations_`, or `std::nullopt` otherwise.
@@ -117,6 +99,10 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   void RemoveInstanceIDData(const std::string& app_id) override;
   std::pair<std::string, std::string> GetInstanceIDData(
       const std::string& app_id) const override;
+
+  // GCMClient::Observer implementation:
+  void OnStoreLoaded(const GCMStore::LoadResult& load_result) override;
+  void OnClientStopped() override;
 
  private:
   using InstanceIDDataMap =
@@ -177,6 +163,9 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
       UnregisterCallback callback,
       UnregistrationRequest::Status status);
 
+  // Cancels all pending registration and unregistration requests.
+  void CancelPendingRequests();
+
   // Removes deprecated data (such as obsolete registrations) from the cache and
   // persistent store.
   void RemoveDeprecatedData();
@@ -184,6 +173,7 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   // Callback for persisting registration info in `gcm_store_`.
   void UpdateRegistrationCallback(bool success);
 
+  const raw_ref<GCMClient> gcm_client_;
   const raw_ref<GCMStore> gcm_store_;
   const raw_ref<base::Clock> clock_;
   const fcm::ChromeBuildInfo chrome_build_info_;
@@ -191,8 +181,8 @@ class GCMRegistrationManagerImpl : public GCMRegistrationManager {
   const scoped_refptr<base::SequencedTaskRunner> io_task_runner_;
   const raw_ref<GCMStatsRecorder> recorder_;
 
-  fcm::CheckinInfo device_checkin_info_;
-  GServicesSettings gservices_settings_;
+  base::ScopedObservation<GCMClient, GCMClient::Observer>
+      gcm_client_observation_{this};
 
   // True once registration and Instance ID data has been loaded from
   // `gcm_store_` and until the store is closed.

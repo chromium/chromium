@@ -116,38 +116,34 @@ InstanceIDRequestTargets BuildInstanceIDRequestTargets(
 }  // namespace
 
 GCMRegistrationManagerImpl::GCMRegistrationManagerImpl(
+    GCMClient& gcm_client,
     GCMStore& gcm_store,
     base::Clock& clock,
     fcm::ChromeBuildInfo chrome_build_info,
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     scoped_refptr<base::SequencedTaskRunner> io_task_runner,
     GCMStatsRecorder& recorder)
-    : gcm_store_(gcm_store),
+    : gcm_client_(gcm_client),
+      gcm_store_(gcm_store),
       clock_(clock),
       chrome_build_info_(std::move(chrome_build_info)),
       url_loader_factory_(std::move(url_loader_factory)),
       io_task_runner_(std::move(io_task_runner)),
-      recorder_(recorder) {}
+      recorder_(recorder) {
+  gcm_client_observation_.Observe(&gcm_client);
+}
 
 GCMRegistrationManagerImpl::~GCMRegistrationManagerImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 }
 
-void GCMRegistrationManagerImpl::SetDeviceCheckinInfo(
-    const fcm::CheckinInfo& device_checkin_info) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  device_checkin_info_ = device_checkin_info;
-}
-
-void GCMRegistrationManagerImpl::SetGServicesSettings(
-    const GServicesSettings& gservices_settings) {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  gservices_settings_ = gservices_settings;
-}
-
-void GCMRegistrationManagerImpl::OnRegistrationDataLoaded(
+void GCMRegistrationManagerImpl::OnStoreLoaded(
     const GCMStore::LoadResult& load_result) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Replace any cached entries from an earlier load (e.g., after `Stop()` or a
+  // store reset).
+  registrations_.clear();
+  instance_id_data_.clear();
   for (const auto& [key, value] : load_result.registrations) {
     std::string registration_id;
     scoped_refptr<RegistrationInfo> registration =
@@ -167,16 +163,20 @@ void GCMRegistrationManagerImpl::OnRegistrationDataLoaded(
 
   is_store_loaded_ = true;
   RemoveDeprecatedData();
+
+  // Promote a delayed start to an immediate start if any registration record
+  // was loaded from the store. `OnStoreLoaded()` runs synchronously while the
+  // client is still loading, so this switches `start_mode_` before it decides
+  // whether to connect immediately or stay idle and schedule a store wipe.
+  if (!registrations_.empty()) {
+    gcm_client_->Start(GCMClient::IMMEDIATE_START);
+  }
 }
 
-void GCMRegistrationManagerImpl::OnStoreClosed() {
+void GCMRegistrationManagerImpl::OnClientStopped() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   is_store_loaded_ = false;
-}
-
-bool GCMRegistrationManagerImpl::HasStandaloneRegisteredApp() const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return !registrations_.empty();
+  CancelPendingRequests();
 }
 
 void GCMRegistrationManagerImpl::CancelPendingRequests() {
@@ -234,12 +234,14 @@ void GCMRegistrationManagerImpl::StartRegistrationRequest(
     RegisterCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  const fcm::CheckinInfo& device_checkin_info =
+      gcm_client_->GetDeviceCheckinInfo();
   RegistrationRequest::RequestInfo request_info(
-      device_checkin_info_.android_id(), device_checkin_info_.secret(),
-      category, subtype);
+      device_checkin_info.android_id(), device_checkin_info.secret(), category,
+      subtype);
 
   auto registration_request = std::make_unique<RegistrationRequest>(
-      gservices_settings_.GetRegistrationURL(), request_info,
+      gcm_client_->GetGServicesSettings().GetRegistrationURL(), request_info,
       std::move(request_handler), fcm::GetBackoffPolicy(),
       base::BindOnce(&GCMRegistrationManagerImpl::OnRegisterCompleted,
                      pending_requests_weak_ptr_factory_.GetWeakPtr(),
@@ -328,12 +330,14 @@ void GCMRegistrationManagerImpl::StartUnregistrationRequest(
     UnregisterCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
+  const fcm::CheckinInfo& device_checkin_info =
+      gcm_client_->GetDeviceCheckinInfo();
   UnregistrationRequest::RequestInfo request_info(
-      device_checkin_info_.android_id(), device_checkin_info_.secret(),
-      category, subtype);
+      device_checkin_info.android_id(), device_checkin_info.secret(), category,
+      subtype);
 
   auto unregistration_request = std::make_unique<UnregistrationRequest>(
-      gservices_settings_.GetRegistrationURL(), request_info,
+      gcm_client_->GetGServicesSettings().GetRegistrationURL(), request_info,
       std::move(request_handler), fcm::GetBackoffPolicy(),
       base::BindOnce(
           &GCMRegistrationManagerImpl::OnUnregistrationRequestCompleted,
@@ -353,7 +357,7 @@ void GCMRegistrationManagerImpl::Register(
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
   DCHECK(is_store_loaded_);
-  DCHECK(device_checkin_info_.IsValid());
+  DCHECK(gcm_client_->GetDeviceCheckinInfo().IsValid());
   CHECK(registration_info);
   CHECK(callback);
 
@@ -393,7 +397,7 @@ void GCMRegistrationManagerImpl::Unregister(
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
   DCHECK(is_store_loaded_);
-  DCHECK(device_checkin_info_.IsValid());
+  DCHECK(gcm_client_->GetDeviceCheckinInfo().IsValid());
   CHECK(registration_info);
   CHECK(callback);
 
@@ -421,7 +425,7 @@ void GCMRegistrationManagerImpl::GetToken(
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
   DCHECK(is_store_loaded_);
-  DCHECK(device_checkin_info_.IsValid());
+  DCHECK(gcm_client_->GetDeviceCheckinInfo().IsValid());
   CHECK(token_info);
   CHECK(callback);
 
@@ -459,7 +463,7 @@ void GCMRegistrationManagerImpl::DeleteToken(
   // TODO(crbug.com/589587357): Upgrade readiness `DCHECK`s to `CHECK`s once
   // `GCMDriverDesktop::OnStoreReset()` re-gates `delayed_task_controller_`.
   DCHECK(is_store_loaded_);
-  DCHECK(device_checkin_info_.IsValid());
+  DCHECK(gcm_client_->GetDeviceCheckinInfo().IsValid());
   CHECK(token_info);
   CHECK(callback);
 

@@ -121,6 +121,8 @@ class GCMClientImpl : public GCMClient,
   void ClearActivityLogs() override;
   GCMStatistics GetStatistics() const override;
   void WaitForInitialConnectionReady(base::OnceClosure callback) override;
+  const fcm::CheckinInfo& GetDeviceCheckinInfo() const override;
+  const GServicesSettings& GetGServicesSettings() const override;
   GCMRegistrationManager* GetRegistrationManager() override;
 
   // GCMStatsRecorder::Delegate implemenation.
@@ -211,9 +213,6 @@ class GCMClientImpl : public GCMClient,
       const std::string& app_id,
       const mcs_proto::DataMessageStanza& data_message_stanza,
       MessageData& message_data);
-
-  // Is there any standalone app being registered for GCM?
-  bool HasStandaloneRegisteredApp() const;
 
   // Destroys the store when it is not needed.
   void DestroyStoreWhenNotNeeded();

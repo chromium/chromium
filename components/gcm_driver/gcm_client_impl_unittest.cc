@@ -16,6 +16,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/callback_helpers.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -26,6 +27,7 @@
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "components/fcm/engine/checkin_info.h"
 #include "components/fcm/engine/chrome_build_info.h"
 #include "components/fcm/engine/fcm_internals_builder.h"
 #include "components/gcm_driver/gcm_registration_manager.h"
@@ -60,6 +62,7 @@ namespace {
 
 using ::testing::_;
 using ::testing::Contains;
+using ::testing::InSequence;
 using ::testing::NiceMock;
 using ::testing::Not;
 
@@ -87,6 +90,11 @@ class MockObserver : public GCMClient::Observer {
   MOCK_METHOD(void, OnGCMReady, (), (override));
   MOCK_METHOD(void, OnActivityRecorded, (), (override));
   MOCK_METHOD(void, OnStoreReset, (), (override));
+  MOCK_METHOD(void,
+              OnStoreLoaded,
+              (const GCMStore::LoadResult& load_result),
+              (override));
+  MOCK_METHOD(void, OnClientStopped, (), (override));
 };
 
 enum LastEvent {
@@ -1298,6 +1306,84 @@ TEST_F(GCMClientImplStartAndStopTest,
   EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
   EXPECT_THAT(gcm_client()->GetRegistrationManager()->GetRegisteredAppIds(),
               Contains(kDeprecatedAppId));
+}
+
+TEST_F(GCMClientImplStartAndStopTest,
+       MultipleObserversRequestImmediateStartDuringOnStoreLoaded) {
+  // Start the GCM immediately and complete the checkin so valid device
+  // credentials exist on disk without any persisted registrations.
+  gcm_client()->Start(GCMClient::IMMEDIATE_START);
+  PumpLoopUntilIdle();
+  ASSERT_EQ(GCMClientImpl::INITIAL_DEVICE_CHECKIN, gcm_client_state());
+  ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
+  ASSERT_EQ(GCMClientImpl::READY, gcm_client_state());
+
+  gcm_client()->Stop();
+  PumpLoopUntilIdle();
+  ASSERT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
+
+  // Rebuild and attach two observers that both call `Start(IMMEDIATE_START)`
+  // during `OnStoreLoaded()`. All observers must see `OnStoreLoaded()` with a
+  // valid `load_result` before any receives `OnGCMReady()`, and `OnGCMReady()`
+  // must only be notified once per observer.
+  BuildGCMClient(base::TimeDelta());
+  InitializeGCMClient();
+
+  NiceMock<MockObserver> observer1;
+  NiceMock<MockObserver> observer2;
+  base::ScopedObservation<GCMClient, GCMClient::Observer> observation1(
+      &observer1);
+  base::ScopedObservation<GCMClient, GCMClient::Observer> observation2(
+      &observer2);
+  observation1.Observe(gcm_client());
+  observation2.Observe(gcm_client());
+
+  {
+    InSequence seq;
+    EXPECT_CALL(observer1, OnStoreLoaded(_))
+        .WillOnce([this](const GCMStore::LoadResult& load_result) {
+          EXPECT_EQ(kDeviceAndroidId, load_result.device_android_id);
+          EXPECT_EQ(GCMClientImpl::LOADING, gcm_client_state());
+          gcm_client()->Start(GCMClient::IMMEDIATE_START);
+        });
+    EXPECT_CALL(observer2, OnStoreLoaded(_))
+        .WillOnce([this](const GCMStore::LoadResult& load_result) {
+          EXPECT_EQ(kDeviceAndroidId, load_result.device_android_id);
+          EXPECT_EQ(GCMClientImpl::LOADING, gcm_client_state());
+          gcm_client()->Start(GCMClient::IMMEDIATE_START);
+        });
+    EXPECT_CALL(observer1, OnGCMReady()).Times(1);
+    EXPECT_CALL(observer2, OnGCMReady()).Times(1);
+  }
+
+  gcm_client()->Start(GCMClient::DELAYED_START);
+  PumpLoopUntilIdle();
+  EXPECT_EQ(GCMClientImpl::READY, gcm_client_state());
+  EXPECT_EQ(kDeviceAndroidId,
+            gcm_client()->GetDeviceCheckinInfo().android_id());
+  EXPECT_EQ(kDeviceSecurityToken,
+            gcm_client()->GetDeviceCheckinInfo().secret());
+}
+
+TEST_F(GCMClientImplStartAndStopTest,
+       StopNotifiesObserversAfterResettingState) {
+  gcm_client()->Start(GCMClient::IMMEDIATE_START);
+  PumpLoopUntilIdle();
+  ASSERT_EQ(GCMClientImpl::INITIAL_DEVICE_CHECKIN, gcm_client_state());
+  ASSERT_NO_FATAL_FAILURE(DefaultCompleteCheckin());
+  ASSERT_EQ(GCMClientImpl::READY, gcm_client_state());
+
+  NiceMock<MockObserver> observer;
+  base::ScopedObservation<GCMClient, GCMClient::Observer> observation(
+      &observer);
+  observation.Observe(gcm_client());
+
+  EXPECT_CALL(observer, OnClientStopped()).WillOnce([this]() {
+    EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
+    EXPECT_FALSE(gcm_client()->GetDeviceCheckinInfo().IsValid());
+  });
+  gcm_client()->Stop();
+  EXPECT_EQ(GCMClientImpl::INITIALIZED, gcm_client_state());
 }
 
 }  // namespace gcm

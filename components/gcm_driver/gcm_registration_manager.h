@@ -17,7 +17,7 @@
 namespace gcm {
 
 // Manages GCM app registrations and Instance ID data on the IO thread.
-class GCMRegistrationManager {
+class GCMRegistrationManager : public GCMClient::Observer {
  public:
   using RegisterCallback =
       base::OnceCallback<void(const std::string& registration_id,
@@ -28,7 +28,7 @@ class GCMRegistrationManager {
   using DeleteTokenCallback =
       base::OnceCallback<void(GCMClient::Result result)>;
 
-  virtual ~GCMRegistrationManager() = default;
+  ~GCMRegistrationManager() override = default;
 
   // Registers with the server to access the provided service (deprecated; used
   // for legacy GCM registrations only; Instance ID callers should use

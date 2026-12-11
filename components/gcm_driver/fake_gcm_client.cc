@@ -82,6 +82,8 @@ void FakeGCMClient::DoStart() {
 void FakeGCMClient::Stop() {
   DCHECK(io_thread_->RunsTasksInCurrentSequence());
   started_ = false;
+  device_checkin_info_.Reset();
+  observers_.Notify(&Observer::OnClientStopped);
 }
 
 void FakeGCMClient::Send(const std::string& app_id,
@@ -120,6 +122,14 @@ void FakeGCMClient::WaitForInitialConnectionReady(base::OnceClosure callback) {
   NOTIMPLEMENTED();
 }
 
+const fcm::CheckinInfo& FakeGCMClient::GetDeviceCheckinInfo() const {
+  return device_checkin_info_;
+}
+
+const GServicesSettings& FakeGCMClient::GetGServicesSettings() const {
+  return gservices_settings_;
+}
+
 GCMRegistrationManager* FakeGCMClient::GetRegistrationManager() {
   return &registration_manager_;
 }
@@ -148,6 +158,16 @@ void FakeGCMClient::DeleteMessages(const std::string& app_id) {
   io_thread_->PostTask(FROM_HERE,
                        base::BindOnce(&FakeGCMClient::MessagesDeleted,
                                       weak_ptr_factory_.GetWeakPtr(), app_id));
+}
+
+void FakeGCMClient::set_device_checkin_info(
+    const fcm::CheckinInfo& device_checkin_info) {
+  device_checkin_info_ = device_checkin_info;
+}
+
+void FakeGCMClient::set_gservices_settings(
+    const GServicesSettings& gservices_settings) {
+  gservices_settings_ = gservices_settings;
 }
 
 void FakeGCMClient::Started() {

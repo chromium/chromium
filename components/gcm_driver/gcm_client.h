@@ -17,6 +17,7 @@
 #include "base/time/time.h"
 #include "components/fcm/fcm_activity.h"
 #include "components/gcm_driver/common/gcm_message.h"
+#include "google_apis/gcm/engine/gcm_store.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/network/public/mojom/proxy_resolving_socket.mojom-forward.h"
 
@@ -26,6 +27,7 @@ class SequencedTaskRunner;
 }  // namespace base
 
 namespace fcm {
+class CheckinInfo;
 struct ChromeBuildInfo;
 enum class FcmDecryptionResult;
 }  // namespace fcm
@@ -39,6 +41,7 @@ namespace gcm {
 
 class Encryptor;
 class GCMRegistrationManager;
+class GServicesSettings;
 
 // Interface that encapsulates the network communications with the Google Cloud
 // Messaging server. This interface is not supposed to be thread-safe.
@@ -155,6 +158,15 @@ class GCMClient {
     // Called when the GCM store is reset (e.g. due to corruption), which
     // changes the device ID, invalidating all prior registrations.
     virtual void OnStoreReset() {}
+
+    // Called when the GCM store has finished loading. Observers that have
+    // active registrations in `load_result` should call
+    // `Start(GCMClient::IMMEDIATE_START)` to initiate the GCM connection.
+    virtual void OnStoreLoaded(const GCMStore::LoadResult& load_result) {}
+
+    // Called when the GCM client is stopped or its cache is reset, cancelling
+    // any pending network requests.
+    virtual void OnClientStopped() {}
   };
 
   GCMClient();
@@ -227,6 +239,13 @@ class GCMClient {
   // reset, or destroyed before readiness is reached, or if the connection
   // never succeeds.
   virtual void WaitForInitialConnectionReady(base::OnceClosure callback) = 0;
+
+  // Returns the current device check-in credentials (invalid until loaded or
+  // checked in, and reset when stopped).
+  virtual const fcm::CheckinInfo& GetDeviceCheckinInfo() const = 0;
+
+  // Returns the current G-services settings.
+  virtual const GServicesSettings& GetGServicesSettings() const = 0;
 
   // Returns the registration manager for this client.
   // TODO(b/545115204): Move `GCMRegistrationManager` ownership to

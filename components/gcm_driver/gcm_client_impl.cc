@@ -127,7 +127,7 @@ void GCMClientImpl::Initialize(
   gcm_store_ = std::make_unique<GCMStoreImpl>(path, blocking_task_runner,
                                               std::move(encryptor));
   registration_manager_ = std::make_unique<GCMRegistrationManagerImpl>(
-      *gcm_store_, *clock_, chrome_build_info, url_loader_factory,
+      *this, *gcm_store_, *clock_, chrome_build_info, url_loader_factory,
       io_task_runner, recorder_);
   io_task_runner_ = std::move(io_task_runner);
   recorder_.SetDelegate(this);
@@ -212,22 +212,22 @@ void GCMClientImpl::OnLoadCompleted(
   last_checkin_time_ = result->last_checkin_time;
   gservices_settings_.UpdateFromLoadResult(*result);
 
-  CHECK(registration_manager_);
-  registration_manager_->SetDeviceCheckinInfo(device_checkin_info_);
-  registration_manager_->SetGServicesSettings(gservices_settings_);
-  registration_manager_->OnRegistrationDataLoaded(*result);
-
   load_result_ = std::move(result);
+  // Notify observers while `state_` is still `LOADING` so any re-entrant
+  // `Start(IMMEDIATE_START)` call only updates `start_mode_` and defers
+  // `StartGCM()` until every observer has processed `*load_result_`.
+  observers_.Notify(&Observer::OnStoreLoaded, *load_result_);
+  CHECK_EQ(state_, LOADING);
   state_ = LOADED;
 
   // Don't initiate the GCM connection when GCM is in delayed start mode and
-  // not any standalone app has registered GCM yet.
-  if (start_mode_ == DELAYED_START && !HasStandaloneRegisteredApp()) {
-    // If no standalone app is using GCM and the device ID is present, schedule
-    // to have the store wiped out.
+  // no observer requested an immediate start during OnStoreLoaded.
+  if (start_mode_ == DELAYED_START) {
+    // If no observer requested an immediate start and the device ID is present,
+    // schedule to have the store wiped out.
     if (device_checkin_info_.android_id()) {
-      DVLOG(1) << "GCM is in delayed start mode and there is no standalone "
-                  "app, posting task to wipe store in "
+      DVLOG(1) << "GCM is in delayed start mode and no observer requested an "
+                  "immediate start, posting task to wipe store in "
                << base::Milliseconds(kDestroyGCMStoreDelayMS)
                << " milliseconds.";
       io_task_runner_->PostDelayedTask(
@@ -256,8 +256,6 @@ void GCMClientImpl::StartGCM() {
 
   state_ = INITIAL_DEVICE_CHECKIN;
   device_checkin_info_.Reset();
-  CHECK(registration_manager_);
-  registration_manager_->SetDeviceCheckinInfo(device_checkin_info_);
 
   DVLOG(1) << "Starting initial GCM checkin.";
   StartCheckin();
@@ -288,8 +286,6 @@ void GCMClientImpl::OnFirstTimeDeviceCheckinCompleted(
 
   device_checkin_info_.set_android_id(checkin_info.android_id());
   device_checkin_info_.set_secret(checkin_info.secret());
-  CHECK(registration_manager_);
-  registration_manager_->SetDeviceCheckinInfo(device_checkin_info_);
   gcm_store_->SetDeviceCredentials(
       checkin_info.android_id(), checkin_info.secret(),
       base::BindOnce(&GCMClientImpl::SetDeviceCredentialsCallback,
@@ -402,8 +398,6 @@ void GCMClientImpl::OnCheckinCompleted(
   if (device_checkin_info_.IsValid()) {
     // First update G-services settings, as something might have changed.
     if (gservices_settings_.UpdateFromCheckinResponse(checkin_response)) {
-      CHECK(registration_manager_);
-      registration_manager_->SetGServicesSettings(gservices_settings_);
       gcm_store_->SetGServicesSettings(
           gservices_settings_.settings_map(), gservices_settings_.digest(),
           base::BindOnce(&GCMClientImpl::SetGServicesSettingsCallback,
@@ -468,10 +462,11 @@ void GCMClientImpl::DestroyStoreCallback(bool success) {
   if (!success) {
     LOG(ERROR) << "Failed to destroy GCM store";
     state_ = UNINITIALIZED;
-    return;
+  } else {
+    state_ = INITIALIZED;
   }
 
-  state_ = INITIALIZED;
+  observers_.Notify(&Observer::OnClientStopped);
 }
 
 void GCMClientImpl::ResetStoreCallback(bool success) {
@@ -500,6 +495,7 @@ void GCMClientImpl::Stop() {
   ResetCache();
   state_ = INITIALIZED;
   gcm_store_->Close();
+  observers_.Notify(&Observer::OnClientStopped);
 }
 
 void GCMClientImpl::ResetCache() {
@@ -512,12 +508,6 @@ void GCMClientImpl::ResetCache() {
   connection_factory_.reset();
   mcs_client_.reset();
   checkin_request_.reset();
-  // Delete all of the pending registration and unregistration requests.
-  if (registration_manager_) {
-    registration_manager_->SetDeviceCheckinInfo(device_checkin_info_);
-    registration_manager_->CancelPendingRequests();
-    registration_manager_->OnStoreClosed();
-  }
 }
 
 void GCMClientImpl::Send(const std::string& app_id,
@@ -605,6 +595,14 @@ GCMClient::GCMStatistics GCMClientImpl::GetStatistics() const {
 
   recorder_.CollectActivities(&stats.recorded_activities);
   return stats;
+}
+
+const fcm::CheckinInfo& GCMClientImpl::GetDeviceCheckinInfo() const {
+  return device_checkin_info_;
+}
+
+const GServicesSettings& GCMClientImpl::GetGServicesSettings() const {
+  return gservices_settings_;
 }
 
 GCMRegistrationManager* GCMClientImpl::GetRegistrationManager() {
@@ -773,11 +771,6 @@ void GCMClientImpl::HandleIncomingSendError(
   recorder_.RecordIncomingSendError(app_id, data_message_stanza.to(),
                                     data_message_stanza.id());
   observers_.Notify(&Observer::OnMessageSendError, app_id, send_error_details);
-}
-
-bool GCMClientImpl::HasStandaloneRegisteredApp() const {
-  CHECK(registration_manager_);
-  return registration_manager_->HasStandaloneRegisteredApp();
 }
 
 }  // namespace gcm
