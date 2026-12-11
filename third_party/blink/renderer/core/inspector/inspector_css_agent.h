@@ -614,6 +614,8 @@ class CORE_EXPORT InspectorCSSAgent final
   int resource_content_loader_client_id_;
   InspectorAgentState::Boolean enable_requested_;
   bool enable_completed_;
+  bool is_flushing_pending_protocol_notifications_ = false;
+  bool has_pending_media_query_result_changed_ = false;
   InspectorAgentState::Boolean coverage_enabled_;
   InspectorAgentState::Boolean local_fonts_enabled_;
 

@@ -12,6 +12,19 @@
 
 namespace blink {
 
+namespace {
+// Nesting depth of active `V8InterruptCallback()` invocations on the current
+// thread. Stored as a thread-local global rather than per-`InspectorTaskRunner`
+// state so any `DevToolsAgent` or inspector agent on the same thread can detect
+// an active V8 interrupt across multiple `InspectorTaskRunner` instances.
+constinit thread_local int g_interrupting_depth = 0;
+}  // namespace
+
+// static
+bool InspectorTaskRunner::IsInterruptingOnCurrentThread() {
+  return g_interrupting_depth > 0;
+}
+
 InspectorTaskRunner::InspectorTaskRunner(
     scoped_refptr<base::SingleThreadTaskRunner> isolate_task_runner)
     : isolate_task_runner_(isolate_task_runner), task_queue_cv_(&lock_) {}
@@ -108,7 +121,8 @@ void InspectorTaskRunner::V8InterruptCallback(v8::Isolate* isolate,
                                               void* data) {
   InspectorTaskRunner* runner = static_cast<InspectorTaskRunner*>(data);
   if (Task task = runner->TakeNextInterruptingTask()) {
-    base::AutoReset<bool> auto_reset(&runner->is_interrupting_, true);
+    base::AutoReset<int> depth_reset(&g_interrupting_depth,
+                                     g_interrupting_depth + 1);
     std::move(task).Run();
   }
   // This balances AddRef() in AppendTask() and ensures runner is retained

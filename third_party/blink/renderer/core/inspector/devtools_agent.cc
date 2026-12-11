@@ -189,7 +189,7 @@ void DevToolsAgent::Trace(Visitor* visitor) const {
 }
 
 bool DevToolsAgent::IsInterruptingExecution() {
-  return inspector_task_runner_->IsInterrupting();
+  return InspectorTaskRunner::IsInterruptingOnCurrentThread();
 }
 
 void DevToolsAgent::Dispose() {

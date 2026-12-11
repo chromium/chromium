@@ -5,7 +5,19 @@
 #include "third_party/blink/renderer/core/inspector/inspector_css_agent.h"
 
 #include <algorithm>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
 
+#include "base/containers/span.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_font_face_descriptors.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_arraybuffer_arraybufferview_string.h"
@@ -26,7 +38,12 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/inspector/devtools_agent.h"
+#include "third_party/blink/renderer/core/inspector/devtools_session.h"
 #include "third_party/blink/renderer/core/inspector/inspected_frames.h"
 #include "third_party/blink/renderer/core/inspector/inspector_audits_agent.h"
 #include "third_party/blink/renderer/core/inspector/inspector_dom_agent.h"
@@ -36,13 +53,22 @@
 #include "third_party/blink/renderer/core/inspector/inspector_session_state.h"
 #include "third_party/blink/renderer/core/inspector/inspector_style_resolver.h"
 #include "third_party/blink/renderer/core/inspector/inspector_style_sheet.h"
+#include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
+#include "third_party/blink/renderer/core/inspector/main_thread_debugger.h"
 #include "third_party/blink/renderer/core/inspector/protocol/protocol.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/script/classic_script.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/heap/cross_thread_handle.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/cross_thread_functional.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
+#include "third_party/inspector_protocol/crdtp/json.h"
 
 namespace blink {
 
@@ -74,22 +100,123 @@ class ReentrantFontFaceSource final : public CSSFontFaceSource {
 };
 
 // Mirrors DevToolsSession::FlushProtocolNotifications(), triggered when an
-// attached agent (e.g. InspectorAuditsAgent) calls GetFrontend()->flush().
+// attached agent (e.g. InspectorAuditsAgent) calls GetFrontend()->flush(), and
+// records serialized JSON notifications for test assertions.
 class FlushingFrontendChannel : public protocol::FrontendChannel {
  public:
   void SetCSSAgent(InspectorCSSAgent* css_agent) { css_agent_ = css_agent; }
   void SendProtocolResponse(int,
                             std::unique_ptr<protocol::Serializable>) override {}
   void SendProtocolNotification(
-      std::unique_ptr<protocol::Serializable>) override {}
+      std::unique_ptr<protocol::Serializable> message) override {
+    std::string json;
+    crdtp::json::ConvertCBORToJSON(crdtp::SpanFrom(message->Serialize()),
+                                   &json);
+    notifications_.push_back(String::FromUtf8(json));
+  }
   void FlushProtocolNotifications() override {
+    ++flush_count_;
     if (css_agent_) {
       css_agent_->FlushPendingProtocolNotifications();
     }
   }
 
+  const Vector<String>& Notifications() const { return notifications_; }
+  int FlushCount() const { return flush_count_; }
+  void ClearNotifications() {
+    notifications_.clear();
+    flush_count_ = 0;
+  }
+
  private:
   Persistent<InspectorCSSAgent> css_agent_;
+  Vector<String> notifications_;
+  int flush_count_ = 0;
+};
+
+class NoopDevToolsAgentHost final : public mojom::blink::DevToolsAgentHost {
+ public:
+  void ChildTargetCreated(
+      mojo::PendingRemote<mojom::blink::DevToolsAgent>,
+      mojo::PendingReceiver<mojom::blink::DevToolsAgentHost>,
+      const KURL&,
+      const String&,
+      const DevToolsWorkerToken&,
+      bool,
+      mojom::blink::DevToolsExecutionContextType) override {}
+  void MainThreadDebuggerPaused() override {}
+  void MainThreadDebuggerResumed() override {}
+  void BringToForeground() override {}
+};
+
+class RecordingDevToolsSessionHost final
+    : public mojom::blink::DevToolsSessionHost {
+ public:
+  void DispatchProtocolResponse(
+      mojom::blink::DevToolsMessagePtr,
+      int32_t,
+      mojom::blink::RendererOriginatingSessionStatePtr) override {}
+  void DispatchProtocolNotification(
+      mojom::blink::DevToolsMessagePtr message,
+      mojom::blink::RendererOriginatingSessionStatePtr) override {
+    notifications_.push_back(
+        String::FromUtf8(base::span<const uint8_t>(message->data)));
+  }
+
+  const Vector<String>& Notifications() const { return notifications_; }
+  void ClearNotifications() { notifications_.clear(); }
+
+ private:
+  Vector<String> notifications_;
+};
+
+class CSSSessionDevToolsAgentClient final
+    : public GarbageCollected<CSSSessionDevToolsAgentClient>,
+      public DevToolsAgent::Client {
+ public:
+  explicit CSSSessionDevToolsAgentClient(LocalFrame* frame) : frame_(frame) {}
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(frame_);
+    visitor->Trace(css_agent_);
+    DevToolsAgent::Client::Trace(visitor);
+  }
+
+  void AttachSession(DevToolsSession* session, bool restore) override {
+    v8::Isolate* isolate =
+        frame_->GetPage()->GetAgentGroupScheduler().Isolate();
+    MainThreadDebugger* debugger = MainThreadDebugger::Instance(isolate);
+    session->ConnectToV8(debugger->GetV8Inspector(),
+                         debugger->ContextGroupId(frame_));
+    auto* inspected_frames = MakeGarbageCollected<InspectedFrames>(frame_);
+    auto* dom_agent =
+        session->CreateAndAppend<InspectorDOMAgent>(isolate, inspected_frames);
+    dom_agent->FrameDocumentUpdated(frame_);
+    auto* network_agent = session->CreateAndAppend<InspectorNetworkAgent>(
+        inspected_frames, nullptr, /*client_is_trusted=*/true);
+    css_agent_ = session->CreateAndAppend<InspectorCSSAgent>(
+        dom_agent, inspected_frames, network_agent,
+        MakeGarbageCollected<InspectorResourceContentLoader>(frame_),
+        MakeGarbageCollected<InspectorResourceContainer>(inspected_frames));
+    frame_->GetProbeSink()->AddInspectorCSSAgent(css_agent_);
+  }
+
+  void DetachSession(DevToolsSession*) override {
+    if (css_agent_ && frame_) {
+      frame_->GetProbeSink()->RemoveInspectorCSSAgent(css_agent_);
+    }
+    css_agent_ = nullptr;
+  }
+
+  void InspectElement(const gfx::Point&) override {}
+  void DebuggerTaskStarted() override {}
+  void DebuggerTaskFinished() override {}
+
+  InspectorCSSAgent* css_agent() const { return css_agent_.Get(); }
+
+ private:
+  Member<LocalFrame> frame_;
+  Member<InspectorCSSAgent> css_agent_;
 };
 
 }  // namespace
@@ -271,10 +398,11 @@ class InspectorCSSAgentTest : public PageTestBase {
     PageTestBase::TearDown();
   }
 
-  // Wires a CSS agent and Audits agent to a flushing frontend channel and probe
-  // sink so FontsUpdated() and Audits.issueAdded synchronously flush pending
-  // stylesheet updates as in a live CDP session.
-  InspectorCSSAgent* CreateAttachedInspectorCSSAgent() {
+  // Wires a CSS agent (and optionally an Audits agent) to a flushing frontend
+  // channel and probe sink so `FontsUpdated()` and `Audits.issueAdded`
+  // synchronously flush pending stylesheet updates as in a live CDP session.
+  InspectorCSSAgent* CreateAttachedInspectorCSSAgent(
+      bool attach_audits = true) {
     CHECK(!attached_agent_);
     attached_agent_ = CreateInspectorCSSAgent();
     LocalFrame* frame = GetDocument().GetFrame();
@@ -283,16 +411,20 @@ class InspectorCSSAgentTest : public PageTestBase {
                           V8SessionHolder());
     frame->GetProbeSink()->AddInspectorCSSAgent(attached_agent_);
 
-    audits_agent_ = MakeGarbageCollected<InspectorAuditsAgent>(
-        attached_agent_->network_agent_,
-        &frame->GetPage()->GetInspectorIssueStorage(),
-        attached_agent_->inspected_frames_,
-        /*web_autofill_client=*/nullptr);
-    audits_agent_->Init(frame->GetProbeSink(), &dispatcher_, &session_state_,
-                        V8SessionHolder());
-    audits_agent_->enable();
+    if (attach_audits) {
+      audits_agent_ = MakeGarbageCollected<InspectorAuditsAgent>(
+          attached_agent_->network_agent_,
+          &frame->GetPage()->GetInspectorIssueStorage(),
+          attached_agent_->inspected_frames_,
+          /*web_autofill_client=*/nullptr);
+      audits_agent_->Init(frame->GetProbeSink(), &dispatcher_, &session_state_,
+                          V8SessionHolder());
+      audits_agent_->enable();
+    }
     return attached_agent_;
   }
+
+  FlushingFrontendChannel& Channel() { return channel_; }
 
   // Sets up an attached agent with a 9-document map (4 invalidated) and a
   // `"Reentrant"` font that calls FontsUpdated() during EnsureComputedStyle().
@@ -346,6 +478,11 @@ class InspectorCSSAgentTest : public PageTestBase {
   void ExpectFlushedAndShrunk(const InspectorCSSAgent* agent) {
     EXPECT_TRUE(agent->invalidated_documents_.empty());
     EXPECT_EQ(5u, agent->document_to_css_style_sheets_.size());
+  }
+
+  bool HasInvalidatedDocument(const InspectorCSSAgent* agent,
+                              Document* document) const {
+    return agent->invalidated_documents_.Contains(document);
   }
 
   auto CustomPropertiesForNode(InspectorCSSAgent* agent, Element* element) {
@@ -1912,6 +2049,316 @@ TEST_F(InspectorCSSAgentTest,
   ExpectFlushedAndShrunk(agent);
   ASSERT_TRUE(rules);
   EXPECT_EQ(2u, rules->size());
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       MediaQueryResultChangedDeferredDuringInterruptOutsideStyleRecalc) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  // Place `input:invalid` inside the scripting-dependent sheet itself. If
+  // `MediaQueryResultChanged()` flushed active stylesheets synchronously during
+  // a V8 interrupt, `InvalidateForRuleSetChanges()` would invoke
+  // `ScriptRegexp::Match()` inside V8's `DisallowJavascriptExecutionScope`.
+  GetDocument().body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <style>
+      @media (scripting: none) {
+        input:invalid { color: rgb(0, 128, 0); }
+      }
+    </style>
+    <input id="input" pattern="[a-z]+" value="12345">
+  )HTML");
+  UpdateAllLifecyclePhasesForTest();
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".extra { color: rgb(1, 2, 3); }");
+  GetDocument().body()->AppendChild(extra_style);
+  To<HTMLInputElement>(GetElementById("input"))->SetValue("67890");
+  UpdateAllLifecyclePhasesForTest();
+  // `GetDocument()` is now in `invalidated_documents_` because of `extra_style`
+  // and `input`'s validity is dirty again.
+  To<HTMLInputElement>(GetElementById("input"))->SetValue("99999");
+
+  bool interrupt_ran = false;
+  frame->GetInspectorTaskRunner()->AppendTask(CrossThreadBindOnce(
+      [](Document* doc, bool* interrupt_ran) {
+        *interrupt_ran = true;
+        EXPECT_TRUE(InspectorTaskRunner::IsInterruptingOnCurrentThread());
+        doc->GetSettings()->SetScriptEnabled(false);
+      },
+      MakeUnwrappingCrossThreadHandle(&GetDocument()),
+      CrossThreadUnretained(&interrupt_ran)));
+
+  ClassicScript::CreateUnspecifiedScript("for (let i = 0; i < 10; ++i) {}")
+      ->RunScript(GetDocument().domWindow());
+  EXPECT_TRUE(interrupt_ran);
+  EXPECT_TRUE(Channel().Notifications().empty());
+
+  agent->FlushPendingProtocolNotifications();
+  ASSERT_EQ(2u, Channel().Notifications().size());
+  EXPECT_TRUE(Channel().Notifications()[0].contains("CSS.styleSheetAdded"));
+  EXPECT_TRUE(
+      Channel().Notifications()[1].contains("CSS.mediaQueryResultChanged"));
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsDefersDocumentInStyleRecalc) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".b { color: blue; }");
+  GetDocument().body()->AppendChild(extra_style);
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+
+  {
+    StyleEngine::InEnsureComputedStyleScope in_ensure_scope(
+        GetDocument().GetStyleEngine());
+    ASSERT_TRUE(GetDocument().InStyleRecalc());
+    agent->MediaQueryResultChanged();
+    EXPECT_TRUE(Channel().Notifications().empty());
+  }
+
+  agent->FlushPendingProtocolNotifications();
+  ASSERT_EQ(2u, Channel().Notifications().size());
+  EXPECT_TRUE(Channel().Notifications()[0].contains("CSS.styleSheetAdded"));
+  EXPECT_TRUE(
+      Channel().Notifications()[1].contains("CSS.mediaQueryResultChanged"));
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsReentrancyDuringBindStyleSheet) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/true);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Document* recalc_doc =
+      Document::CreateForTest(*GetDocument().GetExecutionContext());
+
+  // Append an unbound stylesheet with an invalid `@property` rule so
+  // `BindStyleSheet()` emits a CSS parser `AuditsIssue`, triggering
+  // `InspectorAuditsAgent::InspectorIssueAdded()` -> `GetFrontend()->flush()`
+  // -> re-entrant `FlushPendingProtocolNotifications()`.
+  Element* invalid_property_style =
+      GetDocument().CreateRawElement(html_names::kStyleTag);
+  invalid_property_style->setTextContent("@property invalid {}");
+  GetDocument().body()->AppendChild(invalid_property_style);
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+  agent->ActiveStyleSheetsUpdated(recalc_doc);
+
+  auto count_matching = [&](const char* needle) {
+    return std::ranges::count_if(Channel().Notifications(),
+                                 [&](const String& notification) {
+                                   return notification.contains(needle);
+                                 });
+  };
+
+  {
+    StyleEngine::InEnsureComputedStyleScope in_ensure_scope(
+        recalc_doc->GetStyleEngine());
+    ASSERT_TRUE(recalc_doc->InStyleRecalc());
+    agent->MediaQueryResultChanged();
+    // Verify `BindStyleSheet()` actually triggered a re-entrant frontend flush
+    // via `InspectorAuditsAgent`, and that the re-entrant call did not
+    // duplicate `CSS.styleSheetAdded` or emit `CSS.mediaQueryResultChanged`
+    // ahead of the deferred `recalc_doc`.
+    EXPECT_GT(Channel().FlushCount(), 0);
+    EXPECT_EQ(1, count_matching("CSS.styleSheetAdded"));
+    EXPECT_EQ(0, count_matching("CSS.mediaQueryResultChanged"));
+    EXPECT_TRUE(HasInvalidatedDocument(agent, recalc_doc));
+  }
+
+  agent->FlushPendingProtocolNotifications();
+  EXPECT_EQ(1, count_matching("CSS.styleSheetAdded"));
+  EXPECT_EQ(1, count_matching("CSS.mediaQueryResultChanged"));
+
+  auto added_it = std::ranges::find_if(
+      Channel().Notifications(), [](const String& notification) {
+        return notification.contains("CSS.styleSheetAdded");
+      });
+  auto mq_it = std::ranges::find_if(
+      Channel().Notifications(), [](const String& notification) {
+        return notification.contains("CSS.mediaQueryResultChanged");
+      });
+  ASSERT_NE(added_it, Channel().Notifications().end());
+  ASSERT_NE(mq_it, Channel().Notifications().end());
+  EXPECT_LT(added_it, mq_it);
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       FlushPendingProtocolNotificationsPartialRecalcDeferral) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  Document* recalc_doc =
+      Document::CreateForTest(*GetDocument().GetExecutionContext());
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".b { color: blue; }");
+  GetDocument().body()->AppendChild(extra_style);
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+  agent->ActiveStyleSheetsUpdated(recalc_doc);
+
+  {
+    StyleEngine::InEnsureComputedStyleScope in_ensure_scope(
+        recalc_doc->GetStyleEngine());
+    ASSERT_TRUE(recalc_doc->InStyleRecalc());
+    ASSERT_FALSE(GetDocument().InStyleRecalc());
+    agent->MediaQueryResultChanged();
+
+    ASSERT_EQ(1u, Channel().Notifications().size());
+    EXPECT_TRUE(Channel().Notifications()[0].contains("CSS.styleSheetAdded"));
+    EXPECT_TRUE(HasInvalidatedDocument(agent, recalc_doc));
+  }
+
+  agent->FlushPendingProtocolNotifications();
+  ASSERT_EQ(2u, Channel().Notifications().size());
+  EXPECT_TRUE(
+      Channel().Notifications()[1].contains("CSS.mediaQueryResultChanged"));
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest, ResetClearsPendingMediaQueryResultChanged) {
+  InspectorCSSAgent* agent =
+      CreateAttachedInspectorCSSAgent(/*attach_audits=*/false);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  agent->FlushPendingProtocolNotifications();
+  Channel().ClearNotifications();
+
+  agent->ActiveStyleSheetsUpdated(&GetDocument());
+  {
+    StyleEngine::InEnsureComputedStyleScope in_ensure_scope(
+        GetDocument().GetStyleEngine());
+    ASSERT_TRUE(GetDocument().InStyleRecalc());
+    agent->MediaQueryResultChanged();
+    EXPECT_TRUE(Channel().Notifications().empty());
+  }
+
+  agent->DidCommitLoadForLocalFrame(GetDocument().GetFrame());
+  agent->FlushPendingProtocolNotifications();
+  EXPECT_TRUE(Channel().Notifications().empty());
+}
+
+// Regression test for crbug.com/581395122.
+TEST_F(InspectorCSSAgentTest,
+       InterruptOnAnotherTaskRunnerDefersOtherSessionFlush) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+
+  LocalFrame* frame = GetDocument().GetFrame();
+  // Create a second `InspectorTaskRunner`, `DevToolsAgent`, and attached
+  // `DevToolsSession` on the same thread to simulate another frame/session
+  // while `frame->GetInspectorTaskRunner()` is executing a V8 interrupt.
+  NoopDevToolsAgentHost agent_host;
+  mojo::AssociatedReceiver<mojom::blink::DevToolsAgentHost> agent_host_receiver(
+      &agent_host);
+  mojo::AssociatedRemote<mojom::blink::DevToolsAgent> agent_remote;
+  RecordingDevToolsSessionHost session_host;
+  mojo::AssociatedReceiver<mojom::blink::DevToolsSessionHost>
+      session_host_receiver(&session_host);
+  mojo::AssociatedRemote<mojom::blink::DevToolsSession> session_remote;
+  mojo::PendingRemote<mojom::blink::DevToolsSession> io_session_remote;
+
+  scoped_refptr<InspectorTaskRunner> other_task_runner =
+      InspectorTaskRunner::Create(
+          frame->GetTaskRunner(TaskType::kInternalInspector));
+  auto* other_client =
+      MakeGarbageCollected<CSSSessionDevToolsAgentClient>(frame);
+  auto* other_devtools_agent = MakeGarbageCollected<DevToolsAgent>(
+      other_client, MakeGarbageCollected<InspectedFrames>(frame),
+      frame->GetProbeSink(), other_task_runner,
+      frame->GetTaskRunner(TaskType::kInternalInspector));
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      [](Persistent<DevToolsAgent> agent,
+         scoped_refptr<InspectorTaskRunner> runner) {
+        agent->Dispose();
+        runner->Dispose();
+        test::RunPendingTasks();
+      },
+      WrapPersistent(other_devtools_agent), other_task_runner));
+
+  other_devtools_agent->BindReceiver(
+      agent_host_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      agent_remote.BindNewEndpointAndPassDedicatedReceiver(),
+      frame->GetTaskRunner(TaskType::kInternalInspector));
+
+  auto reattach_state = mojom::blink::DevToolsSessionState::New();
+  reattach_state->browser_originating_session_state =
+      mojom::blink::BrowserOriginatingSessionState::New();
+  static_cast<mojom::blink::DevToolsAgent*>(other_devtools_agent)
+      ->AttachDevToolsSession(
+          session_host_receiver.BindNewEndpointAndPassDedicatedRemote(),
+          session_remote.BindNewEndpointAndPassDedicatedReceiver(),
+          io_session_remote.InitWithNewPipeAndPassReceiver(),
+          std::move(reattach_state),
+          /*client_expects_binary_responses=*/false,
+          /*client_is_trusted=*/true,
+          /*session_id=*/String(),
+          /*session_waits_for_debugger=*/false);
+  test::RunPendingTasks();
+
+  InspectorCSSAgent* other_css_agent = other_client->css_agent();
+  ASSERT_TRUE(other_css_agent);
+
+  SetBodyInnerHTML("<style>.a { color: red; }</style>");
+  other_devtools_agent->FlushProtocolNotifications();
+  test::RunPendingTasks();
+  session_host.ClearNotifications();
+
+  Element* extra_style = GetDocument().CreateRawElement(html_names::kStyleTag);
+  extra_style->setTextContent(".b { color: blue; }");
+  GetDocument().body()->AppendChild(extra_style);
+  other_css_agent->ActiveStyleSheetsUpdated(&GetDocument());
+
+  bool interrupt_ran = false;
+  frame->GetInspectorTaskRunner()->AppendTask(CrossThreadBindOnce(
+      [](DevToolsAgent* other_agent, InspectorCSSAgent* other_css,
+         RecordingDevToolsSessionHost* session_host, bool* interrupt_ran) {
+        *interrupt_ran = true;
+        EXPECT_TRUE(InspectorTaskRunner::IsInterruptingOnCurrentThread());
+        EXPECT_TRUE(other_agent->IsInterruptingExecution());
+        other_css->MediaQueryResultChanged();
+        other_agent->FlushProtocolNotifications();
+        EXPECT_TRUE(session_host->Notifications().empty());
+      },
+      MakeUnwrappingCrossThreadHandle(other_devtools_agent),
+      MakeUnwrappingCrossThreadHandle(other_css_agent),
+      CrossThreadUnretained(&session_host),
+      CrossThreadUnretained(&interrupt_ran)));
+
+  ClassicScript::CreateUnspecifiedScript("for (let i = 0; i < 10; ++i) {}")
+      ->RunScript(GetDocument().domWindow());
+  EXPECT_TRUE(interrupt_ran);
+  EXPECT_FALSE(other_devtools_agent->IsInterruptingExecution());
+  test::RunPendingTasks();
+  EXPECT_TRUE(session_host.Notifications().empty());
+
+  other_devtools_agent->FlushProtocolNotifications();
+  test::RunPendingTasks();
+
+  ASSERT_EQ(2u, session_host.Notifications().size());
+  EXPECT_TRUE(session_host.Notifications()[0].contains("CSS.styleSheetAdded"));
+  EXPECT_TRUE(
+      session_host.Notifications()[1].contains("CSS.mediaQueryResultChanged"));
 }
 
 }  // namespace blink

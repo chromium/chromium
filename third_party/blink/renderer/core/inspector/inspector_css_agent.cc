@@ -28,6 +28,7 @@
 #include <optional>
 #include <utility>
 
+#include "base/auto_reset.h"
 #include "base/check_deref.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
 #include "third_party/blink/public/common/metrics/document_update_reason.h"
@@ -138,6 +139,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_resource_content_loader.h"
 #include "third_party/blink/renderer/core/inspector/inspector_style_resolver.h"
 #include "third_party/blink/renderer/core/inspector/inspector_style_sheet.h"
+#include "third_party/blink/renderer/core/inspector/inspector_task_runner.h"
 #include "third_party/blink/renderer/core/inspector/protocol/css.h"
 #include "third_party/blink/renderer/core/layout/constraint_space.h"
 #include "third_party/blink/renderer/core/layout/hit_test_result.h"
@@ -869,12 +871,50 @@ void InspectorCSSAgent::Restore() {
 }
 
 void InspectorCSSAgent::FlushPendingProtocolNotifications() {
-  if (!invalidated_documents_.size())
+  // Defer flushing while any V8 API interrupt is running on this thread so
+  // probe-driven flushes (such as `MediaQueryResultChanged()`) cannot re-enter
+  // `StyleEngine::UpdateActiveStyle()` from inside an interrupt callback, and
+  // guard against synchronous self-re-entrancy (for example via
+  // `BindStyleSheet()` reporting an `AuditsIssue` that triggers
+  // `GetFrontend()->flush()`). Deferred notifications are flushed later by
+  // `DevToolsSession::FlushProtocolNotifications()`.
+  if (InspectorTaskRunner::IsInterruptingOnCurrentThread() ||
+      is_flushing_pending_protocol_notifications_) {
     return;
-  HeapHashSet<Member<Document>> invalidated_documents;
-  invalidated_documents_.swap(invalidated_documents);
-  for (Document* document : invalidated_documents)
-    UpdateActiveStyleSheets(document);
+  }
+  base::AutoReset<bool> flushing_scope(
+      &is_flushing_pending_protocol_notifications_, true);
+  // Track recalc deferrals separately rather than checking
+  // `invalidated_documents_.empty()` below: `UpdateActiveStyleSheets()` calls
+  // `StyleEngine::ActiveStyleSheetsForInspector()`, whose
+  // `probe::ActiveStyleSheetsUpdated()` synchronously re-inserts `document`
+  // into `invalidated_documents_` even after `SetActiveStyleSheets()` has
+  // already emitted its `styleSheetAdded` events.
+  bool any_deferred_for_recalc = false;
+  if (!invalidated_documents_.empty()) {
+    HeapHashSet<Member<Document>> invalidated_documents;
+    invalidated_documents_.swap(invalidated_documents);
+    for (Document* document : invalidated_documents) {
+      // Defer documents currently in style recalc so we do not re-enter
+      // `StyleEngine::UpdateActiveStyle()`; they remain queued for a later
+      // `DevToolsSession::FlushProtocolNotifications()`.
+      if (document->InStyleRecalc()) {
+        invalidated_documents_.insert(document);
+        any_deferred_for_recalc = true;
+        continue;
+      }
+      UpdateActiveStyleSheets(document);
+    }
+  }
+  // Only emit `mediaQueryResultChanged` once no invalidated documents are
+  // deferred for recalc so it is never delivered ahead of deferred
+  // `styleSheetAdded` notifications.
+  if (has_pending_media_query_result_changed_ && !any_deferred_for_recalc) {
+    has_pending_media_query_result_changed_ = false;
+    if (auto* frontend = GetFrontend()) {
+      frontend->mediaQueryResultChanged();
+    }
+  }
 }
 
 void InspectorCSSAgent::Reset() {
@@ -883,6 +923,7 @@ void InspectorCSSAgent::Reset() {
   css_style_sheet_to_inspector_style_sheet_.clear();
   document_to_css_style_sheets_.clear();
   invalidated_documents_.clear();
+  has_pending_media_query_result_changed_ = false;
   node_to_inspector_style_sheet_.clear();
   notify_computed_style_updated_node_ids_.clear();
   ResetNonPersistentData();
@@ -964,8 +1005,8 @@ void InspectorCSSAgent::DidCommitLoadForLocalFrame(LocalFrame* frame) {
 }
 
 void InspectorCSSAgent::MediaQueryResultChanged() {
+  has_pending_media_query_result_changed_ = true;
   FlushPendingProtocolNotifications();
-  GetFrontend()->mediaQueryResultChanged();
 }
 
 void InspectorCSSAgent::FontsUpdated(
