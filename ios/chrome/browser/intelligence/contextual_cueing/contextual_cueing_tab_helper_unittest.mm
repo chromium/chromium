@@ -843,7 +843,7 @@ TEST_F(ContextualCueingTabHelperTest, AgeRestrictionBlocksMES) {
   tab_helper->AddObserver(&observer);
 
   std::vector<page_content_annotations::Category> categories = {
-      {page_content_annotations::CategoryType::kEducation, 0.85f}};
+      {page_content_annotations::CategoryType::kShopping, 0.85f}};
 
   OnPageClassified(tab_helper, test_url, categories);
 
@@ -1846,7 +1846,8 @@ TEST_F(ContextualCueingTabHelperTest,
       {{kPageClassification,
         {{kPageClassificationModeParam, "verticals_only"}}},
        {kGeminiContextualSuggestionsCues,
-        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"}}},
+        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"},
+         {kEducationClassifierThreshold.name, "0.5"}}},
        {kPageActionMenu, {}}},
       {});
 
@@ -1997,7 +1998,8 @@ TEST_F(ContextualCueingTabHelperTest,
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeaturesAndParameters(
       {{kGeminiContextualSuggestionsCues,
-        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"}}},
+        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"},
+         {kEducationClassifierThreshold.name, "0.5"}}},
        {kPageClassification,
         {{kPageClassificationModeParam, "on_device_with_fallback"}}},
        {kPageActionMenu, {}}},
@@ -2057,7 +2059,8 @@ TEST_F(ContextualCueingTabHelperTest, TestMode_VerticalsOnly) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeaturesAndParameters(
       {{kGeminiContextualSuggestionsCues,
-        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"}}},
+        {{kGeminiContextualSuggestionsCuesServerModelExecutionParam, "true"},
+         {kEducationClassifierThreshold.name, "0.5"}}},
        {kPageClassification,
         {{kPageClassificationModeParam, "verticals_only"}}},
        {kPageActionMenu, {}}},
@@ -3639,6 +3642,46 @@ TEST_F(ContextualCueingTabHelperTest,
   histogram_tester.ExpectUniqueSample(
       kContextualCueInteractionShoppingHistogram,
       ContextualCueingInteraction::kCueClicked, 1);
+}
+
+// Tests that an eligible Travel classification flows through
+// ContextualCueingEvaluator to present a cue and record Travel shown and
+// interaction metrics.
+TEST_F(ContextualCueingTabHelperTest,
+       TravelClassificationTriggersCueAndRecordsTravelMetrics) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  InitFeatureListWithExtraParams(scoped_feature_list,
+                                 {{kTravelClassifierThreshold.name, "0.5"}});
+  base::HistogramTester histogram_tester;
+
+  const GURL url("https://example.com/flights/sfo-jfk");
+  web_state_->SetCurrentURL(url);
+  web_state_->SetNavigationManager(
+      std::make_unique<web::FakeNavigationManager>());
+  InfoBarManagerImpl::CreateForWebState(web_state_.get());
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  fake_opt_guide_service_->SetResponse(
+      optimization_guide::ModelBasedCapabilityKey::kContextualCueing,
+      CreateTestCueResponse("Plan your trip", "Compare flights"),
+      "optimization_guide.proto.ContextualCueingResponse");
+  std::vector<page_content_annotations::Category> categories = {
+      {page_content_annotations::CategoryType::kTravel, 0.85f}};
+  OnPageClassified(tab_helper, url, categories);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return tab_helper->GetContextualCue().has_value(); }));
+
+  EXPECT_EQ(tab_helper->GetActiveCategoryType(),
+            page_content_annotations::CategoryType::kTravel);
+  histogram_tester.ExpectUniqueSample(kContextualCueShownCategoryHistogram,
+                                      IOSContextualCueCategory::kTravel, 1);
+
+  tab_helper->RecordCueClicked();
+  histogram_tester.ExpectUniqueSample(kContextualCueInteractionTravelHistogram,
+                                      ContextualCueingInteraction::kCueClicked,
+                                      1);
 }
 
 // Tests that a dismissal notification received after the cue was invalidated

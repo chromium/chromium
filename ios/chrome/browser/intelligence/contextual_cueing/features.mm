@@ -126,12 +126,17 @@ bool IsGeminiContextualSuggestionsCuesServerModelExecutionEnabled() {
 BASE_FEATURE_PARAM(double,
                    kEducationClassifierThreshold,
                    &kGeminiContextualSuggestionsCues,
-                   0.5);
+                   2.0);
 
 BASE_FEATURE_PARAM(double,
                    kShoppingClassifierThreshold,
                    &kGeminiContextualSuggestionsCues,
                    0.5);
+
+BASE_FEATURE_PARAM(double,
+                   kTravelClassifierThreshold,
+                   &kGeminiContextualSuggestionsCues,
+                   2.0);
 
 BASE_FEATURE_PARAM(bool,
                    kFilterSearchAndHomepages,

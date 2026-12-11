@@ -5,8 +5,10 @@
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_evaluator.h"
 
 #import <algorithm>
+#import <cmath>
 #import <utility>
 
+#import "base/notreached.h"
 #import "base/strings/string_util.h"
 #import "components/contextual_cueing/contextual_cueing_utils.h"
 #import "components/feature_engagement/public/feature_constants.h"
@@ -16,6 +18,25 @@
 
 namespace contextual_cueing {
 
+namespace {
+
+// Returns the configured score threshold for `category_type`.
+float ThresholdForCategory(
+    page_content_annotations::CategoryType category_type,
+    const ContextualCueingEvaluator::EvaluationConfig& config) {
+  switch (category_type) {
+    case page_content_annotations::CategoryType::kEducation:
+      return config.education_threshold;
+    case page_content_annotations::CategoryType::kShopping:
+      return config.shopping_threshold;
+    case page_content_annotations::CategoryType::kTravel:
+      return config.travel_threshold;
+  }
+  NOTREACHED();
+}
+
+}  // namespace
+
 #pragma mark - EvaluationConfig
 
 ContextualCueingEvaluator::EvaluationConfig::EvaluationConfig()
@@ -23,6 +44,7 @@ ContextualCueingEvaluator::EvaluationConfig::EvaluationConfig()
           static_cast<float>(kShoppingClassifierThreshold.Get())),
       education_threshold(
           static_cast<float>(kEducationClassifierThreshold.Get())),
+      travel_threshold(static_cast<float>(kTravelClassifierThreshold.Get())),
       filter_search_and_homepages(kFilterSearchAndHomepages.Get()),
       allowed_mime_types{"text/html", "text/plain"} {}
 
@@ -128,30 +150,21 @@ ContextualCueingEvaluator::EvaluateCategoryScores(
     return result;
   }
 
-  bool passes_edu = false;
-  bool passes_shopping = false;
   std::optional<page_content_annotations::Category> best_eligible_category;
   for (const auto& category : categories) {
-    if (category.category_type ==
-            page_content_annotations::CategoryType::kEducation &&
-        category.score > config_.education_threshold) {
-      passes_edu = true;
-      if (!best_eligible_category ||
-          category.score > best_eligible_category->score) {
-        best_eligible_category = category;
-      }
-    } else if (category.category_type ==
-                   page_content_annotations::CategoryType::kShopping &&
-               category.score > config_.shopping_threshold) {
-      passes_shopping = true;
-      if (!best_eligible_category ||
-          category.score > best_eligible_category->score) {
-        best_eligible_category = category;
-      }
+    if (!std::isfinite(category.score) || category.score < 0.0f ||
+        category.score > 1.0f) {
+      continue;
+    }
+    float threshold = ThresholdForCategory(category.category_type, config_);
+    if (category.score > threshold &&
+        (!best_eligible_category ||
+         category.score > best_eligible_category->score)) {
+      best_eligible_category = category;
     }
   }
 
-  if (!(passes_edu || passes_shopping)) {
+  if (!best_eligible_category) {
     result.decision = ContextualCueingDecision::kFailedCategoryClassification;
     return result;
   }

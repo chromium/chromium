@@ -84,8 +84,11 @@ extern const char kGeminiContextualSuggestionsCuesServerModelExecutionParam[];
 bool IsGeminiContextualSuggestionsCuesServerModelExecutionEnabled();
 
 // Category score thresholds (0.0 to 1.0) for on-device page classification.
+// Values > 1.0 (e.g. default 2.0 for Education and Travel) disable that
+// category unless overridden via Finch.
 BASE_DECLARE_FEATURE_PARAM(double, kEducationClassifierThreshold);
 BASE_DECLARE_FEATURE_PARAM(double, kShoppingClassifierThreshold);
+BASE_DECLARE_FEATURE_PARAM(double, kTravelClassifierThreshold);
 
 // Whether search engine results pages and root homepages are filtered out from
 // contextual cue eligibility.

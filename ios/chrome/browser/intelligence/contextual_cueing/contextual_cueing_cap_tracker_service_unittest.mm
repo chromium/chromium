@@ -701,6 +701,7 @@ TEST_F(ContextualCueingCapTrackerServiceTest,
   const GURL url("https://example.com");
   const auto kEdu = page_content_annotations::CategoryType::kEducation;
   const auto kShop = page_content_annotations::CategoryType::kShopping;
+  const auto kTravel = page_content_annotations::CategoryType::kTravel;
 
   {
     ContextualCueingCapTrackerService::Config config;
@@ -717,19 +718,44 @@ TEST_F(ContextualCueingCapTrackerServiceTest,
   }
 
   // Recreate service with the same PrefService (simulating app relaunch).
+  {
+    ContextualCueingCapTrackerService::Config config;
+    config.disable_frequency_capping_and_backoff = true;
+    ContextualCueingCapTrackerService service2(prefs, config);
+
+    EXPECT_EQ(service2.GetCueUiTypeForCategory(kShop),
+              ContextualCueUiType::kOmniboxChip);
+    EXPECT_EQ(service2.GetCueUiTypeForCategory(kEdu),
+              ContextualCueUiType::kMessage);
+    EXPECT_EQ(service2.GetCueUiTypeForCategory(kTravel),
+              ContextualCueUiType::kMessage);
+
+    // Dismissing Travel Message switches Travel to Omnibox without affecting
+    // Education.
+    service2.RecordCueShown(url, kTravel);
+    service2.RecordCueDismissed(url, kTravel);
+    EXPECT_EQ(service2.GetCueUiTypeForCategory(kTravel),
+              ContextualCueUiType::kOmniboxChip);
+    EXPECT_EQ(service2.GetCueUiTypeForCategory(kEdu),
+              ContextualCueUiType::kMessage);
+  }
+
+  // Recreate service again to verify Travel's persisted transition reloads
+  // without altering Education's persisted Message state.
   ContextualCueingCapTrackerService::Config config;
   config.disable_frequency_capping_and_backoff = true;
-  ContextualCueingCapTrackerService service2(prefs, config);
-
-  EXPECT_EQ(service2.GetCueUiTypeForCategory(kShop),
+  ContextualCueingCapTrackerService service3(prefs, config);
+  EXPECT_EQ(service3.GetCueUiTypeForCategory(kTravel),
             ContextualCueUiType::kOmniboxChip);
-  EXPECT_EQ(service2.GetCueUiTypeForCategory(kEdu),
+  EXPECT_EQ(service3.GetCueUiTypeForCategory(kShop),
+            ContextualCueUiType::kOmniboxChip);
+  EXPECT_EQ(service3.GetCueUiTypeForCategory(kEdu),
             ContextualCueUiType::kMessage);
 
   // Dismissing Education Message switches Education to Omnibox.
-  service2.RecordCueShown(url, kEdu);
-  service2.RecordCueDismissed(url, kEdu);
-  EXPECT_EQ(service2.GetCueUiTypeForCategory(kEdu),
+  service3.RecordCueShown(url, kEdu);
+  service3.RecordCueDismissed(url, kEdu);
+  EXPECT_EQ(service3.GetCueUiTypeForCategory(kEdu),
             ContextualCueUiType::kOmniboxChip);
 }
 

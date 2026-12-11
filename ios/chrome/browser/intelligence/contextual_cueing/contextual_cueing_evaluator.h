@@ -33,10 +33,13 @@ class ContextualCueingEvaluator {
     EvaluationConfig(const EvaluationConfig&);
     EvaluationConfig& operator=(const EvaluationConfig&);
 
-    // Category score thresholds (0.0 to 1.0) matching Desktop
-    // `kShoppingClassifierThreshold` and `kEduClassifierThreshold`.
+    // Category score thresholds (0.0 to 1.0) populated from
+    // `kShoppingClassifierThreshold`, `kEducationClassifierThreshold`, and
+    // `kTravelClassifierThreshold` in `features.h`. Values > 1.0 (e.g. default
+    // 2.0f for Education and Travel) disable that category.
     float shopping_threshold = 0.50f;
-    float education_threshold = 0.50f;
+    float education_threshold = 2.0f;
+    float travel_threshold = 2.0f;
 
     // If true, filters out search engine results pages and root homepages
     // (matching Desktop IsUrlEligibleForCue).
