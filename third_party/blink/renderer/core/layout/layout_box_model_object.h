@@ -271,6 +271,43 @@ class CORE_EXPORT LayoutBoxModelObject : public LayoutObject {
                       const ComputedStyle* old_style,
                       const ComputedStyle& new_style,
                       const StyleChangeContext&) override;
+
+  // Return true if the ancestry between this object and the nearest multicol
+  // container allows column spanners. Among other things, this object needs to
+  // be in the block formatting context established by the columns, and there
+  // may not be any transforms, filters, or other types of layout containment on
+  // the path. Note that this function doesn't care if this object itself is
+  // `column-span:all` or not. It just checks if the ancestry would allow for
+  // spanners at this location.
+  bool DoesAncestryAllowColumnSpanner() const;
+
+  // Return true if this object prevents descendants from becoming column
+  // spanners.  This only performs checks on the object itself, and does not
+  // care whether or not the object is inside an ancestry that allows spanners.
+  bool ShouldPreventColumnSpannerDescendants() const;
+
+  // Mark (any) column spanner candidate descendants for layout. Descendants
+  // with `column-span:all` may have become valid spanners, because this object
+  // no longer prevents them from becoming a spanner (e.g. if an object used to
+  // establish a transform, but not anymore (transforms disqualify descendants
+  // from becoming spanners). Similarly, descendants with `column-span:all` that
+  // were previously valid spanners, may now have become invalid, because this
+  // object now e.g. sets a transform or a filter.
+  void MarkColumnSpannerCandidatesForLayoutIfNeeded();
+
+  // Return true if this box in itself is a valid column spanner, without
+  // checking the ancestry whether it will actually become one. In order to
+  // return true, `column-span` needs to be `all` and there are also certain
+  // additional requirements to the box itself.
+  virtual bool IsSelfValidColumnSpanner(const ComputedStyle&) const {
+    NOT_DESTROYED();
+    return false;
+  }
+  bool IsSelfValidColumnSpanner() const {
+    NOT_DESTROYED();
+    return IsSelfValidColumnSpanner(Style());
+  }
+
   virtual bool ComputeCanCompositeBackgroundAttachmentFixed() const {
     NOT_DESTROYED();
     return false;
