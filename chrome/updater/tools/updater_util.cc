@@ -6,7 +6,6 @@
 #include <stdint.h>
 
 #include <algorithm>
-#include <iomanip>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -49,6 +48,7 @@
 #include "components/policy/proto/device_management_backend.pb.h"
 #include "components/update_client/unpacker.h"
 #include "components/update_client/unzip/in_process_unzipper.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/zlib/google/zip.h"
 
 namespace updater::tools {
@@ -202,8 +202,7 @@ void PrintCachedPolicyInfo(
             << " bytes): " << std::endl;
   const std::string key = cached_info.public_key();
   for (size_t i = 0; i < key.size(); ++i) {
-    std::cout << std::setfill('0') << std::setw(2) << std::hex
-              << static_cast<unsigned int>(0xff & key[i]) << ' ';
+    std::cout << absl::StreamFormat("%02x ", static_cast<uint8_t>(key[i]));
     if (i % kPrintWidth == kPrintWidth - 1) {
       std::cout << std::endl;
     }
@@ -259,7 +258,7 @@ void PrintCBCMPolicies() {
       has_global_policy = true;
     }
     if (omaha_settings->has_auto_update_check_period_minutes()) {
-      std::cout << "    Auto-update check period minutes: " << std::dec
+      std::cout << "    Auto-update check period minutes: "
                 << omaha_settings->auto_update_check_period_minutes()
                 << std::endl;
       has_global_policy = true;

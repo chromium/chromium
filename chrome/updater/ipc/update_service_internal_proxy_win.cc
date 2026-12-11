@@ -9,7 +9,6 @@
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
-#include <ios>
 #include <optional>
 #include <utility>
 
@@ -28,6 +27,7 @@
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/setup/setup_util.h"
 #include "chrome/updater/win/win_constants.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 namespace {
@@ -118,7 +118,8 @@ class UpdateServiceInternalProxyImplImpl
         scope(), std::move(callback));
     HRESULT hr = get_interface()->Run(callback_wrapper.Get());
     if (FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdaterInternal::Run" << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdaterInternal::Run: "
+              << absl::StreamFormat("%#x", hr);
       callback_wrapper->Disconnect().Run(hr);
       return;
     }
@@ -135,7 +136,8 @@ class UpdateServiceInternalProxyImplImpl
         scope(), std::move(callback));
     HRESULT hr = get_interface()->Hello(callback_wrapper.Get());
     if (FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdaterInternal::Hello" << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdaterInternal::Hello: "
+              << absl::StreamFormat("%#x", hr);
       callback_wrapper->Disconnect().Run(hr);
       return;
     }

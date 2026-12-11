@@ -7,7 +7,6 @@
 
 #include <wrl/client.h>
 
-#include <ios>
 #include <utility>
 
 #include "base/check.h"
@@ -27,6 +26,7 @@
 #include "chrome/updater/updater_scope.h"
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 
@@ -80,7 +80,7 @@ class ProxyImplBase {
           return server;
         }
         VLOG(2) << "::CoCreateInstance failed: " << StringFromGuid(clsid)
-                << ": " << std::hex << hr;
+                << ": " << absl::StreamFormat("%#x", hr);
         if (hr == REGDB_E_CLASSNOTREG) {
           return base::unexpected(hr);
         }
@@ -101,7 +101,7 @@ class ProxyImplBase {
       return server_interface;
     }
     VLOG(2) << "Failed to query the interface: " << StringFromGuid(iid) << ": "
-            << std::hex << hr;
+            << absl::StreamFormat("%#x", hr);
     return base::unexpected(hr);
   }
 

@@ -34,6 +34,7 @@
 #include "components/named_mojo_ipc_server/named_mojo_ipc_server_client_util.h"
 #include "mojo/public/cpp/platform/named_platform_channel.h"
 #include "mojo/public/cpp/platform/platform_channel_endpoint.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 
@@ -61,7 +62,7 @@ DialUpdateService(UpdaterScope scope, bool is_internal_service) {
                                         IID_PPV_ARGS(&server));
   if (FAILED(hr)) {
     VLOG(2) << "::CoCreateInstance failed: " << StringFromGuid(clsid) << ": "
-            << std::hex << hr;
+            << absl::StreamFormat("%#x", hr);
     return base::unexpected(ClassifyDialError(hr));
   }
 

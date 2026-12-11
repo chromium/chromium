@@ -197,7 +197,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     HRESULT hr = registered_task->GetRunTimes(
         &start_system_time, &end_system_time, &num_run_times, &raw_run_times);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Failed to GetRunTimes, " << std::hex << hr;
+      PLOG(ERROR) << "Failed to GetRunTimes, " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -234,7 +234,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
         registered_task->put_Enabled(enabled ? VARIANT_TRUE : VARIANT_FALSE);
     if (FAILED(hr)) {
       PLOG(ERROR) << "Failed to set enabled status of task named " << task_name
-                  << ". " << std::hex << hr;
+                  << ". " << absl::StreamFormat("%#x", hr);
       return false;
     }
     return true;
@@ -254,7 +254,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     HRESULT hr = registered_task->get_Enabled(&is_enabled);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to get enabled status for task named " << task_name
-                 << ". " << std::hex << hr << ": "
+                 << ". " << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return false;
     }
@@ -275,15 +275,16 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IRunningTaskCollection> running_task_collection;
     HRESULT hr = registered_task->GetInstances(0, &running_task_collection);
     if (FAILED(hr)) {
-      LOG(ERROR) << "IRegisteredTask.GetInstances failed. " << std::hex << hr;
+      LOG(ERROR) << "IRegisteredTask.GetInstances failed. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     LONG count = 0;
     hr = running_task_collection->get_Count(&count);
     if (FAILED(hr)) {
-      LOG(ERROR) << "IRunningTaskCollection.get_Count failed. " << std::hex
-                 << hr;
+      LOG(ERROR) << "IRunningTaskCollection.get_Count failed. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -334,7 +335,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
         GetTaskDescription(registered_task.Get(), info_storage.description);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to get description for task '" << task_name << "'. "
-                 << std::hex << hr << ": "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return false;
     }
@@ -347,7 +348,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     hr = GetTaskLogonType(registered_task.Get(), info_storage.logon_type);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to get logon type for task '" << task_name << "'. "
-                 << std::hex << hr << ": "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return false;
     }
@@ -355,7 +356,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     hr = GetTaskUserId(registered_task.Get(), info_storage.user_id);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to get UserId for task '" << task_name << "'. "
-                 << std::hex << hr << ": "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return false;
     }
@@ -363,7 +364,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     hr = GetTaskTriggerTypes(registered_task.Get(), info_storage.trigger_types);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to get trigger types for task '" << task_name
-                 << "'. " << std::hex << hr << ": "
+                 << "'. " << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return false;
     }
@@ -379,7 +380,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
         base::win::ScopedBstr(folder_name).Get(), &task_folder);
     LOG_IF(ERROR, FAILED(hr))
         << "task_service_->GetFolder failed: " << folder_name << ": "
-        << std::hex << hr;
+        << absl::StreamFormat("%#x", hr);
     return SUCCEEDED(hr);
   }
 
@@ -401,7 +402,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
               hr == HRESULT_FROM_WIN32(ERROR_TRANSACTION_ALREADY_ABORTED)) &&
              --num_retries_left && IsTaskRegistered(task_name)) {
         LOG(WARNING) << "Retrying delete task because transaction not active, "
-                     << std::hex << hr << ".";
+                     << absl::StreamFormat("%#x", hr) << ".";
         hr =
             task_folder_->DeleteTask(base::win::ScopedBstr(task_name).Get(), 0);
         ::Sleep(kDeleteRetryDelayInMs);
@@ -412,7 +413,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     }
 
     if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND)) {
-      PLOG(ERROR) << "Can't delete task. " << std::hex << hr;
+      PLOG(ERROR) << "Can't delete task. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -442,7 +443,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
         is_system ? TASK_LOGON_SERVICE_ACCOUNT : TASK_LOGON_INTERACTIVE_TOKEN,
         base::win::ScopedVariant::kEmptyVariant, &registered_task);
     if (FAILED(hr)) {
-      LOG(ERROR) << "RegisterTaskDefinition failed: " << std::hex << hr
+      LOG(ERROR) << "RegisterTaskDefinition failed: "
+                 << absl::StreamFormat("%#x", hr)
                  << ", Task XML: " << GetTaskXml(task.Get());
       return false;
     }
@@ -466,8 +468,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
               HRESULT hr = task_ifc->GetSecurityDescriptor(
                   kRequestedSecurityInformation, sddl.Receive());
               if (FAILED(hr)) {
-                LOG(ERROR) << "GetSecurityDescriptor failed: " << std::hex
-                           << hr;
+                LOG(ERROR) << "GetSecurityDescriptor failed: "
+                           << absl::StreamFormat("%#x", hr);
                 return;
               }
 
@@ -480,7 +482,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
                   base::win::ScopedBstr(*new_sddl).Get(), 0);
               if (FAILED(hr)) {
                 LOG(ERROR) << "SetSecurityDescriptor failed: " << *new_sddl
-                           << ": " << std::hex << hr;
+                           << ": " << absl::StreamFormat("%#x", hr);
                 return;
               }
             },
@@ -506,7 +508,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<ITaskDefinition> task;
     HRESULT hr = task_service_->NewTask(0, &task);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't create new task. " << std::hex << hr;
+      PLOG(ERROR) << "Can't create new task. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -521,27 +523,28 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IPrincipal> principal;
     hr = task->get_Principal(&principal);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get principal. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get principal. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = principal->put_UserId(user_name.Get());
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't put user id. " << std::hex << hr;
+      PLOG(ERROR) << "Can't put user id. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = principal->put_RunLevel(is_system ? TASK_RUNLEVEL_HIGHEST
                                            : TASK_RUNLEVEL_LUA);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't put run level. " << std::hex << hr;
+      PLOG(ERROR) << "Can't put run level. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     if (!is_system) {
       hr = principal->put_LogonType(TASK_LOGON_INTERACTIVE_TOKEN);
       if (FAILED(hr)) {
-        PLOG(ERROR) << "Can't put logon type. " << std::hex << hr;
+        PLOG(ERROR) << "Can't put logon type. "
+                    << absl::StreamFormat("%#x", hr);
         return false;
       }
     }
@@ -549,55 +552,59 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IRegistrationInfo> registration_info;
     hr = task->get_RegistrationInfo(&registration_info);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get registration info. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get registration info. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = registration_info->put_Author(user_name.Get());
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't set registration info author. " << std::hex << hr;
+      PLOG(ERROR) << "Can't set registration info author. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     base::win::ScopedBstr description(task_description);
     hr = registration_info->put_Description(description.Get());
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't set description. " << std::hex << hr;
+      PLOG(ERROR) << "Can't set description. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     Microsoft::WRL::ComPtr<ITaskSettings> task_settings;
     hr = task->get_Settings(&task_settings);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get task settings. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get task settings. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = task_settings->put_StartWhenAvailable(VARIANT_TRUE);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't put 'StartWhenAvailable' to true. " << std::hex
-                  << hr;
+      PLOG(ERROR) << "Can't put 'StartWhenAvailable' to true. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = task_settings->put_DisallowStartIfOnBatteries(VARIANT_FALSE);
     if (FAILED(hr)) {
       PLOG(ERROR) << "Can't put 'DisallowStartIfOnBatteries' to false. "
-                  << std::hex << hr;
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = task_settings->put_StopIfGoingOnBatteries(VARIANT_FALSE);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't put 'StopIfGoingOnBatteries' to false. " << std::hex
-                  << hr;
+      PLOG(ERROR) << "Can't put 'StopIfGoingOnBatteries' to false. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     if (hidden) {
       hr = task_settings->put_Hidden(VARIANT_TRUE);
       if (FAILED(hr)) {
-        PLOG(ERROR) << "Can't put 'Hidden' to true. " << std::hex << hr;
+        PLOG(ERROR) << "Can't put 'Hidden' to true. "
+                    << absl::StreamFormat("%#x", hr);
         return false;
       }
     }
@@ -605,20 +612,23 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IIdleSettings> idle_settings;
     hr = task_settings->get_IdleSettings(&idle_settings);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get 'IdleSettings'. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get 'IdleSettings'. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     hr = idle_settings->put_StopOnIdleEnd(VARIANT_FALSE);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't put 'StopOnIdleEnd' to false. " << std::hex << hr;
+      PLOG(ERROR) << "Can't put 'StopOnIdleEnd' to false. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     Microsoft::WRL::ComPtr<ITriggerCollection> trigger_collection;
     hr = task->get_Triggers(&trigger_collection);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get trigger collection. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get trigger collection. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -654,7 +664,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = trigger_collection->Create(task_trigger_type, &trigger);
       if (FAILED(hr)) {
         PLOG(ERROR) << "Can't create trigger of type " << task_trigger_type
-                    << ". " << std::hex << hr;
+                    << ". " << absl::StreamFormat("%#x", hr);
         return false;
       }
 
@@ -663,28 +673,30 @@ class TaskSchedulerV2 final : public TaskScheduler {
         Microsoft::WRL::ComPtr<IDailyTrigger> daily_trigger;
         hr = trigger.As(&daily_trigger);
         if (FAILED(hr)) {
-          PLOG(ERROR) << "Can't Query for registration trigger. " << std::hex
-                      << hr;
+          PLOG(ERROR) << "Can't Query for registration trigger. "
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
 
         hr = daily_trigger->put_DaysInterval(1);
         if (FAILED(hr)) {
-          PLOG(ERROR) << "Can't put 'DaysInterval' to 1, " << std::hex << hr;
+          PLOG(ERROR) << "Can't put 'DaysInterval' to 1, "
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
 
         Microsoft::WRL::ComPtr<IRepetitionPattern> repetition_pattern;
         hr = trigger->get_Repetition(&repetition_pattern);
         if (FAILED(hr)) {
-          PLOG(ERROR) << "Can't get 'Repetition'. " << std::hex << hr;
+          PLOG(ERROR) << "Can't get 'Repetition'. "
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
 
         hr = repetition_pattern->put_Interval(repetition_interval.Get());
         if (FAILED(hr)) {
           PLOG(ERROR) << "Can't put 'Interval' to " << repetition_interval.Get()
-                      << ". " << std::hex << hr;
+                      << ". " << absl::StreamFormat("%#x", hr);
           return false;
         }
 
@@ -694,7 +706,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
             base::win::ScopedBstr(kOneDayText).Get());
         if (FAILED(hr)) {
           PLOG(ERROR) << "Can't put 'Duration' to " << kOneDayText << ". "
-                      << std::hex << hr;
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
 
@@ -706,7 +718,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
         hr = trigger->put_StartBoundary(start_boundary.Get());
         if (FAILED(hr)) {
           PLOG(ERROR) << "Can't put 'StartBoundary' to " << start_boundary.Get()
-                      << ". " << std::hex << hr;
+                      << ". " << absl::StreamFormat("%#x", hr);
           return false;
         }
       }
@@ -715,15 +727,16 @@ class TaskSchedulerV2 final : public TaskScheduler {
         Microsoft::WRL::ComPtr<ILogonTrigger> logon_trigger;
         hr = trigger.As(&logon_trigger);
         if (FAILED(hr)) {
-          PLOG(ERROR) << "Can't query trigger for 'ILogonTrigger'. " << std::hex
-                      << hr;
+          PLOG(ERROR) << "Can't query trigger for 'ILogonTrigger'. "
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
 
         if (!is_system) {
           hr = logon_trigger->put_UserId(user_name.Get());
           if (FAILED(hr)) {
-            PLOG(ERROR) << "Can't put 'UserId'. " << std::hex << hr;
+            PLOG(ERROR) << "Can't put 'UserId'. "
+                        << absl::StreamFormat("%#x", hr);
             return false;
           }
         }
@@ -736,7 +749,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
             base::win::ScopedBstr(kOneMinuteText).Get());
         if (FAILED(hr)) {
           PLOG(ERROR) << "Can't put 'Delay' to " << kOneMinuteText << ". "
-                      << std::hex << hr;
+                      << absl::StreamFormat("%#x", hr);
           return false;
         }
       }
@@ -745,21 +758,24 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IActionCollection> actions;
     hr = task->get_Actions(&actions);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't get actions collection. " << std::hex << hr;
+      PLOG(ERROR) << "Can't get actions collection. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     Microsoft::WRL::ComPtr<IAction> action;
     hr = actions->Create(TASK_ACTION_EXEC, &action);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't create exec action. " << std::hex << hr;
+      PLOG(ERROR) << "Can't create exec action. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     Microsoft::WRL::ComPtr<IExecAction> exec_action;
     hr = action.As(&exec_action);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't query for exec action. " << std::hex << hr;
+      PLOG(ERROR) << "Can't query for exec action. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -769,14 +785,16 @@ class TaskSchedulerV2 final : public TaskScheduler {
                                   run_command.GetProgram().value()))
             .Get());
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't set path of exec action. " << std::hex << hr;
+      PLOG(ERROR) << "Can't set path of exec action. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     base::win::ScopedBstr args(run_command.GetArgumentsString());
     hr = exec_action->put_Arguments(args.Get());
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Can't set arguments of exec action. " << std::hex << hr;
+      PLOG(ERROR) << "Can't set arguments of exec action. "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -803,7 +821,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     HRESULT hr =
         registered_task->Run(base::win::ScopedVariant::kEmptyVariant, nullptr);
     if (FAILED(hr)) {
-      LOG(ERROR) << "IRegisteredTask.Run failed. " << std::hex << hr;
+      LOG(ERROR) << "IRegisteredTask.Run failed. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -844,14 +863,16 @@ class TaskSchedulerV2 final : public TaskScheduler {
       HRESULT hr = task_folder->GetTasks(TASK_ENUM_HIDDEN, &tasks_);
       if (FAILED(hr)) {
         if (!IsFileOrPathNotFoundError(hr)) {
-          LOG(ERROR) << "Failed to get tasks from folder." << std::hex << hr;
+          LOG(ERROR) << "Failed to get tasks from folder. "
+                     << absl::StreamFormat("%#x", hr);
         }
         done_ = true;
         return;
       }
       hr = tasks_->get_Count(&num_tasks_);
       if (FAILED(hr)) {
-        LOG(ERROR) << "Failed to get the tasks count." << std::hex << hr;
+        LOG(ERROR) << "Failed to get the tasks count. "
+                   << absl::StreamFormat("%#x", hr);
         done_ = true;
         return;
       }
@@ -874,7 +895,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
           tasks_->get_Item(base::win::ScopedVariant(task_index_ + 1), &task_);
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get task at index: " << task_index_ << ". "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
         Next();
         return;
       }
@@ -883,7 +904,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = task_->get_Name(task_name_bstr.Receive());
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get name at index: " << task_index_ << ". "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
         Next();
         return;
       }
@@ -924,7 +945,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
                            IID_PPV_ARGS(&task_service));
     if (FAILED(hr)) {
       PLOG(ERROR) << "CreateInstance failed for CLSID_TaskScheduler. "
-                  << std::hex << hr;
+                  << absl::StreamFormat("%#x", hr);
       return nullptr;
     }
 
@@ -940,7 +961,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
                                base::win::ScopedVariant::kEmptyVariant,
                                base::win::ScopedVariant::kEmptyVariant);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Failed to connect to task service. " << std::hex << hr;
+      PLOG(ERROR) << "Failed to connect to task service. "
+                  << absl::StreamFormat("%#x", hr);
       return nullptr;
     }
 
@@ -1027,21 +1049,24 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<ITaskDefinition> task_definition;
     HRESULT hr = task->get_Definition(&task_definition);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Failed to get definition of task, " << std::hex << hr;
+      PLOG(ERROR) << "Failed to get definition of task, "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     Microsoft::WRL::ComPtr<IActionCollection> action_collection;
     hr = task_definition->get_Actions(&action_collection);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Failed to get action collection, " << std::hex << hr;
+      PLOG(ERROR) << "Failed to get action collection, "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
     LONG actions_count = 0;
     hr = action_collection->get_Count(&actions_count);
     if (FAILED(hr)) {
-      PLOG(ERROR) << "Failed to get number of actions, " << std::hex << hr;
+      PLOG(ERROR) << "Failed to get number of actions, "
+                  << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -1055,7 +1080,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = action_collection->get_Item(action_index, &action);
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get action at index " << action_index << ", "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1064,7 +1089,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = action->get_Type(&action_type);
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get the type of action at index "
-                    << action_index << ", " << std::hex << hr;
+                    << action_index << ", " << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1080,7 +1105,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
       Microsoft::WRL::ComPtr<IExecAction> exec_action;
       hr = action.As(&exec_action);
       if (FAILED(hr)) {
-        PLOG(ERROR) << "Failed to query from action, " << std::hex << hr;
+        PLOG(ERROR) << "Failed to query from action, "
+                    << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1088,7 +1114,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
       base::win::ScopedBstr application_path;
       hr = exec_action->get_Path(application_path.Receive());
       if (FAILED(hr)) {
-        PLOG(ERROR) << "Failed to get path from action, " << std::hex << hr;
+        PLOG(ERROR) << "Failed to get path from action, "
+                    << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1097,7 +1124,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = exec_action->get_WorkingDirectory(working_dir.Receive());
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get working directory for action, "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1106,7 +1133,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
       hr = exec_action->get_Arguments(parameters.Receive());
       if (FAILED(hr)) {
         PLOG(ERROR) << "Failed to get arguments from action of task, "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
         success = false;
         continue;
       }
@@ -1130,7 +1157,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<ITaskDefinition> task_info;
     HRESULT hr = task->get_Definition(&task_info);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to get definition, " << std::hex << hr << ": "
+      LOG(ERROR) << "Failed to get definition, "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return hr;
     }
@@ -1138,7 +1166,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IPrincipal> principal;
     hr = task_info->get_Principal(&principal);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to get principal info, " << std::hex << hr << ": "
+      LOG(ERROR) << "Failed to get principal info, "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return hr;
     }
@@ -1146,7 +1175,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     TASK_LOGON_TYPE raw_logon_type;
     hr = principal->get_LogonType(&raw_logon_type);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to get logon type info, " << std::hex << hr << ": "
+      LOG(ERROR) << "Failed to get logon type info, "
+                 << absl::StreamFormat("%#x", hr) << ": "
                  << logging::SystemErrorCodeToString(hr);
       return hr;
     }
@@ -1179,7 +1209,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     HRESULT hr = task_service_->GetFolder(base::win::ScopedBstr(L"\\").Get(),
                                           &root_task_folder);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Can't get task service folder. " << std::hex << hr;
+      LOG(ERROR) << "Can't get task service folder. "
+                 << absl::StreamFormat("%#x", hr);
       return nullptr;
     }
 
@@ -1201,12 +1232,13 @@ class TaskSchedulerV2 final : public TaskScheduler {
 
       if (FAILED(hr)) {
         LOG(ERROR) << "Failed to create the folder: "
-                   << task_subfolder_name.Get() << ", error: " << std::hex
-                   << hr;
+                   << task_subfolder_name.Get()
+                   << ", error: " << absl::StreamFormat("%#x", hr);
         return nullptr;
       }
     } else if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to get the folder." << std::hex << hr;
+      LOG(ERROR) << "Failed to get the folder. "
+                 << absl::StreamFormat("%#x", hr);
       return nullptr;
     }
 
@@ -1350,7 +1382,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
     HRESULT hr = task_service_->GetFolder(base::win::ScopedBstr(L"\\").Get(),
                                           &root_task_folder);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed get root folder. " << std::hex << hr;
+      LOG(ERROR) << "Failed get root folder. " << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -1362,7 +1394,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
       if (IsFileOrPathNotFoundError(hr)) {
         return true;
       }
-      LOG(ERROR) << "Failed to get sub-folder. " << std::hex << hr;
+      LOG(ERROR) << "Failed to get sub-folder. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -1370,7 +1403,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<ITaskFolderCollection> subfolders;
     hr = task_folder->GetFolders(0, &subfolders);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to enumerate sub-folders. " << std::hex << hr;
+      LOG(ERROR) << "Failed to enumerate sub-folders. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -1383,7 +1417,8 @@ class TaskSchedulerV2 final : public TaskScheduler {
     Microsoft::WRL::ComPtr<IRegisteredTaskCollection> tasks;
     hr = task_folder->GetTasks(TASK_ENUM_HIDDEN, &tasks);
     if (FAILED(hr)) {
-      LOG(ERROR) << "Failed to enumerate tasks. " << std::hex << hr;
+      LOG(ERROR) << "Failed to enumerate tasks. "
+                 << absl::StreamFormat("%#x", hr);
       return false;
     }
 
@@ -1397,7 +1432,7 @@ class TaskSchedulerV2 final : public TaskScheduler {
         base::win::ScopedBstr(folder_name).Get(), 0);
     if (FAILED(hr)) {
       LOG(ERROR) << "Failed to delete the sub folder: " << folder_name
-                 << ", error: " << std::hex << hr;
+                 << ", error: " << absl::StreamFormat("%#x", hr);
       return false;
     }
 

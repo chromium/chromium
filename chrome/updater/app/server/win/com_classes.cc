@@ -35,6 +35,7 @@
 #include "chrome/updater/updater_version.h"
 #include "chrome/updater/util/win_util.h"
 #include "components/policy/core/common/policy_types.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 namespace {
@@ -260,7 +261,8 @@ HRESULT UpdaterImpl::FetchPolicies(IUpdaterCallback* callback) {
           [](IUpdaterCallbackPtr callback, int result) {
             HRESULT hr = callback->Run(result);
             VLOG(2) << "IUpdaterImpl::FetchPolicies. "
-                    << "IUpdaterCallback::Run returned " << std::hex << hr;
+                    << "IUpdaterCallback::Run returned "
+                    << absl::StreamFormat("%#x", hr);
           },
           IUpdaterCallbackPtr(callback)));
 
@@ -322,7 +324,7 @@ HRESULT UpdaterImpl::RegisterApp2(const wchar_t* app_id,
           [](IUpdaterCallbackPtr callback, int result) {
             HRESULT hr = callback->Run(result);
             VLOG(2) << __func__ << " IUpdaterCallback::Run returned "
-                    << std::hex << hr;
+                    << absl::StreamFormat("%#x", hr);
           },
           Microsoft::WRL::ComPtr<IUpdaterCallback>(callback)));
 
@@ -401,8 +403,8 @@ class StateChangeCallbackFilter {
         base::BindOnce(&IUpdaterObserver::OnStateChange, observer_,
                        MakeComObjectOrCrash<UpdateStateImpl>(update_state)),
         base::BindOnce([](HRESULT hr) {
-          VLOG(4) << "IUpdaterObserver::OnStateChange returned " << std::hex
-                  << hr;
+          VLOG(4) << "IUpdaterObserver::OnStateChange returned "
+                  << absl::StreamFormat("%#x", hr);
         }));
   }
 
@@ -462,8 +464,8 @@ HRESULT UpdaterImpl::CheckForUpdate2(const wchar_t* app_id,
                         std::to_underlying(result), L"")
                         .Get());
                 VLOG(2) << "IUpdaterImpl::CheckForUpdate. "
-                        << "IUpdaterObserver::OnComplete returned " << std::hex
-                        << hr;
+                        << "IUpdaterObserver::OnComplete returned "
+                        << absl::StreamFormat("%#x", hr);
               },
               IUpdaterObserverPtr(observer)));
 
@@ -552,8 +554,8 @@ HRESULT UpdaterImpl::Update2(const wchar_t* app_id,
                         std::to_underlying(result), L"")
                         .Get());
                 VLOG(2) << "IUpdaterImpl::Update. "
-                        << "IUpdaterObserver::OnComplete returned " << std::hex
-                        << hr;
+                        << "IUpdaterObserver::OnComplete returned "
+                        << absl::StreamFormat("%#x", hr);
               },
               IUpdaterObserverPtr(observer)));
 
@@ -604,8 +606,8 @@ HRESULT UpdaterImpl::UpdateAll(IUpdaterObserver* observer) {
                         std::to_underlying(result), L"")
                         .Get());
                 VLOG(2) << "IUpdaterImpl::UpdateAll. "
-                        << "IUpdaterObserver::OnComplete returned " << std::hex
-                        << hr;
+                        << "IUpdaterObserver::OnComplete returned "
+                        << absl::StreamFormat("%#x", hr);
               },
               IUpdaterObserverPtr(observer)));
 
@@ -702,8 +704,8 @@ HRESULT UpdaterImpl::Install2(const wchar_t* app_id,
                         std::to_underlying(result), L"")
                         .Get());
                 VLOG(2) << "IUpdaterImpl::Install. "
-                        << "IUpdaterObserver::OnComplete returned " << std::hex
-                        << hr;
+                        << "IUpdaterObserver::OnComplete returned "
+                        << absl::StreamFormat("%#x", hr);
               },
               IUpdaterObserverPtr(observer)));
 
@@ -825,8 +827,8 @@ HRESULT UpdaterImpl::RunInstaller2(const wchar_t* app_id,
                         std::to_underlying(result), L"")
                         .Get());
                 VLOG(2) << "IUpdaterImpl::RunInstaller. "
-                        << "IUpdaterObserver::OnComplete returned " << std::hex
-                        << hr;
+                        << "IUpdaterObserver::OnComplete returned "
+                        << absl::StreamFormat("%#x", hr);
               },
               IUpdaterObserverPtr(observer)));
 
@@ -920,8 +922,8 @@ HRESULT UpdaterInternalImpl::Run(IUpdaterInternalCallback* callback) {
           [](IUpdaterInternalCallbackPtr callback) {
             HRESULT hr = callback->Run(0);
             VLOG(2) << "UpdaterInternalImpl::Run. "
-                    << "IUpdaterInternalCallback::Run returned " << std::hex
-                    << hr;
+                    << "IUpdaterInternalCallback::Run returned "
+                    << absl::StreamFormat("%#x", hr);
           },
           IUpdaterInternalCallbackPtr(callback)));
 
@@ -952,8 +954,8 @@ HRESULT UpdaterInternalImpl::Hello(IUpdaterInternalCallback* callback) {
           [](IUpdaterInternalCallbackPtr callback) {
             HRESULT hr = callback->Run(0);
             VLOG(2) << "UpdaterInternalImpl::Hello. "
-                    << "IUpdaterInternalCallback::Run returned " << std::hex
-                    << hr;
+                    << "IUpdaterInternalCallback::Run returned "
+                    << absl::StreamFormat("%#x", hr);
           },
           IUpdaterInternalCallbackPtr(callback)));
 

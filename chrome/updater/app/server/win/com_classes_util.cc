@@ -20,6 +20,7 @@
 #include "chrome/updater/registration_data.h"
 #include "chrome/updater/util/util.h"
 #include "chrome/updater/util/win_util.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 
@@ -39,7 +40,8 @@ HRESULT IsCOMCallerAllowed() {
   }
 
   ASSIGN_OR_RETURN(const bool result, IsCOMCallerAdmin(), [](HRESULT error) {
-    LOG(ERROR) << "IsCOMCallerAdmin failed: " << std::hex << error;
+    LOG(ERROR) << "IsCOMCallerAdmin failed: "
+               << absl::StreamFormat("%#x", error);
     return error;
   });
 

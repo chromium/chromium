@@ -38,6 +38,7 @@
 #include "chrome/updater/win/ui/ui_util.h"
 #include "chrome/updater/win/ui/webview2_progress_model.h"
 #include "chrome/updater/win/ui/webview2ui.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/webview2/include/WebView2.h"
 #include "ui/gfx/geometry/rect.h"
 
@@ -127,7 +128,8 @@ HRESULT WebView2ProgressWnd::Initialize() {
   if (const HRESULT hr =
           ::GetAvailableCoreWebView2BrowserVersionString(nullptr, &version);
       FAILED(hr)) {
-    LOG(ERROR) << "WebView2 runtime is not available: " << std::hex << hr;
+    LOG(ERROR) << "WebView2 runtime is not available: "
+               << absl::StreamFormat("%#x", hr);
     return hr;
   }
   if (!version.get() || !*version.get()) {
@@ -329,7 +331,8 @@ LRESULT WebView2ProgressWnd::OnCreate(UINT, WPARAM, LPARAM) {
   }
   const HRESULT hr = CreateBrowser();
   if (FAILED(hr)) {
-    LOG(ERROR) << "Could not start WebView2 creation: " << std::hex << hr;
+    LOG(ERROR) << "Could not start WebView2 creation: "
+               << absl::StreamFormat("%#x", hr);
     ScheduleFallback(hr);
   }
   return 0;
@@ -411,7 +414,8 @@ void WebView2ProgressWnd::OnWebViewCreated(HRESULT result) {
     return;
   }
   if (FAILED(result)) {
-    LOG(ERROR) << "WebView2 creation failed: " << std::hex << result;
+    LOG(ERROR) << "WebView2 creation failed: "
+               << absl::StreamFormat("%#x", result);
     ScheduleFallback(result);
     return;
   }

@@ -34,6 +34,7 @@
 #include "chrome/updater/win/app_command_runner.h"
 #include "chrome/updater/win/setup/setup_util.h"
 #include "components/update_client/update_client.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 // Definitions for COM updater classes provided for backward compatibility
 // with Google Update.
@@ -136,8 +137,9 @@ class IDispatchImpl
         Microsoft::WRL::ComPtr<TDualInterface>(this).Get(), dispatch_id, flags,
         dispatch_parameters, result, exception_info, arg_error_index);
 
-    LOG_IF(ERROR, FAILED(hr)) << __func__ << " type_info_->Invoke failed, "
-                              << dispatch_id << ", " << std::hex << hr;
+    LOG_IF(ERROR, FAILED(hr))
+        << __func__ << " type_info_->Invoke failed, " << dispatch_id << ", "
+        << absl::StreamFormat("%#x", hr);
     return hr;
   }
 
@@ -156,7 +158,7 @@ class IDispatchImpl
     if (HRESULT hr = ::LoadTypeLib(typelib_path.value().c_str(), &type_lib);
         FAILED(hr)) {
       LOG(ERROR) << __func__ << " ::LoadTypeLib failed, " << typelib_path
-                 << ", " << std::hex << hr
+                 << ", " << absl::StreamFormat("%#x", hr)
                  << ", IID: " << StringFromGuid(__uuidof(TDualInterface));
       return hr;
     }
@@ -164,8 +166,8 @@ class IDispatchImpl
     if (HRESULT hr =
             type_lib->GetTypeInfoOfGuid(__uuidof(TDualInterface), &type_info_);
         FAILED(hr)) {
-      LOG(ERROR) << __func__ << " ::GetTypeInfoOfGuid failed" << ", "
-                 << std::hex << hr
+      LOG(ERROR) << __func__ << " ::GetTypeInfoOfGuid failed, "
+                 << absl::StreamFormat("%#x", hr)
                  << ", IID: " << StringFromGuid(__uuidof(TDualInterface));
       return hr;
     }

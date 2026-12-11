@@ -17,7 +17,6 @@
 #include <wrl/client.h>
 
 #include <algorithm>
-#include <ios>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -55,6 +54,7 @@
 #include "components/update_client/task_traits.h"
 #include "components/update_client/update_client_errors.h"
 #include "components/update_client/utils.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 // The class DeliveryOptimizationDownloader in this module is an adapter
@@ -185,7 +185,7 @@ HRESULT SetDownloadProperty(const Microsoft::WRL::ComPtr<IDODownload>& download,
                             const base::win::ScopedVariant& value) {
   const HRESULT hr = download->SetProperty(property, value.ptr());
   VLOG_IF(1, FAILED(hr)) << "Failed to set DO download property " << property
-                         << ": 0x" << std::hex << hr;
+                         << ": " << absl::StreamFormat("%#x", hr);
   return hr;
 }
 
@@ -407,7 +407,8 @@ HRESULT SetImpersonateProxyBlanket(IUnknown* proxy) {
       proxy, RPC_C_AUTHN_DEFAULT, RPC_C_AUTHZ_DEFAULT, COLE_DEFAULT_PRINCIPAL,
       RPC_C_AUTHN_LEVEL_DEFAULT, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr,
       EOAC_DYNAMIC_CLOAKING);
-  VLOG_IF(1, FAILED(hr)) << "CoSetProxyBlanket failed: 0x" << std::hex << hr;
+  VLOG_IF(1, FAILED(hr)) << "CoSetProxyBlanket failed: "
+                         << absl::StreamFormat("%#x", hr);
   return hr;
 }
 
@@ -432,7 +433,8 @@ HRESULT CreateDeliveryOptimizationManager(
       "UpdateClient.DeliveryOptimization.ManagerCreateResult", hr);
 
   if (FAILED(hr)) {
-    VLOG(1) << "Delivery Optimization is not available: " << std::hex << hr;
+    VLOG(1) << "Delivery Optimization is not available: "
+            << absl::StreamFormat("%#x", hr);
     return hr;
   }
   hr = SetImpersonateProxyBlanket(local_do_manager.Get());
@@ -629,14 +631,15 @@ void DeliveryOptimizationDownloader::OnDownloading() {
   DO_DOWNLOAD_STATUS status = {};
   HRESULT hr = GetDownloadStatus(download_, &status);
   if (FAILED(hr)) {
-    VLOG(1) << "GetStatus failed: 0x" << std::hex << hr;
+    VLOG(1) << "GetStatus failed: " << absl::StreamFormat("%#x", hr);
     EndDownload(hr);
     return;
   }
   VLOG(2) << "DO download status: State=" << status.State
           << ", BytesTransferred=" << status.BytesTransferred
-          << ", BytesTotal=" << status.BytesTotal << ", Error=0x" << std::hex
-          << status.Error << ", ExtendedError=0x" << status.ExtendedError;
+          << ", BytesTotal=" << status.BytesTotal
+          << absl::StreamFormat(", Error=%#x, ExtendedError=%#x", status.Error,
+                                status.ExtendedError);
   RecordStatus(status);
 
   bool is_handled = false;
@@ -936,7 +939,7 @@ HRESULT DeliveryOptimizationDownloader::QueueDownload(
     }
   }
   if (FAILED(hr)) {
-    VLOG(1) << "Failed to start DO download: 0x" << std::hex << hr;
+    VLOG(1) << "Failed to start DO download: " << absl::StreamFormat("%#x", hr);
     CleanupDownload(local_download);
     return hr;
   }
@@ -988,7 +991,8 @@ HRESULT DeliveryOptimizationDownloader::CreateOrOpenDownload(
   Microsoft::WRL::ComPtr<IDODownload> local_download;
   hr = do_manager_->CreateDownload(&local_download);
   if (FAILED(hr)) {
-    VLOG(1) << "Failed to create DO download: 0x" << std::hex << hr;
+    VLOG(1) << "Failed to create DO download: "
+            << absl::StreamFormat("%#x", hr);
     CleanupDownload(local_download);
     return hr;
   }
@@ -1134,7 +1138,8 @@ HRESULT DeliveryOptimizationDownloader::CompleteDownload() {
   base::FilePath local_path;
   HRESULT hr = GetDownloadLocalPath(download_, &local_path);
   if (FAILED(hr)) {
-    VLOG(1) << "Failed to get DO download local path: 0x" << std::hex << hr;
+    VLOG(1) << "Failed to get DO download local path: "
+            << absl::StreamFormat("%#x", hr);
     return hr;
   }
   if (local_path.empty()) {
@@ -1147,7 +1152,8 @@ HRESULT DeliveryOptimizationDownloader::CompleteDownload() {
   // can't be checked for before this call.
   hr = download_->Finalize();
   if (FAILED(hr)) {
-    VLOG(1) << "Failed to finalize DO download: 0x" << std::hex << hr;
+    VLOG(1) << "Failed to finalize DO download: "
+            << absl::StreamFormat("%#x", hr);
     return hr;
   }
   last_status_->State = DODownloadState_Finalized;

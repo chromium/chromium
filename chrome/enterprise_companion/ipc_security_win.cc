@@ -12,6 +12,7 @@
 #include "base/logging.h"
 #include "base/win/access_token.h"
 #include "components/named_mojo_ipc_server/connection_info.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace enterprise_companion {
 
@@ -42,8 +43,8 @@ IpcTrustDecider CreateIpcTrustDecider() {
         const DWORD integrity_level = token->IntegrityLevel();
         const bool trusted = IsTrustedIntegrityLevel(integrity_level);
         VLOG_IF(1, !trusted)
-            << "IPC caller " << info.pid << " is untrusted: integrity level 0x"
-            << std::hex << integrity_level << ".";
+            << "IPC caller " << info.pid << " is untrusted: integrity level "
+            << absl::StreamFormat("%#x", integrity_level) << ".";
         return trusted;
       });
 }

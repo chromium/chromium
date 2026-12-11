@@ -10,7 +10,6 @@
 #include <wrl/client.h>
 #include <wrl/implements.h>
 
-#include <ios>
 #include <memory>
 #include <optional>
 #include <string>
@@ -42,6 +41,7 @@
 #include "chrome/updater/util/win_util.h"
 #include "chrome/updater/win/win_constants.h"
 #include "components/policy/core/common/policy_types.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 namespace {
@@ -218,7 +218,7 @@ class UpdaterObserver : public DYNAMICIIDSIMPL(IUpdaterObserver) {
     base::win::ScopedBstr message;
     HRESULT hr = complete_status->get_statusCode(&code);
     VLOG(2) << "ICompleteStatus::OnComplete: code=" << code
-            << ", hr=" << std::hex << hr;
+            << ", hr=" << absl::StreamFormat("%#x", hr);
     return SUCCEEDED(hr) ? static_cast<UpdateService::Result>(code)
                          : UpdateService::Result::kIPCConnectionFailed;
   }
@@ -592,7 +592,8 @@ class UpdateServiceProxyImplImpl
                                     ? __uuidof(IUpdater2System)
                                     : __uuidof(IUpdater2User),
                                 IID_PPV_ARGS_Helper(&interface2_));
-    VLOG_IF(1, FAILED(hr)) << "Failed to query IUpdater2: " << std::hex << hr;
+    VLOG_IF(1, FAILED(hr)) << "Failed to query IUpdater2: "
+                           << absl::StreamFormat("%#x", hr);
     // If CopyTo fails, interface2_ will be unset and but we can still use
     // IUpdater from get_interface().
     return S_OK;
@@ -609,7 +610,8 @@ class UpdateServiceProxyImplImpl
     base::win::ScopedBstr version;
     if (HRESULT hr = get_interface()->GetVersion(version.Receive());
         FAILED(hr)) {
-      VLOG(2) << "IUpdater::GetVersion failed: " << std::hex << hr;
+      VLOG(2) << "IUpdater::GetVersion failed: "
+              << absl::StreamFormat("%#x", hr);
       std::move(callback).Run(base::unexpected(hr));
       return;
     }
@@ -627,7 +629,8 @@ class UpdateServiceProxyImplImpl
         MakeComObjectOrCrash<UpdaterCallback>(scope(), std::move(callback));
     if (HRESULT hr = get_interface()->FetchPolicies(callback_wrapper.Get());
         FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdater::FetchPolicies: " << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdater::FetchPolicies: "
+              << absl::StreamFormat("%#x", hr);
       callback_wrapper->Disconnect().Run(base::unexpected(hr));
       return;
     }
@@ -683,7 +686,8 @@ class UpdateServiceProxyImplImpl
               ap_w.c_str(), version_w.c_str(), existence_checker_path_w.c_str(),
               install_id_w.c_str(), callback_wrapper.Get());
           FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater2::RegisterApp2: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater2::RegisterApp2: "
+                << absl::StreamFormat("%#x", hr);
         callback_wrapper->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -693,7 +697,8 @@ class UpdateServiceProxyImplImpl
               ap_w.c_str(), version_w.c_str(), existence_checker_path_w.c_str(),
               callback_wrapper.Get());
           FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater::RegisterApp: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater::RegisterApp: "
+                << absl::StreamFormat("%#x", hr);
         callback_wrapper->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -713,7 +718,8 @@ class UpdateServiceProxyImplImpl
         scope(), std::move(callback));
     if (HRESULT hr = get_interface()->GetAppStates(callback_wrapper.Get());
         FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdater::GetAppStates: " << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdater::GetAppStates: "
+              << absl::StreamFormat("%#x", hr);
       callback_wrapper->Disconnect().Run(base::unexpected(hr));
       return;
     }
@@ -730,7 +736,8 @@ class UpdateServiceProxyImplImpl
         MakeComObjectOrCrash<UpdaterCallback>(scope(), std::move(callback));
     if (HRESULT hr = get_interface()->RunPeriodicTasks(callback_wrapper.Get());
         FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdater::RunPeriodicTasks " << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdater::RunPeriodicTasks: "
+              << absl::StreamFormat("%#x", hr);
       callback_wrapper->Disconnect().Run(base::unexpected(hr));
       return;
     }
@@ -771,8 +778,8 @@ class UpdateServiceProxyImplImpl
               UpdateService::PolicySameVersionUpdate::kAllowed,
           language_w.c_str(), observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater2::CheckForUpdate2: " << std::hex
-                << hr;
+        VLOG(2) << "Failed to call IUpdater2::CheckForUpdate2: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -783,8 +790,8 @@ class UpdateServiceProxyImplImpl
               UpdateService::PolicySameVersionUpdate::kAllowed,
           observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater::CheckForUpdate: " << std::hex
-                << hr;
+        VLOG(2) << "Failed to call IUpdater::CheckForUpdate: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -836,7 +843,8 @@ class UpdateServiceProxyImplImpl
               UpdateService::PolicySameVersionUpdate::kAllowed,
           language_w.c_str(), observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater2::Update2: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater2::Update2: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -848,7 +856,8 @@ class UpdateServiceProxyImplImpl
               UpdateService::PolicySameVersionUpdate::kAllowed,
           observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater::Update: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater::Update: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -868,7 +877,8 @@ class UpdateServiceProxyImplImpl
     auto observer = MakeComObjectOrCrash<UpdaterObserver>(scope(), state_update,
                                                           std::move(callback));
     if (HRESULT hr = get_interface()->UpdateAll(observer.Get()); FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdater::UpdateAll: " << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdater::UpdateAll: "
+              << absl::StreamFormat("%#x", hr);
       observer->Disconnect().Run(base::unexpected(hr));
       return;
     }
@@ -944,7 +954,8 @@ class UpdateServiceProxyImplImpl
           install_id_w.c_str(), std::to_underlying(priority),
           language_w.c_str(), observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater2::Install2: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater2::Install2: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -955,7 +966,8 @@ class UpdateServiceProxyImplImpl
           client_install_data_w.c_str(), install_data_index_w.c_str(),
           std::to_underlying(priority), observer.Get());
       if (FAILED(hr)) {
-        VLOG(2) << "Failed to call IUpdater::Install: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater::Install: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
         return;
       }
@@ -970,7 +982,8 @@ class UpdateServiceProxyImplImpl
     if (HRESULT hr =
             get_interface()->CancelInstalls(base::UTF8ToWide(app_id).c_str());
         FAILED(hr)) {
-      VLOG(2) << "Failed to call IUpdater::CancelInstalls: " << std::hex << hr;
+      VLOG(2) << "Failed to call IUpdater::CancelInstalls: "
+              << absl::StreamFormat("%#x", hr);
     }
   }
 
@@ -1028,8 +1041,8 @@ class UpdateServiceProxyImplImpl
       if (SUCCEEDED(hr)) {
         VLOG(2) << "IUpdater2 offline install completed successfully.";
       } else {
-        VLOG(2) << "Failed to call IUpdater2::RunInstaller2: " << std::hex
-                << hr;
+        VLOG(2) << "Failed to call IUpdater2::RunInstaller2: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
       }
     } else {
@@ -1040,7 +1053,8 @@ class UpdateServiceProxyImplImpl
       if (SUCCEEDED(hr)) {
         VLOG(2) << "IUpdater offline install completed successfully.";
       } else {
-        VLOG(2) << "Failed to call IUpdater::RunInstaller: " << std::hex << hr;
+        VLOG(2) << "Failed to call IUpdater::RunInstaller: "
+                << absl::StreamFormat("%#x", hr);
         observer->Disconnect().Run(base::unexpected(hr));
       }
     }

@@ -42,6 +42,7 @@
 #include "components/update_client/network.h"
 #include "components/winhttp/proxy_configuration.h"
 #include "components/winhttp/scoped_hinternet.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 namespace updater {
@@ -308,7 +309,7 @@ class NetworkFetcherFactory::Impl {
         VLOG(2)
             << __func__
             << ": Successfully got logged on user token. Impersonate result: "
-            << std::hex << hr;
+            << absl::StreamFormat("%#x", hr);
         if (SUCCEEDED(hr)) {
           user_state_ = proto::NetworkEvent_UserState_LOGGED_IN;
         }

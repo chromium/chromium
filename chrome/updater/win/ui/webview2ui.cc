@@ -21,6 +21,7 @@
 #include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "base/win/scoped_co_mem.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/webview2/include/WebView2.h"
 
 namespace updater::ui {
@@ -34,7 +35,8 @@ void WebView2UI::ReportCreationResult(HRESULT result) {
 }
 
 void WebView2UI::ReportFailure(HRESULT result, std::string_view operation) {
-  LOG(ERROR) << "WebView2 " << operation << " failed: " << std::hex << result;
+  LOG(ERROR) << "WebView2 " << operation
+             << " failed: " << absl::StreamFormat("%#x", result);
   if (failure_handler_) {
     failure_handler_.Run(result);
   }

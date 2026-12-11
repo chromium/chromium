@@ -1010,7 +1010,8 @@ void AppInstallControllerImpl::LoadLogo(const std::string& app_id,
                                             IID_PPV_ARGS(&picture));
     if (FAILED(hr)) {
       VLOG(1) << "::OleLoadPicturePath failed for logo: " << url << ": "
-              << std::hex << hr << ": " << logging::SystemErrorCodeToString(hr);
+              << absl::StreamFormat("%#x", hr) << ": "
+              << logging::SystemErrorCodeToString(hr);
       return nullptr;
     }
     return picture;
@@ -1053,8 +1054,8 @@ void AppInstallControllerImpl::LoadLogo(const std::string& app_id,
     OLE_HANDLE ole_handle = 0;
     const HRESULT hr = picture->get_Handle(&ole_handle);
     if (FAILED(hr)) {
-      VLOG(1) << "picture->get_Handle failed: " << std::hex << hr << ": "
-              << logging::SystemErrorCodeToString(hr);
+      VLOG(1) << "picture->get_Handle failed: " << absl::StreamFormat("%#x", hr)
+              << ": " << logging::SystemErrorCodeToString(hr);
       return {};
     }
     // Explicitly cast through `LONG` and `intptr_t` to guarantee correct
@@ -1131,7 +1132,8 @@ void AppInstallControllerImpl::InitializeUI() {
       observer_hwnd_ = ShowProgressWnd(std::move(wnd));
       return;
     }
-    LOG(WARNING) << "WebView2 UI is unavailable: " << std::hex << hr
+    LOG(WARNING) << "WebView2 UI is unavailable: "
+                 << absl::StreamFormat("%#x", hr)
                  << ". Falling back to the native UI.";
   }
 
@@ -1181,7 +1183,8 @@ HWND AppInstallControllerImpl::ShowNativeProgressWnd() {
     // Proceed as a silent install: the silent observer ends the UI message
     // loop when the install completes, and runs the launch commands if
     // requested, which a `ProgressWnd` without a window would not do.
-    LOG(ERROR) << "Failed to initialize the native UI: " << std::hex << hr
+    LOG(ERROR) << "Failed to initialize the native UI: "
+               << absl::StreamFormat("%#x", hr)
                << ". The install proceeds silently.";
     SetObserver(std::make_unique<InstallProgressSilentObserver>(this));
     return nullptr;

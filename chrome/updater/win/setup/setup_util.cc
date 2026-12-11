@@ -44,6 +44,7 @@
 #include "chrome/updater/win/ui/resources/resources.grh"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
 #include "chrome/updater/win/win_constants.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 
 namespace updater {
 namespace {
@@ -508,7 +509,7 @@ HRESULT RegisterTypeLibs(UpdaterScope scope, bool is_internal) {
     if (HRESULT hr = ::LoadTypeLib(typelib_path.value().c_str(), &type_lib);
         FAILED(hr)) {
       LOG(ERROR) << __func__ << " ::LoadTypeLib failed, " << typelib_path
-                 << ", " << std::hex << hr;
+                 << ", " << absl::StreamFormat("%#x", hr);
       return hr;
     }
 
@@ -520,8 +521,8 @@ HRESULT RegisterTypeLibs(UpdaterScope scope, bool is_internal) {
             : ::RegisterTypeLibForUser(type_lib.Get(), typelib_path_str.data(),
                                        nullptr);
     if (FAILED(hr)) {
-      LOG(ERROR) << __func__ << " ::GetTypeInfoOfGuid failed" << ", "
-                 << typelib_path << ", " << std::hex << hr;
+      LOG(ERROR) << __func__ << " ::RegisterTypeLib failed, " << typelib_path
+                 << ", " << absl::StreamFormat("%#x", hr);
       return hr;
     }
   }

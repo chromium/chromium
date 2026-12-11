@@ -40,6 +40,7 @@
 #include "chrome/updater/win/ui/ui_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "ui/gfx/geometry/rect.h"
 #include "url/gurl.h"
 
@@ -534,7 +535,7 @@ TEST_F(WebView2ProgressWndTest, LocalizedPayloadRoundTripsJson) {
 TEST_F(WebView2ProgressWndTest, EmbeddedProgressPageIsAvailable) {
   const base::expected<std::wstring, HRESULT> page =
       WebView2ProgressWnd::LoadProgressPage();
-  ASSERT_TRUE(page.has_value()) << std::hex << page.error();
+  ASSERT_TRUE(page.has_value()) << absl::StreamFormat("%#x", page.error());
   EXPECT_FALSE(page->empty());
 }
 
@@ -549,7 +550,7 @@ TEST_F(WebView2ProgressWndTest, InitializeFailsWithoutRuntime) {
   RunOnSTAThread(base::BindOnce([] {
     WebView2ProgressWnd wnd;
     const HRESULT hr = wnd.Initialize();
-    EXPECT_TRUE(FAILED(hr)) << std::hex << hr;
+    EXPECT_TRUE(FAILED(hr)) << absl::StreamFormat("%#x", hr);
     EXPECT_NE(hr, CO_E_NOTINITIALIZED);
   }));
 }
@@ -590,7 +591,7 @@ TEST_F(WebView2ProgressWndTest, InitializeDependsOnProcessPrivilege) {
          const base::FilePath& program_files, bool is_admin) {
         WebView2ProgressWnd wnd;
         const HRESULT hr = wnd.Initialize();
-        EXPECT_TRUE(FAILED(hr)) << std::hex << hr;
+        EXPECT_TRUE(FAILED(hr)) << absl::StreamFormat("%#x", hr);
         if (is_admin) {
           // Rejected before the runtime check, which would fail differently.
           EXPECT_EQ(hr, E_ACCESSDENIED);

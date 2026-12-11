@@ -13,7 +13,6 @@
 #include <winerror.h>
 #include <wrl/client.h>
 
-#include <ios>
 #include <limits>
 #include <optional>
 #include <string>
@@ -55,6 +54,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "url/gurl.h"
 
 namespace update_client {
@@ -213,7 +213,7 @@ class DeliveryOptimizationDownloaderIntegrationTest : public testing::Test {
                            CLSCTX_LOCAL_SERVER, IID_PPV_ARGS(&do_manager));
     if (FAILED(hr)) {
       GTEST_SKIP() << "Delivery Optimization is not available on this host: "
-                   << std::hex << hr;
+                   << absl::StreamFormat("%#x", hr);
     }
 
     // Serve files from a directory rather than from a canned handler: DO is a
@@ -382,10 +382,10 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, DownloadsFile) {
       Download(url, base::HexEncode(crypto::hash::Sha256(content)));
 
   EXPECT_EQ(result.error, 0)
-      << "error: 0x" << std::hex << result.error
+      << "error: " << absl::StreamFormat("%#x", result.error)
       << ", requests: " << base::JoinString(requests(), ", ");
   EXPECT_EQ(result.extra_code1, 0)
-      << "extra_code1: 0x" << std::hex << result.extra_code1;
+      << "extra_code1: " << absl::StreamFormat("%#x", result.extra_code1);
   ASSERT_FALSE(result.response.empty());
   std::string downloaded;
   ASSERT_TRUE(base::ReadFileToString(result.response, &downloaded));
@@ -428,8 +428,8 @@ TEST_F(DeliveryOptimizationDownloaderIntegrationTest, RejectsBadHash) {
       Download(url, base::HexEncode(crypto::hash::Sha256("other")));
 
   EXPECT_EQ(result.error, std::to_underlying(CrxDownloaderError::BAD_HASH))
-      << "error: 0x" << std::hex << result.error << ", extra_code1: 0x"
-      << result.extra_code1;
+      << absl::StreamFormat("error: %#x, extra_code1: %#x", result.error,
+                            result.extra_code1);
   EXPECT_TRUE(result.response.empty());
   EXPECT_EQ(CountDownloadDirectories(), 0);
 }

@@ -914,7 +914,7 @@ bool IsServiceRunning(const std::wstring& service_name) {
   }
 
   VLOG(1) << "IsServiceRunning. service_name: " << service_name
-          << ", status: " << std::hex << status.dwCurrentState;
+          << ", status: " << absl::StreamFormat("%#x", status.dwCurrentState);
   return status.dwCurrentState == SERVICE_RUNNING ||
          status.dwCurrentState == SERVICE_START_PENDING;
 }
@@ -1678,9 +1678,8 @@ void LogComCaller(base::cstring_view caller_func) {
   Microsoft::WRL::ComPtr<ICallingProcessInfo> calling_proc_info;
   HRESULT hr = ::CoGetCallContext(IID_PPV_ARGS(&calling_proc_info));
   if (FAILED(hr)) {
-    VLOG(2) << caller_func
-            << ": Unable to get ICallingProcessInfo interface: " << std::hex
-            << hr;
+    VLOG(2) << caller_func << ": Unable to get ICallingProcessInfo interface: "
+            << absl::StreamFormat("%#x", hr);
     return;
   }
 
@@ -1693,7 +1692,7 @@ void LogComCaller(base::cstring_view caller_func) {
   if (FAILED(hr)) {
     VLOG(2) << caller_func
             << ": ICallingProcessInfo::OpenCallerProcessHandle failed: "
-            << std::hex << hr;
+            << absl::StreamFormat("%#x", hr);
     return;
   }
 
