@@ -8,6 +8,9 @@ found in the LICENSE file.
     <!-- Dropdown Popup Window -->
     <item type="id" name="dropdown_popup_window" />
 
+    <!-- Element Tracker -->
+    <item type="id" name="view_tracked_element" />
+
     <!-- Model Utils -->
     <item type="id" name="view_model" />
     <item type="id" name="view_type" />
