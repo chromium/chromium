@@ -32,6 +32,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_key.h"
 #include "chrome/browser/translate/chrome_translate_client.h"
+#include "chrome/browser/translate/translate_test_utils.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -407,6 +408,15 @@ class PredictionServiceBrowserTestBase : public InProcessBrowserTest {
   }
 
   void SetTranslateSourceLanguage(const std::string& language) {
+    if (GetChromeTranslateClient()
+            ->GetLanguageState()
+            .source_language()
+            .empty()) {
+      translate::CreateTranslateWaiter(
+          web_contents(),
+          translate::TranslateWaiter::WaitEvent::kLanguageDetermined)
+          ->Wait();
+    }
     GetChromeTranslateClient()
         ->GetTranslateManager()
         ->GetLanguageState()
