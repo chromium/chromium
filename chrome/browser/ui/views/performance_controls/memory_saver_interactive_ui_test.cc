@@ -422,8 +422,12 @@ IN_PROC_BROWSER_TEST_P(MemorySaverChipInteractiveTest,
       AddInstrumentedTab(kSecondTabContents, GetURL()),
       EnsureNotPresent(kMemorySaverChipElementId),
       DiscardAndReloadTab(0, kFirstTabContents), CheckChipIsExpandedState(true),
-      SelectTab(kTabStripElementId, 1), WaitForHide(kMemorySaverChipElementId),
-      SelectTab(kTabStripElementId, 0), CheckChipIsExpandedState(false),
+      // Wait for the chip to be tracked as shown before switching tabs so
+      // `WaitForHide()` waits for the tab-1 hide rather than completing before
+      // tab 0's deferred show IPC arrives.
+      WaitForShow(kMemorySaverChipElementId), SelectTab(kTabStripElementId, 1),
+      WaitForHide(kMemorySaverChipElementId), SelectTab(kTabStripElementId, 0),
+      CheckChipIsExpandedState(false), WaitForShow(kMemorySaverChipElementId),
       SelectTab(kTabStripElementId, 1), WaitForHide(kMemorySaverChipElementId));
 }
 
@@ -454,9 +458,12 @@ IN_PROC_BROWSER_TEST_P(MemorySaverChipInteractiveTest,
       AddInstrumentedTab(kSecondTabContents, GetURL()),
       EnsureNotPresent(kMemorySaverChipElementId),
       DiscardAndReloadTab(0, kFirstTabContents),
-      SelectTab(kTabStripElementId, 1), WaitForHide(kMemorySaverChipElementId),
-      SelectTab(kTabStripElementId, 0), WaitForShow(kMemorySaverChipElementId),
-      FocusElement(kOmniboxElementId),
+      // Wait for the chip to be tracked as shown before switching tabs so
+      // `WaitForHide()` below waits for the tab-1 hide rather than completing
+      // immediately while tab 0's initial show IPC is still in flight.
+      WaitForShow(kMemorySaverChipElementId), SelectTab(kTabStripElementId, 1),
+      WaitForHide(kMemorySaverChipElementId), SelectTab(kTabStripElementId, 0),
+      WaitForShow(kMemorySaverChipElementId), FocusElement(kOmniboxElementId),
       // Start typing into the omnibox.
       EnterText(kOmniboxElementId, u"query"),
       WaitForHide(kMemorySaverChipElementId),
@@ -489,6 +496,9 @@ IN_PROC_BROWSER_TEST_P(MemorySaverChipInteractiveTest,
 
       // Discards tab on non-chrome page
       DiscardAndReloadTab(0, kFirstTabContents), WaitForPageActionChipVisible(),
+      // Wait for the chip to be tracked as shown before switching to tab 1 so
+      // `WaitForHide()` below waits for tab 1's hide IPC.
+      WaitForShow(kMemorySaverChipElementId),
 
       // Discards tab on chrome:// page
       TryDiscardTab(1), CheckTabIsDiscarded(1, true),

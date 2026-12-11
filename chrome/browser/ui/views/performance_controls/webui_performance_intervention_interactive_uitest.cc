@@ -2,7 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/test/bind.h"
+#include <functional>
+#include <optional>
+#include <string>
+#include <vector>
+
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/performance_manager/public/user_tuning/performance_detection_manager.h"
@@ -16,6 +20,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/safe_invoke/safe_invoke.h"
 #include "chrome/browser/ui/views/performance_controls/performance_intervention_bubble.h"
 #include "chrome/browser/ui/views/toolbar/webui_performance_intervention_control.h"
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
@@ -26,10 +31,14 @@
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
 #include "components/feature_engagement/public/feature_constants.h"
 #include "components/performance_manager/public/features.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "net/dns/mock_host_resolver.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/bubble/bubble_dialog_model_host.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
@@ -45,16 +54,22 @@ class WebUIPerformanceInterventionInteractiveTest
     : public InteractiveFeaturePromoTest {
  public:
   WebUIPerformanceInterventionInteractiveTest()
-      : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromos(
-            {feature_engagement::kIPHPerformanceInterventionDialogFeature})) {
-    feature_list_.InitWithFeatures(
-        {features::kWebUIPerformanceInterventionButton,
-         features::kWebUIReloadButton, ::features::kInitialWebUI,
-         performance_manager::features::kPerformanceInterventionDemoMode},
-        {});
+      : WebUIPerformanceInterventionInteractiveTest(
+            {features::kWebUIPerformanceInterventionButton,
+             features::kWebUIReloadButton, ::features::kInitialWebUI,
+             performance_manager::features::kPerformanceInterventionDemoMode}) {
   }
 
   ~WebUIPerformanceInterventionInteractiveTest() override = default;
+
+ protected:
+  explicit WebUIPerformanceInterventionInteractiveTest(
+      const std::vector<base::test::FeatureRef>& enabled_features)
+      : InteractiveFeaturePromoTest(UseDefaultTrackerAllowingPromos(
+            {feature_engagement::kIPHPerformanceInterventionDialogFeature})) {
+    feature_list_.InitWithFeatures(enabled_features,
+                                   /*disabled_features=*/{});
+  }
 
   void SetUp() override {
     set_open_about_blank_on_browser_launch(true);
@@ -281,6 +296,95 @@ IN_PROC_BROWSER_TEST_F(WebUIPerformanceInterventionInteractiveTest,
       WaitForButtonActive(false),
       EnsureNotPresent(
           PerformanceInterventionBubble::kPerformanceInterventionDialogBody));
+}
+
+// Exercises the WebUI performance intervention button and bubble with the full
+// WebUI toolbar enabled.
+class WebUIPerformanceInterventionFullToolbarInteractiveTest
+    : public WebUIPerformanceInterventionInteractiveTest {
+ public:
+  WebUIPerformanceInterventionFullToolbarInteractiveTest()
+      : WebUIPerformanceInterventionInteractiveTest(
+            {features::kWebUIToolbar, ::features::kInitialWebUI,
+             performance_manager::features::kPerformanceInterventionDemoMode}) {
+  }
+  ~WebUIPerformanceInterventionFullToolbarInteractiveTest() override = default;
+
+ protected:
+  // Returns the active performance intervention bubble dialog host, or nullptr
+  // if the toolbar WebView, control, or bubble widget is missing.
+  views::BubbleDialogModelHost* GetBubbleDialog() {
+    return SafeInvoke(GetWebUIToolbarWebView(browser()))
+        .Then(&WebUIToolbarWebView::GetPerformanceInterventionControlForTesting)
+        .Then(&WebUIPerformanceInterventionControl::
+                  GetBubbleDialogModelHostForTesting)
+        .Then([](views::BubbleDialogModelHost* dialog) {
+          return dialog->GetWidget() ? dialog : nullptr;
+        })
+        .get();
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(WebUIPerformanceInterventionFullToolbarInteractiveTest,
+                       BubbleAnchoredToFinalButtonBounds) {
+  gfx::Rect initial_shown_bounds;
+  gfx::Rect initial_widget_bounds;
+  std::string expected_dom_bounds;
+
+  RunTestSequence(
+      AddInstrumentedTab(kSecondTab, GetURL()), InstrumentWebUIToolbar(),
+      WaitForJsResultAt(
+          kWebUIToolbarWebContentsId,
+          WebContentsInteractionTestUtil::DeepQuery({"toolbar-app"}),
+          "el => el.getAvailableWidth()", /*value=*/0),
+      TriggerOnActionableTabListChange({0}),
+      WithoutDelay(
+          WaitForShow(kToolbarPerformanceInterventionButtonElementId),
+          WithElement(kToolbarPerformanceInterventionButtonElementId,
+                      [&initial_shown_bounds](ui::TrackedElement* element) {
+                        initial_shown_bounds = element->GetScreenBounds();
+                      })),
+      WaitForShow(
+          PerformanceInterventionBubble::kPerformanceInterventionDialogBody),
+      CheckResult([this]() { return GetBubbleDialog(); }, testing::NotNull()),
+      CheckVariable(initial_shown_bounds,
+                    testing::Property(&gfx::Rect::IsEmpty, false)),
+      CheckResult([this]() { return GetBubbleDialog()->GetAnchorRect(); },
+                  testing::Eq(std::ref(initial_shown_bounds))),
+      Do([this, &initial_widget_bounds]() {
+        initial_widget_bounds =
+            GetBubbleDialog()->GetWidget()->GetWindowBoundsInScreen();
+      }),
+      CheckJsResultAt(
+          kWebUIToolbarWebContentsId,
+          WebContentsInteractionTestUtil::DeepQuery({"toolbar-app"}),
+          "el => new Promise(resolve => requestAnimationFrame(() => "
+          "requestAnimationFrame(() => resolve(el.getAvailableWidth()))))",
+          /*value=*/0),
+      WithElement(kWebUIToolbarWebContentsId,
+                  [&initial_shown_bounds,
+                   &expected_dom_bounds](ui::TrackedElement* el) {
+                    gfx::Rect local_bounds = initial_shown_bounds;
+                    local_bounds.Offset(-AsInstrumentedWebContents(el)
+                                             ->web_contents()
+                                             ->GetContainerBounds()
+                                             .OffsetFromOrigin());
+                    expected_dom_bounds = local_bounds.ToString();
+                  }),
+      CheckJsResultAt(
+          kWebUIToolbarWebContentsId, ButtonDeepQuery(),
+          "el => { const r = el.getBoundingClientRect(); "
+          "const left = Math.round(r.x); const top = Math.round(r.y); "
+          "const right = Math.round(r.x + r.width); "
+          "const bottom = Math.round(r.y + r.height); "
+          "return `${left},${top} ${right - left}x${bottom - top}`; }",
+          testing::Eq(std::ref(expected_dom_bounds))),
+      CheckResult([this]() { return GetBubbleDialog(); }, testing::NotNull()),
+      CheckResult(
+          [this]() {
+            return GetBubbleDialog()->GetWidget()->GetWindowBoundsInScreen();
+          },
+          testing::Eq(std::ref(initial_widget_bounds))));
 }
 
 class WebUIPerformanceInterventionDisabledInteractiveTest
