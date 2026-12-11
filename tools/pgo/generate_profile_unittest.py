@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 '''Unit tests for generate_profile.py.'''
 
+import json
 import os
 import subprocess
 import tempfile
@@ -334,6 +335,128 @@ class RunBenchmarkWithRepeatsTest(unittest.TestCase):
 
         self.assertEqual(failures, 1)
         self.assertEqual(run_mock.call_count, 2)
+
+
+class WriteCrossbenchBrowserConfigTest(unittest.TestCase):
+    def setUp(self):
+        super().setUp()
+        adb_tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(adb_tmpdir.cleanup)
+        self._fake_adb = os.path.join(adb_tmpdir.name, 'adb')
+        with open(self._fake_adb, 'w') as f:
+            f.write('')
+        patcher = mock.patch.object(
+            generate_profile, '_ADB_BIN', self._fake_adb
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def _make_args(self, builddir: str, android_hostname):
+        args = generate_profile.OptionsNamespace()
+        args.builddir = builddir
+        args.dry_run = False
+        args.android_browser = 'android-chromium-bundle'
+        args.android_apk_name = 'chrome_public_bundle'
+        args.android_hostname = android_hostname
+        return args
+
+    def _create_fake_build_outputs(self, builddir: str):
+        os.makedirs(os.path.join(builddir, 'bin'), exist_ok=True)
+        for relpath in (
+            f'chromedriver{generate_profile._EXE_EXT}',
+            os.path.join('bin', 'chrome_public_bundle'),
+        ):
+            with open(os.path.join(builddir, relpath), 'w') as f:
+                f.write('')
+
+    def test_write_crossbench_browser_config_appends_default_port(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._create_fake_build_outputs(tmpdir)
+            config_path = os.path.join(tmpdir, 'browser_config.json')
+            args = self._make_args(tmpdir, 'variable_lab_dut_hostname')
+
+            result = generate_profile.write_crossbench_browser_config(
+                args, ['--disable-features=Foo'], config_path
+            )
+
+            self.assertEqual(result, [f'--browser-config={config_path}'])
+            with open(config_path) as f:
+                config = json.load(f)
+            self.assertEqual(
+                config['browsers']['pgo']['driver']['device_id'],
+                'variable_lab_dut_hostname:5555',
+            )
+
+    def test_write_crossbench_browser_config_preserves_explicit_port(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._create_fake_build_outputs(tmpdir)
+            config_path = os.path.join(tmpdir, 'browser_config.json')
+            args = self._make_args(tmpdir, 'variable_lab_dut_hostname:1234')
+
+            generate_profile.write_crossbench_browser_config(
+                args, [], config_path
+            )
+
+            with open(config_path) as f:
+                config = json.load(f)
+            self.assertEqual(
+                config['browsers']['pgo']['driver']['device_id'],
+                'variable_lab_dut_hostname:1234',
+            )
+
+    def test_write_crossbench_browser_config_omits_device_id_when_unset(self):
+        for unset_value in (None, ''):
+            with self.subTest(android_hostname=unset_value):
+                with tempfile.TemporaryDirectory() as tmpdir:
+                    self._create_fake_build_outputs(tmpdir)
+                    config_path = os.path.join(tmpdir, 'browser_config.json')
+                    args = self._make_args(tmpdir, unset_value)
+
+                    generate_profile.write_crossbench_browser_config(
+                        args, [], config_path
+                    )
+
+                    with open(config_path) as f:
+                        config = json.load(f)
+                    self.assertNotIn(
+                        'device_id', config['browsers']['pgo']['driver']
+                    )
+
+    def test_write_crossbench_browser_config_sets_hermetic_adb_bin(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._create_fake_build_outputs(tmpdir)
+            config_path = os.path.join(tmpdir, 'browser_config.json')
+            args = self._make_args(tmpdir, 'variable_lab_dut_hostname')
+
+            generate_profile.write_crossbench_browser_config(
+                args, [], config_path
+            )
+
+            with open(config_path) as f:
+                config = json.load(f)
+            self.assertEqual(
+                config['browsers']['pgo']['driver']['adb_bin'],
+                os.path.abspath(self._fake_adb),
+            )
+
+    def test_write_crossbench_browser_config_omits_missing_adb_bin(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            self._create_fake_build_outputs(tmpdir)
+            missing_adb = os.path.join(tmpdir, 'missing_adb')
+            config_path = os.path.join(tmpdir, 'browser_config.json')
+            args = self._make_args(tmpdir, None)
+
+            with (
+                mock.patch.object(generate_profile, '_ADB_BIN', missing_adb),
+                self.assertLogs(generate_profile._LOGGER, level='WARNING'),
+            ):
+                generate_profile.write_crossbench_browser_config(
+                    args, [], config_path
+                )
+
+            with open(config_path) as f:
+                config = json.load(f)
+            self.assertNotIn('adb_bin', config['browsers']['pgo']['driver'])
 
 
 if __name__ == '__main__':

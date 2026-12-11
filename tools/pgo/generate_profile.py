@@ -63,6 +63,7 @@ _PROFDATA = f'{_LLVM_DIR}/bin/llvm-profdata{_EXE_EXT}'
 # package itself, while telemetry's --fetch-data-path-device takes a full path.
 _ANDROID_PGO_ROOT = '/data_mirror/data_ce/null/0'
 _ANDROID_PGO_CACHE_SUFFIX = 'cache/pgo_profiles'
+_DEFAULT_ADB_PORT = 5555
 
 # Installing a bundle through its wrapper script resolves `java` from PATH,
 # see devil's bundletool wrapper in
@@ -73,6 +74,9 @@ sys.path.append(f'{_ROOT_DIR}/build/android')
 import java_home
 
 _JDK_BIN_DIR = f'{java_home.JAVA_HOME}/bin'
+_ADB_BIN = (
+    f'{_ROOT_DIR}/third_party/android_sdk/public/platform-tools/adb{_EXE_EXT}'
+)
 
 # Enabled by testing/variations/fieldtrial_testing_config.json, so every
 # benchmark run has to turn them off explicitly. Stops the hang watcher from
@@ -503,6 +507,42 @@ def build_crossbench_flags_dict(browser_args: list[str]):
     return flags
 
 
+def get_crossbench_android_device_id(android_hostname: str) -> str:
+    '''Formats `--android-hostname` as a `<host>:<port>` ADB TCP endpoint.
+
+    Crossbench's `DriverConfig.validate_android()` only skips the attached USB
+    device check (and lets `Adb` run `adb connect`) when `device_id` includes
+    an explicit port. Bots like `android-desktop-x64-pgo` pass a bare hostname
+    (e.g. `variable_lab_dut_hostname`), so append ADB's default TCP port when
+    none is given.
+    '''
+    # TODO(crbug.com/590962289): Handle default-port TCP hostnames directly in
+    # crossbench so generate_profile.py can pass `--android-hostname` as is.
+    host = android_hostname.strip()
+    if ':' in host:
+        return host
+    return f'{host}:{_DEFAULT_ADB_PORT}'
+
+
+def get_crossbench_adb_bin() -> Optional[str]:
+    '''Returns Chromium's hermetic adb binary if present.
+
+    Crossbench searches PATH for `adb` before falling back to Chromium's
+    checkout, whereas the browser wrapper script (`devil`) always uses
+    Chromium's hermetic `adb`. Passing `adb_bin` explicitly keeps both on the
+    same adb version so `devil` does not kill Crossbench's adb server and drop
+    TCP connections on bots with an older system `/usr/bin/adb`.
+    '''
+    adb_bin = os.path.abspath(_ADB_BIN)
+    if os.path.exists(adb_bin):
+        return adb_bin
+    _LOGGER.warning(
+        'No adb at %s, relying on crossbench to resolve adb from PATH.',
+        adb_bin,
+    )
+    return None
+
+
 def write_crossbench_browser_config(
     args: OptionsNamespace, browser_args: list[str], config_path: str
 ):
@@ -521,8 +561,12 @@ def write_crossbench_browser_config(
         'type': 'adb',
         'path': get_crossbench_driver_path(args),
     }
+    if adb_bin := get_crossbench_adb_bin():
+        driver['adb_bin'] = adb_bin
     if args.android_hostname:
-        driver['device_id'] = args.android_hostname
+        driver['device_id'] = get_crossbench_android_device_id(
+            args.android_hostname
+        )
 
     config = {
         'flags': {
@@ -581,8 +625,9 @@ def add_java_to_path(env: dict):
     '''Puts Chromium's hermetic JDK on PATH for the browser wrapper script.
 
     The browser wrapper script calls devil's bundletool wrapper to install
-    bundles, which resolves `java` from PATH. Crossbench itself resolves `adb`
-    from Chromium's checkout without needing it on PATH.
+    bundles, which resolves `java` from PATH. Crossbench's `adb` binary is
+    configured explicitly via `driver['adb_bin']` in
+    `write_crossbench_browser_config()`.
     '''
     tool_dir = os.path.abspath(_JDK_BIN_DIR)
     if not os.path.exists(os.path.join(tool_dir, f'java{_EXE_EXT}')):
