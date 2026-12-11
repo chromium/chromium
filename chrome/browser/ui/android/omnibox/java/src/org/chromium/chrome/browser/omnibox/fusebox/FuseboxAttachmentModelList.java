@@ -215,13 +215,6 @@ public class FuseboxAttachmentModelList
         mPageClassificationSupplier = () -> PageClassification.INVALID_SPEC;
     }
 
-    /**
-     * @return true if a session is currently active
-     */
-    public boolean isSessionStarted() {
-        return !isEmpty();
-    }
-
     /** Uploads a local file attachment using transient bytes and adds it to the list. */
     boolean addFile(FuseboxAttachment attachment, byte[] fileData) {
         return addInternal(attachment, fileData);

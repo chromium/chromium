@@ -71,11 +71,6 @@ class DynamicRectProvider extends RectProvider implements RectProvider.Observer 
         }
     }
 
-    /** Returns the current RectProvider delegate. */
-    public @Nullable RectProvider getCurrentDelegate() {
-        return mCurrentDelegate;
-    }
-
     /**
      * Get the desired width for the popup based on the provided state.
      *
