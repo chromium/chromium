@@ -131,8 +131,8 @@ static bool ShouldTreatAsOpaqueOrigin(const KURL& url) {
   // Nonstandard schemes and unregistered schemes are placed in opaque origins.
   if (!relevant_url.IsStandard()) {
     // A temporary exception is made for non-standard local schemes.
-    // TODO: Migrate "content:" and "externalfile:" to be standard schemes, and
-    // remove the local scheme exception.
+    // TODO(https://crbug.com/593176244): Migrate "content:" and "externalfile:"
+    // to be standard schemes, and remove the local scheme exception.
     if (std::ranges::contains(url::GetLocalSchemes(),
                               relevant_url.Protocol().Ascii()))
       return false;
@@ -556,8 +556,10 @@ void SecurityOrigin::BuildRawString(StringBuilder& builder) const {
   builder.Append("://");
   builder.Append(host_);
 
-  if (DefaultPortForProtocol(protocol_) &&
-      port_ != DefaultPortForProtocol(protocol_)) {
+  // Omit the port if it matches the default port (or is 0 for schemes without
+  // a default port, where DefaultPortForProtocol() returns 0).
+  if (port_ != DefaultPortForProtocol(protocol_)) {
+    DCHECK(!host_.empty());
     builder.Append(':');
     builder.AppendNumber(port_);
   }

@@ -558,6 +558,7 @@ TYPED_TEST_P(AbstractOriginTest,
     SchemeHostPort expected_tuple;
   } test_cases[] = {
       {"local://bar", {"local", "bar", 0}},
+      {"local://bar:123", {"local", "bar", 123}},
       {"also-local://bar", {"also-local", "bar", 0}},
   };
   for (const TestCase& test : test_cases) {

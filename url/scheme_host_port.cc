@@ -301,12 +301,12 @@ std::string SchemeHostPort::SerializeInternal(url::Parsed* parsed) const {
     result.append(host_);
   }
 
-  // Omit the port component if the port matches with the default port
-  // defined for the scheme, if any.
+  // Omit the port component if it matches the scheme's default port (or is 0
+  // for schemes without a default port, where 0 represents no port).
   int default_port = DefaultPortForScheme(scheme_);
-  if (default_port == PORT_UNSPECIFIED)
-    return result;
-  if (port_ != default_port) {
+  int omitted_port = default_port == PORT_UNSPECIFIED ? 0 : default_port;
+  if (port_ != omitted_port) {
+    DCHECK(!host_.empty());
     result.push_back(':');
     std::string port(base::NumberToString(port_));
     parsed->port = Component(result.length(), port.length());

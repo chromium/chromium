@@ -272,13 +272,13 @@ TEST_F(OriginTest, Serialization) {
       {"git:/", "null", "null [internally: (nonce TBD) anonymous]"},
       {"git://host/path", "null", "null [internally: (nonce TBD) anonymous]"},
       {"local-and-standard://host/path", "local-and-standard://host"},
-      // A port is omitted if the scheme doesn't have the default port.
-      // See SchemeHostPort::SerializeInternal for details.
+      // `SCHEME_WITH_HOST` schemes do not support ports.
       {"local-and-standard://host:123/path", "local-and-standard://host"},
       {"standard-but-noaccess://host/path", "null",
        "null [internally: (nonce TBD) anonymous]"},
       {"local-but-nonstandard://host/path", "local-but-nonstandard://host"},
-      {"local-but-nonstandard://host:123/path", "local-but-nonstandard://host"},
+      {"local-but-nonstandard://host:123/path",
+       "local-but-nonstandard://host:123"},
   };
   for (const auto& test_case : cases) {
     TestSerialization(test_case);
