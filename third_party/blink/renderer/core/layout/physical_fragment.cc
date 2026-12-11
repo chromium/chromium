@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/core/layout/scrollable_overflow_calculator.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/platform/fonts/shaping/shape_result_view.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/size_assertions.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
@@ -298,6 +299,7 @@ OofContainingBlock<PhysicalOffset> PhysicalContainingBlock(
     PhysicalSize outer_size,
     PhysicalSize inner_size,
     const OofContainingBlock<LogicalOffset>& containing_block) {
+  DCHECK(!RuntimeEnabledFeatures::FragmentedOofInCbEnabled());
   return OofContainingBlock<PhysicalOffset>(
       containing_block.Offset().ConvertToPhysical(
           builder->Style().GetWritingDirection(), outer_size, inner_size),
