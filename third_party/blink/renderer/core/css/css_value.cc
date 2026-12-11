@@ -1245,6 +1245,11 @@ bool CSSValue::IsComputationallyIndependent() const {
     return primitive_value->IsComputationallyIndependent();
   }
 
+  if (const auto* value_pair = DynamicTo<CSSValuePair>(this)) {
+    return value_pair->First().IsComputationallyIndependent() &&
+           value_pair->Second().IsComputationallyIndependent();
+  }
+
   switch (GetClassType()) {
     case kAlphaColorClass:
       return To<cssvalue::CSSAlphaColorValue>(this)

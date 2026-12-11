@@ -2243,6 +2243,20 @@ void Canvas2DRecorderContext::DrawImageInternal(
   c->restoreToCount(initial_save_count);
 }
 
+void Canvas2DRecorderContext::SetColorScheme(
+    mojom::blink::ColorScheme color_scheme) {
+  if (color_scheme == color_scheme_) {
+    return;
+  }
+
+  color_cache_.clear();
+  color_scheme_ = color_scheme;
+  for (auto& state : state_stack_) {
+    state->ClearUnparsedFillColor();
+    state->ClearUnparsedStrokeColor();
+  }
+}
+
 void Canvas2DRecorderContext::SetOriginTaintedByContent() {
   SetOriginTainted();
   origin_tainted_by_content_ = true;

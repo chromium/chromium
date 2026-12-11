@@ -453,14 +453,7 @@ class MODULES_EXPORT Canvas2DRecorderContext : public CanvasPath {
 
   virtual bool IsPaint2D() const { return false; }
 
-  void SetColorScheme(mojom::blink::ColorScheme color_scheme) {
-    if (color_scheme == color_scheme_) {
-      return;
-    }
-
-    color_cache_.clear();
-    color_scheme_ = color_scheme;
-  }
+  void SetColorScheme(mojom::blink::ColorScheme color_scheme);
 
   // Returns the color provider stored in the Page via the Document.
   const ui::ColorProvider* GetColorProvider() const;

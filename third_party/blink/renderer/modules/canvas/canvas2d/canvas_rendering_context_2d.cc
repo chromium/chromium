@@ -202,6 +202,7 @@ CanvasRenderingContext2D::CanvasRenderingContext2D(
   if (canvas->GetDocument().GetSettings() &&
       canvas->GetDocument().GetSettings()->GetAntialiasedClips2dCanvasEnabled())
     clip_antialiasing_ = kAntiAliased;
+  SetColorScheme(GetColorSchemeFromCanvas(canvas));
 }
 
 V8RenderingContext* CanvasRenderingContext2D::AsV8RenderingContext() {

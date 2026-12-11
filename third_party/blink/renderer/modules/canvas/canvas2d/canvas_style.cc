@@ -82,10 +82,11 @@ static ColorParseResult ParseColor(Color& parsed_color,
       !parsed_value->IsComputationallyIndependent()) {
     return ColorParseResult::kParseFailed;
   }
-  if (parsed_value &&
+  if (parsed_value && stream.AtEnd() &&
       (parsed_value->IsAlphaColorValue() || parsed_value->IsColorMixValue() ||
        parsed_value->IsRelativeColorValue() ||
-       parsed_value->IsUnresolvedColorValue())) {
+       parsed_value->IsUnresolvedColorValue() ||
+       parsed_value->IsLightDarkValuePair())) {
     static const TextLinkColors kDefaultTextLinkColors{};
     // TODO(40946458): Don't use default length resolver here!
     const ResolveColorValueContext context{
