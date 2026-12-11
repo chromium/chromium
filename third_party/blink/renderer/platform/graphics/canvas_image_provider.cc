@@ -9,6 +9,7 @@
 #include "base/functional/bind.h"
 #include "base/task/single_thread_task_runner.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
+#include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/web_graphics_context_3d_provider_wrapper.h"
 #include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 
@@ -59,6 +60,11 @@ cc::ImageProvider::ScopedResult CanvasImageProvider::GetRasterContent(
 
   // Bind texture backing to RasterContextProvider if necessary
   if (paint_image.IsTextureBacked()) {
+    if (!context_provider_wrapper_ &&
+        raster_mode_ == cc::PlaybackImageProvider::RasterMode::kSoftware) {
+      context_provider_wrapper_ = SharedGpuContext::ContextProviderWrapper();
+    }
+
     if (context_provider_wrapper_) {
       paint_image.BindTextureBacking(
           base::MakeRefCounted<viz::RasterContextProviderWrapper>(

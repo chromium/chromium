@@ -525,18 +525,6 @@ class MODULES_EXPORT BaseRenderingContext2D
   // Initialized on GPU-composited SharedImage backing creation and checked to
   // determine whether that backing's GPU context is still live.
   base::WeakPtr<WebGraphicsContext3DProviderWrapper> context_provider_wrapper_;
-  // Lazily initialized when creating a software `canvas_image_provider_` while
-  // `context_provider_wrapper_` is null (either because the backing is not a
-  // GPU-composited SharedImage, or in the gap between GPU context destruction
-  // clearing `context_provider_wrapper_` and `ResetBacking()` tearing down a
-  // CPU-raster GPU-composited SharedImage backing), so that `this` can
-  // observe wrapper destruction (to reset `canvas_image_provider_`) and
-  // unregister itself on backing reset/destruction. Kept separate from
-  // `context_provider_wrapper_` so that acquiring a new wrapper for software
-  // `CanvasImageProvider` does not make a dead GPU-composited SharedImage
-  // backing appear valid.
-  base::WeakPtr<WebGraphicsContext3DProviderWrapper>
-      sw_image_provider_context_provider_wrapper_;
   base::WeakPtr<WebGraphicsSharedImageInterfaceProvider>
       shared_image_interface_provider_;
   // `raster_context_provider_` holds a reference on the shared

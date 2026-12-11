@@ -1718,6 +1718,30 @@ TEST_P(CanvasRenderingContext2DTest,
   EXPECT_EQ(CanvasElement().GetRasterModeForCanvas2D(), RasterMode::kCPU);
 }
 
+// A willReadFrequently canvas rasterizes on the CPU, so drawing into it and
+// reading it back must not create the shared GPU context, even when
+// acceleration is allowed.
+TEST_P(CanvasRenderingContext2DTestAccelerated,
+       WillReadFrequentlyDoesNotCreateSharedGpuContext) {
+  ASSERT_FALSE(SharedGpuContext::IsValidWithoutRestoringForTesting());
+
+  auto* canvas = MakeGarbageCollected<HTMLCanvasElement>(GetDocument());
+  CreateContext(kNormalLatency,
+                CanvasContextCreationAttributesCore::WillReadFrequently::kTrue,
+                canvas);
+  auto* context =
+      static_cast<CanvasRenderingContext2D*>(canvas->RenderingContext());
+
+  NonThrowableExceptionState exception_state;
+  context->fillRect(0, 0, 5, 5);
+  context->drawImage(&opaque_bitmap_, 0, 0, 10, 10, 0, 0, 10, 10,
+                     exception_state);
+  context->getImageData(0, 0, 10, 10, exception_state);
+
+  EXPECT_EQ(canvas->GetRasterModeForCanvas2D(), RasterMode::kCPU);
+  EXPECT_FALSE(SharedGpuContext::IsValidWithoutRestoringForTesting());
+}
+
 TEST_P(CanvasRenderingContext2DTest,
        UnacceleratedAfterGetImageDataWithDefaultWillReadFrequently) {
   base::test::ScopedFeatureList feature_list_;

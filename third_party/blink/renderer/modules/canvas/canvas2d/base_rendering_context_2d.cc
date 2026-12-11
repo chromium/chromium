@@ -263,9 +263,6 @@ BaseRenderingContext2D::~BaseRenderingContext2D() {
     CheckGpuTimers(RasterInterface());
   }
   ResetSharedImagePool();
-  if (sw_image_provider_context_provider_wrapper_) {
-    sw_image_provider_context_provider_wrapper_->RemoveObserver(this);
-  }
 }
 
 void BaseRenderingContext2D::Dispose() {
@@ -398,10 +395,6 @@ void BaseRenderingContext2D::ResetBacking() {
   canvas_image_provider_.reset();
   cached_snapshot_.reset();
   cached_content_id_ = cc::PaintImage::kInvalidContentId;
-  if (sw_image_provider_context_provider_wrapper_) {
-    sw_image_provider_context_provider_wrapper_->RemoveObserver(this);
-    sw_image_provider_context_provider_wrapper_.reset();
-  }
   notify_gpu_context_lost_task_.Cancel();
   notified_context_lost_ = false;
   if (Host()) {
@@ -449,7 +442,6 @@ void BaseRenderingContext2D::CreateSharedImagePool(
     RasterMode raster_mode,
     gpu::SharedImageUsageSet shared_image_usage_flags) {
   CHECK(!HasBacking());
-  CHECK(!sw_image_provider_context_provider_wrapper_);
   CHECK(!shared_image_usage_flags.HasAny(gpu::SHARED_IMAGE_USAGE_WEBGPU_READ |
                                          gpu::SHARED_IMAGE_USAGE_WEBGPU_WRITE));
 
@@ -807,17 +799,10 @@ CanvasImageProvider* BaseRenderingContext2D::GetOrCreateCanvasImageProvider() {
   } else {
     cache = &Image::SharedCCDecodeCache();
 
-    if (context_provider_wrapper_) {
-      context_provider_wrapper = context_provider_wrapper_;
-    } else {
-      CHECK(!sw_image_provider_context_provider_wrapper_);
-      sw_image_provider_context_provider_wrapper_ =
-          SharedGpuContext::ContextProviderWrapper();
-      if (sw_image_provider_context_provider_wrapper_) {
-        sw_image_provider_context_provider_wrapper_->AddObserver(this);
-      }
-      context_provider_wrapper = sw_image_provider_context_provider_wrapper_;
-    }
+    // Without a GPU-composited backing, the provider gets the shared GPU
+    // context when it first draws a texture-backed image, so that canvases
+    // that never do don't create it.
+    context_provider_wrapper = context_provider_wrapper_;
   }
 
   canvas_image_provider_ = std::make_unique<CanvasImageProvider>(

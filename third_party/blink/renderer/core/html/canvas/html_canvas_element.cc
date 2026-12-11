@@ -1759,7 +1759,7 @@ void HTMLCanvasElement::UpdatePreferred2DRasterMode() {
       context_->CreationAttributes().will_read_frequently ==
           CanvasContextCreationAttributesCore::WillReadFrequently::kTrue;
 
-  RasterModeHint hint = ShouldAccelerate() && !will_read_frequently
+  RasterModeHint hint = !will_read_frequently && ShouldAccelerate()
                             ? RasterModeHint::kPreferGPU
                             : RasterModeHint::kPreferCPU;
   SetPreferred2DRasterMode(hint);
