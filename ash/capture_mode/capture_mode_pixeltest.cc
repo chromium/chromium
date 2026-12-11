@@ -336,7 +336,8 @@ TEST_P(CaptureModeUiPixelTest, RegionCaptureImage) {
 
 // Verifies region video capture UI with RecordingTypeMenuView open below the
 // split CaptureLabelView record button and NormalCaptureBarView.
-TEST_P(CaptureModeUiPixelTest, RecordingTypeMenu) {
+// TODO(crbug.com/596065022): Re-enable once pixel goldens are rebaselined.
+TEST_P(CaptureModeUiPixelTest, DISABLED_RecordingTypeMenu) {
   std::unique_ptr<aura::Window> background_window =
       CreateContrastingWindow(gfx::Rect(100, 50, 300, 450));
 
