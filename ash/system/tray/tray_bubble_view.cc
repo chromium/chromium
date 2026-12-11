@@ -340,9 +340,7 @@ TrayBubbleView::TrayBubbleView(const InitParams& init_params)
   set_shadow_config(
       {.shadow_type = BubbleBorder::NO_SHADOW, .avoid_overlap_shadow = true});
   set_border_style({.insets = params_.insets});
-  set_layer_type((params_.translucent || params_.transparent)
-                     ? ui::LAYER_NOT_DRAWN
-                     : ui::LAYER_TEXTURED);
+  set_layer_type(ui::LAYER_NOT_DRAWN);
 
   // Always create a layer so that the layer for FocusRing stays in this view's
   // layer. Without it, the layer for FocusRing goes above the NativeViewHost
@@ -358,9 +356,8 @@ TrayBubbleView::TrayBubbleView(const InitParams& init_params)
     const bool is_translucent =
         init_params.translucent && chromeos::features::IsSystemBlurEnabled();
 
-    // A translucent TrayBubbleView initializes the widget with NOT_DRAWN_LAYER.
-    // Therefore the BubbleFrameView(FrameView) that provides the
-    // background will not be painted. Therefore TrayBubbleView should paint its
+    // TrayBubbleView initializes the widget with LAYER_NOT_DRAWN, so
+    // BubbleFrameView (FrameView) is not painted and TrayBubbleView paints its
     // own background.
     SetBackground(views::CreateSolidBackground(
         is_translucent ? cros_tokens::kCrosSysSystemBaseElevated
