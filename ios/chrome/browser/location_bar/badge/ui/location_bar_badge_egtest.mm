@@ -57,6 +57,9 @@ std::unique_ptr<net::test_server::HttpResponse> HandleRequest(
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config = [super appConfigurationForTestCase];
   config.features_enabled.push_back(kPageActionMenu);
+  // The field trial testing config ablates the Ask Gemini chip, which these
+  // tests exercise.
+  config.features_disabled.push_back(kGeminiInsightsChipAblation);
   if (![self isRunningTest:
                  @selector(testAskGeminiChipDoesNotShowForNonConsentedUsers)]) {
     config.features_enabled.push_back(kAskGeminiChipIgnoreCriteria);
