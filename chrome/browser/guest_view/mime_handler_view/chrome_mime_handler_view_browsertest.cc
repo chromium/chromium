@@ -11,6 +11,7 @@
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_timeouts.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -31,6 +32,7 @@
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -68,6 +70,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/view.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_PRINT_PREVIEW)
@@ -999,6 +1002,268 @@ IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest, PostMessageGetterOverwrite) {
   )";
 
   ASSERT_TRUE(content::ExecJs(web_contents, kReproScript));
+}
+
+namespace {
+
+// Creates an empty `<iframe>` (`nav_target_frame`) on `main_rfh`, appends an
+// `<embed>` for `csv_url` to capture `window.savedPostMessage` (optionally
+// queueing a message before removing the element), and reparents that `<embed>`
+// into `main_rfh` as an HTML frame hosting `location.href` with a child
+// `<iframe>` recording any received messages into `window.receivedOrigins`.
+bool SetUpReparentedEmbed(content::RenderFrameHost* main_rfh,
+                          const GURL& csv_url,
+                          bool queue_message_before_reparent) {
+  const std::string script = content::JsReplace(
+      R"(
+        (async () => {
+          const frame = document.createElement('iframe');
+          frame.name = 'nav_target_frame';
+          document.body.appendChild(frame);
+
+          const firstEmbed = frame.contentDocument.createElement('embed');
+          firstEmbed.type = 'text/csv';
+          firstEmbed.src = $1;
+          frame.contentDocument.body.appendChild(firstEmbed);
+          while (typeof firstEmbed.postMessage !== 'function') {
+            await new Promise(r => requestAnimationFrame(r));
+          }
+          window.savedPostMessage = firstEmbed.postMessage;
+          if ($2) {
+            window.savedPostMessage('queued_before_reparent');
+          }
+
+          firstEmbed.remove();
+          firstEmbed.type = 'text/html';
+          firstEmbed.src = location.href;
+          const holderLoaded = new Promise(resolve => {
+            firstEmbed.onload = resolve;
+          });
+          document.body.appendChild(firstEmbed);
+          await holderLoaded;
+
+          const innerFrame = window[1].document.createElement('iframe');
+          window[1].document.body.appendChild(innerFrame);
+          window.holderInnerWindow = innerFrame.contentWindow;
+          window.receivedOrigins = [];
+          window.holderInnerWindow.addEventListener('message', event => {
+            if (event.data !== 'flush_sentinel') {
+              window.receivedOrigins.push(event.origin);
+            }
+          });
+          window.invokeAndFlushSavedPostMessage = async () => {
+            window.savedPostMessage(() => {});
+            window.savedPostMessage('sample_data');
+            await new Promise(resolve => {
+              window.holderInnerWindow.addEventListener(
+                  'message', function onFlush(event) {
+                    if (event.data === 'flush_sentinel') {
+                      window.holderInnerWindow.removeEventListener(
+                          'message', onFlush);
+                      resolve();
+                    }
+                  });
+              window.holderInnerWindow.postMessage('flush_sentinel', '*');
+            });
+            return window.receivedOrigins;
+          };
+          return true;
+        })();
+      )",
+      csv_url, queue_message_before_reparent);
+  return content::EvalJs(main_rfh, script) == true;
+}
+
+}  // namespace
+
+// Regression test for crbug.com/589215599: verifies that a retained
+// `embed.postMessage` function from an initial empty document cannot be invoked
+// in the newly committed document's realm across a same-site cross-origin
+// navigation that reuses the `RenderFrame`.
+IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
+                       RetainedPostMessageClearedAcrossSameSiteNavigation) {
+  TestGuestViewManager* manager = GetGuestViewManager();
+  TestMimeHandlerViewGuest::RegisterTestGuestViewType(manager);
+  ASSERT_TRUE(LoadTestExtension());
+
+  const GURL origin_a_url =
+      embedded_test_server()->GetURL("a.example.com", "/basic_page.html");
+  const GURL csv_url =
+      embedded_test_server()->GetURL("a.example.com", "/testEmbedded.csv");
+  const GURL origin_b_url =
+      embedded_test_server()->GetURL("b.example.com", "/basic_page.html");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), origin_a_url));
+  content::WebContents* web_contents = GetEmbedderWebContents();
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  ASSERT_TRUE(SetUpReparentedEmbed(main_rfh, csv_url,
+                                   /*queue_message_before_reparent=*/false));
+  ASSERT_TRUE(content::ExecJs(main_rfh, content::JsReplace(
+                                            R"(
+            const frame = document.getElementsByName('nav_target_frame')[0];
+            const secondEmbed = frame.contentDocument.createElement('embed');
+            secondEmbed.type = 'text/csv';
+            secondEmbed.src = $1;
+            frame.contentDocument.body.appendChild(secondEmbed);
+          )",
+                                            csv_url)));
+
+  guest_view::GuestViewBase* guest = manager->WaitForNextGuestViewCreated();
+  ASSERT_TRUE(guest);
+  ASSERT_TRUE(manager->WaitUntilAttachedAndLoaded(guest));
+
+  content::RenderFrameHost* frame_rfh_before =
+      content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(frame_rfh_before);
+  ASSERT_EQ("nav_target_frame", frame_rfh_before->GetFrameName());
+  // Flush the channel-associated interface so `DidLoad()` runs in the renderer
+  // before navigating the iframe.
+  ASSERT_TRUE(content::ExecJs(frame_rfh_before, "true"));
+
+  const std::string kNavigateAndCheckScript = content::JsReplace(
+      R"(
+        new Promise(resolve => {
+          const frame = document.getElementsByName('nav_target_frame')[0];
+          const {port1, port2} = new MessageChannel();
+          port1.onmessage = () => {
+            resolve(window.invokeAndFlushSavedPostMessage());
+          };
+          frame.contentWindow.onpagehide = () => port2.postMessage(0);
+          frame.src = $1;
+        });
+      )",
+      origin_b_url);
+
+  content::TestNavigationObserver nav_observer(web_contents);
+  content::EvalJsResult eval_result =
+      content::EvalJs(main_rfh, kNavigateAndCheckScript);
+  nav_observer.Wait();
+
+  content::RenderFrameHost* frame_rfh_after =
+      content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(frame_rfh_after);
+  // First navigation from the initial empty document reuses the RenderFrame.
+  ASSERT_EQ(frame_rfh_before, frame_rfh_after);
+  ASSERT_EQ(url::Origin::Create(origin_b_url),
+            frame_rfh_after->GetLastCommittedOrigin());
+
+  EXPECT_EQ(base::ListValue(), eval_result);
+}
+
+// Regression test for crbug.com/586382780: verifies that a queued `postMessage`
+// on a reparented `<embed>` from an initial empty document is not activated and
+// flushed with the victim's origin when the iframe performs a same-site
+// cross-origin navigation (reusing the `RenderFrame`) to a page embedding the
+// same resource URL.
+IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
+                       QueuedPostMessageClearedAcrossSameSiteNavigation) {
+  TestGuestViewManager* manager = GetGuestViewManager();
+  TestMimeHandlerViewGuest::RegisterTestGuestViewType(manager);
+  ASSERT_TRUE(LoadTestExtension());
+
+  const GURL origin_a_url =
+      embedded_test_server()->GetURL("a.example.com", "/basic_page.html");
+  const GURL post_message_csv_url =
+      embedded_test_server()->GetURL("b.example.com", "/testPostMessage.csv");
+  const GURL post_message_page_url =
+      embedded_test_server()->GetURL("b.example.com", "/test_postmessage.html");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), origin_a_url));
+  content::WebContents* web_contents = GetEmbedderWebContents();
+  content::RenderFrameHost* main_rfh = web_contents->GetPrimaryMainFrame();
+
+  ASSERT_TRUE(SetUpReparentedEmbed(main_rfh, post_message_csv_url,
+                                   /*queue_message_before_reparent=*/true));
+
+  content::RenderFrameHost* frame_rfh_before =
+      content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(frame_rfh_before);
+
+  extensions::ResultCatcher catcher;
+  content::TestNavigationObserver nav_observer(web_contents);
+  ASSERT_TRUE(content::ExecJs(
+      main_rfh,
+      content::JsReplace(
+          "document.getElementsByName('nav_target_frame')[0].src = $1;",
+          post_message_page_url)));
+
+  guest_view::GuestViewBase* guest = manager->WaitForNextGuestViewCreated();
+  ASSERT_TRUE(guest);
+  ASSERT_TRUE(manager->WaitUntilAttachedAndLoaded(guest));
+  nav_observer.Wait();
+
+  content::RenderFrameHost* frame_rfh_after =
+      content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(frame_rfh_after);
+  ASSERT_EQ(frame_rfh_before, frame_rfh_after);
+  ASSERT_EQ(url::Origin::Create(post_message_page_url),
+            frame_rfh_after->GetLastCommittedOrigin());
+  // Flush the channel-associated interface so `DidLoad()` has been processed.
+  ASSERT_TRUE(content::ExecJs(frame_rfh_after, "true"));
+
+  EXPECT_EQ(
+      base::ListValue(),
+      content::EvalJs(main_rfh, "window.invokeAndFlushSavedPostMessage()"));
+
+  // The newly committed document's own `MimeHandlerView` should still activate
+  // and complete its `postMessage` exchange.
+  EXPECT_TRUE(catcher.GetNextResult()) << catcher.message();
+}
+
+// Verifies that reparenting an `<embed>` out of its source frame causes
+// `DidLoad()` to discard its stale `MimeHandlerViewFrameContainer` and still
+// activate a subsequent `<embed>` with the same resource URL in the same
+// document.
+IN_PROC_BROWSER_TEST_P(ChromeMimeHandlerViewTest,
+                       ReparentedEmbedDoesNotHijackDidLoad) {
+  TestGuestViewManager* manager = GetGuestViewManager();
+  TestMimeHandlerViewGuest::RegisterTestGuestViewType(manager);
+  ASSERT_TRUE(LoadTestExtension());
+
+  const GURL page_url =
+      embedded_test_server()->GetURL("a.example.com", "/basic_page.html");
+  const GURL csv_url =
+      embedded_test_server()->GetURL("a.example.com", "/testPostMessage.csv");
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), page_url));
+  content::RenderFrameHost* main_rfh =
+      GetEmbedderWebContents()->GetPrimaryMainFrame();
+
+  ASSERT_TRUE(SetUpReparentedEmbed(main_rfh, csv_url,
+                                   /*queue_message_before_reparent=*/true));
+  ASSERT_TRUE(content::ExecJs(main_rfh, content::JsReplace(
+                                            R"(
+            const frame = document.getElementsByName('nav_target_frame')[0];
+            const secondEmbed = frame.contentDocument.createElement('embed');
+            secondEmbed.type = 'text/csv';
+            secondEmbed.src = $1;
+            frame.contentDocument.body.appendChild(secondEmbed);
+          )",
+                                            csv_url)));
+
+  guest_view::GuestViewBase* guest = manager->WaitForNextGuestViewCreated();
+  ASSERT_TRUE(guest);
+  ASSERT_TRUE(manager->WaitUntilAttachedAndLoaded(guest));
+
+  content::RenderFrameHost* child_rfh = content::ChildFrameAt(main_rfh, 0);
+  ASSERT_TRUE(child_rfh);
+  ASSERT_TRUE(content::ExecJs(child_rfh, "true"));
+
+  EXPECT_EQ(
+      base::ListValue(),
+      content::EvalJs(main_rfh, "window.invokeAndFlushSavedPostMessage()"));
+
+  const char kEchoScript[] = R"(
+    new Promise(resolve => {
+      const frame = document.getElementsByName('nav_target_frame')[0];
+      const secondEmbed = frame.contentDocument.querySelector('embed');
+      window.addEventListener('message', event => resolve(event.data),
+                              {once: true});
+      secondEmbed.postMessage('hey');
+    });
+  )";
+  EXPECT_EQ("hey", content::EvalJs(main_rfh, kEchoScript));
 }
 
 // Verifies that synchronous destruction of `extensions::PostMessageSupport` via

@@ -62,9 +62,9 @@ class MimeHandlerViewFrameContainer : public PostMessageSupport::Delegate {
 
   blink::WebFrame* GetContentFrame() const;
 
-  // Verifies if the frames are valid and if so, the proxy IDs match the
-  // expected values. Note: calling this method might lead to the destruction of
-  // MimeHandlerViewFrameContainer (if the frames are not alive).
+  // Verifies that `plugin_element_` still belongs to `GetSourceFrame()`'s
+  // current document and that its content frame (parented by
+  // `GetSourceFrame()`) and first child (guest) frame are alive.
   bool AreFramesAlive();
 
   // Establishes the expected FrameTokens for the content frame and its first
