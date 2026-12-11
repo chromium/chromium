@@ -3490,6 +3490,7 @@ test("content_unittests") {
     "//ui/latency:test_support",
     "//ui/native_theme",
     "//ui/shell_dialogs",
+    "//ui/touch_selection",
     "//ui/webui:test_support",
     "//url",
   ]
@@ -3854,7 +3855,6 @@ test("content_unittests") {
       "//ui/aura_extra",
       "//ui/base/dragdrop:types",
       "//ui/base/dragdrop/mojom",
-      "//ui/touch_selection",
       "//ui/wm",
     ]
   } else {

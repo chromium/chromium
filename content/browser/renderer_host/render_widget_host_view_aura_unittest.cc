@@ -715,6 +715,15 @@ class RenderWidgetHostViewAuraTest : public testing::Test {
   void InitViewForPopup(RenderWidgetHostViewAura* parent_view,
                         const gfx::Rect& bounds_in_screen) {
     view_->SetWidgetType(WidgetType::kPopup);
+    auto* creator_rwh = static_cast<RenderWidgetHostImpl*>(
+        web_contents_->GetPrimaryMainFrame()->GetRenderWidgetHost());
+    if (!creator_rwh->GetView()) {
+      popup_creator_view_ =
+          std::make_unique<TestRenderWidgetHostView>(creator_rwh);
+      creator_rwh->SetView(popup_creator_view_.get());
+    }
+    widget_host_->set_popup_creator_frame_id_for_testing(
+        web_contents_->GetPrimaryMainFrame()->GetGlobalId());
     // Let anchor have same origin as bounds, but its width and height should be
     // 1,1 as RenderWidgetHostViewAura sets OwnedWindowAnchorPosition as
     // kBottomLeft.
@@ -757,6 +766,12 @@ class RenderWidgetHostViewAuraTest : public testing::Test {
 
     process_host_->Cleanup();
     site_instance_group_.reset();
+    if (popup_creator_view_) {
+      static_cast<RenderWidgetHostImpl*>(
+          web_contents_->GetPrimaryMainFrame()->GetRenderWidgetHost())
+          ->SetView(nullptr);
+      popup_creator_view_.reset();
+    }
     web_contents_ = nullptr;
     process_host_ = nullptr;
     browser_context_ = nullptr;
@@ -854,6 +869,7 @@ class RenderWidgetHostViewAuraTest : public testing::Test {
   std::unique_ptr<aura::test::AuraTestHelper> aura_test_helper_;
   std::unique_ptr<BrowserContext> browser_context_;
   std::unique_ptr<WebContents> web_contents_;
+  std::unique_ptr<TestRenderWidgetHostView> popup_creator_view_;
   std::vector<std::unique_ptr<MockRenderWidgetHostDelegate>> delegates_;
   std::unique_ptr<MockRenderProcessHost> process_host_;
   scoped_refptr<SiteInstanceGroup> site_instance_group_;
@@ -10872,6 +10888,7 @@ class ScrollReportingSelectionClient
 
   // ui::TouchSelectionControllerClient:
   bool SupportsAnimation() const override { return false; }
+  bool IsClientFocused() override { return true; }
   void SetNeedsAnimate() override {}
   void MoveCaret(const gfx::PointF& position) override {}
   void MoveRangeSelectionExtent(const gfx::PointF& extent) override {}

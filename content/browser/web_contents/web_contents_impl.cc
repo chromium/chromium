@@ -7102,8 +7102,19 @@ void WebContentsImpl::SelectAroundCaret(
     blink::mojom::SelectionGranularity granularity,
     bool should_show_handle,
     bool should_show_context_menu) {
+  SelectAroundCaretForWidget(
+      GetFocusedRenderWidgetHost(GetPrimaryMainFrame()->GetRenderWidgetHost()),
+      granularity, should_show_handle, should_show_context_menu);
+}
+
+void WebContentsImpl::SelectAroundCaretForWidget(
+    RenderWidgetHostImpl* widget_host,
+    blink::mojom::SelectionGranularity granularity,
+    bool should_show_handle,
+    bool should_show_context_menu) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::SelectAroundCaret");
-  auto* input_handler = GetFocusedFrameWidgetInputHandler();
+  auto* input_handler =
+      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
   if (!input_handler) {
     return;
   }
@@ -7421,8 +7432,14 @@ void WebContentsImpl::Redo() {
 }
 
 void WebContentsImpl::Cut() {
+  CutForWidget(
+      GetFocusedRenderWidgetHost(GetPrimaryMainFrame()->GetRenderWidgetHost()));
+}
+
+void WebContentsImpl::CutForWidget(RenderWidgetHostImpl* widget_host) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::Cut");
-  auto* input_handler = GetFocusedFrameWidgetInputHandler();
+  auto* input_handler =
+      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
   if (!input_handler) {
     return;
   }
@@ -7433,8 +7450,14 @@ void WebContentsImpl::Cut() {
 }
 
 void WebContentsImpl::Copy() {
+  CopyForWidget(
+      GetFocusedRenderWidgetHost(GetPrimaryMainFrame()->GetRenderWidgetHost()));
+}
+
+void WebContentsImpl::CopyForWidget(RenderWidgetHostImpl* widget_host) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::Copy");
-  auto* input_handler = GetFocusedFrameWidgetInputHandler();
+  auto* input_handler =
+      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
   if (!input_handler) {
     return;
   }
@@ -7473,8 +7496,14 @@ void WebContentsImpl::CenterSelection() {
 }
 
 void WebContentsImpl::Paste() {
+  PasteForWidget(
+      GetFocusedRenderWidgetHost(GetPrimaryMainFrame()->GetRenderWidgetHost()));
+}
+
+void WebContentsImpl::PasteForWidget(RenderWidgetHostImpl* widget_host) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::Paste");
-  auto* input_handler = GetFocusedFrameWidgetInputHandler();
+  auto* input_handler =
+      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
   if (!input_handler) {
     return;
   }
@@ -7511,8 +7540,14 @@ void WebContentsImpl::Delete() {
 }
 
 void WebContentsImpl::SelectAll() {
+  SelectAllForWidget(
+      GetFocusedRenderWidgetHost(GetPrimaryMainFrame()->GetRenderWidgetHost()));
+}
+
+void WebContentsImpl::SelectAllForWidget(RenderWidgetHostImpl* widget_host) {
   OPTIONAL_TRACE_EVENT0("content", "WebContentsImpl::SelectAll");
-  auto* input_handler = GetFocusedFrameWidgetInputHandler();
+  auto* input_handler =
+      widget_host ? widget_host->GetFrameWidgetInputHandler() : nullptr;
   if (!input_handler) {
     return;
   }
@@ -11592,8 +11627,8 @@ void WebContentsImpl::UpdateFocusedViewForTextInputManager() {
   }
   // Avoid lazily creating TextInputManager in GetTextInputManager() if none
   // exists yet.
-  if (!text_input_manager_ || IsBeingDestroyed() ||
-      focused_view_update_scheduled_) {
+  if ((!text_input_manager_ && !GetRenderWidgetHostView()) ||
+      IsBeingDestroyed() || focused_view_update_scheduled_) {
     return;
   }
   focused_view_update_scheduled_ = true;
@@ -11610,26 +11645,35 @@ void WebContentsImpl::HandleFocusedViewUpdateForTextInputManager() {
     UpdateFocusedViewForTextInputManager();
     return;
   }
-  if (!text_input_manager_ || IsBeingDestroyed()) {
+  if (IsBeingDestroyed()) {
     return;
   }
-  TextInputManager* manager = GetTextInputManager();
-  if (!manager) {
-    return;
-  }
-  FrameTree* focused_frame_tree = GetFocusedFrameTree();
-  RenderWidgetHostViewBase* focused_view = nullptr;
-  if (focused_frame_tree) {
-    FrameTreeNode* focused_node = focused_frame_tree->GetFocusedFrame();
-    RenderFrameHostImpl* focused_rfh =
-        focused_node ? focused_node->current_frame_host()
-                     : focused_frame_tree->root()->current_frame_host();
-    if (focused_rfh) {
-      focused_view =
-          static_cast<RenderWidgetHostViewBase*>(focused_rfh->GetView());
+  base::WeakPtr<WebContentsImpl> weak_this = weak_factory_.GetWeakPtr();
+  if (text_input_manager_) {
+    TextInputManager* manager = GetTextInputManager();
+    if (manager) {
+      FrameTree* focused_frame_tree = GetFocusedFrameTree();
+      RenderWidgetHostViewBase* focused_view = nullptr;
+      if (focused_frame_tree) {
+        FrameTreeNode* focused_node = focused_frame_tree->GetFocusedFrame();
+        RenderFrameHostImpl* focused_rfh =
+            focused_node ? focused_node->current_frame_host()
+                         : focused_frame_tree->root()->current_frame_host();
+        if (focused_rfh) {
+          focused_view =
+              static_cast<RenderWidgetHostViewBase*>(focused_rfh->GetView());
+        }
+      }
+      manager->SyncActiveViewWithFocus(focused_view);
     }
   }
-  manager->SyncActiveViewWithFocus(focused_view);
+  if (!weak_this || IsBeingDestroyed()) {
+    return;
+  }
+  if (auto* root_view =
+          static_cast<RenderWidgetHostViewBase*>(GetRenderWidgetHostView())) {
+    root_view->OnFocusedWidgetChanged();
+  }
 }
 
 FrameTree* WebContentsImpl::GetOwnedDocumentPictureInPictureFrameTree() {

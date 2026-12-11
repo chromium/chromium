@@ -306,6 +306,10 @@ class CONTENT_EXPORT RenderWidgetHostViewBase
                                 size_t offset,
                                 const gfx::Range& range);
 
+  // Called on the outermost root view when the focused widget changes so that
+  // touch selection state belonging to an unfocused widget can be cleared.
+  virtual void OnFocusedWidgetChanged() {}
+
   // The requested size of the renderer. May differ from GetViewBounds().size()
   // when the view requires additional throttling.
   virtual gfx::Size GetRequestedRendererSize();

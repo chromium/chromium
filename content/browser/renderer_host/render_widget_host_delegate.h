@@ -172,6 +172,19 @@ class CONTENT_EXPORT RenderWidgetHostDelegate {
   virtual void PasteAndMatchStyle() = 0;
   virtual void SelectAll() = 0;
 
+  // Send OS Cut/Copy/Paste/SelectAll/SelectAroundCaret actions directly to
+  // `widget_host` while preserving delegate-level tracking (interaction time,
+  // metrics, and paste observers).
+  virtual void CutForWidget(RenderWidgetHostImpl* widget_host) {}
+  virtual void CopyForWidget(RenderWidgetHostImpl* widget_host) {}
+  virtual void PasteForWidget(RenderWidgetHostImpl* widget_host) {}
+  virtual void SelectAllForWidget(RenderWidgetHostImpl* widget_host) {}
+  virtual void SelectAroundCaretForWidget(
+      RenderWidgetHostImpl* widget_host,
+      blink::mojom::SelectionGranularity granularity,
+      bool should_show_handle,
+      bool should_show_context_menu) {}
+
   // Requests the renderer to move the selection extent to a new position.
   virtual void MoveRangeSelectionExtent(const gfx::Point& extent) {}
 

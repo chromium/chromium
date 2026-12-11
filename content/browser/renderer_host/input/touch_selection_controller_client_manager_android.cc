@@ -26,6 +26,36 @@ void TouchSelectionControllerClientManagerAndroid::Detach() {
   active_client_ = nullptr;
 }
 
+void TouchSelectionControllerClientManagerAndroid::OnFocusedWidgetChanged() {
+  if (!rwhv_) {
+    return;
+  }
+  if (active_client_ && active_client_->IsClientFocused()) {
+    return;
+  }
+  const bool has_active_selection =
+      manager_selection_start_.HasHandle() ||
+      manager_selection_end_.HasHandle() ||
+      (GetTouchSelectionController() &&
+       GetTouchSelectionController()->active_status() !=
+           ui::TouchSelectionController::ActiveStatus::kInactive);
+  ui::TouchSelectionControllerClient* previous_client = active_client_;
+  active_client_ = rwhv_;
+  manager_selection_start_ = gfx::SelectionBound();
+  manager_selection_end_ = gfx::SelectionBound();
+  if (previous_client && previous_client != rwhv_) {
+    previous_client->OnClientDeactivated();
+  }
+  if (!has_active_selection) {
+    return;
+  }
+  if (ui::TouchSelectionController* controller =
+          GetTouchSelectionController()) {
+    controller->OnSelectionBoundsChanged(gfx::SelectionBound(),
+                                         gfx::SelectionBound());
+  }
+}
+
 // TouchSelectionControllerClientManager implementation.
 void TouchSelectionControllerClientManagerAndroid::DidStopFlinging() {
   // TODO(wjmaclean): determine what, if anything, needs to happen here.
@@ -54,16 +84,32 @@ void TouchSelectionControllerClientManagerAndroid::UpdateClientSelectionBounds(
   if (!rwhv_) {
     return;
   }
+  if (!client || !client->IsClientFocused()) {
+    if (client && client == active_client_) {
+      active_client_ = rwhv_;
+      manager_selection_start_ = gfx::SelectionBound();
+      manager_selection_end_ = gfx::SelectionBound();
+      client->OnClientDeactivated();
+      if (ui::TouchSelectionController* controller =
+              GetTouchSelectionController()) {
+        controller->OnSelectionBoundsChanged(gfx::SelectionBound(),
+                                             gfx::SelectionBound());
+      }
+    }
+    return;
+  }
   if (client != active_client_ && (!start.HasHandle() || !start.visible()) &&
-      (!end.HasHandle() || !end.visible()) &&
-      (manager_selection_start_.HasHandle() ||
-       manager_selection_end_.HasHandle())) {
+      (!end.HasHandle() || !end.visible())) {
     return;
   }
 
+  ui::TouchSelectionControllerClient* previous_client = active_client_;
   active_client_ = client;
   manager_selection_start_ = start;
   manager_selection_end_ = end;
+  if (previous_client && previous_client != client) {
+    previous_client->OnClientDeactivated();
+  }
 
   // Notify TouchSelectionController if anything should change here. Only
   // update if the client is different and not making a change to empty, or
@@ -78,6 +124,8 @@ void TouchSelectionControllerClientManagerAndroid::InvalidateClient(
     ui::TouchSelectionControllerClient* client) {
   if (active_client_ == client) {
     active_client_ = rwhv_;
+    manager_selection_start_ = gfx::SelectionBound();
+    manager_selection_end_ = gfx::SelectionBound();
   }
 }
 
@@ -168,6 +216,10 @@ void TouchSelectionControllerClientManagerAndroid::
   if (active_client_) {
     active_client_->ShowTouchSelectionContextMenu(location);
   }
+}
+
+bool TouchSelectionControllerClientManagerAndroid::IsClientFocused() {
+  return active_client_ && active_client_->IsClientFocused();
 }
 
 }  // namespace content

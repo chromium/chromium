@@ -68,6 +68,11 @@ class CONTENT_EXPORT TouchSelectionControllerClientAura
   virtual void UpdateClientSelectionBounds(const gfx::SelectionBound& start,
                                            const gfx::SelectionBound& end);
 
+  // Called when the focused widget in the page changes so any stale touch
+  // selection handles or quick menu belonging to a now-unfocused client are
+  // cleared.
+  void OnFocusedWidgetChanged();
+
   // TouchSelectionControllerClientManager.
   void DidStopFlinging() override;
   void OnSwipeToMoveCursorBegin() override;
@@ -91,7 +96,8 @@ class CONTENT_EXPORT TouchSelectionControllerClientAura
   class EnvEventObserver;
   class EnvPreTargetHandler;
 
-  bool IsQuickMenuAvailable(bool can_paste) const;
+  bool IsInternalClientFocused() const;
+  bool IsQuickMenuAvailable(bool can_paste);
   void ShowQuickMenu();
   void UpdateQuickMenu();
   void ShowMagnifier();
@@ -109,6 +115,7 @@ class CONTENT_EXPORT TouchSelectionControllerClientAura
                     const gfx::PointF& position) override;
   std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override;
   void DidScroll() override;
+  bool IsClientFocused() override;
 
   // ui::TouchSelectionMenuClient:
   bool IsCommandIdEnabled(int command_id, bool can_paste) const override;
@@ -139,6 +146,7 @@ class CONTENT_EXPORT TouchSelectionControllerClientAura
                       const gfx::PointF& position) final;
     std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() final;
     void DidScroll() override;
+    bool IsClientFocused() final;
 
    private:
     // Cleared by `Detach()` when the owning RenderWidgetHostViewAura tears

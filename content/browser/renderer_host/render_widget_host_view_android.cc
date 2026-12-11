@@ -123,6 +123,7 @@
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/touch_selection/selection_event_type.h"
@@ -2286,23 +2287,75 @@ void RenderWidgetHostViewAndroid::SetNeedsAnimate() {
   view_.GetWindowAndroid()->SetNeedsAnimate();
 }
 
+bool RenderWidgetHostViewAndroid::IsClientFocused() {
+  return !destroy_pending() && TextInputManager::IsViewFocused(this);
+}
+
+void RenderWidgetHostViewAndroid::OnFocusedWidgetChanged() {
+  if (destroy_pending() || !touch_selection_controller_client_manager_) {
+    return;
+  }
+  input::ScopedInputDispatchPin pin(this);
+  touch_selection_controller_client_manager_->OnFocusedWidgetChanged();
+  if (!destroy_pending()) {
+    OnUpdateScopedSelectionHandles();
+  }
+}
+
 void RenderWidgetHostViewAndroid::MoveCaret(const gfx::PointF& position) {
-  MoveCaret(gfx::Point(position.x(), position.y()));
+  if (destroy_pending()) {
+    return;
+  }
+  if (!IsClientFocused()) {
+    input::ScopedInputDispatchPin pin(this);
+    if (touch_selection_controller_) {
+      touch_selection_controller_->HideAndDisallowShowingAutomatically();
+    }
+    return;
+  }
+  if (auto* input_handler = host()->GetFrameWidgetInputHandler()) {
+    input_handler->MoveCaret(gfx::Point(position.x(), position.y()));
+  }
 }
 
 void RenderWidgetHostViewAndroid::MoveRangeSelectionExtent(
     const gfx::PointF& extent) {
-  if (!selection_popup_controller_)
+  if (destroy_pending() || !selection_popup_controller_) {
     return;
-  selection_popup_controller_->MoveRangeSelectionExtent(extent);
+  }
+  if (!IsClientFocused()) {
+    input::ScopedInputDispatchPin pin(this);
+    if (touch_selection_controller_) {
+      touch_selection_controller_->HideAndDisallowShowingAutomatically();
+    }
+    return;
+  }
+  if (auto* input_handler = host()->GetFrameWidgetInputHandler()) {
+    input_handler->MoveRangeSelectionExtent(gfx::ToRoundedPoint(extent));
+  }
 }
 
 void RenderWidgetHostViewAndroid::SelectBetweenCoordinates(
     const gfx::PointF& base,
     const gfx::PointF& extent) {
-  if (!selection_popup_controller_)
+  if (destroy_pending() || !selection_popup_controller_) {
     return;
-  selection_popup_controller_->SelectBetweenCoordinates(base, extent);
+  }
+  if (!IsClientFocused()) {
+    input::ScopedInputDispatchPin pin(this);
+    if (touch_selection_controller_) {
+      touch_selection_controller_->HideAndDisallowShowingAutomatically();
+    }
+    return;
+  }
+  gfx::Point base_point = gfx::ToRoundedPoint(base);
+  gfx::Point extent_point = gfx::ToRoundedPoint(extent);
+  if (base_point == extent_point) {
+    return;
+  }
+  if (auto* input_handler = host()->GetFrameWidgetInputHandler()) {
+    input_handler->SelectRange(base_point, extent_point);
+  }
 }
 
 void RenderWidgetHostViewAndroid::OnSelectionEvent(
@@ -2378,6 +2431,13 @@ void RenderWidgetHostViewAndroid::DidScroll() {}
 void RenderWidgetHostViewAndroid::ShowTouchSelectionContextMenu(
     const gfx::Point& location) {
   if (destroy_pending()) {
+    return;
+  }
+  if (!IsClientFocused()) {
+    input::ScopedInputDispatchPin pin(this);
+    if (touch_selection_controller_) {
+      touch_selection_controller_->HideAndDisallowShowingAutomatically();
+    }
     return;
   }
   host()->ShowContextMenuAtPoint(location,

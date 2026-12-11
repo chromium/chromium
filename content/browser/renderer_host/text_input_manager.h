@@ -324,7 +324,7 @@ class CONTENT_EXPORT TextInputManager {
   // against the focus state of the frame that created the popup. Views whose
   // root is not the primary main frame's widget (e.g. pages in the
   // back-forward cache, prerendering, or pending deletion) are never focused.
-  bool IsViewFocused(RenderWidgetHostViewBase* view) const;
+  static bool IsViewFocused(RenderWidgetHostViewBase* view);
 
   // Add and remove observers for notifications regarding updates in the
   // TextInputState. Clients must be sure to remove themselves before they go

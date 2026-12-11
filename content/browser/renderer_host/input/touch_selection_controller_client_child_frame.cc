@@ -11,8 +11,9 @@
 #include "content/browser/renderer_host/render_widget_host_delegate.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_child_frame.h"
+#include "content/browser/renderer_host/text_input_manager.h"
 #include "content/public/browser/touch_selection_controller_client_manager.h"
-#include "third_party/blink/public/mojom/input/input_handler.mojom-shared.h"
+#include "third_party/blink/public/mojom/input/input_handler.mojom.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/data_transfer_policy/data_transfer_endpoint.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -76,8 +77,42 @@ void TouchSelectionControllerClientChildFrame::OnHitTestRegionUpdated() {
   manager_->OnClientHitTestRegionUpdated(this);
 }
 
+bool TouchSelectionControllerClientChildFrame::IsClientFocused() {
+  return TextInputManager::IsViewFocused(rwhv_);
+}
+
+void TouchSelectionControllerClientChildFrame::OnClientDeactivated() {
+  selection_start_ = gfx::SelectionBound();
+  selection_end_ = gfx::SelectionBound();
+}
+
+void TouchSelectionControllerClientChildFrame::InvalidateAndHide() {
+  selection_start_ = gfx::SelectionBound();
+  selection_end_ = gfx::SelectionBound();
+  base::WeakPtr<ui::TouchSelectionMenuClient> weak_this = GetWeakPtr();
+  manager_->InvalidateClient(this);
+  if (!weak_this) {
+    return;
+  }
+  if (ui::TouchSelectionController* controller =
+          manager_->GetTouchSelectionController()) {
+    controller->HideAndDisallowShowingAutomatically();
+  }
+}
+
 void TouchSelectionControllerClientChildFrame::
     TransformSelectionBoundsAndUpdate() {
+  if (!IsClientFocused()) {
+    if (selection_start_ != gfx::SelectionBound() ||
+        selection_end_ != gfx::SelectionBound()) {
+      selection_start_ = gfx::SelectionBound();
+      selection_end_ = gfx::SelectionBound();
+      manager_->UpdateClientSelectionBounds(selection_start_, selection_end_,
+                                            this, this);
+    }
+    return;
+  }
+
   gfx::RectF local_bounds(gfx::SizeF(rwhv_->GetViewBounds().size()));
   gfx::SelectionBound clamped_selection_start =
       ClampSelectionBoundToRect(selection_start_, local_bounds);
@@ -114,6 +149,10 @@ void TouchSelectionControllerClientChildFrame::
 void TouchSelectionControllerClientChildFrame::UpdateSelectionBoundsIfNeeded(
     const viz::Selection<gfx::SelectionBound>& selection,
     float device_scale_factor) {
+  if (!IsClientFocused()) {
+    TransformSelectionBoundsAndUpdate();
+    return;
+  }
   if (selection.start != selection_start_ || selection.end != selection_end_) {
     selection_start_ = selection.start;
     selection_end_ = selection.end;
@@ -124,6 +163,10 @@ void TouchSelectionControllerClientChildFrame::UpdateSelectionBoundsIfNeeded(
 
 void TouchSelectionControllerClientChildFrame::ShowTouchSelectionContextMenu(
     const gfx::Point& location) {
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
+    return;
+  }
   // |location| should be in root-view coordinates, and RenderWidgetHostImpl
   // will do the conversion to renderer coordinates.
   rwhv_->host()->ShowContextMenuAtPoint(
@@ -171,49 +214,61 @@ void TouchSelectionControllerClientChildFrame::SetNeedsAnimate() {
 
 void TouchSelectionControllerClientChildFrame::MoveCaret(
     const gfx::PointF& position) {
-  RenderWidgetHostDelegate* host_delegate = rwhv_->host()->delegate();
-  if (!host_delegate) {
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
     return;
   }
   std::optional<gfx::Point> child_position = ConvertFromRoot(position);
   if (!child_position) {
-    manager_->GetTouchSelectionController()
-        ->HideAndDisallowShowingAutomatically();
+    if (ui::TouchSelectionController* controller =
+            manager_->GetTouchSelectionController()) {
+      controller->HideAndDisallowShowingAutomatically();
+    }
     return;
   }
-  host_delegate->MoveCaret(*child_position);
+  if (auto* input_handler = rwhv_->host()->GetFrameWidgetInputHandler()) {
+    input_handler->MoveCaret(*child_position);
+  }
 }
 
 void TouchSelectionControllerClientChildFrame::MoveRangeSelectionExtent(
     const gfx::PointF& extent) {
-  RenderWidgetHostDelegate* host_delegate = rwhv_->host()->delegate();
-  if (!host_delegate) {
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
     return;
   }
   std::optional<gfx::Point> child_extent = ConvertFromRoot(extent);
   if (!child_extent) {
-    manager_->GetTouchSelectionController()
-        ->HideAndDisallowShowingAutomatically();
+    if (ui::TouchSelectionController* controller =
+            manager_->GetTouchSelectionController()) {
+      controller->HideAndDisallowShowingAutomatically();
+    }
     return;
   }
-  host_delegate->MoveRangeSelectionExtent(*child_extent);
+  if (auto* input_handler = rwhv_->host()->GetFrameWidgetInputHandler()) {
+    input_handler->MoveRangeSelectionExtent(*child_extent);
+  }
 }
 
 void TouchSelectionControllerClientChildFrame::SelectBetweenCoordinates(
     const gfx::PointF& base,
     const gfx::PointF& extent) {
-  RenderWidgetHostDelegate* host_delegate = rwhv_->host()->delegate();
-  if (!host_delegate) {
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
     return;
   }
   std::optional<gfx::Point> child_base = ConvertFromRoot(base);
   std::optional<gfx::Point> child_extent = ConvertFromRoot(extent);
   if (!child_base || !child_extent) {
-    manager_->GetTouchSelectionController()
-        ->HideAndDisallowShowingAutomatically();
+    if (ui::TouchSelectionController* controller =
+            manager_->GetTouchSelectionController()) {
+      controller->HideAndDisallowShowingAutomatically();
+    }
     return;
   }
-  host_delegate->SelectRange(*child_base, *child_extent);
+  if (auto* input_handler = rwhv_->host()->GetFrameWidgetInputHandler()) {
+    input_handler->SelectRange(*child_base, *child_extent);
+  }
 }
 
 void TouchSelectionControllerClientChildFrame::OnSelectionEvent(
@@ -235,8 +290,12 @@ TouchSelectionControllerClientChildFrame::CreateDrawable() {
 bool TouchSelectionControllerClientChildFrame::IsCommandIdEnabled(
     int command_id,
     bool can_paste) const {
-  bool editable = rwhv_->GetTextInputType() != ui::TEXT_INPUT_TYPE_NONE;
-  bool readable = rwhv_->GetTextInputType() != ui::TEXT_INPUT_TYPE_PASSWORD;
+  if (!TextInputManager::IsViewFocused(rwhv_)) {
+    return false;
+  }
+  const ui::TextInputType text_input_type = rwhv_->GetTextInputType();
+  bool editable = text_input_type != ui::TEXT_INPUT_TYPE_NONE;
+  bool readable = text_input_type != ui::TEXT_INPUT_TYPE_PASSWORD;
   // Use the length, which also counts a masked password selection.
   bool has_selection = rwhv_->GetSelectedTextLength() > 0;
   switch (command_id) {
@@ -268,33 +327,47 @@ bool TouchSelectionControllerClientChildFrame::IsCommandIdEnabled(
 
 void TouchSelectionControllerClientChildFrame::ExecuteCommand(int command_id,
                                                               int event_flags) {
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
+    return;
+  }
   if (command_id !=
           std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll) &&
       command_id !=
           std::to_underlying(ui::TouchEditable::MenuCommands::kSelectWord)) {
-    manager_->GetTouchSelectionController()
-        ->HideAndDisallowShowingAutomatically();
+    if (ui::TouchSelectionController* controller =
+            manager_->GetTouchSelectionController()) {
+      // Hiding the handles can close the quick menu, which can synchronously
+      // destroy `this` or shift focus to another frame.
+      base::WeakPtr<ui::TouchSelectionMenuClient> weak_this = GetWeakPtr();
+      controller->HideAndDisallowShowingAutomatically();
+      if (!weak_this || !IsClientFocused()) {
+        return;
+      }
+    }
   }
-  RenderWidgetHostDelegate* host_delegate = rwhv_->host()->delegate();
-  if (!host_delegate)
+  RenderWidgetHostImpl* host = rwhv_->host();
+  RenderWidgetHostDelegate* host_delegate = host ? host->delegate() : nullptr;
+  if (!host_delegate) {
     return;
+  }
 
   switch (command_id) {
     case std::to_underlying(ui::TouchEditable::MenuCommands::kCut):
-      host_delegate->Cut();
+      host_delegate->CutForWidget(host);
       break;
     case std::to_underlying(ui::TouchEditable::MenuCommands::kCopy):
-      host_delegate->Copy();
+      host_delegate->CopyForWidget(host);
       break;
     case std::to_underlying(ui::TouchEditable::MenuCommands::kPaste):
-      host_delegate->Paste();
+      host_delegate->PasteForWidget(host);
       break;
     case std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll):
-      host_delegate->SelectAll();
+      host_delegate->SelectAllForWidget(host);
       break;
     case std::to_underlying(ui::TouchEditable::MenuCommands::kSelectWord):
-      host_delegate->SelectAroundCaret(
-          blink::mojom::SelectionGranularity::kWord,
+      host_delegate->SelectAroundCaretForWidget(
+          host, blink::mojom::SelectionGranularity::kWord,
           /*should_show_handle=*/true,
           /*should_show_context_menu=*/false);
       break;
@@ -304,8 +377,16 @@ void TouchSelectionControllerClientChildFrame::ExecuteCommand(int command_id,
 }
 
 void TouchSelectionControllerClientChildFrame::RunContextMenu() {
-  gfx::RectF anchor_rect =
-      manager_->GetTouchSelectionController()->GetVisibleRectBetweenBounds();
+  if (!IsClientFocused()) {
+    InvalidateAndHide();
+    return;
+  }
+  ui::TouchSelectionController* controller =
+      manager_->GetTouchSelectionController();
+  if (!controller) {
+    return;
+  }
+  gfx::RectF anchor_rect = controller->GetVisibleRectBetweenBounds();
   gfx::PointF anchor_point =
       gfx::PointF(anchor_rect.CenterPoint().x(), anchor_rect.y());
   gfx::PointF origin = rwhv_->TransformPointToRootCoordSpaceF(gfx::PointF());
@@ -318,16 +399,20 @@ void TouchSelectionControllerClientChildFrame::RunContextMenu() {
   // Hide selection handles after getting rect-between-bounds from touch
   // selection controller; otherwise, rect would be empty and the above
   // calculations would be invalid.
-  manager_->GetTouchSelectionController()
-      ->HideAndDisallowShowingAutomatically();
+  controller->HideAndDisallowShowingAutomatically();
 }
 
 bool TouchSelectionControllerClientChildFrame::ShouldShowQuickMenu(
     bool can_paste) {
-  return true;
+  // Re-checked asynchronously after ARC text-selection action queries in
+  // TouchSelectionMenuRunnerChromeOS::OpenMenuWithTextSelectionAction().
+  return IsClientFocused();
 }
 
 std::u16string TouchSelectionControllerClientChildFrame::GetSelectedText() {
+  if (!IsClientFocused()) {
+    return std::u16string();
+  }
   return rwhv_->GetSelectedText();
 }
 

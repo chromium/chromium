@@ -48,6 +48,10 @@ TouchHandleOrientation ToTouchHandleOrientation(
 
 }  // namespace
 
+bool TouchSelectionControllerClient::IsClientFocused() {
+  return false;
+}
+
 TouchSelectionController::TouchSelectionController(
     TouchSelectionControllerClient* client,
     const Config& config)

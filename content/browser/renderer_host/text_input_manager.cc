@@ -660,7 +660,8 @@ bool TextInputManager::IsViewSelectionMasked(
   return found != view_map_.end() && found->second.text_selection.is_masked();
 }
 
-bool TextInputManager::IsViewFocused(RenderWidgetHostViewBase* view) const {
+// static
+bool TextInputManager::IsViewFocused(RenderWidgetHostViewBase* view) {
   if (!view || !view->host()) {
     return false;
   }

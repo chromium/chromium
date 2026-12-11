@@ -223,6 +223,10 @@ class TestTouchSelectionControllerClientAura
     menu_run_loop_.reset();
   }
 
+  ui::TouchSelectionControllerClient* GetActiveClient() {
+    return active_client_;
+  }
+
   ui::TouchSelectionMenuClient* GetActiveMenuClient() {
     return active_menu_client_;
   }
@@ -933,6 +937,297 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_EQ("Some", selected);
   EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,
             parent_view->selection_controller()->active_status());
+}
+
+// Verifies that quick menu commands and selection queries on a child frame
+// client are only enabled and executed when that child frame holds focus, and
+// are not dispatched to a newly focused main frame even before async focus
+// cleanup runs.
+IN_PROC_BROWSER_TEST_P(TouchSelectionControllerClientAuraSiteIsolationTest,
+                       QuickMenuAndSelectionCommandsRequireFocus) {
+  GURL test_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  auto* web_contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  InitSelectionController(/*enable_all_menu_commands=*/false);
+
+  GURL child_url(
+      embedded_test_server()->GetURL("b.com", "/touch_selection.html"));
+  ASSERT_TRUE(NavigateToURLFromRenderer(child, child_url));
+  child = root->child_at(0);
+  WaitForHitTestData(child->current_frame_host());
+
+  ASSERT_TRUE(ExecJs(root->current_frame_host(),
+                     "window.getSelection().removeAllRanges();"));
+  ASSERT_EQ(
+      "", EvalJs(root->current_frame_host(), "window.getSelection().toString()")
+              .ExtractString());
+
+  RenderWidgetHostViewAura* parent_view = GetRenderWidgetHostViewAura();
+  ui::test::EventGenerator generator(
+      parent_view->GetNativeView()->GetRootWindow());
+  const gfx::Point press_point = ConvertPointFromChildFrame(
+      child->current_frame_host(), generator.delegate(),
+      GetPointInTextInFrame(child->current_frame_host(), /*cursor_index=*/2));
+  SelectWithLongPress(generator, press_point);
+  generator.ReleaseTouch();
+
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kSelectionActive,
+            parent_view->selection_controller()->active_status());
+  ASSERT_FALSE(selection_controller_client()->ActiveClientIsInternal());
+  WaitUntilMenuIsRunning(/*is_running=*/true);
+
+  // While the child frame holds focus, its menu client should report commands
+  // enabled and its selected text available.
+  ui::TouchSelectionMenuClient* child_menu_client =
+      selection_controller_client()->GetActiveMenuClient();
+  ASSERT_NE(child_menu_client, selection_controller_client());
+  EXPECT_TRUE(
+      selection_controller_client()->GetActiveClient()->IsClientFocused());
+  EXPECT_TRUE(child_menu_client->ShouldShowQuickMenu(/*can_paste=*/false));
+  EXPECT_TRUE(child_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy),
+      /*can_paste=*/false));
+  EXPECT_TRUE(child_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll),
+      /*can_paste=*/false));
+  EXPECT_EQ(u"Some", child_menu_client->GetSelectedText());
+
+  // Synchronously shift focus to the main frame (before the posted focus-sync
+  // task runs or the child commits a new frame).
+  web_contents->SetFocusedFrame(root, /*source=*/nullptr);
+  ASSERT_EQ(root, root->frame_tree().GetFocusedFrame());
+  ASSERT_EQ(parent_view->GetFocusedWidget(), parent_view->host());
+
+  // Even synchronously after focus shifts, the unfocused child client must
+  // report itself unfocused, commands disabled, and selection text empty.
+  EXPECT_FALSE(
+      selection_controller_client()->GetActiveClient()->IsClientFocused());
+  EXPECT_FALSE(child_menu_client->ShouldShowQuickMenu(/*can_paste=*/true));
+  EXPECT_FALSE(
+      static_cast<ui::TouchSelectionMenuClient*>(selection_controller_client())
+          ->ShouldShowQuickMenu(/*can_paste=*/true));
+  EXPECT_FALSE(child_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy),
+      /*can_paste=*/true));
+  EXPECT_FALSE(child_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll),
+      /*can_paste=*/true));
+  EXPECT_EQ(u"", child_menu_client->GetSelectedText());
+
+  // Executing SelectAll on the unfocused child menu client must invalidate the
+  // child client, hide touch selection, and not select text in the main frame.
+  child_menu_client->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll), 0);
+  EXPECT_TRUE(selection_controller_client()->ActiveClientIsInternal());
+  EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,
+            parent_view->selection_controller()->active_status());
+  WaitUntilMenuIsRunning(/*is_running=*/false);
+  EXPECT_EQ(
+      "", EvalJs(root->current_frame_host(), "window.getSelection().toString()")
+              .ExtractString());
+}
+
+// Verifies that when focus moves from a child OOPIF to the main frame (e.g. via
+// `window.top.focus()`), stale touch selection handles and the quick menu owned
+// by the child frame are automatically dismissed without requiring the child to
+// submit a new compositor frame or the user to tap a menu command.
+IN_PROC_BROWSER_TEST_P(
+    TouchSelectionControllerClientAuraSiteIsolationTest,
+    FocusChangeFromChildFrameDismissesTouchSelectionAndQuickMenu) {
+  GURL test_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  auto* web_contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  InitSelectionController(/*enable_all_menu_commands=*/false);
+
+  GURL child_url(
+      embedded_test_server()->GetURL("b.com", "/touch_selection.html"));
+  ASSERT_TRUE(NavigateToURLFromRenderer(child, child_url));
+  child = root->child_at(0);
+  WaitForHitTestData(child->current_frame_host());
+
+  RenderWidgetHostViewAura* parent_view = GetRenderWidgetHostViewAura();
+  ui::test::EventGenerator generator(
+      parent_view->GetNativeView()->GetRootWindow());
+  const gfx::Point press_point = ConvertPointFromChildFrame(
+      child->current_frame_host(), generator.delegate(),
+      GetPointInTextInFrame(child->current_frame_host(), /*cursor_index=*/2));
+  SelectWithLongPress(generator, press_point);
+  generator.ReleaseTouch();
+
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kSelectionActive,
+            parent_view->selection_controller()->active_status());
+  ASSERT_FALSE(selection_controller_client()->ActiveClientIsInternal());
+  WaitUntilMenuIsRunning(/*is_running=*/true);
+
+  ui::TouchSelectionMenuClient* child_menu_client =
+      selection_controller_client()->GetActiveMenuClient();
+  ASSERT_NE(child_menu_client, selection_controller_client());
+
+  // Move focus to the main frame from the child frame.
+  ASSERT_TRUE(ExecJs(child->current_frame_host(), "window.top.focus();"));
+  ASSERT_EQ(root, root->frame_tree().GetFocusedFrame());
+  ASSERT_EQ(parent_view->GetFocusedWidget(), parent_view->host());
+
+  // Touch selection handles and quick menu must be dismissed automatically.
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return selection_controller_client()->ActiveClientIsInternal() &&
+           parent_view->selection_controller()->active_status() ==
+               ui::TouchSelectionController::ActiveStatus::kInactive;
+  }));
+  WaitUntilMenuIsRunning(/*is_running=*/false);
+
+  // Even a stale pointer to the child menu client must refuse execution.
+  child_menu_client->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll), 0);
+  child_menu_client->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy), 0);
+  EXPECT_EQ(
+      "", EvalJs(root->current_frame_host(), "window.getSelection().toString()")
+              .ExtractString());
+}
+
+// Verifies that handle drag operations (SelectBetweenCoordinates) dispatched
+// while a child frame client is active but no longer focused invalidate the
+// child client and do not alter selection in the newly focused main frame.
+IN_PROC_BROWSER_TEST_P(TouchSelectionControllerClientAuraSiteIsolationTest,
+                       HandleDragInUnfocusedChildFrameRequiresFocus) {
+  GURL test_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  auto* web_contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  InitSelectionController(/*enable_all_menu_commands=*/false);
+
+  GURL child_url(
+      embedded_test_server()->GetURL("b.com", "/touch_selection.html"));
+  ASSERT_TRUE(NavigateToURLFromRenderer(child, child_url));
+  child = root->child_at(0);
+  WaitForHitTestData(child->current_frame_host());
+
+  ASSERT_TRUE(ExecJs(root->current_frame_host(),
+                     "window.getSelection().removeAllRanges();"));
+
+  RenderWidgetHostViewAura* parent_view = GetRenderWidgetHostViewAura();
+  ui::test::EventGenerator generator(
+      parent_view->GetNativeView()->GetRootWindow());
+  const gfx::Point press_point = ConvertPointFromChildFrame(
+      child->current_frame_host(), generator.delegate(),
+      GetPointInTextInFrame(child->current_frame_host(), /*cursor_index=*/2));
+  SelectWithLongPress(generator, press_point);
+  generator.ReleaseTouch();
+
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kSelectionActive,
+            parent_view->selection_controller()->active_status());
+  ASSERT_FALSE(selection_controller_client()->ActiveClientIsInternal());
+
+  // Synchronously shift focus to the main frame so the child client is still
+  // active in the manager but no longer focused.
+  web_contents->SetFocusedFrame(root, /*source=*/nullptr);
+  ASSERT_EQ(parent_view->GetFocusedWidget(), parent_view->host());
+
+  static_cast<ui::TouchSelectionControllerClient*>(
+      selection_controller_client())
+      ->SelectBetweenCoordinates(gfx::PointF(0, 0), gfx::PointF(300, 300));
+
+  EXPECT_TRUE(selection_controller_client()->ActiveClientIsInternal());
+  EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,
+            parent_view->selection_controller()->active_status());
+  EXPECT_EQ(
+      "", EvalJs(root->current_frame_host(), "window.getSelection().toString()")
+              .ExtractString());
+}
+
+// Verifies the reverse direction: when the main frame owns touch selection and
+// focus shifts to a child OOPIF, main-frame menu commands and queries are
+// rejected and do not dispatch into the child frame.
+IN_PROC_BROWSER_TEST_P(TouchSelectionControllerClientAuraSiteIsolationTest,
+                       MainFrameSelectionCommandsRequireFocus) {
+  GURL test_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(a)"));
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  auto* web_contents = static_cast<WebContentsImpl*>(shell()->web_contents());
+  FrameTreeNode* root = web_contents->GetPrimaryFrameTree().root();
+  ASSERT_EQ(1u, root->child_count());
+  FrameTreeNode* child = root->child_at(0);
+
+  InitSelectionController(/*enable_all_menu_commands=*/false);
+
+  GURL child_url(
+      embedded_test_server()->GetURL("b.com", "/touch_selection.html"));
+  ASSERT_TRUE(NavigateToURLFromRenderer(child, child_url));
+  child = root->child_at(0);
+  WaitForHitTestData(child->current_frame_host());
+
+  ASSERT_TRUE(ExecJs(root->current_frame_host(), R"(
+    const div = document.createElement('div');
+    div.id = 'textDiv';
+    div.style.fontSize = '15px';
+    div.textContent = 'Main frame text';
+    document.body.insertBefore(div, document.body.firstChild);
+    function get_top_left_of_text() {
+      const r = div.getBoundingClientRect();
+      return JSON.stringify({x: r.left, y: r.top});
+    }
+  )"));
+  ASSERT_TRUE(ExecJs(child->current_frame_host(),
+                     "window.getSelection().removeAllRanges();"));
+
+  RenderWidgetHostViewAura* parent_view = GetRenderWidgetHostViewAura();
+  ui::test::EventGenerator generator(
+      parent_view->GetNativeView()->GetRootWindow());
+  const gfx::Point press_point = ConvertPointFromView(
+      parent_view, generator.delegate(),
+      GetPointInTextInFrame(root->current_frame_host(), /*cursor_index=*/2));
+  SelectWithLongPress(generator, press_point);
+  generator.ReleaseTouch();
+
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kSelectionActive,
+            parent_view->selection_controller()->active_status());
+  ASSERT_TRUE(selection_controller_client()->ActiveClientIsInternal());
+  WaitUntilMenuIsRunning(/*is_running=*/true);
+
+  ui::TouchSelectionMenuClient* main_menu_client =
+      selection_controller_client()->GetActiveMenuClient();
+  ASSERT_EQ(main_menu_client, selection_controller_client());
+  EXPECT_TRUE(main_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll),
+      /*can_paste=*/false));
+  EXPECT_FALSE(main_menu_client->GetSelectedText().empty());
+
+  // Shift focus synchronously to the child OOPIF.
+  web_contents->SetFocusedFrame(child, /*source=*/nullptr);
+  ASSERT_EQ(child, root->frame_tree().GetFocusedFrame());
+  ASSERT_NE(parent_view->GetFocusedWidget(), parent_view->host());
+
+  EXPECT_FALSE(main_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy),
+      /*can_paste=*/true));
+  EXPECT_FALSE(main_menu_client->IsCommandIdEnabled(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll),
+      /*can_paste=*/true));
+  EXPECT_EQ(u"", main_menu_client->GetSelectedText());
+
+  main_menu_client->ExecuteCommand(
+      std::to_underlying(ui::TouchEditable::MenuCommands::kSelectAll), 0);
+  EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,
+            parent_view->selection_controller()->active_status());
+  WaitUntilMenuIsRunning(/*is_running=*/false);
+  EXPECT_EQ("", EvalJs(child->current_frame_host(),
+                       "window.getSelection().toString()")
+                    .ExtractString());
 }
 
 // Tests that the selection handles in a child view have their bounds updated

@@ -9555,6 +9555,10 @@ class TouchSelectionControllerClientTestWrapper
     return client_->SupportsAnimation();
   }
 
+  bool IsClientFocused() override { return client_->IsClientFocused(); }
+
+  void OnClientDeactivated() override { client_->OnClientDeactivated(); }
+
   void SetNeedsAnimate() override { client_->SetNeedsAnimate(); }
 
   void MoveCaret(const gfx::PointF& position) override {
@@ -9894,6 +9898,34 @@ IN_PROC_BROWSER_TEST_P(TouchSelectionControllerClientAndroidSiteIsolationTest,
   gfx::PointF point_outside_iframe =
       child_rwhv()->TransformPointToRootCoordSpaceF(gfx::PointF(-5.f, -5.f));
   SimpleTap(gfx::Point(point_outside_iframe.x(), point_outside_iframe.y()));
+  selection_controller_client()->Wait();
+
+  EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,
+            root_rwhv()->touch_selection_controller()->active_status());
+
+  // Cleanup before shutting down.
+  ShutdownTest();
+}
+
+IN_PROC_BROWSER_TEST_P(TouchSelectionControllerClientAndroidSiteIsolationTest,
+                       FocusChangeFromChildFrameDismissesTouchSelection) {
+  SetupTest();
+
+  gfx::PointF point_f = GetPointInChild();
+  selection_controller_client()->InitWaitForSelectionEvent(
+      ui::SELECTION_HANDLES_SHOWN);
+  SelectWithLongPress(gfx::Point(point_f.x(), point_f.y()));
+  selection_controller_client()->Wait();
+  ASSERT_EQ(ui::TouchSelectionController::ActiveStatus::kSelectionActive,
+            root_rwhv()->touch_selection_controller()->active_status());
+
+  FrameTreeNode* root = static_cast<WebContentsImpl*>(shell()->web_contents())
+                            ->GetPrimaryFrameTree()
+                            .root();
+  selection_controller_client()->InitWaitForSelectionEvent(
+      ui::SELECTION_HANDLES_CLEARED);
+  ASSERT_TRUE(
+      ExecJs(root->child_at(0)->current_frame_host(), "window.top.focus();"));
   selection_controller_client()->Wait();
 
   EXPECT_EQ(ui::TouchSelectionController::ActiveStatus::kInactive,

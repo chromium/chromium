@@ -206,6 +206,10 @@ void PDFDocumentHelper::SelectionChanged(const gfx::PointF& left,
                                          int32_t left_height,
                                          const gfx::PointF& right,
                                          int32_t right_height) {
+  if (!IsClientFocused()) {
+    ClearUnfocusedSelection();
+    return;
+  }
   selection_left_ = left;
   selection_left_height_ = left_height;
   selection_right_ = right;
@@ -227,7 +231,52 @@ void PDFDocumentHelper::OnSearchifyStarted() {
 }
 #endif
 
+void PDFDocumentHelper::ClearUnfocusedSelection() {
+  selection_left_ = gfx::PointF();
+  selection_left_height_ = 0;
+  selection_right_ = gfx::PointF();
+  selection_right_height_ = 0;
+  if (has_selection_) {
+    has_selection_ = false;
+    if (touch_selection_controller_client_manager_) {
+      touch_selection_controller_client_manager_->UpdateClientSelectionBounds(
+          gfx::SelectionBound(), gfx::SelectionBound(), this, this);
+    }
+  }
+}
+
+bool PDFDocumentHelper::IsClientFocused() {
+  return IsFocused();
+}
+
+bool PDFDocumentHelper::IsFocused() const {
+  if (!render_frame_host().IsActive()) {
+    return false;
+  }
+  content::WebContents* web_contents =
+      content::WebContents::FromRenderFrameHost(&render_frame_host());
+  if (!web_contents) {
+    return false;
+  }
+  content::RenderFrameHost* focused_frame = web_contents->GetFocusedFrame();
+  if (!focused_frame &&
+      web_contents == web_contents->GetOutermostWebContents()) {
+    // Matches WebContentsImpl::GetFocusedRenderWidgetHost(), which treats the
+    // outermost primary main frame as the active target when no frame has
+    // explicit focus yet.
+    focused_frame = web_contents->GetPrimaryMainFrame();
+  }
+  content::RenderWidgetHost* expected_rwh =
+      pdf_rwh_ ? pdf_rwh_.get() : render_frame_host().GetRenderWidgetHost();
+  return focused_frame && expected_rwh &&
+         focused_frame->GetRenderWidgetHost() == expected_rwh;
+}
+
 void PDFDocumentHelper::DidScroll() {
+  if (!IsClientFocused()) {
+    ClearUnfocusedSelection();
+    return;
+  }
   if (!touch_selection_controller_client_manager_) {
     InitTouchSelectionClientManager();
     if (!touch_selection_controller_client_manager_) {
@@ -280,6 +329,10 @@ bool PDFDocumentHelper::SupportsAnimation() const {
 void PDFDocumentHelper::SetNeedsAnimate() {}
 
 void PDFDocumentHelper::MoveCaret(const gfx::PointF& position) {
+  if (!IsClientFocused()) {
+    ClearUnfocusedSelection();
+    return;
+  }
   if (!remote_pdf_client_) {
     return;
   }
@@ -287,6 +340,10 @@ void PDFDocumentHelper::MoveCaret(const gfx::PointF& position) {
 }
 
 void PDFDocumentHelper::MoveRangeSelectionExtent(const gfx::PointF& extent) {
+  if (!IsClientFocused()) {
+    ClearUnfocusedSelection();
+    return;
+  }
   if (!remote_pdf_client_) {
     return;
   }
@@ -296,6 +353,10 @@ void PDFDocumentHelper::MoveRangeSelectionExtent(const gfx::PointF& extent) {
 void PDFDocumentHelper::SelectBetweenCoordinates(
     const gfx::PointF& base,
     const gfx::PointF& /*extent*/) {
+  if (!IsClientFocused()) {
+    ClearUnfocusedSelection();
+    return;
+  }
   if (!remote_pdf_client_) {
     return;
   }
@@ -427,6 +488,9 @@ void PDFDocumentHelper::OnManagerWillDestroy(
 
 bool PDFDocumentHelper::IsCommandIdEnabled(int command_id,
                                            bool can_paste) const {
+  if (!IsFocused()) {
+    return false;
+  }
   // TODO(wjmaclean|dsinclair): Make PDFium send readability information in the
   // selection changed message?
   bool readable = true;
@@ -441,6 +505,9 @@ bool PDFDocumentHelper::IsCommandIdEnabled(int command_id,
 }
 
 void PDFDocumentHelper::ExecuteCommand(int command_id, int event_flags) {
+  if (!IsClientFocused()) {
+    return;
+  }
   // TODO(wjmaclean, dsinclair): Need to communicate to PDFium to accept
   // cut/paste commands.
   switch (command_id) {
@@ -451,6 +518,9 @@ void PDFDocumentHelper::ExecuteCommand(int command_id, int event_flags) {
 }
 
 void PDFDocumentHelper::RunContextMenu() {
+  if (!IsClientFocused()) {
+    return;
+  }
   content::RenderFrameHost* focused_frame;
   if (chrome_pdf::features::IsOopifPdfEnabled()) {
     focused_frame = &render_frame_host();

@@ -51,6 +51,13 @@ class UI_TOUCH_SELECTION_EXPORT TouchSelectionControllerClient {
   virtual std::unique_ptr<TouchHandleDrawable> CreateDrawable() = 0;
   virtual void DidScroll() = 0;
   virtual void ShowTouchSelectionContextMenu(const gfx::Point& location) {}
+  // Returns true if the widget backing this client currently holds focus and
+  // is allowed to drive touch selection bounds and quick menu actions.
+  virtual bool IsClientFocused();
+  // Called when a client manager stops treating this client as active (e.g.,
+  // after focus loss or replacement by another client) so cached selection
+  // bounds are dropped and re-reported if the client becomes active again.
+  virtual void OnClientDeactivated() {}
 };
 
 // Controller for manipulating text selection via touch input.

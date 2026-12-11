@@ -1215,6 +1215,15 @@ class CONTENT_EXPORT WebContentsImpl
   void SelectAroundCaret(blink::mojom::SelectionGranularity granularity,
                          bool should_show_handle,
                          bool should_show_context_menu) override;
+  void CutForWidget(RenderWidgetHostImpl* widget_host) override;
+  void CopyForWidget(RenderWidgetHostImpl* widget_host) override;
+  void PasteForWidget(RenderWidgetHostImpl* widget_host) override;
+  void SelectAllForWidget(RenderWidgetHostImpl* widget_host) override;
+  void SelectAroundCaretForWidget(
+      RenderWidgetHostImpl* widget_host,
+      blink::mojom::SelectionGranularity granularity,
+      bool should_show_handle,
+      bool should_show_context_menu) override;
   void MoveCaret(const gfx::Point& extent) override;
   base::UnguessableToken GetCompositorFrameSinkGroupingId() const override;
 
@@ -2380,9 +2389,10 @@ class CONTENT_EXPORT WebContentsImpl
   // A scope that disallows custom cursors has expired.
   void DisallowCustomCursorScopeExpired();
 
-  // Schedules a coalesced task to resync `TextInputManager`'s active view with
-  // focus. Focus changes can happen during destructors, `CommitPending()`, or
-  // input filtering, where running IME observers (which may spin nested message
+  // Schedules a coalesced task to resync `TextInputManager`'s active view and
+  // the root view's touch selection controller with focus. Focus changes can
+  // happen during destructors, `CommitPending()`, or input filtering, where
+  // running IME or touch selection observers (which may spin nested message
   // loops or destroy `this`) synchronously is unsafe.
   void UpdateFocusedViewForTextInputManager();
   void HandleFocusedViewUpdateForTextInputManager();

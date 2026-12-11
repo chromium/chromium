@@ -29,6 +29,7 @@ class TouchSelectionControllerClientManagerAndroid
   ~TouchSelectionControllerClientManagerAndroid() override;
 
   void Detach();
+  void OnFocusedWidgetChanged();
 
   // TouchSelectionControllerClientManager implementation.
   void DidStopFlinging() override;
@@ -61,6 +62,7 @@ class TouchSelectionControllerClientManagerAndroid
   std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override;
   void DidScroll() override;
   void ShowTouchSelectionContextMenu(const gfx::Point& location) override;
+  bool IsClientFocused() override;
 
   bool has_active_selection() const {
     return manager_selection_start_.HasHandle() ||

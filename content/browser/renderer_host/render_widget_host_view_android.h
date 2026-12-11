@@ -221,6 +221,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void RenderProcessGone() override;
   void ShowWithVisibility(PageVisibilityState page_visibility) final;
   void WasOccluded() override;
+  void OnFocusedWidgetChanged() override;
   void DestroyImpl() override;
   void OnDestroyOrDefer() override;
   void CreateUnboundedSurface(
@@ -348,6 +349,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override;
   void DidScroll() override;
   void ShowTouchSelectionContextMenu(const gfx::Point& location) override;
+  bool IsClientFocused() override;
 
   // Non-virtual methods
   void UpdateNativeViewTree(gfx::NativeView parent_native_view,

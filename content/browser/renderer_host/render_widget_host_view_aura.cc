@@ -3398,13 +3398,28 @@ void RenderWidgetHostViewAura::OnRenderFrameMetadataChangedAfterActivation(
     ScrollFocusedEditableNodeIntoView();
   }
 
-  if (metadata.selection.start != selection_start_ ||
-      metadata.selection.end != selection_end_) {
-    selection_start_ = metadata.selection.start;
-    selection_end_ = metadata.selection.end;
+  const bool is_focused = TextInputManager::IsViewFocused(this);
+  const gfx::SelectionBound selection_start =
+      is_focused ? metadata.selection.start : gfx::SelectionBound();
+  const gfx::SelectionBound selection_end =
+      is_focused ? metadata.selection.end : gfx::SelectionBound();
+  if (selection_start != selection_start_ || selection_end != selection_end_) {
+    selection_start_ = selection_start;
+    selection_end_ = selection_end;
     selection_controller_client_->UpdateClientSelectionBounds(selection_start_,
                                                               selection_end_);
   }
+}
+
+void RenderWidgetHostViewAura::OnFocusedWidgetChanged() {
+  if (destroy_pending() || !selection_controller_client_) {
+    return;
+  }
+  if (!TextInputManager::IsViewFocused(this)) {
+    selection_start_ = gfx::SelectionBound();
+    selection_end_ = gfx::SelectionBound();
+  }
+  selection_controller_client_->OnFocusedWidgetChanged();
 }
 
 ////////////////////////////////////////////////////////////////////////////////

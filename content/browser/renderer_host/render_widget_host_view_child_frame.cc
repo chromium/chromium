@@ -1239,17 +1239,22 @@ input::CursorManager* RenderWidgetHostViewChildFrame::GetCursorManager() {
   return GetRootView()->GetCursorManager();
 }
 
-ui::TextInputType RenderWidgetHostViewChildFrame::GetTextInputType() const {
-  if (!text_input_manager_)
+ui::TextInputType RenderWidgetHostViewChildFrame::GetTextInputType() {
+  if (!text_input_manager_ ||
+      text_input_manager_->GetActiveWidget() != host() ||
+      !TextInputManager::IsViewFocused(this)) {
     return ui::TEXT_INPUT_TYPE_NONE;
+  }
 
-  if (text_input_manager_->GetTextInputState())
-    return text_input_manager_->GetTextInputState()->type;
-  return ui::TEXT_INPUT_TYPE_NONE;
+  const ui::mojom::TextInputState* state =
+      text_input_manager_->GetTextInputState();
+  return state ? state->type : ui::TEXT_INPUT_TYPE_NONE;
 }
 
-bool RenderWidgetHostViewChildFrame::GetTextRange(gfx::Range* range) const {
-  if (!text_input_manager_ || !GetFocusedWidget()) {
+bool RenderWidgetHostViewChildFrame::GetTextRange(gfx::Range* range) {
+  if (!text_input_manager_ ||
+      text_input_manager_->GetActiveWidget() != host() ||
+      !TextInputManager::IsViewFocused(this)) {
     return false;
   }
 

@@ -237,6 +237,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAura
   void SetEvictOnHide(bool evict_on_hide) override;
   void FocusedNodeChanged(bool is_editable_node,
                           const gfx::Rect& node_bounds_in_screen) override;
+  void OnFocusedWidgetChanged() override;
 #if BUILDFLAG(IS_WIN)
   bool ShouldInitiateStylusWriting() override;
   std::optional<ui::StylusHandwritingPropertiesWin>

@@ -49,6 +49,7 @@ class TouchSelectionControllerClientChildFrame
   void ShowTouchSelectionContextMenu(const gfx::Point& location) override;
 
  private:
+  void InvalidateAndHide();
   void TransformSelectionBoundsAndUpdate();
 
   // ui::TouchSelectionControllerClient:
@@ -63,6 +64,8 @@ class TouchSelectionControllerClientChildFrame
                     const gfx::PointF& position) override;
   std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override;
   void DidScroll() override;
+  bool IsClientFocused() override;
+  void OnClientDeactivated() override;
 
   // ui::TouchSelectionMenuClient:
   bool IsCommandIdEnabled(int command_id, bool can_paste) const override;

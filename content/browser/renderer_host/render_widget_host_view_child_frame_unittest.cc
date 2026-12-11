@@ -56,6 +56,7 @@
 #include "ui/base/ui_base_features.h"
 #include "ui/compositor/compositor.h"
 #include "ui/gfx/selection_bound.h"
+#include "ui/touch_selection/touch_selection_controller.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "components/stylus_handwriting/win/features.h"
@@ -197,8 +198,15 @@ class TestTouchSelectionControllerClientManager
       ui::TouchSelectionMenuClient* menu_client) override {
     last_selection_start_ = start;
     last_selection_end_ = end;
+    last_client_ = client;
   }
-  void InvalidateClient(ui::TouchSelectionControllerClient* client) override {}
+  void InvalidateClient(ui::TouchSelectionControllerClient* client) override {
+    last_selection_start_ = gfx::SelectionBound();
+    last_selection_end_ = gfx::SelectionBound();
+    if (last_client_ == client) {
+      last_client_ = nullptr;
+    }
+  }
   ui::TouchSelectionController* GetTouchSelectionController() override {
     return nullptr;
   }
@@ -212,9 +220,19 @@ class TestTouchSelectionControllerClientManager
     return last_selection_end_;
   }
 
+  void DeactivateLastClient() {
+    last_selection_start_ = gfx::SelectionBound();
+    last_selection_end_ = gfx::SelectionBound();
+    if (ui::TouchSelectionControllerClient* client =
+            std::exchange(last_client_, nullptr)) {
+      client->OnClientDeactivated();
+    }
+  }
+
  private:
   gfx::SelectionBound last_selection_start_;
   gfx::SelectionBound last_selection_end_;
+  raw_ptr<ui::TouchSelectionControllerClient> last_client_ = nullptr;
 };
 
 class MockRenderWidgetHostView : public TestRenderWidgetHostView {
@@ -1007,6 +1025,128 @@ TEST_F(RenderWidgetHostViewChildFrameTest, SelectionBoundsClampedToViewBounds) {
   EXPECT_EQ(gfx::PointF(100.0f, 100.0f), end.edge_start());
   EXPECT_EQ(gfx::PointF(100.0f, 100.0f), end.edge_end());
 
+  child_view->DestroyOrDefer();
+  connector->SetRootRenderWidgetHostView(nullptr);
+}
+
+TEST_F(RenderWidgetHostViewChildFrameTest,
+       UnfocusedChildFrameIgnoresSelectionBoundsAndTextInputState) {
+  auto root_view =
+      std::make_unique<testing::NiceMock<MockRenderWidgetHostView>>(
+          widget_host_.get());
+  RenderWidgetHostViewChildFrame* child_view =
+      RenderWidgetHostViewChildFrame::Create(widget_host_.get(),
+                                             display::ScreenInfos());
+  std::unique_ptr<MockFrameConnector> connector =
+      std::make_unique<MockFrameConnector>();
+  connector->SetRootRenderWidgetHostView(root_view.get());
+  connector->SetView(child_view, false);
+
+  connector->SetRectInParentView(gfx::Rect(0, 0, 100, 100));
+  connector->SetLocalFrameSize(gfx::Size(100, 100));
+  child_view->SetSize(gfx::Size(100, 100));
+
+  cc::RenderFrameMetadata metadata;
+  metadata.selection.start.set_type(gfx::SelectionBound::LEFT);
+  metadata.selection.start.set_visible(true);
+  metadata.selection.start.SetEdge(gfx::PointF(10.0f, 10.0f),
+                                   gfx::PointF(10.0f, 20.0f));
+  metadata.selection.start.SetVisibleEdge(gfx::PointF(10.0f, 10.0f),
+                                          gfx::PointF(10.0f, 20.0f));
+
+  metadata.selection.end.set_type(gfx::SelectionBound::RIGHT);
+  metadata.selection.end.set_visible(true);
+  metadata.selection.end.SetEdge(gfx::PointF(50.0f, 10.0f),
+                                 gfx::PointF(50.0f, 20.0f));
+  metadata.selection.end.SetVisibleEdge(gfx::PointF(50.0f, 10.0f),
+                                        gfx::PointF(50.0f, 20.0f));
+
+  // Focus the main frame widget so that `child_view` is unfocused.
+  delegate_.set_focused_widget(
+      contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+
+  ui::mojom::TextInputState root_state;
+  root_state.type = ui::TEXT_INPUT_TYPE_TEXT;
+  root_state.value = u"root text";
+  root_view->TextInputStateChanged(root_state);
+
+  // An unfocused child view must not read the active root view's
+  // TextInputState.
+  EXPECT_EQ(ui::TEXT_INPUT_TYPE_NONE, child_view->GetTextInputType());
+  gfx::Range text_range;
+  EXPECT_FALSE(child_view->GetTextRange(&text_range));
+
+  widget_host_->render_frame_metadata_provider()
+      ->SetLastRenderFrameMetadataForTest(metadata);
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+
+  // Unfocused child frame selection bounds must not be forwarded to manager.
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_start());
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_end());
+
+  // Focus the child widget and verify selection bounds and TextInputState are
+  // accepted when focused.
+  delegate_.set_focused_widget(widget_host_.get());
+  ui::mojom::TextInputState child_state;
+  child_state.type = ui::TEXT_INPUT_TYPE_TEXT;
+  child_state.value = u"sample text";
+  child_view->TextInputStateChanged(child_state);
+  EXPECT_EQ(ui::TEXT_INPUT_TYPE_TEXT, child_view->GetTextInputType());
+  EXPECT_TRUE(child_view->GetTextRange(&text_range));
+  EXPECT_EQ(gfx::Range(0, 11), text_range);
+
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+  EXPECT_EQ(
+      gfx::PointF(10.0f, 10.0f),
+      root_view->selection_manager()->last_selection_start().edge_start());
+  EXPECT_EQ(gfx::PointF(50.0f, 10.0f),
+            root_view->selection_manager()->last_selection_end().edge_start());
+
+  // When the manager deactivates the child client without an intervening
+  // unfocused compositor frame, a subsequent activation with the same bounds
+  // must still re-forward them once focused.
+  root_view->selection_manager()->DeactivateLastClient();
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_start());
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+  EXPECT_EQ(
+      gfx::PointF(10.0f, 10.0f),
+      root_view->selection_manager()->last_selection_start().edge_start());
+
+  // A non-primary root view (e.g. prerender or BFCache) must also be treated
+  // as unfocused even when GetFocusedWidget() echoes back the widget.
+  delegate_.set_primary_main_frame_widget(
+      contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_start());
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_end());
+  EXPECT_EQ(ui::TEXT_INPUT_TYPE_NONE, child_view->GetTextInputType());
+  EXPECT_FALSE(child_view->GetTextRange(&text_range));
+
+  // Restore primary root widget and verify bounds are accepted again, then
+  // cleared when focus moves back to the main frame.
+  delegate_.set_primary_main_frame_widget(std::nullopt);
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+  EXPECT_EQ(
+      gfx::PointF(10.0f, 10.0f),
+      root_view->selection_manager()->last_selection_start().edge_start());
+
+  delegate_.set_focused_widget(
+      contents()->GetPrimaryMainFrame()->GetRenderWidgetHost());
+  child_view->OnRenderFrameMetadataChangedAfterActivation(base::TimeTicks());
+
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_start());
+  EXPECT_EQ(gfx::SelectionBound(),
+            root_view->selection_manager()->last_selection_end());
+  EXPECT_EQ(ui::TEXT_INPUT_TYPE_NONE, child_view->GetTextInputType());
+  EXPECT_FALSE(child_view->GetTextRange(&text_range));
+
+  delegate_.set_focused_widget(nullptr);
   child_view->DestroyOrDefer();
   connector->SetRootRenderWidgetHostView(nullptr);
 }

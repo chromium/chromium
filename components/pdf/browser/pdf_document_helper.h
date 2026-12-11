@@ -95,6 +95,7 @@ class PDFDocumentHelper
                     const gfx::PointF& position) override;
   std::unique_ptr<ui::TouchHandleDrawable> CreateDrawable() override;
   void DidScroll() override;
+  bool IsClientFocused() override;
 
   // ui::TouchSelectionMenuClient:
   bool IsCommandIdEnabled(int command_id, bool can_paste) const override;
@@ -188,6 +189,8 @@ class PDFDocumentHelper
                     std::unique_ptr<PDFDocumentHelperClient> client);
 
   content::WebContents& GetWebContents();
+  bool IsFocused() const;
+  void ClearUnfocusedSelection();
   void InitTouchSelectionClientManager();
   gfx::PointF ConvertFromRoot(const gfx::PointF& point);
   gfx::PointF ConvertToRoot(const gfx::PointF& point);
