@@ -1107,7 +1107,7 @@ as required builders.
 
 ### chrome
 * [vuln-scan-dispatcher-exp](https://ci.chromium.org/p/chrome/builders/try.security/vuln-scan-dispatcher-exp) ([definition](https://source.corp.google.com/search?q=+file:/try/.*\.star$+""vuln-scan-dispatcher-exp""))
-  * Experiment percentage: 10.0
+  * Experiment percentage: 25.0
 
 * [android-webview-perf-trigger](https://ci.chromium.org/p/chrome/builders/try/android-webview-perf-trigger) ([definition](https://source.corp.google.com/search?q=+file:/try/.*\.star$+""android-webview-perf-trigger""))
   * Experiment percentage: 50.0
