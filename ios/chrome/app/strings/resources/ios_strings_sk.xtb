@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Rozdelené zobrazenie</translation>
 <translation id="1218730690561976633">Overenia používateľa na prepnutie vylepšeného automatického dopĺňania</translation>
 <translation id="1219674500290482172">Nepodarilo sa pripojiť k internetu.</translation>
-<translation id="1223498995510244364">Zhrnúť</translation>
 <translation id="1227113644794103810">Neaktívne karty</translation>
 <translation id="1231733316453485619">Chcete zapnúť synchronizáciu?</translation>
 <translation id="1238794841176717085">Zdieľať túto stránku</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Pri vyhľadávaní ste použili viac ako 20 fotiek</translation>
 <translation id="2230173723195178503">Načítala sa webová stránka</translation>
 <translation id="2236949375853147973">Moja aktivita</translation>
-<translation id="2237869114829007407">Získajte prehľad a kľúčové analýzy pre ľubovoľnú stránku alebo tému</translation>
 <translation id="2240256190924001613">K dispozícii je konfiguračný profil</translation>
 <translation id="2245007488813216650">Prekladá sa…</translation>
 <translation id="2246445006133863463">Pomocou tejto funkcie môžete četovať s Gemini hlasom</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Ponuka Viac</translation>
 <translation id="2274179746480077483">Automaticky dopĺňa informácie z aplikácií, ako sú Gmail a Fotky. Využíva inteligenciu na mieru.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Táto adresa bude odstránená z tohto zariadenia.}few{Tieto adresy budú odstránené z tohto zariadenia.}many{Tieto adresy budú odstránené z tohto zariadenia.}other{Tieto adresy budú odstránené z tohto zariadenia.}}</translation>
-<translation id="2295236662082735391">Dlhým stlačením obrázka na internete ho upravíte pomocou Gemini</translation>
 <translation id="2297989278479054870">Po odhlásení budú záložky, heslá a ďalšie položky vo vašom účte Google odstránené z tohto zariadenia.</translation>
 <translation id="2299218006564889602">Heslá sú šifrované v zariadení ešte pred ich uložením do správcu hesiel Google.</translation>
 <translation id="2306265833370324042">Zobraziť podrobnosti o vyhľadávači <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Použiť bez účtu</translation>
 <translation id="3955740319737378355">Hotovo</translation>
 <translation id="3955822496205734389">Máte slabé heslá.</translation>
-<translation id="3957016963627617921">Zvládnite viac s Gemini v Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, členstvo na Googli.</translation>
 <translation id="3958312024468322930">Presuňte ju do ponuky aplikácií v dolnej časti plochy</translation>
 <translation id="3962326069546168954">Uložiť</translation>
@@ -1611,7 +1607,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="6052269326659653305">Prepnúť profil</translation>
 <translation id="605721222689873409">RR</translation>
 <translation id="6059830886158432458">Tu ovládajte svoje príbehy aj aktivitu</translation>
-<translation id="6063802271331271857">Remixovanie obrázka</translation>
 <translation id="6066301408025741299">Sťahovanie zrušíte klepnutím.</translation>
 <translation id="6074656473835429958">Dostávajte upozornenia</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) sa nepodarilo nahrať</translation>
@@ -1627,7 +1622,6 @@ Funkciu Handoff musíte povoliť v nastaveniach v časti Všeobecné a vaše zar
 <translation id="6099466082815574659">Tento iPad je nastavený pre dieťa</translation>
 <translation id="6100617279104942061">Prihlásili ste sa ako <ph name="USER_EMAIL" />. Otvorí nastavenia.</translation>
 <translation id="6100676328067737810">Vaše údaje sa uložia do vášho účtu Google <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Získavajte relevantné odpovede na základe obsahu stránky, na ktorej sa nachádzate</translation>
 <translation id="6103540626693881831">Šifrovanie v zariadení</translation>
 <translation id="611361228753138223">Weby, ktoré ste v poslednom čase navštívili v tomto zariadení</translation>
 <translation id="611705554202268369">Dlho stlačte a pridajte do skupiny kariet</translation>
@@ -1944,7 +1938,6 @@ Ak chcete pokračovať v počítači, prepnite na účet <ph name="OTHER_EMAIL"
 <translation id="6979737339423435258">Celé obdobie</translation>
 <translation id="6980507581230208647">Ružový motív</translation>
 <translation id="6983306615164277634">Pozíciu môžete zmeniť aj pridržaním panela s adresou.</translation>
-<translation id="6989636517316575338">Spýtajte sa na ľubovoľnú stránku</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">Všetky úlohy</translation>
 <translation id="7004032350256606903">Vaša organizácia vyžaduje, aby ste prehliadali v režime inkognito.
@@ -2116,7 +2109,6 @@ Kedykoľvek môžete začať odznova.</translation>
 <translation id="754655535278952384">Skontrolované <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Zavrieť všetko</translation>
 <translation id="7557508262441527045">Účet je odhlásený</translation>
-<translation id="7561196759112975576">Vždy</translation>
 <translation id="7561982940498449837">Zavrieť ponuku</translation>
 <translation id="7562347727679121642">Pridať obrázok do vyhľadávania</translation>
 <translation id="7566349809380613217">Otvorené, <ph name="GROUP_TITLE" />, zdieľaná skupina, <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

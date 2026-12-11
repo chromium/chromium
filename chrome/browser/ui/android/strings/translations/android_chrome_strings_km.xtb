@@ -176,6 +176,7 @@
 <translation id="164269334534774161">អ្នកកំពុងមើលច្បាប់ចម្លងក្រៅបណ្តាញនៃទំព័រនេះដែលបានបង្កើតឡើងនៅថ្ងៃ <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">ប្រវត្តិ</translation>
 <translation id="1645262572857218659">ចូល​គណនី​ដោយប្រើ <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome ត្រូវការ​ការអនុញ្ញាត ដើម្បីប្រើ​កាមេរ៉ា​របស់អ្នក ដូច្នេះ​អ្នកអាច​ថតរូប និង​ចែករំលែក​រូបថត​ទាំងនោះ​ជាមួយ Gemini បាន។ អ្នកក៏អាច​គ្រប់គ្រង​ការអនុញ្ញាតនេះ​នៅក្នុង<ph name="BEGIN_LINK" />ការកំណត់<ph name="END_LINK" />​បានផងដែរ។</translation>
 <translation id="1650979352027263879">បានដក​ចំណូលចិត្ត​រូបរាង​របស់អ្នក​ចេញ</translation>
 <translation id="1671236975893690980">ការ​ទាញ​យក​មិន​ទាន់​សម្រេច...</translation>
 <translation id="1672586136351118594">កុំ​បង្ហាញ​ម្ដងទៀត</translation>
@@ -1130,6 +1131,7 @@
 <translation id="5342314432463739672">សំណើសុំ​ការអនុញ្ញាត</translation>
 <translation id="534580735623577507">មិនមាន​គេហទំព័រ​ពីរយៈពេល <ph name="TIME_PERIOD" />ទេ</translation>
 <translation id="5355191726083956201">ការការពារបន្ថែម​ត្រូវបានបើក</translation>
+<translation id="536615642738399091">Gemini ចង់ប្រើ​កាមេរ៉ា​របស់អ្នក</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, ផ្ទាំងឯកជន​ដែលបាន​ខ្ទាស់​ដែលកំពុង​បង្ហាញ</translation>
 <translation id="5375374982898812658">អ្នកនឹង​បាត់បង់​សិទ្ធិចូលប្រើ​ក្រុមផ្ទាំង “<ph name="GROUP_NAME" />” ភ្លាមៗ ហើយ​វានឹងត្រូវបាន​លុបចេញពី​ឧបករណ៍​ទាំងអស់​របស់អ្នក</translation>
 <translation id="537865165090710757">រក្សាទុក និង​ចែករំលែក</translation>

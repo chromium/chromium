@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">বিভাজিত ভিউ</translation>
 <translation id="1218730690561976633">উচ্চখাপৰ স্বয়ংক্ৰিয়ভাৱে পূৰ হোৱা ব্যৱহাৰকাৰীৰ সত্যাপন ট’গল কৰক</translation>
 <translation id="1219674500290482172">ইণ্টাৰনেটৰ লগত সংযোগ কৰিব পৰা নাই।</translation>
-<translation id="1223498995510244364">সাৰাংশ তৈয়াৰ কৰক</translation>
 <translation id="1227113644794103810">নিষ্ক্ৰিয় টেব</translation>
 <translation id="1231733316453485619">ছিংক অন কৰিবনে?</translation>
 <translation id="1238794841176717085">এই পৃষ্ঠাখন শ্বেয়াৰ কৰক</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">আপুনি সন্ধান কৰিবলৈ ২০+ খন ফট’ ব্যৱহাৰ কৰিছে</translation>
 <translation id="2230173723195178503">ৱেবপৃষ্ঠা ল’ড হ’ল</translation>
 <translation id="2236949375853147973">মোৰ কাৰ্যকলাপ</translation>
-<translation id="2237869114829007407">যিকোনো পৃষ্ঠা বা বিষয়বস্তুৰ বাবে এটা ৰূপৰেখা আৰু গুৰুত্বপূৰ্ণ অন্তৰ্দৃষ্টি লাভ কৰক</translation>
 <translation id="2240256190924001613">কনফিগাৰেশ্বনৰ প্ৰ’ফাইল উপলব্ধ</translation>
 <translation id="2245007488813216650">অনুবাদ কৰি থকা হৈছে…</translation>
 <translation id="2246445006133863463">এইটোৱে আপোনাক আপোনাৰ ভইচ ব্যৱহাৰ কৰি Geminiৰ সৈতে চাট কৰিবলৈ দিয়ে</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">অধিক বিকল্পৰ মেনু</translation>
 <translation id="2274179746480077483">Gmail আৰু Photosৰ দৰে এপ্‌সমূহৰ পৰা স্বয়ংক্ৰিয়ভাৱে তথ্য পূৰ কৰক। পাৰ্ছনেল ইণ্টেলিজেন্সে পৰিচালনা কৰা।</translation>
 <translation id="2287614783861766820">{count,plural, =1{এই ঠিকনাটো এই ডিভাইচটোৰ পৰা মচি পেলোৱা হ’ব।}one{এই ঠিকনাসমূহ এই ডিভাইচটোৰ পৰা মচি পেলোৱা হ’ব।}other{এই ঠিকনাসমূহ এই ডিভাইচটোৰ পৰা মচি পেলোৱা হ’ব।}}</translation>
-<translation id="2295236662082735391">Geminiৰ জৰিয়তে সম্পাদনা কৰিবলৈ ৱেবত এখন প্ৰতিচ্ছবিত দীঘলীয়াকৈ টিপি ধৰি ৰাখক</translation>
 <translation id="2297989278479054870">আপুনি ছাইন আউট কৰাৰ পাছত, আপোনাৰ Google একাউণ্টৰ বুকমাৰ্ক, পাছৱৰ্ড আৰু অধিক এই ডিভাইচৰ পৰা আঁতৰোৱা হ'ব।</translation>
 <translation id="2299218006564889602">Google পাছৱৰ্ড পৰিচালকত ছেভ কৰাৰ পূৰ্বে আপোনাৰ ডিভাইচত আপোনাৰ পাছৱৰ্ড এনক্ৰিপ্ট কৰা হয়।</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" />ৰ সবিশেষ দেখুৱাওক</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">একাউণ্টৰ অবিহনে ব্যৱহাৰ কৰক</translation>
 <translation id="3955740319737378355">হ’ল</translation>
 <translation id="3955822496205734389">আপোনাৰ অবিশ্বস্ত পাছৱৰ্ড আছে।</translation>
-<translation id="3957016963627617921">Chromeত Geminiৰ জৰিয়তে অধিক কাৰ্য কৰক</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Googleৰ মেম্বাৰশ্বিপ।</translation>
 <translation id="3958312024468322930">ইয়াক টানি আনি আপোনাৰ গৃহ স্ক্ৰীন একেবাৰে তলত থকা ড’কত ৰাখক</translation>
 <translation id="3962326069546168954">ছেভ কৰক</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">প্ৰ’ফাইল সলনি কৰক</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">আপোনাৰ কাহিনীসমূহ আৰু কাৰ্যকলাপ ইয়াত নিয়ন্ত্ৰণ কৰক</translation>
-<translation id="6063802271331271857">এখন প্ৰতিচ্ছবি ৰিমিক্স কৰক</translation>
 <translation id="6066301408025741299">বাতিল কৰিবলৈ টিপক।</translation>
 <translation id="6074656473835429958">জাননী পাওক</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) আপল’ড কৰিব পৰা নগ’ল</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">এই iPadটো কোনো শিশুৰ বাবে ছেট আপ কৰা হৈছে</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> হিচাপে ছাইন ইন কৰিছে। ছেটিং খোলে।</translation>
 <translation id="6100676328067737810">আপোনাৰ ডেটা আপোনাৰ Google একাউণ্ট <ph name="USER_EMAIL" />ত ছেভ কৰা হ’ব</translation>
-<translation id="610083648014322104">আপুনি চাই থকা পৃষ্ঠাটোৰ সমলৰ ওপৰত ভিত্তি কৰি প্ৰাসংগিক উত্তৰ লাভ কৰক</translation>
 <translation id="6103540626693881831">অন-ডিভাইচ এনক্ৰিপশ্বন</translation>
 <translation id="611361228753138223">এই ডিভাইচটোত আপুনি শেহতীয়াকৈ চোৱা ছাইটসমূহ</translation>
 <translation id="611705554202268369">এটা টেবৰ গোটত যোগ দিবলৈ দীঘলীয়াকৈ হেঁচি ধৰি থাকক</translation>
@@ -1944,7 +1938,6 @@
 <translation id="6979737339423435258">সকলো সময়তে</translation>
 <translation id="6980507581230208647">গোলাপৰ থীম</translation>
 <translation id="6983306615164277634">আপুনি অৱস্থান সলনি কৰিবলৈ ঠিকনা বাৰ স্পৰ্শ কৰি ধৰি ৰাখিব পাৰে।</translation>
-<translation id="6989636517316575338">যিকোনো পৃষ্ঠাখনৰ বিষয়ে সোধক</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">আটাইবোৰ কাৰ্য</translation>
 <translation id="7004032350256606903">আপোনাৰ প্ৰতিষ্ঠানৰ বাবে আপুনি ব্যক্তিগতভাৱে ব্ৰাউজ কৰাৰ আৱশ্যক।
@@ -2116,7 +2109,6 @@
 <translation id="754655535278952384"><ph name="TIME" /> পৰীক্ষা কৰা হৈছে</translation>
 <translation id="7554645225856321710">আটাইবোৰ বন্ধ কৰক</translation>
 <translation id="7557508262441527045">ছাইন আউট কৰা আছে</translation>
-<translation id="7561196759112975576">সদায়</translation>
 <translation id="7561982940498449837">মেনু বন্ধ কৰক</translation>
 <translation id="7562347727679121642">আপোনাৰ সন্ধানত প্ৰতিচ্ছবি যোগ দিয়ক</translation>
 <translation id="7566349809380613217"><ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" />ৰ শ্বেয়াৰ কৰা গোট <ph name="GROUP_TITLE" /> খোলক</translation>

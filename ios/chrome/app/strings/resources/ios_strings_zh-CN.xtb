@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">拆分视图</translation>
 <translation id="1218730690561976633">开启/关闭增强型自动填充功能的用户验证</translation>
 <translation id="1219674500290482172">无法连接到互联网。</translation>
-<translation id="1223498995510244364">总结</translation>
 <translation id="1227113644794103810">闲置标签页</translation>
 <translation id="1231733316453485619">开启同步功能？</translation>
 <translation id="1238794841176717085">分享此页面</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">您使用了 20 多张照片进行搜索</translation>
 <translation id="2230173723195178503">已加载网页</translation>
 <translation id="2236949375853147973">我的活动记录</translation>
-<translation id="2237869114829007407">获取任何网页或主题的概览与关键要点</translation>
 <translation id="2240256190924001613">有可用的配置文件</translation>
 <translation id="2245007488813216650">正在翻译…</translation>
 <translation id="2246445006133863463">授予这项权限后，您便可用语音与 Gemini 对话</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">“更多”菜单</translation>
 <translation id="2274179746480077483">根据 Gmail 和 Google 相册等应用中的信息自动填充。此功能由个性化智能服务提供支持。</translation>
 <translation id="2287614783861766820">{count,plural, =1{这个地址将被从此设备中删除。}other{这些地址将被从此设备中删除。}}</translation>
-<translation id="2295236662082735391">长按网页上的图片，即可使用 Gemini 进行编辑</translation>
 <translation id="2297989278479054870">当您退出 Google 账号后，该账号中的书签、密码等信息都将从此设备中移除。</translation>
 <translation id="2299218006564889602">系统会先在设备上对您的密码进行加密，然后再将其保存到 Google 密码管理工具中。</translation>
 <translation id="2306265833370324042">显示<ph name="SEARCH_ENGINE_NAME" />详细信息</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">在不登录账号的情况下使用</translation>
 <translation id="3955740319737378355">完成</translation>
 <translation id="3955822496205734389">您有些密码的安全系数较低。</translation>
-<translation id="3957016963627617921">使用 Chrome 中的 Gemini 提高效率</translation>
 <translation id="3957737662589242353"><ph name="NAME" />，<ph name="EMAIL" />，Google 会员。</translation>
 <translation id="3958312024468322930">将图标拖动到主屏幕底部的程序坞中</translation>
 <translation id="3962326069546168954">保存</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{已关闭并保存 1 个标签页分组}other{已关闭并保存 {count} 个标签页分组}}</translation>
 <translation id="4180726336228139707">仅在此设备上</translation>
 <translation id="4181841719683918333">语言</translation>
+<translation id="4182186201916145900">如果您关闭此标签页，任务将会结束。如要在访问其他网站时继续执行此任务，请打开新标签页。</translation>
 <translation id="4183350924949589798">想提升安全性？</translation>
 <translation id="4184063163998877398">{count,plural, =1{有 {count} 个安全系数低的密码}other{有 {count} 个安全系数低的密码}}</translation>
 <translation id="4196758674971560031">您创建的标签页分组会保存在“标签页分组”部分，并在您的所有设备上更新。</translation>
@@ -1610,7 +1607,6 @@
 <translation id="6052269326659653305">切换个人资料</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">在此处控制您的报道和活动</translation>
-<translation id="6063802271331271857">为图片改换风格</translation>
 <translation id="6066301408025741299">点按可取消。</translation>
 <translation id="6074656473835429958">接收通知</translation>
 <translation id="607620096698446287">无法上传“<ph name="FILENAME" />”(<ph name="FILESIZE" />)</translation>
@@ -1626,7 +1622,6 @@
 <translation id="6099466082815574659">此 iPad 已设置为供儿童使用</translation>
 <translation id="6100617279104942061">您目前登录的账号为 <ph name="USER_EMAIL" />。打开“设置”。</translation>
 <translation id="6100676328067737810">您的数据将保存到 Google 账号 <ph name="USER_EMAIL" /> 中</translation>
-<translation id="610083648014322104">根据您当前网页的内容获取相关答案</translation>
 <translation id="6103540626693881831">设备端加密</translation>
 <translation id="611361228753138223">您最近在此设备上访问过的网站</translation>
 <translation id="611705554202268369">长按即可添加到标签页分组</translation>
@@ -1943,7 +1938,6 @@
 <translation id="6979737339423435258">时间不限</translation>
 <translation id="6980507581230208647">玫瑰色主题</translation>
 <translation id="6983306615164277634">您也可轻触并按住地址栏来更改其位置。</translation>
-<translation id="6989636517316575338">就任意网页提问</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">所有任务</translation>
 <translation id="7004032350256606903">贵单位要求您进行无痕浏览。
@@ -2062,6 +2056,7 @@
 <translation id="741204030948306876">立即开启</translation>
 <translation id="7419565702166471774">一律使用安全连接</translation>
 <translation id="7423098979219808738">先询问</translation>
+<translation id="7424722281312397605">结束此任务</translation>
 <translation id="7425053386765766120">添加支付方式…</translation>
 <translation id="7425346204213733349">对您的书签、历史记录、密码及其他设置所做的更改将不再同步到您的 Google 账号。但现有数据将继续存储在您的 Google 账号中。</translation>
 <translation id="742664698522525515">保留分组？</translation>
@@ -2114,7 +2109,6 @@
 <translation id="754655535278952384">上次检查时间：<ph name="TIME" /></translation>
 <translation id="7554645225856321710">全部关闭</translation>
 <translation id="7557508262441527045">已退出账号</translation>
-<translation id="7561196759112975576">永远</translation>
 <translation id="7561982940498449837">关闭菜单</translation>
 <translation id="7562347727679121642">将图片添加到搜索会话</translation>
 <translation id="7566349809380613217">打开“<ph name="GROUP_TITLE" />”，共享分组包含 <ph name="NUMBER_OF_TABS" />，<ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@
 <translation id="973788791897303708">此标签页分组已满</translation>
 <translation id="981498610235328462">贵单位要求您只能使用特定账号登录。不允许使用的账号会处于隐藏状态。</translation>
 <translation id="984275831282074731">支付方式</translation>
+<translation id="98469283110283864">要关闭标签页并结束任务吗？</translation>
 <translation id="985379595344853742">关闭所有无痕式标签页</translation>
 <translation id="988141524645182168">其他设备</translation>
 <translation id="994184244350700431">这些信息会保存在 <ph name="USER_EMAIL" /> 的 Google 钱包中</translation>

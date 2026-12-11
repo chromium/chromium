@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">स्प्लिट व्यू</translation>
 <translation id="1218730690561976633">ऑटोमैटिक तरीके से जानकारी भरने की बेहतर सुविधा के लिए, उपयोगकर्ता की पुष्टि करने की सुविधा को टॉगल करें</translation>
 <translation id="1219674500290482172">इंटरनेट से कनेक्‍ट होने में असमर्थ.</translation>
-<translation id="1223498995510244364">खास जानकारी दें</translation>
 <translation id="1227113644794103810">इनऐक्टिव टैब</translation>
 <translation id="1231733316453485619">सिंक करना चालू करना है?</translation>
 <translation id="1238794841176717085">इस पेज को शेयर करें</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">आपने खोजने के लिए 20 से ज़्यादा फ़ोटो का इस्तेमाल किया</translation>
 <translation id="2230173723195178503">वेबपेज लोड हो गया है</translation>
 <translation id="2236949375853147973">मेरी गतिविधि</translation>
-<translation id="2237869114829007407">किसी भी पेज या विषय के बारे में खास जानकारी और अहम इनसाइट पाएं</translation>
 <translation id="2240256190924001613">कॉन्फ़िगरेशन प्रोफ़ाइल उपलब्ध है</translation>
 <translation id="2245007488813216650">अनुवाद हो रहा है…</translation>
 <translation id="2246445006133863463">इससे आपको Gemini के साथ बोलकर चैट करने की सुविधा मिलती है</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">ज़्यादा मेन्यू</translation>
 <translation id="2274179746480077483">Gmail और Photos जैसे ऐप्लिकेशन से ऑटोमैटिक तरीके से भरने की सुविधा. यह सुविधा 'पर्सनल इंटेलिजेंस' की मदद से काम करती है.</translation>
 <translation id="2287614783861766820">{count,plural, =1{इस डिवाइस से यह पता मिटा दिया जाएगा.}one{इस डिवाइस से यह पता मिटा दिया जाएगा.}other{इस डिवाइस से ये पते मिटा दिए जाएंगे.}}</translation>
-<translation id="2295236662082735391">Gemini से, वेब पर मौजूद किसी इमेज में बदलाव करवाने के लिए इमेज को दबाकर रखें</translation>
 <translation id="2297989278479054870">साइन आउट करने के बाद, आपके Google खाते में मौजूद बुकमार्क, पासवर्ड वगैरह इस डिवाइस से हटा दिए जाएंगे.</translation>
 <translation id="2299218006564889602">Google पासवर्ड मैनेजर में सेव होने से पहले, आपके डिवाइस पर पासवर्ड एन्क्रिप्ट (सुरक्षित) कर लिए जाते हैं.</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" /> की जानकारी दिखाएं</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">साइन इन किए बिना जारी रखें</translation>
 <translation id="3955740319737378355">हो गया</translation>
 <translation id="3955822496205734389">आपके पासवर्ड कमज़ोर हैं.</translation>
-<translation id="3957016963627617921">Chrome में Gemini की मदद से, ढेरों काम करें</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google की सेवा के लिए पैसे चुकाकर ली गई सदस्यता.</translation>
 <translation id="3958312024468322930">इसे खींचकर होम स्क्रीन पर सबसे नीचे मौजूद डॉक में छोड़ें</translation>
 <translation id="3962326069546168954">सेव करें</translation>
@@ -1611,7 +1607,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6052269326659653305">प्रोफ़ाइल बदलें</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">अपनी खबरों और गतिविधि को यहां नियंत्रित करें</translation>
-<translation id="6063802271331271857">किसी इमेज को रीमिक्स करें</translation>
 <translation id="6066301408025741299">रद्द करने के लिए टैप करें.</translation>
 <translation id="6074656473835429958">सूचनाएं पाएं</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) इमेज अपलोड नहीं की जा सकी</translation>
@@ -1627,7 +1622,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6099466082815574659">इस iPad को किसी बच्चे के लिए सेट अप किया गया है</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> के तौर पर साइन इन किया गया. इस बटन से सेटिंग खुलती है.</translation>
 <translation id="6100676328067737810">आपका डेटा, आपके Google खाते, <ph name="USER_EMAIL" /> में सेव किया जाएगा</translation>
-<translation id="610083648014322104">मौजूदा पेज के कॉन्टेंट के आधार पर काम के जवाब पाएं</translation>
 <translation id="6103540626693881831">डिवाइस पर पासवर्ड एन्क्रिप्ट (सुरक्षित) करना</translation>
 <translation id="611361228753138223">इस डिवाइस पर, हाल ही में विज़िट की गई साइटें</translation>
 <translation id="611705554202268369">टैब ग्रुप में किसी टैब को जोड़ने के लिए उसे दबाकर रखें</translation>
@@ -1944,7 +1938,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="6979737339423435258">पूरा</translation>
 <translation id="6980507581230208647">गुलाब के रंग वाली थीम</translation>
 <translation id="6983306615164277634">जगह बदलने के लिए, पता बार को दबाकर रखें.</translation>
-<translation id="6989636517316575338">किसी भी पेज के बारे में सवाल पूछें</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">सभी टास्क</translation>
 <translation id="7004032350256606903">आपका संगठन चाहता है कि आप निजी मोड में ब्राउज़ करें.
@@ -2116,7 +2109,6 @@ Handoff को Settings के General अनुभाग में भी स�
 <translation id="754655535278952384"><ph name="TIME" /> जांच की गई</translation>
 <translation id="7554645225856321710">सभी टैब बंद करें</translation>
 <translation id="7557508262441527045">साइन आउट किया जा चुका है</translation>
-<translation id="7561196759112975576">हमेशा</translation>
 <translation id="7561982940498449837">मेन्यू बंद करें</translation>
 <translation id="7562347727679121642">अपनी सर्च क्वेरी में इमेज जोड़ें</translation>
 <translation id="7566349809380613217"><ph name="GROUP_TITLE" /> खोलें, <ph name="NUMBER_OF_TABS" /> टैब वाला शेयर किया गया ग्रुप, <ph name="CREATION_TEXT" /></translation>

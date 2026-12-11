@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Gwedd hollt</translation>
 <translation id="1218730690561976633">Toglo dilysu defnyddiwr awtolenwi uwch</translation>
 <translation id="1219674500290482172">Methu â chysylltu â'r Rhyngrwyd.</translation>
-<translation id="1223498995510244364">crynhoi</translation>
 <translation id="1227113644794103810">Tabiau anweithredol</translation>
 <translation id="1231733316453485619">Troi cysoni ymlaen?</translation>
 <translation id="1238794841176717085">Rhannu'r Dudalen Hon</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Gwnaethoch ddefnyddio 20+ o luniau i chwilio</translation>
 <translation id="2230173723195178503">Mae tudalen we wedi'i llwytho</translation>
 <translation id="2236949375853147973">Fy Ngweithgarwch</translation>
-<translation id="2237869114829007407">Cael trosolwg a mewnwelediadau allweddol ar gyfer unrhyw dudalen neu bwnc</translation>
 <translation id="2240256190924001613">Mae proffil ffurfweddiad ar gael</translation>
 <translation id="2245007488813216650">Wrthi'n cyfieithu…</translation>
 <translation id="2246445006133863463">Mae hyn yn caniatáu i chi sgwrsio â Gemini gan ddefnyddio'ch llais</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Dewislen rhagor</translation>
 <translation id="2274179746480077483">Awtolenwi gwybodaeth o apiau megis Gmail a Photos. Wedi'i bweru gan Ddeallusrwydd Personol.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Bydd y cyfeiriad hwn yn cael ei ddileu o'r ddyfais hon.}zero{Bydd y cyfeiriadau hyn yn cael eu dileu o'r ddyfais hon.}two{Bydd y cyfeiriadau hyn yn cael eu dileu o'r ddyfais hon.}few{Bydd y cyfeiriadau hyn yn cael eu dileu o'r ddyfais hon.}many{Bydd y cyfeiriadau hyn yn cael eu dileu o'r ddyfais hon.}other{Bydd y cyfeiriadau hyn yn cael eu dileu o'r ddyfais hon.}}</translation>
-<translation id="2295236662082735391">Pwyswch yn hir ar lun ar y we i’w olygu gyda Gemini</translation>
 <translation id="2297989278479054870">Ar ôl i chi allgofnodi, bydd y nodau tudalen, cyfrineiriau a rhagor yn eich Cyfrif Google yn cael eu tynnu o'r ddyfais hon.</translation>
 <translation id="2299218006564889602">Mae eich cyfrineiriau yn cael eu hamgryptio ar eich dyfais cyn iddynt gael eu cadw i Reolwr Cyfrineiriau Google.</translation>
 <translation id="2306265833370324042">Dangos manylion <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Defnyddio heb gyfrif</translation>
 <translation id="3955740319737378355">Wedi gorffen</translation>
 <translation id="3955822496205734389">Mae gennych gyfrineiriau gwan.</translation>
-<translation id="3957016963627617921">Gwnewch ragor gyda Gemini yn Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, aelodaeth Google.</translation>
 <translation id="3958312024468322930">Llusgwch ef i'r doc ar waelod eich Sgrîn Hafan</translation>
 <translation id="3962326069546168954">Cadw</translation>
@@ -1611,7 +1607,6 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6052269326659653305">Newid proffil</translation>
 <translation id="605721222689873409">BB</translation>
 <translation id="6059830886158432458">Rheoli eich straeon a'ch gweithgarwch yma</translation>
-<translation id="6063802271331271857">Ailgymysgu llun</translation>
 <translation id="6066301408025741299">Tapiwch i ganslo.</translation>
 <translation id="6074656473835429958">Cael hysbysiadau</translation>
 <translation id="607620096698446287">Nid oedd modd uwchlwytho <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1627,7 +1622,6 @@ Rhaid galluogi Handoff hefyd yn adran Cyffredinol y Gosodiadau, a rhaid i'ch dyf
 <translation id="6099466082815574659">Mae'r iPad hwn wedi'i osod ar gyfer plentyn</translation>
 <translation id="6100617279104942061">Wedi mewngofnodi fel <ph name="USER_EMAIL" />. Yn agor gosodiadau.</translation>
 <translation id="6100676328067737810">Bydd eich data yn cael eu cadw i'ch Cyfrif Google, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Derbyn atebion perthnasol yn seiliedig ar gynnwys y dudalen rydych chi arni</translation>
 <translation id="6103540626693881831">Amgryptio ar y Ddyfais</translation>
 <translation id="611361228753138223">Gwefannau rydych wedi ymweld â nhw yn ddiweddar ar y ddyfais hon</translation>
 <translation id="611705554202268369">Pwyso estynedig i ychwanegu at grŵp tabiau</translation>
@@ -1944,7 +1938,6 @@ I barhau o'ch cyfrifiadur, newidiwch i <ph name="OTHER_EMAIL" />. Byddwch yn cae
 <translation id="6979737339423435258">Pob un</translation>
 <translation id="6980507581230208647">Thema rhosyn</translation>
 <translation id="6983306615164277634">Gallwch hefyd gyffwrdd a dal y bar cyfeiriad i newid y safle.</translation>
-<translation id="6989636517316575338">Gofyn am unrhyw dudalen</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">Pob Tasg</translation>
 <translation id="7004032350256606903">Mae eich sefydliad yn gofyn i chi bori'n breifat.
@@ -2116,7 +2109,6 @@ Gallwch ailgychwyn unrhyw bryd.</translation>
 <translation id="754655535278952384">Gwiriwyd <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Cau'r Cyfan</translation>
 <translation id="7557508262441527045">Rydych wedi'ch allgofnodi</translation>
-<translation id="7561196759112975576">Bob tro</translation>
 <translation id="7561982940498449837">Cau'r ddewislen</translation>
 <translation id="7562347727679121642">Ychwanegu llun at eich chwiliad</translation>
 <translation id="7566349809380613217">Agor <ph name="GROUP_TITLE" />, grŵp a rennir o <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

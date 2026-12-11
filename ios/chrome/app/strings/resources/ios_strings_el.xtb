@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Προβολή διαχωρισμού οθόνης</translation>
 <translation id="1218730690561976633">Εναλλαγή βελτιωμένης αυτόματης συμπλήρωσης επαλήθευσης χρήστη</translation>
 <translation id="1219674500290482172">Δεν είναι δυνατή η σύνδεση στο διαδίκτυο.</translation>
-<translation id="1223498995510244364">Σύνοψη</translation>
 <translation id="1227113644794103810">Ανενεργές καρτέλες</translation>
 <translation id="1231733316453485619">Ενεργοποίηση συγχρονισμού;</translation>
 <translation id="1238794841176717085">Κοινοποίηση αυτής της σελίδας</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Χρησιμοποιήσατε 20+ φωτογραφίες για αναζήτηση</translation>
 <translation id="2230173723195178503">Η ιστοσελίδα φορτώθηκε</translation>
 <translation id="2236949375853147973">Η δραστηριότητά μου</translation>
-<translation id="2237869114829007407">Λάβετε μια επισκόπηση και βασικά insight για οποιαδήποτε σελίδα ή θέμα</translation>
 <translation id="2240256190924001613">Διαθέσιμο προφίλ διαμόρφωσης</translation>
 <translation id="2245007488813216650">Μετάφραση…</translation>
 <translation id="2246445006133863463">Αυτό σας επιτρέπει να συνομιλείτε με το Gemini χρησιμοποιώντας τη φωνή σας</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Μενού "Περισσότερα"</translation>
 <translation id="2274179746480077483">Αυτόματη συμπλήρωση πληροφοριών από εφαρμογές, όπως είναι το Gmail και οι Φωτογραφίες. Με την υποστήριξη της Προσωπικής νοημοσύνης.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Η συγκεκριμένη διεύθυνση θα διαγραφεί από αυτήν τη συσκευή.}other{Οι συγκεκριμένες διευθύνσεις θα διαγραφούν από αυτήν τη συσκευή.}}</translation>
-<translation id="2295236662082735391">Πατήστε παρατεταμένα μια εικόνα στον ιστό για επεξεργασία με το Gemini</translation>
 <translation id="2297989278479054870">Αφού αποσυνδεθείτε, οι σελιδοδείκτες, οι κωδικοί πρόσβασης και πολλά άλλα στον Λογαριασμό σας Google θα καταργηθούν από αυτήν τη συσκευή.</translation>
 <translation id="2299218006564889602">Οι κωδικοί πρόσβασης κρυπτογραφούνται στη συσκευή σας προτού αποθηκευτούν στον Διαχειριστή κωδικών πρόσβασης Google.</translation>
 <translation id="2306265833370324042">Εμφάνιση λεπτομερειών <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Χρήση χωρίς λογαριασμό</translation>
 <translation id="3955740319737378355">Τέλος</translation>
 <translation id="3955822496205734389">Έχετε ασθενείς κωδικούς πρόσβασης.</translation>
-<translation id="3957016963627617921">Κάντε περισσότερα με το Gemini στο Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, με συνδρομή Google.</translation>
 <translation id="3958312024468322930">Σύρετέ το στη γραμμή εφαρμογών στο κάτω μέρος της αρχικής οθόνης</translation>
 <translation id="3962326069546168954">Αποθήκευση</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">Εναλλαγή προφίλ</translation>
 <translation id="605721222689873409">ΕΕ</translation>
 <translation id="6059830886158432458">Ελέγξτε τις ειδήσεις και τη δραστηριότητά σας εδώ</translation>
-<translation id="6063802271331271857">Remix εικόνας</translation>
 <translation id="6066301408025741299">Πατήστε για ακύρωση.</translation>
 <translation id="6074656473835429958">Λήψη ειδοποιήσεων</translation>
 <translation id="607620096698446287">Δεν ήταν δυνατή η μεταφόρτωση του αρχείου <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">Αυτό το iPad έχει ρυθμιστεί για παιδί.</translation>
 <translation id="6100617279104942061">Έχετε συνδεθεί ως <ph name="USER_EMAIL" />. Ανοίγει τις ρυθμίσεις.</translation>
 <translation id="6100676328067737810">Τα δεδομένα σας θα αποθηκευτούν στον Λογαριασμό σας Google, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Λάβετε σχετικές απαντήσεις με βάση το περιεχόμενο της σελίδας στην οποία βρίσκεστε</translation>
 <translation id="6103540626693881831">Κρυπτογράφηση στη συσκευή</translation>
 <translation id="611361228753138223">Ιστότοποι που έχετε επισκεφτεί πρόσφατα σε αυτή τη συσκευή</translation>
 <translation id="611705554202268369">Πατήστε παρατεταμένα για προσθήκη σε ομάδα καρτελών</translation>
@@ -1945,7 +1939,6 @@
 <translation id="6979737339423435258">Από την αρχή</translation>
 <translation id="6980507581230208647">Μπεζ ροζ θέμα</translation>
 <translation id="6983306615164277634">Μπορείτε επίσης να αγγίξετε παρατεταμένα τη γραμμή διευθύνσεων για να αλλάξετε τη θέση.</translation>
-<translation id="6989636517316575338">Ερώτηση για οποιαδήποτε σελίδα</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">Όλες οι εργασίες</translation>
 <translation id="7004032350256606903">Ο οργανισμός σας απαιτεί οι περιηγήσεις σας να είναι ιδιωτικές.
@@ -2117,7 +2110,6 @@
 <translation id="754655535278952384">Έγινε έλεγχος <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Κλείσιμο όλων</translation>
 <translation id="7557508262441527045">Έγινε αποσύνδεση</translation>
-<translation id="7561196759112975576">Πάντα</translation>
 <translation id="7561982940498449837">Κλείσιμο μενού</translation>
 <translation id="7562347727679121642">Προσθήκη εικόνας στην αναζήτησή σας</translation>
 <translation id="7566349809380613217">Άνοιγμα ομάδας <ph name="GROUP_TITLE" />, κοινόχρηστη ομάδα <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

@@ -407,6 +407,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="144518587530125858">A(z) '<ph name="IMAGE_PATH" />' kép nem tölthető be a témához.</translation>
 <translation id="1447895950459090752">Lapra való rámutatáskor megjelenő előnézeti kártya</translation>
 <translation id="1450484535522155181">Vendégprofil megnyitása</translation>
+<translation id="1450831951450934841">További információ a Gemini Enterprise automatikus böngészés funkciójáról</translation>
 <translation id="1451375123200651445">Weboldal, egyetlen fájl</translation>
 <translation id="1452651021404174820">Eszköz kiválasztása</translation>
 <translation id="1453561711872398978"><ph name="BEGIN_LINK" />Hibakeresési naplók<ph name="END_LINK" />
@@ -1148,6 +1149,7 @@ Jelszavait bármikor ellenőrizheti itt: <ph name="GOOGLE_PASSWORD_MANAGER" />.<
 <translation id="2241634353105152135">Csak egyszer</translation>
 <translation id="2242687258748107519">Fájlinformáció</translation>
 <translation id="2243452222143104807">Inaktív lap</translation>
+<translation id="2243830411213202683">A Gemini Enterprise által az adott feladat során használt oldaltartalmak és URL-ek meg lesznek osztva a Google-lal, és biztonsági ellenőrzésen eshetnek át.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Jelszavak automatikus módosítása</translation>
 <translation id="2246549592927364792">Szeretne képleírásokat kapni a Google-tól?</translation>
@@ -3358,6 +3360,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4610022258080608778">Kiválasztási billentyűparancs szerkesztése</translation>
 <translation id="4610493438923139095">Nem megbízható</translation>
 <translation id="4610637590575890427">Valójában ide szeretett volna menni: <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">A Gemini Enterprise az automatikus böngészés funkciót használja az Ön lapjain való munkavégzéshez és az Ön által adott feladatok elvégzéséhez. <ph name="LINK_BEGIN" />További információ<ph name="LINK_END" />.</translation>
 <translation id="4616024182698834938">Húzza ide a fájlokat</translation>
 <translation id="461613135510474570">Mondat</translation>
 <translation id="4617001782309103936">Túl rövid</translation>
@@ -3724,6 +3727,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4994754230098574403">Beállítás</translation>
 <translation id="4995676741161760215">Bekapcsolva, bővítmény engedélyezve</translation>
 <translation id="4997086284911172121">Nincs internetkapcsolat.</translation>
+<translation id="4999850761179946438">Kérdezés a Geminitől erről a képről</translation>
 <translation id="5001526427543320409">Harmadik felektől származó cookie-k</translation>
 <translation id="5003993274120026347">Következő mondat</translation>
 <translation id="5005498671520578047">Jelszó másolása</translation>
@@ -5639,6 +5643,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7130680050151101667">Ne jelenjen meg ez a kártya</translation>
 <translation id="7131040479572660648">Adatok beolvasása a következő webhelyeken: <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> és <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Ol&amp;dal hozzáadása...</translation>
+<translation id="7133176876277573225">A Gemini Enterprise segíthet a webhelyeken való navigálásban, az űrlapok kitöltésében vagy az Ön által megadott egyéb feladatok elvégzésében.</translation>
 <translation id="7134227297966612037">Kérdés feltevése erről az oldalról</translation>
 <translation id="7134951043985383439">Veszélyes fájl letöltve</translation>
 <translation id="7135729336746831607">Bekapcsolja a Bluetooth-t?</translation>
@@ -5813,6 +5818,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7312040805247765153">Nem sikerült telepíteni az alkalmazást</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 esemény dátumát nem sikerült megállapítani, és nem jelenik meg}other{# esemény dátumát nem sikerült megállapítani, és nem jelennek meg}}</translation>
+<translation id="7314814439604294185">A Gemini Enterprise megmutatja a lépéseit, és megpróbál megerősítést kérni az érzékeny lépésekhez, mielőtt végrehajtaná őket. Bármikor leállíthatja, vagy átveheti az irányítást.</translation>
 <translation id="7314989823816739632">Romantikus</translation>
 <translation id="7317342082064136423">Fiók igazolása</translation>
 <translation id="731827437403763009">AI-innovációk</translation>
@@ -6075,6 +6081,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7605594153474022051">A szinkronizálás nem működik.</translation>
 <translation id="7606802863538485839">Effektek lejátszása</translation>
 <translation id="7607002721634913082">Szünet</translation>
+<translation id="7611951270190687683">Óvatosan használja a Gemini Enterprise-t. Hibázhat, és váratlan eredményeket is előidézhet.</translation>
 <translation id="7612050744024016345">Minden bővítmény</translation>
 <translation id="7612497353238585898">Aktív webhely</translation>
 <translation id="7612989789287281429">Bejelentkezés…</translation>

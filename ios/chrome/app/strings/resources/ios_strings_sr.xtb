@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Подељени приказ</translation>
 <translation id="1218730690561976633">Укључите или искључите верификацију корисника за побољшано аутоматско попуњавање</translation>
 <translation id="1219674500290482172">Повезивање са интернетом није могуће.</translation>
-<translation id="1223498995510244364">Резимирај</translation>
 <translation id="1227113644794103810">Неактивне картице</translation>
 <translation id="1231733316453485619">Желите ли да укључите синхронизацију?</translation>
 <translation id="1238794841176717085">Дели ову страницу</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Користили сте више од 20 слика за претрагу</translation>
 <translation id="2230173723195178503">Веб-страница је учитана</translation>
 <translation id="2236949375853147973">Моје активности</translation>
-<translation id="2237869114829007407">Добијте преглед и кључне увиде за било коју страницу или тему</translation>
 <translation id="2240256190924001613">Доступан профил конфигурације</translation>
 <translation id="2245007488813216650">Преводи се…</translation>
 <translation id="2246445006133863463">То вам омогућава да четујете са Gemini-јем помоћу гласа</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Мени Још</translation>
 <translation id="2274179746480077483">Аутоматски попуњавајте информације из апликација као што су Gmail и Слике. Омогућава Персонализована интелигенција.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Ова адреса ће бити избрисана са овог уређаја.}one{Ове адресе ће бити избрисане са овог уређаја.}few{Ове адресе ће бити избрисане са овог уређаја.}other{Ове адресе ће бити избрисане са овог уређаја.}}</translation>
-<translation id="2295236662082735391">Дуго притисните слику на вебу да бисте је изменили помоћу Gemini-ја</translation>
 <translation id="2297989278479054870">Када се одјавите, обележивачи, лозинке и други садржај са Google налога ће бити уклоњени са овог уређаја.</translation>
 <translation id="2299218006564889602">Лозинке се шифрују на уређају пре него што се сачувају у Google менаџеру лозинки.</translation>
 <translation id="2306265833370324042">Прикажи детаље за <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Користи без налога</translation>
 <translation id="3955740319737378355">Готово</translation>
 <translation id="3955822496205734389">Имате слабе лозинке.</translation>
-<translation id="3957016963627617921">Урадите више уз Gemini у Chrome-у</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, са Google претплатом.</translation>
 <translation id="3958312024468322930">Превуците је на фиксирано место у дну почетног екрана</translation>
 <translation id="3962326069546168954">Сачувај</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 група картица је затворена и сачувана}one{{count} група картица је затворена и сачувана}few{{count} групе картица су затворене и сачуване}other{{count} група картица је затворено и сачувано}}</translation>
 <translation id="4180726336228139707">Само на овом уређају</translation>
 <translation id="4181841719683918333">Језици</translation>
+<translation id="4182186201916145900">Ако затворите ову картицу, задатак ће се прекинути. Да би задатак остао активан док посећујете друге сајтове, отворите нову картицу.</translation>
 <translation id="4183350924949589798">Више безбедности?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} слаба лозинка}one{{count} слаба лозинка}few{{count} слабе лозинке}other{{count} слабих лозинки}}</translation>
 <translation id="4196758674971560031">Групе картица које сте направили чувају се у одељку за групе картица и ажурирају се на свим уређајима.</translation>
@@ -1610,7 +1607,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6052269326659653305">Промените профил</translation>
 <translation id="605721222689873409">ГГ</translation>
 <translation id="6059830886158432458">Овде контролишите приче и активности</translation>
-<translation id="6063802271331271857">Ремиксујте слику</translation>
 <translation id="6066301408025741299">Додирните да бисте отказали.</translation>
 <translation id="6074656473835429958">Добијајте обавештења</translation>
 <translation id="607620096698446287">Отпремање фајла <ph name="FILENAME" /> (<ph name="FILESIZE" />) није успело</translation>
@@ -1626,7 +1622,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6099466082815574659">Овај iPad је подешен за дете</translation>
 <translation id="6100617279104942061">Пријављени сте као <ph name="USER_EMAIL" />. Отвара подешавања.</translation>
 <translation id="6100676328067737810">Подаци ће бити сачувани на Google налогу, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Добијајте релевантне одговоре на основу садржаја странице на којој се налазите</translation>
 <translation id="6103540626693881831">Шифровање на уређају</translation>
 <translation id="611361228753138223">Сајтови које сте недавно посетили на овом уређају</translation>
 <translation id="611705554202268369">Дуго притисните да бисте додали у групу картица</translation>
@@ -1943,7 +1938,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="6979737339423435258">Одувек</translation>
 <translation id="6980507581230208647">Розе тема</translation>
 <translation id="6983306615164277634">Можете и да додирнете и задржите траку за адресу да бисте променили позицију.</translation>
-<translation id="6989636517316575338">Питајте о било којој страници</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Сви задаци</translation>
 <translation id="7004032350256606903">Организација захтева да прегледате приватно.
@@ -2062,6 +2056,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="741204030948306876">Да, омогући</translation>
 <translation id="7419565702166471774">Увек користи безбедне везе</translation>
 <translation id="7423098979219808738">Прво питај</translation>
+<translation id="7424722281312397605">Заврши овај задатак</translation>
 <translation id="7425053386765766120">Додај начин плаћања…</translation>
 <translation id="7425346204213733349">Промене обележивача, историје, лозинки и других подешавања се више неће синхронизовати са Google налогом. Међутим, постојећи подаци ће остати сачувани на Google налогу.</translation>
 <translation id="742664698522525515">Желите да задржите групу?</translation>
@@ -2114,7 +2109,6 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="754655535278952384">Проверено је <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Затвори све</translation>
 <translation id="7557508262441527045">Одјављени сте</translation>
-<translation id="7561196759112975576">Увек</translation>
 <translation id="7561982940498449837">Затвори мени</translation>
 <translation id="7562347727679121642">Додај слику у претрагу</translation>
 <translation id="7566349809380613217">Отворите дељену групу <ph name="GROUP_TITLE" /> која садржи <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="973788791897303708">Ова група картица је пуна</translation>
 <translation id="981498610235328462">Организација вам дозвољава да се пријавите само помоћу одређених налога. Налози који нису дозвољени су скривени.</translation>
 <translation id="984275831282074731">Начини плаћања</translation>
+<translation id="98469283110283864">Желите да затворите картицу и прекинете задатак?</translation>
 <translation id="985379595344853742">Затвори све картице без архивирања</translation>
 <translation id="988141524645182168">Други уређаји</translation>
 <translation id="994184244350700431">У Google новчанику за: <ph name="USER_EMAIL" /></translation>

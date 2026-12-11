@@ -407,6 +407,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="144518587530125858">Impossibile caricare "<ph name="IMAGE_PATH" />" per il tema.</translation>
 <translation id="1447895950459090752">Scheda di anteprima che appare quando passi il mouse sopra la scheda</translation>
 <translation id="1450484535522155181">Apri profilo ospite</translation>
+<translation id="1450831951450934841">Scopri di più sulla navigazione automatica di Gemini Enterprise</translation>
 <translation id="1451375123200651445">Pagina web, fine singolo</translation>
 <translation id="1452651021404174820">Scegli un dispositivo</translation>
 <translation id="1453561711872398978">Invia <ph name="BEGIN_LINK" />log di debug<ph name="END_LINK" /> (opzione consigliata)</translation>
@@ -1139,6 +1140,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="2241634353105152135">Solo una volta</translation>
 <translation id="2242687258748107519">Info sul file</translation>
 <translation id="2243452222143104807">Scheda non attiva</translation>
+<translation id="2243830411213202683">I contenuti e gli URL delle pagine utilizzate da Gemini Enterprise durante un'attività verranno condivisi con Google e potrebbero essere esaminati per motivi di sicurezza.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Cambia le password automaticamente</translation>
 <translation id="2246549592927364792">Vuoi recuperare le descrizioni delle immagini da Google?</translation>
@@ -3347,6 +3349,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4610022258080608778">Modifica la scorciatoia di selezione</translation>
 <translation id="4610493438923139095">Non attendibile</translation>
 <translation id="4610637590575890427">Forse intendevi accedere a <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise utilizza la navigazione automatica per lavorare nelle tue schede e completare le attività che gli assegni. <ph name="LINK_BEGIN" />Scopri di più<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Trascina i file qui</translation>
 <translation id="461613135510474570">Frase</translation>
 <translation id="4617001782309103936">Troppo corto</translation>
@@ -3712,6 +3715,7 @@ Controlla le password in qualsiasi momento in <ph name="GOOGLE_PASSWORD_MANAGER"
 <translation id="4994754230098574403">Configurazione in corso</translation>
 <translation id="4995676741161760215">On, estensione abilitata</translation>
 <translation id="4997086284911172121">Nessuna connessione Internet.</translation>
+<translation id="4999850761179946438">Chiedi a Gemini informazioni su questa immagine</translation>
 <translation id="5001526427543320409">Cookie di terze parti</translation>
 <translation id="5003993274120026347">Frase successiva</translation>
 <translation id="5005498671520578047">Copia password</translation>
@@ -5623,6 +5627,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7130680050151101667">Non mostrare questa scheda</translation>
 <translation id="7131040479572660648">Lettura dei dati su <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> e <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Aggiungi pa&amp;gina...</translation>
+<translation id="7133176876277573225">Gemini Enterprise può aiutarti a navigare tra i siti, compilare moduli o svolgere qualsiasi altra attività tu voglia affidargli.</translation>
 <translation id="7134227297966612037">Chiedi informazioni su questa pagina</translation>
 <translation id="7134951043985383439">File scaricato pericoloso</translation>
 <translation id="7135729336746831607">Attivare il Bluetooth?</translation>
@@ -5797,6 +5802,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7312040805247765153">Impossibile installare l'app</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Impossibile datare 1 evento, che non viene mostrato}other{Impossibile datare # eventi, che non vengono mostrati}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise mostra i passaggi che segue e ti chiede conferma prima di eseguire attività sensibili. Puoi interrompere l'operazione o prendere il controllo in qualsiasi momento.</translation>
 <translation id="7314989823816739632">Romantico</translation>
 <translation id="7317342082064136423">Verifica il tuo account</translation>
 <translation id="731827437403763009">Innovazioni dell'AI</translation>
@@ -6059,6 +6065,7 @@ Hai altre # password compromesse. Gestore delle password di Google consiglia di 
 <translation id="7605594153474022051">La sincronizzazione non funziona</translation>
 <translation id="7606802863538485839">Riproduci effetti</translation>
 <translation id="7607002721634913082">In pausa</translation>
+<translation id="7611951270190687683">Usa Gemini Enterprise con attenzione. Può commettere errori e produrre risultati imprevisti.</translation>
 <translation id="7612050744024016345">Tutte le estensioni</translation>
 <translation id="7612497353238585898">Sito attivo</translation>
 <translation id="7612989789287281429">Accesso in corso…</translation>

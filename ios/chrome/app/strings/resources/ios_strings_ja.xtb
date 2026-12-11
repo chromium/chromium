@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">分割表示</translation>
 <translation id="1218730690561976633">高精度の自動入力のユーザー認証に切り替えます</translation>
 <translation id="1219674500290482172">インターネットに接続できません。</translation>
-<translation id="1223498995510244364">要約</translation>
 <translation id="1227113644794103810">アクティブでないタブ</translation>
 <translation id="1231733316453485619">同期を ON にしますか？</translation>
 <translation id="1238794841176717085">このページを共有</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">20 枚以上の写真を使用して検索しました</translation>
 <translation id="2230173723195178503">ウェブページを読み込みました</translation>
 <translation id="2236949375853147973">マイ アクティビティ</translation>
-<translation id="2237869114829007407">ページやトピックの概要と重要なインサイトを取得できます</translation>
 <translation id="2240256190924001613">設定プロファイルを使用できます</translation>
 <translation id="2245007488813216650">翻訳しています…</translation>
 <translation id="2246445006133863463">これにより、音声で Gemini とチャットできます</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">その他のメニュー</translation>
 <translation id="2274179746480077483">Gmail やフォトなどのアプリから情報を自動入力します。パーソナル インテリジェンスを活用します。</translation>
 <translation id="2287614783861766820">{count,plural, =1{この住所はこのデバイスから削除されます。}other{これらの住所はこのデバイスから削除されます。}}</translation>
-<translation id="2295236662082735391">ウェブ上の画像を長押しすると Gemini で編集できます</translation>
 <translation id="2297989278479054870">ログアウトすると、Google アカウントのブックマークやパスワードなどがこのデバイスから削除されます。</translation>
 <translation id="2299218006564889602">Google パスワード マネージャーに保存する前にデバイス上でパスワードを暗号化します。</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" /> の詳細を表示</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">アカウントなしで使用</translation>
 <translation id="3955740319737378355">完了</translation>
 <translation id="3955822496205734389">脆弱なパスワードがあります。</translation>
-<translation id="3957016963627617921">Gemini in Chrome でもっと便利に</translation>
 <translation id="3957737662589242353"><ph name="NAME" />、<ph name="EMAIL" />、Google メンバーシップ。</translation>
 <translation id="3958312024468322930">ホーム画面の下部にあるドックまでドラッグします</translation>
 <translation id="3962326069546168954">保存</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">プロファイルを切り替え</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">ここで記事やアクティビティを管理します</translation>
-<translation id="6063802271331271857">画像をリミックス</translation>
 <translation id="6066301408025741299">タップしてキャンセルします。</translation>
 <translation id="6074656473835429958">通知を受け取る</translation>
 <translation id="607620096698446287"><ph name="FILENAME" />（<ph name="FILESIZE" />）をアップロードできませんでした</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">この iPad は子ども向けに設定されています</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> としてログインしています。設定を開きます。</translation>
 <translation id="6100676328067737810">データは Google アカウント（<ph name="USER_EMAIL" />）に保存されます</translation>
-<translation id="610083648014322104">閲覧しているページの内容に基づいて関連性の高い回答が得られます</translation>
 <translation id="6103540626693881831">オンデバイスの暗号化</translation>
 <translation id="611361228753138223">このデバイスで最近アクセスしたサイト</translation>
 <translation id="611705554202268369">長押ししてタブグループに追加</translation>
@@ -1944,7 +1938,6 @@
 <translation id="6979737339423435258">全期間</translation>
 <translation id="6980507581230208647">ローズのテーマ</translation>
 <translation id="6983306615164277634">アドレスバーを長押しして位置を変更することもできます。</translation>
-<translation id="6989636517316575338">ページについて質問</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">すべてのタスク</translation>
 <translation id="7004032350256606903">組織がシークレット モードで閲覧するよう求めています。
@@ -2116,7 +2109,6 @@ Level Up はいつでも再開できます。</translation>
 <translation id="754655535278952384">前回の確認: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">すべて閉じる</translation>
 <translation id="7557508262441527045">ログアウトしました</translation>
-<translation id="7561196759112975576">常に使用</translation>
 <translation id="7561982940498449837">メニューを閉じる</translation>
 <translation id="7562347727679121642">検索に画像を追加</translation>
 <translation id="7566349809380613217"><ph name="GROUP_TITLE" /> を開く、<ph name="NUMBER_OF_TABS" /> の共有グループ、<ph name="CREATION_TEXT" /></translation>

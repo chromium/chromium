@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Vista dividida</translation>
 <translation id="1218730690561976633">Activar/desactivar la verificación de usuario de Autocompletar mejorada</translation>
 <translation id="1219674500290482172">No se ha podido establecer conexión a Internet.</translation>
-<translation id="1223498995510244364">Resumir</translation>
 <translation id="1227113644794103810">Pestañas inactivas</translation>
 <translation id="1231733316453485619">¿Activar la sincronización?</translation>
 <translation id="1238794841176717085">Compartir esta página</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Has usado más de 20 fotos para buscar</translation>
 <translation id="2230173723195178503">Página web cargada</translation>
 <translation id="2236949375853147973">Mi Actividad</translation>
-<translation id="2237869114829007407">Obtén una visión general y estadísticas clave de cualquier página o tema</translation>
 <translation id="2240256190924001613">Perfil de configuración disponible</translation>
 <translation id="2245007488813216650">Traduciendo…</translation>
 <translation id="2246445006133863463">Esto te permite hablar con Gemini usando la voz</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Menú más</translation>
 <translation id="2274179746480077483">Autocompleta información de aplicaciones como Gmail y Fotos. Con la tecnología de Inteligencia personalizada.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Esta dirección se eliminará de este dispositivo.}other{Estas direcciones se eliminarán de este dispositivo.}}</translation>
-<translation id="2295236662082735391">Mantén pulsada una imagen en la Web para editarla con Gemini</translation>
 <translation id="2297989278479054870">Cuando cierres sesión, los marcadores, las contraseñas y otros datos de tu cuenta de Google se eliminarán de este dispositivo.</translation>
 <translation id="2299218006564889602">Tus contraseñas se cifran en tu dispositivo antes de que se guarden en el Gestor de contraseñas de Google.</translation>
 <translation id="2306265833370324042">Mostrar detalles de <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Usar sin una cuenta</translation>
 <translation id="3955740319737378355">Hecho</translation>
 <translation id="3955822496205734389">Tienes contraseñas poco seguras.</translation>
-<translation id="3957016963627617921">Haz más con Gemini en Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />. Suscripción de Google.</translation>
 <translation id="3958312024468322930">Arrástralo al Dock situado en la parte inferior de la pantalla de inicio</translation>
 <translation id="3962326069546168954">Guardar</translation>
@@ -1610,7 +1606,6 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6052269326659653305">Cambiar de perfil</translation>
 <translation id="605721222689873409">AA</translation>
 <translation id="6059830886158432458">Controla tus noticias y tu actividad aquí</translation>
-<translation id="6063802271331271857">Haz un remix con una imagen</translation>
 <translation id="6066301408025741299">Toca para cancelar.</translation>
 <translation id="6074656473835429958">Recibir notificaciones</translation>
 <translation id="607620096698446287">No se ha podido subir <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1626,7 +1621,6 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="6099466082815574659">Este iPad está configurado para un niño/a</translation>
 <translation id="6100617279104942061">Has iniciado sesión como <ph name="USER_EMAIL" />. Se abre la configuración.</translation>
 <translation id="6100676328067737810">Tus datos se guardarán en tu cuenta de Google (<ph name="USER_EMAIL" />)</translation>
-<translation id="610083648014322104">Obtén respuestas relevantes basadas en el contenido de la página en la que estás</translation>
 <translation id="6103540626693881831">Cifrado en el dispositivo</translation>
 <translation id="611361228753138223">Sitios visitados recientemente en este dispositivo</translation>
 <translation id="611705554202268369">Mantén pulsada la pestaña para añadirla a un grupo</translation>
@@ -1943,7 +1937,6 @@ Para continuar desde tu ordenador, cambia a <ph name="OTHER_EMAIL" />. Podrás a
 <translation id="6979737339423435258">Desde siempre</translation>
 <translation id="6980507581230208647">Tema rosa</translation>
 <translation id="6983306615164277634">También puedes mantener pulsada la barra de direcciones para cambiar la posición.</translation>
-<translation id="6989636517316575338">Pregunta sobre cualquier página</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Todas las tareas</translation>
 <translation id="7004032350256606903">Tu organización requiere que navegues de forma privada.
@@ -2114,7 +2107,6 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="754655535278952384">Última comprobación: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Cerrar todo</translation>
 <translation id="7557508262441527045">Se ha cerrado la sesión</translation>
-<translation id="7561196759112975576">Siempre</translation>
 <translation id="7561982940498449837">Cerrar menú</translation>
 <translation id="7562347727679121642">Añade una imagen a tu búsqueda</translation>
 <translation id="7566349809380613217">Abrir <ph name="GROUP_TITLE" />, grupo compartido de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">분할 보기</translation>
 <translation id="1218730690561976633">향상된 자동 완성 사용자 인증을 전환합니다.</translation>
 <translation id="1219674500290482172">인터넷에 연결할 수 없습니다.</translation>
-<translation id="1223498995510244364">요약해 보세요</translation>
 <translation id="1227113644794103810">비활성 탭</translation>
 <translation id="1231733316453485619">동기화를 사용하시겠습니까?</translation>
 <translation id="1238794841176717085">이 페이지 공유</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">사진 20개 이상을 사용하여 검색했습니다</translation>
 <translation id="2230173723195178503">웹페이지 로드됨</translation>
 <translation id="2236949375853147973">내 활동</translation>
-<translation id="2237869114829007407">모든 페이지 또는 주제에 대한 개요 및 주요 통계 확인</translation>
 <translation id="2240256190924001613">구성 프로필 이용 가능</translation>
 <translation id="2245007488813216650">번역 중…</translation>
 <translation id="2246445006133863463">허용하면 음성으로 Gemini와 채팅할 수 있습니다.</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">더보기 메뉴</translation>
 <translation id="2274179746480077483">Gmail 및 포토 등의 앱에서 정보를 자동 완성합니다. 개인 인텔리전스에 기반합니다.</translation>
 <translation id="2287614783861766820">{count,plural, =1{이 주소가 이 기기에서 삭제됩니다.}other{이 주소가 이 기기에서 삭제됩니다.}}</translation>
-<translation id="2295236662082735391">웹에서 이미지를 길게 눌러 Gemini로 수정하세요.</translation>
 <translation id="2297989278479054870">로그아웃하면 Google 계정의 북마크, 비밀번호 등이 이 기기에서 삭제됩니다.</translation>
 <translation id="2299218006564889602">비밀번호를 기기 내에서 암호화한 후 Google 비밀번호 관리자에 저장합니다</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" /> 세부정보 표시</translation>
@@ -949,7 +946,6 @@
 <translation id="395377504920307820">계정 없이 사용</translation>
 <translation id="3955740319737378355">완료</translation>
 <translation id="3955822496205734389">비밀번호가 취약합니다.</translation>
-<translation id="3957016963627617921">Chrome의 Gemini 최대한 활용하기</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google 멤버십을 보유하고 있습니다.</translation>
 <translation id="3958312024468322930">아이콘을 홈 화면 하단의 도크로 드래그</translation>
 <translation id="3962326069546168954">저장</translation>
@@ -1614,7 +1610,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6052269326659653305">프로필 전환</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">여기에서 스토리 및 활동을 관리하세요.</translation>
-<translation id="6063802271331271857">이미지 리믹스</translation>
 <translation id="6066301408025741299">취소하려면 탭하세요.</translation>
 <translation id="6074656473835429958">알림 받기</translation>
 <translation id="607620096698446287"><ph name="FILENAME" />(<ph name="FILESIZE" />) 업로드 실패함</translation>
@@ -1630,7 +1625,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6099466082815574659">이 iPad는 아동용으로 설정되어 있습니다</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> 계정으로 로그인되었습니다. 설정을 엽니다.</translation>
 <translation id="6100676328067737810">데이터가 Google 계정(<ph name="USER_EMAIL" />)에 저장됩니다.</translation>
-<translation id="610083648014322104">현재 페이지의 콘텐츠를 기반으로 관련 답변을 받아 보세요.</translation>
 <translation id="6103540626693881831">기기 내 암호화</translation>
 <translation id="611361228753138223">이 기기에서 최근에 방문한 사이트입니다</translation>
 <translation id="611705554202268369">길게 눌러 탭 그룹에 추가</translation>
@@ -1947,7 +1941,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="6979737339423435258">전체 기간</translation>
 <translation id="6980507581230208647">장미 테마</translation>
 <translation id="6983306615164277634">주소 표시줄을 길게 터치하여 위치를 변경할 수도 있습니다.</translation>
-<translation id="6989636517316575338">원하는 페이지에 관해 질문해 보세요</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">모든 작업</translation>
 <translation id="7004032350256606903">조직에서 비공개로 탐색할 것을 요구합니다.
@@ -2120,7 +2113,6 @@ Handoff는 설정의 일반 섹션에서도 사용 설정할 수 있으며, 이�
 <translation id="754655535278952384">확인 시간: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">모두 닫기</translation>
 <translation id="7557508262441527045">로그아웃됨</translation>
-<translation id="7561196759112975576">항상</translation>
 <translation id="7561982940498449837">메뉴 닫기</translation>
 <translation id="7562347727679121642">검색에 이미지 추가</translation>
 <translation id="7566349809380613217"><ph name="GROUP_TITLE" /> 열기, <ph name="NUMBER_OF_TABS" /> 공유 그룹, <ph name="CREATION_TEXT" /></translation>

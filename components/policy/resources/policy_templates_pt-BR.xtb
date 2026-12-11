@@ -4651,6 +4651,11 @@ Esta política foi descontinuada na versão 144 do <ph name="PRODUCT_NAME" /> co
 <translation id="3762520180381586267">Se a política for definida como "Ativada", o <ph name="PRODUCT_OS_NAME" /> acionará uma reinicialização quando os usuários desligarem o dispositivo. O <ph name="PRODUCT_OS_NAME" /> substitui todos os botões de desligamento na interface por botões de reinicialização. Se os usuários desligarem os dispositivos usando o botão liga/desliga, eles não poderão reinicializar automaticamente, mesmo se a política estiver ativada.
 
       Se a política for definida como "Desativada" ou não for definida, o <ph name="PRODUCT_OS_NAME" /> permitirá o desligamento do dispositivo.</translation>
+<translation id="3762607777646064718">Se a política for definida como True, as extensões instaladas pela política comercial poderão usar a API Enterprise Hardware Platform.
+
+      Se a política for definida como False ou não for definida, as extensões não poderão usar essa API.
+
+      Observação: essa política também se aplica a extensões de componentes.</translation>
 <translation id="376375951585423504">Desativar cota persistente.</translation>
 <translation id="3765260570442823273">Duração da mensagem de aviso de saída de usuário ocioso</translation>
 <translation id="3766695867369523703">Permitir o particionamento de armazenamento de terceiros por padrão.</translation>
@@ -11419,6 +11424,11 @@ Para mais informações sobre a política <ph name="IEEM_SITELIST_POLICY" /> do 
       Observação: para controlar quais sites podem executar o <ph name="FLASH_PLUGIN_NAME" />, consulte estas políticas: <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> e <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Mudar o modo de Economia de memória</translation>
 <translation id="7802903687499576891">Permitir o cache de avanço e retorno para WebSockets (desconectá-las ao entrar no cache).</translation>
+<translation id="7803746915083973120">Esta política determina que qualquer URL que corresponda a um ou mais padrões especificados, usando o formato de filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />, nunca seja descartado pelo navegador.
+      Isso se aplica à pressão da memória e ao descarte no modo de alta eficiência.
+      Uma página descartada é descarregada e os recursos dela são totalmente recuperados. A guia a que ela está associada permanece na barra de guias, mas se ela ficar visível, uma atualização completa será acionada.
+      No Android, o sistema operacional ainda pode encerrar o processo de uma página correspondente quando o dispositivo estiver com pouca memória. Essa política impede que o navegador descarte as páginas correspondentes e aumenta a prioridade dos processos em segundo plano. As mudanças nessa política se aplicam imediatamente ao descarte iniciado pelo navegador, enquanto a prioridade do processo em segundo plano para guias já abertas aguarda até que uma guia seja mostrada, acessada ou recarregada, ou até que o navegador seja reiniciado.
+      </translation>
 <translation id="7804859754080118507">Informar eventos de conexão de rede e intensidade do sinal em dispositivos registrados.
 
       Se a política for definida como falsa ou deixada sem definição, as informações não serão enviadas.

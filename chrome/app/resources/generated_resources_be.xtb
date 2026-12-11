@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Не ўдалося загрузіць відарыс "<ph name="IMAGE_PATH" />" для тэмы.</translation>
 <translation id="1447895950459090752">Картка перадпрагляду, якая адкрываецца пры навядзенні курсора на ўкладку</translation>
 <translation id="1450484535522155181">Адкрыць гасцявы профіль</translation>
+<translation id="1450831951450934841">Даведацца больш пра аўтаматычны прагляд у Gemini Enterprise</translation>
 <translation id="1451375123200651445">Вэб-старонка адным файлам</translation>
 <translation id="1452651021404174820">Выберыце прыладу</translation>
 <translation id="1453561711872398978">Адправіць <ph name="BEGIN_LINK" />журналы адладкі<ph name="END_LINK" /> (рэкамендуецца)</translation>
@@ -1139,6 +1140,7 @@
 <translation id="2241634353105152135">Толькі адзін раз</translation>
 <translation id="2242687258748107519">Інфармацыя аб файле</translation>
 <translation id="2243452222143104807">Неактыўная ўкладка</translation>
+<translation id="2243830411213202683">Змесціва старонак і URL-адрасы, якія Gemini Enterprise выкарыстоўвае падчас выканання задачы, будуць абагульвацца з Google і могуць правярацца ў мэтах бяспекі.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Аўтаматычна змяняць паролі</translation>
 <translation id="2246549592927364792">Атрымліваць апісанні відарысаў ад Google?</translation>
@@ -3347,6 +3349,7 @@
 <translation id="4610022258080608778">Змяніць спалучэнне клавіш для вылучэння</translation>
 <translation id="4610493438923139095">Падазроны</translation>
 <translation id="4610637590575890427">Магчыма, вы хацелі перайсці на <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise выкарыстоўвае функцыю аўтаматычнага прагляду, каб працаваць ва ўкладках і выконваць задачы, атрыманыя ад вас. <ph name="LINK_BEGIN" />Даведацца больш<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Перацягніце файлы сюды</translation>
 <translation id="461613135510474570">Сказ</translation>
 <translation id="4617001782309103936">Занадта кароткі</translation>
@@ -3713,6 +3716,7 @@
 <translation id="4994754230098574403">Ідзе наладжванне</translation>
 <translation id="4995676741161760215">Пашырэнне ўключана</translation>
 <translation id="4997086284911172121">Няма падключэння да інтэрнэту.</translation>
+<translation id="4999850761179946438">Спытаць Gemini пра гэты відарыс</translation>
 <translation id="5001526427543320409">Староннія файлы cookie</translation>
 <translation id="5003993274120026347">Наступны сказ</translation>
 <translation id="5005498671520578047">Капіраваць пароль</translation>
@@ -5631,6 +5635,7 @@
 <translation id="7130680050151101667">Не паказваць гэту картку</translation>
 <translation id="7131040479572660648">Прагляд вашых даных на вэб-сайтах <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> і <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Дадаць ста&amp;ронку...</translation>
+<translation id="7133176876277573225">Gemini Enterprise можа дапамагаць вам выконваць розныя задачы, напрыклад пераходзіць па сайтах, запаўняць формы і іншае.</translation>
 <translation id="7134227297966612037">Спытаць пра гэту старонку</translation>
 <translation id="7134951043985383439">Спампаваны небяспечны файл</translation>
 <translation id="7135729336746831607">Уключыць Bluetooth?</translation>
@@ -5805,6 +5810,7 @@
 <translation id="7312040805247765153">Не ўдалося ўсталяваць праграму</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Не ўдалося вызначыць дату 1 падзеі, таму яна не паказваецца}one{Не ўдалося вызначыць даты # падзеі, таму яны не паказваюцца}few{Не ўдалося вызначыць даты # падзей, таму яны не паказваюцца}many{Не ўдалося вызначыць даты # падзей, таму яны не паказваюцца}other{Не ўдалося вызначыць даты # падзеі, таму яны не паказваюцца}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise будзе паказваць этапы задач, а перад выкананнем задач з канфідэнцыяльнымі данымі пастараецца запытаць пацвярджэнне. Вы можаце спыніць працэс або ўзяць кіраванне на сябе ў любы час.</translation>
 <translation id="7314989823816739632">Рамантычны</translation>
 <translation id="7317342082064136423">Спраўдзіце ўліковы запіс</translation>
 <translation id="731827437403763009">Інавацыі AI</translation>
@@ -6067,6 +6073,7 @@
 <translation id="7605594153474022051">Сінхранізацыя не працуе</translation>
 <translation id="7606802863538485839">Прайграць эфекты</translation>
 <translation id="7607002721634913082">Прыпынена</translation>
+<translation id="7611951270190687683">Выкарыстоўвайце Gemini Enterprise ўважліва. Штучны інтэлект можа рабіць памылкі і прыводзіць да нечаканых вынікаў.</translation>
 <translation id="7612050744024016345">Усе пашырэнні</translation>
 <translation id="7612497353238585898">Актыўны сайт</translation>
 <translation id="7612989789287281429">Выконваецца ўваход…</translation>

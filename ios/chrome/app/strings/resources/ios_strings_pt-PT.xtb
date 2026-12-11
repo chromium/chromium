@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Vista dividida</translation>
 <translation id="1218730690561976633">Ativar/desativar a validação do utilizador para o preenchimento automático melhorado</translation>
 <translation id="1219674500290482172">Não é possível estabelecer ligação à Internet.</translation>
-<translation id="1223498995510244364">Resumir</translation>
 <translation id="1227113644794103810">Separadores inativos</translation>
 <translation id="1231733316453485619">Ativar a sincronização?</translation>
 <translation id="1238794841176717085">Partilhar esta página</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Usou mais de 20 fotos para pesquisar</translation>
 <translation id="2230173723195178503">Página Web carregada</translation>
 <translation id="2236949375853147973">A minha atividade</translation>
-<translation id="2237869114829007407">Veja uma vista geral e estatísticas importantes de qualquer página ou tópico</translation>
 <translation id="2240256190924001613">Perfil de configuração disponível</translation>
 <translation id="2245007488813216650">A traduzir…</translation>
 <translation id="2246445006133863463">Esta definição permite-lhe conversar com o Gemini usando a sua voz</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Menu Mais</translation>
 <translation id="2274179746480077483">Preencha automaticamente informações de apps como o Gmail e o Fotos. Com tecnologia da Inteligência Personalizada.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Esta morada vai ser eliminada deste dispositivo.}other{Estas moradas vão ser eliminadas deste dispositivo.}}</translation>
-<translation id="2295236662082735391">Mantenha premida uma imagem na Web para a editar com o Gemini</translation>
 <translation id="2297989278479054870">Depois de terminar sessão, os marcadores, as palavras-passe e muito mais na sua Conta Google são removidos deste dispositivo.</translation>
 <translation id="2299218006564889602">As palavras-passe são encriptadas no seu dispositivo antes de serem guardadas no Gestor de palavras-passe da Google.</translation>
 <translation id="2306265833370324042">Mostrar detalhes do <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Usar sem uma conta</translation>
 <translation id="3955740319737378355">Concluir</translation>
 <translation id="3955822496205734389">Tem palavras-passe fracas.</translation>
-<translation id="3957016963627617921">Faça mais com o Gemini no Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, subscrição da Google.</translation>
 <translation id="3958312024468322930">Arraste-o para a dock na parte inferior do ecrã principal</translation>
 <translation id="3962326069546168954">Guardar</translation>
@@ -1611,7 +1607,6 @@ A Entrega também tem de estar ativada na secção Geral das Definições e os s
 <translation id="6052269326659653305">Mudar de perfil</translation>
 <translation id="605721222689873409">AA</translation>
 <translation id="6059830886158432458">Controle as suas notícias e atividade aqui.</translation>
-<translation id="6063802271331271857">Reinvente uma imagem</translation>
 <translation id="6066301408025741299">Toque para cancelar.</translation>
 <translation id="6074656473835429958">Receber notificações</translation>
 <translation id="607620096698446287">Não foi possível carregar <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1627,7 +1622,6 @@ A Entrega também tem de estar ativada na secção Geral das Definições e os s
 <translation id="6099466082815574659">Este iPad está configurado para uma criança</translation>
 <translation id="6100617279104942061">Com sessão iniciada como <ph name="USER_EMAIL" />. Abre as definições.</translation>
 <translation id="6100676328067737810">Os seus dados vão ser guardados na sua Conta Google, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Veja respostas relevantes com base no conteúdo da página em que se encontra</translation>
 <translation id="6103540626693881831">Encriptação no dispositivo</translation>
 <translation id="611361228753138223">Sites que visitou recentemente neste dispositivo</translation>
 <translation id="611705554202268369">Mantenha o separador premido para o adicionar a um grupo de separadores</translation>
@@ -1944,7 +1938,6 @@ Para continuar a partir do computador, mude para <ph name="OTHER_EMAIL" />. Tem 
 <translation id="6979737339423435258">Sempre</translation>
 <translation id="6980507581230208647">Tema rosa</translation>
 <translation id="6983306615164277634">Também pode tocar sem soltar na barra de endereço para alterar a posição.</translation>
-<translation id="6989636517316575338">Faça perguntas sobre qualquer página</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Todas as tarefas</translation>
 <translation id="7004032350256606903">A sua entidade requer que navegue em privado.
@@ -2116,7 +2109,6 @@ Pode reiniciar em qualquer altura.</translation>
 <translation id="754655535278952384">Última verificação: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Fechar tudo</translation>
 <translation id="7557508262441527045">Sessão terminada</translation>
-<translation id="7561196759112975576">Sempre</translation>
 <translation id="7561982940498449837">Fechar menu</translation>
 <translation id="7562347727679121642">Adicionar imagem à pesquisa</translation>
 <translation id="7566349809380613217">Abrir <ph name="GROUP_TITLE" />, grupo partilhado de <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

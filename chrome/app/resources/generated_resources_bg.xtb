@@ -407,6 +407,7 @@
 <translation id="144518587530125858">Не можа да се зареди „<ph name="IMAGE_PATH" />“ за темата.</translation>
 <translation id="1447895950459090752">Карта за визуализация при задържане на курсора на мишката върху даден раздел</translation>
 <translation id="1450484535522155181">Отваряне на потребителския профил на гост</translation>
+<translation id="1450831951450934841">Научете повече за функцията на Gemini Enterprise за автоматично сърфиране</translation>
 <translation id="1451375123200651445">Уеб страница, един файл</translation>
 <translation id="1452651021404174820">Избиране на устройство</translation>
 <translation id="1453561711872398978">Изпращане на
@@ -1149,6 +1150,7 @@
 <translation id="2241634353105152135">Само веднъж</translation>
 <translation id="2242687258748107519">Информация за файла</translation>
 <translation id="2243452222143104807">Неактивен раздел</translation>
+<translation id="2243830411213202683">Съдържанието на страницата и URL адресите, които Gemini Enterprise използва по време на дадена задача, ще бъдат споделени с Google и може да бъдат прегледани с цел безопасност.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Автоматична промяна на паролите</translation>
 <translation id="2246549592927364792">Да се изтеглят ли от Google описания за изображенията?</translation>
@@ -3360,6 +3362,7 @@
 <translation id="4610022258080608778">Клавишна комбинация за редактиране на избраното</translation>
 <translation id="4610493438923139095">Ненадеждно</translation>
 <translation id="4610637590575890427">Може би искахте да отворите <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise използва функцията за автоматично сърфиране, за да работи в разделите си и да изпълнява задачите, които му възлагате. <ph name="LINK_BEGIN" />Научете повече<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Хванете и преместете файлове тук</translation>
 <translation id="461613135510474570">Изречение</translation>
 <translation id="4617001782309103936">Твърде кратък</translation>
@@ -3726,6 +3729,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="4994754230098574403">Настройва се</translation>
 <translation id="4995676741161760215">Включено, разширението е активирано</translation>
 <translation id="4997086284911172121">Няма връзка с интернет.</translation>
+<translation id="4999850761179946438">Попитайте Gemini за това изображение</translation>
 <translation id="5001526427543320409">„Бисквитки“ на трети страни</translation>
 <translation id="5003993274120026347">Следващо изречение</translation>
 <translation id="5005498671520578047">Копиране на паролата</translation>
@@ -5641,6 +5645,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7130680050151101667">Без показване на тази карта</translation>
 <translation id="7131040479572660648">Четене на данните ви от <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> и <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Добавяне на &amp;страница...</translation>
+<translation id="7133176876277573225">Gemini Enterprise може да ви помага да навигирате в сайтове, да попълвате формуляри или да изпълнявате други задачи, които възлагате на услугата.</translation>
 <translation id="7134227297966612037">Задаване на въпрос за тази страница</translation>
 <translation id="7134951043985383439">Изтеглен бе опасен файл</translation>
 <translation id="7135729336746831607">Да се включи ли Bluetooth?</translation>
@@ -5815,6 +5820,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7312040805247765153">Приложението не може да бъде инсталирано</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 събитие не бе датирано и не се показва}other{# събития не бяха датирани и не се показват}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise показва стъпките, които изпълнява, и иска потвърждение, преди да предприеме действия с чувствителен характер. Можете да спрете услугата или да поемете контрола по всяко време.</translation>
 <translation id="7314989823816739632">Романтично</translation>
 <translation id="7317342082064136423">Потвърдете профила си</translation>
 <translation id="731827437403763009">Иновации с AI</translation>
@@ -6077,6 +6083,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7605594153474022051">Синхронизирането не работи</translation>
 <translation id="7606802863538485839">Възпроизвеждане на ефектите</translation>
 <translation id="7607002721634913082">На пауза</translation>
+<translation id="7611951270190687683">Използвайте Gemini Enterprise внимателно. Възможно е услугата да допуска грешки и да води до неочаквани резултати.</translation>
 <translation id="7612050744024016345">Всички разширения</translation>
 <translation id="7612497353238585898">Активен сайт</translation>
 <translation id="7612989789287281429">Влизате в профила си…</translation>

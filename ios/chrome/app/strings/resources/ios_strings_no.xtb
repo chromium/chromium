@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Delt visning</translation>
 <translation id="1218730690561976633">Slå av/på brukerbekreftelse for forbedret autofyll</translation>
 <translation id="1219674500290482172">Kan ikke koble til Internett.</translation>
-<translation id="1223498995510244364">Lag sammendrag</translation>
 <translation id="1227113644794103810">Inaktive faner</translation>
 <translation id="1231733316453485619">Vil du slå på synkronisering?</translation>
 <translation id="1238794841176717085">Del denne siden</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Du har brukt mer enn 20 bilder til å søke</translation>
 <translation id="2230173723195178503">Nettsiden er lastet inn</translation>
 <translation id="2236949375853147973">Min aktivitet</translation>
-<translation id="2237869114829007407">Få en oversikt og viktig statistikk for alle sider eller emner</translation>
 <translation id="2240256190924001613">En konfigurasjonsprofil er tilgjengelig</translation>
 <translation id="2245007488813216650">Oversetter …</translation>
 <translation id="2246445006133863463">Dette gjør at du kan chatte med Gemini med stemmen</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Mer-menyen</translation>
 <translation id="2274179746480077483">Autofyll informasjon fra apper som Gmail og Foto. Basert på personlig tilpasset intelligens.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Adressen slettes fra denne enheten.}other{Disse adressene slettes fra denne enheten.}}</translation>
-<translation id="2295236662082735391">Trykk lenge på et bilde på nettet for å redigere det med Gemini</translation>
 <translation id="2297989278479054870">Når du logger av, fjernes blant annet bokmerkene og passordene i Google-kontoen din fra denne enheten.</translation>
 <translation id="2299218006564889602">Passordene dine krypteres på enheten før de lagres i Google Passordlagring.</translation>
 <translation id="2306265833370324042">Vis <ph name="SEARCH_ENGINE_NAME" />-detaljer</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Bruk uten konto</translation>
 <translation id="3955740319737378355">Ferdig</translation>
 <translation id="3955822496205734389">Du har svake passord.</translation>
-<translation id="3957016963627617921">Gjør mer med Gemini i Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google-abonnement.</translation>
 <translation id="3958312024468322930">Dra den til dokken nederst på startsiden</translation>
 <translation id="3962326069546168954">Lagre</translation>
@@ -1611,7 +1607,6 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="6052269326659653305">Bytt profil</translation>
 <translation id="605721222689873409">ÅÅ</translation>
 <translation id="6059830886158432458">Styr nyhetssakene dine og aktiviteten din her</translation>
-<translation id="6063802271331271857">Remiks et bilde</translation>
 <translation id="6066301408025741299">Trykk for å avbryte.</translation>
 <translation id="6074656473835429958">Få varsler</translation>
 <translation id="607620096698446287">Kunne ikke laste opp <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1627,7 +1622,6 @@ Handoff må også være aktivert i Generelt-delen av Innstillinger, og enhetene 
 <translation id="6099466082815574659">Denne iPaden er konfigurert for et barn</translation>
 <translation id="6100617279104942061">Logget på som <ph name="USER_EMAIL" />. Åpner innstillinger.</translation>
 <translation id="6100676328067737810">Dataene dine lagres i Google-kontoen din, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Få relevante svar basert på innholdet på siden du er på</translation>
 <translation id="6103540626693881831">Kryptering på enheten</translation>
 <translation id="611361228753138223">Nettsteder du nylig har besøkt på denne enheten</translation>
 <translation id="611705554202268369">Trykk lenge for å legge til i en fanegruppe</translation>
@@ -1944,7 +1938,6 @@ Bytt til <ph name="OTHER_EMAIL" /> for å fortsette fra datamaskinen. Du får pa
 <translation id="6979737339423435258">Alle datoer</translation>
 <translation id="6980507581230208647">Rose tema</translation>
 <translation id="6983306615164277634">Du kan også trykke og holde på adressefeltet for å endre posisjonen.</translation>
-<translation id="6989636517316575338">Spør om hvilken som helst side</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">Alle oppgaver</translation>
 <translation id="7004032350256606903">Organisasjonen din krever at du surfer privat.
@@ -2116,7 +2109,6 @@ Du kan starte på nytt når som helst.</translation>
 <translation id="754655535278952384">Sjekket <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Lukk alle</translation>
 <translation id="7557508262441527045">Logget av</translation>
-<translation id="7561196759112975576">Alltid</translation>
 <translation id="7561982940498449837">Lukk menyen</translation>
 <translation id="7562347727679121642">Legg til et bilde i søket</translation>
 <translation id="7566349809380613217">Åpne <ph name="GROUP_TITLE" />, delt gruppe på <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

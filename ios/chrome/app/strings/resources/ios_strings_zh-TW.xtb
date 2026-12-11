@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">分割畫面</translation>
 <translation id="1218730690561976633">切換強化版自動填入使用者驗證功能</translation>
 <translation id="1219674500290482172">無法連線至網際網路。</translation>
-<translation id="1223498995510244364">摘要</translation>
 <translation id="1227113644794103810">閒置分頁</translation>
 <translation id="1231733316453485619">要開啟同步功能嗎？</translation>
 <translation id="1238794841176717085">分享這個頁面</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">你使用了超過 20 張相片進行搜尋</translation>
 <translation id="2230173723195178503">已載入網頁</translation>
 <translation id="2236949375853147973">我的活動</translation>
-<translation id="2237869114829007407">取得任何網頁或主題的總覽資訊和重要洞察</translation>
 <translation id="2240256190924001613">有可用的組態設定檔</translation>
 <translation id="2245007488813216650">翻譯中…</translation>
 <translation id="2246445006133863463">授予權限後，你就能用語音與 Gemini 對話</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">[更多] 選單</translation>
 <translation id="2274179746480077483">自動填入 Gmail 和 Google 相簿等應用程式中的資訊。採用個人化智慧服務。</translation>
 <translation id="2287614783861766820">{count,plural, =1{這個地址將從這部裝置中刪除。}other{這些地址將從這部裝置中刪除。}}</translation>
-<translation id="2295236662082735391">長按網頁上的圖片，即可使用 Gemini 編輯</translation>
 <translation id="2297989278479054870">你登出後，系統會將 Google 帳戶中的書籤、密碼和其他資訊從這部裝置移除。</translation>
 <translation id="2299218006564889602">系統會先在裝置上將密碼加密，再儲存至 Google 密碼管理員。</translation>
 <translation id="2306265833370324042">顯示 <ph name="SEARCH_ENGINE_NAME" /> 的詳細資料</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">在未登入帳戶的狀態下使用</translation>
 <translation id="3955740319737378355">完成</translation>
 <translation id="3955822496205734389">你有多組低強度密碼。</translation>
-<translation id="3957016963627617921">使用 Chrome 內建 Gemini 提升效率</translation>
 <translation id="3957737662589242353"><ph name="NAME" />，<ph name="EMAIL" />，Google 會員。</translation>
 <translation id="3958312024468322930">將圖示拖曳到主畫面底部的 Dock</translation>
 <translation id="3962326069546168954">儲存</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">切換設定檔</translation>
 <translation id="605721222689873409">年</translation>
 <translation id="6059830886158432458">請在這裡控管你的報導和活動</translation>
-<translation id="6063802271331271857">重混圖像</translation>
 <translation id="6066301408025741299">輕觸即可取消。</translation>
 <translation id="6074656473835429958">接收通知</translation>
 <translation id="607620096698446287">無法上傳 <ph name="FILENAME" /> (<ph name="FILESIZE" />)</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">這部 iPad 已設為供兒童使用</translation>
 <translation id="6100617279104942061">目前登入的帳戶是 <ph name="USER_EMAIL" />。開啟設定。</translation>
 <translation id="6100676328067737810">你的資料將儲存到 Google 帳戶 <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">根據目前頁面內容取得相關答案</translation>
 <translation id="6103540626693881831">裝置端加密</translation>
 <translation id="611361228753138223">最近在這部裝置上造訪的網站</translation>
 <translation id="611705554202268369">長按即可新增到分頁群組</translation>
@@ -1944,7 +1938,6 @@
 <translation id="6979737339423435258">不限時間</translation>
 <translation id="6980507581230208647">玫瑰粉主題</translation>
 <translation id="6983306615164277634">你也可以按住網址列來變更位置。</translation>
-<translation id="6989636517316575338">詢問頁面相關問題</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">所有任務</translation>
 <translation id="7004032350256606903">貴機構要求你使用私密瀏覽模式。
@@ -2116,7 +2109,6 @@
 <translation id="754655535278952384">上次檢查時間：<ph name="TIME" /></translation>
 <translation id="7554645225856321710">全部關閉</translation>
 <translation id="7557508262441527045">已登出</translation>
-<translation id="7561196759112975576">一律使用</translation>
 <translation id="7561982940498449837">關閉選單</translation>
 <translation id="7562347727679121642">將圖片加入搜尋</translation>
 <translation id="7566349809380613217">開啟「<ph name="GROUP_TITLE" />」，為內含 <ph name="NUMBER_OF_TABS" />的共用群組，<ph name="CREATION_TEXT" /></translation>

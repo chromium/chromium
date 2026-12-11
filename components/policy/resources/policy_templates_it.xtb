@@ -4556,6 +4556,11 @@ Questa policy è deprecata a partire dalla versione 144 di <ph name="PRODUCT_NAM
 <translation id="3762520180381586267">Se la policy viene impostata su Attivata, <ph name="PRODUCT_OS_NAME" /> attiva il riavvio quando gli utenti arrestano il dispositivo. <ph name="PRODUCT_OS_NAME" /> sostituisce tutti i pulsanti di arresto nell'UI con quelli di riavvio. Se gli utenti arrestano i dispositivi utilizzando il tasto di accensione, non verrà eseguito alcun riavvio automatico, nemmeno se la policy è stata attivata.
 
       Se la policy viene impostata su Disattivata o se non viene configurata, <ph name="PRODUCT_OS_NAME" /> consente agli utenti di arrestare il dispositivo.</translation>
+<translation id="3762607777646064718">L'impostazione della policy su True consente alle estensioni installate tramite policy aziendale di utilizzare l'API Enterprise Hardware Platform.
+
+      Se la policy viene impostata su False o se non viene configurata, le estensioni non possono utilizzare questa API.
+
+      Nota: questa policy si applica anche alle estensioni dei componenti.</translation>
 <translation id="376375951585423504">Disattiva la quota permanente.</translation>
 <translation id="3765260570442823273">Durata del messaggio di avviso di uscita per inattività</translation>
 <translation id="3766695867369523703">Consenti il partizionamento dello spazio di archiviazione di terze parti per impostazione predefinita.</translation>
@@ -11152,6 +11157,11 @@ Per maggiori informazioni sulla policy <ph name="IEEM_SITELIST_POLICY" /> di Int
       Nota: per stabilire quali siti web possono eseguire <ph name="FLASH_PLUGIN_NAME" />, controlla queste policy: <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> e <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Modifica il risparmio della modalità Risparmio memoria</translation>
 <translation id="7802903687499576891">Consenti la cache back-forward per i WebSocket (disconnettili durante la memorizzazione nella cache).</translation>
+<translation id="7803746915083973120">Questa policy consente di far sì che qualsiasi URL corrispondente a uno o più pattern specificati (utilizzando il formato del filtro <ph name="URL_BLOCKLIST_POLICY_NAME" />) non venga mai rimosso dal browser.
+      Ciò vale per la rimozione dovuta alla pressione della memoria e alla modalità ad alta efficienza.
+      Viene fatto l'unload della pagina ignorata e le relative risorse della pagina vengono recuperate completamente. La scheda associata rimane nella tabstrip, ma rendendola visibile verrà attivato un ricaricamento completo.
+      Su Android, il sistema operativo può comunque terminare il processo di una pagina corrispondente quando la memoria del dispositivo è insufficiente. Questa policy impedisce al browser di eliminare le pagine corrispondenti e aumenta la priorità dei relativi processi in background. Le modifiche a questa policy si applicano immediatamente all'eliminazione avviata dal browser, mentre la priorità del processo in background per le schede già aperte attende che una scheda venga mostrata, esplorata o ricaricata oppure che il browser venga riavviato.
+      </translation>
 <translation id="7804859754080118507">Segnala gli eventi di intensità del segnale e di connessione di rete sui dispositivi registrati.
 
       Se la policy viene impostata su False o se non viene configurata, le informazioni non vengono segnalate.

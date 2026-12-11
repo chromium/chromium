@@ -4464,6 +4464,11 @@ Cette règle est obsolète depuis la version 144 de <ph name="PRODUCT_NAME" />,
 <translation id="3762520180381586267">Si cette règle est activée, <ph name="PRODUCT_OS_NAME" /> déclenche un redémarrage lorsque l'utilisateur éteint l'appareil. <ph name="PRODUCT_OS_NAME" /> remplace tous les boutons d'arrêt de l'interface utilisateur par des boutons de redémarrage. Si l'utilisateur utilise le bouton Marche/Arrêt pour éteindre l'appareil, celui-ci ne redémarre pas automatiquement, même si cette règle est activée.
 
       Si cette règle est désactivée ou qu'elle n'est pas configurée, <ph name="PRODUCT_OS_NAME" /> laisse l'utilisateur éteindre l'appareil.</translation>
+<translation id="3762607777646064718">Si cette règle est définie sur "True", les extensions installées conformément à une règle d'entreprise peuvent utiliser l'API Enterprise Hardware Platform.
+
+      Si cette règle est définie sur "False" ou qu'elle n'est pas configurée, les extensions ne peuvent pas utiliser cette API.
+
+      Remarque : Cette règle s'applique également aux extensions de composant.</translation>
 <translation id="376375951585423504">Désactiver le quota persistant.</translation>
 <translation id="3765260570442823273">Durée du message d'avertissement avant la déconnexion pour cause d'inactivité</translation>
 <translation id="3766695867369523703">Autoriser le partitionnement du stockage tiers par défaut.</translation>
@@ -10972,6 +10977,11 @@ Pour en savoir plus sur la règle <ph name="IEEM_SITELIST_POLICY" /> d'Internet�
       Remarque : pour contrôler les sites autorisés à exécuter <ph name="FLASH_PLUGIN_NAME" />, reportez-vous aux règles <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />, <ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> et <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" />.</translation>
 <translation id="7801163363326128751">Modifier le niveau d'économies de l'économiseur de mémoire</translation>
 <translation id="7802903687499576891">Autoriser le cache back/forward pour les connexions WebSocket (les déconnecter lors du stockage dans le cache).</translation>
+<translation id="7803746915083973120">Cette règle détermine que toute URL correspondant à un ou plusieurs des formats qu'elle spécifie (avec le format de filtre <ph name="URL_BLOCKLIST_POLICY_NAME" />) ne sera jamais supprimée par le navigateur.
+      Cela s'applique à la suppression de la pression sur la mémoire et du mode Haute efficacité.
+      Une page supprimée est déchargée et ses ressources entièrement récupérées. L'onglet auquel elle est associée reste dans la barre d'onglets, mais son affichage déclenche une actualisation complète.
+      Sur Android, le système d'exploitation peut toujours mettre fin au processus d'une page correspondante lorsque l'appareil dispose de peu de mémoire. Cette règle empêche le navigateur de supprimer les pages correspondantes et augmente la priorité de leurs processus en arrière-plan. Les modifications apportées à cette règle s'appliquent immédiatement à la suppression lancée par le navigateur, tandis que la priorité du processus en arrière-plan pour les onglets déjà ouverts attend qu'un onglet soit affiché, parcouru ou actualisé, ou que le navigateur redémarre.
+      </translation>
 <translation id="7804859754080118507">Signalez les événements liés à la connexion réseau et la puissance du signal sur les appareils enregistrés.
 
       Si la règle est définie sur "False" ou si elle n'est pas configurée, ces informations ne seront pas transmises.

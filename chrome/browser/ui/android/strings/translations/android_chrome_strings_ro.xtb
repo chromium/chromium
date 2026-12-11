@@ -176,6 +176,7 @@ Numai un utilizator care deține expresia ta de acces îți poate citi datele cr
 <translation id="164269334534774161">Se afișează o versiune offline a acestei pagini de pe <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Istoric</translation>
 <translation id="1645262572857218659">Conectează-te cu <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome are nevoie de permisiunea de a folosi camera pentru a fotografia și a trimite fotografiile la Gemini. Poți gestiona această opțiune și din <ph name="BEGIN_LINK" />setări<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Preferințele pentru aspect au fost eliminate</translation>
 <translation id="1671236975893690980">Descărcare în așteptare…</translation>
 <translation id="1672586136351118594">Nu mai afișa</translation>
@@ -1130,6 +1131,7 @@ Contul Google poate să ofere alte forme ale istoricului de navigare, cum ar fi 
 <translation id="5342314432463739672">Solicitări de permisiuni</translation>
 <translation id="534580735623577507">Niciun site din <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Protecția îmbunătățită este activată</translation>
+<translation id="536615642738399091">Gemini vrea să-ți utilizeze camera foto</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, filă incognito de trimitere fixată</translation>
 <translation id="5375374982898812658">Vei pierde imediat accesul la grupul de file <ph name="GROUP_NAME" /> și acesta va fi șters de pe toate dispozitivele tale</translation>
 <translation id="537865165090710757">Salvează și trimite</translation>

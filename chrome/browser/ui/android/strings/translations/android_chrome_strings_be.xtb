@@ -176,6 +176,7 @@
 <translation id="164269334534774161">Вы праглядаеце пазасеткавую копію гэтай старонкі ад <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Гісторыя</translation>
 <translation id="1645262572857218659">Увайсці праз <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Каб вы маглі рабіць фота і абагульваць іх з Gemini, Chrome патрабуецца дазвол на выкарыстанне камеры. Кіраваць гэтым параметрам можна праз <ph name="BEGIN_LINK" />налады<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Налады афармлення выдалены</translation>
 <translation id="1671236975893690980">Чакаецца спампоўванне…</translation>
 <translation id="1672586136351118594">Больш не паказваць</translation>
@@ -1130,6 +1131,7 @@
 <translation id="5342314432463739672">Запыты дазволаў</translation>
 <translation id="534580735623577507">Няма сайтаў за <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Палепшаная абарона ўключана</translation>
+<translation id="536615642738399091">Gemini запытвае дазвол на выкарыстанне камеры</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, замацаваная ўкладка ў рэжыме інкогніта, змесціва якой абагульваецца</translation>
 <translation id="5375374982898812658">Вы адразу страціце доступ да групы ўкладак "<ph name="GROUP_NAME" />", і яна будзе выдалена з усіх вашых прылад</translation>
 <translation id="537865165090710757">Захаваць і абагуліць</translation>

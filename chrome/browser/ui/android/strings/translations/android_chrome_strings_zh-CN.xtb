@@ -176,6 +176,7 @@
 <translation id="164269334534774161">您目前浏览的是此网页的离线副本（创建时间：<ph name="CREATION_TIME" />）</translation>
 <translation id="1644574205037202324">历史记录</translation>
 <translation id="1645262572857218659">通过 <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> 登录</translation>
+<translation id="1649481188309591322">Chrome 需要获取相机使用权限，以便您拍照并与 Gemini 分享。您也可以在<ph name="BEGIN_LINK" />设置<ph name="END_LINK" />中进行管理。</translation>
 <translation id="1650979352027263879">已移除外观偏好设置</translation>
 <translation id="1671236975893690980">正在等待下载…</translation>
 <translation id="1672586136351118594">不再显示</translation>
@@ -1130,6 +1131,7 @@
 <translation id="5342314432463739672">权限请求</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" />内未访问任何网站</translation>
 <translation id="5355191726083956201">已开启增强型保护</translation>
+<translation id="536615642738399091">Gemini 想要使用您的相机</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />，已固定的无痕式标签页，正在共享内容</translation>
 <translation id="5375374982898812658">您将立即失去对标签页分组“<ph name="GROUP_NAME" />”的访问权限，并且该分组将从您的所有设备中删除</translation>
 <translation id="537865165090710757">保存并分享</translation>

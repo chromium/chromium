@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Opdelt visning</translation>
 <translation id="1218730690561976633">Slå brugerverificering til/fra for forbedret autofyld</translation>
 <translation id="1219674500290482172">Der kunne ikke oprettes forbindelse til internettet.</translation>
-<translation id="1223498995510244364">Opsummer</translation>
 <translation id="1227113644794103810">Inaktive faner</translation>
 <translation id="1231733316453485619">Vil du aktivere synkronisering?</translation>
 <translation id="1238794841176717085">Del denne side</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Du brugte mere end 20 billeder til at søge</translation>
 <translation id="2230173723195178503">Websiden er indlæst</translation>
 <translation id="2236949375853147973">Min aktivitet</translation>
-<translation id="2237869114829007407">Få en oversigt og vigtig indsigt for en hvilken som helst side eller et hvilket som helst emne</translation>
 <translation id="2240256190924001613">Der er en tilgængelig konfigurationsprofil</translation>
 <translation id="2245007488813216650">Oversætter…</translation>
 <translation id="2246445006133863463">Dette gør, at du kan chatte med Gemini ved hjælp af din stemme</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Menuen Mere</translation>
 <translation id="2274179746480077483">Autofyld oplysninger fra apps som f.eks. Gmail og Fotos. Baseret på Personlig intelligens.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Adressen slettes fra denne enhed.}one{Adressen slettes fra denne enhed.}other{Adresserne slettes fra denne enhed.}}</translation>
-<translation id="2295236662082735391">Tryk længe på et billede på nettet for at redigere det med Gemini</translation>
 <translation id="2297989278479054870">Når du er logget ud, fjernes bogmærkerne, adgangskoderne m.m. på din Google-konto fra denne enhed.</translation>
 <translation id="2299218006564889602">Dine adgangskoder krypteres på din enhed, inden de gemmes i Googles Adgangs­kode­admin­istrator.</translation>
 <translation id="2306265833370324042">Se oplysninger om <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Brug uden en konto</translation>
 <translation id="3955740319737378355">Udfør</translation>
 <translation id="3955822496205734389">Du har svage adgangskoder.</translation>
-<translation id="3957016963627617921">Udret mere med Gemini i Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google-medlemskab.</translation>
 <translation id="3958312024468322930">Træk det til Dock nederst på hjemmeskærmen</translation>
 <translation id="3962326069546168954">Gem</translation>
@@ -1611,7 +1607,6 @@ Handoff skal være aktiveret i afsnittet Generelt i Indstillinger, og dine enhed
 <translation id="6052269326659653305">Skift profil</translation>
 <translation id="605721222689873409">ÅÅ</translation>
 <translation id="6059830886158432458">Administrer dine historier og din aktivitet her</translation>
-<translation id="6063802271331271857">Remix et billede</translation>
 <translation id="6066301408025741299">Tryk for at annullere.</translation>
 <translation id="6074656473835429958">Få notifikationer</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) kunne ikke uploades</translation>
@@ -1627,7 +1622,6 @@ Handoff skal være aktiveret i afsnittet Generelt i Indstillinger, og dine enhed
 <translation id="6099466082815574659">Denne iPad er konfigureret til et barn</translation>
 <translation id="6100617279104942061">Logget ind som <ph name="USER_EMAIL" />. Åbner indstillinger.</translation>
 <translation id="6100676328067737810">Dine data gemmes på din Google-konto, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Få relevante svar baseret på indholdet på den side, du er på</translation>
 <translation id="6103540626693881831">Kryptering på enheden</translation>
 <translation id="611361228753138223">Websites, du har besøgt for nylig på denne enhed</translation>
 <translation id="611705554202268369">Foretag et langt tryk for at føje til en fanegruppe</translation>
@@ -1944,7 +1938,6 @@ Skift til <ph name="OTHER_EMAIL" /> for at fortsætte på din computer. Du får 
 <translation id="6979737339423435258">Al tid</translation>
 <translation id="6980507581230208647">Rosa tema</translation>
 <translation id="6983306615164277634">Du kan også holde fingeren nede på adresselinjen for at ændre placeringen.</translation>
-<translation id="6989636517316575338">Stil spørgsmål om en hvilken som helst side</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Alle opgaver</translation>
 <translation id="7004032350256606903">Din organisation kræver, at du bruger privat browsing.
@@ -2116,7 +2109,6 @@ Du kan til enhver tid genstarte.</translation>
 <translation id="754655535278952384">Tjek udført for <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Luk alle</translation>
 <translation id="7557508262441527045">Logget ud</translation>
-<translation id="7561196759112975576">Altid</translation>
 <translation id="7561982940498449837">Luk menu</translation>
 <translation id="7562347727679121642">Føj et billede til din søgning</translation>
 <translation id="7566349809380613217">Åbn <ph name="GROUP_TITLE" />, delt gruppe med <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>

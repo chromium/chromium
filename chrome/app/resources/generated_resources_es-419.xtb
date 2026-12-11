@@ -182,12 +182,14 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="1176471985365269981">No pueden editar archivos ni carpetas del dispositivo</translation>
 <translation id="1177548198167638471">No volver a preguntar</translation>
 <translation id="1177863135347784049">Personalizado</translation>
+<translation id="1177936198506050342">Se produjo un error de conexión (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Puede leer y modificar este sitio</translation>
 <translation id="1178581264944972037">Detener</translation>
 <translation id="117916940443676133">Tu llave de seguridad no está protegida con un PIN. Para administrar los datos de acceso, crea uno.</translation>
 <translation id="1179400851034021914">El IBAN no es válido</translation>
 <translation id="118057123461613219">Ahorro: muy alto</translation>
 <translation id="1181037720776840403">Quitar</translation>
+<translation id="1182836053331840193">Se ocultó la tarjeta. Encuentra widgets en Personalizar Chrome</translation>
 <translation id="1184037892196730210">No es posible transmitir la pantalla.</translation>
 <translation id="1187214683155615962">Alerta de problemas de rendimiento</translation>
 <translation id="1187722533808055681">Reactivaciones</translation>
@@ -407,6 +409,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="144518587530125858">No se pudo cargar '<ph name="IMAGE_PATH" />' para el tema.</translation>
 <translation id="1447895950459090752">Tarjeta de vista previa al colocar el cursor sobre una pestaña</translation>
 <translation id="1450484535522155181">Abrir el perfil de invitado</translation>
+<translation id="1450831951450934841">Más información sobre la navegación automática de Gemini Enterprise</translation>
 <translation id="1451375123200651445">Página web (un único archivo)</translation>
 <translation id="1452651021404174820">Elige un dispositivo</translation>
 <translation id="1453561711872398978">Enviar <ph name="BEGIN_LINK" />registros de depuración<ph name="END_LINK" /> (recomendado)</translation>
@@ -965,6 +968,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2051669996101374349">Usa HTTPS siempre que sea posible y recibe advertencias antes de cargar sitios que no lo admitan. No puedes cambiar este parámetro de configuración porque tienes habilitada la Protección avanzada.</translation>
 <translation id="2052353138844549871">No se recomienda usar Gemini Enterprise con un perfil no administrado.</translation>
 <translation id="2052723746739622752">Dejar de fijar Gemini</translation>
+<translation id="2054657007637467767">El servicio no está disponible. Vuelve a intentarlo más tarde.</translation>
 <translation id="2061366302742593739">No hay elementos para mostrar</translation>
 <translation id="2061589908388230480">Si Chromium encuentra una de tus contraseñas en una violación de la seguridad de los datos pública, el Administrador de contraseñas de Google puede ofrecerte cambiarla por ti si accediste. <ph name="BEGIN_LINK" />Más información sobre el cambio automatizado de contraseña<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Borrar los datos cuando cierras todas las ventanas; los parámetros de configuración del sitio que estás viendo se aplican a los datos</translation>
@@ -1140,6 +1144,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="2241634353105152135">Solo esta vez</translation>
 <translation id="2242687258748107519">Información del archivo</translation>
 <translation id="2243452222143104807">Pestaña inactiva</translation>
+<translation id="2243830411213202683">El contenido de la página y las URLs que Gemini Enterprise use durante una tarea se compartirán con Google y podrían revisarse por motivos de seguridad.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" />: <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Cambiar contraseñas automáticamente</translation>
 <translation id="2246549592927364792">¿Quieres obtener descripciones de imágenes de Google?</translation>
@@ -1930,6 +1935,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3109161228145689140">privada, privado, anónima, anónimo, oculto, secreto, seguridad, protección contra seguimiento, cookies, datos de sitios, historial, borrar, caché, nueva, ventana, incógnito, abrir ventana de incógnito</translation>
 <translation id="3109206895301430738">Grupos de pestañas guardados</translation>
 <translation id="3109724472072898302">Contraído</translation>
+<translation id="3111160012329776038">Personaliza esta página</translation>
 <translation id="3112378005171663295">Ocultar</translation>
 <translation id="3112532142993641404">Para obtener las pestañas de tus otros dispositivos, accede y sincroniza el historial. También obtendrás tus favoritos y más en todos tus dispositivos. Puedes detener la sincronización en cualquier momento desde la configuración. Es posible que Google personalice la Búsqueda y otros servicios en función de tu historial.</translation>
 <translation id="311347022006935575">Agregó esta pestaña</translation>
@@ -2470,6 +2476,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="3666196264870170605">Volcado de depuración de los NIC de Intel WiFi</translation>
 <translation id="3666971425390608309">Descarga en pausa: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Usa tus grupos de pestañas en tu <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Mantén tus investigaciones, planes y notas a la vista.</translation>
 <translation id="3668703890943804691">Se detuvo la tarea</translation>
 <translation id="3670113805793654926">Dispositivos de cualquier proveedor</translation>
 <translation id="3670159164851218963">Historial del Modo IA</translation>
@@ -2889,6 +2896,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Se guardó la configuración y comenzó la sincronización.</translation>
+<translation id="4091346685368677743">Compartir con audio del sistema. Se silenciará este dispositivo para evitar acoples.</translation>
 <translation id="4092709865241032354">Para ayudar al Administrador de contraseñas de Google a guardar tu información de acceso, agrega tu nombre de usuario para este sitio</translation>
 <translation id="4093955363990068916">Archivo local:</translation>
 <translation id="4095425503313512126">La navegación y la búsqueda son más rápidas</translation>
@@ -3348,6 +3356,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4610022258080608778">Editar la combinación de teclas de selección</translation>
 <translation id="4610493438923139095">No confiable</translation>
 <translation id="4610637590575890427">¿Tal vez quieres ir a <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise usa la navegación automática para trabajar en tus pestañas y completar las tareas que le asignes. <ph name="LINK_BEGIN" />Más información<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Arrastra y suelta archivos aquí</translation>
 <translation id="461613135510474570">Oración</translation>
 <translation id="4617001782309103936">Demasiado corto</translation>
@@ -3714,6 +3723,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4994754230098574403">Configurando</translation>
 <translation id="4995676741161760215">Extensión habilitada</translation>
 <translation id="4997086284911172121">No hay conexión a Internet.</translation>
+<translation id="4999850761179946438">Preguntarle a Gemini sobre esta imagen</translation>
 <translation id="5001526427543320409">Cookies de terceros</translation>
 <translation id="5003993274120026347">Oración siguiente</translation>
 <translation id="5005498671520578047">Copiar contraseña</translation>
@@ -4185,6 +4195,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="5541091577812545428">No se cambió la contraseña</translation>
 <translation id="5542132724887566711">Perfil</translation>
 <translation id="5543983818738093899">Comprobando estado…</translation>
+<translation id="5544910982070988770">Tu día en tarjetas</translation>
 <translation id="554517701842997186">Renderizador</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Agregar pestaña al grupo}other{Agregar pestañas al grupo}}</translation>
 <translation id="554535686826424776">Buscar cupones</translation>
@@ -5126,6 +5137,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="6602937173026466876">Acceder a tus impresoras</translation>
 <translation id="6603185457265641428">Elige si quieres sincronizar el historial</translation>
 <translation id="6605847144724004692">Todavía no tiene una calificación de los usuarios.</translation>
+<translation id="6607616419565585433">Credenciales no válidas (el servidor rechazó las credenciales).</translation>
 <translation id="6607831829715835317">Más herramientas</translation>
 <translation id="6608725880745776452">Obtén tus contraseñas y más de <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Los datos de acceso se almacenarán en este dispositivo cuando salgas del modo Incógnito. Más tarde, podrás volver a acceder a este sitio web con tu dispositivo.</translation>
@@ -5482,6 +5494,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="697312151395002334">Puede enviar ventanas emergentes y usar redireccionamientos</translation>
 <translation id="69739764870135975">Si Google también es tu motor de búsqueda predeterminado, verás mejores sugerencias, relacionadas con el contexto</translation>
 <translation id="6975703659587052829">actualización de seguridad importante</translation>
+<translation id="6977072448896632778">Se canceló la solicitud.</translation>
 <translation id="6978121630131642226">Motores de búsqueda</translation>
 <translation id="6979041727349121225">Ahorro de energía</translation>
 <translation id="6979044105893951891">Inicia las sesiones de invitado administradas y sal de ellas</translation>
@@ -5628,6 +5641,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7130680050151101667">No mostrar esta tarjeta</translation>
 <translation id="7131040479572660648">Leer los datos en <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> y <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Agregar pá&amp;gina...</translation>
+<translation id="7133176876277573225">Gemini Enterprise puede ayudarte a navegar por sitios, completar formularios o realizar otras tareas que le asignes.</translation>
 <translation id="7134227297966612037">Preguntar sobre esta página</translation>
 <translation id="7134951043985383439">Se descargó el archivo peligroso</translation>
 <translation id="7135729336746831607">¿Quieres activar la conexión Bluetooth?</translation>
@@ -5802,6 +5816,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7312040805247765153">No se puede instalar la aplicación</translation>
 <translation id="731239254927333251">Alt + L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{No se pudo determinar la fecha de 1 evento; por lo tanto, este no se muestra}other{No se pudo determinar la fecha de # eventos; por lo tanto, estos no se muestran}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise muestra sus pasos y trata de confirmar antes de realizar acciones sensibles. Puedes detenerlo o tomar el control en cualquier momento.</translation>
 <translation id="7314989823816739632">Romántico</translation>
 <translation id="7317342082064136423">Verifica tu cuenta</translation>
 <translation id="731827437403763009">Innovaciones en IA</translation>
@@ -5981,6 +5996,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="749028671485790643">Persona <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Revisar las contraseñas restantes</translation>
 <translation id="7493355200491857618">Se denegaron los identificadores de contenido protegido</translation>
+<translation id="7496914811650928195">Búsqueda y accesos directos</translation>
 <translation id="7497981768003291373">No capturaste ningún registro de texto de WebRTC recientemente.</translation>
 <translation id="7502220299952823578">Agregar a la lista "Mantener estos sitios siempre activos"</translation>
 <translation id="7502528909759062987">Pausar la transmisión de la pestaña a <ph name="DEVICE_NAME" /></translation>
@@ -6064,6 +6080,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7605594153474022051">La sincronización no funciona</translation>
 <translation id="7606802863538485839">Reproducir efectos</translation>
 <translation id="7607002721634913082">Detenido</translation>
+<translation id="7611951270190687683">Usa Gemini Enterprise con precaución. Puede cometer errores y producir resultados inesperados.</translation>
 <translation id="7612050744024016345">Todas las extensiones</translation>
 <translation id="7612497353238585898">Sitio activo</translation>
 <translation id="7612989789287281429">Accediendo…</translation>
@@ -6941,6 +6958,7 @@ Mantén el archivo de clave en un lugar seguro. Debes crear las nuevas versiones
 <translation id="8564894539416715395">Página Nueva pestaña</translation>
 <translation id="8565021320663436446">¿Quieres quitar a <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Se recibió una contraseña nueva</translation>
+<translation id="8567071953506976243">Explorar widgets</translation>
 <translation id="8569682776816196752">No se encontró ningún destino.</translation>
 <translation id="857026972772582291">Políticas de <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">Últimas 4 semanas</translation>

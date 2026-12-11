@@ -407,6 +407,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="144518587530125858">Nuk mundi të ngarkonte "<ph name="IMAGE_PATH" />" për temën.</translation>
 <translation id="1447895950459090752">Karta e pamjes paraprake pas qëndrimit pezull te skeda</translation>
 <translation id="1450484535522155181">Hap profilin e vizitorit</translation>
+<translation id="1450831951450934841">Mëso më shumë rreth shfletimit automatik të Gemini Enterprise</translation>
 <translation id="1451375123200651445">Faqja e uebit, një skedar i vetëm</translation>
 <translation id="1452651021404174820">Zgjidh një pajisje</translation>
 <translation id="1453561711872398978">Dërgo <ph name="BEGIN_LINK" />evidencat e korrigjimit<ph name="END_LINK" /> (rekomandohet)</translation>
@@ -1139,6 +1140,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2241634353105152135">Vetëm një herë</translation>
 <translation id="2242687258748107519">Informacioni i skedarit</translation>
 <translation id="2243452222143104807">Skedë joaktive</translation>
+<translation id="2243830411213202683">Përmbajtjet e faqeve dhe URL-të që Gemini Enterprise përdor gjatë një detyre do të ndahen me Google dhe mund të shqyrtohen për çështje sigurie.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Ndrysho fjalëkalimet automatikisht</translation>
 <translation id="2246549592927364792">Të merren përshkrimet e imazhit nga Google?</translation>
@@ -3348,6 +3350,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4610022258080608778">Shkurtorja e modifikimit të zgjedhjes</translation>
 <translation id="4610493438923139095">Jo e besuar</translation>
 <translation id="4610637590575890427">Mos dëshiron të shkosh te <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">Gemini Enterprise përdor shfletimin automatik për të punuar në skedat e tua dhe për të përfunduar detyrat që ti i jep. <ph name="LINK_BEGIN" />Mëso më shumë<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Zvarrit dhe lësho skedarët këtu</translation>
 <translation id="461613135510474570">Fjalia</translation>
 <translation id="4617001782309103936">Shumë i shkurtër</translation>
@@ -3713,6 +3716,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4994754230098574403">Po konfiguron</translation>
 <translation id="4995676741161760215">Aktive, shtesa e aktivizuar</translation>
 <translation id="4997086284911172121">Nuk ka lidhje me internetin.</translation>
+<translation id="4999850761179946438">Pyet Gemini për këtë imazh</translation>
 <translation id="5001526427543320409">Kukit e palëve të treta</translation>
 <translation id="5003993274120026347">Fjalia tjetër</translation>
 <translation id="5005498671520578047">Kopjo fjalëkalimin</translation>
@@ -5625,6 +5629,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7130680050151101667">Mos e shfaq këtë kartë</translation>
 <translation id="7131040479572660648">Lexo të dhënat e tua në <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> dhe <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Shto &amp;faqe...</translation>
+<translation id="7133176876277573225">Gemini Enterprise mund të të ndihmojë të navigosh në sajte, të plotësosh formularë ose mund të kryejë detyra të tjera që ti i jep.</translation>
 <translation id="7134227297966612037">Pyet rreth kësaj faqeje</translation>
 <translation id="7134951043985383439">U shkarkua një skedar i rrezikshëm</translation>
 <translation id="7135729336746831607">Të aktivizohet Bluetooth-i?</translation>
@@ -5799,6 +5804,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7312040805247765153">Aplikacioni nuk mund të instalohet</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ngjarje nuk mund të datohej dhe nuk shfaqet}other{# ngjarje nuk mund të datoheshin dhe nuk shfaqen}}</translation>
+<translation id="7314814439604294185">Gemini Enterprise tregon hapat e tij dhe përpiqet t'i konfirmojë para se të kryejë hapa delikatë. Mund ta ndalosh ose ta marrësh kontrollin në çdo kohë.</translation>
 <translation id="7314989823816739632">Romantik</translation>
 <translation id="7317342082064136423">Verifiko llogarinë tënde</translation>
 <translation id="731827437403763009">Novacionet e IA-së</translation>
@@ -6061,6 +6067,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7605594153474022051">Sinkronizimi nuk po funksionon.</translation>
 <translation id="7606802863538485839">Luaj efektet</translation>
 <translation id="7607002721634913082">Ndërprerë</translation>
+<translation id="7611951270190687683">Përdore Gemini Enterprise me kujdes. Ai mund të bëjë gabime dhe të prodhojë rezultate të papritura.</translation>
 <translation id="7612050744024016345">Të gjitha shtesat</translation>
 <translation id="7612497353238585898">Sajti aktiv</translation>
 <translation id="7612989789287281429">Po identifikohesh…</translation>

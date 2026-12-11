@@ -176,6 +176,7 @@ Chrome'дун ишин жакшыртуу үчүн маалыматтарды к
 <translation id="164269334534774161">Бул барактын оффлайн көчүрмөсү <ph name="CREATION_TIME" /> түзүлгөн</translation>
 <translation id="1644574205037202324">Таржымал</translation>
 <translation id="1645262572857218659"><ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /> менен кирүү</translation>
+<translation id="1649481188309591322">Сүрөткө тартып, Gemini менен бөлүшүү үчүн Chrome'го камераны колдонууга уруксат бериңиз. Муну <ph name="BEGIN_LINK" />параметрлерден<ph name="END_LINK" /> да тескей аласыз.</translation>
 <translation id="1650979352027263879">Сырткы көрүнүш параметрлери өчүрүлдү</translation>
 <translation id="1671236975893690980">Жүктөп алуу күтүлүүдө…</translation>
 <translation id="1672586136351118594">Экинчи көрүнбөсүн</translation>
@@ -1130,6 +1131,7 @@ Google аккаунтуңуздун башка Google кызматтарынан
 <translation id="5342314432463739672">Уруксат сурамдары</translation>
 <translation id="534580735623577507"><ph name="TIME_PERIOD" /> бери сайтар ачылган жок</translation>
 <translation id="5355191726083956201">Күчөтүлгөн коргоо күйүк</translation>
+<translation id="536615642738399091">Gemini камераңызды колдонгусу келет</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, кадалган жашыруун өтмөктө контент бөлүшүлүүдө</translation>
 <translation id="5375374982898812658">Сиз дароо "<ph name="GROUP_NAME" />" өтмөктөр тобуна кирүү мүмкүнчүлүгүн жоготуп, ал бардык түзмөктөрүңүздөн жок кылынат</translation>
 <translation id="537865165090710757">Сактап, бөлүшүү</translation>

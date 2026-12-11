@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Vista dividida</translation>
 <translation id="1218730690561976633">Activar/desactivar a verificación de usuario da función de autocompletar mellorada</translation>
 <translation id="1219674500290482172">Non se puido conectar a Internet.</translation>
-<translation id="1223498995510244364">Resumir</translation>
 <translation id="1227113644794103810">Pestanas inactivas</translation>
 <translation id="1231733316453485619">Queres activar a sincronización?</translation>
 <translation id="1238794841176717085">Compartir páxina</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Usaches máis de 20 fotos para facer buscas</translation>
 <translation id="2230173723195178503">Cargouse a páxina web</translation>
 <translation id="2236949375853147973">A miña actividade</translation>
-<translation id="2237869114829007407">Obtén un resumo e estatísticas clave de calquera páxina ou tema</translation>
 <translation id="2240256190924001613">Hai un perfil de configuración dispoñible</translation>
 <translation id="2245007488813216650">Traducindo…</translation>
 <translation id="2246445006133863463">Esta opción permíteche chatear con Gemini usando a voz</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Menú Máis</translation>
 <translation id="2274179746480077483">Autocompleta información de aplicacións como Gmail e Fotos. Con tecnoloxía da Intelixencia personalizada.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Este enderezo eliminarase do dispositivo.}other{Estes enderezos eliminaranse do dispositivo.}}</translation>
-<translation id="2295236662082735391">Mantén premida unha imaxe na web para editala con Gemini</translation>
 <translation id="2297989278479054870">Cando peches a sesión, os marcadores, os contrasinais e outros datos da túa Conta de Google quitaranse deste dispositivo.</translation>
 <translation id="2299218006564889602">Os teus contrasinais encríptanse no dispositivo antes de gardarse no xestor de contrasinais de Google.</translation>
 <translation id="2306265833370324042">Mostrar os detalles de <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Usar sen conta</translation>
 <translation id="3955740319737378355">Feito</translation>
 <translation id="3955822496205734389">Tes contrasinais pouco seguros.</translation>
-<translation id="3957016963627617921">Atinxe moito máis con Gemini en Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, subscrición a Google.</translation>
 <translation id="3958312024468322930">Arrastra a icona á barra de aplicacións que está na parte inferior da pantalla de inicio</translation>
 <translation id="3962326069546168954">Gardar</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{Pechouse e gardouse 1 grupo de pestanas}other{Pecháronse e gardáronse {count} grupos de pestanas}}</translation>
 <translation id="4180726336228139707">Só neste dispositivo</translation>
 <translation id="4181841719683918333">Idiomas</translation>
+<translation id="4182186201916145900">Se pechas esta pestana, finalizará a tarefa. Para mantela en execusión mentres visitas outros sitios, abre unha pestana nova.</translation>
 <translation id="4183350924949589798">Queres aumentar a seguranza?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} contrasinal pouco seguro}other{{count} contrasinais pouco seguros}}</translation>
 <translation id="4196758674971560031">Os grupos de pestanas que creaches gardáronse na sección de grupos de pestanas e actualizaranse en todos os teus dispositivos.</translation>
@@ -1610,7 +1607,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6052269326659653305">Cambiar de perfil</translation>
 <translation id="605721222689873409">AA</translation>
 <translation id="6059830886158432458">Controla as túas historias e a túa actividade aquí</translation>
-<translation id="6063802271331271857">Facer un remix dunha imaxe</translation>
 <translation id="6066301408025741299">Toca para cancelar.</translation>
 <translation id="6074656473835429958">Recibe notificacións</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) non se puido cargar</translation>
@@ -1626,7 +1622,6 @@ Handoff tamén debe estar activado na sección Xeral da configuración e os teus
 <translation id="6099466082815574659">Este iPad está configurado para unha nena ou un neno</translation>
 <translation id="6100617279104942061">Tes a sesión iniciada como <ph name="USER_EMAIL" />. Abre a configuración.</translation>
 <translation id="6100676328067737810">Os teus datos gardaranse na túa Conta de Google, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Recibe respostas relevantes en función do contido da páxina na que te atopes</translation>
 <translation id="6103540626693881831">Encriptación no dispositivo</translation>
 <translation id="611361228753138223">Sitios que visitaches ultimamente neste dispositivo</translation>
 <translation id="611705554202268369">Mantén premida a pestana para engadila a un grupo de pestanas</translation>
@@ -1943,7 +1938,6 @@ Para continuar desde o ordenador, cambia a <ph name="OTHER_EMAIL" />. Obterás o
 <translation id="6979737339423435258">Desde sempre</translation>
 <translation id="6980507581230208647">Tema rosa</translation>
 <translation id="6983306615164277634">Tamén podes manter premida a barra de enderezos para cambiar a posición.</translation>
-<translation id="6989636517316575338">Fai preguntas sobre calquera páxina</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Todas as tarefas</translation>
 <translation id="7004032350256606903">A túa organización esixe que navegues de forma privada.
@@ -2062,6 +2056,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="741204030948306876">Si, acepto</translation>
 <translation id="7419565702166471774">Usar sempre conexións seguras</translation>
 <translation id="7423098979219808738">Preguntar primeiro</translation>
+<translation id="7424722281312397605">Finalizar esta tarefa</translation>
 <translation id="7425053386765766120">Engadir método de pago…</translation>
 <translation id="7425346204213733349">Os cambios nos marcadores, no historial, nos contrasinais e noutras opcións de configuración deixarán de sincronizarse coa túa conta de Google. Non obstante, os teus datos actuais permanecerán almacenados na túa conta de Google.</translation>
 <translation id="742664698522525515">Queres manter o grupo?</translation>
@@ -2114,7 +2109,6 @@ Podes reinicialo cando queiras.</translation>
 <translation id="754655535278952384">Última comprobación: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Pechar todo</translation>
 <translation id="7557508262441527045">Pechouse a sesión</translation>
-<translation id="7561196759112975576">Sempre</translation>
 <translation id="7561982940498449837">Pechar menú</translation>
 <translation id="7562347727679121642">Engadir unha imaxe á busca</translation>
 <translation id="7566349809380613217">Abrir <ph name="GROUP_TITLE" />, grupo de <ph name="NUMBER_OF_TABS" /> pestanas compartido, <ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@ Podes reinicialo cando queiras.</translation>
 <translation id="973788791897303708">Este grupo de pestanas está cheo</translation>
 <translation id="981498610235328462">A túa organización só che permite iniciar sesión con certas contas. As contas que non están permitidas atópanse ocultas.</translation>
 <translation id="984275831282074731">Métodos de pago</translation>
+<translation id="98469283110283864">Queres pechar a pestana e finalizar a tarefa?</translation>
 <translation id="985379595344853742">Pechar todas as pestanas do modo de incógnito</translation>
 <translation id="988141524645182168">Outros dispositivos</translation>
 <translation id="994184244350700431">Na conta de Google Wallet de <ph name="USER_EMAIL" /></translation>

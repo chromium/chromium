@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Бөлінген көрініс</translation>
 <translation id="1218730690561976633">Жақсартылған автотолтыру функциясына арналған пайдаланушы растауын қосу және өшіру</translation>
 <translation id="1219674500290482172">Интернетке қосылу мүмкін емес.</translation>
-<translation id="1223498995510244364">Қорытындылау</translation>
 <translation id="1227113644794103810">Белсенді емес қойындылар</translation>
 <translation id="1231733316453485619">Синхрондау қосылсын ба?</translation>
 <translation id="1238794841176717085">Осы бетті бөлісу</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Іздеу үшін 20+ фотосуретті пайдаландыңыз</translation>
 <translation id="2230173723195178503">Веббет жүктелді</translation>
 <translation id="2236949375853147973">Әрекеттерім</translation>
-<translation id="2237869114829007407">Кез келген бет немесе тақырып бойынша жалпы ақпарат пен негізгі статистика алыңыз.</translation>
 <translation id="2240256190924001613">Конфигурация профилі қолжетімді</translation>
 <translation id="2245007488813216650">Аударылып жатыр…</translation>
 <translation id="2246445006133863463">Gemini-мен дауыстап сөйлесуге болады.</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">"Тағы" мәзірі</translation>
 <translation id="2274179746480077483">Gmail және Photos сияқты қолданбалардағы ақпаратты автоматты түрде толтырады. Personal Intelligence функциясымен істейді.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Бұл мекенжай осы құрылғыдан жойылады.}other{Бұл мекенжайлар осы құрылғыдан жойылады.}}</translation>
-<translation id="2295236662082735391">Gemini-мен өзгерту үшін интернеттегі суретті басып тұрыңыз.</translation>
 <translation id="2297989278479054870">Шыққаннан кейін, Google аккаунтыңыздағы бетбелгілер, құпия сөздер және т.б. осы құрылғыдан өшіріледі.</translation>
 <translation id="2299218006564889602">Құрылғыдағы құпия сөздер Google Құпия сөздер реттегішіне сақтамас бұрын шифрланады.</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" /> мәліметтерін көрсету</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Аккаунтсыз пайдалану</translation>
 <translation id="3955740319737378355">Дайын</translation>
 <translation id="3955822496205734389">Оңай құпия сөздеріңіз бар.</translation>
-<translation id="3957016963627617921">Chrome-дағы Gemini-мен көбірек іс тындырыңыз</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google мүшелігі.</translation>
 <translation id="3958312024468322930">Оны негізгі экранның төменгі жағындағы бекіту аймағына сүйреп апарыңыз</translation>
 <translation id="3962326069546168954">Сақтау</translation>
@@ -1611,7 +1607,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="6052269326659653305">Профильді ауыстыру</translation>
 <translation id="605721222689873409">ЖЖ</translation>
 <translation id="6059830886158432458">Жаңалықтар мен әрекеттерді осы жерде басқарыңыз.</translation>
-<translation id="6063802271331271857">Суретті ремикстеу</translation>
 <translation id="6066301408025741299">Болдырмау үшін түртіңіз.</translation>
 <translation id="6074656473835429958">Хабарландырулар алу</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) жүктеп салынбады.</translation>
@@ -1627,7 +1622,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="6099466082815574659">Бұл iPad бала үшін реттелген</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> аккаунтымен кірдіңіз. Параметрлерді ашады.</translation>
 <translation id="6100676328067737810">Деректеріңіз Google аккаунтыңызға (<ph name="USER_EMAIL" />) сақталады</translation>
-<translation id="610083648014322104">Ашылған беттегі контентке қатысты жауаптар алыңыз.</translation>
 <translation id="6103540626693881831">Құрылғыда шифрлау</translation>
 <translation id="611361228753138223">Бұл құрылғыдағы соңғы кірген сайттарыңыз</translation>
 <translation id="611705554202268369">Қойындылар тобына қосу үшін басып тұрыңыз</translation>
@@ -1944,7 +1938,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="6979737339423435258">Барлық уақыт</translation>
 <translation id="6980507581230208647">Алқызыл тақырып</translation>
 <translation id="6983306615164277634">Сондай-ақ орынды өзгерту үшін мекенжай жолағын түртіп, ұстап тұруға болады.</translation>
-<translation id="6989636517316575338">Кез келген бет туралы сұраңыз</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Барлық тапсырма</translation>
 <translation id="7004032350256606903">Ұйымыңыз интернетті құпия шарлау арқылы пайдалануыңызды талап етеді.
@@ -2116,7 +2109,6 @@ Handoff функциясы параметрлердің жалпы бөлімі�
 <translation id="754655535278952384"><ph name="TIME" /> белгіленді</translation>
 <translation id="7554645225856321710">Барлығын жабу</translation>
 <translation id="7557508262441527045">Аккаунттан шыққансыз.</translation>
-<translation id="7561196759112975576">Әрқашан</translation>
 <translation id="7561982940498449837">Мәзірді жабу</translation>
 <translation id="7562347727679121642">Іздеу сұрауына сурет қосу</translation>
 <translation id="7566349809380613217">Ашық <ph name="GROUP_TITLE" />, <ph name="NUMBER_OF_TABS" /> ортақ тобы, <ph name="CREATION_TEXT" /></translation>

@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Split view</translation>
 <translation id="1218730690561976633">Toggle enhanced autofill user verification</translation>
 <translation id="1219674500290482172">Unable to connect to the Internet.</translation>
-<translation id="1223498995510244364">Summarise</translation>
 <translation id="1227113644794103810">Inactive tabs</translation>
 <translation id="1231733316453485619">Turn on sync?</translation>
 <translation id="1238794841176717085">Share this page</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">You used 20+ photos to search</translation>
 <translation id="2230173723195178503">Web page loaded</translation>
 <translation id="2236949375853147973">My Activity</translation>
-<translation id="2237869114829007407">Get an overview and key insights for any page or topic</translation>
 <translation id="2240256190924001613">Configuration profile available</translation>
 <translation id="2245007488813216650">Translating…</translation>
 <translation id="2246445006133863463">This lets you chat with Gemini using your voice</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">More menu</translation>
 <translation id="2274179746480077483">Autofill info from apps such as Gmail and Photos. Powered by Personal Intelligence.</translation>
 <translation id="2287614783861766820">{count,plural, =1{This address will be deleted from this device.}other{These addresses will be deleted from this device.}}</translation>
-<translation id="2295236662082735391">Long-press an image on the web to edit with Gemini</translation>
 <translation id="2297989278479054870">After you sign out, the bookmarks, passwords and more in your Google Account will be removed from this device.</translation>
 <translation id="2299218006564889602">Your passwords are encrypted on your device before they’re saved to Google Password Manager.</translation>
 <translation id="2306265833370324042">Show <ph name="SEARCH_ENGINE_NAME" /> details</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Use without an account</translation>
 <translation id="3955740319737378355">Done</translation>
 <translation id="3955822496205734389">You have weak passwords.</translation>
-<translation id="3957016963627617921">Do more with Gemini in Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google membership.</translation>
 <translation id="3958312024468322930">Drag it to the dock at the bottom of your Home screen</translation>
 <translation id="3962326069546168954">Save</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 tab group closed and saved}other{{count} tab groups closed and saved}}</translation>
 <translation id="4180726336228139707">Only on this device</translation>
 <translation id="4181841719683918333">Languages</translation>
+<translation id="4182186201916145900">If you close this tab, your task will end. To keep this task going while you visit other sites, open a new tab.</translation>
 <translation id="4183350924949589798">More security?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} weak password}other{{count} weak passwords}}</translation>
 <translation id="4196758674971560031">The tab groups that you've created are saved in the tab group section and update across your devices.</translation>
@@ -1610,7 +1607,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6052269326659653305">Switch profile</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">Control your stories and activity here</translation>
-<translation id="6063802271331271857">Remix an image</translation>
 <translation id="6066301408025741299">Tap to cancel.</translation>
 <translation id="6074656473835429958">Get notifications</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) could not be uploaded</translation>
@@ -1626,7 +1622,6 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6099466082815574659">This iPad is set up for a child</translation>
 <translation id="6100617279104942061">Signed in as <ph name="USER_EMAIL" />. Opens settings.</translation>
 <translation id="6100676328067737810">Your data will be saved to your Google Account, <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Get relevant answers based on the content of the page that you're on</translation>
 <translation id="6103540626693881831">On-device encryption</translation>
 <translation id="611361228753138223">Sites that you've visited lately on this device</translation>
 <translation id="611705554202268369">Long press to add to a tab group</translation>
@@ -1943,7 +1938,6 @@ To continue from your computer, switch to <ph name="OTHER_EMAIL" />. You'll get 
 <translation id="6979737339423435258">All time</translation>
 <translation id="6980507581230208647">Rose theme</translation>
 <translation id="6983306615164277634">You can also touch and hold the address bar to change the position.</translation>
-<translation id="6989636517316575338">Ask about any page</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">All tasks</translation>
 <translation id="7004032350256606903">Your organisation requires you to browse privately.
@@ -2062,6 +2056,7 @@ You can restart at any time.</translation>
 <translation id="741204030948306876">Yes, I'm in</translation>
 <translation id="7419565702166471774">Always use secure connections</translation>
 <translation id="7423098979219808738">Ask first</translation>
+<translation id="7424722281312397605">End this task</translation>
 <translation id="7425053386765766120">Add payment method…</translation>
 <translation id="7425346204213733349">Changes to your bookmarks, history, passwords and other settings will no longer be synced to your Google Account. However, your existing data will remain stored in your Google Account.</translation>
 <translation id="742664698522525515">Keep group?</translation>
@@ -2114,7 +2109,6 @@ You can restart at any time.</translation>
 <translation id="754655535278952384">Checked <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Close all</translation>
 <translation id="7557508262441527045">Signed out</translation>
-<translation id="7561196759112975576">Always</translation>
 <translation id="7561982940498449837">Close menu</translation>
 <translation id="7562347727679121642">Add image to your search</translation>
 <translation id="7566349809380613217">Open <ph name="GROUP_TITLE" />, shared group of <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@ You can restart at any time.</translation>
 <translation id="973788791897303708">This tab group is full</translation>
 <translation id="981498610235328462">Your organisation allows you to sign in only with certain accounts. Accounts that aren't allowed are hidden.</translation>
 <translation id="984275831282074731">Payment methods</translation>
+<translation id="98469283110283864">Close tab and end task?</translation>
 <translation id="985379595344853742">Close all Incognito tabs</translation>
 <translation id="988141524645182168">Other devices</translation>
 <translation id="994184244350700431">In Google Wallet for <ph name="USER_EMAIL" /></translation>

@@ -176,6 +176,7 @@ Only someone with your passphrase can read your encrypted data. The passphrase i
 <translation id="164269334534774161">You are viewing an offline copy of this page from <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">History</translation>
 <translation id="1645262572857218659">Sign in with <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome needs permission to use your camera so that you can take photos and share them with Gemini. You can also manage this in <ph name="BEGIN_LINK" />settings<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Removed your appearance preferences</translation>
 <translation id="1671236975893690980">Download pending...</translation>
 <translation id="1672586136351118594">Don‘t show again</translation>
@@ -1130,6 +1131,7 @@ Your Google Account may have other forms of browsing history such as searches an
 <translation id="5342314432463739672">Permission requests</translation>
 <translation id="534580735623577507">No sites from the <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Enhanced protection is on</translation>
+<translation id="536615642738399091">Gemini wants to use your camera</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, pinned sharing Incognito tab</translation>
 <translation id="5375374982898812658">You'll immediately lose access to the '<ph name="GROUP_NAME" />' tab group, and it will be deleted from all your devices</translation>
 <translation id="537865165090710757">Save and share</translation>

@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Dalīts skats</translation>
 <translation id="1218730690561976633">Pārslēgt lietotāja verifikāciju uzlabotajai automātiskajai aizpildei</translation>
 <translation id="1219674500290482172">Nevar izveidot savienojumu ar internetu.</translation>
-<translation id="1223498995510244364">Apkopot</translation>
 <translation id="1227113644794103810">Neaktīvas cilnes</translation>
 <translation id="1231733316453485619">Vai ieslēgt sinhronizāciju?</translation>
 <translation id="1238794841176717085">Kopīgot šo lapu</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Jūs meklēšanai izmantojāt vairāk nekā 20 fotoattēlus</translation>
 <translation id="2230173723195178503">Tīmekļa lapa ielādēta</translation>
 <translation id="2236949375853147973">Manas darbības</translation>
-<translation id="2237869114829007407">Iegūstiet kopsavilkumu un galvenos ieskatus par jebkuru lapu vai tēmu.</translation>
 <translation id="2240256190924001613">Pieejams konfigurācijas profils</translation>
 <translation id="2245007488813216650">Notiek tulkošana…</translation>
 <translation id="2246445006133863463">Tādējādi varēsiet tērzēt ar Gemini, izmantojot balsi.</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Izvēlne Vairāk</translation>
 <translation id="2274179746480077483">Automātiski aizpildiet informāciju no tādām lietotnēm kā Gmail un Fotoattēli. Nodrošina funkcija “Personīgais intelekts”.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Šī adrese tiks dzēsta no šīs ierīces.}zero{Šīs adreses tiks dzēstas no šīs ierīces.}one{Šīs adreses tiks dzēstas no šīs ierīces.}other{Šīs adreses tiks dzēstas no šīs ierīces.}}</translation>
-<translation id="2295236662082735391">Nospiediet un turiet attēlu tīmeklī, lai to rediģētu, izmantojot Gemini.</translation>
 <translation id="2297989278479054870">Pēc izrakstīšanās grāmatzīmes, paroles un citi dati jūsu Google kontā tiks noņemti no šīs ierīces.</translation>
 <translation id="2299218006564889602">Jūsu paroles tiek šifrētas jūsu ierīcē, pirms tās tiek saglabātas Google paroļu pārvaldniekā.</translation>
 <translation id="2306265833370324042">Rādīt informāciju par meklētājprogrammu <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Izmantot bez konta</translation>
 <translation id="3955740319737378355">Gatavs</translation>
 <translation id="3955822496205734389">Jums ir nedrošas paroles.</translation>
-<translation id="3957016963627617921">Paveiciet vairāk, izmantojot Gemini pārlūkā Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google abonements.</translation>
 <translation id="3958312024468322930">Velciet ikonu uz doku sākuma ekrāna apakšdaļā</translation>
 <translation id="3962326069546168954">Saglabāt</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{Viena ciļņu grupa ir aizvērta un saglabāta.}zero{{count} ciļņu grupas ir aizvērtas un saglabātas.}one{{count} ciļņu grupa ir aizvērta un saglabāta.}other{{count} ciļņu grupas ir aizvērtas un saglabātas.}}</translation>
 <translation id="4180726336228139707">Tikai šajā ierīcē</translation>
 <translation id="4181841719683918333">Valodas</translation>
+<translation id="4182186201916145900">Ja aizvērsiet šo cilni, uzdevuma izpilde tiks pārtraukta. Lai turpinātu šī uzdevuma izpildi, kamēr apmeklējat citas vietnes, atveriet jaunu cilni.</translation>
 <translation id="4183350924949589798">Vai uzlabot drošību?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} nedroša parole}zero{{count} nedrošu paroļu}one{{count} nedroša parole}other{{count} nedrošas paroles}}</translation>
 <translation id="4196758674971560031">Jūsu izveidotās ciļņu grupas tiek saglabātas ciļņu grupu sadaļā un atjauninātas visās jūsu ierīcēs.</translation>
@@ -1610,7 +1607,6 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="6052269326659653305">Profila maiņa</translation>
 <translation id="605721222689873409">GG</translation>
 <translation id="6059830886158432458">Šeit varat kontrolēt jums rādītos rakstus un darbības.</translation>
-<translation id="6063802271331271857">Remiksēt attēlu</translation>
 <translation id="6066301408025741299">Pieskarieties, lai atceltu.</translation>
 <translation id="6074656473835429958">Paziņojumu saņemšana</translation>
 <translation id="607620096698446287">Nevarēja augšupielādēt failu “<ph name="FILENAME" />” (<ph name="FILESIZE" />)</translation>
@@ -1626,7 +1622,6 @@ Funkcija Handoff ir jāiespējo arī iestatījumu sadaļā General (Vispārīgi)
 <translation id="6099466082815574659">Šis iPad planšetdators ir iestatīts bērnam</translation>
 <translation id="6100617279104942061">Pierakstījies kā <ph name="USER_EMAIL" />. Tiek atvērti iestatījumi.</translation>
 <translation id="6100676328067737810">Jūsu dati tiks saglabāti jūsu Google kontā (<ph name="USER_EMAIL" />).</translation>
-<translation id="610083648014322104">Varat saņemt atvērtās lapas saturam atbilstošas atbildes</translation>
 <translation id="6103540626693881831">Šifrēšana ierīcē</translation>
 <translation id="611361228753138223">Vietnes, kuras nesen apmeklējāt šajā ierīcē</translation>
 <translation id="611705554202268369">Nospiediet un turiet, lai pievienotu cilni grupai</translation>
@@ -1943,7 +1938,6 @@ Lai turpinātu datorā, pārslēdzieties uz kontu <ph name="OTHER_EMAIL" />. Jū
 <translation id="6979737339423435258">Visā periodā</translation>
 <translation id="6980507581230208647">Rozā motīvs</translation>
 <translation id="6983306615164277634">Varat arī pieskarties adreses joslai un turēt to, lai mainītu tās pozīciju.</translation>
-<translation id="6989636517316575338">Uzdodiet jautājumus par jebkuru lapu</translation>
 <translation id="6990519590575500580">Sāciet FaceTime zvanu</translation>
 <translation id="6998236305642926573">Visi uzdevumi</translation>
 <translation id="7004032350256606903">Saskaņā ar jūsu organizācijas politiku tīmeklis ir jāpārlūko privāti.
@@ -2062,6 +2056,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="741204030948306876">Jā, piekrītu</translation>
 <translation id="7419565702166471774">Vienmēr izmantot drošus savienojumus</translation>
 <translation id="7423098979219808738">Vispirms jautāt</translation>
+<translation id="7424722281312397605">Beigt šo uzdevumu</translation>
 <translation id="7425053386765766120">Maksājuma veida pievienošana…</translation>
 <translation id="7425346204213733349">Grāmatzīmju, vēstures, paroļu un citu iestatījumu izmaiņas vairs netiks sinhronizētas ar jūsu Google kontu. Tomēr esošie dati joprojām tiks glabāti jūsu Google kontā.</translation>
 <translation id="742664698522525515">Vai paturēt grupu?</translation>
@@ -2114,7 +2109,6 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="754655535278952384">Pārbaudes laiks: <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Aizvērt visas</translation>
 <translation id="7557508262441527045">Izrakstījies</translation>
-<translation id="7561196759112975576">Vienmēr</translation>
 <translation id="7561982940498449837">Aizvērt izvēlni</translation>
 <translation id="7562347727679121642">Pievienot attēlu meklēšanai</translation>
 <translation id="7566349809380613217">Atvērt kopīgoto grupu “<ph name="GROUP_TITLE" />” ar šādu ciļņu skaitu: <ph name="NUMBER_OF_TABS" />; <ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@ Varat jebkurā laikā atkal iespējot Level Up.</translation>
 <translation id="973788791897303708">Šī ciļņu grupa ir pilna</translation>
 <translation id="981498610235328462">Jūsu organizācija ir atļāvusi pierakstīšanos tikai ar noteiktiem kontiem. Konti, kas nav atļauti, ir paslēpti.</translation>
 <translation id="984275831282074731">Maksājumu veidi</translation>
+<translation id="98469283110283864">Vai aizvērt cilni un beigt uzdevumu?</translation>
 <translation id="985379595344853742">Aizvērt visas inkognito cilnes</translation>
 <translation id="988141524645182168">Citas ierīces</translation>
 <translation id="994184244350700431">Lietotnē Google maks kontam <ph name="USER_EMAIL" /></translation>

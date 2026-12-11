@@ -407,6 +407,7 @@
 <translation id="144518587530125858">לא ניתן להעלות את '<ph name="IMAGE_PATH" />' עבור עיצוב.</translation>
 <translation id="1447895950459090752">כרטיס התצוגה המקדימה שמופיע כשמציבים את הסמן מעל לכרטיסייה</translation>
 <translation id="1450484535522155181">פתיחת פרופיל אורח</translation>
+<translation id="1450831951450934841">‏מידע נוסף על פעולות אוטומטיות בדפדפן ב-Gemini Enterprise</translation>
 <translation id="1451375123200651445">דף אינטרנט, קובץ אחד</translation>
 <translation id="1452651021404174820">בחירת מכשיר</translation>
 <translation id="1453561711872398978">שליחת <ph name="BEGIN_LINK" />
@@ -1149,6 +1150,7 @@
 <translation id="2241634353105152135">פעם אחת בלבד</translation>
 <translation id="2242687258748107519">פרטי קובץ</translation>
 <translation id="2243452222143104807">הכרטיסייה לא פעילה</translation>
+<translation id="2243830411213202683">‏כתובות ה-URL ותוכן הדפים ש-Gemini Enterprise משתמש בהם במהלך משימה ישותפו עם Google, ויכול להיות שייבדקו למטרות בטיחות.</translation>
 <translation id="2244790431750694258">‫<ph name="APP_NAME" /> ‏– <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">שינוי סיסמאות באופן אוטומטי</translation>
 <translation id="2246549592927364792">‏רוצה לקבל תיאורי תמונות מ-Google?</translation>
@@ -3361,6 +3363,7 @@
 <translation id="4610022258080608778">עריכת מקש הקיצור לבחירה</translation>
 <translation id="4610493438923139095">לא מהימן</translation>
 <translation id="4610637590575890427">האם התכוונת לעבור אל <ph name="SITE" />?</translation>
+<translation id="4611391350618233018">‏‫Gemini Enterprise משתמש בפעולות אוטומטיות בדפדפן כדי לפעול בכרטיסיות שלך ולסיים משימות שהוא מקבל ממך. <ph name="LINK_BEGIN" />מידע נוסף<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">כאן אפשר לגרור ולשחרר קבצים</translation>
 <translation id="461613135510474570">משפט</translation>
 <translation id="4617001782309103936">קצר מדי</translation>
@@ -3727,6 +3730,7 @@
 <translation id="4994754230098574403">בתהליך הגדרה</translation>
 <translation id="4995676741161760215">התוסף מופעל</translation>
 <translation id="4997086284911172121">אין חיבור לאינטרנט.</translation>
+<translation id="4999850761179946438">‏יש לי שאלה ל-Gemini על התמונה הזו</translation>
 <translation id="5001526427543320409">‏קובצי cookie של צד שלישי</translation>
 <translation id="5003993274120026347">המשפט הבא</translation>
 <translation id="5005498671520578047">העתקת הסיסמה</translation>
@@ -5645,6 +5649,7 @@
 <translation id="7130680050151101667">לא להציג את הכרטיס הזה</translation>
 <translation id="7131040479572660648">קריאת הנתונים שלך באתרים <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> ו-<ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">הוספת &amp;דף...</translation>
+<translation id="7133176876277573225">‏‫Gemini Enterprise יכול לעזור לך לנווט באתרים, למלא טפסים או לטפל במשימות אחרות שהוא מקבל ממך.</translation>
 <translation id="7134227297966612037">שאלה לגבי הדף הזה</translation>
 <translation id="7134951043985383439">בוצעה הורדה של קובץ מסוכן</translation>
 <translation id="7135729336746831607">‏האם להפעיל את Bluetooth?</translation>
@@ -5819,6 +5824,7 @@
 <translation id="7312040805247765153">לא ניתן להתקין את האפליקציה</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{לא ניתן לתארך אירוע אחד והוא לא מוצג}one{לא ניתן לתארך # אירועים והם לא מוצגים}two{לא ניתן לתארך # אירועים והם לא מוצגים}other{לא ניתן לתארך # אירועים והם לא מוצגים}}</translation>
+<translation id="7314814439604294185">‏‫Gemini Enterprise מציג את השלבים שהוא מבצע ומנסה לקבל אישור לפני פעולות רגישות. תמיד אפשר להפסיק את הפעולה או להמשיך אותה באופן עצמאי.</translation>
 <translation id="7314989823816739632">רומנטי</translation>
 <translation id="7317342082064136423">צריך לאמת את החשבון</translation>
 <translation id="731827437403763009">‏חידושים מבוססי-AI</translation>
@@ -6081,6 +6087,7 @@
 <translation id="7605594153474022051">הסנכרון לא עובד</translation>
 <translation id="7606802863538485839">הפעלת אפקטים</translation>
 <translation id="7607002721634913082">ההורדה בהשהיה</translation>
+<translation id="7611951270190687683">‏חשוב להשתמש ב-Gemini Enterprise בזהירות. הוא יכול לטעות ולגרום לתוצאות לא צפויות.</translation>
 <translation id="7612050744024016345">כל התוספים</translation>
 <translation id="7612497353238585898">אתר פעיל</translation>
 <translation id="7612989789287281429">מתבצעת כניסה לחשבון…</translation>

@@ -407,6 +407,7 @@
 <translation id="144518587530125858">بارگیری "<ph name="IMAGE_PATH" />" برای زمینه ممکن نیست.</translation>
 <translation id="1447895950459090752">کارت پیش‌نمایش نگه داشتن روی زبانه</translation>
 <translation id="1450484535522155181">باز کردن نمایه مهمان</translation>
+<translation id="1450831951450934841">‏درباره مرور خودکار Gemini Enterprise بیشتر بدانید</translation>
 <translation id="1451375123200651445">صفحه وب، فایل واحد</translation>
 <translation id="1452651021404174820">انتخاب دستگاه</translation>
 <translation id="1453561711872398978">ارسال <ph name="BEGIN_LINK" />
@@ -1149,6 +1150,7 @@
 <translation id="2241634353105152135">فقط یک بار</translation>
 <translation id="2242687258748107519">اطلاعات فایل</translation>
 <translation id="2243452222143104807">زبانه غیرفعال</translation>
+<translation id="2243830411213202683">‏محتوای صفحه و نشانی‌های وبی که Gemini Enterprise هنگام انجام تکلیف استفاده می‌کند با Google هم‌رسانی خواهند شد و ممکن است برای ایمنی بازبینی شوند.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> - <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">تغییر خودکار گذرواژه‌ها</translation>
 <translation id="2246549592927364792">‏توضیحات تصویر از Google دریافت شود؟</translation>
@@ -3360,6 +3362,7 @@
 <translation id="4610022258080608778">ویرایش میان‌بر انتخاب</translation>
 <translation id="4610493438923139095">غیرقابل‌اعتماد</translation>
 <translation id="4610637590575890427">آیا می‌خواستید به <ph name="SITE" /> بروید؟</translation>
+<translation id="4611391350618233018">‏‫Gemini Enterprise از مرور خودکار برای کار کردن در زبانه‌ها و تکمیل کردن تکلیف‌هایی که به آن می‌دهید استفاده می‌کند. <ph name="LINK_BEGIN" />بیشتر بدانید<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">فایل‌ها را به اینجا بکشید و رها کنید</translation>
 <translation id="461613135510474570">جمله</translation>
 <translation id="4617001782309103936">بسیار کوتاه</translation>
@@ -3726,6 +3729,7 @@
 <translation id="4994754230098574403">درحال راه‌اندازی</translation>
 <translation id="4995676741161760215">روشن، افزونه فعال است</translation>
 <translation id="4997086284911172121">اتصال اینترنت ندارید.</translation>
+<translation id="4999850761179946438">‏درباره این تصویر از Gemini بپرسید</translation>
 <translation id="5001526427543320409">کوکی‌های طرف سوم</translation>
 <translation id="5003993274120026347">جمله بعدی</translation>
 <translation id="5005498671520578047">کپی گذرواژه</translation>
@@ -5642,6 +5646,7 @@
 <translation id="7130680050151101667">این کارت نمایش داده نشود</translation>
 <translation id="7131040479572660648">خواندن داده‌های شما در <ph name="WEBSITE_1" />، <ph name="WEBSITE_2" /> و <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">افزودن &amp;صفحه...</translation>
+<translation id="7133176876277573225">‏‫Gemini Enterprise می‌تواند به شما کمک کند در سایت‌ها پیمایش کنید، فرم‌ها را پر کنید، یا سایر تکالیفی را که به آن می‌دهید انجام دهید.</translation>
 <translation id="7134227297966612037">پرسیدن درباره این صفحه</translation>
 <translation id="7134951043985383439">فایل خطرناکی بارگیری شده است</translation>
 <translation id="7135729336746831607">بلوتوث روشن شود؟</translation>
@@ -5816,6 +5821,7 @@
 <translation id="7312040805247765153">برنامه نصب نشد</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{تاریخ‌گذاری ۱ رویداد ممکن نبود و نمایش داده نمی‌شود}one{تاریخ‌گذاری # رویداد ممکن نبود و نمایش داده نمی‌شود}other{تاریخ‌گذاری # رویداد ممکن نبود و نمایش داده نمی‌شوند}}</translation>
+<translation id="7314814439604294185">‏‫Gemini Enterprise مراحلش را نشان می‌دهد و قبل‌از انجام دادن مراحل حساس سعی می‌کند آن‌ها را تأیید کند. همیشه می‌توانید آن را متوقف کنید یا کنترل را به‌دست بگیرید.</translation>
 <translation id="7314989823816739632">عاشقانه</translation>
 <translation id="7317342082064136423">حسابتان را درستی‌سنجی کنید</translation>
 <translation id="731827437403763009">نوآوری‌های هوش مصنوعی</translation>
@@ -6078,6 +6084,7 @@
 <translation id="7605594153474022051">همگام‌سازی کار نمی‌کند</translation>
 <translation id="7606802863538485839">پخش جلوه‌ها</translation>
 <translation id="7607002721634913082">متوقف</translation>
+<translation id="7611951270190687683">‏از Gemini Enterprise بااحتیاط استفاده کنید. ممکن است اشتباه کند و نتایج غیرمنتظره تولید کند.</translation>
 <translation id="7612050744024016345">همه افزونه‌ها</translation>
 <translation id="7612497353238585898">سایت فعال</translation>
 <translation id="7612989789287281429">درحال وارد کردن شما به سیستم…</translation>

@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Режим розділеного екрана</translation>
 <translation id="1218730690561976633">Увімкнути або вимкнути підтвердження користувача для розширеного автозаповнення</translation>
 <translation id="1219674500290482172">Неможливо під’єднатися до Інтернету.</translation>
-<translation id="1223498995510244364">Підсумувати</translation>
 <translation id="1227113644794103810">Неактивні вкладки</translation>
 <translation id="1231733316453485619">Увімкнути синхронізацію?</translation>
 <translation id="1238794841176717085">Поділитися сторінкою</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Ви використали для пошуку понад 20 фотографій</translation>
 <translation id="2230173723195178503">Веб-сторінку завантажено</translation>
 <translation id="2236949375853147973">Мої дії</translation>
-<translation id="2237869114829007407">Отримуйте огляди й ключову статистику для будь-якої сторінки або теми</translation>
 <translation id="2240256190924001613">Доступний профіль конфігурації</translation>
 <translation id="2245007488813216650">Переклад…</translation>
 <translation id="2246445006133863463">Це дасть вам змогу спілкуватися з Gemini за допомогою голосу</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">Більше опцій</translation>
 <translation id="2274179746480077483">Автоматично заповнюйте інформацію з таких додатків, як Gmail і Фото. Ця функція працює на основі персоналізованого інтелекту.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Вибрану адресу буде видалено з цього пристрою.}one{Вибрані адреси буде видалено з цього пристрою.}few{Вибрані адреси буде видалено з цього пристрою.}many{Вибрані адреси буде видалено з цього пристрою.}other{Вибрані адреси буде видалено з цього пристрою.}}</translation>
-<translation id="2295236662082735391">Натисніть і втримуйте будь-яке зображення в Інтернеті, щоб редагувати його за допомогою Gemini</translation>
 <translation id="2297989278479054870">Коли ви вийдете, закладки, паролі тощо у вашому обліковому записі Google буде вилучено з цього пристрою.</translation>
 <translation id="2299218006564889602">Ваші паролі шифруються на пристрої, перш ніж зберегтися в Менеджері паролів Google.</translation>
 <translation id="2306265833370324042">Показати інформацію про <ph name="SEARCH_ENGINE_NAME" /></translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Використовувати без облікового запису</translation>
 <translation id="3955740319737378355">Готово</translation>
 <translation id="3955822496205734389">У вас є ненадійні паролі.</translation>
-<translation id="3957016963627617921">Більше можливостей із Gemini у Chrome</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, підписка Google.</translation>
 <translation id="3958312024468322930">Перетягніть його на нижню панель головного екрана</translation>
 <translation id="3962326069546168954">Зберегти</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">Змінити профіль</translation>
 <translation id="605721222689873409">РР</translation>
 <translation id="6059830886158432458">Керуйте новинами й діями тут</translation>
-<translation id="6063802271331271857">Перетворюйте зображення</translation>
 <translation id="6066301408025741299">Торкніться, щоб скасувати.</translation>
 <translation id="6074656473835429958">Отримувати сповіщення</translation>
 <translation id="607620096698446287">Файл "<ph name="FILENAME" />" (<ph name="FILESIZE" />) на вдалося завантажити</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">Цей пристрій iPad налаштовано для дитини</translation>
 <translation id="6100617279104942061">Ви ввійшли в обліковий запис <ph name="USER_EMAIL" />. Ця опція відкриває налаштування.</translation>
 <translation id="6100676328067737810">Ваші дані буде збережено в обліковому записі Google <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">Отримуйте релевантні відповіді на основі вмісту сторінки, яку переглядаєте</translation>
 <translation id="6103540626693881831">Шифрування на пристрої</translation>
 <translation id="611361228753138223">Сайти, які ви нещодавно відвідували на цьому пристрої</translation>
 <translation id="611705554202268369">Утримуйте вкладку, щоб додати її в групу</translation>
@@ -1944,7 +1938,6 @@
 <translation id="6979737339423435258">Увесь час</translation>
 <translation id="6980507581230208647">Рожева тема</translation>
 <translation id="6983306615164277634">Щоб змінити положення адресного рядка, натисніть його й утримуйте.</translation>
-<translation id="6989636517316575338">Запитайте про будь-яку сторінку</translation>
 <translation id="6990519590575500580">FaceTime</translation>
 <translation id="6998236305642926573">Усі завдання</translation>
 <translation id="7004032350256606903">Адміністратор вашої організації вимагає, щоб ви переглядали веб-сторінки конфіденційно.
@@ -2116,7 +2109,6 @@
 <translation id="754655535278952384">Перевірено <ph name="TIME" /></translation>
 <translation id="7554645225856321710">Закрити всі</translation>
 <translation id="7557508262441527045">Ви вийшли</translation>
-<translation id="7561196759112975576">Завжди</translation>
 <translation id="7561982940498449837">Закрити меню</translation>
 <translation id="7562347727679121642">Додати зображення в пошуковий запит</translation>
 <translation id="7566349809380613217">Відкрити спільну групу "<ph name="GROUP_TITLE" />" (<ph name="CREATION_TEXT" />), яка містить стільки вкладок: <ph name="NUMBER_OF_TABS" /></translation>

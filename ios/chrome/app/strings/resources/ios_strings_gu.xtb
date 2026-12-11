@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">વિભાજિત વ્યૂ</translation>
 <translation id="1218730690561976633">વપરાશકર્તાની વધુ સારી બનાવેલી ઑટોમૅટિક રીતે ભરવાની સુવિધાની ચકાસણી ટૉગલ કરો</translation>
 <translation id="1219674500290482172">ઇન્ટરનેટથી કનેક્ટ કરવામાં અક્ષમ.</translation>
-<translation id="1223498995510244364">સારાંશ આપો</translation>
 <translation id="1227113644794103810">નિષ્ક્રિય ટૅબ</translation>
 <translation id="1231733316453485619">સિંક કરવાનું ચાલુ કરીએ?</translation>
 <translation id="1238794841176717085">આ પેજ શેર કરો</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">શોધવા માટે તમે 20+ ફોટાનો ઉપયોગ કર્યો</translation>
 <translation id="2230173723195178503">વેબપેજ લોડ કર્યું</translation>
 <translation id="2236949375853147973">મારી ઍક્ટિવિટી</translation>
-<translation id="2237869114829007407">કોઈપણ પેજ અથવા વિષય માટે ઓવરવ્યૂ અને મુખ્ય જાણકારીઓ મેળવો</translation>
 <translation id="2240256190924001613">કન્ફિગ્યુરેશન પ્રોફાઇલ ઉપલબ્ધ છે</translation>
 <translation id="2245007488813216650">અનુવાદ કરી રહ્યાં છીએ…</translation>
 <translation id="2246445006133863463">આ તમને તમારા વૉઇસનો ઉપયોગ કરીને Gemini સાથે ચૅટ કરવાની સુવિધા આપે છે</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">વધુ મેનૂ</translation>
 <translation id="2274179746480077483">Gmail અને Photos જેવી ઍપમાંથી માહિતી ઑટોમૅટિક રીતે ભરો. પર્સનલ ઇન્ટેલિજન્સ દ્વારા સંચાલિત.</translation>
 <translation id="2287614783861766820">{count,plural, =1{આ ડિવાઇસમાંથી આ સરનામું ડિલીટ કરવામાં આવશે.}one{આ ડિવાઇસમાંથી આ સરનામું ડિલીટ કરવામાં આવશે.}other{આ ડિવાઇસમાંથી આ સરનામા ડિલીટ કરવામાં આવશે.}}</translation>
-<translation id="2295236662082735391">Gemini વડે ફેરફાર કરવા માટે વેબ પર છબીને થોડીવાર દબાવી રાખો</translation>
 <translation id="2297989278479054870">તમે સાઇન આઉટ કરો ત્યારબાદ તમારા Google એકાઉન્ટમાંના બુકમાર્ક, પાસવર્ડ વગેરેને આ ડિવાઇસમાંથીકાઢી નાખવામાં આવશે.</translation>
 <translation id="2299218006564889602">તમારા પાસવર્ડને Google પાસવર્ડ મેનેજરમાં સાચવવામાં આવે એ પહેલાં તેમને તમારા ડિવાઇસમાં એન્ક્રિપ્ટ કરવામાં આવે છે.</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" />ની વિગતો બતાવો</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">કોઈ એકાઉન્ટ વગર ઉપયોગ કરો</translation>
 <translation id="3955740319737378355">થઈ ગયું</translation>
 <translation id="3955822496205734389">તમારી પાસે નબળા પાસવર્ડ છે.</translation>
-<translation id="3957016963627617921">Gemini in Chrome વડે વધુ કાર્યો કરો</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Googleની મેમ્બરશિપ.</translation>
 <translation id="3958312024468322930">તમારી હોમ સ્ક્રીનની એકદમ નીચે તેને ડૉક પર ખેંચો</translation>
 <translation id="3962326069546168954">સાચવો</translation>
@@ -1611,7 +1607,6 @@
 <translation id="6052269326659653305">પ્રોફાઇલ સ્વિચ કરો</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">તમારી સ્ટોરી અને પ્રવૃત્તિને અહીં નિયંત્રિત કરો</translation>
-<translation id="6063802271331271857">છબી રિમિક્સ કરો</translation>
 <translation id="6066301408025741299">રદ કરવા માટે ટેપ કરો.</translation>
 <translation id="6074656473835429958">નોટિફિકેશન મેળવો</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) અપલોડ કરી શકાઈ નથી</translation>
@@ -1627,7 +1622,6 @@
 <translation id="6099466082815574659">આ iPadનું સેટઅપ બાળક માટે કરવામાં આવ્યું છે</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> તરીકે સાઇન ઇન થયાં. સેટિંગ ખોલે છે.</translation>
 <translation id="6100676328067737810">તમારો ડેટા તમારા Google એકાઉન્ટ, <ph name="USER_EMAIL" />માં સાચવવામાં આવશે</translation>
-<translation id="610083648014322104">તમે જે પેજ પર હો તેના કન્ટેન્ટ પર આધારિત સંબંધિત જવાબો મેળવો</translation>
 <translation id="6103540626693881831">ડિવાઇસ પર એન્ક્રિપ્શન</translation>
 <translation id="611361228753138223">આ ડિવાઇસ પર તમે તાજેતરમાં મુલાકાત લીધેલી સાઇટ</translation>
 <translation id="611705554202268369">ટૅબના ગ્રૂપમાં ઉમેરવા માટે થોડીવાર દબાવી રાખો</translation>
@@ -1944,7 +1938,6 @@
 <translation id="6979737339423435258">હંમેશાં</translation>
 <translation id="6980507581230208647">રોઝ થીમ</translation>
 <translation id="6983306615164277634">તમે આ સ્થિતિને બદલવા માટે ઍડ્રેસ બારને ટચ કરીને થોડીવાર દબાવી રાખી શકો છો.</translation>
-<translation id="6989636517316575338">કોઈપણ પેજ વિશે પૂછો</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">બધા ટાસ્ક</translation>
 <translation id="7004032350256606903">તમારી સંસ્થા માટે જરૂરી છે કે તમે ખાનગી રીતે બ્રાઉઝ કરો.
@@ -2116,7 +2109,6 @@
 <translation id="754655535278952384">છેલ્લે ચેક કર્યાનો સમય <ph name="TIME" /></translation>
 <translation id="7554645225856321710">બધું બંધ કરો</translation>
 <translation id="7557508262441527045">સાઇન આઉટ કર્યું</translation>
-<translation id="7561196759112975576">હંમેશાં</translation>
 <translation id="7561982940498449837">મેનૂ બંધ કરો</translation>
 <translation id="7562347727679121642">તમારી શોધમાં છબી ઉમેરો</translation>
 <translation id="7566349809380613217"><ph name="GROUP_TITLE" /> ખોલો, <ph name="NUMBER_OF_TABS" />નું શેર કરેલું ગ્રૂપ, <ph name="CREATION_TEXT" /></translation>

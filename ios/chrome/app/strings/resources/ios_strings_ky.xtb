@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">Бөлүп көрүү режими</translation>
 <translation id="1218730690561976633">Жакшыртылган автотолтуруу колдонуучусун текшерүүнү өчүрүү/күйгүзүү</translation>
 <translation id="1219674500290482172">Интернетке туташуу мүмкүн болбой жатат.</translation>
-<translation id="1223498995510244364">Корутундусун түзүү</translation>
 <translation id="1227113644794103810">Жигерсиз өтмөктөр</translation>
 <translation id="1231733316453485619">Шайкештирүү күйгүзүлсүнбү?</translation>
 <translation id="1238794841176717085">Бул баракты бөлүшүү</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">Издөө үчүн 20 ашуун сүрөт колдондуңуз</translation>
 <translation id="2230173723195178503">Веб баракча жүктөлдү</translation>
 <translation id="2236949375853147973">Менин аракеттерим</translation>
-<translation id="2237869114829007407">Каалаган бет же тема боюнча жалпы маалымат жана негизги статистиканы алыңыз</translation>
 <translation id="2240256190924001613">Профилдин конфигурациясы жеткиликтүү</translation>
 <translation id="2245007488813216650">Которулууда…</translation>
 <translation id="2246445006133863463">Бул аркылуу Gemini менен оозеки сүйлөшө аласыз</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">"Дагы" менюсу</translation>
 <translation id="2274179746480077483">Gmail жана Фото сыяктуу колдонмолордогу маалыматты автоматтык түрдө толтуруу. Personal Intelligence негизинде иштейт.</translation>
 <translation id="2287614783861766820">{count,plural, =1{Бул дарек ушул түзмөктөн өчүрүлөт.}other{Бул даректер ушул түзмөктөн өчүрүлөт.}}</translation>
-<translation id="2295236662082735391">Gemini менен түзөтүү үчүн Интернеттеги сүрөттү коё бербей басып туруңуз</translation>
 <translation id="2297989278479054870">Google аккаунтуңуздан чыккандан кийин андагы кыстармалар, сырсөздөр жана башкалар бул түзмөктөн өчүрүлөт.</translation>
 <translation id="2299218006564889602">Google Сырсөздөрдү башкаргычка сакталганга чейин сырсөздөрүңүз түзмөгүңүздө шифрленет.</translation>
 <translation id="2306265833370324042"><ph name="SEARCH_ENGINE_NAME" /> чоо-жайын көрсөтүү</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">Аккаунтсуз пайдалануу</translation>
 <translation id="3955740319737378355">Бүттү</translation>
 <translation id="3955822496205734389">Начар сырсөздөрүңүз бар.</translation>
-<translation id="3957016963627617921">Chrome'догу Gemini менен көбүрөөк иш бүтүрүңүз</translation>
 <translation id="3957737662589242353"><ph name="NAME" />, <ph name="EMAIL" />, Google'га катталгансыз.</translation>
 <translation id="3958312024468322930">Аны Башкы экрандын ылдый жагындагы докко сүйрөп келиңиз</translation>
 <translation id="3962326069546168954">Сактоо</translation>
@@ -1013,6 +1009,7 @@
 <translation id="417273154673973994">{count,plural, =1{1 өтмөктөр тобу жабылды жана сакталды}other{{count} өтмөктөр тобу жабылып, сакталды}}</translation>
 <translation id="4180726336228139707">Ушул түзмөктө гана</translation>
 <translation id="4181841719683918333">Тилдер</translation>
+<translation id="4182186201916145900">Бул өтмөктү жапсаңыз, тапшырмаңыз токтойт. Бул тапшырма улана бериши үчүн, башка сайттарга жаңы өтмөктөн кириңиз.</translation>
 <translation id="4183350924949589798">Кошумча коопсуздук керекпи?</translation>
 <translation id="4184063163998877398">{count,plural, =1{{count} начар сырсөз бар}other{{count} начар сырсөз бар}}</translation>
 <translation id="4196758674971560031">Сиз түзүп жана өтмөктөр тобу бөлүмүнө сактаган жана бардык түзмөктөрдө жаңырткан өтмөк топтору.</translation>
@@ -1610,7 +1607,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="6052269326659653305">Профилди которуу</translation>
 <translation id="605721222689873409">ЖЖ</translation>
 <translation id="6059830886158432458">Окуяларыңызды жана аракеттериңизди бул жерден көзөмөлдөңүз</translation>
-<translation id="6063802271331271857">Сүрөттү өзгөртүү</translation>
 <translation id="6066301408025741299">Жокко чыгаруу үчүн таптаңыз.</translation>
 <translation id="6074656473835429958">Билдирмелерди алуу</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) жүктөлүп берилген жок</translation>
@@ -1626,7 +1622,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="6099466082815574659">Бул iPad бала үчүн жөндөлгөн</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> катары кирдиңиз. Параметрлерди ачат.</translation>
 <translation id="6100676328067737810">Сиздин маалыматтарыңыз Google аккаунтуңузга, <ph name="USER_EMAIL" />, сакталат</translation>
-<translation id="610083648014322104">Ачылган барактагы контентке тиешелүү жоопторду алыңыз</translation>
 <translation id="6103540626693881831">Түзмөктө шифрлөө</translation>
 <translation id="611361228753138223">Бул түзмөктө кирген акыркы сайттар</translation>
 <translation id="611705554202268369">Өтмөктөр тобун кошуу үчүн коё бербей басып туруңуз</translation>
@@ -1943,7 +1938,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="6979737339423435258">Бардыгы</translation>
 <translation id="6980507581230208647">Роза темасы</translation>
 <translation id="6983306615164277634">Ордун өзгөртүү үчүн дарек тилкесин коё бербей басып турсаңыз болот.</translation>
-<translation id="6989636517316575338">Барактар тууралуу суроо бериңиз</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">Бардык тапшырмалар</translation>
 <translation id="7004032350256606903">Уюмуңуз жекече серептөөнү талап кылат.
@@ -2062,6 +2056,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="741204030948306876">Ооба, макулмун</translation>
 <translation id="7419565702166471774">Ар дайым коопсуз туташуулар колдонулсун</translation>
 <translation id="7423098979219808738">Адегенде сура</translation>
+<translation id="7424722281312397605">Бул тапшырманы бүтүрүү</translation>
 <translation id="7425053386765766120">Төлөм ыкмасын кошуу</translation>
 <translation id="7425346204213733349">Кыстармаларыңызга, таржымалыңызга, сырсөздөрүңүзгө жана башка параметрлерге киргизилген өзгөрүүлөр Google Аккаунтуңуз менен шайкештирилбейт. Ал эми учурдагы дайын-даректериңиз Google Аккаунтуңузде сакталып кала берет.</translation>
 <translation id="742664698522525515">Топту калтырасызбы?</translation>
@@ -2114,7 +2109,6 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="754655535278952384"><ph name="TIME" /> текшерилди</translation>
 <translation id="7554645225856321710">Баарын жабуу</translation>
 <translation id="7557508262441527045">Аккаунтуңуздан чыктыңыз</translation>
-<translation id="7561196759112975576">Ар дайым</translation>
 <translation id="7561982940498449837">Менюну жабуу</translation>
 <translation id="7562347727679121642">Издөө сурамыңызга сүрөт кошуңуз</translation>
 <translation id="7566349809380613217"><ph name="GROUP_TITLE" /> тобун ачуу, жалпы топто: <ph name="NUMBER_OF_TABS" />, <ph name="CREATION_TEXT" /></translation>
@@ -2702,6 +2696,7 @@ Handoff Параметрлердин жалпы бөлүмүндө да иште
 <translation id="973788791897303708">Бул өтмөктөр тобу толуп калды</translation>
 <translation id="981498610235328462">Уюмуңуз белгилүү бир аккаунттар менен гана кирүүгө уруксат берет. Тыюу салынган аккаунттар жашырылып турат.</translation>
 <translation id="984275831282074731">Төлөм ыкмалары</translation>
+<translation id="98469283110283864">Өтмөктү жаап, тапшырманы бүтүрөсүзбү?</translation>
 <translation id="985379595344853742">Бардык жашыруун өтмөктөрдү жабуу</translation>
 <translation id="988141524645182168">Бшк түзмкт</translation>
 <translation id="994184244350700431">Колдонуучунун (<ph name="USER_EMAIL" />) Google Капчыгында</translation>

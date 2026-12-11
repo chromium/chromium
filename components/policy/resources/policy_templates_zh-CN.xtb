@@ -4445,6 +4445,11 @@ SwiftShader 曾用于在没有 GPU 加速的系统（例如无头系统或虚拟
 <translation id="3762520180381586267">如果此政策已启用，<ph name="PRODUCT_OS_NAME" />会在用户将设备关机后触发重启。<ph name="PRODUCT_OS_NAME" />会将界面中的所有关机按钮替换为重启按钮。如果用户通过电源按钮将设备关机，设备将不会自动重启，即使开启了此政策也是如此。
 
       如果此政策已停用或未设置，<ph name="PRODUCT_OS_NAME" />会允许用户将设备关机。</translation>
+<translation id="3762607777646064718">如果此政策设为 True，系统会允许由企业政策安装的扩展程序使用 Enterprise Hardware Platform API。
+
+      如果此政策设为 False 或未设置，系统会阻止扩展程序使用该 API。
+
+      注意：此政策也适用于组件扩展程序。</translation>
 <translation id="376375951585423504">停用永久配额。</translation>
 <translation id="3765260570442823273">待机退出警告讯息的持续时间</translation>
 <translation id="3766695867369523703">默认允许第三方存储分区。</translation>
@@ -10887,6 +10892,11 @@ Gemini 只能在部分国家/地区启用，并且仅支持部分语言。设置
       注意：如需控制哪些网站可以运行 <ph name="FLASH_PLUGIN_NAME" />，请参阅 <ph name="DEFAULT_PLUGINS_SETTING_POLICY_NAME" />、<ph name="PLUGINS_ALLOWED_FOR_URLS_POLICY_NAME" /> 和 <ph name="PLUGINS_BLOCKED_FOR_URLS_POLICY_NAME" /> 政策。</translation>
 <translation id="7801163363326128751">更改省内存模式的节省量</translation>
 <translation id="7802903687499576891">允许 WebSocket 使用往返缓存（进入缓存时断开连接）。</translation>
+<translation id="7803746915083973120">此政策可确保与所指定的一个或多个模式（使用 <ph name="URL_BLOCKLIST_POLICY_NAME" /> 过滤器格式）匹配的任何网址都绝不会被浏览器舍弃。
+      这适用于内存压力和高效模式下的舍弃操作。
+      系统会卸载已舍弃的页面并完全回收其资源。与该页面关联的标签页会保留在标签栏中，但切换到它会触发完全重新加载。
+      在 Android 设备上，当设备内存不足时，操作系统仍可终止匹配网页的进程。此政策可防止浏览器舍弃匹配网页，并提高其后台进程的优先级。对此政策所做的更改会立即应用于浏览器发起的舍弃操作，而对于已打开的标签页，其后台进程优先级则会等到标签页显示、进行导航或重新加载后，或者浏览器重启后才会发生变化。
+      </translation>
 <translation id="7804859754080118507">报告已注册的设备上的网络连接和信号强度事件。
 
       如果此政策设为 false 或未设置，系统不会报告这些信息。

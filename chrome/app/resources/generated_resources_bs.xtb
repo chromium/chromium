@@ -407,7 +407,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="144518587530125858">Slika "<ph name="IMAGE_PATH" />" nije učitana kao tema.</translation>
 <translation id="1447895950459090752">Kartica pregleda skočnih kartica</translation>
 <translation id="1450484535522155181">Otvori profil gosta</translation>
-<translation id="1450831951450934841">Saznajte više o automatskom pregledavanju u Gemini Enterpriseu</translation>
+<translation id="1450831951450934841">Više informacija o automatskom pregledanju u Gemini Enterpriseu</translation>
 <translation id="1451375123200651445">Web stranica, jedan fajl</translation>
 <translation id="1452651021404174820">Odaberite uređaj</translation>
 <translation id="1453561711872398978">Pošalji <ph name="BEGIN_LINK" />
@@ -1148,7 +1148,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="2241634353105152135">Samo ovaj put</translation>
 <translation id="2242687258748107519">Podaci o fajlu</translation>
 <translation id="2243452222143104807">Neaktivna kartica</translation>
-<translation id="2243830411213202683">Sadržaj stranice i URL-ovi koje Gemini Enterprise upotrebljava tijekom zadatka dijelit će se s Googleom i mogu se pregledati radi sigurnosti.</translation>
+<translation id="2243830411213202683">Sadržaj i URL-ovi stranica koje Gemini Enterprise koristi tokom zadatka dijelit će se s Googleom i mogu se pregledati radi sigurnosti.</translation>
 <translation id="2244790431750694258"><ph name="APP_NAME" /> – <ph name="APP_TITLE" /></translation>
 <translation id="2246104792527215550">Automatska promjena lozinki</translation>
 <translation id="2246549592927364792">Preuzeti opis slike s Googlea?</translation>
@@ -3360,7 +3360,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="4610022258080608778">Uređivanje prečice za odabir</translation>
 <translation id="4610493438923139095">Nepouzdano</translation>
 <translation id="4610637590575890427">Htjeli ste ići na <ph name="SITE" />?</translation>
-<translation id="4611391350618233018">Gemini Enterprise upotrebljava automatsko pregledavanje za rad na vašim karticama i dovršavanje zadataka koje mu dodijelite. <ph name="LINK_BEGIN" />Saznajte više<ph name="LINK_END" /></translation>
+<translation id="4611391350618233018">Gemini Enterprise koristi automatsko pregledanje za rad na vašim karticama i izvršavanje zadataka koje mu dodijelite. <ph name="LINK_BEGIN" />Saznajte više<ph name="LINK_END" /></translation>
 <translation id="4616024182698834938">Ovdje prevucite i ispustite fajlove</translation>
 <translation id="461613135510474570">Rečenica</translation>
 <translation id="4617001782309103936">Prekratak</translation>
@@ -5646,7 +5646,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7130680050151101667">Ne prikazuj ovu karticu</translation>
 <translation id="7131040479572660648">Čitanje vaših podataka na web lokacijama <ph name="WEBSITE_1" />, <ph name="WEBSITE_2" /> i <ph name="WEBSITE_3" /></translation>
 <translation id="713122686776214250">Dodaj stran&amp;icu...</translation>
-<translation id="7133176876277573225">Gemini Enterprise može vam pomoći s kretanjem web-lokacijama, ispunjavanjem obrazaca ili obavljanjem drugih zadataka koje mu dodijelite.</translation>
+<translation id="7133176876277573225">Gemini Enterprise vam može pomagati da se krećete na web lokacijama, popunjavate obrasce ili obavljate druge zadatke koje mu dodijelite.</translation>
 <translation id="7134227297966612037">Pitajte o ovoj stranici</translation>
 <translation id="7134951043985383439">Preuzet je opasan fajl</translation>
 <translation id="7135729336746831607">Uključiti Bluetooth?</translation>
@@ -5821,7 +5821,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7312040805247765153">Nije moguće instalirati aplikaciju</translation>
 <translation id="731239254927333251">Alt+L</translation>
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 događaj se ne može datirati i ne prikazuje se}one{# događaj se ne može datirati i ne prikazuje se}few{# događaja se ne mogu datirati i ne prikazuju se}other{# događaja se ne može datirati i ne prikazuje se}}</translation>
-<translation id="7314814439604294185">Gemini Enterprise prikazuje svoje korake i pokušava potvrditi prije poduzimanja osjetljivih koraka. Uvijek možete zaustaviti ili preuzeti zadatak.</translation>
+<translation id="7314814439604294185">Gemini Enterprise pokazuje svoje korake i pokušava ih potvrditi prije nego što poduzme osjetljive korake. Možete ga zaustaviti ili preuzeti kontrolu bilo kada.</translation>
 <translation id="7314989823816739632">Romantično</translation>
 <translation id="7317342082064136423">Potvrdite račun</translation>
 <translation id="731827437403763009">AI inovacije</translation>
@@ -6084,7 +6084,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="7605594153474022051">Sinhronizacija ne funkcionira</translation>
 <translation id="7606802863538485839">Reproduciraj efekte</translation>
 <translation id="7607002721634913082">Pauzirano</translation>
-<translation id="7611951270190687683">Pažljivo upotrebljavajte Gemini Enterprise. Može pogriješiti i proizvesti neočekivane rezultate.</translation>
+<translation id="7611951270190687683">Pažljivo koristite Gemini Enterprise. Može pogriješiti i dati neočekivane rezultate.</translation>
 <translation id="7612050744024016345">Sve ekstenzije</translation>
 <translation id="7612497353238585898">Aktivna web lokacija</translation>
 <translation id="7612989789287281429">Prijavljivanje…</translation>

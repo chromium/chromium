@@ -77,7 +77,6 @@
 <translation id="1217294226280635614">اسپلٹ اسکرین</translation>
 <translation id="1218730690561976633">بہتر کردہ آٹو فل صارف کی توثیق کو ٹوگل کریں</translation>
 <translation id="1219674500290482172">انٹرنیٹ سے منسلک ہونے سے قاصر ہے۔</translation>
-<translation id="1223498995510244364">خلاصہ بیان کریں</translation>
 <translation id="1227113644794103810">غیر فعال ٹیبز</translation>
 <translation id="1231733316453485619">مطابقت پذیری آن کریں؟</translation>
 <translation id="1238794841176717085">اس صفحہ کا اشتراک کریں</translation>
@@ -419,7 +418,6 @@
 <translation id="222798989929574238">‏آپ نے تلاش کرنے کے لیے ‎20+‎ تصاویر استعمال کیں</translation>
 <translation id="2230173723195178503">ویب صفحہ لوڈ کر دیا گیا ہے</translation>
 <translation id="2236949375853147973">میری سرگرمی</translation>
-<translation id="2237869114829007407">کسی بھی صفحہ یا موضوع کے لیے ایک مجموعی جائزہ اور اہم بصیرتیں حاصل کریں</translation>
 <translation id="2240256190924001613">کنفیگریشن پروفائل دستیاب ہے</translation>
 <translation id="2245007488813216650">ترجمہ کیا جا رہا ہے…</translation>
 <translation id="2246445006133863463">‏اس سے آپ اپنی آواز کا استعمال کرتے ہوئے Gemini کے ساتھ چیٹ کر سکتے ہیں</translation>
@@ -440,7 +438,6 @@
 <translation id="2273327106802955778">مزید مینیو</translation>
 <translation id="2274179746480077483">‏‫Gmail اور تصاویر جیسی ایپس سے معلومات کو آٹو فل کریں۔ ذاتی ذہانت کے ذریعے تقویت یافتہ۔</translation>
 <translation id="2287614783861766820">{count,plural, =1{یہ پتہ اس آلے سے حذف ہو جائے گا۔}other{یہ پتے اس آلے سے حذف ہو جائیں گے۔}}</translation>
-<translation id="2295236662082735391">‏‫Gemini کے ساتھ ترمیم کرنے کے لیے ویب پر کسی تصویر کو لانگ پریس کریں</translation>
 <translation id="2297989278479054870">‏آپ کے سائن آؤٹ کرنے کے بعد، آپ کے Google اکاؤنٹ میں موجود بُک مارکس، پاس ورڈز اور بہت کچھ کو اس آلہ سے ہٹا دیا جائے گا۔</translation>
 <translation id="2299218006564889602">‏آپ کے پاس ورڈز Google پاس ورڈ مینیجر میں محفوظ ہونے سے پہلے آپ کے آلے پر مرموز ہو ہوتا ہے۔</translation>
 <translation id="2306265833370324042">‫<ph name="SEARCH_ENGINE_NAME" /> کی تفصیلات دکھائیں</translation>
@@ -948,7 +945,6 @@
 <translation id="395377504920307820">اکاؤنٹ کے بغیر استعمال کریں</translation>
 <translation id="3955740319737378355">ہو گیا</translation>
 <translation id="3955822496205734389">آپ کے پاس کمزور پاس ورڈز ہیں۔</translation>
-<translation id="3957016963627617921">‏‫Chrome میں Gemini کے ساتھ مزید بہت کچھ کریں</translation>
 <translation id="3957737662589242353">‏‫<ph name="NAME" />، <ph name="EMAIL" />، Google ممبرشپ۔</translation>
 <translation id="3958312024468322930">اسے اپنی ہوم اسکرین کے نیچے ڈاک پر گھسیٹیں۔</translation>
 <translation id="3962326069546168954">محفوظ کریں</translation>
@@ -1611,7 +1607,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="6052269326659653305">پروفائل سوئچ کریں</translation>
 <translation id="605721222689873409">YY</translation>
 <translation id="6059830886158432458">اپنی کہانیوں اور سرگرمی کو یہاں کنٹرول کریں</translation>
-<translation id="6063802271331271857">تصویر کو ریمکس کریں</translation>
 <translation id="6066301408025741299">منسوخ کرنے کیلئے تھپتھپائیں۔</translation>
 <translation id="6074656473835429958">اطلاعات حاصل کریں</translation>
 <translation id="607620096698446287"><ph name="FILENAME" /> (<ph name="FILESIZE" />) کو اپ لوڈ نہیں کیا جا سکا</translation>
@@ -1627,7 +1622,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="6099466082815574659">‏یہ iPad کسی بچے کیلئے سیٹ اپ کیا گیا ہے</translation>
 <translation id="6100617279104942061"><ph name="USER_EMAIL" /> کے بطور سائن ان کردہ۔ اس سے ترتیبات کھلتی ہیں۔</translation>
 <translation id="6100676328067737810">‏آپ کا ڈیٹا آپ کے Google اکاؤنٹ میں محفوظ ہو جائے گا، <ph name="USER_EMAIL" /></translation>
-<translation id="610083648014322104">آپ جس صفحہ پر ہیں اس کے مواد کی بنیاد پر متعلقہ جوابات حاصل کریں</translation>
 <translation id="6103540626693881831">آلے پر مرموزکاری</translation>
 <translation id="611361228753138223">وہ سائٹس جو آپ نے حال ہی میں اس آلے پر دیکھی ہیں</translation>
 <translation id="611705554202268369">ٹیب گروپ میں شامل کرنے کے لیے دیر تک دبائے رکھیں</translation>
@@ -1944,7 +1938,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="6979737339423435258">ہر وقت</translation>
 <translation id="6980507581230208647">گلاب تھیم</translation>
 <translation id="6983306615164277634">آپ پوزیشن تبدیل کرنے کے لیے ایڈریس بار کو چھو سکتے ہیں اور دبا کر رکھ سکتے ہیں۔</translation>
-<translation id="6989636517316575338">کسی بھی صفحے کے بارے میں پوچھیں</translation>
 <translation id="6990519590575500580">Facetime</translation>
 <translation id="6998236305642926573">سبھی ٹاسکس</translation>
 <translation id="7004032350256606903">آپ کی تنظیم چاہتی ہے کہ آپ نجی طور پر براؤز کریں۔
@@ -2116,7 +2109,6 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="754655535278952384"><ph name="TIME" /> چیک کیا گیا</translation>
 <translation id="7554645225856321710">تمام بند کریں</translation>
 <translation id="7557508262441527045">سائن آؤٹ ہو گئے</translation>
-<translation id="7561196759112975576">ہمیشہ</translation>
 <translation id="7561982940498449837">مینیو بند کریں</translation>
 <translation id="7562347727679121642">اپنی تلاش میں تصویر شامل کریں</translation>
 <translation id="7566349809380613217">‫<ph name="GROUP_TITLE" /> کھولیں، <ph name="NUMBER_OF_TABS" /> کا مشترکہ گروپ، <ph name="CREATION_TEXT" /></translation>
