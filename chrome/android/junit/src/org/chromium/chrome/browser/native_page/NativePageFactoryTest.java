@@ -47,6 +47,7 @@ import org.chromium.chrome.browser.ui.native_page.NativePage.NativePageType;
 import org.chromium.chrome.browser.ui.native_page.NativePageTest.UrlCombo;
 import org.chromium.chrome.browser.url_constants.ExtensionsUrlOverrideRegistry;
 import org.chromium.components.embedder_support.util.UrlConstants;
+import org.chromium.ui.webui.WebUiBuildflags;
 import org.chromium.url.JUnitTestOrigins;
 import org.chromium.url.Origin;
 
@@ -483,5 +484,29 @@ public class NativePageFactoryTest {
 
         verify(mTabModelSelector).selectModel(false);
         verify(model).setIndex(2, TabSelectionType.FROM_USER);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
+    public void testCreateNativePage_WebUiBookmarksEnabled() {
+        for (String url :
+                new String[] {
+                    "chrome://bookmarks/",
+                    "chrome-native://bookmarks/",
+                    "chrome-native://bookmarks/folder/1",
+                }) {
+            MockNativePage page =
+                    (MockNativePage)
+                            mNativePageFactory.createNativePageForURL(url, null, mTab, false, null);
+            if (WebUiBuildflags.ENABLE_WEBUI_BOOKMARKS) {
+                Assert.assertNull("Expected WebUI page (null NativePage) for " + url, page);
+            } else {
+                Assert.assertNotNull(
+                        "Expected native page when WebUI bookmarks buildflag is off for " + url,
+                        page);
+                Assert.assertEquals(NativePageType.BOOKMARKS, page.type);
+                Assert.assertEquals(UrlConstants.BOOKMARKS_HOST, page.getHost());
+            }
+        }
     }
 }

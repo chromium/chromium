@@ -17,6 +17,7 @@ import org.chromium.chrome.browser.settings.SettingsInTab;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.extensions.ExtensionsBuildflags;
+import org.chromium.ui.webui.WebUiBuildflags;
 import org.chromium.url.GURL;
 import org.chromium.url.Origin;
 
@@ -328,9 +329,12 @@ public interface NativePage {
         if (UrlConstants.NTP_HOST.equals(host)) {
             return NativePageType.NTP;
         } else if (UrlConstants.BOOKMARKS_HOST.equals(host)) {
-            if (ChromeFeatureList.sUseWebUiBookmarksAndroid.isEnabled()) {
+            // LINT.IfChange(UseWebUiBookmarksAndroid)
+            if (WebUiBuildflags.ENABLE_WEBUI_BOOKMARKS
+                    && ChromeFeatureList.sUseWebUiBookmarksAndroid.isEnabled()) {
                 return NativePageType.NONE;
             }
+            // LINT.ThenChange(//chrome/browser/android/ntp/new_tab_page_url_handler.cc:UseWebUiBookmarksAndroid, //chrome/browser/ui/webui/bookmarks/bookmarks_ui_platform_delegate_android.cc:UseWebUiBookmarksAndroid)
             return NativePageType.BOOKMARKS;
         } else if (UrlConstants.DOWNLOADS_HOST.equals(host)) {
             return NativePageType.DOWNLOADS;

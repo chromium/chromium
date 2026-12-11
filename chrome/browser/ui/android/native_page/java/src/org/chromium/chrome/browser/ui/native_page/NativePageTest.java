@@ -24,6 +24,7 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.history.HistoryFeatures;
 import org.chromium.chrome.browser.ui.native_page.NativePage.NativePageType;
 import org.chromium.components.extensions.ExtensionsBuildflags;
+import org.chromium.ui.webui.WebUiBuildflags;
 import org.chromium.url.GURL;
 import org.chromium.url.JUnitTestOrigins;
 import org.chromium.url.Origin;
@@ -353,22 +354,29 @@ public class NativePageTest {
 
     @Test
     @EnableFeatures(ChromeFeatureList.USE_WEB_UI_BOOKMARKS_ANDROID)
-    public void testBookmarksPage_WebUiEnabled_ReturnsNone() {
+    public void testBookmarksPage_WebUiEnabled() {
+        @NativePageType
+        int expectedType =
+                WebUiBuildflags.ENABLE_WEBUI_BOOKMARKS
+                        ? NativePageType.NONE
+                        : NativePageType.BOOKMARKS;
+        boolean expectedIsNative = !WebUiBuildflags.ENABLE_WEBUI_BOOKMARKS;
         for (String spec :
                 new String[] {"chrome://bookmarks/", "chrome-native://bookmarks/folder/123"}) {
             GURL url = new GURL(spec);
             for (boolean isIncognito : new boolean[] {false, true}) {
                 Assert.assertEquals(
-                        "WebUI bookmarks enabled should route to WebContents WebUI: " + spec,
-                        NativePageType.NONE,
+                        "Unexpected nativePageType() for " + spec,
+                        expectedType,
                         NativePage.nativePageType(
                                 url,
                                 /* candidatePage= */ null,
                                 isIncognito,
                                 /* preferReuse= */ false,
                                 /* hasPdfDownload= */ false));
-                Assert.assertFalse(
-                        "isNativePageUrl() should be false with WebUI bookmarks enabled: " + spec,
+                Assert.assertEquals(
+                        "Unexpected isNativePageUrl() for " + spec,
+                        expectedIsNative,
                         NativePage.isNativePageUrl(url, isIncognito, /* hasPdfDownload= */ false));
             }
         }

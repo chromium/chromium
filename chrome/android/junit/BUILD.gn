@@ -1879,6 +1879,7 @@ if (is_android) {
       "//third_party/androidx:androidx_pdf_pdf_viewer_fragment_java",
       "//ui/accessibility:ui_accessibility_test_support_java",
       "//ui/android:ui_android_features_java",
+      "//ui/webui:buildflags_java",
     ]
   }
 

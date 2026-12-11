@@ -110,3 +110,19 @@ buildflag_header("buildflags") {
     "WEBUI_CODE_CACHE_PAK_FILENAME=\"$webui_code_cache_pak_filename\"",
   ]
 }
+
+if (is_android) {
+  import("//build/config/android/rules.gni")
+
+  java_cpp_template("webui_buildflags_javagen") {
+    sources = [ "java/templates/WebUiBuildflags.template" ]
+    defines = []
+    if (enable_webui_bookmarks) {
+      defines += [ "_ENABLE_WEBUI_BOOKMARKS" ]
+    }
+  }
+
+  android_library("buildflags_java") {
+    srcjar_deps = [ ":webui_buildflags_javagen" ]
+  }
+}
