@@ -650,6 +650,13 @@ bool SchedulerStateMachine::ShouldThrottleSendBeginMainFrame() const {
   return result;
 }
 
+bool SchedulerStateMachine::IsBeginMainFrameThrottledForNoDamage() const {
+  return throttle_repeated_no_damage_frames_ &&
+         !has_out_of_band_damage_.load(std::memory_order_relaxed) &&
+         main_frame_consecutive_no_damage_throttled_interval_.is_positive() &&
+         ShouldThrottleSendBeginMainFrame();
+}
+
 bool SchedulerStateMachine::ShouldCommit() const {
   if (begin_main_frame_state_ != BeginMainFrameState::READY_TO_COMMIT)
     return false;
@@ -794,9 +801,12 @@ bool SchedulerStateMachine::ShouldDeferInvalidatingForMainFrame() const {
   // request that we need to respond to in this impl frame or its possible the
   // request is for the next frame (a rAF issued at the beginning of the current
   // main frame). In either case, defer invalidating so we can merge it with the
-  // main frame.
-  if (needs_begin_main_frame_)
+  // main frame. Don't wait for a request that consecutive no-damage throttling
+  // suppresses in this impl frame, since no main frame will arrive to merge
+  // with.
+  if (needs_begin_main_frame_ && !IsBeginMainFrameThrottledForNoDamage()) {
     return true;
+  }
 
   // If the main frame was already sent, wait for the main thread to respond.
   if (begin_main_frame_state_ == BeginMainFrameState::SENT)

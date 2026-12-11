@@ -5118,6 +5118,48 @@ TEST_P(SchedulerTest, NotifyInputEventProcessesScheduledActionsWhenThrottled) {
   EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
 }
 
+// While consecutive no-damage throttling suppresses the BeginMainFrame, the
+// BeginFrame must be acked with DidNotProduceFrame right away (as after an
+// aborted no-op BeginMainFrame) instead of at the LATE deadline, so that Viz
+// doesn't wait for this surface before drawing.
+TEST_P(SchedulerTest, SendEarlyDidNotProduceFrameWhenBeginMainFrameThrottled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kThrottleRepeatedNoDamageFrames,
+      {{"repeated_no_damage_frame_throttling_threshold1", "1"},
+       {"repeated_no_damage_frame_throttling_factor1", "4"}});
+  SetUpScheduler(EXTERNAL_BFS);
+
+  // Trigger consecutive no-damage throttling with a single no-update frame.
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->BeginMainFrameAborted(CommitEarlyOutReason::kFinishedNoUpdates);
+  scheduler_->SetNeedsBeginMainFrame();
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  client_->Reset();
+
+  // The next BeginMainFrame is suppressed while the main thread keeps
+  // requesting frames, e.g. from a requestAnimationFrame loop.
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  EXPECT_TRUE(
+      scheduler_->state_machine().IsBeginMainFrameThrottledForNoDamage());
+  EXPECT_FALSE(scheduler_->state_machine().NewActiveTreeLikely());
+
+  // Acked immediately, while the impl frame stays open so that input arriving
+  // before the deadline can still unthrottle.
+  EXPECT_TRUE(client_->IsInsideBeginImplFrame());
+  ASSERT_EQ(client_->last_begin_frame_ack().frame_id,
+            client_->last_begin_impl_frame_args().frame_id);
+  EXPECT_EQ(FrameSkippedReason::kNoDamage,
+            client_->last_frame_skipped_reason());
+}
+
 INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);
 
 }  // namespace

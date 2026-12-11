@@ -124,7 +124,10 @@ class CC_EXPORT SchedulerStateMachine {
   }
 
   bool NewActiveTreeLikely() const {
-    return (needs_begin_main_frame_ && !last_commit_had_no_updates_) ||
+    // A main frame request can't produce a new active tree in this impl frame
+    // while consecutive no-damage throttling suppresses the BeginMainFrame.
+    return (needs_begin_main_frame_ && !last_commit_had_no_updates_ &&
+            !IsBeginMainFrameThrottledForNoDamage()) ||
            CommitPending() || has_pending_tree_;
   }
 
@@ -362,6 +365,12 @@ class CC_EXPORT SchedulerStateMachine {
   void SetVideoNeedsBeginFrames(bool video_needs_begin_frames);
 
   bool ShouldThrottleSendBeginMainFrame() const;
+
+  // Returns true if consecutive no-damage throttling
+  // (features::kThrottleRepeatedNoDamageFrames) suppresses sending a
+  // BeginMainFrame for the current BeginImplFrame. Other main frame throttling,
+  // such as features::kThrottleMainFrameTo60Hz, is not considered.
+  bool IsBeginMainFrameThrottledForNoDamage() const;
 
   bool did_submit_in_last_frame() const { return did_submit_in_last_frame_; }
   bool draw_succeeded_in_last_frame() const {

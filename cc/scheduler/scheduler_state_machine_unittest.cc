@@ -4072,5 +4072,92 @@ TEST(SchedulerStateMachineTest,
       SchedulerStateMachine::Action::SEND_BEGIN_MAIN_FRAME);
 }
 
+// Verifies NewActiveTreeLikely() returns false while consecutive no-damage
+// throttling suppresses a pending BeginMainFrame, and true once unthrottled.
+TEST(SchedulerStateMachineTest,
+     NewActiveTreeNotLikelyWhileThrottledForConsecutiveNoDamageFrames) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kThrottleRepeatedNoDamageFrames);
+
+  SchedulerSettings default_scheduler_settings;
+  StateMachine state(default_scheduler_settings);
+  SET_UP_STATE(state);
+
+  state.FrameIntervalUpdated(base::Hertz(60));
+
+  for (int i = 0; i < 360; i++) {
+    state.IssueNextBeginImplFrame();
+    state.SetNeedsBeginMainFrame(false);
+    EXPECT_ACTION_UPDATE_STATE(
+        SchedulerStateMachine::Action::SEND_BEGIN_MAIN_FRAME);
+    state.BeginMainFrameAborted(CommitEarlyOutReason::kFinishedNoUpdates);
+  }
+
+  // The main thread still requests a frame, but the BeginMainFrame is
+  // throttled for this impl frame, so no new active tree is expected.
+  state.IssueNextBeginImplFrame();
+  state.SetNeedsBeginMainFrame(false);
+  EXPECT_TRUE(state.ShouldThrottleSendBeginMainFrame());
+  EXPECT_TRUE(state.IsBeginMainFrameThrottledForNoDamage());
+  EXPECT_ACTION_UPDATE_STATE(SchedulerStateMachine::Action::NONE);
+  EXPECT_EQ(SchedulerStateMachine::BeginImplFrameDeadlineMode::LATE,
+            state.CurrentBeginImplFrameDeadlineMode());
+  EXPECT_FALSE(state.NewActiveTreeLikely());
+
+  // Unthrottling sends the BeginMainFrame, so a new active tree is likely.
+  state.SetNeedsBeginMainFrame(/*now=*/false, /*unthrottled=*/true);
+  EXPECT_FALSE(state.IsBeginMainFrameThrottledForNoDamage());
+  EXPECT_TRUE(state.NewActiveTreeLikely());
+  EXPECT_ACTION_UPDATE_STATE(
+      SchedulerStateMachine::Action::SEND_BEGIN_MAIN_FRAME);
+  EXPECT_TRUE(state.NewActiveTreeLikely());
+}
+
+// Verifies impl-side invalidations are not deferred when a pending
+// BeginMainFrame is suppressed by consecutive no-damage throttling.
+TEST(
+    SchedulerStateMachineTest,
+    ImplSideInvalidationNotDeferredWhileThrottledForConsecutiveNoDamageFrames) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kThrottleRepeatedNoDamageFrames);
+
+  SchedulerSettings default_scheduler_settings;
+  StateMachine state(default_scheduler_settings);
+  SET_UP_STATE(state);
+
+  state.FrameIntervalUpdated(base::Hertz(60));
+
+  for (int i = 0; i < 360; i++) {
+    state.IssueNextBeginImplFrame();
+    state.SetNeedsBeginMainFrame(false);
+    EXPECT_ACTION_UPDATE_STATE(
+        SchedulerStateMachine::Action::SEND_BEGIN_MAIN_FRAME);
+    state.BeginMainFrameAborted(CommitEarlyOutReason::kFinishedNoUpdates);
+  }
+
+  // First throttled frame: no BeginMainFrame is sent or aborted, so the next
+  // frame has no aborted commit that would skip the deferral.
+  state.IssueNextBeginImplFrame();
+  state.SetNeedsBeginMainFrame(false);
+  EXPECT_TRUE(state.ShouldThrottleSendBeginMainFrame());
+  EXPECT_ACTION_UPDATE_STATE(SchedulerStateMachine::Action::NONE);
+  state.OnBeginImplFrameDeadline();
+  EXPECT_ACTION_UPDATE_STATE(SchedulerStateMachine::Action::NONE);
+
+  // Second throttled frame with a pending main frame request and a fast main
+  // thread: the invalidation must run now instead of waiting for a
+  // BeginMainFrame that won't be sent in this impl frame.
+  state.AdvanceTimeBy(base::Milliseconds(16));
+  state.set_should_defer_invalidation_for_fast_main_frame(true);
+  state.SetNeedsImplSideInvalidation(/*needs_first_draw_on_activation=*/true);
+  state.IssueNextBeginImplFrame();
+  EXPECT_TRUE(state.ShouldThrottleSendBeginMainFrame());
+  EXPECT_ACTION_UPDATE_STATE(
+      SchedulerStateMachine::Action::PERFORM_IMPL_SIDE_INVALIDATION);
+  EXPECT_ACTION_UPDATE_STATE(SchedulerStateMachine::Action::NONE);
+}
+
 }  // namespace
 }  // namespace cc
