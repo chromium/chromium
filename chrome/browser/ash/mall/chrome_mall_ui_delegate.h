@@ -8,7 +8,6 @@
 #include <string_view>
 
 #include "ash/webui/mall/mall_ui_delegate.h"
-#include "chrome/browser/apps/almanac_api_client/device_info_manager.h"
 #include "content/public/browser/web_ui.h"
 namespace ash {
 

@@ -8,7 +8,6 @@
 #include "base/json/json_reader.h"
 #include "base/values.h"
 #include "chrome/browser/speech/extension_api/tts_engine_extension_api.h"
-#include "chrome/browser/speech/extension_api/tts_engine_extension_observer_chromeos.h"
 #include "content/public/browser/tts_controller.h"
 #include "content/public/browser/web_ui.h"
 #include "extensions/browser/event_router.h"
