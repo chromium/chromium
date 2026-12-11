@@ -11,6 +11,7 @@
 #include "build/buildflag.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/service/feature_info.h"
+#include "gpu/command_buffer/service/gles2_cmd_validation.h"
 #include "gpu/vulkan/vulkan_ycbcr_info.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gl/gl_bindings.h"
@@ -362,6 +363,8 @@ SkColorType ToClosestSkColorTypeExternalSampler(viz::SharedImageFormat format) {
   }
 }
 
+GLFormatCaps::GLFormatCaps() = default;
+
 GLFormatCaps::GLFormatCaps(const gles2::FeatureInfo* feature_info)
     : angle_rgbx_internal_format_(
           feature_info->feature_flags().angle_rgbx_internal_format),
@@ -370,7 +373,23 @@ GLFormatCaps::GLFormatCaps(const gles2::FeatureInfo* feature_info)
       ext_texture_norm16_(feature_info->feature_flags().ext_texture_norm16),
       enable_texture_half_float_linear_(
           feature_info->feature_flags().enable_texture_half_float_linear),
-      is_atleast_gles3_(feature_info->gl_version_info().IsAtLeastGLES(3, 0)) {}
+      is_atleast_gles3_(feature_info->gl_version_info().IsAtLeastGLES(3, 0)),
+      valid_pixel_types_(feature_info->validators()->pixel_type.GetValues()),
+      valid_texture_internal_formats_(
+          feature_info->validators()->texture_internal_format.GetValues()),
+      valid_texture_storage_internal_formats_(
+          feature_info->validators()
+              ->texture_internal_format_storage.GetValues()),
+      valid_texture_formats_(
+          feature_info->validators()->texture_format.GetValues()),
+      valid_compressed_texture_formats_(
+          feature_info->validators()->compressed_texture_format.GetValues()) {}
+
+GLFormatCaps::GLFormatCaps(const GLFormatCaps&) = default;
+GLFormatCaps& GLFormatCaps::operator=(const GLFormatCaps&) = default;
+GLFormatCaps::GLFormatCaps(GLFormatCaps&&) = default;
+GLFormatCaps& GLFormatCaps::operator=(GLFormatCaps&&) = default;
+GLFormatCaps::~GLFormatCaps() = default;
 
 GLFormatDesc GLFormatCaps::ToGLFormatDescExternalSampler(
     viz::SharedImageFormat format) const {

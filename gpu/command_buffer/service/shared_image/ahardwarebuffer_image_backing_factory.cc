@@ -273,7 +273,6 @@ unsigned int AHardwareBufferFormat(viz::SharedImageFormat format) {
 }
 
 bool IsFormatSupportedForGL(viz::SharedImageFormat format,
-                            const gles2::Validators* validators,
                             const GLFormatCaps& gl_format_caps) {
   CHECK(AHardwareBufferSupportedFormat(format));
 
@@ -308,15 +307,19 @@ bool IsFormatSupportedForGL(viz::SharedImageFormat format,
 
   // kRGBA_F16 is a core part of ES3.
   const bool at_least_es3 = gl::g_current_gl_version->IsAtLeastGLES(3, 0);
-  bool supports_data_type = (gl_type == GL_HALF_FLOAT && at_least_es3) ||
-                            validators->pixel_type.IsValid(gl_type);
+  bool supports_data_type =
+      (gl_type == GL_HALF_FLOAT && at_least_es3) ||
+      std::ranges::contains(gl_format_caps.valid_pixel_types(), gl_type);
   bool supports_internal_format =
       (internal_format == GL_RGBA16F && at_least_es3) ||
-      validators->texture_internal_format.IsValid(internal_format);
+      std::ranges::contains(gl_format_caps.valid_texture_internal_formats(),
+                            internal_format);
 
   // Validate if GL format, type and internal format is supported.
   if (supports_internal_format &&
-      validators->texture_format.IsValid(gl_format) && supports_data_type) {
+      std::ranges::contains(gl_format_caps.valid_texture_formats(),
+                            gl_format) &&
+      supports_data_type) {
     return true;
   }
   return false;
@@ -1215,10 +1218,9 @@ AHardwareBufferImageBackingFactory::AHardwareBufferImageBackingFactory(
                                          GLFormatCaps(feature_info))
                                    : std::nullopt) {
   // Build the feature info for all the supported formats.
-  if (feature_info) {
+  if (gl_format_caps_) {
     for (auto format : kSupportedFormats) {
-      if (IsFormatSupportedForGL(format, feature_info->validators(),
-                                 *gl_format_caps_)) {
+      if (IsFormatSupportedForGL(format, *gl_format_caps_)) {
         supported_gl_formats_.insert(format);
       }
     }

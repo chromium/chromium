@@ -120,7 +120,6 @@ GLCommonImageBackingFactory::GLCommonImageBackingFactory(
   texture_usage_angle_ = feature_info->feature_flags().angle_texture_usage;
   bool enable_texture_storage =
       feature_info->feature_flags().ext_texture_storage;
-  const gles2::Validators* validators = feature_info->validators();
   for (auto format : viz::SinglePlaneFormat::kAll) {
     // BG5_565 is not supported for historical reasons.
     if (format == viz::SinglePlaneFormat::kBGR_565) {
@@ -148,20 +147,24 @@ GLCommonImageBackingFactory::GLCommonImageBackingFactory(
                           gl_format_caps_.ext_texture_rg()));
     const bool supports_data_type =
         (gl_type == GL_HALF_FLOAT && at_least_es3) ||
-        validators->pixel_type.IsValid(gl_type);
+        std::ranges::contains(gl_format_caps_.valid_pixel_types(), gl_type);
     const bool supports_internal_format =
         es3_half_float_available ||
-        validators->texture_internal_format.IsValid(image_internal_format);
+        std::ranges::contains(gl_format_caps_.valid_texture_internal_formats(),
+                              image_internal_format);
     const bool supports_storage_internal_format =
         es3_half_float_available ||
-        validators->texture_internal_format_storage.IsValid(
+        std::ranges::contains(
+            gl_format_caps_.valid_texture_storage_internal_formats(),
             format_desc.storage_internal_format);
 
     const bool uncompressed_format_valid =
         supports_internal_format &&
-        validators->texture_format.IsValid(gl_format);
-    const bool compressed_format_valid =
-        validators->compressed_texture_format.IsValid(image_internal_format);
+        std::ranges::contains(gl_format_caps_.valid_texture_formats(),
+                              gl_format);
+    const bool compressed_format_valid = std::ranges::contains(
+        gl_format_caps_.valid_compressed_texture_formats(),
+        image_internal_format);
 
     if (!(uncompressed_format_valid || compressed_format_valid) ||
         !supports_data_type) {
