@@ -687,10 +687,8 @@ void StyleEngine::UpdateActiveStyleSheets() {
     return;
   }
 
-  DCHECK(!GetDocument().InStyleRecalc());
-  // TODO(crbug.com/581395122): Promote to CHECK once non-reentrancy hardening
-  // lands in the follow-up CL.
-  DCHECK(!in_active_style_update_);
+  CHECK(!GetDocument().InStyleRecalc());
+  CHECK(!in_active_style_update_);
   DCHECK(GetDocument().IsActive());
 
   TRACE_EVENT0("blink,blink_style", "StyleEngine::updateActiveStyleSheets");
@@ -925,6 +923,8 @@ void StyleEngine::UpdateActiveStyle() {
 }
 
 const ActiveStyleSheetVector StyleEngine::ActiveStyleSheetsForInspector() {
+  CHECK(!GetDocument().InStyleRecalc());
+  CHECK(!in_active_style_update_);
   if (GetDocument().IsActive()) {
     UpdateActiveStyle();
   }
@@ -1055,6 +1055,7 @@ void StyleEngine::ShadowRootInsertedToDocument(ShadowRoot& shadow_root) {
 }
 
 void StyleEngine::ShadowRootRemovedFromDocument(ShadowRoot* shadow_root) {
+  CHECK(!in_active_style_update_);
   style_sheet_collection_map_.erase(shadow_root);
   active_tree_scopes_.erase(shadow_root);
   dirty_tree_scopes_.erase(shadow_root);
@@ -1145,6 +1146,7 @@ void StyleEngine::ClearResolvers() {
 }
 
 void StyleEngine::DidDetach() {
+  CHECK(!in_active_style_update_);
   ClearResolvers();
   if (global_rule_set_) {
     global_rule_set_->Dispose();
@@ -1271,6 +1273,7 @@ void StyleEngine::RemoveFontFaceRules(
 }
 
 void StyleEngine::MarkTreeScopeDirty(TreeScope& scope) {
+  CHECK(!in_active_style_update_);
   if (scope == document_) {
     MarkDocumentDirty();
     return;
@@ -1284,12 +1287,23 @@ void StyleEngine::MarkTreeScopeDirty(TreeScope& scope) {
 }
 
 void StyleEngine::MarkDocumentDirty() {
+  CHECK(!in_active_style_update_);
+  MarkDocumentDirtyInternal();
+}
+
+void StyleEngine::MarkDocumentDirtyForUserStyleChange() {
+  DCHECK(user_style_dirty_);
+  MarkDocumentDirtyInternal();
+}
+
+void StyleEngine::MarkDocumentDirtyInternal() {
   document_scope_dirty_ = true;
   document_style_sheet_collection_->MarkSheetListDirty();
   GetDocument().ScheduleLayoutTreeUpdateIfNeeded();
 }
 
 void StyleEngine::MarkUserStyleDirty() {
+  CHECK(!in_active_style_update_);
   user_style_dirty_ = true;
   GetDocument().ScheduleLayoutTreeUpdateIfNeeded();
 }
@@ -3134,7 +3148,7 @@ void StyleEngine::ApplyUserRuleSetChanges(
       // @font-face rules are added/removed from user stylesheets, we need to
       // reconstruct the font cache because @font-face rules from author style
       // need to be added to the cache after user rules.
-      MarkDocumentDirty();
+      MarkDocumentDirtyForUserStyleChange();
     } else {
       const ActiveStyleSheetVector& author_sheets =
           document_style_sheet_collection_->ActiveStyleSheets();
@@ -3193,7 +3207,7 @@ void StyleEngine::ApplyUserRuleSetChanges(
     if (ScopedStyleResolver* scoped_resolver =
             GetDocument().GetScopedStyleResolver()) {
       scoped_resolver->SetNeedsAppendAllSheets();
-      MarkDocumentDirty();
+      MarkDocumentDirtyForUserStyleChange();
     }
   }
 

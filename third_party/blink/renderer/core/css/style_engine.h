@@ -929,6 +929,10 @@ class CORE_EXPORT StyleEngine final : public GarbageCollected<StyleEngine>,
   bool ShouldUpdateShadowTreeStyleSheetCollection() const;
 
   void MarkDocumentDirty();
+  // Used by ApplyUserRuleSetChanges() before author-sheet preparation begins to
+  // force document author-sheet re-collection when user font rules change.
+  void MarkDocumentDirtyForUserStyleChange();
+  void MarkDocumentDirtyInternal();
   void MarkTreeScopeDirty(TreeScope&);
   void MarkUserStyleDirty();
 
