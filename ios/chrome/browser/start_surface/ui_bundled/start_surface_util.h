@@ -26,10 +26,6 @@ bool ShouldShowTabGroupInGridForSceneState(SceneState* scene_state);
 // Checks whether the Start Surface should be shown for the given scene state.
 bool ShouldShowStartSurfaceForSceneState(SceneState* scene_state);
 
-// Returns the string label containing the time since the most recent tab was
-// open. Will return empty string if not applicable.
-NSString* GetRecentTabTileTimeLabelForSceneState(SceneState* scene_state);
-
 // Sets the session related objects for the Start Surface.
 void SetStartSurfaceSessionObjectForSceneState(SceneState* scene_state);
 

@@ -14,9 +14,6 @@ namespace content_suggestions {
 extern const CGFloat kHintTextScale;
 extern const CGFloat kHintTextScaleUICleanup;
 
-// Bottom margin for the Return to Recent Tab tile.
-extern const CGFloat kReturnToRecentTabSectionBottomMargin;
-
 // Constants for the `kNewTabPageUICleanup` feature arms.
 // Tight Padding Arm.
 extern const CGFloat kLogoTopPaddingTight;

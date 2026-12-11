@@ -4,10 +4,4 @@
 
 #import "ios/chrome/browser/content_suggestions/ui/cells/content_suggestions_cells_constants.h"
 
-CGFloat ReturnToRecentTabHeight() {
-  return kReturnToRecentTabSize.height;
-}
-
-const CGSize kReturnToRecentTabSize = {/*width=*/343, /*height=*/72};
-
 const CGFloat kMagicStackImageContainerWidth = 50;

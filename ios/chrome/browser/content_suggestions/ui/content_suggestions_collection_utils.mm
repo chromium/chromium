@@ -170,7 +170,6 @@ namespace content_suggestions {
 
 const CGFloat kHintTextScale = 0.15;
 const CGFloat kHintTextScaleUICleanup = 0.0;
-const CGFloat kReturnToRecentTabSectionBottomMargin = 25;
 
 // Tight Padding Arm.
 const CGFloat kLogoTopPaddingTight = 9.0;

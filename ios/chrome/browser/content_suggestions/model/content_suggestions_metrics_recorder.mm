@@ -136,10 +136,6 @@ favicon_base::IconType GetIconTypeFromAttributes(
   }
 }
 
-+ (void)recordReturnToRecentTabTileShown {
-  base::RecordAction(base::UserMetricsAction(kShowReturnToRecentTabTileAction));
-}
-
 + (void)recordShortcutTileTapped:(NTPCollectionShortcutType)shortcutType {
   switch (shortcutType) {
     case NTPCollectionShortcutTypeBookmark:

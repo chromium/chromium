@@ -7,8 +7,6 @@
 #import <string_view>
 
 #import "base/apple/foundation_util.h"
-#import "base/check.h"
-#import "base/i18n/number_formatting.h"
 #import "base/time/time.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
 #import "ios/chrome/app/application_delegate/app_state_observer.h"
@@ -18,8 +16,6 @@
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_ui_blocker_state.h"
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/start_surface/ui_bundled/start_surface_features.h"
-#import "ios/chrome/grit/ios_strings.h"
-#import "ui/base/l10n/l10n_util.h"
 
 namespace {
 
@@ -97,28 +93,6 @@ bool ShouldShowStartSurfaceForSceneState(SceneState* scene_state) {
     return false;
   }
   return true;
-}
-
-NSString* GetRecentTabTileTimeLabelForSceneState(SceneState* scene_state) {
-  const std::optional<base::TimeDelta> time_since_open =
-      GetTimeSinceMostRecentTabWasOpenForSceneState(scene_state);
-  if (!time_since_open.has_value()) {
-    return @"";
-  }
-  NSString* time_label = nil;
-  if (*time_since_open > base::Days(1)) {
-    // If it has been at least a day since the most recent tab was opened,
-    // then show days since instead of hours.
-    time_label =
-        l10n_util::GetNSStringF(IDS_IOS_RETURN_TO_RECENT_TAB_TIME_DAYS,
-                                base::FormatNumber(time_since_open->InDays()));
-  } else {
-    time_label =
-        l10n_util::GetNSStringF(IDS_IOS_RETURN_TO_RECENT_TAB_TIME_HOURS,
-                                base::FormatNumber(time_since_open->InHours()));
-  }
-  DCHECK(time_label);
-  return [NSString stringWithFormat:@" · %@", time_label];
 }
 
 void SetStartSurfaceSessionObjectForSceneState(SceneState* scene_state) {

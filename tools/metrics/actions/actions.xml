@@ -17370,14 +17370,6 @@ should be able to be added at any place in this file.
   <description>Recorded when showing the Start Surface. iOS only.</description>
 </action>
 
-<action name="IOS.StartSurface.ShowReturnToRecentTabTile">
-  <owner>gogerald@chromium.org</owner>
-  <description>
-    Recorded when showing the return to recent tab tile for the Start Surface.
-    iOS only.
-  </description>
-</action>
-
 <action name="IOS.StartSurface.ShrinkLogo">
   <owner>gogerald@chromium.org</owner>
   <description>

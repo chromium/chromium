@@ -27,9 +27,6 @@ enum class SetUpListItemType;
             (ContentSuggestionsModuleType)type
                                         atIndex:(int)index;
 
-// Logs a metric for the "Return to Recent Tab" tile being shown.
-+ (void)recordReturnToRecentTabTileShown;
-
 // Logs a metric for a shortcut tile being tapped.
 + (void)recordShortcutTileTapped:(NTPCollectionShortcutType)shortcutType;
 
