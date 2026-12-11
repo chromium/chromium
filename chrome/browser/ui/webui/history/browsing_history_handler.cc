@@ -8,6 +8,7 @@
 
 #include <optional>
 #include <set>
+#include <string>
 #include <string_view>
 
 #include "base/check_deref.h"
@@ -63,6 +64,7 @@
 #include "components/favicon_base/favicon_url_parser.h"
 #include "components/history/core/browser/features.h"
 #include "components/history/core/browser/time_period_filter_utils.h"
+#include "components/history/core/browser/url_row.h"
 #include "components/history_clusters/core/config.h"
 #include "components/history_clusters/core/features.h"
 #include "components/history_clusters/core/history_clusters_prefs.h"
@@ -454,6 +456,9 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
   }
 
   result_mojom->critical_actions.reserve(entry.critical_actions.size());
+  // TODO(crbug.com/595528329): Remove `visit_time` and `is_first_in_visit`
+  // once separate visits are no longer merged into one entry.
+  std::optional<history::VisitID> previous_action_visit_id;
   for (const critical_actions::CriticalActionEntry& action :
        entry.critical_actions) {
     auto action_mojom = history::mojom::CriticalAction::New();
@@ -465,6 +470,16 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
     action_mojom->action_type =
         static_cast<history::mojom::CriticalActionType>(action.action_type);
     action_mojom->can_open_chat = !action.conversation_id.empty();
+    // `entry.critical_actions` lists each visit's actions next to each other,
+    // so a new visit starts whenever the visit ID changes.
+    const bool is_first_in_visit = !previous_action_visit_id.has_value() ||
+                                   *previous_action_visit_id != action.visit_id;
+    // Use the visit's time, not the action's, as the action can be logged
+    // minutes after its visit started, or after midnight, so its own timestamp
+    // wouldn't match the entry's time.
+    action_mojom->visit_time = entry.visit_times.at(action.visit_id);
+    action_mojom->is_first_in_visit = is_first_in_visit;
+    previous_action_visit_id = action.visit_id;
     result_mojom->critical_actions.push_back(std::move(action_mojom));
   }
 

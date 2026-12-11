@@ -110,26 +110,41 @@ export function getHtml(this: HistoryItemElement) {
                 </div>
                 <div class="critical-actions-list" role="list"
                     aria-label="$i18n{geminiKeyBrowsingActionsTitle}">
-                  ${this.getCriticalActions_().map((item, index) => html`
-                    <div
-                        class="critical-action-row ${
-                            this.hasLinkout_(item) ? 'with-linkout' : ''}"
-                        role="listitem" data-index="${index}" focus-row-control
-                        focus-type="critical-action" tabindex="0"
-                        aria-label="${item.label}"
-                        aria-describedby="${this.hasLinkout_(item) ?
-                            `critical-action-icon-${index}` :
-                            ''}"
-                        @click="${this.onCriticalActionClick_}"
-                        @keydown="${this.onCriticalActionKeydown_}">
-                      <span class="critical-action-label">${item.label}</span>
-                      ${this.hasLinkout_(item) ? html`
-                        <cr-icon id="critical-action-icon-${index}"
-                            class="critical-action-button" icon="cr:open-in-new"
-                            role="img" title="${item.tooltip}" aria-label="${
-                                this.getCriticalActionAriaLabel_(item)}">
-                        </cr-icon>
-                      ` : ''}
+                  ${this.getCriticalActionGroups_().map(
+                      (group, groupIndex) => html`
+                    <div class="critical-action-group" role="presentation">
+                      <span class="critical-action-time"
+                          id="critical-action-time-${groupIndex}"
+                          aria-hidden="true">
+                        ${this.getVisitTimeText_(group.visitTime)}
+                      </span>
+                      ${group.actions.map(({action, flatIndex}) => html`
+                        <div
+                            class="critical-action-row ${
+                                     this.hasLinkout_(action) ?
+                                'with-linkout' :
+                                ''}"
+                            role="listitem" data-index="${flatIndex}"
+                            focus-row-control focus-type="critical-action"
+                            tabindex="0" aria-label="${action.label}"
+                            aria-describedby="${
+                                this.getCriticalActionAriaDescribedBy_(
+                                    action, flatIndex, groupIndex)}"
+                            @click="${this.onCriticalActionClick_}"
+                            @keydown="${this.onCriticalActionKeydown_}">
+                          <span class="critical-action-label">
+                            ${action.label}
+                          </span>
+                          ${this.hasLinkout_(action) ? html`
+                            <cr-icon id="critical-action-icon-${flatIndex}"
+                                class="critical-action-button"
+                                icon="cr:open-in-new" role="img"
+                                title="${action.tooltip}" aria-label="${
+                                    this.getCriticalActionAriaLabel_(action)}">
+                            </cr-icon>
+                          ` : ''}
+                        </div>
+                      `)}
                     </div>
                   `)}
                 </div>

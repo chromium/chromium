@@ -1120,6 +1120,22 @@ class BrowsingHistoryHandlerCriticalActionsTest
         history::kNoAppIdFilter, visit_id);
   }
 
+  static std::string TimeOfDay(base::Time time) {
+    return base::UTF16ToUTF8(base::TimeFormatTimeOfDay(time));
+  }
+
+  // Matches a `mojom::CriticalActionPtr` by its ID, its visit's time and
+  // whether it's the first action of its visit.
+  static auto CriticalActionInVisit(const std::string& id,
+                                    base::Time visit_time,
+                                    bool is_first_in_visit) {
+    return testing::Pointee(testing::AllOf(
+        testing::Field(&mojom::CriticalAction::id, id),
+        testing::Field(&mojom::CriticalAction::visit_time, visit_time),
+        testing::Field(&mojom::CriticalAction::is_first_in_visit,
+                       is_first_in_visit)));
+  }
+
   void FlushDatabaseTasks() {
     base::test::TestFuture<std::vector<critical_actions::CriticalActionEntry>>
         future;
@@ -1314,7 +1330,8 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
 
 // Tests that critical actions from earlier and current same-day visits to the
 // same URL are shown on the single merged entry in reverse chronological order,
-// using a real `HistoryService` and `BrowsingHistoryService`.
+// each with its own visit's time, using a real `HistoryService` and
+// `BrowsingHistoryService`.
 TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
        CriticalActionsFromEarlierSameDayVisitSameUrlAreShown) {
   HistoryService* local_history = UseRealHistoryServices();
@@ -1342,12 +1359,52 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
   ASSERT_EQ(results->value.size(), 1u);
   EXPECT_EQ(results->value[0]->time,
             visit_time2.InMillisecondsFSinceUnixEpoch());
-  ASSERT_EQ(results->value[0]->critical_actions.size(), 2u);
-  EXPECT_EQ(results->value[0]->critical_actions[0]->id, "action-later-visit");
-  EXPECT_EQ(results->value[0]->critical_actions[1]->id, "action-earlier-visit");
+  EXPECT_THAT(
+      results->value[0]->critical_actions,
+      testing::ElementsAre(
+          CriticalActionInVisit("action-later-visit", visit_time2, true),
+          CriticalActionInVisit("action-earlier-visit", visit_time1, true)));
   // The merged entry counts the actions of all its same-day visits.
   histogram_tester.ExpectUniqueSample(
       "HistoryPage.CriticalActionsPerVisitCount", 2, 1);
+}
+
+// Verifies that each critical action is marked with its visit, newest first:
+// only a visit's first action has `is_first_in_visit`, and each action shows
+// its visit's time rather than its own. The visits are seconds apart, so both
+// groups show the same time but stay separate.
+TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
+       CriticalActionsMarkedByVisitWithTimeOfDayVisited) {
+  HistoryService* local_history = UseRealHistoryServices();
+  ASSERT_NE(local_history, nullptr);
+
+  const base::Time visit_time1 = PretendNow() - base::Minutes(10);
+  const base::Time visit_time2 = visit_time1 + base::Seconds(20);
+  const std::vector<VisitID> visit_ids =
+      AddActorVisits(local_history, GURL("http://actor-example.com"),
+                     {visit_time1, visit_time2});
+  ASSERT_EQ(visit_ids.size(), 2u);
+  // Each action is logged minutes after its visit started.
+  service()->AddCriticalAction(
+      CreateAction("visit1-action", visit_time1 + base::Minutes(1),
+                   visit_ids[0], critical_actions::ActionType::kDownload));
+  service()->AddCriticalAction(CreateAction(
+      "visit2-action1", visit_time2 + base::Minutes(2), visit_ids[1],
+      critical_actions::ActionType::kFormFillContactInfo));
+  service()->AddCriticalAction(CreateAction(
+      "visit2-action2", visit_time2 + base::Minutes(3), visit_ids[1],
+      critical_actions::ActionType::kFormFillPayments));
+  FlushDatabaseTasks();
+
+  mojom::QueryResultPtr results = RunQueryHistory("");
+  ASSERT_TRUE(results);
+  ASSERT_EQ(results->value.size(), 1u);
+  EXPECT_THAT(results->value[0]->critical_actions,
+              testing::ElementsAre(
+                  CriticalActionInVisit("visit2-action2", visit_time2, true),
+                  CriticalActionInVisit("visit2-action1", visit_time2, false),
+                  CriticalActionInVisit("visit1-action", visit_time1, true)));
+  EXPECT_EQ(TimeOfDay(visit_time1), TimeOfDay(visit_time2));
 }
 
 // Tests that visits to the same URL on different days are not merged, and that

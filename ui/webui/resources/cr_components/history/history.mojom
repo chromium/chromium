@@ -194,8 +194,20 @@ struct CriticalAction {
   // whether chat linkouts, action-level chat linkouts or Glic are enabled;
   // callers must gate any UI on those separately.
   bool can_open_chat;
-};
 
+  // TODO(crbug.com/595528329): Remove `visit_time` and `is_first_in_visit`
+  // once separate visits are no longer merged into one entry.
+  //
+  // Time of the visit during which this action was performed. Not the action's
+  // own time, which can be later.
+  mojo_base.mojom.JSTime visit_time;
+
+  // True iff this action is the first in its visit group within
+  // `HistoryEntry.critical_actions` (always true for index 0). Used by the UI
+  // to insert visit-group separators and show `visit_time` once per visit
+  // without exposing raw database visit IDs.
+  bool is_first_in_visit;
+};
 
 // Hold info about query as well as array of returned entries.
 struct QueryResult {

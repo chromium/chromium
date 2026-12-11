@@ -875,6 +875,8 @@ suite('HistoryListTest', function() {
             linkoutUrl: 'chrome://password-manager',
             actionType: CriticalActionType.kCredentialAccess,
             canOpenChat: false,
+            visitTime: new Date('2016-03-16T10:00:00'),
+            isFirstInVisit: true,
           },
         ];
         await finishSetup([historyEntry]);
@@ -917,6 +919,8 @@ suite('HistoryListTest', function() {
         linkoutUrl: 'chrome://downloads',
         actionType: CriticalActionType.kDownload,
         canOpenChat: true,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
       },
     ];
     await finishSetup([historyEntry]);
@@ -971,6 +975,8 @@ suite('HistoryListTest', function() {
         linkoutUrl: 'chrome://downloads',
         actionType: CriticalActionType.kDownload,
         canOpenChat: true,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
       },
     ];
     await finishSetup([historyEntry]);
@@ -1015,6 +1021,8 @@ suite('HistoryListTest', function() {
         linkoutUrl: 'chrome://downloads',
         actionType: CriticalActionType.kDownload,
         canOpenChat: true,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
       },
     ];
     await finishSetup([historyEntry]);
@@ -1056,6 +1064,8 @@ suite('HistoryListTest', function() {
         linkoutUrl: 'chrome://password-manager',
         actionType: CriticalActionType.kCredentialAccess,
         canOpenChat: true,
+        visitTime: new Date('2016-03-16T10:00:00'),
+        isFirstInVisit: true,
       },
     ];
     await finishSetup([historyEntry]);

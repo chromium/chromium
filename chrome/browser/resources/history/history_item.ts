@@ -35,6 +35,14 @@ import {getHtml} from './history_item.html.js';
 import {eventToClickModifiers} from './mouse_event_util.js';
 // </if>
 
+// TODO(crbug.com/595528329): Remove the visit groups (this interface,
+// getCriticalActionGroups_() and their template and styles) once separate
+// visits are no longer merged into one entry.
+interface CriticalActionVisitGroup {
+  visitTime: Date;
+  actions: Array<{action: CriticalAction, flatIndex: number}>;
+}
+
 export interface HistoryItemElement {
   $: {
     checkbox: CrCheckboxElement,
@@ -334,8 +342,37 @@ export class HistoryItemElement extends HistoryItemElementBase {
                            'HistoryPage_CriticalActionsCollapsed');
   }
 
-  protected getCriticalActions_(): CriticalAction[] {
+  private getCriticalActions_(): CriticalAction[] {
     return this.item?.criticalActions || [];
+  }
+
+  /**
+   * Groups `item.criticalActions` by visit boundaries (`isFirstInVisit`) while
+   * preserving each action's flat index for click handlers and element IDs.
+   */
+  protected getCriticalActionGroups_(): CriticalActionVisitGroup[] {
+    const actions = this.getCriticalActions_();
+    const groups: CriticalActionVisitGroup[] = [];
+    for (let i = 0; i < actions.length; i++) {
+      const action = actions[i]!;
+      if (groups.length === 0 || action.isFirstInVisit) {
+        groups.push({
+          visitTime: action.visitTime,
+          actions: [],
+        });
+      }
+      groups[groups.length - 1]!.actions.push({action, flatIndex: i});
+    }
+    return groups;
+  }
+
+  /**
+   * Formats a visit's time as hours and minutes, in the user's locale and its
+   * 12- or 24-hour clock.
+   */
+  protected getVisitTimeText_(visitTime: Date): string {
+    return visitTime.toLocaleTimeString(
+        undefined, {hour: 'numeric', minute: '2-digit'});
   }
 
   protected hasLinkout_(action: CriticalAction): boolean {
@@ -345,6 +382,15 @@ export class HistoryItemElement extends HistoryItemElementBase {
   protected getCriticalActionAriaLabel_(action: CriticalAction): string {
     return loadTimeData.getStringF(
         'criticalActionLinkoutA11yLabel', action.tooltip);
+  }
+
+  protected getCriticalActionAriaDescribedBy_(
+      action: CriticalAction, flatIndex: number, groupIndex: number): string {
+    const ids = [`critical-action-time-${groupIndex}`];
+    if (this.hasLinkout_(action)) {
+      ids.push(`critical-action-icon-${flatIndex}`);
+    }
+    return ids.join(' ');
   }
 
   protected onCriticalActionClick_(e: Event) {

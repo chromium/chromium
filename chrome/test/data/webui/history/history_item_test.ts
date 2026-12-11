@@ -7,7 +7,7 @@ import 'chrome://history/history.js';
 import type {CriticalAction, HistoryEntry, HistoryItemElement, HistoryListElement} from 'chrome://history/history.js';
 import {BrowserProxyImpl, CriticalActionType} from 'chrome://history/history.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
@@ -32,6 +32,27 @@ const SEARCH_HISTORY_RESULTS = [
   createSearchEntry('2016-03-14 11:00', 'http://calendar.google.com'),
   createSearchEntry('2016-03-14 10:00', 'http://mail.google.com'),
 ];
+
+function createCriticalAction(overrides: Partial<CriticalAction> = {}):
+    CriticalAction {
+  return {
+    id: 'action-1',
+    label: 'Card details filled',
+    tooltip: 'Payment methods',
+    linkoutUrl: 'chrome://settings/payments',
+    actionType: CriticalActionType.kFormFillPayments,
+    canOpenChat: false,
+    visitTime: new Date('2016-03-16T14:05:00'),
+    isFirstInVisit: true,
+    ...overrides,
+  };
+}
+
+// Formats `time` the way <history-item> shows a visit's time.
+function visitTimeText(time: Date): string {
+  return time.toLocaleTimeString(
+      undefined, {hour: 'numeric', minute: '2-digit'});
+}
 
 suite('<history-item> unit test', function() {
   let item: HistoryItemElement;
@@ -490,6 +511,8 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
+        visitTime: new Date('2016-03-16T09:00:00'),
+        isFirstInVisit: true,
       },
       {
         id: 'email',
@@ -498,6 +521,8 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
+        visitTime: new Date('2016-03-16T09:00:00'),
+        isFirstInVisit: false,
       },
       {
         id: 'payment',
@@ -506,6 +531,8 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/payments',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
+        visitTime: new Date('2016-03-16T09:00:00'),
+        isFirstInVisit: false,
       },
     ];
 
@@ -586,7 +613,8 @@ suite('<history-item> integration test', function() {
       assertEquals('critical-action', row.getAttribute('focus-type'));
       assertEquals(expectedAction.label, row.getAttribute('aria-label'));
       assertEquals(
-          `critical-action-icon-${i}`, row.getAttribute('aria-describedby'));
+          `critical-action-time-0 critical-action-icon-${i}`,
+          row.getAttribute('aria-describedby'));
 
       const label = row.querySelector('.critical-action-label');
       assertTrue(!!label);
@@ -648,6 +676,8 @@ suite('<history-item> integration test', function() {
             linkoutUrl: 'chrome://settings/addresses',
             actionType: CriticalActionType.kFormFill,
             canOpenChat: false,
+            visitTime: new Date('2016-03-16T09:00:00'),
+            isFirstInVisit: true,
           },
           {
             id: 'webmcp',
@@ -656,6 +686,8 @@ suite('<history-item> integration test', function() {
             linkoutUrl: null,
             actionType: CriticalActionType.kWebMcpTool,
             canOpenChat: false,
+            visitTime: new Date('2016-03-16T09:00:00'),
+            isFirstInVisit: false,
           },
         ];
 
@@ -685,7 +717,7 @@ suite('<history-item> integration test', function() {
         assertEquals(
             'Phone number filled', formFillRow.getAttribute('aria-label'));
         assertEquals(
-            'critical-action-icon-0',
+            'critical-action-time-0 critical-action-icon-0',
             formFillRow.getAttribute('aria-describedby'));
         assertEquals(null, formFillRow.getAttribute('title'));
         assertTrue(!!formFillRow.querySelector('.critical-action-button'));
@@ -699,7 +731,9 @@ suite('<history-item> integration test', function() {
         assertEquals('critical-action', webMcpRow.getAttribute('focus-type'));
         assertEquals(
             'Used a WebMCP tool', webMcpRow.getAttribute('aria-label'));
-        assertEquals('', webMcpRow.getAttribute('aria-describedby'));
+        assertEquals(
+            'critical-action-time-0',
+            webMcpRow.getAttribute('aria-describedby'));
         assertEquals(null, webMcpRow.getAttribute('title'));
         assertEquals(
             'Used a WebMCP tool',
@@ -786,6 +820,8 @@ suite('<history-item> integration test', function() {
             linkoutUrl: 'chrome://password-manager',
             actionType: CriticalActionType.kCredentialAccess,
             canOpenChat: false,
+            visitTime: new Date('2016-03-16T10:00:00'),
+            isFirstInVisit: true,
           },
         ];
         element.addNewResults(newResults, false, true);
@@ -808,6 +844,108 @@ suite('<history-item> integration test', function() {
             items[0]!.shadowRoot.querySelectorAll('.critical-action-row');
         assertEquals(1, actionRows.length);
       });
+
+  // Shows browse or search results whose first entry has `criticalActions`,
+  // with `readableTimestamp` set as history-list does, and returns that
+  // entry's <history-item>.
+  async function showCriticalActions(
+      isSearch: boolean,
+      criticalActions: CriticalAction[]): Promise<HistoryItemElement> {
+    loadTimeData.overrideValues({isCriticalActionsEnabled: true});
+    const results =
+        (isSearch ? SEARCH_HISTORY_RESULTS : TEST_HISTORY_RESULTS)
+            .map(result => ({
+                   ...result,
+                   readableTimestamp: isSearch ? result.dateShort :
+                                                 result.dateTimeOfDay,
+                 }));
+    results[0] = {...results[0]!, isActorVisit: true, criticalActions};
+    if (isSearch) {
+      element.searchedTerm = 'google';
+    }
+    element.addNewResults(results, false, true);
+    await microtasksFinished();
+    return element.shadowRoot.querySelector('history-item')!;
+  }
+
+  // Clicks the expand button.
+  async function clickExpandButton(item: HistoryItemElement) {
+    item.shadowRoot.querySelector<HTMLElement>('#expand-button')!.click();
+    await microtasksFinished();
+  }
+
+  [false, true].forEach(isSearch => {
+    test(
+        `expanded critical actions group by visit (search: ${isSearch})`,
+        async function() {
+          const firstVisitTime = new Date('2016-03-16T14:05:00');
+          const secondVisitTime = new Date('2016-03-16T12:30:00');
+          const item = await showCriticalActions(isSearch, [
+            createCriticalAction({id: 'a1', visitTime: firstVisitTime}),
+            createCriticalAction(
+                {id: 'a2', visitTime: firstVisitTime, isFirstInVisit: false}),
+            createCriticalAction({
+              id: 'a3',
+              linkoutUrl: 'chrome://downloads',
+              actionType: CriticalActionType.kDownload,
+              visitTime: secondVisitTime,
+            }),
+          ]);
+          const iconLeft = item.$.icon.getBoundingClientRect().left;
+          await clickExpandButton(item);
+
+          // The entry keeps its time (or date, in search results).
+          assertTrue(isVisible(item.$.timeAccessed));
+          assertEquals(iconLeft, item.$.icon.getBoundingClientRect().left);
+
+          // Each visit's time is shown once and describes each of its actions.
+          const times =
+              Array.from(item.shadowRoot.querySelectorAll<HTMLElement>(
+                  '.critical-action-time'));
+          assertDeepEquals(
+              [
+                ['critical-action-time-0', visitTimeText(firstVisitTime)],
+                ['critical-action-time-1', visitTimeText(secondVisitTime)],
+              ],
+              times.map(time => [time.id, time.textContent.trim()]));
+          const rows = Array.from(item.shadowRoot.querySelectorAll<HTMLElement>(
+              '.critical-action-row'));
+          assertDeepEquals(
+              [
+                'critical-action-time-0 critical-action-icon-0',
+                'critical-action-time-0 critical-action-icon-1',
+                'critical-action-time-1 critical-action-icon-2',
+              ],
+              rows.map(row => row.getAttribute('aria-describedby')));
+
+          // All labels line up after the widest time, which isn't truncated,
+          // even in locales with long times.
+          times[1]!.textContent = '12:30 nachm. (long localized time)';
+          const rowLefts = rows.map(row => row.getBoundingClientRect().left);
+          assertDeepEquals(rows.map(() => rowLefts[0]), rowLefts);
+          for (const time of times) {
+            assertTrue(time.scrollWidth <= time.clientWidth);
+          }
+
+          // Clicking an action in a later visit uses its flat index.
+          let openedUrl = '';
+          const originalOpen = window.open;
+          try {
+            window.open = (url) => {
+              openedUrl = url as string;
+              return null;
+            };
+            rows[2]!.click();
+            assertEquals('chrome://downloads', openedUrl);
+            assertEquals(
+                1,
+                testProxy.histogramMap['HistoryPage.CriticalAction.Click']!
+                    [CriticalActionType.kDownload]);
+          } finally {
+            window.open = originalOpen;
+          }
+        });
+  });
 
   test('day card collapse disabled by default', async function() {
     loadTimeData.overrideValues({

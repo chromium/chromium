@@ -19,17 +19,28 @@
   --actor-icon-size: 16px;
   --actor-icon-floating-offset: 6px;
   --critical-action-row-padding-start: 20px;
+  --time-column-margin-start: 6px;
 <if expr="not is_android">
   --item-container-padding-start: 14px;
   --favicon-size: 24px;
+  --time-column-width: 96px;
   --website-title-margin-start: 8px;
 </if>
 <if expr="is_android">
   --card-first-last-item-padding: 12px;
   --favicon-size: 36px;
   --item-container-padding-start: 16px;
+  --time-column-width: 75px;
   --website-title-margin-start: 16px;
 </if>
+  --expanded-actions-indent: calc(
+      var(--title-domain-padding-start) +
+      var(--favicon-size) +
+      var(--website-title-margin-start));
+  /* Minimum width of the visit times next to the critical actions. */
+  --critical-action-time-width: calc(
+      var(--time-column-width) -
+      var(--critical-action-row-padding-start));
 }
 
 <if expr="not is_android">
@@ -246,12 +257,12 @@
 #timeAccessed {
   align-items: center;
   height: var(--item-height);
-  margin-inline-start: 6px;
+  margin-inline-start: var(--time-column-margin-start);
 <if expr="not is_android">
   color: var(--history-item-time-color);
   display: flex;
   font-size: 12px;
-  min-width: 96px;
+  min-width: var(--time-column-width);
 </if>
 <if expr="is_android">
   /* Fixed width truncates long localized times without shifting tiles. */
@@ -264,7 +275,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  width: 75px;
+  width: var(--time-column-width);
 </if>
 }
 
@@ -374,22 +385,69 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding-inline-start: calc(
-    var(--title-domain-padding-start) +
-    var(--favicon-size) +
-    var(--website-title-margin-start)
+    var(--expanded-actions-indent) +
+    var(--critical-action-time-width) +
+    var(--critical-action-row-padding-start)
   );
   padding-bottom: 4px;
 }
 
+/* TODO(crbug.com/595528329): Remove the visit groups, their times and the lines
+ * between them once separate visits are no longer merged into one entry. */
+
+/* Two columns: visit times, then actions. Each visit group shares these
+ * columns (subgrid), so all action labels line up with the widest visit time,
+ * which is never truncated. */
 .critical-actions-list {
-  display: flex;
-  flex-direction: column;
-  padding-inline-start: calc(
-    var(--title-domain-padding-start) +
-    var(--favicon-size) +
-    var(--website-title-margin-start) -
-    var(--critical-action-row-padding-start)
-  );
+  display: grid;
+  grid-template-columns:
+      minmax(var(--critical-action-time-width), max-content) minmax(0, 1fr);
+  padding-inline-start: var(--expanded-actions-indent);
+}
+
+.critical-action-group {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* Visits after the first are separated by a line that starts at the action
+ * labels. It sits in the action column of the group's first row, so the
+ * visit's time and actions start on the next row. */
+.critical-action-group + .critical-action-group {
+  margin-top: 6px;
+}
+
+.critical-action-group + .critical-action-group::before {
+  border-top: 1px solid var(--separator-color);
+  content: '';
+  grid-column: 2;
+  grid-row: 1;
+  margin-block-end: 6px;
+  margin-inline-start: var(--critical-action-row-padding-start);
+}
+
+.critical-action-group + .critical-action-group > .critical-action-time {
+  grid-row: 2;
+}
+
+/* Only in the first row of its group. The end padding keeps a gap before the
+ * action's hover background. */
+.critical-action-time {
+  align-self: center;
+  box-sizing: border-box;
+  font-size: 12px;
+  grid-column: 1;
+  grid-row: 1;
+  line-height: 20px;
+  padding-inline-end: 6px;
+  white-space: nowrap;
+<if expr="not is_android">
+  color: var(--history-item-time-color);
+</if>
+<if expr="is_android">
+  color: var(--cr-primary-text-color);
+</if>
 }
 
 .critical-action-row {
@@ -397,8 +455,10 @@
   border-radius: 8px;
   box-sizing: border-box;
   display: flex;
+  grid-column: 2;
   height: 32px;
   justify-content: space-between;
+  min-width: 0;
   outline: none;
   padding-inline-start: var(--critical-action-row-padding-start);
   padding-inline-end: 16px;
