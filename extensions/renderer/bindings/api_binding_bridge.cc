@@ -4,6 +4,7 @@
 
 #include "extensions/renderer/bindings/api_binding_bridge.h"
 
+#include "base/check.h"
 #include "base/values.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/renderer/bindings/api_binding_hooks.h"
@@ -35,17 +36,17 @@ APIBindingBridge::APIBindingBridge(APIBindingHooks* hooks,
       context_type_(context_type) {
   v8::Isolate* isolate = v8::Isolate::GetCurrent();
   v8::Local<v8::Object> wrapper = GetWrapper(isolate).ToLocalChecked();
+  CHECK(binding::IsContextValid(context));
   v8::Maybe<bool> result = wrapper->SetPrivate(
       context, GetPrivatePropertyName(isolate, kApiObjectKey), api_object);
-  if (!result.IsJust() || !result.FromJust()) {
-    NOTREACHED();
-  }
+  CHECK(result.IsJust() && result.FromJust());
   v8::Local<v8::Object> js_hook_interface = hooks->GetJSHookInterface(context);
+  CHECK(binding::IsContextValid(context));
   result = wrapper->SetPrivate(context,
                                GetPrivatePropertyName(isolate,
                                                       kHookInterfaceKey),
                                js_hook_interface);
-  DCHECK(result.IsJust() && result.FromJust());
+  CHECK(result.IsJust() && result.FromJust());
 }
 
 APIBindingBridge::~APIBindingBridge() = default;

@@ -4,6 +4,7 @@
 
 #include "extensions/renderer/bindings/api_binding_hooks.h"
 
+#include "base/check.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
@@ -175,33 +176,48 @@ v8::Local<v8::Object> GetJSHookInterfaceObject(
     const std::string& api_name,
     v8::Local<v8::Context> context,
     bool should_create) {
-  gin::PerContextData* per_context_data = gin::PerContextData::From(context);
-  DCHECK(per_context_data);
-  APIHooksPerContextData* data = static_cast<APIHooksPerContextData*>(
-      per_context_data->GetUserData(kExtensionAPIHooksPerContextKey));
-  if (!data) {
-    if (!should_create)
-      return v8::Local<v8::Object>();
-
-    auto api_data =
-        std::make_unique<APIHooksPerContextData>(v8::Isolate::GetCurrent());
-    data = api_data.get();
-    per_context_data->SetUserData(kExtensionAPIHooksPerContextKey,
-                                  std::move(api_data));
+  if (!binding::IsContextValid(context)) {
+    CHECK(!should_create);
+    return v8::Local<v8::Object>();
   }
 
-  auto iter = data->hook_interfaces.find(api_name);
-  if (iter != data->hook_interfaces.end())
-    return iter->second.Get(v8::Isolate::GetCurrent());
-
-  if (!should_create)
-    return v8::Local<v8::Object>();
-
   v8::Isolate* isolate = v8::Isolate::GetCurrent();
+  gin::PerContextData* per_context_data = gin::PerContextData::From(context);
+  CHECK(per_context_data);
+  APIHooksPerContextData* data = static_cast<APIHooksPerContextData*>(
+      per_context_data->GetUserData(kExtensionAPIHooksPerContextKey));
+  if (data) {
+    auto iter = data->hook_interfaces.find(api_name);
+    if (iter != data->hook_interfaces.end()) {
+      return iter->second.Get(isolate);
+    }
+  }
+
+  if (!should_create) {
+    return v8::Local<v8::Object>();
+  }
+
   auto* hooks = cppgc::MakeGarbageCollected<JSHookInterface>(
       isolate->GetCppHeap()->GetAllocationHandle(), api_name);
   v8::Local<v8::Object> hooks_object =
       hooks->GetWrapper(isolate).ToLocalChecked();
+
+  CHECK(binding::IsContextValid(context));
+  per_context_data = gin::PerContextData::From(context);
+  CHECK(per_context_data);
+  data = static_cast<APIHooksPerContextData*>(
+      per_context_data->GetUserData(kExtensionAPIHooksPerContextKey));
+  if (!data) {
+    auto api_data = std::make_unique<APIHooksPerContextData>(isolate);
+    data = api_data.get();
+    per_context_data->SetUserData(kExtensionAPIHooksPerContextKey,
+                                  std::move(api_data));
+  } else {
+    auto iter = data->hook_interfaces.find(api_name);
+    if (iter != data->hook_interfaces.end()) {
+      return iter->second.Get(isolate);
+    }
+  }
   data->hook_interfaces[api_name].Reset(isolate, hooks_object);
 
   return hooks_object;

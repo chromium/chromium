@@ -321,6 +321,9 @@ v8::Local<v8::Object> CreateFullBinding(
           feature->source().empty() ? root_name : feature->source();
       root_binding = CreateRootBinding(context, script_context, source_name,
                                        bindings_system);
+      if (!binding::IsContextValid(context)) {
+        return v8::Local<v8::Object>();
+      }
     }
     ++lower;
   }
@@ -379,6 +382,9 @@ v8::Local<v8::Object> CreateFullBinding(
     v8::Local<v8::Object> nested_binding =
         CreateFullBinding(context, script_context, bindings_system,
                           api_feature_provider, binding_name);
+    if (!binding::IsContextValid(context)) {
+      return v8::Local<v8::Object>();
+    }
     // It's possible that we don't create a binding if no features or
     // prefixed features are available to the context.
     if (nested_binding.IsEmpty())
