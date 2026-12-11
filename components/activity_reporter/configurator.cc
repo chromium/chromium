@@ -51,8 +51,9 @@ class ActivityService final : public update_client::ActivityDataService {
   void GetActiveBits(const std::vector<std::string>& ids,
                      base::OnceCallback<void(const std::set<std::string>&)>
                          callback) const override {
-    // update_client calls this only with the apps in the current update check,
-    // and `ActivityReporterImpl` starts update checks only for active apps.
+    // `update_client` calls this only with the apps in the current update
+    // check, and `ActivityReporterImpl` starts update checks only for active
+    // apps.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(std::move(callback),
@@ -235,11 +236,12 @@ std::optional<bool> ActivityReporterConfigurator::IsMachineExternallyManaged()
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   policy::PlatformManagementService* service =
       policy::PlatformManagementService::GetInstance();
-  // Use GetManagementAuthorityTrustworthinessForPolicyLoading() instead of
-  // GetManagementAuthorityTrustworthiness(): on Windows, the latter counts
+  // Use `GetManagementAuthorityTrustworthinessForPolicyLoading()` instead of
+  // `GetManagementAuthorityTrustworthiness()`: on Windows, the latter counts
   // per-user Azure AD workplace joins (personal devices with a linked
   // work/school account), whereas this reports machine-level management
-  // (device-level join). >= TRUSTED also excludes LOW-trust local policies.
+  // (device-level join). Requiring trusted or higher management also excludes
+  // low-trust local policies.
   return service &&
          service->GetManagementAuthorityTrustworthinessForPolicyLoading() >=
              policy::ManagementAuthorityTrustworthiness::TRUSTED;
@@ -276,7 +278,7 @@ std::vector<std::string> ActivityReporterConfigurator::GetRequiredComponents()
 
 bool ActivityReporterConfigurator::IsConnectionMetered() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // activity_reporter won't apply updates, so it does not matter what this
+  // `activity_reporter` won't apply updates, so it does not matter what this
   // returns.
   return false;
 }
