@@ -14,6 +14,7 @@
 #include "ash/wallpaper/wallpaper_constants.h"
 #include "base/check_deref.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/gfx/geometry/size.h"
@@ -85,6 +86,7 @@ void RemoteMaintenanceCurtainView::AddCurtainWebView() {
                                        StackLayout::VerticalAlignment::kCenter);
 
   // Add a shadow
+  curtain_view_->SetPaintToLayer(ui::LAYER_NOT_DRAWN);
   curtain_view_shadow_ =
       std::make_unique<views::ViewDecoration>(curtain_view_.get());
   curtain_view_shadow_->SetRoundedCornerRadius(util().GetCornerRadius());
