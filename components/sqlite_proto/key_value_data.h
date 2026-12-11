@@ -20,6 +20,7 @@
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
@@ -78,9 +79,12 @@ class KeyValueData {
   KeyValueData(const KeyValueData&) = delete;
   KeyValueData& operator=(const KeyValueData&) = delete;
 
-  // Must be called on the provided TableManager's DB sequence
-  // before calling all other methods.
-  void InitializeOnDBSequence();
+  // Initializes the in-memory cache from the database. Returns true if loading
+  // succeeded without errors, or false otherwise; the cache is usable either
+  // way.
+  // Must be called on the provided TableManager's DB sequence before calling
+  // any other methods.
+  bool InitializeOnDBSequence();
 
   // Assigns data associated with the |key| to |data|. Returns true iff the
   // |key| exists, false otherwise. |data| pointer may be nullptr to get the
@@ -140,12 +144,19 @@ KeyValueData<T, Compare>::KeyValueData(scoped_refptr<TableManager> manager,
       max_num_entries_(max_num_entries) {}
 
 template <typename T, typename Compare>
-void KeyValueData<T, Compare>::InitializeOnDBSequence() {
+bool KeyValueData<T, Compare>::InitializeOnDBSequence() {
   DCHECK(manager_->GetTaskRunner()->RunsTasksInCurrentSequence());
   auto data_map = std::make_unique<std::map<std::string, T>>();
 
+  // TODO(crbug.com/594839937): On a read error part way through, |data_map|
+  // is partially populated while |manager_| stays attached to the database.
+  // Consider an all-or-nothing load instead.
+  bool loaded = false;
   manager_->ExecuteDBTaskOnDBSequence(base::BindOnce(
-      &KeyValueTable<T>::GetAllData, backend_table_, data_map.get()));
+      [](base::WeakPtr<KeyValueTable<T>> table, std::map<std::string, T>* data,
+         bool* loaded,
+         sql::Database* db) { *loaded = table && table->GetAllData(data, db); },
+      backend_table_, data_map.get(), &loaded));
 
   // To ensure invariant that data_cache_.size() <= max_num_entries_.
   std::vector<std::string> keys_to_delete;
@@ -162,6 +173,7 @@ void KeyValueData<T, Compare>::InitializeOnDBSequence() {
   }
 
   data_cache_ = std::move(data_map);
+  return loaded;
 }
 
 template <typename T, typename Compare>

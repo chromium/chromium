@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -337,10 +338,10 @@ void ResourcePrefetchPredictorTablesTest::GetAllData(
     RedirectDataMap* host_redirect_data,
     OriginDataMap* origin_data) const {
   tables_->ExecuteDBTaskOnDBSequence(base::BindOnce(
-      &KeyValueTable<RedirectData>::GetAllData,
+      base::IgnoreResult(&KeyValueTable<RedirectData>::GetAllData),
       base::Unretained(tables_->host_redirect_table()), host_redirect_data));
   tables_->ExecuteDBTaskOnDBSequence(
-      base::BindOnce(&KeyValueTable<OriginData>::GetAllData,
+      base::BindOnce(base::IgnoreResult(&KeyValueTable<OriginData>::GetAllData),
                      base::Unretained(tables_->origin_table()), origin_data));
 }
 

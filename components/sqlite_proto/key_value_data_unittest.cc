@@ -24,9 +24,10 @@ template <typename T>
 class FakeKeyValueTable : public KeyValueTable<T> {
  public:
   FakeKeyValueTable() : sqlite_proto::KeyValueTable<T>("") {}
-  void GetAllData(std::map<std::string, T>* data_map,
+  bool GetAllData(std::map<std::string, T>* data_map,
                   sql::Database* db) const override {
     *data_map = data_;
+    return !fail_get_all_data_;
   }
   void UpdateData(const std::string& key,
                   const T& data,
@@ -41,6 +42,7 @@ class FakeKeyValueTable : public KeyValueTable<T> {
   void DeleteAllData(sql::Database* db) override { data_.clear(); }
 
   std::map<std::string, T> data_;
+  bool fail_get_all_data_ = false;
 };
 
 class FakeTableManager : public TableManager {
@@ -81,7 +83,7 @@ class KeyValueDataTest : public ::testing::Test {
       : manager_(base::MakeRefCounted<FakeTableManager>()),
         data_(manager_, &table_, std::nullopt, base::TimeDelta()) {
     // In these tests, we're using the current thread as the DB sequence.
-    data_.InitializeOnDBSequence();
+    EXPECT_TRUE(data_.InitializeOnDBSequence());
   }
 
   ~KeyValueDataTest() override = default;
@@ -93,6 +95,15 @@ class KeyValueDataTest : public ::testing::Test {
       base::MakeRefCounted<FakeTableManager>();
   KeyValueData<TestProto, TestProtoCompare> data_;
 };
+
+TEST_F(KeyValueDataTest, InitializeReportsReadError) {
+  table_.fail_get_all_data_ = true;
+  KeyValueData<TestProto, TestProtoCompare> data(
+      manager_, &table_, std::nullopt, base::TimeDelta());
+  EXPECT_FALSE(data.InitializeOnDBSequence());
+  // The cache is still usable.
+  EXPECT_FALSE(data.TryGetData("nonexistent_key", nullptr));
+}
 
 TEST_F(KeyValueDataTest, GetWhenEmpty) {
   TestProto result;

@@ -62,7 +62,9 @@ class KeyValueTable {
   KeyValueTable(const KeyValueTable&) = delete;
   KeyValueTable& operator=(const KeyValueTable&) = delete;
 
-  virtual void GetAllData(std::map<std::string, T>* data_map,
+  // Returns false if reading from |db| failed. |data_map| then holds the rows
+  // read before the failure.
+  virtual bool GetAllData(std::map<std::string, T>* data_map,
                           sql::Database* db) const;
   virtual void UpdateData(const std::string& key,
                           const T& data,
@@ -85,15 +87,21 @@ KeyValueTable<T>::KeyValueTable(const std::string& table_name)
     : table_name_(table_name) {}
 
 template <typename T>
-void KeyValueTable<T>::GetAllData(std::map<std::string, T>* data_map,
+bool KeyValueTable<T>::GetAllData(std::map<std::string, T>* data_map,
                                   sql::Database* db) const {
   sql::Statement reader(db->GetUniqueStatement(
       ::sqlite_proto::internal::GetSelectAllSql(table_name_)));
+  if (!reader.is_valid()) {
+    return false;
+  }
   while (reader.Step()) {
     auto it = data_map->emplace(reader.ColumnString(0), T()).first;
     base::span<const uint8_t> blob = reader.ColumnBlob(1);
     it->second.ParseFromArray(blob.data(), blob.size());
   }
+  // TODO(crbug.com/594839937): On a read error part way through, |data_map|
+  // keeps the rows read so far. Consider making this all-or-nothing.
+  return reader.Succeeded();
 }
 
 template <typename T>

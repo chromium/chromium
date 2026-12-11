@@ -29,6 +29,21 @@ using base::test::EqualsProto;
 constexpr char kTableName[] = "my_table";
 }  // namespace
 
+TEST(ProtoTableTest, InitializeWithoutDatabase) {
+  base::test::TaskEnvironment env;
+  auto manager = base::MakeRefCounted<ProtoTableManager>(
+      base::SingleThreadTaskRunner::GetCurrentDefault());
+  EXPECT_FALSE(manager->InitializeOnDbSequence(
+      /*db=*/nullptr, std::vector<std::string>{kTableName},
+      /*schema_version=*/1));
+
+  KeyValueTable<TestProto> table(kTableName);
+  KeyValueData<TestProto> data(manager, &table,
+                               /*max_num_entries=*/std::nullopt,
+                               /*flush_delay=*/base::TimeDelta());
+  EXPECT_FALSE(data.InitializeOnDBSequence());
+}
+
 TEST(ProtoTableTest, PutReinitializeAndGet) {
   // In order to test ProtoTableManager is correctly
   // initializing the underlying database's tables:
@@ -43,8 +58,9 @@ TEST(ProtoTableTest, PutReinitializeAndGet) {
 
   auto manager = base::MakeRefCounted<ProtoTableManager>(
       base::SingleThreadTaskRunner::GetCurrentDefault());
-  manager->InitializeOnDbSequence(&db, std::vector<std::string>{kTableName},
-                                  /*schema_version=*/1);
+  EXPECT_TRUE(
+      manager->InitializeOnDbSequence(&db, std::vector<std::string>{kTableName},
+                                      /*schema_version=*/1));
 
   KeyValueTable<TestProto> table(kTableName);
 

@@ -37,7 +37,8 @@ class ProtoTableManager : public TableManager {
   explicit ProtoTableManager(
       scoped_refptr<base::SequencedTaskRunner> db_task_runner);
 
-  // Initialization:
+  // Initializes the tables in |db|. Returns true if the tables are backed by
+  // |db| afterwards, or false if |db| is null or initialization fails.
   // - |table_names| specifies the names of the tables to initialize.
   // These must be unique.
   // - |db| must be null or point to an open sql::Database.
@@ -49,12 +50,12 @@ class ProtoTableManager : public TableManager {
   // backwards-incompatible manner, for instance when removing or renaming
   // tables or columns.
   //
-  // If |db| is null or initialization fails, subsequent calls to
-  // ExecuteTaskOnDBThread will silently no-op. (When this class provides the
-  // backing store for a collection of KeyValueData/KeyValueTable, this leads to
-  // reasonable fallback behavior of the KeyValueData objects caching data in
-  // memory.)
-  void InitializeOnDbSequence(sql::Database* db,
+  // If this returns false, subsequent calls to ExecuteTaskOnDBThread will
+  // silently no-op. (When this class provides the backing store for a
+  // collection of KeyValueData/KeyValueTable, this leads to reasonable fallback
+  // behavior of the KeyValueData objects caching data in memory; callers
+  // relying on this fallback can ignore the return value.)
+  bool InitializeOnDbSequence(sql::Database* db,
                               base::span<const std::string> table_names,
                               int schema_version);
 

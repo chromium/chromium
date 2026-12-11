@@ -29,7 +29,7 @@ ProtoTableManager::ProtoTableManager(
 
 ProtoTableManager::~ProtoTableManager() = default;
 
-void ProtoTableManager::InitializeOnDbSequence(
+bool ProtoTableManager::InitializeOnDbSequence(
     sql::Database* db,
     base::span<const std::string> table_names,
     int schema_version) {
@@ -39,6 +39,7 @@ void ProtoTableManager::InitializeOnDbSequence(
   table_names_.assign(table_names.begin(), table_names.end());
   schema_version_ = schema_version;
   Initialize(db);  // Superclass method.
+  return !CantAccessDatabase();
 }
 
 void ProtoTableManager::CreateOrClearTablesIfNecessary() {

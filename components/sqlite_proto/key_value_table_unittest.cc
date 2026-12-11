@@ -8,6 +8,8 @@
 #include "base/test/protobuf_matchers.h"
 #include "components/sqlite_proto/test_proto.pb.h"
 #include "sql/database.h"
+#include "sql/sqlite_result_code_values.h"
+#include "sql/test/scoped_error_expecter.h"
 #include "sql/test/test_helpers.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -47,7 +49,17 @@ class KeyValueTableTest : public ::testing::Test {
 
 TEST_F(KeyValueTableTest, Empty) {
   std::map<std::string, TestProto> my_data;
-  table_.GetAllData(&my_data, &db_);
+  EXPECT_TRUE(table_.GetAllData(&my_data, &db_));
+  EXPECT_TRUE(my_data.empty());
+}
+
+TEST_F(KeyValueTableTest, GetAllDataFailsWithoutTable) {
+  KeyValueTable<TestProto> missing_table("missing_table");
+  std::map<std::string, TestProto> my_data;
+  sql::test::ScopedErrorExpecter expecter;
+  expecter.ExpectError(sql::SqliteResultCode::kError);
+  EXPECT_FALSE(missing_table.GetAllData(&my_data, &db_));
+  EXPECT_TRUE(expecter.SawExpectedErrors());
   EXPECT_TRUE(my_data.empty());
 }
 
@@ -61,7 +73,7 @@ TEST_F(KeyValueTableTest, PutAndGet) {
   table_.UpdateData("b", second_element, &db_);
 
   std::map<std::string, TestProto> my_data;
-  table_.GetAllData(&my_data, &db_);
+  EXPECT_TRUE(table_.GetAllData(&my_data, &db_));
   EXPECT_THAT(my_data,
               UnorderedElementsAre(Pair("a", EqualsProto(element)),
                                    Pair("b", EqualsProto(second_element))));

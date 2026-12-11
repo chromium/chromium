@@ -49,9 +49,10 @@ class FakeLoadingPredictorKeyValueTable
     : public sqlite_proto::KeyValueTable<T> {
  public:
   FakeLoadingPredictorKeyValueTable() : sqlite_proto::KeyValueTable<T>("") {}
-  void GetAllData(std::map<std::string, T>* data_map,
+  bool GetAllData(std::map<std::string, T>* data_map,
                   sql::Database* db) const override {
     *data_map = data_;
+    return true;
   }
   void UpdateData(const std::string& key,
                   const T& data,
