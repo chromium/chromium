@@ -545,67 +545,64 @@ std::unique_ptr<StorageLoadedData> TabStateStorageDatabase::LoadAllNodes(
 
 int TabStateStorageDatabase::CountTabsForWindow(std::string_view window_tag,
                                                 bool is_off_the_record) {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return 0;
-  }
   static constexpr char kCountTabsForWindowSql[] =
       "SELECT COUNT(*) FROM nodes WHERE window_tag = ? AND is_off_the_record = "
       "? AND type = ?";
-  sql::Statement count(
-      db->GetCachedStatement(SQL_FROM_HERE, kCountTabsForWindowSql));
-  count.BindString(0, window_tag);
-  count.BindInt(1, static_cast<int>(is_off_the_record));
-  count.BindInt(2, static_cast<int>(TabStorageType::kTab));
-  if (!count.Step()) {
-    if (!count.Succeeded() && !db_->db()) {
-      db_->Open();
+  int tab_count = 0;
+  db_->RunWithRetry([&](sql::Database* db) {
+    tab_count = 0;
+    sql::Statement count(
+        db->GetCachedStatement(SQL_FROM_HERE, kCountTabsForWindowSql));
+    count.BindString(0, window_tag);
+    count.BindInt(1, static_cast<int>(is_off_the_record));
+    count.BindInt(2, static_cast<int>(TabStorageType::kTab));
+    if (!count.Step()) {
+      return false;
     }
-    return 0;
-  }
-  return count.ColumnInt(0);
+    tab_count = count.ColumnInt(0);
+    return true;
+  });
+  return tab_count;
 }
 
 void TabStateStorageDatabase::ClearAllNodes() {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return;
-  }
-  static constexpr char kDeleteAllNodesSql[] = "DELETE FROM nodes";
-  sql::Statement delete_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllNodesSql));
-  if (!delete_statement.Run() && !db_->db()) {
-    db_->Open();
-  }
+  CHECK(!open_transaction_, base::NotFatalUntil::M163);
+  db_->RunWithRetry(
+      [](sql::Database* db) {
+        static constexpr char kDeleteAllNodesSql[] = "DELETE FROM nodes";
+        sql::Statement delete_statement(
+            db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllNodesSql));
+        return delete_statement.Run();
+      },
+      /*notify_on_recovery=*/false);
 }
 
 void TabStateStorageDatabase::ClearAllDivergentNodes() {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return;
-  }
-  static constexpr char kDeleteAllDivergentNodesSql[] =
-      "DELETE FROM divergent_nodes";
-  sql::Statement delete_divergent_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllDivergentNodesSql));
-  if (!delete_divergent_statement.Run() && !db_->db()) {
-    db_->Open();
-  }
+  CHECK(!open_transaction_, base::NotFatalUntil::M163);
+  // Suppress recovery notifications because TabStateStorageServiceAndroid::
+  // ClearState() invokes ClearAllNodes() first as part of a global wipe, so
+  // `nodes` is already being cleared.
+  db_->RunWithRetry(
+      [](sql::Database* db) {
+        static constexpr char kDeleteAllDivergentNodesSql[] =
+            "DELETE FROM divergent_nodes";
+        sql::Statement delete_divergent_statement(
+            db->GetCachedStatement(SQL_FROM_HERE, kDeleteAllDivergentNodesSql));
+        return delete_divergent_statement.Run();
+      },
+      /*notify_on_recovery=*/false);
 }
 
 void TabStateStorageDatabase::ClearWindow(std::string_view window_tag) {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return;
-  }
-  static constexpr char kDeleteWindowSql[] =
-      "DELETE FROM nodes WHERE window_tag = ?";
-  sql::Statement delete_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kDeleteWindowSql));
-  delete_statement.BindString(0, window_tag);
-  if (!delete_statement.Run() && !db_->db()) {
-    db_->Open();
-  }
+  CHECK(!open_transaction_, base::NotFatalUntil::M163);
+  db_->RunWithRetry([&](sql::Database* db) {
+    static constexpr char kDeleteWindowSql[] =
+        "DELETE FROM nodes WHERE window_tag = ?";
+    sql::Statement delete_statement(
+        db->GetCachedStatement(SQL_FROM_HERE, kDeleteWindowSql));
+    delete_statement.BindString(0, window_tag);
+    return delete_statement.Run();
+  });
 }
 
 bool TabStateStorageDatabase::ClearDivergentNodesForWindow(
@@ -632,55 +629,49 @@ bool TabStateStorageDatabase::ClearDivergentNodesForWindow(
 
 void TabStateStorageDatabase::ClearDivergenceWindow(
     std::string_view window_tag) {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    return;
-  }
-  static constexpr char kDeleteDivergenceWindowSql[] =
-      "DELETE FROM divergent_nodes WHERE window_tag = ?";
-  sql::Statement delete_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kDeleteDivergenceWindowSql));
-  delete_statement.BindString(0, window_tag);
-  if (!delete_statement.Run() && !db_->db()) {
-    db_->Open();
-  }
+  CHECK(!open_transaction_, base::NotFatalUntil::M163);
+  db_->RunWithRetry([&](sql::Database* db) {
+    static constexpr char kDeleteDivergenceWindowSql[] =
+        "DELETE FROM divergent_nodes WHERE window_tag = ?";
+    sql::Statement delete_statement(
+        db->GetCachedStatement(SQL_FROM_HERE, kDeleteDivergenceWindowSql));
+    delete_statement.BindString(0, window_tag);
+    return delete_statement.Run();
+  });
 }
 
 bool TabStateStorageDatabase::ClearAllWindowsExcept(
     const std::vector<std::string>& window_tags) {
   CHECK(!window_tags.empty(), base::NotFatalUntil::M163);
-  OpenTransaction* transaction = CreateTransaction();
-  if (!transaction) {
-    return false;
-  }
-  sql::Database* db = db_->db();
+  CHECK(!open_transaction_, base::NotFatalUntil::M163);
   const std::string tag_placeholders = base::JoinString(
       std::vector<std::string_view>(window_tags.size(), "?"), ",");
   const std::string kDeleteSql = base::StrCat(
       {"DELETE FROM nodes WHERE window_tag NOT IN (", tag_placeholders, ")"});
-  sql::Statement delete_statement(db->GetUniqueStatement(kDeleteSql));
-  for (size_t i = 0; i < window_tags.size(); i++) {
-    delete_statement.BindString(i, window_tags[i]);
-  }
-  bool result1 = delete_statement.Run();
+  const std::string kDeleteDivergentSql =
+      base::StrCat({"DELETE FROM divergent_nodes WHERE window_tag NOT IN (",
+                    tag_placeholders, ")"});
 
-  bool result2 = false;
-  if (result1 && (db = db_->db())) {
-    const std::string kDeleteDivergentSql =
-        base::StrCat({"DELETE FROM divergent_nodes WHERE window_tag NOT IN (",
-                      tag_placeholders, ")"});
+  return db_->RunWithRetry([&](sql::Database* db) {
+    sql::Transaction tx(db);
+    if (!tx.Begin()) {
+      return false;
+    }
+    sql::Statement delete_statement(db->GetUniqueStatement(kDeleteSql));
+    for (size_t i = 0; i < window_tags.size(); i++) {
+      delete_statement.BindString(i, window_tags[i]);
+    }
+    if (!delete_statement.Run()) {
+      return false;
+    }
+
     sql::Statement delete_divergent_statement(
         db->GetUniqueStatement(kDeleteDivergentSql));
     for (size_t i = 0; i < window_tags.size(); i++) {
       delete_divergent_statement.BindString(i, window_tags[i]);
     }
-    result2 = delete_divergent_statement.Run();
-  }
-  if (!result1 || !result2) {
-    transaction->MarkFailed();
-  }
-  const bool committed = CloseTransaction(transaction);
-  return result1 && result2 && committed;
+    return delete_divergent_statement.Run() && tx.Commit();
+  });
 }
 
 bool TabStateStorageDatabase::ClearNodesForWindowExcept(
