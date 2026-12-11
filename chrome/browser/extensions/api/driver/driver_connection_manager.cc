@@ -154,6 +154,29 @@ std::optional<agents::NavigableInfo> ResolveTopLevelNavigable(
   return result;
 }
 
+agents::TabAccessLevel ToAgentAccessLevel(bidi_mapper::TabAccessLevel level) {
+  switch (level) {
+    case bidi_mapper::TabAccessLevel::kNone:
+      return agents::TabAccessLevel::kNone;
+    case bidi_mapper::TabAccessLevel::kRead:
+      return agents::TabAccessLevel::kRead;
+    case bidi_mapper::TabAccessLevel::kWrite:
+      return agents::TabAccessLevel::kWrite;
+  }
+  NOTREACHED();
+}
+
+bidi_mapper::TabAccessLevel ToMapperAccessLevel(agents::TabAccessLevel level) {
+  switch (level) {
+    case agents::TabAccessLevel::kNone:
+      return bidi_mapper::TabAccessLevel::kNone;
+    case agents::TabAccessLevel::kRead:
+      return bidi_mapper::TabAccessLevel::kRead;
+    case agents::TabAccessLevel::kWrite:
+      return bidi_mapper::TabAccessLevel::kWrite;
+  }
+  NOTREACHED();
+}
 }  // namespace
 
 // A connection: the client of the `BidiMapperHost` that runs its remote end.
@@ -202,6 +225,11 @@ class DriverConnectionManager::Connection
                                                      profile->GetWeakPtr()));
       // The host mints a unique session ID for each connection.
       CHECK(session_registered_);
+      // Unregistering the session in the destructor drops the listener.
+      permissions_manager->SetOnAccessChanged(
+          host_->GetSessionId(),
+          base::BindRepeating(&Connection::OnAccessChanged,
+                              base::Unretained(this)));
     }
   }
 
@@ -269,6 +297,47 @@ class DriverConnectionManager::Connection
     CHECK(is_started_);
     // A closed host can only be destroyed. This deletes `this`.
     manager_->CloseConnection(id_, GetCloseError(reason));
+  }
+
+  void OnAccessRequested(
+      const bidi_mapper::NavigableAccessLevels& navigables,
+      bidi_mapper::BidiMapperHost::RequestAccessCallback callback) override {
+    if (!session_registered_) {
+      // Only the sessions of agents have a permissions manager.
+      std::move(callback).Run({.approved = true});
+      return;
+    }
+    agents::AgentPermissionsManager* permissions_manager =
+        GetAgentPermissionsManager(
+            Profile::FromBrowserContext(manager_->browser_context_),
+            extension_id_);
+    if (!permissions_manager) {
+      std::move(callback).Run({});
+      return;
+    }
+    agents::NavigableAccessLevels levels;
+    for (const auto& [navigable_id, level] : navigables) {
+      levels.emplace(navigable_id, ToAgentAccessLevel(level));
+    }
+    permissions_manager->RequestAccess(
+        host_->GetSessionId(), levels,
+        base::BindOnce(
+            [](bidi_mapper::BidiMapperHost::RequestAccessCallback callback,
+               agents::RequestAccessResult result) {
+              std::move(callback).Run({.approved = result.approved,
+                                       .reason = std::move(result.reason)});
+            },
+            std::move(callback)));
+  }
+
+  // Tells the mapper about the access that the permissions manager lowered.
+  void OnAccessChanged(const agents::NavigableAccessLevels& navigables,
+                       std::optional<std::string> reason) {
+    bidi_mapper::NavigableAccessLevels levels;
+    for (const auto& [navigable_id, level] : navigables) {
+      levels.emplace(navigable_id, ToMapperAccessLevel(level));
+    }
+    host_->NotifyAccessChanged(levels, std::move(reason));
   }
 
   const raw_ptr<DriverConnectionManager> manager_;

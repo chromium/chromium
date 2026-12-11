@@ -13,6 +13,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/process/process.h"
 #include "base/test/run_until.h"
@@ -103,6 +104,12 @@ class TestClient : public bidi_mapper::BidiMapperHost::Client {
   void OnClosed(std::optional<FailureReason> reason) override {
     is_closed_ = true;
     close_reason_ = reason;
+  }
+
+  void OnAccessRequested(
+      const bidi_mapper::NavigableAccessLevels& navigables,
+      bidi_mapper::BidiMapperHost::RequestAccessCallback callback) override {
+    std::move(callback).Run({});
   }
 
   std::unique_ptr<bidi_mapper::BidiMapperHost> host_;

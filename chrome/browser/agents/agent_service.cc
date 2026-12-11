@@ -394,7 +394,7 @@ Agent::Conversation* AgentService::GetMutableConversation(
 void AgentService::Shutdown() {
   registry_observation_.Reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
-  // Destroying the managers drops their pending `RequestAcl()` replies. The
+  // Destroying the managers drops their pending `RequestAccess()` replies. The
   // managers go first because their conversation lookup reads `agents_`.
   permissions_managers_.clear();
   agents_.clear();

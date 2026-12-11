@@ -6,22 +6,28 @@
 
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/json/string_escape.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/string_view_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
+#include "base/values.h"
 #include "components/bidi_mapper/features.h"
 #include "components/bidi_mapper/host/bidi_mapper_host.h"
 #include "components/bidi_mapper/host/bidi_mapper_ui.h"
@@ -67,6 +73,47 @@ constexpr char kSendMessageBindingName[] = "bidiHostSendMessage";
 constexpr char kEndSessionBindingName[] = "bidiHostEndSession";
 constexpr char kSessionIdPropertyName[] = "bidiHostSessionId";
 constexpr char kOnMessageFunctionName[] = "bidiHostOnMessage";
+
+// The binding that the mapper's `aclHandler` calls with an access request.
+constexpr char kRequestAccessBindingName[] = "bidiHostRequestAccess";
+
+// The names of the access levels shared by `AccessLevelToString()` and
+// `ParseRequestedAccessLevels()`.
+constexpr char kAccessLevelRead[] = "read";
+constexpr char kAccessLevelWrite[] = "write";
+
+std::string_view AccessLevelToString(TabAccessLevel level) {
+  static constexpr char kAccessLevelNone[] = "none";
+  switch (level) {
+    case TabAccessLevel::kNone:
+      return kAccessLevelNone;
+    case TabAccessLevel::kRead:
+      return kAccessLevelRead;
+    case TabAccessLevel::kWrite:
+      return kAccessLevelWrite;
+  }
+  NOTREACHED();
+}
+
+// Returns the access levels that the mapper requests, or std::nullopt if
+// `navigables` is malformed. The mapper requests `read` or `write` only.
+std::optional<NavigableAccessLevels> ParseRequestedAccessLevels(
+    const base::DictValue& navigables) {
+  NavigableAccessLevels levels;
+  for (const auto [navigable_id, value] : navigables) {
+    if (!value.is_string()) {
+      return std::nullopt;
+    }
+    if (value.GetString() == kAccessLevelRead) {
+      levels.emplace(navigable_id, TabAccessLevel::kRead);
+    } else if (value.GetString() == kAccessLevelWrite) {
+      levels.emplace(navigable_id, TabAccessLevel::kWrite);
+    } else {
+      return std::nullopt;
+    }
+  }
+  return levels;
+}
 
 // Returns true if `result` is the result of a Runtime.evaluate command that
 // completed without an exception. `result` is null if the command failed.
@@ -267,6 +314,13 @@ void BidiMapperHostImpl::DispatchProtocolMessage(
       return;
     }
     OnMessageForClient(std::move(*payload));
+  } else if (*name == kRequestAccessBindingName) {
+    std::optional<std::string_view> payload = params->FindStr("payload");
+    if (!payload) {
+      Fail(FROM_HERE);
+      return;
+    }
+    OnAccessRequestFromMapper(*payload);
   } else if (*name == kEndSessionBindingName) {
     CloseOnSessionEnded();
   } else {
@@ -368,6 +422,7 @@ void BidiMapperHostImpl::AttachAndAddBindings() {
   SendCommand("Runtime.enable", base::DictValue(), CommandCallback());
   AddBinding(kCdpBindingName, CommandCallback());
   AddBinding(kSendMessageBindingName, CommandCallback());
+  AddBinding(kRequestAccessBindingName, CommandCallback());
   AddBinding(
       kEndSessionBindingName,
       base::BindOnce(&BidiMapperHostImpl::StartMapper, base::Unretained(this)));
@@ -379,20 +434,80 @@ void BidiMapperHostImpl::StartMapper(const base::DictValue* result) {
     Fail(FROM_HERE);
     return;
   }
+  // Defines `aclHandler`, the `AclHandler` that the mapper gets, see
+  // third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts. It
+  // relays between the mapper and the host:
+  //  - `requestAccess()` sends `{id, navigables}` as JSON through the binding,
+  //    and resolves when the host calls `bidiHostOnAccessDecision(id, json)`.
+  //  - `bidiHostOnAccessChanged(json)` runs the listener of the mapper with the
+  //    `navigables` and the optional `reason` of the JSON object.
+  // The binding is taken away from the document, so that only the handler can
+  // send access requests.
+  static constexpr char kInitAclHandlerScript[] = R"(
+    const aclHandler = (() => {
+      const sendAccessRequest = window.bidiHostRequestAccess;
+      delete window.bidiHostRequestAccess;
+      if (typeof sendAccessRequest !== 'function') {
+        throw new Error(
+            'The access binding of the BiDi mapper host is missing');
+      }
+      const pendingRequests = new Map();
+      let lastRequestId = 0;
+      let onAccessChanged = null;
+      Object.defineProperty(window, 'bidiHostOnAccessDecision', {
+        value(id, json) {
+          const resolve = pendingRequests.get(id);
+          if (!resolve) {
+            return;
+          }
+          pendingRequests.delete(id);
+          resolve(JSON.parse(json));
+        },
+        writable: false,
+        configurable: false,
+      });
+      Object.defineProperty(window, 'bidiHostOnAccessChanged', {
+        value(json) {
+          const {navigables, reason} = JSON.parse(json);
+          if (onAccessChanged) {
+            onAccessChanged(navigables, reason);
+          }
+        },
+        writable: false,
+        configurable: false,
+      });
+      return {
+        requestAccess(navigables) {
+          return new Promise(resolve => {
+            const id = ++lastRequestId;
+            pendingRequests.set(id, resolve);
+            sendAccessRequest(JSON.stringify({id, navigables}));
+          });
+        },
+        setOnAccessChanged(listener) {
+          onAccessChanged = listener;
+        },
+      };
+    })();
+  )";
+
   // The message filter has to be in place before the mapper, which it stands
   // in front of. Set the session ID before importing the filter so it captures
   // and deletes it before the mapper runs. The mapper needs the id of its own
-  // target to tell it apart from the targets that it automates.
-  Evaluate(
-      base::StrCat(
-          {"(async () => {", kInitCdpScript, "window.", kSessionIdPropertyName,
-           " = ", base::GetQuotedJSONString(session_id_), "; await import('./",
-           kBidiMessageFilterScriptPath, "'); await import('./",
-           kBidiMapperScriptPath, "'); await window.runMapperInstance(",
-           base::GetQuotedJSONString(page_host_->GetId()), ");})()"}),
-      /*await_promise=*/true,
-      base::BindOnce(&BidiMapperHostImpl::OnMapperRunning,
-                     base::Unretained(this)));
+  // target to tell it apart from the targets that it automates. The mapper
+  // uses `aclHandler`, which relays to the host, for restricted sessions, and
+  // its defaults for the arguments that are `undefined`.
+  Evaluate(base::StrCat(
+               {"(async () => {", kInitCdpScript, kInitAclHandlerScript,
+                "window.", kSessionIdPropertyName, " = ",
+                base::GetQuotedJSONString(session_id_), "; await import('./",
+                kBidiMessageFilterScriptPath, "'); await import('./",
+                kBidiMapperScriptPath, "'); await window.runMapperInstance(",
+                base::GetQuotedJSONString(page_host_->GetId()),
+                ", undefined, undefined, undefined, aclHandler);})()"}),
+           /*await_promise=*/true,
+           base::BindOnce(&BidiMapperHostImpl::OnMapperRunning,
+                          base::Unretained(this)));
 }
 
 void BidiMapperHostImpl::OnMapperRunning(const base::DictValue* result) {
@@ -481,6 +596,107 @@ void BidiMapperHostImpl::OnMessageForClient(std::string message) {
   }
   PostToClient(base::BindOnce(&Client::OnMessage, base::Unretained(client_),
                               std::move(message)));
+}
+
+void BidiMapperHostImpl::OnAccessRequestFromMapper(std::string_view payload) {
+  // The mapper requests access only for a session, which needs a running
+  // host.
+  if (state_ != State::kRunning) {
+    Fail(FROM_HERE);
+    return;
+  }
+  std::optional<base::DictValue> request = base::JSONReader::ReadDict(
+      payload, base::JSON_PARSE_RFC | base::JSON_REPLACE_INVALID_CHARACTERS);
+  if (!request) {
+    Fail(FROM_HERE);
+    return;
+  }
+  const std::optional<int> request_id = request->FindInt("id");
+  const base::DictValue* navigables = request->FindDict("navigables");
+  if (!request_id || !navigables) {
+    Fail(FROM_HERE);
+    return;
+  }
+  std::optional<NavigableAccessLevels> levels =
+      ParseRequestedAccessLevels(*navigables);
+  if (!levels) {
+    Fail(FROM_HERE);
+    return;
+  }
+  // Resolve the mapper's pending request with a refusal if the client drops
+  // the callback without running it (e.g. when a session is unregistered).
+  base::ScopedClosureRunner fallback(base::BindOnce(
+      &BidiMapperHostImpl::OnAccessDecision, weak_factory_.GetWeakPtr(),
+      *request_id, RequestAccessResult{}));
+  RequestAccessCallback callback = base::BindOnce(
+      [](base::WeakPtr<BidiMapperHostImpl> host, int request_id,
+         base::ScopedClosureRunner fallback, RequestAccessResult result) {
+        fallback.ReplaceClosure(base::DoNothing());
+        if (host) {
+          host->OnAccessDecision(request_id, std::move(result));
+        }
+      },
+      weak_factory_.GetWeakPtr(), *request_id, std::move(fallback));
+  PostToClient(base::BindOnce(&Client::OnAccessRequested,
+                              base::Unretained(client_), std::move(*levels),
+                              std::move(callback)));
+}
+
+void BidiMapperHostImpl::OnAccessDecision(int request_id,
+                                          RequestAccessResult result) {
+  if (state_ != State::kRunning) {
+    return;
+  }
+  base::DictValue decision;
+  decision.Set("approved", result.approved);
+  if (!result.approved && result.reason) {
+    decision.Set("reason", std::move(*result.reason));
+  }
+  std::optional<std::string> json = base::WriteJson(decision);
+  CHECK(json);
+  static constexpr char kOnAccessDecisionFunctionName[] =
+      "bidiHostOnAccessDecision";
+  // The handler of the mapper takes the decision as a JSON string.
+  Evaluate(base::StrCat({kOnAccessDecisionFunctionName, "(",
+                         base::NumberToString(request_id), ", ",
+                         base::GetQuotedJSONString(*json), ")"}),
+           /*await_promise=*/false,
+           base::BindOnce(&BidiMapperHostImpl::OnEvaluateResult,
+                          base::Unretained(this)));
+}
+
+void BidiMapperHostImpl::OnEvaluateResult(const base::DictValue* result) {
+  if (!EvaluateSucceeded(result)) {
+    Fail(FROM_HERE);
+  }
+}
+
+void BidiMapperHostImpl::NotifyAccessChanged(
+    const NavigableAccessLevels& navigables,
+    std::optional<std::string> reason) {
+  if (state_ != State::kRunning) {
+    return;
+  }
+  base::DictValue levels;
+  for (const auto& [navigable_id, level] : navigables) {
+    // Navigable IDs may contain dots, so do not set them by dotted path.
+    levels.Set(navigable_id, AccessLevelToString(level));
+  }
+  base::DictValue change;
+  change.Set("navigables", std::move(levels));
+  if (reason) {
+    change.Set("reason", std::move(*reason));
+  }
+  std::optional<std::string> json = base::WriteJson(change);
+  CHECK(json);
+  static constexpr char kOnAccessChangedFunctionName[] =
+      "bidiHostOnAccessChanged";
+  // The handler of the mapper takes the change as a JSON string.
+  Evaluate(base::StrCat({kOnAccessChangedFunctionName, "(",
+                         base::GetQuotedJSONString(*json), ")"}),
+           /*await_promise=*/false,
+           base::BindOnce(&BidiMapperHostImpl::OnEvaluateResult,
+                          base::Unretained(this)));
 }
 
 void BidiMapperHostImpl::CloseOnSessionEnded() {

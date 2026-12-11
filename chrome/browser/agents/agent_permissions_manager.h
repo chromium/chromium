@@ -9,7 +9,6 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
@@ -19,32 +18,30 @@
 
 namespace agents {
 
-// Commands allowed and events delivered for a single navigable or for the
-// whole session. Mirrors `goog_session.AclEntry` in
-// third_party/chromium-bidi/src/protocol/goog.cddl.
-struct AclEntry {
-  bool IsEmpty() const;
-
-  friend bool operator==(const AclEntry&, const AclEntry&) = default;
-
-  std::vector<std::string> commands;
-  std::vector<std::string> events;
+// Access of a WebDriver BiDi session to a top-level navigable. Mirrors
+// `TabAccessLevel` in
+// third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts.
+// Ordered from no access to full access: each level includes the levels
+// before it.
+enum class TabAccessLevel {
+  kNone,
+  // Commands and events that only read the state of the navigable.
+  kRead,
+  // `kRead`, and commands that change the navigable.
+  kWrite,
 };
 
-// Session-wide default entry and entries per top-level navigable. Mirrors
-// `goog_session.Acl` in third_party/chromium-bidi/src/protocol/goog.cddl.
-struct Acl {
-  // Returns true if neither `default_entry` nor any entry in `per_navigable`
-  // contains commands or events.
-  bool IsEmpty() const;
+// Access levels keyed by top-level browsing context (navigable) ID.
+using NavigableAccessLevels = base::flat_map<std::string, TabAccessLevel>;
 
-  friend bool operator==(const Acl&, const Acl&) = default;
+// Decision on an access request. `reason` optionally says why the request is
+// refused. It is sent to the agent.
+struct RequestAccessResult {
+  friend bool operator==(const RequestAccessResult&,
+                         const RequestAccessResult&) = default;
 
-  // Session-wide default entry (`default` in `goog_session.Acl`).
-  AclEntry default_entry;
-  // Entries keyed by top-level browsing context (navigable) ID
-  // (`perNavigable` in `goog_session.Acl`).
-  base::flat_map<std::string, AclEntry> per_navigable;
+  bool approved = false;
+  std::optional<std::string> reason;
 };
 
 // Information about a top-level navigable needed to evaluate access to it.
@@ -53,9 +50,12 @@ struct NavigableInfo {
   tabs::TabHandle tab;
 };
 
-// Tracks the WebDriver BiDi sessions of a single agent and evaluates their ACL
-// requests against the active task's permissions in each session's attached
-// conversation. Owned by `AgentService`, which creates one per agent.
+// Tracks the WebDriver BiDi sessions of a single agent and evaluates their
+// access requests against the active task's permissions in each session's
+// attached conversation. Owned by `AgentService`, which creates one per agent.
+//
+// The manager sees only navigables and access levels. The BiDi mapper owns the
+// access grants and the table that maps each command and event to a level.
 class AgentPermissionsManager {
  public:
   // Returns the conversation with the given ID of the agent this manager
@@ -68,30 +68,36 @@ class AgentPermissionsManager {
       base::RepeatingCallback<const Agent::Conversation*(std::string_view)>;
   // Resolves the ID of a top-level navigable. Returns `std::nullopt` unless
   // the navigable is the main frame of a tab in the agent's profile. The
-  // manager runs this callback only synchronously inside `RequestAcl()` for the
-  // session it was registered with.
+  // manager runs this callback only synchronously inside `RequestAccess()` for
+  // the session it was registered with.
   using NavigableResolver =
       base::RepeatingCallback<std::optional<NavigableInfo>(
           std::string_view navigable_id)>;
-  using RequestAclCallback = base::OnceCallback<void(Acl)>;
+  using RequestAccessCallback = base::OnceCallback<void(RequestAccessResult)>;
+  // Receives the new level of each navigable whose access was lowered.
+  // Navigables that are not listed keep their level. `reason` optionally says
+  // why the access changed. It is sent to the agent.
+  using AccessChangedCallback =
+      base::RepeatingCallback<void(const NavigableAccessLevels& navigables,
+                                   std::optional<std::string> reason)>;
 
   explicit AgentPermissionsManager(ConversationLookup conversation_lookup);
   AgentPermissionsManager(const AgentPermissionsManager&) = delete;
   AgentPermissionsManager& operator=(const AgentPermissionsManager&) = delete;
   ~AgentPermissionsManager();
 
-  // Registers `session_id` (a WebDriver BiDi session ID) with an initially
-  // empty granted ACL, no attached conversation, and `navigable_resolver` for
+  // Registers `session_id` (a WebDriver BiDi session ID) with no granted
+  // access, no attached conversation, and `navigable_resolver` for
   // resolving the session's top-level navigables. A session without a resolver
-  // is denied every per-navigable entry. An agent may hold multiple concurrent
+  // is refused all access. An agent may hold multiple concurrent
   // sessions. Returns false without changing state if `session_id` is empty or
   // already registered.
   bool RegisterSession(std::string_view session_id,
                        NavigableResolver navigable_resolver = {});
 
   // Unregisters `session_id` if registered, dropping its conversation
-  // attachment and any pending `RequestAcl()` replies for that session. Safe to
-  // call for an unknown or already-unregistered session.
+  // attachment and any pending `RequestAccess()` replies for that session. Safe
+  // to call for an unknown or already-unregistered session.
   void UnregisterSession(std::string_view session_id);
 
   // Attaches a registered `session_id` to the agent's conversation identified
@@ -101,22 +107,36 @@ class AgentPermissionsManager {
   bool AttachSession(std::string_view session_id,
                      std::string_view conversation_id);
 
-  // Returns the currently granted ACL for `session_id`, or `std::nullopt` if
-  // `session_id` is not registered.
-  std::optional<Acl> GetGrantedAclForTesting(std::string_view session_id) const;
+  // Returns the access currently granted to `session_id`, or `std::nullopt` if
+  // `session_id` is not registered. Navigables without access are absent.
+  std::optional<NavigableAccessLevels> GetGrantedAccessForTesting(
+      std::string_view session_id) const;
 
-  // Evaluates `requested_acl` (full desired ACL, not a diff) for a registered
-  // `session_id` against the active task's permissions in the session's
-  // attached conversation, and replaces the session's granted ACL with the
-  // allowed portion. Replies asynchronously via `callback` with the ACL in
-  // effect for the session when the reply runs. `browsingContext.getTree` in
-  // `default_entry` is always allowed; all other grants require an active
-  // task. `reason` is untrusted agent text and is unused. Pending callbacks
-  // are dropped on unregister or destruction.
-  void RequestAcl(std::string_view session_id,
-                  const Acl& requested_acl,
-                  std::optional<std::string> reason,
-                  RequestAclCallback callback);
+  // Evaluates an access request of `session_id` against the active task's
+  // permissions in the session's attached conversation. `navigables` has the
+  // level that the session requests in each navigable: `kRead` or `kWrite`.
+  //
+  // The request is approved or refused as a whole. It is approved only if the
+  // session is attached to a conversation with an active task, and each
+  // navigable is a tab that the task allows at the requested level. An
+  // approved request raises the granted level of its navigables.
+  //
+  // Replies asynchronously via `callback` on the current `SequencedTaskRunner`.
+  // `session_id` must be registered. Navigable IDs are resolved synchronously;
+  // task permissions are evaluated and `granted_access` is updated when the
+  // reply runs. Pending callbacks are dropped on unregister or destruction.
+  void RequestAccess(std::string_view session_id,
+                     const NavigableAccessLevels& navigables,
+                     RequestAccessCallback callback);
+
+  // Sets the listener for access that the manager lowers for `session_id`. A
+  // null `listener` removes the current one. Does nothing if `session_id` is
+  // not registered.
+  //
+  // TODO(b/592594343): Run the listener when task permissions shrink or the
+  // task stops. Nothing runs it yet.
+  void SetOnAccessChanged(std::string_view session_id,
+                          AccessChangedCallback listener);
 
  private:
   struct SessionState;
@@ -127,21 +147,10 @@ class AgentPermissionsManager {
   const Agent::Conversation::Task* GetActiveTask(
       std::string_view conversation_id) const;
 
-  // Returns the portion of `requested_acl` allowed for `session` from current
-  // task state, without side effects.
-  Acl EvaluateAcl(const SessionState& session, const Acl& requested_acl) const;
-
-  // Returns the portion of `requested_entry` allowed for `navigable_id` under
-  // `task`, without side effects.
-  AclEntry EvaluateNavigableEntry(const SessionState& session,
-                                  const Agent::Conversation::Task& task,
-                                  std::string_view navigable_id,
-                                  const AclEntry& requested_entry) const;
-
   SEQUENCE_CHECKER(sequence_checker_);
   ConversationLookup conversation_lookup_;
   // Registered sessions, keyed by WebDriver BiDi session ID. Owned via
-  // `std::unique_ptr` so pending `RequestAcl()` replies are tied to each
+  // `std::unique_ptr` so pending `RequestAccess()` replies are tied to each
   // registration's lifetime rather than to its ID.
   base::flat_map<std::string, std::unique_ptr<SessionState>> sessions_;
 };

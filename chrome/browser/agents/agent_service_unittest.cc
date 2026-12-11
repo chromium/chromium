@@ -69,13 +69,6 @@ Agent::Conversation::Task MakeSampleTask() {
   return task;
 }
 
-Acl NavigableAcl(std::string navigable_id, std::vector<std::string> commands) {
-  Acl acl;
-  acl.per_navigable.emplace(std::move(navigable_id),
-                            AclEntry{.commands = std::move(commands)});
-  return acl;
-}
-
 class TestObserver : public AgentService::Observer {
  public:
   void OnAgentsChanged() override { ++change_count_; }
@@ -159,12 +152,11 @@ class AgentServiceTest : public testing::Test {
     return manager;
   }
 
-  Acl RequestAcl(AgentPermissionsManager* manager,
-                 std::string_view session_id,
-                 const Acl& requested) {
-    base::test::TestFuture<Acl> future;
-    manager->RequestAcl(session_id, requested, std::nullopt,
-                        future.GetCallback());
+  RequestAccessResult RequestAccess(AgentPermissionsManager* manager,
+                                    std::string_view session_id,
+                                    const NavigableAccessLevels& navigables) {
+    base::test::TestFuture<RequestAccessResult> future;
+    manager->RequestAccess(session_id, navigables, future.GetCallback());
     return future.Take();
   }
 
@@ -505,11 +497,12 @@ TEST_F(AgentServiceTest, SetAgentsForTestingUpdatesPermissionsManagers) {
   AgentPermissionsManager* kept_manager_b =
       service->GetPermissionsManager(id_b);
   ASSERT_NE(nullptr, kept_manager_b);
-  EXPECT_TRUE(kept_manager_b->GetGrantedAclForTesting("session-b").has_value());
+  EXPECT_TRUE(
+      kept_manager_b->GetGrantedAccessForTesting("session-b").has_value());
   EXPECT_NE(nullptr, service->GetPermissionsManager(id_c));
 }
 
-TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAclCallbacks) {
+TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAccessCallbacks) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
 
@@ -524,19 +517,17 @@ TEST_F(AgentServiceTest, ShutdownClearsManagersAndDropsPendingAclCallbacks) {
   ASSERT_NE(nullptr, manager);
   ASSERT_TRUE(manager->RegisterSession("session-1"));
 
-  Acl requested;
-  requested.per_navigable["nav-1"] =
-      AclEntry{.commands = {"browsingContext.captureScreenshot"}};
-
   bool callback_called = false;
   bool callback_destroyed = false;
-  AgentPermissionsManager::RequestAclCallback callback = base::BindOnce(
-      [](bool* called, base::ScopedClosureRunner, Acl) { *called = true; },
+  AgentPermissionsManager::RequestAccessCallback callback = base::BindOnce(
+      [](bool* called, base::ScopedClosureRunner, RequestAccessResult) {
+        *called = true;
+      },
       &callback_called,
       base::ScopedClosureRunner(base::BindOnce(
           [](bool* destroyed) { *destroyed = true; }, &callback_destroyed)));
-  manager->RequestAcl("session-1", requested, std::nullopt,
-                      std::move(callback));
+  manager->RequestAccess("session-1", {{"nav-1", TabAccessLevel::kRead}},
+                         std::move(callback));
 
   static_cast<KeyedService*>(service)->Shutdown();
 
@@ -560,11 +551,11 @@ TEST_F(AgentServiceTest, PermissionsManagerEvaluatesActiveTaskPermissions) {
   ASSERT_TRUE(service->StartTask(id, "conv-1", task));
   navigables_["nav-1"] = {.tab = tabs::TabHandle(1)};
 
-  const Acl requested = NavigableAcl("nav-1", {"input.performActions"});
-  EXPECT_EQ(RequestAcl(manager, "session-1", requested), requested);
+  const NavigableAccessLevels requested = {{"nav-1", TabAccessLevel::kWrite}};
+  EXPECT_TRUE(RequestAccess(manager, "session-1", requested).approved);
 
   ASSERT_TRUE(service->StopTask(id, "conv-1"));
-  EXPECT_EQ(RequestAcl(manager, "session-1", requested), Acl{});
+  EXPECT_FALSE(RequestAccess(manager, "session-1", requested).approved);
 }
 
 TEST_F(AgentServiceTest, SetAgentsForTesting) {

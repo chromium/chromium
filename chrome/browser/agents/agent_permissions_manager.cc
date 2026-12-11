@@ -10,14 +10,15 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
-#include "base/containers/fixed_flat_set.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/map_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/location.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
@@ -28,111 +29,78 @@ namespace agents {
 
 namespace {
 
-// Supported WebDriver BiDi ACL commands and events, grouped by scope and
-// required access level. Keep in sync with `SUPPORTED_ACL_COMMAND_RULES` and
-// `SUPPORTED_ACL_EVENTS` in
-// third_party/chromium-bidi/src/bidiMapper/modules/session/AclManager.ts.
-constexpr auto kAlwaysAllowedDefaultCommands =
-    base::MakeFixedFlatSet<std::string_view>({
-        "browsingContext.getTree",
-    });
-
-constexpr auto kTaskDefaultCommands = base::MakeFixedFlatSet<std::string_view>({
-    "browsingContext.create",
-});
-
-constexpr auto kReadCommands = base::MakeFixedFlatSet<std::string_view>({
-    "browsingContext.captureScreenshot",
-    "browsingContext.locateNodes",
-    "goog:browsingContext.getAccessibilityTree",
-});
-
-constexpr auto kWriteCommands = base::MakeFixedFlatSet<std::string_view>({
-    "browsingContext.close",
-    "browsingContext.handleUserPrompt",
-    "browsingContext.navigate",
-    "browsingContext.reload",
-    "browsingContext.traverseHistory",
-    "input.performActions",
-    "input.releaseActions",
-    "script.callFunction",
-    "script.evaluate",
-});
-
-constexpr auto kReadEvents = base::MakeFixedFlatSet<std::string_view>({
-    "browsingContext.contextCreated",
-    "browsingContext.contextDestroyed",
-    "browsingContext.fragmentNavigated",
-    "browsingContext.historyUpdated",
-    "browsingContext.navigationCommitted",
-    "browsingContext.userPromptClosed",
-    "browsingContext.userPromptOpened",
-    "log.entryAdded",
-});
-
-enum class TabAccessLevel {
-  kRead,
-  kWrite,
+// A single entry of a `RequestAccess()` call after resolving its navigable ID
+// synchronously via `NavigableResolver`.
+struct ResolvedNavigableRequest {
+  std::string navigable_id;
+  tabs::TabHandle tab;
+  TabAccessLevel level = TabAccessLevel::kNone;
 };
 
-AclEntry FilterDefaultEntry(const AclEntry& requested, bool has_task) {
-  AclEntry granted;
-  for (const std::string& command : requested.commands) {
-    if (kAlwaysAllowedDefaultCommands.contains(command) ||
-        (has_task && kTaskDefaultCommands.contains(command))) {
-      granted.commands.push_back(command);
-    }
+TabAccessLevel GetAllowedAccessLevel(const Agent::Conversation::Task& task,
+                                     tabs::TabHandle tab) {
+  if (tab == tabs::TabHandle::Null()) {
+    return TabAccessLevel::kNone;
   }
-  return granted;
-}
-
-AclEntry FilterNavigableEntry(const AclEntry& requested,
-                              TabAccessLevel access_level) {
-  AclEntry granted;
-  for (const std::string& command : requested.commands) {
-    if (kReadCommands.contains(command) ||
-        (access_level == TabAccessLevel::kWrite &&
-         kWriteCommands.contains(command))) {
-      granted.commands.push_back(command);
-    }
+  if (task.permissions.allowed_write_tabs.contains(tab)) {
+    return TabAccessLevel::kWrite;
   }
-  for (const std::string& event : requested.events) {
-    if (kReadEvents.contains(event)) {
-      granted.events.push_back(event);
-    }
+  if (task.permissions.allowed_read_tabs.contains(tab)) {
+    return TabAccessLevel::kRead;
   }
-  return granted;
+  return TabAccessLevel::kNone;
 }
 
 }  // namespace
 
-bool AclEntry::IsEmpty() const {
-  return commands.empty() && events.empty();
-}
-
-bool Acl::IsEmpty() const {
-  if (!default_entry.IsEmpty()) {
-    return false;
-  }
-  return std::ranges::all_of(
-      per_navigable, [](const auto& entry) { return entry.second.IsEmpty(); });
-}
-
 // Heap-allocated so each session's address stays stable for `weak_factory` when
 // `sessions_` reallocates.
 struct AgentPermissionsManager::SessionState {
-  explicit SessionState(NavigableResolver navigable_resolver)
-      : navigable_resolver(std::move(navigable_resolver)) {}
+  SessionState(const AgentPermissionsManager& manager,
+               NavigableResolver navigable_resolver)
+      : manager(manager), navigable_resolver(std::move(navigable_resolver)) {}
   SessionState(const SessionState&) = delete;
   SessionState& operator=(const SessionState&) = delete;
   ~SessionState() = default;
 
-  void DeliverAclResult(RequestAclCallback callback) const {
-    std::move(callback).Run(granted_acl);
+  void DeliverRequestAccessResult(
+      std::vector<ResolvedNavigableRequest> requests,
+      RequestAccessCallback callback) {
+    static constexpr char kNoActiveTaskReason[] =
+        "The session has no active task.";
+    static constexpr char kNotAllowedReason[] =
+        "The active task does not allow the requested access.";
+
+    const Agent::Conversation::Task* task =
+        conversation_id ? manager->GetActiveTask(*conversation_id) : nullptr;
+    if (!task) {
+      std::move(callback).Run(
+          {.approved = false, .reason = kNoActiveTaskReason});
+      return;
+    }
+    for (const ResolvedNavigableRequest& request : requests) {
+      // A request asks for `kRead` or `kWrite`; `kNone` is malformed.
+      if (request.level == TabAccessLevel::kNone ||
+          GetAllowedAccessLevel(*task, request.tab) < request.level) {
+        std::move(callback).Run(
+            {.approved = false, .reason = kNotAllowedReason});
+        return;
+      }
+    }
+    for (const ResolvedNavigableRequest& request : requests) {
+      TabAccessLevel& granted = granted_access[request.navigable_id];
+      granted = std::max(granted, request.level);
+    }
+    std::move(callback).Run({.approved = true});
   }
 
+  // Safe because `AgentPermissionsManager` owns `SessionState`.
+  const raw_ref<const AgentPermissionsManager> manager;
   NavigableResolver navigable_resolver;
-  Acl granted_acl;
+  // The access that approved requests gave to the session. Navigables without
+  // access are absent.
+  NavigableAccessLevels granted_access;
+  AccessChangedCallback access_changed_listener;
   std::optional<std::string> conversation_id;
   base::WeakPtrFactory<SessionState> weak_factory{this};
 };
@@ -156,7 +124,7 @@ bool AgentPermissionsManager::RegisterSession(
   }
   sessions_.emplace(
       std::string(session_id),
-      std::make_unique<SessionState>(std::move(navigable_resolver)));
+      std::make_unique<SessionState>(*this, std::move(navigable_resolver)));
   return true;
 }
 
@@ -179,30 +147,55 @@ bool AgentPermissionsManager::AttachSession(std::string_view session_id,
   return true;
 }
 
-std::optional<Acl> AgentPermissionsManager::GetGrantedAclForTesting(
+std::optional<NavigableAccessLevels>
+AgentPermissionsManager::GetGrantedAccessForTesting(
     std::string_view session_id) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const SessionState* session = base::FindPtrOrNull(sessions_, session_id);
-  return session ? std::optional<Acl>(session->granted_acl) : std::nullopt;
+  return session ? std::optional<NavigableAccessLevels>(session->granted_access)
+                 : std::nullopt;
 }
 
-void AgentPermissionsManager::RequestAcl(std::string_view session_id,
-                                         const Acl& requested_acl,
-                                         std::optional<std::string> reason,
-                                         RequestAclCallback callback) {
+void AgentPermissionsManager::RequestAccess(
+    std::string_view session_id,
+    const NavigableAccessLevels& navigables,
+    RequestAccessCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(callback);
 
   SessionState* session = base::FindPtrOrNull(sessions_, session_id);
   CHECK(session);
 
-  // `reason` is untrusted agent-supplied text and is unused.
-  session->granted_acl = EvaluateAcl(*session, requested_acl);
+  // Resolve navigable IDs synchronously per `NavigableResolver`'s contract,
+  // and defer the task-permission check and `granted_access` update until the
+  // reply runs so `granted_access` stays in sync with delivered approvals.
+  std::vector<ResolvedNavigableRequest> resolved;
+  resolved.reserve(navigables.size());
+  for (const auto& [navigable_id, level] : navigables) {
+    tabs::TabHandle tab;
+    if (session->navigable_resolver) {
+      if (std::optional<NavigableInfo> navigable =
+              session->navigable_resolver.Run(navigable_id)) {
+        tab = navigable->tab;
+      }
+    }
+    resolved.push_back(
+        {.navigable_id = navigable_id, .tab = tab, .level = level});
+  }
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE,
-      base::BindOnce(&SessionState::DeliverAclResult,
-                     session->weak_factory.GetWeakPtr(), std::move(callback)));
+      FROM_HERE, base::BindOnce(&SessionState::DeliverRequestAccessResult,
+                                session->weak_factory.GetWeakPtr(),
+                                std::move(resolved), std::move(callback)));
+}
+
+void AgentPermissionsManager::SetOnAccessChanged(
+    std::string_view session_id,
+    AccessChangedCallback listener) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (SessionState* session = base::FindPtrOrNull(sessions_, session_id)) {
+    session->access_changed_listener = std::move(listener);
+  }
 }
 
 const Agent::Conversation::Task* AgentPermissionsManager::GetActiveTask(
@@ -213,58 +206,6 @@ const Agent::Conversation::Task* AgentPermissionsManager::GetActiveTask(
     return nullptr;
   }
   return &*conversation->active_task;
-}
-
-Acl AgentPermissionsManager::EvaluateAcl(const SessionState& session,
-                                         const Acl& requested_acl) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const Agent::Conversation::Task* task =
-      session.conversation_id ? GetActiveTask(*session.conversation_id)
-                              : nullptr;
-
-  Acl granted;
-  granted.default_entry =
-      FilterDefaultEntry(requested_acl.default_entry, task != nullptr);
-  if (!task || !session.navigable_resolver) {
-    return granted;
-  }
-
-  for (const auto& [navigable_id, requested_entry] :
-       requested_acl.per_navigable) {
-    AclEntry granted_entry =
-        EvaluateNavigableEntry(session, *task, navigable_id, requested_entry);
-    if (!granted_entry.IsEmpty()) {
-      granted.per_navigable.emplace(navigable_id, std::move(granted_entry));
-    }
-  }
-  return granted;
-}
-
-AclEntry AgentPermissionsManager::EvaluateNavigableEntry(
-    const SessionState& session,
-    const Agent::Conversation::Task& task,
-    std::string_view navigable_id,
-    const AclEntry& requested_entry) const {
-  if (requested_entry.IsEmpty()) {
-    return {};
-  }
-
-  std::optional<NavigableInfo> navigable =
-      session.navigable_resolver.Run(navigable_id);
-  if (!navigable || navigable->tab == tabs::TabHandle::Null()) {
-    return {};
-  }
-
-  TabAccessLevel access_level;
-  if (task.permissions.allowed_write_tabs.contains(navigable->tab)) {
-    access_level = TabAccessLevel::kWrite;
-  } else if (task.permissions.allowed_read_tabs.contains(navigable->tab)) {
-    access_level = TabAccessLevel::kRead;
-  } else {
-    return {};
-  }
-
-  return FilterNavigableEntry(requested_entry, access_level);
 }
 
 }  // namespace agents

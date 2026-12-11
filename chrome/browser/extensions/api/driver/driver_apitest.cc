@@ -36,6 +36,7 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
@@ -746,33 +747,36 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
   const std::string mapper_id =
       mappers[0]->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
 
-  const agents::AclEntry read_entry{
-      .commands = {"browsingContext.captureScreenshot"}};
-  agents::Acl requested;
-  requested.per_navigable[top_id] = read_entry;
-  requested.per_navigable[subframe_id] = read_entry;
-  requested.per_navigable[otr_id] = read_entry;
-  requested.per_navigable[devtools_id] = read_entry;
-  requested.per_navigable[unknown_id] = read_entry;
-  requested.per_navigable[mapper_id] = read_entry;
-  requested.per_navigable["not-a-navigable"] = read_entry;
+  // A request is approved or refused as a whole, so request each navigable
+  // on its own.
+  std::vector<std::string> refused_ids = {subframe_id, otr_id,
+                                          devtools_id, unknown_id,
+                                          mapper_id,   "not-a-navigable"};
   const std::string lower_top_id = base::ToLowerASCII(top_id);
   if (lower_top_id != top_id) {
-    requested.per_navigable[lower_top_id] = read_entry;
+    refused_ids.push_back(lower_top_id);
+  }
+  for (const std::string& navigable_id : refused_ids) {
+    base::test::TestFuture<agents::RequestAccessResult> future;
+    permissions->RequestAccess(*session_id,
+                               {{navigable_id, agents::TabAccessLevel::kRead}},
+                               future.GetCallback());
+    EXPECT_FALSE(future.Take().approved) << navigable_id;
   }
 
-  base::test::TestFuture<agents::Acl> future;
-  permissions->RequestAcl(*session_id, std::move(requested), std::nullopt,
-                          future.GetCallback());
-  const agents::Acl granted = future.Take();
-  EXPECT_TRUE(granted.default_entry.IsEmpty());
-  ASSERT_EQ(granted.per_navigable.size(), 1u);
-  ASSERT_TRUE(granted.per_navigable.contains(top_id));
-  EXPECT_EQ(granted.per_navigable.at(top_id), read_entry);
+  base::test::TestFuture<agents::RequestAccessResult> future;
+  permissions->RequestAccess(*session_id,
+                             {{top_id, agents::TabAccessLevel::kRead}},
+                             future.GetCallback());
+  EXPECT_TRUE(future.Take().approved);
+  EXPECT_EQ(
+      permissions->GetGrantedAccessForTesting(*session_id),
+      agents::NavigableAccessLevels({{top_id, agents::TabAccessLevel::kRead}}));
 
   ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
   ASSERT_TRUE(WaitForConnectionCount(0));
-  EXPECT_FALSE(permissions->GetGrantedAclForTesting(*session_id).has_value());
+  EXPECT_FALSE(
+      permissions->GetGrantedAccessForTesting(*session_id).has_value());
 
   DevToolsWindowTesting::CloseDevToolsWindowSync(devtools_window);
 }
@@ -794,16 +798,16 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
 
   const std::optional<std::string> first_id = StartSession(*extension, 0);
   ASSERT_TRUE(first_id);
-  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*first_id).has_value());
+  EXPECT_TRUE(permissions->GetGrantedAccessForTesting(*first_id).has_value());
 
   ASSERT_TRUE(Succeeded(SendCommand(*extension, 0, "session.end")));
   EXPECT_EQ(TakeNext(*extension, 0), "disconnected");
   ASSERT_TRUE(WaitForConnectionCount(0));
-  EXPECT_FALSE(permissions->GetGrantedAclForTesting(*first_id).has_value());
+  EXPECT_FALSE(permissions->GetGrantedAccessForTesting(*first_id).has_value());
 
   const std::optional<std::string> second_id = StartSession(*extension, 1);
   ASSERT_TRUE(second_id);
-  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*second_id).has_value());
+  EXPECT_TRUE(permissions->GetGrantedAccessForTesting(*second_id).has_value());
 
   UnloadExtension(extension_id);
   ASSERT_TRUE(WaitForConnectionCount(0));
@@ -842,7 +846,97 @@ IN_PROC_BROWSER_TEST_F(DriverApiAgentTest, OpenAtShutdown) {
   agents::AgentPermissionsManager* permissions =
       service->GetPermissionsManager(extension->id());
   ASSERT_TRUE(permissions);
-  EXPECT_TRUE(permissions->GetGrantedAclForTesting(*session_id).has_value());
+  EXPECT_TRUE(permissions->GetGrantedAccessForTesting(*session_id).has_value());
+}
+
+// `goog:session.requestAccess` in a restricted agent session routes through
+// `DriverConnectionManager::Connection::OnAccessRequested()` to
+// `AgentPermissionsManager::RequestAccess()`.
+IN_PROC_BROWSER_TEST_F(DriverApiAgentTest,
+                       RestrictedSessionAccessRequestsRouteToManager) {
+  ASSERT_TRUE(StartEmbeddedTestServer());
+  const Extension* extension = LoadTestExtension(kAgentDriverManifest);
+  ASSERT_TRUE(extension);
+
+  ASSERT_TRUE(
+      NavigateToURL(GetActiveWebContents(),
+                    embedded_test_server()->GetURL("a.com", "/title1.html")));
+  content::WebContents* tab = GetActiveWebContents();
+  const std::string top_id =
+      tab->GetPrimaryMainFrame()->GetDevToolsFrameToken().ToString();
+
+  ASSERT_EQ(Evaluate(*extension, "openAndListen()"), "connected");
+  base::DictValue session = SendCommand(
+      *extension, 0, "session.new",
+      R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})");
+  ASSERT_TRUE(Succeeded(session)) << session;
+  const std::optional<std::string_view> session_id_view =
+      session.FindStrByDottedPath("result.sessionId");
+  ASSERT_TRUE(session_id_view) << session;
+  const std::string session_id(*session_id_view);
+
+  agents::AgentService* service =
+      agents::AgentServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  agents::AgentPermissionsManager* permissions =
+      service->GetPermissionsManager(extension->id());
+  ASSERT_TRUE(permissions);
+
+  agents::Agent::Conversation conversation;
+  conversation.id = "conv-1";
+  ASSERT_TRUE(service->SetConversations(extension->id(), {conversation}));
+  ASSERT_TRUE(permissions->AttachSession(session_id, "conv-1"));
+
+  agents::Agent::Conversation::Task task;
+  task.permissions.allowed_read_tabs = {
+      tabs::TabInterface::GetFromContents(tab)->GetHandle(),
+  };
+  ASSERT_TRUE(service->StartTask(extension->id(), "conv-1", task));
+
+  // Requesting `write` on a read-only tab is refused by the manager.
+  base::DictValue write_grant;
+  write_grant.Set("context", top_id);
+  write_grant.Set("commands",
+                  base::ListValue().Append("browsingContext.navigate"));
+  write_grant.Set("events", base::ListValue());
+  base::DictValue write_request;
+  write_request.Set("grants", base::ListValue().Append(std::move(write_grant)));
+  base::DictValue write_response =
+      SendCommand(*extension, 0, "goog:session.requestAccess",
+                  *base::WriteJson(write_request));
+  EXPECT_EQ(write_response.FindStr("error"), "unsupported operation");
+  EXPECT_THAT(std::string(write_response.FindStr("message").value_or("")),
+              testing::HasSubstr(
+                  "The active task does not allow the requested access."));
+
+  // Requesting `read` on the same tab is approved by the manager and allows
+  // read commands.
+  base::DictValue read_grant;
+  read_grant.Set("context", top_id);
+  read_grant.Set("commands",
+                 base::ListValue().Append("browsingContext.locateNodes"));
+  read_grant.Set("events", base::ListValue());
+  base::DictValue read_request;
+  read_request.Set("grants", base::ListValue().Append(std::move(read_grant)));
+  base::DictValue read_response =
+      SendCommand(*extension, 0, "goog:session.requestAccess",
+                  *base::WriteJson(read_request));
+  ASSERT_TRUE(Succeeded(read_response)) << read_response;
+  EXPECT_EQ(
+      permissions->GetGrantedAccessForTesting(session_id),
+      agents::NavigableAccessLevels({{top_id, agents::TabAccessLevel::kRead}}));
+
+  base::DictValue locate_params;
+  locate_params.Set("context", top_id);
+  locate_params.SetByDottedPath("locator.type", "css");
+  locate_params.SetByDottedPath("locator.value", "body");
+  base::DictValue locate_response =
+      SendCommand(*extension, 0, "browsingContext.locateNodes",
+                  *base::WriteJson(locate_params));
+  EXPECT_TRUE(Succeeded(locate_response)) << locate_response;
+
+  ASSERT_EQ(Evaluate(*extension, "closeConnection(0)"), "closed");
+  ASSERT_TRUE(WaitForConnectionCount(0));
 }
 
 }  // namespace

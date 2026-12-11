@@ -73,6 +73,8 @@ class BidiMapperHostImpl : public BidiMapperHost,
   // BidiMapperHost:
   const std::string& GetSessionId() const override;
   void SendBidiMessage(std::string_view message) override;
+  void NotifyAccessChanged(const NavigableAccessLevels& navigables,
+                           std::optional<std::string> reason) override;
 
  private:
   enum class State {
@@ -133,6 +135,15 @@ class BidiMapperHostImpl : public BidiMapperHost,
 
   // Called when the mapper document calls `bidiHostSendMessage`.
   void OnMessageForClient(std::string message);
+
+  // Called when the mapper document calls `bidiHostRequestAccess`: passes the
+  // access request of the mapper on to the client.
+  void OnAccessRequestFromMapper(std::string_view payload);
+  // Passes the decision of the client on the access request with the given id
+  // on to the mapper.
+  void OnAccessDecision(int request_id, RequestAccessResult result);
+  // Fails the host if an evaluation in the mapper document threw or failed.
+  void OnEvaluateResult(const base::DictValue* result);
 
   // Stops the mapper and notifies the client: with OnFailed() if the host is
   // starting, or with OnClosed() if it is running. Detaches both DevTools

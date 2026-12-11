@@ -17,6 +17,7 @@
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
+#include "base/functional/callback.h"
 #include "base/json/json_writer.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
@@ -106,6 +107,13 @@ class TestClient : public BidiMapperHost::Client {
     return close_reason_;
   }
   const std::vector<base::DictValue>& events() const { return events_; }
+  const std::vector<NavigableAccessLevels>& access_requests() const {
+    return access_requests_;
+  }
+  // Sets the decision on the access requests that follow.
+  void set_access_result(BidiMapperHost::RequestAccessResult result) {
+    access_result_ = std::move(result);
+  }
 
   bool WaitUntilStarted() { return !start_outcome_.Get().has_value(); }
 
@@ -160,11 +168,20 @@ class TestClient : public BidiMapperHost::Client {
     close_reason_ = reason;
   }
 
+  void OnAccessRequested(
+      const NavigableAccessLevels& navigables,
+      BidiMapperHost::RequestAccessCallback callback) override {
+    access_requests_.push_back(navigables);
+    std::move(callback).Run(access_result_);
+  }
+
   std::unique_ptr<BidiMapperHost> host_;
   base::test::TestFuture<std::optional<FailureReason>> start_outcome_;
   int last_command_id_ = 0;
   std::map<int, base::DictValue> responses_;
   std::vector<base::DictValue> events_;
+  std::vector<NavigableAccessLevels> access_requests_;
+  BidiMapperHost::RequestAccessResult access_result_{.approved = true};
   bool is_closed_ = false;
   std::optional<FailureReason> close_reason_;
 };
@@ -427,6 +444,90 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, Session) {
   EXPECT_TRUE(client.WaitUntilClosed());
   EXPECT_EQ(client.close_reason(), std::nullopt);
   EXPECT_THAT(GetMapperWebContents(), IsEmpty());
+}
+
+// The client decides on the access levels that a restricted session requests
+// in each navigable, and the host lowers them afterwards.
+IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, RestrictedSessionAccess) {
+  const GURL url("data:text/html,<title>page</title>");
+  ASSERT_TRUE(content::NavigateToURL(shell(), url));
+
+  TestClient client(browser_context());
+  ASSERT_TRUE(client.WaitUntilStarted());
+
+  base::DictValue session = client.SendCommand(
+      "session.new",
+      R"({"capabilities":{"alwaysMatch":{"goog:sessionType":"restricted"}}})");
+  ASSERT_EQ(GetError(session), "") << session;
+
+  // The session starts without access.
+  EXPECT_EQ(GetError(client.SendCommand("browsingContext.getTree")),
+            "unsupported operation");
+
+  // A request that names no navigable does not reach the client.
+  base::DictValue overview = client.SendCommand(
+      "goog:session.requestAccess",
+      R"({"grants":[{"commands":["browsingContext.getTree"],"events":[]}]})");
+  ASSERT_EQ(GetError(overview), "") << overview;
+  EXPECT_THAT(client.access_requests(), IsEmpty());
+  base::ListValue contexts = GetContexts(client);
+  ASSERT_EQ(contexts.size(), 1u);
+  ASSERT_OK_AND_ASSIGN(std::string_view context_view,
+                       contexts[0].GetDict().FindStr("context"));
+  const std::string context(context_view);
+
+  // The client gets the highest level that the request needs in the
+  // navigable. A refused request gives no access.
+  base::DictValue grant;
+  grant.Set("context", context);
+  grant.Set("commands", base::ListValue()
+                            .Append("browsingContext.locateNodes")
+                            .Append("browsingContext.navigate"));
+  grant.Set("events", base::ListValue());
+  base::DictValue request;
+  request.Set("grants", base::ListValue().Append(std::move(grant)));
+  const std::string request_json = *base::WriteJson(request);
+
+  client.set_access_result({.approved = false, .reason = "No active task"});
+  base::DictValue refused =
+      client.SendCommand("goog:session.requestAccess", request_json);
+  EXPECT_EQ(GetError(refused), "unsupported operation");
+  EXPECT_THAT(std::string(refused.FindStr("message").value_or("")),
+              testing::HasSubstr("No active task"));
+  ASSERT_THAT(client.access_requests(), SizeIs(1));
+  EXPECT_EQ(client.access_requests()[0],
+            NavigableAccessLevels({{context, TabAccessLevel::kWrite}}));
+  EXPECT_EQ(Navigate(client, context, url), "unsupported operation");
+
+  // An approved request gives the access of its grants.
+  client.set_access_result({.approved = true});
+  base::DictValue approved =
+      client.SendCommand("goog:session.requestAccess", request_json);
+  ASSERT_EQ(GetError(approved), "") << approved;
+  EXPECT_THAT(client.access_requests(), SizeIs(2));
+  EXPECT_EQ(Navigate(client, context, url), "");
+  EXPECT_EQ(CountElements(client, context, "title"), 1);
+
+  // The host lowers the access to `read`: the mapper removes the grant, which
+  // needs `write`, and tells the client.
+  EXPECT_THAT(client.events(), IsEmpty());
+  client.host()->NotifyAccessChanged({{context, TabAccessLevel::kRead}},
+                                     "The task stopped");
+  ASSERT_TRUE(base::test::RunUntil([&] { return !client.events().empty(); }));
+  const base::DictValue& event = client.events()[0];
+  EXPECT_EQ(event.FindStr("method"), "goog:session.changed");
+  EXPECT_EQ(event.FindStrByDottedPath("params.reason"), "The task stopped");
+  const base::ListValue* grants = event.FindListByDottedPath("params.grants");
+  ASSERT_TRUE(grants) << event;
+  // Only the grant for the tab overview is left.
+  EXPECT_THAT(*grants, SizeIs(1));
+  EXPECT_EQ(Navigate(client, context, url), "unsupported operation");
+
+  // The access binding is not left in the mapper document.
+  std::vector<content::WebContents*> mappers = GetMapperWebContents();
+  ASSERT_THAT(mappers, SizeIs(1));
+  EXPECT_EQ("undefined",
+            content::EvalJs(mappers[0], "typeof window.bidiHostRequestAccess"));
 }
 
 // A session keeps driving a page that it navigates to another site, which
@@ -841,6 +942,12 @@ IN_PROC_BROWSER_TEST_F(BidiMapperHostBrowserTest, DestroyedInClientCallbacks) {
       EXPECT_EQ(destroy_point_, DestroyPoint::kOnClosed);
       EXPECT_FALSE(reason.has_value());
       Destroy();
+    }
+
+    void OnAccessRequested(
+        const NavigableAccessLevels& navigables,
+        BidiMapperHost::RequestAccessCallback callback) override {
+      std::move(callback).Run({});
     }
 
     const DestroyPoint destroy_point_;
