@@ -15,6 +15,7 @@
 #include "base/uuid.h"
 #include "chrome/browser/extensions/api/mime_handlers/dispatch_mime_handler_event.h"
 #include "chrome/browser/plugins/plugin_utils.h"
+#include "components/pdf/common/constants.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/download_utils.h"
@@ -37,11 +38,6 @@
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
-
-#if BUILDFLAG(ENABLE_PDF)
-#include "components/pdf/common/constants.h"
-#include "pdf/pdf_features.h"
-#endif  // BUILDFLAG(ENABLE_PDF)
 
 namespace {
 
@@ -230,15 +226,11 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
     }
   }
 
+  bool use_oopif_path = is_for_generic_mime_handler;
 #if BUILDFLAG(ENABLE_PDF)
-  const bool is_for_oopif_pdf = !is_for_generic_mime_handler &&
-                                chrome_pdf::features::IsOopifPdfEnabled() &&
-                                response_head->mime_type == pdf::kPDFMimeType;
-#else
-  constexpr bool is_for_oopif_pdf = false;
+  use_oopif_path =
+      use_oopif_path || response_head->mime_type == pdf::kPDFMimeType;
 #endif
-
-  const bool use_oopif_path = is_for_oopif_pdf || is_for_generic_mime_handler;
 
   if (use_oopif_path) {
     // Set the payload without creating a MimeHandlerView.
@@ -342,12 +334,9 @@ void PluginResponseInterceptorURLLoaderThrottle::WillProcessResponse(
   // call can serve the cached bytes instead of fetching the document again.
   // Only a generic handler can abort, and only application/pdf has a native
   // handler to fall back to, so every other response would pay for a buffer
-  // nothing can consume. The legacy GuestView path is left on the re-fetch it
-  // does today rather than changed alongside this. On forwarding-pipe
-  // creation failure the original source handle is returned via
-  // `forwarding_pipe`, so the body is never lost.
-  if (is_for_generic_mime_handler && original_mime_type == pdf::kPDFMimeType &&
-      chrome_pdf::features::IsOopifPdfEnabled()) {
+  // nothing can consume. On forwarding-pipe creation failure the original
+  // source handle is returned via `forwarding_pipe`, so the body is never lost.
+  if (is_for_generic_mime_handler && original_mime_type == pdf::kPDFMimeType) {
     mojo::ScopedDataPipeConsumerHandle forwarding_pipe;
     body_cache = extensions::MimeHandlerBodyCache::Create(
         std::move(consumer_handle), &forwarding_pipe);

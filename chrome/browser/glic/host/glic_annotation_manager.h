@@ -149,9 +149,8 @@ class GlicAnnotationManager : public mojom::AnnotationHandler {
     // Callback for ScrollTo() that's run when the task completes or fails.
     mojom::AnnotationHandler::ScrollToCallback scroll_to_callback_;
 
-    // The document this task is running in. This is in an iframe/guest main
-    // frame for PDFs (depending on whether `chrome_pdf::features::kPdfOopif` is
-    // enabled), or in the outermost main frame for all other documents.
+    // The document this task is running in. This is in a child iframe for
+    // PDFs, or in the outermost main frame for all other documents.
     content::WeakDocumentPtr document_;
 
     // Subscription to listen to focused tab changes/primary page navigations

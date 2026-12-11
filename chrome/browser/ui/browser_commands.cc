@@ -241,7 +241,6 @@
 
 #if BUILDFLAG(ENABLE_PDF)
 #include "chrome/browser/pdf/pdf_extension_util.h"
-#include "pdf/pdf_features.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PRINTING)
@@ -2461,8 +2460,7 @@ void SavePage(BrowserWindowInterface* browser) {
     base::RecordAction(UserMetricsAction("PDF.SavePage"));
 #if BUILDFLAG(ENABLE_PDF)
     // The PDF viewer may handle the event by itself.
-    if (chrome_pdf::features::IsOopifPdfEnabled() &&
-        pdf_extension_util::MaybeDispatchSaveEvent(
+    if (pdf_extension_util::MaybeDispatchSaveEvent(
             current_tab->GetPrimaryMainFrame())) {
       return;
     }

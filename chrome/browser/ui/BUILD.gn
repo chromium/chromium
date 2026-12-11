@@ -931,7 +931,6 @@ if (!is_android) {
       "//content/public/browser",
       "//content/public/common",
       "//extensions/buildflags",
-      "//pdf:features",
       "//printing/buildflags",
       "//ui/actions",
       "//ui/base",

@@ -23,7 +23,6 @@
 #include "base/timer/timer.h"
 #include "base/unguessable_token.h"
 #include "chrome/browser/ash/mahi/web_contents/mahi_content_extraction_delegate.h"
-#include "chrome/browser/printing/print_view_manager_common.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chromeos/components/mahi/public/cpp/mahi_browser_util.h"
 #include "chromeos/components/mahi/public/cpp/mahi_manager.h"
@@ -39,7 +38,6 @@
 #include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "pdf/pdf_features.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/ax_updates_and_events.h"
@@ -103,15 +101,11 @@ bool IsFromIncognito(content::WebContents* web_contents) {
 // Get the RenderFrameHost that contains the PDF content.
 content::RenderFrameHost* GetPDFRenderFrameHost(
     content::WebContents* contents) {
-  // Pick the plugin frame host if `contents` is a PDF viewer guest. If using
-  // OOPIF PDF viewer, pick the PDF extension frame host.
-  content::RenderFrameHost* full_page_pdf_embedder_host =
-      chrome_pdf::features::IsOopifPdfEnabled()
-          ? pdf_frame_util::FindFullPagePdfExtensionHost(contents)
-          : printing::GetFullPagePlugin(contents);
+  content::RenderFrameHost* pdf_extension_host =
+      pdf_frame_util::FindFullPagePdfExtensionHost(contents);
   content::RenderFrameHost* pdf_rfh = pdf_frame_util::FindPdfChildFrame(
-      full_page_pdf_embedder_host ? full_page_pdf_embedder_host
-                                  : contents->GetPrimaryMainFrame());
+      pdf_extension_host ? pdf_extension_host
+                         : contents->GetPrimaryMainFrame());
   return pdf_rfh;
 }
 
@@ -409,26 +403,8 @@ void MahiWebContentsManagerImpl::RequestPDFContent(
     return;
   }
 
-  // If OOPIF PDF is enabled, we need to observe the focused web contents for
-  // a11y changes. Otherwise, we need to observe the inner web contents.
-  content::WebContents* web_contents_to_observe = focused_web_contents_;
-  if (!chrome_pdf::features::IsOopifPdfEnabled()) {
-    std::vector<content::WebContents*> inner_contents =
-        focused_web_contents_ ? focused_web_contents_->GetInnerWebContents()
-                              : std::vector<content::WebContents*>();
-
-    if (inner_contents.size() != 1u) {
-      LOG(ERROR) << "Couldn't find inner WebContents contains PDF.";
-      std::move(callback).Run(std::nullopt);
-      return;
-    }
-
-    web_contents_to_observe = inner_contents[0];
-  }
-
   pdf_observer_ = std::make_unique<MahiPDFObserver>(
-      web_contents_to_observe, ui::kAXModeWebContentsOnly,
-      rfh_pdf->GetAXTreeID(),
+      focused_web_contents_, ui::kAXModeWebContentsOnly, rfh_pdf->GetAXTreeID(),
       base::BindOnce(&MahiWebContentsManagerImpl::OnGetAXTreeUpdatesForPDF,
                      weak_pointer_factory_.GetWeakPtr(), std::move(callback)));
 }

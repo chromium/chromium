@@ -349,7 +349,6 @@
 #include "chrome/browser/pdf/pdf_extension_util.h"
 #include "components/pdf/browser/pdf_frame_util.h"
 #include "components/pdf/common/constants.h"
-#include "pdf/pdf_features.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
@@ -991,8 +990,7 @@ BrowserWindowInterface* FindNormalBrowser(const Profile* profile) {
 #if BUILDFLAG(ENABLE_PDF)
 // Returns true if the PDF viewer is handling the save, false otherwise.
 bool MaybePdfViewerHandlesSave(RenderFrameHost* frame_host) {
-  if (!chrome_pdf::features::IsOopifPdfEnabled() ||
-      !IsFrameInPdfViewer(frame_host)) {
+  if (!IsFrameInPdfViewer(frame_host)) {
     return false;
   }
 
@@ -1962,9 +1960,8 @@ void RenderViewContextMenu::AppendDeveloperItems() {
                                     IDS_CONTENT_CONTEXT_VIEWFRAMESOURCE);
     bool should_add_reload_frame_item = true;
 #if BUILDFLAG(ENABLE_PDF)
-    // Do not add the "reload frame" item for OOPIF PDF frames.
-    should_add_reload_frame_item = !chrome_pdf::features::IsOopifPdfEnabled() ||
-                                   !IsFrameInPdfViewer(GetRenderFrameHost());
+    // Do not add the "reload frame" item for PDF frames.
+    should_add_reload_frame_item = !IsFrameInPdfViewer(GetRenderFrameHost());
 #endif  // BUILDFLAG(ENABLE_PDF)
     if (should_add_reload_frame_item) {
       menu_model_.AddItemWithStringId(IDC_CONTENT_CONTEXT_RELOADFRAME,
@@ -2668,15 +2665,15 @@ void RenderViewContextMenu::AppendPluginItems() {
 }
 
 bool RenderViewContextMenu::IsFullPagePlugin() const {
-  bool is_full_page_oopif_pdf_viewer = false;
+  bool is_full_page_pdf_viewer = false;
 #if BUILDFLAG(ENABLE_PDF)
-  is_full_page_oopif_pdf_viewer =
-      chrome_pdf::features::IsOopifPdfEnabled() && embedder_web_contents_ &&
+  is_full_page_pdf_viewer =
+      embedder_web_contents_ &&
       embedder_web_contents_->GetContentsMimeType() == pdf::kPDFMimeType;
 #endif  // BUILDFLAG(ENABLE_PDF)
 
   return params_.page_url == params_.src_url ||
-         ((is_full_page_oopif_pdf_viewer ||
+         ((is_full_page_pdf_viewer ||
            guest_view::GuestViewBase::IsGuest(GetRenderFrameHost())) &&
           (!embedder_web_contents_ || !embedder_web_contents_->IsSavable()));
 }
@@ -5421,14 +5418,15 @@ void RenderViewContextMenu::ExecSaveLinkAs() {
 
 void RenderViewContextMenu::ExecSaveAs() {
   RenderFrameHost* frame_host = GetRenderFrameHost();
+  if (!frame_host) {
+    return;
+  }
   bool is_large_data_url =
       params_.has_image_contents && params_.src_url.is_empty();
   if (params_.media_type == ContextMenuDataMediaType::kCanvas ||
       (params_.media_type == ContextMenuDataMediaType::kImage &&
        is_large_data_url)) {
-    if (frame_host) {
-      frame_host->SaveImageAt(params_.x, params_.y);
-    }
+    frame_host->SaveImageAt(params_.x, params_.y);
     return;
   }
 
@@ -5440,12 +5438,9 @@ void RenderViewContextMenu::ExecSaveAs() {
       url = replacement_url;
     }
   }
-  const bool is_plugin =
-      params_.media_type == ContextMenuDataMediaType::kPlugin;
-  RenderFrameHost* target_frame_host = nullptr;
 
 #if BUILDFLAG(ENABLE_PDF)
-  if (chrome_pdf::features::IsOopifPdfEnabled() && is_plugin &&
+  if (params_.media_type == ContextMenuDataMediaType::kPlugin &&
       IsFrameInPdfViewer(frame_host)) {
     // Give the PDF viewer a chance to handle the save.
     if (MaybePdfViewerHandlesSave(frame_host)) {
@@ -5453,22 +5448,11 @@ void RenderViewContextMenu::ExecSaveAs() {
     }
 
     // Handle the save here.
-    target_frame_host = pdf_frame_util::GetEmbedderHost(frame_host);
-    CHECK(target_frame_host);
-    url = target_frame_host->GetLastCommittedURL();
+    frame_host = pdf_frame_util::GetEmbedderHost(frame_host);
+    CHECK(frame_host);
+    url = frame_host->GetLastCommittedURL();
   }
 #endif  // BUILDFLAG(ENABLE_PDF)
-
-  if (!target_frame_host) {
-    target_frame_host =
-        is_plugin && extensions::MimeHandlerViewGuest::FromRenderFrameHost(
-                         frame_host)
-            ? source_web_contents_->GetOuterWebContentsFrame()
-            : frame_host;
-    if (!target_frame_host) {
-      return;
-    }
-  }
 
   net::HttpRequestHeaders headers;
 
@@ -5481,7 +5465,7 @@ void RenderViewContextMenu::ExecSaveAs() {
                         !params_.is_image_media_plugin_document;
   source_web_contents_->SaveFrameWithHeaders(url, referrer, headers.ToString(),
                                              params_.suggested_filename,
-                                             target_frame_host, is_subresource);
+                                             frame_host, is_subresource);
 }
 
 void RenderViewContextMenu::ExecGlic() {
@@ -6222,27 +6206,17 @@ void RenderViewContextMenu::SearchForVideoFrame(
 void RenderViewContextMenu::PluginActionAt(
     const gfx::Point& location,
     blink::mojom::PluginActionType plugin_action) {
-  content::RenderFrameHost* plugin_rfh = nullptr;
+  content::RenderFrameHost* plugin_rfh =
+      source_web_contents_->GetPrimaryMainFrame();
 #if BUILDFLAG(ENABLE_PDF)
-  // A PDF plugin exists in a child frame embedded inside the PDF extension's
-  // frame. To trigger any plugin action, detect this child frame and trigger
-  // the actions from there.
   content::RenderFrameHost* rfh = GetRenderFrameHost();
-  if (chrome_pdf::features::IsOopifPdfEnabled() && IsFrameInPdfViewer(rfh)) {
-    // For OOPIF PDF viewer, the current frame should be the PDF plugin frame.
-    // The PDF extension frame shouldn't be performing any plugin actions.
+  if (IsFrameInPdfViewer(rfh)) {
+    // The current frame should be the PDF plugin frame. The PDF extension
+    // frame shouldn't be performing any plugin actions.
     CHECK(rfh->GetProcess()->IsPdf());
     plugin_rfh = rfh;
-  } else {
-    // For GuestView PDF viewer, find the plugin frame by using the PDF
-    // extension frame.
-    plugin_rfh = pdf_frame_util::FindPdfChildFrame(
-        source_web_contents_->GetPrimaryMainFrame());
   }
 #endif
-  if (!plugin_rfh) {
-    plugin_rfh = source_web_contents_->GetPrimaryMainFrame();
-  }
 
   plugin_rfh->ExecutePluginActionAtLocalLocation(location, plugin_action);
 

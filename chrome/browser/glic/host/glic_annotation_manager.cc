@@ -511,13 +511,9 @@ void GlicAnnotationManager::AnnotationTask::DidFinishAttachment(
       // and not if the currently focused tab changes. We cannot rely on
       // FocusedTabManager to observe this, and observe
       // `WebContentsObserver::PrimaryPageChanged` from this point instead.
-      // TODO(crbug.com/40268279): This and other similar uses of
-      // GetOutermostMainFrameOrEmbedder() in this file can be replaced with
-      // GetMainFrame() once PDFs stop using GuestView.
       tab_change_subscription_ = base::CallbackListSubscription();
       content::WebContentsObserver::Observe(
-          content::WebContents::FromRenderFrameHost(
-              rfh->GetOutermostMainFrameOrEmbedder()));
+          content::WebContents::FromRenderFrameHost(rfh->GetMainFrame()));
       break;
   }
   base::UmaHistogramTimes(
@@ -579,12 +575,10 @@ void GlicAnnotationManager::AnnotationTask::OnFocusedTabChanged(
   content::WebContents* new_focused_wc =
       focused_tab_data.focus() ? focused_tab_data.focus()->GetContents()
                                : nullptr;
-  content::RenderFrameHost* outermost_rfh =
-      rfh->GetOutermostMainFrameOrEmbedder();
+  content::RenderFrameHost* main_rfh = rfh->GetMainFrame();
 
   // If the focused tab has changed, we should fail the task.
-  if (content::WebContents::FromRenderFrameHost(outermost_rfh) !=
-      new_focused_wc) {
+  if (content::WebContents::FromRenderFrameHost(main_rfh) != new_focused_wc) {
     FailTask(mojom::ScrollToErrorReason::kFocusedTabChangedOrNavigated);
     return;
   }
@@ -592,7 +586,7 @@ void GlicAnnotationManager::AnnotationTask::OnFocusedTabChanged(
   // The document this task is running in is no longer in (or embedded within)
   // its tab's primary main frame. It is likely in the back-forward cache or
   // pending deletion.
-  if (!outermost_rfh->GetPage().IsPrimary()) {
+  if (!main_rfh->GetPage().IsPrimary()) {
     FailTask(mojom::ScrollToErrorReason::kFocusedTabChangedOrNavigated);
     return;
   }

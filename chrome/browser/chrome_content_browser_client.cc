@@ -758,7 +758,6 @@
 #include "chrome/browser/pdf/chrome_pdf_stream_delegate.h"
 #include "components/pdf/browser/pdf_url_loader_request_interceptor.h"
 #include "components/pdf/common/constants.h"
-#include "pdf/pdf_features.h"
 #endif  // BUILDFLAG(ENABLE_PDF)
 
 #if BUILDFLAG(ENABLE_MEDIA_REMOTING)
@@ -9678,9 +9677,7 @@ bool ChromeContentBrowserClient::IsCrossOriginSubframeAllowedToShowFilePicker(
     content::RenderFrameHost* render_frame_host,
     const url::Origin& requesting_origin) {
 #if BUILDFLAG(ENABLE_EXTENSIONS) && !BUILDFLAG(IS_ANDROID)
-  // Fast path: the PDF viewer extension is always allowed, regardless of
-  // whether its stream is plumbed via the OOPIF MimeHandlerStreamManager
-  // or the legacy GuestView path.
+  // Fast path: the PDF viewer extension is always allowed.
 #if BUILDFLAG(ENABLE_PDF)
   if (IsPdfExtensionOrigin(requesting_origin)) {
     return true;
@@ -10209,7 +10206,7 @@ void ChromeContentBrowserClient::OnTracingServiceStopped() {
 
 bool ChromeContentBrowserClient::ShouldEnableSubframeZoom() {
 #if BUILDFLAG(ENABLE_PDF)
-  return chrome_pdf::features::IsOopifPdfEnabled();
+  return true;
 #else
   return false;
 #endif
@@ -10219,8 +10216,7 @@ bool ChromeContentBrowserClient::ShouldEnableSubframeZoom() {
 std::optional<network::CrossOriginEmbedderPolicy>
 ChromeContentBrowserClient::MaybeOverrideLocalURLCrossOriginEmbedderPolicy(
     content::NavigationHandle* navigation_handle) {
-  if (!chrome_pdf::features::IsOopifPdfEnabled() ||
-      !navigation_handle->IsPdf()) {
+  if (!navigation_handle->IsPdf()) {
     return std::nullopt;
   }
 

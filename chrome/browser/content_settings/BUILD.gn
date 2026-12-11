@@ -95,7 +95,6 @@ source_set("impl") {
     "//components/guest_view/buildflags",
     "//components/pref_registry",
     "//components/supervised_user/core/browser",
-    "//pdf:features",
     "//services/metrics/public/cpp:ukm_builders",
     "//ui/webui",
   ]
