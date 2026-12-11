@@ -176,6 +176,7 @@
 <translation id="164269334534774161">Гледате офлајн копија на страницата од <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Историја</translation>
 <translation id="1645262572857218659">Најавете се со <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome бара дозвола да ја користи камерата за да може да снимате фотографии и да ги споделувате со Gemini. Со ова може да управувате и во <ph name="BEGIN_LINK" />поставките<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Поставките за изглед се отстранети</translation>
 <translation id="1671236975893690980">Преземањето чека на ред…</translation>
 <translation id="1672586136351118594">Не прикажувај повторно</translation>
@@ -1130,6 +1131,7 @@
 <translation id="5342314432463739672">Барања за дозвола</translation>
 <translation id="534580735623577507">Нема сајтови од <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">Вклучена е „Подобрената заштита“</translation>
+<translation id="536615642738399091">Gemini сака да ја користи камерата</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, прикачена картичка „Инкогнито“ за споделување</translation>
 <translation id="5375374982898812658">Веднаш ќе го изгубите пристапот до групата картички „<ph name="GROUP_NAME" />“, а групата картички ќе се избрише од сите ваши уреди</translation>
 <translation id="537865165090710757">Зачувајте и споделете</translation>
