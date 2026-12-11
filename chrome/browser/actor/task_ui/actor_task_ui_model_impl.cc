@@ -19,7 +19,6 @@
 #include "base/time/time.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
-#include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/tab_list/constants.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -385,10 +384,7 @@ void ActorTaskUiModelImpl::RunControl(TaskUiId id, Control control) {
     }
     case Control::kResume:
       if (task->GetState() == State::kWaitingOnUser) {
-        // Same as `GlicActorClientSession`'s uninterrupt.
-        task->Uninterrupt(task->GetExecutionEngine().IsExecutingActCall()
-                              ? State::kActing
-                              : State::kReflecting);
+        task->Uninterrupt(std::nullopt);
       } else {
         task->Resume();
       }

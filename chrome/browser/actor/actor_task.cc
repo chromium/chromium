@@ -680,14 +680,17 @@ void ActorTask::Interrupt(bool retain_user_control,
   SetState(State::kWaitingOnUser);
 }
 
-void ActorTask::Uninterrupt(State resumed_state) {
+void ActorTask::Uninterrupt(std::optional<State> new_state) {
   if (GetState() != State::kWaitingOnUser) {
     return;
   }
+  const State next_state = new_state.value_or(
+      execution_engine_->IsExecutingActCall() ? State::kActing
+                                              : State::kReflecting);
   const bool was_under_user_control = interrupted_task_needs_user_control_;
   interrupt_reason_ = std::nullopt;
   interrupted_task_needs_user_control_ = false;
-  SetState(resumed_state);
+  SetState(next_state);
   if (was_under_user_control && IsUnderActorControl()) {
     for (const auto& [actor_surface_handle, controlled_state] :
          controlled_tabs_) {

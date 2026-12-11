@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -228,36 +229,76 @@ TEST_F(ActuationTaskUiModelTest, StartTaskListsStartingTask) {
             ActorTaskUiModel::Controls({Control::kStop}));
 }
 
-// The adapter treats every pause reason except `USER_REQUESTED` as a pause by
-// the actor, which hands the page to the user. A new task may move straight
-// from `kCreated` to `kPausedByActor`.
-TEST_F(ActuationTaskUiModelTest, PauseFromActorAsksUserToActOnPage) {
+struct PauseReasonCase {
+  const char* name;
+  proto::PauseTaskRequest::Reason reason;
+  Lifecycle expected_lifecycle;
+  std::optional<UserRequest> expected_user_request;
+  ActorTaskUiModel::Controls expected_controls;
+};
+
+class ActuationTaskUiModelPauseTest
+    : public ActuationTaskUiModelTest,
+      public testing::WithParamInterface<PauseReasonCase> {};
+
+// `YIELD_TO_USER` and `REASON_UNSPECIFIED` pause by the actor (handing the page
+// to the user), `USER_REQUESTED` pauses by the user, and
+// `AWAITING_USER_CONFIRMATION` interrupts for a confirmation without handing
+// over page control.
+TEST_P(ActuationTaskUiModelPauseTest, PauseReasonMapsToTaskView) {
+  const PauseReasonCase& param = GetParam();
   StartTask();
 
-  PauseTask(proto::PauseTaskRequest::YIELD_TO_USER);
+  PauseTask(param.reason);
 
   const TaskView task = GetOnlyTask();
-  EXPECT_EQ(task.lifecycle, Lifecycle::kNeedsUser);
-  ASSERT_TRUE(task.user_request.has_value());
-  EXPECT_EQ(task.user_request->kind, UserRequest::Kind::kActOnPage);
-  EXPECT_TRUE(task.allowed_controls.Has(Control::kResume));
+  EXPECT_EQ(task.lifecycle, param.expected_lifecycle);
+  EXPECT_EQ(task.user_request, param.expected_user_request);
+  EXPECT_EQ(task.allowed_controls, param.expected_controls);
 }
 
-TEST_F(ActuationTaskUiModelTest, UserRequestedPauseIsPausedWithoutUserRequest) {
-  StartTask();
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    ActuationTaskUiModelPauseTest,
+    testing::Values(
+        PauseReasonCase{
+            "YieldToUser", proto::PauseTaskRequest::YIELD_TO_USER,
+            Lifecycle::kNeedsUser,
+            UserRequest{.kind = UserRequest::Kind::kActOnPage},
+            ActorTaskUiModel::Controls({Control::kStop, Control::kResume})},
+        PauseReasonCase{
+            "ReasonUnspecified", proto::PauseTaskRequest::REASON_UNSPECIFIED,
+            Lifecycle::kNeedsUser,
+            UserRequest{.kind = UserRequest::Kind::kActOnPage},
+            ActorTaskUiModel::Controls({Control::kStop, Control::kResume})},
+        PauseReasonCase{"AwaitingUserConfirmation",
+                        proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION,
+                        Lifecycle::kNeedsUser,
+                        UserRequest{.kind = UserRequest::Kind::kConfirmation},
+                        ActorTaskUiModel::Controls({Control::kStop})},
+        PauseReasonCase{
+            "UserRequested", proto::PauseTaskRequest::USER_REQUESTED,
+            Lifecycle::kPaused, std::nullopt,
+            ActorTaskUiModel::Controls({Control::kStop, Control::kResume})}),
+    [](const testing::TestParamInfo<PauseReasonCase>& info) {
+      return std::string(info.param.name);
+    });
 
-  PauseTask(proto::PauseTaskRequest::USER_REQUESTED);
-
-  const TaskView task = GetOnlyTask();
-  EXPECT_EQ(task.lifecycle, Lifecycle::kPaused);
-  EXPECT_FALSE(task.user_request.has_value());
-}
-
-// The adapter resumes only a task under user control, so the task is paused
-// first.
+// The adapter resumes a paused or confirmation-waiting task back to running.
 TEST_F(ActuationTaskUiModelTest, ResumeAfterPauseReturnsToRunning) {
   StartTask();
   PauseTask(proto::PauseTaskRequest::YIELD_TO_USER);
+
+  ResumeTask();
+
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.lifecycle, Lifecycle::kRunning);
+  EXPECT_FALSE(task.user_request.has_value());
+}
+
+TEST_F(ActuationTaskUiModelTest, ResumeAfterConfirmationPauseReturnsToRunning) {
+  StartTask();
+  PauseTask(proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION);
 
   ResumeTask();
 

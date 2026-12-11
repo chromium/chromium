@@ -568,5 +568,39 @@ TEST_F(ActorKeyedServiceProtoWrapperTest,
   EXPECT_FALSE(callback_called);
 }
 
+TEST_F(ActorKeyedServiceProtoWrapperTest,
+       PerformActionsObservationModeNotCalledWhenWaitingOnUser) {
+  using Mode = ActorKeyedServiceProtoWrapper::PostActionObservationMode;
+
+  TaskId task_id = CreateTask();
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  task->Interrupt(/*retain_user_control=*/false,
+                  ActorTask::InterruptReason::kWaitingUserConfirmation);
+
+  ActorJournalRecorder recorder(actor_service_->GetJournal());
+  optimization_guide::proto::Actions actions;
+  actions.set_task_id(task_id.value());
+  actions.add_actions()->mutable_wait()->set_wait_time_ms(0);
+
+  bool callback_called = false;
+  base::test::TestFuture<optimization_guide::proto::ActionsResult> future;
+  wrapper_.PerformActions(actions, base::OnceClosure(),
+                          base::BindLambdaForTesting([&callback_called]() {
+                            callback_called = true;
+                            return Mode::kCollectAll;
+                          }),
+                          future.GetCallback());
+
+  const auto& result = future.Get();
+  EXPECT_EQ(
+      result.action_result(),
+      static_cast<int32_t>(mojom::ActionResultCode::kInvalidTaskStateForAct));
+  EXPECT_FALSE(result.has_index_of_failed_action());
+  EXPECT_TRUE(result.tabs().empty());
+  EXPECT_FALSE(callback_called);
+  EXPECT_TRUE(recorder.GetEntries("TabObservationController").empty());
+}
+
 }  // namespace
 }  // namespace actor

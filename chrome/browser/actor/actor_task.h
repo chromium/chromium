@@ -282,8 +282,13 @@ class ActorTask : public base::SupportsUserData {
       bool retain_user_control = false,
       InterruptReason interrupt_reason = InterruptReason::kUnknownReason);
 
-  // Uninterrupt from waiting on user input.
-  void Uninterrupt(State resumed_state);
+  // Exits `State::kWaitingOnUser` (entered via `Interrupt()`, which pauses
+  // rather than cancels an ongoing `Act()`), unlike `Resume()`, which exits
+  // `State::kPausedByUser` or `State::kPausedByActor` (entered via `Pause()`,
+  // which cancels any ongoing `Act()`). `new_state` is the target state to
+  // transition into; pass `std::nullopt` to transition to `State::kActing` if
+  // an `Act()` call is currently executing or `State::kReflecting` otherwise.
+  void Uninterrupt(std::optional<State> new_state);
 
   // Cancels any pending actions. Returns true if the task is still running, and
   // false otherwise.

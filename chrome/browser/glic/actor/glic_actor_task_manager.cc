@@ -4,6 +4,7 @@
 
 #include "chrome/browser/glic/actor/glic_actor_task_manager.h"
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -770,11 +771,7 @@ void GlicActorClientSession::UninterruptActorTask(int32_t task_id) {
                                                .Build());
     return;
   }
-  actor::ActorTask::State next_state = actor::ActorTask::State::kReflecting;
-  if (task->GetExecutionEngine().IsExecutingActCall()) {
-    next_state = actor::ActorTask::State::kActing;
-  }
-  task->Uninterrupt(next_state);
+  task->Uninterrupt(std::nullopt);
 }
 
 void GlicActorClientSession::UpdateActorTaskStepProgress(

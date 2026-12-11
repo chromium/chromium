@@ -205,7 +205,8 @@ void ActorKeyedServiceProtoWrapper::OnPerformActionsFinished(
   }
 
   if (result_code == mojom::ActionResultCode::kTaskPaused ||
-      result_code == mojom::ActionResultCode::kTaskWentAway) {
+      result_code == mojom::ActionResultCode::kTaskWentAway ||
+      result_code == mojom::ActionResultCode::kInvalidTaskStateForAct) {
     std::move(callback).Run(BuildErrorActionsResult(result_code, std::nullopt));
     return;
   }

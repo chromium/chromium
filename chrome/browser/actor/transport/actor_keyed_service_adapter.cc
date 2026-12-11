@@ -57,18 +57,6 @@ ActorTask::StoppedReason ToStoppedReason(
   }
 }
 
-bool IsPausedFromActor(proto::PauseTaskRequest::Reason reason) {
-  switch (reason) {
-    case proto::PauseTaskRequest::USER_REQUESTED:
-      return false;
-    case proto::PauseTaskRequest::REASON_UNSPECIFIED:
-    case proto::PauseTaskRequest::YIELD_TO_USER:
-    case proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION:
-    default:
-      return true;
-  }
-}
-
 proto::PerformActionsResponse::Status ToPerformActionsStatus(
     int32_t action_result) {
   switch (static_cast<mojom::ActionResultCode>(action_result)) {
@@ -77,6 +65,9 @@ proto::PerformActionsResponse::Status ToPerformActionsStatus(
     case mojom::ActionResultCode::kActionsCancelled:
       return proto::PerformActionsResponse::STATUS_TASK_CANCELLED;
     case mojom::ActionResultCode::kTaskPaused:
+    // Returned by `ActorTask::Act()` when the task is `kWaitingOnUser` (such
+    // as during an `AWAITING_USER_CONFIRMATION` pause).
+    case mojom::ActionResultCode::kInvalidTaskStateForAct:
       return proto::PerformActionsResponse::STATUS_TASK_PAUSED_BY_USER;
     case mojom::ActionResultCode::kTaskWentAway:
     case mojom::ActionResultCode::kTabWentAway:
@@ -406,7 +397,31 @@ void ActorKeyedServiceAdapter::PauseTask(TaskId task_id,
     return;
   }
 
-  task->Pause(IsPausedFromActor(request.reason()));
+  switch (request.reason()) {
+    case proto::PauseTaskRequest::USER_REQUESTED:
+      task->Pause(/*from_actor=*/false);
+      break;
+    case proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION:
+      // Reject duplicate confirmation waits (or interrupting an already-waiting
+      // task), while still allowing other pause reasons such as
+      // `USER_REQUESTED` to pause a waiting task.
+      if (task->GetState() == ActorTask::State::kWaitingOnUser) {
+        response.set_status(proto::PauseTaskResponse::STATUS_FAILED);
+        std::move(callback).Run(std::move(response));
+        return;
+      }
+      // The server sends `AWAITING_USER_CONFIRMATION` between actions while
+      // waiting for a caller-collected confirmation; `Interrupt()` pauses
+      // rather than cancels any in-flight action.
+      task->Interrupt(/*retain_user_control=*/false,
+                      ActorTask::InterruptReason::kWaitingUserConfirmation);
+      break;
+    case proto::PauseTaskRequest::REASON_UNSPECIFIED:
+    case proto::PauseTaskRequest::YIELD_TO_USER:
+    default:
+      task->Pause(/*from_actor=*/true);
+      break;
+  }
   response.set_status(proto::PauseTaskResponse::STATUS_OK);
   std::move(callback).Run(std::move(response));
 }
@@ -416,15 +431,31 @@ void ActorKeyedServiceAdapter::ResumeTask(
     const proto::ResumeTaskRequest& request,
     ResumeTaskCallback callback) {
   ActorTask* task = actor_service_->GetTask(task_id);
-  if (!task || !task->IsUnderUserControl()) {
+  const bool is_paused =
+      task && (task->GetState() == ActorTask::State::kPausedByActor ||
+               task->GetState() == ActorTask::State::kPausedByUser);
+  // Only uninterrupt confirmation waits; tool-initiated waits (such as login
+  // reauthentication, including those with `retain_user_control = true`) keep
+  // failing on a stray `ResumeTask()`.
+  const bool is_waiting_for_confirmation =
+      task && task->GetState() == ActorTask::State::kWaitingOnUser &&
+      task->GetInterruptReason() ==
+          ActorTask::InterruptReason::kWaitingUserConfirmation;
+  if (!task || (!is_paused && !is_waiting_for_confirmation)) {
     proto::ResumeTaskResponse response;
     response.set_status(proto::ResumeTaskResponse::STATUS_FAILED);
     std::move(callback).Run(std::move(response));
     return;
   }
 
-  task->Resume();
+  // Clear before resuming: state-change observers run synchronously inside
+  // `Uninterrupt()`/`Resume()` and may stop or destroy `task`.
   task->GetExecutionEngine().set_user_take_over_result(std::nullopt);
+  if (is_waiting_for_confirmation) {
+    task->Uninterrupt(std::nullopt);
+  } else {
+    task->Resume();
+  }
 
   std::optional<proto::ObservationConfig> observation_config;
   if (request.has_observation_config()) {

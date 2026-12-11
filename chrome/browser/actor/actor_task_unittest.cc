@@ -1051,6 +1051,51 @@ TEST_F(ActorTaskTest, InterruptEdgeCases) {
   ExpectState(ActorTask::State::kFinished);
 }
 
+TEST_F(ActorTaskTest, UninterruptDefaultsToReflectingWhenIdle) {
+  task_->SetState(ActorTask::State::kReflecting);
+  ASSERT_FALSE(task_->GetExecutionEngine().IsExecutingActCall());
+
+  ExpectStateChangeNotification(ActorTask::State::kWaitingOnUser);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  task_->Uninterrupt(std::nullopt);
+  ExpectState(ActorTask::State::kReflecting);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+}
+
+TEST_F(ActorTaskTest, UninterruptDefaultsToActingDuringActCall) {
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  base::test::TestFuture<DeprecatedToolCallback> on_invoke_future;
+  actions.push_back(std::make_unique<FakeToolRequest>(
+      base::BindLambdaForTesting([&](DeprecatedToolCallback callback) {
+        on_invoke_future.SetValue(std::move(callback));
+      }),
+      /*on_destroy=*/base::DoNothing()));
+
+  ActResultFuture future;
+  task_->Act(std::move(actions), future.GetCallback());
+  ASSERT_TRUE(on_invoke_future.Wait());
+  ASSERT_TRUE(task_->GetExecutionEngine().IsExecutingActCall());
+
+  ExpectStateChangeNotification(ActorTask::State::kWaitingOnUser);
+  task_->Interrupt(/*retain_user_control=*/false,
+                   ActorTask::InterruptReason::kWaitingUserConfirmation);
+  ExpectState(ActorTask::State::kWaitingOnUser);
+
+  ExpectStateChangeNotification(ActorTask::State::kActing);
+  task_->Uninterrupt(std::nullopt);
+  ExpectState(ActorTask::State::kActing);
+  EXPECT_EQ(task_->GetInterruptReason(), std::nullopt);
+
+  ExpectStateChangeNotification(ActorTask::State::kReflecting);
+  std::move(on_invoke_future.Take()).Run(MakeOkResult());
+  ASSERT_TRUE(future.Wait());
+  ExpectState(ActorTask::State::kReflecting);
+}
+
 TEST_F(ActorTaskTest, MultipleActions) {
   // 1. Perform multiple actions using FakeToolRequest.
   std::vector<std::unique_ptr<ToolRequest>> actions;
