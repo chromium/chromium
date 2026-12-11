@@ -17,6 +17,7 @@
 #include "base/files/file_util.h"
 #include "storage/common/file_system/file_system_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/leveldatabase/env_chromium.h"
 #include "third_party/leveldatabase/leveldb_chrome.h"
 
 namespace storage {
@@ -92,6 +93,32 @@ void DeleteDatabaseFile(const base::FilePath& db_path,
       // We may have multiple files for the same type, so don't break here.
     }
   }
+}
+
+TooManyOpenFilesEnv::TooManyOpenFilesEnv()
+    : leveldb::EnvWrapper(leveldb::Env::Default()) {}
+
+TooManyOpenFilesEnv::~TooManyOpenFilesEnv() = default;
+
+leveldb::Status TooManyOpenFilesEnv::NewSequentialFile(
+    const std::string& fname,
+    leveldb::SequentialFile** result) {
+  if (fail_opens_) {
+    return leveldb_env::MakeIOError(fname, "Too many open files",
+                                    leveldb_env::kNewSequentialFile,
+                                    base::File::FILE_ERROR_TOO_MANY_OPENED);
+  }
+  return leveldb::EnvWrapper::NewSequentialFile(fname, result);
+}
+
+leveldb::Status TooManyOpenFilesEnv::LockFile(const std::string& fname,
+                                              leveldb::FileLock** lock) {
+  if (fail_opens_) {
+    return leveldb_env::MakeIOError(fname, "Too many open files",
+                                    leveldb_env::kLockFile,
+                                    base::File::FILE_ERROR_TOO_MANY_OPENED);
+  }
+  return leveldb::EnvWrapper::LockFile(fname, lock);
 }
 
 }  // namespace storage
