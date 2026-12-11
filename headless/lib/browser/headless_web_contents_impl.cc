@@ -125,6 +125,7 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
 
   void ActivateContents(content::WebContents* contents) override {
     contents->GetPrimaryMainFrame()->GetRenderViewHost()->GetWidget()->Focus();
+    contents->Focus();
   }
 
   void CloseContents(content::WebContents* source) override {
@@ -231,7 +232,6 @@ class HeadlessWebContentsImpl::Delegate : public content::WebContentsDelegate {
     base::WeakPtr<content::NavigationHandle> navigation =
         target->GetController().LoadURLWithParams(load_url_params);
     ActivateContents(target);
-    target->Focus();
     if (navigation_handle_callback && navigation) {
       std::move(navigation_handle_callback).Run(*navigation);
     }
@@ -502,7 +502,6 @@ bool HeadlessWebContentsImpl::OpenURL(const GURL& url) {
 
   web_contents_->GetController().LoadURLWithParams(params);
   web_contents_delegate_->ActivateContents(web_contents_.get());
-  web_contents_->Focus();
   return true;
 }
 

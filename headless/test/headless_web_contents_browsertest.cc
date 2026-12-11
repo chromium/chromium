@@ -30,6 +30,7 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/viz/common/switches.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
@@ -336,6 +337,44 @@ IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
   EXPECT_EQ(opener_contents->GetPrimaryMainFrame()->GetProcess(),
             new_contents->GetPrimaryMainFrame()->GetProcess());
   EXPECT_TRUE(new_contents->GetRenderWidgetHostView()->HasFocus());
+}
+
+IN_PROC_BROWSER_TEST_F(HeadlessWebContentsTest,
+                       ActivateChildWebContentsFocusesViewAndAllowsFullscreen) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  HeadlessBrowserContext* browser_context = browser()->CreateBrowserContext();
+  ASSERT_TRUE(browser_context);
+
+  HeadlessWebContents* web_contents = browser_context->CreateWebContents(
+      embedded_test_server()->GetURL("/hello.html"));
+  ASSERT_TRUE(web_contents);
+  WaitForLoadAndGainFocus(web_contents);
+
+  content::WebContentsAddedObserver child_contents_observer;
+  EXPECT_THAT(EvaluateScript(web_contents, "window.open('/hello.html');"),
+              Not(DictHasKey("exceptionDetails")));
+
+  content::WebContents* child_contents =
+      child_contents_observer.GetWebContents();
+  ASSERT_TRUE(child_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(child_contents));
+  EXPECT_FALSE(child_contents->GetRenderWidgetHostView()->HasFocus());
+
+  SimpleDevToolsProtocolClient browser_devtools_client;
+  browser_devtools_client.AttachToBrowser();
+  const std::string target_id =
+      content::DevToolsAgentHost::GetOrCreateFor(child_contents)->GetId();
+  SendCommandSync(browser_devtools_client, "Target.activateTarget",
+                  Param("targetId", target_id));
+  browser_devtools_client.DetachClient();
+
+  EXPECT_EQ(true,
+            content::EvalJs(
+                child_contents,
+                "document.documentElement.requestFullscreen().then(() => "
+                "document.fullscreenElement === document.documentElement)"));
+  EXPECT_TRUE(child_contents->GetRenderWidgetHostView()->HasFocus());
 }
 
 // BeginFrameControl is not supported on MacOS.
