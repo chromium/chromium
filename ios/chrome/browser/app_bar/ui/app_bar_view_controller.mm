@@ -1490,6 +1490,7 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   configuration.image = image;
 
   configuration.baseForegroundColor = ButtonsForegroundColor();
+  configuration.background.backgroundColor = UIColor.clearColor;
   __weak __typeof(self) weakSelf = self;
   configuration.titleTextAttributesTransformer =
       ^NSDictionary<NSAttributedStringKey, id>*(
