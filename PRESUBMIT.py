@@ -387,6 +387,21 @@ _BANNED_JAVA_FUNCTIONS: Sequence[BanRule] = (
             'ui/android/java/src/org/chromium/ui/dragdrop/DragAndDropPermissionsUtils.java',
         ),
     ),
+    BanRule(
+        pattern=(
+            r'/MockitoJUnit\.rule\(\)'
+            r'(?!\s*\.\s*strictness\(\s*Strictness\.STRICT_STUBS\s*\))'
+        ),
+        explanation=(
+            'New or modified MockitoJUnit.rule() calls should enable '
+            'Strictness.STRICT_STUBS, e.g. '
+            'MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS). Keep the '
+            '.strictness(...) call on the same line where standard formatting '
+            'allows. See https://crbug.com/570635608.',
+        ),
+        treat_as_error=False,
+        surface_as_gerrit_lint=True,
+    ),
 )
 
 _BANNED_JAVASCRIPT_FUNCTIONS: Sequence[BanRule] = (

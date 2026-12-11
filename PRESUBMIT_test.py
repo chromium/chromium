@@ -3495,10 +3495,28 @@ class BannedTypeCheckTest(unittest.TestCase):
                      ['if (PackageManager.FEATURE_PC) {}']),
             MockFile('content/java/problematic/desktopandroid2.java',
                      ['if (BuildConfig.IS_DESKTOP_ANDROID) {}']),
+            MockFile(
+                'some/java/problematic/mockito_rule.java',
+                ['public MockitoRule mMockitoRule = MockitoJUnit.rule();'],
+            ),
+            MockFile(
+                'some/java/problematic/mockito_rule_lenient.java',
+                [
+                    'public MockitoRule mMockitoRule = '
+                    'MockitoJUnit.rule().strictness(Strictness.LENIENT);'
+                ],
+            ),
+            MockFile(
+                'some/java/ok/mockito_rule_strict.java',
+                [
+                    'public MockitoRule mMockitoRule = '
+                    'MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);'
+                ],
+            ),
         ]
 
         errors = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
-        self.assertEqual(14, len(errors))
+        self.assertEqual(16, len(errors))
         self.assertIn('some/java/problematic/diskread.java', errors[0].message)
         self.assertIn('some/java/problematic/diskwrite.java',
                       errors[1].message)
@@ -3529,6 +3547,13 @@ class BannedTypeCheckTest(unittest.TestCase):
                       errors[12].message)
         self.assertIn('content/java/problematic/desktopandroid2.java',
                       errors[13].message)
+        self.assertIn('some/java/problematic/mockito_rule.java',
+                      errors[14].message)
+        self.assertIn('some/java/problematic/mockito_rule_lenient.java',
+                      errors[15].message)
+        self.assertTrue(
+            all('some/java/ok/mockito_rule_strict.java' not in e.message
+                for e in errors))
 
     def testBannedGnPatterns(self):
         input_api = MockInputApi()
