@@ -1222,7 +1222,7 @@ void ProcessVideoNode(const HTMLVideoElement& video_element,
   }
 
   auto video_data = mojom::blink::AIPageContentVideoData::New();
-  KURL video_url = video_element.SourceURL();
+  const KURL& video_url = video_element.currentSrc();
   video_data->url = video_url;
   video_data->source_origin = GetOriginForUrl(video_url, &video_element);
   attributes.video_data = std::move(video_data);
