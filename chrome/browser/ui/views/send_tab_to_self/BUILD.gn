@@ -65,9 +65,11 @@ source_set("send_tab_to_self") {
   ]
 
   if (enable_dice_support) {
-    public += [ "send_tab_to_self_promo_bubble_view.h" ]
-    sources += [ "send_tab_to_self_promo_bubble_view.cc" ]
-    public_deps += [ "//chrome/browser/ui/signin" ]
+    deps += [
+      "//chrome/app:branded_strings",
+      "//chrome/browser:resources",
+      "//chrome/browser/ui/signin",
+    ]
   }
 }
 
@@ -82,7 +84,9 @@ source_set("browser_tests") {
     ":send_tab_to_self",
     "//base",
     "//base/test:test_support",
+    "//chrome/app:branded_strings",
     "//chrome/app:command_ids",
+    "//chrome/app:generated_resources",
     "//chrome/app/vector_icons",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/renderer_context_menu",
@@ -167,9 +171,6 @@ source_set("unit_tests") {
     "send_tab_to_self_device_picker_bubble_view_unittest.cc",
     "send_tab_to_self_no_target_device_bubble_view_unittest.cc",
   ]
-  if (enable_dice_support) {
-    sources += [ "send_tab_to_self_promo_bubble_view_unittest.cc" ]
-  }
   deps = [
     ":send_tab_to_self",
     "//base",
@@ -195,7 +196,4 @@ source_set("unit_tests") {
     "//ui/views",
     "//ui/views:test_support",
   ]
-  if (enable_dice_support) {
-    deps += [ "//chrome/browser/ui/signin" ]
-  }
 }

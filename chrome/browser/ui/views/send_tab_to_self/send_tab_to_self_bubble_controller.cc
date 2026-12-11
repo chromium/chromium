@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/notreached.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
@@ -54,7 +56,12 @@
 #include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_promo_bubble_view.h"
+#include "chrome/browser/ui/signin/promos/bubble_signin_promo_delegate.h"
+#include "chrome/browser/ui/signin/promos/bubble_signin_promo_dialog_view.h"
+#include "chrome/grit/branded_strings.h"
+#include "chrome/grit/browser_resources.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/signin/public/base/signin_metrics.h"
 #endif
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
@@ -103,6 +110,25 @@ ResolvedBubbleAnchor ResolveFallbackAnchor(EntryPointDisplayReason reason,
   return {toolbar_button_provider->GetBubbleAnchor(kActionSendTabToSelf),
           /*float_in_browser_window=*/false};
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+std::unique_ptr<LocationBarBubbleDelegateView> CreateSignInPromoBubbleView(
+    views::BubbleAnchor anchor,
+    content::WebContents& web_contents,
+    base::WeakPtr<SendTabToSelfBubbleController> controller,
+    ShareEntryPoint entry_point) {
+  auto delegate = std::make_unique<DefaultBubbleSignInPromoDelegate>(
+      web_contents, signin_metrics::AccessPoint::kSendTabToSelfPromo,
+      base::BindOnce(&SendTabToSelfBubbleController::ShowBubble,
+                     std::move(controller), entry_point));
+  return std::make_unique<BubbleSignInPromoDialogView>(
+      std::move(anchor), &web_contents,
+      signin_metrics::AccessPoint::kSendTabToSelfPromo, std::move(delegate),
+      IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_TITLE,
+      IDS_SEND_TAB_TO_SELF_VERIFY_ITS_YOU_PROMO_TITLE,
+      IDR_INSTANT_HANDOFF_ILLUSTRATION);
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 }  // namespace
 
@@ -229,7 +255,7 @@ void SendTabToSelfBubbleController::ShowBubbleWithAvatarAnchor(
 
   // Re-check the display reason in case the user signed in or sign-in became
   // disallowed while waiting for the avatar button to pop out; constructing
-  // `SendTabToSelfSignInPromoBubbleView` after sign-in hits `NOTREACHED()`.
+  // `BubbleSignInPromoDialogView` after sign-in hits `NOTREACHED()`.
   std::optional<EntryPointDisplayReason> current_reason =
       GetEntryPointDisplayReason();
   if (!current_reason || !ShouldAnchorBubbleToAvatarPill(*current_reason)) {
@@ -286,8 +312,10 @@ void SendTabToSelfBubbleController::ShowBubbleWithAnchor(
     case send_tab_to_self::EntryPointDisplayReason::kOfferSignIn:
     case send_tab_to_self::EntryPointDisplayReason::kOfferReauth:
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-      bubble_view = std::make_unique<SendTabToSelfSignInPromoBubbleView>(
-          std::move(anchor.value()), &GetWebContents());
+      bubble_view = CreateSignInPromoBubbleView(
+          std::move(anchor.value()), GetWebContents(),
+          weak_ptr_factory_.GetWeakPtr(),
+          entry_point_.value_or(ShareEntryPoint::kShareSheet));
       break;
 #else
       NOTREACHED()

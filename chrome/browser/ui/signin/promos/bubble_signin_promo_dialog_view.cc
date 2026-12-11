@@ -48,10 +48,10 @@ BubbleSignInPromoDialogView::BubbleSignInPromoDialogView(
       IdentityManagerFactory::GetForProfile(profile);
   const signin::SignedInState signed_in_state =
       signin::GetSignedInState(identity_manager);
-  // `kSyncPaused` is only reachable from `SendTabToSelfSignInPromoBubbleView`
-  // (for legacy syncing users in a persistent auth error state); other
-  // `BubbleSignInPromoDialogView` subclasses do not trigger when sync is
-  // paused.
+  // `kSyncPaused` is only reachable from
+  // `signin_metrics::AccessPoint::kSendTabToSelfPromo` (for legacy syncing
+  // users in a persistent auth error state); other
+  // `BubbleSignInPromoDialogView` callers do not trigger when sync is paused.
   const bool is_verify_state =
       signed_in_state == signin::SignedInState::kSignInPending ||
       signed_in_state == signin::SignedInState::kSyncPaused;

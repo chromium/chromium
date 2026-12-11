@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 
+#include <string>
+
 #include "base/callback_list.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
@@ -58,6 +60,7 @@
 #include "components/send_tab_to_self/send_tab_to_self_sync_service.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync_device_info/remote_device_info.h"
 #include "components/vector_icons/vector_icons.h"
@@ -84,10 +87,19 @@
 #include "ui/views/test/widget_test_api.h"
 #include "ui/views/widget/widget.h"
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/ui/signin/promos/bubble_signin_promo_view.h"
+#include "chrome/grit/branded_strings.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/signin/public/base/consent_level.h"
+#include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/label_button.h"
+#include "ui/views/view_utils.h"
+#endif
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "components/signin/public/base/signin_switches.h"
-#include "components/signin/public/identity_manager/account_info.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "ui/views/widget/any_widget_observer.h"
 #endif
@@ -147,6 +159,36 @@ const char* DisplayReasonToString(EntryPointDisplayReason reason) {
   }
   NOTREACHED();
 }
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Returns the sign-in button inside a `BubbleSignInPromoDialogView`.
+views::LabelButton* GetSignInPromoButton(
+    LocationBarBubbleDelegateView* bubble_view) {
+  if (!bubble_view || bubble_view->children().size() != 1u) {
+    return nullptr;
+  }
+  auto* promo_view =
+      views::AsViewClass<BubbleSignInPromoView>(bubble_view->children()[0]);
+  if (!promo_view) {
+    return nullptr;
+  }
+  return views::AsViewClass<views::LabelButton>(promo_view->GetSignInButton());
+}
+
+// Recursively searches `view` for a `views::Label` with the given `text`.
+views::Label* FindLabelWithText(views::View* view, const std::u16string& text) {
+  auto* label = views::AsViewClass<views::Label>(view);
+  if (label && label->GetText() == text) {
+    return label;
+  }
+  for (views::View* child : view->children()) {
+    if (views::Label* result = FindLabelWithText(child, text)) {
+      return result;
+    }
+  }
+  return nullptr;
+}
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 class TestSendTabToSelfModelObserver : public SendTabToSelfModelObserver {
  public:
@@ -767,6 +809,8 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
 }
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Verifies that the signed-out sign-in promo bubble renders with the Send Tab
+// to Self title, body text, sign-in button label, and header illustration.
 IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
                        ShowPromoBubble) {
   StubSendTabToSelfSyncService* sync_service = GetStubSyncService();
@@ -780,7 +824,105 @@ IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
 
   ShowToolbarBubble(controller);
   EXPECT_TRUE(controller->IsBubbleShown());
-  EXPECT_NE(nullptr, controller->send_tab_to_self_bubble_view());
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_EQ(
+      bubble_view->GetWindowTitle(),
+      l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_TITLE));
+  EXPECT_TRUE(bubble_view->ShouldShowCloseButton());
+  EXPECT_FALSE(bubble_view->GetOkButton());
+  EXPECT_NE(bubble_view->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+  EXPECT_NE(FindLabelWithText(bubble_view,
+                              l10n_util::GetStringUTF16(
+                                  IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BODY)),
+            nullptr);
+  views::LabelButton* sign_in_button = GetSignInPromoButton(bubble_view);
+  ASSERT_TRUE(sign_in_button);
+  EXPECT_EQ(sign_in_button->GetText(),
+            l10n_util::GetStringUTF16(IDS_PROFILE_MENU_SIGNIN_PROMO_BUTTON));
+}
+
+// Verifies that the account-aware sign-in promo bubble renders with the user's
+// given name on the sign-in button when a web-only account is available.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       ShowAccountAwarePromoBubble) {
+  AccountInfo account_info = identity_test_env()->MakeAccountAvailable(
+      "elisa@example.com", {.set_cookie = true});
+  AccountInfo::Builder builder(account_info);
+  builder.SetFullName("Elisa Beckett");
+  builder.SetGivenName("Elisa");
+  identity_test_env()->UpdateAccountInfoForAccount(builder.Build());
+
+  StubSendTabToSelfSyncService* sync_service = GetStubSyncService();
+  ASSERT_TRUE(sync_service);
+  sync_service->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  ShowToolbarBubble(controller);
+  EXPECT_TRUE(controller->IsBubbleShown());
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_EQ(
+      bubble_view->GetWindowTitle(),
+      l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_TITLE));
+  EXPECT_FALSE(bubble_view->GetOkButton());
+  EXPECT_NE(bubble_view->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+  EXPECT_NE(FindLabelWithText(bubble_view,
+                              l10n_util::GetStringUTF16(
+                                  IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BODY)),
+            nullptr);
+  views::LabelButton* sign_in_button = GetSignInPromoButton(bubble_view);
+  ASSERT_TRUE(sign_in_button);
+  EXPECT_EQ(sign_in_button->GetText(),
+            l10n_util::GetStringFUTF16(
+                IDS_SIGNIN_DICE_WEB_INTERCEPT_BUBBLE_CHROME_SIGNIN_ACCEPT_TEXT,
+                u"Elisa"));
+}
+
+// Verifies that the reauth promo bubble renders with the Send Tab to Self
+// verify title, body text, button label, and header illustration.
+IN_PROC_BROWSER_TEST_F(SendTabToSelfBubbleControllerBrowserTest,
+                       ShowVerifyPromoBubble) {
+  identity_test_env()->MakePrimaryAccountAvailable(
+      "user@gmail.com", signin::ConsentLevel::kSignin);
+  identity_test_env()->SetInvalidRefreshTokenForPrimaryAccount();
+  StubSendTabToSelfSyncService* sync_service = GetStubSyncService();
+  ASSERT_TRUE(sync_service);
+  sync_service->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferReauth);
+
+  SendTabToSelfBubbleController* controller =
+      NavigateToUrlAndGetController(empty_url());
+  ASSERT_TRUE(controller);
+
+  ShowToolbarBubble(controller);
+  EXPECT_TRUE(controller->IsBubbleShown());
+  LocationBarBubbleDelegateView* bubble_view =
+      controller->send_tab_to_self_bubble_view();
+  ASSERT_TRUE(bubble_view);
+  EXPECT_EQ(bubble_view->GetWindowTitle(),
+            l10n_util::GetStringUTF16(
+                IDS_SEND_TAB_TO_SELF_VERIFY_ITS_YOU_PROMO_TITLE));
+  EXPECT_FALSE(bubble_view->GetOkButton());
+  EXPECT_NE(bubble_view->GetBubbleFrameView()->GetHeaderViewForTesting(),
+            nullptr);
+  EXPECT_NE(
+      FindLabelWithText(bubble_view,
+                        l10n_util::GetStringUTF16(
+                            IDS_SEND_TAB_TO_SELF_VERIFY_ITS_YOU_PROMO_LABEL)),
+      nullptr);
+  views::LabelButton* sign_in_button = GetSignInPromoButton(bubble_view);
+  ASSERT_TRUE(sign_in_button);
+  EXPECT_EQ(sign_in_button->GetText(),
+            l10n_util::GetStringUTF16(IDS_PROFILES_VERIFY_ACCOUNT_BUTTON));
 }
 
 class SendTabToSelfAvatarPillSigninPromoBrowserTest
