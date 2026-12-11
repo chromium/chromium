@@ -4,65 +4,48 @@
 
 #include "services/network/public/cpp/signed_certificate_timestamp_mojom_traits.h"
 
-#include "base/test/gtest_util.h"
+#include <stdint.h>
+
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/cert/signed_certificate_timestamp.h"
 #include "services/network/public/mojom/signed_certificate_timestamp.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace network {
 namespace {
 
+// The signature scheme is passed through uninterpreted, so values that are not
+// implemented (or not assigned) must round-trip too.
 TEST(DigitallySignedTraitsTest, Roundtrips) {
-  for (auto sig_alg : {net::ct::DigitallySigned::SIG_ALGO_ANONYMOUS,
-                       net::ct::DigitallySigned::SIG_ALGO_RSA,
-                       net::ct::DigitallySigned::SIG_ALGO_DSA,
-                       net::ct::DigitallySigned::SIG_ALGO_ECDSA}) {
-    for (auto hash_alg : {net::ct::DigitallySigned::HASH_ALGO_NONE,
-                          net::ct::DigitallySigned::HASH_ALGO_MD5,
-                          net::ct::DigitallySigned::HASH_ALGO_SHA1,
-                          net::ct::DigitallySigned::HASH_ALGO_SHA224,
-                          net::ct::DigitallySigned::HASH_ALGO_SHA256,
-                          net::ct::DigitallySigned::HASH_ALGO_SHA384,
-                          net::ct::DigitallySigned::HASH_ALGO_SHA512}) {
-      net::ct::DigitallySigned original;
-      original.hash_algorithm = hash_alg;
-      original.signature_algorithm = sig_alg;
-      original.signature_data.assign(5, static_cast<char>(hash_alg));
+  for (uint16_t scheme : {
+           uint16_t{0x0000},
+           uint16_t{SSL_SIGN_RSA_PKCS1_SHA256},
+           uint16_t{SSL_SIGN_ECDSA_SECP256R1_SHA256},
+           uint16_t{SSL_SIGN_ML_DSA_44},
+           uint16_t{0xffff},
+       }) {
+    net::ct::DigitallySigned original;
+    original.signature_scheme = scheme;
+    original.signature_data.assign(5, static_cast<char>(scheme & 0xff));
 
-      net::ct::DigitallySigned copied;
-      EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::DigitallySigned>(
-          original, copied))
-          << "with hash " << hash_alg << " and sig " << sig_alg;
-      EXPECT_EQ(original.hash_algorithm, copied.hash_algorithm);
-      EXPECT_EQ(original.signature_algorithm, copied.signature_algorithm);
-      EXPECT_EQ(original.signature_data, copied.signature_data);
-    }
+    net::ct::DigitallySigned copied;
+    EXPECT_TRUE(mojo::test::SerializeAndDeserialize<mojom::DigitallySigned>(
+        original, copied))
+        << "with signature_scheme " << scheme;
+    EXPECT_EQ(original.signature_scheme, copied.signature_scheme);
+    EXPECT_EQ(original.signature_data, copied.signature_data);
   }
 }
 
 TEST(DigitallySignedTraitsTest, EmptySignatureRejected) {
   net::ct::DigitallySigned original;
-  original.hash_algorithm = net::ct::DigitallySigned::HASH_ALGO_SHA256;
-  original.signature_algorithm = net::ct::DigitallySigned::SIG_ALGO_ECDSA;
+  original.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
   original.signature_data.clear();
 
   net::ct::DigitallySigned copied;
   EXPECT_FALSE(mojo::test::SerializeAndDeserialize<mojom::DigitallySigned>(
       original, copied));
-}
-
-TEST(DigitallySignedTraitsTest, OutOfBoundsEnumsRejected) {
-  net::ct::DigitallySigned original;
-  original.hash_algorithm =
-      static_cast<net::ct::DigitallySigned::HashAlgorithm>(-1);
-  original.signature_algorithm = net::ct::DigitallySigned::SIG_ALGO_ECDSA;
-  original.signature_data.assign(32, '\x01');
-
-  net::ct::DigitallySigned copied;
-  EXPECT_NOTREACHED_DEATH(
-      mojo::test::SerializeAndDeserialize<mojom::DigitallySigned>(original,
-                                                                  copied));
 }
 
 }  // namespace

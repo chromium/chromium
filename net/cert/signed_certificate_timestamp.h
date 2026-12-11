@@ -5,6 +5,8 @@
 #ifndef NET_CERT_SIGNED_CERTIFICATE_TIMESTAMP_H_
 #define NET_CERT_SIGNED_CERTIFICATE_TIMESTAMP_H_
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
 
@@ -57,36 +59,19 @@ struct NET_EXPORT SignedEntryData {
 };
 
 // Helper structure to represent Digitally Signed data, as described in
-// Sections 4.7 and 7.4.1.4.1 of RFC 5246.
+// RFC 6962 Section 3.2 and RFC 5246 Section 4.7.
 struct NET_EXPORT DigitallySigned {
-  enum HashAlgorithm {
-    HASH_ALGO_NONE = 0,
-    HASH_ALGO_MD5 = 1,
-    HASH_ALGO_SHA1 = 2,
-    HASH_ALGO_SHA224 = 3,
-    HASH_ALGO_SHA256 = 4,
-    HASH_ALGO_SHA384 = 5,
-    HASH_ALGO_SHA512 = 6,
-  };
-
-  enum SignatureAlgorithm {
-    SIG_ALGO_ANONYMOUS = 0,
-    SIG_ALGO_RSA = 1,
-    SIG_ALGO_DSA = 2,
-    SIG_ALGO_ECDSA = 3
-  };
-
   DigitallySigned();
   ~DigitallySigned();
 
-  // Returns true if |other_hash_algorithm| and |other_signature_algorithm|
-  // match this DigitallySigned hash and signature algorithms.
-  bool SignatureParametersMatch(
-      HashAlgorithm other_hash_algorithm,
-      SignatureAlgorithm other_signature_algorithm) const;
+  // Returns true if |other_signature_scheme| matches this DigitallySigned
+  // signature scheme.
+  bool SignatureParametersMatch(uint16_t other_signature_scheme) const;
 
-  HashAlgorithm hash_algorithm = HASH_ALGO_NONE;
-  SignatureAlgorithm signature_algorithm = SIG_ALGO_ANONYMOUS;
+  // The 2-byte algorithm field, as a TLS SignatureScheme code point. This is
+  // stored exactly as received and is not validated, so it may be a value that
+  // is not implemented. Compare it against BoringSSL's SSL_SIGN_* constants.
+  uint16_t signature_scheme = 0;
   // 'signature' field.
   std::string signature_data;
 };

@@ -47,10 +47,8 @@ base::Value SCTToDictionary(const ct::SignedCertificateTimestamp& sct,
            base::NumberToString(time_since_unix_epoch.InMilliseconds()));
   SetBinaryData("extensions", sct.extensions, dict);
 
-  dict.Set("hash_algorithm",
-           HashAlgorithmToString(sct.signature.hash_algorithm));
-  dict.Set("signature_algorithm",
-           SignatureAlgorithmToString(sct.signature.signature_algorithm));
+  dict.Set("signature_scheme",
+           ct::SignatureSchemeToString(sct.signature.signature_scheme));
   SetBinaryData("signature_data", sct.signature.signature_data, dict);
 
   return base::Value(std::move(dict));

@@ -4,6 +4,8 @@
 
 #include "net/cert/ct_serialization.h"
 
+#include <stdint.h>
+
 #include <array>
 #include <string>
 #include <string_view>
@@ -20,6 +22,7 @@
 #include "net/test/test_data_directory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 using ::testing::ElementsAreArray;
 
@@ -40,18 +43,11 @@ TEST_F(CtSerializationTest, DecodesDigitallySigned) {
   ct::DigitallySigned parsed;
 
   ASSERT_TRUE(ct::DecodeDigitallySigned(&digitally_signed, &parsed));
-  EXPECT_EQ(
-      ct::DigitallySigned::HASH_ALGO_SHA256,
-      parsed.hash_algorithm);
-
-  EXPECT_EQ(
-      ct::DigitallySigned::SIG_ALGO_ECDSA,
-      parsed.signature_algorithm);
+  EXPECT_EQ(SSL_SIGN_ECDSA_SECP256R1_SHA256, parsed.signature_scheme);
 
   // The encoded data contains the signature itself from the 4th byte.
   // The first bytes are:
-  // 1 byte of hash algorithm
-  // 1 byte of signature algorithm
+  // 2 bytes of signature scheme
   // 2 bytes - prefix containing length of the signature data.
   EXPECT_EQ(
       test_digitally_signed_.substr(4),
@@ -71,14 +67,46 @@ TEST_F(CtSerializationTest, FailsToDecodePartialDigitallySigned) {
 
 TEST_F(CtSerializationTest, EncodesDigitallySigned) {
   ct::DigitallySigned digitally_signed;
-  digitally_signed.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  digitally_signed.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+  digitally_signed.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
   digitally_signed.signature_data = test_digitally_signed_.substr(4);
 
   std::string encoded;
 
   ASSERT_TRUE(ct::EncodeDigitallySigned(digitally_signed, &encoded));
   EXPECT_EQ(test_digitally_signed_, encoded);
+}
+
+// The signature scheme is not interpreted when (de)serializing, so that
+// schemes which are not implemented are handled the same as those which are
+// not recognized: both are rejected when the signature is verified.
+TEST_F(CtSerializationTest, RoundTripsAnySignatureScheme) {
+  constexpr uint16_t kSchemes[] = {
+      0x0000,
+      SSL_SIGN_RSA_PKCS1_SHA256,
+      SSL_SIGN_ML_DSA_44,
+      0xffff,
+  };
+
+  for (uint16_t scheme : kSchemes) {
+    SCOPED_TRACE(scheme);
+
+    ct::DigitallySigned input;
+    input.signature_scheme = scheme;
+    input.signature_data = "test_signature_bytes";
+
+    std::string encoded;
+    ASSERT_TRUE(ct::EncodeDigitallySigned(input, &encoded));
+    ASSERT_GE(encoded.size(), 4u);
+    EXPECT_EQ(static_cast<uint8_t>(encoded[0]), scheme >> 8);
+    EXPECT_EQ(static_cast<uint8_t>(encoded[1]), scheme & 0xff);
+
+    std::string_view encoded_view(encoded);
+    ct::DigitallySigned decoded;
+    ASSERT_TRUE(ct::DecodeDigitallySigned(&encoded_view, &decoded));
+    EXPECT_TRUE(encoded_view.empty());
+    EXPECT_EQ(decoded.signature_scheme, scheme);
+    EXPECT_EQ(decoded.signature_data, input.signature_data);
+  }
 }
 
 TEST_F(CtSerializationTest, EncodesSignedEntryForX509Cert) {

@@ -37,10 +37,8 @@ TEST(CTLogResponseParserTest, ParsesValidJsonSTH) {
 
   const DigitallySigned& expected_signature(sample_sth.signature);
 
-  ASSERT_EQ(tree_head.signature.hash_algorithm,
-            expected_signature.hash_algorithm);
-  ASSERT_EQ(tree_head.signature.signature_algorithm,
-            expected_signature.signature_algorithm);
+  ASSERT_EQ(tree_head.signature.signature_scheme,
+            expected_signature.signature_scheme);
   ASSERT_EQ(tree_head.signature.signature_data,
             expected_signature.signature_data);
 }

@@ -17,6 +17,7 @@
 #include "services/network/public/mojom/ssl_info.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace {
 
@@ -45,11 +46,8 @@ MATCHER_P(CertEquals, expected, "") {
 Matcher<const net::ct::DigitallySigned&> DigitallySignedEquals(
     const net::ct::DigitallySigned& expected) {
   return AllOf(
-      Field("hash_algorithm", &net::ct::DigitallySigned::hash_algorithm,
-            expected.hash_algorithm),
-      Field("signature_algorithm",
-            &net::ct::DigitallySigned::signature_algorithm,
-            expected.signature_algorithm),
+      Field("signature_scheme", &net::ct::DigitallySigned::signature_scheme,
+            expected.signature_scheme),
       Field("signature_data", &net::ct::DigitallySigned::signature_data,
             expected.signature_data));
 }
@@ -157,8 +155,7 @@ TEST(SSLInfoMojoTraitsTest, NonDefault) {
   sct->log_id = "unknown_log_id";
   sct->extensions = "extensions";
   sct->timestamp = base::Time::Now();
-  sct->signature.hash_algorithm = net::ct::DigitallySigned::HASH_ALGO_MD5;
-  sct->signature.signature_algorithm = net::ct::DigitallySigned::SIG_ALGO_RSA;
+  sct->signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA256;
   sct->signature.signature_data = "signature";
   sct->origin = net::ct::SignedCertificateTimestamp::SCT_EMBEDDED;
   in.signed_certificate_timestamps.push_back(

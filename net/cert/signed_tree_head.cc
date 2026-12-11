@@ -54,7 +54,7 @@ bool operator==(const SignedTreeHead& lhs, const SignedTreeHead& rhs) {
          std::ranges::equal(base::as_byte_span(lhs.sha256_root_hash),
                             base::as_byte_span(rhs.sha256_root_hash)) &&
          lhs.signature.SignatureParametersMatch(
-             rhs.signature.hash_algorithm, rhs.signature.signature_algorithm) &&
+             rhs.signature.signature_scheme) &&
          lhs.signature.signature_data == rhs.signature.signature_data;
 }
 

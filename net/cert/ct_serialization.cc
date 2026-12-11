@@ -55,47 +55,6 @@ bool ReadSCTList(CBS* in, std::vector<std::string_view>* out) {
   return true;
 }
 
-// Checks and converts a hash algorithm.
-// |in| is the numeric representation of the algorithm.
-// If the hash algorithm value is in a set of known values, fills in |out| and
-// returns true. Otherwise, returns false.
-bool ConvertHashAlgorithm(unsigned in, DigitallySigned::HashAlgorithm* out) {
-  switch (in) {
-    case DigitallySigned::HASH_ALGO_NONE:
-    case DigitallySigned::HASH_ALGO_MD5:
-    case DigitallySigned::HASH_ALGO_SHA1:
-    case DigitallySigned::HASH_ALGO_SHA224:
-    case DigitallySigned::HASH_ALGO_SHA256:
-    case DigitallySigned::HASH_ALGO_SHA384:
-    case DigitallySigned::HASH_ALGO_SHA512:
-      break;
-    default:
-      return false;
-  }
-  *out = static_cast<DigitallySigned::HashAlgorithm>(in);
-  return true;
-}
-
-// Checks and converts a signing algorithm.
-// |in| is the numeric representation of the algorithm.
-// If the signing algorithm value is in a set of known values, fills in |out|
-// and returns true. Otherwise, returns false.
-bool ConvertSignatureAlgorithm(
-    unsigned in,
-    DigitallySigned::SignatureAlgorithm* out) {
-  switch (in) {
-    case DigitallySigned::SIG_ALGO_ANONYMOUS:
-    case DigitallySigned::SIG_ALGO_RSA:
-    case DigitallySigned::SIG_ALGO_DSA:
-    case DigitallySigned::SIG_ALGO_ECDSA:
-      break;
-    default:
-      return false;
-  }
-  *out = static_cast<DigitallySigned::SignatureAlgorithm>(in);
-  return true;
-}
-
 // Writes a SignedEntryData of type X.509 cert to |*output|.
 // |input| is the SignedEntryData containing the certificate.
 // Returns true if the leaf_certificate in the SignedEntryData does not exceed
@@ -129,8 +88,7 @@ bool EncodePrecertSignedEntry(const SignedEntryData& input, CBB* output) {
 
 bool EncodeDigitallySigned(const DigitallySigned& input, CBB* output_cbb) {
   CBB child;
-  return CBB_add_u8(output_cbb, input.hash_algorithm) &&
-         CBB_add_u8(output_cbb, input.signature_algorithm) &&
+  return CBB_add_u16(output_cbb, input.signature_scheme) &&
          CBB_add_u16_length_prefixed(output_cbb, &child) &&
          CBB_add_bytes(
              &child,
@@ -153,18 +111,14 @@ bool EncodeDigitallySigned(const DigitallySigned& input,
 }
 
 bool DecodeDigitallySigned(CBS* input, DigitallySigned* output) {
-  uint8_t hash_algo;
-  uint8_t sig_algo;
+  DigitallySigned result;
   CBS sig_data;
 
-  if (!CBS_get_u8(input, &hash_algo) || !CBS_get_u8(input, &sig_algo) ||
+  // The signature scheme is deliberately not validated here: an unimplemented
+  // scheme is rejected when the signature is verified, by the same check that
+  // rejects a scheme that does not match the log's key.
+  if (!CBS_get_u16(input, &result.signature_scheme) ||
       !CBS_get_u16_length_prefixed(input, &sig_data)) {
-    return false;
-  }
-
-  DigitallySigned result;
-  if (!ConvertHashAlgorithm(hash_algo, &result.hash_algorithm) ||
-      !ConvertSignatureAlgorithm(sig_algo, &result.signature_algorithm)) {
     return false;
   }
 

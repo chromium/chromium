@@ -32,6 +32,7 @@
 #include "net/cert/signed_tree_head.h"
 #include "net/test/ct_test_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace net {
 
@@ -434,27 +435,36 @@ TEST_F(CTLogVerifierTest, FailsInvalidLogID) {
   EXPECT_FALSE(log_->Verify(cert_entry, *cert_sct.get()));
 }
 
-TEST_F(CTLogVerifierTest, FailsMismatchedHashAlgorithm) {
+TEST_F(CTLogVerifierTest, FailsMismatchedSignatureScheme) {
   ct::SignedEntryData cert_entry;
   ct::GetX509CertSignedEntry(&cert_entry);
 
-  for (const auto hash_algo : {
-           ct::DigitallySigned::HASH_ALGO_NONE,
-           ct::DigitallySigned::HASH_ALGO_MD5,
-           ct::DigitallySigned::HASH_ALGO_SHA1,
-           ct::DigitallySigned::HASH_ALGO_SHA224,
-           ct::DigitallySigned::HASH_ALGO_SHA384,
-           ct::DigitallySigned::HASH_ALGO_SHA512,
+  // The test log has an ECDSA key, so only SSL_SIGN_ECDSA_SECP256R1_SHA256 is
+  // acceptable. Everything else, whether or not it is a known scheme, must be
+  // rejected.
+  for (uint16_t scheme : {
+           uint16_t{0x0000},
+           uint16_t{SSL_SIGN_RSA_PKCS1_SHA256},
+           uint16_t{SSL_SIGN_RSA_PKCS1_SHA384},
+           uint16_t{SSL_SIGN_ECDSA_SECP384R1_SHA384},
+           uint16_t{SSL_SIGN_ECDSA_SECP521R1_SHA512},
+           uint16_t{SSL_SIGN_RSA_PSS_RSAE_SHA256},
+           uint16_t{SSL_SIGN_ED25519},
+           uint16_t{SSL_SIGN_ECDSA_SHA1},
+           uint16_t{SSL_SIGN_ML_DSA_44},
+           uint16_t{SSL_SIGN_ML_DSA_65},
+           uint16_t{SSL_SIGN_ML_DSA_87},
+           uint16_t{0xffff},
        }) {
-    SCOPED_TRACE(hash_algo);
+    SCOPED_TRACE(scheme);
     scoped_refptr<ct::SignedCertificateTimestamp> cert_sct;
     ct::GetX509CertSCT(&cert_sct);
-    cert_sct->signature.hash_algorithm = hash_algo;
+    cert_sct->signature.signature_scheme = scheme;
     EXPECT_FALSE(log_->Verify(cert_entry, *cert_sct));
 
     ct::SignedTreeHead sth;
     ASSERT_TRUE(ct::GetSampleSignedTreeHead(&sth));
-    sth.signature.hash_algorithm = hash_algo;
+    sth.signature.signature_scheme = scheme;
     EXPECT_FALSE(log_->VerifySignedTreeHead(sth));
   }
 }
@@ -514,24 +524,21 @@ TEST_F(CTLogVerifierTest, VerifiesRsa2048Key) {
       crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, private_key,
                          base::as_byte_span(serialized_data));
 
-  sth.signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  sth.signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_RSA;
+  sth.signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA256;
   sth.signature.signature_data = std::string(base::as_string_view(sig));
 
   EXPECT_TRUE(log->VerifySignedTreeHead(sth));
 
-  ct::SignedTreeHead wrong_sig_algo = sth;
-  wrong_sig_algo.signature.signature_algorithm =
-      ct::DigitallySigned::SIG_ALGO_ECDSA;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_sig_algo));
+  ct::SignedTreeHead wrong_scheme = sth;
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
 
-  ct::SignedTreeHead wrong_hash_algo = sth;
-  wrong_hash_algo.signature.hash_algorithm =
-      ct::DigitallySigned::HASH_ALGO_SHA384;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
-  wrong_hash_algo.signature.hash_algorithm =
-      ct::DigitallySigned::HASH_ALGO_SHA512;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA384;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA512;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_ML_DSA_44;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
 
   ct::SignedTreeHead bad_sig = sth;
   bad_sig.signature.signature_data[0] ^= 0xff;
@@ -556,8 +563,7 @@ TEST_F(CTLogVerifierTest, VerifiesRsa2048Key) {
   std::vector<uint8_t> sct_sig =
       crypto::sign::Sign(crypto::sign::RSA_PKCS1_SHA256, private_key,
                          base::as_byte_span(serialized_sct_data));
-  sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_RSA;
+  sct->signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA256;
   sct->signature.signature_data = std::string(base::as_string_view(sct_sig));
   EXPECT_TRUE(log->Verify(cert_entry, *sct));
 
@@ -585,23 +591,22 @@ TEST_F(CTLogVerifierTest, VerifiesEcP384Key) {
       crypto::sign::Sign(crypto::sign::ECDSA_SHA256, private_key,
                          base::as_byte_span(serialized_data));
 
-  sth.signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  sth.signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+  // RFC 6962 gives 0x0403 its TLS 1.2 meaning: ECDSA with SHA-256 on any
+  // curve.
+  sth.signature.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
   sth.signature.signature_data = std::string(base::as_string_view(sig));
   EXPECT_TRUE(log->VerifySignedTreeHead(sth));
 
-  ct::SignedTreeHead wrong_sig_algo = sth;
-  wrong_sig_algo.signature.signature_algorithm =
-      ct::DigitallySigned::SIG_ALGO_RSA;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_sig_algo));
+  ct::SignedTreeHead wrong_scheme = sth;
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_RSA_PKCS1_SHA256;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
 
-  ct::SignedTreeHead wrong_hash_algo = sth;
-  wrong_hash_algo.signature.hash_algorithm =
-      ct::DigitallySigned::HASH_ALGO_SHA384;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
-  wrong_hash_algo.signature.hash_algorithm =
-      ct::DigitallySigned::HASH_ALGO_SHA512;
-  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_hash_algo));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_ECDSA_SECP384R1_SHA384;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_ECDSA_SECP521R1_SHA512;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
+  wrong_scheme.signature.signature_scheme = SSL_SIGN_ML_DSA_65;
+  EXPECT_FALSE(log->VerifySignedTreeHead(wrong_scheme));
 
   ct::SignedTreeHead empty_sig = sth;
   empty_sig.signature.signature_data.clear();

@@ -968,10 +968,10 @@ static std::unique_ptr<protocol::Network::SecurityDetails> BuildSecurityDetails(
                 .setTimestamp(sct.sct->timestamp.InMillisecondsSinceUnixEpoch())
                 .setHashAlgorithm(
                     StringFromASCII(net::ct::HashAlgorithmToString(
-                        sct.sct->signature.hash_algorithm)))
+                        sct.sct->signature.signature_scheme)))
                 .setSignatureAlgorithm(
                     StringFromASCII(net::ct::SignatureAlgorithmToString(
-                        sct.sct->signature.signature_algorithm)))
+                        sct.sct->signature.signature_scheme)))
                 .setSignatureData(StringFromASCII(
                     base::HexEncode(sct.sct->signature.signature_data)))
                 .build();

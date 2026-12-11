@@ -23,14 +23,13 @@ bool StructTraits<network::mojom::DigitallySignedDataView,
     Read(network::mojom::DigitallySignedDataView data,
          net::ct::DigitallySigned* out) {
   std::vector<uint8_t> signature_data;
-  if (!data.ReadHashAlgorithm(&out->hash_algorithm) ||
-      !data.ReadSignatureAlgorithm(&out->signature_algorithm) ||
-      !data.ReadSignature(&signature_data)) {
+  if (!data.ReadSignature(&signature_data)) {
     return false;
   }
   if (signature_data.empty()) {
     return false;
   }
+  out->signature_scheme = data.signature_scheme();
   out->signature_data.assign(
       reinterpret_cast<const char*>(signature_data.data()),
       signature_data.size());

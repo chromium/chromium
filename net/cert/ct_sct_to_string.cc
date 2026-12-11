@@ -6,43 +6,41 @@
 
 #include "base/logging.h"
 #include "base/notreached.h"
+#include "base/strings/stringprintf.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace net::ct {
 
-const std::string HashAlgorithmToString(
-    DigitallySigned::HashAlgorithm hashAlgorithm) {
-  switch (hashAlgorithm) {
-    case DigitallySigned::HASH_ALGO_NONE:
-      return "None / invalid";
-    case DigitallySigned::HASH_ALGO_MD5:
-      return "MD5";
-    case DigitallySigned::HASH_ALGO_SHA1:
-      return "SHA-1";
-    case DigitallySigned::HASH_ALGO_SHA224:
-      return "SHA-224";
-    case DigitallySigned::HASH_ALGO_SHA256:
+const std::string HashAlgorithmToString(uint16_t signature_scheme) {
+  switch (signature_scheme) {
+    case SSL_SIGN_RSA_PKCS1_SHA256:
+    case SSL_SIGN_ECDSA_SECP256R1_SHA256:
       return "SHA-256";
-    case DigitallySigned::HASH_ALGO_SHA384:
-      return "SHA-384";
-    case DigitallySigned::HASH_ALGO_SHA512:
-      return "SHA-512";
+    default:
+      return "Unknown";
   }
-  return "Unknown";
 }
 
-const std::string SignatureAlgorithmToString(
-    DigitallySigned::SignatureAlgorithm signatureAlgorithm) {
-  switch (signatureAlgorithm) {
-    case DigitallySigned::SIG_ALGO_ANONYMOUS:
-      return "Anonymous";
-    case DigitallySigned::SIG_ALGO_RSA:
+const std::string SignatureAlgorithmToString(uint16_t signature_scheme) {
+  switch (signature_scheme) {
+    case SSL_SIGN_RSA_PKCS1_SHA256:
       return "RSA";
-    case DigitallySigned::SIG_ALGO_DSA:
-      return "DSA";
-    case DigitallySigned::SIG_ALGO_ECDSA:
+    case SSL_SIGN_ECDSA_SECP256R1_SHA256:
       return "ECDSA";
+    default:
+      return "Unknown";
   }
-  return "Unknown";
+}
+
+const std::string SignatureSchemeToString(uint16_t signature_scheme) {
+  // Exclude the curve, as RFC 6962 uses the TLS 1.2 meaning of the ECDSA code
+  // points, which does not tie them to a curve.
+  const char* name =
+      SSL_get_signature_algorithm_name(signature_scheme, /*include_curve=*/0);
+  if (name) {
+    return name;
+  }
+  return base::StringPrintf("0x%04x", signature_scheme);
 }
 
 const std::string OriginToString(SignedCertificateTimestamp::Origin origin) {

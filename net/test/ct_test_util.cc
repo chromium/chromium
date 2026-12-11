@@ -22,6 +22,7 @@
 #include "net/cert/merkle_tree_leaf.h"
 #include "net/cert/signed_tree_head.h"
 #include "net/cert/x509_certificate.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace net::ct {
 
@@ -175,8 +176,7 @@ void GetX509CertSCT(scoped_refptr<SignedCertificateTimestamp>* sct_ref) {
       base::Time::UnixEpoch() + base::Milliseconds(INT64_C(1365181456089));
   sct->extensions.clear();
 
-  sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+  sct->signature.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
   sct->signature.signature_data = HexDecode(kTestSCTSignatureData);
 }
 
@@ -192,8 +192,7 @@ void GetPrecertSCT(scoped_refptr<SignedCertificateTimestamp>* sct_ref) {
       base::Time::UnixEpoch() + base::Milliseconds(INT64_C(1365181456275));
   sct->extensions.clear();
 
-  sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-  sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+  sct->signature.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
   sct->signature.signature_data = HexDecode(kTestSCTPrecertSignatureData);
 }
 

@@ -878,8 +878,8 @@ EVENT_TYPE(SIGNED_CERTIFICATE_TIMESTAMPS_RECEIVED)
 //    "version": <numeric version>,
 //    "log_id": <base64-encoded log id>,
 //    "timestamp": <numeric timestamp in milliseconds since the Unix epoch>,
-//    "hash_algorithm": <name of the hash algorithm>,
-//    "signature_algorithm": <name of the signature algorithm>,
+//    "signature_scheme": <name of the TLS SignatureScheme, or its code point
+//                         in hex if it has no name>,
 //    "signature_data": <base64-encoded signature bytes>,
 // }
 EVENT_TYPE(SIGNED_CERTIFICATE_TIMESTAMPS_CHECKED)

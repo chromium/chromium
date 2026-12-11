@@ -5,6 +5,7 @@
 #include "net/cert/multi_log_ct_verifier.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -92,6 +93,12 @@ class MultiLogCTVerifierTest : public ::testing::Test {
         the_sct.GetDict().FindString("verification_status");
     if (!verification_status || *verification_status != "Verified")
       return false;
+
+    std::optional<std::string_view> signature_scheme =
+        the_sct.GetDict().FindStr("signature_scheme");
+    if (!signature_scheme || *signature_scheme != "ecdsa_sha256") {
+      return false;
+    }
 
     return true;
   }

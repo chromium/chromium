@@ -50,6 +50,7 @@
 #include "third_party/boringssl/src/include/openssl/bytestring.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
 #include "third_party/boringssl/src/include/openssl/mem.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 #include "third_party/boringssl/src/pki/certificate_policies.h"
 #include "third_party/boringssl/src/pki/extended_key_usage.h"
 #include "third_party/boringssl/src/pki/input.h"
@@ -1509,8 +1510,7 @@ void CertBuilder::BuildSctListExtension(const std::string& pre_tbs_certificate,
     sct->log_id = sct_config.log_id;
     sct->timestamp = sct_config.timestamp;
     sct->extensions = sct_config.extensions;
-    sct->signature.hash_algorithm = ct::DigitallySigned::HASH_ALGO_SHA256;
-    sct->signature.signature_algorithm = ct::DigitallySigned::SIG_ALGO_ECDSA;
+    sct->signature.signature_scheme = SSL_SIGN_ECDSA_SECP256R1_SHA256;
 
     bssl::ScopedCBB sct_signature_cbb;
     ASSERT_TRUE(CBB_init(sct_signature_cbb.get(), 0));

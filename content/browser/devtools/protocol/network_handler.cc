@@ -2877,9 +2877,9 @@ std::unique_ptr<protocol::Network::SecurityDetails> BuildSecurityDetails(
                 .SetTimestamp((sct.sct->timestamp - base::Time::UnixEpoch())
                                   .InMillisecondsF())
                 .SetHashAlgorithm(net::ct::HashAlgorithmToString(
-                    sct.sct->signature.hash_algorithm))
+                    sct.sct->signature.signature_scheme))
                 .SetSignatureAlgorithm(net::ct::SignatureAlgorithmToString(
-                    sct.sct->signature.signature_algorithm))
+                    sct.sct->signature.signature_scheme))
                 .SetSignatureData(
                     base::HexEncode(sct.sct->signature.signature_data))
                 .Build();

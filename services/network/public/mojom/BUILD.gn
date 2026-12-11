@@ -1351,20 +1351,12 @@ mojom("mojom_network_param") {
           cpp = "::net::ct::DigitallySigned"
         },
         {
-          mojom = "network.mojom.HashAlgorithm"
-          cpp = "::net::ct::DigitallySigned::HashAlgorithm"
-        },
-        {
           mojom = "network.mojom.SCTVersion"
           cpp = "::net::ct::SignedCertificateTimestamp::Version"
         },
         {
           mojom = "network.mojom.SCTOrigin"
           cpp = "::net::ct::SignedCertificateTimestamp::Origin"
-        },
-        {
-          mojom = "network.mojom.SignatureAlgorithm"
-          cpp = "::net::ct::DigitallySigned::SignatureAlgorithm"
         },
         {
           mojom = "network.mojom.SignedCertificateTimestamp"

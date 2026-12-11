@@ -4,6 +4,8 @@
 
 #include "net/cert/signed_certificate_timestamp.h"
 
+#include <stdint.h>
+
 #include "base/pickle.h"
 
 namespace net::ct {
@@ -35,8 +37,10 @@ void SignedCertificateTimestamp::Persist(base::Pickle* pickle) {
   pickle->WriteString(log_id);
   pickle->WriteInt64(timestamp.ToInternalValue());
   pickle->WriteString(extensions);
-  pickle->WriteInt(signature.hash_algorithm);
-  pickle->WriteInt(signature.signature_algorithm);
+  // Persist as two separate bytes for compatibility with legacy HTTP cache
+  // pickles that stored hash_algorithm and signature_algorithm separately.
+  pickle->WriteInt(signature.signature_scheme >> 8);
+  pickle->WriteInt(signature.signature_scheme & 0xff);
   pickle->WriteString(signature.signature_data);
   pickle->WriteInt(origin);
   pickle->WriteString(log_description);
@@ -63,13 +67,15 @@ SignedCertificateTimestamp::CreateFromPickle(base::PickleIterator* iter) {
         iter->ReadString(&sct->log_description))) {
     return nullptr;
   }
+  if (hash_algorithm < 0 || hash_algorithm > 0xff || sig_algorithm < 0 ||
+      sig_algorithm > 0xff) {
+    return nullptr;
+  }
   // Now set the rest of the member variables:
   sct->version = static_cast<Version>(version);
   sct->timestamp = base::Time::FromInternalValue(timestamp);
-  sct->signature.hash_algorithm =
-      static_cast<DigitallySigned::HashAlgorithm>(hash_algorithm);
-  sct->signature.signature_algorithm =
-      static_cast<DigitallySigned::SignatureAlgorithm>(sig_algorithm);
+  sct->signature.signature_scheme =
+      static_cast<uint16_t>((hash_algorithm << 8) | sig_algorithm);
   sct->origin = static_cast<Origin>(origin);
   return sct;
 }
@@ -89,9 +95,7 @@ DigitallySigned::DigitallySigned() = default;
 DigitallySigned::~DigitallySigned() = default;
 
 bool DigitallySigned::SignatureParametersMatch(
-    HashAlgorithm other_hash_algorithm,
-    SignatureAlgorithm other_signature_algorithm) const {
-  return (hash_algorithm == other_hash_algorithm) &&
-         (signature_algorithm == other_signature_algorithm);
+    uint16_t other_signature_scheme) const {
+  return signature_scheme == other_signature_scheme;
 }
 }  // namespace net::ct

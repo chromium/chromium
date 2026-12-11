@@ -6,12 +6,6 @@ module network.mojom;
 
 // Algorithms supported by Content Security Policy and Subresource Integrity:
 //
-// Note: We're intentionally not using `network.mojom.HashAlgorithm` (or
-// `net::ct::DigitallySigned::HashAlgorithm`) as we want to be able to
-// extend this enum in the future to include non-hashing integrity mechanisms,
-// while at the same time limiting the set of hashing algorithms we support to
-// exclude known-bad algrithms like SHA-1 or MD5 (both of which are included
-// in the broader algorithm.
 enum IntegrityAlgorithm {
   // Hashing algorithms:
   //

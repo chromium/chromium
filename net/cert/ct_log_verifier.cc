@@ -26,6 +26,7 @@
 #include "net/cert/merkle_audit_proof.h"
 #include "net/cert/merkle_consistency_proof.h"
 #include "net/cert/signed_tree_head.h"
+#include "third_party/boringssl/src/include/openssl/ssl.h"
 
 namespace net {
 
@@ -119,13 +120,12 @@ bool CTLogVerifier::SignatureParametersMatch(
     const ct::DigitallySigned& signature) const {
   switch (signature_kind_) {
     case crypto::sign::RSA_PKCS1_SHA256:
-      return signature.SignatureParametersMatch(
-          ct::DigitallySigned::HASH_ALGO_SHA256,
-          ct::DigitallySigned::SIG_ALGO_RSA);
+      return signature.SignatureParametersMatch(SSL_SIGN_RSA_PKCS1_SHA256);
     case crypto::sign::ECDSA_SHA256:
+      // RFC 6962 uses the TLS 1.2 meaning of this code point, ECDSA with
+      // SHA-256 on any curve, so it is not limited to P-256 keys.
       return signature.SignatureParametersMatch(
-          ct::DigitallySigned::HASH_ALGO_SHA256,
-          ct::DigitallySigned::SIG_ALGO_ECDSA);
+          SSL_SIGN_ECDSA_SECP256R1_SHA256);
     default:
       NOTREACHED();
   }
