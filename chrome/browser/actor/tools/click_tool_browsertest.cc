@@ -9,6 +9,7 @@
 
 #include "base/strings/strcat.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/test/test_timeouts.h"
@@ -29,6 +30,7 @@
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
+#include "components/metrics/content/subprocess_metrics_provider.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -36,6 +38,7 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
+#include "content/public/test/hit_test_region_observer.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "pdf/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -2265,6 +2268,86 @@ IN_PROC_BROWSER_TEST_F(ActorClickToolScaledBrowserTest,
 
     ASSERT_TRUE(ExecJs(web_contents(), "clicked_button = ''"));
   }
+}
+
+// Ensure Time-Of-Use bounding-box validation succeeds for a cross-origin
+// iframe at a non-zero offset when device scale factor > 1
+// (crbug.com/585540362).
+IN_PROC_BROWSER_TEST_F(ActorClickToolScaledBrowserTest,
+                       ClickTool_ScaledCrossOriginIframe_TimeOfUseValidation) {
+  if (!content::AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+
+  const GURL main_frame_url = embedded_https_test_server().GetURL(
+      "a.com", "/actor/positioned_iframe_no_scroll.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_frame_url));
+
+  const GURL cross_origin_iframe_url = embedded_https_test_server().GetURL(
+      "b.com", "/actor/page_with_clickable_element.html");
+  ASSERT_TRUE(
+      NavigateIframeToURL(web_contents(), "iframe", cross_origin_iframe_url));
+
+  RenderFrameHost* subframe = ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(subframe);
+  ASSERT_TRUE(subframe->IsCrossProcessSubframe());
+  content::WaitForHitTestData(subframe);
+  ASSERT_EQ(subframe->GetView()->GetDeviceScaleFactor(), 2.0f);
+
+  GetPageApc();
+
+  std::optional<int> button_id = GetDOMNodeId(*subframe, "button#clickable");
+  ASSERT_TRUE(button_id);
+
+  base::HistogramTester histogram_tester;
+  std::unique_ptr<ToolRequest> action =
+      MakeClickRequest(*subframe, button_id.value());
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_EQ(true, EvalJs(subframe, "button_clicked"));
+
+  metrics::SubprocessMetricsProvider::MergeHistogramDeltasForTesting();
+  // TimeOfUseResult::kValid == 0 (defined in
+  // chrome/renderer/actor/tool_base.cc).
+  histogram_tester.ExpectUniqueSample("Actor.Tools.TimeOfUseValidation", 0, 1);
+}
+
+// Ensure clicks on zero-area wrapper targets inside a cross-origin iframe at a
+// non-zero offset succeed when device scale factor > 1 (crbug.com/585540362).
+IN_PROC_BROWSER_TEST_F(ActorClickToolScaledBrowserTest,
+                       ClickTool_ScaledCrossOriginIframe_ZeroAreaTarget) {
+  if (!content::AreAllSitesIsolatedForTesting()) {
+    GTEST_SKIP();
+  }
+
+  const GURL main_frame_url = embedded_https_test_server().GetURL(
+      "a.com", "/actor/positioned_iframe_no_scroll.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), main_frame_url));
+
+  const GURL cross_origin_iframe_url = embedded_https_test_server().GetURL(
+      "b.com", "/actor/click_zero_area_anchor.html");
+  ASSERT_TRUE(
+      NavigateIframeToURL(web_contents(), "iframe", cross_origin_iframe_url));
+
+  RenderFrameHost* subframe = ChildFrameAt(main_frame(), 0);
+  ASSERT_TRUE(subframe);
+  ASSERT_TRUE(subframe->IsCrossProcessSubframe());
+  content::WaitForHitTestData(subframe);
+  ASSERT_EQ(subframe->GetView()->GetDeviceScaleFactor(), 2.0f);
+
+  GetPageApc();
+
+  std::optional<int> target_id = GetDOMNodeId(*subframe, "#target");
+  ASSERT_TRUE(target_id);
+
+  std::unique_ptr<ToolRequest> action =
+      MakeClickRequest(*subframe, target_id.value());
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+  EXPECT_EQ(1, EvalJs(subframe, "click_count"));
+  EXPECT_EQ("fragment", EvalJs(subframe, "last_click_target_id"));
 }
 
 }  // namespace

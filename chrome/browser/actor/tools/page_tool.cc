@@ -7,6 +7,7 @@
 #include <optional>
 #include <variant>
 
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/task/sequenced_task_runner.h"
@@ -47,8 +48,10 @@
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
 #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
 #include "ui/display/screen.h"
+#include "ui/gfx/geometry/dip_util.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
 
 namespace actor {
 
@@ -131,16 +134,23 @@ std::optional<mojom::ObservedToolTargetPtr> ToMojoObservedToolTarget(
     if (!view) {
       return std::nullopt;
     }
+    const float dsf = view->GetDeviceScaleFactor();
+    CHECK_GT(dsf, 0.0f);
     // Transform to frame's widget coordinate space.
-    auto transform_box = [view](const auto& box) -> std::optional<gfx::Rect> {
-      std::optional<gfx::PointF> origin =
-          view->TryTransformRootPointToViewCoordSpace(
-              gfx::PointF(box.x(), box.y()));
-      if (!origin.has_value()) {
+    // `content_attributes.geometry()` is in physical pixels, while
+    // `TryTransformRootPointToViewCoordSpace` operates in DIPs.
+    auto transform_box = [view,
+                          dsf](const auto& box) -> std::optional<gfx::Rect> {
+      const gfx::PointF root_origin_in_dips =
+          gfx::ConvertPointToDips(gfx::Point(box.x(), box.y()), dsf);
+      std::optional<gfx::PointF> view_origin_in_dips =
+          view->TryTransformRootPointToViewCoordSpace(root_origin_in_dips);
+      if (!view_origin_in_dips.has_value()) {
         return std::nullopt;
       }
-      return gfx::Rect(gfx::ToRoundedPoint(*origin),
-                       {box.width(), box.height()});
+      const gfx::Point view_origin_in_pixels = gfx::ToRoundedPoint(
+          gfx::ConvertPointToPixels(*view_origin_in_dips, dsf));
+      return gfx::Rect(view_origin_in_pixels, {box.width(), box.height()});
     };
     const auto& geometry = content_attributes.geometry();
     std::optional<gfx::Rect> outer_box =
