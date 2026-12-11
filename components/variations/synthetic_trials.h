@@ -7,6 +7,7 @@
 
 #include <stdint.h>
 
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -54,7 +55,9 @@ class COMPONENT_EXPORT(VARIATIONS) SyntheticTrialGroup {
   SyntheticTrialAnnotationMode annotation_mode() const {
     return annotation_mode_;
   }
-  bool is_external() const { return is_external_; }
+  std::optional<int> external_experiment_id() const {
+    return external_experiment_id_;
+  }
 
   void SetTrialName(std::string_view trial_name);
   void SetGroupName(std::string_view group_name);
@@ -62,7 +65,9 @@ class COMPONENT_EXPORT(VARIATIONS) SyntheticTrialGroup {
   void SetAnnotationMode(SyntheticTrialAnnotationMode annotation_mode) {
     annotation_mode_ = annotation_mode;
   }
-  void SetIsExternal(bool is_external) { is_external_ = is_external; }
+  void set_external_experiment_id(std::optional<int> external_experiment_id) {
+    external_experiment_id_ = external_experiment_id;
+  }
 
  private:
   base::FieldTrial::ActiveGroup active_group_;
@@ -73,11 +78,12 @@ class COMPONENT_EXPORT(VARIATIONS) SyntheticTrialGroup {
   // group.
   SyntheticTrialAnnotationMode annotation_mode_;
 
-  // Whether this is an external experiment. I.e., if this synthetic trial was
-  // registered through SyntheticTrialRegistry::RegisterExternalExperiments().
-  // An example of an external experiment would be the Chrome updater randomly
-  // assigning which binary to update to.
-  bool is_external_ = false;
+  // If this synthetic trial was registered through
+  // `SyntheticTrialRegistry::RegisterExternalExperiments()`, the external
+  // experiment ID it was registered with; otherwise `std::nullopt`. An example
+  // of an external experiment would be the Chrome updater randomly assigning
+  // which binary to update to.
+  std::optional<int> external_experiment_id_;
 };
 
 // Interface class to observe changes to synthetic trials in MetricsService.

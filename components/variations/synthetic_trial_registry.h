@@ -83,16 +83,30 @@ class COMPONENT_EXPORT(VARIATIONS) SyntheticTrialRegistry {
       OverrideMode mode);
 
   // As above, but restricted to only be called by
-  // android_webview::AwMetricsServiceAccessor.
+  // android_webview::AwMetricsServiceAccessor. `annotation_mode` controls
+  // whether newly registered trials annotate the currently open log
+  // (`kCurrentLog`) or only subsequent logs (`kNextLog`).
   void RegisterExternalExperiments(
       base::PassKey<android_webview::AwMetricsServiceAccessor> pass_key,
       const std::vector<int>& experiment_ids,
-      OverrideMode mode);
+      OverrideMode mode,
+      SyntheticTrialAnnotationMode annotation_mode);
+
+  // Unregisters previously-registered external experiments matching
+  // `experiment_ids`, leaving other external and non-external trials
+  // untouched. Restricted to android_webview::AwMetricsServiceAccessor.
+  void UnregisterExternalExperiments(
+      base::PassKey<android_webview::AwMetricsServiceAccessor> pass_key,
+      const std::vector<int>& experiment_ids);
 
   // As above, but for testing purposes only.
   void RegisterExternalExperimentsForTesting(
       const std::vector<int>& experiment_ids,
-      OverrideMode mode);
+      OverrideMode mode,
+      SyntheticTrialAnnotationMode annotation_mode =
+          SyntheticTrialAnnotationMode::kNextLog);
+  void UnregisterExternalExperimentsForTesting(
+      const std::vector<int>& experiment_ids);
 
   // Exposed publicly for testing purposes, it returns a full list of synthetic
   // field trials that are either in the past or specify |kCurrentLog| as
@@ -123,7 +137,12 @@ class COMPONENT_EXPORT(VARIATIONS) SyntheticTrialRegistry {
   // Internal implementation of RegisterExternalExperiments().
   void RegisterExternalExperimentsInternal(
       const std::vector<int>& experiment_ids,
-      SyntheticTrialRegistry::OverrideMode mode);
+      SyntheticTrialRegistry::OverrideMode mode,
+      SyntheticTrialAnnotationMode annotation_mode);
+
+  // Internal implementation of UnregisterExternalExperiments().
+  void UnregisterExternalExperimentsInternal(
+      const std::vector<int>& experiment_ids);
 
   // Registers a field trial name and group to be used to annotate UMA and UKM
   // reports with a particular Chrome configuration state.

@@ -5,6 +5,8 @@
 #include "components/variations/synthetic_trial_registry.h"
 
 #include <algorithm>
+#include <optional>
+#include <vector>
 
 #include "base/check_is_test.h"
 #include "base/metrics/histogram_functions.h"
@@ -12,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "components/variations/active_field_trials.h"
 #include "components/variations/hashing.h"
+#include "components/variations/synthetic_trials.h"
 #include "components/variations/variations_associated_data.h"
 
 namespace variations {
@@ -42,20 +45,34 @@ void SyntheticTrialRegistry::RegisterExternalExperiments(
     base::PassKey<UmaSessionStatsExternalExperimentRegistrar> pass_key,
     const std::vector<int>& experiment_ids,
     SyntheticTrialRegistry::OverrideMode mode) {
-  RegisterExternalExperimentsInternal(experiment_ids, mode);
+  RegisterExternalExperimentsInternal(experiment_ids, mode,
+                                      SyntheticTrialAnnotationMode::kNextLog);
 }
 
 void SyntheticTrialRegistry::RegisterExternalExperiments(
     base::PassKey<android_webview::AwMetricsServiceAccessor> pass_key,
     const std::vector<int>& experiment_ids,
-    SyntheticTrialRegistry::OverrideMode mode) {
-  RegisterExternalExperimentsInternal(experiment_ids, mode);
+    SyntheticTrialRegistry::OverrideMode mode,
+    SyntheticTrialAnnotationMode annotation_mode) {
+  RegisterExternalExperimentsInternal(experiment_ids, mode, annotation_mode);
+}
+
+void SyntheticTrialRegistry::UnregisterExternalExperiments(
+    base::PassKey<android_webview::AwMetricsServiceAccessor> pass_key,
+    const std::vector<int>& experiment_ids) {
+  UnregisterExternalExperimentsInternal(experiment_ids);
 }
 
 void SyntheticTrialRegistry::RegisterExternalExperimentsForTesting(
     const std::vector<int>& experiment_ids,
-    SyntheticTrialRegistry::OverrideMode mode) {
-  RegisterExternalExperimentsInternal(experiment_ids, mode);
+    SyntheticTrialRegistry::OverrideMode mode,
+    SyntheticTrialAnnotationMode annotation_mode) {
+  RegisterExternalExperimentsInternal(experiment_ids, mode, annotation_mode);
+}
+
+void SyntheticTrialRegistry::UnregisterExternalExperimentsForTesting(
+    const std::vector<int>& experiment_ids) {
+  UnregisterExternalExperimentsInternal(experiment_ids);
 }
 
 std::vector<ActiveGroupId>
@@ -68,7 +85,8 @@ SyntheticTrialRegistry::GetCurrentSyntheticFieldTrialsForTest() const {
 
 void SyntheticTrialRegistry::RegisterExternalExperimentsInternal(
     const std::vector<int>& experiment_ids,
-    SyntheticTrialRegistry::OverrideMode mode) {
+    SyntheticTrialRegistry::OverrideMode mode,
+    SyntheticTrialAnnotationMode annotation_mode) {
   base::FieldTrialParams params;
   GetFieldTrialParamsByFeature(internal::kExternalExperimentAllowlist, &params);
   // If no params (empty allowlist or feature disabled), no external experiments
@@ -82,16 +100,14 @@ void SyntheticTrialRegistry::RegisterExternalExperimentsInternal(
 
   // When overriding previous external experiments, remove them now.
   if (mode == kOverrideExistingIds) {
-    auto it = synthetic_trial_groups_.begin();
-    while (it != synthetic_trial_groups_.end()) {
-      if (it->is_external()) {
-        trials_removed.push_back(*it);
-        // Keep iterator valid after erase.
-        it = synthetic_trial_groups_.erase(it);
-      } else {
-        ++it;
-      }
-    }
+    std::erase_if(synthetic_trial_groups_,
+                  [&](const SyntheticTrialGroup& group) {
+                    if (group.external_experiment_id().has_value()) {
+                      trials_removed.push_back(group);
+                      return true;
+                    }
+                    return false;
+                  });
   }
 
   const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -124,11 +140,10 @@ void SyntheticTrialRegistry::RegisterExternalExperimentsInternal(
         base::PassKey<SyntheticTrialRegistry>(),
         GOOGLE_WEB_PROPERTIES_SIGNED_IN, {trial_hash, group_hash},
         static_cast<VariationID>(experiment_id), variations::TimeWindow());
-    SyntheticTrialGroup entry(
-        experiment.study_name, experiment.group_name,
-        variations::SyntheticTrialAnnotationMode::kNextLog);
+    SyntheticTrialGroup entry(experiment.study_name, experiment.group_name,
+                              annotation_mode);
     entry.SetStartTime(start_time);
-    entry.SetIsExternal(true);
+    entry.set_external_experiment_id(experiment_id);
     synthetic_trial_groups_.push_back(entry);
     trials_updated.push_back(entry);
   }
@@ -138,6 +153,32 @@ void SyntheticTrialRegistry::RegisterExternalExperimentsInternal(
 
   if (!trials_updated.empty() || !trials_removed.empty()) {
     NotifySyntheticTrialObservers(trials_updated, trials_removed);
+  }
+}
+
+void SyntheticTrialRegistry::UnregisterExternalExperimentsInternal(
+    const std::vector<int>& experiment_ids) {
+  if (experiment_ids.empty()) {
+    return;
+  }
+
+  std::vector<SyntheticTrialGroup> trials_removed;
+  std::erase_if(synthetic_trial_groups_, [&](const SyntheticTrialGroup& group) {
+    if (group.external_experiment_id().has_value() &&
+        std::ranges::contains(experiment_ids,
+                              *group.external_experiment_id())) {
+      trials_removed.push_back(group);
+      return true;
+    }
+    return false;
+  });
+
+  if (!trials_removed.empty()) {
+    // Note: AssociateGoogleVariationID mappings are left intact;
+    // VariationsIdsProvider::OnSyntheticTrialsChanged rebuilds active IDs from
+    // `groups` on observer notification, so removed trials drop out
+    // immediately.
+    NotifySyntheticTrialObservers(/*trials_updated=*/{}, trials_removed);
   }
 }
 

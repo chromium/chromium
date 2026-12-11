@@ -6,9 +6,11 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 #include "base/metrics/field_trial.h"
 #include "base/scoped_observation.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -86,6 +88,20 @@ class SyntheticTrialRegistryTest : public ::testing::Test {
     WaitUntilTimeChanges(base::TimeTicks::Now());
     registry.GetSyntheticFieldTrialsOlderThan(base::TimeTicks::Now(),
                                               synthetic_trials);
+  }
+
+  // Gets the synthetic trials active for a log opened at `time`.
+  void GetSyntheticTrialsOlderThan(
+      const SyntheticTrialRegistry& registry,
+      base::TimeTicks time,
+      std::vector<ActiveGroupId>* synthetic_trials) {
+    registry.GetSyntheticFieldTrialsOlderThan(time, synthetic_trials);
+  }
+
+  // Registers an internal synthetic field trial on `registry`.
+  void RegisterSyntheticTrial(SyntheticTrialRegistry* registry,
+                              const SyntheticTrialGroup& trial) {
+    registry->RegisterSyntheticFieldTrial(trial);
   }
 
  private:
@@ -420,6 +436,281 @@ TEST_F(SyntheticTrialRegistryTest,
   GetSyntheticTrials(registry, &synthetic_trials);
   EXPECT_EQ(1U, synthetic_trials.size());
   EXPECT_TRUE(HasSyntheticTrial(synthetic_trials, "StudyE", "GroupE"));
+}
+
+TEST_F(SyntheticTrialRegistryTest, RegisterExternalExperiments_AnnotationMode) {
+  constexpr int kDefaultId = 100;
+  constexpr int kNextOverrideId = 101;
+  constexpr int kCurrentOverrideId = 102;
+  constexpr int kNextNoOverrideId = 103;
+  constexpr int kCurrentNoOverrideId = 104;
+  constexpr int kConflictingNextNoOverrideId = 105;
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      internal::kExternalExperimentAllowlist,
+      {{base::NumberToString(kDefaultId), "StudyDefault,GroupDefault"},
+       {base::NumberToString(kNextOverrideId),
+        "StudyNextOverride,GroupNextOverride"},
+       {base::NumberToString(kCurrentOverrideId),
+        "StudyCurrentOverride,GroupCurrentOverride"},
+       {base::NumberToString(kNextNoOverrideId),
+        "StudyNextNoOverride,GroupNextNoOverride"},
+       {base::NumberToString(kCurrentNoOverrideId),
+        "StudyCurrentNoOverride,GroupCurrentNoOverride"},
+       {base::NumberToString(kConflictingNextNoOverrideId),
+        "StudyNextNoOverride,GroupIgnored"}});
+
+  // 1. kOverrideExistingIds with default (kNextLog), explicit kNextLog, and
+  // explicit kCurrentLog.
+  {
+    SyntheticTrialRegistry registry;
+    MockSyntheticTrialObserver observer;
+    registry.AddObserver(&observer);
+    const base::TimeTicks begin_log_time = base::TimeTicks::Now();
+    WaitUntilTimeChanges(begin_log_time);
+
+    const SyntheticTrialGroup kTrialDefault(
+        "StudyDefault", "GroupDefault", SyntheticTrialAnnotationMode::kNextLog);
+    const SyntheticTrialGroup kTrialNextOverride(
+        "StudyNextOverride", "GroupNextOverride",
+        SyntheticTrialAnnotationMode::kNextLog);
+    const SyntheticTrialGroup kTrialCurrentOverride(
+        "StudyCurrentOverride", "GroupCurrentOverride",
+        SyntheticTrialAnnotationMode::kCurrentLog);
+
+    EXPECT_CALL(observer,
+                OnSyntheticTrialsChanged(
+                    std::vector<SyntheticTrialGroup>({kTrialDefault}),
+                    std::vector<SyntheticTrialGroup>(),
+                    std::vector<SyntheticTrialGroup>({kTrialDefault})));
+    registry.RegisterExternalExperimentsForTesting(
+        {kDefaultId}, SyntheticTrialRegistry::kOverrideExistingIds);
+
+    std::vector<ActiveGroupId> open_log_trials;
+    GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+    EXPECT_TRUE(open_log_trials.empty());
+    std::vector<ActiveGroupId> next_log_trials;
+    GetSyntheticTrials(registry, &next_log_trials);
+    EXPECT_EQ(1U, next_log_trials.size());
+    EXPECT_TRUE(
+        HasSyntheticTrial(next_log_trials, "StudyDefault", "GroupDefault"));
+
+    EXPECT_CALL(observer,
+                OnSyntheticTrialsChanged(
+                    std::vector<SyntheticTrialGroup>({kTrialNextOverride}),
+                    std::vector<SyntheticTrialGroup>({kTrialDefault}),
+                    std::vector<SyntheticTrialGroup>({kTrialNextOverride})));
+    registry.RegisterExternalExperimentsForTesting(
+        {kNextOverrideId}, SyntheticTrialRegistry::kOverrideExistingIds,
+        SyntheticTrialAnnotationMode::kNextLog);
+    GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+    EXPECT_TRUE(open_log_trials.empty());
+    GetSyntheticTrials(registry, &next_log_trials);
+    EXPECT_EQ(1U, next_log_trials.size());
+    EXPECT_TRUE(HasSyntheticTrial(next_log_trials, "StudyNextOverride",
+                                  "GroupNextOverride"));
+
+    EXPECT_CALL(observer,
+                OnSyntheticTrialsChanged(
+                    std::vector<SyntheticTrialGroup>({kTrialCurrentOverride}),
+                    std::vector<SyntheticTrialGroup>({kTrialNextOverride}),
+                    std::vector<SyntheticTrialGroup>({kTrialCurrentOverride})));
+    registry.RegisterExternalExperimentsForTesting(
+        {kCurrentOverrideId}, SyntheticTrialRegistry::kOverrideExistingIds,
+        SyntheticTrialAnnotationMode::kCurrentLog);
+    GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+    EXPECT_EQ(1U, open_log_trials.size());
+    EXPECT_TRUE(HasSyntheticTrial(open_log_trials, "StudyCurrentOverride",
+                                  "GroupCurrentOverride"));
+
+    GetSyntheticTrials(registry, &next_log_trials);
+    EXPECT_EQ(1U, next_log_trials.size());
+    EXPECT_TRUE(HasSyntheticTrial(next_log_trials, "StudyCurrentOverride",
+                                  "GroupCurrentOverride"));
+    registry.RemoveObserver(&observer);
+  }
+
+  // 2. kDoNotOverrideExistingIds preserves annotation_mode and does not
+  // override existing study names.
+  {
+    SyntheticTrialRegistry registry;
+    MockSyntheticTrialObserver observer;
+    registry.AddObserver(&observer);
+    const base::TimeTicks begin_log_time = base::TimeTicks::Now();
+    WaitUntilTimeChanges(begin_log_time);
+
+    const SyntheticTrialGroup kTrialNextNoOverride(
+        "StudyNextNoOverride", "GroupNextNoOverride",
+        SyntheticTrialAnnotationMode::kNextLog);
+    const SyntheticTrialGroup kTrialCurrentNoOverride(
+        "StudyCurrentNoOverride", "GroupCurrentNoOverride",
+        SyntheticTrialAnnotationMode::kCurrentLog);
+
+    EXPECT_CALL(observer,
+                OnSyntheticTrialsChanged(
+                    std::vector<SyntheticTrialGroup>({kTrialNextNoOverride}),
+                    std::vector<SyntheticTrialGroup>(),
+                    std::vector<SyntheticTrialGroup>({kTrialNextNoOverride})));
+    registry.RegisterExternalExperimentsForTesting(
+        {kNextNoOverrideId}, SyntheticTrialRegistry::kDoNotOverrideExistingIds,
+        SyntheticTrialAnnotationMode::kNextLog);
+
+    EXPECT_CALL(observer,
+                OnSyntheticTrialsChanged(
+                    std::vector<SyntheticTrialGroup>({kTrialCurrentNoOverride}),
+                    std::vector<SyntheticTrialGroup>(),
+                    std::vector<SyntheticTrialGroup>(
+                        {kTrialNextNoOverride, kTrialCurrentNoOverride})));
+    registry.RegisterExternalExperimentsForTesting(
+        {kCurrentNoOverrideId},
+        SyntheticTrialRegistry::kDoNotOverrideExistingIds,
+        SyntheticTrialAnnotationMode::kCurrentLog);
+
+    // Registering a conflicting arm for an existing study is ignored.
+    EXPECT_CALL(observer, OnSyntheticTrialsChanged(_, _, _)).Times(0);
+    registry.RegisterExternalExperimentsForTesting(
+        {kConflictingNextNoOverrideId},
+        SyntheticTrialRegistry::kDoNotOverrideExistingIds,
+        SyntheticTrialAnnotationMode::kCurrentLog);
+
+    std::vector<ActiveGroupId> open_log_trials;
+    GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+    EXPECT_EQ(1U, open_log_trials.size());
+    EXPECT_TRUE(HasSyntheticTrial(open_log_trials, "StudyCurrentNoOverride",
+                                  "GroupCurrentNoOverride"));
+
+    std::vector<ActiveGroupId> next_log_trials;
+    GetSyntheticTrials(registry, &next_log_trials);
+    EXPECT_EQ(2U, next_log_trials.size());
+    EXPECT_TRUE(HasSyntheticTrial(next_log_trials, "StudyNextNoOverride",
+                                  "GroupNextNoOverride"));
+    EXPECT_TRUE(HasSyntheticTrial(next_log_trials, "StudyCurrentNoOverride",
+                                  "GroupCurrentNoOverride"));
+    EXPECT_FALSE(HasSyntheticTrial(next_log_trials, "StudyNextNoOverride",
+                                   "GroupIgnored"));
+    registry.RemoveObserver(&observer);
+  }
+}
+
+TEST_F(SyntheticTrialRegistryTest, UnregisterExternalExperiments) {
+  constexpr int kStudyAGroup1Id = 100;
+  constexpr int kStudyAGroup2Id = 101;
+  constexpr int kStudyBId = 102;
+  constexpr int kInternalStudyId = 103;
+  constexpr int kStudyCId = 104;
+  constexpr int kStudyDId = 105;
+  constexpr int kUnknownId = 999;
+
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      internal::kExternalExperimentAllowlist,
+      {{base::NumberToString(kStudyAGroup1Id), "StudyA,GroupA1"},
+       {base::NumberToString(kStudyAGroup2Id), "StudyA,GroupA2"},
+       {base::NumberToString(kStudyBId), "StudyB,GroupB"},
+       {base::NumberToString(kInternalStudyId), "StudyInternal,GroupInternal"},
+       {base::NumberToString(kStudyCId), "StudyC,GroupC"},
+       {base::NumberToString(kStudyDId), "StudyD,GroupD"}});
+
+  SyntheticTrialRegistry registry;
+  const base::TimeTicks begin_log_time = base::TimeTicks::Now();
+  WaitUntilTimeChanges(begin_log_time);
+
+  const SyntheticTrialGroup kTrialInternal(
+      "StudyInternal", "GroupInternal",
+      SyntheticTrialAnnotationMode::kCurrentLog);
+  const SyntheticTrialGroup kTrialA1("StudyA", "GroupA1",
+                                     SyntheticTrialAnnotationMode::kNextLog);
+  const SyntheticTrialGroup kTrialA2("StudyA", "GroupA2",
+                                     SyntheticTrialAnnotationMode::kNextLog);
+  const SyntheticTrialGroup kTrialB("StudyB", "GroupB",
+                                    SyntheticTrialAnnotationMode::kNextLog);
+  const SyntheticTrialGroup kTrialC("StudyC", "GroupC",
+                                    SyntheticTrialAnnotationMode::kCurrentLog);
+  const SyntheticTrialGroup kTrialD("StudyD", "GroupD",
+                                    SyntheticTrialAnnotationMode::kNextLog);
+
+  RegisterSyntheticTrial(&registry, kTrialInternal);
+  registry.RegisterExternalExperimentsForTesting(
+      {kStudyAGroup1Id, kStudyAGroup2Id, kStudyBId},
+      SyntheticTrialRegistry::kOverrideExistingIds);
+  registry.RegisterExternalExperimentsForTesting(
+      {kStudyCId}, SyntheticTrialRegistry::kDoNotOverrideExistingIds,
+      SyntheticTrialAnnotationMode::kCurrentLog);
+  registry.RegisterExternalExperimentsForTesting(
+      {kStudyDId}, SyntheticTrialRegistry::kDoNotOverrideExistingIds,
+      SyntheticTrialAnnotationMode::kNextLog);
+
+  std::vector<ActiveGroupId> open_log_trials;
+  GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+  EXPECT_EQ(2U, open_log_trials.size());
+  EXPECT_TRUE(
+      HasSyntheticTrial(open_log_trials, "StudyInternal", "GroupInternal"));
+  EXPECT_TRUE(HasSyntheticTrial(open_log_trials, "StudyC", "GroupC"));
+
+  MockSyntheticTrialObserver observer;
+  EXPECT_CALL(
+      observer,
+      OnSyntheticTrialsChanged(
+          std::vector<SyntheticTrialGroup>(
+              {kTrialInternal, kTrialA1, kTrialA2, kTrialB, kTrialC, kTrialD}),
+          std::vector<SyntheticTrialGroup>(),
+          std::vector<SyntheticTrialGroup>({kTrialInternal, kTrialA1, kTrialA2,
+                                            kTrialB, kTrialC, kTrialD})));
+  registry.AddObserver(&observer);
+
+  // Empty list, unknown ID, and an ID matching a non-external trial must all
+  // be no-ops with no observer notifications.
+  EXPECT_CALL(observer, OnSyntheticTrialsChanged(_, _, _)).Times(0);
+  registry.UnregisterExternalExperimentsForTesting({});
+  registry.UnregisterExternalExperimentsForTesting({kUnknownId});
+  registry.UnregisterExternalExperimentsForTesting({kInternalStudyId});
+
+  // Unregistering one group removes only that entry, preserving other groups
+  // and non-external trials.
+  EXPECT_CALL(observer,
+              OnSyntheticTrialsChanged(
+                  std::vector<SyntheticTrialGroup>(),
+                  std::vector<SyntheticTrialGroup>({kTrialA1}),
+                  std::vector<SyntheticTrialGroup>(
+                      {kTrialInternal, kTrialA2, kTrialB, kTrialC, kTrialD})));
+  registry.UnregisterExternalExperimentsForTesting({kStudyAGroup1Id});
+
+  std::vector<ActiveGroupId> trials;
+  GetSyntheticTrials(registry, &trials);
+  EXPECT_EQ(5U, trials.size());
+  EXPECT_FALSE(HasSyntheticTrial(trials, "StudyA", "GroupA1"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyA", "GroupA2"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyB", "GroupB"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyC", "GroupC"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyD", "GroupD"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyInternal", "GroupInternal"));
+
+  // Unregistering multiple IDs at once (including a kCurrentLog trial)
+  // removes both and removes the kCurrentLog trial from open-log queries.
+  EXPECT_CALL(observer,
+              OnSyntheticTrialsChanged(
+                  std::vector<SyntheticTrialGroup>(),
+                  std::vector<SyntheticTrialGroup>({kTrialC, kTrialD}),
+                  std::vector<SyntheticTrialGroup>(
+                      {kTrialInternal, kTrialA2, kTrialB})));
+  registry.UnregisterExternalExperimentsForTesting({kStudyCId, kStudyDId});
+
+  GetSyntheticTrialsOlderThan(registry, begin_log_time, &open_log_trials);
+  EXPECT_EQ(1U, open_log_trials.size());
+  EXPECT_TRUE(
+      HasSyntheticTrial(open_log_trials, "StudyInternal", "GroupInternal"));
+  EXPECT_FALSE(HasSyntheticTrial(open_log_trials, "StudyC", "GroupC"));
+
+  GetSyntheticTrials(registry, &trials);
+  EXPECT_EQ(3U, trials.size());
+  EXPECT_FALSE(HasSyntheticTrial(trials, "StudyC", "GroupC"));
+  EXPECT_FALSE(HasSyntheticTrial(trials, "StudyD", "GroupD"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyA", "GroupA2"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyB", "GroupB"));
+  EXPECT_TRUE(HasSyntheticTrial(trials, "StudyInternal", "GroupInternal"));
+
+  registry.RemoveObserver(&observer);
 }
 
 }  // namespace variations

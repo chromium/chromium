@@ -14,6 +14,7 @@
 #include "base/synchronization/lock.h"
 #include "base/trace_event/trace_event.h"
 #include "components/variations/synthetic_trial_registry.h"
+#include "components/variations/synthetic_trials.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace android_webview {
@@ -60,7 +61,8 @@ void AwMetricsServiceAccessor::RegisterExternalExperiment(
   if (metrics::MetricsService* service = client->GetMetricsService()) {
     service->GetSyntheticTrialRegistry()->RegisterExternalExperiments(
         base::PassKey<AwMetricsServiceAccessor>(), final_ids,
-        variations::SyntheticTrialRegistry::kOverrideExistingIds);
+        variations::SyntheticTrialRegistry::kOverrideExistingIds,
+        variations::SyntheticTrialAnnotationMode::kNextLog);
   }
 }
 
