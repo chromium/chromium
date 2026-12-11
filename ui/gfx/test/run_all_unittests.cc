@@ -63,11 +63,6 @@ class GfxTestSuite : public base::TestSuite {
     gfx::InitializeFonts();
   }
 
-  void Shutdown() override {
-    ui::ResourceBundle::CleanupSharedInstance();
-    base::TestSuite::Shutdown();
-  }
-
  private:
   base::TestDiscardableMemoryAllocator discardable_memory_allocator;
 };
