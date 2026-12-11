@@ -13,11 +13,15 @@
 
 namespace base::win {
 
-// Enumerates immediate child windows of `parent`, running `filter` for each
-// window until `filter` returns true.
+// Enumerates the child windows of `parent` and all their descendants, running
+// `filter` for each window until `filter` returns true.
 using WindowEnumeratorCallback = base::RepeatingCallback<bool(HWND hwnd)>;
 BASE_EXPORT void EnumerateChildWindows(HWND parent,
                                        WindowEnumeratorCallback filter);
+
+// Enumerates top-level windows front to back, running `filter` for each window
+// until `filter` returns true. Child windows aren't included.
+BASE_EXPORT void EnumerateTopLevelWindows(WindowEnumeratorCallback filter);
 
 // Returns true if `hwnd` is an always-on-top window.
 BASE_EXPORT bool IsTopmostWindow(HWND hwnd);

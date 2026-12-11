@@ -53,4 +53,28 @@ TEST(WindowEnumeratorTest, EnumerateTopLevelWindows) {
       }));
 }
 
+TEST(WindowEnumeratorTest, EnumerateTopLevelWindowsSkipsChildWindows) {
+  HWND parent = ::CreateWindowExW(0, L"STATIC", /*lpWindowName=*/nullptr,
+                                  WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, nullptr,
+                                  nullptr, nullptr, nullptr);
+  ASSERT_TRUE(parent);
+  HWND child =
+      ::CreateWindowExW(0, L"STATIC", /*lpWindowName=*/nullptr, WS_CHILD, 0, 0,
+                        10, 10, parent, nullptr, nullptr, nullptr);
+  ASSERT_TRUE(child);
+
+  bool found_parent = false;
+  bool found_child = false;
+  EnumerateTopLevelWindows(base::BindLambdaForTesting([&](HWND hwnd) {
+    found_parent |= hwnd == parent;
+    found_child |= hwnd == child;
+    return false;
+  }));
+  EXPECT_TRUE(found_parent);
+  EXPECT_FALSE(found_child);
+
+  // Destroying the parent also destroys the child.
+  ::DestroyWindow(parent);
+}
+
 }  // namespace base::win

@@ -24,6 +24,10 @@ void EnumerateChildWindows(HWND parent, WindowEnumeratorCallback filter) {
   ::EnumChildWindows(parent, &OnWindowProc, reinterpret_cast<LPARAM>(&filter));
 }
 
+void EnumerateTopLevelWindows(WindowEnumeratorCallback filter) {
+  ::EnumWindows(&OnWindowProc, reinterpret_cast<LPARAM>(&filter));
+}
+
 bool IsTopmostWindow(HWND hwnd) {
   return ::GetWindowLong(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST;
 }
