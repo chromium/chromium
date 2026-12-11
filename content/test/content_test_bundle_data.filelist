@@ -8839,7 +8839,6 @@ data/media/canplaytype_test.html
 data/media/canplaytype_test.js
 data/media/canvas_capture.html
 data/media/canvas_capture_color.html
-data/media/datachannel_test.html
 data/media/frame_size_change-av-enc-v.webm
 data/media/fullscreen.html
 data/media/getusermedia-real-webcam.html
