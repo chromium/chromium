@@ -43,6 +43,7 @@ class FakePage : public ttc_debug::mojom::Page {
   struct UpdateRecord {
     uint64_t first_event_index = 0;
     size_t new_events = 0;
+    std::vector<ttc_debug::mojom::TurnPtr> changed_turns;
     std::vector<ttc_debug::mojom::IssuePtr> changed_issues;
   };
 
@@ -62,9 +63,10 @@ class FakePage : public ttc_debug::mojom::Page {
       ttc_debug::mojom::SnapshotPtr snapshot,
       uint64_t first_event_index,
       std::vector<ttc_debug::mojom::TimelineEventPtr> new_events,
+      std::vector<ttc_debug::mojom::TurnPtr> changed_turns,
       std::vector<ttc_debug::mojom::IssuePtr> changed_issues) override {
-    updates.push_back(
-        {first_event_index, new_events.size(), std::move(changed_issues)});
+    updates.push_back({first_event_index, new_events.size(),
+                       std::move(changed_turns), std::move(changed_issues)});
   }
 
   int session_changes = 0;
@@ -124,6 +126,7 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateWithoutSession) {
   ASSERT_TRUE(state->snapshot);
   EXPECT_FALSE(state->snapshot->has_session);
   EXPECT_TRUE(state->events.empty());
+  EXPECT_TRUE(state->turns.empty());
   EXPECT_TRUE(state->issues.empty());
 }
 
@@ -131,6 +134,8 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
   TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
   session->OnTransportStateChanged(true);
   session->OnError("boom");
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = true, .text = "hello"});
   CreateHandler();
 
   ttc_debug::mojom::StatePtr state = RequestState();
@@ -148,6 +153,9 @@ TEST_F(TtcDebugPageHandlerTest, RequestStateSendsFullState) {
       state->events, [](const auto& event) { return event->kind == "error"; });
   ASSERT_NE(error, state->events.end());
   EXPECT_EQ((*error)->label, "boom");
+  // The transcript started a turn.
+  ASSERT_EQ(state->turns.size(), 1u);
+  EXPECT_EQ(state->turns[0]->input_transcript, "hello");
   EXPECT_EQ(state->issues.size(), session->issues().size());
   EXPECT_FALSE(state->issues.empty());
 }
@@ -194,6 +202,27 @@ TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedIssues) {
   ASSERT_EQ(with_issue->changed_issues.size(), 1u);
   EXPECT_EQ(with_issue->changed_issues[0]->id, session->issues()[0].id);
   EXPECT_EQ(with_issue->changed_issues[0]->title, "Session error: boom");
+}
+
+// The handler passes the session's changed turns through, so that the page
+// learns of turns that start or change after it fetched the state.
+TEST_F(TtcDebugPageHandlerTest, UpdatesCarryChangedTurns) {
+  TtcDebugSession* session = service_.BeginSession(/*journal=*/nullptr);
+  CreateHandler();
+
+  session->OnServerFrame(
+      DebugSink::Transcript{.is_input = true, .text = "hello"});
+  FlushUpdates();
+
+  ASSERT_EQ(session->turns().size(), 1u);
+  auto with_turn = std::ranges::find_if(
+      page_.updates, [](const FakePage::UpdateRecord& update) {
+        return !update.changed_turns.empty();
+      });
+  ASSERT_NE(with_turn, page_.updates.end());
+  ASSERT_EQ(with_turn->changed_turns.size(), 1u);
+  EXPECT_EQ(with_turn->changed_turns[0]->index, session->turns()[0].index);
+  EXPECT_EQ(with_turn->changed_turns[0]->input_transcript, "hello");
 }
 
 TEST_F(TtcDebugPageHandlerTest, NoSessionAnswersEmpty) {
@@ -390,6 +419,36 @@ TEST_F(TtcDebugPageHandlerTest, ConvertsEveryField) {
   EXPECT_EQ(problem->tool_call_id, 3);
   EXPECT_EQ(problem->resolved_ms, 22);
   EXPECT_TRUE(problem->text_dropped);
+
+  TtcDebugSession::Turn turn;
+  turn.index = 1;
+  turn.status = TtcDebugSession::TurnStatus::kNoResponse;
+  turn.speech_start_ms = 1;
+  turn.speech_end_ms = 2;
+  turn.first_transcript_ms = 3;
+  turn.first_audio_ms = 4;
+  turn.first_playback_ms = 5;
+  turn.audio_out_start_ms = 6;
+  turn.audio_out_end_ms = 7;
+  turn.input_transcript = "in";
+  turn.output_transcript = "out";
+  turn.text_dropped = true;
+  ttc_debug::mojom::TurnPtr result = TtcDebugPageHandler::ToMojo(turn);
+  EXPECT_EQ(result->index, 1);
+  EXPECT_EQ(result->status, ttc_debug::mojom::TurnStatus::kNoResponse);
+  EXPECT_EQ(result->speech_start_ms, 1);
+  EXPECT_EQ(result->speech_end_ms, 2);
+  EXPECT_EQ(result->first_transcript_ms, 3);
+  EXPECT_EQ(result->first_audio_ms, 4);
+  EXPECT_EQ(result->first_playback_ms, 5);
+  ASSERT_TRUE(result->audio_out);
+  EXPECT_EQ(result->audio_out->start_ms, 6);
+  EXPECT_EQ(result->audio_out->end_ms, 7);
+  EXPECT_EQ(result->input_transcript, "in");
+  EXPECT_EQ(result->output_transcript, "out");
+  EXPECT_TRUE(result->text_dropped);
+  // A turn without recorded reply audio has no range.
+  EXPECT_FALSE(TtcDebugPageHandler::ToMojo(TtcDebugSession::Turn())->audio_out);
 
   TtcDebugSession::Snapshot snapshot;
   snapshot.now_ms = 30;

@@ -35,6 +35,7 @@ class TtcDebugPageHandler : public ttc_debug::mojom::PageHandler {
       const TtcDebugSession::Snapshot& snapshot);
   static ttc_debug::mojom::TimelineEventPtr ToMojo(
       const TtcDebugSession::TimelineEvent& event);
+  static ttc_debug::mojom::TurnPtr ToMojo(const TtcDebugSession::Turn& turn);
   static ttc_debug::mojom::IssuePtr ToMojo(const TtcDebugSession::Issue& issue);
 
   // ttc_debug::mojom::PageHandler:

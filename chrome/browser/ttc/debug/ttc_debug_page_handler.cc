@@ -70,6 +70,22 @@ ttc_debug::mojom::IssueCategory CategoryToMojo(
   }
 }
 
+ttc_debug::mojom::TurnStatus TurnStatusToMojo(
+    TtcDebugSession::TurnStatus status) {
+  switch (status) {
+    case TtcDebugSession::TurnStatus::kOpen:
+      return ttc_debug::mojom::TurnStatus::kOpen;
+    case TtcDebugSession::TurnStatus::kOk:
+      return ttc_debug::mojom::TurnStatus::kOk;
+    case TtcDebugSession::TurnStatus::kNoAudio:
+      return ttc_debug::mojom::TurnStatus::kNoAudio;
+    case TtcDebugSession::TurnStatus::kInterrupted:
+      return ttc_debug::mojom::TurnStatus::kInterrupted;
+    case TtcDebugSession::TurnStatus::kNoResponse:
+      return ttc_debug::mojom::TurnStatus::kNoResponse;
+  }
+}
+
 Stream ToStream(ttc_debug::mojom::AudioStream stream) {
   switch (stream) {
     case ttc_debug::mojom::AudioStream::kInput:
@@ -154,6 +170,27 @@ ttc_debug::mojom::TimelineEventPtr TtcDebugPageHandler::ToMojo(
 }
 
 // static
+ttc_debug::mojom::TurnPtr TtcDebugPageHandler::ToMojo(
+    const TtcDebugSession::Turn& turn) {
+  auto result = ttc_debug::mojom::Turn::New();
+  result->index = turn.index;
+  result->status = TurnStatusToMojo(turn.status);
+  result->speech_start_ms = turn.speech_start_ms;
+  result->speech_end_ms = turn.speech_end_ms;
+  result->first_transcript_ms = turn.first_transcript_ms;
+  result->first_audio_ms = turn.first_audio_ms;
+  result->first_playback_ms = turn.first_playback_ms;
+  if (turn.audio_out_start_ms && turn.audio_out_end_ms) {
+    result->audio_out = ttc_debug::mojom::AudioSegment::New(
+        *turn.audio_out_start_ms, *turn.audio_out_end_ms);
+  }
+  result->input_transcript = turn.input_transcript;
+  result->output_transcript = turn.output_transcript;
+  result->text_dropped = turn.text_dropped;
+  return result;
+}
+
+// static
 ttc_debug::mojom::IssuePtr TtcDebugPageHandler::ToMojo(
     const TtcDebugSession::Issue& issue) {
   auto result = ttc_debug::mojom::Issue::New();
@@ -188,6 +225,7 @@ void TtcDebugPageHandler::RequestState() {
   if (TtcDebugSession* session = GetSession()) {
     state->snapshot = ToMojo(session->GetSnapshot());
     state->events = ToMojoArray(session->events());
+    state->turns = ToMojoArray(session->turns());
     state->issues = ToMojoArray(session->issues());
   } else {
     state->snapshot = EmptySnapshot();
@@ -250,6 +288,7 @@ void TtcDebugPageHandler::ExportSession(ExportSessionCallback callback) {
 void TtcDebugPageHandler::OnDebugUpdate(const TtcDebugSession::Update& update) {
   page_->OnUpdate(ToMojo(update.snapshot), update.first_event_index,
                   ToMojoArray(update.new_events),
+                  ToMojoArray(update.changed_turns),
                   ToMojoArray(update.changed_issues));
 }
 

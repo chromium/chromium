@@ -82,6 +82,49 @@ struct TimelineEvent {
   string label;
 };
 
+// How a turn went.
+enum TurnStatus {
+  // Still in progress.
+  kOpen,
+  // Ended with reply audio.
+  kOk,
+  // Ended without reply audio.
+  kNoAudio,
+  // The reply was interrupted.
+  kInterrupted,
+  // Nothing came back from the server in time.
+  kNoResponse,
+};
+
+// One exchange between the user and the model. Times are milliseconds since
+// the session started.
+struct Turn {
+  // Position in the session's list of turns, starting at 1. Stable for the
+  // session.
+  int32 index;
+  TurnStatus status;
+  // Start and end of the user's speech before the reply, as detected from the
+  // mic level. There is no start if no speech was detected; the end is then
+  // when the turn began.
+  double? speech_start_ms;
+  double speech_end_ms;
+  // When the server's first transcript of the user's speech arrived, when the
+  // first audio of the reply arrived, and when the reply started to play.
+  double? first_transcript_ms;
+  double? first_audio_ms;
+  double? first_playback_ms;
+  // Where this turn's server audio is in the recorded output stream. Not set
+  // if none was recorded.
+  AudioSegment? audio_out;
+  // What the user and the model said, as transcribed by the server and cut
+  // if very long. Text from the server: the page shows it only as text.
+  string input_transcript;
+  string output_transcript;
+  // Whether transcript text was left out because the session's transcript
+  // budget was spent. The transcripts then stop growing.
+  bool text_dropped;
+};
+
 // How severe an Issue is, from least to most severe.
 enum IssueSeverity {
   kInfo,
@@ -133,6 +176,7 @@ struct Issue {
 struct State {
   Snapshot snapshot;
   array<TimelineEvent> events;
+  array<Turn> turns;
   array<Issue> issues;
 };
 
@@ -164,10 +208,12 @@ interface Page {
   // Events are append-only; `first_event_index` is the index of
   // `new_events[0]` in the session's event list, so that the page can skip
   // events it already has (e.g. from OnState()) and detect gaps.
-  // `changed_issues` are the issues that are new or changed since the last
-  // update; each one replaces the page's copy with the same id.
+  // `changed_turns` and `changed_issues` are the turns and issues that are new
+  // or changed since the last update; each one replaces the page's copy with
+  // the same index or id.
   OnUpdate(Snapshot snapshot, uint64 first_event_index,
-           array<TimelineEvent> new_events, array<Issue> changed_issues);
+           array<TimelineEvent> new_events, array<Turn> changed_turns,
+           array<Issue> changed_issues);
 };
 
 // Implemented by the browser, one per chrome://ttc-internals page. Serves the

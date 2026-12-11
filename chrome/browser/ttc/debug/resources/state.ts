@@ -4,7 +4,7 @@
 
 // Page state of chrome://ttc-internals: what the browser has sent so far.
 
-import type {Issue, Snapshot, TimelineEvent} from './ttc_debug.mojom-webui.js';
+import type {Issue, Snapshot, TimelineEvent, Turn} from './ttc_debug.mojom-webui.js';
 
 // Lists that need to be rebuilt on the next animation frame.
 interface DirtyLists {
@@ -21,6 +21,7 @@ interface PageState {
   // performance.now() when `snapshot` arrived.
   snapshotReceivedAt: number;
   events: TimelineEvent[];
+  turns: Map<number, Turn>;
   issues: Map<number, Issue>;
   openEvidence: Set<number>;
   dirty: DirtyLists;
@@ -32,6 +33,7 @@ export const state: PageState = {
   snapshot: null,
   snapshotReceivedAt: 0,
   events: [],
+  turns: new Map(),
   issues: new Map(),
   openEvidence: new Set(),
   dirty: {
