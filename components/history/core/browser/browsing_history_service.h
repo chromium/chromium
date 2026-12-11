@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
@@ -137,6 +138,13 @@ class BrowsingHistoryService : public HistoryServiceObserver,
     // All visit IDs in the local database represented by this entry (including
     // synced visits).
     std::vector<history::VisitID> all_visit_ids;
+
+    // Time of each visit in `all_visit_ids`, keyed by visit ID. Lets
+    // chrome://history list each visit's critical actions under that visit's
+    // own time when several same-day visits are merged into one entry.
+    // TODO(crbug.com/595528329): Remove once separate visits are no longer
+    // merged into one entry.
+    base::flat_map<history::VisitID, base::Time> visit_times;
 
     // Critical actions performed during any of the visits represented by this
     // entry, deduplicated and ordered by visit and timestamp (latest first).

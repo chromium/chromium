@@ -80,6 +80,7 @@ using ::testing::ElementsAre;
 using ::testing::ElementsAreArray;
 using ::testing::Field;
 using ::testing::IsEmpty;
+using ::testing::Pair;
 using ::testing::ResultOf;
 using ::testing::UnorderedElementsAre;
 
@@ -865,6 +866,29 @@ TEST_F(BrowsingHistoryServiceTest, MergeDuplicatesVerifyTimestamps) {
                                           }));
   EXPECT_EQ(3U, results.first[0].all_timestamps[GURL(kUrl1)].size());
   EXPECT_EQ(1U, results.first[1].all_timestamps[GURL(kUrl2)].size());
+}
+
+TEST_F(BrowsingHistoryServiceTest, MergeDuplicatesKeepsTimeOfEachLocalVisit) {
+  base::test::ScopedFeatureList disable_grouping;
+  disable_grouping.InitAndDisableFeature(kBrowsingHistorySimilarVisitsGrouping);
+
+  // Place the remote visit older than the oldest local visit (on the same day)
+  // so Web History is queried for it and merged into a COMBINED_ENTRY.
+  AddHistory({{kUrl1, 0, kRemote}, {kUrl1, 1, kLocal}, {kUrl1, 3, kLocal}});
+  BlockUntilHistoryProcessesPendingRequests();
+
+  QueryOptions options;
+  options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
+  const std::vector<HistoryEntry> entries = QueryHistory(options).first;
+  ASSERT_EQ(1u, entries.size());
+  EXPECT_EQ(kBoth, entries[0].entry_type);
+  // Only the two local visits have visit IDs; the remote visit is excluded from
+  // `visit_times`. `all_visit_ids` is ordered newest visit first.
+  ASSERT_EQ(2u, entries[0].all_visit_ids.size());
+  EXPECT_THAT(
+      entries[0].visit_times,
+      UnorderedElementsAre(Pair(entries[0].all_visit_ids[0], OffsetToTime(3)),
+                           Pair(entries[0].all_visit_ids[1], OffsetToTime(1))));
 }
 
 TEST_F(BrowsingHistoryServiceTest, MergeDuplicatesKeepNonEmptyIconUrl) {
@@ -2571,6 +2595,8 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
   options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
   TestBrowsingHistoryDriver::QueryResult result = QueryHistoryAndWait(options);
   ASSERT_EQ(1u, result.first.size());
+  EXPECT_THAT(result.first[0].visit_times,
+              UnorderedElementsAre(Pair(visit_id1, t1), Pair(visit_id2, t2)));
   EXPECT_THAT(GetCriticalActionIds(result.first[0]),
               ElementsAre("action-visit-2", "action-visit-1"));
   histogram_tester.ExpectUniqueSample(
@@ -2598,6 +2624,8 @@ TEST_F(BrowsingHistoryServiceCriticalActionsTest,
   options.duplicate_policy = QueryOptions::KEEP_ALL_DUPLICATES;
   TestBrowsingHistoryDriver::QueryResult result = QueryHistoryAndWait(options);
   ASSERT_EQ(1u, result.first.size());
+  EXPECT_THAT(result.first[0].visit_times,
+              UnorderedElementsAre(Pair(visit_id1, t1), Pair(visit_id2, t2)));
   EXPECT_THAT(GetCriticalActionIds(result.first[0]),
               ElementsAre("action-2", "action-1"));
 }

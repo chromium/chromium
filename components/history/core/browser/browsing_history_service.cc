@@ -233,6 +233,7 @@ BrowsingHistoryService::HistoryEntry::HistoryEntry(
   all_timestamps[url].insert(time);
   if (visit_id != kInvalidVisitID) {
     all_visit_ids.push_back(visit_id);
+    visit_times.emplace(visit_id, time);
   }
 }
 
@@ -850,6 +851,8 @@ void BrowsingHistoryService::MergeDuplicateResults(
       matching_entry->all_visit_ids.insert(matching_entry->all_visit_ids.end(),
                                            entry.all_visit_ids.begin(),
                                            entry.all_visit_ids.end());
+      matching_entry->visit_times.insert(entry.visit_times.begin(),
+                                         entry.visit_times.end());
 
       if (matching_entry->entry_type != entry.entry_type) {
         matching_entry->entry_type = HistoryEntry::COMBINED_ENTRY;
@@ -966,6 +969,8 @@ BrowsingHistoryService::GroupSimilarVisits(QueryHistoryState* state) {
       matching_entry->all_visit_ids.insert(matching_entry->all_visit_ids.end(),
                                            entry.all_visit_ids.begin(),
                                            entry.all_visit_ids.end());
+      matching_entry->visit_times.insert(entry.visit_times.begin(),
+                                         entry.visit_times.end());
 
       if (matching_entry->entry_type != entry.entry_type) {
         matching_entry->entry_type = HistoryEntry::COMBINED_ENTRY;
