@@ -130,8 +130,10 @@ class COMPONENT_EXPORT(ON_DEVICE_MODEL_ML) SessionImpl final
   std::optional<std::string> model_response_prefix_;
   // Tool names declared in appended inputs for this session.
   absl::flat_hash_set<std::string> declared_tool_names_;
-  // Whether tool calls have been emitted and tool responses are expected.
-  bool awaiting_tool_responses_ = false;
+  // Pending tool calls (call_id -> tool name) from the last completed
+  // generation that require matching ToolResponse inputs before the next
+  // Generate() call.
+  absl::flat_hash_map<std::string, std::string> pending_tool_calls_;
 };
 
 // Uses the ChromeML API to create a model based on the params passed to

@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/containers/unique_ptr_adapters.h"
@@ -313,7 +314,7 @@ class Responder final {
       for (const auto& tc : tool_calls) {
         // Tool-use models use constrained decoding over declared tool names.
         CHECK(declared_tool_names.contains(tc->name));
-        if (emitted_tool_call_ids_.contains(tc->call_id) ||
+        if (emitted_tool_calls_.contains(tc->call_id) ||
             !batch_call_ids.insert(tc->call_id).second) {
           LOG(ERROR) << "Invalid tool call: duplicate call_id '" << tc->call_id
                      << "'.";
@@ -321,8 +322,8 @@ class Responder final {
           return;
         }
       }
-      for (std::string_view call_id : batch_call_ids) {
-        emitted_tool_call_ids_.emplace(call_id);
+      for (const auto& tc : tool_calls) {
+        CHECK(emitted_tool_calls_.emplace(tc->call_id, tc->name).second);
       }
     }
     if (text || thought) {
@@ -368,8 +369,10 @@ class Responder final {
       session_ = nullptr;
     }
 
-    if (!emitted_tool_call_ids_.empty()) {
-      owning_session_impl_->awaiting_tool_responses_ = true;
+    if (!emitted_tool_calls_.empty()) {
+      CHECK(owning_session_impl_->pending_tool_calls_.empty());
+      owning_session_impl_->pending_tool_calls_ =
+          std::move(emitted_tool_calls_);
     }
 
     auto summary = on_device_model::mojom::ResponseSummary::New();
@@ -429,7 +432,8 @@ class Responder final {
   SessionAccessor::Ptr session_;
   ChromeMLCancelFn cancel_;
   base::OnceClosure on_complete_;
-  absl::flat_hash_set<std::string> emitted_tool_call_ids_;
+  // Tool calls (call_id -> tool name) emitted during this generation.
+  absl::flat_hash_map<std::string, std::string> emitted_tool_calls_;
   // `raw_ptr` is safe here because `owning_session_impl_` owns `this`.
   raw_ptr<SessionImpl> owning_session_impl_;
   bool add_output_tokens_to_context_;
@@ -771,36 +775,49 @@ void SessionImpl::Append(
   TRACE_EVENT("optimization_guide", "SessionImpl::Append");
   std::optional<std::string> model_response_prefix =
       GetModelResponsePrefix(options->input->pieces);
-  // Scan input pieces for tool declarations and responses. Commit the updated
-  // state only once the append completes so failed or cancelled appends don't
-  // leave it out of sync with the model.
+  // Scan input pieces for tool declarations and responses. While tool responses
+  // are pending, every appended ToolResponse must uniquely match a pending
+  // (call_id, name) entry; when none are pending, ToolResponse pieces remain
+  // allowed for caller-supplied history and overflow replay. Commit updates
+  // only once the append completes so failed or cancelled appends don't leave
+  // session state out of sync with the model.
   std::vector<std::string> declared_tool_names;
-  bool has_tool_response = false;
+  absl::flat_hash_set<std::string> matched_tool_call_ids;
   for (const auto& piece : options->input->pieces) {
     if (piece->is_tool_declaration()) {
       const std::string& name = piece->get_tool_declaration()->name;
       if (!name.empty()) {
         declared_tool_names.push_back(name);
       }
-    } else if (piece->is_tool_response()) {
-      // TODO(crbug.com/422803232): Tally expected tool responses and validate
-      // call_ids instead of clearing on any tool response.
-      has_tool_response = true;
+    } else if (piece->is_tool_response() && !pending_tool_calls_.empty()) {
+      const auto& response = piece->get_tool_response();
+      auto it = pending_tool_calls_.find(response->call_id);
+      if (it == pending_tool_calls_.end() || it->second != response->name ||
+          !matched_tool_call_ids.insert(response->call_id).second) {
+        TRACE_EVENT("optimization_guide",
+                    "SessionImpl::Append rejected: unexpected tool response");
+        // Close `client` without calling OnComplete() rather than reporting a
+        // bad message, since the browser forwards caller-supplied metadata.
+        client.reset();
+        std::move(on_complete).Run();
+        return;
+      }
     }
   }
   auto on_context_saved = base::BindOnce(
       [](SessionImpl* self, std::optional<std::string> prefix,
-         std::vector<std::string> declared_tool_names, bool has_tool_response) {
+         std::vector<std::string> declared_tool_names,
+         absl::flat_hash_set<std::string> matched_tool_call_ids) {
         self->model_response_prefix_ = std::move(prefix);
         for (auto& name : declared_tool_names) {
           self->declared_tool_names_.insert(std::move(name));
         }
-        if (has_tool_response) {
-          self->awaiting_tool_responses_ = false;
+        for (const auto& call_id : matched_tool_call_ids) {
+          CHECK_EQ(self->pending_tool_calls_.erase(call_id), size_t{1});
         }
       },
       base::Unretained(this), std::move(model_response_prefix),
-      std::move(declared_tool_names), has_tool_response);
+      std::move(declared_tool_names), std::move(matched_tool_call_ids));
   auto context_holder = std::make_unique<ContextHolder>(
       std::move(client),
       base::BindOnce(&SessionImpl::RemoveContext, base::Unretained(this)),
@@ -829,7 +846,7 @@ void SessionImpl::Generate(
   TRACE_EVENT("optimization_guide", "SessionImpl::Generate");
   // Reject generation if tool responses are still expected.
   // The responder pipe is dropped, signaling the error to the client.
-  if (awaiting_tool_responses_) {
+  if (!pending_tool_calls_.empty()) {
     TRACE_EVENT("optimization_guide",
                 "SessionImpl::Generate rejected: awaiting tool responses");
     std::move(on_complete).Run();
@@ -929,7 +946,7 @@ std::unique_ptr<on_device_model::BackendSession> SessionImpl::Clone() {
   auto clone = std::make_unique<SessionImpl>(*executor_, session_->Clone(),
                                              max_tokens_, adaptation_id_);
   clone->declared_tool_names_ = declared_tool_names_;
-  clone->awaiting_tool_responses_ = awaiting_tool_responses_;
+  clone->pending_tool_calls_ = pending_tool_calls_;
   return clone;
 }
 

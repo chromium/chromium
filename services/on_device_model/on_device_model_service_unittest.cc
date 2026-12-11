@@ -165,6 +165,17 @@ mojom::InputPiecePtr MakeMojomToolDeclarationPiece(
       std::move(name), std::move(description), std::move(input_schema)));
 }
 
+ml::ToolResponse MakeToolResponse(
+    std::string call_id,
+    std::string name,
+    std::string result_json = R"({"output":"42"})") {
+  ml::ToolResponse response;
+  response.call_id = std::move(call_id);
+  response.name = std::move(name);
+  response.result_json = std::move(result_json);
+  return response;
+}
+
 mojom::InputPiecePtr MakeInvalidToolResponseInputPiece() {
   base::DictValue result_dict;
   result_dict.Set("output", "42");
@@ -2922,6 +2933,307 @@ TEST_F(OnDeviceModelServiceTest, InvalidMixedToolCallChunkDropsTextAndThought) {
     EXPECT_THAT(response.responses(),
                 testing::Not(testing::Contains("dropped dup text")));
   }
+}
+
+TEST_F(OnDeviceModelServiceTest, RejectUnmatchedToolResponseCallId) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  TestResponseHolder response1;
+  session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+  response1.WaitForCompletion();
+  ASSERT_TRUE(response1.complete());
+  ASSERT_TRUE(response1.has_tool_calls());
+
+  ContextClientWaiter bad_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse,
+                 MakeToolResponse("wrong_call_id", fake_ml::kFakeToolName,
+                                  R"({"output":"spoofed"})"),
+                 ml::Token::kEnd}),
+      bad_client.BindRemote());
+  EXPECT_TRUE(bad_client.WaitForDisconnect());
+  EXPECT_FALSE(bad_client.IsComplete());
+
+  TestResponseHolder blocked;
+  session->Generate(mojom::GenerateOptions::New(), blocked.BindRemote());
+  blocked.WaitForCompletion();
+  EXPECT_TRUE(blocked.disconnected());
+  EXPECT_FALSE(blocked.complete());
+
+  ContextClientWaiter good_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse,
+                 MakeToolResponse(fake_ml::kFakeToolCallId,
+                                  fake_ml::kFakeToolName, R"({"output":"42"})"),
+                 ml::Token::kEnd}),
+      good_client.BindRemote());
+  good_client.WaitForCompletion();
+  EXPECT_TRUE(good_client.IsComplete());
+
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.complete());
+  EXPECT_THAT(response2.responses(),
+              testing::Not(testing::Contains(testing::HasSubstr("spoofed"))));
+  EXPECT_THAT(response2.responses(),
+              testing::Contains(testing::HasSubstr("42")));
+}
+
+TEST_F(OnDeviceModelServiceTest, RejectToolResponseWithMismatchedName) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  TestResponseHolder response1;
+  session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+  response1.WaitForCompletion();
+  ASSERT_TRUE(response1.complete());
+  ASSERT_TRUE(response1.has_tool_calls());
+
+  ContextClientWaiter bad_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse,
+                 MakeToolResponse(fake_ml::kFakeToolCallId, "other_tool",
+                                  R"({"output":"spoofed"})"),
+                 ml::Token::kEnd}),
+      bad_client.BindRemote());
+  EXPECT_TRUE(bad_client.WaitForDisconnect());
+  EXPECT_FALSE(bad_client.IsComplete());
+
+  TestResponseHolder blocked;
+  session->Generate(mojom::GenerateOptions::New(), blocked.BindRemote());
+  blocked.WaitForCompletion();
+  EXPECT_TRUE(blocked.disconnected());
+  EXPECT_FALSE(blocked.complete());
+
+  ContextClientWaiter good_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse,
+                 MakeToolResponse(fake_ml::kFakeToolCallId,
+                                  fake_ml::kFakeToolName, R"({"output":"42"})"),
+                 ml::Token::kEnd}),
+      good_client.BindRemote());
+  good_client.WaitForCompletion();
+  EXPECT_TRUE(good_client.IsComplete());
+
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.complete());
+  EXPECT_THAT(response2.responses(),
+              testing::Not(testing::Contains(testing::HasSubstr("spoofed"))));
+}
+
+TEST_F(OnDeviceModelServiceTest, RequireAllPendingToolResponsesAcrossAppends) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput({ml::Token::kSystem, MakeToolDeclaration("tool_a"),
+                             MakeToolDeclaration("tool_b"), ml::Token::kEnd}),
+                  {});
+
+  {
+    fake_ml::ScopedFakeToolCalls override({{
+        fake_ml::FakeToolCall("call_a", "tool_a"),
+        fake_ml::FakeToolCall("call_b", "tool_b"),
+    }});
+    TestResponseHolder response1;
+    session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+    response1.WaitForCompletion();
+    ASSERT_TRUE(response1.complete());
+    ASSERT_EQ(response1.tool_calls().size(), 2u);
+  }
+
+  // Answering only one of two pending calls succeeds, but Generate() stays
+  // blocked until the second call is also answered.
+  ContextClientWaiter first_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_a", "tool_a"),
+                 ml::Token::kEnd}),
+      first_client.BindRemote());
+  first_client.WaitForCompletion();
+  EXPECT_TRUE(first_client.IsComplete());
+
+  TestResponseHolder blocked1;
+  session->Generate(mojom::GenerateOptions::New(), blocked1.BindRemote());
+  blocked1.WaitForCompletion();
+  EXPECT_TRUE(blocked1.disconnected());
+  EXPECT_FALSE(blocked1.complete());
+
+  // Re-sending the already-answered call_id is rejected and does not unblock.
+  ContextClientWaiter dup_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_a", "tool_a"),
+                 ml::Token::kEnd}),
+      dup_client.BindRemote());
+  EXPECT_TRUE(dup_client.WaitForDisconnect());
+  EXPECT_FALSE(dup_client.IsComplete());
+
+  TestResponseHolder blocked2;
+  session->Generate(mojom::GenerateOptions::New(), blocked2.BindRemote());
+  blocked2.WaitForCompletion();
+  EXPECT_TRUE(blocked2.disconnected());
+  EXPECT_FALSE(blocked2.complete());
+
+  ContextClientWaiter second_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_b", "tool_b"),
+                 ml::Token::kEnd}),
+      second_client.BindRemote());
+  second_client.WaitForCompletion();
+  EXPECT_TRUE(second_client.IsComplete());
+
+  fake_ml::ScopedFakeToolCalls next_override(
+      {{fake_ml::FakeToolCall("call_c", "tool_a")}});
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.complete());
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       RejectDuplicateAndMixedInvalidToolResponsesAtomically) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  model->StartSession(session.BindNewPipeAndPassReceiver(), nullptr);
+  session->Append(MakeInput({ml::Token::kSystem, MakeToolDeclaration("tool_a"),
+                             MakeToolDeclaration("tool_b"), ml::Token::kEnd}),
+                  {});
+
+  {
+    fake_ml::ScopedFakeToolCalls override({
+        {fake_ml::FakeToolCall("call_a", "tool_a")},
+        {fake_ml::FakeToolCall("call_b", "tool_b")},
+    });
+    TestResponseHolder response1;
+    session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+    response1.WaitForCompletion();
+    ASSERT_TRUE(response1.complete());
+    ASSERT_EQ(response1.tool_calls().size(), 2u);
+  }
+
+  // Duplicate call_id within a single Append() is rejected atomically.
+  ContextClientWaiter dup_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_a", "tool_a"),
+                 MakeToolResponse("call_a", "tool_a"), ml::Token::kEnd}),
+      dup_client.BindRemote());
+  EXPECT_TRUE(dup_client.WaitForDisconnect());
+  EXPECT_FALSE(dup_client.IsComplete());
+
+  // Mixed valid + unknown call_id within a single Append() is also rejected
+  // atomically without consuming `call_a`.
+  ContextClientWaiter mixed_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_a", "tool_a"),
+                 MakeToolResponse("unknown_id", "tool_b"), ml::Token::kEnd}),
+      mixed_client.BindRemote());
+  EXPECT_TRUE(mixed_client.WaitForDisconnect());
+  EXPECT_FALSE(mixed_client.IsComplete());
+
+  // Supplying both remaining responses out of order in one Append() succeeds.
+  ContextClientWaiter good_client;
+  session->Append(
+      MakeInput({ml::Token::kToolResponse, MakeToolResponse("call_b", "tool_b"),
+                 MakeToolResponse("call_a", "tool_a"), ml::Token::kEnd}),
+      good_client.BindRemote());
+  good_client.WaitForCompletion();
+  EXPECT_TRUE(good_client.IsComplete());
+
+  fake_ml::ScopedFakeToolCalls next_override(
+      {{fake_ml::FakeToolCall("call_c", "tool_a")}});
+  TestResponseHolder response2;
+  session->Generate(mojom::GenerateOptions::New(), response2.BindRemote());
+  response2.WaitForCompletion();
+  EXPECT_TRUE(response2.complete());
+}
+
+TEST_F(OnDeviceModelServiceTest, PendingToolCallsIsolatedAcrossClone) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  TestResponseHolder response1;
+  session->Generate(mojom::GenerateOptions::New(), response1.BindRemote());
+  response1.WaitForCompletion();
+  ASSERT_TRUE(response1.complete());
+  ASSERT_TRUE(response1.has_tool_calls());
+
+  mojo::Remote<mojom::Session> cloned;
+  session->Clone(cloned.BindNewPipeAndPassReceiver());
+
+  // Satisfying the pending call on the original session does not unblock clone.
+  ContextClientWaiter orig_client;
+  session->Append(MakeInput({ml::Token::kToolResponse,
+                             MakeToolResponse(fake_ml::kFakeToolCallId,
+                                              fake_ml::kFakeToolName),
+                             ml::Token::kEnd}),
+                  orig_client.BindRemote());
+  orig_client.WaitForCompletion();
+
+  TestResponseHolder orig_response;
+  session->Generate(mojom::GenerateOptions::New(), orig_response.BindRemote());
+  orig_response.WaitForCompletion();
+  EXPECT_TRUE(orig_response.complete());
+
+  TestResponseHolder cloned_blocked;
+  cloned->Generate(mojom::GenerateOptions::New(), cloned_blocked.BindRemote());
+  cloned_blocked.WaitForCompletion();
+  EXPECT_TRUE(cloned_blocked.disconnected());
+  EXPECT_FALSE(cloned_blocked.complete());
+
+  ContextClientWaiter cloned_bad_client;
+  cloned->Append(
+      MakeInput({ml::Token::kToolResponse,
+                 MakeToolResponse("wrong_id", fake_ml::kFakeToolName),
+                 ml::Token::kEnd}),
+      cloned_bad_client.BindRemote());
+  EXPECT_TRUE(cloned_bad_client.WaitForDisconnect());
+  EXPECT_FALSE(cloned_bad_client.IsComplete());
+
+  ContextClientWaiter cloned_good_client;
+  cloned->Append(MakeInput({ml::Token::kToolResponse,
+                            MakeToolResponse(fake_ml::kFakeToolCallId,
+                                             fake_ml::kFakeToolName),
+                            ml::Token::kEnd}),
+                 cloned_good_client.BindRemote());
+  cloned_good_client.WaitForCompletion();
+
+  TestResponseHolder cloned_response;
+  cloned->Generate(mojom::GenerateOptions::New(), cloned_response.BindRemote());
+  cloned_response.WaitForCompletion();
+  EXPECT_TRUE(cloned_response.complete());
+}
+
+TEST_F(OnDeviceModelServiceTest,
+       AllowToolResponseHistoryReplayWhenNoCallsPending) {
+  auto model = LoadModel();
+
+  mojo::Remote<mojom::Session> session;
+  SetupToolSession(*model, session);
+
+  ContextClientWaiter client;
+  session->Append(
+      MakeInput({ml::Token::kModel, MakeToolCall(), ml::Token::kEnd,
+                 ml::Token::kToolResponse,
+                 MakeToolResponse("historical_call", fake_ml::kFakeToolName),
+                 ml::Token::kEnd}),
+      client.BindRemote());
+  client.WaitForCompletion();
+  EXPECT_TRUE(client.IsComplete());
+
+  TestResponseHolder response;
+  session->Generate(mojom::GenerateOptions::New(), response.BindRemote());
+  response.WaitForCompletion();
+  EXPECT_TRUE(response.complete());
 }
 
 #if defined(ENABLE_ON_DEVICE_CONSTRAINTS)
