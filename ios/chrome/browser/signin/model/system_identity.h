@@ -13,6 +13,8 @@ class GaiaId;
 // A user may have multiple identities associated with a single device.
 // If identities are equal, they have the same `gaiaId`. No other guarantee
 // exists as far as equality is concerned.
+// Prefer `CoreAccountInfo` or `AccountInfo` for any code that does not interact
+// with `SSOService`.
 // TODO(crbug.com/517249368): Change equality definition so that it only depends
 // on `gaiaId`.
 @protocol SystemIdentity <NSObject>
