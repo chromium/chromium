@@ -73,7 +73,7 @@ class SessionImpl : public OnDeviceSession {
       OptimizationGuideModelSizeInTokenCallback callback) override;
   void GetInputSizeInTokens(
       MultimodalMessageReadView request_metadata,
-      OptimizationGuideModelInputSizeInTokensCallback callback) override;
+      OptimizationGuideModelSizeInTokenCallback callback) override;
   const SamplingParams GetSamplingParams() const override;
   on_device_model::Capabilities GetCapabilities() const override;
   OnDeviceBaseModel GetBaseModel() const override;
@@ -92,12 +92,10 @@ class SessionImpl : public OnDeviceSession {
   // Called when an on-device execution flow terminates, and can be cleaned up.
   void OnDeviceExecutionTerminated();
 
-  // Helper function to get the size of request in tokens with boolean flag to
-  // control if we are extracting the context or the execution text.
-  void GetSizeInTokensInternal(
-      MultimodalMessageReadView request,
-      OptimizationGuideModelSizeInTokenCallback callback,
-      bool want_input_context);
+  // Counts tokens for `input`, returning 0 without an IPC if `input` is empty.
+  void GetSizeInTokensForInput(
+      on_device_model::mojom::InputPtr input,
+      OptimizationGuideModelSizeInTokenCallback callback);
 
   const mojom::OnDeviceFeature feature_;
 

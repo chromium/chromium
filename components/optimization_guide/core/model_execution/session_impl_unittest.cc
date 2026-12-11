@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/core/model_execution/session_impl.h"
 
+#include <cstdint>
 #include <memory>
 #include <optional>
 
@@ -1471,7 +1472,32 @@ TEST_F(SessionImplTest, TokenCounts) {
   EXPECT_EQ(response_.output_token_count(), strlen("execute:foo max:1024") + 1);
 }
 
-TEST_F(SessionImplTest, EmptyInputContextHasZeroTokens) {
+TEST_F(SessionImplTest, InputSizeInTokensEmptyInputSkipsService) {
+  Initialize([]() {
+    proto::SolutionConfig config;
+    *config.mutable_feature() = SimpleComposeConfigForTesting();
+    config.mutable_feature()
+        ->mutable_input_config()
+        ->clear_input_context_substitutions();
+    config.mutable_feature()
+        ->mutable_input_config()
+        ->clear_execute_substitutions();
+    return config;
+  }());
+  // The fake service reports this size for any call; an empty combined input
+  // should short-circuit to 0 without calling the service.
+  broker_.settings().set_size_in_tokens(100);
+  auto session = CreateSession(SessionConfigParams{});
+  ASSERT_TRUE(session);
+
+  auto request = UserInputRequest("foo");
+  base::test::TestFuture<std::optional<uint32_t>> size;
+  session->GetInputSizeInTokens(MultimodalMessageReadView(request),
+                                size.GetCallback());
+  EXPECT_EQ(size.Get(), 0u);
+}
+
+TEST_F(SessionImplTest, InputSizeInTokensWithEmptyInputContext) {
   Initialize([]() {
     proto::SolutionConfig config;
     *config.mutable_feature() = SimpleComposeConfigForTesting();
@@ -1480,36 +1506,35 @@ TEST_F(SessionImplTest, EmptyInputContextHasZeroTokens) {
         ->clear_input_context_substitutions();
     return config;
   }());
-  // The fake service reports this size for any non-empty input.
-  broker_.settings().set_size_in_tokens(100);
   auto session = CreateSession(SessionConfigParams{});
   ASSERT_TRUE(session);
 
   auto request = PageUrlRequest("foo");
-  base::test::TestFuture<std::optional<InputSizeInTokens>> size;
+  base::test::TestFuture<std::optional<uint32_t>> size;
   session->GetInputSizeInTokens(MultimodalMessageReadView(request),
                                 size.GetCallback());
-  ASSERT_TRUE(size.Get().has_value());
-  EXPECT_EQ(size.Get()->input_context, 0u);
-  EXPECT_EQ(size.Get()->execution, 100u);
-  EXPECT_EQ(size.Get()->total(), 100u);
+  EXPECT_EQ(size.Get(), strlen("execute:foo"));
 }
 
-TEST_F(SessionImplTest, InputSizeInTokensCountsContextAndExecution) {
+TEST_F(SessionImplTest,
+       InputSizeInTokensCountsContextAndExecutionInSingleCall) {
   Initialize();
-  // The fake service reports this size for any non-empty input.
-  broker_.settings().set_size_in_tokens(100);
   auto session = CreateSession(SessionConfigParams{});
   ASSERT_TRUE(session);
 
-  auto request = PageUrlRequest("foo");
-  base::test::TestFuture<std::optional<InputSizeInTokens>> size;
+  auto request = UserInputRequest("foo");
+  base::test::TestFuture<std::optional<uint32_t>> combined_size;
   session->GetInputSizeInTokens(MultimodalMessageReadView(request),
-                                size.GetCallback());
-  ASSERT_TRUE(size.Get().has_value());
-  EXPECT_EQ(size.Get()->input_context, 100u);
-  EXPECT_EQ(size.Get()->execution, 100u);
-  EXPECT_EQ(size.Get()->total(), 200u);
+                                combined_size.GetCallback());
+  EXPECT_EQ(combined_size.Get(), strlen("ctx:foo") + strlen("execute:foo"));
+
+  // With a fixed fake token size per call, a single GetSizeInTokens() call
+  // returns 100 rather than 200.
+  broker_.settings().set_size_in_tokens(100);
+  base::test::TestFuture<std::optional<uint32_t>> single_call_size;
+  session->GetInputSizeInTokens(MultimodalMessageReadView(request),
+                                single_call_size.GetCallback());
+  EXPECT_EQ(single_call_size.Get(), 100u);
 }
 
 TEST_F(SessionImplTest, ResponseConstraintOnExecute) {

@@ -7,9 +7,8 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
-#include "base/barrier_callback.h"
+#include "base/containers/extend.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/metrics/histogram_functions.h"
@@ -66,24 +65,6 @@ void LogSessionTermination(OptimizationGuideLogger* logger,
         << "Terminated on-device session for " << base::ToString(feature)
         << " (Reason: " << reason << ")";
   }
-}
-
-std::optional<InputSizeInTokens> ToInputSize(bool is_input_context,
-                                             std::optional<uint32_t> size) {
-  if (!size) {
-    return std::nullopt;
-  }
-  return is_input_context ? InputSizeInTokens{.input_context = *size}
-                          : InputSizeInTokens{.execution = *size};
-}
-
-std::optional<InputSizeInTokens> MergeInputSizes(
-    std::vector<std::optional<InputSizeInTokens>> parts) {
-  if (!parts[0] || !parts[1]) {
-    return std::nullopt;
-  }
-  return InputSizeInTokens{parts[0]->input_context + parts[1]->input_context,
-                           parts[0]->execution + parts[1]->execution};
 }
 
 }  // namespace
@@ -269,34 +250,52 @@ void SessionImpl::GetSizeInTokens(
   }
   auto input = on_device_model::mojom::Input::New();
   input->pieces.push_back(on_device_model::mojom::InputPiece::NewText(text));
-  on_device_context_->GetOrCreateSession()->GetSizeInTokens(
-      std::move(input), base::BindOnce([](uint32_t size) {
-                          return std::optional<uint32_t>(size);
-                        })
-                            .Then(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
-                                std::move(callback), std::nullopt)));
+  GetSizeInTokensForInput(std::move(input), std::move(callback));
 }
 
 void SessionImpl::GetExecutionInputSizeInTokens(
     MultimodalMessageReadView request_metadata,
     OptimizationGuideModelSizeInTokenCallback callback) {
-  GetSizeInTokensInternal(request_metadata, std::move(callback),
-                          /*want_input_context=*/false);
+  if (!ShouldUseOnDeviceModel()) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  std::optional<SubstitutionResult> input =
+      on_device_context_->opts().adapter->ConstructInputString(
+          request_metadata, /*want_input_context=*/false);
+  if (!input) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  GetSizeInTokensForInput(std::move(input->input), std::move(callback));
 }
 
 void SessionImpl::GetInputSizeInTokens(
     MultimodalMessageReadView request_metadata,
-    OptimizationGuideModelInputSizeInTokensCallback callback) {
-  // Count both parts concurrently. Each input is constructed synchronously, so
-  // `request_metadata` only needs to outlive this call.
-  auto on_part = base::BarrierCallback<std::optional<InputSizeInTokens>>(
-      2, base::BindOnce(&MergeInputSizes).Then(std::move(callback)));
-  for (bool want_input_context : {true, false}) {
-    GetSizeInTokensInternal(
-        request_metadata,
-        base::BindOnce(&ToInputSize, want_input_context).Then(on_part),
-        want_input_context);
+    OptimizationGuideModelSizeInTokenCallback callback) {
+  if (!ShouldUseOnDeviceModel()) {
+    std::move(callback).Run(std::nullopt);
+    return;
   }
+  const scoped_refptr<const OnDeviceModelFeatureAdapter>& adapter =
+      on_device_context_->opts().adapter;
+  std::optional<SubstitutionResult> execute_input =
+      adapter->ConstructInputString(request_metadata,
+                                    /*want_input_context=*/false);
+  if (!execute_input) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  std::optional<SubstitutionResult> context_input =
+      adapter->ConstructInputString(request_metadata,
+                                    /*want_input_context=*/true);
+  if (!context_input) {
+    std::move(callback).Run(std::nullopt);
+    return;
+  }
+  base::Extend(context_input->input->pieces,
+               std::move(execute_input->input->pieces));
+  GetSizeInTokensForInput(std::move(context_input->input), std::move(callback));
 }
 
 const proto::Any& SessionImpl::GetOnDeviceFeatureMetadata() const {
@@ -332,32 +331,20 @@ void SessionImpl::SetPriority(on_device_model::mojom::Priority priority) {
   }
 }
 
-void SessionImpl::GetSizeInTokensInternal(
-    MultimodalMessageReadView request,
-    OptimizationGuideModelSizeInTokenCallback callback,
-    bool want_input_context) {
-  if (!ShouldUseOnDeviceModel()) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-  auto input = on_device_context_->opts().adapter->ConstructInputString(
-      request, want_input_context);
-  if (!input) {
-    std::move(callback).Run(std::nullopt);
-    return;
-  }
-  if (input->input->pieces.empty()) {
-    // Nothing to tokenize (e.g. no `input_context_substitutions` configured),
-    // so skip the round trip to the model.
+void SessionImpl::GetSizeInTokensForInput(
+    on_device_model::mojom::InputPtr input,
+    OptimizationGuideModelSizeInTokenCallback callback) {
+  if (input->pieces.empty()) {
+    // Nothing to tokenize, so skip the round trip to the model.
     std::move(callback).Run(0);
     return;
   }
   on_device_context_->GetOrCreateSession()->GetSizeInTokens(
-      std::move(input->input),
-      base::BindOnce(
-          [](uint32_t size) { return std::optional<uint32_t>(size); })
-          .Then(mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
-                                                            std::nullopt)));
+      std::move(input), base::BindOnce([](uint32_t size) {
+                          return std::optional<uint32_t>(size);
+                        })
+                            .Then(mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                                std::move(callback), std::nullopt)));
 }
 
 }  // namespace optimization_guide

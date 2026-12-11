@@ -1934,7 +1934,7 @@ void AIManager::OnGotInitialInputSizeInTokens(
     optimization_guide::MultimodalMessage initial_request,
     mojo::Remote<ClientRemoteInterface> client_remote,
     base::WeakPtr<PrefillingSession> prefilling_session,
-    std::optional<optimization_guide::InputSizeInTokens> initial_input_size) {
+    std::optional<uint32_t> initial_input_size) {
   if (!prefilling_session) {
     return;
   }
@@ -1948,16 +1948,14 @@ void AIManager::OnGotInitialInputSizeInTokens(
   // Both the input context (prefilled via SetInput() below) and any execution
   // input known now (but sent with each execution later) count toward the
   // context window.
-  const uint32_t initial_input_tokens = initial_input_size->total();
   const uint32_t context_window =
       GetInputContextLimit(options, prefilling_session->session());
-  if (initial_input_tokens > context_window) {
+  if (*initial_input_size > context_window) {
     prefilling_session->RemoveFromSet();
     on_device_ai::SendClientRemoteError(
         client_remote,
         blink::mojom::AIManagerCreateClientError::kInitialInputTooLarge,
-        blink::mojom::QuotaErrorInfo::New(initial_input_tokens,
-                                          context_window));
+        blink::mojom::QuotaErrorInfo::New(*initial_input_size, context_window));
     return;
   }
 

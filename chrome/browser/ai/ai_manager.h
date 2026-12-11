@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_AI_AI_MANAGER_H_
 #define CHROME_BROWSER_AI_AI_MANAGER_H_
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -311,7 +312,7 @@ class AIManager : public base::SupportsUserData::Data,
       optimization_guide::MultimodalMessage initial_request,
       mojo::Remote<ClientRemoteInterface> client_remote,
       base::WeakPtr<PrefillingSession> prefilling_session,
-      std::optional<optimization_guide::InputSizeInTokens> initial_input_size);
+      std::optional<uint32_t> initial_input_size);
 
   template <typename ContextBoundObjectType,
             typename ContextBoundObjectReceiverInterface,

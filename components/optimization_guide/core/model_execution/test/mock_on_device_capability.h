@@ -101,7 +101,7 @@ class MockSession : public OnDeviceSession {
   MOCK_METHOD(void,
               GetInputSizeInTokens,
               (MultimodalMessageReadView request_metadata,
-               OptimizationGuideModelInputSizeInTokensCallback callback),
+               OptimizationGuideModelSizeInTokenCallback callback),
               (override));
   MOCK_METHOD(const SamplingParams, GetSamplingParams, (), (const, override));
   MOCK_METHOD(on_device_model::Capabilities,

@@ -33,14 +33,7 @@ void AIOnDeviceSession::GetInputSizeInTokens(
     std::move(callback).Run(std::nullopt);
     return;
   }
-  session_->GetInputSizeInTokens(
-      request,
-      base::BindOnce(
-          [](std::optional<optimization_guide::InputSizeInTokens> size) {
-            return size.has_value() ? std::optional<uint32_t>(size->total())
-                                    : std::nullopt;
-          })
-          .Then(std::move(callback)));
+  session_->GetInputSizeInTokens(request, std::move(callback));
 }
 
 void AIOnDeviceSession::ExecuteModelOrQueue(
