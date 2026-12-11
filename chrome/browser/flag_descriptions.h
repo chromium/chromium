@@ -4338,6 +4338,14 @@ inline constexpr char kOrganizerPanelForeignTabsName[] =
 inline constexpr char kOrganizerPanelForeignTabsDescription[] =
     "Enables cross-device tabs in the Organizer Panel.";
 
+inline constexpr char kRejectNonLeafEcdsaP256ForKnownRootsName[] =
+    "Reject non-leaf ECDSA P-256 certificates for known roots";
+inline constexpr char kRejectNonLeafEcdsaP256ForKnownRootsDescription[] =
+    "Rejects certificate chains issued by a publicly trusted root if any "
+    "non-leaf certificate has an ECDSA P-256 public key. By default, this "
+    "restriction is enforced starting March 15, 2027. \"Enabled immediately\" "
+    "will enforce before that date.";
+
 inline constexpr char kRemoteActorCredentialSharingName[] =
     "Enable password sharing with remote actors";
 inline constexpr char kRemoteActorCredentialSharingDescription[] =

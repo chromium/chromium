@@ -8514,6 +8514,11 @@
     "expiry_milestone": 160
   },
   {
+    "name": "reject-non-leaf-ecdsa-p256-for-known-roots",
+    "owners": [ "mattm@chromium.org", "//net/cert/OWNERS" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "release-notes-notification-all-channels",
     "owners": [ "//ash/webui/help_app_ui/OWNERS" ],
     // This is required by test teams to verify functionality on dev/beta

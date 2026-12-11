@@ -15,6 +15,7 @@
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -639,9 +640,14 @@ class PathBuilderDelegateImpl : public bssl::SimplePathBuilderDelegate {
 #if BUILDFLAG(CHROME_ROOT_STORE_SUPPORTED)
     CheckChromeRootConstraints(path);
 #endif
-    if (base::FeatureList::IsEnabled(
+    if (delegate_data->is_issued_by_known_root &&
+        base::FeatureList::IsEnabled(
             features::kRejectNonLeafEcdsaP256ForKnownRoots) &&
-        delegate_data->is_issued_by_known_root) {
+        current_time_ >=
+            base::Time::UnixEpoch() +
+                base::Seconds(
+                    features::kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime
+                        .Get())) {
       for (size_t i = 1; i < path->certs.size(); ++i) {
         bssl::UniquePtr<EVP_PKEY> public_key;
         if (bssl::ParsePublicKey(path->certs[i]->tbs().spki_tlv, &public_key) &&

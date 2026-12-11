@@ -1286,8 +1286,15 @@ NET_EXPORT BASE_DECLARE_FEATURE(kBlockCredentialsInPacFileFetcher);
 
 // If enabled, CertVerifyProcBuiltin rejects certificate chains issued by a
 // known root if any non-leaf certificate in the chain has an ECDSA P-256 public
-// key.
+// key and the verification time is on or after
+// `kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime`.
 NET_EXPORT BASE_DECLARE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots);
+// Cutoff time (in seconds since the Unix epoch) on or after which
+// `kRejectNonLeafEcdsaP256ForKnownRoots` is enforced. Defaults to
+// 2027-03-15 00:00:00 UTC.
+NET_EXPORT BASE_DECLARE_FEATURE_PARAM(
+    int,
+    kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime);
 
 // Controls whether `ParseWebSocketExtensions()` uses the Rust implementation.
 NET_EXPORT BASE_DECLARE_FEATURE(kWebSocketExtensionParserInRust);

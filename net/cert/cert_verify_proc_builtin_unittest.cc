@@ -5560,8 +5560,15 @@ class CertVerifyProcBuiltinRejectNonLeafP256Test
       public testing::WithParamInterface<bool> {
  public:
   CertVerifyProcBuiltinRejectNonLeafP256Test() {
-    feature_list_.InitWithFeatureState(
-        features::kRejectNonLeafEcdsaP256ForKnownRoots, GetParam());
+    if (GetParam()) {
+      feature_list_.InitAndEnableFeatureWithParameters(
+          features::kRejectNonLeafEcdsaP256ForKnownRoots,
+          {{features::kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime.name,
+            "0"}});
+    } else {
+      feature_list_.InitAndDisableFeature(
+          features::kRejectNonLeafEcdsaP256ForKnownRoots);
+    }
   }
 
   static void SetEcP256Key(CertBuilder* builder) {
@@ -5890,5 +5897,212 @@ TEST_P(CertVerifyProcBuiltinRejectNonLeafP256Test, MtcAnchorP256) {
 INSTANTIATE_TEST_SUITE_P(RejectNonLeafP256,
                          CertVerifyProcBuiltinRejectNonLeafP256Test,
                          testing::Bool());
+
+TEST_F(CertVerifyProcBuiltinTest, RejectNonLeafP256DefaultCutoff) {
+  EXPECT_TRUE(base::FeatureList::IsEnabled(
+      features::kRejectNonLeafEcdsaP256ForKnownRoots));
+
+  base::Time default_cutoff;
+  ASSERT_TRUE(base::Time::FromUTCExploded(
+      {.year = 2027, .month = 3, .day_of_month = 15}, &default_cutoff));
+  EXPECT_EQ(features::kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime.Get(),
+            (default_cutoff - base::Time::UnixEpoch()).InSeconds());
+
+  auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
+  leaf->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  intermediate->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
+  root->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  base::Time not_before = default_cutoff - base::Days(10);
+  base::Time not_after = default_cutoff + base::Days(10);
+  root->SetValidity(not_before, not_after);
+  intermediate->SetValidity(not_before, not_after);
+  leaf->SetValidity(not_before, not_after);
+
+  // Before the default cutoff, non-leaf P-256 is still allowed.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/default_cutoff - base::Seconds(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsOk());
+  }
+
+  // At the exact default cutoff, non-leaf P-256 is rejected for known roots.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/default_cutoff);
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CERT_WEAK_KEY));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_WEAK_KEY);
+  }
+
+  // After the default cutoff, non-leaf P-256 is rejected for known roots.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/default_cutoff + base::Hours(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CERT_WEAK_KEY));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_WEAK_KEY);
+  }
+}
+
+TEST_F(CertVerifyProcBuiltinTest, RejectNonLeafP256CustomCutoffParam) {
+  base::Time custom_cutoff;
+  ASSERT_TRUE(base::Time::FromUTCExploded(
+      {.year = 2028, .month = 6, .day_of_month = 1, .hour = 12},
+      &custom_cutoff));
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kRejectNonLeafEcdsaP256ForKnownRoots,
+      {{features::kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime.name,
+        base::NumberToString(
+            (custom_cutoff - base::Time::UnixEpoch()).InSeconds())}});
+
+  auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
+  leaf->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  intermediate->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
+  root->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  base::Time not_before = custom_cutoff - base::Days(10);
+  base::Time not_after = custom_cutoff + base::Days(10);
+  root->SetValidity(not_before, not_after);
+  intermediate->SetValidity(not_before, not_after);
+  leaf->SetValidity(not_before, not_after);
+
+  // Before the custom cutoff (even though after the default cutoff), non-leaf
+  // P-256 is allowed.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/custom_cutoff - base::Hours(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsOk());
+  }
+
+  // After the custom cutoff, non-leaf P-256 is rejected.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/custom_cutoff + base::Hours(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CERT_WEAK_KEY));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_WEAK_KEY);
+  }
+}
+
+TEST_F(CertVerifyProcBuiltinTest, RejectNonLeafP256DisabledAfterCutoff) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kRejectNonLeafEcdsaP256ForKnownRoots);
+
+  base::Time default_cutoff;
+  ASSERT_TRUE(base::Time::FromUTCExploded(
+      {.year = 2027, .month = 3, .day_of_month = 15}, &default_cutoff));
+
+  auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
+  leaf->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  intermediate->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
+  root->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  base::Time not_before = default_cutoff - base::Days(10);
+  base::Time not_after = default_cutoff + base::Days(10);
+  root->SetValidity(not_before, not_after);
+  intermediate->SetValidity(not_before, not_after);
+  leaf->SetValidity(not_before, not_after);
+
+  InitializeVerifyProc(
+      CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+      /*current_time=*/default_cutoff + base::Hours(1));
+  SetMockIsKnownRoot(true);
+
+  CertVerifyResult verify_result;
+  NetLogSource verify_net_log_source;
+  TestCompletionCallback callback;
+  Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+         &verify_result, &verify_net_log_source, callback.callback());
+  EXPECT_THAT(callback.WaitForResult(), IsOk());
+}
+
+TEST_F(CertVerifyProcBuiltinTest, RejectNonLeafP256InvalidCutoffParam) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      features::kRejectNonLeafEcdsaP256ForKnownRoots,
+      {{features::kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime.name,
+        "invalid"}});
+
+  base::Time default_cutoff;
+  ASSERT_TRUE(base::Time::FromUTCExploded(
+      {.year = 2027, .month = 3, .day_of_month = 15}, &default_cutoff));
+
+  auto [leaf, intermediate, root] = CertBuilder::CreateSimpleChain3();
+  leaf->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  intermediate->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
+  root->SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
+  base::Time not_before = default_cutoff - base::Days(10);
+  base::Time not_after = default_cutoff + base::Days(10);
+  root->SetValidity(not_before, not_after);
+  intermediate->SetValidity(not_before, not_after);
+  leaf->SetValidity(not_before, not_after);
+
+  // Invalid param falls back to the default cutoff.
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/default_cutoff - base::Hours(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsOk());
+  }
+
+  {
+    InitializeVerifyProc(
+        CreateParams(/*additional_trust_anchors=*/{root->GetX509Certificate()}),
+        /*current_time=*/default_cutoff + base::Hours(1));
+    SetMockIsKnownRoot(true);
+
+    CertVerifyResult verify_result;
+    NetLogSource verify_net_log_source;
+    TestCompletionCallback callback;
+    Verify(leaf->GetX509CertificateChain(), "www.example.com", /*flags=*/0,
+           &verify_result, &verify_net_log_source, callback.callback());
+    EXPECT_THAT(callback.WaitForResult(), IsError(ERR_CERT_WEAK_KEY));
+    EXPECT_TRUE(verify_result.cert_status & CERT_STATUS_WEAK_KEY);
+  }
+}
 
 }  // namespace net

@@ -5089,6 +5089,14 @@ const FeatureEntry::FeatureVariation kTtcGetPointerVariations[] = {
     {"with snapshots", kTtcGetPointerWithSnapshots, nullptr},
 };
 
+const FeatureEntry::FeatureParam
+    kRejectNonLeafEcdsaP256ForKnownRootsImmediate[] = {
+        {"RejectNonLeafEcdsaP256ForKnownRootsCutoffTime", "0"}};
+const FeatureEntry::FeatureVariation
+    kRejectNonLeafEcdsaP256ForKnownRootsVariations[] = {
+        {"immediately", kRejectNonLeafEcdsaP256ForKnownRootsImmediate,
+         nullptr}};
+
 // RECORDING USER METRICS FOR FLAGS:
 // -----------------------------------------------------------------------------
 // The first line of the entry is the internal name.
@@ -13888,6 +13896,14 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kReadAnythingTranslationDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(features::kReadAnythingTranslation)},
 #endif
+
+    {"reject-non-leaf-ecdsa-p256-for-known-roots",
+     flag_descriptions::kRejectNonLeafEcdsaP256ForKnownRootsName,
+     flag_descriptions::kRejectNonLeafEcdsaP256ForKnownRootsDescription, kOsAll,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(
+         net::features::kRejectNonLeafEcdsaP256ForKnownRoots,
+         kRejectNonLeafEcdsaP256ForKnownRootsVariations,
+         "RejectNonLeafEcdsaP256ForKnownRoots")},
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

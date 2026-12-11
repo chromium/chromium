@@ -16165,6 +16165,7 @@ from previous Chrome versions.
   <int value="313303258" label="WebPaymentsModifiers:disabled"/>
   <int value="313332551" label="PromiseIcons:disabled"/>
   <int value="314629342" label="HiddenNetworkMigration:enabled"/>
+  <int value="314727520" label="RejectNonLeafEcdsaP256ForKnownRoots:enabled"/>
   <int value="315602034" label="LauncherQueryHighlighting:disabled"/>
   <int value="316182183" label="MediaDocumentDownloadButton:disabled"/>
   <int value="316778089" label="OmniboxConsumesImeInsets:disabled"/>
@@ -18130,6 +18131,7 @@ from previous Chrome versions.
   <int value="891150132"
       label="UpdatedSupervisedUserExtensionApprovalStrings:enabled"/>
   <int value="891611228" label="ApnPolicies:enabled"/>
+  <int value="892175577" label="RejectNonLeafEcdsaP256ForKnownRoots:disabled"/>
   <int value="892574829" label="SyncWalletVehicleRegistrations:disabled"/>
   <int value="892899792" label="MaterialDesignIncognitoNTP:disabled"/>
   <int value="893884621" label="WaylandPerSurfaceScale:disabled"/>

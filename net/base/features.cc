@@ -1281,7 +1281,12 @@ BASE_FEATURE(kBlockCredentialsInPacFileFetcher,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kRejectNonLeafEcdsaP256ForKnownRoots,
-             base::FEATURE_DISABLED_BY_DEFAULT);
+             base::FEATURE_ENABLED_BY_DEFAULT);
+// 2027-03-15 00:00:00 UTC.
+BASE_FEATURE_PARAM(int,
+                   kRejectNonLeafEcdsaP256ForKnownRootsCutoffTime,
+                   &kRejectNonLeafEcdsaP256ForKnownRoots,
+                   1805068800);
 
 BASE_FEATURE(kWebSocketExtensionParserInRust,
              base::FEATURE_DISABLED_BY_DEFAULT);
