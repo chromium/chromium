@@ -324,7 +324,8 @@ const ComputedStyle* ScrollMarkerPseudoElement::AdjustedLayoutStyle(
   // The layout parent of a scroll marker is the scroll marker group, not
   // the originating element of the scroll marker.
   StyleAdjuster::AdjustStyleForDisplay(builder, layout_parent_style, this,
-                                       &GetDocument());
+                                       &GetDocument(),
+                                       /*is_in_top_layer=*/false);
   if (style.IsCSSInertIsInherited() &&
       style.IsCSSInert() != layout_parent_style.IsCSSInert()) {
     // A ::scroll-marker gets its inertness from its ::scroll-marker-group

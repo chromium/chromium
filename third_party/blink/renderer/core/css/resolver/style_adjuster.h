@@ -51,7 +51,8 @@ class StyleAdjuster {
   static void AdjustStyleForDisplay(ComputedStyleBuilder&,
                                     const ComputedStyle& layout_parent_style,
                                     const Element*,
-                                    Document*);
+                                    Document*,
+                                    bool is_in_top_layer);
   static bool MayAdjustStyleForTheme(const ComputedStyle&);
   static void AdjustOverscrollInertness(const StyleResolverState&,
                                         std::optional<bool>& html_inert,

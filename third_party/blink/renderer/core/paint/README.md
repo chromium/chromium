@@ -580,6 +580,9 @@ information.
     `display: none`, display-locked, or inside a `<canvas>` without
     `content=drawable`) does not propagate `IsInCanvasSubtree()` to its child
     `LocalFrame`.
+*   Direct children rendered in the top layer are excluded from static
+    positioning/blockification as canvas children since they are reparented to
+    LayoutView.
 
 ### Canvas Transform
 *   **Canvas transform**: `getElementTransform()` on `HTMLCanvasElement` returns

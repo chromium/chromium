@@ -848,11 +848,15 @@ static bool IsCanvasWithContentDrawable(const Element* element) {
 }
 
 // Direct children of a <canvas content=drawable> element have their style
-// adjusted to be blockified and have static position.
+// adjusted to be blockified and have static position, unless they are
+// reparented out of the canvas (e.g. rendered in the top layer or as a
+// ::scroll-marker pseudo-element).
 // See: https://github.com/WICG/html-in-canvas
 static bool IsContentDrawableCanvasChild(const ComputedStyleBuilder& builder,
-                                         const Element* element) {
-  if (!builder.IsInCanvasSubtree() || !element) {
+                                         const Element* element,
+                                         bool is_in_top_layer) {
+  if (!builder.IsInCanvasSubtree() || !element || element->IsPseudoElement() ||
+      is_in_top_layer) {
     return false;
   }
   const auto* parent_canvas = DynamicTo<HTMLCanvasElement>(
@@ -864,9 +868,10 @@ void StyleAdjuster::AdjustStyleForDisplay(
     ComputedStyleBuilder& builder,
     const ComputedStyle& layout_parent_style,
     const Element* element,
-    Document* document) {
+    Document* document,
+    bool is_in_top_layer) {
   bool is_immediate_canvas_child =
-      IsContentDrawableCanvasChild(builder, element);
+      IsContentDrawableCanvasChild(builder, element, is_in_top_layer);
 
   if ((layout_parent_style.BlockifiesChildren() && !HostIsInputFile(element)) ||
       is_immediate_canvas_child) {
@@ -886,11 +891,14 @@ void StyleAdjuster::AdjustStyleForDisplay(
     }
 
     if (is_immediate_canvas_child) {
-      builder.SetIsContentDrawableCanvasChild();
+      builder.SetIsContentDrawableCanvasChild(true);
       builder.SetPosition(EPosition::kStatic);
+    } else {
+      builder.SetIsContentDrawableCanvasChild(false);
     }
   } else {
     builder.SetIsFlexOrGridOrCustomItem(false);
+    builder.SetIsContentDrawableCanvasChild(false);
   }
 
   if (layout_parent_style.InlinifiesChildren() &&
@@ -1347,7 +1355,8 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
 
     if (builder.StyleType() != kPseudoIdScrollMarker) {
       AdjustStyleForDisplay(builder, layout_parent_style, element,
-                            element ? &element->GetDocument() : nullptr);
+                            element ? &element->GetDocument() : nullptr,
+                            is_in_top_layer);
     }
 
     if (builder.StyleType() == kPseudoIdScrollMarkerGroup) {
@@ -1382,6 +1391,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
     builder.SetForcesBlockifiesChildren(false);
     builder.SetIsFlexOrGridOrCustomItem(false);
     builder.SetIsInInlinifyingDisplay(false);
+    builder.SetIsContentDrawableCanvasChild(false);
   }
 
   // We don't adjust the first letter style earlier because we may change the
