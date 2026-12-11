@@ -402,6 +402,7 @@
 #include "chrome/browser/speech/speech_recognition_client_browser_interface_factory.h"
 #include "chrome/browser/speech/speech_recognition_service_factory.h"
 #include "chrome/browser/storage/storage_notification_service_factory.h"
+#include "chrome/browser/text_selection/browser/text_selection_service_factory.h"
 #include "chrome/browser/ui/browser_manager_service_factory.h"
 #include "chrome/browser/ui/desktop_to_mobile_promos/ios_promo_trigger_service_factory.h"
 #include "chrome/browser/ui/global_error/global_error_service_factory.h"
@@ -1552,6 +1553,9 @@ void ChromeBrowserMainExtraPartsProfiles::
   TemplateURLFetcherFactory::GetInstance();
   TemplateURLPrepopulateData::ResolverFactory::GetInstance();
   TemplateURLServiceFactory::GetInstance();
+#if !BUILDFLAG(IS_ANDROID)
+  text_selection::TextSelectionServiceFactory::GetInstance();
+#endif
 #if BUILDFLAG(IS_ANDROID)
   tips::TipsServiceFactory::GetInstance();
 #endif

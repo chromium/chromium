@@ -1,5 +1,9 @@
 include_rules = [
   "-chrome",
   "-content",
+  "-ui",
   "+chrome/browser/text_selection",
+  "-chrome/browser/text_selection/browser",
+  "-chrome/browser/text_selection/views",
+  "+ui/gfx/range",
 ]

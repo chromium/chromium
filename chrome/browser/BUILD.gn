@@ -3083,6 +3083,8 @@ source_set("browser") {
       "//chrome/browser/smart_card",
       "//chrome/browser/support_tool",
       "//chrome/browser/support_tool:impl",
+      "//chrome/browser/text_selection/browser",
+      "//chrome/browser/text_selection/browser:impl",
       "//chrome/browser/ui:accelerator_table",
       "//chrome/browser/ui:browser_actions",
       "//chrome/browser/ui:browser_command_controller",

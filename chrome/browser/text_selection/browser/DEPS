@@ -1,0 +1,12 @@
+include_rules = [
+  "+chrome/browser/profiles",
+  "+chrome/browser/text_selection/browser",
+  "+components/keyed_service",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+chrome/test/base",
+    "+components/tabs/public",
+  ],
+}
