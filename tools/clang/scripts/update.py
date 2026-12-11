@@ -40,8 +40,8 @@ import zlib
 # These fields are written by //tools/clang/scripts/upload_revision.py, and
 # should not be changed manually.
 # They are also read by build/config/compiler/BUILD.gn.
-CLANG_REVISION = 'llvmorg-24-init-25692-g7a561a61'
-CLANG_SUB_REVISION = 1
+CLANG_REVISION = 'llvmorg-24-init-22876-g87a9299d'
+CLANG_SUB_REVISION = 3
 
 PACKAGE_VERSION = '%s-%s' % (CLANG_REVISION, CLANG_SUB_REVISION)
 RELEASE_VERSION = '24'
