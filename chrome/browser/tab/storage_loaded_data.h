@@ -80,6 +80,10 @@ class StorageLoadedData {
                     std::string message,
                     base::PassKey<TabStateStorageDatabase>);
 
+    // Resets accumulated per-attempt state so the builder can be reused on a
+    // load retry or cleared after a failed load.
+    void Reset(base::PassKey<TabStateStorageDatabase>);
+
     std::unique_ptr<StorageLoadedData> Build(
         base::PassKey<TabStateStorageDatabase>,
         TabStateStorageDatabase* database);

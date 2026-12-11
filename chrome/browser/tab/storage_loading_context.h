@@ -8,14 +8,18 @@
 #include <string>
 #include <vector>
 
+#include "base/types/pass_key.h"
 #include "chrome/browser/tab/tab_storage_type.h"
 
 namespace tabs {
 
+class StorageLoadedData;
+class TabStateStorageDatabase;
+
 // Holds the error state for storage loading.
 class StorageLoadingContext {
  public:
-  StorageLoadingContext();
+  explicit StorageLoadingContext(bool defer_uma = false);
   ~StorageLoadingContext();
 
   StorageLoadingContext(const StorageLoadingContext&) = delete;
@@ -32,7 +36,15 @@ class StorageLoadingContext {
   void AddWarning(StorageLoadWarningCode status, std::string message);
   const std::vector<Warning>& warnings() const;
 
+  // Emits deferred UMA histograms for surviving warnings and disables deferral
+  // for subsequent warnings.
+  void CommitWarnings(base::PassKey<StorageLoadedData>);
+
+  // Discards accumulated warnings between load retry attempts.
+  void Reset(base::PassKey<TabStateStorageDatabase>);
+
  private:
+  bool defer_uma_ = false;
   std::vector<Warning> warnings_;
 };
 

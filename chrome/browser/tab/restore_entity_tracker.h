@@ -40,6 +40,10 @@ class RestoreEntityTracker {
   // any calls to RegisterCollection or RegisterTab.
   virtual void SetLoadingContext(StorageLoadingContext* context) = 0;
 
+  // Resets all registered tabs and collections so the tracker can be reused on
+  // a retry, keeping association callbacks and loading context intact.
+  virtual void Reset(base::PassKey<TabStateStorageDatabase>) = 0;
+
   // Registers the persisted state of a collection, including its children's
   // storage IDs. Builds the parent-child relationships between nodes.
   //

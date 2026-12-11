@@ -33,6 +33,7 @@ class RestoreEntityTrackerAndroid : public RestoreEntityTracker {
   ~RestoreEntityTrackerAndroid() override;
 
   void SetLoadingContext(StorageLoadingContext* context) override;
+  void Reset(base::PassKey<TabStateStorageDatabase>) override;
 
   void RegisterCollection(StorageId storage_id,
                           TabStorageType type,

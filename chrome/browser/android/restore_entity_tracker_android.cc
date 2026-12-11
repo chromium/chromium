@@ -34,6 +34,17 @@ void RestoreEntityTrackerAndroid::SetLoadingContext(
   context_ = context;
 }
 
+void RestoreEntityTrackerAndroid::Reset(
+    base::PassKey<TabStateStorageDatabase>) {
+  tab_android_id_to_storage_id_.clear();
+  tab_group_id_to_storage_id_.clear();
+  split_tab_id_to_storage_id_.clear();
+  associated_nodes_.clear();
+  pinned_collection_id_.reset();
+  unpinned_collection_id_.reset();
+  tab_strip_collection_id_.reset();
+}
+
 void RestoreEntityTrackerAndroid::RegisterCollection(
     StorageId storage_id,
     TabStorageType type,

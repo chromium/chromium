@@ -47,6 +47,9 @@ class TestRestoreEntityTracker : public RestoreEntityTracker {
   ~TestRestoreEntityTracker() override = default;
 
   void SetLoadingContext(StorageLoadingContext* context) override {}
+  void Reset(base::PassKey<TabStateStorageDatabase>) override {
+    registered_collections_.clear();
+  }
   void RegisterCollection(StorageId storage_id,
                           TabStorageType type,
                           const tabs_pb::Children& children,

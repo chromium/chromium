@@ -91,7 +91,8 @@ StorageLoadedData::Builder::Builder(
     std::unique_ptr<RestoreEntityTracker> tracker)
     : window_tag_(window_tag),
       is_off_the_record_(is_off_the_record),
-      tracker_(std::move(tracker)) {
+      tracker_(std::move(tracker)),
+      context_(/*defer_uma=*/true) {
   tracker_->SetLoadingContext(&context_);
 }
 
@@ -184,6 +185,18 @@ void StorageLoadedData::Builder::AddWarning(
     std::string message,
     base::PassKey<TabStateStorageDatabase>) {
   context_.AddWarning(code, std::move(message));
+}
+
+void StorageLoadedData::Builder::Reset(
+    base::PassKey<TabStateStorageDatabase> passkey) {
+  loaded_tabs_map_.clear();
+  children_map_.clear();
+  divergent_children_map_.clear();
+  loaded_groups_.clear();
+  root_storage_id_.reset();
+  active_tab_storage_id_.reset();
+  context_.Reset(passkey);
+  tracker_->Reset(passkey);
 }
 
 void StorageLoadedData::Builder::ReconcileDivergentNodes(
@@ -373,6 +386,7 @@ StorageLoadedData::StorageLoadedData(
       context_(std::move(context)) {
   // Re-assign context, since it was moved.
   tracker_->SetLoadingContext(&context_);
+  context_.CommitWarnings(base::PassKey<StorageLoadedData>());
 }
 
 StorageLoadedData::~StorageLoadedData() = default;

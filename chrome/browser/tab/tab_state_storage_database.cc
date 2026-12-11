@@ -474,15 +474,6 @@ std::unique_ptr<StorageLoadedData> TabStateStorageDatabase::LoadAllNodes(
     std::string_view window_tag,
     bool is_off_the_record,
     std::unique_ptr<StorageLoadedData::Builder> builder) {
-  sql::Database* db = db_->Open();
-  if (!db) {
-    builder->AddWarning(StorageLoadWarningCode::kDatabaseError,
-                        "Failed to load nodes from closed database.",
-                        base::PassKey<TabStateStorageDatabase>());
-    return builder->Build(base::PassKey<TabStateStorageDatabase>(),
-                          /*database=*/nullptr);
-  }
-
   // UNION ALL is used since it is more performant than a JOIN and avoids
   // matching IDs between the two tables.
   static constexpr char kSelectAllNodesSql[] =
@@ -492,54 +483,58 @@ std::unique_ptr<StorageLoadedData> TabStateStorageDatabase::LoadAllNodes(
       "SELECT id, 0 as type, NULL as payload, children, 1 as is_divergent FROM "
       "divergent_nodes "
       "WHERE window_tag = ? AND is_off_the_record = ?";
-  sql::Statement select_statement(
-      db->GetCachedStatement(SQL_FROM_HERE, kSelectAllNodesSql));
-  select_statement.BindString(0, window_tag);
-  select_statement.BindInt(1, static_cast<int>(is_off_the_record));
-  select_statement.BindString(2, window_tag);
-  select_statement.BindInt(3, static_cast<int>(is_off_the_record));
-  while (select_statement.Step()) {
-    StorageId id = StorageIdFromBlob(select_statement.ColumnBlob(0));
-    TabStorageType type =
-        static_cast<TabStorageType>(select_statement.ColumnInt(1));
+  const bool loaded = db_->RunWithRetry([&](sql::Database* db) {
+    builder->Reset(base::PassKey<TabStateStorageDatabase>());
+    sql::Statement select_statement(
+        db->GetCachedStatement(SQL_FROM_HERE, kSelectAllNodesSql));
+    select_statement.BindString(0, window_tag);
+    select_statement.BindInt(1, static_cast<int>(is_off_the_record));
+    select_statement.BindString(2, window_tag);
+    select_statement.BindInt(3, static_cast<int>(is_off_the_record));
+    while (select_statement.Step()) {
+      StorageId id = StorageIdFromBlob(select_statement.ColumnBlob(0));
+      TabStorageType type =
+          static_cast<TabStorageType>(select_statement.ColumnInt(1));
 
-    std::optional<base::span<const uint8_t>> children;
-    if (type != TabStorageType::kTab) {
-      children = select_statement.ColumnBlob(3);
-    }
-    const bool is_divergent = select_statement.ColumnBool(4);
+      std::optional<base::span<const uint8_t>> children;
+      if (type != TabStorageType::kTab) {
+        children = select_statement.ColumnBlob(3);
+      }
+      const bool is_divergent = select_statement.ColumnBool(4);
 
-    if (is_divergent) {
-      builder->AddDivergentNode(id, type, children,
-                                base::PassKey<TabStateStorageDatabase>());
-      continue;
-    }
-
-    base::span<const uint8_t> payload = select_statement.ColumnBlob(2);
-
-    if (is_off_the_record) {
-      std::optional<std::vector<uint8_t>> open_payload =
-          Open(id, window_tag, payload);
-      if (!open_payload) {
+      if (is_divergent) {
+        builder->AddDivergentNode(id, type, children,
+                                  base::PassKey<TabStateStorageDatabase>());
         continue;
       }
-      builder->AddNode(id, type, *open_payload, children,
-                       base::PassKey<TabStateStorageDatabase>());
-    } else {
-      builder->AddNode(id, type, payload, children,
-                       base::PassKey<TabStateStorageDatabase>());
+
+      base::span<const uint8_t> payload = select_statement.ColumnBlob(2);
+
+      if (is_off_the_record) {
+        std::optional<std::vector<uint8_t>> open_payload =
+            Open(id, window_tag, payload);
+        if (!open_payload) {
+          continue;
+        }
+        builder->AddNode(id, type, *open_payload, children,
+                         base::PassKey<TabStateStorageDatabase>());
+      } else {
+        builder->AddNode(id, type, payload, children,
+                         base::PassKey<TabStateStorageDatabase>());
+      }
     }
-  }
-  if (!select_statement.Succeeded()) {
-    if (!db_->db()) {
-      db_->Open();
-    }
+    return select_statement.Succeeded();
+  });
+
+  if (!loaded) {
+    builder->Reset(base::PassKey<TabStateStorageDatabase>());
     builder->AddWarning(StorageLoadWarningCode::kDatabaseError,
                         "Failed to load nodes from database.",
                         base::PassKey<TabStateStorageDatabase>());
     return builder->Build(base::PassKey<TabStateStorageDatabase>(),
                           /*database=*/nullptr);
   }
+
   return builder->Build(base::PassKey<TabStateStorageDatabase>(), this);
 }
 
