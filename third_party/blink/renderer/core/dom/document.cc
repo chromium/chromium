@@ -1711,7 +1711,11 @@ ProcessingInstruction* Document::createProcessingInstruction(
     const String& target,
     const String& data,
     ExceptionState& exception_state) {
-  if (!IsValidName(target)) {
+  const bool valid_target =
+      RuntimeEnabledFeatures::ProcessingInstructionXmlValidationEnabled()
+          ? MatchesXMLName(target)
+          : IsValidName(target);
+  if (!valid_target) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kInvalidCharacterError,
         StrCat({"The target provided ('", target, "') is not a valid name."}));

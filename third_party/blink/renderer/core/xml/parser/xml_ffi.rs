@@ -7,7 +7,7 @@ mod entities;
 use std::io::Cursor;
 use xml::{
     attribute::OwnedAttribute,
-    common::{is_whitespace_char, Position, TextPosition},
+    common::{is_name_char, is_name_start_char, is_xml10_char, is_whitespace_char, Position, TextPosition},
     reader::{
         ErrorKind, EventReader as XmlEventReader, ImmutableEntitiesError,
         XmlEvent::{
@@ -427,6 +427,25 @@ fn parse_attributes(attributes_string: &[u8], success: &mut bool) -> Vec<Attribu
     Vec::new()
 }
 
+fn matches_xml_name_latin1(chars: &[u8]) -> bool {
+    let mut iter = chars.iter().copied().map(char::from);
+    iter.next().is_some_and(is_name_start_char) && iter.all(is_name_char)
+}
+
+fn matches_xml_name_utf16(chars: &[u16]) -> bool {
+    let mut iter = char::decode_utf16(chars.iter().copied());
+    matches!(iter.next(), Some(Ok(c)) if is_name_start_char(c))
+        && iter.all(|r| r.is_ok_and(is_name_char))
+}
+
+fn matches_xml_chars_latin1(chars: &[u8]) -> bool {
+    chars.iter().copied().map(char::from).all(is_xml10_char)
+}
+
+fn matches_xml_chars_utf16(chars: &[u16]) -> bool {
+    char::decode_utf16(chars.iter().copied()).all(|r| r.is_ok_and(is_xml10_char))
+}
+
 #[cxx::bridge(namespace = "xml_ffi")]
 mod ffi {
 
@@ -516,6 +535,11 @@ mod ffi {
             attributes_string: &[u8],
             success: &mut bool,
         ) -> Vec<AttributeNameValue>;
+
+        fn matches_xml_name_latin1(chars: &[u8]) -> bool;
+        fn matches_xml_name_utf16(chars: &[u16]) -> bool;
+        fn matches_xml_chars_latin1(chars: &[u8]) -> bool;
+        fn matches_xml_chars_utf16(chars: &[u16]) -> bool;
 
         fn attributes_next(
             attributes: &mut AttributesIterator,

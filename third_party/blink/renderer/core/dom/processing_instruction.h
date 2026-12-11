@@ -82,7 +82,8 @@ class CORE_EXPORT ProcessingInstruction final : public CharacterData,
   void setAttribute(const AtomicString& name,
                     const AtomicString& value,
                     ExceptionState& exception_state) {
-    if (ValidateAttributeName(name, exception_state)) {
+    if (ValidateAttributeName(name, exception_state) &&
+        ValidateAttributeValue(value, exception_state)) {
       SetAttribute(name, value);
     }
   }
@@ -109,6 +110,7 @@ class CORE_EXPORT ProcessingInstruction final : public CharacterData,
   CharacterData* CloneWithData(Document&, const String&) const override;
 
   bool ValidateAttributeName(const AtomicString&, ExceptionState&) const;
+  bool ValidateAttributeValue(const AtomicString&, ExceptionState&) const;
   void SetAttribute(const AtomicString&, const AtomicString&);
   void ToggleAttribute(const AtomicString&,
                        std::optional<bool> force,

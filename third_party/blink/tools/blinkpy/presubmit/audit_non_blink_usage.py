@@ -3194,7 +3194,7 @@ _CONFIG = [
             'third_party/blink/renderer/core/xml/parser/xml_ffi_callbacks.h',
         ],
         'allowed': [
-            'rust::(Str(ing)?|Box|Vec)',
+            'rust::(Str(ing)?|Box|Slice|Vec)',
             'xml_ffi::.*',
             'base::(SpanToRustSlice|StringViewToRustSlice|RustStrToStringView)',
             're2::StringPiece',

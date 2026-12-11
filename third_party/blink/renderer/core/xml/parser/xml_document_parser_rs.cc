@@ -433,16 +433,13 @@ void XMLDocumentParserRs::ProcessingInstruction(rust::Str target,
       current_node_->GetDocument().createProcessingInstruction(
           RustStrToWtfString(target), RustStrToWtfString(data),
           IGNORE_EXCEPTION);
-
-  // This situation can arise when the parser accepts a target name or data
-  // because of the XML definition of what a valid character is, but the
-  // construction of the ProcessingInstruction fails when document.cc's
-  // IsValidChar() rejects the target name or data. Follow the non-Rust
-  // implementation here to ignore this situation without throwing a
-  // non-wellformedness error.
-  // For other nullptr result cases of createProcessingInstruction the parser is
-  // expected to report parsing errors before getting here.
   if (!pi) {
+    // When ProcessingInstructionXmlValidation is disabled,
+    // Document::IsValidName() may reject targets that the XML parser accepts
+    // (crbug.com/484922396). With ProcessingInstructionXmlValidation enabled,
+    // createProcessingInstruction() uses the same XML Name production as the
+    // parser, so `pi` must be non-null.
+    CHECK(!RuntimeEnabledFeatures::ProcessingInstructionXmlValidationEnabled());
     return;
   }
 
@@ -1191,6 +1188,34 @@ HashMap<String, String> ParseAttributesRust(const String& attrs_string,
                   RustStrToWtfString(attr.value));
   }
   return retValues;
+}
+
+// https://www.w3.org/TR/xml/#NT-Name
+bool MatchesXMLName(const StringView& name) {
+  if (name.empty()) {
+    return false;
+  }
+  if (name.Is8Bit()) {
+    return xml_ffi::matches_xml_name_latin1(
+        base::SpanToRustSlice(name.Span8()));
+  }
+  base::span<const uint16_t> span = name.SpanUint16();
+  return xml_ffi::matches_xml_name_utf16(
+      rust::Slice<const uint16_t>(span.data(), span.size()));
+}
+
+// https://www.w3.org/TR/xml/#NT-Char
+bool MatchesXMLChars(const StringView& value) {
+  if (value.empty()) {
+    return true;
+  }
+  if (value.Is8Bit()) {
+    return xml_ffi::matches_xml_chars_latin1(
+        base::SpanToRustSlice(value.Span8()));
+  }
+  base::span<const uint16_t> span = value.SpanUint16();
+  return xml_ffi::matches_xml_chars_utf16(
+      rust::Slice<const uint16_t>(span.data(), span.size()));
 }
 
 }  // namespace blink

@@ -43,7 +43,7 @@
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
 #include "third_party/blink/renderer/core/xml/document_xslt.h"
 #include "third_party/blink/renderer/core/xml/parser/xml_document_parser.h"  // for parseAttributes()
-#include "third_party/blink/renderer/core/xml/parser/xml_document_parser_rs.h"  // for parseAttributesRust()
+#include "third_party/blink/renderer/core/xml/parser/xml_document_parser_rs.h"
 #include "third_party/blink/renderer/core/xml/xsl_style_sheet.h"
 #include "third_party/blink/renderer/core/xml/xslt_processor.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
@@ -52,6 +52,7 @@
 #include "third_party/blink/renderer/platform/loader/fetch/resource_fetcher.h"
 #include "third_party/blink/renderer/platform/loader/fetch/resource_loader_options.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
 
@@ -195,10 +196,27 @@ void ProcessingInstruction::ProcessAttributesIfNeeded() {
 bool ProcessingInstruction::ValidateAttributeName(
     const AtomicString& name,
     ExceptionState& exception_state) const {
-  if (!Document::IsValidAttributeLocalName(name)) {
+  const bool valid_name =
+      RuntimeEnabledFeatures::ProcessingInstructionXmlValidationEnabled()
+          ? MatchesXMLName(name)
+          : Document::IsValidAttributeLocalName(name);
+  if (!valid_name) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kInvalidCharacterError,
         StrCat({"Invalid attribute name: ", name}));
+    return false;
+  }
+  return true;
+}
+
+bool ProcessingInstruction::ValidateAttributeValue(
+    const AtomicString& value,
+    ExceptionState& exception_state) const {
+  if (RuntimeEnabledFeatures::ProcessingInstructionXmlValidationEnabled() &&
+      !MatchesXMLChars(value)) {
+    exception_state.ThrowDOMException(
+        DOMExceptionCode::kInvalidCharacterError,
+        StrCat({"Invalid attribute value: ", value}));
     return false;
   }
   return true;
@@ -229,6 +247,7 @@ bool ProcessingInstruction::hasAttribute(const AtomicString& name) {
 void ProcessingInstruction::SetAttribute(const AtomicString& name,
                                          const AtomicString& value) {
   DCHECK(ValidateAttributeName(name, ASSERT_NO_EXCEPTION));
+  DCHECK(ValidateAttributeValue(value, ASSERT_NO_EXCEPTION));
 
   ProcessAttributesIfNeeded();
   for (auto& pair : attributes_) {

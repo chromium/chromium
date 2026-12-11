@@ -5861,6 +5861,12 @@
       base_feature: "none",
     },
     {
+      // Validates ProcessingInstruction attribute names/values and
+      // Document.createProcessingInstruction() targets against XML 1.0 Fifth
+      // Edition Name and Char productions.
+      name: "ProcessingInstructionXmlValidation",
+    },
+    {
       name: "ProfilerAPI",
       status: "stable",
     },
