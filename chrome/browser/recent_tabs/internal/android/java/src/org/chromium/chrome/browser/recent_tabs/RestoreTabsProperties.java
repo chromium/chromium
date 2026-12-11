@@ -40,7 +40,12 @@ public class RestoreTabsProperties {
     }
 
     /** The different item types in the RecyclerView on the detail bottom sheet. */
-    @IntDef({DetailItemType.DEVICE, DetailItemType.TAB})
+    @IntDef({
+        DetailItemType.DEVICE,
+        DetailItemType.TAB,
+        DetailItemType.TAB_GROUP,
+        DetailItemType.TAB_GROUP_CHILD
+    })
     @Retention(RetentionPolicy.SOURCE)
     public @interface DetailItemType {
         /** A device entry. */
@@ -48,6 +53,12 @@ public class RestoreTabsProperties {
 
         /** A tab entry. */
         int TAB = 2;
+
+        /** An expandable tab group header entry. */
+        int TAB_GROUP = 3;
+
+        /** A read-only tab preview entry inside an expanded tab group. */
+        int TAB_GROUP_CHILD = 4;
     }
 
     /** Property that indicates the bottom sheet visibility. */

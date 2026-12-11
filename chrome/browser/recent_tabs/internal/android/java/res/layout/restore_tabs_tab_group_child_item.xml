@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+Copyright 2026 The Chromium Authors
+Use of this source code is governed by a BSD-style license that can be
+found in the LICENSE file.
+-->
+
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/restore_tabs_tab_group_child_view"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:paddingStart="@dimen/restore_tabs_tab_group_child_padding_start"
+    android:paddingEnd="@dimen/restore_tabs_detail_sheet_selected_icon_margin_end"
+    android:paddingTop="@dimen/restore_tabs_detail_sheet_padding_vertical"
+    android:paddingBottom="@dimen/restore_tabs_detail_sheet_padding_vertical"
+    android:orientation="horizontal"
+    android:screenReaderFocusable="true">
+    <ImageView
+        android:id="@+id/restore_tabs_review_tabs_screen_favicon"
+        android:layout_width="40dp"
+        android:layout_height="40dp"
+        android:layout_marginStart="@dimen/restore_tabs_tab_icon_margin_horizontal"
+        android:layout_marginEnd="@dimen/restore_tabs_tab_icon_margin_horizontal"
+        android:layout_gravity="center_vertical"
+        android:importantForAccessibility="no"
+        android:background="@drawable/oval_surface_0"
+        style="@style/ListItemStartIcon"
+        app:srcCompat="@drawable/restore_tabs_phone_icon" />
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+        <TextView
+            android:id="@+id/restore_tabs_detail_sheet_tab_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.TextMedium.Primary"
+            android:textAlignment="viewStart"
+            android:ellipsize="end"
+            android:singleLine="true" />
+        <TextView
+            android:id="@+id/restore_tabs_detail_sheet_tab_info"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="@style/TextAppearance.TextSmall.Secondary"
+            android:textAlignment="viewStart"
+            android:ellipsize="end"
+            android:singleLine="true" />
+    </LinearLayout>
+</LinearLayout>

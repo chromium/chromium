@@ -105,6 +105,7 @@ android_resources("java_resources") {
     "android/java/res/layout/restore_tabs_detail_screen_sheet.xml",
     "android/java/res/layout/restore_tabs_foreign_session_item.xml",
     "android/java/res/layout/restore_tabs_promo_screen_sheet.xml",
+    "android/java/res/layout/restore_tabs_tab_group_child_item.xml",
     "android/java/res/layout/restore_tabs_tab_group_item.xml",
     "android/java/res/layout/restore_tabs_tab_item.xml",
     "android/java/res/values-night/colors.xml",

@@ -26,6 +26,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Rule;
@@ -37,21 +40,26 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.R;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
 import org.chromium.components.sync_device_info.FormFactor;
+import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.modelutil.PropertyModelChangeProcessor;
+import org.chromium.ui.modelutil.SimpleRecyclerViewAdapter;
 import org.chromium.url.JUnitTestGURLs;
 
 import java.util.ArrayList;
 
 /** Tests for RestoreTabsDetailScreenViewBinder. */
 @RunWith(BaseRobolectricTestRunner.class)
+@DisableFeatures({TabGroupsFeatureMap.UPDATE_TAB_GROUP_COLORS})
 public class RestoreTabsDetailScreenViewBinderUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private RestoreTabsDetailScreenCoordinator.Delegate mMockDelegate;
@@ -247,5 +255,47 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
         TextView openTabsButtonText3 =
                 mRestoreTabsDetailView.findViewById(R.id.restore_tabs_button_open_selected_tabs);
         Assert.assertEquals("Open 0 tabs", openTabsButtonText3.getText());
+    }
+
+    @Test
+    public void testOnReviewTabsScreen_registersTabGroupAndChildTypes() {
+        mModel.set(REVIEW_TABS_SCREEN_DELEGATE, mMockDelegate);
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "title", 32L, 32L, 0);
+        ModelList items = mModel.get(REVIEW_TABS_MODEL_LIST);
+        items.add(
+                new ListItem(
+                        DetailItemType.TAB_GROUP,
+                        TabGroupItemProperties.create(
+                                "Group",
+                                TabGroupColorId.BLUE,
+                                1,
+                                false,
+                                true,
+                                (m) -> {},
+                                (m) -> {})));
+        items.add(
+                new ListItem(
+                        DetailItemType.TAB_GROUP_CHILD, TabItemProperties.createGroupChild(tab)));
+
+        mModel.set(DETAIL_SCREEN_TITLE, R.string.restore_tabs_review_tabs_screen_sheet_title);
+        mModel.set(CURRENT_SCREEN, REVIEW_TABS_SCREEN);
+        mModel.set(DETAIL_SCREEN_MODEL_LIST, items);
+
+        RecyclerView recyclerView =
+                mRestoreTabsDetailView.findViewById(R.id.restore_tabs_detail_screen_recycler_view);
+        recyclerView.setLayoutManager(new LinearLayoutManager(mActivity));
+        SimpleRecyclerViewAdapter adapter = (SimpleRecyclerViewAdapter) recyclerView.getAdapter();
+        Assert.assertNotNull(adapter);
+        Assert.assertEquals(DetailItemType.TAB_GROUP, adapter.getItemViewType(0));
+        Assert.assertEquals(DetailItemType.TAB_GROUP_CHILD, adapter.getItemViewType(1));
+
+        SimpleRecyclerViewAdapter.ViewHolder groupHolder =
+                adapter.createViewHolder(recyclerView, DetailItemType.TAB_GROUP);
+        adapter.onBindViewHolder(groupHolder, 0);
+        TextView groupTitle = groupHolder.itemView.findViewById(R.id.restore_tabs_tab_group_title);
+        Assert.assertEquals("Group", groupTitle.getText());
+
+        Assert.assertNotNull(
+                adapter.createViewHolder(recyclerView, DetailItemType.TAB_GROUP_CHILD));
     }
 }

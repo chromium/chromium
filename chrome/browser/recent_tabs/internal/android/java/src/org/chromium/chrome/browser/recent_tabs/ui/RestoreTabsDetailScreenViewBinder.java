@@ -48,7 +48,11 @@ public class RestoreTabsDetailScreenViewBinder {
         }
 
         public void setAdapter(RecyclerView.Adapter adapter, ViewHolder view) {
-            getRecyclerView(view).setAdapter(adapter);
+            RecyclerView recyclerView = getRecyclerView(view);
+            if (recyclerView.getAdapter() instanceof SimpleRecyclerViewAdapter oldAdapter) {
+                oldAdapter.destroy();
+            }
+            recyclerView.setAdapter(adapter);
         }
     }
 
@@ -127,6 +131,17 @@ public class RestoreTabsDetailScreenViewBinder {
                     TabItemViewBinder::create,
                     (tabModel, tabView, tabPropertyKey) -> {
                         TabItemViewBinder.bind(
+                                tabModel, tabView, tabPropertyKey, view.mBindContext);
+                    });
+            adapter.registerType(
+                    DetailItemType.TAB_GROUP,
+                    TabGroupItemViewBinder::create,
+                    TabGroupItemViewBinder::bind);
+            adapter.registerType(
+                    DetailItemType.TAB_GROUP_CHILD,
+                    TabItemViewBinder::createGroupChild,
+                    (tabModel, tabView, tabPropertyKey) -> {
+                        TabItemViewBinder.bindGroupChild(
                                 tabModel, tabView, tabPropertyKey, view.mBindContext);
                     });
             view.setAdapter(adapter, view);

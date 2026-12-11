@@ -29,6 +29,12 @@ public class TabItemProperties {
     public static final WritableObjectPropertyKey<Runnable> ON_CLICK_LISTENER =
             new WritableObjectPropertyKey<>();
 
+    public static final PropertyKey[] GROUP_CHILD_KEYS = {FOREIGN_SESSION_TAB};
+
+    public static final PropertyKey[] ALL_KEYS = {
+        FOREIGN_SESSION_TAB, IS_SELECTED, ON_CLICK_LISTENER
+    };
+
     /** Creates a model for a Tab. */
     public static PropertyModel create(ForeignSessionTab tab, boolean isSelected) {
         return new PropertyModel.Builder(ALL_KEYS)
@@ -37,7 +43,8 @@ public class TabItemProperties {
                 .build();
     }
 
-    public static final PropertyKey[] ALL_KEYS = {
-        FOREIGN_SESSION_TAB, IS_SELECTED, ON_CLICK_LISTENER
-    };
+    /** Creates a read-only model for a tab preview row inside an expanded tab group. */
+    public static PropertyModel createGroupChild(ForeignSessionTab tab) {
+        return new PropertyModel.Builder(GROUP_CHILD_KEYS).with(FOREIGN_SESSION_TAB, tab).build();
+    }
 }

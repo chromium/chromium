@@ -33,4 +33,5 @@ found in the LICENSE file.
     <dimen name="restore_tabs_tab_group_text_padding_vertical">4dp</dimen>
     <dimen name="restore_tabs_tab_group_checkbox_margin_end">8dp</dimen>
     <dimen name="restore_tabs_tab_group_already_open_max_width">104dp</dimen>
+    <dimen name="restore_tabs_tab_group_child_padding_start">24dp</dimen>
 </resources>
