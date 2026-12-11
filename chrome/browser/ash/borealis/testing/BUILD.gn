@@ -32,8 +32,9 @@ static_library("test_support") {
     "//chrome/browser/ash/borealis",
     "//chrome/browser/ash/guest_os",
     "//chrome/common:chrome_features",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//components/exo",
     "//testing/gtest",
+    "//ui/views:test_support",
   ]
 }

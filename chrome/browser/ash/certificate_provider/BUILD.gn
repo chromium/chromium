@@ -59,6 +59,7 @@ source_set("test_support") {
   public_deps = [
     "//base",
     "//chrome/browser/policy:extension_force_install_mixin",
+    "//chrome/test/base:mixin_based_in_process_browser_test",
     "//crypto",
     "//extensions:test_support",
     "//extensions/common",
@@ -67,7 +68,6 @@ source_set("test_support") {
   deps = [
     "//chrome/browser/profiles:profile",
     "//chrome/common:constants",
-    "//chrome/test:test_support",
     "//chromeos/ash/experiences/extensions/common/api",
     "//content/public/browser",
     "//extensions/browser",

@@ -60,7 +60,7 @@ source_set("browser_tests") {
     "//base/test:test_support",
     "//chrome/browser/ash/login:test_support",
     "//chrome/browser/ui/ash/login",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
     "//components/prefs",
     "//services/device/public/cpp/geolocation",
   ]

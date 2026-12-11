@@ -42,9 +42,11 @@ source_set("browser_tests") {
     ":input_device_settings",
     "//base",
     "//chrome/browser/apps/almanac_api_client",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//chrome/test/base:testing_profile",
     "//components/account_id",
     "//content/test:test_support",
+    "//services/network:test_support",
     "//testing/gtest",
   ]
 }

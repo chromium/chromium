@@ -46,9 +46,9 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//chrome/browser/ash/extended_updates/test:test_support",
     "//chrome/common",
-    "//chrome/test:test_support",
     "//chrome/test/base:browser_with_test_window_test",
     "//chrome/test/base:testing_browser_process",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/dbus/concierge",
     "//chromeos/ash/components/dbus/update_engine",
@@ -68,6 +68,7 @@ source_set("browser_tests") {
 
   deps = [
     ":eol",
+    "//ash:test_support",
     "//ash/constants",
     "//ash/public/cpp",
     "//base/test:test_support",
@@ -77,11 +78,13 @@ source_set("browser_tests") {
     "//chrome/browser/ash/login/session",
     "//chrome/browser/ash/login/test:test_support",
     "//chrome/common",
-    "//chrome/test:test_support",
+    "//chrome/test/base:mixin_based_in_process_browser_test",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/dbus/update_engine",
     "//components/session_manager/core",
     "//components/user_manager",
     "//content/test:test_support",
+    "//ui/message_center",
+    "//ui/message_center:test_support",
   ]
 }

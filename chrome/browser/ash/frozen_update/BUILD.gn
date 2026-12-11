@@ -12,6 +12,7 @@ source_set("browser_tests") {
   sources = [ "frozen_update_notification_browsertest.cc" ]
 
   deps = [
+    "//ash:test_support",
     "//ash/constants",
     "//ash/public/cpp",
     "//base/test:test_support",
@@ -21,11 +22,12 @@ source_set("browser_tests") {
     "//chrome/browser/ash/login/session",
     "//chrome/browser/ash/login/test:test_support",
     "//chrome/common",
-    "//chrome/test:test_support",
+    "//chrome/test/base:mixin_based_in_process_browser_test",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/experiences/frozen_update",
     "//components/session_manager/core",
     "//components/user_manager",
     "//content/test:test_support",
+    "//ui/message_center",
   ]
 }

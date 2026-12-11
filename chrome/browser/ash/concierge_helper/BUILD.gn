@@ -32,7 +32,7 @@ source_set("unit_tests") {
   deps = [
     ":concierge_helper",
     "//base",
-    "//chrome/test:test_support",
+    "//chrome/test/base:testing_profile",
     "//chromeos/ash/components/dbus/concierge",
     "//chromeos/ash/components/dbus/concierge:concierge_proto",
     "//content/test:test_support",

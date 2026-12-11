@@ -41,7 +41,9 @@ source_set("browser_tests") {
     "//base",
     "//chrome/browser",
     "//chrome/browser:browser_process",
-    "//chrome/test:test_support",
+    "//chrome/browser:global_features",
+    "//chrome/test/base:in_process_browser_test",
+    "//components/application_locale_storage",
     "//content/test:test_support",
     "//extensions/common",
   ]
