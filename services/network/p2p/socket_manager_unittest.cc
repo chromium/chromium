@@ -25,6 +25,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "build/build_config.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
@@ -644,6 +645,29 @@ TEST_F(P2PSocketManagerTest, GetHostAddressLowercasesHostname) {
   EXPECT_THAT(result,
               testing::ElementsAre(ParseAddress(kTestIpAddress1, 0).address()));
 }
+
+// Android HostResolver expects a key without a trailing dot.
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(P2PSocketManagerTest, GetHostAddressLocalNameWithoutTrailingDot) {
+  auto resolver =
+      std::make_unique<net::MockHostResolver>(net::ERR_NAME_NOT_RESOLVED);
+  resolver->rules()->AddRule("candidate.local", "127.0.0.1");
+  SetUpSocketManager(std::move(resolver));
+
+  for (const char* hostname : {"candidate.local", "candidate.local."}) {
+    SCOPED_TRACE(hostname);
+    base::RunLoop run_loop;
+    socket_manager_remote_->GetHostAddress(
+        hostname, std::nullopt, false,
+        base::BindLambdaForTesting([&](const net::IPAddressList& addresses) {
+          EXPECT_EQ(addresses,
+                    net::IPAddressList{net::IPAddress::IPv4Localhost()});
+          run_loop.Quit();
+        }));
+    run_loop.Run();
+  }
+}
+#endif
 
 TEST_F(P2PSocketManagerTest, MaxSimultaneousDnsRequests) {
   auto resolver = std::make_unique<ReentrantFailingHostResolver>();

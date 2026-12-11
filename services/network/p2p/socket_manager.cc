@@ -17,6 +17,7 @@
 #include "base/strings/string_util.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "build/build_config.h"
 #include "net/base/address_family.h"
 #include "net/base/address_list.h"
 #include "net/base/net_errors.h"
@@ -149,6 +150,12 @@ class P2PSocketManager::DnsRequest {
     net::HostPortPair host(host_name_, 0);
 
     net::HostResolver::ResolveHostParameters parameters;
+#if BUILDFLAG(IS_ANDROID)
+    // Android HostResolver expects a key without a trailing dot.
+    if (HasLocalTld(host_name_)) {
+      host.set_host(host_name_.substr(0, host_name_.size() - 1));
+    }
+#endif
     if (enable_mdns_ && HasLocalTld(host_name_)) {
 #if BUILDFLAG(ENABLE_MDNS)
       // HostResolver/MDnsClient expects a key without a trailing dot.
