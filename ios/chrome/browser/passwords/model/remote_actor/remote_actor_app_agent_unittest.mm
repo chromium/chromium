@@ -118,7 +118,12 @@ class RemoteActorAppAgentTest : public PlatformTest {
 
     auto policy_service = std::make_unique<FakePolicyService>();
     policy_service_ = policy_service.get();
-    TestProfileIOS::Builder builder = CreateProfileBuilder();
+    TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              SyncServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
     builder.SetPolicyConnector(std::make_unique<ProfilePolicyConnectorMock>(
         std::move(policy_service), &schema_registry_, &policy_store_));
     profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
@@ -139,17 +144,6 @@ class RemoteActorAppAgentTest : public PlatformTest {
     [app_group::GetCommonGroupUserDefaults()
         removeObjectForKey:app_group::kChromeActiveGaiaIDHashesPreference];
     PlatformTest::TearDown();
-  }
-
-  // Returns a profile builder with Sync and Authentication testing factories.
-  TestProfileIOS::Builder CreateProfileBuilder() {
-    TestProfileIOS::Builder builder;
-    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
-                              SyncServiceFactory::GetDefaultFactory());
-    builder.AddTestingFactory(
-        AuthenticationServiceFactory::GetInstance(),
-        AuthenticationServiceFactory::GetDefaultFactory());
-    return builder;
   }
 
   // Advances init to `kBrowserObjectsForBackgroundHandlers` and attaches the
@@ -183,18 +177,16 @@ class RemoteActorAppAgentTest : public PlatformTest {
     return identity;
   }
 
-  // Creates a managed work profile for `identity`, optionally setting
-  // `kGeminiSparkSettings` when `spark_policy` is provided, and signs it in.
+  // Creates a signed-in managed work profile for `identity`, optionally setting
+  // `kGeminiSparkSettings` when `spark_policy` is provided.
   TestProfileIOS* AddAndSignInManagedProfile(
       FakeSystemIdentity* identity = [FakeSystemIdentity fakeManagedIdentity],
       std::optional<gemini::SparkSettingsPolicy> spark_policy = std::nullopt) {
-    TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
-        profile_manager_, identity, CreateProfileBuilder());
+    TestProfileIOS* managed_profile =
+        AddManagedProfileWithBuilder(profile_manager_, identity);
     if (spark_policy.has_value()) {
       SetSparkPolicy(managed_profile, *spark_policy);
     }
-    AuthenticationServiceFactory::GetForProfile(managed_profile)
-        ->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
     return managed_profile;
   }
 

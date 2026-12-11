@@ -8,6 +8,7 @@
 #import <utility>
 
 #import "base/files/file_path.h"
+#import "base/functional/bind.h"
 #import "base/memory/raw_ptr.h"
 #import "base/values.h"
 #import "components/metrics/metrics_state_manager.h"
@@ -57,17 +58,13 @@ class RemoteActorPolicyUtilTest : public PlatformTest {
  protected:
   void SetUp() override {
     PlatformTest::SetUp();
-    profile_ = profile_manager_.AddProfileWithBuilder(CreateProfileBuilder());
-  }
-
-  TestProfileIOS::Builder CreateProfileBuilder() {
     TestProfileIOS::Builder builder;
     builder.AddTestingFactory(
         AuthenticationServiceFactory::GetInstance(),
         AuthenticationServiceFactory::GetDefaultFactory());
     builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
                               base::BindOnce(&CreateTestSyncService));
-    return builder;
+    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
   }
 
   void SignIn(FakeSystemIdentity* identity) {
@@ -144,13 +141,10 @@ TEST_F(RemoteActorPolicyUtilTest, PlatformManagedDeviceRequiresPolicyEnabled) {
 TEST_F(RemoteActorPolicyUtilTest, ManagedAccountRequiresPolicyEnabled) {
   FakeSystemIdentity* managed_identity =
       [FakeSystemIdentity fakeManagedIdentity];
-  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
-      profile_manager_, managed_identity, CreateProfileBuilder());
-  AuthenticationService* auth_service =
-      AuthenticationServiceFactory::GetForProfile(managed_profile);
-  auth_service->SignIn(managed_identity,
-                       signin_metrics::AccessPoint::kStartPage);
-  ASSERT_TRUE(auth_service->HasPrimaryIdentityManaged());
+  TestProfileIOS* managed_profile =
+      AddManagedProfileWithBuilder(profile_manager_, managed_identity);
+  ASSERT_TRUE(AuthenticationServiceFactory::GetForProfile(managed_profile)
+                  ->HasPrimaryIdentityManaged());
 
   EXPECT_FALSE(IsRemoteActorCredentialSharingAllowedByPolicy(managed_profile));
 
@@ -192,7 +186,7 @@ TEST_F(RemoteActorPolicyUtilTest,
   // `AccountInfo` is not yet populated as managed.
   TestProfileIOS* work_profile =
       profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
-          managed_identity.gaiaId, CreateProfileBuilder());
+          managed_identity.gaiaId, TestProfileIOS::Builder());
 
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(work_profile);
