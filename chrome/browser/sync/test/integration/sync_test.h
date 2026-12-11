@@ -310,6 +310,8 @@ class SyncTest : public PlatformBrowserTest,
   // Note that this replaces the list of excluded types (if set earlier).
   void ExcludeDataTypesFromCheckForDataTypeFailures(syncer::DataTypeSet types);
 
+  ServerType server_type() const { return server_type_; }
+
   // The FakeServer used in tests with server type IN_PROCESS_FAKE_SERVER, along
   // with the adapter to integrate it with EmbeddedTestServer.
   std::unique_ptr<fake_server::FakeServer> fake_server_;

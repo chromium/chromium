@@ -195,6 +195,7 @@ source_set("sync_integration_tests_impl") {
       "two_client_extension_settings_sync_test.cc",
       "two_client_extensions_sync_test.cc",
       "two_client_history_sync_test.cc",
+      "two_client_nigori_sync_test.cc",
       "two_client_passwords_sync_test.cc",
       "two_client_preferences_sync_test.cc",
       "two_client_search_engines_sync_test.cc",

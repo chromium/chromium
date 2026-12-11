@@ -6,10 +6,13 @@
 
 #include <optional>
 
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/notreached.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
@@ -88,12 +91,23 @@ bool FakeSyncSigninDelegateDesktop::SignIn(SyncTestAccount account,
     const AccountInfo account_info = signin::MakePrimaryAccountAvailable(
         identity_manager, username, consent_level);
 
+    const std::optional<std::string> hosted_domain = GetHostedDomain(account);
     signin::SimulateSuccessfulFetchOfAccountInfo(
         identity_manager, account_info.GetAccountId(), account_info.GetEmail(),
         account_info.GetGaiaId(),
-        GetHostedDomain(account).value_or(
-            signin::constants::kNoHostedDomainFound),
+        hosted_domain.value_or(signin::constants::kNoHostedDomainFound),
         "Full Name", "Given Name", "en-US", "");
+
+    AccountInfo extended_account_info =
+        identity_manager->FindExtendedAccountInfoByAccountId(
+            account_info.GetAccountId());
+    CHECK(!extended_account_info.IsEmpty());
+    // Consumer accounts (i.e. no `hosted_domain`) are generally eligible for
+    // trusted vault passphrase.
+    AccountCapabilitiesTestMutator(&extended_account_info)
+        .set_is_trusted_vault_passphrase_eligible(!hosted_domain.has_value());
+    signin::UpdateAccountInfoForAccount(identity_manager,
+                                        extended_account_info);
   }
 
   CHECK(identity_manager->HasPrimaryAccount(consent_level));
