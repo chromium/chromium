@@ -83,14 +83,12 @@ struct GapEndpointContext {
   Vector<int> cross_decoration_widths;
 };
 
-enum class SegmentEndpoint { kStart, kEnd };
-
 LayoutUnit ComputeEndpointOffset(const GapEndpointContext& context,
                                  const GapGeometry& gap_geometry,
                                  wtf_size_t gap_index,
                                  wtf_size_t intersection_index,
                                  const Vector<GapIntersection>& intersections,
-                                 SegmentEndpoint endpoint) {
+                                 GapGeometry::SegmentEndpoint endpoint) {
   // `cross_width` is the width of the gap at the intersection point in
   // the cross axis, which is used to compute the gap decoration offset from
   // the intersection point.
@@ -134,16 +132,10 @@ LayoutUnit ComputeEndpointOffset(const GapEndpointContext& context,
   // Percentage values are resolved against the `*inset_width` of the
   // intersection point.
   // https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset
-  const LayoutUnit inset =
-      endpoint == SegmentEndpoint::kStart
-          ? gap_geometry.ComputeInsetStart(
-                context.style, is_cap_intersection, context.is_column_gap,
-                context.is_main, has_joining_decoration, max_inset_width,
-                cross_decoration_width)
-          : gap_geometry.ComputeInsetEnd(
-                context.style, is_cap_intersection, context.is_column_gap,
-                context.is_main, has_joining_decoration, max_inset_width,
-                cross_decoration_width);
+  const LayoutUnit inset = gap_geometry.ComputeInset(
+      context.style, endpoint, is_cap_intersection, context.is_column_gap,
+      context.is_main, has_joining_decoration, max_inset_width,
+      cross_decoration_width);
   return (cross_width / 2) + inset;
 }
 
@@ -449,12 +441,12 @@ void PaintGapSegments(const GapEndpointContext& context,
       break;
     }
 
-    const LayoutUnit decoration_start_offset =
-        ComputeEndpointOffset(context, gap_geometry, gap_index, start,
-                              intersections, SegmentEndpoint::kStart);
-    const LayoutUnit decoration_end_offset =
-        ComputeEndpointOffset(context, gap_geometry, gap_index, end,
-                              intersections, SegmentEndpoint::kEnd);
+    const LayoutUnit decoration_start_offset = ComputeEndpointOffset(
+        context, gap_geometry, gap_index, start, intersections,
+        GapGeometry::SegmentEndpoint::kStart);
+    const LayoutUnit decoration_end_offset = ComputeEndpointOffset(
+        context, gap_geometry, gap_index, end, intersections,
+        GapGeometry::SegmentEndpoint::kEnd);
 
     // Compute the secondary axis values using the intersection offsets.
     const LayoutUnit secondary_start =

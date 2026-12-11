@@ -17,6 +17,30 @@
 
 namespace blink {
 
+namespace {
+
+const Length& ResolveRuleInset(const ComputedStyle& style,
+                               GapGeometry::SegmentEndpoint endpoint,
+                               bool is_cap_intersection,
+                               bool is_column_gap) {
+  const bool is_start = endpoint == GapGeometry::SegmentEndpoint::kStart;
+  if (is_cap_intersection) {
+    if (is_column_gap) {
+      return is_start ? style.ColumnRuleInsetCapStart()
+                      : style.ColumnRuleInsetCapEnd();
+    }
+    return is_start ? style.RowRuleInsetCapStart() : style.RowRuleInsetCapEnd();
+  }
+  if (is_column_gap) {
+    return is_start ? style.ColumnRuleInsetJunctionStart()
+                    : style.ColumnRuleInsetJunctionEnd();
+  }
+  return is_start ? style.RowRuleInsetJunctionStart()
+                  : style.RowRuleInsetJunctionEnd();
+}
+
+}  // namespace
+
 bool GapGeometry::operator==(const GapGeometry& other) const {
   // The container types must be equal before the subclass comparison below.
   if (container_type_ != other.container_type_ ||
@@ -439,49 +463,20 @@ String GapGeometry::ToString(bool verbose) const {
   return builder.ReleaseString();
 }
 
-LayoutUnit GapGeometry::ComputeInsetEnd(
-    const ComputedStyle& style,
-    bool is_cap_intersection,
-    bool is_column_gap,
-    bool is_main,
-    bool has_joining_decoration,
-    LayoutUnit cross_gap_width,
-    LayoutUnit cross_decoration_width) const {
+LayoutUnit GapGeometry::ComputeInset(const ComputedStyle& style,
+                                     SegmentEndpoint endpoint,
+                                     bool is_cap_intersection,
+                                     bool is_column_gap,
+                                     bool is_main,
+                                     bool has_joining_decoration,
+                                     LayoutUnit cross_gap_width,
+                                     LayoutUnit cross_decoration_width) const {
   // Inset values are used to offset the end points of gap decorations.
   // Percentage values are resolved against the crossing gap width of the
   // intersection point.
   // https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset
   const Length& inset =
-      is_cap_intersection ? (is_column_gap ? style.ColumnRuleInsetCapEnd()
-                                           : style.RowRuleInsetCapEnd())
-                          : (is_column_gap ? style.ColumnRuleInsetJunctionEnd()
-                                           : style.RowRuleInsetJunctionEnd());
-
-  if (inset.IsOverlapJoin()) {
-    return ComputeOverlapJoinInset(has_joining_decoration, is_main,
-                                   cross_gap_width, cross_decoration_width);
-  }
-  return ValueForLength(inset, cross_gap_width);
-}
-
-LayoutUnit GapGeometry::ComputeInsetStart(
-    const ComputedStyle& style,
-    bool is_cap_intersection,
-    bool is_column_gap,
-    bool is_main,
-    bool has_joining_decoration,
-    LayoutUnit cross_gap_width,
-    LayoutUnit cross_decoration_width) const {
-  // Inset values are used to offset the end points of gap decorations.
-  // Percentage values are resolved against the crossing gap width of the
-  // intersection point.
-  // https://drafts.csswg.org/css-gaps-1/#propdef-column-rule-inset
-  const Length& inset =
-      is_cap_intersection
-          ? (is_column_gap ? style.ColumnRuleInsetCapStart()
-                           : style.RowRuleInsetCapStart())
-          : (is_column_gap ? style.ColumnRuleInsetJunctionStart()
-                           : style.RowRuleInsetJunctionStart());
+      ResolveRuleInset(style, endpoint, is_cap_intersection, is_column_gap);
 
   if (inset.IsOverlapJoin()) {
     return ComputeOverlapJoinInset(has_joining_decoration, is_main,
