@@ -156,7 +156,8 @@ import {SubmitButtonIconType} from 'chrome://resources/cr_components/composebox/
               @modules-loaded="${this.onModulesLoaded_}"
               @modules-auto-removed="${this.onModulesAutoRemoved_}"
               ?hidden="${
-                  (!this.modulesLoaded_ && !this.showBrowseWidgets_()) ||
+                  (!this.modulesLoaded_ && !this.modulesShownToUser &&
+                   !this.showBrowseWidgets_()) ||
                   this.focusModeEnabled_}">
             ${this.showBrowseWidgets_() ? html`
               <ntp-browse-widgets id="browseWidgets"

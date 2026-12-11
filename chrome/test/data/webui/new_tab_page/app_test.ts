@@ -7645,6 +7645,48 @@ suite('NewTabPageAppTest', () => {
       assertNotStyle(modules, 'display', 'none');
     });
 
+    test(
+        'unhides #modules when widgets load dynamically while browse widgets ' +
+            'is dismissed',
+        async () => {
+          loadTimeData.overrideValues({
+            widgetPlatformEnabled: true,
+            browseWidgetsDismissed: true,
+            modulesEnabled: true,
+          });
+          await recreateApp();
+          await dispatchModulesLoaded(0);
+
+          const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
+          assertTrue(!!modules);
+          assertFalse(!!modules.querySelector('ntp-browse-widgets'));
+          assertStyle(modules, 'display', 'none');
+
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: true}}));
+          await microtasksFinished();
+
+          assertNotStyle(modules, 'display', 'none');
+
+          const toggle = app.shadowRoot.querySelector<FocusModeToggleElement>(
+              'ntp-focus-mode-toggle');
+          assertTrue(!!toggle);
+          toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                               '#focusButton')!.click();
+          await microtasksFinished();
+          assertStyle(modules, 'display', 'none');
+
+          toggle.shadowRoot.querySelector<HTMLButtonElement>(
+                               '#startButton')!.click();
+          await microtasksFinished();
+          assertNotStyle(modules, 'display', 'none');
+
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: false}}));
+          await microtasksFinished();
+          assertStyle(modules, 'display', 'none');
+        });
+
     test('focus mode hides browse widgets and restores it', async () => {
       loadTimeData.overrideValues({
         widgetPlatformEnabled: true,
