@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] url hashes should not allow script with a data: URL string by its URL string
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+[FAIL] url hashes should not allow script with a blob: URL string by its URL string
+  assert_equals: expected "CSP_VIOLATION script-src-elem <the script being tested>" but got "SCRIPT_RAN"
+Harness: the test ran to completion.
+

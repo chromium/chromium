@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] Property word-break value 'keep-hangul'
+  assert_true: 'keep-hangul' is a supported value for word-break. expected true got false
+Harness: the test ran to completion.
+

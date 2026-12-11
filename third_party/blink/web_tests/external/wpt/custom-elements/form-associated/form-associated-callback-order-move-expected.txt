@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] Moving a control out of a form calls connectedMoveCallback before formAssociatedCallback
+  assert_array_equals: expected property 0 to be "face: connectedMove" but got "face: formAssociated(null)" (expected array ["face: connectedMove", "face: formAssociated(null)"] got ["face: formAssociated(null)", "face: connectedMove"])
+[FAIL] Moving a control from one form to another calls connectedMoveCallback, then formAssociatedCallback once
+  assert_array_equals: lengths differ, expected array ["face: connectedMove", "face: formAssociated(form2)"] length 2, got ["face: formAssociated(null)", "face: connectedMove", "face: formAssociated(form2)"] length 3
+Harness: the test ran to completion.
+

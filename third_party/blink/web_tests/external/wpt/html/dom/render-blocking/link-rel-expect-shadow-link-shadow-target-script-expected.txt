@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] link in a shadow root is not unblocked by a script-inserted target in its shadow root
+  assert_true: A target in a shadow tree does not unblock rendering expected true got false
+Harness: the test ran to completion.
+

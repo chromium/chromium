@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] 'calc(10px - min(1em + 1px))' as a specified value should serialize as 'calc(-1em + 9px)'.
+  assert_equals: 'calc(10px - min(1em + 1px))' and 'calc(-1em + 9px)' should serialize the same in specified values. expected "calc(-1em + 9px)" but got "calc(-1em + 11px)"
+[FAIL] 'calc(10px - min(1em + 1px))' as a computed value should serialize as '-7px'.
+  assert_equals: 'calc(10px - min(1em + 1px))' and '-7px' should serialize the same in computed values. expected "-7px" but got "-5px"
+Harness: the test ran to completion.
+
