@@ -85,10 +85,10 @@ HostMappingRules::RewriteResult HostMappingRules::RewriteSchemeHostPort(
   std::string canonicalized_input_host;
   std::string_view host = scheme_host_port.host();
   if (!url::IsStandard(scheme_host_port.scheme())) {
-    // Local non-standard schemes (url::GetLocalSchemes()) skip
-    // IsCanonicalHost in url::SchemeHostPort, so canonicalize before matching
-    // lowercased rules or constructing HostPortPair (whose HostForURL()
-    // asserts against embedded NULs and unmatched leading '[').
+    // Local non-standard schemes (url::GetLocalSchemes()) are not network URLs:
+    // url::SchemeHostPort preserves uppercase ASCII and percent-encoded
+    // characters (such as "%2F" or "%00") that are invalid in network hosts.
+    // Canonicalize as a network host before matching lowercased rules.
     url::CanonHostInfo input_host_info;
     canonicalized_input_host = CanonicalizeHost(host, &input_host_info);
     if (input_host_info.family == url::CanonHostInfo::BROKEN ||

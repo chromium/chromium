@@ -624,12 +624,12 @@ TEST_F(MappedHostResolverTest, HandlesNonStandardSchemeHostPort) {
                   testing::ElementsAre(MakeIPEndPoint("192.168.1.31", 8082)));
     }
 
-    // Even with a wildcard rule, malformed non-standard hosts (e.g. from Mojo)
-    // must not match or hit `HostPortPair::HostForURL()` assertions, and must
-    // fail cleanly with `ERR_NAME_NOT_RESOLVED`.
+    // Even with a wildcard rule, hosts that are valid for non-standard schemes
+    // (e.g. percent-encoded '/' or NUL) but invalid as network hosts must not
+    // match, and must fail cleanly with `ERR_NAME_NOT_RESOLVED`.
     ASSERT_TRUE(resolver->AddRuleFromString("MAP * remapped.test"));
     for (const std::string& bad_host :
-         {std::string("[foo:bar"), std::string("foo\0bar", 7)}) {
+         {std::string("foo%2Fbar"), std::string("foo%00bar")}) {
       url::SchemeHostPort broken_shp("localnonstd", bad_host, 8083);
       ASSERT_TRUE(broken_shp.IsValid());
 

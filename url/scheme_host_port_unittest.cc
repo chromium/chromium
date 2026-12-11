@@ -336,4 +336,41 @@ TEST_F(SchemeHostPortTest, InvalidSchemeWithAndroidWebViewHack) {
   }
 }
 
+TEST_F(SchemeHostPortTest, LocalNonStandardSchemeValidation) {
+  url::AddLocalScheme("local-nonstandard");
+
+  // Non-standard schemes are parsed as non-special URLs [1], which cannot have
+  // a port without a host [2].
+  //
+  // [1] https://url.spec.whatwg.org/#is-not-special
+  // [2] https://url.spec.whatwg.org/#cannot-have-a-username-password-port
+  EXPECT_FALSE(url::SchemeHostPort("local-nonstandard", "", 123).IsValid());
+  EXPECT_TRUE(url::SchemeHostPort("local-nonstandard", "host", 123).IsValid());
+
+  // Non-empty hosts must be canonical under non-special URL rules.
+  EXPECT_FALSE(url::SchemeHostPort("local-nonstandard", "\x15", 0).IsValid());
+  EXPECT_FALSE(url::SchemeHostPort("local-nonstandard", "a/b", 0).IsValid());
+  EXPECT_FALSE(url::SchemeHostPort("local-nonstandard", "a:b", 0).IsValid());
+  EXPECT_FALSE(url::SchemeHostPort("local-nonstandard", "a b", 0).IsValid());
+
+  // Test round-tripping of valid host/port pairs.
+  // TODO(https://crrev.com/c/8899016): Fix and add `{"host", 123}` test input.
+  constexpr struct {
+    std::string_view host;
+    uint16_t port;
+  } kValidCases[] = {
+      {"", 0},
+      {"host", 0},
+      {"[::1]", 0},
+      {"%1F", 0},
+  };
+  for (const auto& test : kValidCases) {
+    SCOPED_TRACE(testing::Message() << test.host << ":" << test.port);
+    url::SchemeHostPort tuple("local-nonstandard", test.host, test.port);
+    EXPECT_TRUE(tuple.IsValid());
+    ExpectParsedUrlsEqual(GURL(tuple.Serialize()), tuple.GetURL());
+    EXPECT_EQ(tuple, url::SchemeHostPort(tuple.GetURL()));
+  }
+}
+
 }  // namespace url

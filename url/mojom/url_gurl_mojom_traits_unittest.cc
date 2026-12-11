@@ -290,6 +290,29 @@ TEST_F(MojoGURLStructTraitsTest, OriginDeserializationWithNonCanonicalScheme) {
   EXPECT_TRUE(can_deserialize("https", "example.com", 443));
 }
 
+TEST_F(MojoGURLStructTraitsTest, OriginDeserializationWithLocalNonStandard) {
+  ScopedSchemeRegistryForTests scoped_registry;
+  AddLocalScheme("content");
+
+  auto can_deserialize = [](std::string host, uint16_t port,
+                            std::optional<base::UnguessableToken> nonce) {
+    mojom::OriginPtr input =
+        mojom::Origin::New("content", std::move(host), port, nonce);
+    Origin output;
+    return mojo::test::SerializeAndDeserialize<mojom::Origin>(input, output);
+  };
+  const base::UnguessableToken nonce = base::UnguessableToken::Create();
+
+  EXPECT_FALSE(can_deserialize("", 1, std::nullopt));
+  EXPECT_FALSE(can_deserialize("", 1, nonce));
+  EXPECT_FALSE(can_deserialize("\x15", 0, std::nullopt));
+  EXPECT_FALSE(can_deserialize("a/b", 0, nonce));
+
+  EXPECT_TRUE(can_deserialize("", 0, std::nullopt));
+  EXPECT_TRUE(can_deserialize("host", 0, std::nullopt));
+  EXPECT_TRUE(can_deserialize("host", 123, nonce));
+}
+
 // Test that the "kMaxURLChars" values are the same in url.mojom and
 // url_constants.cc.
 TEST_F(MojoGURLStructTraitsTest, TestMaxURLChars) {

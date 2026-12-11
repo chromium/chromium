@@ -396,6 +396,8 @@ TEST_F(OriginTest, UnsafelyCreateUniqueOnInvalidInput) {
                {"host-only", "", 0},  // Only file: may have an empty host.
                {"HTTPS", "example.com", 443},
                {"STANDARD-BUT-NOACCESS", "example.com", 0},
+               {"local-but-nonstandard", "", 1},
+               {"local-but-nonstandard", "\x15", 0},
                {"file", "", 123}};  // file: shouldn't have a port.
 
   for (const auto& test : cases) {

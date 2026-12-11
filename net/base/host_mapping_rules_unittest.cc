@@ -222,8 +222,8 @@ TEST(HostMappingRulesTest, RewritesLocalNonStandardSchemeHostPort) {
   EXPECT_EQ(uppercase_excluded,
             url::SchemeHostPort("localnonstd", "SKIP.WILD.TEST", 8080));
 
-  // Uncontracted IPv6 literal on a local scheme canonicalizes before matching.
-  url::SchemeHostPort ipv6_local("localnonstd", "[1234:5678::000A]", 80);
+  // Canonical IPv6 literal on a local scheme matches unbracketed MAP rules.
+  url::SchemeHostPort ipv6_local("localnonstd", "[1234:5678::a]", 80);
   ASSERT_TRUE(ipv6_local.IsValid());
   EXPECT_EQ(rules.RewriteSchemeHostPort(ipv6_local),
             HostMappingRules::RewriteResult::kRewritten);
@@ -235,13 +235,13 @@ TEST(HostMappingRulesTest, RewritesLocalNonStandardSchemeHostPort) {
   EXPECT_EQ(rules.RewriteSchemeHostPort(notfound),
             HostMappingRules::RewriteResult::kInvalidRewrite);
 
-  // Malformed Mojo-style non-standard hosts (unmatched '[' or embedded NUL)
-  // must return `kNoMatchingRule` even under a wildcard rule without hitting
-  // `HostPortPair::HostForURL()` assertions.
+  // Hosts that are valid for non-standard schemes (e.g. percent-encoded '/' or
+  // NUL) but invalid as network hosts must return `kNoMatchingRule` even under
+  // a wildcard rule.
   HostMappingRules wildcard_rules;
   wildcard_rules.SetRulesFromString("MAP * replacement.test");
   for (const std::string& bad_host :
-       {std::string("[foo:bar"), std::string("foo\0bar", 7)}) {
+       {std::string("foo%2Fbar"), std::string("foo%00bar")}) {
     url::SchemeHostPort broken("localnonstd", bad_host, 80);
     ASSERT_TRUE(broken.IsValid());
     EXPECT_EQ(wildcard_rules.RewriteSchemeHostPort(broken),

@@ -39,19 +39,26 @@ bool IsCanonicalScheme(std::string_view scheme) {
   return scheme == out_scheme.AsViewOn(canon_scheme.view());
 }
 
-bool IsCanonicalHost(std::string_view host, bool is_file_scheme) {
+bool IsCanonicalHost(std::string_view host, CanonMode mode) {
   std::string canon_host;
 
   // Try to canonicalize the host (copy/pasted from net/base. :( ).
   const Component raw_host_component(host);
   StdStringCanonOutput canon_host_output(&canon_host);
   CanonHostInfo host_info;
-  if (is_file_scheme) {
-    CanonicalizeFileHostVerbose(host, raw_host_component, canon_host_output,
-                                host_info);
-  } else {
-    CanonicalizeSpecialHostVerbose(host, raw_host_component, canon_host_output,
-                                   host_info);
+  switch (mode) {
+    case CanonMode::kFileURL:
+      CanonicalizeFileHostVerbose(host, raw_host_component, canon_host_output,
+                                  host_info);
+      break;
+    case CanonMode::kSpecialURL:
+      CanonicalizeSpecialHostVerbose(host, raw_host_component,
+                                     canon_host_output, host_info);
+      break;
+    case CanonMode::kNonSpecialURL:
+      CanonicalizeNonSpecialHostVerbose(host, raw_host_component,
+                                        canon_host_output, host_info);
+      break;
   }
 
   if (host_info.out_host.is_nonempty() &&
@@ -65,6 +72,17 @@ bool IsCanonicalHost(std::string_view host, bool is_file_scheme) {
   }
 
   return host == canon_host;
+}
+
+bool CheckHostCanonicalization(std::string_view host,
+                               CanonMode mode,
+                               SchemeHostPort::ConstructPolicy policy) {
+  // Don't do an expensive canonicalization if the host is already
+  // canonicalized.
+  DCHECK(policy == SchemeHostPort::CHECK_CANONICALIZATION ||
+         IsCanonicalHost(host, mode));
+  return policy != SchemeHostPort::CHECK_CANONICALIZATION ||
+         IsCanonicalHost(host, mode);
 }
 
 // Note: When changing IsValidInput, consider also updating
@@ -94,12 +112,15 @@ bool IsValidInput(std::string_view scheme,
     // To be consistent with ShouldTreatAsOpaqueOrigin in Blink, local
     // non-standard schemes are currently allowed to be tuple origins.
     //
-    // TODO: Migrate "content:" and "externalfile:" to be standard schemes, and
-    // remove this local scheme exception.
-    // For standard compliant non special scheme url parsing, a host can be
-    // empty for non-special URLs. Therefore, we don't check a host nor port.
+    // TODO(https://crbug.com/593176244): Migrate "content:" and "externalfile:"
+    // to be standard schemes, and remove this local scheme exception.
     if (std::ranges::contains(GetLocalSchemes(), scheme)) {
-      return true;
+      if (host.empty()) {
+        // Non-special URLs cannot have a port without a host
+        // (https://url.spec.whatwg.org/#cannot-have-a-username-password-port).
+        return port == 0;
+      }
+      return CheckHostCanonicalization(host, CanonMode::kNonSpecialURL, policy);
     }
 
     // Otherwise, allow non-standard schemes only if the Android WebView
@@ -107,6 +128,8 @@ bool IsValidInput(std::string_view scheme,
     return AllowNonStandardSchemesForAndroidWebView();
   }
 
+  const CanonMode canon_mode =
+      scheme == url::kFileScheme ? CanonMode::kFileURL : CanonMode::kSpecialURL;
   switch (scheme_type) {
     case SCHEME_WITH_HOST_AND_PORT:
     case SCHEME_WITH_HOST_PORT_AND_USER_INFORMATION:
@@ -118,16 +141,7 @@ bool IsValidInput(std::string_view scheme,
       if (host.empty())
         return false;
 
-      // Don't do an expensive canonicalization if the host is already
-      // canonicalized.
-      DCHECK(policy == SchemeHostPort::CHECK_CANONICALIZATION ||
-             IsCanonicalHost(host, scheme == url::kFileScheme));
-      if (policy == SchemeHostPort::CHECK_CANONICALIZATION &&
-          !IsCanonicalHost(host, scheme == url::kFileScheme)) {
-        return false;
-      }
-
-      return true;
+      return CheckHostCanonicalization(host, canon_mode, policy);
 
     case SCHEME_WITH_HOST:
       if (port != 0) {
@@ -142,16 +156,7 @@ bool IsValidInput(std::string_view scheme,
         return false;
       }
 
-      // Don't do an expensive canonicalization if the host is already
-      // canonicalized.
-      DCHECK(policy == SchemeHostPort::CHECK_CANONICALIZATION ||
-             IsCanonicalHost(host, scheme == url::kFileScheme));
-      if (policy == SchemeHostPort::CHECK_CANONICALIZATION &&
-          !IsCanonicalHost(host, scheme == url::kFileScheme)) {
-        return false;
-      }
-
-      return true;
+      return CheckHostCanonicalization(host, canon_mode, policy);
 
     case SCHEME_WITHOUT_AUTHORITY:
       return false;
