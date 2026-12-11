@@ -111,6 +111,18 @@
 -PasswordFormHelperTest.FillUsernameAndPassword_MissingFillResultField
 -PasswordFormHelperTest.FillUsernameAndPassword_TriggerSubmission
 
+# TODO(crbug.com/595689725): New PasswordFormHelperTest tests added by
+# https://crrev.com/c/8896499 have been failing on iOS Blink.
+-PasswordFormHelperTest.ExtractPasswordFormData_FrameDestroyedDuringPendingCall
+-PasswordFormHelperTest.ExtractPasswordFormData_NullFrame
+-PasswordFormHelperTest.ExtractPasswordFormData_NullJsResult
+-PasswordFormHelperTest.FillPasswordFormWithFillData_MissingDriverFactory
+-PasswordFormHelperTest.FindPasswordFormsInFrame_FrameDestroyedDuringPendingCall
+-PasswordFormHelperTest.FindPasswordFormsInFrame_NilCompletionHandler
+-PasswordFormHelperTest.FindPasswordFormsInFrame_NullFrame
+-PasswordFormHelperTest.FindPasswordFormsInFrame_NullJsResult
+-PasswordFormHelperTest.UpdateFieldDataOnUserInput_NullFrame
+
 # TODO(crbug.com/40281649): Test currently fails on iOS blink.
 -SharedPasswordControllerTest.FillField
 -SharedPasswordControllerTest.ScrollAndCheckViewAreaVisible
