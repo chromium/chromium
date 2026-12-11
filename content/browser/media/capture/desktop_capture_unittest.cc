@@ -32,6 +32,10 @@
 
 #if BUILDFLAG(IS_MAC)
 #include "base/task/bind_post_task.h"
+#include "base/test/scoped_feature_list.h"
+#include "content/browser/media/capture/native_screen_capture_picker.h"
+#include "content/browser/media/capture/native_screen_capture_picker_mac.h"
+#include "media/base/media_switches.h"
 #endif
 
 namespace content::desktop_capture {
@@ -245,6 +249,15 @@ TEST_F(RetainedNativeScreenCaptureSessionTest,
 
   EXPECT_FALSE(RetainNativeScreenCaptureSession(source, base::TimeDelta()));
   EXPECT_FALSE(RetainNativeScreenCaptureSession(source, -base::Seconds(1)));
+  EXPECT_TRUE(factory.retain_calls().empty());
+}
+
+TEST_F(RetainedNativeScreenCaptureSessionTest, InfiniteIdleTimeoutReturnsNull) {
+  ScopedRetainedNativeScreenCaptureSessionFactoryForTesting factory;
+  const DesktopMediaID source = NativePickerScreen(kSessionId);
+
+  EXPECT_FALSE(
+      RetainNativeScreenCaptureSession(source, base::TimeDelta::Max()));
   EXPECT_TRUE(factory.retain_calls().empty());
 }
 
@@ -488,5 +501,36 @@ TEST(RetainedNativeScreenCaptureSessionShutdownTest,
   EXPECT_TRUE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
                                                kIdleTimeout));
 }
+
+#if BUILDFLAG(IS_MAC)
+class MacRetainedNativeScreenCaptureSessionFallbackTest : public testing::Test {
+ protected:
+  // Declared before `task_environment_` so feature overrides are installed
+  // before background threads start and torn down after they stop.
+  base::test::ScopedFeatureList feature_list_{
+      media::kMacNativeScreenCapturePickerSessionCache};
+  content::BrowserTaskEnvironment task_environment_;
+};
+
+TEST_F(MacRetainedNativeScreenCaptureSessionFallbackTest,
+       ReturnsNullWithoutPickerInstance) {
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                                kIdleTimeout));
+}
+
+TEST_F(MacRetainedNativeScreenCaptureSessionFallbackTest,
+       ReturnsNullWhenSessionCannotBeRetained) {
+  std::unique_ptr<NativeScreenCapturePicker> picker =
+      CreateNativeScreenCapturePickerMac();
+  if (!picker) {
+    GTEST_SKIP() << "Native screen capture picker requires macOS 14.0+.";
+  }
+
+  // `kSessionId` was never picked in `picker`, so `RetainSessionForScreenshots`
+  // rejects it and no handle is returned.
+  EXPECT_FALSE(RetainNativeScreenCaptureSession(NativePickerScreen(kSessionId),
+                                                kIdleTimeout));
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace content::desktop_capture

@@ -1524,12 +1524,9 @@ BASE_FEATURE(kCastStreamingMacHardwareH264, base::FEATURE_ENABLED_BY_DEFAULT);
 // compatible AirPods (Off, Fixed, Head Tracking).
 BASE_FEATURE(kMacAVFoundationPlayback, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Will gate caching macOS native screen-capture picker sessions across
-// repeated captures in a follow-up (`RetainNativeScreenCaptureSession()`).
-// Currently only configures the `max_idle_timeout` parameter below and is not
-// yet checked as a gate by
-// `NativeScreenCapturePickerMac::RetainSessionForScreenshots()`. Tracked under
-// crbug.com/575410002; remove once caching has launched.
+// Gates caching macOS native screen-capture picker sessions across repeated
+// captures via `content::desktop_capture::RetainNativeScreenCaptureSession()`.
+// Tracked under crbug.com/575410002; remove once caching has launched.
 BASE_FEATURE(kMacNativeScreenCapturePickerSessionCache,
              base::FEATURE_DISABLED_BY_DEFAULT);
 

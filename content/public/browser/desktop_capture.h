@@ -142,9 +142,10 @@ class CONTENT_EXPORT RetainedNativeScreenCaptureSession {
 //
 // Returns nullptr if `source` is not a valid native picker session
 // (`IdType::kNativePickerSession` with a non-null id), if `idle_timeout` is not
-// positive, if `source` is already retained, or if the session cannot be
-// retained (in which case the caller should capture it once with
-// CaptureScreenshot() instead). Must be called on the UI thread.
+// positive or is infinite (`base::TimeDelta::Max()`), if `source` is already
+// retained, or if the session cannot be retained (in which case the caller
+// should capture it once with CaptureScreenshot() instead). Must be called on
+// the UI thread.
 CONTENT_EXPORT std::unique_ptr<RetainedNativeScreenCaptureSession>
 RetainNativeScreenCaptureSession(DesktopMediaID source,
                                  base::TimeDelta idle_timeout);
