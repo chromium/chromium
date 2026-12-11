@@ -48,6 +48,16 @@ export enum LhsClientAction {
   FOCUS_REALBOX_AIM = 3,
 }
 
+/**
+ * Enum matching `omnibox::LhsRailConfig::LhsItem::Placement` in
+ * `third_party/omnibox_proto/lhs_rail_config.proto`.
+ */
+export enum LhsItemPlacement {
+  UNSPECIFIED = 0,
+  RAIL = 1,
+  BRANDMARK_HOVER = 2,
+}
+
 export interface LhsRailItem {
   iconSvg: string;
   name: string;
@@ -55,10 +65,60 @@ export interface LhsRailItem {
   // `LhsClientAction`.
   clientAction: LhsClientAction|number;
   targetUrl?: string;
+  // May hold an unrecognized future server proto value beyond
+  // `LhsItemPlacement`. Omitted or unrecognized values default to `RAIL`.
+  placement?: LhsItemPlacement|number;
 }
 
 export interface LhsRailConfig {
   items?: LhsRailItem[];
+}
+
+export function getLhsRailItemIconStyle(item: LhsRailItem): string {
+  if (!item.iconSvg) {
+    return '';
+  }
+  return `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+      encodeURIComponent(item.iconSvg)}");`;
+}
+
+export function dispatchLhsRailItemClick(
+    host: CrLitElement,
+    item: LhsRailItem,
+    e: MouseEvent,
+    navigate: (url: string) => void = url =>
+        WindowProxy.getInstance().navigate(url),
+    ): void {
+  switch (item.clientAction) {
+    case LhsClientAction.EXPAND_RAIL:
+      recordThreadsRailAction(ThreadsRailAction.EXPAND_RAIL_ITEM_CLICKED);
+      host.fire('expand-rail', e);
+      return;
+    case LhsClientAction.FOCUS_REALBOX_AIM:
+      recordThreadsRailAction(ThreadsRailAction.FOCUS_REALBOX_AIM_ITEM_CLICKED);
+      host.fire('open-composebox');
+      return;
+    case LhsClientAction.NAVIGATE:
+      if (item.targetUrl) {
+        recordThreadsRailAction(ThreadsRailAction.NAVIGATE_ITEM_CLICKED);
+        navigate(item.targetUrl);
+      }
+      return;
+    case LhsClientAction.UNSPECIFIED:
+      if (item.targetUrl) {
+        recordThreadsRailAction(
+            ThreadsRailAction.UNSPECIFIED_NAVIGATE_ITEM_CLICKED);
+        navigate(item.targetUrl);
+      }
+      return;
+    default:
+      if (item.targetUrl) {
+        recordThreadsRailAction(
+            ThreadsRailAction.FALLBACK_NAVIGATE_ITEM_CLICKED);
+        navigate(item.targetUrl);
+      }
+      return;
+  }
 }
 
 const ThreadsRailElementBase = I18nMixinLit(CrLitElement);
@@ -108,11 +168,7 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
   }
 
   protected getIconStyle_(item: LhsRailItem): string {
-    if (!item.iconSvg) {
-      return '';
-    }
-    return `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
-        encodeURIComponent(item.iconSvg)}");`;
+    return getLhsRailItemIconStyle(item);
   }
 
   protected onRailClick_(e: Event): void {
@@ -129,38 +185,7 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
     if (!item) {
       return;
     }
-
-    switch (item.clientAction) {
-      case LhsClientAction.EXPAND_RAIL:
-        recordThreadsRailAction(ThreadsRailAction.EXPAND_RAIL_ITEM_CLICKED);
-        this.fire('expand-rail', e);
-        return;
-      case LhsClientAction.FOCUS_REALBOX_AIM:
-        recordThreadsRailAction(
-            ThreadsRailAction.FOCUS_REALBOX_AIM_ITEM_CLICKED);
-        this.fire('open-composebox');
-        return;
-      case LhsClientAction.NAVIGATE:
-        if (item.targetUrl) {
-          recordThreadsRailAction(ThreadsRailAction.NAVIGATE_ITEM_CLICKED);
-          WindowProxy.getInstance().navigate(item.targetUrl);
-        }
-        return;
-      case LhsClientAction.UNSPECIFIED:
-        if (item.targetUrl) {
-          recordThreadsRailAction(
-              ThreadsRailAction.UNSPECIFIED_NAVIGATE_ITEM_CLICKED);
-          WindowProxy.getInstance().navigate(item.targetUrl);
-        }
-        return;
-      default:
-        if (item.targetUrl) {
-          recordThreadsRailAction(
-              ThreadsRailAction.FALLBACK_NAVIGATE_ITEM_CLICKED);
-          WindowProxy.getInstance().navigate(item.targetUrl);
-        }
-        return;
-    }
+    dispatchLhsRailItemClick(this, item, e);
   }
 
   protected onLogoClick_(): void {

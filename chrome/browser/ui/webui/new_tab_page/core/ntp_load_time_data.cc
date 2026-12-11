@@ -786,6 +786,7 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       item_dict.Set("name", item.name());
       item_dict.Set("clientAction",
                     static_cast<int>(item.click_action().client_action()));
+      item_dict.Set("placement", static_cast<int>(item.placement()));
       const std::string& relative_url =
           item.click_action().link().relative_url();
       // Ensure `relative_url` is a root-relative path (not an absolute URL or
