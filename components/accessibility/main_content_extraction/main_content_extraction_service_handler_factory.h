@@ -26,8 +26,7 @@ class MainContentExtractionServiceHandlerFactory
     : public BrowserContextKeyedServiceFactory {
  public:
   // Returns the handler of `context`, and creates it if needed. Returns null
-  // if `context` is null or if its profile has no handler, like the System
-  // profile.
+  // if `context` is null or has no library provider.
   static MainContentExtractionServiceHandler* GetForBrowserContext(
       content::BrowserContext* context);
 

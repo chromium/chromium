@@ -41,7 +41,7 @@ OcrServiceHandlerFactory::~OcrServiceHandlerFactory() = default;
 content::BrowserContext* OcrServiceHandlerFactory::GetBrowserContextToUse(
     content::BrowserContext* context) const {
   // Each browser context that has a library provider has its own handler, also
-  // an off-the-record one. Some have none, like the System profile.
+  // an off-the-record one. A browser context without a provider has none.
   return GetLibraryProviderForBrowserContext(context) ? context : nullptr;
 }
 

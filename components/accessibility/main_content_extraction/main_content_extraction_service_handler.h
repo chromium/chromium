@@ -23,13 +23,13 @@ namespace screen_ai {
 class MainContentExtractionServiceHandlerFactory;
 
 // Starts the main content extraction service when it is needed and connects
-// its clients to it. There is one instance per profile, see
+// its clients to it. There is one instance per browser context, see
 // `MainContentExtractionServiceHandlerFactory`.
 class MainContentExtractionServiceHandler : public ScreenAIServiceHandlerBase {
  public:
   // Only `MainContentExtractionServiceHandlerFactory` can create a handler.
-  // This keeps one handler per profile, and nothing else can choose the
-  // library that the service loads before the sandbox is set up.
+  // This keeps one handler per browser context, and nothing else can choose
+  // the library that the service loads before the sandbox is set up.
   // `library_provider` must not be null and must outlive this object.
   MainContentExtractionServiceHandler(
       base::PassKey<MainContentExtractionServiceHandlerFactory>,

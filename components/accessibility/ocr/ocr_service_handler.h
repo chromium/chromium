@@ -23,13 +23,13 @@ namespace screen_ai {
 class OcrServiceHandlerFactory;
 
 // Starts the OCR service when it is needed and connects its clients to it.
-// There is one instance per profile, see `OcrServiceHandlerFactory`.
+// There is one instance per browser context, see `OcrServiceHandlerFactory`.
 class OcrServiceHandler : public ScreenAIServiceHandlerBase {
  public:
   // Only `OcrServiceHandlerFactory` can create a handler. This keeps one
-  // handler per profile, and nothing else can choose the library that the
-  // service loads before the sandbox is set up. `library_provider` must not be
-  // null and must outlive this object.
+  // handler per browser context, and nothing else can choose the library that
+  // the service loads before the sandbox is set up. `library_provider` must
+  // not be null and must outlive this object.
   OcrServiceHandler(base::PassKey<OcrServiceHandlerFactory>,
                     ScreenAILibraryProvider* library_provider);
   OcrServiceHandler(const OcrServiceHandler&) = delete;
