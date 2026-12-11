@@ -6,16 +6,25 @@
 
 #include <memory>
 #include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
+#include "chrome/browser/autocomplete/autocomplete_classifier_factory.h"
 #include "chrome/browser/autocomplete/chrome_autocomplete_scheme_classifier.h"
+#include "chrome/browser/search_engines/template_url_service_factory.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
+#include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
+#include "chrome/browser/ui/views/omnibox/test_location_bar.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
 #include "chrome/browser/ui/webui/searchbox/searchbox_test_utils.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller_test_support.h"
@@ -27,6 +36,7 @@
 #include "components/omnibox/browser/omnibox_popup_selection.h"
 #include "components/omnibox/browser/omnibox_pref_names.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
+#include "components/omnibox/browser/test_location_bar_model.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search_engines/template_url.h"
@@ -39,8 +49,12 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/clipboard/clipboard.h"
 #include "ui/base/clipboard/test/test_clipboard.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
 #include "ui/base/models/menu_model.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/range/range.h"
 #include "url/gurl.h"
 
 namespace {
@@ -906,6 +920,98 @@ TEST_F(OmniboxPopupHandlerTest, OnCopyZeroSuggestUpdatesEditModel) {
       "Omnibox.FocusToCutOrCopyAllTextTime.ZeroSuggest", 1);
   histogram_tester.ExpectTotalCount(
       "Omnibox.FocusToCutOrCopyAllTextTime.ZeroSuggest.ByPageContext.OTHER", 1);
+
+  handler_.reset();
+}
+
+class TestBrowserElementsForPopup : public BrowserElements {
+ public:
+  DECLARE_SAFE_CAST_TARGET()
+  TestBrowserElementsForPopup(BrowserWindowInterface& browser,
+                              ui::ElementContext context)
+      : BrowserElements(browser), context_(context) {}
+  ~TestBrowserElementsForPopup() override = default;
+
+  ui::ElementContext GetContext() override { return context_; }
+
+ private:
+  const ui::ElementContext context_;
+};
+
+DEFINE_SAFE_CAST_TARGET(TestBrowserElementsForPopup)
+
+TEST_F(OmniboxPopupHandlerTest,
+       OnCutOrCopyEmitsUrlCopiedEventOnlyForFullValidUrl) {
+  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      profile(),
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+  AutocompleteClassifierFactory::GetInstance()->SetTestingFactory(
+      profile(),
+      base::BindRepeating(&AutocompleteClassifierFactory::BuildInstanceFor));
+
+  constexpr ui::ElementContext kTestContext =
+      ui::ElementContext::CreateFakeContextForTesting(1);
+  ui::UnownedUserDataHost user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser;
+  ON_CALL(std::as_const(mock_browser), GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(user_data_host));
+  ON_CALL(mock_browser, GetProfile()).WillByDefault(testing::Return(profile()));
+
+  TestBrowserElementsForPopup browser_elements(mock_browser, kTestContext);
+  ui::test::TestElement browser_view_element(kBrowserViewElementId,
+                                             kTestContext);
+  browser_view_element.Show();
+
+  TestLocationBarModel location_bar_model;
+  location_bar_model.set_url(GURL("https://example.com/path"));
+  TestLocationBar location_bar(/*command_updater=*/nullptr,
+                               &location_bar_model);
+  auto omnibox_controller =
+      std::make_unique<OmniboxController>(std::make_unique<ChromeOmniboxClient>(
+          &location_bar, &mock_browser, profile()));
+  omnibox_controller->edit_model()->ResetDisplayTexts();
+
+  testing::NiceMock<MockOmniboxPopupPage> local_page;
+  handler_ = std::make_unique<OmniboxPopupHandler>(
+      mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+      local_page.BindAndGetRemote(), web_contents(), omnibox_controller.get());
+
+  handler_->SetInputState("https://example.com/path", gfx::Range(0, 0),
+                          /*user_input_in_progress=*/false, /*full_url=*/"",
+                          /*is_focused=*/true, /*permanent_display_text=*/"",
+                          /*show_full_url=*/false,
+                          omnibox_popup::mojom::MatchesUpdate::kDefault,
+                          /*keyword_model=*/nullptr, /*is_tab_switch=*/false);
+
+  std::vector<ui::ElementIdentifier> emitted_ids;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kOmniboxUrlCopiedEventId,
+              base::BindRepeating(
+                  [](std::vector<ui::ElementIdentifier>* ids,
+                     ui::ElementContext expected_context,
+                     ui::TrackedElement* element) {
+                    EXPECT_EQ(element->context(), expected_context);
+                    ids->push_back(element->identifier());
+                  },
+                  &emitted_ids, kTestContext));
+
+  // Full copy of the current-tab URL emits on `kBrowserViewElementId`.
+  handler_->OnCutOrCopy(/*sequence_number=*/1, /*is_cut=*/false,
+                        "https://example.com/path", gfx::Range(0, 24));
+  EXPECT_THAT(emitted_ids, testing::ElementsAre(kBrowserViewElementId));
+
+  // Partial selection copy of a valid URL prefix does not emit the event.
+  handler_->OnCutOrCopy(/*sequence_number=*/1, /*is_cut=*/false,
+                        "https://example.com/path", gfx::Range(0, 20));
+  EXPECT_EQ(emitted_ids.size(), 1u);
+
+  // Full copy of a typed search query does not emit the event.
+  omnibox_controller->edit_model()->SetUserText(u"how to bake bread");
+  handler_->OnCutOrCopy(/*sequence_number=*/1, /*is_cut=*/false,
+                        "how to bake bread", gfx::Range(0, 17));
+  EXPECT_EQ(emitted_ids.size(), 1u);
 
   handler_.reset();
 }

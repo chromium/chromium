@@ -15,8 +15,10 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/history_clusters/history_clusters_tab_helper.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/omnibox/chrome_omnibox_client.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
@@ -517,6 +519,18 @@ void OmniboxPopupHandler::OnCutOrCopy(uint32_t sequence_number,
           controller_->autocomplete_controller() &&
               controller_->autocomplete_controller()->input().IsZeroSuggest(),
           controller_->edit_model()->GetPageClassification());
+    }
+
+    if (write_url && url.is_valid() && controller_->client() &&
+        controller_->client()->IsChromeOmniboxClient()) {
+      if (auto* browser =
+              static_cast<ChromeOmniboxClient*>(controller_->client())
+                  ->browser()) {
+        if (auto* browser_elements = BrowserElements::From(browser)) {
+          browser_elements->NotifyEvent(kBrowserViewElementId,
+                                        kOmniboxUrlCopiedEventId);
+        }
+      }
     }
 
     if (web_contents_) {

@@ -202,9 +202,11 @@ union OmniboxAction {
   OmniboxActionDropFile drop_file;
   // Notifies the browser the user started dragging text out of the omnibox.
   mojo_base.mojom.Empty drag_start;
-
   // Notifies the browser that given tab switch got rendered into the DOM.
   uint32 tab_switch_painted;
+  // Notifies the browser the user copied or cut all text from the omnibox,
+  // carrying the `browser_version` rendered when the copy occurred.
+  uint32 copy_or_cut_all;
 };
 
 struct ReloadControlState {

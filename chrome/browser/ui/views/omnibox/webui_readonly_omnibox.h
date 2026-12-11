@@ -225,6 +225,8 @@ class WebUIReadOnlyOmnibox
   // Focuses the omnibox after a drop, if it isn't focused already.
   void FocusForDrop();
   base::expected<std::monostate, mojo_base::mojom::ErrorPtr> OnDragStart();
+  base::expected<std::monostate, mojo_base::mojom::ErrorPtr> OnCopyOrCutAll(
+      uint32_t browser_version);
 
   void OnContextMenuReady(views::Widget* widget,
                           const gfx::Point& point,

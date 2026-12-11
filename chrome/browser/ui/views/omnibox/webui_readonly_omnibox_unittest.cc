@@ -11,14 +11,20 @@
 #include <utility>
 #include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+#include "chrome/browser/ui/views/omnibox/test_location_bar.h"
 #include "chrome/browser/ui/views/toolbar/mock_webui_toolbar_control_delegate.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
@@ -30,6 +36,9 @@
 #include "content/public/test/test_web_contents_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/interaction/element_test_util.h"
+#include "ui/base/interaction/element_tracker.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -150,6 +159,37 @@ class WebUIReadOnlyOmniboxTest : public ChromeViewsTestBase {
             .has_value());
   }
 
+  void ResetOmnibox(LocationBar* location_bar) {
+    omnibox_view_.reset();
+    omnibox_client_ = nullptr;
+    auto omnibox_client = std::make_unique<TestOmniboxClient>();
+    omnibox_client_ = omnibox_client.get();
+    omnibox_controller_ =
+        std::make_unique<OmniboxController>(std::move(omnibox_client));
+
+    EXPECT_CALL(*omnibox_client_, GetPrefs())
+        .WillRepeatedly(testing::Return(profile_->GetPrefs()));
+
+    omnibox::RegisterProfilePrefs(
+        static_cast<sync_preferences::TestingPrefServiceSyncable*>(
+            omnibox_controller_->autocomplete_controller()
+                ->autocomplete_provider_client()
+                ->GetPrefs())
+            ->registry());
+
+    // Computing the omnibox's placeholder checks whether AIM is eligible.
+    EXPECT_CALL(*static_cast<MockAimEligibilityService*>(
+                    omnibox_controller_->autocomplete_controller()
+                        ->autocomplete_provider_client()
+                        ->GetAimEligibilityService()),
+                IsAimEligible())
+        .WillRepeatedly(testing::Return(false));
+
+    omnibox_view_ = std::make_unique<WebUIReadOnlyOmnibox>(
+        location_bar, &mock_toolbar_delegate_, omnibox_controller_.get(),
+        update_propagator_);
+  }
+
   // ChromeViewsTestBase:
   void SetUp() override;
   void TearDown() override;
@@ -172,29 +212,6 @@ void WebUIReadOnlyOmniboxTest::SetUp() {
 
   profile_ = TestingProfile::Builder().Build();
 
-  auto omnibox_client = std::make_unique<TestOmniboxClient>();
-  omnibox_client_ = omnibox_client.get();
-  omnibox_controller_ =
-      std::make_unique<OmniboxController>(std::move(omnibox_client));
-
-  EXPECT_CALL(*omnibox_client_, GetPrefs())
-      .WillRepeatedly(testing::Return(profile_->GetPrefs()));
-
-  omnibox::RegisterProfilePrefs(
-      static_cast<sync_preferences::TestingPrefServiceSyncable*>(
-          omnibox_controller_->autocomplete_controller()
-              ->autocomplete_provider_client()
-              ->GetPrefs())
-          ->registry());
-
-  // Computing the omnibox's placeholder checks whether AIM is eligible.
-  EXPECT_CALL(*static_cast<MockAimEligibilityService*>(
-                  omnibox_controller_->autocomplete_controller()
-                      ->autocomplete_provider_client()
-                      ->GetAimEligibilityService()),
-              IsAimEligible())
-      .WillRepeatedly(testing::Return(false));
-
   widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
   auto contents_view = std::make_unique<views::View>();
   contents_view->SetFocusBehavior(views::View::FocusBehavior::ALWAYS);
@@ -214,9 +231,7 @@ void WebUIReadOnlyOmniboxTest::SetUp() {
       });
   update_propagator_.set_toolbar_delegate(&mock_toolbar_delegate_);
 
-  omnibox_view_ = std::make_unique<WebUIReadOnlyOmnibox>(
-      /*location_bar=*/nullptr, &mock_toolbar_delegate_,
-      omnibox_controller_.get(), update_propagator_);
+  ResetOmnibox(/*location_bar=*/nullptr);
 
   wc1_ = web_contents_factory_.CreateWebContents(profile_.get());
   wc2_ = web_contents_factory_.CreateWebContents(profile_.get());
@@ -983,6 +998,106 @@ TEST_F(WebUIReadOnlyOmniboxTest, OnFocusChangedNotifiesPropagator) {
 
   omnibox_controller_->edit_model()->OnKillFocus();
   EXPECT_THAT(update_propagator_.TakeFocusChangedValues(), ElementsAre(false));
+}
+
+class TestBrowserElementsForReadOnlyOmnibox : public BrowserElements {
+ public:
+  DECLARE_SAFE_CAST_TARGET()
+  TestBrowserElementsForReadOnlyOmnibox(BrowserWindowInterface& browser,
+                                        ui::ElementContext context)
+      : BrowserElements(browser), context_(context) {}
+  ~TestBrowserElementsForReadOnlyOmnibox() override = default;
+
+  ui::ElementContext GetContext() override { return context_; }
+
+ private:
+  const ui::ElementContext context_;
+};
+
+DEFINE_SAFE_CAST_TARGET(TestBrowserElementsForReadOnlyOmnibox)
+
+class BrowserBackedTestLocationBar : public TestLocationBar {
+ public:
+  explicit BrowserBackedTestLocationBar(BrowserWindowInterface* browser)
+      : browser_(browser) {}
+  ~BrowserBackedTestLocationBar() override = default;
+
+  BrowserWindowInterface* GetBrowser() override { return browser_; }
+
+ private:
+  raw_ptr<BrowserWindowInterface> browser_;
+};
+
+TEST_F(WebUIReadOnlyOmniboxTest,
+       OnCopyOrCutAllEmitsUrlCopiedEventOnlyForValidUrl) {
+  constexpr ui::ElementContext kTestContext =
+      ui::ElementContext::CreateFakeContextForTesting(1);
+  ui::UnownedUserDataHost user_data_host;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser;
+  ON_CALL(std::as_const(mock_browser), GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(user_data_host));
+
+  TestBrowserElementsForReadOnlyOmnibox browser_elements(mock_browser,
+                                                         kTestContext);
+  ui::test::TestElement browser_view_element(kBrowserViewElementId,
+                                             kTestContext);
+  browser_view_element.Show();
+
+  BrowserBackedTestLocationBar location_bar(&mock_browser);
+  ResetOmnibox(&location_bar);
+  base::ScopedClosureRunner reset_omnibox(base::BindOnce(
+      [](std::unique_ptr<WebUIReadOnlyOmnibox>* view) { view->reset(); },
+      &omnibox_view_));
+
+  location_bar_model()->set_url(GURL("https://example.com/path"));
+  omnibox_controller_->edit_model()->ResetDisplayTexts();
+  omnibox_view_->RevertAll();
+  auto mojo_state = update_propagator_.TakeState();
+  ASSERT_TRUE(mojo_state);
+  const uint32_t url_browser_version = mojo_state->browser_version;
+  ASSERT_GT(url_browser_version, 0u);
+
+  std::vector<ui::ElementIdentifier> emitted_ids;
+  auto subscription =
+      ui::ElementTracker::GetElementTracker()
+          ->AddCustomEventInAnyContextCallback(
+              kOmniboxUrlCopiedEventId,
+              base::BindRepeating(
+                  [](std::vector<ui::ElementIdentifier>* ids,
+                     ui::ElementContext expected_context,
+                     ui::TrackedElement* element) {
+                    EXPECT_EQ(element->context(), expected_context);
+                    ids->push_back(element->identifier());
+                  },
+                  &emitted_ids, kTestContext));
+
+  // A stale `browser_version` (e.g. from before a navigation/tab switch) is
+  // ignored.
+  EXPECT_TRUE(omnibox_view_
+                  ->OnOmniboxAction(
+                      toolbar_ui_api::mojom::OmniboxAction::NewCopyOrCutAll(
+                          url_browser_version - 1))
+                  .has_value());
+  EXPECT_THAT(emitted_ids, IsEmpty());
+
+  // Copying or cutting all text of the current-tab URL emits the event.
+  EXPECT_TRUE(omnibox_view_
+                  ->OnOmniboxAction(
+                      toolbar_ui_api::mojom::OmniboxAction::NewCopyOrCutAll(
+                          url_browser_version))
+                  .has_value());
+  EXPECT_THAT(emitted_ids, ElementsAre(kBrowserViewElementId));
+
+  // Copying or cutting a typed search query does not emit the event.
+  omnibox_view_->SetUserText(u"how to bake bread", /*update_popup=*/false);
+  mojo_state = update_propagator_.TakeState();
+  ASSERT_TRUE(mojo_state);
+  EXPECT_TRUE(omnibox_view_
+                  ->OnOmniboxAction(
+                      toolbar_ui_api::mojom::OmniboxAction::NewCopyOrCutAll(
+                          mojo_state->browser_version))
+                  .has_value());
+  EXPECT_EQ(emitted_ids.size(), 1u);
 }
 
 }  // namespace

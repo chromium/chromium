@@ -5,6 +5,7 @@
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -19,9 +20,12 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "base/test/test_timeouts.h"
 #include "build/buildflag.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browsing_data/browsing_data_important_sites_util.h"
+#include "chrome/browser/history/history_service_factory.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_service_factory.h"
@@ -38,6 +42,10 @@
 #include "chrome/browser/ui/chrome_pages.h"
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
+#include "chrome/browser/ui/location_bar/location_bar.h"
+#include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
+#include "chrome/browser/ui/omnibox/omnibox_view.h"
 #include "chrome/browser/ui/qrcode_generator/qrcode_generator_bubble_controller.h"
 #include "chrome/browser/ui/send_tab_to_self/send_tab_to_self_sub_menu_model.h"
 #include "chrome/browser/ui/tabs/features.h"
@@ -51,8 +59,8 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/incognito_clear_browsing_data_dialog_coordinator.h"
-#include "chrome/browser/ui/views/location_bar/location_bar_view.h"
-#include "chrome/browser/ui/views/omnibox/omnibox_view_views.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/qrcode_generator/qrcode_generator_bubble.h"
 #include "chrome/browser/ui/views/send_tab_to_self/send_tab_to_self_bubble_controller.h"
 #include "chrome/browser/ui/views/test/vertical_tabs_interactive_test_mixin.h"
@@ -63,9 +71,12 @@
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
+#include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/history/core/test/history_service_test_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
+#include "components/keyed_service/core/service_access_type.h"
 #include "components/prefs/pref_service.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/features.h"
@@ -76,6 +87,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/download_manager.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/download_test_observer.h"
 #include "printing/buildflags/buildflags.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -91,12 +103,13 @@
 #endif  // BUILDFLAG(ENABLE_PRINT_PREVIEW)
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
+#include "ui/base/clipboard/clipboard.h"
+#include "ui/base/clipboard/test/test_clipboard.h"
 #include "ui/base/interaction/element_identifier.h"
 #include "ui/base/interaction/interaction_sequence.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
-#include "ui/touch_selection/touch_editing_controller.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
@@ -119,6 +132,58 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kClearBrowsingDataPage);
 
 const std::string GetMetricJourneyPrefix(const base::Feature& feature) {
   return base::StrCat({"CriticalUserJourney.", feature.name});
+}
+
+std::u16string ReadClipboardText() {
+  base::test::TestFuture<std::u16string> future;
+  ui::Clipboard::GetForCurrentThread()->ReadText(
+      ui::ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,
+      future.GetCallback());
+  return future.Get();
+}
+
+constexpr char kFullPopupOmniboxInputJs[] =
+    "document.querySelector('omnibox-full-app')"
+    "?.shadowRoot?.querySelector('omnibox-popup-searchbox')"
+    "?.shadowRoot?.querySelector('cr-searchbox-input')"
+    "?.shadowRoot?.querySelector('#input')";
+
+bool WaitForFullPopupOmniboxValue(content::WebContents* popup_contents,
+                                  std::u16string_view expected_value) {
+  const std::string script =
+      base::StrCat({"(async () => {"
+                    "  const deadline = performance.now() + $2;"
+                    "  while (performance.now() < deadline) {"
+                    "    const input = ",
+                    kFullPopupOmniboxInputJs,
+                    ";"
+                    "    if (input && input.value === $1) {"
+                    "      return true;"
+                    "    }"
+                    "    await new Promise(resolve => setTimeout(resolve, 10));"
+                    "  }"
+                    "  return false;"
+                    "})()"});
+  return content::EvalJs(
+             popup_contents,
+             content::JsReplace(
+                 script, expected_value,
+                 static_cast<int>(
+                     TestTimeouts::action_timeout().InMilliseconds())))
+      .ExtractBool();
+}
+
+bool DispatchFullPopupOmniboxCopy(content::WebContents* popup_contents) {
+  const std::string script =
+      base::StrCat({"const input = ", kFullPopupOmniboxInputJs,
+                    ";"
+                    "input.select();"
+                    "input.dispatchEvent(new ClipboardEvent('copy', {"
+                    "  bubbles: true,"
+                    "  cancelable: true,"
+                    "  composed: true,"
+                    "}));"});
+  return content::ExecJs(popup_contents, script);
 }
 
 }  // namespace
@@ -813,27 +878,16 @@ IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 2);
 }
 
-// TODO(crbug.com/592592997): Support WebUILocationBar in omnibox copy CUJ tests
-// and merge back into `RealCriticalUserJourneyServiceInteractiveTest`. The test
-// dereferences `GetLocationBarView()->omnibox_view()`, and `WebUILocationBar`
-// does not emit `kOmniboxUrlCopiedEventId` yet (`kWebUIToolbar` also enables
-// `IsWebUILocationBarEnabled()`).
-class ShareUrlOmniboxCopyInteractiveTest
-    : public RealCriticalUserJourneyServiceInteractiveTest {
- public:
-  ShareUrlOmniboxCopyInteractiveTest() {
-    disabled_features_.InitWithFeatures(
-        {}, {features::kWebUILocationBar, features::kWebUIToolbar});
-  }
-
- private:
-  base::test::ScopedFeatureList disabled_features_;
-};
-
-IN_PROC_BROWSER_TEST_F(ShareUrlOmniboxCopyInteractiveTest,
+IN_PROC_BROWSER_TEST_F(RealCriticalUserJourneyServiceInteractiveTest,
                        ShareUrlViaOmniboxCopyExcludesSearchQueries) {
+  ui::TestClipboard::CreateForCurrentThread();
+  base::ScopedClosureRunner destroy_clipboard(
+      base::BindOnce(&ui::Clipboard::DestroyClipboardForCurrentThread));
+
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
+  ASSERT_TRUE(ui_test_utils::BringBrowserWindowToFront(browser()));
+  WaitForInitialWebUIToolbar(browser());
 
   base::HistogramTester histograms;
   const std::string step_reached =
@@ -841,17 +895,44 @@ IN_PROC_BROWSER_TEST_F(ShareUrlOmniboxCopyInteractiveTest,
   const std::string result =
       base::StrCat({GetMetricJourneyPrefix(kShareUrlJourney), ".Result"});
 
-  OmniboxViewViews* omnibox_view =
-      BrowserView::GetBrowserViewForBrowser(browser())
-          ->GetLocationBarView()
-          ->omnibox_view();
+  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
+  LocationBar* location_bar = browser_view->GetLocationBar();
+  ASSERT_TRUE(location_bar);
+  OmniboxView* omnibox_view = location_bar->GetOmniboxView();
   ASSERT_TRUE(omnibox_view);
 
-  // Copying the full current-tab URL completes the journey.
-  omnibox_view->SelectAll(false);
-  omnibox_view->ExecuteCommand(
-      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy), 0);
+  content::WebContents* full_popup_contents = nullptr;
+  if (omnibox_view->IsFullWebUIOmnibox()) {
+    location_bar->FocusLocation(/*is_user_initiated=*/true,
+                                /*clear_focus_if_failed=*/false);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      OmniboxPopupView* popup_view = location_bar->GetOmniboxPopupView();
+      OmniboxPopupHost* host = popup_view ? popup_view->popup_host() : nullptr;
+      OmniboxPopupWebUIBaseContent* webui_content =
+          host ? host->GetWebUIContent() : nullptr;
+      full_popup_contents =
+          webui_content ? webui_content->GetWrappedWebContents() : nullptr;
+      return full_popup_contents != nullptr &&
+             popup_view->IsPopupHandlerReady() &&
+             location_bar->GetOmniboxController()->IsPopupOpen();
+    }));
+    ASSERT_TRUE(content::WaitForLoadStop(full_popup_contents));
+  }
 
+  // Copying the full current-tab URL completes the journey.
+  if (full_popup_contents) {
+    ASSERT_TRUE(WaitForFullPopupOmniboxValue(full_popup_contents,
+                                             omnibox_view->GetText()));
+    ASSERT_TRUE(DispatchFullPopupOmniboxCopy(full_popup_contents));
+  } else {
+    ASSERT_TRUE(FocusOmniboxAndSelectAll(browser()));
+    browser_view->Copy();
+  }
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               step_reached,
+               static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied)) == 1;
+  }));
   histograms.ExpectBucketCount(
       step_reached, static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied),
       1);
@@ -859,10 +940,39 @@ IN_PROC_BROWSER_TEST_F(ShareUrlOmniboxCopyInteractiveTest,
       result, CriticalUserJourneySession::JourneyResult::kCompleted, 1);
 
   // Copying a typed search query does not complete the journey.
-  omnibox_view->SetUserText(u"how to bake bread");
-  omnibox_view->SelectAll(false);
-  omnibox_view->ExecuteCommand(
-      std::to_underlying(ui::TouchEditable::MenuCommands::kCopy), 0);
+  if (full_popup_contents) {
+    ASSERT_TRUE(content::ExecJs(
+        full_popup_contents,
+        base::StrCat({"const input = ", kFullPopupOmniboxInputJs,
+                      ";"
+                      "const data = new DataTransfer();"
+                      "data.setData('text/plain', 'how to bake bread');"
+                      "input.select();"
+                      "input.dispatchEvent(new ClipboardEvent('paste', {"
+                      "  clipboardData: data,"
+                      "  bubbles: true,"
+                      "  cancelable: true,"
+                      "  composed: true,"
+                      "}));"})));
+    ASSERT_TRUE(WaitForFullPopupOmniboxValue(full_popup_contents,
+                                             u"how to bake bread"));
+    ASSERT_TRUE(DispatchFullPopupOmniboxCopy(full_popup_contents));
+  } else {
+    ASSERT_TRUE(FocusOmniboxAndSelectText(browser(), u"how to bake bread"));
+    browser_view->Copy();
+  }
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return ReadClipboardText() == u"how to bake bread"; }));
+  if (full_popup_contents) {
+    // Pasting into the full WebUI omnibox starts autocomplete, including an
+    // asynchronous `HistoryURLProvider` query on the history backend. Flush
+    // pending history requests before teardown (crbug.com/586636894).
+    history::BlockUntilHistoryProcessesPendingRequests(
+        HistoryServiceFactory::GetForProfile(
+            browser()->GetProfile(), ServiceAccessType::EXPLICIT_ACCESS));
+  } else if (features::IsWebUILocationBarEnabled()) {
+    ASSERT_TRUE(FlushWebUIToolbarPipes(browser()));
+  }
 
   histograms.ExpectBucketCount(
       step_reached, static_cast<int>(ShareUrlJourneySteps::kOmniboxUrlCopied),

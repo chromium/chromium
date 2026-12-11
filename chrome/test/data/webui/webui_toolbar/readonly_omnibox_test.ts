@@ -4,7 +4,7 @@
 
 import 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 
-import {assertEquals, assertFalse, assertGE, assertLE, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertGE, assertLE, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {BrowserProxyImpl, OmniboxTextColor, TrackedElementManager} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
 import type {ReadonlyOmniboxElement} from 'chrome://webui-toolbar.top-chrome/webui_toolbar.js';
@@ -1759,6 +1759,133 @@ suite('ReadonlyOmnibox', function() {
         await microtasksFinished();
 
         assertEquals(0, uiHandler.getCallCount('onOmniboxAction'));
+      });
+
+  test('Copying all text notifies browser with copyOrCutAll', async () => {
+    omnibox.browserOmniboxState = {
+      ...initialState,
+      browserVersion: 3,
+      textPieces: [{
+        text: 'example.com/path',
+        strikethrough: false,
+        color: OmniboxTextColor.kOmniboxText,
+      }],
+      formattedFullUrl: 'https://example.com/path',
+      selection: null,
+    };
+    await microtasksFinished();
+
+    const input = getTextInput();
+    input.focus();
+    input.setSelectionRange(0, input.value.length);
+    await uiHandler.whenCalled('adjustOmniboxTextForCopy');
+    await microtasksFinished();
+    // Even if the asynchronous adjusted copy result has not resolved yet,
+    // copying all text still notifies the browser with the current version.
+    omnibox.adjustedCopyResult = null;
+    await microtasksFinished();
+
+    uiHandler.reset();
+    input.dispatchEvent(new ClipboardEvent('copy', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: new DataTransfer(),
+    }));
+    await microtasksFinished();
+
+    assertEquals(1, uiHandler.getCallCount('onOmniboxAction'));
+    const [action] = uiHandler.getArgs('onOmniboxAction');
+    assertDeepEquals({copyOrCutAll: 3}, action);
+  });
+
+  test('Copying partial selection does not send copyOrCutAll', async () => {
+    omnibox.browserOmniboxState = {
+      ...initialState,
+      textPieces: [{
+        text: 'example.com/path',
+        strikethrough: false,
+        color: OmniboxTextColor.kOmniboxText,
+      }],
+      formattedFullUrl: 'https://example.com/path',
+      selection: null,
+    };
+    await microtasksFinished();
+
+    const input = getTextInput();
+    input.focus();
+    input.setSelectionRange(2, 7);
+    await uiHandler.whenCalled('adjustOmniboxTextForCopy');
+    await microtasksFinished();
+
+    uiHandler.reset();
+    input.dispatchEvent(new ClipboardEvent('copy', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: new DataTransfer(),
+    }));
+    await microtasksFinished();
+
+    assertEquals(0, uiHandler.getCallCount('onOmniboxAction'));
+  });
+
+  test('Copying empty omnibox does not send copyOrCutAll', async () => {
+    const input = getTextInput();
+    input.focus();
+    input.setSelectionRange(0, 0);
+    await microtasksFinished();
+
+    uiHandler.reset();
+    input.dispatchEvent(new ClipboardEvent('copy', {
+      bubbles: true,
+      cancelable: true,
+      clipboardData: new DataTransfer(),
+    }));
+    await microtasksFinished();
+
+    assertEquals(0, uiHandler.getCallCount('onOmniboxAction'));
+  });
+
+  test(
+      'Cutting all text notifies browser with copyOrCutAll before textInput',
+      async () => {
+        omnibox.browserOmniboxState = {
+          ...initialState,
+          browserVersion: 5,
+          textPieces: [{
+            text: 'example.com/path',
+            strikethrough: false,
+            color: OmniboxTextColor.kOmniboxText,
+          }],
+          formattedFullUrl: 'https://example.com/path',
+          selection: null,
+        };
+        await microtasksFinished();
+
+        const input = getTextInput();
+        input.focus();
+        input.setSelectionRange(0, input.value.length);
+        await uiHandler.whenCalled('adjustOmniboxTextForCopy');
+        await microtasksFinished();
+        omnibox.adjustedCopyResult = {
+          adjustedText: 'https://example.com/path',
+          adjustedUrl: 'https://example.com/path',
+          pageTitle: 'Example',
+        };
+        await microtasksFinished();
+
+        uiHandler.reset();
+        input.dispatchEvent(new ClipboardEvent('cut', {
+          bubbles: true,
+          cancelable: true,
+          clipboardData: new DataTransfer(),
+        }));
+        await microtasksFinished();
+
+        const actions = uiHandler.getArgs('onOmniboxAction');
+        assertEquals(2, actions.length);
+        assertDeepEquals({copyOrCutAll: 5}, actions[0]);
+        assertTrue('textInput' in actions[1]);
+        assertEquals('', actions[1].textInput.text);
       });
 
   test('RetracksElementOnReconnect', async () => {

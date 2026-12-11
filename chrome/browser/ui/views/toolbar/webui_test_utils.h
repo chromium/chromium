@@ -58,6 +58,16 @@ void WaitUntilInitialWebUIPaintAndFlushMetricsForTesting(
 // Waits until the InitialWebUIManager says the toolbar is ready.
 void WaitForInitialWebUIToolbar(BrowserWindowInterface* browser);
 
+// Focuses the inline toolbar Omnibox and selects all of its current text
+// without modifying it (e.g. to copy the current tab's URL). `browser`'s
+// widget must already be active, and the Omnibox must not already be focused
+// with a user-modified or partial selection (`ui_version != 0` on the WebUI
+// side). When the Omnibox is hosted in the WebUI toolbar (without full-popup
+// mode), also waits until the WebUI reflects the focused input, selection, and
+// adjusted copy text.
+[[nodiscard]] ::testing::AssertionResult FocusOmniboxAndSelectAll(
+    BrowserWindowInterface* browser);
+
 // Focuses the inline toolbar Omnibox, sets its text to `text` (must be
 // non-empty), and selects all of it. `browser`'s widget must already be active
 // (e.g. via `BringBrowserWindowToFront()` or

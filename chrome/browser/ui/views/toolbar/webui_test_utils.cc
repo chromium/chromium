@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 
+#include <optional>
+
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -234,10 +236,12 @@ void WaitForInitialWebUIToolbar(BrowserWindowInterface* browser) {
   run_loop.Run();
 }
 
-::testing::AssertionResult FocusOmniboxAndSelectText(
+namespace {
+
+::testing::AssertionResult FocusOmniboxAndSelectImpl(
     BrowserWindowInterface* browser,
-    std::u16string_view text) {
-  if (text.empty()) {
+    std::optional<std::u16string_view> text) {
+  if (text.has_value() && text->empty()) {
     return ::testing::AssertionFailure() << "Omnibox text must be non-empty.";
   }
   BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser);
@@ -266,8 +270,16 @@ void WaitForInitialWebUIToolbar(BrowserWindowInterface* browser) {
     return ::testing::AssertionFailure() << "LocationBar never got focus.";
   }
 
-  const std::u16string text_str(text);
-  omnibox_view->SetUserText(text_str, /*update_popup=*/false);
+  std::u16string text_str;
+  if (text.has_value()) {
+    text_str = std::u16string(*text);
+    omnibox_view->SetUserText(text_str, /*update_popup=*/false);
+  } else {
+    text_str = omnibox_view->GetText();
+    if (text_str.empty()) {
+      return ::testing::AssertionFailure() << "Omnibox text is empty.";
+    }
+  }
   omnibox_view->SelectAll(/*reversed=*/false);
   if (!omnibox_view->IsSelectAll() || omnibox_view->GetText() != text_str) {
     return ::testing::AssertionFailure() << "OmniboxView state not updated.";
@@ -294,6 +306,19 @@ void WaitForInitialWebUIToolbar(BrowserWindowInterface* browser) {
     }
   }
   return ::testing::AssertionSuccess();
+}
+
+}  // namespace
+
+::testing::AssertionResult FocusOmniboxAndSelectAll(
+    BrowserWindowInterface* browser) {
+  return FocusOmniboxAndSelectImpl(browser, std::nullopt);
+}
+
+::testing::AssertionResult FocusOmniboxAndSelectText(
+    BrowserWindowInterface* browser,
+    std::u16string_view text) {
+  return FocusOmniboxAndSelectImpl(browser, text);
 }
 
 void SetUpWebUI(const ui::ElementIdentifier& element_id,

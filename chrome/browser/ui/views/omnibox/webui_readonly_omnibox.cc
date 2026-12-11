@@ -17,6 +17,8 @@
 #include "base/time/time.h"
 #include "chrome/browser/external_protocol/external_protocol_handler.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/location_bar/location_bar.h"
 #include "chrome/browser/ui/omnibox/ai_mode_page_action_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
@@ -178,6 +180,9 @@ WebUIReadOnlyOmnibox::OnOmniboxAction(
         pending_tab_switch_paint_.reset();
       }
       return base::ok(std::monostate());
+
+    case toolbar_ui_api::mojom::OmniboxAction::Tag::kCopyOrCutAll:
+      return OnCopyOrCutAll(action->get_copy_or_cut_all());
   }
 }
 
@@ -1165,6 +1170,32 @@ WebUIReadOnlyOmnibox::OnDragStart() {
   // may want to drop the text on something that the popup covers.
   if (auto* popup_closer = controller()->client()->GetOmniboxPopupCloser()) {
     popup_closer->CloseWithReason(omnibox::PopupCloseReason::kTextDrag);
+  }
+  return base::ok(std::monostate());
+}
+
+base::expected<std::monostate, mojo_base::mojom::ErrorPtr>
+WebUIReadOnlyOmnibox::OnCopyOrCutAll(uint32_t browser_version) {
+  if (browser_version != browser_version_) {
+    return base::ok(std::monostate());
+  }
+
+  std::u16string text = GetText();
+  if (text.empty()) {
+    return base::ok(std::monostate());
+  }
+
+  GURL url;
+  bool write_url = false;
+  controller()->edit_model()->AdjustTextForCopy(/*sel_min=*/0, &text, &url,
+                                                &write_url);
+  if (write_url && url.is_valid() && location_bar_) {
+    if (auto* browser = location_bar_->GetBrowser()) {
+      if (auto* browser_elements = BrowserElements::From(browser)) {
+        browser_elements->NotifyEvent(kBrowserViewElementId,
+                                      kOmniboxUrlCopiedEventId);
+      }
+    }
   }
   return base::ok(std::monostate());
 }
