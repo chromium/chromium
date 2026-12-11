@@ -279,7 +279,11 @@ ci_builder(
             "x64",
         ],
     ),
-    targets = targets.bundle(),
+    targets = targets.bundle(
+        additional_compile_targets = [
+            "chrome",
+        ],
+    ),
     builderless = False,
     # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
     os = None,
@@ -404,7 +408,11 @@ ci_builder(
             "x64",
         ],
     ),
-    targets = targets.bundle(),
+    targets = targets.bundle(
+        additional_compile_targets = [
+            "chrome",
+        ],
+    ),
     builderless = False,
     # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
     os = None,
@@ -433,7 +441,11 @@ ci_builder(
             "x64",
         ],
     ),
-    targets = targets.bundle(),
+    targets = targets.bundle(
+        additional_compile_targets = [
+            "chrome",
+        ],
+    ),
     builderless = False,
     # Override file-level LINUX_DEFAULT; builder:<name> already targets the OS.
     os = None,

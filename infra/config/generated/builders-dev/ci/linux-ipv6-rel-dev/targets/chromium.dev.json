@@ -1,3 +1,7 @@
 {
-  "linux-ipv6-rel-dev": {}
+  "linux-ipv6-rel-dev": {
+    "additional_compile_targets": [
+      "chrome"
+    ]
+  }
 }
