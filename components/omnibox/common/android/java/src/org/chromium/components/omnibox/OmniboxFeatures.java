@@ -164,11 +164,6 @@ public class OmniboxFeatures {
     private static final CachedFlag sOmniboxAimOpenInNewTab =
             newFlag(OmniboxFeatureList.OMNIBOX_AIM_OPEN_IN_NEW_TAB, FeatureState.ENABLED_IN_TEST);
 
-    public static final CachedFlag sOmniboxSessionlessVoiceSearch =
-            newFlag(
-                    OmniboxFeatureList.OMNIBOX_SESSIONLESS_VOICE_SEARCH,
-                    FeatureState.ENABLED_IN_PROD);
-
     public static final CachedFlag sSuppressStatusIconDuringHttpNavigation =
             newFlag(
                     OmniboxFeatureList.SUPPRESS_STATUS_ICON_DURING_HTTP_NAVIGATION,

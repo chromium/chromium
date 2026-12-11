@@ -344,7 +344,6 @@ BASE_DECLARE_FEATURE(kResetSuggestionsScroll);
 // If enabled, typed-text autocomplete requests are started right after the
 // next frame is drawn, instead of after a fixed 30ms delay.
 BASE_DECLARE_FEATURE(kOmniboxPostFrameAutocompleteStart);
-BASE_DECLARE_FEATURE(kOmniboxSessionlessVoiceSearch);
 BASE_DECLARE_FEATURE(kSuppressStatusIconDuringHttpNavigation);
 BASE_DECLARE_FEATURE(kOmniboxSuggestSecureUrls);
 BASE_DECLARE_FEATURE(kOmniboxAndroidIntranetRedirect);

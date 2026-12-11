@@ -2744,14 +2744,6 @@ public class AutocompleteMediatorUnitTest {
     }
 
     @Test
-    @DisableFeatures(OmniboxFeatureList.OMNIBOX_SESSIONLESS_VOICE_SEARCH)
-    public void loadUrlFromVoice_outsideInputSession_killswitchDisabled_doesNotLoadUrl() {
-        mMediator.loadUrlFromVoice("sample voice query", mProfile);
-
-        verify(mAutocompleteDelegate, never()).loadUrl(any());
-    }
-
-    @Test
     public void loadUrlFromVoice_nonHttpMatch_fallsBackToSearch() {
         mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
         doReturn(createExactUrlMatch(JUnitTestGURLs.CHROME_ABOUT))

@@ -713,10 +713,6 @@ BASE_FEATURE(kResetSuggestionsScroll, DISABLED);
 // (b/578525544).
 BASE_FEATURE(kOmniboxPostFrameAutocompleteStart, DISABLED);
 
-// Kill switch for special handling for session-less voice search queries
-// (e.g. from NTP fakebox). This special case was added to address b/541295247.
-BASE_FEATURE(kOmniboxSessionlessVoiceSearch, ENABLED);
-
 // Kill switch for suppressing status icon during HTTP/HTTPS navigation.
 BASE_FEATURE(kSuppressStatusIconDuringHttpNavigation, ENABLED);
 
@@ -782,7 +778,6 @@ static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
       &kOmniboxDisableTabsForCanvas,
       &kOmniboxAimOpenInNewTab,
       &kMobileContextualSuggestions,
-      &kOmniboxSessionlessVoiceSearch,
       &kSuppressStatusIconDuringHttpNavigation,
       &kOmniboxSuggestSecureUrls,
       &kZeroSuggestPrefetchOnPageLoadAndTabSwitch,

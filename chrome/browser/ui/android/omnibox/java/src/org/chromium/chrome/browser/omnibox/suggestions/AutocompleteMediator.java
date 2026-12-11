@@ -2014,7 +2014,6 @@ class AutocompleteMediator
         final @Nullable AutocompleteController autocomplete;
 
         if (!isInInputSession()) {
-            if (!OmniboxFeatures.sOmniboxSessionlessVoiceSearch.isEnabled()) return;
             if (fallbackProfile == null) return;
             profile = fallbackProfile;
             autocomplete = AutocompleteController.getForProfile(profile);
