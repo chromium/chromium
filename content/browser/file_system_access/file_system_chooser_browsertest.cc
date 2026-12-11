@@ -37,6 +37,7 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
@@ -2721,9 +2722,21 @@ class WindowBoundsWebContentsDelegate : public content::WebContentsDelegate {
   gfx::Rect bounds_;
 };
 
+class FileSystemChooserMinWindowSizeBrowserTest
+    : public FileSystemChooserBrowserTest {
+ public:
+  FileSystemChooserMinWindowSizeBrowserTest() {
+    min_window_size_feature_.InitAndEnableFeature(
+        features::kFileChooserMinWindowSize);
+  }
+
+ private:
+  base::test::ScopedFeatureList min_window_size_feature_;
+};
+
 // Ensure dialog is not shown if window size is smaller than the minimum
 // dimensions.
-IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
+IN_PROC_BROWSER_TEST_F(FileSystemChooserMinWindowSizeBrowserTest,
                        MAYBE_DontShowInSmallWindow) {
   FakeFileSystemAccessPermissionContext permission_context;
   static_cast<FileSystemAccessManagerImpl*>(
@@ -2765,7 +2778,7 @@ IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
 
 // Show the dialog then resize the window below minimum dimensions and ensure
 // the dialog is dismissed.
-IN_PROC_BROWSER_TEST_F(FileSystemChooserBrowserTest,
+IN_PROC_BROWSER_TEST_F(FileSystemChooserMinWindowSizeBrowserTest,
                        MAYBE_ShowThenResizeSmall) {
   GURL url = embedded_test_server()->GetURL("/title1.html");
   EXPECT_TRUE(NavigateToURL(shell(), url));

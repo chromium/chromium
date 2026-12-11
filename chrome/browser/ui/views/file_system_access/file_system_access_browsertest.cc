@@ -14,6 +14,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_file_util.h"
 #include "base/test/test_future.h"
@@ -52,6 +53,7 @@
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/drop_data.h"
 #include "content/public/test/back_forward_cache_util.h"
@@ -1887,9 +1889,21 @@ IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
   ASSERT_EQ("AbortError", content::EvalJs(first_tab, "window.p"));
 }
 
+class FileSystemAccessMinWindowSizeBrowserTest
+    : public FileSystemAccessBrowserTest {
+ public:
+  FileSystemAccessMinWindowSizeBrowserTest() {
+    min_window_size_feature_.InitAndEnableFeature(
+        features::kFileChooserMinWindowSize);
+  }
+
+ private:
+  base::test::ScopedFeatureList min_window_size_feature_;
+};
+
 // Test that resizing a window below minimum dimensions while the dialog is
 // showing closes the dialog.
-IN_PROC_BROWSER_TEST_F(FileSystemAccessBrowserTest,
+IN_PROC_BROWSER_TEST_F(FileSystemAccessMinWindowSizeBrowserTest,
                        ShowOpenFileThenResizeSmall) {
   // Use a popup browser because normal tabbed browser windows on macOS enforce
   // a minimum client size of 500x375 (via kMainBrowserContentsMinimumWidth and
