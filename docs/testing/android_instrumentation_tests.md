@@ -48,6 +48,9 @@ and follow examples in the Transit Layer.
 * Instrumentation Unit test example:
   [ExampleOnDeviceUnitTest](/chrome/android/javatests/src/org/chromium/chrome/browser/ExampleOnDeviceUnitTest.java)
 
+For tests that need more than one display on desktop Android, see
+[android_multidisplay_tests.md](android_multidisplay_tests.md).
+
 ## Tracing
 
 Enabling tracing during a test run allows all the function calls involved to be

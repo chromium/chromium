@@ -770,7 +770,7 @@ android_library("ui_java_test_support") {
 }
 
 # Test support for creating simulated displays in instrumentation tests on
-# desktop Android.
+# desktop Android. See //docs/testing/android_multidisplay_tests.md.
 android_library("multidisplay_test_support_java") {
   testonly = true
   sources = [

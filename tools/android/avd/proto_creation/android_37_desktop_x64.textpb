@@ -42,7 +42,7 @@ avd_settings {
   # capture, crbug.com/459987603) to support multi-display cursor movement and
   # pure SOURCE_MOUSE events. However, mouse capture/repositioning breaks cursor
   # tracking on Wayland and Chrome Remote Desktop (crbug.com/524088899). Since
-  # Clank currently does not have tests that require multi-display, switch to
+  # Clank currently has no tests of cursor movement across displays, switch to
   # VirtioTablet (crbug.com/562275578) for 1:1 absolute coordinates while still
   # supporting mouse hover, right/middle click, and scroll wheel on a single
   # display.
