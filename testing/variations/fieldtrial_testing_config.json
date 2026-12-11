@@ -10659,6 +10659,24 @@
             ]
         }
     ],
+    "GlicMarketingAutoOpenM2": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Arm1_SingleCta",
+                    "enable_features": [
+                        "GlicDisableDaisyChainingFromPromotionPage"
+                    ]
+                }
+            ]
+        }
+    ],
     "GlicMediaData": [
         {
             "platforms": [

@@ -33,10 +33,11 @@ class GlicMarketingPageTabHelperBrowserTest : public GlicBrowserTest {
   }
   void SetUp() override {
     ASSERT_TRUE(marketing_server_.InitializeAndListen());
-    scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        features::kGlicMarketingAutoOpen,
-        {{features::kGlicMarketingAutoOpenAllowlistedUrlsParam,
-          marketing_server_.GetURL("/title1.html").spec()}});
+    scoped_feature_list_.InitWithFeaturesAndParameters(
+        {{features::kGlicMarketingAutoOpen,
+          {{features::kGlicMarketingAutoOpenAllowlistedUrlsParam,
+            marketing_server_.GetURL("/title1.html").spec()}}}},
+        {features::kGlicDisableDaisyChainingFromPromotionPage});
     InitAdditionalFeatures();
     GlicBrowserTest::SetUp();
   }
