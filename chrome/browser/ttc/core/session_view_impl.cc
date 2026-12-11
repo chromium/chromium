@@ -15,8 +15,8 @@
 #include "chrome/browser/ttc/core/hold_to_speak_controller.h"
 #include "chrome/browser/ttc/core/hotl/hotl_sound_player.h"
 #include "chrome/browser/ttc/core/overlay_controller.h"
-#include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_view_delegate.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/toasts/toast_controller.h"
@@ -62,11 +62,11 @@ ToastId GetToastIdForError(ErrorCode error) {
   NOTREACHED();
 }
 
-ToastId GetToastIdForSpeakerVolumeWarning(SpeakerVolumeWarning warning) {
+ToastId GetToastIdForWarning(WarningCode warning) {
   switch (warning) {
-    case SpeakerVolumeWarning::kMuted:
+    case WarningCode::kSpeakerMuted:
       return ToastId::kTtcSpeakerMuted;
-    case SpeakerVolumeWarning::kLow:
+    case WarningCode::kSpeakerVolumeLow:
       return ToastId::kTtcSpeakerVolumeLow;
   }
   NOTREACHED();
@@ -94,6 +94,10 @@ void SessionViewImpl::OnError(ErrorCode error) {
   ShowToast(GetToastIdForError(error));
 }
 
+void SessionViewImpl::OnWarning(WarningCode warning) {
+  ShowToast(GetToastIdForWarning(warning));
+}
+
 void SessionViewImpl::OnUserAudioLevelUpdate(float audio_level) {
   audio_level_callbacks_.Notify(audio_level);
 }
@@ -116,10 +120,6 @@ void SessionViewImpl::OnSystemMicMuteChanged(bool muted, bool at_stream_start) {
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
   ShowToast(ToastId::kTtcMicrophoneMuted);
-}
-
-void SessionViewImpl::OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) {
-  ShowToast(GetToastIdForSpeakerVolumeWarning(warning));
 }
 
 void SessionViewImpl::OnPointerLocationsReported(

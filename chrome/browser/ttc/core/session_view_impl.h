@@ -13,6 +13,7 @@
 #include "chrome/browser/ttc/core/session_controller.h"
 #include "chrome/browser/ttc/core/session_view.h"
 #include "chrome/browser/ttc/core/states.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/browser/ui/views/ttc/ttc_view_delegate.h"
 #include "components/ttc/app/public/error_codes.h"
@@ -30,7 +31,7 @@ class OverlayController;
 class SessionViewDelegate;
 
 ToastId GetToastIdForError(ErrorCode error);
-ToastId GetToastIdForSpeakerVolumeWarning(SpeakerVolumeWarning warning);
+ToastId GetToastIdForWarning(WarningCode warning);
 
 class SessionViewImpl : public SessionView, public TtcViewDelegate {
  public:
@@ -41,10 +42,10 @@ class SessionViewImpl : public SessionView, public TtcViewDelegate {
 
   // SessionController::Observer:
   void OnError(ErrorCode error) override;
+  void OnWarning(WarningCode warning) override;
   void OnUserAudioLevelUpdate(float audio_level) override;
   void OnMicCaptureChanged(bool capturing) override;
   void OnSystemMicMuteChanged(bool muted, bool at_stream_start) override;
-  void OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) override;
   void OnPointerLocationsReported(base::span<const gfx::Point> points) override;
   void OnPageRestricted(PageRestrictionReason reason) override;
 

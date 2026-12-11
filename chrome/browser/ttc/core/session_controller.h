@@ -11,6 +11,7 @@
 #include "base/observer_list_types.h"
 #include "chrome/browser/ttc/app/public/audio_envelope.h"
 #include "chrome/browser/ttc/core/states.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "components/ttc/app/public/error_codes.h"
 #include "components/ttc/app/public/page_context_types.h"
 #include "components/ttc/app/public/tool_types.h"
@@ -27,14 +28,6 @@ class Conversation;
 class DebugSink;
 class SessionJournal;
 
-// Why the user might not hear the model's replies.
-enum class SpeakerVolumeWarning {
-  // The system muted the output.
-  kMuted,
-  // The output volume is at or below `kTtcSpeakerVolumeMinPercent`.
-  kLow,
-};
-
 // High-level lifecycle coordinator for a TTC session. Manages the lifetime
 // of the session UI (SessionView) and the model interaction (Conversation).
 // Agnostic of the underlying MES transport protocol.
@@ -47,6 +40,7 @@ class SessionController {
     virtual void OnModelTurnComplete() {}
     virtual void OnModelInterrupted() {}
     virtual void OnError(ErrorCode error) {}
+    virtual void OnWarning(WarningCode warning) {}
     virtual void OnToolExecutionCompleted(const std::string& tool_name,
                                           const base::DictValue& arguments,
                                           const ToolResponse& response) {}
@@ -74,12 +68,6 @@ class SessionController {
     // running, so audio levels continue at zero while muted. See
     // `SessionController::OnSystemMicMuteChanged()`.
     virtual void OnSystemMicMuteChanged(bool muted, bool at_stream_start) {}
-    // The user might not hear the model because of the system's output
-    // volume. Only reported while the session is live. Muting is reported when
-    // the session goes live muted and each time the system mutes the output
-    // after that. Low volume is reported at most once per session, when the
-    // model speaks.
-    virtual void OnSpeakerVolumeWarning(SpeakerVolumeWarning warning) {}
     // The user is taken to be pointing at `points`, in DIPs relative to the
     // top left of the voice-focused contents. Reported when the get_pointer
     // tool tells the model so. With speech capture, a point that comes from a

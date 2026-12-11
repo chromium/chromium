@@ -96,6 +96,7 @@ source_set("core") {
     "ttc_keyed_service_factory.h",
     "ttc_page_context_monitor.h",
     "voice_focused_contents_tracker.h",
+    "warning_codes.h",
   ]
   public_deps = [
     ":buildflags",
@@ -187,6 +188,7 @@ source_set("impl") {
     "ttc_keyed_service_factory.cc",
     "ttc_page_context_monitor.cc",
     "voice_focused_contents_tracker.cc",
+    "warning_codes.cc",
   ]
   if (enable_ttc_webui) {
     sources += [

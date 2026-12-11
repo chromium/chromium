@@ -12,7 +12,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "chrome/browser/ttc/core/output_volume_monitor.h"
-#include "chrome/browser/ttc/core/session_controller.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 
 namespace ttc {
 
@@ -21,16 +21,16 @@ class SessionJournal;
 
 // Tracks the system's default audio output while a TTC session is live and
 // invokes `warning_callback` when the user might not hear model replies:
-// - `kMuted`: emitted immediately if already muted when created, and on each
-//   subsequent transition to muted.
-// - `kLow`: emitted immediately if already unmuted at or below
-//   `kTtcSpeakerVolumeMinPercent` when created, and on each subsequent drop to
-//   that threshold after rising above `kTtcSpeakerVolumeMinPercent + 5%` (or
-//   after muting/losing volume control). Disabled when
-//   `kTtcSpeakerVolumeMinPercent <= 0`.
+// - `WarningCode::kSpeakerMuted`: emitted immediately if already muted when
+//   created, and on each subsequent transition to muted.
+// - `WarningCode::kSpeakerVolumeLow`: emitted immediately if already unmuted
+//   at or below `kTtcSpeakerVolumeMinPercent` when created, and on each
+//   subsequent drop to that threshold after rising above
+//   `kTtcSpeakerVolumeMinPercent + 5%` (or after muting/losing volume
+//   control). Disabled when `kTtcSpeakerVolumeMinPercent <= 0`.
 class SpeakerVolumeWarningDetector {
  public:
-  using WarningCallback = base::RepeatingCallback<void(SpeakerVolumeWarning)>;
+  using WarningCallback = base::RepeatingCallback<void(WarningCode)>;
 
   // Returns null if the platform cannot read the system output volume.
   static std::unique_ptr<SpeakerVolumeWarningDetector> MaybeCreate(
@@ -65,7 +65,7 @@ class SpeakerVolumeWarningDetector {
   // muted slider moves do not emit duplicate warnings.
   std::optional<OutputVolumeState> output_volume_;
 
-  // True once `kLow` has been emitted, until volume rises above
+  // True once `kSpeakerVolumeLow` has been emitted, until volume rises above
   // `kTtcSpeakerVolumeMinPercent + 5%`, mutes, loses volume control, or the
   // threshold is disabled. Prevents repeated warnings from jitter around the
   // threshold.

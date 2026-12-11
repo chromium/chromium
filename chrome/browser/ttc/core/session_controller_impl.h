@@ -32,6 +32,7 @@
 #include "chrome/browser/ttc/core/transcript_tracker.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "components/actor/core/task_id.h"
 #include "components/ttc/app/public/conversation.h"
 
@@ -166,7 +167,7 @@ class SessionControllerImpl : public SessionController,
   void OnInactivityTimeout();
   void OnSessionEndConditionDetected(
       SessionEndConditionDetector::Reason reason);
-  void NotifySpeakerVolumeWarning(SpeakerVolumeWarning warning);
+  void NotifyWarning(WarningCode warning);
 
   // Notifies observers of the tool call completion and returns the response to
   // forward it to the chained callback.

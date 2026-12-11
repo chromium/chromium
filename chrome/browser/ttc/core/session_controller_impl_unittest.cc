@@ -52,6 +52,7 @@
 #include "chrome/browser/ttc/core/test_utils.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_keyed_service_factory.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #if BUILDFLAG(ENABLE_TTC_DEBUG_TOOLS)
 #include "chrome/browser/ttc/debug/ttc_debug_session.h"
 #include "chrome/browser/ttc/debug/ttc_debug_tools_service.h"
@@ -95,6 +96,7 @@ class MockSessionControllerObserver : public SessionController::Observer {
   MOCK_METHOD(void, OnModelTurnComplete, (), (override));
   MOCK_METHOD(void, OnModelInterrupted, (), (override));
   MOCK_METHOD(void, OnError, (ErrorCode), (override));
+  MOCK_METHOD(void, OnWarning, (WarningCode), (override));
   MOCK_METHOD(void,
               OnToolExecutionCompleted,
               (const std::string&, const base::DictValue&, const ToolResponse&),
@@ -114,7 +116,6 @@ class MockSessionControllerObserver : public SessionController::Observer {
   MOCK_METHOD(void, OnVoiceFocusChanged, (), (override));
   MOCK_METHOD(void, OnMicCaptureChanged, (bool), (override));
   MOCK_METHOD(void, OnSystemMicMuteChanged, (bool, bool), (override));
-  MOCK_METHOD(void, OnSpeakerVolumeWarning, (SpeakerVolumeWarning), (override));
   MOCK_METHOD(void,
               OnPointerLocationsReported,
               (base::span<const gfx::Point>),
@@ -1131,20 +1132,36 @@ TEST_F(TtcSessionControllerImplSpeakerVolumeTest,
   testing::NiceMock<MockSessionControllerObserver> observer;
   controller.AddObserver(&observer);
 
-  EXPECT_TRUE(recorder.GetEntries("TtcSpeakerVolumeWarning").empty());
-  EXPECT_CALL(observer, OnSpeakerVolumeWarning(SpeakerVolumeWarning::kMuted));
+  EXPECT_TRUE(recorder.GetEntries("TtcWarning").empty());
+  EXPECT_CALL(observer, OnWarning(WarningCode::kSpeakerMuted));
   controller.SetSessionLifecycle(SessionLifecycle::kLive);
 
-  EXPECT_CALL(observer, OnSpeakerVolumeWarning(SpeakerVolumeWarning::kLow));
+  EXPECT_CALL(observer, OnWarning(WarningCode::kSpeakerVolumeLow));
   SetVolume({.muted = false, .level = 0.05f});
 
   const std::vector<actor::ActorJournalRecorder::Entry> entries =
-      recorder.GetEntries("TtcSpeakerVolumeWarning");
+      recorder.GetEntries("TtcWarning");
   ASSERT_EQ(entries.size(), 2u);
   EXPECT_THAT(entries[0].details,
-              testing::Contains(testing::Pair("warning", "muted")));
+              testing::Contains(testing::Pair("warning", "SpeakerMuted")));
   EXPECT_THAT(entries[1].details,
-              testing::Contains(testing::Pair("warning", "low")));
+              testing::Contains(testing::Pair("warning", "SpeakerVolumeLow")));
+
+  controller.RemoveObserver(&observer);
+}
+
+TEST_F(TtcSessionControllerImplSpeakerVolumeTest, FinishedSessionDoesNotWarn) {
+  actor::ActorJournalRecorder recorder(
+      actor::ActorKeyedService::Get(&profile_)->GetJournal());
+  SessionControllerImpl controller(*service_);
+  testing::NiceMock<MockSessionControllerObserver> observer;
+  controller.AddObserver(&observer);
+  controller.SetSessionLifecycle(SessionLifecycle::kLive);
+  controller.SetSessionLifecycle(SessionLifecycle::kFinished);
+
+  EXPECT_CALL(observer, OnWarning).Times(0);
+  SetVolume({.muted = true, .level = 0.5f});
+  EXPECT_TRUE(recorder.GetEntries("TtcWarning").empty());
 
   controller.RemoveObserver(&observer);
 }

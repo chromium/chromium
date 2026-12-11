@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/memory/ptr_util.h"
 #include "chrome/browser/ttc/core/features.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/ttc/app/public/debug_sink.h"
 #include "components/ttc/app/public/session_journal.h"
@@ -73,7 +74,7 @@ void SpeakerVolumeWarningDetector::OnOutputVolumeChanged(
   if (state.muted) {
     low_volume_active_ = false;
     if (!was_muted) {
-      warning_callback_.Run(SpeakerVolumeWarning::kMuted);
+      warning_callback_.Run(WarningCode::kSpeakerMuted);
     }
     return;
   }
@@ -90,7 +91,7 @@ void SpeakerVolumeWarningDetector::OnOutputVolumeChanged(
   if (*state.level <= min_percent / 100.0f) {
     if (!low_volume_active_) {
       low_volume_active_ = true;
-      warning_callback_.Run(SpeakerVolumeWarning::kLow);
+      warning_callback_.Run(WarningCode::kSpeakerVolumeLow);
     }
   } else if (*state.level > (min_percent + hysteresis_percent) / 100.0f) {
     low_volume_active_ = false;

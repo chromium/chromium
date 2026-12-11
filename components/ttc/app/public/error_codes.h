@@ -9,6 +9,7 @@
 
 namespace ttc {
 
+// Errors that end a TTC session.
 enum class ErrorCode {
   // The 0-1000 errors map to the ServerErrorNotification frame's ErrorCode in
   // the

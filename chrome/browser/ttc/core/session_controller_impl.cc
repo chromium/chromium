@@ -45,6 +45,7 @@
 #include "chrome/browser/ttc/core/ttc_keyed_service.h"
 #include "chrome/browser/ttc/core/ttc_page_context_monitor.h"
 #include "chrome/browser/ttc/core/voice_focused_contents_tracker.h"
+#include "chrome/browser/ttc/core/warning_codes.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
@@ -120,15 +121,6 @@ std::string_view SessionEndReasonToString(
     case SessionEndConditionDetector::Reason::kUserSwitch:
       return "user_switch";
 #endif  // BUILDFLAG(IS_CHROMEOS)
-  }
-}
-
-std::string_view SpeakerVolumeWarningToString(SpeakerVolumeWarning warning) {
-  switch (warning) {
-    case SpeakerVolumeWarning::kMuted:
-      return "muted";
-    case SpeakerVolumeWarning::kLow:
-      return "low";
   }
 }
 
@@ -278,9 +270,8 @@ void SessionControllerImpl::SetSessionLifecycle(SessionLifecycle lifecycle) {
       speaker_volume_warning_detector_ =
           SpeakerVolumeWarningDetector::MaybeCreate(
               journal_,
-              base::BindRepeating(
-                  &SessionControllerImpl::NotifySpeakerVolumeWarning,
-                  weak_ptr_factory_.GetWeakPtr()),
+              base::BindRepeating(&SessionControllerImpl::NotifyWarning,
+                                  weak_ptr_factory_.GetWeakPtr()),
               GetDebugSink());
     }
     MaybeStartSpeechMonitor();
@@ -721,17 +712,15 @@ void SessionControllerImpl::OnSessionEndConditionDetected(
   EndSessionAsync();
 }
 
-void SessionControllerImpl::NotifySpeakerVolumeWarning(
-    SpeakerVolumeWarning warning) {
+void SessionControllerImpl::NotifyWarning(WarningCode warning) {
   if (session_lifecycle_ == SessionLifecycle::kFinished) {
     return;
   }
-  GetJournal().Log("TtcSpeakerVolumeWarning",
-                   actor::JournalDetailsBuilder()
-                       .Add("warning", SpeakerVolumeWarningToString(warning))
-                       .Build());
+  GetJournal().Log(
+      "TtcWarning",
+      actor::JournalDetailsBuilder().Add("warning", warning).Build());
   for (SessionController::Observer& observer : observers_) {
-    observer.OnSpeakerVolumeWarning(warning);
+    observer.OnWarning(warning);
   }
 }
 
