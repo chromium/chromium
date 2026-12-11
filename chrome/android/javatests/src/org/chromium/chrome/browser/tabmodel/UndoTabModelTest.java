@@ -34,11 +34,13 @@ import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
+import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.layouts.LayoutType;
@@ -296,6 +298,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // See crbug.com/40478864
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testSaveStateCommitsUndos() throws TimeoutException, ExecutionException {
         TabModelOrchestrator orchestrator =
                 ThreadUtils.runOnUiThreadBlocking(
@@ -778,6 +781,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testSingleTab() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -836,6 +840,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testTwoTabs() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -953,6 +958,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testTwoTabsOneNonUndoableOperation() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -975,6 +981,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testInOrderRestore() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1086,6 +1093,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testReverseOrderRestore() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1197,6 +1205,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testOutOfOrder1() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1283,6 +1292,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testOutOfOrder2() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1356,6 +1366,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCloseAll_UndoSupported() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1418,6 +1429,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCloseAll_UndoNotSupported() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1504,6 +1516,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testCloseTab() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1540,6 +1553,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testMoveTab() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1576,6 +1590,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testAddTab() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1744,6 +1759,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testOpenRecentlyClosedTab() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1764,6 +1780,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testActiveModelCloseAndUndoForTabSupplier() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1813,6 +1830,7 @@ public class UndoTabModelTest {
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
     @RequiresRestart // This test causes cascading batch failures.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testInactiveModelCloseAndUndoForTabSupplier() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =
@@ -1859,6 +1877,7 @@ public class UndoTabModelTest {
     @Test
     @MediumTest
     @Restriction(DeviceFormFactor.PHONE) // Closing all tabs closes the window on tablets.
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testUndoCallback() throws TimeoutException {
         final boolean isIncognito = false;
         final TabModel model =

@@ -28,8 +28,11 @@ import org.junit.runner.RunWith;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.layouts.LayoutTestUtils;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
@@ -315,6 +318,7 @@ public class TabSwitcherPinnedTabListTest {
      */
     @Test
     @MediumTest
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
     public void testPinnedStrip_CloseAndUndoTabClosure() {
         final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
         prepareTabsAndEnterTabSwitcher(/* pinnedTabsCount= */ 2);
@@ -345,6 +349,42 @@ public class TabSwitcherPinnedTabListTest {
         // Undo closure of the closed tab.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> cta.getCurrentTabModel().cancelTabClosure(closedTabId));
+
+        // Strip item count should restore back to 2.
+        waitForPinnedStripItemCount(2);
+    }
+
+    /**
+     * Verifies that closing a pinned tab removes it from the strip, and undoing via the snackbar
+     * restores it to the strip under UndoableTabClosureRework.
+     */
+    @Test
+    @MediumTest
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testPinnedStrip_CloseAndUndoTabClosure_Rework() {
+        final ChromeTabbedActivity cta = mActivityTestRule.getActivity();
+        prepareTabsAndEnterTabSwitcher(/* pinnedTabsCount= */ 2);
+
+        // Scroll down to show 2 pinned tabs in the strip.
+        scrollMainGrid(cta);
+        waitForPinnedStripItemCount(2);
+
+        // Close the first pinned tab with undo allowed.
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Tab tabToClose = cta.getCurrentTabModel().getTabAt(0);
+                    cta.getCurrentTabModel()
+                            .getTabRemover()
+                            .closeTabs(
+                                    TabClosureParams.closeTab(tabToClose).allowUndo(true).build(),
+                                    /* allowDialog= */ false);
+                });
+
+        // Strip item count should decrease to 1.
+        waitForPinnedStripItemCount(1);
+
+        // Undo closure via the snackbar.
+        CriteriaHelper.pollInstrumentationThread(TabUiTestHelper::verifyUndoBarShowingAndClickUndo);
 
         // Strip item count should restore back to 2.
         waitForPinnedStripItemCount(2);

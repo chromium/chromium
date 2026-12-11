@@ -63,6 +63,7 @@ import org.chromium.chrome.browser.hub.Pane;
 import org.chromium.chrome.browser.hub.PaneId;
 import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.ui.signin.signin_promo.SigninPromoCoordinator;
@@ -817,9 +818,16 @@ public class TabSwitcherLayoutPTTest {
 
         // Press undo to verify that functionality
         undoSnackbar.pressUndo();
+        TabModel tabModel = tabSwitcher.getTabModel();
+        List<@TabId Integer> restoredTabIds =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            assertEquals(2, tabModel.getCount());
+                            return List.of(
+                                    tabModel.getTabAt(0).getId(), tabModel.getTabAt(1).getId());
+                        });
         tabSwitcher.expectGroupCard(
-                List.of(firstTabId, secondTabId),
-                TabSwitcherGroupCardFacility.DEFAULT_N_TABS_TITLE);
+                restoredTabIds, TabSwitcherGroupCardFacility.DEFAULT_N_TABS_TITLE);
         tabSwitcher.verifyTabSwitcherCardCount(1);
     }
 
