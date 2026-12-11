@@ -219,7 +219,7 @@ class FindBarHost : public FindBar,
   bool is_visible_ = false;
 
   // The FindBarOwner that created us.
-  const raw_ptr<FindBarOwner, DanglingUntriaged> find_bar_owner_;
+  const raw_ptr<FindBarOwner> find_bar_owner_;
 
   // The focus manager we register with to keep track of focus changes.
   raw_ptr<views::FocusManager, DanglingUntriaged> focus_manager_ = nullptr;

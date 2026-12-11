@@ -397,11 +397,12 @@ class BrowserWindowFeatures {
   std::unique_ptr<extensions::BrowserExtensionWindowController>
       extension_window_controller_;
 
+  // Must outlive `find_bar_controller_` (whose `FindBarHost` borrows it).
+  std::unique_ptr<FindBarOwner> find_bar_owner_;
+
   // The Find Bar. This may be NULL if there is no Find Bar, and if it is
   // non-NULL, it may or may not be visible.
   std::unique_ptr<FindBarController> find_bar_controller_;
-
-  std::unique_ptr<FindBarOwner> find_bar_owner_;
   std::unique_ptr<BrowserWindowFullscreenController> fullscreen_controller_;
   std::unique_ptr<glic::GlicIphController> glic_iph_controller_;
   std::unique_ptr<glic::SelectionToolbarController>

@@ -1284,6 +1284,8 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   // Must be before exclusive_access_manager_ (destroy fullscreen control host
   // before exclusive access manager).
   fullscreen_control_host_.reset();
+  // Must be before find_bar_owner_ (FindBarHost borrows FindBarOwner).
+  find_bar_controller_.reset();
   find_bar_owner_.reset();
   extension_window_controller_.reset();
   extension_side_panel_manager_.reset();
@@ -1337,7 +1339,6 @@ void BrowserWindowFeatures::TearDownPreBrowserWindowDestruction() {
   lens_overlay_entry_point_controller_.reset();
   // Must be before window_feature_controller_ (raw pointer).
   immersive_mode_controller_.reset();
-  find_bar_controller_.reset();
   extension_installed_watcher_.reset();
   context_highlight_window_feature_.reset();
   if (auto* const provider = browser_elements_->AsA<BrowserElementsViews>()) {
