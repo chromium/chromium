@@ -8,7 +8,6 @@ include_rules = [
   "+chrome/browser/ui/views/frame/base_tab_strip_region_view.h",
   "+chrome/browser/ui/views/frame/browser_view.h",
   "+chrome/browser/ui/views/frame/tab_strip_region_view.h",
-  "+chrome/browser/ui/views/tabs/common/tab_drag_handler.h",
   "+chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h",
   "+chrome/browser/ui/views/tabs/common/tab_strip_view.h",
   "+chrome/browser/ui/views/tabs/common/tab_view.h",

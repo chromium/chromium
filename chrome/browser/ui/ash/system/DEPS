@@ -28,7 +28,6 @@ include_rules = [
   "+chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h",
   "+chrome/browser/ui/ash/system_web_apps/system_web_app_utils.h",
   "+chrome/browser/ui/chrome_pages.h",
-  "+chrome/browser/ui/managed_ui.h",
   "+chrome/browser/ui/scoped_tabbed_browser_displayer.h",
   "+chrome/browser/ui/webui/access_code_cast",
   "+chrome/browser/ui/webui/ash/bluetooth",

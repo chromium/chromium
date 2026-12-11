@@ -13,7 +13,6 @@
 #include "base/time/time.h"
 #include "chrome/browser/ash/policy/reporting/event_based_logs/event_based_log_utils.h"
 #include "chrome/browser/policy/messaging_layer/proto/synced/os_events.pb.h"
-#include "chrome/browser/upgrade_detector/build_state.h"
 #include "chromeos/ash/components/channel/channel_info.h"
 #include "chromeos/ash/components/dbus/update_engine/update_engine_client.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
