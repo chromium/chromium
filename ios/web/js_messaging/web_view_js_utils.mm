@@ -168,8 +168,10 @@ id NSObjectFromValueResult(const base::Value* value_result) {
   return ::NSObjectFromValueResult(value_result, kMaximumParsingRecursionDepth);
 }
 
-id NSDictionaryFromValue(const base::DictValue& dict) {
-  NSMutableDictionary* dictionary = [[NSMutableDictionary alloc] init];
+NSDictionary<NSString*, id>* NSDictionaryFromValue(
+    const base::DictValue& dict) {
+  NSMutableDictionary<NSString*, id>* dictionary =
+      [[NSMutableDictionary alloc] init];
 
   for (const auto pair : dict) {
     NSString* key = base::SysUTF8ToNSString(pair.first);

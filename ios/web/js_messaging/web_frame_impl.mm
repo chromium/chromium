@@ -470,7 +470,7 @@ bool WebFrameImpl::ExecuteAsyncJavaScriptInContentWorld(
 
   NSString* ns_script = base::SysUTF16ToNSString(script);
 
-  id ns_dict = web::NSDictionaryFromValue(parameters);
+  NSDictionary<NSString*, id>* ns_dict = web::NSDictionaryFromValue(parameters);
 
   ScriptContext context(web_state_->GetWeakPtr(),
                         weak_ptr_factory_.GetWeakPtr(), security_origin_,

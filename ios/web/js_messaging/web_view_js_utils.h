@@ -41,7 +41,7 @@ enum JSEvaluationErrorCode {
 id NSObjectFromValueResult(const base::Value* value_result);
 
 // Converts base::DictValue to an equivalent NSDictionary.
-id NSDictionaryFromValue(const base::DictValue& dict);
+NSDictionary<NSString*, id>* NSDictionaryFromValue(const base::DictValue& dict);
 
 // Executes JavaScript on WKWebView. If the web view cannot execute JS at the
 // moment, `completion_handler` is called with an NSError.

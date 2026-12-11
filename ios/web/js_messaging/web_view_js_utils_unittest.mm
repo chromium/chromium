@@ -355,16 +355,14 @@ TEST_F(WebViewJsUtilsTest, NSDictionaryFromValue) {
   inner_test_dict.Set("Key3", 42);
   test_dict.Set("Key2", std::move(inner_test_dict));
 
-  id wk_result = web::NSDictionaryFromValue(test_dict);
-  EXPECT_TRUE(wk_result);
-  EXPECT_TRUE([wk_result isKindOfClass:[NSDictionary class]]);
+  NSDictionary<NSString*, id>* result = web::NSDictionaryFromValue(test_dict);
+  ASSERT_TRUE(result);
+  EXPECT_TRUE([result isKindOfClass:[NSDictionary class]]);
+  EXPECT_NSEQ(@"Value1", result[@"Key1"]);
 
-  NSDictionary* wk_result_dictionary =
-      base::apple::ObjCCastStrict<NSDictionary>(wk_result);
-  EXPECT_NSEQ(@"Value1", wk_result_dictionary[@"Key1"]);
-
-  NSDictionary* inner_dictionary = wk_result_dictionary[@"Key2"];
-  EXPECT_TRUE(inner_dictionary);
+  NSDictionary* inner_dictionary =
+      base::apple::ObjCCast<NSDictionary>(result[@"Key2"]);
+  ASSERT_TRUE(inner_dictionary);
   EXPECT_NSEQ(@(42), inner_dictionary[@"Key3"]);
 }
 
@@ -372,10 +370,10 @@ TEST_F(WebViewJsUtilsTest, NSDictionaryFromValue) {
 // NSDictionary.
 TEST_F(WebViewJsUtilsTest, NSDictionaryFromEmptyValue) {
   base::DictValue empty_dict;
-  id wk_result = web::NSDictionaryFromValue(empty_dict);
-  EXPECT_TRUE(wk_result);
-  EXPECT_TRUE([wk_result isKindOfClass:[NSDictionary class]]);
-  EXPECT_NSEQ(@{}, wk_result);
+  NSDictionary<NSString*, id>* result = web::NSDictionaryFromValue(empty_dict);
+  ASSERT_TRUE(result);
+  EXPECT_TRUE([result isKindOfClass:[NSDictionary class]]);
+  EXPECT_NSEQ(@{}, result);
 }
 
 // Tests that NSObjectFromValueResult converts Value::Type::LIST to NSArray.
