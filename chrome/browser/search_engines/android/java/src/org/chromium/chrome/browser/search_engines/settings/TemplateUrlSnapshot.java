@@ -4,10 +4,7 @@
 
 package org.chromium.chrome.browser.search_engines.settings;
 
-import android.graphics.Bitmap;
-
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.url.GURL;
 
@@ -23,7 +20,6 @@ class TemplateUrlSnapshot {
     private final long mLastVisitedTime;
     private final long mId;
     private final GURL mFaviconUrl;
-    private final @Nullable Bitmap mBuiltInIcon;
 
     public TemplateUrlSnapshot(TemplateUrl templateUrl) {
         mKeyword = templateUrl.getKeyword();
@@ -32,7 +28,6 @@ class TemplateUrlSnapshot {
         mLastVisitedTime = templateUrl.getLastVisitedTime();
         mId = templateUrl.getId();
         mFaviconUrl = templateUrl.getFaviconURL();
-        mBuiltInIcon = templateUrl.getBuiltInSearchEngineIcon();
     }
 
     /** Creates a snapshot from a {@link TemplateUrl}. */
@@ -62,9 +57,5 @@ class TemplateUrlSnapshot {
 
     public GURL getFaviconUrl() {
         return mFaviconUrl;
-    }
-
-    public @Nullable Bitmap getBuiltInIcon() {
-        return mBuiltInIcon;
     }
 }

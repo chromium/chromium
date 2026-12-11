@@ -9,19 +9,32 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.robolectric.Shadows.shadowOf;
 
 import static org.chromium.components.search_engines.TemplateUrlTestHelpers.buildMockTemplateUrl;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.drawable.BitmapDrawable;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 
+import androidx.core.widget.ImageViewCompat;
 import androidx.test.ext.junit.rules.ActivityScenarioRule;
 
 import org.junit.Assert;
@@ -29,10 +42,13 @@ import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
+import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
@@ -42,15 +58,24 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.regional_capabilities.RegionalCapabilitiesServiceFactory;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
+import org.chromium.components.favicon.GoogleFaviconServerRequestStatus;
+import org.chromium.components.favicon.IconType;
 import org.chromium.components.favicon.LargeIconBridge;
+import org.chromium.components.favicon.LargeIconBridge.GoogleFaviconServerCallback;
+import org.chromium.components.favicon.LargeIconBridge.LargeIconCallback;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.regional_capabilities.RegionalCapabilitiesService;
 import org.chromium.components.search_engines.PrepopulatedAndRecentlyVisitedTemplateURLs;
+import org.chromium.components.search_engines.SearchEngineAssets;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.ui.base.TestActivity;
+import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -74,11 +99,19 @@ public class SearchEngineAdapterTest {
     private @Mock SearchEngineSettingsDataProvider mSettingsDataProvider;
     private @Mock RegionalCapabilitiesService mRegionalCapabilities;
     private @Mock LargeIconBridge.Natives mLargeIconBridgeNativeMock;
+    private @Mock FaviconHelper.Natives mFaviconHelperJniMock;
+    private @Mock LargeIconBridge mMockLargeIconBridge;
+    private @Mock SearchEngineAssets mMockSearchEngineAssets;
+    private @Captor ArgumentCaptor<Callback<SearchEngineIcon>> mIconCallbackCaptor;
+    private @Captor ArgumentCaptor<GoogleFaviconServerCallback> mServerCallbackCaptor;
+    private @Captor ArgumentCaptor<LargeIconCallback> mLargeIconCallbackCaptor;
     private Context mContext;
 
     @Before
     public void setUp() {
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeNativeMock);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
+        lenient().doReturn(1L).when(mFaviconHelperJniMock).init();
         mActivityScenarioRule.getScenario().onActivity(activity -> mContext = activity);
         doReturn(mSettingsDataProvider).when(mTemplateUrlService).createSettingsDataProvider();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
@@ -601,5 +634,259 @@ public class SearchEngineAdapterTest {
 
         adapter.destroy();
         verify(mSettingsDataProvider).close();
+    }
+
+    private SearchEngineAdapter createAdapterWithMockIconDependencies() {
+        return new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null) {
+            @Override
+            LargeIconBridge createLargeIconBridge() {
+                return mMockLargeIconBridge;
+            }
+
+            @Override
+            SearchEngineAssets createSearchEngineAssets() {
+                return mMockSearchEngineAssets;
+            }
+        };
+    }
+
+    @Test
+    public void getView_usesSearchEngineAssetsBitmapIconAndClearsTint() {
+        TemplateUrl p1 = buildMockTemplateUrl("bing", 1);
+        GURL pageUrl = new GURL("https://www.bing.com/");
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1))).when(mTemplateUrlService).getTemplateUrls();
+        doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("bing");
+        doReturn(pageUrl.getSpec())
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("bing");
+
+        SearchEngineAdapter adapter = createAdapterWithMockIconDependencies();
+        adapter.start();
+
+        View view = adapter.getView(0, null, new FrameLayout(mContext));
+        ImageView logoView = view.findViewById(R.id.logo);
+        // Default placeholder is the monochrome globe icon and tinted.
+        assertEquals(
+                R.drawable.ic_globe_48dp, shadowOf(logoView.getDrawable()).getCreatedFromResId());
+        assertNotNull(ImageViewCompat.getImageTintList(logoView));
+
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p1), anyInt(), mIconCallbackCaptor.capture());
+
+        Bitmap bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        mIconCallbackCaptor.getValue().onResult(SearchEngineIcon.fromBitmap(bitmap));
+
+        assertSame(bitmap, ((BitmapDrawable) logoView.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(logoView));
+
+        // Subsequent bind returns the cached icon synchronously without calling retrieveFavicon.
+        View view2 = adapter.getView(0, null, new FrameLayout(mContext));
+        ImageView logoView2 = view2.findViewById(R.id.logo);
+        assertSame(bitmap, ((BitmapDrawable) logoView2.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(logoView2));
+        verify(mMockSearchEngineAssets, times(1)).retrieveFavicon(any(), any(), anyInt(), any());
+    }
+
+    @Test
+    public void getView_appliesTintForMonochromeSearchEngineIcon() {
+        TemplateUrl p1 = buildMockTemplateUrl("custom", 1);
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1))).when(mTemplateUrlService).getTemplateUrls();
+        doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("custom");
+        doReturn("https://example.com/")
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("custom");
+
+        SearchEngineAdapter adapter = createAdapterWithMockIconDependencies();
+        adapter.start();
+
+        View view = adapter.getView(0, null, new FrameLayout(mContext));
+        ImageView logoView = view.findViewById(R.id.logo);
+
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p1), anyInt(), mIconCallbackCaptor.capture());
+
+        // Clear placeholder tint so the assertion verifies the callback itself applies tint.
+        ImageViewCompat.setImageTintList(logoView, null);
+        mIconCallbackCaptor
+                .getValue()
+                .onResult(
+                        SearchEngineIcon.fromDrawableRes(
+                                R.drawable.ic_search_24dp, /* isMonochrome= */ true));
+
+        assertEquals(
+                R.drawable.ic_search_24dp, shadowOf(logoView.getDrawable()).getCreatedFromResId());
+        assertEquals(
+                mContext.getColorStateList(R.color.default_icon_color_tint_list),
+                ImageViewCompat.getImageTintList(logoView));
+    }
+
+    @Test
+    public void getView_fallsBackToGoogleServerAndCachesOnNullMiss() {
+        TemplateUrl p1 = buildMockTemplateUrl("bing", 1);
+        GURL pageUrl = new GURL("https://www.bing.com/");
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1))).when(mTemplateUrlService).getTemplateUrls();
+        doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("bing");
+        doReturn(pageUrl.getSpec())
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("bing");
+
+        SearchEngineAdapter adapter = createAdapterWithMockIconDependencies();
+        adapter.start();
+
+        FrameLayout parent = new FrameLayout(mContext);
+        View view1 = adapter.getView(0, null, parent);
+        ImageView logoView1 = view1.findViewById(R.id.logo);
+
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p1), anyInt(), mIconCallbackCaptor.capture());
+        mIconCallbackCaptor.getValue().onResult(null);
+
+        verify(mMockLargeIconBridge)
+                .getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
+                        eq(pageUrl), anyBoolean(), any(), mServerCallbackCaptor.capture());
+        mServerCallbackCaptor
+                .getValue()
+                .onRequestComplete(GoogleFaviconServerRequestStatus.SUCCESS);
+
+        verify(mMockLargeIconBridge)
+                .getLargeIconForUrl(
+                        eq(pageUrl), eq(1), anyInt(), mLargeIconCallbackCaptor.capture());
+
+        Bitmap fetchedBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        mLargeIconCallbackCaptor
+                .getValue()
+                .onLargeIconAvailable(fetchedBitmap, 0, false, IconType.FAVICON);
+        assertSame(fetchedBitmap, ((BitmapDrawable) logoView1.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(logoView1));
+
+        // Second bind for the same pageUrl reuses mIconCache synchronously without flashing the
+        // placeholder or re-querying SearchEngineAssets / Google server.
+        View view2 = adapter.getView(0, null, parent);
+        ImageView logoView2 = view2.findViewById(R.id.logo);
+
+        assertSame(fetchedBitmap, ((BitmapDrawable) logoView2.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(logoView2));
+        verify(mMockSearchEngineAssets, times(1)).retrieveFavicon(any(), any(), anyInt(), any());
+        verify(mMockLargeIconBridge, times(1))
+                .getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
+                        any(), anyBoolean(), any(), any());
+    }
+
+    @Test
+    public void getView_ignoresStaleCallbackAfterViewRecycled() {
+        TemplateUrl p1 = buildMockTemplateUrl("bing", 1);
+        TemplateUrl p2 = buildMockTemplateUrl("yahoo", 2);
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1, p2))).when(mTemplateUrlService).getTemplateUrls();
+        doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("bing");
+        doReturn(p2).when(mTemplateUrlService).getTemplateUrlForKeyword("yahoo");
+        doReturn("https://www.bing.com/")
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("bing");
+        doReturn("https://www.yahoo.com/")
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("yahoo");
+
+        SearchEngineAdapter adapter = createAdapterWithMockIconDependencies();
+        adapter.start();
+
+        FrameLayout parent = new FrameLayout(mContext);
+        View convertView = adapter.getView(0, null, parent);
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p1), anyInt(), mIconCallbackCaptor.capture());
+        Callback<SearchEngineIcon> firstCallback = mIconCallbackCaptor.getValue();
+
+        // Recycle convertView for position 1 before position 0's callback resolves.
+        adapter.getView(1, convertView, parent);
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p2), anyInt(), mIconCallbackCaptor.capture());
+        Callback<SearchEngineIcon> secondCallback = mIconCallbackCaptor.getValue();
+
+        Bitmap yahooBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        Bitmap bingBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        secondCallback.onResult(SearchEngineIcon.fromBitmap(yahooBitmap));
+        firstCallback.onResult(SearchEngineIcon.fromBitmap(bingBitmap));
+
+        ImageView logoView = convertView.findViewById(R.id.logo);
+        assertSame(yahooBitmap, ((BitmapDrawable) logoView.getDrawable()).getBitmap());
+    }
+
+    @Test
+    public void stop_destroysSearchEngineAssetsAndIgnoresLateCallback() {
+        TemplateUrl p1 = buildMockTemplateUrl("bing", 1);
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1))).when(mTemplateUrlService).getTemplateUrls();
+        doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("bing");
+        doReturn("https://www.bing.com/")
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("bing");
+
+        SearchEngineAdapter adapter = createAdapterWithMockIconDependencies();
+        adapter.start();
+
+        View view = adapter.getView(0, null, new FrameLayout(mContext));
+        ImageView logoView = view.findViewById(R.id.logo);
+        var placeholderDrawable = logoView.getDrawable();
+
+        verify(mMockSearchEngineAssets)
+                .retrieveFavicon(
+                        eq(mTemplateUrlService), eq(p1), anyInt(), mIconCallbackCaptor.capture());
+
+        adapter.stop();
+        verify(mMockSearchEngineAssets).destroy();
+        verify(mMockLargeIconBridge).destroy();
+
+        Bitmap lateBitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        mIconCallbackCaptor.getValue().onResult(SearchEngineIcon.fromBitmap(lateBitmap));
+        assertSame(placeholderDrawable, logoView.getDrawable());
+    }
+
+    @Test
+    public void getView_afterStop_doesNotRecreateSearchEngineAssetsOrFetch() {
+        TemplateUrl p1 = buildMockTemplateUrl("bing", 1);
+        doReturn(true).when(mTemplateUrlService).isLoaded();
+        doReturn(new ArrayList<>(List.of(p1))).when(mTemplateUrlService).getTemplateUrls();
+        lenient().doReturn(p1).when(mTemplateUrlService).getTemplateUrlForKeyword("bing");
+        doReturn("https://www.bing.com/")
+                .when(mTemplateUrlService)
+                .getSearchEngineUrlFromTemplateUrl("bing");
+
+        int[] createAssetsCount = {0};
+        SearchEngineAdapter adapter =
+                new SearchEngineAdapter(mContext, mProfile, /* siteSearchClickHandler= */ null) {
+                    @Override
+                    LargeIconBridge createLargeIconBridge() {
+                        return mMockLargeIconBridge;
+                    }
+
+                    @Override
+                    SearchEngineAssets createSearchEngineAssets() {
+                        createAssetsCount[0]++;
+                        return mMockSearchEngineAssets;
+                    }
+                };
+        adapter.start();
+        assertEquals(1, createAssetsCount[0]);
+
+        adapter.stop();
+        verify(mMockSearchEngineAssets).destroy();
+
+        View view = adapter.getView(0, null, new FrameLayout(mContext));
+        ImageView logoView = view.findViewById(R.id.logo);
+        assertEquals(
+                R.drawable.ic_globe_48dp, shadowOf(logoView.getDrawable()).getCreatedFromResId());
+        assertEquals(1, createAssetsCount[0]);
+        verify(mMockSearchEngineAssets, never()).retrieveFavicon(any(), any(), anyInt(), any());
+        verify(mMockLargeIconBridge, never())
+                .getLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
+                        any(), anyBoolean(), any(), any());
     }
 }

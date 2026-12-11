@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.search_engines.settings;
 import static org.chromium.build.NullUtil.assumeNonNull;
 
 import android.content.Context;
-import android.graphics.Bitmap;
 import android.text.TextUtils;
 import android.text.format.DateUtils;
 import android.view.LayoutInflater;
@@ -23,6 +22,7 @@ import android.widget.TextView;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.VisibleForTesting;
+import androidx.core.widget.ImageViewCompat;
 
 import org.chromium.base.CallbackUtils;
 import org.chromium.base.JavaExceptionReporter;
@@ -45,6 +45,8 @@ import org.chromium.components.omnibox.OmniboxFeatures;
 import org.chromium.components.regional_capabilities.RegionalCapabilitiesService;
 import org.chromium.components.search_engines.ChoiceMadeLocation;
 import org.chromium.components.search_engines.PrepopulatedAndRecentlyVisitedTemplateURLs;
+import org.chromium.components.search_engines.SearchEngineAssets;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.components.search_engines.TemplateUrl;
 import org.chromium.components.search_engines.TemplateUrlService;
@@ -113,14 +115,18 @@ public class SearchEngineAdapter extends BaseAdapter
     /** The large icon bridge to get icons for search engines. */
     private LargeIconBridge mLargeIconBridge;
 
+    private @Nullable SearchEngineAssets mSearchEngineAssets;
+    private final int mFaviconSize;
+    private boolean mIsStarted;
+
     /** The list of prepopulated and default search engines. */
     private List<TemplateUrlSnapshot> mPrepopulatedSearchEngines = new ArrayList<>();
 
     /** The list of recently visited search engines. */
     private List<TemplateUrlSnapshot> mRecentSearchEngines = new ArrayList<>();
 
-    /** Cache for storing fetched search icon bitmaps. */
-    private final Map<GURL, Bitmap> mIconCache = new HashMap<>();
+    /** Cache for storing resolved search engine icons across view re-binds. */
+    private final Map<GURL, SearchEngineIcon> mIconCache = new HashMap<>();
 
     /**
      * The position (index into mPrepopulatedSearchEngines) of the currently selected search engine.
@@ -155,6 +161,8 @@ public class SearchEngineAdapter extends BaseAdapter
         mLayoutInflater =
                 (LayoutInflater) mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE);
         mContainmentItemController = new ContainmentItemController(mContext);
+        mFaviconSize =
+                mContext.getResources().getDimensionPixelSize(R.dimen.search_engine_favicon_size);
 
         if (OmniboxFeatures.sOmniboxSiteSearch.isEnabled() && siteSearchClickHandler != null) {
             this.mSiteSearchClickHandler = siteSearchClickHandler;
@@ -166,13 +174,20 @@ public class SearchEngineAdapter extends BaseAdapter
     /** Start the adapter to gather the available search engines and listen for updates. */
     @Initializer
     public void start() {
+        mIsStarted = true;
         mLargeIconBridge = createLargeIconBridge();
+        mSearchEngineAssets = createSearchEngineAssets();
         refreshData();
         TemplateUrlServiceFactory.getForProfile(mProfile).addObserver(this);
     }
 
     /** Stop the adapter from listening for future search engine updates. */
     public void stop() {
+        mIsStarted = false;
+        if (mSearchEngineAssets != null) {
+            mSearchEngineAssets.destroy();
+            mSearchEngineAssets = null;
+        }
         mLargeIconBridge.destroy();
         if (mHasLoadObserver) {
             TemplateUrlServiceFactory.getForProfile(mProfile).unregisterLoadListener(this);
@@ -204,6 +219,14 @@ public class SearchEngineAdapter extends BaseAdapter
         return new LargeIconBridge(mProfile);
     }
 
+    // Can be overridden in tests.
+    @VisibleForTesting
+    SearchEngineAssets createSearchEngineAssets() {
+        return new SearchEngineAssets(
+                SearchEngineIconUtils.createFaviconFetcher(mProfile),
+                /* useStarterPackVectorIcons= */ false);
+    }
+
     /** Initialize the search engine list. */
     private void refreshData() {
         TemplateUrlService templateUrlService = TemplateUrlServiceFactory.getForProfile(mProfile);
@@ -215,7 +238,7 @@ public class SearchEngineAdapter extends BaseAdapter
         }
 
         // Note: DSE may be null if explicitly blocked by policy.
-        @Nullable TemplateUrl defaultSearchEngineTemplateUrl =
+        TemplateUrl defaultSearchEngineTemplateUrl =
                 templateUrlService.getDefaultSearchEngineTemplateUrl();
 
         List<TemplateUrl> prepopulatedUrls;
@@ -579,7 +602,7 @@ public class SearchEngineAdapter extends BaseAdapter
                         templateUrlService.getSearchEngineUrlFromTemplateUrl(
                                 snapshot.getKeyword()));
 
-        updateLogo(logoView, snapshot, faviconUrl);
+        updateLogo(logoView, templateUrlService, snapshot, faviconUrl);
 
         radioButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         containerView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -598,14 +621,79 @@ public class SearchEngineAdapter extends BaseAdapter
         return view;
     }
 
-    private void updateLogo(ImageView logoView, TemplateUrlSnapshot templateUrl, GURL faviconUrl) {
-        SearchEngineIconUtils.updateIcon(
+    private void updateLogo(
+            ImageView logoView,
+            TemplateUrlService templateUrlService,
+            TemplateUrlSnapshot snapshot,
+            GURL faviconUrl) {
+        Object requestTag = new Object();
+        logoView.setTag(requestTag);
+
+        boolean canCache = !GURL.isEmptyOrInvalid(faviconUrl);
+        if (canCache) {
+            SearchEngineIcon cachedIcon = mIconCache.get(faviconUrl);
+            if (cachedIcon != null) {
+                applySearchEngineIcon(logoView, cachedIcon);
+                return;
+            }
+        }
+
+        applySearchEngineIcon(logoView, SearchEngineAssets.getSettingsDefaultFavicon());
+        if (!mIsStarted || mSearchEngineAssets == null) return;
+
+        String keyword = snapshot.getKeyword();
+        TemplateUrl templateUrl =
+                TextUtils.isEmpty(keyword)
+                        ? null
+                        : templateUrlService.getTemplateUrlForKeyword(keyword);
+        if (templateUrl != null) {
+            mSearchEngineAssets.retrieveFavicon(
+                    templateUrlService,
+                    templateUrl,
+                    mFaviconSize,
+                    icon -> {
+                        if (!mIsStarted) return;
+                        if (icon != null) {
+                            if (canCache) {
+                                mIconCache.put(faviconUrl, icon);
+                            }
+                            if (logoView.getTag() == requestTag) {
+                                applySearchEngineIcon(logoView, icon);
+                            }
+                            return;
+                        }
+                        if (logoView.getTag() != requestTag) return;
+                        fetchFallbackIconFromGoogleServer(logoView, requestTag, faviconUrl);
+                    });
+            return;
+        }
+        fetchFallbackIconFromGoogleServer(logoView, requestTag, faviconUrl);
+    }
+
+    private void fetchFallbackIconFromGoogleServer(
+            ImageView logoView, Object requestTag, GURL pageUrl) {
+        SearchEngineIconUtils.fetchIconFromGoogleServer(
                 mContext,
-                logoView,
-                templateUrl.getBuiltInIcon(),
-                faviconUrl,
+                pageUrl,
                 mLargeIconBridge,
-                mIconCache);
+                /* iconCache= */ null,
+                bitmap -> {
+                    if (!mIsStarted) return;
+                    SearchEngineIcon icon = SearchEngineIcon.fromBitmap(bitmap);
+                    mIconCache.put(pageUrl, icon);
+                    if (logoView.getTag() == requestTag) {
+                        applySearchEngineIcon(logoView, icon);
+                    }
+                });
+    }
+
+    private void applySearchEngineIcon(ImageView logoView, SearchEngineIcon icon) {
+        logoView.setImageDrawable(icon.toDrawable(mContext));
+        ImageViewCompat.setImageTintList(
+                logoView,
+                icon.isMonochrome()
+                        ? mContext.getColorStateList(R.color.default_icon_color_tint_list)
+                        : null);
     }
 
     // TemplateUrlService.LoadListener

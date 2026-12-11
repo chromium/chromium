@@ -159,12 +159,6 @@ public abstract class BaseSiteSearchMediator
     }
 
     private void fetchFallbackIconFromGoogleServer(GURL pageUrl, PropertyModel model) {
-        if (GURL.isEmptyOrInvalid(pageUrl)) return;
-        Bitmap cachedBitmap = mIconCache.get(pageUrl);
-        if (cachedBitmap != null) {
-            model.set(SiteSearchProperties.ICON, SearchEngineIcon.fromBitmap(cachedBitmap));
-            return;
-        }
         SearchEngineIconUtils.fetchIconFromGoogleServer(
                 mContext,
                 pageUrl,

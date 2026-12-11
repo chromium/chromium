@@ -4,9 +4,6 @@
 
 package org.chromium.components.search_engines;
 
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
@@ -126,14 +123,6 @@ public class TemplateUrl {
      */
     public byte @Nullable [] getBuiltInSearchEngineIconPngBytes() {
         return TemplateUrlJni.get().getBuiltInSearchEngineIcon(mTemplateUrlPtr);
-    }
-
-    /**
-     * @return The built-in Search Engine icon (if any)
-     */
-    public @Nullable Bitmap getBuiltInSearchEngineIcon() {
-        byte @Nullable [] pngData = getBuiltInSearchEngineIconPngBytes();
-        return pngData == null ? null : BitmapFactory.decodeByteArray(pngData, 0, pngData.length);
     }
 
     /**

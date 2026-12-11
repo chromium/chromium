@@ -35,6 +35,8 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.regional_capabilities.RegionalCapabilitiesServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.favicon.GoogleFaviconServerRequestStatus;
@@ -78,9 +80,12 @@ public class SearchEngineSettingsRenderTest {
     private @Mock SearchEngineSettingsDataProvider mMockSettingsDataProvider;
     private @Mock Profile mProfile;
     private @Mock LargeIconBridge.Natives mLargeIconBridgeNativeMock;
+    private @Mock FaviconHelper.Natives mFaviconHelperJniMock;
 
     @Before
     public void setUp() {
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJniMock);
+        doReturn(1L).when(mFaviconHelperJniMock).init();
         doReturn(mMockSettingsDataProvider)
                 .when(mMockTemplateUrlService)
                 .createSettingsDataProvider();
