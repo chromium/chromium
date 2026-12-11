@@ -36,7 +36,7 @@ class NavigationCapturingSettingsCrosImpl : public NavigationCapturingSettings {
   // auxiliary `about:blank` urls that then redirect. Otherwise falls back to
   // the default implementation.
   bool ShouldAuxiliaryContextsKeepSameContainer(
-      const std::optional<webapps::AppId>& source_browser_app_id,
+      const webapps::AppId& source_browser_app_id,
       const GURL& opener_url,
       const GURL& url) override;
 };

@@ -781,7 +781,7 @@ NavigationCapturingProcess::GetInitialNavigationParamsOverride(
     if (!source_browser_app_id_.has_value() ||
         !navigation_capturing_settings_
              ->ShouldAuxiliaryContextsKeepSameContainer(
-                 source_browser_app_id_, opener_url, params.url)) {
+                 *source_browser_app_id_, opener_url, params.url)) {
       return CapturingDisabled();
     }
 

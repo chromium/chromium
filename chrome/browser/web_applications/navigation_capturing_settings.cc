@@ -31,16 +31,11 @@ NavigationCapturingSettings::NavigationCapturingSettings(Profile& profile)
 // `url` is in the scope of the app. `kEnableAuxContextKeepSameContainer` can
 // turn this off, see https://crbug.com/379181271 for the history.
 bool NavigationCapturingSettings::ShouldAuxiliaryContextsKeepSameContainer(
-    const std::optional<webapps::AppId>& source_browser_app_id,
+    const webapps::AppId& source_browser_app_id,
     const GURL& opener_url,
     const GURL& url) {
   if (!base::FeatureList::IsEnabled(features::kPwaNavigationCapturing) ||
       !kEnableAuxContextKeepSameContainer.Get()) {
-    return false;
-  }
-
-  // Only capture auxiliary context creation within the initiating app.
-  if (!source_browser_app_id.has_value()) {
     return false;
   }
 
@@ -50,7 +45,7 @@ bool NavigationCapturingSettings::ShouldAuxiliaryContextsKeepSameContainer(
   WebAppRegistrar& registrar =
       web_app::WebAppProvider::GetForWebApps(&profile_.get())
           ->registrar_unsafe();
-  return registrar.IsUrlInAppScope(url, *source_browser_app_id);
+  return registrar.IsUrlInAppScope(url, source_browser_app_id);
 }
 
 }  // namespace web_app
