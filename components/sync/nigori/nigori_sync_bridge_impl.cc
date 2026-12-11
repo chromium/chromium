@@ -21,6 +21,7 @@
 #include "components/sync/base/passphrase_enums.h"
 #include "components/sync/base/time.h"
 #include "components/sync/model/crypto/key_derivation_params.h"
+#include "components/sync/nigori/cross_user_sharing_keys.h"
 #include "components/sync/nigori/cross_user_sharing_public_key.h"
 #include "components/sync/nigori/cryptographer_impl.h"
 #include "components/sync/nigori/keystore_keys_cryptographer.h"
@@ -901,16 +902,8 @@ std::optional<ModelError> NigoriSyncBridgeImpl::TryDecryptPendingKeysWith(
   }
 
   if (state_.cross_user_sharing_key_pair_version.has_value() &&
-      !new_cross_user_sharing_keys.HasKeyPair(
+      new_cross_user_sharing_keys.HasKeyPair(
           state_.cross_user_sharing_key_pair_version.value())) {
-    DLOG(ERROR) << "Received keybag is missing the last "
-                << "cross-user-sharing private key.";
-    // Reset keys so that on next startup they would be recreated and
-    // committed to the server.
-    // TODO(crbug.com/40070237): Clear obsolete key-pairs from cryptographer.
-    state_.cross_user_sharing_key_pair_version = std::nullopt;
-    state_.cross_user_sharing_public_key = std::nullopt;
-  } else if (state_.cross_user_sharing_key_pair_version.has_value()) {
     // Use the keys from the server and replace any pre-existing ones (so in
     // case of conflict the server wins). One of cases when this can happen is
     // when one of older clients is upgraded to a newer version and generated
@@ -919,6 +912,17 @@ std::optional<ModelError> NigoriSyncBridgeImpl::TryDecryptPendingKeysWith(
         std::move(new_cross_user_sharing_keys));
     state_.cryptographer->SelectPrimaryCrossUserSharingKey(
         state_.cross_user_sharing_key_pair_version.value());
+  } else {
+    if (state_.cross_user_sharing_key_pair_version.has_value()) {
+      DLOG(ERROR) << "Received keybag is missing the last "
+                  << "cross-user-sharing private key.";
+      // Reset keys so that on next startup they would be recreated and
+      // committed to the server.
+      state_.cross_user_sharing_key_pair_version = std::nullopt;
+      state_.cross_user_sharing_public_key = std::nullopt;
+    }
+    state_.cryptographer->ReplaceCrossUserSharingKeys(
+        CrossUserSharingKeys::CreateEmpty());
   }
 
   state_.pending_keys.reset();

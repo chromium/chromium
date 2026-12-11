@@ -3511,6 +3511,130 @@ TEST_F(
               HasPublicKeyVersionAndValue(0, initial_public_key));
 }
 
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldClearObsoleteCrossUserSharingKeysWhenMissingFromRemoteKeybag) {
+  ASSERT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+  const std::string initial_public_key = bridge()
+                                             ->GetDataForDebugging()
+                                             ->specifics.nigori()
+                                             .cross_user_sharing_public_key()
+                                             .x25519_public_key();
+  ASSERT_FALSE(initial_public_key.empty());
+  ASSERT_EQ(bridge()
+                ->GetCryptographerImplForTesting()
+                .CrossUserSharingKeyPairSizeForMetrics(),
+            1u);
+
+  const CrossUserSharingPublicPrivateKeyPair peer_key_pair =
+      CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair();
+  constexpr std::string_view kPlaintext = "test_message";
+  std::optional<std::vector<uint8_t>> encrypted_to_initial_key =
+      peer_key_pair.HpkeAuthEncrypt(base::as_byte_span(kPlaintext),
+                                    base::as_byte_span(initial_public_key),
+                                    /*authenticated_info=*/{});
+  ASSERT_TRUE(encrypted_to_initial_key.has_value());
+  ASSERT_TRUE(
+      cryptographer()
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span(kPlaintext),
+                                           peer_key_pair.GetRawPublicKey())
+          .has_value());
+
+  // Apply a remote Nigori whose decrypted keybag omits cross-user sharing
+  // private keys.
+  const KeyParamsForTesting kKeystoreKeyParams =
+      KeystoreKeyParamsForTesting(kRawKeystoreKey);
+  EntityData entity_data;
+  *entity_data.specifics.mutable_nigori() = BuildKeystoreNigoriSpecifics(
+      /*keybag_keys_params=*/{kKeystoreKeyParams},
+      /*keystore_decryptor_params=*/kKeystoreKeyParams,
+      /*keystore_key_params=*/kKeystoreKeyParams);
+  ASSERT_THAT(bridge()->ApplyIncrementalSyncChanges(std::move(entity_data)),
+              Eq(std::nullopt));
+
+  EXPECT_FALSE(bridge()
+                   ->GetDataForDebugging()
+                   ->specifics.nigori()
+                   .has_cross_user_sharing_public_key());
+  EXPECT_EQ(bridge()
+                ->GetCryptographerImplForTesting()
+                .CrossUserSharingKeyPairSizeForMetrics(),
+            0u);
+  EXPECT_FALSE(
+      cryptographer()
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span(kPlaintext),
+                                           peer_key_pair.GetRawPublicKey())
+          .has_value());
+  EXPECT_FALSE(
+      cryptographer()
+          ->AuthDecryptForCrossUserSharing(*encrypted_to_initial_key,
+                                           peer_key_pair.GetRawPublicKey(),
+                                           /*recipient_key_version=*/0)
+          .has_value());
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldClearObsoleteCrossUserSharingKeysWhenRemotePublicKeyMalformed) {
+  ASSERT_TRUE(PerformInitialSyncWithSimpleKeystoreNigori());
+  const std::string initial_public_key = bridge()
+                                             ->GetDataForDebugging()
+                                             ->specifics.nigori()
+                                             .cross_user_sharing_public_key()
+                                             .x25519_public_key();
+  ASSERT_FALSE(initial_public_key.empty());
+  ASSERT_EQ(bridge()
+                ->GetCryptographerImplForTesting()
+                .CrossUserSharingKeyPairSizeForMetrics(),
+            1u);
+
+  const CrossUserSharingPublicPrivateKeyPair peer_key_pair =
+      CrossUserSharingPublicPrivateKeyPair::GenerateNewKeyPair();
+  constexpr std::string_view kPlaintext = "test_message";
+  std::optional<std::vector<uint8_t>> encrypted_to_initial_key =
+      peer_key_pair.HpkeAuthEncrypt(base::as_byte_span(kPlaintext),
+                                    base::as_byte_span(initial_public_key),
+                                    /*authenticated_info=*/{});
+  ASSERT_TRUE(encrypted_to_initial_key.has_value());
+
+  // Apply a remote Nigori with a malformed public key (invalid X25519 key
+  // length), leaving `cross_user_sharing_key_pair_version` unset.
+  const KeyParamsForTesting kKeystoreKeyParams =
+      KeystoreKeyParamsForTesting(kRawKeystoreKey);
+  EntityData entity_data;
+  *entity_data.specifics.mutable_nigori() = BuildKeystoreNigoriSpecifics(
+      /*keybag_keys_params=*/{kKeystoreKeyParams},
+      /*keystore_decryptor_params=*/kKeystoreKeyParams,
+      /*keystore_key_params=*/kKeystoreKeyParams,
+      /*cross_user_sharing_keys=*/CreateNewCrossUserSharingKeys());
+  sync_pb::CrossUserSharingPublicKey* public_key =
+      entity_data.specifics.mutable_nigori()
+          ->mutable_cross_user_sharing_public_key();
+  public_key->set_version(0);
+  public_key->set_x25519_public_key("invalid_key_length");
+
+  ASSERT_THAT(bridge()->ApplyIncrementalSyncChanges(std::move(entity_data)),
+              Eq(std::nullopt));
+
+  EXPECT_FALSE(bridge()
+                   ->GetDataForDebugging()
+                   ->specifics.nigori()
+                   .has_cross_user_sharing_public_key());
+  EXPECT_EQ(bridge()
+                ->GetCryptographerImplForTesting()
+                .CrossUserSharingKeyPairSizeForMetrics(),
+            0u);
+  EXPECT_FALSE(
+      cryptographer()
+          ->AuthEncryptForCrossUserSharing(base::as_byte_span(kPlaintext),
+                                           peer_key_pair.GetRawPublicKey())
+          .has_value());
+  EXPECT_FALSE(
+      cryptographer()
+          ->AuthDecryptForCrossUserSharing(*encrypted_to_initial_key,
+                                           peer_key_pair.GetRawPublicKey(),
+                                           /*recipient_key_version=*/0)
+          .has_value());
+}
+
 }  // namespace
 
 }  // namespace syncer
