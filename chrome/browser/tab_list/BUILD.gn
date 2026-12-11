@@ -41,3 +41,21 @@ source_set("test_support") {
     "//ui/gfx/range",
   ]
 }
+
+source_set("platform_browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "tab_list_interface_browsertest.cc" ]
+
+  deps = [
+    ":tab_list",
+    "//chrome/test/base:platform_browser_test",
+    "//components/tabs:public",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//net:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//url",
+  ]
+}

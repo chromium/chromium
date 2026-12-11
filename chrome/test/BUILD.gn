@@ -605,6 +605,7 @@ source_set("platform_browser_tests") {
     "//chrome/browser/segmentation_platform:browser_tests",
     "//chrome/browser/share:browser_tests",
     "//chrome/browser/ssl:platform_browser_tests",
+    "//chrome/browser/tab_list:platform_browser_tests",
     "//chrome/browser/task_manager:browser_tests",
     "//chrome/browser/usb:platform_browser_tests",
     "//chrome/common/profiler:platform_browser_tests",

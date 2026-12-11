@@ -276,108 +276,6 @@ class TabListBridgeBrowserTest : public InProcessBrowserTest {
 
 }  // namespace
 
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetTab) {
-  const GURL url1("http://one.example");
-  const GURL url2("http://two.example");
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url1, ui::mojom::WindowOpenDisposition::kCurrentTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url2, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
-  TabListInterface* tab_list_interface = TabListInterface::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  tabs::TabInterface* tab1 = tab_list_interface->GetTab(0);
-  ASSERT_TRUE(tab1);
-  EXPECT_THAT(tab1, MatchesTab(url1));
-
-  tabs::TabInterface* tab2 = tab_list_interface->GetTab(1);
-  ASSERT_TRUE(tab2);
-  EXPECT_THAT(tab2, MatchesTab(url2));
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetActiveIndex) {
-  const GURL url("http://one.example");
-
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  EXPECT_EQ(0, tab_list_interface->GetActiveIndex());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  EXPECT_EQ(1, tab_list_interface->GetActiveIndex());
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, ActivateTab) {
-  const GURL url("http://one.example");
-
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  // Add a second tab, which should be active (it opens in the foreground).
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  EXPECT_EQ(2, tab_list_interface->GetTabCount());
-  EXPECT_EQ(1, tab_list_interface->GetActiveIndex());
-
-  // Focus the first tab.
-  tab_list_interface->ActivateTab(tab_list_interface->GetTab(0)->GetHandle());
-  EXPECT_EQ(0, tab_list_interface->GetActiveIndex());
-
-  // (Re)-Focus the second tab.
-  tab_list_interface->ActivateTab(tab_list_interface->GetTab(1)->GetHandle());
-  EXPECT_EQ(1, tab_list_interface->GetActiveIndex());
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetTabCount) {
-  const GURL url("http://one.example");
-
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  EXPECT_EQ(1, tab_list_interface->GetTabCount());
-
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  EXPECT_EQ(2, tab_list_interface->GetTabCount());
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetAllTabs) {
-  const GURL url1("http://one.example");
-  const GURL url2("http://two.example");
-  const GURL url3("http://three.example");
-
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  // Navigate to one.example. This should be the only tab, initially.
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url1, ui::mojom::WindowOpenDisposition::kCurrentTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  EXPECT_THAT(tab_list_interface->GetAllTabs(),
-              testing::ElementsAre(MatchesTab(url1)));
-
-  // Open two more tabs, for a total of three. All should be returned (in
-  // order).
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url2, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url3, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-
-  EXPECT_THAT(tab_list_interface->GetAllTabs(),
-              testing::ElementsAre(MatchesTab(url1), MatchesTab(url2),
-                                   MatchesTab(url3)));
-}
-
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetOpenerForTab) {
   const GURL url1("http://one.example");
   const GURL url2("http://two.example");
@@ -440,22 +338,6 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetActiveTab) {
   EXPECT_THAT(tab_list_interface->GetActiveTab(), MatchesTab(url3));
 }
 
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, PinAndUnpin) {
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  tabs::TabInterface* tab = tab_list_interface->GetActiveTab();
-  ASSERT_TRUE(tab);
-
-  EXPECT_FALSE(tab->IsPinned());
-
-  tab_list_interface->PinTab(tab->GetHandle());
-  EXPECT_TRUE(tab->IsPinned());
-
-  tab_list_interface->UnpinTab(tab->GetHandle());
-  EXPECT_FALSE(tab->IsPinned());
-}
-
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, GetIndexOfTab) {
   const GURL url("http://example.com");
 
@@ -515,25 +397,6 @@ IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, DuplicateTab) {
   EXPECT_THAT(tab_list_interface->GetAllTabs(),
               testing::ElementsAre(MatchesTab(url1), MatchesTab(url1),
                                    MatchesTab(url2)));
-}
-
-IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, CloseTab) {
-  TabListInterface* tab_list_interface = TabListBridge::From(browser());
-  ASSERT_TRUE(tab_list_interface);
-
-  EXPECT_EQ(1, tab_list_interface->GetTabCount());
-
-  const GURL url("http://one.example");
-  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), url, ui::mojom::WindowOpenDisposition::kNewForegroundTab,
-      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
-  EXPECT_EQ(2, tab_list_interface->GetTabCount());
-
-  tabs::TabInterface* tab_to_close = tab_list_interface->GetActiveTab();
-  ASSERT_TRUE(tab_to_close);
-
-  tab_list_interface->CloseTab(tab_to_close->GetHandle());
-  EXPECT_EQ(1, tab_list_interface->GetTabCount());
 }
 
 IN_PROC_BROWSER_TEST_F(TabListBridgeBrowserTest, DetachWebContents) {
