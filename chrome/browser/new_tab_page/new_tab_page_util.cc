@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/hash/hash.h"
 #include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
@@ -336,6 +337,12 @@ bool IsManagedProfile(Profile* profile) {
          NewTabPageIdentityManagerAccess::FindExtendedPrimaryAccountInfo(
              *identity_manager)
                  .IsManaged() == signin::Tribool::kTrue;
+}
+
+bool IsWidgetPlatformEnabled(const PrefService* pref_service) {
+  return pref_service &&
+         base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+         !pref_service->IsManagedPreference(prefs::kNtpModulesVisible);
 }
 
 }  // namespace ntp

@@ -15,6 +15,7 @@
 #include "base/values.h"
 #include "components/ntp_tiles/tile_type.h"
 
+class PrefService;
 class Profile;
 
 namespace variations {
@@ -55,6 +56,12 @@ namespace ntp {
 // Returns false if there is no primary account, its hosted domain isn't known
 // yet, or signin is disabled.
 bool IsManagedProfile(Profile* profile);
+
+// Returns whether the NTP widget platform is enabled for `pref_service`.
+// Returns false when `pref_service` is null, `ntp_features::kNtpWidgetPlatform`
+// is disabled, or `prefs::kNtpModulesVisible` is managed by enterprise policy
+// (e.g. `NTPCardsVisible`).
+bool IsWidgetPlatformEnabled(const PrefService* pref_service);
 
 }  // namespace ntp
 

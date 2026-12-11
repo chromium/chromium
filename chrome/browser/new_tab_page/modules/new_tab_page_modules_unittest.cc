@@ -15,6 +15,7 @@
 #include "base/no_destructor.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
@@ -618,4 +619,57 @@ TEST_F(NewTabPageModulesTest,
                                          /*profile=*/&profile())
                     .empty());
   }
+}
+
+TEST_F(
+    NewTabPageModulesTest,
+    MakeModuleIdDetails_WidgetPlatformFallsBackToLegacyWhenModulesVisibleManaged) {
+  base::test::ScopedFeatureList features;
+  const std::vector<base::test::FeatureRef> enabled_features = {
+      ntp_features::kNtpWidgetPlatform, ntp_features::kNtpTabGroupsModule};
+  features.InitWithFeatures(
+      /*enabled_features=*/enabled_features,
+      /*disabled_features=*/ntp::ComputeDisabledFeaturesList(
+          ntp::kAllModuleFeatures, enabled_features));
+
+  // With `prefs::kNtpModulesVisible` unmanaged, widget platform widgets are
+  // returned instead of legacy modules.
+  const std::vector<ntp::ModuleIdDetail> widget_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_TRUE(
+      HasModuleId(widget_details, ntp_modules::kGoogleCalendarModuleId));
+  EXPECT_TRUE(
+      HasModuleId(widget_details, ntp_modules::kRecentlyClosedModuleId));
+  EXPECT_FALSE(HasModuleId(widget_details, ntp_modules::kTabGroupsModuleId));
+
+  // When `prefs::kNtpModulesVisible` is managed by policy (false or true),
+  // widget platform is disabled and legacy modules are returned instead.
+  profile().GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(false));
+  const std::vector<ntp::ModuleIdDetail> managed_false_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  ASSERT_EQ(1u, managed_false_details.size());
+  EXPECT_EQ(ntp_modules::kTabGroupsModuleId, managed_false_details[0].id_);
+
+  profile().GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(true));
+  const std::vector<ntp::ModuleIdDetail> managed_true_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  ASSERT_EQ(1u, managed_true_details.size());
+  EXPECT_EQ(ntp_modules::kTabGroupsModuleId, managed_true_details[0].id_);
+
+  // Removing the managed policy restores widget platform widgets.
+  profile().GetTestingPrefService()->RemoveManagedPref(
+      prefs::kNtpModulesVisible);
+  const std::vector<ntp::ModuleIdDetail> unmanaged_details =
+      ntp::MakeModuleIdDetails(/*is_managed_profile=*/false,
+                               /*profile=*/&profile());
+  EXPECT_TRUE(
+      HasModuleId(unmanaged_details, ntp_modules::kGoogleCalendarModuleId));
+  EXPECT_TRUE(
+      HasModuleId(unmanaged_details, ntp_modules::kRecentlyClosedModuleId));
+  EXPECT_FALSE(HasModuleId(unmanaged_details, ntp_modules::kTabGroupsModuleId));
 }

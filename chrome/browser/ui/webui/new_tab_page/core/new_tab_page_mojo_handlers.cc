@@ -182,6 +182,9 @@ void NewTabPageMojoHandlers::Bind(
 void NewTabPageMojoHandlers::Bind(
     mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
         pending_receiver) {
+  if (!ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
+    return;
+  }
   if (widget_platform_page_factory_receiver_.is_bound()) {
     widget_platform_page_factory_receiver_.reset();
   }

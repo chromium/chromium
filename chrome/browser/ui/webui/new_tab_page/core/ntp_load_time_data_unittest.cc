@@ -24,6 +24,7 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/prefs/pref_service.h"
@@ -31,6 +32,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/web_contents.h"
 #include "skia/ext/skia_utils_base.h"
@@ -133,6 +135,7 @@ TEST_F(NtpLoadTimeDataTest, BuildLoadTimeDataExcludesDynamicEntries) {
   EXPECT_EQ(dict.FindStr("launchpadBugReportUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("launchpadFeedbackUrl"), std::nullopt);
   EXPECT_EQ(dict.FindStr("userGivenName"), std::nullopt);
+  EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("focusModeEnabled"), std::nullopt);
   EXPECT_EQ(dict.FindBool("browseWidgetsDismissed"), std::nullopt);
   EXPECT_EQ(dict.FindString("backgroundColor"), nullptr);
@@ -154,6 +157,7 @@ TEST_F(NtpLoadTimeDataTest, BuildNavigationLoadTimeData) {
   EXPECT_EQ(update.FindStr("launchpadBugReportUrl"), "");
   EXPECT_EQ(update.FindStr("launchpadFeedbackUrl"), "");
   EXPECT_EQ(update.FindStr("userGivenName"), "");
+  EXPECT_EQ(update.FindBool("widgetPlatformEnabled"), false);
   EXPECT_EQ(update.FindBool("focusModeEnabled"), false);
   EXPECT_EQ(update.FindBool("browseWidgetsDismissed"), false);
 
@@ -227,18 +231,53 @@ TEST_F(NtpLoadTimeDataTest, FocusModeToggleStringsPopulated) {
 }
 
 TEST_F(NtpLoadTimeDataTest, WidgetPlatformDisabledByDefault) {
-  base::DictValue dict =
-      ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
-  EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), false);
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(update.FindBool("widgetPlatformEnabled"), false);
 }
 
 TEST_F(NtpLoadTimeDataTest, WidgetPlatformEnabledWhenFeatureEnabled) {
   base::test::ScopedFeatureList feature_list(ntp_features::kNtpWidgetPlatform);
   base::DictValue dict =
       ntp::BuildLoadTimeData(profile(), /*session_allows_drag_and_drop=*/false);
-  EXPECT_EQ(dict.FindBool("widgetPlatformEnabled"), true);
   EXPECT_EQ(dict.FindStr("widgetPlatformDefaultPresetId"), "classic");
   EXPECT_NE(dict.FindString("presetMenuManageAction"), nullptr);
+
+  base::DictValue update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(update.FindBool("widgetPlatformEnabled"), true);
+}
+
+TEST_F(NtpLoadTimeDataTest,
+       WidgetPlatformAndFocusModeDisabledWhenModulesVisibleManaged) {
+  base::test::ScopedFeatureList feature_list(ntp_features::kNtpWidgetPlatform);
+  profile()->GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+
+  base::DictValue initial_update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(initial_update.FindBool("widgetPlatformEnabled"), true);
+  EXPECT_EQ(initial_update.FindBool("focusModeEnabled"), true);
+
+  profile()->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                     base::Value(false));
+  base::DictValue managed_false_update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(managed_false_update.FindBool("widgetPlatformEnabled"), false);
+  EXPECT_EQ(managed_false_update.FindBool("focusModeEnabled"), false);
+
+  profile()->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                     base::Value(true));
+  base::DictValue managed_true_update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(managed_true_update.FindBool("widgetPlatformEnabled"), false);
+  EXPECT_EQ(managed_true_update.FindBool("focusModeEnabled"), false);
+
+  profile()->GetTestingPrefService()->RemoveManagedPref(
+      prefs::kNtpModulesVisible);
+  base::DictValue unmanaged_update =
+      ntp::BuildNavigationLoadTimeData(profile(), /*module_id_details=*/{});
+  EXPECT_EQ(unmanaged_update.FindBool("widgetPlatformEnabled"), true);
+  EXPECT_EQ(unmanaged_update.FindBool("focusModeEnabled"), true);
 }
 
 TEST_F(NtpLoadTimeDataTest,

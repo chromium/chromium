@@ -518,7 +518,7 @@ NewTabPageHandler::NewTabPageHandler(
   }
 
   pref_change_registrar_.Init(profile_->GetPrefs());
-  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (!ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     pref_change_registrar_.Add(
         prefs::kNtpModulesVisible,
         base::BindRepeating(&NewTabPageHandler::UpdateDisabledModules,
@@ -671,7 +671,7 @@ void NewTabPageHandler::SetModulesDisabled(
     return;
   }
 
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     ntp::SetWidgetModulesDisabled(profile_->GetPrefs(), module_ids, disabled);
   } else {
     ScopedListPrefUpdate update(profile_->GetPrefs(),
@@ -730,7 +730,7 @@ void NewTabPageHandler::UpdateDisabledModules() {
 
 void NewTabPageHandler::OnModulesLoadedWithData(
     const std::vector<std::string>& module_ids) {
-  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (!ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     UpdateModulesStaleness(profile_, module_ids);
   }
 
@@ -811,7 +811,7 @@ void NewTabPageHandler::GetModulesEligibleForRemoval(
   std::vector<std::string> removal_eligible_module_ids;
   if (!base::FeatureList::IsEnabled(
           ntp_features::kNtpFeatureOptimizationModuleRemoval) ||
-      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+      ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     return;
   }
 
@@ -1421,7 +1421,7 @@ void NewTabPageHandler::MaybeShowWebstoreToast() {
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void NewTabPageHandler::RecordModuleInteraction(const std::string& module_id) {
-  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (!ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     DisableModuleAutoRemoval(profile_, module_id);
   }
   IncrementDictPrefKeyCount(prefs::kNtpModulesInteractedCountDict, module_id);

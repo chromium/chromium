@@ -15,17 +15,16 @@
 #include <vector>
 
 #include "base/check.h"
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
+#include "chrome/browser/new_tab_page/new_tab_page_util.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
-#include "components/search/ntp_features.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -457,7 +456,7 @@ void WidgetPlatformPageHandler::UpdatePresetDetails() {
 }
 
 void WidgetPlatformPageHandler::SetFocusModeEnabled(bool enabled) {
-  if (!base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (!ntp::IsWidgetPlatformEnabled(pref_service_)) {
     return;
   }
   pref_service_->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, enabled);
@@ -501,6 +500,6 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
 }
 
 bool WidgetPlatformPageHandler::IsFocusModeEnabled() const {
-  return base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
+  return ntp::IsWidgetPlatformEnabled(pref_service_) &&
          pref_service_->GetBoolean(ntp_prefs::kNtpFocusModeEnabled);
 }

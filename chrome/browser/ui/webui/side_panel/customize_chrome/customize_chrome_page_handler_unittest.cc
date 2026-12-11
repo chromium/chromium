@@ -62,6 +62,7 @@
 #include "components/optimization_guide/core/optimization_guide_features.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/themes/ntp_background_data.h"
 #include "components/themes/ntp_custom_background_service_observer.h"
 #include "content/public/browser/web_contents.h"
@@ -1927,4 +1928,103 @@ TEST_F(CustomizeChromePageHandlerTest,
   EXPECT_EQ(1, user_action_tester().GetActionCount(
                    "NTPRicherPicker.Backgrounds.UploadConfirmed"));
   EXPECT_TRUE(registry->disabled_extensions().Contains(extension->id()));
+}
+
+class CustomizeChromePageHandlerWidgetPlatformManagedPolicyTest
+    : public CustomizeChromePageHandlerWidgetPlatformTest {
+ public:
+  void SetUp() override {
+    profile().GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                      base::Value(false));
+    CustomizeChromePageHandlerWidgetPlatformTest::SetUp();
+  }
+};
+
+TEST_F(CustomizeChromePageHandlerWidgetPlatformManagedPolicyTest,
+       SetModuleDisabledFallsBackWhenModulesVisibleManaged) {
+  const std::string kTabResumptionId(
+      ntp_modules::kMostRelevantTabResumptionModuleId);
+  profile().GetPrefs()->SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      base::DictValue()
+          .Set(ntp::kWidgetPlatformActivePresetIdKey,
+               ntp::kClassicWidgetPresetId)
+          .Set(ntp::kWidgetPlatformPresetsKey,
+               base::DictValue().Set(
+                   ntp::kClassicWidgetPresetId,
+                   base::DictValue().Set(ntp::kWidgetPresetLayoutKey,
+                                         base::ListValue()))));
+
+  // With `prefs::kNtpModulesVisible` managed by policy (false), widget
+  // platform is disabled and `SetModuleDisabled` falls back to
+  // `prefs::kNtpDisabledModules` without updating widget presets.
+  std::vector<side_panel::mojom::ModuleSettingsPtr> pushed_settings;
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/false))
+      .WillOnce([&](std::vector<side_panel::mojom::ModuleSettingsPtr> settings,
+                    bool /*managed*/, bool /*visible*/) {
+        pushed_settings = std::move(settings);
+      });
+  handler().SetModuleDisabled(kTabResumptionId, /*disabled=*/true);
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  auto disabled_it = std::ranges::find(
+      pushed_settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(disabled_it, pushed_settings.end());
+  EXPECT_FALSE((*disabled_it)->enabled);
+
+  EXPECT_EQ(profile().GetPrefs()->GetList(prefs::kNtpDisabledModules),
+            base::ListValue().Append(kTabResumptionId));
+  EXPECT_TRUE(profile()
+                  .GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .FindBool(kTabResumptionId)
+                  .value_or(false));
+  const base::ListValue* layout =
+      profile()
+          .GetPrefs()
+          ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+          .FindDict(ntp::kWidgetPlatformPresetsKey)
+          ->FindDict(ntp::kClassicWidgetPresetId)
+          ->FindList(ntp::kWidgetPresetLayoutKey);
+  ASSERT_TRUE(layout);
+  EXPECT_TRUE(layout->empty());
+
+  // The fallback also applies when `prefs::kNtpModulesVisible` is managed true.
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/true))
+      .Times(1);
+  profile().GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(true));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  pushed_settings.clear();
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/true))
+      .WillOnce([&](std::vector<side_panel::mojom::ModuleSettingsPtr> settings,
+                    bool /*managed*/, bool /*visible*/) {
+        pushed_settings = std::move(settings);
+      });
+  handler().SetModuleDisabled(kTabResumptionId, /*disabled=*/false);
+  mock_page_.FlushForTesting();
+
+  auto enabled_it = std::ranges::find(
+      pushed_settings, kTabResumptionId,
+      [](const side_panel::mojom::ModuleSettingsPtr& s) { return s->id; });
+  ASSERT_NE(enabled_it, pushed_settings.end());
+  EXPECT_TRUE((*enabled_it)->enabled);
+
+  EXPECT_TRUE(
+      profile().GetPrefs()->GetList(prefs::kNtpDisabledModules).empty());
+  layout = profile()
+               .GetPrefs()
+               ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+               .FindDict(ntp::kWidgetPlatformPresetsKey)
+               ->FindDict(ntp::kClassicWidgetPresetId)
+               ->FindList(ntp::kWidgetPresetLayoutKey);
+  ASSERT_TRUE(layout);
+  EXPECT_TRUE(layout->empty());
 }

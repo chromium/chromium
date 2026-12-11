@@ -15,6 +15,7 @@
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/modules/modules_switches.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/history_clusters/core/features.h"
@@ -68,7 +69,7 @@ std::vector<ModuleIdDetail> MakeWidgetIdDetails(bool is_managed_profile,
 
 const std::vector<ModuleIdDetail> MakeModuleIdDetails(bool is_managed_profile,
                                                       Profile* profile) {
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (IsWidgetPlatformEnabled(profile ? profile->GetPrefs() : nullptr)) {
     return MakeWidgetIdDetails(is_managed_profile, profile);
   }
 

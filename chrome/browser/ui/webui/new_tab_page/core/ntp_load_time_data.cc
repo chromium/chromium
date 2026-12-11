@@ -270,8 +270,6 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       "modulesLoadTimeout",
       static_cast<int>(ntp_features::GetModulesLoadTimeout().InMilliseconds()));
   dict.Set("modulesMaxColumnCount", ntp_features::GetModulesMaxColumnCount());
-  dict.Set("widgetPlatformEnabled",
-           base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform));
   dict.Set("widgetPlatformDefaultPresetId", ntp::kClassicWidgetPresetId);
   dict.Set("multipleLoadedModulesMaxModuleInstanceCount",
            ntp_features::GetMultipleLoadedModulesMaxModuleInstanceCount());
@@ -880,10 +878,12 @@ base::DictValue BuildNavigationLoadTimeData(
   update.Set("modulesEnabled",
              HasModulesEnabled(module_id_details,
                                IdentityManagerFactory::GetForProfile(profile)));
-  update.Set(
-      "focusModeEnabled",
-      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform) &&
-          profile->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  const bool widget_platform_enabled =
+      IsWidgetPlatformEnabled(profile->GetPrefs());
+  update.Set("widgetPlatformEnabled", widget_platform_enabled);
+  update.Set("focusModeEnabled",
+             widget_platform_enabled && profile->GetPrefs()->GetBoolean(
+                                            ntp_prefs::kNtpFocusModeEnabled));
   update.Set("browseWidgetsDismissed",
              profile->GetPrefs()->GetBoolean(
                  ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));

@@ -187,7 +187,7 @@ CustomizeChromePageHandler::CustomizeChromePageHandler(
   OnBrowserWindowInterfaceChanged();
 
   pref_change_registrar_.Init(profile_->GetPrefs());
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     pref_change_registrar_.Add(
         ntp_prefs::kNtpWidgetPlatformPresets,
         base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
@@ -694,7 +694,7 @@ void CustomizeChromePageHandler::SetModulesVisible(bool visible) {
 
 void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
                                                    bool disabled) {
-  if (base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform)) {
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
     ntp::SetWidgetModulesDisabled(profile_->GetPrefs(), {module_id}, disabled);
     NotifyCustomizationApplied();
     return;
@@ -714,8 +714,7 @@ void CustomizeChromePageHandler::SetModuleDisabled(const std::string& module_id,
 
 void CustomizeChromePageHandler::UpdateModulesSettings() {
   const PrefService* prefs = profile_->GetPrefs();
-  const bool widget_platform_enabled =
-      base::FeatureList::IsEnabled(ntp_features::kNtpWidgetPlatform);
+  const bool widget_platform_enabled = ntp::IsWidgetPlatformEnabled(prefs);
 
   std::set<std::string> enabled_module_ids;
   std::vector<std::string> disabled_module_ids;

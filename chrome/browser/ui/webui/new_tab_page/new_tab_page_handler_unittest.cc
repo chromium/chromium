@@ -25,6 +25,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/token.h"
+#include "base/values.h"
 #include "build/build_config.h"
 #include "build/buildflag.h"
 #include "chrome/browser/new_tab_page/microsoft_auth/microsoft_auth_service.h"
@@ -2283,4 +2284,60 @@ TEST_F(NewTabPageHandlerWidgetPlatformTest, ModulesOutOfScopeForAutoRemoval) {
                    ->GetDict(prefs::kNtpModulesLoadedCountDict)
                    .FindInt(ntp_modules::kDriveModuleId)
                    .value_or(0));
+}
+
+class NewTabPageHandlerWidgetPlatformManagedPolicyTest
+    : public NewTabPageHandlerWidgetPlatformTest {
+ public:
+  void SetUp() override {
+    profile_->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                      base::Value(false));
+    NewTabPageHandlerWidgetPlatformTest::SetUp();
+  }
+};
+
+TEST_F(NewTabPageHandlerWidgetPlatformManagedPolicyTest,
+       ManagedModulesVisiblePolicyDisablesWidgetPlatform) {
+  // With `prefs::kNtpModulesVisible` managed by policy, widget platform is
+  // disabled and `kNtpModulesVisible` updates are still observed.
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/false, _)).Times(1);
+  profile_->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(true));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/true, _)).Times(1);
+  profile_->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(false));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Module disabling falls back to `prefs::kNtpDisabledModules` instead of
+  // updating widget presets.
+  profile_->GetPrefs()->SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      base::DictValue()
+          .Set(ntp::kWidgetPlatformActivePresetIdKey,
+               ntp::kClassicWidgetPresetId)
+          .Set(ntp::kWidgetPlatformPresetsKey,
+               base::DictValue().Set(
+                   ntp::kClassicWidgetPresetId,
+                   base::DictValue().Set(ntp::kWidgetPresetLayoutKey,
+                                         base::ListValue()))));
+
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/true, _)).Times(1);
+  handler_->SetModulesDisabled({ntp_modules::kDriveModuleId},
+                               /*disabled=*/true, /*is_user_action=*/false);
+  mock_page_.FlushForTesting();
+
+  EXPECT_EQ(profile_->GetPrefs()->GetList(prefs::kNtpDisabledModules),
+            base::ListValue().Append(ntp_modules::kDriveModuleId));
+  const base::ListValue* layout =
+      profile_->GetPrefs()
+          ->GetDict(ntp_prefs::kNtpWidgetPlatformPresets)
+          .FindDict(ntp::kWidgetPlatformPresetsKey)
+          ->FindDict(ntp::kClassicWidgetPresetId)
+          ->FindList(ntp::kWidgetPresetLayoutKey);
+  ASSERT_TRUE(layout);
+  EXPECT_TRUE(layout->empty());
 }

@@ -20,8 +20,10 @@
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_pref_names.h"
 #include "chrome/browser/new_tab_page/prefs/ntp_prefs.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/grit/new_tab_page_resources_map.h"
+#include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/search/ntp_features.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -57,6 +59,8 @@ class MockPage : public ntp::widget_platform::mojom::Page {
   mojo::PendingRemote<ntp::widget_platform::mojom::Page> BindAndGetRemote() {
     return receiver_.BindNewPipeAndPassRemote();
   }
+
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 
   MOCK_METHOD(void,
               SetWidgetPlatformState,
@@ -1037,6 +1041,30 @@ TEST_F(WidgetPlatformPageHandlerTest, FocusModePrefChangeNotifiesPage) {
   EXPECT_CALL(*mock_page_, SetFocusModeEnabled(true)).Times(1);
   prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
   task_environment_.RunUntilIdle();
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       FocusModeDisabledWhenModulesVisibleManaged) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+  prefs_.registry()->RegisterBooleanPref(prefs::kNtpModulesVisible, true);
+  prefs_.SetManagedPref(prefs::kNtpModulesVisible, base::Value(false));
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled).Times(0);
+  handler_->SetFocusModeEnabled(true);
+  mock_page_->FlushForTesting();
+  EXPECT_FALSE(prefs_.GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+
+  // Even if the focus mode pref is already true, UpdateFocusModeEnabled reports
+  // false when `prefs::kNtpModulesVisible` is managed by policy.
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled(false)).Times(1);
+  prefs_.SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  EXPECT_CALL(*mock_page_, SetFocusModeEnabled(false)).Times(1);
+  handler_->UpdateFocusModeEnabled();
+  mock_page_->FlushForTesting();
 }
 
 TEST_F(WidgetPlatformPageHandlerTest,
