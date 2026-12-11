@@ -112,6 +112,14 @@ TEST_F(UsbBlocklistTest, StringsWithOneValidEntry) {
   EXPECT_TRUE(list().IsExcluded({0x18D1, 0x58F0, 0x0202}));
 }
 
+TEST_F(UsbBlocklistTest, RSKeyIsExcluded) {
+  EXPECT_TRUE(list().IsExcluded({0x1209, 0xf1d2, 0x0000}));
+  EXPECT_TRUE(list().IsExcluded({0x1209, 0xf1d2, 0xffff}));
+  EXPECT_FALSE(list().IsExcluded({0x1209, 0x0001, 0x0100}));
+  // The RP2350 BOOTSEL downloader uses a separate USB identity.
+  EXPECT_FALSE(list().IsExcluded({0x2e8a, 0x000f, 0x0100}));
+}
+
 TEST_F(UsbBlocklistTest, StaticEntries) {
   // Yubikey devices. https://crbug.com/40090685
   //
