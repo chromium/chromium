@@ -8,6 +8,7 @@
 #include <optional>
 #include <type_traits>
 
+#include "base/compiler_specific.h"
 #include "third_party/blink/renderer/platform/bindings/dom_data_store.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/enumeration_base.h"
@@ -73,9 +74,9 @@ struct V8ReturnValue {
   }
   // Helper function for ScriptWrappable
   template <FunctionCallbackInfoOrPropertyCallbackInfo CallbackInfo>
-  static void SetWrapper(const CallbackInfo& info,
-                         ScriptWrappable* wrappable,
-                         v8::Local<v8::Context> creation_context) {
+  NOINLINE static void SetWrapper(const CallbackInfo& info,
+                                  ScriptWrappable* wrappable,
+                                  v8::Local<v8::Context> creation_context) {
     v8::Local<v8::Value> wrapper =
         wrappable->Wrap(ScriptState::From(info.GetIsolate(), creation_context));
     info.GetReturnValue().SetNonEmpty(wrapper);
