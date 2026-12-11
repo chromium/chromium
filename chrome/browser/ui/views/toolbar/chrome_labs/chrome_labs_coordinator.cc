@@ -63,7 +63,6 @@ void ChromeLabsCoordinator::TearDown() {
   }
   controller_.reset();
   flags_storage_.reset();
-  flags_state_ = nullptr;
   pinned_actions_observation_.Reset();
   chrome_labs_action_item_ = nullptr;
 }
@@ -91,8 +90,6 @@ void ChromeLabsCoordinator::Show(ShowUserType user_type) {
       g_browser_process->local_state());
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
-  flags_state_ = about_flags::GetCurrentFlagsState();
-
   // On ChromeOS this runs from an IsOwnerAsync() callback, so the window can
   // already be gone by the time it fires.
   BrowserWindow* const browser_window = BrowserWindow::FromBrowser(browser_);
@@ -112,8 +109,8 @@ void ChromeLabsCoordinator::Show(ShowUserType user_type) {
                      base::Unretained(this)));
 
   controller_ = std::make_unique<ChromeLabsViewController>(
-      chrome_labs_bubble_view.get(), browser_, flags_state_,
-      flags_storage_.get());
+      chrome_labs_bubble_view.get(), browser_,
+      about_flags::GetCurrentFlagsState(), flags_storage_.get());
 
   // ChromeLabsButton should not appear in the toolbar if there are no
   // experiments to show. Therefore ChromeLabsBubble should not be created.
@@ -202,7 +199,6 @@ ChromeLabsBubbleView* ChromeLabsCoordinator::GetChromeLabsBubbleView() {
 void ChromeLabsCoordinator::OnChromeLabsBubbleClosing() {
   controller_.reset();
   flags_storage_.reset();
-  flags_state_ = nullptr;
   chrome_labs_action_item_->SetIsShowingBubble(false);
 
   // TearDown() closes the bubble, so this fires while the window is being

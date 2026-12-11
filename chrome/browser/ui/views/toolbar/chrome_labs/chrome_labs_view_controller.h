@@ -7,6 +7,7 @@
 
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "components/user_education/common/new_badge/new_badge_controller.h"
 
 class BrowserWindowInterface;
@@ -35,20 +36,22 @@ class ChromeLabsViewController {
                                 flags_ui::FlagsState* flags_state,
                                 flags_ui::FlagsStorage* flags_storage);
 
-  void ParseModelDataAndAddLabs();
+  void ParseModelDataAndAddLabs(ChromeLabsBubbleView* chrome_labs_bubble_view,
+                                BrowserWindowInterface* browser,
+                                flags_ui::FlagsState* flags_state,
+                                flags_ui::FlagsStorage* flags_storage);
 
   void RestartToApplyFlags();
 
-  void SetRestartCallback();
+  void SetRestartCallback(ChromeLabsBubbleView* chrome_labs_bubble_view);
 
   user_education::DisplayNewBadge ShouldLabShowNewBadge(Profile* profile,
                                                         const LabInfo& lab);
-  raw_ptr<ChromeLabsBubbleView, AcrossTasksDanglingUntriaged>
-      chrome_labs_bubble_view_;
   base::CallbackListSubscription restart_callback_;
-  raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
-  raw_ptr<flags_ui::FlagsState, DanglingUntriaged> flags_state_;
-  raw_ptr<flags_ui::FlagsStorage, DanglingUntriaged> flags_storage_;
+#if BUILDFLAG(IS_CHROMEOS)
+  raw_ptr<BrowserWindowInterface> browser_;
+  raw_ptr<flags_ui::FlagsStorage> flags_storage_;
+#endif
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_TOOLBAR_CHROME_LABS_CHROME_LABS_VIEW_CONTROLLER_H_

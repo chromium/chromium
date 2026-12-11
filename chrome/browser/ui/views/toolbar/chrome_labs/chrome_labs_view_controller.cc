@@ -104,12 +104,14 @@ ChromeLabsViewController::ChromeLabsViewController(
     BrowserWindowInterface* browser,
     flags_ui::FlagsState* flags_state,
     flags_ui::FlagsStorage* flags_storage)
-    : chrome_labs_bubble_view_(chrome_labs_bubble_view),
-      browser_(browser),
-      flags_state_(flags_state),
-      flags_storage_(flags_storage) {
-  ParseModelDataAndAddLabs();
-  SetRestartCallback();
+#if BUILDFLAG(IS_CHROMEOS)
+    : browser_(browser),
+      flags_storage_(flags_storage)
+#endif
+{
+  ParseModelDataAndAddLabs(chrome_labs_bubble_view, browser, flags_state,
+                           flags_storage);
+  SetRestartCallback(chrome_labs_bubble_view);
 }
 
 int ChromeLabsViewController::GetIndexOfEnabledLabState(
@@ -127,22 +129,26 @@ int ChromeLabsViewController::GetIndexOfEnabledLabState(
   return 0;
 }
 
-void ChromeLabsViewController::ParseModelDataAndAddLabs() {
+void ChromeLabsViewController::ParseModelDataAndAddLabs(
+    ChromeLabsBubbleView* chrome_labs_bubble_view,
+    BrowserWindowInterface* browser,
+    flags_ui::FlagsState* flags_state,
+    flags_ui::FlagsStorage* flags_storage) {
   // Create each lab item.
   base::span<const LabInfo> all_labs =
       ChromeLabsModel::GetInstance()->GetLabInfo();
   for (const auto& lab : all_labs) {
     const flags_ui::FeatureEntry* entry =
-        flags_state_->FindFeatureEntryByName(lab.internal_name);
-    if (IsChromeLabsFeatureValid(lab, browser_->GetProfile())) {
+        flags_state->FindFeatureEntryByName(lab.internal_name);
+    if (IsChromeLabsFeatureValid(lab, browser->GetProfile())) {
       bool valid_entry_type =
           entry->type == flags_ui::FeatureEntry::FEATURE_VALUE ||
           entry->type == flags_ui::FeatureEntry::FEATURE_WITH_PARAMS_VALUE;
       CHECK(valid_entry_type, base::NotFatalUntil::M162);
       int default_index =
-          GetIndexOfEnabledLabState(entry, flags_state_, flags_storage_);
-      ChromeLabsItemView* lab_item = chrome_labs_bubble_view_->AddLabItem(
-          lab, default_index, entry, browser_,
+          GetIndexOfEnabledLabState(entry, flags_state, flags_storage);
+      ChromeLabsItemView* lab_item = chrome_labs_bubble_view->AddLabItem(
+          lab, default_index, entry, browser,
           base::BindRepeating(
               [](ChromeLabsBubbleView* bubble_view, std::string internal_name,
                  flags_ui::FlagsStorage* flags_storage,
@@ -160,10 +166,9 @@ void ChromeLabsViewController::ParseModelDataAndAddLabs() {
                         selected_index),
                     internal_name);
               },
-              chrome_labs_bubble_view_.get(), lab.internal_name,
-              flags_storage_));
+              chrome_labs_bubble_view, lab.internal_name, flags_storage));
       lab_item->SetShowNewBadge(
-          ShouldLabShowNewBadge(browser_->GetProfile(), lab));
+          ShouldLabShowNewBadge(browser->GetProfile(), lab));
     }
   }
 }
@@ -186,8 +191,9 @@ void ChromeLabsViewController::RestartToApplyFlags() {
       FROM_HERE, base::BindOnce(&chrome::AttemptRestart));
 }
 
-void ChromeLabsViewController::SetRestartCallback() {
-  restart_callback_ = chrome_labs_bubble_view_->RegisterRestartCallback(
+void ChromeLabsViewController::SetRestartCallback(
+    ChromeLabsBubbleView* chrome_labs_bubble_view) {
+  restart_callback_ = chrome_labs_bubble_view->RegisterRestartCallback(
       base::BindRepeating(&ChromeLabsViewController::RestartToApplyFlags,
                           base::Unretained(this)));
 }

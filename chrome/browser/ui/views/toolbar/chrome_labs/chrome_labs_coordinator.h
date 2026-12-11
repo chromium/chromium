@@ -9,7 +9,6 @@
 #include "build/buildflag.h"
 #include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_model.h"
 #include "chrome/browser/ui/toolbar/pinned_toolbar/pinned_toolbar_actions_model.h"
-#include "components/webui/flags/flags_state.h"
 #include "components/webui/flags/flags_storage.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/views/controls/dot_indicator.h"
@@ -62,8 +61,6 @@ class ChromeLabsCoordinator : public PinnedToolbarActionsModel::Observer {
   // PinnedToolbarActionsModel::Observer:
   void OnActionsChanged() override;
 
-  flags_ui::FlagsState* GetFlagsStateForTesting() { return flags_state_; }
-
   ChromeLabsViewController* GetViewControllerForTesting() {
     return controller_.get();
   }
@@ -75,9 +72,8 @@ class ChromeLabsCoordinator : public PinnedToolbarActionsModel::Observer {
 #endif
 
  private:
-  raw_ptr<BrowserWindowInterface, DanglingUntriaged> browser_;
+  raw_ptr<BrowserWindowInterface> browser_;
   std::unique_ptr<flags_ui::FlagsStorage> flags_storage_;
-  raw_ptr<flags_ui::FlagsState, DanglingUntriaged> flags_state_;
   std::unique_ptr<ChromeLabsViewController> controller_;
   views::ViewTracker chrome_labs_bubble_view_tracker_;
   raw_ptr<actions::ActionItem> chrome_labs_action_item_;
