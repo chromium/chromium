@@ -4,10 +4,13 @@
 
 #include "components/pdf/renderer/pdf_accessibility_run_geometry.h"
 
+#include <stddef.h>
 #include <stdint.h>
 
+#include <array>
 #include <vector>
 
+#include "base/containers/span.h"
 #include "base/test/scoped_feature_list.h"
 #include "pdf/accessibility_structs.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -222,6 +225,22 @@ TEST_F(PdfAccessibilityRunGeometryTest, GetLineRightEdgeIncludesRaisedMarker) {
       CreateMarkerRun(gfx::RectF(50, 0, 6, 8)),
   };
   EXPECT_FLOAT_EQ(56, GetLineRightEdge(text_runs, 0));
+}
+
+TEST_F(PdfAccessibilityRunGeometryTest, GetLineRightEdgeForSubset) {
+  // Run 1 sits on the same line as runs 0 and 2, e.g. in a neighboring table
+  // cell, so checking only `{0, 2, 3}` skips it and stops at run 3 on the next
+  // line.
+  const std::vector<AccessibilityTextRunInfo> text_runs = {
+      CreateBodyRun(gfx::RectF(0, 0, 50, 12)),
+      CreateBodyRun(gfx::RectF(150, 0, 80, 12)),
+      CreateBodyRun(gfx::RectF(60, 0, 40, 12)),
+      CreateBodyRun(gfx::RectF(0, 20, 120, 12)),
+  };
+  constexpr auto kCellRuns = std::to_array<size_t>({0, 2, 3});
+  EXPECT_FLOAT_EQ(100, GetLineRightEdgeForSubset(text_runs, kCellRuns));
+  EXPECT_FLOAT_EQ(120, GetLineRightEdgeForSubset(
+                           text_runs, base::span(kCellRuns).subspan<2u>()));
 }
 
 TEST_F(PdfAccessibilityRunGeometryTest, OverlapsHorizontally) {

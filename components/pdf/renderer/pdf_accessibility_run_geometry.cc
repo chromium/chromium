@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/check.h"
 #include "pdf/accessibility_structs.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/gfx/geometry/rect_f.h"
@@ -154,6 +155,23 @@ float GetLineRightEdge(
   const chrome_pdf::AccessibilityTextRunInfo& first = text_runs[run_index];
   float right = first.bounds.right();
   for (const auto& run : text_runs.subspan(run_index + 1)) {
+    if (!AreRunsOnSameLine(first, run)) {
+      break;
+    }
+    right = std::max(right, run.bounds.right());
+  }
+  return right;
+}
+
+float GetLineRightEdgeForSubset(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    base::span<const size_t> run_indices) {
+  CHECK(!run_indices.empty());
+  const chrome_pdf::AccessibilityTextRunInfo& first =
+      text_runs[run_indices.front()];
+  float right = first.bounds.right();
+  for (size_t run_index : run_indices.subspan<1u>()) {
+    const chrome_pdf::AccessibilityTextRunInfo& run = text_runs[run_index];
     if (!AreRunsOnSameLine(first, run)) {
       break;
     }

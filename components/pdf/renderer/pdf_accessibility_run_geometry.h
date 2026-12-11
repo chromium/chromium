@@ -52,10 +52,18 @@ bool AreRunsOnSameLine(const chrome_pdf::AccessibilityTextRunInfo& run1,
                        const chrome_pdf::AccessibilityTextRunInfo& run2);
 
 // Returns the right edge of the visual line that starts with the text run at
-// `run_index`.
+// `run_index`, checking consecutive runs in `text_runs`.
 float GetLineRightEdge(
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
     size_t run_index);
+
+// Like `GetLineRightEdge()`, but checks only the runs listed in `run_indices`
+// (starting at `run_indices.front()`), which must not be empty and don't need
+// to be contiguous in `text_runs` (e.g. runs in one table cell interleaved
+// with other columns).
+float GetLineRightEdgeForSubset(
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs,
+    base::span<const size_t> run_indices);
 
 // Returns whether `a` and `b` overlap horizontally by more than
 // `kComparisonEpsilon`, so touching edges don't count.
