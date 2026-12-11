@@ -66,10 +66,7 @@ if (use_system_harfbuzz) {
   }
 
   config("harfbuzz_config") {
-    include_dirs = [
-      "src/src",
-      ".",
-    ]
+    include_dirs = [ "src/src" ]
   }
 
   config("harfbuzz_warnings") {
@@ -185,7 +182,6 @@ if (use_system_harfbuzz) {
 
       # Don't ship experimental extensions.
       "HB_NO_BEYOND_64K",
-      "HB_NO_CUBIC_GLYF",
 
       # Don't ship VARC yet.
       "HB_NO_VAR_COMPOSITES",
