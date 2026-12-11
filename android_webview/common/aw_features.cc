@@ -390,7 +390,8 @@ BASE_FEATURE(kWebViewPrefetchOffTheMainThread,
 BASE_FEATURE(kWebViewPrefetchPruneStaleWrappers,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Kill switch for reporting `PreloadServingMetrics` for WebView.
+// Kill switch for reporting `PreloadServingMetrics` and `NavigationInitiator`
+// metrics for WebView.
 BASE_FEATURE(kWebViewPreloadServingMetrics, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // Kill switch for not flushing BackForwardCache when the supported hardware

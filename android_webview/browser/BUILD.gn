@@ -113,6 +113,8 @@ source_set("browser") {
     "aw_metrics_service_client_delegate.h",
     "aw_navigation_client.cc",
     "aw_navigation_client.h",
+    "aw_navigation_ui_data.cc",
+    "aw_navigation_ui_data.h",
     "aw_net_logs_connection.cc",
     "aw_net_logs_connection.h",
     "aw_pac_processor.cc",

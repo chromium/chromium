@@ -4,6 +4,9 @@
 
 #include "android_webview/browser/page_load_metrics/page_load_metrics_initialize.h"
 
+#include <optional>
+
+#include "android_webview/browser/aw_navigation_ui_data.h"
 #include "android_webview/browser/page_load_metrics/aw_gws_page_load_metrics_observer.h"
 #include "android_webview/browser/page_load_metrics/aw_load_url_metrics_observer.h"
 #include "android_webview/browser/page_load_metrics/aw_web_performance_metrics_observer.h"
@@ -11,13 +14,16 @@
 #include "android_webview/common/aw_features.h"
 #include "components/page_load_metrics/browser/features.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
+#include "components/page_load_metrics/browser/navigation_initiator.h"
 #include "components/page_load_metrics/browser/observers/abandoned_page_load_metrics_observer.h"
+#include "components/page_load_metrics/browser/observers/navigation_initiator_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/preload_serving_metrics_page_load_metrics_observer.h"
 #include "components/page_load_metrics/browser/observers/third_party_metrics_observer.h"
 #include "components/page_load_metrics/browser/page_load_metrics_embedder_base.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "components/page_load_metrics/google/browser/gws_abandoned_page_load_metrics_observer.h"
 #include "components/page_load_metrics/google/browser/gws_prewarm_page_load_metrics_observer.h"
+#include "content/public/browser/navigation_handle.h"
 
 namespace content {
 class BrowserContext;
@@ -38,6 +44,8 @@ class PageLoadMetricsEmbedder
   ~PageLoadMetricsEmbedder() override;
 
   // page_load_metrics::PageLoadMetricsEmbedderBase:
+  std::optional<page_load_metrics::NavigationInitiator> GetNavigationInitiator(
+      content::NavigationHandle& navigation_handle) const override;
   bool IsNewTabPageUrl(const GURL& url) override;
   bool IsNoStatePrefetch(content::WebContents* web_contents) override;
   bool IsExtensionUrl(const GURL& url) override;
@@ -72,8 +80,21 @@ void PageLoadMetricsEmbedder::RegisterObservers(
   }
   if (base::FeatureList::IsEnabled(features::kWebViewPreloadServingMetrics)) {
     tracker->AddObserver(
+        std::make_unique<NavigationInitiatorPageLoadMetricsObserver>());
+    tracker->AddObserver(
         std::make_unique<PreloadServingMetricsPageLoadMetricsObserver>());
   }
+}
+
+std::optional<page_load_metrics::NavigationInitiator>
+PageLoadMetricsEmbedder::GetNavigationInitiator(
+    content::NavigationHandle& navigation_handle) const {
+  // Safe cast: `AwNavigationUIData` is the sole production
+  // `content::NavigationUIData` subclass in `//android_webview`
+  // (`AwContentBrowserClient` does not override `GetNavigationUIData()`).
+  const auto* aw_ui_data = static_cast<const AwNavigationUIData*>(
+      navigation_handle.GetNavigationUIData());
+  return aw_ui_data ? aw_ui_data->navigation_initiator() : std::nullopt;
 }
 
 bool PageLoadMetricsEmbedder::IsNewTabPageUrl(const GURL& url) {
