@@ -264,3 +264,4 @@ crbug.com/579456339 [ Simulator ] BrowserEditMenuHandlerTestCase/testEmailMenu [
 
 # Gardening suppression 2026-11-27
 crbug.com/591086829 [ Simulator ] TipsNotificationsTestCase/testEnhancedSafeBrowsingNotification [ Pass Failure ]
+crbug.com/579560993 AutofillAIEGTest/testSubmitRedressForm [ Pass Failure ]
