@@ -85,6 +85,58 @@ TEST(ToolSchemaBuilderTest, AddsStringEnumProperty) {
   EXPECT_EQ(schema, expected);
 }
 
+TEST(ToolSchemaBuilderTest, AddsOptionalStringEnumProperty) {
+  constexpr std::string_view kTargets[] = {"current_tab", "new_tab"};
+  base::DictValue schema =
+      ToolSchemaBuilder()
+          .AddOptionalStringEnumProperty("target_tab", "Optional target tab.",
+                                         kTargets)
+          .Build()
+          .parameters_json_schema;
+  base::DictValue expected =
+      base::DictValue()
+          .Set("type", "object")
+          .Set("properties",
+               base::DictValue().Set(
+                   "target_tab", base::DictValue()
+                                     .Set("type", "string")
+                                     .Set("description", "Optional target tab.")
+                                     .Set("enum", base::ListValue()
+                                                      .Append("current_tab")
+                                                      .Append("new_tab"))))
+          .Set("additionalProperties", false);
+  EXPECT_EQ(schema, expected);
+}
+
+TEST(ToolSchemaBuilderTest, AddsRequiredAndOptionalPropertiesTogether) {
+  constexpr std::string_view kTargets[] = {"current_tab", "new_tab"};
+  base::DictValue schema =
+      ToolSchemaBuilder()
+          .AddStringProperty("query", "Search query.")
+          .AddOptionalStringEnumProperty("target_tab", "Optional target tab.",
+                                         kTargets)
+          .Build()
+          .parameters_json_schema;
+  base::DictValue expected =
+      base::DictValue()
+          .Set("type", "object")
+          .Set("properties",
+               base::DictValue()
+                   .Set("query", base::DictValue()
+                                     .Set("type", "string")
+                                     .Set("description", "Search query."))
+                   .Set("target_tab",
+                        base::DictValue()
+                            .Set("type", "string")
+                            .Set("description", "Optional target tab.")
+                            .Set("enum", base::ListValue()
+                                             .Append("current_tab")
+                                             .Append("new_tab"))))
+          .Set("required", base::ListValue().Append("query"))
+          .Set("additionalProperties", false);
+  EXPECT_EQ(schema, expected);
+}
+
 TEST(ToolSchemaBuilderTest, AddsIntegerProperty) {
   ToolSchemaBuilder::Result result =
       ToolSchemaBuilder().AddIntegerProperty("seek_ms", "Seek offset.").Build();

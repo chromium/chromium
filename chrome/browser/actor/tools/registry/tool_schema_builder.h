@@ -19,11 +19,12 @@ namespace actor {
 // Helper for building a tool's JSON Schema parameter object dictionary and
 // per-parameter `ArgumentResolution` map.
 //
-// ToolSchemaBuilder intentionally does not support optional parameters: every
-// added property is marked "required". Actor tool definitions require
-// unconditional parameters, so an action with multiple modes should be split
-// into separate 1:1 ToolRequest subclasses rather than exposing optional
-// parameters.
+// Distinct browser actions should still be split into separate 1:1 ToolRequest
+// subclasses rather than combined behind complex conditional schemas. Most
+// builder methods mark added properties "required"; narrow optional override
+// parameters (such as an optional string enum like `target_tab`) can be
+// declared via `AddOptionalStringEnumProperty()`, which omits the parameter
+// from the top-level "required" list.
 class ToolSchemaBuilder {
  public:
   // Output of `Build()`: the top-level JSON Schema object dictionary and any
@@ -72,6 +73,14 @@ class ToolSchemaBuilder {
       std::string_view description,
       base::span<const std::string_view> enum_values);
 
+  // Adds an optional string property constrained to `enum_values` to the
+  // schema (present in "properties" but omitted from "required").
+  // `enum_values` must be non-empty.
+  ToolSchemaBuilder& AddOptionalStringEnumProperty(
+      std::string_view name,
+      std::string_view description,
+      base::span<const std::string_view> enum_values);
+
   // Adds a required integer property to the schema.
   ToolSchemaBuilder& AddIntegerProperty(std::string_view name,
                                         std::string_view description);
@@ -101,12 +110,20 @@ class ToolSchemaBuilder {
   [[nodiscard]] Result Build();
 
  private:
+  // Adds a string enum property, marking it required iff `required` is true.
+  void AddStringEnumPropertyImpl(std::string_view name,
+                                 std::string_view description,
+                                 base::span<const std::string_view> enum_values,
+                                 bool required);
+
   // Inserts `prop_schema` under `name` in `properties_`, records `name` in
-  // `required_`, and records `resolution` in `resolved_arguments_` if set.
+  // `required_` when `required` is true, and records `resolution` in
+  // `resolved_arguments_` if set.
   void AddPropertyImpl(
       std::string_view name,
       base::DictValue prop_schema,
-      std::optional<ArgumentResolution> resolution = std::nullopt);
+      std::optional<ArgumentResolution> resolution = std::nullopt,
+      bool required = true);
 
   // Map from parameter name to its individual JSON Schema property definition.
   base::DictValue properties_;
