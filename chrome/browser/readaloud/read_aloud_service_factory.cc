@@ -15,6 +15,10 @@
 #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
 #include "ui/accessibility/accessibility_features.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/signin/identity_manager_factory.h"
+#endif
+
 namespace readaloud {
 
 namespace {
@@ -63,6 +67,10 @@ ReadAloudServiceFactory::ReadAloudServiceFactory()
   DependsOn(reader_mode::ReaderModeServiceFactory::GetInstance());
   DependsOn(feedback::FeedbackUploaderFactoryChrome::GetInstance());
   DependsOn(OptimizationGuideKeyedServiceFactory::GetInstance());
+#if !BUILDFLAG(IS_ANDROID)
+  // chrome::CanSubmitFeedback() queries IdentityManagerFactory on desktop.
+  DependsOn(IdentityManagerFactory::GetInstance());
+#endif
 }
 
 ReadAloudServiceFactory::~ReadAloudServiceFactory() = default;

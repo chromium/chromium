@@ -20,6 +20,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/unguessable_token.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/browser/feedback/feedback_uploader_chrome.h"
 #include "chrome/browser/feedback/feedback_uploader_factory_chrome.h"
 #include "chrome/browser/optimization_guide/optimization_guide_keyed_service.h"
@@ -33,12 +34,10 @@
 #include "chrome/browser/readaloud/read_aloud_voice_catalog.h"
 #include "chrome/browser/readaloud/voice_preview_controller.h"
 #include "chrome/browser/reader_mode/reader_mode_service_factory.h"
-#include "chrome/common/pref_names.h"
 #include "chrome/common/readaloud/read_aloud_constants.h"
 #include "components/feedback/feedback_constants.h"
 #include "components/feedback/feedback_data.h"
 #include "components/feedback/feedback_uploader.h"
-#include "components/prefs/pref_service.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/web_distiller/content/browser/distiller_page_web_contents.h"
 #include "components/web_distiller/core/distiller_page.h"
@@ -51,6 +50,16 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "url/gurl.h"
+
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/location.h"
+#include "base/task/thread_pool.h"
+#include "chrome/browser/feedback/show_feedback_page.h"
+#include "components/feedback/redaction_tool/redaction_tool.h"
+#else
+#include "chrome/common/pref_names.h"
+#include "components/prefs/pref_service.h"
+#endif
 
 namespace readaloud {
 namespace {
@@ -147,6 +156,26 @@ AiPlaybackFeedbackSurfaceInfo GetAiPlaybackFeedbackSurfaceInfo(
   }
   NOTREACHED();
 }
+
+bool IsFeedbackAllowed(const Profile* profile) {
+  if (!profile) {
+    return false;
+  }
+#if !BUILDFLAG(IS_ANDROID)
+  return chrome::CanSubmitFeedback(profile);
+#else
+  const PrefService* prefs = profile->GetPrefs();
+  return prefs && prefs->GetBoolean(prefs::kUserFeedbackAllowed);
+#endif
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+std::string RedactFeedbackText(std::string raw_text) {
+  redaction::RedactionTool redactor;
+  redactor.EnableCreditCardRedaction(true);
+  return redactor.Redact(raw_text);
+}
+#endif
 
 }  // namespace
 
@@ -362,21 +391,24 @@ bool ReadAloudService::SendAiPlaybackFeedback(
     content::WebContents* web_contents,
     AiPlaybackFeedbackSurface surface,
     FeedbackType feedback_type,
-    NegativeFeedbackReasons reasons) {
+    NegativeFeedbackReasons reasons,
+    std::string_view other_text) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   CHECK(feedback_type != FeedbackType::kPositive || reasons.empty());
+  if (!web_contents || web_contents != this->web_contents() ||
+      playback_mode_ != PlaybackMode::kOverview || !overview_script_loaded_) {
+    return false;
+  }
   const bool is_valid_feedback_type =
       feedback_type == FeedbackType::kPositive ||
       feedback_type == FeedbackType::kNegative;
-  if (!web_contents || web_contents != this->web_contents() ||
-      playback_mode_ != PlaybackMode::kOverview || !overview_script_loaded_ ||
-      !is_valid_feedback_type || !profile_ || profile_->IsOffTheRecord() ||
-      web_contents->GetBrowserContext() != profile_ ||
+  if (!is_valid_feedback_type ||
       ai_playback_feedback_reports_ >= kMaxFeedbackReportsPerPlayback) {
     return false;
   }
-  PrefService* prefs = profile_->GetPrefs();
-  if (!prefs || !prefs->GetBoolean(prefs::kUserFeedbackAllowed)) {
+  if (!profile_ || profile_->IsOffTheRecord() ||
+      web_contents->GetBrowserContext() != profile_ ||
+      !IsFeedbackAllowed(profile_)) {
     return false;
   }
   feedback::FeedbackUploader* uploader =
@@ -419,9 +451,48 @@ bool ReadAloudService::SendAiPlaybackFeedback(
     }
   }
   feedback_data->set_ai_metadata(base::WriteJson(ai_metadata).value_or("{}"));
+#if !BUILDFLAG(IS_ANDROID)
+  // Allow Unicode noncharacters (e.g. U+FFFE) preserved by JS/Gin UTF-8
+  // serialization, while ignoring embedded NUL bytes.
+  if (feedback_type == FeedbackType::kNegative && !other_text.contains('\0') &&
+      base::IsStringUTF8AllowingNoncharacters(other_text)) {
+    const std::string_view other_text_to_redact =
+        base::TrimWhitespaceASCII(other_text, base::TRIM_ALL);
+    if (!other_text_to_redact.empty()) {
+      // Redact off the UI thread; keep `FeedbackData` on the UI sequence.
+      // `SKIP_ON_SHUTDOWN` drops the report rather than sending unredacted
+      // text.
+      base::ThreadPool::PostTaskAndReplyWithResult(
+          FROM_HERE,
+          {base::TaskPriority::BEST_EFFORT,
+           base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+          base::BindOnce(&RedactFeedbackText,
+                         std::string(other_text_to_redact)),
+          base::BindOnce(&ReadAloudService::QueueFeedbackReport,
+                         weak_factory_.GetWeakPtr(), std::move(feedback_data)));
+      return true;
+    }
+  }
+#endif
   feedback_data->OnFeedbackPageDataComplete();
   return true;
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+void ReadAloudService::QueueFeedbackReport(
+    scoped_refptr<feedback::FeedbackData> data,
+    std::string redacted_description) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  // Re-check policy after async redaction in case it changed in flight.
+  if (!IsFeedbackAllowed(profile_)) {
+    return;
+  }
+  if (!redacted_description.empty()) {
+    data->set_description(redacted_description);
+  }
+  data->OnFeedbackPageDataComplete();
+}
+#endif
 
 void ReadAloudService::CheckReadability(const GURL& url) {
   if (delegate_) {

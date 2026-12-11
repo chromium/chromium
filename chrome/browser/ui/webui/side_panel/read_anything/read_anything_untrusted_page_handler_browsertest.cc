@@ -5532,7 +5532,8 @@ class MockReadAloudService : public readaloud::ReadAloudService {
               (content::WebContents*,
                AiPlaybackFeedbackSurface,
                FeedbackType,
-               NegativeFeedbackReasons),
+               NegativeFeedbackReasons,
+               std::string_view),
               (override));
 };
 
@@ -5624,12 +5625,12 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
   testing::Mock::VerifyAndClearExpectations(service);
 
   // Positive feedback consumes activation so a replay is ignored.
-  EXPECT_CALL(
-      *service,
-      SendAiPlaybackFeedback(
-          GetReadAnythingWebContents(),
-          Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-          Service::FeedbackType::kPositive, Service::NegativeFeedbackReasons()))
+  EXPECT_CALL(*service,
+              SendAiPlaybackFeedback(
+                  GetReadAnythingWebContents(),
+                  Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+                  Service::FeedbackType::kPositive,
+                  Service::NegativeFeedbackReasons(), testing::IsEmpty()))
       .Times(1);
   GrantUserActivation(rfh);
   SendPositiveFeedback();
@@ -5647,7 +5648,8 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerAiPlaybackFeedbackTest,
                        Service::NegativeFeedbackReason::kBadVoice,
                        Service::NegativeFeedbackReason::kNotEngaging,
                        Service::NegativeFeedbackReason::kOffensiveContent,
-                       Service::NegativeFeedbackReason::kTechnicalIssue})))
+                       Service::NegativeFeedbackReason::kTechnicalIssue}),
+                  testing::IsEmpty()))
       .Times(1);
   GrantUserActivation(rfh);
   SendNegativeFeedback(

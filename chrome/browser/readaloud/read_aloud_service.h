@@ -16,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
+#include "build/build_config.h"
 #include "chrome/browser/readaloud/read_aloud_audio_broker.h"
 #include "chrome/browser/readaloud/read_aloud_playback_session.h"
 #include "chrome/browser/readaloud/read_aloud_voice_catalog.h"
@@ -28,12 +29,19 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "url/gurl.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/memory/scoped_refptr.h"
+#endif
+
 namespace content {
 class RenderFrameHost;
 class WebContents;
 }
 
 namespace feedback {
+#if !BUILDFLAG(IS_ANDROID)
+class FeedbackData;
+#endif
 class FeedbackUploader;
 }  // namespace feedback
 
@@ -268,16 +276,16 @@ class ReadAloudService
   // Enables or disables synchronized word highlighting in the UI.
   void SetHighlightingEnabled(bool enabled);
 
-  // Records AI Playback feedback UMA and queues a `FeedbackUploader` report
-  // when `web_contents` matches the active Overview playback with a loaded
-  // overview script, policy allows feedback, an uploader is available, and the
-  // playback is under cap. Returns `true` if accepted and queued, or `false` if
-  // dropped. Only `FeedbackType::kPositive` and `FeedbackType::kNegative` are
-  // accepted; `reasons` must be empty for positive feedback.
+  // Records AI Playback feedback UMA and submits a feedback report for the
+  // active Overview playback. Returns true if the report was accepted.
+  // `reasons` must be empty for positive feedback. Optional `other_text` is
+  // redacted and attached for negative feedback on non-Android platforms
+  // (ignored on Android or if empty/invalid). Virtual for testing.
   virtual bool SendAiPlaybackFeedback(content::WebContents* web_contents,
                                       AiPlaybackFeedbackSurface surface,
                                       FeedbackType feedback_type,
-                                      NegativeFeedbackReasons reasons);
+                                      NegativeFeedbackReasons reasons,
+                                      std::string_view other_text);
 
   // Initiates an asynchronous check to determine if the URL is readable.
   void CheckReadability(const GURL& url);
@@ -373,6 +381,10 @@ class ReadAloudService
   // Clears transient startup tracking state. Does not reset
   // `first_audio_emitted_` flag, which should persist across pause/resume.
   void ClearStartupTrackingState();
+#if !BUILDFLAG(IS_ANDROID)
+  void QueueFeedbackReport(scoped_refptr<feedback::FeedbackData> data,
+                           std::string redacted_description);
+#endif
 
   raw_ptr<Profile> profile_;
   PlaybackControllerBinder controller_binder_;

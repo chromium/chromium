@@ -1260,7 +1260,7 @@ void ReadAnythingUntrustedPageHandler::OnAiPlaybackFeedback(
   }
   if (!service->SendAiPlaybackFeedback(
           contents, Service::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-          feedback_type, service_reasons)) {
+          feedback_type, service_reasons, /*other_text=*/{})) {
     return;
   }
   // Resolve via `read_anything_controller_` (cleared on tab destruction) and

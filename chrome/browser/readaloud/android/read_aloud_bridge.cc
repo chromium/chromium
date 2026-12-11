@@ -451,7 +451,8 @@ bool ReadAloudBridge::SendAiPlaybackFeedback(
   return service_->SendAiPlaybackFeedback(
       web_contents,
       ReadAloudService::AiPlaybackFeedbackSurface::kAndroidReadAloud,
-      FromJavaAiPlaybackFeedbackType(feedback_type), service_reasons);
+      FromJavaAiPlaybackFeedbackType(feedback_type), service_reasons,
+      /*other_text=*/{});
 }
 
 void ReadAloudBridge::CheckReadability(JNIEnv* env, const GURL& url) {

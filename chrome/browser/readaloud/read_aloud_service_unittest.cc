@@ -64,6 +64,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/accessibility/accessibility_features.h"
 
+#if !BUILDFLAG(IS_ANDROID)
+#include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
+#endif
+
 namespace readaloud {
 
 namespace {
@@ -726,6 +731,16 @@ class ReadAloudServiceTest : public ChromeRenderViewHostTestHarness {
     return fake_uploader_.last_report();
   }
   size_t report_count() const { return fake_uploader_.reports().size(); }
+
+#if !BUILDFLAG(IS_ANDROID)
+  void FlushPendingRedactionTasks() {
+    base::ThreadPoolInstance::Get()->FlushForTesting();
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+#endif
 
   std::string GetLastReportAiMetadata(std::string_view key) const {
     const userfeedback::ExtensionSubmit* report = last_report();
@@ -3620,7 +3635,8 @@ TEST_F(ReadAloudServiceTest, SendFeedbackPositiveFastPath) {
   EXPECT_TRUE(service()->SendAiPlaybackFeedback(
       web_contents(),
       ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{}));
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/{}));
 
   histograms.ExpectUniqueSample(
       "Accessibility.ReadAnything.AiPlayback.FeedbackSentiment",
@@ -3629,16 +3645,16 @@ TEST_F(ReadAloudServiceTest, SendFeedbackPositiveFastPath) {
       "Accessibility.ReadAnything.AiPlayback.NegativeFeedbackReason", 0);
   ASSERT_NE(last_report(), nullptr);
   EXPECT_EQ(last_report()->bucket(), "ReadingModeAiPlayback");
-  EXPECT_EQ(last_report()->web_data().url(), "");
-  EXPECT_EQ(last_report()->common_data().user_email(), "");
-  EXPECT_EQ(last_report()->common_data().description(), "");
+  EXPECT_THAT(last_report()->web_data().url(), testing::IsEmpty());
+  EXPECT_THAT(last_report()->common_data().user_email(), testing::IsEmpty());
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
   EXPECT_EQ(last_report()->product_id(), feedback::kChromeBrowserProductId);
   EXPECT_EQ(GetLastReportAiMetadata("surface"), "desktop-reading-mode");
   EXPECT_EQ(GetLastReportAiMetadata("sentiment"), "positive");
-  EXPECT_EQ(GetLastReportAiMetadata("reasons"), "");
+  EXPECT_THAT(GetLastReportAiMetadata("reasons"), testing::IsEmpty());
 }
 
-TEST_F(ReadAloudServiceTest, SendFeedbackNegativeWithReasons) {
+TEST_F(ReadAloudServiceTest, SendFeedbackNegativeWithPiiRedactionAndReasons) {
   base::HistogramTester histograms;
   RunOverviewSession(
       GURL("https://user:secret@www.example.com/article?utm=1#top"));
@@ -3653,7 +3669,16 @@ TEST_F(ReadAloudServiceTest, SendFeedbackNegativeWithReasons) {
       ReadAloudService::FeedbackType::kNegative,
       {ReadAloudService::NegativeFeedbackReason::kNotFactuallyCorrect,
        ReadAloudService::NegativeFeedbackReason::kBadVoice,
-       ReadAloudService::NegativeFeedbackReason::kOther}));
+       ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/
+      "Audio issue: card 4111-1111-1111-1111 email alice@example.com from "
+      "192.168.1.42 about https://internal.corp.example.com/secret "
+      "IBAN DE89370400440532013000."));
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_EQ(last_report(), nullptr);
+  FlushPendingRedactionTasks();
+#endif
+  ASSERT_EQ(report_count(), 1u);
 
   histograms.ExpectUniqueSample(
       "Accessibility.ReadAnything.AiPlayback.FeedbackSentiment",
@@ -3670,11 +3695,51 @@ TEST_F(ReadAloudServiceTest, SendFeedbackNegativeWithReasons) {
   ASSERT_NE(last_report(), nullptr);
   EXPECT_EQ(last_report()->bucket(), "ReadAloudAiPlayback");
   EXPECT_EQ(last_report()->web_data().url(), "https://www.example.com/article");
-  EXPECT_EQ(last_report()->common_data().user_email(), "");
+  EXPECT_THAT(last_report()->common_data().user_email(), testing::IsEmpty());
+#if !BUILDFLAG(IS_ANDROID)
+  EXPECT_THAT(last_report()->common_data().description(),
+              testing::HasSubstr("Audio issue:"));
+  EXPECT_THAT(last_report()->common_data().description(),
+              testing::Not(testing::AnyOf(
+                  testing::HasSubstr("alice@example.com"),
+                  testing::HasSubstr("192.168.1.42"),
+                  testing::HasSubstr("4111-1111-1111-1111"),
+                  testing::HasSubstr("DE89370400440532013000"),
+                  testing::HasSubstr("internal.corp.example.com/secret"))));
+#else
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
+#endif
   EXPECT_EQ(GetLastReportAiMetadata("surface"), "android-read-aloud");
   EXPECT_EQ(GetLastReportAiMetadata("sentiment"), "negative");
   EXPECT_EQ(GetLastReportAiMetadata("reasons"),
             "not-factually-correct,bad-voice,other");
+}
+
+TEST_F(ReadAloudServiceTest, SendFeedbackIgnoresWhitespaceOnlyText) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kTechnicalIssue},
+      /*other_text=*/"  \t\n "));
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
+}
+
+TEST_F(ReadAloudServiceTest, SendFeedbackIgnoresPositiveText) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/"Ignored positive text"));
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_EQ(GetLastReportAiMetadata("sentiment"), "positive");
+  EXPECT_THAT(GetLastReportAiMetadata("reasons"), testing::IsEmpty());
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
 }
 
 TEST_F(ReadAloudServiceTest, SendFeedbackCapsReportsPerPlayback) {
@@ -3686,7 +3751,8 @@ TEST_F(ReadAloudServiceTest, SendFeedbackCapsReportsPerPlayback) {
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(),
       ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{}));
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/{}));
   set_return_null_uploader(false);
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.AiPlayback.FeedbackSentiment", 0);
@@ -3696,7 +3762,8 @@ TEST_F(ReadAloudServiceTest, SendFeedbackCapsReportsPerPlayback) {
     const bool accepted = service()->SendAiPlaybackFeedback(
         web_contents(),
         ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-        ReadAloudService::FeedbackType::kPositive, /*reasons=*/{});
+        ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+        /*other_text=*/{});
     EXPECT_EQ(accepted, i < ReadAloudService::kMaxFeedbackReportsPerPlayback);
   }
   const size_t kCap = ReadAloudService::kMaxFeedbackReportsPerPlayback;
@@ -3711,9 +3778,73 @@ TEST_F(ReadAloudServiceTest, SendFeedbackCapsReportsPerPlayback) {
   EXPECT_TRUE(service()->SendAiPlaybackFeedback(
       web_contents(),
       ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
-      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{}));
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/{}));
   EXPECT_EQ(report_count(), kCap + 1);
 }
+
+TEST_F(ReadAloudServiceTest, SendFeedbackIgnoresInvalidUtf8Text) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"\xFF\xFE"));
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
+}
+
+TEST_F(ReadAloudServiceTest, SendFeedbackIgnoresEmbeddedNulText) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/std::string_view("a\0b", 3)));
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_THAT(last_report()->common_data().description(), testing::IsEmpty());
+}
+
+#if !BUILDFLAG(IS_ANDROID)
+TEST_F(ReadAloudServiceTest,
+       SendFeedbackTrimsAndPreservesUnicodeNoncharacters) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/
+      " \tbad\xEF\xBF\xBE"
+      "audio\n "));
+  FlushPendingRedactionTasks();
+  ASSERT_EQ(report_count(), 1u);
+  EXPECT_EQ(last_report()->common_data().description(),
+            "bad\xEF\xBF\xBE"
+            "audio");
+}
+
+TEST_F(ReadAloudServiceTest, SendFeedbackDropsPendingRedactionOnShutdown) {
+  RunOverviewSession();
+
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"Audio glitched on paragraph 2"));
+  EXPECT_EQ(last_report(), nullptr);
+
+  service()->Shutdown();
+  FlushPendingRedactionTasks();
+  EXPECT_EQ(last_report(), nullptr);
+}
+#endif
 
 TEST_F(ReadAloudServiceTest, SendFeedbackHonorsUserFeedbackAllowedPolicy) {
   base::HistogramTester histograms;
@@ -3723,17 +3854,33 @@ TEST_F(ReadAloudServiceTest, SendFeedbackHonorsUserFeedbackAllowedPolicy) {
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(),
       ReadAloudService::AiPlaybackFeedbackSurface::kAndroidReadAloud,
-      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{}));
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/{}));
 
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.AiPlayback.FeedbackSentiment", 0);
   EXPECT_EQ(last_report(), nullptr);
 
+#if !BUILDFLAG(IS_ANDROID)
+  // Revoking policy while off-thread redaction is in flight drops the report.
+  profile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed, true);
+  EXPECT_TRUE(service()->SendAiPlaybackFeedback(
+      web_contents(),
+      ReadAloudService::AiPlaybackFeedbackSurface::kDesktopReadingMode,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"Pending redaction comment"));
+  profile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed, false);
+  FlushPendingRedactionTasks();
+  EXPECT_EQ(last_report(), nullptr);
+#endif
+
   profile()->GetPrefs()->SetBoolean(prefs::kUserFeedbackAllowed, true);
   EXPECT_TRUE(service()->SendAiPlaybackFeedback(
       web_contents(),
       ReadAloudService::AiPlaybackFeedbackSurface::kAndroidReadAloud,
-      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{}));
+      ReadAloudService::FeedbackType::kPositive, /*reasons=*/{},
+      /*other_text=*/{}));
   EXPECT_NE(last_report(), nullptr);
 }
 
@@ -3744,52 +3891,58 @@ TEST_F(ReadAloudServiceTest, SendFeedbackDropsUngatedSubmissions) {
 
   // Null WebContents or no active playback.
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
-      nullptr, kSurface, ReadAloudService::FeedbackType::kPositive,
-      /*reasons=*/{}));
+      /*web_contents=*/nullptr, kSurface,
+      ReadAloudService::FeedbackType::kNegative,
+      {ReadAloudService::NegativeFeedbackReason::kOther},
+      /*other_text=*/"Should be dropped"));
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, ReadAloudService::FeedbackType::kPositive,
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
 
   // Overview initialized, but script not yet loaded.
   web_distiller::ViewRequestDelegate* delegate = StartOverviewSession();
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, ReadAloudService::FeedbackType::kNegative,
-      {ReadAloudService::NegativeFeedbackReason::kTechnicalIssue}));
+      {ReadAloudService::NegativeFeedbackReason::kTechnicalIssue},
+      /*other_text=*/{}));
 
   DeliverDistilledArticle(delegate);
 
   // Missing or out-of-range sentiment.
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, ReadAloudService::FeedbackType::kNone,
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, static_cast<ReadAloudService::FeedbackType>(99),
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
 
   // Different tab's WebContents.
   std::unique_ptr<content::WebContents> other_contents =
       CreateTestWebContents();
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       other_contents.get(), kSurface, ReadAloudService::FeedbackType::kPositive,
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
 
   // Classic playback mode.
   service()->SetPlaybackMode(ReadAloudService::PlaybackMode::kClassic);
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, ReadAloudService::FeedbackType::kPositive,
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
   service()->SetPlaybackMode(ReadAloudService::PlaybackMode::kOverview);
 
   // Stopped playback.
   service()->Stop();
   EXPECT_FALSE(service()->SendAiPlaybackFeedback(
       web_contents(), kSurface, ReadAloudService::FeedbackType::kPositive,
-      /*reasons=*/{}));
+      /*reasons=*/{}, /*other_text=*/{}));
 
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.AiPlayback.FeedbackSentiment", 0);
   histograms.ExpectTotalCount(
       "Accessibility.ReadAnything.AiPlayback.NegativeFeedbackReason", 0);
+#if !BUILDFLAG(IS_ANDROID)
+  FlushPendingRedactionTasks();
+#endif
   EXPECT_EQ(last_report(), nullptr);
 }
 TEST_F(ReadAloudServiceTest, OnLanguageDeterminedRejectsTooLongLanguageCode) {
