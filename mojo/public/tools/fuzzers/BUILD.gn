@@ -6,6 +6,7 @@
 
 import("//mojo/public/tools/bindings/mojom.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
+import("//testing/test.gni")
 import("//third_party/protobuf/proto_library.gni")
 
 # mojo/public BUILD depends on this target. Needed for package discovery
@@ -26,16 +27,39 @@ source_set("test_support") {
   testonly = true
 }
 
-fuzzer_test("mojo_parse_message_fuzzer") {
+source_set("fuzz_impl") {
   sources = [
     "fuzz_impl.cc",
-    "mojo_parse_message_fuzzer.cc",
+    "fuzz_impl.h",
+  ]
+  public_deps = [ ":fuzz_mojom" ]
+  deps = [ "//mojo/public/cpp/bindings" ]
+}
+
+# Message parsing harness shared by mojo_parse_message_fuzzer and
+# mojo_parse_message_fuzztests.
+source_set("mojo_parse_message_fuzzer_common") {
+  testonly = true
+  sources = [
+    "mojo_parse_message_fuzzer_common.cc",
+    "mojo_parse_message_fuzzer_common.h",
   ]
   deps = [
-    ":fuzz_mojom",
+    ":fuzz_impl",
+    "//base",
+    "//mojo/public/cpp/bindings",
+    "//mojo/public/cpp/system",
+  ]
+}
+
+fuzzer_test("mojo_parse_message_fuzzer") {
+  sources = [ "mojo_parse_message_fuzzer.cc" ]
+  deps = [
+    ":mojo_parse_message_fuzzer_common",
     ":test_support",
     "//base",
     "//mojo/core/embedder",
+    "//testing/libfuzzer:libfuzzer_base_wrappers",
   ]
   if (is_android) {
     deps += [ "//base/test:test_support" ]
@@ -46,12 +70,9 @@ fuzzer_test("mojo_parse_message_fuzzer") {
 # MessageDumper is not meant to work on Windows.
 if (!is_win) {
   executable("mojo_fuzzer_message_dump") {
-    sources = [
-      "fuzz_impl.cc",
-      "mojo_fuzzer_message_dump.cc",
-    ]
+    sources = [ "mojo_fuzzer_message_dump.cc" ]
     deps = [
-      ":fuzz_mojom",
+      ":fuzz_impl",
       "//base",
       "//mojo/core/embedder",
     ]
@@ -59,12 +80,9 @@ if (!is_win) {
 }
 
 fuzzer_test("mojo_parse_message_proto_fuzzer") {
-  sources = [
-    "fuzz_impl.cc",
-    "mojo_parse_message_proto_fuzzer.cc",
-  ]
+  sources = [ "mojo_parse_message_proto_fuzzer.cc" ]
   deps = [
-    ":fuzz_mojom",
+    ":fuzz_impl",
     ":mojo_fuzzer_proto",
     ":test_support",
     "//base",
@@ -102,6 +120,20 @@ static_library("mojolpm") {
     "//mojo/public/cpp/bindings",
   ]
   testonly = true
+}
+
+test("mojo_parse_message_fuzztests") {
+  sources = [ "mojo_parse_message_fuzztest_fuzzer.cc" ]
+  fuzztests = [ "MojoParseMessageFuzzTest.FuzzMojoParseMessage" ]
+  deps = [
+    ":mojo_parse_message_fuzzer_common",
+    ":test_support",
+    "//base",
+    "//base/test:test_support",
+    "//mojo/core/embedder",
+    "//third_party/fuzztest:fuzztest_gtest_main",
+  ]
+  data = [ "message_corpus/" ]
 }
 
 proto_library("mojolpm_unittest_proto") {

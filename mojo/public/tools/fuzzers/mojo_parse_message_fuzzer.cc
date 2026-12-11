@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
@@ -10,10 +11,9 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "build/build_config.h"
 #include "mojo/core/embedder/embedder.h"
-#include "mojo/public/cpp/bindings/pending_remote.h"
-#include "mojo/public/cpp/system/message.h"
-#include "mojo/public/tools/fuzzers/fuzz_impl.h"
+#include "mojo/public/tools/fuzzers/mojo_parse_message_fuzzer_common.h"
 #include "mojo/public/tools/fuzzers/suppress_validation_error_logging.h"
+#include "testing/libfuzzer/libfuzzer_base_wrappers.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/test/test_support_android.h"
@@ -22,32 +22,6 @@
 #if BUILDFLAG(IS_WIN)
 #include "base/at_exit.h"
 #endif  // BUILDFLAG(IS_WIN)
-
-void FuzzMessage(const uint8_t* data, size_t size, base::RunLoop* run) {
-  mojo::PendingRemote<fuzz::mojom::FuzzInterface> fuzz;
-  auto impl = std::make_unique<FuzzImpl>(fuzz.InitWithNewPipeAndPassReceiver());
-  auto router = impl->receiver_.internal_state()->RouterForTesting();
-
-  // Create a mojo message with the appropriate payload size.
-  mojo::ScopedMessageHandle handle;
-  mojo::CreateMessage(&handle, MOJO_CREATE_MESSAGE_FLAG_NONE);
-  MojoAppendMessageDataOptions options = {
-      .struct_size = sizeof(options),
-      .flags = MOJO_APPEND_MESSAGE_DATA_FLAG_COMMIT_SIZE};
-  void* buffer;
-  uint32_t buffer_size;
-  MojoAppendMessageData(handle->value(), static_cast<uint32_t>(size), nullptr,
-                        0, &options, &buffer, &buffer_size);
-  CHECK_GE(buffer_size, static_cast<uint32_t>(size));
-  UNSAFE_TODO(memcpy(buffer, data, size));
-
-  // Run the message through header validation, payload validation, and
-  // dispatch to the impl.
-  router->SimulateReceivingMessageForTesting(std::move(handle));
-
-  // Allow the harness function to return now.
-  run->Quit();
-}
 
 // Environment for the fuzzer. Initializes the mojo EDK and sets up a
 // ThreadPool, because Mojo messages must be sent and processed from
@@ -82,13 +56,14 @@ struct Environment {
 };
 
 // Entry point for LibFuzzer.
-extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
+DEFINE_LLVM_FUZZER_TEST_ONE_INPUT_SPAN(const base::span<const uint8_t> data) {
   static Environment* env = new Environment();
   // Pass the data along to run on a TaskExecutor, and wait for it to finish.
-  base::RunLoop run;
+  base::RunLoop run_loop;
   env->main_thread_task_executor->task_runner()->PostTask(
-      FROM_HERE, base::BindOnce(&FuzzMessage, data, size, &run));
-  run.Run();
+      FROM_HERE, base::BindOnce(&mojo_parse_message_fuzzer::FuzzMessage, data,
+                                run_loop.QuitClosure()));
+  run_loop.Run();
 
   return 0;
 }
