@@ -12,7 +12,6 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/i18n/char_iterator.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
 #include "base/notreached.h"
@@ -31,6 +30,7 @@
 #include "components/omnibox/browser/autocomplete_provider_listener.h"
 #include "components/omnibox/browser/omnibox_field_trial.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
+#include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/omnibox_triggered_feature_service.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/browser/remote_suggestions_service.h"
@@ -357,21 +357,6 @@ ResultType ResultTypeForInput(const AutocompleteInput& input) {
   return ResultType::kNone;
 }
 
-std::u16string TruncateUTF16(const std::u16string& input, size_t max_length) {
-  if (input.empty()) {
-    return u"";
-  }
-
-  size_t num_chars = 0;
-  base::i18n::UTF16CharIterator it(input);
-  while (!it.end() && (num_chars < max_length)) {
-    it.Advance();
-    num_chars++;
-  }
-
-  return input.substr(0, it.array_pos());
-}
-
 void MaybeAddContextualSuggestParams(
     const AutocompleteProviderClient* client,
     const AutocompleteInput& input,
@@ -406,10 +391,12 @@ void MaybeAddContextualSuggestParams(
         client->IsPersonalizedUrlDataCollectionActive()) {
       std::string page_title =
           !input.context_tab_title().empty()
-              ? url::EncodeUriComponent(base::UTF16ToUTF8(TruncateUTF16(
-                    input.context_tab_title(), kMaxPageTitleLength)))
-              : url::EncodeUriComponent(base::UTF16ToUTF8(
-                    TruncateUTF16(input.current_title(), kMaxPageTitleLength)));
+              ? url::EncodeUriComponent(
+                    base::UTF16ToUTF8(omnibox::TruncateUTF16(
+                        input.context_tab_title(), kMaxPageTitleLength)))
+              : url::EncodeUriComponent(
+                    base::UTF16ToUTF8(omnibox::TruncateUTF16(
+                        input.current_title(), kMaxPageTitleLength)));
       if (client->ShouldSendPageTitleSuggestParam() && !page_title.empty()) {
         additional_query_params.push_back(
             base::StrCat({"pageTitle=", page_title}));

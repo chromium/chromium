@@ -103,6 +103,34 @@ TEST_F(OmniboxTextUtilTest, FormatAdditionalText) {
             omnibox::FormatAdditionalText(u"example.com/page"));
 }
 
+TEST_F(OmniboxTextUtilTest, TruncateUTF16) {
+  // U+1F600 is outside the BMP, so it takes two UTF-16 code units (a surrogate
+  // pair) but counts as one character.
+  const std::u16string kEmoji = u"\U0001F600";
+  const struct {
+    std::u16string input;
+    size_t max_length;
+    std::u16string expected;
+  } cases[] = {
+      {u"", 5, u""},
+      {u"abc", 0, u""},
+      {u"abc", 2, u"ab"},
+      {u"abc", 3, u"abc"},
+      {u"abc", 10, u"abc"},
+      // Counts code points, not code units, and never splits a surrogate pair.
+      {u"a" + kEmoji + u"b", 1, u"a"},
+      {u"a" + kEmoji + u"b", 2, u"a" + kEmoji},
+      {u"a" + kEmoji + u"b", 3, u"a" + kEmoji + u"b"},
+  };
+  for (const auto& test_case : cases) {
+    SCOPED_TRACE(testing::Message()
+                 << base::UTF16ToUTF8(test_case.input)
+                 << ", max_length: " << test_case.max_length);
+    EXPECT_EQ(test_case.expected,
+              omnibox::TruncateUTF16(test_case.input, test_case.max_length));
+  }
+}
+
 TEST_F(OmniboxTextUtilTest, SanitizeTextForPaste) {
   const struct {
     std::u16string input;

@@ -4,6 +4,7 @@
 
 #include "components/omnibox/browser/omnibox_text_util.h"
 
+#include "base/i18n/char_iterator.h"
 #include "base/i18n/rtl.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -146,6 +147,21 @@ std::u16string FormatAdditionalText(std::u16string_view text) {
   base::i18n::AdjustStringForLocaleDirection(&adjusted_text);
   return l10n_util::GetStringFUTF16(IDS_OMNIBOX_ADDITIONAL_TEXT_DASH_TEMPLATE,
                                     std::u16string(), adjusted_text);
+}
+
+std::u16string TruncateUTF16(const std::u16string& input, size_t max_length) {
+  if (input.empty()) {
+    return u"";
+  }
+
+  size_t num_chars = 0;
+  base::i18n::UTF16CharIterator it(input);
+  while (!it.end() && (num_chars < max_length)) {
+    it.Advance();
+    num_chars++;
+  }
+
+  return input.substr(0, it.array_pos());
 }
 
 GURL GetUrlForCopyOfUnmodifiedText(

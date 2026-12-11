@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_OMNIBOX_BROWSER_OMNIBOX_TEXT_UTIL_H_
 #define COMPONENTS_OMNIBOX_BROWSER_OMNIBOX_TEXT_UTIL_H_
 
+#include <stddef.h>
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -46,6 +48,10 @@ std::u16string SanitizeTextForPaste(const std::u16string& text);
 // control characters are appropriate for providing best results for the
 // locale's preferred direction. Returns an empty string if `text` is empty.
 std::u16string FormatAdditionalText(std::u16string_view text);
+
+// Returns the first `max_length` Unicode characters (code points) of `input`,
+// or all of `input` if it is shorter. Never splits a surrogate pair.
+std::u16string TruncateUTF16(const std::u16string& input, size_t max_length);
 
 // Returns the URL that `AdjustTextForCopy()` writes for all of the omnibox's
 // text when the user hasn't modified it, whether that text is elided or not.

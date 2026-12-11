@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "base/functional/bind.h"
-#include "base/i18n/char_iterator.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
@@ -23,6 +22,7 @@
 #include "components/omnibox/browser/base_search_provider.h"
 #include "components/omnibox/browser/document_suggestions_service.h"
 #include "components/omnibox/browser/enterprise_search_aggregator_suggestions_service.h"
+#include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #include "components/omnibox/common/input_state.h"
 #include "components/search/search.h"
@@ -47,23 +47,6 @@ const size_t kMaxPageTitleLength = 128;
 
 // Suggest query parameter for setting the SuggestInventory for the request.
 constexpr char kSuggestInventoryParam[] = "azi";
-
-// TODO(crbug.com/842922363): Combine with the similar function in
-// zero_suggest_provider.cc.
-std::u16string TruncateUTF16(const std::u16string& input, size_t max_length) {
-  if (input.empty()) {
-    return u"";
-  }
-
-  size_t num_chars = 0;
-  base::i18n::UTF16CharIterator it(input);
-  while (!it.end() && (num_chars < max_length)) {
-    it.Advance();
-    num_chars++;
-  }
-
-  return input.substr(0, it.array_pos());
-}
 
 std::string RequestTypeToString(RemoteRequestType request_type) {
   switch (request_type) {
@@ -215,7 +198,7 @@ GURL AddLensOverlaySuggestInputsDataToEndpointUrl(
         std::u16string title_16 =
             base::UTF8ToUTF16(lens_overlay_suggest_inputs->page_title());
         std::u16string truncated_16 =
-            TruncateUTF16(title_16, kMaxPageTitleLength);
+            omnibox::TruncateUTF16(title_16, kMaxPageTitleLength);
         modified_url = net::AppendOrReplaceQueryParameter(
             modified_url, "pageTitle", base::UTF16ToUTF8(truncated_16));
       }
