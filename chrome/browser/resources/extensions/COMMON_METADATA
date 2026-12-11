@@ -5,4 +5,13 @@ team_email: "extensions-dev@chromium.org"
 buganizer_public: {
   component_id: 1456110
 }
-agentic_review {}
+agentic_review {
+  capability_groups {
+    # Require Mocha unit tests for WebUI component changes.
+    path_expression: "chrome/browser/resources/extensions/.*\\.ts"
+    path_expression_exclusion: ".*\\.html\\.ts"
+    rules: [
+      "agents/knowledge_base/rules/chrome/add-mocha-unit-tests-for-webui-components.md"
+    ]
+  }
+}
