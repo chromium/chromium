@@ -525,6 +525,16 @@ class AvatarToolbarButtonInterfaceBaseBrowserTest {
     });
   }
 
+  // Waits for the initial GAIA picture save to complete on disk before a
+  // `PRE_` test exits.
+  bool WaitForGAIAPictureSaved() {
+    return base::test::RunUntil([&]() {
+      return !GetProfileAttributesEntry(GetBrowser()->GetProfile())
+                  ->GetLastDownloadedGAIAPictureUrlWithSize()
+                  .empty();
+    });
+  }
+
   // Sign in with an image should show the greeting name.
   AccountInfo SigninWithImage(const std::u16string& email,
                               const std::u16string& name = u"account_name") {
@@ -2155,6 +2165,7 @@ using AvatarToolbarButtonWithSyncBrowserTest = AvatarToolbarButtonBrowserTest;
         l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS))); \
     avatar->ClearActiveStateForTesting();                                   \
     EXPECT_TRUE(avatar_accessor.WaitForText(u""));                          \
+    ASSERT_TRUE(WaitForGAIAPictureSaved());                                 \
   }                                                                         \
                                                                             \
   test_type(test_suite, test_name)  // Actual test implementation starts here.
@@ -2496,12 +2507,33 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest, SignedInChangeIcon) {
   EXPECT_TRUE(WaitForIsSignedInImageUsed(true, updated_image, kUpdatedUrl));
 }
 
+IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
+                       SignedInUsesProfileAttributesEntryAvatar) {
+  ASSERT_TRUE(WaitForIsSignedInImageUsed(false));
+
+  AccountInfo account_info = SigninWithImage(u"test@gmail.com");
+  ASSERT_TRUE(WaitForIsSignedInImageUsed(true));
+
+  // Clearing the GAIA picture on `ProfileAttributesEntry` updates the avatar
+  // button even while `IdentityManager` still holds an account image.
+  ProfileAttributesEntry* entry =
+      GetProfileAttributesEntry(browser()->GetProfile());
+  entry->SetGAIAPicture(std::string(), gfx::Image());
+  ASSERT_TRUE(
+      GetIdentityManager()
+          ->FindExtendedAccountInfoByAccountId(account_info.GetAccountId())
+          .GetAvatarImage()
+          .has_value());
+  EXPECT_TRUE(WaitForIsSignedInImageUsed(false));
+}
+
 IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonBrowserTestBase,
                        PRE_SignedInWithNewSessionKeepIcon) {
   ASSERT_TRUE(WaitForIsSignedInImageUsed(false));
 
   SigninWithImage(u"test@gmail.com");
   EXPECT_TRUE(WaitForIsSignedInImageUsed(true));
+  ASSERT_TRUE(WaitForGAIAPictureSaved());
 }
 
 IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonBrowserTestBase,
@@ -2667,6 +2699,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
   EXPECT_TRUE(
       avatar_accessor.WaitForState(AvatarToolbarButtonState::kSigninPending));
   ASSERT_EQ(avatar_accessor.GetText(), std::u16string());
+  ASSERT_TRUE(WaitForGAIAPictureSaved());
 }
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
@@ -3958,6 +3991,7 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
                                                     true);
   EXPECT_TRUE(avatar_accessor.WaitForText(
       l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS)));
+  ASSERT_TRUE(WaitForGAIAPictureSaved());
 }
 
 IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
@@ -4012,6 +4046,7 @@ IN_PROC_BROWSER_TEST_F(AvatarToolbarButtonEnterpriseBadgingBrowserTest,
 
   EXPECT_TRUE(avatar_accessor.WaitForText(
       l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS)));
+  ASSERT_TRUE(WaitForGAIAPictureSaved());
 }
 
 // Test that the work badge remains upon restart for a user that is managed.
@@ -4590,6 +4625,7 @@ IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,
       l10n_util::GetStringUTF16(IDS_AVATAR_BUTTON_MAKING_CHROME_YOURS)));
   avatar_toolbar_button->ClearActiveStateForTesting();
   EXPECT_TRUE(avatar_accessor.WaitForText(std::u16string()));
+  ASSERT_TRUE(WaitForGAIAPictureSaved());
 }
 
 IN_PROC_BROWSER_TEST_P(AvatarToolbarButtonBrowserTest,

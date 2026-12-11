@@ -121,21 +121,6 @@ ProfileAttributesEntry* GetProfileAttributesEntry(Profile& profile) {
       profile.GetPath());
 }
 
-gfx::Image GetGaiaAccountImage(Profile* profile) {
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile);
-  if (identity_manager &&
-      identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    return identity_manager
-        ->FindExtendedAccountInfoByAccountId(
-            identity_manager->GetPrimaryAccountId(
-                signin::ConsentLevel::kSignin))
-        .GetAvatarImage()
-        .value_or(gfx::Image());
-  }
-  return gfx::Image();
-}
-
 std::u16string GetShortProfileName(Profile& profile) {
   ProfileAttributesEntry* entry = GetProfileAttributesEntry(profile);
   // If the profile is being deleted, it doesn't matter what name is shown.
@@ -156,33 +141,6 @@ std::pair<gfx::Image, AvatarIconType> GetProfileAvatarImage(
             AvatarIconType::kPlaceholder};
   }
 
-  // TODO(crbug.com/40102223): it should suffice to call entry->GetAvatarIcon().
-  // For this to work well, this class needs to observe ProfileAttributesStorage
-  // instead of (or on top of) IdentityManager. Only then we can rely on |entry|
-  // being up to date (as the storage also observes IdentityManager so there's
-  // no guarantee on the order of notifications).
-  // Early-return here (rather than relying on GetAvatarIconWithType()) to avoid
-  // using a potentially stale |entry| for the GAIA picture check.
-  if (entry->IsUsingGAIAPicture() && entry->GetGAIAPicture()) {
-    return {*entry->GetGAIAPicture(), AvatarIconType::kNonPlaceholder};
-  }
-
-  // Show |user_identity_image| when the following conditions are satisfied:
-  //  - the user is migrated to Dice
-  //  - the user isn't syncing
-  //  - the profile icon wasn't explicitly changed
-  gfx::Image gaia_account_image = GetGaiaAccountImage(&profile);
-  if (!gaia_account_image.IsEmpty() &&
-      AccountConsistencyModeManager::IsDiceEnabledForProfile(&profile) &&
-      !IdentityManagerFactory::GetForProfile(&profile)->HasPrimaryAccount(
-          signin::ConsentLevel::kSync) &&
-      entry->IsUsingDefaultAvatar()) {
-    return {gaia_account_image, AvatarIconType::kNonPlaceholder};
-  }
-
-  // At this point, no GAIA picture or account image overrides the avatar,
-  // so the icon type is determined by
-  // ProfileAttributesEntry::GetAvatarIconWithType().
   return entry->GetAvatarIconWithType(
       preferred_size, /*use_high_res_file=*/true,
       GetPlaceholderAvatarIconParamsDependingOnTheme(
@@ -818,7 +776,20 @@ class ShowIdentityNameStateProvider : public StateProvider,
   // Should be called when the icon is updated. This may trigger the showing of
   // the identity name if waiting for the account image.
   void MaybeShowIdentityNameWhenImageReady() {
-    if (!waiting_for_image_ || GetGaiaAccountImage(&profile()).IsEmpty()) {
+    if (!waiting_for_image_) {
+      return;
+    }
+
+    ProfileAttributesEntry* entry = GetProfileAttributesEntry(profile());
+    if (!entry) {
+      return;
+    }
+
+    // Only wait for the GAIA picture if the profile would display it; custom
+    // local avatars are already ready and should not trigger loading an unused
+    // GAIA picture from disk.
+    if ((entry->IsUsingDefaultAvatar() || entry->IsUsingGAIAPicture()) &&
+        !entry->GetGAIAPicture()) {
       return;
     }
 
