@@ -2247,6 +2247,11 @@ Chromium is unable to recover your settings.
           desc="Spoken by screen readers when the screenshot gets focus, but not visually rendered. Informs the user that the screenshot will be searched when activated.">
           Search this screenshot
         </message>
+        <message name="IDS_LENS_OVERLAY_ASK_ABOUT_THIS_PAGE_BUTTON_LABEL"
+          meaning="Button label"
+          desc="Label for a button in the Lens Overlay that, when clicked, lets the user ask a question about the current page.">
+          Ask about this page
+        </message>
 
 
         <message name="IDS_CONTENT_LENS_OVERLAY_ENTRYPOINT_LABEL"
