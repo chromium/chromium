@@ -11,7 +11,7 @@
 const testFile1 = String.raw`{{fs_path(resources/testfile.txt)}}`;
 const testFile2 = String.raw`{{fs_path(resources/testfile2.txt)}}`;
 
-// 1. Test single-file selection.
+// 1. Test single-file selection with default options.
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
   t.add_cleanup(async () => {
@@ -30,10 +30,34 @@ promise_test(async t => {
 
   const file = await files[0].getFile();
   assert_equals(file.name, 'testfile.txt');
+  assert_equals(file.size, 13);
+  assert_equals(file.type, 'text/plain');
   assert_equals(await file.text(), 'Hello World!\n');
+  assert_equals(await files[0].queryPermission(), 'granted');
 }, 'showOpenFilePicker can select a single file');
 
-// 2. Test multi-file selection.
+// 2. Test single-file selection with explicit options and accept types.
+promise_test(async t => {
+  assert_implements(window.internals, 'window.internals is required');
+  t.add_cleanup(async () => {
+    await internals.setSelectFileDialogResult(null);
+  });
+  await internals.setSelectFileDialogResult([testFile1]);
+  await test_driver.bless('show a file picker');
+
+  const files = await self.showOpenFilePicker({
+    multiple: false,
+    types: [
+      {description: 'Text files', accept: {' text/plain ': ['.txt']}},
+      {description: 'Images', accept: {'  image/*  ': ['.jpg', '.jpeg', '.png']}},
+    ],
+  });
+  assert_equals(files.length, 1);
+  assert_equals(files[0].name, 'testfile.txt');
+  assert_equals(await files[0].queryPermission(), 'granted');
+}, 'showOpenFilePicker accepts explicit options and types');
+
+// 3. Test multi-file selection.
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
   t.add_cleanup(async () => {
@@ -57,7 +81,7 @@ promise_test(async t => {
   assert_equals(await file2.text(), 'File to upload\n');
 }, 'showOpenFilePicker can select multiple files');
 
-// 3. Test dialog cancellation (AbortError).
+// 4. Test dialog cancellation (AbortError).
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
   t.add_cleanup(async () => {
@@ -69,7 +93,7 @@ promise_test(async t => {
   await promise_rejects_dom(t, 'AbortError', self.showOpenFilePicker());
 }, 'showOpenFilePicker rejects with AbortError when canceled');
 
-// 4. Test that passing an empty array rejects with TypeError.
+// 5. Test that passing an empty array rejects with TypeError.
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
   t.add_cleanup(async () => {

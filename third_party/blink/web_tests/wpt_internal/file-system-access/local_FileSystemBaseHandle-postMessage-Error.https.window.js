@@ -1,0 +1,10 @@
+// META: timeout=long
+// META: script=/resources/testdriver.js
+// META: script=/resources/testdriver-vendor.js
+// META: script=/common/get-host-info.sub.js
+// META: script=/file-system-access/resources/test-helpers.js
+// META: script=support/local-fs-test-helpers.js
+// META: script=/fs/resources/messaging-helpers.js
+// META: script=/fs/resources/messaging-blob-helpers.js
+// META: script=/fs/resources/messaging-serialize-helpers.js
+// META: script=/fs/script-tests/FileSystemBaseHandle-postMessage-Error.js

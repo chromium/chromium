@@ -7,32 +7,33 @@
 <script src="/resources/testdriver-vendor.js"></script>
 
 <script>
-// Use wptserve fs_path to resolve files relative to this test directory.
-const saveFile = String.raw`{{fs_path(resources/save_test_file.txt)}}`;
+function getTempSaveFilePath(filename) {
+  assert_implements(window.testRunner, 'window.testRunner is required');
+  const dir = testRunner.getWritableDirectory();
+  const sep = dir.includes('\\') ? '\\' : '/';
+  return dir + sep + filename;
+}
 
 // 1. Test saving a file.
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
-  let file;
-  t.add_cleanup(async () => {
-    await internals.setSelectFileDialogResult(null);
-    if (file) {
-      try {
-        await file.remove();
-      } catch (e) {
-        // Ignore if already deleted.
-      }
-    }
-  });
+  const saveFile = getTempSaveFilePath('save_test_file.txt');
+  t.add_cleanup(() => internals.setSelectFileDialogResult(null));
 
   await internals.setSelectFileDialogResult([saveFile]);
   await test_driver.bless('show a save file picker');
 
-  file = await self.showSaveFilePicker();
+  const file = await self.showSaveFilePicker({
+    types: [
+      {description: 'Text files', accept: {'text/plain': ['.txt']}},
+    ],
+  });
   assert_true(file instanceof FileSystemHandle);
   assert_true(file instanceof FileSystemFileHandle);
   assert_equals(file.kind, 'file');
   assert_equals(file.name, 'save_test_file.txt');
+  assert_equals(await file.queryPermission(), 'granted');
+  assert_equals(await file.queryPermission({mode: 'readwrite'}), 'granted');
 
   const writable = await file.createWritable();
   await writable.write('Saved content');
@@ -45,22 +46,13 @@ promise_test(async t => {
 // 2. Test that showSaveFilePicker truncates an existing file.
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
-  let file;
-  t.add_cleanup(async () => {
-    await internals.setSelectFileDialogResult(null);
-    if (file) {
-      try {
-        await file.remove();
-      } catch (e) {
-        // Ignore if already deleted.
-      }
-    }
-  });
+  const saveFile = getTempSaveFilePath('truncate_test_file.txt');
+  t.add_cleanup(() => internals.setSelectFileDialogResult(null));
 
   // Step 1: Create a file with existing content.
   await internals.setSelectFileDialogResult([saveFile]);
   await test_driver.bless('show a save file picker');
-  file = await self.showSaveFilePicker();
+  let file = await self.showSaveFilePicker();
   const writable = await file.createWritable();
   await writable.write('Existing content to be truncated');
   await writable.close();
@@ -83,9 +75,7 @@ promise_test(async t => {
 // 3. Test dialog cancellation (AbortError).
 promise_test(async t => {
   assert_implements(window.internals, 'window.internals is required');
-  t.add_cleanup(async () => {
-    await internals.setSelectFileDialogResult(null);
-  });
+  t.add_cleanup(() => internals.setSelectFileDialogResult(null));
   await internals.setSelectFileDialogResult(null);
   await test_driver.bless('show a save file picker');
 
