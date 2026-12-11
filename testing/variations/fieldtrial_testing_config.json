@@ -9837,6 +9837,28 @@
             ]
         }
     ],
+    "Folsom10023CertRollout": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261209",
+                    "params": {
+                        "cert_xml": "https://www.gstatic.com/cryptauthvault/v0/10023.cert.xml",
+                        "sig_xml": "https://www.gstatic.com/cryptauthvault/v0/10023.cert.sig.xml"
+                    },
+                    "enable_features": [
+                        "WebAuthenticationEnclaveTrustedVaultCohort"
+                    ]
+                }
+            ]
+        }
+    ],
     "FontCacheReleaseMemoryWithoutClientInvalidation": [
         {
             "platforms": [
