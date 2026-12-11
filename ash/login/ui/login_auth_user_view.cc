@@ -66,6 +66,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/compositor/layer_animation_sequence.h"
 #include "ui/compositor/layer_animator.h"
+#include "ui/compositor/layer_type.h"
 #include "ui/compositor/scoped_layer_animation_settings.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/size.h"
@@ -243,8 +244,7 @@ class LoginAuthUserView::ChallengeResponseView : public views::View {
 
   explicit ChallengeResponseView(base::RepeatingClosure on_start_tap)
       : on_start_tap_(std::move(on_start_tap)) {
-    SetPaintToLayer();
-    layer()->SetFillsBoundsOpaquely(false);
+    SetPaintToLayer(ui::LAYER_NOT_DRAWN);
 
     auto* layout = SetLayoutManager(std::make_unique<views::BoxLayout>(
         views::BoxLayout::Orientation::kVertical));
@@ -266,6 +266,8 @@ class LoginAuthUserView::ChallengeResponseView : public views::View {
 
     icon_ = AddChildView(std::make_unique<views::ImageView>());
     icon_->SetImage(GetImageForIcon());
+    icon_->SetPaintToLayer();
+    icon_->layer()->SetFillsBoundsOpaquely(false);
 
     auto* icon_to_label_spacer =
         AddChildView(std::make_unique<NonAccessibleView>());
@@ -275,6 +277,8 @@ class LoginAuthUserView::ChallengeResponseView : public views::View {
     label_ = AddChildView(std::make_unique<views::Label>(
         GetTextForLabel(), views::style::CONTEXT_LABEL,
         views::style::STYLE_PRIMARY));
+    label_->SetPaintToLayer();
+    label_->layer()->SetFillsBoundsOpaquely(false);
     label_->SetAutoColorReadabilityEnabled(false);
     label_->SetEnabledColor(kColorAshTextColorSecondary);
     label_->SetSubpixelRenderingEnabled(false);
