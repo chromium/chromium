@@ -25,6 +25,8 @@ namespace blink {
 // locale tags with '\n', and packs `is_serif` and `FontFallbackPriority` into
 // `flags`.
 struct AndroidCharacterFallbackKey {
+  // Non-negative values are exact Unicode codepoints; negative values encode
+  // shared script slots.
   UChar32 character = 0;
   // Valid packed styles are never 0 (empty) or 0xFFFFFFFF (deleted).
   uint32_t packed_skia_style = 0;
@@ -66,7 +68,9 @@ struct AndroidCharacterFallbackKeyHashTraits
 };
 
 struct AndroidCharacterFallbackValue {
-  // nullptr caches a last-resort fallback hit.
+  // For exact codepoint keys, nullptr caches a last-resort fallback hit. For
+  // shared script keys, nullptr caches that no primary font was found for the
+  // exemplar.
   sk_sp<SkTypeface> typeface;
   // Re-probes GMSCore emoji on cache hits so async font prefetch can upgrade
   // a missing system fallback or firmware Noto Color Emoji without re-running

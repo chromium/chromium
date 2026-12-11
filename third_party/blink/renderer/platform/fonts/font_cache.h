@@ -36,6 +36,7 @@
 #include <string>
 
 #include "base/gtest_prod_util.h"
+#include "base/memory/stack_allocated.h"
 #include "build/build_config.h"
 #include "third_party/blink/renderer/platform/fonts/font_cache_client.h"
 #include "third_party/blink/renderer/platform/fonts/font_data_cache.h"
@@ -303,15 +304,43 @@ class PLATFORM_EXPORT FontCache final {
                                    std::string& name);
 
 #if BUILDFLAG(IS_ANDROID)
+  struct CharacterFallbackLookupResult {
+    STACK_ALLOCATED();
+
+   public:
+    bool hit = false;
+    const SimpleFontData* font = nullptr;
+  };
+
   // Returns the GMSCore emoji font when `kGMSCoreEmoji` is enabled and it
   // covers `c`, or nullptr otherwise.
-  const SimpleFontData* TryGMSCoreEmojiFallback(const FontDescription&,
-                                                UChar32 c);
-  // Returns true on an exact cache hit and writes the resolved font (or
-  // nullptr if last-resort fallback returns null) to `*out_font`.
-  bool LookupExactCharacterFallbackCache(const FontDescription&,
-                                         const AndroidCharacterFallbackKey&,
-                                         const SimpleFontData** out_font);
+  const SimpleFontData* TryGMSCoreEmojiFallback(
+      const FontDescription& font_description,
+      UChar32 c);
+
+  // Converts a cached `typeface` into a cache hit, mapping nullptr to
+  // `GetLastResortFallbackFont()`.
+  CharacterFallbackLookupResult ResolveCachedTypeface(
+      const FontDescription& font_description,
+      sk_sp<SkTypeface> typeface);
+
+  // Looks up or seeds the script-shared fallback cache; returns `hit == true`
+  // when the character is resolved by the primary font or exemplar last-resort
+  // fallback.
+  CharacterFallbackLookupResult LookupOrSeedScriptSharedFallback(
+      const FontDescription& font_description,
+      const char* generic_family_name,
+      const SkFontStyle& skia_style,
+      Bcp47Vector& locales,
+      const AndroidCharacterFallbackKey& exact_key,
+      FontFallbackPriority fallback_priority,
+      wtf_size_t max_entries);
+
+  // Looks up `exact_key` in the exact cache; returns `hit == true` on a hit
+  // (with `font == nullptr` if last-resort fallback returns null).
+  CharacterFallbackLookupResult LookupExactCharacterFallbackCache(
+      const FontDescription& font_description,
+      const AndroidCharacterFallbackKey& exact_key);
   wtf_size_t AndroidCharacterFallbackCacheSizeForTesting() const {
     return android_character_fallback_cache_.size();
   }

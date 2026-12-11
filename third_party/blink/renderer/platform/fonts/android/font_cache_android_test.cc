@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/platform/fonts/font_cache.h"
 
+#include <unicode/uscript.h>
+
 #include <array>
 #include <cstddef>
 #include <memory>
@@ -497,20 +499,20 @@ TEST_F(FontCacheAndroidTest,
   // U+2605 (BLACK STAR) is USCRIPT_COMMON so it uses exact-codepoint keying
   // even when script-shared caching is enabled.
   constexpr UChar32 kExactKeyChar = 0x2605;
+  const auto description_count = static_cast<wtf_size_t>(descriptions.size());
   Vector<sk_sp<SkTypeface>> initial_typefaces;
-  initial_typefaces.reserve(static_cast<wtf_size_t>(descriptions.size()));
+  initial_typefaces.reserve(description_count);
   for (size_t i = 0; i < descriptions.size(); ++i) {
     const SimpleFontData* font_data = font_cache.FallbackFontForCharacter(
         descriptions[i], kExactKeyChar, nullptr);
     ASSERT_TRUE(font_data) << i;
     initial_typefaces.push_back(font_data->PlatformData().TypefaceSp());
   }
-  ASSERT_EQ(CharacterFallbackCacheSize(),
-            static_cast<wtf_size_t>(descriptions.size()));
+  ASSERT_EQ(CharacterFallbackCacheSize(), description_count);
   base::HistogramTester histograms;
 
   HeapVector<Member<const SimpleFontData>> hit_fonts;
-  hit_fonts.reserve(static_cast<wtf_size_t>(descriptions.size()));
+  hit_fonts.reserve(description_count);
   for (const FontDescription& desc : descriptions) {
     FontDescription resized_desc = desc;
     resized_desc.SetComputedSize(24.0f);
@@ -519,8 +521,7 @@ TEST_F(FontCacheAndroidTest,
   }
 
   histograms.ExpectTotalCount(kMatchFamilyStyleCharacterHistogram, 0);
-  EXPECT_EQ(CharacterFallbackCacheSize(),
-            static_cast<wtf_size_t>(descriptions.size()));
+  EXPECT_EQ(CharacterFallbackCacheSize(), description_count);
   for (wtf_size_t i = 0; i < hit_fonts.size(); ++i) {
     ASSERT_TRUE(hit_fonts[i]) << i;
     EXPECT_EQ(hit_fonts[i]->PlatformData().TypefaceSp(), initial_typefaces[i])
@@ -560,7 +561,7 @@ TEST_F(FontCacheAndroidTest,
   if (!postscript_name.equals("NotoColorEmoji")) {
     GTEST_SKIP() << "Device firmware emoji font is not NotoColorEmoji.";
   }
-  if (initial_emoji->PlatformData().Typeface() == alternate_typeface.get() ||
+  if (initial_typeface == alternate_typeface.get() ||
       alternate_typeface->unicharToGlyph(kEmojiChar) == 0) {
     GTEST_SKIP() << "Device lacks a distinct text glyph font for U+2600.";
   }
@@ -610,6 +611,301 @@ TEST_F(FontCacheAndroidTest, CharacterFallbackCacheClearsOnInvalidate) {
 
   EXPECT_EQ(client->Invalidations(), 1);
   EXPECT_EQ(CharacterFallbackCacheSize(), 0u);
+}
+
+TEST_F(FontCacheAndroidTest,
+       ScriptSharedFallbackCacheAcrossNonLatinScriptsAndSizes) {
+  base::test::ScopedFeatureList features(
+      features::kAndroidCharacterFallbackCache);
+  ScopedDefaultLocale default_locale("en-US");
+  FontCache& font_cache = FontCache::Get();
+  FontDescription size_16;
+  size_16.SetComputedSize(16.0f);
+  FontDescription size_24;
+  size_24.SetComputedSize(24.0f);
+  constexpr auto kScriptPairs = std::to_array<std::pair<UChar32, UChar32>>({
+      {0x0628, 0x0629},  // Arabic (non-exemplar seeds slot via 0x0627)
+      {0x0E01, 0x0E02},  // Thai
+      {0x0915, 0x0916},  // Devanagari
+      {0xAC00, 0xAC01},  // Hangul
+      {0x4E00, 0x4E01},  // Han
+  });
+  Vector<sk_sp<SkTypeface>> first_typefaces;
+  first_typefaces.reserve(kScriptPairs.size());
+  for (const auto& [first, second] : kScriptPairs) {
+    const SimpleFontData* font_data =
+        font_cache.FallbackFontForCharacter(size_16, first, nullptr);
+    ASSERT_TRUE(font_data);
+    first_typefaces.push_back(font_data->PlatformData().TypefaceSp());
+  }
+  ASSERT_EQ(CharacterFallbackCacheSize(), kScriptPairs.size());
+  base::HistogramTester histograms;
+
+  HeapVector<Member<const SimpleFontData>> second_fonts;
+  second_fonts.reserve(kScriptPairs.size());
+  for (const auto& [first, second] : kScriptPairs) {
+    second_fonts.push_back(
+        font_cache.FallbackFontForCharacter(size_24, second, nullptr));
+  }
+
+  histograms.ExpectTotalCount(kMatchFamilyStyleCharacterHistogram, 0);
+  EXPECT_EQ(CharacterFallbackCacheSize(), kScriptPairs.size());
+  for (wtf_size_t i = 0; i < second_fonts.size(); ++i) {
+    ASSERT_TRUE(second_fonts[i]);
+    EXPECT_EQ(second_fonts[i]->PlatformData().TypefaceSp(), first_typefaces[i]);
+    EXPECT_FLOAT_EQ(second_fonts[i]->PlatformData().size(), 24.0f);
+  }
+}
+
+TEST_F(FontCacheAndroidTest, ScriptSharedFallbackCacheGuardrails) {
+  FontCache& font_cache = FontCache::Get();
+  ScopedDefaultLocale default_locale("en-US");
+  FontDescription description;
+  description.SetComputedSize(16.0f);
+  sk_sp<SkTypeface> expected_bmp_han;
+  {
+    base::test::ScopedFeatureList disable_cache;
+    disable_cache.InitAndDisableFeature(
+        features::kAndroidCharacterFallbackCache);
+    const SimpleFontData* uncached_bmp_han =
+        font_cache.FallbackFontForCharacter(description, 0x4E00, nullptr);
+    ASSERT_TRUE(uncached_bmp_han);
+    expected_bmp_han = uncached_bmp_han->PlatformData().TypefaceSp();
+  }
+  font_cache.Invalidate();
+  base::test::ScopedFeatureList features(
+      features::kAndroidCharacterFallbackCache);
+  // Plane 2 CJK Extension B (0x20000) and USCRIPT_COMMON characters (Devanagari
+  // danda 0x0964, ideographic comma 0x3001, black star 0x2605) must each occupy
+  // an exact-codepoint slot instead of sharing a script slot.
+  constexpr UChar32 kPlane2Han = 0x20000;
+  constexpr auto kCommonChars =
+      std::to_array<UChar32>({0x0964, 0x3001, 0x2605});
+
+  const SimpleFontData* plane2_font =
+      font_cache.FallbackFontForCharacter(description, kPlane2Han, nullptr);
+  const SimpleFontData* cached_bmp_han =
+      font_cache.FallbackFontForCharacter(description, 0x4E00, nullptr);
+  const wtf_size_t size_after_han = CharacterFallbackCacheSize();
+  for (UChar32 c : kCommonChars) {
+    EXPECT_TRUE(font_cache.FallbackFontForCharacter(description, c, nullptr));
+  }
+  const wtf_size_t size_after_common = CharacterFallbackCacheSize();
+  // Explicit non-Nastaliq `und-<Script>` tags must also bypass the shared
+  // slot and use exact-codepoint entries.
+  FontDescription und_deva_desc;
+  scoped_refptr<LayoutLocale> und_deva_locale =
+      LayoutLocale::CreateForTesting(AtomicString("und-Deva"));
+  und_deva_desc.SetLocale(und_deva_locale.get());
+  EXPECT_TRUE(
+      font_cache.FallbackFontForCharacter(und_deva_desc, 0x0915, nullptr));
+  EXPECT_TRUE(
+      font_cache.FallbackFontForCharacter(und_deva_desc, 0x0916, nullptr));
+  const wtf_size_t size_after_und_deva = CharacterFallbackCacheSize();
+  // Non-text priorities and negative codepoints must bypass script sharing.
+  EXPECT_TRUE(font_cache.FallbackFontForCharacter(
+      description, 0x4E00, nullptr, FontFallbackPriority::kEmojiEmoji));
+  EXPECT_TRUE(font_cache.FallbackFontForCharacter(
+      description, 0x4E01, nullptr, FontFallbackPriority::kEmojiEmoji));
+  const wtf_size_t size_after_emoji_han = CharacterFallbackCacheSize();
+  EXPECT_TRUE(font_cache.FallbackFontForCharacter(description, -3, nullptr));
+  const wtf_size_t size_after_negative = CharacterFallbackCacheSize();
+  const SimpleFontData* ar_alef =
+      font_cache.FallbackFontForCharacter(description, 0x0627, nullptr);
+  const wtf_size_t size_after_arabic = CharacterFallbackCacheSize();
+  base::HistogramTester histograms;
+  for (UChar32 c : kCommonChars) {
+    EXPECT_TRUE(font_cache.FallbackFontForCharacter(description, c, nullptr));
+  }
+  EXPECT_TRUE(
+      font_cache.FallbackFontForCharacter(und_deva_desc, 0x0915, nullptr));
+  EXPECT_TRUE(
+      font_cache.FallbackFontForCharacter(und_deva_desc, 0x0916, nullptr));
+  EXPECT_TRUE(font_cache.FallbackFontForCharacter(
+      description, 0x4E00, nullptr, FontFallbackPriority::kEmojiEmoji));
+  EXPECT_TRUE(font_cache.FallbackFontForCharacter(
+      description, 0x4E01, nullptr, FontFallbackPriority::kEmojiEmoji));
+  const SimpleFontData* ar_beh =
+      font_cache.FallbackFontForCharacter(description, 0x0628, nullptr);
+
+  EXPECT_TRUE(plane2_font);
+  ASSERT_TRUE(cached_bmp_han);
+  ASSERT_TRUE(ar_alef);
+  ASSERT_TRUE(ar_beh);
+  EXPECT_EQ(cached_bmp_han->PlatformData().TypefaceSp(), expected_bmp_han);
+  EXPECT_EQ(ar_beh->PlatformData().Typeface(),
+            ar_alef->PlatformData().Typeface());
+  // 1 exact slot for Plane 2 + 1 shared slot for BMP Han.
+  EXPECT_EQ(size_after_han, 2u);
+  // Plus 3 distinct exact slots for the USCRIPT_COMMON characters.
+  EXPECT_EQ(size_after_common, 5u);
+  // Plus 2 distinct exact slots for the explicit `und-Deva` request.
+  EXPECT_EQ(size_after_und_deva, 7u);
+  // Plus 2 distinct exact slots for non-text priority Han lookups.
+  EXPECT_EQ(size_after_emoji_han, 9u);
+  // Negative codepoints do not allocate entries or collide with shared slots.
+  EXPECT_EQ(size_after_negative, 9u);
+  EXPECT_EQ(size_after_arabic, 10u);
+  histograms.ExpectTotalCount(kMatchFamilyStyleCharacterHistogram, 0);
+}
+
+TEST_F(FontCacheAndroidTest,
+       ScriptSharedFallbackCacheIsolatesLocaleSerifAndStyle) {
+  ScopedNastaliqScriptForTest scoped_nastaliq(true);
+  ScopedDefaultLocale default_locale("en-US");
+  base::test::ScopedFeatureList features(
+      features::kAndroidCharacterFallbackCache);
+  FontCache& font_cache = FontCache::Get();
+  FontDescription ar_desc;
+  ar_desc.SetLocale(LayoutLocale::Get(AtomicString("ar")));
+  FontDescription ur_desc;
+  ur_desc.SetLocale(LayoutLocale::Get(AtomicString("ur")));
+  FontDescription ar_serif_desc = ar_desc;
+  ar_serif_desc.SetGenericFamily(FontDescription::kSerifFamily);
+  FontDescription ar_bold_desc = ar_desc;
+  ar_bold_desc.SetWeight(kBoldWeightValue);
+  FontDescription ar_italic_desc = ar_desc;
+  ar_italic_desc.SetStyle(kItalicSlopeValue);
+  const SimpleFontData* ar_alef =
+      font_cache.FallbackFontForCharacter(ar_desc, 0x0627, nullptr);
+  const SimpleFontData* ur_alef =
+      font_cache.FallbackFontForCharacter(ur_desc, 0x0627, nullptr);
+  const SimpleFontData* ar_serif_alef =
+      font_cache.FallbackFontForCharacter(ar_serif_desc, 0x0627, nullptr);
+  const SimpleFontData* ar_bold_alef =
+      font_cache.FallbackFontForCharacter(ar_bold_desc, 0x0627, nullptr);
+  const SimpleFontData* ar_italic_alef =
+      font_cache.FallbackFontForCharacter(ar_italic_desc, 0x0627, nullptr);
+  const SimpleFontData* ur_deva_ka =
+      font_cache.FallbackFontForCharacter(ur_desc, 0x0915, nullptr);
+  const LayoutLocale* ja = LayoutLocale::Get(AtomicString("ja"));
+  sk_sp<SkTypeface> serif_ja_typeface = CreateSerifTypeface(ja);
+  FontDescription ja_desc;
+  ja_desc.SetLocale(ja);
+  FontDescription ja_serif_desc = ja_desc;
+  ja_serif_desc.SetGenericFamily(FontDescription::kSerifFamily);
+  const SimpleFontData* ja_sans_han_1 = nullptr;
+  const SimpleFontData* ja_serif_han_1 = nullptr;
+  if (serif_ja_typeface) {
+    ja_sans_han_1 =
+        font_cache.FallbackFontForCharacter(ja_desc, 0x4E00, nullptr);
+    ja_serif_han_1 =
+        font_cache.FallbackFontForCharacter(ja_serif_desc, 0x4E00, nullptr);
+  }
+  base::HistogramTester histograms;
+
+  const SimpleFontData* ar_beh =
+      font_cache.FallbackFontForCharacter(ar_desc, 0x0628, nullptr);
+  const SimpleFontData* ur_beh =
+      font_cache.FallbackFontForCharacter(ur_desc, 0x0628, nullptr);
+  const SimpleFontData* ar_serif_beh =
+      font_cache.FallbackFontForCharacter(ar_serif_desc, 0x0628, nullptr);
+  const SimpleFontData* ar_bold_beh =
+      font_cache.FallbackFontForCharacter(ar_bold_desc, 0x0628, nullptr);
+  const SimpleFontData* ar_italic_beh =
+      font_cache.FallbackFontForCharacter(ar_italic_desc, 0x0628, nullptr);
+  const SimpleFontData* ur_deva_kha =
+      font_cache.FallbackFontForCharacter(ur_desc, 0x0916, nullptr);
+  const SimpleFontData* ja_sans_han_2 = nullptr;
+  const SimpleFontData* ja_serif_han_2 = nullptr;
+  if (serif_ja_typeface) {
+    ja_sans_han_2 =
+        font_cache.FallbackFontForCharacter(ja_desc, 0x4E01, nullptr);
+    ja_serif_han_2 =
+        font_cache.FallbackFontForCharacter(ja_serif_desc, 0x4E01, nullptr);
+  }
+
+  ASSERT_TRUE(ar_alef);
+  ASSERT_TRUE(ur_alef);
+  ASSERT_TRUE(ar_serif_alef);
+  ASSERT_TRUE(ar_bold_alef);
+  ASSERT_TRUE(ar_italic_alef);
+  ASSERT_TRUE(ur_deva_ka);
+  ASSERT_TRUE(ar_beh);
+  ASSERT_TRUE(ur_beh);
+  ASSERT_TRUE(ar_serif_beh);
+  ASSERT_TRUE(ar_bold_beh);
+  ASSERT_TRUE(ar_italic_beh);
+  ASSERT_TRUE(ur_deva_kha);
+  // 5 shared Arabic slots + 1 shared Devanagari slot under `und-Aran`, plus
+  // sans and serif Han slots when `ja` has a distinct serif typeface.
+  EXPECT_EQ(CharacterFallbackCacheSize(), serif_ja_typeface ? 8u : 6u);
+  EXPECT_EQ(ar_beh->PlatformData().Typeface(),
+            ar_alef->PlatformData().Typeface());
+  EXPECT_EQ(ur_beh->PlatformData().Typeface(),
+            ur_alef->PlatformData().Typeface());
+  EXPECT_EQ(ar_serif_beh->PlatformData().Typeface(),
+            ar_serif_alef->PlatformData().Typeface());
+  EXPECT_EQ(ar_bold_beh->PlatformData().Typeface(),
+            ar_bold_alef->PlatformData().Typeface());
+  EXPECT_EQ(ar_italic_beh->PlatformData().Typeface(),
+            ar_italic_alef->PlatformData().Typeface());
+  EXPECT_EQ(ur_deva_kha->PlatformData().Typeface(),
+            ur_deva_ka->PlatformData().Typeface());
+  if (serif_ja_typeface) {
+    ASSERT_TRUE(ja_sans_han_1);
+    ASSERT_TRUE(ja_serif_han_1);
+    ASSERT_TRUE(ja_sans_han_2);
+    ASSERT_TRUE(ja_serif_han_2);
+    EXPECT_EQ(ja_serif_han_1->PlatformData().Typeface(),
+              serif_ja_typeface.get());
+    EXPECT_EQ(ja_serif_han_2->PlatformData().Typeface(),
+              serif_ja_typeface.get());
+    EXPECT_NE(ja_serif_han_1->PlatformData().Typeface(),
+              ja_sans_han_1->PlatformData().Typeface());
+    EXPECT_EQ(ja_sans_han_2->PlatformData().Typeface(),
+              ja_sans_han_1->PlatformData().Typeface());
+  }
+  histograms.ExpectTotalCount(kMatchFamilyStyleCharacterHistogram, 0);
+}
+
+TEST_F(FontCacheAndroidTest,
+       ScriptSharedFallbackCacheFallsThroughOnExemplarMiss) {
+  base::test::ScopedFeatureList features(
+      features::kAndroidCharacterFallbackCache);
+  ScopedDefaultLocale default_locale("en-US");
+  FontCache& font_cache = FontCache::Get();
+  FontDescription description;
+  const SimpleFontData* exemplar_font =
+      font_cache.FallbackFontForCharacter(description, 0x0627, nullptr);
+  ASSERT_TRUE(exemplar_font);
+  sk_sp<SkTypeface> primary_typeface =
+      exemplar_font->PlatformData().TypefaceSp();
+  ASSERT_TRUE(primary_typeface);
+  UChar32 missing_arabic_char = 0;
+  // Probe assigned BMP Arabic Extended-B/A codepoints that are absent from the
+  // primary Arabic font on Android.
+  for (UChar32 candidate : {0x0870, 0x0871, 0x088E, 0x0897, 0x0898, 0x08D3}) {
+    UErrorCode err = U_ZERO_ERROR;
+    if (uscript_getScript(candidate, &err) == USCRIPT_ARABIC &&
+        U_SUCCESS(err) && primary_typeface->unicharToGlyph(candidate) == 0) {
+      missing_arabic_char = candidate;
+      break;
+    }
+  }
+  if (missing_arabic_char == 0) {
+    GTEST_SKIP() << "Primary Arabic font covers all probed extended chars.";
+  }
+  font_cache.Invalidate();
+  ASSERT_EQ(CharacterFallbackCacheSize(), 0u);
+  const SimpleFontData* first_miss = font_cache.FallbackFontForCharacter(
+      description, missing_arabic_char, nullptr);
+  base::HistogramTester histograms;
+
+  const SimpleFontData* second_miss = font_cache.FallbackFontForCharacter(
+      description, missing_arabic_char, nullptr);
+  const SimpleFontData* cached_beh =
+      font_cache.FallbackFontForCharacter(description, 0x0628, nullptr);
+
+  ASSERT_TRUE(first_miss);
+  ASSERT_TRUE(second_miss);
+  ASSERT_TRUE(cached_beh);
+  EXPECT_EQ(second_miss->PlatformData().Typeface(),
+            first_miss->PlatformData().Typeface());
+  EXPECT_EQ(cached_beh->PlatformData().TypefaceSp(), primary_typeface);
+  // 1 shared Arabic script slot + 1 exact fallback slot for the uncovered char.
+  EXPECT_EQ(CharacterFallbackCacheSize(), 2u);
+  histograms.ExpectTotalCount(kMatchFamilyStyleCharacterHistogram, 0);
 }
 
 }  // namespace blink

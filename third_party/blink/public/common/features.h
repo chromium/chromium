@@ -116,8 +116,8 @@ BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kAllowURNsInIframes);
 
 #if BUILDFLAG(IS_ANDROID)
-// Caches Android system font fallback lookups by codepoint, style, and locale
-// to avoid repeated Skia font scans.
+// Caches Android system font fallback lookups by script/codepoint, style, and
+// locale to avoid repeated Skia font scans.
 BLINK_COMMON_EXPORT BASE_DECLARE_FEATURE(kAndroidCharacterFallbackCache);
 // Maximum entries in the Android character fallback cache. Values <= 0 disable
 // caching; reaching the limit clears the cache wholesale.
