@@ -11,6 +11,7 @@ import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.ALL_
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.CURRENT_SCREEN;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DEVICE_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.HOME_SCREEN_DELEGATE;
+import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_TABS_DESELECTED;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.SELECTED_DEVICE;
@@ -75,6 +76,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
                         .with(DEVICE_MODEL_LIST, new ModelList())
                         .with(REVIEW_TABS_MODEL_LIST, new ModelList())
                         .with(NUM_TABS_DESELECTED, 0)
+                        .with(NUM_RESTORABLE_TABS, 0)
                         .build();
 
         mPropertyModelChangeProcessor =
@@ -150,6 +152,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         PropertyModel model1 = TabItemProperties.create(/* tab= */ tab1, /* isSelected= */ true);
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
+        mModel.set(NUM_RESTORABLE_TABS, 1);
 
         mModel.set(CURRENT_SCREEN, HOME_SCREEN);
 
@@ -169,6 +172,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
                 new ForeignSessionTab(JUnitTestGURLs.URL_1, "title", JAN_1_1970, JAN_1_1970, 0);
         PropertyModel model2 = TabItemProperties.create(/* tab= */ tab2, /* isSelected= */ true);
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
+        mModel.set(NUM_RESTORABLE_TABS, 2);
 
         mModel.set(CURRENT_SCREEN, HOME_SCREEN);
 
@@ -188,6 +192,7 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
                 new ForeignSessionTab(JUnitTestGURLs.URL_1, "title", JAN_1_1970, JAN_1_1970, 0);
         PropertyModel model2 = TabItemProperties.create(/* tab= */ tab2, /* isSelected= */ true);
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
+        mModel.set(NUM_RESTORABLE_TABS, 2);
 
         mModel.set(NUM_TABS_DESELECTED, 1);
         mModel.set(CURRENT_SCREEN, HOME_SCREEN);
@@ -262,5 +267,29 @@ public class RestoreTabsPromoScreenViewBinderUnitTest {
         ImageView deviceIconView =
                 mRestoreTabsPromoView.findViewById(R.id.restore_tabs_promo_sheet_device_icon);
         Assert.assertNotNull(deviceIconView.getDrawable());
+    }
+
+    @Test
+    public void testOnHomeScreen_usesRestorableTabCountIndependentOfListSize() {
+        mModel.set(HOME_SCREEN_DELEGATE, mMockDelegate);
+        mModel.set(
+                SELECTED_DEVICE,
+                new ForeignSession(
+                        "tag", "John's iPhone 6", JAN_1_1970, new ArrayList<>(), FormFactor.PHONE));
+        mModel.set(NUM_RESTORABLE_TABS, 4);
+        mModel.set(CURRENT_SCREEN, HOME_SCREEN);
+
+        TextView openTabsButton =
+                mRestoreTabsPromoView.findViewById(R.id.restore_tabs_button_open_tabs);
+        TextView deviceInfoView =
+                mRestoreTabsPromoView.findViewById(R.id.restore_tabs_promo_sheet_session_info);
+        Assert.assertEquals("Open 4 tabs", openTabsButton.getText());
+        Assert.assertTrue(openTabsButton.isEnabled());
+        Assert.assertEquals("4 tabs, last updated: Jan 1, 1970", deviceInfoView.getText());
+
+        mModel.set(NUM_RESTORABLE_TABS, 0);
+        Assert.assertEquals("Open 0 tabs", openTabsButton.getText());
+        Assert.assertFalse(openTabsButton.isEnabled());
+        Assert.assertEquals("0 tabs, last updated: Jan 1, 1970", deviceInfoView.getText());
     }
 }

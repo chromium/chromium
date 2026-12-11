@@ -107,6 +107,13 @@ public class RestoreTabsProperties {
     /** The number of tabs deselected on the review tabs screen. */
     public static final WritableIntPropertyKey NUM_TABS_DESELECTED = new WritableIntPropertyKey();
 
+    /**
+     * The total number of restorable tabs from the selected device. Decoupled from
+     * REVIEW_TABS_MODEL_LIST size so grouped headers and expanded child preview rows do not affect
+     * selection counts.
+     */
+    public static final WritableIntPropertyKey NUM_RESTORABLE_TABS = new WritableIntPropertyKey();
+
     public static PropertyModel createDefaultModel() {
         return new PropertyModel.Builder(ALL_KEYS)
                 .with(VISIBLE, false)
@@ -114,6 +121,7 @@ public class RestoreTabsProperties {
                 .with(DEVICE_MODEL_LIST, new ModelList())
                 .with(REVIEW_TABS_MODEL_LIST, new ModelList())
                 .with(NUM_TABS_DESELECTED, 0)
+                .with(NUM_RESTORABLE_TABS, 0)
                 .build();
     }
 
@@ -130,6 +138,7 @@ public class RestoreTabsProperties {
                 DETAIL_SCREEN_BACK_CLICK_HANDLER,
                 REVIEW_TABS_SCREEN_DELEGATE,
                 DETAIL_SCREEN_MODEL_LIST,
-                NUM_TABS_DESELECTED
+                NUM_TABS_DESELECTED,
+                NUM_RESTORABLE_TABS
             };
 }

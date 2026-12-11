@@ -21,6 +21,7 @@ import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DETA
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DETAIL_SCREEN_TITLE;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DEVICE_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.HOME_SCREEN_DELEGATE;
+import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_TABS_DESELECTED;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_SCREEN_DELEGATE;
@@ -42,11 +43,13 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.feature_engagement.TrackerFactory;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSession;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionTab;
 import org.chromium.chrome.browser.recent_tabs.ForeignSessionHelper.ForeignSessionWindow;
+import org.chromium.chrome.browser.recent_tabs.RestoreTabsMetricsHelper.RestoreTabsOnFRERestoredTabsResult;
 import org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DetailItemType;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsDetailScreenCoordinator;
 import org.chromium.chrome.browser.recent_tabs.ui.RestoreTabsPromoScreenCoordinator;
@@ -107,6 +110,7 @@ public class RestoreTabsMediatorUnitTest {
         Assert.assertNotNull(mModel.get(DETAIL_SCREEN_BACK_CLICK_HANDLER));
         Assert.assertEquals(UNINITIALIZED, mModel.get(CURRENT_SCREEN));
         Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+        Assert.assertEquals(0, mModel.get(NUM_RESTORABLE_TABS));
     }
 
     @Test
@@ -368,6 +372,7 @@ public class RestoreTabsMediatorUnitTest {
 
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         Assert.assertEquals(1, tabItems.size());
+        Assert.assertEquals(1, mModel.get(NUM_RESTORABLE_TABS));
     }
 
     @Test
@@ -397,6 +402,7 @@ public class RestoreTabsMediatorUnitTest {
                 mModel.get(REVIEW_TABS_SCREEN_DELEGATE);
 
         // Testing the onChangeSelectionStateForAllTabs function with a deselected tab.
+        mModel.set(NUM_RESTORABLE_TABS, 1);
         mModel.set(NUM_TABS_DESELECTED, 1);
         delegate.onChangeSelectionStateForAllTabs();
         Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
@@ -467,6 +473,7 @@ public class RestoreTabsMediatorUnitTest {
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
         tabItems.add(new ListItem(DetailItemType.TAB, model3));
+        mModel.set(NUM_RESTORABLE_TABS, 3);
 
         mMediator.toggleTabSelectedState(model1);
         mMediator.toggleTabSelectedState(model2);
@@ -494,6 +501,7 @@ public class RestoreTabsMediatorUnitTest {
         PropertyModel model3 = TabItemProperties.create(tab3, false);
 
         mModel.set(NUM_TABS_DESELECTED, 3);
+        mModel.set(NUM_RESTORABLE_TABS, 3);
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
@@ -525,6 +533,7 @@ public class RestoreTabsMediatorUnitTest {
         PropertyModel model3 = TabItemProperties.create(tab3, true);
 
         mModel.set(NUM_TABS_DESELECTED, 1);
+        mModel.set(NUM_RESTORABLE_TABS, 3);
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
@@ -559,6 +568,7 @@ public class RestoreTabsMediatorUnitTest {
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
         tabItems.add(new ListItem(DetailItemType.TAB, model3));
+        mModel.set(NUM_RESTORABLE_TABS, 3);
 
         mMediator.toggleTabSelectedState(model1);
         mMediator.toggleTabSelectedState(model3);
@@ -570,5 +580,67 @@ public class RestoreTabsMediatorUnitTest {
 
         delegate.onChangeSelectionStateForAllTabs();
         Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+    }
+
+    @Test
+    public void testChangeSelectionStateForAllTabs_usesNumRestorableTabsOverListSize() {
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        ForeignSessionTab tab1 = new ForeignSessionTab(JUnitTestGURLs.URL_1, "title1", 32L, 32L, 0);
+        ForeignSessionTab tab2 = new ForeignSessionTab(JUnitTestGURLs.URL_2, "title2", 33L, 33L, 1);
+        ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
+        tabItems.add(new ListItem(DetailItemType.TAB, TabItemProperties.create(tab1, true)));
+        tabItems.add(new ListItem(DetailItemType.TAB, TabItemProperties.create(tab2, true)));
+        mModel.set(NUM_RESTORABLE_TABS, 5);
+
+        RestoreTabsDetailScreenCoordinator.Delegate delegate =
+                mModel.get(REVIEW_TABS_SCREEN_DELEGATE);
+        delegate.onChangeSelectionStateForAllTabs();
+        Assert.assertEquals(5, mModel.get(NUM_TABS_DESELECTED));
+
+        delegate.onChangeSelectionStateForAllTabs();
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+    }
+
+    @Test
+    public void testChangeSelectionStateForAllTabs_zeroRestorableTabs_isNoOp() {
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        ForeignSessionTab tab = new ForeignSessionTab(JUnitTestGURLs.URL_1, "title", 32L, 32L, 0);
+        PropertyModel tabModel = TabItemProperties.create(tab, true);
+        mModel.get(REVIEW_TABS_MODEL_LIST).add(new ListItem(DetailItemType.TAB, tabModel));
+        mModel.set(NUM_RESTORABLE_TABS, 0);
+
+        mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onChangeSelectionStateForAllTabs();
+
+        Assert.assertEquals(0, mModel.get(NUM_TABS_DESELECTED));
+        Assert.assertTrue(tabModel.get(TabItemProperties.IS_SELECTED));
+    }
+
+    @Test
+    public void testRestoreChosenTabs_recordsMetricsUsingNumRestorableTabs() {
+        RestoreTabsMetricsHelper.setPromoShownCount(1);
+        ForeignSessionTab tab1 = new ForeignSessionTab(JUnitTestGURLs.URL_1, "title1", 32L, 32L, 0);
+        ForeignSessionTab tab2 = new ForeignSessionTab(JUnitTestGURLs.URL_2, "title2", 33L, 33L, 1);
+        ForeignSessionWindow window = new ForeignSessionWindow(31L, 1, List.of(tab1, tab2));
+        ForeignSession session =
+                new ForeignSession("tag", "Pixel", 32L, List.of(window), FormFactor.PHONE);
+        mMediator.showHomeScreen(
+                mForeignSessionHelper, new ArrayList<>(List.of(session)), mDelegate);
+        mMediator.setCurrentScreen(REVIEW_TABS_SCREEN);
+        mModel.set(NUM_RESTORABLE_TABS, 4);
+
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.RestoreTabsOnFRE.EligibleTabsForRestoreCount", 4)
+                        .expectIntRecord("Android.RestoreTabsOnFRE.TabsRestoredCount", 2)
+                        .expectIntRecord("Android.RestoreTabsOnFRE.TabsRestoredPercentage", 50)
+                        .expectIntRecord(
+                                "Android.RestoreTabsOnFRE.RestoredTabsResult",
+                                RestoreTabsOnFRERestoredTabsResult.SUBSET)
+                        .build()) {
+            mModel.get(REVIEW_TABS_SCREEN_DELEGATE).onSelectedTabsChosen();
+            watcher.assertExpected();
+        } finally {
+            RestoreTabsMetricsHelper.setPromoShownCount(0);
+        }
     }
 }

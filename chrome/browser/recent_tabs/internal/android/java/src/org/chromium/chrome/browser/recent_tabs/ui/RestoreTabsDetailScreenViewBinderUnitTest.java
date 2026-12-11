@@ -13,6 +13,7 @@ import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DETA
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DETAIL_SCREEN_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DETAIL_SCREEN_TITLE;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DEVICE_MODEL_LIST;
+import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_TABS_DESELECTED;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_SCREEN_DELEGATE;
@@ -83,6 +84,7 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
                         .with(DEVICE_MODEL_LIST, new ModelList())
                         .with(REVIEW_TABS_MODEL_LIST, new ModelList())
                         .with(NUM_TABS_DESELECTED, 0)
+                        .with(NUM_RESTORABLE_TABS, 0)
                         .build();
 
         mPropertyModelChangeProcessor =
@@ -163,6 +165,7 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
 
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
+        mModel.set(NUM_RESTORABLE_TABS, 1);
 
         mModel.set(DETAIL_SCREEN_TITLE, R.string.restore_tabs_review_tabs_screen_sheet_title);
         mModel.set(
@@ -221,6 +224,7 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
         ModelList tabItems = mModel.get(REVIEW_TABS_MODEL_LIST);
         tabItems.add(new ListItem(DetailItemType.TAB, model1));
         tabItems.add(new ListItem(DetailItemType.TAB, model2));
+        mModel.set(NUM_RESTORABLE_TABS, 2);
 
         mModel.set(DETAIL_SCREEN_TITLE, R.string.restore_tabs_review_tabs_screen_sheet_title);
         mModel.set(CURRENT_SCREEN, REVIEW_TABS_SCREEN);
@@ -297,5 +301,33 @@ public class RestoreTabsDetailScreenViewBinderUnitTest {
 
         Assert.assertNotNull(
                 adapter.createViewHolder(recyclerView, DetailItemType.TAB_GROUP_CHILD));
+    }
+
+    @Test
+    public void testOnReviewTabsScreen_usesRestorableTabCountIndependentOfListSize() {
+        mModel.set(REVIEW_TABS_SCREEN_DELEGATE, mMockDelegate);
+        mModel.set(NUM_RESTORABLE_TABS, 4);
+        mModel.set(DETAIL_SCREEN_TITLE, R.string.restore_tabs_review_tabs_screen_sheet_title);
+        mModel.set(CURRENT_SCREEN, REVIEW_TABS_SCREEN);
+
+        TextView openTabsButton =
+                mRestoreTabsDetailView.findViewById(R.id.restore_tabs_button_open_selected_tabs);
+        TextView selectAllButton =
+                mRestoreTabsDetailView.findViewById(
+                        R.id.restore_tabs_button_change_all_tabs_selection);
+        Assert.assertEquals("Open 4 tabs", openTabsButton.getText());
+        Assert.assertEquals("Deselect all", selectAllButton.getText());
+
+        mModel.set(NUM_RESTORABLE_TABS, 0);
+        Assert.assertEquals("Open 0 tabs", openTabsButton.getText());
+        Assert.assertFalse(openTabsButton.isEnabled());
+        Assert.assertEquals("Select all", selectAllButton.getText());
+        Assert.assertFalse(selectAllButton.isEnabled());
+
+        mModel.set(NUM_RESTORABLE_TABS, 4);
+        Assert.assertEquals("Open 4 tabs", openTabsButton.getText());
+        Assert.assertTrue(openTabsButton.isEnabled());
+        Assert.assertEquals("Deselect all", selectAllButton.getText());
+        Assert.assertTrue(selectAllButton.isEnabled());
     }
 }

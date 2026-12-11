@@ -7,8 +7,8 @@ package org.chromium.chrome.browser.recent_tabs.ui;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.CURRENT_SCREEN;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.DEVICE_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.HOME_SCREEN_DELEGATE;
+import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_RESTORABLE_TABS;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.NUM_TABS_DESELECTED;
-import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.REVIEW_TABS_MODEL_LIST;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.SELECTED_DEVICE;
 import static org.chromium.chrome.browser.recent_tabs.RestoreTabsProperties.ScreenType.HOME_SCREEN;
 
@@ -79,15 +79,6 @@ public class RestoreTabsPromoScreenViewBinder {
                                         R.string.restore_tabs_promo_sheet_subtitle_single_device));
             }
 
-            int numSelectedTabs =
-                    model.get(REVIEW_TABS_MODEL_LIST).size() - model.get(NUM_TABS_DESELECTED);
-            getRestoreTabsButton(view).setEnabled(numSelectedTabs != 0);
-            getRestoreTabsButton(view)
-                    .setText(
-                            resources.getQuantityString(
-                                    R.plurals.restore_tabs_open_tabs,
-                                    numSelectedTabs,
-                                    numSelectedTabs));
             getRestoreTabsButton(view)
                     .setOnClickListener(
                             (v) -> {
@@ -101,7 +92,27 @@ public class RestoreTabsPromoScreenViewBinder {
                             });
         } else if (propertyKey == SELECTED_DEVICE) {
             updateDevice(model, view);
+        } else if (propertyKey == NUM_RESTORABLE_TABS) {
+            updateOpenTabsButton(model, view);
+            updateDevice(model, view);
+        } else if (propertyKey == NUM_TABS_DESELECTED) {
+            updateOpenTabsButton(model, view);
         }
+    }
+
+    private static void updateOpenTabsButton(PropertyModel model, ViewHolder view) {
+        int numSelectedTabs =
+                Math.max(0, model.get(NUM_RESTORABLE_TABS) - model.get(NUM_TABS_DESELECTED));
+        getRestoreTabsButton(view).setEnabled(numSelectedTabs > 0);
+        getRestoreTabsButton(view)
+                .setText(
+                        view.mContentView
+                                .getContext()
+                                .getResources()
+                                .getQuantityString(
+                                        R.plurals.restore_tabs_open_tabs,
+                                        numSelectedTabs,
+                                        numSelectedTabs));
     }
 
     private static void updateDevice(PropertyModel model, ViewHolder view) {
@@ -120,14 +131,15 @@ public class RestoreTabsPromoScreenViewBinder {
         CharSequence lastModifiedTimeString =
                 DateUtils.getRelativeTimeSpanString(
                         session.modifiedTime, System.currentTimeMillis(), 0);
+        int numRestorableTabs = model.get(NUM_RESTORABLE_TABS);
         String sessionInfo =
                 view.mContentView
                         .getContext()
                         .getResources()
                         .getQuantityString(
                                 R.plurals.restore_tabs_promo_sheet_device_info,
-                                model.get(REVIEW_TABS_MODEL_LIST).size(),
-                                Integer.toString(model.get(REVIEW_TABS_MODEL_LIST).size()),
+                                numRestorableTabs,
+                                Integer.toString(numRestorableTabs),
                                 lastModifiedTimeString);
         getSessionInfoTextView(view).setText(sessionInfo);
     }
