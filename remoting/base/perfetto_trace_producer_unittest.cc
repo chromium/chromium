@@ -8,7 +8,6 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,16 +23,12 @@
 #include "base/test/tracing/trace_test_utils.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
-#include "base/tracing/perfetto_platform.h"
+#include "remoting/base/perfetto_trace_test_helpers.h"
 #include "remoting/base/perfetto_tracing.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/perfetto/include/perfetto/tracing/tracing.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_category_registry.h"
-#include "third_party/perfetto/protos/perfetto/trace/interned_data/interned_data.pbzero.h"
-#include "third_party/perfetto/protos/perfetto/trace/trace.pbzero.h"
-#include "third_party/perfetto/protos/perfetto/trace/trace_packet.pbzero.h"
-#include "third_party/perfetto/protos/perfetto/trace/track_event/track_event.pbzero.h"
 #include "third_party/webrtc_overrides/init_webrtc.h"
 
 namespace remoting {
@@ -55,40 +50,6 @@ constexpr char kTestVideoEvent[] = "TestVideoEvent";
 constexpr char kTestDebugEvent[] = "TestDebugEvent";
 constexpr char kTestWebRtcEvent[] = "TestWebRtcEvent";
 constexpr char kTestUnrelatedEvent[] = "TestUnrelatedEvent";
-
-struct ParsedTraceEvents {
-  std::set<std::string> event_names;
-  size_t packet_count = 0;
-};
-
-ParsedTraceEvents ParseTraceEvents(const std::vector<uint8_t>& trace_bytes) {
-  ParsedTraceEvents summary;
-  perfetto::protos::pbzero::Trace::Decoder trace(trace_bytes.data(),
-                                                 trace_bytes.size());
-  for (auto packet_it = trace.packet(); packet_it; ++packet_it) {
-    ++summary.packet_count;
-    perfetto::protos::pbzero::TracePacket::Decoder packet(*packet_it);
-
-    if (packet.has_interned_data()) {
-      perfetto::protos::pbzero::InternedData::Decoder interned(
-          packet.interned_data());
-      for (auto name_it = interned.event_names(); name_it; ++name_it) {
-        perfetto::protos::pbzero::EventName::Decoder event_name(*name_it);
-        if (event_name.has_name()) {
-          summary.event_names.insert(event_name.name().ToStdString());
-        }
-      }
-    }
-
-    if (packet.has_track_event()) {
-      perfetto::protos::pbzero::TrackEvent::Decoder event(packet.track_event());
-      if (event.has_name()) {
-        summary.event_names.insert(event.name().ToStdString());
-      }
-    }
-  }
-  return summary;
-}
 
 class PerfettoTraceProducerTest : public testing::Test {
  protected:
@@ -137,16 +98,6 @@ std::optional<size_t> FindCategoryIndex(
   return std::nullopt;
 }
 
-// Posts a barrier `QuitClosure` onto `PerfettoPlatform`'s FIFO task runner so
-// queued `DestroyTracingSession` tasks finish before Perfetto's muxer is reset.
-void FlushPerfettoTaskRunner() {
-  auto platform_runner = base::tracing::PerfettoPlatform::Get().task_runner();
-  ASSERT_NE(platform_runner, nullptr);
-  base::RunLoop flush_loop;
-  platform_runner->PostTask(FROM_HERE, flush_loop.QuitClosure());
-  flush_loop.Run();
-}
-
 }  // namespace
 
 TEST_F(PerfettoTraceProducerTest,
@@ -178,16 +129,17 @@ TEST_F(PerfettoTraceProducerTest,
             0u);
 
   session->StopAndFlush();
-  ParsedTraceEvents summary = ParseTraceEvents(trace_future.Take());
+  std::vector<std::string> event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(trace_future.Take()));
   EXPECT_FALSE(producer.IsTracing());
   EXPECT_EQ(webrtc_registry.GetCategoryState(*webrtc_index)
                 ->load(std::memory_order_relaxed),
             0u);
-  EXPECT_THAT(summary.event_names, Contains(kTestRemotingEvent));
-  EXPECT_THAT(summary.event_names, Contains(kTestVideoEvent));
-  EXPECT_THAT(summary.event_names, Contains(kTestWebRtcEvent));
-  EXPECT_THAT(summary.event_names, Not(Contains(kTestDebugEvent)));
-  EXPECT_THAT(summary.event_names, Not(Contains(kTestUnrelatedEvent)));
+  EXPECT_THAT(event_names, Contains(kTestRemotingEvent));
+  EXPECT_THAT(event_names, Contains(kTestVideoEvent));
+  EXPECT_THAT(event_names, Contains(kTestWebRtcEvent));
+  EXPECT_THAT(event_names, Not(Contains(kTestDebugEvent)));
+  EXPECT_THAT(event_names, Not(Contains(kTestUnrelatedEvent)));
 }
 
 TEST_F(PerfettoTraceProducerTest,
@@ -209,10 +161,11 @@ TEST_F(PerfettoTraceProducerTest,
   TRACE_EVENT(kRemotingDebugTraceCategory, kTestDebugEvent);
 
   session->StopAndFlush();
-  ParsedTraceEvents summary = ParseTraceEvents(trace_future.Take());
-  EXPECT_THAT(summary.event_names, Contains(kTestRemotingEvent));
-  EXPECT_THAT(summary.event_names, Contains(kTestDebugEvent));
-  EXPECT_THAT(summary.event_names, Not(Contains(kTestVideoEvent)));
+  std::vector<std::string> event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(trace_future.Take()));
+  EXPECT_THAT(event_names, Contains(kTestRemotingEvent));
+  EXPECT_THAT(event_names, Contains(kTestDebugEvent));
+  EXPECT_THAT(event_names, Not(Contains(kTestVideoEvent)));
 }
 
 TEST_F(PerfettoTraceProducerMockTimeTest, DurationTimerAutoStopsAndFlushes) {
@@ -242,8 +195,9 @@ TEST_F(PerfettoTraceProducerMockTimeTest, DurationTimerAutoStopsAndFlushes) {
   std::vector<uint8_t> trace_bytes = trace_future.Take();
   EXPECT_FALSE(producer.IsTracing());
 
-  ParsedTraceEvents summary = ParseTraceEvents(trace_bytes);
-  EXPECT_THAT(summary.event_names, Contains(kTestEvent1));
+  std::vector<std::string> event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(trace_bytes));
+  EXPECT_THAT(event_names, Contains(kTestEvent1));
 }
 
 TEST_F(PerfettoTraceProducerTest, EarlyStopAndFlushSupportsImmediateReArm) {
@@ -282,12 +236,13 @@ TEST_F(PerfettoTraceProducerTest, EarlyStopAndFlushSupportsImmediateReArm) {
   TRACE_EVENT(kTestCategory, kTestEvent2);
   rearmed_session->StopAndFlush();
 
-  ParsedTraceEvents first_summary = ParseTraceEvents(first_trace_bytes);
-  EXPECT_THAT(first_summary.event_names, Contains(kTestEvent1));
+  EXPECT_THAT(ExtractPerfettoEventNames(DecodePerfettoTrace(first_trace_bytes)),
+              Contains(kTestEvent1));
 
-  ParsedTraceEvents second_summary = ParseTraceEvents(rearmed_future.Take());
-  EXPECT_THAT(second_summary.event_names, Contains(kTestEvent2));
-  EXPECT_THAT(second_summary.event_names, Not(Contains(kTestEvent1)));
+  std::vector<std::string> second_event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(rearmed_future.Take()));
+  EXPECT_THAT(second_event_names, Contains(kTestEvent2));
+  EXPECT_THAT(second_event_names, Not(Contains(kTestEvent1)));
 }
 
 TEST_F(PerfettoTraceProducerTest, DroppingSessionHandleCancelsAndDiscards) {
@@ -314,10 +269,11 @@ TEST_F(PerfettoTraceProducerTest, DroppingSessionHandleCancelsAndDiscards) {
   TRACE_EVENT(kTestCategory, kTestEvent2);
   next_session->StopAndFlush();
 
-  ParsedTraceEvents summary = ParseTraceEvents(next_future.Take());
+  std::vector<std::string> event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(next_future.Take()));
   EXPECT_FALSE(callback_called);
-  EXPECT_THAT(summary.event_names, Contains(kTestEvent2));
-  EXPECT_THAT(summary.event_names, Not(Contains(kTestEvent1)));
+  EXPECT_THAT(event_names, Contains(kTestEvent2));
+  EXPECT_THAT(event_names, Not(Contains(kTestEvent1)));
 }
 
 TEST_F(PerfettoTraceProducerTest,
@@ -347,10 +303,11 @@ TEST_F(PerfettoTraceProducerTest,
   TRACE_EVENT(kTestCategory, kTestEvent2);
   next_session->StopAndFlush();
 
-  ParsedTraceEvents summary = ParseTraceEvents(next_future.Take());
+  std::vector<std::string> event_names =
+      ExtractPerfettoEventNames(DecodePerfettoTrace(next_future.Take()));
   EXPECT_FALSE(callback_called);
-  EXPECT_THAT(summary.event_names, Contains(kTestEvent2));
-  EXPECT_THAT(summary.event_names, Not(Contains(kTestEvent1)));
+  EXPECT_THAT(event_names, Contains(kTestEvent2));
+  EXPECT_THAT(event_names, Not(Contains(kTestEvent1)));
 }
 
 TEST_F(PerfettoTraceProducerTest, ExpiredReadTimeoutStillCompletesSession) {
@@ -377,8 +334,9 @@ TEST_F(PerfettoTraceProducerTest, ExpiredReadTimeoutStillCompletesSession) {
   TRACE_EVENT(kTestCategory, kTestEvent1);
   next_session->StopAndFlush();
 
-  ParsedTraceEvents summary = ParseTraceEvents(next_future.Take());
-  EXPECT_THAT(summary.event_names, Contains(kTestEvent1));
+  EXPECT_THAT(
+      ExtractPerfettoEventNames(DecodePerfettoTrace(next_future.Take())),
+      Contains(kTestEvent1));
 }
 
 TEST_F(PerfettoTraceProducerTest, RejectsInvalidConfig) {
@@ -418,7 +376,7 @@ TEST_F(PerfettoTraceProducerTest, SessionErrorInvokesCallback) {
 
   preempting_session->StopBlocking();
   preempting_session.reset();
-  FlushPerfettoTaskRunner();
+  FlushPerfettoTaskRunnerForTesting();
 }
 
 TEST(PerfettoTraceProducerDeathTest, CrashesWhenStartedOnPlatformTaskRunner) {

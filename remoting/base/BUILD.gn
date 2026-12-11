@@ -145,6 +145,20 @@ static_library("perfetto_tracing") {
   deps = [ "//third_party/webrtc_overrides:webrtc_component" ]
 }
 
+static_library("perfetto_test_support") {
+  testonly = true
+
+  sources = [
+    "perfetto_trace_test_helpers.cc",
+    "perfetto_trace_test_helpers.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//third_party/perfetto:libperfetto",
+  ]
+}
+
 static_library("base") {
   sources = [
     "async_file_util.cc",
@@ -550,6 +564,7 @@ source_set("unit_tests") {
     "oauth_token_getter_proxy_unittest.cc",
     "perfetto_trace_config_unittest.cc",
     "perfetto_trace_producer_unittest.cc",
+    "perfetto_trace_test_helpers_unittest.cc",
     "perfetto_tracing_unittest.cc",
     "port_range_unittest.cc",
     "protobuf_http_client_unittest.cc",
@@ -571,6 +586,7 @@ source_set("unit_tests") {
 
   deps = [
     ":logging",
+    ":perfetto_test_support",
     ":protobuf_http_client_messages_proto",
     ":run_all_unittests",
     ":session_policies",
