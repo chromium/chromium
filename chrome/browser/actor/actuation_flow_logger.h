@@ -28,9 +28,14 @@ struct TaskSourceInfo;
 //
 // Only tasks started via the browser actuator transport layer receive a logger,
 // so other actor tasks incur no logging cost. An `ACTUATION_TURN_FLOW_START`
-// step opens each flow. The flow records its platform and `start_walltime`,
-// collects steps with a `time_offset` from the flow start, and goes to the sink
-// on `Flush()` (or on destruction).
+// step opens each flow and gives it the next `task_step_index`. The flow
+// collects timestamped steps and goes to the sink as soon as an end step
+// arrives (or on destruction).
+//
+// A task-end step that arrives after an end step closed the last flow (for
+// example, a stop or failure while paused) goes to the sink in a standalone
+// flow without `ACTUATION_TURN_FLOW_START`. That step keeps the
+// `task_step_index` of the flow that it follows.
 //
 // This class is sequence-affine. It must be used and destroyed on the sequence
 // on which it was created.
@@ -40,6 +45,9 @@ class ActuationFlowLogger {
   // Callers may treat them as interchangeable with those proto types.
   using Step = browser_actuator::BrowserActuatorFlow::Step;
   using StepType = Step::StepType;
+  using ActuationTurnMetadata = Step::ActuationTurnMetadata;
+  using TaskDisposition = ActuationTurnMetadata::TaskDisposition;
+  using FailureReason = ActuationTurnMetadata::FailureReason;
   using Platform = browser_actuator::BrowserActuatorFlow::Platform;
 
   // Matches the signature of `BrowserActuatorLogService::RecordFlows`.
@@ -63,18 +71,49 @@ class ActuationFlowLogger {
       browser_actuator::BrowserActuatorClient client =
           browser_actuator::BROWSER_ACTUATOR_CLIENT_UNSPECIFIED);
 
+  // Returns a bounded, machine-readable code for `failure_reason`:
+  // "ACT_<FailureReason>", or "UNKNOWN".
+  static std::string FormatFailureCode(FailureReason failure_reason);
+
   static Platform GetCurrentPlatform();
 
   ActuationFlowLogger(const ActuationFlowLogger&) = delete;
   ActuationFlowLogger& operator=(const ActuationFlowLogger&) = delete;
   ~ActuationFlowLogger();
 
-  // Sends the open flow, if any, to the sink and opens a new flow with an
-  // `ACTUATION_TURN_FLOW_START` step.
-  void LogCreateTask();
+  // Logs task creation (`ACTUATION_TURN_FLOW_START`). Continues the open flow
+  // when `turn_index` matches its turn; otherwise flushes any open flow and
+  // opens a new one.
+  void LogCreateTask(std::optional<int32_t> turn_index = std::nullopt);
+
+  // Logs a user pause and flushes the active flow.
+  void LogActuationPaused();
+
+  // Opens a new flow with `ACTUATION_TURN_FLOW_START` and logs a user resume
+  // step. Does nothing while a flow is open. A later FLOW_START for the same
+  // turn flushes the resume flow and opens a new one.
+  void LogActuationResumed();
+
+  // Task-end steps flush the current flow and ignore all later steps. Each
+  // returns the final `task_step_index`, or `std::nullopt` if no flow started
+  // or the task already ended.
+  std::optional<int32_t> LogTaskCompleted();
+  std::optional<int32_t> LogTaskStoppedByUser(TaskDisposition task_disposition);
+  std::optional<int32_t> LogActuationFailed(
+      FailureReason failure_reason,
+      std::optional<std::string_view> failure_code = std::nullopt);
 
   // Sends the open flow, if any, to the sink.
   void Flush();
+
+  std::optional<int32_t> current_turn_index() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return current_turn_index_;
+  }
+  bool has_ended() const {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    return task_ended_;
+  }
 
  private:
   struct StepParams;
@@ -84,8 +123,12 @@ class ActuationFlowLogger {
                       browser_actuator::BrowserActuatorClient client,
                       FlowSink sink);
 
-  // Appends a step to the open flow, and opens a flow if none is open.
-  void RecordStep(const StepParams& params);
+  // Appends a step to the open flow and returns its `task_step_index`.
+  std::optional<int32_t> RecordStep(const StepParams& params);
+
+  // Updates flow bookkeeping for `params` and returns the step's
+  // `task_step_index`.
+  std::optional<int32_t> AdvanceFlow(const StepParams& params);
 
   void StartNewFlow(base::TimeTicks step_time);
 
@@ -93,6 +136,15 @@ class ActuationFlowLogger {
   const std::optional<int32_t> task_id_;
   const browser_actuator::BrowserActuatorClient client_;
   const FlowSink sink_;
+
+  bool task_ended_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+  bool is_flow_open_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  int32_t task_step_index_ GUARDED_BY_CONTEXT(sequence_checker_) = 0;
+  std::optional<int32_t> open_flow_turn_index_
+      GUARDED_BY_CONTEXT(sequence_checker_);
+  std::optional<int32_t> current_turn_index_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   base::TimeTicks flow_start_ticks_ GUARDED_BY_CONTEXT(sequence_checker_);
   std::optional<browser_actuator::BrowserActuatorFlow> pending_flow_

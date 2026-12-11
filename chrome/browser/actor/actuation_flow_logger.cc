@@ -10,6 +10,8 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/memory/ptr_util.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
 #include "build/build_config.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/browser_actuator/public/features.h"
@@ -43,6 +45,24 @@ void PopulateDuration(base::TimeDelta delta, google::protobuf::Duration* out) {
   out->set_nanos(static_cast<int32_t>(nanos));
 }
 
+// Task-end steps close the current flow and end the task.
+bool IsTaskEndStep(ActuationFlowLogger::StepType type) {
+  switch (type) {
+    case Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED:
+    case Step::ACTUATION_TURN_FAILED:
+    case Step::ACTUATION_TURN_TASK_STOPPED_BY_USER:
+      return true;
+    default:
+      return false;
+  }
+}
+
+// End steps close the current flow.
+bool IsEndStep(ActuationFlowLogger::StepType type) {
+  return type == Step::ACTUATION_TURN_TASK_PAUSED_BY_USER ||
+         IsTaskEndStep(type);
+}
+
 }  // namespace
 
 struct ActuationFlowLogger::StepParams {
@@ -52,6 +72,9 @@ struct ActuationFlowLogger::StepParams {
 
   StepType type;
   base::TimeTicks step_time;
+  std::optional<TaskDisposition> task_disposition;
+  std::optional<FailureReason> failure_reason;
+  std::optional<std::string> failure_code;
 };
 
 ActuationFlowLogger::StepParams::StepParams(StepType type,
@@ -79,6 +102,16 @@ std::unique_ptr<ActuationFlowLogger> ActuationFlowLogger::MaybeCreate(
   }
   return base::WrapUnique(new ActuationFlowLogger(
       std::string(transport_session_id), raw_task_id, client, std::move(sink)));
+}
+
+// static
+std::string ActuationFlowLogger::FormatFailureCode(
+    FailureReason failure_reason) {
+  if (failure_reason == ActuationTurnMetadata::UNKNOWN_FAILURE_REASON) {
+    return "UNKNOWN";
+  }
+  return base::StrCat(
+      {"ACT_", base::NumberToString(static_cast<int>(failure_reason))});
 }
 
 // static
@@ -110,14 +143,61 @@ ActuationFlowLogger::~ActuationFlowLogger() {
   Flush();
 }
 
-void ActuationFlowLogger::LogCreateTask() {
+void ActuationFlowLogger::LogCreateTask(std::optional<int32_t> turn_index) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  Flush();
+  if (task_ended_) {
+    return;
+  }
+  current_turn_index_ = turn_index;
   RecordStep(StepParams(Step::ACTUATION_TURN_FLOW_START));
+}
+
+void ActuationFlowLogger::LogActuationPaused() {
+  RecordStep(StepParams(Step::ACTUATION_TURN_TASK_PAUSED_BY_USER));
+}
+
+void ActuationFlowLogger::LogActuationResumed() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // A resume is only valid after a pause closed the previous flow.
+  if (task_ended_ || is_flow_open_) {
+    return;
+  }
+  // Pausing closed the previous flow, so the resume starts a new one.
+  const base::TimeTicks now = base::TimeTicks::Now();
+  RecordStep(StepParams(Step::ACTUATION_TURN_FLOW_START, now));
+  // The resume flow does not belong to a turn. A later FLOW_START for the
+  // current turn starts a new task step instead of continuing this flow.
+  open_flow_turn_index_.reset();
+  RecordStep(StepParams(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER, now));
+}
+
+std::optional<int32_t> ActuationFlowLogger::LogTaskCompleted() {
+  return RecordStep(
+      StepParams(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+}
+
+std::optional<int32_t> ActuationFlowLogger::LogTaskStoppedByUser(
+    TaskDisposition task_disposition) {
+  StepParams params(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER);
+  params.task_disposition = task_disposition;
+  return RecordStep(params);
+}
+
+std::optional<int32_t> ActuationFlowLogger::LogActuationFailed(
+    FailureReason failure_reason,
+    std::optional<std::string_view> failure_code) {
+  StepParams params(Step::ACTUATION_TURN_FAILED);
+  params.failure_reason = failure_reason;
+  params.failure_code = (failure_code && !failure_code->empty())
+                            ? std::string(*failure_code)
+                            : FormatFailureCode(failure_reason);
+  return RecordStep(params);
 }
 
 void ActuationFlowLogger::Flush() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  is_flow_open_ = false;
+  open_flow_turn_index_.reset();
   if (!pending_flow_) {
     return;
   }
@@ -126,8 +206,14 @@ void ActuationFlowLogger::Flush() {
   sink_.Run(transport_session_id_, task_id_, client_, std::move(flows));
 }
 
-void ActuationFlowLogger::RecordStep(const StepParams& params) {
+std::optional<int32_t> ActuationFlowLogger::RecordStep(
+    const StepParams& params) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_ended_) {
+    return std::nullopt;
+  }
+
+  const std::optional<int32_t> task_step_index = AdvanceFlow(params);
   if (!pending_flow_) {
     StartNewFlow(params.step_time);
   }
@@ -136,6 +222,61 @@ void ActuationFlowLogger::RecordStep(const StepParams& params) {
   step->set_type(params.type);
   PopulateDuration(params.step_time - flow_start_ticks_,
                    step->mutable_time_offset());
+
+  ActuationTurnMetadata* metadata = step->mutable_actuation_turn_metadata();
+  if (params.task_disposition) {
+    metadata->set_task_disposition(*params.task_disposition);
+  }
+  if (params.failure_reason) {
+    metadata->set_failure_reason(*params.failure_reason);
+  }
+  if (current_turn_index_) {
+    metadata->set_turn_index(*current_turn_index_);
+  }
+  if (params.failure_code) {
+    metadata->set_failure_code(*params.failure_code);
+  }
+  if (task_step_index) {
+    metadata->set_task_step_index(*task_step_index);
+  }
+
+  if (IsTaskEndStep(params.type)) {
+    task_ended_ = true;
+  }
+  // Flush on every end step so that each finished flow reaches the sink right
+  // away instead of waiting for teardown.
+  if (IsEndStep(params.type)) {
+    Flush();
+  }
+  return task_step_index;
+}
+
+std::optional<int32_t> ActuationFlowLogger::AdvanceFlow(
+    const StepParams& params) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (params.type != Step::ACTUATION_TURN_FLOW_START) {
+    // A step logged after an end step and before the next FLOW_START (for
+    // example, a stop or failure while paused) keeps the `task_step_index` of
+    // the flow that it follows. `RecordStep()` sends it in a standalone flow
+    // without an `ACTUATION_TURN_FLOW_START` step.
+    return task_step_index_ > 0 ? std::make_optional(task_step_index_)
+                                : std::nullopt;
+  }
+
+  // A repeated FLOW_START for the turn whose flow is still open continues that
+  // flow instead of starting a new task step. Unturned FLOW_START steps always
+  // start a new task step.
+  if (is_flow_open_ && open_flow_turn_index_.has_value() &&
+      open_flow_turn_index_ == current_turn_index_) {
+    return task_step_index_;
+  }
+
+  Flush();
+  ++task_step_index_;
+  is_flow_open_ = true;
+  open_flow_turn_index_ = current_turn_index_;
+  StartNewFlow(params.step_time);
+  return task_step_index_;
 }
 
 void ActuationFlowLogger::StartNewFlow(base::TimeTicks step_time) {
