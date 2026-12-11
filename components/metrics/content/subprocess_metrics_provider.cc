@@ -29,10 +29,21 @@ namespace {
 
 SubprocessMetricsProvider* g_subprocess_metrics_provider = nullptr;
 
+// Keep BEST_EFFORT priority (preserving the kMaxBestEffortTasks concurrency cap
+// and startup ScopedBestEffortExecutionFence) while forcing foreground thread
+// execution to avoid priority inversion on Windows: background/utility workers
+// run with lowered CPU/IO priority (IoPriorityVeryLow / EcoQoS), so acquiring
+// SparseHistogram::lock_ (a non-priority-inheriting SRWLOCK) while writing to
+// the memory-mapped BrowserMetrics-active.pma file can stall foreground threads
+// (such as the UI thread recording Variations.FeatureAccess) during file
+// flushes.
+constexpr base::ThreadPolicy kMergeThreadPolicy =
+    base::ThreadPolicy::MUST_USE_FOREGROUND;
+
 scoped_refptr<base::TaskRunner> CreateTaskRunner() {
   // This task runner must block shutdown to ensure metrics are not lost.
   return base::ThreadPool::CreateTaskRunner(
-      {base::TaskPriority::BEST_EFFORT,
+      {base::TaskPriority::BEST_EFFORT, kMergeThreadPolicy,
        base::TaskShutdownBehavior::BLOCK_SHUTDOWN});
 }
 
@@ -163,7 +174,7 @@ void SubprocessMetricsProvider::MergeHistogramDeltas(
     // |task_runner_|.
     base::ThreadPool::PostTaskAndReply(
         FROM_HERE,
-        {base::TaskPriority::BEST_EFFORT,
+        {base::TaskPriority::BEST_EFFORT, kMergeThreadPolicy,
          base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN},
         base::BindOnce(&MergeHistogramDeltasFromAllocators, allocators_ptr),
         base::BindOnce(
