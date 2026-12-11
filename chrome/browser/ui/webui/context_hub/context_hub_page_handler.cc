@@ -47,6 +47,7 @@
 #include "chrome/browser/context_hub/features.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_chat_types.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_entry.h"
+#include "chrome/browser/context_hub/project_resume/project_resume_fetcher.h"
 #include "chrome/browser/context_hub/topics/topics_feedback_exporter.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/history/history_service_factory.h"
@@ -65,6 +66,7 @@
 #include "components/keyed_service/core/service_access_type.h"
 #include "components/page_image_service/image_service.h"
 #include "components/page_image_service/mojom/page_image_service.mojom.h"
+#include "components/personal_context/proto/features/project_resume.pb.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/web_contents.h"
 #include "mojo/public/cpp/bindings/message.h"
@@ -1468,6 +1470,36 @@ void ContextHubPageHandler::ExecuteSmartSearch(
   }
 
   service->ExecuteSmartSearch(query, std::move(callback));
+}
+
+void ContextHubPageHandler::GetProjectResume(
+    bool force_refresh,
+    GetProjectResumeCallback callback) {
+  context_hub::ContextHubService* service =
+      ContextHubServiceFactory::GetForProfile(profile_);
+  if (!service) {
+    std::move(callback).Run(
+        browser::context_hub::mojom::ProjectResumeResult::New(
+            std::vector<personal_context::proto::ProjectCard>{}, std::nullopt,
+            /*has_error=*/true));
+    return;
+  }
+
+  service->FetchProjectResume(
+      force_refresh,
+      base::BindOnce(
+          [](GetProjectResumeCallback callback,
+             context_hub::ProjectResumeFetchResult result) {
+            std::optional<base::Time> last_updated_time;
+            if (!result.last_generation_time.is_null()) {
+              last_updated_time = result.last_generation_time;
+            }
+            std::move(callback).Run(
+                browser::context_hub::mojom::ProjectResumeResult::New(
+                    std::move(result.cards), last_updated_time,
+                    result.has_error));
+          },
+          std::move(callback)));
 }
 
 void ContextHubPageHandler::OpenUrlsInTabGroup(

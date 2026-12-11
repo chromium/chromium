@@ -44,6 +44,38 @@ mojom("mojo_bindings") {
           cpp = "::personal_context::proto::SmartSearchItem"
         },
         {
+          mojom = "browser.context_hub.mojom.ProjectCardKind"
+          cpp = "::personal_context::proto::ProjectCard::Kind"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectCardStatus"
+          cpp = "::personal_context::proto::ProjectCard::Status"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectPendingActionType"
+          cpp = "::personal_context::proto::ProjectCard::PendingAction::Type"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectPendingAction"
+          cpp = "::personal_context::proto::ProjectCard::PendingAction"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectHighlight"
+          cpp = "::personal_context::proto::ProjectCard::Highlight"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectResource"
+          cpp = "::personal_context::proto::ProjectCard::Resource"
+        },
+        {
+          mojom = "browser.context_hub.mojom.CalendarDate"
+          cpp = "::personal_context::proto::Date"
+        },
+        {
+          mojom = "browser.context_hub.mojom.ProjectCard"
+          cpp = "::personal_context::proto::ProjectCard"
+        },
+        {
           mojom = "browser.context_hub.mojom.ChatReference"
           cpp = "::context_hub::MemoryBankChatCitation"
         },
@@ -84,6 +116,7 @@ source_set("context_hub_page_handler") {
 
   deps = [
     "//chrome/browser/context_hub",
+    "//chrome/browser/context_hub/project_resume",
     "//chrome/browser/favicon",
     "//chrome/browser/history",
     "//chrome/browser/page_image_service",
@@ -96,6 +129,7 @@ source_set("context_hub_page_handler") {
     "//components/keyed_service/core",
     "//components/page_image_service",
     "//components/page_image_service/mojom:mojo_bindings",
+    "//components/personal_context/proto:personal_context_proto",
     "//components/sessions",
     "//skia",
   ]

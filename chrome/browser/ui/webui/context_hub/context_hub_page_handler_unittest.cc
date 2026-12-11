@@ -43,6 +43,7 @@
 #include "chrome/browser/context_hub/memory_bank/database_memory_bank.h"
 #include "chrome/browser/context_hub/memory_bank/memory_bank_chat_types.h"
 #include "chrome/browser/context_hub/prefs.h"
+#include "chrome/browser/context_hub/project_resume/in_memory_project_resume_store.h"
 #include "chrome/browser/context_hub/storage/context_hub_backend_impl.h"
 #include "chrome/browser/context_hub/tab_group_store/in_memory_tab_group_store.h"
 #include "chrome/browser/context_hub/topics/topics_feedback_exporter.h"
@@ -80,6 +81,7 @@
 #include "components/personal_context/core/mock_personal_context_service.h"
 #include "components/personal_context/core/personal_context_service.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
+#include "components/personal_context/proto/features/project_resume.pb.h"
 #include "components/personal_context/proto/features/smart_search.pb.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
@@ -354,7 +356,8 @@ class ContextHubPageHandlerTest : public testing::Test {
               &embedder_, &embedder_metadata_provider_, std::move(memory_bank),
               std::make_unique<InMemoryTabGroupStore>(), std::move(backend),
               /*auto_todos_store=*/nullptr,
-              /*model_broker_client=*/nullptr);
+              /*model_broker_client=*/nullptr,
+              std::make_unique<InMemoryProjectResumeStore>());
         }));
 #if !BUILDFLAG(IS_ANDROID)
 #if BUILDFLAG(IS_CHROMEOS)
@@ -413,6 +416,7 @@ class ContextHubPageHandlerTest : public testing::Test {
         {features::kContextHub, features::kMemoryBanks,
          browser::context_hub::mojom::kAutoTabGroups,
          browser::context_hub::mojom::kAutoTodos,
+         browser::context_hub::mojom::kProjectResume,
          browser::context_hub::mojom::kSmartSearch,
          browser::context_hub::mojom::kTopics,
 #if !BUILDFLAG(IS_ANDROID)
@@ -574,8 +578,9 @@ TEST(ContextHubMojomTraitsTest, SmartSearchResultSerialization_GmailAndPhotos) {
             "https://docs.google.com/document/d/123");
 
   EXPECT_TRUE(output.source_references(1).has_gmail());
-  EXPECT_EQ(output.source_references(1).gmail().message_url(),
-            "https://mail.google.com/mail/u/0/#inbox/456");
+  EXPECT_EQ(
+      output.source_references(1).gmail().message_urls().desktop_web_url(),
+      "https://mail.google.com/mail/u/0/#inbox/456");
   EXPECT_EQ(output.source_references(1).gmail().subject(),
             "Project Discussion");
 
@@ -2509,6 +2514,229 @@ TEST_F(ContextHubPageHandlerTest, ExecuteSmartSearch_EmptyResults) {
 
   const auto& results = future.Get();
   EXPECT_TRUE(results.empty());
+}
+
+TEST_F(ContextHubPageHandlerTest,
+       GetProjectResume_ReturnsCardsUsesCacheAndForceRefreshes) {
+  personal_context::proto::ProjectResumeResponse first_response;
+  personal_context::proto::ProjectCard* card = first_response.add_cards();
+  card->set_card_id("area_oncall");
+  card->set_title("  CMS Oncall  ");
+  card->set_kind(personal_context::proto::ProjectCard::KIND_AREA);
+  card->set_status(personal_context::proto::ProjectCard::STATUS_WAITING);
+  card->set_score(0.8f);
+  card->mutable_last_activity_date()->set_year(2026);
+  card->mutable_last_activity_date()->set_month(11);
+  card->mutable_last_activity_date()->set_day(18);
+
+  personal_context::proto::Any first_any;
+  first_response.SerializeToString(first_any.mutable_value());
+
+  personal_context::proto::ProjectResumeResponse refreshed_response;
+  refreshed_response.add_cards()->set_title("Refreshed");
+  personal_context::proto::Any refreshed_any;
+  refreshed_response.SerializeToString(refreshed_any.mutable_value());
+
+  EXPECT_CALL(
+      *GetMockService(),
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME, _, _,
+          _))
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::ok(first_any))))
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::ok(refreshed_any))));
+
+  base::test::TestFuture<browser::context_hub::mojom::ProjectResumeResultPtr>
+      first_future;
+  handler_->GetProjectResume(/*force_refresh=*/false,
+                             first_future.GetCallback());
+  browser::context_hub::mojom::ProjectResumeResultPtr first =
+      first_future.Take();
+  ASSERT_TRUE(first);
+  EXPECT_FALSE(first->has_error);
+  ASSERT_TRUE(first->last_updated_time.has_value());
+  EXPECT_FALSE(first->last_updated_time->is_null());
+  ASSERT_EQ(first->cards.size(), 1u);
+  EXPECT_EQ(first->cards[0].card_id(), "area_oncall");
+  EXPECT_EQ(first->cards[0].title(), "CMS Oncall");
+  EXPECT_EQ(first->cards[0].kind(),
+            personal_context::proto::ProjectCard::KIND_AREA);
+
+  // Second non-forced call is served from cache without another RPC.
+  base::test::TestFuture<browser::context_hub::mojom::ProjectResumeResultPtr>
+      cached_future;
+  handler_->GetProjectResume(/*force_refresh=*/false,
+                             cached_future.GetCallback());
+  browser::context_hub::mojom::ProjectResumeResultPtr cached =
+      cached_future.Take();
+  ASSERT_TRUE(cached);
+  ASSERT_EQ(cached->cards.size(), 1u);
+  EXPECT_EQ(cached->cards[0].title(), "CMS Oncall");
+
+  // Forced call hits the server again.
+  base::test::TestFuture<browser::context_hub::mojom::ProjectResumeResultPtr>
+      refreshed_future;
+  handler_->GetProjectResume(/*force_refresh=*/true,
+                             refreshed_future.GetCallback());
+  browser::context_hub::mojom::ProjectResumeResultPtr refreshed =
+      refreshed_future.Take();
+  ASSERT_TRUE(refreshed);
+  ASSERT_EQ(refreshed->cards.size(), 1u);
+  EXPECT_EQ(refreshed->cards[0].title(), "Refreshed");
+}
+
+TEST_F(ContextHubPageHandlerTest, GetProjectResume_ErrorReturnsHasError) {
+  EXPECT_CALL(
+      *GetMockService(),
+      FetchContext(
+          personal_context::proto::CONTEXT_MEMORY_FEATURE_PROJECT_RESUME, _, _,
+          _))
+      .WillOnce(RunOnceCallback<3>(
+          personal_context::FetchContextResult(base::unexpected(
+              personal_context::ContextMemoryError::FromExecutionError(
+                  personal_context::ContextMemoryError::ExecutionError::
+                      kGenericFailure)))));
+
+  base::test::TestFuture<browser::context_hub::mojom::ProjectResumeResultPtr>
+      future;
+  handler_->GetProjectResume(/*force_refresh=*/false, future.GetCallback());
+  browser::context_hub::mojom::ProjectResumeResultPtr result = future.Take();
+  ASSERT_TRUE(result);
+  EXPECT_TRUE(result->has_error);
+  EXPECT_TRUE(result->cards.empty());
+  EXPECT_FALSE(result->last_updated_time.has_value());
+}
+
+TEST_F(ContextHubPageHandlerTest, ProjectCardMojomTraitsRoundTrip) {
+  personal_context::proto::ProjectCard input;
+  input.set_card_id("proj_launch");
+  input.set_title("Project Resume");
+  input.set_summary("In review");
+  input.set_kind(personal_context::proto::ProjectCard::KIND_PROJECT);
+  input.set_status(personal_context::proto::ProjectCard::STATUS_ACTIVE);
+  input.set_score(0.75f);
+  input.set_user_focus("Client owner");
+  input.mutable_last_activity_date()->set_year(2026);
+  input.mutable_last_activity_date()->set_month(12);
+  input.mutable_last_activity_date()->set_day(4);
+
+  personal_context::proto::ProjectCard::PendingAction* action =
+      input.add_pending_actions();
+  action->set_text("Review CL");
+  action->set_type(
+      personal_context::proto::ProjectCard::PendingAction::TYPE_REVIEW);
+  personal_context::proto::DriveFile* drive =
+      action->add_source_references()->mutable_drive();
+  drive->set_name("Design Doc");
+  drive->set_url("https://docs.google.com/document/d/123");
+
+  personal_context::proto::ProjectCard::Highlight* highlight =
+      input.add_highlights();
+  highlight->set_text("Tests passed");
+  personal_context::proto::GmailReference* gmail =
+      highlight->add_source_references()->mutable_gmail();
+  gmail->set_subject("Re: Launch");
+  gmail->mutable_message_urls()->set_desktop_web_url(
+      "https://mail.google.com/mail/#all/abc");
+
+  personal_context::proto::ProjectCard::Resource* resource =
+      input.add_resources();
+  resource->set_reason("Main tracker");
+  personal_context::proto::ChromeHistoryEntry* history =
+      resource->mutable_source_reference()->mutable_chrome_history_entry();
+  history->set_title("Bug Tracker");
+  history->set_url("https://example.com/bug");
+
+  personal_context::proto::ProjectCard output;
+  ASSERT_TRUE(mojo::test::SerializeAndDeserialize<
+              browser::context_hub::mojom::ProjectCard>(input, output));
+
+  EXPECT_EQ(output.card_id(), "proj_launch");
+  EXPECT_EQ(output.title(), "Project Resume");
+  EXPECT_EQ(output.summary(), "In review");
+  EXPECT_EQ(output.kind(), personal_context::proto::ProjectCard::KIND_PROJECT);
+  EXPECT_EQ(output.status(),
+            personal_context::proto::ProjectCard::STATUS_ACTIVE);
+  EXPECT_FLOAT_EQ(output.score(), 0.75f);
+  EXPECT_EQ(output.user_focus(), "Client owner");
+  ASSERT_TRUE(output.has_last_activity_date());
+  EXPECT_EQ(output.last_activity_date().year(), 2026);
+  EXPECT_EQ(output.last_activity_date().month(), 12);
+  EXPECT_EQ(output.last_activity_date().day(), 4);
+
+  ASSERT_EQ(output.pending_actions_size(), 1);
+  EXPECT_EQ(output.pending_actions(0).text(), "Review CL");
+  EXPECT_EQ(output.pending_actions(0).type(),
+            personal_context::proto::ProjectCard::PendingAction::TYPE_REVIEW);
+  ASSERT_EQ(output.pending_actions(0).source_references_size(), 1);
+  EXPECT_EQ(output.pending_actions(0).source_references(0).drive().name(),
+            "Design Doc");
+  EXPECT_EQ(output.pending_actions(0).source_references(0).drive().url(),
+            "https://docs.google.com/document/d/123");
+
+  ASSERT_EQ(output.highlights_size(), 1);
+  EXPECT_EQ(output.highlights(0).text(), "Tests passed");
+  ASSERT_EQ(output.highlights(0).source_references_size(), 1);
+  EXPECT_EQ(output.highlights(0).source_references(0).gmail().subject(),
+            "Re: Launch");
+  EXPECT_EQ(output.highlights(0)
+                .source_references(0)
+                .gmail()
+                .message_urls()
+                .desktop_web_url(),
+            "https://mail.google.com/mail/#all/abc");
+
+  ASSERT_EQ(output.resources_size(), 1);
+  EXPECT_EQ(output.resources(0).reason(), "Main tracker");
+  EXPECT_EQ(output.resources(0).source_reference().chrome_history_entry().url(),
+            "https://example.com/bug");
+
+  // Also verify cards without `last_activity_date` and legacy `message_url`.
+  personal_context::proto::ProjectCard minimal;
+  minimal.set_card_id("card_2");
+  minimal.set_title("Minimal");
+  personal_context::proto::GmailReference* legacy_gmail =
+      minimal.add_source_references()->mutable_gmail();
+  legacy_gmail->set_subject("Legacy");
+  legacy_gmail->set_message_url("https://mail.google.com/mail/#all/legacy");
+
+  personal_context::proto::ProjectCard minimal_output;
+  ASSERT_TRUE(
+      mojo::test::SerializeAndDeserialize<
+          browser::context_hub::mojom::ProjectCard>(minimal, minimal_output));
+  EXPECT_FALSE(minimal_output.has_last_activity_date());
+  ASSERT_EQ(minimal_output.source_references_size(), 1);
+  EXPECT_EQ(minimal_output.source_references(0)
+                .gmail()
+                .message_urls()
+                .desktop_web_url(),
+            "https://mail.google.com/mail/#all/legacy");
+}
+
+TEST_F(ContextHubPageHandlerTest, CalendarDateMojomTraitsValidation) {
+  auto round_trip = [](int32_t year, int32_t month, int32_t day) {
+    personal_context::proto::Date input;
+    input.set_year(year);
+    input.set_month(month);
+    input.set_day(day);
+    personal_context::proto::Date output;
+    return mojo::test::SerializeAndDeserialize<
+        browser::context_hub::mojom::CalendarDate>(input, output);
+  };
+
+  EXPECT_TRUE(round_trip(1, 1, 1));
+  EXPECT_TRUE(round_trip(1800, 1, 1));
+  EXPECT_TRUE(round_trip(2024, 2, 29));
+  EXPECT_TRUE(round_trip(9999, 12, 31));
+
+  EXPECT_FALSE(round_trip(0, 1, 1));
+  EXPECT_FALSE(round_trip(10000, 1, 1));
+  EXPECT_FALSE(round_trip(2026, 0, 1));
+  EXPECT_FALSE(round_trip(2026, 13, 1));
+  EXPECT_FALSE(round_trip(2026, 2, 29));
+  EXPECT_FALSE(round_trip(1900, 2, 29));
+  EXPECT_FALSE(round_trip(2026, 4, 31));
 }
 
 TEST_F(ContextHubPageHandlerTest, GetTopics_MapsResolvedJourneys) {

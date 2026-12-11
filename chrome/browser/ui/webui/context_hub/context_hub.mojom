@@ -80,9 +80,11 @@ struct SearchQuery {
   mojo_base.mojom.Time timestamp;
 };
 
-// A piece of first-party user data that a Smart Search result was derived
-// from. The WebUI renders each reference as a link back to the source. Sent
-// browser -> WebUI inside SmartSearchResult (PageHandler.ExecuteSmartSearch).
+// A piece of first-party user data that a Smart Search result or Project Resume
+// card was derived from. The WebUI renders each reference as a link back to the
+// source. Sent browser -> WebUI inside SmartSearchResult
+// (PageHandler.ExecuteSmartSearch) and ProjectCard
+// (PageHandler.GetProjectResume).
 union SourceReference {
   // A Gmail message.
   GmailReference gmail;
@@ -210,6 +212,129 @@ struct AutoTodoItemFeedback {
 struct SmartSearchResult {
   string description;
   array<SourceReference> source_references;
+};
+
+// Kind of a Project Resume card.
+enum ProjectCardKind {
+  // Unspecified kind; treated as a project card in the WebUI.
+  kUnspecified,
+  // An effort with a goal or outcome (e.g. a launch).
+  kProject,
+  // An ongoing responsibility without a finish line (e.g. oncall).
+  kArea,
+};
+
+// Current state of a project or area in Project Resume.
+enum ProjectCardStatus {
+  // Unspecified status; badge is omitted in the WebUI.
+  kUnspecified,
+  // Active work in progress.
+  kActive,
+  // Blocked or awaiting input from others.
+  kWaiting,
+  // Wrapping up or archiving.
+  kWindingDown,
+};
+
+// Type of an explicit ask waiting on the user in Project Resume. Mirrors
+// `personal_context::proto::ProjectCard::PendingAction::Type`.
+enum ProjectPendingActionType {
+  // Unset or unrecognized server value (proto default); rendered with a
+  // generic "Ask" badge.
+  kUnspecified,
+  // Email or thread reply needed from the user.
+  kReply,
+  // Document, design, or changelist review needed from the user.
+  kReview,
+  // Comment thread waiting on the user's response.
+  kComment,
+  // Explicit decision or sign-off needed from the user.
+  kDecision,
+  // Explicitly classified by the server as an actionable ask outside the
+  // categories above; rendered with a generic "Ask" badge.
+  kOther,
+};
+
+// An explicit ask waiting on the user ("Needs you").
+struct ProjectPendingAction {
+  // Plain-text description of the action waiting on the user.
+  string text;
+  // Category badge displayed beside `text`.
+  ProjectPendingActionType type;
+  // Supporting source references.
+  array<SourceReference> source_references;
+};
+
+// A concrete change in the last 7 days ("What changed").
+struct ProjectHighlight {
+  // Plain-text summary of the recent change.
+  string text;
+  // Supporting source references.
+  array<SourceReference> source_references;
+};
+
+// An item to open to resume the work ("Resume").
+struct ProjectResource {
+  // Optional plain-text explanation of why this resource is useful to reopen;
+  // empty if the server did not provide one.
+  string reason;
+  // Resolved HTTP/HTTPS source reference for the resource to open.
+  SourceReference source_reference;
+};
+
+// A valid Gregorian calendar date with year (1-9999), month (1-12), and day
+// (1-31, valid for the given year and month).
+struct CalendarDate {
+  int32 year;
+  int32 month;
+  int32 day;
+};
+
+// One Project Resume card: an ongoing project or area of responsibility built
+// from recent Gmail, Calendar, and Drive activity. Sent browser -> WebUI inside
+// `ProjectResumeResult`.
+//
+// WARNING: All string fields are model-generated from user content (which may
+// include untrusted inbound emails or documents) and must only be rendered as
+// plain text, never interpreted as HTML markup.
+struct ProjectCard {
+  // Stable identifier within the snapshot used for DOM keying.
+  string card_id;
+  // Plain-text title of the project or area.
+  string title;
+  // Concise plain-text summary of current status; may be empty.
+  string summary;
+  // Whether this card represents a goal-bounded project or ongoing area.
+  ProjectCardKind kind;
+  // Lifecycle status badge for the project or area.
+  ProjectCardStatus status;
+  // Relevance/priority score in [0, 1] used to order cards descending.
+  float score;
+  // Plain-text description of the user's specific focus or role; may be empty.
+  string user_focus;
+  // Actionable asks currently waiting on the user.
+  array<ProjectPendingAction> pending_actions;
+  // Recent developments from the past 7 days.
+  array<ProjectHighlight> highlights;
+  // Key documents/threads to jump back into.
+  array<ProjectResource> resources;
+  // Deduplicated card-level source references.
+  array<SourceReference> source_references;
+  // Calendar date of the latest activity on the card, or null if unspecified.
+  CalendarDate? last_activity_date;
+};
+
+// Result returned by `PageHandler.GetProjectResume`.
+struct ProjectResumeResult {
+  // Synthesized project and area cards; empty if none were found or if an
+  // initial fetch failed without a cached snapshot.
+  array<ProjectCard> cards;
+  // Timestamp of the last successful Project Resume fetch, or null if Project
+  // Resume has not yet succeeded in this session.
+  mojo_base.mojom.Time? last_updated_time;
+  // True if the fetch attempt failed. When refreshing after a prior success,
+  // `cards` still holds the previously cached cards if not expired.
+  bool has_error;
 };
 
 // A browsing history visit belonging to a Topic.
@@ -776,6 +901,12 @@ interface PageHandler {
   // artifacts.
   [RuntimeFeature=kSmartSearch]
   ExecuteSmartSearch(string query) => (array<SmartSearchResult> results);
+
+  // Returns the user's Project Resume cards from the in-memory cache, or
+  // fetches them from the Context Memory Service when the cache is empty,
+  // expired, or `force_refresh` is true.
+  [RuntimeFeature=kProjectResume]
+  GetProjectResume(bool force_refresh) => (ProjectResumeResult result);
 
   // Opens the specified URLs (capped to 10) into a new tab group. Guarded in
   // PageHandler by kTopics or kSmartSearch enabled.

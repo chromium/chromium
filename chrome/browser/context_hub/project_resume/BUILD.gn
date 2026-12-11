@@ -3,7 +3,10 @@
 # found in the LICENSE file.
 
 source_set("project_resume") {
-  sources = [ "project_resume_store.h" ]
+  sources = [
+    "project_resume_fetcher.h",
+    "project_resume_store.h",
+  ]
 
   public_deps = [ "//base" ]
 }
@@ -15,7 +18,6 @@ source_set("impl") {
     "project_card_sanitizer.cc",
     "project_card_sanitizer.h",
     "project_resume_fetcher.cc",
-    "project_resume_fetcher.h",
   ]
 
   public_deps = [

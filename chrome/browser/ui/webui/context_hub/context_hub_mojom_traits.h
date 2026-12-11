@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/webui/context_hub/context_hub.mojom-shared.h"
 #include "components/optimization_guide/proto/features/context_hub.pb.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
+#include "components/personal_context/proto/features/project_resume.pb.h"
 #include "components/personal_context/proto/features/smart_search.pb.h"
 #include "mojo/public/cpp/bindings/array_traits_protobuf.h"
 #include "mojo/public/cpp/bindings/enum_traits.h"
@@ -270,6 +271,181 @@ struct StructTraits<browser::context_hub::mojom::MemoryBankChatMessageDataView,
   static bool Read(
       browser::context_hub::mojom::MemoryBankChatMessageDataView data,
       context_hub::MemoryBankChatHistoryTurn* out);
+};
+
+template <>
+struct EnumTraits<browser::context_hub::mojom::ProjectCardKind,
+                  personal_context::proto::ProjectCard::Kind> {
+  static browser::context_hub::mojom::ProjectCardKind ToMojom(
+      personal_context::proto::ProjectCard::Kind input);
+  static personal_context::proto::ProjectCard::Kind FromMojom(
+      browser::context_hub::mojom::ProjectCardKind input);
+};
+
+template <>
+struct EnumTraits<browser::context_hub::mojom::ProjectCardStatus,
+                  personal_context::proto::ProjectCard::Status> {
+  static browser::context_hub::mojom::ProjectCardStatus ToMojom(
+      personal_context::proto::ProjectCard::Status input);
+  static personal_context::proto::ProjectCard::Status FromMojom(
+      browser::context_hub::mojom::ProjectCardStatus input);
+};
+
+template <>
+struct EnumTraits<browser::context_hub::mojom::ProjectPendingActionType,
+                  personal_context::proto::ProjectCard::PendingAction::Type> {
+  static browser::context_hub::mojom::ProjectPendingActionType ToMojom(
+      personal_context::proto::ProjectCard::PendingAction::Type input);
+  static personal_context::proto::ProjectCard::PendingAction::Type FromMojom(
+      browser::context_hub::mojom::ProjectPendingActionType input);
+};
+
+template <>
+struct StructTraits<browser::context_hub::mojom::ProjectPendingActionDataView,
+                    personal_context::proto::ProjectCard::PendingAction> {
+  static std::string_view text(
+      const personal_context::proto::ProjectCard::PendingAction& action) {
+    return action.text();
+  }
+
+  static personal_context::proto::ProjectCard::PendingAction::Type type(
+      const personal_context::proto::ProjectCard::PendingAction& action) {
+    return action.type();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::SourceReference>&
+  source_references(
+      const personal_context::proto::ProjectCard::PendingAction& action) {
+    return action.source_references();
+  }
+
+  static bool Read(
+      browser::context_hub::mojom::ProjectPendingActionDataView data,
+      personal_context::proto::ProjectCard::PendingAction* out);
+};
+
+template <>
+struct StructTraits<browser::context_hub::mojom::ProjectHighlightDataView,
+                    personal_context::proto::ProjectCard::Highlight> {
+  static std::string_view text(
+      const personal_context::proto::ProjectCard::Highlight& highlight) {
+    return highlight.text();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::SourceReference>&
+  source_references(
+      const personal_context::proto::ProjectCard::Highlight& highlight) {
+    return highlight.source_references();
+  }
+
+  static bool Read(browser::context_hub::mojom::ProjectHighlightDataView data,
+                   personal_context::proto::ProjectCard::Highlight* out);
+};
+
+template <>
+struct StructTraits<browser::context_hub::mojom::ProjectResourceDataView,
+                    personal_context::proto::ProjectCard::Resource> {
+  static std::string_view reason(
+      const personal_context::proto::ProjectCard::Resource& resource) {
+    return resource.reason();
+  }
+
+  static const personal_context::proto::SourceReference& source_reference(
+      const personal_context::proto::ProjectCard::Resource& resource) {
+    return resource.source_reference();
+  }
+
+  static bool Read(browser::context_hub::mojom::ProjectResourceDataView data,
+                   personal_context::proto::ProjectCard::Resource* out);
+};
+
+template <>
+struct StructTraits<browser::context_hub::mojom::CalendarDateDataView,
+                    personal_context::proto::Date> {
+  static int32_t year(const personal_context::proto::Date& date) {
+    return date.year();
+  }
+
+  static int32_t month(const personal_context::proto::Date& date) {
+    return date.month();
+  }
+
+  static int32_t day(const personal_context::proto::Date& date) {
+    return date.day();
+  }
+
+  static bool Read(browser::context_hub::mojom::CalendarDateDataView data,
+                   personal_context::proto::Date* out);
+};
+
+template <>
+struct StructTraits<browser::context_hub::mojom::ProjectCardDataView,
+                    personal_context::proto::ProjectCard> {
+  static std::string_view card_id(
+      const personal_context::proto::ProjectCard& card) {
+    return card.card_id();
+  }
+
+  static std::string_view title(
+      const personal_context::proto::ProjectCard& card) {
+    return card.title();
+  }
+
+  static std::string_view summary(
+      const personal_context::proto::ProjectCard& card) {
+    return card.summary();
+  }
+
+  static personal_context::proto::ProjectCard::Kind kind(
+      const personal_context::proto::ProjectCard& card) {
+    return card.kind();
+  }
+
+  static personal_context::proto::ProjectCard::Status status(
+      const personal_context::proto::ProjectCard& card) {
+    return card.status();
+  }
+
+  static float score(const personal_context::proto::ProjectCard& card) {
+    return card.score();
+  }
+
+  static std::string_view user_focus(
+      const personal_context::proto::ProjectCard& card) {
+    return card.user_focus();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::ProjectCard::PendingAction>&
+  pending_actions(const personal_context::proto::ProjectCard& card) {
+    return card.pending_actions();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::ProjectCard::Highlight>&
+  highlights(const personal_context::proto::ProjectCard& card) {
+    return card.highlights();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::ProjectCard::Resource>&
+  resources(const personal_context::proto::ProjectCard& card) {
+    return card.resources();
+  }
+
+  static const google::protobuf::RepeatedPtrField<
+      personal_context::proto::SourceReference>&
+  source_references(const personal_context::proto::ProjectCard& card) {
+    return card.source_references();
+  }
+
+  static std::optional<personal_context::proto::Date> last_activity_date(
+      const personal_context::proto::ProjectCard& card);
+
+  static bool Read(browser::context_hub::mojom::ProjectCardDataView data,
+                   personal_context::proto::ProjectCard* out);
 };
 
 }  // namespace mojo

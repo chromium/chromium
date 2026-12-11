@@ -71,6 +71,9 @@ ContextHubUI::ContextHubUI(content::WebUI* web_ui)
   source->AddBoolean(
       "kRecordReplay",
       base::FeatureList::IsEnabled(browser::context_hub::mojom::kRecordReplay));
+  source->AddBoolean("kProjectResume",
+                     base::FeatureList::IsEnabled(
+                         browser::context_hub::mojom::kProjectResume));
   source->AddBoolean(
       "kTopicsFishfoodFeedback",
       base::FeatureList::IsEnabled(browser::context_hub::mojom::kTopics) &&

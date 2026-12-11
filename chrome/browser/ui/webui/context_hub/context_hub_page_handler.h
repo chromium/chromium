@@ -180,6 +180,8 @@ class ContextHubPageHandler
       RemoveAllConfirmedTabGroupsCallback callback) override;
   void ExecuteSmartSearch(const std::string& query,
                           ExecuteSmartSearchCallback callback) override;
+  void GetProjectResume(bool force_refresh,
+                        GetProjectResumeCallback callback) override;
   void OpenUrlsInTabGroup(const std::string& group_label,
                           const std::vector<GURL>& urls,
                           OpenUrlsInTabGroupCallback callback) override;
