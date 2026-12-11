@@ -15,6 +15,7 @@ namespace {
 
 // Array of features exposed through the Java MediaFeatureMap API.
 const base::Feature* const kFeaturesExposedToJava[] = {
+    &media::kOptimizeMediaNotificationUpdatesAndroid,
     &media::kPauseMediaOnSystemSleepAndroid,
     &media::kPauseMediaOnHeadphoneUnplug,
 };

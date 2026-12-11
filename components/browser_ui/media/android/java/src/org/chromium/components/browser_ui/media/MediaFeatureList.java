@@ -4,6 +4,7 @@
 
 package org.chromium.components.browser_ui.media;
 
+import org.chromium.base.MutableFlagWithSafeDefault;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.cached_flags.CachedFlag;
 
@@ -23,9 +24,15 @@ import java.util.List;
  */
 @NullMarked
 public abstract class MediaFeatureList {
+    public static final String OPTIMIZE_MEDIA_NOTIFICATION_UPDATES_ANDROID =
+            "OptimizeMediaNotificationUpdatesAndroid";
     public static final String PAUSE_MEDIA_ON_SYSTEM_SLEEP_ANDROID =
             "PauseMediaOnSystemSleepAndroid";
     public static final String PAUSE_MEDIA_ON_HEADPHONE_UNPLUG = "PauseMediaOnHeadphoneUnplug";
+
+    public static final MutableFlagWithSafeDefault sOptimizeMediaNotificationUpdatesAndroid =
+            MediaFeatureMap.getInstance()
+                    .mutableFlagWithSafeDefault(OPTIMIZE_MEDIA_NOTIFICATION_UPDATES_ANDROID, false);
 
     public static final CachedFlag sPauseMediaOnSystemSleepAndroid =
             new CachedFlag(

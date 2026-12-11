@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.anyInt;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -22,6 +23,7 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.task.PostTask;
@@ -34,11 +36,14 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.browser_ui.media.AudioBecomingNoisyReceiver;
 import org.chromium.components.browser_ui.media.MediaFeatureList;
+import org.chromium.components.browser_ui.media.MediaNotificationInfo;
+import org.chromium.components.browser_ui.media.MediaSessionHelper;
 import org.chromium.content.browser.MediaSessionImpl;
 import org.chromium.content.browser.MediaSessionImplJni;
 import org.chromium.content_public.browser.MediaSession;
 import org.chromium.content_public.browser.test.mock.MockWebContents;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Tests for {@link MediaSessionTabHelper} lazy-initialization and cleanup. */
@@ -290,5 +295,63 @@ public class MediaSessionTabHelperTest {
                 .sendBroadcast(new Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
         RobolectricUtil.runAllBackgroundAndUi();
         assertEquals(1, observerCalls.get());
+    }
+
+    private MediaSessionHelper createHelperWithMockDelegate(MediaSessionHelper.Delegate delegate) {
+        when(delegate.createMediaNotificationInfoBuilder())
+                .thenReturn(
+                        new MediaNotificationInfo.Builder()
+                                .setInstanceId(1)
+                                .setId(1)
+                                .setNotificationSmallIcon(1));
+        when(delegate.createBringTabToFrontIntent()).thenReturn(new Intent());
+        return new MediaSessionHelper(mWebContents, delegate);
+    }
+
+    @Test
+    @EnableFeatures(MediaFeatureList.OPTIMIZE_MEDIA_NOTIFICATION_UPDATES_ANDROID)
+    public void testUncontrollableWhenAlreadyHidden_Optimized_SkipsDelayedHide() {
+        MediaSessionHelper.Delegate delegate = mock(MediaSessionHelper.Delegate.class);
+        MediaSessionHelper helper = createHelperWithMockDelegate(delegate);
+
+        helper.mMediaSessionObserver.mediaSessionStateChanged(
+                /* isControllable= */ false, /* isSuspended= */ true);
+        ShadowLooper.idleMainLooper(
+                MediaSessionHelper.HIDE_NOTIFICATION_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+
+        verify(delegate, never()).hideMediaNotification();
+    }
+
+    @Test
+    @EnableFeatures(MediaFeatureList.OPTIMIZE_MEDIA_NOTIFICATION_UPDATES_ANDROID)
+    public void testUncontrollableWhenShowing_Optimized_HidesAfterDelay() {
+        MediaSessionHelper.Delegate delegate = mock(MediaSessionHelper.Delegate.class);
+        MediaSessionHelper helper = createHelperWithMockDelegate(delegate);
+
+        helper.mMediaSessionObserver.mediaSessionStateChanged(
+                /* isControllable= */ true, /* isSuspended= */ false);
+        clearInvocations(delegate);
+
+        helper.mMediaSessionObserver.mediaSessionStateChanged(
+                /* isControllable= */ false, /* isSuspended= */ true);
+        verify(delegate, never()).hideMediaNotification();
+        ShadowLooper.idleMainLooper(
+                MediaSessionHelper.HIDE_NOTIFICATION_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+
+        verify(delegate).hideMediaNotification();
+    }
+
+    @Test
+    @DisableFeatures(MediaFeatureList.OPTIMIZE_MEDIA_NOTIFICATION_UPDATES_ANDROID)
+    public void testUncontrollableWhenAlreadyHidden_Disabled_HidesAfterDelay() {
+        MediaSessionHelper.Delegate delegate = mock(MediaSessionHelper.Delegate.class);
+        MediaSessionHelper helper = createHelperWithMockDelegate(delegate);
+
+        helper.mMediaSessionObserver.mediaSessionStateChanged(
+                /* isControllable= */ false, /* isSuspended= */ true);
+        ShadowLooper.idleMainLooper(
+                MediaSessionHelper.HIDE_NOTIFICATION_DELAY_MILLIS, TimeUnit.MILLISECONDS);
+
+        verify(delegate).hideMediaNotification();
     }
 }

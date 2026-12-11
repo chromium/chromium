@@ -315,6 +315,15 @@ public class MediaNotificationInfo {
         if (!(obj instanceof MediaNotificationInfo)) return false;
 
         MediaNotificationInfo other = (MediaNotificationInfo) obj;
+        return mediaPosition == other.mediaPosition && equalsExceptPosition(other);
+    }
+
+    /** Returns whether all fields other than {@link #mediaPosition} match {@code other}. */
+    @SuppressWarnings("ReferenceEquality")
+    boolean equalsExceptPosition(@Nullable MediaNotificationInfo other) {
+        if (other == null) return false;
+        if (other == this) return true;
+
         return isPaused == other.isPaused
                 && isPrivate == other.isPrivate
                 && instanceId == other.instanceId
@@ -338,8 +347,7 @@ public class MediaNotificationInfo {
                         || (listener != null && listener.equals(other.listener)))
                 && (mediaSessionActions == other.mediaSessionActions
                         || (mediaSessionActions != null
-                                && mediaSessionActions.equals(other.mediaSessionActions)))
-                && mediaPosition == other.mediaPosition;
+                                && mediaSessionActions.equals(other.mediaSessionActions)));
     }
 
     @Override

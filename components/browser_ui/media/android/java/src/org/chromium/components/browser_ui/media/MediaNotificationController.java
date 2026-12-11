@@ -769,7 +769,13 @@ public class MediaNotificationController {
 
         updateTimeOfLastPause(mediaNotificationInfo.isPaused);
 
+        MediaNotificationInfo oldInfo = mMediaNotificationInfo;
         mMediaNotificationInfo = mediaNotificationInfo;
+
+        if (MediaFeatureList.sOptimizeMediaNotificationUpdatesAndroid.isEnabled()
+                && tryUpdatePositionOnly(oldInfo, mediaNotificationInfo)) {
+            return;
+        }
 
         if (!mDelegate.useForegroundService()) {
             // Mirror the service path below: don't show a notification for media that starts out
@@ -822,12 +828,49 @@ public class MediaNotificationController {
         }
     }
 
+    /**
+     * Fast path for position-only updates on an already-displayed notification whose foreground
+     * state is unchanged: skips Notification/PendingIntent rebuilds and notify()/startForeground().
+     */
+    @RequiresNonNull("mMediaNotificationInfo")
+    private boolean tryUpdatePositionOnly(
+            @Nullable MediaNotificationInfo oldInfo, MediaNotificationInfo newInfo) {
+        boolean useForegroundService = mDelegate.useForegroundService();
+        boolean isNotificationShown =
+                useForegroundService
+                        ? (mService != null && mIsForeground == shouldBeForeground())
+                        : mServicelessNotificationShown;
+        if (oldInfo == null
+                || mMediaSession == null
+                || !newInfo.supportsPlayPause()
+                || !isNotificationShown
+                || !newInfo.equalsExceptPosition(oldInfo)) {
+            return false;
+        }
+
+        boolean durationChanged =
+                (oldInfo.mediaPosition == null) != (newInfo.mediaPosition == null)
+                        || (oldInfo.mediaPosition != null
+                                && newInfo.mediaPosition != null
+                                && oldInfo.mediaPosition.getDuration()
+                                        != newInfo.mediaPosition.getDuration());
+        if (!newInfo.isPrivate && durationChanged) {
+            mMediaSession.setMetadata(createMetadata());
+        }
+        mMediaSession.setPlaybackState(createPlaybackState());
+        return true;
+    }
+
     boolean shouldIgnoreMediaNotificationInfo(MediaNotificationInfo newInfo) {
         MediaNotificationInfo latestInfo =
                 mThrottler.mLastPendingInfo != null
                         ? mThrottler.mLastPendingInfo
                         : mMediaNotificationInfo;
         return shouldIgnoreMediaNotificationInfo(latestInfo, newInfo);
+    }
+
+    boolean willShowNotificationImmediately() {
+        return mThrottler.mThrottleTask == null && mPendingIntentActionSwipe != null;
     }
 
     private static boolean shouldIgnoreMediaNotificationInfo(
@@ -1480,17 +1523,30 @@ public class MediaNotificationController {
         return success;
     }
 
+    private boolean detachForegroundService() {
+        if (!mIsForeground) return false;
+        mIsForeground = false;
+        if (mService == null) return false;
+
+        demoteInternal();
+        return true;
+    }
+
+    /**
+     * Detaches the controller from the Foreground Service without re-posting the notification, used
+     * when the caller immediately queues an updated notification.
+     */
+    void demoteWithoutNotify() {
+        detachForegroundService();
+    }
+
     /**
      * Demotes this controller's notification from the Foreground Service (FGS). This detaches the
      * notification from the shared foreground service, making it a normal background notification
      * that the user can swipe away or cancel.
      */
     public void demote() {
-        if (!mIsForeground) return;
-        mIsForeground = false;
-        if (mService == null) return;
-
-        demoteInternal();
+        if (!detachForegroundService()) return;
         updateNotification(/* shouldLogNotification= */ false);
     }
 

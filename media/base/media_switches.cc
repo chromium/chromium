@@ -1374,6 +1374,10 @@ BASE_FEATURE(kNdkVideoEncodeAcceleratorBitrateLayering,
 BASE_FEATURE(kNdkVideoEncodeAcceleratorNativeSvc,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Deduplicate media notification updates and skip redundant delayed hide tasks.
+BASE_FEATURE(kOptimizeMediaNotificationUpdatesAndroid,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Pause media when headphones are unplugged or an external audio device
 // disconnects.
 BASE_FEATURE(kPauseMediaOnHeadphoneUnplug, base::FEATURE_ENABLED_BY_DEFAULT);

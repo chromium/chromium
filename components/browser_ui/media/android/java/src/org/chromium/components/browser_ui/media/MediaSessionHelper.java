@@ -307,6 +307,13 @@ public class MediaSessionHelper implements MediaImageCallback {
                 }
                 if (!isControllable) {
                     mTimeOfLastUnplugPauseMs = 0;
+                    // Skip delayed hide work and volume stream reset when no notification is
+                    // shown.
+                    if (mNotificationInfoBuilder == null
+                            && MediaFeatureList.sOptimizeMediaNotificationUpdatesAndroid
+                                    .isEnabled()) {
+                        return;
+                    }
                     // Keep the hide delay even when locked so brief uncontrollable gaps (such as
                     // track transitions) do not stop the foreground service from the background.
                     hideNotificationDelayed();
