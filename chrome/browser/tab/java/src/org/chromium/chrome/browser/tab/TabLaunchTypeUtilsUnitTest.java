@@ -10,8 +10,12 @@ import static org.junit.Assert.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.FeatureOverrides;
 import org.chromium.base.SysUtils;
@@ -245,6 +249,9 @@ public class TabLaunchTypeUtilsUnitTest {
                     TabLaunchType.FROM_REPARENTING,
                     TabLaunchType.FROM_REPARENTING_BACKGROUND,
                     TabLaunchType.FROM_STARTUP);
+
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Test
     public void testEnumSizeConstant() {

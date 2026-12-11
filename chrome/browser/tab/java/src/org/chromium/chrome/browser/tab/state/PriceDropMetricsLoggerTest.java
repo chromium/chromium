@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.tab.state;
 
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 
 import org.junit.Assert;
 import org.junit.Before;
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
@@ -23,17 +25,22 @@ import java.util.concurrent.TimeUnit;
 /** Test relating to {@link PriceDropMetricsLogger} */
 @RunWith(BaseRobolectricTestRunner.class)
 public class PriceDropMetricsLoggerTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     @Mock private ShoppingPersistedTabData mShoppingPersistedTabData;
 
     private PriceDropMetricsLogger mPriceDropMetricsLogger;
 
     @Before
     public void setUp() {
+        mPriceDropMetricsLogger = new PriceDropMetricsLogger(mShoppingPersistedTabData);
+    }
+
+    private void stubPriceDropData() {
         doReturn("offer-id").when(mShoppingPersistedTabData).getMainOfferId();
         doReturn(true).when(mShoppingPersistedTabData).hasPriceMicros();
         doReturn(true).when(mShoppingPersistedTabData).hasPreviousPriceMicros();
-        mPriceDropMetricsLogger = new PriceDropMetricsLogger(mShoppingPersistedTabData);
     }
 
     @Test
@@ -57,6 +64,7 @@ public class PriceDropMetricsLoggerTest {
 
     @Test
     public void testMetricsStaleTabNavigation() {
+        stubPriceDropData();
         var histograms =
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord(
@@ -73,6 +81,7 @@ public class PriceDropMetricsLoggerTest {
 
     @Test
     public void testMetrics2StaleTabEnterTabSwitcher() {
+        stubPriceDropData();
         var histograms =
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord(
@@ -88,6 +97,7 @@ public class PriceDropMetricsLoggerTest {
 
     @Test
     public void testMetricsActiveTabNavigationComplete() {
+        stubPriceDropData();
         var histograms =
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord(
@@ -104,6 +114,7 @@ public class PriceDropMetricsLoggerTest {
 
     @Test
     public void testMetricsActiveTabEnterTabSwitcher() {
+        stubPriceDropData();
         var histograms =
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord(
@@ -120,14 +131,19 @@ public class PriceDropMetricsLoggerTest {
 
     @Test
     public void testMetricsPriceNoPriceDrop() {
+        doReturn("offer-id").when(mShoppingPersistedTabData).getMainOfferId();
+        doReturn(true).when(mShoppingPersistedTabData).hasPriceMicros();
+        doReturn(false).when(mShoppingPersistedTabData).hasPreviousPriceMicros();
         var histograms =
                 HistogramWatcher.newBuilder()
-                        .expectAnyRecord(
-                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.IsProductDetailPage")
-                        .expectAnyRecord(
-                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.ContainsPrice")
-                        .expectAnyRecord(
-                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.ContainsPriceDrop")
+                        .expectBooleanRecord(
+                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.IsProductDetailPage",
+                                true)
+                        .expectBooleanRecord(
+                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.ContainsPrice", true)
+                        .expectBooleanRecord(
+                                "Commerce.PriceDrops.ActiveTabEnterTabSwitcher.ContainsPriceDrop",
+                                false)
                         .build();
         mPriceDropMetricsLogger.logPriceDropMetrics(
                 "EnterTabSwitcher", TimeUnit.HOURS.toMillis(12));
@@ -138,7 +154,7 @@ public class PriceDropMetricsLoggerTest {
     public void testEmptyPriceDropResponse() {
         doReturn(null).when(mShoppingPersistedTabData).getMainOfferId();
         doReturn(false).when(mShoppingPersistedTabData).hasPriceMicros();
-        doReturn(false).when(mShoppingPersistedTabData).hasPreviousPriceMicros();
+        lenient().doReturn(false).when(mShoppingPersistedTabData).hasPreviousPriceMicros();
         var histograms =
                 HistogramWatcher.newBuilder()
                         .expectBooleanRecord(

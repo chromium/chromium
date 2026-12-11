@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -26,6 +27,7 @@ import org.mockito.Captor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowSystemClock;
 
@@ -49,7 +51,8 @@ import java.util.concurrent.TimeUnit;
 /** Unit tests for {@link TabLoadingService}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class TabLoadingServiceTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private Tab mTab2;
@@ -92,6 +95,7 @@ public class TabLoadingServiceTest {
     }
 
     @Test
+    @DisableFeatures(ChromeFeatureList.ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION)
     public void testQueueLoadIfNeeded_AlreadyLoaded() {
         when(mTab.loadIfNeeded(true)).thenReturn(false);
         assertFalse(mService.queueLoadIfNeeded(mTab));
@@ -369,7 +373,7 @@ public class TabLoadingServiceTest {
         configureConcurrentServiceWithMemoryGb(2);
         setupTabForLoad(mTab, TAB_ID);
         setupTabForLoad(mTab2, TAB_ID_2);
-        setupTabForLoad(mTab3, TAB_ID_3);
+        setupPendingTab(mTab3, TAB_ID_3);
 
         assertTrue(mService.queueLoadIfNeeded(mTab));
         assertTrue(mService.queueLoadIfNeeded(mTab2));
@@ -564,7 +568,7 @@ public class TabLoadingServiceTest {
         configureConcurrentServiceWithMemoryGb(2);
         setupTabForLoad(mTab, TAB_ID);
         setupTabForLoad(mTab2, TAB_ID_2);
-        setupTabForLoad(mTab3, TAB_ID_3);
+        setupPendingTab(mTab3, TAB_ID_3);
 
         var watcher =
                 HistogramWatcher.newBuilder()
@@ -760,8 +764,10 @@ public class TabLoadingServiceTest {
         configureConcurrentServiceWithMemoryGb(gb);
         setupTabForLoad(mTab, TAB_ID);
         setupTabForLoad(mTab2, TAB_ID_2);
-        setupTabForLoad(mTab3, TAB_ID_3);
-        setupTabForLoad(mTab4, TAB_ID_4);
+        setupPendingTab(mTab3, TAB_ID_3);
+        // Only some callers drain a slot to start mTab3.
+        lenient().when(mTab3.loadIfNeeded(true)).thenReturn(true);
+        setupPendingTab(mTab4, TAB_ID_4);
         mService.queueLoadIfNeeded(mTab);
         mService.queueLoadIfNeeded(mTab2);
         mService.queueLoadIfNeeded(mTab3);
@@ -895,8 +901,12 @@ public class TabLoadingServiceTest {
     }
 
     private void setupTabForLoad(Tab tab, int id) {
-        when(tab.getId()).thenReturn(id);
+        setupPendingTab(tab, id);
         when(tab.loadIfNeeded(true)).thenReturn(true);
+    }
+
+    private void setupPendingTab(Tab tab, int id) {
+        when(tab.getId()).thenReturn(id);
         when(tab.isLoading()).thenReturn(true);
     }
 

@@ -24,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.RuntimeEnvironment;
 
 import org.chromium.base.UserDataHost;
@@ -47,7 +48,8 @@ public class SendTabToSelfTabCardLabelDataUnitTest {
     private static final String DEVICE_NAME = "Example Phone";
     private static final String GUID = "guid";
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Tab mTab;
     @Mock private Profile mProfile;
@@ -306,9 +308,6 @@ public class SendTabToSelfTabCardLabelDataUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
         mUserDataHost.removeUserData(SendTabToSelfTabCardLabelData.class);
 
-        // When restore runs, simulate tab destruction.
-        when(mTab.isDestroyed()).thenReturn(true);
-
         AtomicInteger callbackCount = new AtomicInteger(0);
 
         SendTabToSelfTabCardLabelData.from(
@@ -323,6 +322,12 @@ public class SendTabToSelfTabCardLabelDataUnitTest {
                     assertNull(res);
                     callbackCount.incrementAndGet();
                 });
+        assertTrue(
+                PersistedTabData.isCallbackCachedForTesting(
+                        mTab, SendTabToSelfTabCardLabelData.class));
+
+        // When restore runs, simulate tab destruction.
+        when(mTab.isDestroyed()).thenReturn(true);
 
         RobolectricUtil.runAllBackgroundAndUi();
 

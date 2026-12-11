@@ -5,10 +5,8 @@
 package org.chromium.chrome.browser.tab.state;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +20,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -33,7 +32,8 @@ import java.nio.ByteBuffer;
 /** Unit tests for {@link LevelDBPersistedTabDataStorageFactory}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class LevelDBPersistedTabDataStorageFactoryUnitTest {
-    @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private Profile mProfile1;
     @Mock private Profile mProfile2;
@@ -44,17 +44,13 @@ public class LevelDBPersistedTabDataStorageFactoryUnitTest {
     public void setUp() {
         LevelDBPersistedDataStorageJni.setInstanceForTesting(mLevelDBPersistedTabDataStorage);
         when(mLevelDBPersistedTabDataStorage.init(any(BrowserContextHandle.class))).thenReturn(1L);
-        doNothing().when(mLevelDBPersistedTabDataStorage).destroy(anyLong());
-        doReturn(false).when(mProfile1).isOffTheRecord();
         doReturn(mProfile1).when(mProfile1).getOriginalProfile();
-        doReturn(false).when(mProfile2).isOffTheRecord();
-        doReturn(mProfile2).when(mProfile2).getOriginalProfile();
-        doReturn(true).when(mOtrProfile1).isOffTheRecord();
-        doReturn(mProfile1).when(mOtrProfile1).getOriginalProfile();
     }
 
     @Test
     public void testFactoryMethod() {
+        doReturn(mProfile2).when(mProfile2).getOriginalProfile();
+        doReturn(mProfile1).when(mOtrProfile1).getOriginalProfile();
         LevelDBPersistedTabDataStorageFactory factory = new LevelDBPersistedTabDataStorageFactory();
         LevelDBPersistedTabDataStorage profile1Storage = factory.create(mProfile1);
         LevelDBPersistedTabDataStorage profile2Storage = factory.create(mProfile2);
