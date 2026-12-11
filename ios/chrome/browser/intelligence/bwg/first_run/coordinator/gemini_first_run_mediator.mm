@@ -6,7 +6,9 @@
 
 #import <memory>
 
+#import "base/check.h"
 #import "base/metrics/histogram_functions.h"
+#import "base/not_fatal_until.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/time/time.h"
@@ -88,6 +90,13 @@
   return self;
 }
 
+- (void)dealloc {
+  // Make sure the completion handler has already been executed.
+  // TODO(crbug.com/595801365): Uncomment the next line once Live FRE teardown
+  // properly disconnects the mediator.
+  // CHECK(!_FRECompletion, base::NotFatalUntil::M166);
+}
+
 - (void)disconnect {
   if (_FRECompletion) {
     void (^completion)(BOOL) = _FRECompletion;
@@ -106,6 +115,8 @@
   BOOL isManagedAccount =
       _authService && _authService->HasPrimaryIdentityManaged();
   switch (firstRunType) {
+    case GeminiFirstRunType::kActor:
+      return [GeminiConsentConfigurationFactory actorConfiguration];
     case GeminiFirstRunType::kLive:
       return [GeminiConsentConfigurationFactory
           liveConfigurationForManaged:isManagedAccount];
@@ -126,17 +137,20 @@
 
 - (BOOL)shouldShowBrandingHeaderForFirstRunType:
     (GeminiFirstRunType)firstRunType {
-  return firstRunType != GeminiFirstRunType::kLive;
+  return firstRunType == GeminiFirstRunType::kNewUser;
 }
 
 - (std::vector<GeminiFirstRunStepIdentifier>)stepsForFirstRunType:
     (GeminiFirstRunType)firstRunType {
-  // Lightweight first run is a single-step onboarding flow that is not used for
-  // the live entry point.
-  if (firstRunType == GeminiFirstRunType::kLive) {
-    return {GeminiFirstRunStepIdentifier::kConsent};
+  switch (firstRunType) {
+    case GeminiFirstRunType::kNewUser:
+      // Lightweight first run is a single-step onboarding flow that is only
+      // used for new users.
+      return {GeminiFirstRunStepIdentifier::kLightweight};
+    case GeminiFirstRunType::kLive:
+    case GeminiFirstRunType::kActor:
+      return {GeminiFirstRunStepIdentifier::kConsent};
   }
-  return {GeminiFirstRunStepIdentifier::kLightweight};
 }
 
 #pragma mark - Private
@@ -159,36 +173,54 @@
 
 #pragma mark - GeminiFirstRunMutator
 
-// Did consent to Gemini.
-- (void)didConsentGemini {
-  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept, _entryPoint);
-  gemini::UpdateUserConsentPrefs(YES, _prefService);
-  [self handleFRECompletion:YES];
+- (void)didAcceptConsent {
+  switch (_firstRunType) {
+    case GeminiFirstRunType::kNewUser:
+      RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kAccept,
+                                  _entryPoint);
+      gemini::UpdateUserConsentPrefs(YES, _prefService);
+      [self handleFRECompletion:YES];
+      break;
+    case GeminiFirstRunType::kLive: {
+      gemini::UpdateUserConsentToLivePrefs(YES, _prefService);
+      __weak __typeof(self) weakSelf = self;
+      [_delegate dismissGeminiConsentUIWithCompletion:^{
+        [weakSelf handleFRECompletion:YES];
+      }];
+      break;
+    }
+    case GeminiFirstRunType::kActor: {
+      gemini::UpdateUserConsentToActorPrefs(YES, _prefService);
+      // TODO(crbug.com/532195928): Prompt for OS notification permission
+      // if not yet enabled, without blocking task creation on denial. Also,
+      // show the one-time "You can keep browsing other tabs" message notice
+      // when the first task starts.
+      __weak __typeof(self) weakSelf = self;
+      [_delegate dismissGeminiConsentUIWithCompletion:^{
+        [weakSelf handleFRECompletion:YES];
+      }];
+      break;
+    }
+  }
 }
 
-// Did consent to Live Gemini.
-- (void)didConsentToLiveGemini {
-  gemini::UpdateUserConsentToLivePrefs(YES, _prefService);
-  __weak __typeof(self) weakSelf = self;
-  [_delegate dismissGeminiConsentUIWithCompletion:^{
-    [weakSelf handleFRECompletion:YES];
-  }];
-}
-
-// Did refuse Gemini consent.
-- (void)didRefuseGeminiConsent {
-  RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss, _entryPoint);
-  gemini::UpdateUserConsentPrefs(NO, _prefService);
-  [self handleFRECompletion:NO];
-}
-
-// Did refuse Live onboarding.
-- (void)didRefuseLiveOnboarding {
-  // Retain self to survive synchronous teardown from the delegate.
-  __strong __typeof(self) strongSelf = self;
-  [_delegate dismissGeminiConsentUIWithCompletion:^{
-    [strongSelf handleFRECompletion:NO];
-  }];
+- (void)didDeclineConsent {
+  switch (_firstRunType) {
+    case GeminiFirstRunType::kNewUser:
+      RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kDismiss,
+                                  _entryPoint);
+      gemini::UpdateUserConsentPrefs(NO, _prefService);
+      [self handleFRECompletion:NO];
+      break;
+    case GeminiFirstRunType::kLive:
+    case GeminiFirstRunType::kActor: {
+      __weak __typeof(self) weakSelf = self;
+      [_delegate dismissGeminiConsentUIWithCompletion:^{
+        [weakSelf handleFRECompletion:NO];
+      }];
+      break;
+    }
+  }
 }
 
 - (void)handleFRECompletion:(BOOL)success {
@@ -201,12 +233,19 @@
 
 // Handles tap on a consent link action.
 - (void)didTapConsentLinkWithAction:(NSString*)actionString {
-  if (_firstRunType == GeminiFirstRunType::kLive) {
-    RecordLiveFREConsentLinkClick();
-  } else {
-    RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick,
-                                _entryPoint);
+  switch (_firstRunType) {
+    case GeminiFirstRunType::kLive:
+      RecordLiveFREConsentLinkClick();
+      break;
+    case GeminiFirstRunType::kActor:
+      // TODO(crbug.com/532195928): Record.
+      break;
+    case GeminiFirstRunType::kNewUser:
+      RecordFirstRunConsentAction(IOSGeminiFirstRunAction::kLinkClick,
+                                  _entryPoint);
+      break;
   }
+
   if ([actionString isEqualToString:kGeminiFirstFootnoteLinkAction]) {
     [self openNewTabWithURL:GURL(kFirstFootnoteLinkURL)];
   } else if ([actionString isEqualToString:kGeminiSecondFootnoteLinkAction]) {
@@ -248,6 +287,11 @@
     [self openNewTabWithURL:GURL(kImproveSettingLinkURL)];
   } else if ([actionString isEqualToString:kGeminiTrainingSettingLinkAction]) {
     [self openNewTabWithURL:GURL(kTrainingSettingLinkURL)];
+  } else if ([actionString isEqualToString:kGeminiActorSafelyLinkAction]) {
+    [self openNewTabWithURL:GURL(kActorSafelyLinkURL)];
+  } else if ([actionString
+                 isEqualToString:kGeminiActorUnexpectedResultsLinkAction]) {
+    [self openNewTabWithURL:GURL(kActorUnexpectedResultsLinkURL)];
   }
 }
 

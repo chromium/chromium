@@ -244,6 +244,7 @@ enum class InputType {
 enum class GeminiFirstRunType {
   kNewUser,
   kLive,
+  kActor,
 };
 
 // Set of parameters for starting a Gemini session.
@@ -294,6 +295,9 @@ NSDictionary<NSString*, UIColor*>* SummarizeSlideLightModeColorProvider();
 // Returns the color provider dictionary for the Summarize slide in dark mode.
 NSDictionary<NSString*, UIColor*>* SummarizeSlideDarkModeColorProvider();
 
+// TODO(crbug.com/595649985): Use `inline constexpr` expressions according to
+// ios/prefer-inline-constexpr-for-header-constants.
+
 // Session map dictionary key for the last interaction timestamp.
 extern const char kLastInteractionTimestampDictKey[];
 // Session map dictionary key for the visible URL during the last BWG
@@ -317,6 +321,12 @@ extern const char kLivePrivacyNoticeLinkURL[];
 extern const char kLiveLearnMoreLinkURL[];
 extern const char kLivePrivacyPolicyLinkURL[];
 extern const char kLivePrivacyHubManagedLinkURL[];
+
+// Consent row links for Gemini Actor First Run.
+inline constexpr char kActorSafelyLinkURL[] =
+    "https://policies.google.com/terms/generative-ai/use-policy";
+inline constexpr char kActorUnexpectedResultsLinkURL[] =
+    "https://support.google.com/gemini?p=gic_unexpected_results";
 
 // Footnote links.
 extern const char kFirstFootnoteLinkURL[];

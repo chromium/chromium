@@ -249,9 +249,10 @@ void DisplaySafariDataImportAfterClosingViews(
   SafariDataImportMainCoordinator* _safariDataImportCoordinator;
   // The coordinators for Gemini related logic.
   GeminiContainerCoordinator* _geminiContainerCoordinator;
-  // TODO(crbug.com/560114059): Move Live first run coordinator to Gemini
-  // container coordinator.
+  // TODO(crbug.com/560114059): Move both Live and Actor first run coordinator
+  // to Gemini container coordinator.
   GeminiFirstRunCoordinator* _geminiLiveFirstRunCoordinator;
+  GeminiFirstRunCoordinator* _geminiActorFirstRunCoordinator;
   GeminiEntryFlowCoordinator* _geminiEntryFlowCoordinator;
   // TODO(crbug.com/573186211): Remove once `IOSGeminiBottomSheetMigration`
   // completes rollout.
@@ -416,8 +417,8 @@ void DisplaySafariDataImportAfterClosingViews(
   [self hideGuidedTour];
   [_geminiContainerCoordinator stop];
   _geminiContainerCoordinator = nil;
-  [_geminiLiveFirstRunCoordinator stopWithCompletion:nil];
-  _geminiLiveFirstRunCoordinator = nil;
+  [self stopGeminiLiveFirstRunCoordinator];
+  [self stopGeminiActorFirstRunCoordinatorWithCompletion:nil];
   [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
   [_geminiWebModalCoordinator stop];
   _geminiWebModalCoordinator = nil;
@@ -2599,6 +2600,7 @@ void DisplaySafariDataImportAfterClosingViews(
   // is cleaned up before presented-state teardown or completion runs.
   [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
   [self stopGeminiLiveFirstRunCoordinator];
+  [self stopGeminiActorFirstRunCoordinatorWithCompletion:nil];
 
   __weak __typeof(self) weakSelf = self;
   ProceduralBlock resetAndDismiss = ^{
@@ -2707,8 +2709,11 @@ void DisplaySafariDataImportAfterClosingViews(
 
   // If the user is still in the FRE, dismiss it.
   if (_geminiLiveFirstRunCoordinator) {
-    [_geminiLiveFirstRunCoordinator stopWithCompletion:completion];
-    _geminiLiveFirstRunCoordinator = nil;
+    [self stopGeminiLiveFirstRunCoordinatorAndStartBlock:completion];
+    return;
+  }
+  if (_geminiActorFirstRunCoordinator) {
+    [self stopGeminiActorFirstRunCoordinatorWithCompletion:completion];
     return;
   }
 
@@ -2772,12 +2777,40 @@ void DisplaySafariDataImportAfterClosingViews(
 
 - (void)startGeminiActorFirstRunWithCompletion:
     (void (^)(BOOL granted))completion {
-  // TODO(crbug.com/532195928): Present the Gemini Actor First Run Experience
-  // coordinator and invoke `completion` with the user's consent decision.
   CHECK(IsGeminiActorFREEnabled());
-  if (completion) {
-    completion(NO);
-  }
+  __weak __typeof(self) weakSelf = self;
+  void (^coordinatorCompletion)(BOOL) = ^(BOOL success) {
+    // Block to make sure `completion` is invoked whether the scene is active or
+    // not.
+    ProceduralBlock invokeCompletion = ^{
+      if (completion) {
+        completion(success);
+      }
+    };
+    __strong __typeof(weakSelf) strongSelf = weakSelf;
+    if (!strongSelf) {
+      invokeCompletion();
+      return;
+    }
+    [strongSelf
+        stopGeminiActorFirstRunCoordinatorWithCompletion:invokeCompletion];
+  };
+
+  ProceduralBlock startCoordinatorBlock = ^{
+    __strong __typeof(weakSelf) strongSelf = weakSelf;
+    if (!strongSelf) {
+      coordinatorCompletion(NO);
+      return;
+    }
+    [strongSelf startGeminiActorFirstRunCoordinatorWithCompletion:
+                    coordinatorCompletion];
+  };
+
+  // If `_geminiActorFirstRunCoordinator` has already been started, the
+  // following call will stop and restart the coordinator. Otherwise, it would
+  // directly invoke `startCoordinatorBlock` and show the actor first run
+  // screen.
+  [self stopGeminiActorFirstRunCoordinatorWithCompletion:startCoordinatorBlock];
 }
 
 - (void)showGeminiLiveMicrophoneAlertWithBaseViewController:
@@ -3025,6 +3058,56 @@ void DisplaySafariDataImportAfterClosingViews(
                     firstRunType:GeminiFirstRunType::kLive
                completionHandler:completion];
   [_geminiLiveFirstRunCoordinator start];
+}
+
+// Stops `_geminiActorFirstRunCoordinator` and invokes `completion` once
+// dismissed (or immediately if no coordinator is active).
+- (void)stopGeminiActorFirstRunCoordinatorWithCompletion:
+    (ProceduralBlock)completion {
+  if (!_geminiActorFirstRunCoordinator) {
+    if (completion) {
+      completion();
+    }
+    return;
+  }
+  GeminiFirstRunCoordinator* coordinator = _geminiActorFirstRunCoordinator;
+  _geminiActorFirstRunCoordinator = nil;
+  [coordinator stopWithCompletion:completion];
+}
+
+// Starts the Gemini Actor First Run Experience (FRE) coordinator and invokes
+// `completion` with whether the user has granted auto browsing. `completion`
+// should NOT be `nil`.
+- (void)startGeminiActorFirstRunCoordinatorWithCompletion:
+    (void (^)(BOOL success))completion {
+  CHECK(completion);
+  UIViewController* baseViewController = IsUseSceneViewControllerEnabled()
+                                             ? _viewController
+                                             : self.activeViewController;
+  if (baseViewController.presentedViewController) {
+    completion(NO);
+    return;
+  }
+
+  Browser* currentBrowser = self.currentBrowser;
+  if (!currentBrowser || currentBrowser != _regularBrowser.get()) {
+    completion(NO);
+    return;
+  }
+
+  gemini::EntryPoint entryPoint = gemini::EntryPoint::Unknown;
+  GeminiBrowserAgent* geminiBrowserAgent =
+      GeminiBrowserAgent::FromBrowser(currentBrowser);
+  if (geminiBrowserAgent) {
+    entryPoint = geminiBrowserAgent->GetEntryPoint();
+  }
+  _geminiActorFirstRunCoordinator = [[GeminiFirstRunCoordinator alloc]
+      initWithBaseViewController:baseViewController
+                         browser:currentBrowser
+                  fromEntryPoint:entryPoint
+                    firstRunType:GeminiFirstRunType::kActor
+               completionHandler:completion];
+  [_geminiActorFirstRunCoordinator start];
 }
 
 @end

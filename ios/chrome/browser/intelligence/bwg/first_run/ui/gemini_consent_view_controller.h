@@ -9,7 +9,6 @@
 
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_step.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 
 @protocol GeminiFirstRunMutator;
 
@@ -30,9 +29,6 @@
 
 // The step delegate for the parent PageViewController.
 @property(nonatomic, weak) id<GeminiFirstRunStepDelegate> stepDelegate;
-
-// The Gemini First Run type being displayed.
-@property(nonatomic, assign) GeminiFirstRunType firstRunType;
 
 @end
 

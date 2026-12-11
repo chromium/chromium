@@ -11,17 +11,11 @@
 // mediator.
 @protocol GeminiFirstRunMutator <NSObject>
 
-// Did consent to Gemini.
-- (void)didConsentGemini;
+// Called when the user accepts consent for the current First Run flow.
+- (void)didAcceptConsent;
 
-// Did consent to Live Gemini.
-- (void)didConsentToLiveGemini;
-
-// Did refuse Gemini consent. Triggered by cancel.
-- (void)didRefuseGeminiConsent;
-
-// Did refuse Live onboarding.
-- (void)didRefuseLiveOnboarding;
+// Called when the user declines consent for the current First Run flow.
+- (void)didDeclineConsent;
 
 // Handles tap on a consent link action.
 - (void)didTapConsentLinkWithAction:(NSString*)actionString;

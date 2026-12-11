@@ -46,6 +46,9 @@ void UpdateUserConsentPrefs(bool consent, PrefService* prefs);
 // (`consent` is true), also approves the Live microphone setting.
 void UpdateUserConsentToLivePrefs(bool consent, PrefService* prefs);
 
+// Updates the user consent preference for Gemini Actor.
+void UpdateUserConsentToActorPrefs(bool consent, PrefService* prefs);
+
 // Creates a new Gemini session in the prefs, or updates an existing one, with
 // the current timestamp.
 void CreateOrUpdateConversationIdPrefs(const std::string& conversation_id,

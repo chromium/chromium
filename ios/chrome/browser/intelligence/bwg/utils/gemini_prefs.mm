@@ -107,6 +107,10 @@ void UpdateUserConsentToLivePrefs(bool consent, PrefService* prefs) {
   prefs->SetBoolean(::prefs::kIOSGeminiLiveConsent, consent);
 }
 
+void UpdateUserConsentToActorPrefs(bool consent, PrefService* prefs) {
+  prefs->SetBoolean(::prefs::kIOSGeminiActorConsent, consent);
+}
+
 void CreateOrUpdateConversationIdPrefs(const std::string& conversation_id,
                                        const std::string& url_spec,
                                        PrefService* prefs) {

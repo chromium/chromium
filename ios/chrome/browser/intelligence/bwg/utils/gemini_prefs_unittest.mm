@@ -101,15 +101,16 @@ TEST_F(GeminiPrefsTest, UpdateUserConsentToLivePrefs_ConsentRefused) {
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting));
 }
 
-// Tests that `DidUserConsentToGeminiActor` reflects `kIOSGeminiActorConsent`.
+// Tests that `UpdateUserConsentToActorPrefs` updates `kIOSGeminiActorConsent`
+// and `DidUserConsentToGeminiActor` reflects it.
 TEST_F(GeminiPrefsTest, DidUserConsentToGeminiActor) {
   PrefService* prefs = profile_->GetPrefs();
   EXPECT_FALSE(gemini::DidUserConsentToGeminiActor(prefs));
 
-  prefs->SetBoolean(prefs::kIOSGeminiActorConsent, true);
+  gemini::UpdateUserConsentToActorPrefs(/*consent=*/true, prefs);
   EXPECT_TRUE(gemini::DidUserConsentToGeminiActor(prefs));
 
-  prefs->SetBoolean(prefs::kIOSGeminiActorConsent, false);
+  gemini::UpdateUserConsentToActorPrefs(/*consent=*/false, prefs);
   EXPECT_FALSE(gemini::DidUserConsentToGeminiActor(prefs));
 }
 

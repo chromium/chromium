@@ -8,7 +8,6 @@
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_consent_configuration.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/ui/gemini_first_run_mutator.h"
 #import "ios/chrome/browser/intelligence/bwg/ui/gemini_ui_utils.h"
-#import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
@@ -94,19 +93,11 @@ const CGFloat kHeaderIconSizeMultiplier = 0.55;
 }
 
 - (void)didTapPrimaryButton {
-  if (self.firstRunType == GeminiFirstRunType::kLive) {
-    [self.mutator didConsentToLiveGemini];
-  } else {
-    [self.mutator didConsentGemini];
-  }
+  [self.mutator didAcceptConsent];
 }
 
 - (void)didTapSecondaryButton {
-  if (self.firstRunType == GeminiFirstRunType::kLive) {
-    [self.mutator didRefuseLiveOnboarding];
-  } else {
-    [self.mutator didRefuseGeminiConsent];
-  }
+  [self.mutator didDeclineConsent];
 }
 
 #pragma mark - Private

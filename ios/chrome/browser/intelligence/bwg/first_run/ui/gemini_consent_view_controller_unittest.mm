@@ -77,7 +77,7 @@ TEST_F(GeminiConsentViewControllerTest, InitializationWithNonManagedAccount) {
 TEST_F(GeminiConsentViewControllerTest, PrimaryButtonCallsMutator) {
   GeminiConsentViewController* view_controller =
       CreateViewController(NO, @"us");
-  OCMExpect([mock_mutator_ didConsentGemini]);
+  OCMExpect([mock_mutator_ didAcceptConsent]);
   [view_controller didTapPrimaryButton];
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
@@ -86,7 +86,7 @@ TEST_F(GeminiConsentViewControllerTest, PrimaryButtonCallsMutator) {
 TEST_F(GeminiConsentViewControllerTest, SecondaryButtonCallsMutator) {
   GeminiConsentViewController* view_controller =
       CreateViewController(NO, @"us");
-  OCMExpect([mock_mutator_ didRefuseGeminiConsent]);
+  OCMExpect([mock_mutator_ didDeclineConsent]);
   [view_controller didTapSecondaryButton];
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }

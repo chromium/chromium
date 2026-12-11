@@ -106,11 +106,11 @@ const CGFloat kMediumSpacing = 20.0;
 }
 
 - (void)didTapPrimaryButton {
-  [self.mutator didConsentGemini];
+  [self.mutator didAcceptConsent];
 }
 
 - (void)didTapSecondaryButton {
-  [self.mutator didRefuseGeminiConsent];
+  [self.mutator didDeclineConsent];
 }
 
 #pragma mark - UITextViewDelegate

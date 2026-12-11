@@ -158,7 +158,8 @@
                      return;
                    }
                    [strongSelf scopeVoiceOverToFirstRunSheet];
-                   if (strongSelf->_firstRunType != GeminiFirstRunType::kLive) {
+                   if (strongSelf->_firstRunType ==
+                       GeminiFirstRunType::kNewUser) {
                      // Record the First Run was shown.
                      RecordFirstRunShown();
                    }
@@ -291,7 +292,6 @@
           [[GeminiConsentViewController alloc]
               initWithConfiguration:consentConfig];
       consentVC.mutator = _mediator;
-      consentVC.firstRunType = _firstRunType;
       return consentVC;
     }
     case GeminiFirstRunStepIdentifier::kLightweight: {
@@ -318,10 +318,7 @@
   geminiBrowserAgent->ShowGeminiLiveMicrophoneAlert(
       _viewController ? _viewController : self.baseViewController,
       ^(BOOL granted) {
-        __strong __typeof(weakSelf) strongSelf = weakSelf;
-        if (strongSelf) {
-          [strongSelf handleLiveMicPermissionResult:granted];
-        }
+        [weakSelf handleLiveMicPermissionResult:granted];
       });
 }
 

@@ -22,6 +22,7 @@
 #import "ios/chrome/browser/optimization_guide/model/optimization_guide_service_factory.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/signin/model/authentication_service_factory.h"
@@ -34,6 +35,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 class GeminiFirstRunMediatorTest : public PlatformTest {
  public:
@@ -62,11 +64,7 @@ class GeminiFirstRunMediatorTest : public PlatformTest {
     mock_delegate_ = OCMProtocolMock(@protocol(GeminiFirstRunMediatorDelegate));
     mock_scene_handler_ = OCMProtocolMock(@protocol(SceneCommands));
 
-    mediator_ =
-        CreateMediator(gemini::EntryPoint::OverflowMenu, ^(BOOL success) {
-          completion_called_ = YES;
-          completion_success_ = success;
-        });
+    SetUpMediatorForFirstRunType(GeminiFirstRunType::kNewUser);
   }
 
   void TearDown() override {
@@ -76,6 +74,21 @@ class GeminiFirstRunMediatorTest : public PlatformTest {
     mock_scene_handler_ = nil;
     profile_.reset();
     PlatformTest::TearDown();
+  }
+
+  // Disconnects any existing `mediator_` and creates a new one for
+  // `first_run_type` using the default entry point and completion block.
+  void SetUpMediatorForFirstRunType(GeminiFirstRunType first_run_type) {
+    [mediator_ disconnect];
+    completion_called_ = NO;
+    completion_success_ = NO;
+    mediator_ = CreateMediator(
+        gemini::EntryPoint::OverflowMenu,
+        ^(BOOL success) {
+          completion_called_ = YES;
+          completion_success_ = success;
+        },
+        first_run_type);
   }
 
   GeminiFirstRunMediator* CreateMediator(
@@ -123,6 +136,14 @@ TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Live) {
       shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kLive]);
 }
 
+// Tests steps and branding header for Actor.
+TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Actor) {
+  EXPECT_THAT([mediator_ stepsForFirstRunType:GeminiFirstRunType::kActor],
+              testing::ElementsAre(GeminiFirstRunStepIdentifier::kConsent));
+  EXPECT_FALSE([mediator_
+      shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kActor]);
+}
+
 // Tests steps and branding header for NewUser.
 TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Lightweight) {
   EXPECT_THAT([mediator_ stepsForFirstRunType:GeminiFirstRunType::kNewUser],
@@ -131,10 +152,12 @@ TEST_F(GeminiFirstRunMediatorTest, FirstRunConfiguration_Lightweight) {
       shouldShowBrandingHeaderForFirstRunType:GeminiFirstRunType::kNewUser]);
 }
 
-// Tests that consenting to Live Gemini updates both the Live consent pref and
-// the Chrome-level Live microphone setting, notifies the delegate, and calls
-// the completion block with success.
-TEST_F(GeminiFirstRunMediatorTest, TestDidConsentToLiveGemini) {
+// Tests that accepting consent for Live Gemini updates both the Live consent
+// pref and the Chrome-level Live microphone setting, notifies the delegate,
+// and calls the completion block with success.
+TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Live) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kLive);
+  base::HistogramTester histogram_tester;
   PrefService* prefs = profile_->GetPrefs();
   EXPECT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiLiveConsent));
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting));
@@ -142,12 +165,13 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidConsentToLiveGemini) {
   OCMExpect([mock_delegate_
       dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
 
-  [mediator_ didConsentToLiveGemini];
+  [mediator_ didAcceptConsent];
 
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveConsent));
   EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiLiveMicrophoneSetting));
   EXPECT_TRUE(completion_called_);
   EXPECT_TRUE(completion_success_);
+  histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
@@ -158,52 +182,98 @@ TEST_F(GeminiFirstRunMediatorTest, TestShouldShowAIHubIPH_ChromeNextIaEnabled) {
   EXPECT_FALSE([mediator_ shouldShowAIHubIPH]);
 }
 
-// Tests that `didConsentGemini` sets consent pref, records aggregate and
-// entry-point consent action metrics, and calls completion with `YES`.
-TEST_F(GeminiFirstRunMediatorTest, TestDidConsentGemini) {
+// Tests that accepting consent for a new user records metrics, sets the
+// consent pref, and calls completion with YES.
+TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_NewUser) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
 
-  [mediator_ didConsentGemini];
+  [mediator_ didAcceptConsent];
 
   EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kIOSBwgConsent));
   EXPECT_TRUE(completion_called_);
   EXPECT_TRUE(completion_success_);
-  histogram_tester.ExpectUniqueSample(kFirstRunConsentActionHistogram,
-                                      IOSGeminiFirstRunAction::kAccept, 1);
+  histogram_tester.ExpectUniqueSample(
+      kFirstRunConsentActionHistogram,
+      static_cast<int>(IOSGeminiFirstRunAction::kAccept), 1);
   histogram_tester.ExpectUniqueSample(kFirstRunConsentActionAcceptHistogram,
                                       gemini::EntryPoint::OverflowMenu, 1);
   EXPECT_EQ(1,
             user_action_tester.GetActionCount("MobileGeminiFREConsentAccept"));
 }
 
-// Tests that `didRefuseGeminiConsent` records aggregate and entry-point consent
-// action metrics and calls completion with `NO`.
-TEST_F(GeminiFirstRunMediatorTest, TestDidRefuseGeminiConsent) {
+// Tests that declining consent for a new user records metrics, leaves the
+// consent pref false, and calls completion with NO.
+TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_NewUser) {
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
 
-  [mediator_ didRefuseGeminiConsent];
+  [mediator_ didDeclineConsent];
 
   EXPECT_FALSE(profile_->GetPrefs()->GetBoolean(prefs::kIOSBwgConsent));
   EXPECT_TRUE(completion_called_);
   EXPECT_FALSE(completion_success_);
-  histogram_tester.ExpectUniqueSample(kFirstRunConsentActionHistogram,
-                                      IOSGeminiFirstRunAction::kDismiss, 1);
+  histogram_tester.ExpectUniqueSample(
+      kFirstRunConsentActionHistogram,
+      static_cast<int>(IOSGeminiFirstRunAction::kDismiss), 1);
   histogram_tester.ExpectUniqueSample(kFirstRunConsentActionDismissHistogram,
                                       gemini::EntryPoint::OverflowMenu, 1);
   EXPECT_EQ(1,
             user_action_tester.GetActionCount("MobileGeminiFREConsentDismiss"));
 }
 
-// Tests didRefuseLiveOnboarding dismisses consent UI and calls completion with
-// NO.
-TEST_F(GeminiFirstRunMediatorTest, TestDidRefuseLiveOnboarding) {
+// Tests that accepting consent for Actor Gemini updates the Actor consent
+// pref, notifies the delegate, and calls the completion block with success.
+TEST_F(GeminiFirstRunMediatorTest, TestDidAcceptConsent_Actor) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kActor);
+  base::HistogramTester histogram_tester;
+  PrefService* prefs = profile_->GetPrefs();
+  ASSERT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
+
   OCMExpect([mock_delegate_
       dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
-  [mediator_ didRefuseLiveOnboarding];
+
+  [mediator_ didAcceptConsent];
+
+  EXPECT_TRUE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
+  EXPECT_TRUE(completion_called_);
+  EXPECT_TRUE(completion_success_);
+  histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that declining consent for Actor leaves the Actor consent pref false,
+// dismisses consent UI, and calls completion with NO.
+TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Actor) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kActor);
+  base::HistogramTester histogram_tester;
+  PrefService* prefs = profile_->GetPrefs();
+  ASSERT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
+
+  OCMExpect([mock_delegate_
+      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+
+  [mediator_ didDeclineConsent];
+
+  EXPECT_FALSE(prefs->GetBoolean(prefs::kIOSGeminiActorConsent));
   EXPECT_TRUE(completion_called_);
   EXPECT_FALSE(completion_success_);
+  histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+}
+
+// Tests that declining consent for Live dismisses consent UI and calls
+// completion with NO.
+TEST_F(GeminiFirstRunMediatorTest, TestDidDeclineConsent_Live) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kLive);
+  base::HistogramTester histogram_tester;
+
+  OCMExpect([mock_delegate_
+      dismissGeminiConsentUIWithCompletion:[OCMArg invokeBlock]]);
+  [mediator_ didDeclineConsent];
+  EXPECT_TRUE(completion_called_);
+  EXPECT_FALSE(completion_success_);
+  histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
 }
 
@@ -238,15 +308,13 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidTapConsentLinkWithAction) {
 // Tests that didTapConsentLinkWithAction: for Live FRE links records the Live
 // link click action and does not record the standard FRE consent action.
 TEST_F(GeminiFirstRunMediatorTest, TestDidTapLiveConsentLinkWithAction) {
-  GeminiFirstRunMediator* live_mediator = CreateMediator(
-      gemini::EntryPoint::OverflowMenu, nil, GeminiFirstRunType::kLive);
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kLive);
   base::HistogramTester histogram_tester;
   base::UserActionTester user_action_tester;
 
   OCMExpect([mock_delegate_ dismissGeminiFlowForLinkClick]);
   OCMExpect([mock_scene_handler_ openURLInNewTab:[OCMArg isNotNil]]);
-  [live_mediator
-      didTapConsentLinkWithAction:kGeminiLivePrivacyNoticeLinkAction];
+  [mediator_ didTapConsentLinkWithAction:kGeminiLivePrivacyNoticeLinkAction];
   EXPECT_OCMOCK_VERIFY(mock_delegate_);
   EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
   histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
@@ -256,7 +324,40 @@ TEST_F(GeminiFirstRunMediatorTest, TestDidTapLiveConsentLinkWithAction) {
       0, user_action_tester.GetActionCount("MobileGeminiFREConsentLinkClick"));
   EXPECT_EQ(1, user_action_tester.GetActionCount(
                    "MobileGeminiLiveFREConsentLinkClick"));
-  [live_mediator disconnect];
+}
+
+// Tests that didTapConsentLinkWithAction: for Actor FRE links dismisses the
+// flow, opens the expected URLs in a new tab, and does not record the standard
+// or Live FRE link click metrics.
+TEST_F(GeminiFirstRunMediatorTest, TestDidTapActorConsentLinkWithAction) {
+  SetUpMediatorForFirstRunType(GeminiFirstRunType::kActor);
+  base::HistogramTester histogram_tester;
+  base::UserActionTester user_action_tester;
+
+  OCMExpect([mock_delegate_ dismissGeminiFlowForLinkClick]);
+  OCMExpect([mock_scene_handler_
+      openURLInNewTab:[OCMArg checkWithBlock:^BOOL(OpenNewTabCommand* command) {
+        return command.URL == GURL(kActorSafelyLinkURL);
+      }]]);
+  [mediator_ didTapConsentLinkWithAction:kGeminiActorSafelyLinkAction];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+
+  OCMExpect([mock_delegate_ dismissGeminiFlowForLinkClick]);
+  OCMExpect([mock_scene_handler_
+      openURLInNewTab:[OCMArg checkWithBlock:^BOOL(OpenNewTabCommand* command) {
+        return command.URL == GURL(kActorUnexpectedResultsLinkURL);
+      }]]);
+  [mediator_
+      didTapConsentLinkWithAction:kGeminiActorUnexpectedResultsLinkAction];
+  EXPECT_OCMOCK_VERIFY(mock_delegate_);
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+
+  histogram_tester.ExpectTotalCount(kFirstRunConsentActionHistogram, 0);
+  EXPECT_EQ(
+      0, user_action_tester.GetActionCount("MobileGeminiFREConsentLinkClick"));
+  EXPECT_EQ(0, user_action_tester.GetActionCount(
+                   "MobileGeminiLiveFREConsentLinkClick"));
 }
 
 // Tests that consent actions record the contextual cue entry point in the
@@ -267,12 +368,12 @@ TEST_F(GeminiFirstRunMediatorTest,
 
   GeminiFirstRunMediator* infobar_mediator =
       CreateMediator(gemini::EntryPoint::ContextualCueInfobar, nil);
-  [infobar_mediator didConsentGemini];
+  [infobar_mediator didAcceptConsent];
   [infobar_mediator disconnect];
 
   GeminiFirstRunMediator* chip_mediator =
       CreateMediator(gemini::EntryPoint::ContextualCueChip, nil);
-  [chip_mediator didRefuseGeminiConsent];
+  [chip_mediator didDeclineConsent];
   [chip_mediator disconnect];
 
   GeminiFirstRunMediator* edit_prompt_mediator =

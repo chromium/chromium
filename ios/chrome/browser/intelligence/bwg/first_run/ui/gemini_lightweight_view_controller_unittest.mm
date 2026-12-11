@@ -114,7 +114,7 @@ TEST_F(GeminiLightweightViewControllerTest, ButtonStackConfigurationStrict) {
 TEST_F(GeminiLightweightViewControllerTest, PrimaryButtonCallsMutator) {
   view_controller_ = CreateViewController();
 
-  OCMExpect([mock_mutator_ didConsentGemini]);
+  OCMExpect([mock_mutator_ didAcceptConsent]);
   [view_controller_ didTapPrimaryButton];
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
@@ -123,7 +123,7 @@ TEST_F(GeminiLightweightViewControllerTest, PrimaryButtonCallsMutator) {
 TEST_F(GeminiLightweightViewControllerTest, SecondaryButtonCallsMutator) {
   view_controller_ = CreateViewController();
 
-  OCMExpect([mock_mutator_ didRefuseGeminiConsent]);
+  OCMExpect([mock_mutator_ didDeclineConsent]);
   [view_controller_ didTapSecondaryButton];
   EXPECT_OCMOCK_VERIFY(mock_mutator_);
 }
