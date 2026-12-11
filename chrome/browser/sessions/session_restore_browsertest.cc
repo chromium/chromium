@@ -155,6 +155,7 @@
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_group.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/render_frame_host.h"
@@ -1076,6 +1077,7 @@ IN_PROC_BROWSER_TEST_F(SessionRestoreTest,
       tab_list->GetTab(0)->GetContents();
   EXPECT_LE(background_contents->GetLastActiveTimeTicks(),
             base::TimeTicks::Now());
+  EXPECT_LE(background_contents->GetLastActiveTime(), base::Time::Now());
 }
 
 // Test that a session can be restored even if the PageState were corrupted.

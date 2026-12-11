@@ -1116,12 +1116,14 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       bool is_selected_tab =
           (initial_tab_count == 0) && (i == selected_tab_index);
 
-      // Convert the last active time because WebContents needs a TimeTicks.
       // Clamp future timestamps (e.g. from system clock adjustments) to `now`
-      // so restored tabs never receive a future `last_active_time_ticks` that
-      // breaks recency sorting.
+      // so restored tabs never receive a future `last_active_time` or
+      // `last_active_time_ticks` that breaks recency sorting or gets
+      // re-persisted to disk.
+      const base::Time last_active_time = std::min(tab.last_active_time, now);
+      // Convert the last active time because WebContents needs a TimeTicks.
       const base::TimeTicks last_active_time_ticks =
-          now_ticks - std::max(base::TimeDelta(), now - tab.last_active_time);
+          now_ticks - (now - last_active_time);
 
       // If the browser already has tabs, we want to restore the new ones after
       // the existing ones. E.g. this happens in Win8 Metro where we merge
@@ -1129,8 +1131,7 @@ class SessionRestoreImpl : public BrowserCollectionObserver {
       int tab_index = i + initial_tab_count;
       RestoreTab(tab, browser, is_active_browser, restored_tabs, new_group_ids,
                  &tabs_by_split_id, tab_index, is_selected_tab,
-                 last_active_time_ticks, tab.last_active_time,
-                 did_show_browser);
+                 last_active_time_ticks, last_active_time, did_show_browser);
     }
 
     for (const auto& pair : tabs_by_split_id) {
