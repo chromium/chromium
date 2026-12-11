@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.compositor.overlays.strip;
 
+import static org.chromium.base.test.transit.Condition.whether;
+import static org.chromium.base.test.transit.SimpleConditions.uiThreadCondition;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getIndexOnUiThread;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
@@ -58,6 +60,7 @@ import org.chromium.chrome.test.transit.ntp.RegularNewTabPageStation;
 import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.transit.tab_strip.TabStripFacility;
+import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.common.ContentUrlConstants;
 import org.chromium.ui.base.DeviceFormFactor;
@@ -429,6 +432,88 @@ public class TabStripTest {
                 0,
                 getIndexOnUiThread(mActivityTestRule.getActivity().getCurrentTabModel()));
         compareAllTabStripsWithModel(page.expectTabStrip());
+    }
+
+    /**
+     * Tests that clicking the title of a tab group holding every tab, including the selected one,
+     * collapses the group and opens a new tab page outside of it, and that clicking the title again
+     * expands the group.
+     */
+    @Test
+    @LargeTest
+    @Restriction(DeviceFormFactor.TABLET_OR_DESKTOP)
+    @Feature({"TabStrip"})
+    public void testClickGroupTitleCollapsesAndExpandsGroup() throws Exception {
+        WebPageStation page = openBlankTabs(1);
+        TabModel model = page.getTabModel();
+        int[] groupedTabIds =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> new int[] {model.getTabAt(0).getId(), model.getTabAt(1).getId()});
+        var tabStrip = page.expectTabStrip();
+        TabGroupId groupId = tabStrip.createTabGroupFast(0, 1);
+
+        // No expanded tab is left to select, so collapsing the selected tab's group opens a new tab
+        // page. Like TabStripFacility#openNewTab(), allow extra time to create and load it.
+        RegularNewTabPageStation ntp =
+                tabStrip.expectGroupTitle(groupId)
+                        .titleElement
+                        .clickTo()
+                        .withTimeout(10000L)
+                        .reach(RegularNewTabPageStation.newBuilder().inNewTab());
+        Assert.assertEquals("Expected a new tab to be opened", 3, getTabCountOnUiThread(model));
+        var ntpTabStrip = ntp.expectTabStrip();
+        var groupTitle = ntpTabStrip.expectGroupTitle(groupId);
+        StripLayoutHelper stripHelper = ntpTabStrip.getStripLayoutHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertTrue(
+                            "Tab group should be collapsed", model.getTabGroupCollapsed(groupId));
+                    Assert.assertTrue(
+                            "Strip group title should be collapsed",
+                            groupTitle.titleElement.value().isCollapsed());
+                    Assert.assertNull(
+                            "New tab page should not join the collapsed group",
+                            ntp.getTab().getTabGroupId());
+                    for (int tabId : groupedTabIds) {
+                        StripLayoutTab stripTab = stripHelper.findTabById(tabId);
+                        Assert.assertNotNull("Grouped strip tab should still exist", stripTab);
+                        Assert.assertTrue(
+                                "Grouped strip tab should be collapsed", stripTab.isCollapsed());
+                        Assert.assertFalse(
+                                "Collapsed strip tab should be hidden", stripTab.isVisible());
+                    }
+                });
+
+        // Clicking the collapsed title expands the group and shows its tabs again. Wait for the
+        // expansion itself too, since the strip is already settled before the click.
+        groupTitle
+                .titleElement
+                .clickTo()
+                .waitForAnd(
+                        uiThreadCondition(
+                                "Tab group expanded",
+                                () -> whether(!model.getTabGroupCollapsed(groupId))))
+                .reach(ntpTabStrip.settled());
+        for (int tabId : groupedTabIds) {
+            ntpTabStrip.expectTab(tabId);
+        }
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    Assert.assertFalse(
+                            "Strip group title should be expanded",
+                            groupTitle.titleElement.value().isCollapsed());
+                    for (int tabId : groupedTabIds) {
+                        StripLayoutTab stripTab = stripHelper.findTabById(tabId);
+                        Assert.assertNotNull("Grouped strip tab should exist", stripTab);
+                        Assert.assertFalse(
+                                "Grouped strip tab should be expanded", stripTab.isCollapsed());
+                    }
+                });
+        Assert.assertEquals(
+                "Fallback NTP should remain selected after expanding group",
+                2,
+                getIndexOnUiThread(model));
+        compareAllTabStripsWithModel(ntpTabStrip);
     }
 
     /**
