@@ -209,6 +209,7 @@ rust_static_library("http_chunked_decoder_rust") {
   cxx_bindings = [ "http/http_chunked_decoder.rs" ]
   visibility = [ ":*" ]
   allow_unsafe = true
+  deps = [ "//base:safe_conversions" ]
 }
 
 if (!disable_brotli_filter) {

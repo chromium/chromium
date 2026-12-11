@@ -2,6 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
+use safe_conversions::IntCast;
+
 #[cxx::bridge(namespace = "net::ffi")]
 mod ffi {
     extern "Rust" {
@@ -79,7 +85,8 @@ impl HttpChunkedDecoder {
                     continue;
                 }
                 State::Eof => {
-                    self.bytes_after_eof = self.bytes_after_eof.wrapping_add(buf.len() as i32);
+                    self.bytes_after_eof =
+                        self.bytes_after_eof.wrapping_add(buf.len().wrapping_as::<i32>());
                     break;
                 }
                 State::ReadingChunkSize
