@@ -6,7 +6,6 @@ found in the LICENSE file.
 -->
 <org.chromium.chrome.browser.safety_promo.SafetyPromoFirstRunView
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
@@ -23,10 +22,12 @@ found in the LICENSE file.
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal=
+            "@dimen/safety_fre_portrait_spacing_horizontal">
 
       <Space
-          android:id="@+id/fre_space_above_logo"
+          android:id="@+id/fre_space_above_illustration"
           android:layout_width="match_parent"
           android:layout_height="0dp"
           android:layout_weight="3" />
@@ -36,7 +37,7 @@ found in the LICENSE file.
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:layout_gravity="center"
-          android:layout_marginTop="@dimen/fre_spacing"
+          android:layout_marginTop="@dimen/safety_fre_portrait_spacing_vertical"
           android:layout_marginBottom=
               "@dimen/fre_illustration_to_content_margin"
           android:scaleType="fitCenter"
@@ -48,7 +49,6 @@ found in the LICENSE file.
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:gravity="center"
-          android:paddingHorizontal="@dimen/fre_spacing"
           android:text="@string/safety_fre_promo_title"
           android:textAppearance=
               "@style/TextAppearance.HeadlineLargeThick.Primary" />
@@ -58,7 +58,6 @@ found in the LICENSE file.
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:gravity="center"
-          android:paddingHorizontal="@dimen/fre_spacing"
           android:paddingTop="@dimen/fre_subtitle_top_padding"
           android:layout_marginBottom="@dimen/fre_spacing"
           android:text="@string/safety_fre_promo_description"
@@ -66,7 +65,7 @@ found in the LICENSE file.
               "@style/TextAppearance.TextMedium.Secondary" />
 
       <Space
-          android:id="@+id/fre_space_between_header_and_bottom_button"
+          android:id="@+id/fre_space_above_button"
           android:layout_width="match_parent"
           android:layout_height="0dp"
           android:layout_weight="5" />
@@ -79,7 +78,8 @@ found in the LICENSE file.
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
       android:layout_alignParentBottom="true"
-      android:layout_marginBottom="@dimen/fre_spacing"
-      android:layout_marginHorizontal="@dimen/fre_spacing"
+      android:layout_marginHorizontal=
+          "@dimen/safety_fre_portrait_spacing_horizontal"
+      android:layout_marginBottom="@dimen/safety_fre_portrait_spacing_vertical"
       android:text="@string/safety_fre_promo_start_browsing_button" />
 </org.chromium.chrome.browser.safety_promo.SafetyPromoFirstRunView>
