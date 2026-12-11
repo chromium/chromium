@@ -4,9 +4,11 @@
 
 #include "components/signin/public/identity_manager/identity_utils.h"
 
+#include <string>
+#include <string_view>
+
 #include "base/containers/flat_set.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/with_feature_override.h"
 #include "build/build_config.h"
@@ -25,6 +27,10 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/test/scoped_feature_list.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace signin {
 
@@ -358,5 +364,139 @@ TEST_F(IdentityUtilsTest, SignedInStateToString) {
             "Web Only Signed In");
   EXPECT_EQ(SignedInStateToString(SignedInState::kSyncPaused), "Sync Paused");
 }
+
+class IdentityUtilsPrimaryAccountEligibilityTest : public testing::Test {
+ public:
+#if BUILDFLAG(IS_ANDROID)
+  explicit IdentityUtilsPrimaryAccountEligibilityTest(
+      bool enable_restrict_signin_to_pattern = true) {
+    scoped_feature_list_.InitWithFeatureState(
+        switches::kSupportRestrictSigninToPatternPolicy,
+        enable_restrict_signin_to_pattern);
+  }
+#endif  // BUILDFLAG(IS_ANDROID)
+
+  void SetUp() override {
+    local_state_.registry()->RegisterStringPref(
+        prefs::kGoogleServicesUsernamePattern, std::string());
+  }
+
+  TestingPrefServiceSimple* local_state() { return &local_state_; }
+
+  void SetPattern(std::string_view pattern) {
+    local_state_.SetString(prefs::kGoogleServicesUsernamePattern, pattern);
+  }
+
+ private:
+#if BUILDFLAG(IS_ANDROID)
+  base::test::ScopedFeatureList scoped_feature_list_;
+#endif  // BUILDFLAG(IS_ANDROID)
+  TestingPrefServiceSimple local_state_;
+};
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest, NullLocalState) {
+  EXPECT_FALSE(
+      IsPrimaryAccountEligibilityRestrictedByPolicy(/*local_state=*/nullptr));
+  EXPECT_EQ(
+      GetPrimaryAccountEligibility(/*local_state=*/nullptr, "user@example.com"),
+      PrimaryAccountEligibility::kEligible);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest, EmptyPattern) {
+  EXPECT_FALSE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+
+  SetPattern("");
+  EXPECT_FALSE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest,
+       MatchingAndNonMatchingEmails) {
+  SetPattern(".*@example\\.com");
+
+  EXPECT_TRUE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@other.com"),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+  EXPECT_EQ(
+      GetPrimaryAccountEligibility(local_state(), "user@example.com.other.com"),
+      PrimaryAccountEligibility::kNotAllowedByPolicy);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest, CaseInsensitiveMatching) {
+  SetPattern(".*@Example\\.com");
+
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "USER@EXAMPLE.COM"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "User@Example.Com"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "USER@OTHER.COM"),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest,
+       PatternStartingWithAsterisk) {
+  SetPattern("*@example.com");
+
+  EXPECT_TRUE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@other.com"),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest, InvalidPattern) {
+  SetPattern("[");
+
+  EXPECT_TRUE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+
+  SetPattern("   ");
+
+  EXPECT_TRUE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+}
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityTest, EmptyEmail) {
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), ""),
+            PrimaryAccountEligibility::kEligible);
+
+  SetPattern(".*");
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), ""),
+            PrimaryAccountEligibility::kNotAllowedByPolicy);
+}
+
+#if BUILDFLAG(IS_ANDROID)
+class IdentityUtilsPrimaryAccountEligibilityFeatureDisabledTest
+    : public IdentityUtilsPrimaryAccountEligibilityTest {
+ public:
+  IdentityUtilsPrimaryAccountEligibilityFeatureDisabledTest()
+      : IdentityUtilsPrimaryAccountEligibilityTest(
+            /*enable_restrict_signin_to_pattern=*/false) {}
+};
+
+TEST_F(IdentityUtilsPrimaryAccountEligibilityFeatureDisabledTest,
+       FeatureDisabled) {
+  SetPattern(".*@example\\.com");
+  EXPECT_FALSE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@other.com"),
+            PrimaryAccountEligibility::kEligible);
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), ""),
+            PrimaryAccountEligibility::kEligible);
+
+  SetPattern("[");
+  EXPECT_FALSE(IsPrimaryAccountEligibilityRestrictedByPolicy(local_state()));
+  EXPECT_EQ(GetPrimaryAccountEligibility(local_state(), "user@example.com"),
+            PrimaryAccountEligibility::kEligible);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace signin

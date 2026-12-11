@@ -49,8 +49,46 @@ bool IsUsernamePatternValid(std::string_view pattern);
 // Returns true if the username is allowed based on a pattern registered
 // |prefs::kGoogleServicesUsernamePattern| with the preferences service
 // referenced by |prefs|.
+// This function doesn't check `switches::kSupportRestrictSigninToPatternPolicy`
+// on Android. Code that also runs on Android should call
+// `GetPrimaryAccountEligibility()` instead.
 bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
                                          std::string_view username);
+
+// Result of checking whether an account can become Chrome's primary account.
+enum class PrimaryAccountEligibility {
+  // The account can become the primary account.
+  kEligible = 0,
+  // A policy doesn't allow the account (for example, the email doesn't match
+  // the `RestrictSigninToPattern` pattern, or the pattern is invalid).
+  kNotAllowedByPolicy = 1,
+};
+
+// Returns whether an account with `email` can become Chrome's primary account.
+// The only policy checked is `RestrictSigninToPattern`, whose pattern is read
+// from `prefs::kGoogleServicesUsernamePattern` in `local_state`. Other policies
+// that restrict accounts (for example `RestrictAccountsToPatterns`) aren't
+// checked.
+// Returns `kEligible` if `local_state` is null. Otherwise
+// `prefs::kGoogleServicesUsernamePattern` must be registered in `local_state`.
+// When `IsPrimaryAccountEligibilityRestrictedByPolicy()` returns true, an empty
+// `email` returns `kNotAllowedByPolicy`. On Android, the pattern is applied
+// only when `switches::kSupportRestrictSigninToPatternPolicy` is enabled.
+PrimaryAccountEligibility GetPrimaryAccountEligibility(
+    const PrefService* local_state,
+    std::string_view email);
+
+// Returns true if the `RestrictSigninToPattern` policy restricts which accounts
+// can become Chrome's primary account, which means that
+// `prefs::kGoogleServicesUsernamePattern` in `local_state` isn't empty. Returns
+// false if `local_state` is null. Otherwise
+// `prefs::kGoogleServicesUsernamePattern` must be registered in `local_state`.
+// On Android, returns true only when
+// `switches::kSupportRestrictSigninToPatternPolicy` is enabled. When this
+// returns false, `GetPrimaryAccountEligibility()` returns `kEligible` for every
+// account.
+bool IsPrimaryAccountEligibilityRestrictedByPolicy(
+    const PrefService* local_state);
 
 // Returns all accounts for which Chrome should keep account-keyed preferences.
 // These are the accounts in the cookie (signed in or signed out), the primary

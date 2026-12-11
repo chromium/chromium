@@ -14,6 +14,7 @@
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
@@ -25,6 +26,10 @@
 #include "google_apis/gaia/gaia_id.h"
 #include "third_party/icu/source/common/unicode/unistr.h"
 #include "third_party/icu/source/i18n/unicode/regex.h"
+
+#if BUILDFLAG(IS_ANDROID)
+#include "base/feature_list.h"
+#endif  // BUILDFLAG(IS_ANDROID)
 
 namespace signin {
 
@@ -59,6 +64,31 @@ bool MatchesUsername(std::string_view username, icu::RegexMatcher& matcher) {
   UErrorCode status = U_ZERO_ERROR;
   UBool match = matcher.matches(status);
   return U_SUCCESS(status) && match;
+}
+
+bool IsRestrictSigninToPatternSupported() {
+#if BUILDFLAG(IS_ANDROID)
+  return base::FeatureList::IsEnabled(
+      switches::kSupportRestrictSigninToPatternPolicy);
+#else
+  return true;
+#endif  // BUILDFLAG(IS_ANDROID)
+}
+
+// Returns the `RestrictSigninToPattern` pattern that applies to primary
+// accounts, or an empty string if no pattern applies. The result points into
+// `local_state`, so it must not outlive a change of the pref.
+std::string_view GetAppliedUsernamePattern(const PrefService* local_state) {
+  if (!local_state) {
+    return {};
+  }
+
+  const std::string& pattern =
+      local_state->GetString(prefs::kGoogleServicesUsernamePattern);
+  if (pattern.empty() || !IsRestrictSigninToPatternSupported()) {
+    return {};
+  }
+  return pattern;
 }
 
 }  // namespace
@@ -166,6 +196,27 @@ bool IsUsernameAllowedByPatternFromPrefs(const PrefService* prefs,
 
   return IsUsernameAllowedByPattern(
       username, prefs->GetString(prefs::kGoogleServicesUsernamePattern));
+}
+
+PrimaryAccountEligibility GetPrimaryAccountEligibility(
+    const PrefService* local_state,
+    std::string_view email) {
+  const std::string_view pattern = GetAppliedUsernamePattern(local_state);
+  if (pattern.empty()) {
+    return PrimaryAccountEligibility::kEligible;
+  }
+  if (email.empty()) {
+    return PrimaryAccountEligibility::kNotAllowedByPolicy;
+  }
+
+  return IsUsernameAllowedByPattern(email, pattern)
+             ? PrimaryAccountEligibility::kEligible
+             : PrimaryAccountEligibility::kNotAllowedByPolicy;
+}
+
+bool IsPrimaryAccountEligibilityRestrictedByPolicy(
+    const PrefService* local_state) {
+  return !GetAppliedUsernamePattern(local_state).empty();
 }
 
 base::flat_set<GaiaId> GetAllGaiaIdsForKeyedPreferences(
