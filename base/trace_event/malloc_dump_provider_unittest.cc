@@ -4,6 +4,8 @@
 
 #include "base/trace_event/malloc_dump_provider.h"
 
+#include <stddef.h>
+
 #include <limits>
 #include <memory>
 #include <optional>
@@ -16,6 +18,7 @@
 #include "base/trace_event/memory_dump_manager.h"
 #include "base/trace_event/process_memory_dump.h"
 #include "build/build_config.h"
+#include "partition_alloc/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_WIN)
@@ -23,6 +26,7 @@
 #endif
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+#include "base/byte_size.h"
 #include "base/memory/sanitized_object.h"
 #include "partition_alloc/partition_root.h"
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
@@ -819,6 +823,18 @@ std::pair<bool, size_t> GetIntendedLeakSize() {
 }
 
 }  // namespace
+
+TEST(MallocDumpProviderTest, AllocatedObjectsSizeIncludesLeakedObjectRoot) {
+  auto* root = base::internal::LeakedSecurityObjectAllocator();
+  const size_t before =
+      MallocDumpProvider::GetPartitionAllocAllocatedObjectsSize();
+  constexpr size_t kAllocationSize = base::MiB(8).InBytes();
+  void* allocation = root->Alloc(kAllocationSize);
+  const size_t after =
+      MallocDumpProvider::GetPartitionAllocAllocatedObjectsSize();
+  root->Free(allocation);
+  EXPECT_GE(after, before + kAllocationSize);
+}
 
 TEST(MallocDumpProviderTest, DumpIntendedLeakedSize) {
   // To avoid flakiness, firstly we will measure current `intended_leak_size`.

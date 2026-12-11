@@ -4,6 +4,8 @@
 
 #include "android_webview/browser/metrics/memory_metrics_logger.h"
 
+#include <stddef.h>
+
 #include <atomic>
 #include <string_view>
 #include <utility>
@@ -20,9 +22,11 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "base/trace_event/malloc_dump_provider.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_process_host.h"
+#include "partition_alloc/buildflags.h"
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/browser_metrics.h"
 #include "services/resource_coordinator/public/cpp/memory_instrumentation/memory_instrumentation.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -124,14 +128,13 @@ void RecordMemoryMetricsImpl(
                                       rss_peak_mb);
         }
 
-        std::optional<uint64_t> malloc_pa_allocated_objects_bytes =
-            process_dump.GetMetric("malloc/partitions",
-                                   "allocated_objects_size");
-        if (malloc_pa_allocated_objects_bytes) {
-          MEMORY_METRICS_HISTOGRAM_MB(
-              "Memory.Browser.PartitionAlloc.Malloc.AllocatedObjects",
-              *malloc_pa_allocated_objects_bytes / (1024 * 1024));
-        }
+#if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+        const size_t allocated_objects_bytes = base::trace_event::
+            MallocDumpProvider::GetPartitionAllocAllocatedObjectsSize();
+        MEMORY_METRICS_HISTOGRAM_MB(
+            "Memory.Browser.PartitionAlloc.Malloc.AllocatedObjects",
+            allocated_objects_bytes / (1024 * 1024));
+#endif
         break;
       }
       case memory_instrumentation::mojom::ProcessType::RENDERER: {
@@ -262,8 +265,10 @@ void MemoryMetricsLogger::RecordMemoryMetrics(scoped_refptr<State> state,
     // Content layer is not initialized yet, nothing to log.
     return;
   }
-  instrumentation->RequestGlobalDump(
-      {"malloc/partitions"},
+  // Collect OS footprints for all processes. The only allocator metric we
+  // need is collected directly in the browser process.
+  instrumentation->RequestPrivateMemoryFootprint(
+      base::kNullProcessId,
       base::BindOnce(&RecordMemoryMetricsImpl, std::move(done_callback)));
   RecordMemoryMetricsAfterDelay(state);
 }

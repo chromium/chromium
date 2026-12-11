@@ -5,6 +5,8 @@
 #ifndef BASE_TRACE_EVENT_MALLOC_DUMP_PROVIDER_H_
 #define BASE_TRACE_EVENT_MALLOC_DUMP_PROVIDER_H_
 
+#include <stddef.h>
+
 #include "base/allocator/buildflags.h"
 #include "base/base_export.h"
 #include "base/functional/callback.h"
@@ -52,6 +54,10 @@ class BASE_EXPORT MallocDumpProvider : public MemoryDumpProvider {
   // Names of the PartitionAlloc dumps.
   static const char kPartitions[];
   static const char kPartitionsAllocatedObjects[];
+
+  // Returns active bytes in the current process's malloc partitions, using
+  // the same accounting as `malloc/partitions` in a background dump.
+  static size_t GetPartitionAllocAllocatedObjectsSize();
 #endif
 
 #if !BUILDFLAG(IS_WIN) && !BUILDFLAG(IS_APPLE) && !BUILDFLAG(IS_FUCHSIA)

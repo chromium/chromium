@@ -18,11 +18,13 @@
 #include "partition_alloc/buildflags.h"
 #include "partition_alloc/in_slot_metadata.h"        // nogncheck
 #include "partition_alloc/partition_alloc_config.h"  // nogncheck
+#include "partition_alloc/partition_stats.h"
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 #include "base/memory/sanitized_object.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
+#include "partition_alloc/partition_root.h"
 #include "partition_alloc/shim/allocator_shim_default_dispatch_to_partition_alloc.h"
 #endif
 
@@ -40,6 +42,54 @@ namespace {
 // which is expensive.
 BASE_FEATURE(kMallocDumpProviderPopulateDiscardableBytes,
              base::FEATURE_DISABLED_BY_DEFAULT);
+
+void DumpMallocPartitionStats(bool is_light_dump,
+                              bool populate_discardable_bytes,
+                              partition_alloc::PartitionStatsDumper* dumper) {
+  auto* allocator = allocator_shim::internal::PartitionAllocMalloc::Allocator();
+  allocator->DumpStats("allocator", is_light_dump, populate_discardable_bytes,
+                       dumper);
+
+  auto* original_allocator =
+      allocator_shim::internal::PartitionAllocMalloc::OriginalAllocator();
+  if (original_allocator) {
+    original_allocator->DumpStats("original", is_light_dump,
+                                  populate_discardable_bytes, dumper);
+  }
+
+  // Obtain information from an allocator for leaked security object.
+  auto* leaked_security_object_allocator =
+      base::internal::LeakedSecurityObjectAllocator();
+  leaked_security_object_allocator->DumpStats(
+      "leaked", is_light_dump, populate_discardable_bytes, dumper);
+}
+
+class AllocatedObjectsSizeDumper final
+    : public partition_alloc::PartitionStatsDumper {
+ public:
+  size_t allocated_objects_size() const { return allocated_objects_size_; }
+
+  // `partition_alloc::PartitionStatsDumper` overrides:
+  void PartitionDumpTotals(
+      const char*,
+      const partition_alloc::PartitionMemoryStats* stats) override;
+  void PartitionsDumpBucketStats(
+      const char*,
+      const partition_alloc::PartitionBucketMemoryStats*) override;
+
+ private:
+  size_t allocated_objects_size_ = 0;
+};
+
+void AllocatedObjectsSizeDumper::PartitionDumpTotals(
+    const char*,
+    const partition_alloc::PartitionMemoryStats* stats) {
+  allocated_objects_size_ += stats->total_active_bytes;
+}
+
+void AllocatedObjectsSizeDumper::PartitionsDumpBucketStats(
+    const char*,
+    const partition_alloc::PartitionBucketMemoryStats*) {}
 #endif  // PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
 
 void ReportPartitionAllocThreadCacheStats(
@@ -111,6 +161,14 @@ void ReportQuarantineStats(MemoryAllocatorDump* dump,
 }  // namespace
 
 #if PA_BUILDFLAG(USE_PARTITION_ALLOC_AS_MALLOC)
+// static
+size_t MallocDumpProvider::GetPartitionAllocAllocatedObjectsSize() {
+  AllocatedObjectsSizeDumper dumper;
+  DumpMallocPartitionStats(/*is_light_dump=*/true,
+                           /*populate_discardable_bytes=*/false, &dumper);
+  return dumper.allocated_objects_size();
+}
+
 namespace internal {
 
 PartitionAllocReport ReportPartitionAlloc(
@@ -124,24 +182,8 @@ PartitionAllocReport ReportPartitionAlloc(
       !is_light_dump ||
       base::FeatureList::IsEnabled(kMallocDumpProviderPopulateDiscardableBytes);
 
-  auto* allocator = allocator_shim::internal::PartitionAllocMalloc::Allocator();
-  allocator->DumpStats("allocator", is_light_dump, populate_discardable_bytes,
-                       &partition_stats_dumper);
-
-  auto* original_allocator =
-      allocator_shim::internal::PartitionAllocMalloc::OriginalAllocator();
-  if (original_allocator) {
-    original_allocator->DumpStats("original", is_light_dump,
-                                  populate_discardable_bytes,
-                                  &partition_stats_dumper);
-  }
-
-  // Obtain information from an allocator for leaked security object.
-  auto* leaked_security_object_allocator =
-      base::internal::LeakedSecurityObjectAllocator();
-  leaked_security_object_allocator->DumpStats("leaked", is_light_dump,
-                                              populate_discardable_bytes,
-                                              &partition_stats_dumper);
+  DumpMallocPartitionStats(is_light_dump, populate_discardable_bytes,
+                           &partition_stats_dumper);
 
   if (!is_light_dump) {
     partition_alloc::PartitionRoot::DumpIntendedLeakStats(
