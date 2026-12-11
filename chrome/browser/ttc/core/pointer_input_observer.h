@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_TTC_CORE_POINTER_INPUT_OBSERVER_H_
 #define CHROME_BROWSER_TTC_CORE_POINTER_INPUT_OBSERVER_H_
 
+#include "base/cancelable_callback.h"
 #include "base/containers/flat_set.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -27,8 +28,8 @@ namespace ttc {
 class PointerTracker;
 
 // Feeds a PointerTracker with the mouse's movements over a WebContents, and
-// clears it when the contents shows a new page, since positions on the old
-// page say nothing about the new one.
+// clears it when the contents shows a new page or when the pointer leaves the
+// page, since earlier positions no longer apply.
 // TODO(crbug.com/571268412): Record touch too. That needs care with several
 // fingers (the moving one, not touches[0]), hovering styluses, and Android's
 // InputOnViz, which withholds touch moves from input event observers.
@@ -72,6 +73,10 @@ class PointerInputObserver
   // The widgets observed, as both an input event observer and a widget
   // observer (for their destruction).
   base::flat_set<raw_ptr<content::RenderWidgetHost>> hosts_;
+  // Defers clearing on kMouseLeave so a same-task kMouseMove on another widget
+  // (e.g. moving from an out-of-process iframe back to the main frame) cancels
+  // it.
+  base::CancelableOnceClosure pending_clear_;
 };
 
 }  // namespace ttc

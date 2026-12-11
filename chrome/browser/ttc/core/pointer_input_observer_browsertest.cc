@@ -9,6 +9,9 @@
 #include <vector>
 
 #include "base/command_line.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
 #include "base/values.h"
@@ -209,6 +212,109 @@ IN_PROC_BROWSER_TEST_F(PointerInputObserverBrowserTest,
   }
   EXPECT_TRUE(SendAndExpectNothing(blink::WebInputEvent::Type::kMouseMove,
                                    gfx::Point(50, 60)));
+}
+
+IN_PROC_BROWSER_TEST_F(PointerInputObserverBrowserTest, ClearsOnMouseLeave) {
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(), embedded_test_server()->GetURL("/title1.html")));
+  PointerInputObserver observer(&tracker_, web_contents());
+
+  ASSERT_TRUE(SendAndResolve(blink::WebInputEvent::Type::kMouseMove,
+                             gfx::Point(50, 60)));
+
+  content::SimulateMouseEvent(web_contents(),
+                              blink::WebInputEvent::Type::kMouseLeave,
+                              gfx::Point(50, 60));
+  ASSERT_TRUE(base::test::RunUntil([&] { return Resolve().empty(); }));
+
+  // Re-entering at the same spot records again (without calling
+  // SendAndResolve(), which clears the tracker itself).
+  content::SimulateMouseEvent(web_contents(),
+                              blink::WebInputEvent::Type::kMouseMove,
+                              gfx::Point(50, 60));
+  std::vector<PointerTracker::Location> locations;
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    locations = Resolve();
+    return !locations.empty();
+  }));
+  EXPECT_POINTF_EQ(gfx::PointF(50, 60), locations.front().point);
+}
+
+// Moving from an out-of-process iframe back to the main frame sends a synthetic
+// kMouseLeave to the iframe's widget before the kMouseMove on the main frame;
+// that transition must not clear the tracker, while leaving from the iframe
+// still clears it.
+IN_PROC_BROWSER_TEST_F(PointerInputObserverBrowserTest,
+                       OutOfProcessIframeTransitionDoesNotClear) {
+  PointerTracker::Config config;
+  config.min_sample_interval = base::TimeDelta();
+  PointerTracker tracker(config);
+  PointerInputObserver observer(&tracker, web_contents());
+  ASSERT_TRUE(content::NavigateToURL(
+      web_contents(),
+      embedded_test_server()->GetURL("a.com", "/iframe_cross_site.html")));
+  content::RenderFrameHost* main_frame = web_contents()->GetPrimaryMainFrame();
+  content::RenderFrameHost* child = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(child);
+  ASSERT_NE(child->GetRenderWidgetHost(), main_frame->GetRenderWidgetHost());
+  content::WaitForHitTestData(child);
+
+  const content::EvalJsResult coords = content::EvalJs(main_frame, R"(
+        (() => {
+          const r1 = document.getElementById('frame1').getBoundingClientRect();
+          const r2 = document.getElementById('frame2').getBoundingClientRect();
+          const s = visualViewport.scale;
+          return [
+            (r1.left + r1.width / 2) * s,
+            (r1.top + r1.height / 2) * s,
+            Math.max(1, (r1.left + 10) * s),
+            Math.max(1, (Math.max(r1.bottom, r2.bottom) + 40) * s),
+          ];
+        })())");
+  const base::ListValue& list = coords.ExtractList();
+  const gfx::Point inside_iframe = gfx::ToRoundedPoint(
+      gfx::PointF(list[0].GetDouble(), list[1].GetDouble()));
+  const gfx::Point outside_iframe = gfx::ToRoundedPoint(
+      gfx::PointF(list[2].GetDouble(), list[3].GetDouble()));
+
+  content::InputEventAckWaiter child_move(
+      child->GetRenderWidgetHost(), blink::WebInputEvent::Type::kMouseMove);
+  content::SimulateMouseEvent(
+      web_contents(), blink::WebInputEvent::Type::kMouseMove, inside_iframe);
+  child_move.Wait();
+
+  content::InputEventAckWaiter child_leave(
+      child->GetRenderWidgetHost(), blink::WebInputEvent::Type::kMouseLeave);
+  content::InputEventAckWaiter main_move(
+      main_frame->GetRenderWidgetHost(),
+      blink::WebInputEvent::Type::kMouseMove);
+  content::SimulateMouseEvent(
+      web_contents(), blink::WebInputEvent::Type::kMouseMove, outside_iframe);
+  child_leave.Wait();
+  main_move.Wait();
+  // Drain the default task runner so any uncancelled deferred clear would run
+  // before the assertions below.
+  base::RunLoop flush;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
+                                                           flush.QuitClosure());
+  flush.Run();
+  // Both pre- and post-transition samples must remain.
+  EXPECT_GE(tracker.sample_count_for_testing(), 2u);
+  std::optional<gfx::PointF> position =
+      tracker.PositionAt(base::TimeTicks::Now());
+  ASSERT_TRUE(position);
+  EXPECT_POINTF_NEAR(gfx::PointF(outside_iframe), *position, 1.0f);
+
+  // Leaving while over the iframe clears the tracker.
+  content::InputEventAckWaiter reenter_child(
+      child->GetRenderWidgetHost(), blink::WebInputEvent::Type::kMouseMove);
+  content::SimulateMouseEvent(
+      web_contents(), blink::WebInputEvent::Type::kMouseMove, inside_iframe);
+  reenter_child.Wait();
+  content::SimulateMouseEvent(
+      web_contents(), blink::WebInputEvent::Type::kMouseLeave, inside_iframe);
+  EXPECT_TRUE(base::test::RunUntil(
+      [&] { return !tracker.PositionAt(base::TimeTicks::Now()).has_value(); }));
 }
 
 }  // namespace

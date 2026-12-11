@@ -6,6 +6,9 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ttc/core/pointer_tracker.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -43,6 +46,7 @@ void PointerInputObserver::RenderFrameHostChanged(
 }
 
 void PointerInputObserver::PrimaryPageChanged(content::Page& page) {
+  pending_clear_.Cancel();
   tracker_->Clear();
 }
 
@@ -56,6 +60,15 @@ void PointerInputObserver::RenderWidgetHostDestroyed(
 void PointerInputObserver::OnInputEvent(const content::RenderWidgetHost& host,
                                         const blink::WebInputEvent& event,
                                         InputEventSource source) {
+  // TODO(crbug.com/595393140): On Android, EventForwarder drops
+  // ACTION_HOVER_EXIT before native so kMouseLeave is not received.
+  if (event.GetType() == blink::WebInputEvent::Type::kMouseLeave) {
+    pending_clear_.Reset(base::BindOnce(&PointerTracker::Clear,
+                                        base::Unretained(&tracker_.get())));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, pending_clear_.callback());
+    return;
+  }
   const bool is_press =
       event.GetType() == blink::WebInputEvent::Type::kMouseDown;
   if (!is_press && event.GetType() != blink::WebInputEvent::Type::kMouseMove) {
@@ -70,6 +83,7 @@ void PointerInputObserver::OnInputEvent(const content::RenderWidgetHost& host,
   if (!view) {
     return;
   }
+  pending_clear_.Cancel();
   tracker_->RecordSample(event.TimeStamp(),
                          view->TransformPointToRootCoordSpaceF(position),
                          is_press);
