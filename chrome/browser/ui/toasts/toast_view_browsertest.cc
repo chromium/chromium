@@ -54,7 +54,7 @@ class ToastViewTest : public DialogBrowserTest {
   void ShowUi(const std::string& name) override {
     anchor_view_ =
         BrowserView::GetBrowserViewForBrowser(browser())->top_container();
-    std::u16string toast_text = l10n_util::GetStringUTF16(IDS_LINK_COPIED);
+    std::u16string toast_text = u"Link copied";
     if (!options_.text.empty()) {
       toast_text = options_.text;
     }
