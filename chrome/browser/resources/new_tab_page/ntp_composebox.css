@@ -29,6 +29,7 @@
   --text-input-max-height: 190px;
   --cr-composebox-entrypoint-icon-animation-delay: 250ms;
   --cr-composebox-font-size: var(--cr-composebox-custom-font-size, 16px);
+  --cr-composebox-max-height: none;
   /* NTP composebox stays on a light surface in dark mode. */
   --cr-composebox-ptm-tool-light-display: inline;
   --cr-composebox-ptm-tool-dark-display: none;
