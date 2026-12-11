@@ -18295,12 +18295,11 @@ Please help our engineers fix this problem. Tell us what happened right before y
     <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_ACCESSIBLE_NAME" desc="Accessible name for the region screenshot capture overlay." is_accessibility_with_no_ui="true">
       Region select screenshot
     </message>
-    <!-- TODO(crbug.com/575410002): Replace these placeholder strings and remove translateable="false" once UX finalizes the copy. -->
-    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_MESSAGE" desc="Text of a bubble that the region screenshot capture overlay shows on a screen that the user has not shared with the browser yet. The user cannot select a region of that screen until they share it." translateable="false">
-      To select from this screen, share it first.
+    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_BUTTON" desc="Label of the action button in the top toast shown on an unshared display during region screenshot selection. Clicking the button opens the system picker so the user can share that screen.">
+      Select from this screen
     </message>
-    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_BUTTON" desc="Label of the button in a bubble that the region screenshot capture overlay shows on a screen that the user has not shared with the browser yet. Clicking the button lets the user share that screen." translateable="false">
-      Share this screen
+    <message name="IDS_OMNIBOX_EVERYWHERE_REGION_SELECT_SHARE_SCREEN_BUTTON_DESCRIPTION" desc="Accessible description for the action button in the top toast shown on an unshared display during region screenshot selection, explaining that the screen must be shared first." is_accessibility_with_no_ui="true">
+      Share this screen to select a region
     </message>
     <message name="IDS_OMNIBOX_EVERYWHERE_SCREENSHOT_DISCLOSURE_TITLE" desc="Title of the screenshot sharing disclosure dialog in Omnibox Everywhere.">
       How screenshot sharing works

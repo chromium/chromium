@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "base/functional/callback.h"
@@ -15,6 +16,8 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere_service.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_provider_key.h"
 #include "ui/display/display.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/native_ui_types.h"
@@ -60,13 +63,19 @@ class OmniboxEverywhereRegionSelectOverlay {
   // on, so the result is always cropped from a single screenshot.
   //
   // When at least one connected display has a screenshot, also shows a dimmed
-  // share-prompt widget on each connected display without a non-empty
-  // screenshot. Clicking its button closes all widgets and finishes with
-  // `Outcome::kShareDisplayRequested`.
+  // share-prompt widget with a top toast on each connected display without a
+  // non-empty screenshot. Clicking its button closes all widgets and finishes
+  // with `Outcome::kShareDisplayRequested`. `access_toast_icon` is displayed as
+  // the leading icon of the access toast (falling back to the monochrome search
+  // icon when empty). `color_mode_override`, when set, overrides the OS color
+  // scheme on access widgets (e.g., to match Chrome's appearance setting).
   static std::unique_ptr<OmniboxEverywhereRegionSelectOverlay>
   CreateForDisplays(const RegionSelectDisplaysParams& params,
                     RegionSelectDisplaysCallback callback,
-                    gfx::NativeWindow context = gfx::NativeWindow());
+                    gfx::NativeWindow context = gfx::NativeWindow(),
+                    const ui::ImageModel& access_toast_icon = ui::ImageModel(),
+                    std::optional<ui::ColorProviderKey::ColorMode>
+                        color_mode_override = std::nullopt);
 
   OmniboxEverywhereRegionSelectOverlay(
       const OmniboxEverywhereRegionSelectOverlay&) = delete;
@@ -132,8 +141,11 @@ class OmniboxEverywhereRegionSelectOverlay {
   void Initialize(const SkBitmap& screenshot,
                   const RegionCaptureSource& source,
                   gfx::NativeWindow context);
-  void InitializeForDisplays(const RegionSelectDisplaysParams& params,
-                             gfx::NativeWindow context);
+  void InitializeForDisplays(
+      const RegionSelectDisplaysParams& params,
+      gfx::NativeWindow context,
+      const ui::ImageModel& access_toast_icon,
+      std::optional<ui::ColorProviderKey::ColorMode> color_mode_override);
 
   // Posts `Finish({})` so cancellation runs asynchronously.
   void PostEmptyFinish();
@@ -145,15 +157,20 @@ class OmniboxEverywhereRegionSelectOverlay {
 
   // Populates `access_widgets_` with one fullscreen widget per entry in
   // `displays` and shows them without activating them.
-  void CreateAccessWidgets(const std::vector<display::Display>& displays,
-                           gfx::NativeWindow context);
+  void CreateAccessWidgets(
+      const std::vector<display::Display>& displays,
+      gfx::NativeWindow context,
+      const ui::ImageModel& access_toast_icon,
+      std::optional<ui::ColorProviderKey::ColorMode> color_mode_override);
 
   // Creates a fullscreen overlay widget on `display` that shows
   // `contents_view`.
   std::unique_ptr<views::Widget> CreateWidgetForDisplay(
       const display::Display& display,
       std::unique_ptr<views::View> contents_view,
-      gfx::NativeWindow context);
+      gfx::NativeWindow context,
+      std::optional<ui::ColorProviderKey::ColorMode> color_mode_override =
+          std::nullopt);
 
   void Finish(const RegionSelectDisplaysResult& result);
   // Called when the user clicks the button of an access widget. Closes every

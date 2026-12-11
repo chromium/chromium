@@ -37,6 +37,7 @@ source_set("icon") {
     "//chrome/app/theme:theme_resources",
     "//components/search",
     "//components/vector_icons",
+    "//ui/color",
   ]
 }
 
@@ -69,6 +70,7 @@ source_set("omnibox_everywhere") {
     "//third_party/blink/public/common:headers",
     "//ui/base",
     "//ui/base/accelerators/global_accelerator_listener",
+    "//ui/color:color_provider_key",
     "//ui/gfx",
     "//ui/views",
   ]
@@ -185,6 +187,7 @@ if (is_mac || is_win) {
       "omnibox_everywhere_context_menu_controller_unittest.cc",
       "omnibox_everywhere_controller_unittest.cc",
       "omnibox_everywhere_fre_controller_unittest.cc",
+      "omnibox_everywhere_icon_unittest.cc",
       "omnibox_everywhere_prefs_unittest.cc",
       "omnibox_everywhere_region_select_overlay_unittest.cc",
       "omnibox_everywhere_ui_manager_unittest.cc",
@@ -203,6 +206,7 @@ if (is_mac || is_win) {
       ":prefs",
       "//base",
       "//base/test:test_support",
+      "//build:branding_buildflags",
       "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",
       "//chrome/browser",

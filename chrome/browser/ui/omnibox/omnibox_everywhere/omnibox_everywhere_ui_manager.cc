@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_ui_manager.h"
 
 #include <algorithm>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -30,6 +31,7 @@
 #include "chrome/browser/themes/theme_service_observer.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_fre_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_icon.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_prefs.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_region_select_overlay.h"
 #include "chrome/browser/ui/omnibox/omnibox_everywhere/omnibox_everywhere_widget_delegate.h"
@@ -62,12 +64,14 @@
 #include "third_party/skia/include/core/SkRegion.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/models/dialog_model.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
 #include "ui/color/color_recipe.h"
+#include "ui/color/color_variant.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/event.h"
@@ -260,6 +264,21 @@ class OmniboxEverywhereColorMixerSupplier
   }
 };
 
+std::optional<ui::ColorProviderKey::ColorMode> GetColorModeForThemeService(
+    const ThemeService* theme_service) {
+  if (!theme_service) {
+    return std::nullopt;
+  }
+  switch (theme_service->GetBrowserColorScheme()) {
+    case ThemeService::BrowserColorScheme::kSystem:
+      return std::nullopt;
+    case ThemeService::BrowserColorScheme::kLight:
+      return ui::ColorProviderKey::ColorMode::kLight;
+    case ThemeService::BrowserColorScheme::kDark:
+      return ui::ColorProviderKey::ColorMode::kDark;
+  }
+}
+
 // Top-level widget hosting the Omnibox Everywhere WebUI. Because this widget
 // has no parent BrowserWidget, a plain views::Widget only queries
 // ui::NativeTheme (the OS theme) and ignores the active Profile's ThemeService.
@@ -291,15 +310,10 @@ class OmniboxEverywhereWidget : public views::Widget,
   // views::Widget:
   ui::ColorProviderKey GetColorProviderKey() const override {
     ui::ColorProviderKey key = views::Widget::GetColorProviderKey();
-    if (const auto* theme_service = theme_service_observation_.GetSource()) {
-      const auto browser_color_scheme =
-          theme_service->GetBrowserColorScheme();
-      if (browser_color_scheme != ThemeService::BrowserColorScheme::kSystem) {
-        key.color_mode =
-            browser_color_scheme == ThemeService::BrowserColorScheme::kLight
-                ? ui::ColorProviderKey::ColorMode::kLight
-                : ui::ColorProviderKey::ColorMode::kDark;
-      }
+    if (const auto color_mode =
+            GetColorModeForThemeService(theme_service_observation_.GetSource());
+        color_mode.has_value()) {
+      key.color_mode = *color_mode;
     }
     if (color_mode_override().has_value()) {
       key.color_mode = color_mode_override().value();
@@ -1599,6 +1613,10 @@ void OmniboxEverywhereUIManager::ShowRegionSelectOverlayForDisplays(
   region_select_overlay_.reset();
   gfx::NativeWindow context =
       widget_ ? widget_->GetNativeWindow() : gfx::NativeWindow();
+  const auto* theme_service =
+      profile_ ? ThemeServiceFactory::GetForProfile(profile_) : nullptr;
+  const auto* template_url_service =
+      profile_ ? TemplateURLServiceFactory::GetForProfile(profile_) : nullptr;
   region_select_overlay_ =
       OmniboxEverywhereRegionSelectOverlay::CreateForDisplays(
           params,
@@ -1606,7 +1624,10 @@ void OmniboxEverywhereUIManager::ShowRegionSelectOverlayForDisplays(
               &OmniboxEverywhereUIManager::OnRegionSelectOverlayClosed<
                   RegionSelectDisplaysResult>,
               weak_factory_.GetWeakPtr(), std::move(callback)),
-          context);
+          context,
+          GetOmniboxEverywhereImageModel(template_url_service,
+                                         ui::kColorSysOnSurface),
+          GetColorModeForThemeService(theme_service));
   UpdateModalInteractionState();
 }
 
