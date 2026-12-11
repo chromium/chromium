@@ -15,12 +15,15 @@ import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.
 
 import {installMock} from '../test_support.js';
 
-function createPresetDetails(id: string, label: string): PresetDetails {
+function createPresetDetails(
+    id: string, label: string, edited = false): PresetDetails {
   return {
     id,
     label,
     description: `${label} description`,
     onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+    edited,
+    sidePanelDescription: `${label} side panel description`,
   };
 }
 
@@ -113,13 +116,14 @@ suite('NewTabPagePresetChipTest', () => {
 
         await pushPresetDetails([
           createPresetDetails('classic', 'Classic preset'),
-          createPresetDetails('productivity', 'Productivity preset'),
+          createPresetDetails(
+              'productivity', 'Productivity preset', /*edited=*/ true),
         ]);
         assertEquals('classic', presetChip.activePresetId);
         assertDeepEquals(
             [
-              {id: 'classic', label: 'Classic preset'},
-              {id: 'productivity', label: 'Productivity preset'},
+              {id: 'classic', label: 'Classic preset', edited: false},
+              {id: 'productivity', label: 'Productivity preset', edited: true},
             ],
             presetChip.presets);
 
@@ -137,9 +141,9 @@ suite('NewTabPagePresetChipTest', () => {
         ]);
         assertDeepEquals(
             [
-              {id: 'classic', label: 'Classic preset'},
-              {id: 'productivity', label: 'Productivity preset'},
-              {id: 'custom', label: 'Custom preset'},
+              {id: 'classic', label: 'Classic preset', edited: false},
+              {id: 'productivity', label: 'Productivity preset', edited: false},
+              {id: 'custom', label: 'Custom preset', edited: false},
             ],
             presetChip.presets);
 

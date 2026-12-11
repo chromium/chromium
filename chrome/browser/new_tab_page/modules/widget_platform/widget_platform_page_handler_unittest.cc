@@ -92,14 +92,34 @@ auto MatchesLayoutItem(std::string_view module_id,
 auto MatchesPresetDetails(std::string_view id,
                           int label_message_id,
                           int description_message_id,
-                          std::string_view onboarding_thumbnail_url) {
+                          std::string_view onboarding_thumbnail_url,
+                          bool edited,
+                          std::string_view side_panel_description) {
   return Pointee(AllOf(
       Field(&PresetDetails::id, std::string(id)),
       Field(&PresetDetails::label, l10n_util::GetStringUTF8(label_message_id)),
       Field(&PresetDetails::description,
             l10n_util::GetStringUTF8(description_message_id)),
       Field(&PresetDetails::onboarding_thumbnail_url,
-            GURL(onboarding_thumbnail_url))));
+            GURL(onboarding_thumbnail_url)),
+      Field(&PresetDetails::edited, edited),
+      Field(&PresetDetails::side_panel_description,
+            std::string(side_panel_description))));
+}
+
+auto MatchesPresetSummary(std::string_view id,
+                          bool edited,
+                          std::string_view side_panel_description) {
+  return Pointee(AllOf(Field(&PresetDetails::id, std::string(id)),
+                       Field(&PresetDetails::edited, edited),
+                       Field(&PresetDetails::side_panel_description,
+                             std::string(side_panel_description))));
+}
+
+std::string EditedSidePanelDescription(std::u16string_view summary) {
+  return l10n_util::GetStringFUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_EDITED_SIDE_PANEL_DESCRIPTION,
+      std::u16string(summary));
 }
 
 base::DictValue MakeLayoutEntry(std::string_view id,
@@ -135,11 +155,16 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
     prefs_.registry()->RegisterListPref(prefs::kNtpDisabledModules);
     prefs_.registry()->RegisterListPref(prefs::kNtpHiddenModules);
     module_id_details_ = {
-        ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId, 0),
-        ntp::ModuleIdDetail(ntp_modules::kDriveModuleId, 0),
-        ntp::ModuleIdDetail(ntp_modules::kMostRelevantTabResumptionModuleId, 0),
-        ntp::ModuleIdDetail(ntp_modules::kTabGroupsModuleId, 0),
-        ntp::ModuleIdDetail(ntp_modules::kLaunchpadModuleId, 0),
+        ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId,
+                            IDS_NTP_MODULES_GOOGLE_CALENDAR_TITLE),
+        ntp::ModuleIdDetail(ntp_modules::kDriveModuleId,
+                            IDS_NTP_MODULES_DRIVE_NAME),
+        ntp::ModuleIdDetail(ntp_modules::kMostRelevantTabResumptionModuleId,
+                            IDS_NTP_MODULES_MOST_RELEVANT_TAB_RESUMPTION_TITLE),
+        ntp::ModuleIdDetail(ntp_modules::kTabGroupsModuleId,
+                            IDS_NTP_MODULES_TAB_GROUPS_TITLE),
+        ntp::ModuleIdDetail(ntp_modules::kLaunchpadModuleId,
+                            IDS_NTP_MODULES_LAUNCHPAD_TITLE),
     };
     legacy_module_ids_ = {
         ntp_modules::kGoogleCalendarModuleId,
@@ -191,6 +216,20 @@ class WidgetPlatformPageHandlerTest : public testing::Test {
             [&](std::vector<PresetDetailsPtr> p) { presets = std::move(p); });
     handler_->UpdatePresetDetails();
     task_environment_.RunUntilIdle();
+    testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+    return presets;
+  }
+
+  template <typename Action>
+  std::vector<PresetDetailsPtr> CaptureStateAndPresetDetailsPush(
+      Action action) {
+    std::vector<PresetDetailsPtr> presets;
+    EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+    EXPECT_CALL(*mock_page_, SetWidgetPresetDetails(_))
+        .WillOnce(
+            [&](std::vector<PresetDetailsPtr> p) { presets = std::move(p); });
+    action();
+    mock_page_->FlushForTesting();
     testing::Mock::VerifyAndClearExpectations(mock_page_.get());
     return presets;
   }
@@ -985,6 +1024,8 @@ TEST_F(WidgetPlatformPageHandlerTest, TreatsMissingPreviewingAsPreviewing) {
 
 TEST_F(WidgetPlatformPageHandlerTest,
        UpdatePresetDetailsPushesBuiltInPresetsInDisplayOrder) {
+  const std::string classic_default = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
   // `classic` comes first so that the chip shows it when no preset is active.
   EXPECT_THAT(
       CaptureUpdatePresetDetails(),
@@ -993,13 +1034,16 @@ TEST_F(WidgetPlatformPageHandlerTest,
                       IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_LABEL,
                       IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_DESCRIPTION,
                       "chrome://new-tab-page/modules/widget_platform/icons/"
-                      "preset_classic.png"),
+                      "preset_classic.png",
+                      /*edited=*/false, classic_default),
                   MatchesPresetDetails(
                       ntp::kProductivityWidgetPresetId,
                       IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_LABEL,
                       IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION,
                       "chrome://new-tab-page/modules/widget_platform/icons/"
-                      "preset_productivity.png")));
+                      "preset_productivity.png",
+                      /*edited=*/false,
+                      "Google Calendar, Google Drive, and Chrome Launchpad")));
 
   // Pushing the details neither pushes state nor writes prefs.
   EXPECT_TRUE(presets_pref().empty());
@@ -1655,6 +1699,377 @@ TEST_F(WidgetPlatformPageHandlerTest,
   EXPECT_TRUE(CapturePush([&] {
     handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
   }));
+  EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       PresetDetailsRePushesOnlyWhenDetailsChange) {
+  legacy_module_ids_.clear();
+  const std::string classic_default = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
+
+  // Before prefs are initialized, falls back to built-in defaults.
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(
+                      ntp::kProductivityWidgetPresetId, /*edited=*/false,
+                      "Google Calendar, Google Drive, and Chrome Launchpad")));
+
+  // Initializing default prefs and switching between presets without layout
+  // edits does not re-push `SetWidgetPresetDetails`.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(3);
+  handler_->UpdateWidgetPlatformState();
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  // Resizing a widget in `productivity` marks it edited and re-pushes.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        handler_->SetWidgetSize(ntp_modules::kDriveModuleId,
+                                WidgetSize::New(2, 1));
+      }),
+      ElementsAre(
+          MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/false,
+                               classic_default),
+          MatchesPresetSummary(
+              ntp::kProductivityWidgetPresetId, /*edited=*/true,
+              EditedSidePanelDescription(
+                  u"Google Calendar, Google Drive, and Chrome Launchpad"))));
+
+  // Restoring the default size clears `edited` and re-pushes.
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        handler_->SetWidgetSize(ntp_modules::kDriveModuleId,
+                                WidgetSize::New(1, 1));
+      }),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(
+                      ntp::kProductivityWidgetPresetId, /*edited=*/false,
+                      "Google Calendar, Google Drive, and Chrome Launchpad")));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       PresetDetailsEditedDetectionAndSidePanelDescriptionFormatting) {
+  legacy_module_ids_.clear();
+  const std::string classic_default = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
+  const std::u16string no_widgets = l10n_util::GetStringUTF16(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_EMPTY_SIDE_PANEL_DESCRIPTION);
+
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  ASSERT_EQ(CaptureUpdatePresetDetails().size(), 2u);
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kDriveModuleId},
+                                      /*disabled=*/false);
+      }),
+      ElementsAre(
+          MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/true,
+                               EditedSidePanelDescription(u"Google Drive")),
+          MatchesPresetSummary(
+              ntp::kProductivityWidgetPresetId, /*edited=*/false,
+              "Google Calendar, Google Drive, and Chrome Launchpad")));
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        ntp::SetWidgetModulesDisabled(
+            &prefs_, {ntp_modules::kTabGroupsModuleId}, /*disabled=*/false);
+      }),
+      ElementsAre(
+          MatchesPresetSummary(
+              ntp::kClassicWidgetPresetId, /*edited=*/true,
+              EditedSidePanelDescription(u"Google Drive and Your tab groups")),
+          MatchesPresetSummary(
+              ntp::kProductivityWidgetPresetId, /*edited=*/false,
+              "Google Calendar, Google Drive, and Chrome Launchpad")));
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        handler_->SetWidgetPosition(ntp_modules::kTabGroupsModuleId,
+                                    ntp_modules::kDriveModuleId);
+      }),
+      ElementsAre(
+          MatchesPresetSummary(
+              ntp::kClassicWidgetPresetId, /*edited=*/true,
+              EditedSidePanelDescription(u"Your tab groups and Google Drive")),
+          MatchesPresetSummary(
+              ntp::kProductivityWidgetPresetId, /*edited=*/false,
+              "Google Calendar, Google Drive, and Chrome Launchpad")));
+
+  // Disabling all widgets on `classic` leaves disabled tombstones in the pref
+  // but returns `classic` to unedited with its default description.
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        ntp::SetWidgetModulesDisabled(
+            &prefs_,
+            {ntp_modules::kDriveModuleId, ntp_modules::kTabGroupsModuleId},
+            /*disabled=*/true);
+      }),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(
+                      ntp::kProductivityWidgetPresetId, /*edited=*/false,
+                      "Google Calendar, Google Drive, and Chrome Launchpad")));
+  ASSERT_EQ(GetSavedPresetLayout(ntp::kClassicWidgetPresetId)->size(), 2u);
+
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        ntp::SetWidgetModulesDisabled(
+            &prefs_,
+            {ntp_modules::kGoogleCalendarModuleId, ntp_modules::kDriveModuleId,
+             ntp_modules::kLaunchpadModuleId},
+            /*disabled=*/true);
+      }),
+      ElementsAre(
+          MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/false,
+                               classic_default),
+          MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                               /*edited=*/true,
+                               EditedSidePanelDescription(no_widgets))));
+
+  // An explicit empty `layout: []` for `productivity` does not fall back to the
+  // built-in default.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  prefs_.SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      MakePresetsPref(ntp::kProductivityWidgetPresetId,
+                      ntp::kProductivityWidgetPresetId, base::ListValue()));
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(
+          MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/false,
+                               classic_default),
+          MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                               /*edited=*/true,
+                               EditedSidePanelDescription(no_widgets))));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest, PresetDetailsFiltersIneligibleModules) {
+  legacy_module_ids_.clear();
+  const std::string classic_default = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
+  const std::string no_widgets = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_EMPTY_SIDE_PANEL_DESCRIPTION);
+
+  // Managed-profile subset: `launchpad` is ineligible, so `productivity` only
+  // lists Google Calendar and Google Drive.
+  module_id_details_ = {
+      ntp::ModuleIdDetail(ntp_modules::kGoogleCalendarModuleId,
+                          IDS_NTP_MODULES_GOOGLE_CALENDAR_TITLE),
+      ntp::ModuleIdDetail(ntp_modules::kDriveModuleId,
+                          IDS_NTP_MODULES_DRIVE_NAME),
+  };
+  CreateHandler();
+
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                                       /*edited=*/false,
+                                       "Google Calendar and Google Drive")));
+
+  // Reordering `drive` and moving it back restores `edited == false` even
+  // though ineligible `launchpad` now sits between them in the pref.
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        handler_->SetWidgetPosition(ntp_modules::kDriveModuleId,
+                                    ntp_modules::kGoogleCalendarModuleId);
+      }),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(
+                      ntp::kProductivityWidgetPresetId, /*edited=*/true,
+                      EditedSidePanelDescription(
+                          u"Google Drive and Google Calendar"))));
+
+  EXPECT_THAT(
+      CaptureStateAndPresetDetailsPush([&] {
+        handler_->SetWidgetPosition(ntp_modules::kDriveModuleId, std::nullopt);
+      }),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                                       /*edited=*/false,
+                                       "Google Calendar and Google Drive")));
+  const base::ListValue* saved_productivity =
+      GetSavedPresetLayout(ntp::kProductivityWidgetPresetId);
+  ASSERT_TRUE(saved_productivity);
+  ASSERT_EQ(saved_productivity->size(), 3u);
+  EXPECT_EQ((*saved_productivity)[1].GetDict().FindStr(ntp::kWidgetIdKey),
+            ntp_modules::kLaunchpadModuleId);
+
+  // An enabled ineligible module in `classic` does not mark `classic` edited.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  prefs_.SetDict(
+      ntp_prefs::kNtpWidgetPlatformPresets,
+      MakePresetsPref(ntp::kClassicWidgetPresetId, ntp::kClassicWidgetPresetId,
+                      base::ListValue().Append(MakeLayoutEntry(
+                          ntp_modules::kOutlookCalendarModuleId, 1, 1, true))));
+  mock_page_->FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                                       /*edited=*/false,
+                                       "Google Calendar and Google Drive")));
+
+  // With zero eligible modules (e.g. signed-out profile), unedited `classic`
+  // keeps its copy and unedited `productivity` reports "No widgets".
+  module_id_details_.clear();
+  CreateHandler();
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(MatchesPresetSummary(ntp::kClassicWidgetPresetId,
+                                       /*edited=*/false, classic_default),
+                  MatchesPresetSummary(ntp::kProductivityWidgetPresetId,
+                                       /*edited=*/false, no_widgets)));
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       PresetDetailsTracksInactiveEditedPresetsAndSyncsAcrossHandlers) {
+  legacy_module_ids_.clear();
+  const std::string classic_default = l10n_util::GetStringUTF8(
+      IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
+
+  testing::StrictMock<MockPage> second_page;
+  mojo::Remote<ntp::widget_platform::mojom::PageHandler> second_remote;
+  WidgetPlatformPageHandler second_handler(
+      second_remote.BindNewPipeAndPassReceiver(),
+      second_page.BindAndGetRemote(), &prefs_, module_id_details_,
+      MakeLegacyModuleIdsGetter());
+
+  ASSERT_EQ(CaptureUpdatePresetDetails().size(), 2u);
+  EXPECT_CALL(second_page, SetWidgetPresetDetails(_)).Times(1);
+  second_handler.UpdatePresetDetails();
+  second_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  // Activating `productivity` does not re-push unchanged preset details.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kProductivityWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  std::vector<PresetDetailsPtr> first_presets;
+  std::vector<PresetDetailsPtr> second_presets;
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(*mock_page_, SetWidgetPresetDetails(_))
+      .WillOnce([&](std::vector<PresetDetailsPtr> p) {
+        first_presets = std::move(p);
+      });
+  EXPECT_CALL(second_page, SetWidgetPresetDetails(_))
+      .WillOnce([&](std::vector<PresetDetailsPtr> p) {
+        second_presets = std::move(p);
+      });
+  ntp::SetWidgetModulesDisabled(&prefs_, {ntp_modules::kLaunchpadModuleId},
+                                /*disabled=*/true);
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  const auto expected_after_first_edit = ElementsAre(
+      MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/false,
+                           classic_default),
+      MatchesPresetSummary(
+          ntp::kProductivityWidgetPresetId, /*edited=*/true,
+          EditedSidePanelDescription(u"Google Calendar and Google Drive")));
+  EXPECT_THAT(first_presets, expected_after_first_edit);
+  EXPECT_THAT(second_presets, expected_after_first_edit);
+
+  // Switching to `classic` keeps inactive `productivity` marked edited without
+  // sending a redundant preset-details push.
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_)).Times(1);
+  handler_->SetActiveWidgetPreset(ntp::kClassicWidgetPresetId, false);
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(mock_page_.get());
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  EXPECT_THAT(CaptureUpdatePresetDetails(), expected_after_first_edit);
+
+  // Mutating inactive `productivity` in prefs re-pushes to both handlers.
+  base::DictValue updated_root = presets_pref().Clone();
+  updated_root.EnsureDict(ntp::kWidgetPlatformPresetsKey)
+      ->EnsureDict(ntp::kProductivityWidgetPresetId)
+      ->Set(ntp::kWidgetPresetLayoutKey,
+            base::ListValue().Append(MakeLayoutEntry(
+                ntp_modules::kGoogleCalendarModuleId, 1, 1, true)));
+
+  EXPECT_CALL(*mock_page_, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(second_page, SetWidgetPlatformState(_)).Times(1);
+  EXPECT_CALL(*mock_page_, SetWidgetPresetDetails(_))
+      .WillOnce([&](std::vector<PresetDetailsPtr> p) {
+        first_presets = std::move(p);
+      });
+  EXPECT_CALL(second_page, SetWidgetPresetDetails(_))
+      .WillOnce([&](std::vector<PresetDetailsPtr> p) {
+        second_presets = std::move(p);
+      });
+  prefs_.SetDict(ntp_prefs::kNtpWidgetPlatformPresets, std::move(updated_root));
+  mock_page_->FlushForTesting();
+  second_page.FlushForTesting();
+
+  const auto expected_after_inactive_edit = ElementsAre(
+      MatchesPresetSummary(ntp::kClassicWidgetPresetId, /*edited=*/false,
+                           classic_default),
+      MatchesPresetSummary(ntp::kProductivityWidgetPresetId, /*edited=*/true,
+                           EditedSidePanelDescription(u"Google Calendar")));
+  EXPECT_THAT(first_presets, expected_after_inactive_edit);
+  EXPECT_THAT(second_presets, expected_after_inactive_edit);
+}
+
+TEST_F(WidgetPlatformPageHandlerTest,
+       PresetDetailsMarksLegacySeededClassicEdited) {
+  legacy_module_ids_ = {
+      ntp_modules::kGoogleCalendarModuleId,
+      ntp_modules::kDriveModuleId,
+  };
+
+  ASSERT_TRUE(CaptureUpdateState());
+  EXPECT_THAT(
+      CaptureUpdatePresetDetails(),
+      ElementsAre(
+          MatchesPresetSummary(
+              ntp::kClassicWidgetPresetId, /*edited=*/true,
+              EditedSidePanelDescription(u"Google Calendar and Google Drive")),
+          MatchesPresetSummary(
+              ntp::kProductivityWidgetPresetId, /*edited=*/false,
+              "Google Calendar, Google Drive, and Chrome Launchpad")));
   EXPECT_EQ(legacy_module_ids_getter_call_count_, 1);
 }
 

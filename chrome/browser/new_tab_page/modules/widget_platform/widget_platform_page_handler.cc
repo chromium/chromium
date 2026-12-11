@@ -17,8 +17,11 @@
 
 #include "base/check.h"
 #include "base/functional/bind.h"
+#include "base/i18n/icubridge/icu_bridge.h"
+#include "base/i18n/icubridge/list_formatter.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/values.h"
 #include "chrome/browser/new_tab_page/modules/modules_constants.h"
 #include "chrome/browser/new_tab_page/new_tab_page_util.h"
@@ -28,6 +31,8 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
+#include "mojo/public/cpp/bindings/clone_traits.h"
+#include "mojo/public/cpp/bindings/equals_traits.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
 
@@ -354,15 +359,16 @@ WidgetPlatformPageHandler::WidgetPlatformPageHandler(
   CHECK(pref_service_);
   for (const auto& detail : module_id_details) {
     if (!detail.id_.empty()) {
-      eligible_module_ids_.insert(detail.id_);
+      eligible_module_name_ids_.emplace(detail.id_, detail.name_message_id_);
     }
   }
 
   pref_change_registrar_.Init(pref_service_);
   pref_change_registrar_.Add(
       ntp_prefs::kNtpWidgetPlatformPresets,
-      base::BindRepeating(&WidgetPlatformPageHandler::PushWidgetPlatformState,
-                          base::Unretained(this)));
+      base::BindRepeating(
+          &WidgetPlatformPageHandler::OnWidgetPlatformPresetsPrefChanged,
+          base::Unretained(this)));
   pref_change_registrar_.Add(
       ntp_prefs::kNtpFocusModeEnabled,
       base::BindRepeating(&WidgetPlatformPageHandler::UpdateFocusModeEnabled,
@@ -402,8 +408,7 @@ void WidgetPlatformPageHandler::UpdateWidgetPlatformState() {
   if (modified) {
     pref_service_->SetDict(ntp_prefs::kNtpWidgetPlatformPresets,
                            std::move(updated));
-    // Writing to `kNtpWidgetPlatformPresets` already notifies
-    // `pref_change_registrar_`, which calls `PushWidgetPlatformState()`.
+    // `SetDict()` already notifies `OnWidgetPlatformPresetsPrefChanged()`.
     return;
   }
   PushWidgetPlatformState();
@@ -511,16 +516,8 @@ void WidgetPlatformPageHandler::SetActiveWidgetPreset(
 }
 
 void WidgetPlatformPageHandler::UpdatePresetDetails() {
-  std::vector<PresetDetailsPtr> presets;
-  presets.reserve(kBuiltInPresets.size());
-  for (const BuiltInPreset& preset : kBuiltInPresets) {
-    presets.push_back(PresetDetails::New(
-        std::string(preset.id),
-        l10n_util::GetStringUTF8(preset.label_message_id),
-        l10n_util::GetStringUTF8(preset.description_message_id),
-        GURL(base::StrCat(
-            {chrome::kChromeUINewTabPageURL, preset.thumbnail_path}))));
-  }
+  std::vector<PresetDetailsPtr> presets = BuildPresetDetails();
+  last_pushed_preset_details_ = mojo::Clone(presets);
   page_->SetWidgetPresetDetails(std::move(presets));
 }
 
@@ -541,6 +538,19 @@ void WidgetPlatformPageHandler::SetBrowseWidgetsDismissed(bool dismissed) {
                             dismissed);
 }
 
+void WidgetPlatformPageHandler::OnWidgetPlatformPresetsPrefChanged() {
+  PushWidgetPlatformState();
+  if (!last_pushed_preset_details_.has_value()) {
+    return;
+  }
+  std::vector<PresetDetailsPtr> presets = BuildPresetDetails();
+  if (mojo::Equals(*last_pushed_preset_details_, presets)) {
+    return;
+  }
+  last_pushed_preset_details_ = mojo::Clone(presets);
+  page_->SetWidgetPresetDetails(std::move(presets));
+}
+
 void WidgetPlatformPageHandler::PushWidgetPlatformState() {
   const base::DictValue& root =
       pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
@@ -556,13 +566,85 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
     state->layout.reserve(stored.size());
 
     for (auto& item : stored) {
-      if (eligible_module_ids_.contains(item->module_id)) {
+      if (eligible_module_name_ids_.contains(item->module_id)) {
         state->layout.push_back(std::move(item));
       }
     }
   }
 
   page_->SetWidgetPlatformState(std::move(state));
+}
+
+std::vector<PresetDetailsPtr> WidgetPlatformPageHandler::BuildPresetDetails()
+    const {
+  const base::DictValue& root =
+      pref_service_->GetDict(ntp_prefs::kNtpWidgetPlatformPresets);
+  const base::DictValue* stored_presets =
+      root.FindDict(ntp::kWidgetPlatformPresetsKey);
+  base::DictValue defaults_root;
+  PopulateMissingBuiltInPresets(defaults_root, pref_service_, {});
+
+  auto keep_enabled_eligible = [this](std::vector<WidgetLayoutItemPtr> items) {
+    std::erase_if(items, [this](const WidgetLayoutItemPtr& item) {
+      return !item->enabled ||
+             !eligible_module_name_ids_.contains(item->module_id);
+    });
+    return items;
+  };
+
+  std::vector<PresetDetailsPtr> presets;
+  presets.reserve(kBuiltInPresets.size());
+
+  for (const BuiltInPreset& preset : kBuiltInPresets) {
+    std::vector<WidgetLayoutItemPtr> active_items =
+        keep_enabled_eligible(ReadPresetLayout(defaults_root, preset.id));
+    bool edited = false;
+    const base::DictValue* stored_preset =
+        stored_presets ? stored_presets->FindDict(preset.id) : nullptr;
+    if (stored_preset && stored_preset->FindList(ntp::kWidgetPresetLayoutKey)) {
+      std::vector<WidgetLayoutItemPtr> stored_items =
+          keep_enabled_eligible(ReadPresetLayout(root, preset.id));
+      edited = !mojo::Equals(stored_items, active_items);
+      active_items = std::move(stored_items);
+    }
+
+    std::vector<std::u16string> widget_names;
+    widget_names.reserve(active_items.size());
+    for (const WidgetLayoutItemPtr& item : active_items) {
+      widget_names.push_back(l10n_util::GetStringUTF16(
+          eligible_module_name_ids_.at(item->module_id)));
+    }
+
+    std::u16string summary;
+    if (!widget_names.empty()) {
+      summary = base::i18n::IcuBridge::GetInstance()
+                    .list_formatter()
+                    ->FormatStandardList(widget_names);
+    } else if (preset.id == ntp::kClassicWidgetPresetId) {
+      summary = l10n_util::GetStringUTF16(
+          IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION);
+    } else {
+      summary = l10n_util::GetStringUTF16(
+          IDS_NTP_WIDGET_PLATFORM_PRESET_EMPTY_SIDE_PANEL_DESCRIPTION);
+    }
+
+    std::string side_panel_description =
+        edited
+            ? l10n_util::GetStringFUTF8(
+                  IDS_NTP_WIDGET_PLATFORM_PRESET_EDITED_SIDE_PANEL_DESCRIPTION,
+                  summary)
+            : base::UTF16ToUTF8(summary);
+
+    presets.push_back(PresetDetails::New(
+        std::string(preset.id),
+        l10n_util::GetStringUTF8(preset.label_message_id),
+        l10n_util::GetStringUTF8(preset.description_message_id),
+        GURL(base::StrCat(
+            {chrome::kChromeUINewTabPageURL, preset.thumbnail_path})),
+        edited, std::move(side_panel_description)));
+  }
+
+  return presets;
 }
 
 bool WidgetPlatformPageHandler::IsFocusModeEnabled() const {

@@ -16,6 +16,8 @@ function createPresetDetails(id: string, label: string): PresetDetails {
     label,
     description: `${label} description`,
     onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+    edited: false,
+    sidePanelDescription: `${label} side panel description`,
   };
 }
 

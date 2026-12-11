@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/new_tab_page/modules/new_tab_page_modules.h"
@@ -116,14 +117,23 @@ class WidgetPlatformPageHandler
   void SetBrowseWidgetsDismissed(bool dismissed) override;
 
  private:
+  void OnWidgetPlatformPresetsPrefChanged();
   // Pushes the current `WidgetPlatformState` snapshot to `page_` without
   // modifying `pref_service_`.
   void PushWidgetPlatformState();
+  // Builds built-in preset details without writing prefs; missing layouts fall
+  // back to built-in defaults.
+  std::vector<ntp::widget_platform::mojom::PresetDetailsPtr>
+  BuildPresetDetails() const;
   bool IsFocusModeEnabled() const;
 
   raw_ptr<PrefService> const pref_service_;
-  std::set<std::string> eligible_module_ids_;
+  base::flat_map<std::string, int> eligible_module_name_ids_;
   LegacyModuleIdsGetter legacy_module_ids_getter_;
+  // Last details pushed to `page_`; `std::nullopt` until
+  // `UpdatePresetDetails()` is called, gating and deduplicating re-pushes.
+  std::optional<std::vector<ntp::widget_platform::mojom::PresetDetailsPtr>>
+      last_pushed_preset_details_;
 
   mojo::Remote<ntp::widget_platform::mojom::Page> page_;
   mojo::Receiver<ntp::widget_platform::mojom::PageHandler> receiver_;

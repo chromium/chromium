@@ -20,6 +20,8 @@ const PRODUCTIVITY: PresetDetails = {
   label: 'Productivity',
   description: 'Your day in cards',
   onboardingThumbnailUrl: 'icons/link.svg',
+  edited: false,
+  sidePanelDescription: 'Google Calendar and Google Drive',
 };
 
 const ZEN: PresetDetails = {
@@ -27,6 +29,8 @@ const ZEN: PresetDetails = {
   label: 'Zen',
   description: 'Just a quote',
   onboardingThumbnailUrl: 'icons/info.svg',
+  edited: false,
+  sidePanelDescription: 'No widgets',
 };
 
 const CLASSIC: PresetDetails = {
@@ -34,6 +38,8 @@ const CLASSIC: PresetDetails = {
   label: 'Classic',
   description: 'Search and shortcuts',
   onboardingThumbnailUrl: 'icons/chevron.svg',
+  edited: false,
+  sidePanelDescription: 'The search box and your shortcuts',
 };
 
 // The default preset is deliberately not the first one.

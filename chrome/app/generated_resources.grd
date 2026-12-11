@@ -8655,6 +8655,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_PRODUCTIVITY_DESCRIPTION" desc="Short description of the Productivity layout preset, shown on the preset's card in the New Tab Page onboarding banner.">
         Your day in cards
       </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_CLASSIC_SIDE_PANEL_DESCRIPTION" desc="Subtitle for the unedited Classic New Tab Page layout preset in the Customize Chrome side panel, describing what is shown on the New Tab Page when no widgets are enabled.">
+        The search box and your shortcuts
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_EMPTY_SIDE_PANEL_DESCRIPTION" desc="Short subtitle for a New Tab Page layout preset in the Customize Chrome side panel when no widgets are enabled. May appear alone or after 'Edited · ' (e.g., 'Edited · No widgets').">
+        No widgets
+      </message>
+      <message name="IDS_NTP_WIDGET_PLATFORM_PRESET_EDITED_SIDE_PANEL_DESCRIPTION" desc="Subtitle for a customized New Tab Page layout preset in the Customize Chrome side panel. 'Edited' is a status label indicating that the preset has been modified by the user, separated visually by a middle dot (·) from WIDGET_SUMMARY, which is either a localized list of enabled widget names or 'No widgets'.">
+        Edited · <ph name="WIDGET_SUMMARY">$1<ex>Google Calendar and Google Drive</ex></ph>
+      </message>
 
       <!-- NTP Widget Platform Focus Mode Toggle -->
       <message name="IDS_NTP_FOCUS_MODE_TOGGLE_ARIA_LABEL" translateable="false" desc="Accessibility label for the mode switcher tablist on the New Tab Page that switches between Focus mode and Start mode.">

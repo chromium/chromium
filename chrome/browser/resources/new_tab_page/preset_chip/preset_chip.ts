@@ -69,7 +69,8 @@ export class PresetChipElement extends PresetChipElementBase {
     });
     this.removePresetDetailsListener_ =
         proxy.addPresetDetailsListener(presets => {
-          this.presets = presets.map(({id, label}) => ({id, label}));
+          this.presets =
+              presets.map(({id, label, edited}) => ({id, label, edited}));
         });
   }
 

@@ -6862,6 +6862,8 @@ suite('NewTabPageAppTest', () => {
         label,
         description: `${label} description`,
         onboardingThumbnailUrl: `chrome://new-tab-page/${id}.png`,
+        edited: false,
+        sidePanelDescription: `${label} side panel description`,
       };
     }
 

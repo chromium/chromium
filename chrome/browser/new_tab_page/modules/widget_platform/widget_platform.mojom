@@ -19,16 +19,22 @@ struct WidgetLayoutItem {
   bool enabled;
 };
 
-// Display metadata for a preset.
+// Display metadata and edited state for a preset.
 struct PresetDetails {
   // Preset ID accepted by `PageHandler.SetActiveWidgetPreset()`.
   string id;
   // Localized display name.
   string label;
-  // Localized short description of the preset.
+  // Localized short description of the preset shown in the onboarding banner.
   string description;
   // Thumbnail shown on the preset's onboarding card.
   url.mojom.Url onboarding_thumbnail_url;
+  // Whether the enabled eligible widgets (set, order, or sizes) differ from
+  // this preset's built-in defaults.
+  bool edited;
+  // Localized Customize Chrome subtitle for this preset (its enabled eligible
+  // widgets or empty-state copy), annotated as edited when `edited` is true.
+  string side_panel_description;
 };
 
 // Snapshot of the user's NTP widget platform state pushed to WebUI.
@@ -72,9 +78,9 @@ interface PageHandler {
   // `previewing` is true only when trying a preset from onboarding.
   SetActiveWidgetPreset(string preset_id, bool previewing);
 
-  // Triggers a call to `Page.SetWidgetPresetDetails()` with the presets in
-  // display order. Only built-in presets exist today.
-  // TODO(b/590077040): Push updates when custom presets change once they exist.
+  // Triggers `Page.SetWidgetPresetDetails()` and enables subsequent push
+  // updates. Only built-in presets exist today.
+  // TODO(b/590077040): Include custom presets once they exist.
   UpdatePresetDetails();
 
   // Sets whether Focus Mode is enabled on the NTP.
@@ -92,7 +98,9 @@ interface Page {
   // `ntp.widget_platform_presets` changes so all open NTP tabs and side panels
   // stay in sync.
   SetWidgetPlatformState(WidgetPlatformState state);
-  // Pushed on `UpdatePresetDetails()` with the presets in display order.
+  // Pushed in display order on `UpdatePresetDetails()`, and re-pushed
+  // thereafter whenever `ntp.widget_platform_presets` changes any preset's
+  // details (including inactive presets).
   SetWidgetPresetDetails(array<PresetDetails> presets);
   // Pushed on `UpdateFocusModeEnabled()` and whenever
   // `ntp.focus_mode_enabled` changes so all open NTP tabs stay in sync.
