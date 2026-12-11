@@ -554,7 +554,7 @@ public class NtpCustomizationMediatorUnitTest {
     public void testBuildListContent() {
         // Mock dependencies to enable FeedFeatures.isFeedEnabled(profile) to return true.
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
 
         assertTrue(FeedFeatures.isFeedEnabled(mProfile));
         assertEquals(List.of(MVT, NTP_CARDS, FEED, THEME), mMediator.buildListContent(mContext));
@@ -569,7 +569,7 @@ public class NtpCustomizationMediatorUnitTest {
     @Test
     public void testBuildListContent_themeDisabledByPolicy() {
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
         assertTrue(FeedFeatures.isFeedEnabled(mProfile));
         assertEquals(List.of(MVT, NTP_CARDS, FEED, THEME), mMediator.buildListContent(mContext));
 
@@ -681,7 +681,7 @@ public class NtpCustomizationMediatorUnitTest {
             testOnTemplateURLServiceChanged_OnMainBottomSheet_RemovesFeedWhenChangingDseFromGoogleToNonGoogle() {
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
 
         mMediator =
                 new NtpCustomizationMediator(
@@ -715,7 +715,7 @@ public class NtpCustomizationMediatorUnitTest {
             testOnTemplateURLServiceChanged_OnMainBottomSheet_AddsFeedWhenChangingDseFromNonGoogleToGoogle() {
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(false);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(false);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
 
         mMediator =
                 new NtpCustomizationMediator(
@@ -748,7 +748,7 @@ public class NtpCustomizationMediatorUnitTest {
     public void
             testOnTemplateURLServiceChanged_OnMainBottomSheet_DoesNotNotifyWhenChangingDseFromNonGoogleToAnotherNonGoogle() {
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(false);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
 
         mMediator =
                 new NtpCustomizationMediator(
@@ -775,7 +775,7 @@ public class NtpCustomizationMediatorUnitTest {
     @Test
     public void testOnTemplateURLServiceChanged_OnFeedBottomSheet_DismissesSheet() {
         when(mTemplateUrlService.isDefaultSearchEngineGoogle()).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
 
         mMediator =
                 new NtpCustomizationMediator(

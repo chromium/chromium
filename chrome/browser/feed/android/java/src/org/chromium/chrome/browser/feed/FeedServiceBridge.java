@@ -16,6 +16,7 @@ import org.chromium.base.ContextUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feed.v2.FeedUserActionType;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.xsurface.ImageCacheHelper;
 import org.chromium.chrome.browser.xsurface.ProcessScope;
 import org.chromium.chrome.browser.xsurface_provider.XSurfaceProcessScopeProvider;
@@ -30,8 +31,8 @@ public final class FeedServiceBridge {
         return XSurfaceProcessScopeProvider.getProcessScope();
     }
 
-    public static boolean isEnabled() {
-        return FeedServiceBridgeJni.get().isEnabled();
+    public static boolean isEnabled(Profile profile) {
+        return FeedServiceBridgeJni.get().isEnabled(profile);
     }
 
     /** Returns the top user specified locale. */
@@ -54,8 +55,8 @@ public final class FeedServiceBridge {
     }
 
     @CalledByNative
-    public static void clearAll() {
-        FeedSurfaceTracker.getInstance().clearAll();
+    public static void clearAll(@JniType("Profile*") Profile profile) {
+        FeedSurfaceTracker.clearAllForProfile(profile);
     }
 
     @CalledByNative
@@ -70,8 +71,8 @@ public final class FeedServiceBridge {
     }
 
     /** Called at startup to trigger creation of |FeedService|. */
-    public static void startup() {
-        FeedServiceBridgeJni.get().startup();
+    public static void startup(Profile profile) {
+        FeedServiceBridgeJni.get().startup(profile);
     }
 
     /** Retrieves the config value for load_more_trigger_lookahead. */
@@ -88,30 +89,24 @@ public final class FeedServiceBridge {
         return FeedServiceBridgeJni.get().getReliabilityLoggingId();
     }
 
-    /** Reports that a user action occurred which is associated with a feed stream. */
-    public static void reportOtherUserAction(
-            @StreamKind int streamKind, @FeedUserActionType int userAction) {
-        FeedServiceBridgeJni.get().reportOtherUserActionForStream(streamKind, userAction);
-    }
-
     /** Reports that a user action occurred which is independent of any feed stream. */
-    public static void reportOtherUserAction(@FeedUserActionType int userAction) {
-        FeedServiceBridgeJni.get().reportOtherUserAction(userAction);
+    public static void reportOtherUserAction(Profile profile, @FeedUserActionType int userAction) {
+        FeedServiceBridgeJni.get().reportOtherUserAction(profile, userAction);
     }
 
     /**
      * @return True if the user is signed in for feed purposes (i.e. if a personalized feed can be
      *     requested).
      */
-    public static boolean isSignedIn() {
-        return FeedServiceBridgeJni.get().isSignedIn();
+    public static boolean isSignedIn(Profile profile) {
+        return FeedServiceBridgeJni.get().isSignedIn(profile);
     }
 
     @NativeMethods
     public interface Natives {
-        boolean isEnabled();
+        boolean isEnabled(@JniType("Profile*") Profile profile);
 
-        void startup();
+        void startup(@JniType("Profile*") Profile profile);
 
         int getLoadMoreTriggerLookahead();
 
@@ -119,11 +114,9 @@ public final class FeedServiceBridge {
 
         long getReliabilityLoggingId();
 
-        void reportOtherUserActionForStream(
-                @StreamKind int streamKind, @FeedUserActionType int userAction);
+        void reportOtherUserAction(
+                @JniType("Profile*") Profile profile, @FeedUserActionType int userAction);
 
-        void reportOtherUserAction(@FeedUserActionType int userAction);
-
-        boolean isSignedIn();
+        boolean isSignedIn(@JniType("Profile*") Profile profile);
     }
 }

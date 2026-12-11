@@ -103,7 +103,7 @@ public class FeedSettingsMediator {
         mFeedSettingsPropertyModel.set(
                 SET_FEED_SWITCH_CONTENT_DESCRIPTION, getFeedSwitchContentDescription(context));
         mFeedSettingsPropertyModel.set(
-                LEARN_MORE_BUTTON_CLICK_LISTENER, FeedSettingsMediator::handleLearnMoreClick);
+                LEARN_MORE_BUTTON_CLICK_LISTENER, this::handleLearnMoreClick);
 
         if (sPrefChangeRegistarForTest != null) {
             mPrefChangeRegistrar = sPrefChangeRegistarForTest;
@@ -129,6 +129,7 @@ public class FeedSettingsMediator {
     @VisibleForTesting
     void onFeedSwitchToggled(boolean isChecked) {
         FeedUma.recordFeedBottomSheetItemsClicked(
+                mProfile,
                 isChecked ? FeedUserActionType.TAPPED_TURN_ON : FeedUserActionType.TAPPED_TURN_OFF);
         getPrefService().setBoolean(Pref.ARTICLES_LIST_VISIBLE, isChecked);
     }
@@ -187,7 +188,7 @@ public class FeedSettingsMediator {
     @VisibleForTesting
     List<Integer> buildFeedListContent() {
         List<Integer> content = new ArrayList<>();
-        if (FeedServiceBridge.isSignedIn()) {
+        if (FeedServiceBridge.isSignedIn(mProfile)) {
             content.add(ACTIVITY);
             content.add(INTERESTS);
         }
@@ -242,48 +243,52 @@ public class FeedSettingsMediator {
      * @param sectionType Type of the feed bottom sheet section.
      * @return The on click listener for the feed bottom sheet section type.
      */
-    private static @Nullable OnClickListener getListenerForSectionType(
+    private @Nullable OnClickListener getListenerForSectionType(
             @FeedSettingsBottomSheetSection int sectionType) {
         switch (sectionType) {
             case ACTIVITY:
-                return FeedSettingsMediator::handleActivityClick;
+                return this::handleActivityClick;
             case FOLLOWING:
-                return FeedSettingsMediator::handleFollowingClick;
+                return this::handleFollowingClick;
             case HIDDEN:
-                return FeedSettingsMediator::handleHiddenClick;
+                return this::handleHiddenClick;
             case INTERESTS:
-                return FeedSettingsMediator::handleInterestsClick;
+                return this::handleInterestsClick;
             default:
                 assert false : "Section type not supported!";
                 return null;
         }
     }
 
-    private static void handleActivityClick(View view) {
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_MANAGE_ACTIVITY);
+    private void handleActivityClick(View view) {
+        FeedUma.recordFeedBottomSheetItemsClicked(
+                mProfile, FeedUserActionType.TAPPED_MANAGE_ACTIVITY);
         launchUriActivity(view.getContext(), ACTIVITY_CLICK_URL);
     }
 
-    private static void handleFollowingClick(View view) {
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_MANAGE_FOLLOWING);
+    private void handleFollowingClick(View view) {
+        FeedUma.recordFeedBottomSheetItemsClicked(
+                mProfile, FeedUserActionType.TAPPED_MANAGE_FOLLOWING);
         launchUriActivity(view.getContext(), FOLLOWING_CLICK_URL);
     }
 
-    private static void handleHiddenClick(View view) {
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_MANAGE_HIDDEN);
+    private void handleHiddenClick(View view) {
+        FeedUma.recordFeedBottomSheetItemsClicked(
+                mProfile, FeedUserActionType.TAPPED_MANAGE_HIDDEN);
         launchUriActivity(view.getContext(), HIDDEN_CLICK_URL);
     }
 
-    private static void handleInterestsClick(View view) {
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_MANAGE_INTERESTS);
+    private void handleInterestsClick(View view) {
+        FeedUma.recordFeedBottomSheetItemsClicked(
+                mProfile, FeedUserActionType.TAPPED_MANAGE_INTERESTS);
         launchUriActivity(view.getContext(), INTERESTS_CLICK_URL);
     }
 
     @VisibleForTesting
-    static void handleLearnMoreClick(View view) {
+    void handleLearnMoreClick(View view) {
         launchUriActivity(view.getContext(), LEARN_MORE_CLICK_URL);
         BrowserUiUtils.recordModuleClickHistogram(BrowserUiUtils.ModuleTypeOnStartAndNtp.FEED);
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_LEARN_MORE);
+        FeedUma.recordFeedBottomSheetItemsClicked(mProfile, FeedUserActionType.TAPPED_LEARN_MORE);
     }
 
     /** Returns whether the feed articles are turned on and visible to the user. */

@@ -130,7 +130,7 @@ public class NtpCustomizationCoordinatorUnitTest {
         UserPrefs.setPrefServiceForTesting(mMockProfile, mMockPrefService);
         FeedFeatures.setFakePrefsForTest(mMockPrefService);
         FeedServiceBridgeJni.setInstanceForTesting(mMockFeedServiceBridgeJni);
-        when(mMockFeedServiceBridgeJni.isEnabled()).thenReturn(true);
+        when(mMockFeedServiceBridgeJni.isEnabled(mMockProfile)).thenReturn(true);
         NtpThemeCollectionBridgeJni.setInstanceForTesting(mNtpThemeCollectionBridgeJni);
         mNativeNtpThemeCollectionBridge = JniUniquePtr.createForTesting(1L);
         when(mNtpThemeCollectionBridgeJni.init(any(), any()))

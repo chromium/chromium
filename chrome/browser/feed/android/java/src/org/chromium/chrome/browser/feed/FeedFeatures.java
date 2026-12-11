@@ -27,7 +27,7 @@ public final class FeedFeatures {
      *     cached as it may change.
      */
     public static boolean isFeedEnabled(Profile profile) {
-        return FeedServiceBridge.isEnabled() && isFeedEnabledByDse(profile);
+        return FeedServiceBridge.isEnabled(profile) && isFeedEnabledByDse(profile);
     }
 
     private static boolean isFeedEnabledByDse(Profile profile) {

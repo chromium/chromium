@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.feed;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.feed.v2.FeedUserActionType;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Records UMA stats for the actions that the user takes on the feed in the NTP. */
 @NullMarked
@@ -40,11 +41,12 @@ public class FeedUma {
      * Records distinct metrics for each click on the section or button of the feed settings bottom
      * sheet in the NTP customization.
      *
+     * @param profile The {@link Profile} associated with the feed settings bottom sheet.
      * @param feedUserActionType The section or button got clicked in the Feed bottom sheet.
      */
     public static void recordFeedBottomSheetItemsClicked(
-            @FeedUserActionType int feedUserActionType) {
-        FeedServiceBridge.reportOtherUserAction(feedUserActionType);
+            Profile profile, @FeedUserActionType int feedUserActionType) {
+        FeedServiceBridge.reportOtherUserAction(profile, feedUserActionType);
 
         if (feedUserActionType == FeedUserActionType.TAPPED_TURN_ON) {
             recordArticlesListVisible(/* isArticlesListVisible= */ true);

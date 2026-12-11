@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -246,7 +247,7 @@ public class FeedSurfaceCoordinatorTest {
         FeedSurfaceMediator.setPrefForTest(mPrefChangeRegistrar, mPrefService);
         FeedFeatures.setFakePrefsForTest(mPrefService);
         // We want to make the feed service bridge ignore the ablation flag.
-        when(mFeedServiceBridgeJniMock.isEnabled())
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfileMock))
                 .thenAnswer(invocation -> mPrefService.getBoolean(Pref.ENABLE_SNIPPETS));
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
@@ -292,7 +293,7 @@ public class FeedSurfaceCoordinatorTest {
         if (mCoordinator != null) {
             mCoordinator.destroy();
         }
-        FeedSurfaceTracker.getInstance().resetForTest();
+        FeedSurfaceTracker.resetForTesting();
         FeedSurfaceMediator.setPrefForTest(null, null);
     }
 
@@ -313,7 +314,7 @@ public class FeedSurfaceCoordinatorTest {
 
     @Test
     public void testActivate_startupCalled() {
-        FeedSurfaceTracker.getInstance().startup();
+        FeedSurfaceTracker.getForProfile(mProfileMock).startup();
 
         // Startup should activate the coordinator and bind the feed.
         assertEquals(true, mCoordinator.isActive());
@@ -322,7 +323,7 @@ public class FeedSurfaceCoordinatorTest {
 
     @Test
     public void testToggleSurfaceOpened() {
-        FeedSurfaceTracker.getInstance().startup();
+        FeedSurfaceTracker.getForProfile(mProfileMock).startup();
         mCoordinator.onSurfaceClosed();
 
         // Coordinator should be inactive because we closed the surface. Feed is unbound.
@@ -524,7 +525,10 @@ public class FeedSurfaceCoordinatorTest {
         verify(mFeedActionDelegate).destroy();
         verify(mEdgeToEdgeController).unregisterAdjuster(any());
         assertEquals(0, mContentManagerCaptor.getValue().getItemCount());
-        assertFalse(FeedSurfaceTracker.getInstance().mCoordinators.contains(mCoordinator));
+        assertFalse(
+                FeedSurfaceTracker.getForProfile(mProfileMock)
+                        .mCoordinators
+                        .contains(mCoordinator));
         assertEquals(0, mTabStripHeightSupplier.getObserverCount());
         assertNull(mRecyclerView.getItemAnimator());
         assertEquals(0, mCoordinator.getRootViewForTesting().getChildCount());
@@ -538,7 +542,7 @@ public class FeedSurfaceCoordinatorTest {
         DeviceInfo.setIsFoldableForTesting(true);
         when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(false);
 
-        FeedSurfaceTracker.getInstance().startup();
+        FeedSurfaceTracker.getForProfile(mProfileMock).startup();
 
         verify(mMediatorSpy).manualRefresh(any());
         verify(mPrefService).setBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE, true);
@@ -550,7 +554,7 @@ public class FeedSurfaceCoordinatorTest {
         DeviceInfo.setIsFoldableForTesting(true);
         when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(true);
 
-        FeedSurfaceTracker.getInstance().startup();
+        FeedSurfaceTracker.getForProfile(mProfileMock).startup();
 
         verify(mMediatorSpy, never()).manualRefresh(any());
         verify(mPrefService, never())
@@ -563,7 +567,7 @@ public class FeedSurfaceCoordinatorTest {
         DeviceInfo.setIsFoldableForTesting(true);
         when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(true);
 
-        FeedSurfaceTracker.getInstance().startup();
+        FeedSurfaceTracker.getForProfile(mProfileMock).startup();
 
         verify(mMediatorSpy).manualRefresh(any());
         verify(mPrefService).setBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE, false);
@@ -696,6 +700,78 @@ public class FeedSurfaceCoordinatorTest {
                         any(),
                         isNull(),
                         any());
+    }
+
+    @Test
+    public void testIsSignedInUsesCoordinatorProfile() {
+        ProfileManager.setLastUsedProfileForTesting(mock(Profile.class));
+        when(mFeedServiceBridgeJniMock.isSignedIn(mProfileMock)).thenReturn(true);
+
+        assertTrue(mCoordinator.isSignedIn());
+        verify(mFeedServiceBridgeJniMock).isSignedIn(mProfileMock);
+    }
+
+    @Test
+    public void testFeedFeaturesIsFeedEnabledUsesProvidedProfile() {
+        Profile otherProfile = mock(Profile.class);
+        ProfileManager.setLastUsedProfileForTesting(mProfileMock);
+        when(mFeedServiceBridgeJniMock.isEnabled(otherProfile)).thenReturn(true);
+
+        assertTrue(FeedFeatures.isFeedEnabled(otherProfile));
+        verify(mFeedServiceBridgeJniMock).isEnabled(otherProfile);
+    }
+
+    @Test
+    public void testStartupScopedToProfile() {
+        Profile otherProfile = mock(Profile.class);
+        SurfaceCoordinator otherCoordinator = mock(SurfaceCoordinator.class);
+        FeedSurfaceTracker otherTracker = FeedSurfaceTracker.getForProfile(otherProfile);
+        FeedSurfaceTracker tracker = FeedSurfaceTracker.getForProfile(mProfileMock);
+        otherTracker.trackSurface(otherCoordinator);
+        try {
+            otherTracker.startup();
+            // Calling startup again for the same profile should be a no-op.
+            otherTracker.startup();
+
+            verify(mFeedServiceBridgeJniMock, times(1)).startup(otherProfile);
+            verify(mFeedServiceBridgeJniMock, never()).startup(mProfileMock);
+            verify(otherCoordinator, times(1)).onSurfaceOpened();
+            mCoordinator.onSurfaceOpened();
+            assertFalse(mCoordinator.isActive());
+
+            tracker.startup();
+
+            verify(mFeedServiceBridgeJniMock, times(1)).startup(mProfileMock);
+            assertTrue(mCoordinator.isActive());
+            verify(otherCoordinator, times(1)).onSurfaceOpened();
+        } finally {
+            otherTracker.untrackSurface(otherCoordinator);
+        }
+    }
+
+    @Test
+    public void testClearAllScopedToProfile() {
+        Profile otherProfile = mock(Profile.class);
+        SurfaceCoordinator otherCoordinator = mock(SurfaceCoordinator.class);
+        when(otherCoordinator.isActive()).thenReturn(true);
+        FeedSurfaceTracker otherTracker = FeedSurfaceTracker.getForProfile(otherProfile);
+        otherTracker.trackSurface(otherCoordinator);
+        try {
+            FeedSurfaceTracker.getForProfile(mProfileMock).startup();
+            assertTrue(mCoordinator.isActive());
+            clearInvocations(mMediatorSpy);
+
+            FeedServiceBridge.clearAll(otherProfile);
+
+            verify(otherCoordinator).onSurfaceClosed();
+            verify(otherCoordinator).onSurfaceOpened();
+            verify(mProcessScope).resetAccount();
+            verify(mMediatorSpy, never()).onSurfaceClosed();
+            verify(mMediatorSpy, never()).onSurfaceOpened();
+            assertTrue(mCoordinator.isActive());
+        } finally {
+            otherTracker.untrackSurface(otherCoordinator);
+        }
     }
 
     private boolean hasStreamBound() {

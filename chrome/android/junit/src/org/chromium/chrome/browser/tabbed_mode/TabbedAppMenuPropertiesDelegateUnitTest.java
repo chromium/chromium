@@ -3204,7 +3204,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         setMenuOptions(new MenuOptions());
         mActivityTabProvider.setForTesting(ntpTab);
         when(mReadAloudController.isAvailable()).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
 
@@ -3222,7 +3222,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         setMenuOptions(new MenuOptions());
         mActivityTabProvider.setForTesting(mTab);
         when(mReadAloudController.isAvailable()).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
 
@@ -3240,7 +3240,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         setMenuOptions(new MenuOptions());
         mActivityTabProvider.setForTesting(ntpTab);
         when(mReadAloudController.isAvailable()).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(false);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(false);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
 
@@ -3258,7 +3258,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         setMenuOptions(new MenuOptions());
         mActivityTabProvider.setForTesting(ntpTab);
         when(mReadAloudController.isAvailable()).thenReturn(true);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(false);
 
@@ -3276,7 +3276,7 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
         setMenuOptions(new MenuOptions());
         mActivityTabProvider.setForTesting(ntpTab);
         when(mReadAloudController.isAvailable()).thenReturn(false);
-        when(mFeedServiceBridgeJniMock.isEnabled()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfile)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
 

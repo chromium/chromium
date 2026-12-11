@@ -11,6 +11,8 @@
 #include "components/feed/core/v2/public/types.h"
 #include "url/gurl.h"
 
+class Profile;
+
 namespace feed {
 
 // Native access to |FeedServiceBridge| in Java.
@@ -18,11 +20,9 @@ class FeedServiceBridge {
  public:
   static std::string GetLanguageTag();
   static DisplayMetrics GetDisplayMetrics();
-  static void ClearAll();
-  static bool IsEnabled();
+  static void ClearAll(Profile& profile);
   static void PrefetchImage(const GURL& url);
   static uint64_t GetReliabilityLoggingId();
-  static bool IsSignedIn();
 };
 
 }  // namespace feed

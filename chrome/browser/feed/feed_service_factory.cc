@@ -37,6 +37,7 @@
 #include "google_apis/google_api_keys.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/feed/android/feed_service_bridge.h"
 #include "chrome/browser/feed/android/refresh_task_scheduler_impl.h"
 #include "chrome/browser/flags/android/chrome_feature_list.h"
@@ -64,6 +65,9 @@ class NoOpRefreshTaskScheduler : public feed::RefreshTaskScheduler {
 
 class FeedServiceDelegateImpl : public FeedService::Delegate {
  public:
+#if BUILDFLAG(IS_ANDROID)
+  explicit FeedServiceDelegateImpl(Profile& profile) : profile_(profile) {}
+#endif
   ~FeedServiceDelegateImpl() override = default;
   std::string GetLanguageTag() override {
 #if BUILDFLAG(IS_ANDROID)
@@ -96,7 +100,7 @@ class FeedServiceDelegateImpl : public FeedService::Delegate {
   void ClearAll() override {
     // TODO(jianli): Need to figure out what to do for desktop version.
 #if BUILDFLAG(IS_ANDROID)
-    FeedServiceBridge::ClearAll();
+    FeedServiceBridge::ClearAll(*profile_);
 #endif
   }
   void PrefetchImage(const GURL& url) override {
@@ -132,6 +136,9 @@ class FeedServiceDelegateImpl : public FeedService::Delegate {
   }
 
  private:
+#if BUILDFLAG(IS_ANDROID)
+  const raw_ref<Profile> profile_;
+#endif
   Experiments experiments_;
   std::string feed_launch_cui_metadata_;
 };
@@ -209,11 +216,12 @@ FeedServiceFactory::BuildServiceInstanceForBrowserContext(
 #endif
 
   return std::make_unique<FeedService>(
-      std::make_unique<FeedServiceDelegateImpl>(),
 #if BUILDFLAG(IS_ANDROID)
+      std::make_unique<FeedServiceDelegateImpl>(*profile),
       std::make_unique<RefreshTaskSchedulerImpl>(
           background_task::BackgroundTaskSchedulerFactory::GetScheduler()),
 #else
+      std::make_unique<FeedServiceDelegateImpl>(),
       std::make_unique<internal::NoOpRefreshTaskScheduler>(),
 #endif
       profile->GetPrefs(), g_browser_process->local_state(),

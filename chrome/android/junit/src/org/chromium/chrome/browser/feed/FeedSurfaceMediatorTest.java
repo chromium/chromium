@@ -127,7 +127,7 @@ public class FeedSurfaceMediatorTest {
         ApplicationStatus.onStateChangeForTesting(mActivity, ActivityState.CREATED);
 
         // We want to make the feed service bridge ignore the ablation flag.
-        when(mFeedServiceBridgeJniMock.isEnabled())
+        when(mFeedServiceBridgeJniMock.isEnabled(mProfileMock))
                 .thenAnswer(invocation -> mPrefService.getBoolean(Pref.ENABLE_SNIPPETS));
         when(mIdentityService.getSigninManager(any(Profile.class))).thenReturn(mSigninManager);
         when(mSigninManager.getIdentityManager()).thenReturn(mIdentityManager);
@@ -315,7 +315,7 @@ public class FeedSurfaceMediatorTest {
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);
 
         mFeedSurfaceMediator.updateContent();
-        when(mFeedServiceBridgeJniMock.isSignedIn()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isSignedIn(mProfileMock)).thenReturn(true);
         when(mUrlService.isDefaultSearchEngineGoogle()).thenReturn(false);
         when(mPrefService.getBoolean(Pref.ARTICLES_LIST_VISIBLE)).thenReturn(true);
         when(mPrefService.getBoolean(Pref.ENABLE_SNIPPETS_BY_DSE)).thenReturn(true);

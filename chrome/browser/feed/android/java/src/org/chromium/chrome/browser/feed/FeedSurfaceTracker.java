@@ -10,6 +10,8 @@ import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.feed.componentinterfaces.SurfaceCoordinator;
+import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileKeyedMap;
 import org.chromium.chrome.browser.xsurface.ProcessScope;
 
 import java.util.ArrayList;
@@ -25,25 +27,41 @@ public class FeedSurfaceTracker implements SurfaceCoordinator.Observer {
         void surfaceOpened();
     }
 
-    private static @Nullable FeedSurfaceTracker sSurfaceTracker;
+    private static final ProfileKeyedMap<FeedSurfaceTracker> sTrackers =
+            new ProfileKeyedMap<>(FeedSurfaceTracker::destroy);
 
-    // We avoid attaching surfaces until after |startup()| is called. This ensures that
-    // the correct sign-in state is used if attaching the surface triggers a fetch.
+    private final Profile mProfile;
+
+    // We avoid attaching surfaces until after |startup()| is called. This ensures that the
+    // correct sign-in state is used if attaching the surface triggers a fetch.
     private boolean mStartupCalled;
 
     private final ObserverList<Observer> mObservers = new ObserverList<>();
 
-    // Tracks all the instances of FeedSurfaceCoordinator.
+    // Tracks all the instances of FeedSurfaceCoordinator for this Profile.
     @VisibleForTesting @Nullable HashSet<SurfaceCoordinator> mCoordinators;
 
-    public static FeedSurfaceTracker getInstance() {
-        if (sSurfaceTracker == null) {
-            sSurfaceTracker = new FeedSurfaceTracker();
-        }
-        return sSurfaceTracker;
+    /** Returns the {@link FeedSurfaceTracker} for the given {@link Profile}. */
+    public static FeedSurfaceTracker getForProfile(Profile profile) {
+        assert !profile.isOffTheRecord();
+        return sTrackers.getForProfile(profile, FeedSurfaceTracker::new);
     }
 
-    private FeedSurfaceTracker() {}
+    private FeedSurfaceTracker(Profile profile) {
+        mProfile = profile;
+    }
+
+    private void destroy() {
+        if (mCoordinators != null) {
+            for (SurfaceCoordinator coordinator : mCoordinators) {
+                coordinator.removeObserver(this);
+            }
+            mCoordinators.clear();
+            mCoordinators = null;
+        }
+        mObservers.clear();
+        mStartupCalled = false;
+    }
 
     /**
      * @return the process scope for the feed.
@@ -52,11 +70,11 @@ public class FeedSurfaceTracker implements SurfaceCoordinator.Observer {
         return FeedServiceBridge.xSurfaceProcessScope();
     }
 
-    /** Warms up the feed native components. */
+    /** Warms up the feed native components for this profile. */
     public void startup() {
         if (mStartupCalled) return;
         mStartupCalled = true;
-        FeedServiceBridge.startup();
+        FeedServiceBridge.startup(mProfile);
         if (mCoordinators != null) {
             for (SurfaceCoordinator coordinator : mCoordinators) {
                 coordinator.onSurfaceOpened();
@@ -92,6 +110,14 @@ public class FeedSurfaceTracker implements SurfaceCoordinator.Observer {
         coordinator.addObserver(this);
     }
 
+    /** Clears all inactive coordinators and resets account for {@code profile}, if tracked. */
+    static void clearAllForProfile(Profile profile) {
+        FeedSurfaceTracker tracker = sTrackers.getForProfile(profile);
+        if (tracker != null) {
+            tracker.clearAll();
+        }
+    }
+
     /** Clears all inactive coordinators and resets account. */
     public void clearAll() {
         if (mCoordinators == null) return;
@@ -122,7 +148,7 @@ public class FeedSurfaceTracker implements SurfaceCoordinator.Observer {
         }
     }
 
-    public void resetForTest() {
-        mStartupCalled = false;
+    public static void resetForTesting() {
+        sTrackers.destroy();
     }
 }

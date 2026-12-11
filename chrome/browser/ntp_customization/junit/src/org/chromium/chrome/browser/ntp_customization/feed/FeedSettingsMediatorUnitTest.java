@@ -23,7 +23,6 @@ import static org.chromium.chrome.browser.ntp_customization.feed.FeedSettingsCoo
 import static org.chromium.chrome.browser.ntp_customization.feed.FeedSettingsCoordinator.FeedSettingsBottomSheetSection.FOLLOWING;
 import static org.chromium.chrome.browser.ntp_customization.feed.FeedSettingsCoordinator.FeedSettingsBottomSheetSection.HIDDEN;
 import static org.chromium.chrome.browser.ntp_customization.feed.FeedSettingsCoordinator.FeedSettingsBottomSheetSection.INTERESTS;
-import static org.chromium.chrome.browser.ntp_customization.feed.FeedSettingsMediator.handleLearnMoreClick;
 
 import android.app.Activity;
 import android.content.Context;
@@ -51,6 +50,7 @@ import org.robolectric.shadows.ShadowActivity;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.feed.FeedServiceBridge;
 import org.chromium.chrome.browser.feed.FeedServiceBridgeJni;
+import org.chromium.chrome.browser.feed.v2.FeedUserActionType;
 import org.chromium.chrome.browser.ntp_customization.BottomSheetDelegate;
 import org.chromium.chrome.browser.ntp_customization.ListContainerViewDelegate;
 import org.chromium.chrome.browser.ntp_customization.R;
@@ -160,9 +160,13 @@ public class FeedSettingsMediatorUnitTest {
     public void testOnFeedSwitchToggled() {
         mFeedSettingsMediator.onFeedSwitchToggled(/* isChecked= */ true);
         verify(mPrefService).setBoolean(eq(Pref.ARTICLES_LIST_VISIBLE), eq(true));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_TURN_ON);
 
         mFeedSettingsMediator.onFeedSwitchToggled(/* isChecked= */ false);
         verify(mPrefService).setBoolean(eq(Pref.ARTICLES_LIST_VISIBLE), eq(false));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_TURN_OFF);
     }
 
     @Test
@@ -179,7 +183,7 @@ public class FeedSettingsMediatorUnitTest {
     @Test
     public void testCreateListContainerViewDelegate() {
         // Verifies that there is no sections when user has not signed in.
-        when(mFeedServiceBridgeJniMock.isSignedIn()).thenReturn(false);
+        when(mFeedServiceBridgeJniMock.isSignedIn(mProfile)).thenReturn(false);
         mFeedSettingsMediator.setListItemsContentForTesting(
                 mFeedSettingsMediator.buildFeedListContent());
         ListContainerViewDelegate delegateForNotSignedIn =
@@ -187,7 +191,7 @@ public class FeedSettingsMediatorUnitTest {
         Assert.assertTrue(delegateForNotSignedIn.getListItems().isEmpty());
 
         // Verifies the sections when user has signed in.
-        when(mFeedServiceBridgeJniMock.isSignedIn()).thenReturn(true);
+        when(mFeedServiceBridgeJniMock.isSignedIn(mProfile)).thenReturn(true);
         mFeedSettingsMediator.setListItemsContentForTesting(
                 mFeedSettingsMediator.buildFeedListContent());
         ListContainerViewDelegate delegateForSignedIn = mFeedSettingsMediator.createListDelegate();
@@ -215,9 +219,11 @@ public class FeedSettingsMediatorUnitTest {
 
     @Test
     public void testHandleLearnMoreClick() {
-        handleLearnMoreClick(mView);
+        mFeedSettingsMediator.handleLearnMoreClick(mView);
         Intent intent = mShadowActivity.peekNextStartedActivityForResult().intent;
         assertEquals(intent.getData(), Uri.parse("https://support.google.com/chrome/?p=new_tab"));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_LEARN_MORE);
     }
 
     /** Verifies that the subtitles of sections are correct. */
@@ -265,6 +271,8 @@ public class FeedSettingsMediatorUnitTest {
         Intent intent = mShadowActivity.peekNextStartedActivityForResult().intent;
         assertEquals(
                 intent.getData(), Uri.parse("https://myactivity.google.com/myactivity?product=50"));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_MANAGE_ACTIVITY);
 
         // Verifies the click listener is correct for Following section.
         delegateWithFollowing.getListener(FOLLOWING).onClick(mView);
@@ -272,6 +280,8 @@ public class FeedSettingsMediatorUnitTest {
         assertEquals(
                 intent.getData(),
                 Uri.parse("https://www.google.com/preferences/interests/yourinterests?sh=n"));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_MANAGE_FOLLOWING);
 
         // Verifies the click listener is correct for Hidden section.
         delegateWithFollowing.getListener(HIDDEN).onClick(mView);
@@ -279,10 +289,14 @@ public class FeedSettingsMediatorUnitTest {
         assertEquals(
                 intent.getData(),
                 Uri.parse("https://www.google.com/preferences/interests/hidden?sh=n"));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_MANAGE_HIDDEN);
 
         // Verifies the click listener is correct for Interests section.
         delegateWithoutFollowing.getListener(INTERESTS).onClick(mView);
         intent = mShadowActivity.peekNextStartedActivityForResult().intent;
         assertEquals(intent.getData(), Uri.parse("https://www.google.com/preferences/interests"));
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_MANAGE_INTERESTS);
     }
 }

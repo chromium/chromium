@@ -20,6 +20,7 @@ import org.robolectric.Robolectric;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.feed.v2.FeedUserActionType;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Unit tests for {@link FeedUma}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -27,6 +28,7 @@ public class FeedUmaTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private FeedServiceBridge.Natives mFeedServiceBridgeJniMock;
+    @Mock private Profile mProfile;
 
     @Before
     public void setUpTest() {
@@ -44,17 +46,19 @@ public class FeedUmaTest {
                 HistogramWatcher.newBuilder()
                         .expectBooleanRecord(articlesListVisibleHistogramName, true)
                         .build();
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_TURN_ON);
+        FeedUma.recordFeedBottomSheetItemsClicked(mProfile, FeedUserActionType.TAPPED_TURN_ON);
         histogramWatcher.assertExpected();
-        verify(mFeedServiceBridgeJniMock).reportOtherUserAction(FeedUserActionType.TAPPED_TURN_ON);
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_TURN_ON);
 
         histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectBooleanRecord(articlesListVisibleHistogramName, false)
                         .build();
-        FeedUma.recordFeedBottomSheetItemsClicked(FeedUserActionType.TAPPED_TURN_OFF);
+        FeedUma.recordFeedBottomSheetItemsClicked(mProfile, FeedUserActionType.TAPPED_TURN_OFF);
         histogramWatcher.assertExpected();
-        verify(mFeedServiceBridgeJniMock).reportOtherUserAction(FeedUserActionType.TAPPED_TURN_OFF);
+        verify(mFeedServiceBridgeJniMock)
+                .reportOtherUserAction(mProfile, FeedUserActionType.TAPPED_TURN_OFF);
 
         // Verifies that the histogram is logged correctly when different sections in the feed
         // bottom sheet are clicked.
@@ -69,7 +73,7 @@ public class FeedUmaTest {
 
     private void testRecordFeedBottomSheetItemsClickedImpl(
             @FeedUserActionType int feedUserActionType) {
-        FeedUma.recordFeedBottomSheetItemsClicked(feedUserActionType);
-        verify(mFeedServiceBridgeJniMock).reportOtherUserAction(feedUserActionType);
+        FeedUma.recordFeedBottomSheetItemsClicked(mProfile, feedUserActionType);
+        verify(mFeedServiceBridgeJniMock).reportOtherUserAction(mProfile, feedUserActionType);
     }
 }

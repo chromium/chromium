@@ -1631,17 +1631,20 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 TraceEvent.scoped(
                         "ChromeTabbedActivity."
                                 + "maybeGetFeedAppLifecycleAndMaybeCreatePageViewObserver")) {
-            FeedSurfaceTracker.getInstance().startup();
-
             getProfileProviderSupplier()
                     .runSyncOrOnAvailable(
-                            (ProfileProvider profileProvider) ->
-                                    UsageStatsService.createPageViewObserverIfEnabled(
-                                            this,
-                                            getLifecycleDispatcher(),
-                                            profileProvider.getOriginalProfile(),
-                                            getActivityTabProvider(),
-                                            getTabContentManagerSupplier().asNonNull()));
+                            mCallbackController.makeCancelable(
+                                    (ProfileProvider profileProvider) -> {
+                                        Profile originalProfile =
+                                                profileProvider.getOriginalProfile();
+                                        FeedSurfaceTracker.getForProfile(originalProfile).startup();
+                                        UsageStatsService.createPageViewObserverIfEnabled(
+                                                this,
+                                                getLifecycleDispatcher(),
+                                                originalProfile,
+                                                getActivityTabProvider(),
+                                                getTabContentManagerSupplier().asNonNull());
+                                    }));
         }
     }
 
