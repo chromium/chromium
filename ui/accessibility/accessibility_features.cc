@@ -75,6 +75,22 @@ bool IsAccessibilityMapToNewClassNamesEnabled() {
       ::features::kAccessibilityMapToNewClassNames);
 }
 
+BASE_FEATURE(kAccessibilityMapToNewEditorialAnnotationsClassNames,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
+}
+
+BASE_FEATURE(kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsEnabled() {
+  return IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled() &&
+         base::FeatureList::IsEnabled(
+             ::features::
+                 kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions);
+}
+
 BASE_FEATURE(kAccessibilityMapToNewLandmarkClassNames,
              base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityMapToNewLandmarkClassNamesEnabled() {

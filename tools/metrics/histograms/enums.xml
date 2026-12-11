@@ -8431,6 +8431,8 @@ from previous Chrome versions.
   <int value="-1954122445" label="PrintManagementSetupAssistance:disabled"/>
   <int value="-1953840665"
       label="SearchCustomizableShortcutsInLauncher:enabled"/>
+  <int value="-1953785096"
+      label="AccessibilityMapToNewEditorialAnnotationsClassNames:enabled"/>
   <int value="-1953513285"
       label="LensSearchSidePanelDefaultWidthChange:enabled"/>
   <int value="-1953145846" label="TargetEmbeddingLookalikes:disabled"/>
@@ -10754,6 +10756,8 @@ from previous Chrome versions.
   <int value="-1279151596" label="TreatBootstrapAsDefault:enabled"/>
   <int value="-1278986008" label="DirectSocketsInServiceWorkers:disabled"/>
   <int value="-1278796760" label="QueryInOmnibox:enabled"/>
+  <int value="-1278519262"
+      label="AccessibilityMapToNewEditorialAnnotationsClassNames:disabled"/>
   <int value="-1277216823" label="ClearUndecryptablePasswords:disabled"/>
   <int value="-1276912933" label="enable-quick-unlock-pin"/>
   <int value="-1276579737" label="PictureInPictureAPI:disabled"/>
@@ -15606,6 +15610,8 @@ from previous Chrome versions.
   <int value="146139744" label="CrOSLateBootPermissiveUsbPassthrough:disabled"/>
   <int value="146229312" label="WebPaymentsExperimentalFeatures:enabled"/>
   <int value="146553675" label="BookmarkBottomSheet:disabled"/>
+  <int value="146796433"
+      label="AccessibilityDeprecateEditorialAnnotationsRoleDescriptions:disabled"/>
   <int value="147342055" label="ChromeHomeClearUrlOnOpen:disabled"/>
   <int value="147373243" label="enable-deferred-image-decoding"/>
   <int value="147645817" label="DnsHttpssvc:enabled"/>
@@ -20250,6 +20256,8 @@ from previous Chrome versions.
   <int value="1505194447" label="disable-transition-compositing"/>
   <int value="1506372577" label="NearbySharingSelfShare:disabled"/>
   <int value="1506384737" label="ArcExtendInputAnrTimeout:disabled"/>
+  <int value="1506720269"
+      label="AccessibilityDeprecateEditorialAnnotationsRoleDescriptions:enabled"/>
   <int value="1506877591" label="NavBarColorAnimation:disabled"/>
   <int value="1507233295" label="FilesTrash:disabled"/>
   <int value="1507965665" label="CompositorViewRemeasureFix:disabled"/>

@@ -165,6 +165,10 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
       features::kAccessibilityMapToNewLandmarkClassNames);
   disabled_features->emplace_back(
       features::kAccessibilityDeprecateLandmarkRoleDescriptions);
+  disabled_features->emplace_back(
+      features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
+  disabled_features->emplace_back(
+      features::kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions);
 #endif  // BUILDFLAG(IS_ANDROID)
   DumpAccessibilityTestBase::ChooseFeatures(enabled_features,
                                             disabled_features);
@@ -243,6 +247,25 @@ class OnScreenModeDumpAccessibilityTreeTest : public DumpAccessibilityTreeTest {
 class NewClassNamesDumpAccessibilityTreeTest
     : public DumpAccessibilityTreeTest {
  protected:
+  // Convenience class for simultaneously mutating `enabled_features` and
+  // `disabled_features`.
+  class FeatureEnabler {
+   public:
+    FeatureEnabler(std::vector<base::test::FeatureRef>* enabled_features,
+                   std::vector<base::test::FeatureRef>* disabled_features)
+        : enabled_features_(enabled_features),
+          disabled_features_(disabled_features) {}
+
+    void Enable(const base::test::FeatureRef& to_enable) {
+      std::erase(*disabled_features_, to_enable);
+      enabled_features_->push_back(to_enable);
+    }
+
+   private:
+    raw_ptr<std::vector<base::test::FeatureRef>> enabled_features_;
+    raw_ptr<std::vector<base::test::FeatureRef>> disabled_features_;
+  };
+
   template <const char* type>
   void RunNewClassTest(const base::FilePath::CharType* file_path) {
     RunTypedTest<type>(file_path,
@@ -258,12 +281,12 @@ class NewClassNamesDumpAccessibilityTreeTest
     std::erase(
         *disabled_features,
         base::test::FeatureRef(features::kAccessibilityMapToNewClassNames));
-    std::erase(*disabled_features,
-               base::test::FeatureRef(
-                   features::kAccessibilityMapToNewLandmarkClassNames));
     enabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
-    enabled_features->emplace_back(
-        features::kAccessibilityMapToNewLandmarkClassNames);
+
+    FeatureEnabler feature_enabler(enabled_features, disabled_features);
+    feature_enabler.Enable(features::kAccessibilityMapToNewLandmarkClassNames);
+    feature_enabler.Enable(
+        features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
   }
 };
 #endif  // BUILDFLAG(IS_ANDROID)

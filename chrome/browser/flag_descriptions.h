@@ -5278,6 +5278,16 @@ inline constexpr char kAccessibilityAndroidMathDescription[] =
     "Exposes additional MathML information in "
     "AccessibilityNodeInfoCompat.MathInfoCompat to screen readers.";
 
+inline constexpr char
+    kAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsName[] =
+        "Accessibility Deprecate Android Editorial Annotations "
+        "roleDescriptions";
+inline constexpr char
+    kAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsDescription[] =
+        "When enabled alongside Accessibility Map To New Android Editorial "
+        "Annotations classNames, stops populating roleDescription for "
+        "editorial annotation roles.";
+
 inline constexpr char kAccessibilityRequestScopedContentChangedEventsName[] =
     "Accessibility Request Scoped Content Changed Events";
 inline constexpr char
@@ -5305,6 +5315,14 @@ inline constexpr char kAccessibilityMapToNewClassNamesName[] =
 inline constexpr char kAccessibilityMapToNewClassNamesDescription[] =
     "When enabled, controls will be mapped to their new Android className "
     "strings";
+
+inline constexpr char
+    kAccessibilityMapToNewEditorialAnnotationsClassNamesName[] =
+        "Accessibility Map To New Android Editorial Annotations classNames";
+inline constexpr char
+    kAccessibilityMapToNewEditorialAnnotationsClassNamesDescription[] =
+        "When enabled, editorial annotation roles will be mapped to their new "
+        "Android className.";
 
 inline constexpr char kAccessibilityMapToNewLandmarkClassNamesName[] =
     "Accessibility Map To New Android Landmark classNames";

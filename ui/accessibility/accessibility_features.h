@@ -73,6 +73,21 @@ AX_BASE_EXPORT bool IsAccessibilityLabeledByEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityMapToNewClassNames);
 AX_BASE_EXPORT bool IsAccessibilityMapToNewClassNamesEnabled();
 
+// When enabled, uses new Android API className mappings for editorial
+// annotation roles.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityMapToNewEditorialAnnotationsClassNames);
+AX_BASE_EXPORT bool
+IsAccessibilityMapToNewEditorialAnnotationsClassNamesEnabled();
+
+// When enabled alongside kAccessibilityMapToNewEditorialAnnotationsClassNames,
+// stops populating the role string in roleDescription for editorial annotation
+// roles that use the new Android className mappings.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions);
+AX_BASE_EXPORT bool
+IsAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsEnabled();
+
 // When enabled, uses new Android API className mappings for landmark roles
 // (banner, contentinfo, header, footer, sectionheader, sectionfooter, etc.)
 // while continuing to populate the role string in roleDescription until

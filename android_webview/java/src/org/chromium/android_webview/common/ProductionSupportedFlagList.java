@@ -175,6 +175,10 @@ public final class ProductionSupportedFlagList {
                 AccessibilityFeatures.ACCESSIBILITY_CLEAR_CACHE_ON_CROSS_DOCUMENT_NAV,
                 "Clear AccessibilityNodeInfo cache on cross-document navigation"),
         Flag.baseFeature(
+                "AccessibilityDeprecateEditorialAnnotationsRoleDescriptions",
+                "When enabled alongside AccessibilityMapToNewEditorialAnnotationsClassNames,"
+                        + " stops populating roleDescription for editorial annotation roles."),
+        Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS,
                 "When enabled alongside AccessibilityMapToNewLandmarkClassNames, stops populating"
                         + " the role string in roleDescription for landmark roles"
@@ -193,6 +197,10 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
                 "When enabled, maps Android a11y controls to their new className strings."),
+        Flag.baseFeature(
+                AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_EDITORIAL_ANNOTATIONS_CLASS_NAMES,
+                "When enabled, maps Android a11y editorial annotation roles to their new"
+                        + " className strings."),
         Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
                 "When enabled, maps Android a11y landmark roles to their new className strings."),

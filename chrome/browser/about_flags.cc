@@ -6323,6 +6323,23 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAccessibilityMapToNewClassNamesName,
      flag_descriptions::kAccessibilityMapToNewClassNamesDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(features::kAccessibilityMapToNewClassNames)},
+    {"enable-accessibility-map-to-new-editorial-annotations-class-names",
+     flag_descriptions::
+         kAccessibilityMapToNewEditorialAnnotationsClassNamesName,
+     flag_descriptions::
+         kAccessibilityMapToNewEditorialAnnotationsClassNamesDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         features::kAccessibilityMapToNewEditorialAnnotationsClassNames)},
+    {"enable-accessibility-deprecate-editorial-annotations-role-descriptions",
+     flag_descriptions::
+         kAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsName,
+     flag_descriptions::
+         kAccessibilityDeprecateEditorialAnnotationsRoleDescriptionsDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         features::
+             kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions)},
     {"enable-accessibility-map-to-new-landmark-class-names",
      flag_descriptions::kAccessibilityMapToNewLandmarkClassNamesName,
      flag_descriptions::kAccessibilityMapToNewLandmarkClassNamesDescription,
