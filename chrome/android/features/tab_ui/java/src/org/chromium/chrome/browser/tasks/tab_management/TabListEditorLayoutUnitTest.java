@@ -28,6 +28,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.TextView;
 
 import androidx.core.widget.ImageViewCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -45,9 +46,14 @@ import org.robolectric.annotation.GraphicsMode;
 
 import org.chromium.base.Callback;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.tab_ui.R;
 import org.chromium.components.browser_ui.widget.selectable_list.SelectionDelegate;
 import org.chromium.ui.base.TestActivity;
+
+import java.util.Collections;
 
 /** Unit tests for {@link TabListEditorLayout}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -309,5 +315,35 @@ public class TabListEditorLayoutUnitTest {
         mRecyclerView.runOnNextLayoutRunnables();
 
         verify(mCardViewCallback).onResult(null);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.OMNIBOX_FUSEBOX_USER_ED_TAB_PICKER_HEADER)
+    public void testItemPickerHeaderCopy_flagDisabled() {
+        initializeLayout();
+        TabListEditorToolbar toolbar = mTabListEditorLayout.getToolbar();
+
+        toolbar.setCreationModeText(TabListEditorCreationMode.ITEM_PICKER);
+        toolbar.onSelectionStateChange(Collections.emptyList());
+
+        TextView titleView = toolbar.findViewById(R.id.down);
+        assertEquals(
+                mActivity.getString(R.string.tab_selection_editor_toolbar_add_recent_tabs),
+                titleView.getText().toString());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.OMNIBOX_FUSEBOX_USER_ED_TAB_PICKER_HEADER)
+    public void testItemPickerHeaderCopy_flagEnabled() {
+        initializeLayout();
+        TabListEditorToolbar toolbar = mTabListEditorLayout.getToolbar();
+
+        toolbar.setCreationModeText(TabListEditorCreationMode.ITEM_PICKER);
+        toolbar.onSelectionStateChange(Collections.emptyList());
+
+        TextView titleView = toolbar.findViewById(R.id.down);
+        assertEquals(
+                mActivity.getString(R.string.tab_selection_editor_toolbar_add_tabs_to_your_search),
+                titleView.getText().toString());
     }
 }

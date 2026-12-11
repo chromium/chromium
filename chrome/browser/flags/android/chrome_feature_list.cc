@@ -485,6 +485,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kNtpAuroraV2,
     &kOffloadStartupSettingsObservers,
     &kOmahaMinSdkVersionAndroid,
+    &kOmniboxFuseboxUserEdTabPickerHeader,
     &kOnDemandBackgroundTabContextCaptureOptimization,
     &kOnStartupSettingsUiDesktop,
     &kOneStepAimAccess,
@@ -977,6 +978,7 @@ BASE_FEATURE(kNtpAuroraV2, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOctoberTestUXR, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOffloadStartupSettingsObservers, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOmahaMinSdkVersionAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kOmniboxFuseboxUserEdTabPickerHeader, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kOnDemandBackgroundTabContextCaptureOptimization, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kOnStartupSettingsUiDesktop, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kOneStepAimAccess, base::FEATURE_DISABLED_BY_DEFAULT);

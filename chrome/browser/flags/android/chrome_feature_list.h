@@ -270,6 +270,7 @@ BASE_DECLARE_FEATURE(kNtpAuroraV2);
 BASE_DECLARE_FEATURE(kOctoberTestUXR);
 BASE_DECLARE_FEATURE(kOffloadStartupSettingsObservers);
 BASE_DECLARE_FEATURE(kOmahaMinSdkVersionAndroid);
+BASE_DECLARE_FEATURE(kOmniboxFuseboxUserEdTabPickerHeader);
 BASE_DECLARE_FEATURE(kOnDemandBackgroundTabContextCaptureOptimization);
 BASE_DECLARE_FEATURE(kOnStartupSettingsUiDesktop);
 BASE_DECLARE_FEATURE(kOneStepAimAccess);

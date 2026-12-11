@@ -3652,6 +3652,11 @@ inline constexpr char kOmniboxFuseboxUserEdGuidedTourName[] =
 inline constexpr char kOmniboxFuseboxUserEdGuidedTourDescription[] =
     "Enables the Fusebox guided tour and NTP promo card.";
 
+inline constexpr char kOmniboxFuseboxUserEdTabPickerHeaderName[] =
+    "Omnibox Fusebox User Ed: Tab Picker Header";
+inline constexpr char kOmniboxFuseboxUserEdTabPickerHeaderDescription[] =
+    "Updates the Tab Picker toolbar header copy when no tabs are selected.";
+
 inline constexpr char kOmniboxDisableTabsForCanvasName[] =
     "Omnibox Disable Tabs For Canvas";
 inline constexpr char kOmniboxDisableTabsForCanvasDescription[] =

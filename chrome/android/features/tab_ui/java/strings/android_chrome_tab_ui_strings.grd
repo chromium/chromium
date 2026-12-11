@@ -236,6 +236,9 @@
       <message name="IDS_TAB_SELECTION_EDITOR_TOOLBAR_ADD_RECENT_TABS" desc="Label shown on Tab Selection Editor Toolbar asking user to add tabs as context for the ChromeItemPickerActivity.">
         Add recent tabs
       </message>
+      <message name="IDS_TAB_SELECTION_EDITOR_TOOLBAR_ADD_TABS_TO_YOUR_SEARCH" desc="Label shown on Tab Selection Editor Toolbar asking user to add tabs as context for the ChromeItemPickerActivity.">
+        Add tabs to your search
+      </message>
       <message name="IDS_ACCESSIBILITY_TAB_SELECTION_EDITOR_BACK_BUTTON" desc="Accessibility string for the back button in the Tab Selection Editor Toolbar. Tap this button to exit out of the multi-select mode">
         Hide multi-select mode
       </message>

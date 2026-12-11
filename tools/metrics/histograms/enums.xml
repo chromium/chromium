@@ -7798,6 +7798,7 @@ from previous Chrome versions.
   <int value="-2122048316"
       label="DisplayPersistenceToggleInPermissionPrompts:enabled"/>
   <int value="-2122006577" label="Sparky:enabled"/>
+  <int value="-2121736203" label="OmniboxFuseboxUserEdTabPickerHeader:enabled"/>
   <int value="-2121708425"
       label="AccessibilityOverscrollSettingFeature:enabled"/>
   <int value="-2121135433" label="AndroidDesktopUASpoofAsChromeOS:disabled"/>
@@ -10397,6 +10398,8 @@ from previous Chrome versions.
   <int value="-1384439177" label="EnableNearbyMdns:disabled"/>
   <int value="-1384426209" label="SharingDeviceRegistration:disabled"/>
   <int value="-1383674566" label="EnableProtoApiForClassifyUrl:enabled"/>
+  <int value="-1383614009"
+      label="OmniboxFuseboxUserEdTabPickerHeader:disabled"/>
   <int value="-1383597259" label="SyncUserConsentSeparateType:disabled"/>
   <int value="-1383540772"
       label="AutofillEnableAmountExtractionDesktop:enabled"/>

@@ -768,6 +768,8 @@ public abstract class ChromeFeatureList {
     public static final String OMAHA_MIN_SDK_VERSION_ANDROID = "OmahaMinSdkVersionAndroid";
     public static final String OMNIBOX_CACHE_SUGGESTION_RESOURCES =
             "OmniboxCacheSuggestionResources";
+    public static final String OMNIBOX_FUSEBOX_USER_ED_TAB_PICKER_HEADER =
+            "OmniboxFuseboxUserEdTabPickerHeader";
     public static final String ONE_STEP_AIM_ACCESS = "OneStepAimAccess";
     public static final String ON_DEMAND_BACKGROUND_TAB_CONTEXT_CAPTURE_OPTIMIZATION =
             "OnDemandBackgroundTabContextCaptureOptimization";
@@ -1897,6 +1899,8 @@ public abstract class ChromeFeatureList {
             newMutableFlagWithSafeDefault(MEDIA_CAPTURE_DEFER_BRING_TAB_TO_FRONT, true);
     public static final MutableFlagWithSafeDefault sMediaCaptureNotificationRefreshMediaTypes =
             newMutableFlagWithSafeDefault(MEDIA_CAPTURE_NOTIFICATION_REFRESH_MEDIA_TYPES, true);
+    public static final MutableFlagWithSafeDefault sOmniboxFuseboxUserEdTabPickerHeader =
+            newMutableFlagWithSafeDefault(OMNIBOX_FUSEBOX_USER_ED_TAB_PICKER_HEADER, false);
     public static final MutableFlagWithSafeDefault
             sOnDemandBackgroundTabContextCaptureOptimization =
                     newMutableFlagWithSafeDefault(

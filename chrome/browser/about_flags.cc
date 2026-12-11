@@ -6892,6 +6892,12 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kOmniboxFuseboxUserEdGuidedTourDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(omnibox::kOmniboxFuseboxUserEdGuidedTour)},
 
+    {"omnibox-fusebox-user-ed-tab-picker-header",
+     flag_descriptions::kOmniboxFuseboxUserEdTabPickerHeaderName,
+     flag_descriptions::kOmniboxFuseboxUserEdTabPickerHeaderDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kOmniboxFuseboxUserEdTabPickerHeader)},
+
     {"omnibox-disable-tabs-for-canvas",
      flag_descriptions::kOmniboxDisableTabsForCanvasName,
      flag_descriptions::kOmniboxDisableTabsForCanvasDescription, kOsAndroid,
