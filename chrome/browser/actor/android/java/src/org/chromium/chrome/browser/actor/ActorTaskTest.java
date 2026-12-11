@@ -5,6 +5,10 @@
 package org.chromium.chrome.browser.actor;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.After;
@@ -19,6 +23,8 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
+
+import java.util.Set;
 
 /** Unit tests for {@link ActorTask}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -69,5 +75,20 @@ public class ActorTaskTest {
         mTask.clearNativePtr();
         assertEquals(Tab.INVALID_TAB_ID, mTask.getLastActuatedTabId());
         assertEquals(456, mTask.getTargetTabId());
+    }
+
+    @Test
+    public void testGetGlicPinnedTabs_nullNativePtr_returnsEmptySet() {
+        mTask.clearNativePtr();
+
+        assertTrue(mTask.getGlicPinnedTabs().isEmpty());
+        verify(mActorTaskJni, never()).getGlicPinnedTabs(anyLong());
+    }
+
+    @Test
+    public void testGetGlicPinnedTabs_convertsNativeIdsToSet() {
+        when(mActorTaskJni.getGlicPinnedTabs(NATIVE_TASK_PTR)).thenReturn(new int[] {10, 20});
+
+        assertEquals(Set.of(10, 20), mTask.getGlicPinnedTabs());
     }
 }

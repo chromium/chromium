@@ -90,6 +90,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link ActorTabStateHelper}. */
@@ -97,6 +98,7 @@ import java.util.concurrent.TimeUnit;
 @Config(shadows = {ShadowSystemClock.class})
 public class ActorTabStateHelperTest {
     private static final int TAB_ID = 100;
+    private static final int OTHER_TAB_ID = 102;
     private static final boolean IS_PINNED = false;
 
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
@@ -155,16 +157,34 @@ public class ActorTabStateHelperTest {
         when(mActorKeyedService.getActiveTasksCount()).thenReturn(1);
         when(mTabModel.iterator()).thenReturn(Collections.singletonList(mTab).iterator());
 
-        ActorTask mockTask = mock(ActorTask.class);
-        when(mockTask.getId()).thenReturn(500);
-        when(mockTask.isUnderActorControl()).thenReturn(true);
-        when(mockTask.getTabs()).thenReturn(Collections.singleton(TAB_ID));
-        when(mActorKeyedService.getActiveTasks()).thenReturn(Collections.singletonList(mockTask));
+        ActorTask activeTask = mockTask(500, Collections.singleton(TAB_ID));
+        when(activeTask.isUnderActorControl()).thenReturn(true);
+        when(mActorKeyedService.getActiveTasks()).thenReturn(Collections.singletonList(activeTask));
         when(mTabModel.getTabById(TAB_ID)).thenReturn(mTab);
 
         when(mPlaceholderTab.getId()).thenReturn(101);
         when(mTabModel.getTabRemover()).thenReturn(mTabRemover);
         setupPlaceholderCreationMocks(IS_PINNED);
+        TabStateExtractor.setTabStateForTesting(TAB_ID, new TabState());
+    }
+
+    private Tab addSecondTabToModel(int tabId) {
+        Tab secondTab = mock(Tab.class);
+        when(secondTab.getId()).thenReturn(tabId);
+        when(mTabModel.iterator()).thenReturn(Arrays.asList(mTab, secondTab).iterator());
+        when(mTabModel.indexOf(secondTab)).thenReturn(1);
+        when(mTabCreator.createFrozenTab(any(), anyInt(), eq(2), eq(TabLaunchType.FROM_RESTORE)))
+                .thenReturn(mPlaceholderTab);
+        TabStateExtractor.setTabStateForTesting(tabId, new TabState());
+        return secondTab;
+    }
+
+    private static ActorTask mockTask(int taskId, Set<Integer> tabIds) {
+        ActorTask task = mock(ActorTask.class);
+        when(task.getId()).thenReturn(taskId);
+        when(task.getState()).thenReturn(ActorTaskState.ACTING);
+        when(task.getTabs()).thenReturn(tabIds);
+        return task;
     }
 
     @Test
@@ -394,6 +414,163 @@ public class ActorTabStateHelperTest {
         inOrder.verify(mTabRemover).removeTab(mTab, false);
         inOrder.verify(mOnTabDetaching).onResult(tab2);
         inOrder.verify(mTabRemover).removeTab(tab2, false);
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_TaskWithoutTabs_DetachesGlicPinnedTab() {
+        setupDetachmentMocks();
+        ActorTask taskWithoutTabs = mockTask(500, Collections.emptySet());
+        when(taskWithoutTabs.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(taskWithoutTabs));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        assertEquals(Integer.valueOf(500), sessions.get(0).getTaskId());
+        assertEquals(mTab, sessions.get(0).getLastActiveTab());
+        assertEquals(
+                Integer.valueOf(101),
+                sessions.get(0).getTabDataList().get(0).getPlaceholderTabId());
+        assertEquals(42, sessions.get(0).getTabDataList().get(0).getTabWindowId());
+        verify(mTabRemover).removeTab(mTab, false);
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_NonContextualTaskWithoutTabs_NoTransition() {
+        setupDetachmentMocks();
+        ActorTask taskWithoutTabs = mockTask(500, Collections.emptySet());
+        when(taskWithoutTabs.getGlicPinnedTabs()).thenReturn(Collections.emptySet());
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(taskWithoutTabs));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertTrue(sessions.isEmpty());
+        verify(taskWithoutTabs).getGlicPinnedTabs();
+        verify(mOnTabDetaching, never()).onResult(any());
+        verify(mTabRemover, never()).removeTab(any(), anyBoolean());
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_TaskOwnsOtherTab_GlicPinnedTabNotDetached() {
+        setupDetachmentMocks();
+        Tab otherTab = addSecondTabToModel(OTHER_TAB_ID);
+        ActorTask owningTask = mockTask(600, Collections.singleton(OTHER_TAB_ID));
+        when(owningTask.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks()).thenReturn(Collections.singletonList(owningTask));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        assertEquals(Integer.valueOf(600), sessions.get(0).getTaskId());
+        assertEquals(Collections.singletonList(otherTab), sessions.get(0).getTabs());
+        assertEquals(1, sessions.get(0).getTabDataList().get(0).getOriginalTabIndex());
+        verify(mTabRemover).removeTab(otherTab, false);
+        verify(mTabRemover, never()).removeTab(mTab, false);
+    }
+
+    @Test
+    public void
+            testDetachActiveBackgroundSessions_TaskWithoutTabs_MultipleGlicPinnedTabs_DetachesOnlySelected() {
+        setupDetachmentMocks();
+        Tab otherTab = addSecondTabToModel(OTHER_TAB_ID);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(mTab);
+        ActorTask taskWithoutTabs = mockTask(500, Collections.emptySet());
+        when(taskWithoutTabs.getGlicPinnedTabs()).thenReturn(Set.of(TAB_ID, OTHER_TAB_ID));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(taskWithoutTabs));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        assertEquals(Integer.valueOf(500), sessions.get(0).getTaskId());
+        assertEquals(Collections.singletonList(mTab), sessions.get(0).getTabs());
+        verify(mTabRemover).removeTab(mTab, false);
+        verify(mTabRemover, never()).removeTab(otherTab, false);
+    }
+
+    @Test
+    public void
+            testDetachActiveBackgroundSessions_TaskWithoutTabs_MultipleNonSelectedGlicPinnedTabs_NoTransition() {
+        setupDetachmentMocks();
+        addSecondTabToModel(OTHER_TAB_ID);
+        when(mTabModel.index()).thenReturn(0);
+        when(mTabModel.getTabAt(0)).thenReturn(mTab);
+        ActorTask taskWithoutTabs = mockTask(500, Collections.emptySet());
+        when(taskWithoutTabs.getGlicPinnedTabs()).thenReturn(Set.of(OTHER_TAB_ID, 103));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(taskWithoutTabs));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertTrue(sessions.isEmpty());
+        verify(mOnTabDetaching, never()).onResult(any());
+        verify(mTabRemover, never()).removeTab(any(), anyBoolean());
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_GlicPinnedTabOwnedByAnotherTask_KeepsOwner() {
+        setupDetachmentMocks();
+        ActorTask taskWithoutTabs = mockTask(500, Collections.emptySet());
+        when(taskWithoutTabs.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        ActorTask owningTask = mockTask(600, Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Arrays.asList(taskWithoutTabs, owningTask));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertEquals(1, sessions.size());
+        assertEquals(Integer.valueOf(600), sessions.get(0).getTaskId());
+        verify(mTabRemover, times(1)).removeTab(mTab, false);
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_ExperimentalTaskWithoutTabs_NoTransition() {
+        setupDetachmentMocks();
+        ActorTask experimentalTask = mockTask(500, Collections.emptySet());
+        when(experimentalTask.isExperimentalTriggering()).thenReturn(true);
+        when(experimentalTask.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks())
+                .thenReturn(Collections.singletonList(experimentalTask));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertTrue(sessions.isEmpty());
+        verify(mOnTabDetaching, never()).onResult(any());
+        verify(mTabRemover, never()).removeTab(any(), anyBoolean());
+    }
+
+    @Test
+    public void testDetachActiveBackgroundSessions_PausedTaskWithoutTabs_NoTransition() {
+        setupDetachmentMocks();
+        ActorTask pausedTask = mockTask(500, Collections.emptySet());
+        when(pausedTask.getState()).thenReturn(ActorTaskState.PAUSED_BY_USER);
+        when(pausedTask.getGlicPinnedTabs()).thenReturn(Collections.singleton(TAB_ID));
+        when(mActorKeyedService.getActiveTasks()).thenReturn(Collections.singletonList(pausedTask));
+
+        List<BackgroundSession> sessions =
+                ActorTabStateHelper.detachActiveBackgroundSessions(
+                        mTabModelSelector, 42, mOnTabDetaching);
+
+        assertTrue(sessions.isEmpty());
+        verify(mOnTabDetaching, never()).onResult(any());
+        verify(mTabRemover, never()).removeTab(any(), anyBoolean());
     }
 
     @Test

@@ -138,27 +138,19 @@ public class ActorTask {
     /** Get set of tabs it is acting on. */
     public Set<Integer> getTabs() {
         if (mNativeTask == 0) return new HashSet<>();
-        int[] tabIds = ActorTaskJni.get().getTabs(mNativeTask);
-        Set<Integer> tabs = new HashSet<>();
-        if (tabIds != null) {
-            for (int id : tabIds) {
-                tabs.add(id);
-            }
-        }
-        return tabs;
+        return toTabIdSet(ActorTaskJni.get().getTabs(mNativeTask));
+    }
+
+    /** Returns the set of tab IDs pinned as context in the task's Glic instance. */
+    public Set<Integer> getGlicPinnedTabs() {
+        if (mNativeTask == 0) return new HashSet<>();
+        return toTabIdSet(ActorTaskJni.get().getGlicPinnedTabs(mNativeTask));
     }
 
     /** Get set of tabs it acted on by the last call to Act. */
     public Set<Integer> getLastActedTabs() {
         if (mNativeTask == 0) return new HashSet<>();
-        int[] tabIds = ActorTaskJni.get().getLastActedTabs(mNativeTask);
-        Set<Integer> tabs = new HashSet<>();
-        if (tabIds != null) {
-            for (int id : tabIds) {
-                tabs.add(id);
-            }
-        }
-        return tabs;
+        return toTabIdSet(ActorTaskJni.get().getLastActedTabs(mNativeTask));
     }
 
     /**
@@ -220,6 +212,16 @@ public class ActorTask {
         mNativeTask = 0;
     }
 
+    private static Set<Integer> toTabIdSet(int @Nullable [] tabIds) {
+        Set<Integer> tabs = new HashSet<>();
+        if (tabIds != null) {
+            for (int id : tabIds) {
+                tabs.add(id);
+            }
+        }
+        return tabs;
+    }
+
     /** Native methods for ActorTask. */
     @NativeMethods
     public interface Natives {
@@ -242,6 +244,9 @@ public class ActorTask {
 
         @JniType("std::vector<int32_t>")
         int[] getTabs(long nativeActorTaskAndroid);
+
+        @JniType("std::vector<int32_t>")
+        int[] getGlicPinnedTabs(long nativeActorTaskAndroid);
 
         @JniType("std::vector<int32_t>")
         int[] getLastActedTabs(long nativeActorTaskAndroid);
