@@ -5,12 +5,14 @@
 #include "components/segmentation_platform/embedder/input_delegate/tab_rank_dispatcher.h"
 
 #include <memory>
+#include <set>
 
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_util.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "components/segmentation_platform/embedder/tab_fetcher.h"
 #include "components/segmentation_platform/public/constants.h"
@@ -30,6 +32,7 @@ namespace segmentation_platform {
 namespace {
 
 using ::testing::_;
+using ::testing::IsEmpty;
 using ::testing::Return;
 using MockSessionSyncService = sync_sessions::MockSessionSyncService;
 
@@ -190,6 +193,25 @@ TEST_F(TabRankDispatcherTest, TabsWithSameScore) {
             EXPECT_NEAR(tabs.rbegin()->model_score, 0.3, 0.001);
           },
           dispatcher.tab_fetcher()));
+}
+
+// Verifies that `TabRankDispatcher` and `TabFetcher` handle a null
+// `OpenTabsUIDelegate` safely without crashing.
+TEST_F(TabRankDispatcherTest, GetTopRankedTabsHandlesNullOpenTabsUIDelegate) {
+  EXPECT_CALL(session_sync_service_, GetOpenTabsUIDelegate())
+      .WillRepeatedly(Return(nullptr));
+
+  TabRankDispatcher dispatcher(
+      &segmentation_service_, &session_sync_service_,
+      std::make_unique<TabFetcher>(&session_sync_service_));
+  TabRankDispatcher::TabFilter filter;
+
+  base::test::TestFuture<bool, std::multiset<TabRankDispatcher::RankedTab>>
+      future;
+  dispatcher.GetTopRankedTabs(kTabResumptionClassifierKey, filter,
+                              future.GetCallback());
+  EXPECT_FALSE(future.Get<0>());
+  EXPECT_THAT(future.Get<1>(), IsEmpty());
 }
 
 }  // namespace segmentation_platform

@@ -7,6 +7,7 @@
 #include <math.h>
 
 #include <memory>
+#include <string>
 
 #include "base/containers/flat_map.h"
 #include "base/run_loop.h"
@@ -16,6 +17,7 @@
 #include "components/segmentation_platform/internal/metadata/metadata_writer.h"
 #include "components/segmentation_platform/public/input_context.h"
 #include "components/sessions/core/session_id.h"
+#include "components/sessions/core/session_types.h"
 #include "components/sync_sessions/fake_open_tabs_ui_delegate.h"
 #include "components/sync_sessions/mock_session_sync_service.h"
 #include "components/sync_sessions/open_tabs_ui_delegate.h"
@@ -205,6 +207,77 @@ TEST_F(TabSessionSourceTest, ProcessForeign) {
   EXPECT_NEAR(result[TabSessionSource::kInputTabRankInSession].float_val, 0,
               0.001);
   EXPECT_NEAR(result[TabSessionSource::kInputSessionRank].float_val, 0, 0.001);
+}
+
+// Verifies that in-session ranking for a local tab counts newer tabs in the
+// local session via `GetLocalSession()`.
+TEST_F(TabSessionSourceTest, ProcessLocalTabRanksMultipleLocalTabs) {
+  const sync_sessions::SyncedSession* local_session = nullptr;
+  ASSERT_TRUE(session_sync_service_.GetOpenTabsUIDelegate()->GetLocalSession(
+      &local_session));
+  ASSERT_NE(local_session, nullptr);
+  ASSERT_EQ(local_session->windows.size(), 1u);
+  const SessionID older_tab_id =
+      local_session->windows.begin()->second->wrapped_window.tabs[0]->tab_id;
+
+  // Add a newer second tab to the local session so the original tab ranks
+  // behind it (`tab_rank_in_session == 1`).
+  AddTabToSession(open_tabs_delegate_.local_session(), "local_newer",
+                  base::Time::Now() - kTime3);
+
+  Tensor result = GetResult(local_session->GetSessionTag(), older_tab_id);
+  EXPECT_NEAR(result[TabSessionSource::kInputTimeSinceModifiedSec].float_val,
+              TabSessionSource::BucketizeExp(kTime2.InSecondsF(), 50), 0.001);
+  EXPECT_NEAR(result[TabSessionSource::kInputTabRankInSession].float_val, 1,
+              0.001);
+  EXPECT_NEAR(result[TabSessionSource::kInputSessionRank].float_val, 1, 0.001);
+}
+
+// Verifies that missing or invalid local and foreign tab IDs return an empty
+// `Tab` and produce default zeroed features without dereferencing null.
+TEST_F(TabSessionSourceTest, FindTabAndProcessHandleMissingAndInvalidTabs) {
+  const SessionID missing_tab_id = SessionID::NewUnique();
+  TabFetcher::Tab missing_local = tab_fetcher_->FindTab(
+      TabFetcher::TabEntry(missing_tab_id, kLocalTabName));
+  EXPECT_EQ(missing_local.session_tab, nullptr);
+  EXPECT_EQ(missing_local.time_since_modified, base::TimeDelta::Max());
+
+  TabFetcher::Tab invalid_local = tab_fetcher_->FindTab(
+      TabFetcher::TabEntry(SessionID::InvalidValue(), kLocalTabName));
+  EXPECT_EQ(invalid_local.session_tab, nullptr);
+  EXPECT_EQ(invalid_local.time_since_modified, base::TimeDelta::Max());
+
+  TabFetcher::Tab missing_foreign = tab_fetcher_->FindTab(
+      TabFetcher::TabEntry(missing_tab_id, kRemoteTabName1));
+  EXPECT_EQ(missing_foreign.session_tab, nullptr);
+  EXPECT_EQ(missing_foreign.time_since_modified, base::TimeDelta::Max());
+
+  Tensor missing_local_result = GetResult(kLocalTabName, missing_tab_id);
+  EXPECT_EQ(missing_local_result.size(),
+            static_cast<size_t>(TabSessionSource::kNumInputs));
+  EXPECT_NEAR(missing_local_result[TabSessionSource::kInputTimeSinceModifiedSec]
+                  .float_val,
+              0.0f, 0.001);
+
+  Tensor missing_foreign_result = GetResult(kRemoteTabName1, missing_tab_id);
+  EXPECT_EQ(missing_foreign_result.size(),
+            static_cast<size_t>(TabSessionSource::kNumInputs));
+  EXPECT_NEAR(
+      missing_foreign_result[TabSessionSource::kInputTimeSinceModifiedSec]
+          .float_val,
+      0.0f, 0.001);
+}
+
+// Verifies that processing a tab handles a null `OpenTabsUIDelegate` without
+// crashing.
+TEST_F(TabSessionSourceTest, ProcessHandlesNullOpenTabsUIDelegate) {
+  EXPECT_CALL(session_sync_service_, GetOpenTabsUIDelegate())
+      .WillRepeatedly(Return(nullptr));
+
+  Tensor result = GetResult(kLocalTabName, SessionID::NewUnique());
+  EXPECT_EQ(result.size(), static_cast<size_t>(TabSessionSource::kNumInputs));
+  EXPECT_NEAR(result[TabSessionSource::kInputTimeSinceModifiedSec].float_val,
+              0.0f, 0.001);
 }
 
 }  // namespace segmentation_platform::processing

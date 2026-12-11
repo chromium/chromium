@@ -3,7 +3,11 @@
 // found in the LICENSE file.
 
 #include "components/segmentation_platform/embedder/input_delegate/tab_session_source.h"
+
 #include <math.h>
+
+#include <string>
+#include <vector>
 
 #include "base/time/time.h"
 #include "components/segmentation_platform/embedder/tab_fetcher.h"
@@ -16,6 +20,25 @@
 #include "ui/base/page_transition_types.h"
 
 namespace segmentation_platform::processing {
+namespace {
+
+std::vector<const sessions::SessionWindow*> GetSessionWindows(
+    sync_sessions::OpenTabsUIDelegate& open_tab_delegate,
+    const std::string& session_tag) {
+  const sync_sessions::SyncedSession* local_session = nullptr;
+  if (open_tab_delegate.GetLocalSession(&local_session) && local_session &&
+      local_session->GetSessionTag() == session_tag) {
+    std::vector<const sessions::SessionWindow*> windows;
+    windows.reserve(local_session->windows.size());
+    for (const auto& [window_id, window] : local_session->windows) {
+      windows.push_back(&window->wrapped_window);
+    }
+    return windows;
+  }
+  return open_tab_delegate.GetForeignSession(session_tag);
+}
+
+}  // namespace
 
 float TabSessionSource::BucketizeExp(int64_t value, int max_buckets) {
   if (value <= 0) {
@@ -118,9 +141,12 @@ void TabSessionSource::AddTabRanks(const std::string& session_tag,
                                    Tensor& inputs) {
   sync_sessions::OpenTabsUIDelegate* open_tab_delegate =
       session_sync_service_->GetOpenTabsUIDelegate();
+  if (!open_tab_delegate) {
+    return;
+  }
   int tab_rank_in_session = 0;
   std::vector<const sessions::SessionWindow*> windows =
-      open_tab_delegate->GetForeignSession(session_tag);
+      GetSessionWindows(*open_tab_delegate, session_tag);
   for (const auto* window : windows) {
     for (const auto& tab : window->tabs) {
       if (tab->timestamp > session_tab->timestamp) {
