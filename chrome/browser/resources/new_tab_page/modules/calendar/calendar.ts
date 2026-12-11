@@ -1,6 +1,8 @@
 // Copyright 2024 The Chromium Authors
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
+import 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
+import '../icons.html.js';
 import './calendar_event.js';
 import './calendar_timeline.js';
 
@@ -16,6 +18,20 @@ import {WindowProxy} from '../../window_proxy.js';
 import {getCss} from './calendar.css.js';
 import {getHtml} from './calendar.html.js';
 import {CalendarAction, recordCalendarAction, toJsTimestamp} from './common.js';
+
+interface ZeroStateContent {
+  title: string;
+  description: string;
+}
+
+function formatZeroStateStartTime(date: Date): string {
+  return Intl.DateTimeFormat(undefined, {timeStyle: 'short'})
+      .formatToParts(date)
+      .filter(part => part.type !== 'dayPeriod')
+      .map(part => part.value)
+      .join('')
+      .trim();
+}
 
 export interface CalendarElement {
   $: {
@@ -48,6 +64,7 @@ export class CalendarElement extends CalendarElementBase {
       moduleName: {type: String},
       doubleBookedIndices_: {type: Array},
       expandedEventIndex_: {type: Number},
+      zeroState_: {type: Object},
     };
   }
 
@@ -60,18 +77,31 @@ export class CalendarElement extends CalendarElementBase {
   private accessor doubleBookedIndices_: number[] = [];
   protected accessor expandedEventIndex_: number = -1;
   private lastUpdatedMs_: number = 0;
+  protected accessor zeroState_: ZeroStateContent|null = null;
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
+    if (this.widgetPlatformEnabled_ &&
+        (!this.hasUpdated || changedProperties.has('events'))) {
+      this.zeroState_ = this.computeZeroState_();
+    }
+
     if (changedProperties.has('events')) {
-      recordSmallCount(
-          `NewTabPage.${this.moduleName}.ShownEvents`, this.events.length);
       this.lastUpdatedMs_ = WindowProxy.getInstance().currentTimeMs();
-      this.expandedEventIndex_ = this.computeExpandedEventIndex_();
-      if (this.expandedEventIndex_ !== -1) {
-        this.sortEvents_();
-        this.doubleBookedIndices_ = this.computeDoubleBookedIndices_();
+      if (this.zeroState_) {
+        this.expandedEventIndex_ = -1;
+        this.doubleBookedIndices_ = [];
+      } else {
+        recordSmallCount(
+            `NewTabPage.${this.moduleName}.ShownEvents`, this.events.length);
+        this.expandedEventIndex_ = this.computeExpandedEventIndex_();
+        if (this.expandedEventIndex_ !== -1) {
+          this.sortEvents_();
+          this.doubleBookedIndices_ = this.computeDoubleBookedIndices_();
+        } else {
+          this.doubleBookedIndices_ = [];
+        }
       }
     }
   }
@@ -154,6 +184,50 @@ export class CalendarElement extends CalendarElementBase {
         (a, b) => this.compareEventPriority_(a, b, in5Minutes));
 
     return expandableEventIndices[0]!;
+  }
+
+  private computeZeroState_(): ZeroStateContent|null {
+    const now = new Date(WindowProxy.getInstance().currentTimeMs());
+    const startOfTodayMs =
+        new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfTomorrowMs =
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+            .getTime();
+    let nextFutureStartMs = Infinity;
+    for (const event of this.events) {
+      const startMs = toJsTimestamp(event.startTime);
+      const endMs = toJsTimestamp(event.endTime);
+      if (startMs < startOfTomorrowMs &&
+          (endMs > startOfTodayMs || startMs >= startOfTodayMs)) {
+        return null;
+      }
+      if (startMs >= startOfTomorrowMs && startMs < nextFutureStartMs) {
+        nextFutureStartMs = startMs;
+      }
+    }
+
+    if (nextFutureStartMs === Infinity) {
+      return {
+        title: this.i18n('modulesCalendarZeroStateTitle'),
+        description: this.i18n('modulesCalendarZeroStateText'),
+      };
+    }
+
+    const startDate = new Date(nextFutureStartMs);
+    const formattedTime = formatZeroStateStartTime(startDate);
+    const startOfDayAfterTomorrowMs =
+        new Date(now.getFullYear(), now.getMonth(), now.getDate() + 2)
+            .getTime();
+    const description = nextFutureStartMs < startOfDayAfterTomorrowMs ?
+        this.i18n('modulesCalendarZeroStateNextTomorrowText', formattedTime) :
+        this.i18n(
+            'modulesCalendarZeroStateNextDayText',
+            Intl.DateTimeFormat(undefined, {weekday: 'long'}).format(startDate),
+            formattedTime);
+    return {
+      title: this.i18n('modulesCalendarZeroStateTodayTitle'),
+      description,
+    };
   }
 
   protected hasDoubleBooked_() {

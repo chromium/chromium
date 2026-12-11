@@ -103,7 +103,8 @@ async function createGoogleCalendarElement():
     Promise<GoogleCalendarModuleElement|null> {
   const {events} =
       await GoogleCalendarProxyImpl.getInstance().handler.getEvents();
-  if (events.length === 0) {
+  if (events.length === 0 &&
+      !loadTimeData.getBoolean('widgetPlatformEnabled')) {
     return null;
   }
   const element = document.createElement('ntp-google-calendar-module');

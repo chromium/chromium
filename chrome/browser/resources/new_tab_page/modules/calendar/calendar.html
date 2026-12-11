@@ -4,22 +4,35 @@ ${this.widgetPlatformEnabled_ ? html`
       .expandedEventIndex="${this.expandedEventIndex_}">
   </ntp-calendar-timeline>
 ` : ''}
-<div id="eventsList">
-  ${this.getVisibleEvents_().map(item => html`
-    <ntp-calendar-event
-        class="row"
-        ?double-booked="${this.isDoubleBooked_(item.index)}"
-        ?expanded="${this.isExpanded_(item.index)}"
-        .event="${item.event}"
-        .index="${item.index}"
-        .moduleName="${this.moduleName}">
-    </ntp-calendar-event>
-    ${this.isExpanded_(item.index) && this.hasDoubleBooked_() &&
-        !this.widgetPlatformEnabled_ ? html`
-      <div class="divider"><hr></hr></div>
-    ` : ''}
-  `)}
-</div>
+${this.zeroState_ ? html`
+  <div id="zeroState">
+    <div id="zeroStateIconContainer" aria-hidden="true">
+      <cr-icon id="zeroStateIconBackground" icon="modules:cookie"></cr-icon>
+      <cr-icon id="zeroStateIcon" icon="modules:calendar"></cr-icon>
+    </div>
+    <div id="zeroStateText">
+      <p id="zeroStateTitle">${this.zeroState_.title}</p>
+      <p id="zeroStateDescription">${this.zeroState_.description}</p>
+    </div>
+  </div>
+` : html`
+  <div id="eventsList">
+    ${this.getVisibleEvents_().map(item => html`
+      <ntp-calendar-event
+          class="row"
+          ?double-booked="${this.isDoubleBooked_(item.index)}"
+          ?expanded="${this.isExpanded_(item.index)}"
+          .event="${item.event}"
+          .index="${item.index}"
+          .moduleName="${this.moduleName}">
+      </ntp-calendar-event>
+      ${this.isExpanded_(item.index) && this.hasDoubleBooked_() &&
+          !this.widgetPlatformEnabled_ ? html`
+        <div class="divider"><hr></hr></div>
+      ` : ''}
+    `)}
+  </div>
+`}
 <div id="seeMore" class="row">
   <a href="${this.calendarLink}" @click="${this.onSeeMoreClick_}"
       aria-label="${this.i18n(this.widgetPlatformEnabled_ ?

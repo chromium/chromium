@@ -293,6 +293,134 @@ suite('NewTabPageModulesCalendarTest', () => {
     });
   });
 
+  suite('zero state', () => {
+    const mockTime = (new Date('2024-07-01T10:00:00')).valueOf();
+
+    setup(async () => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({
+        widgetPlatformEnabled: true,
+        modulesCalendarZeroStateTitle:
+            'Meetings for today and tomorrow show up here',
+        modulesCalendarZeroStateText:
+            'Meetings for the next 7 days show up here',
+        modulesCalendarZeroStateTodayTitle: 'No meetings today',
+        modulesCalendarZeroStateNextTomorrowText:
+            'Your next meeting is tomorrow at $1',
+        modulesCalendarZeroStateNextDayText: 'Your next meeting is $1 at $2',
+      });
+      windowProxy.setResultFor('currentTimeMs', mockTime);
+      element = document.createElement('ntp-calendar');
+      element.moduleName = 'GoogleCalendar';
+      document.body.append(element);
+      await microtasksFinished();
+    });
+
+    test('hidden when widget platform disabled', async () => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({widgetPlatformEnabled: false});
+      element = document.createElement('ntp-calendar');
+      element.events = [];
+      document.body.append(element);
+      await microtasksFinished();
+
+      assertEquals(null, element.shadowRoot.querySelector('#zeroState'));
+    });
+
+    test('renders empty schedule state and hides when today has an event',
+         async () => {
+           const metrics = fakeMetricsPrivate();
+           element.events = [];
+           await microtasksFinished();
+           assertEquals(
+               0, metrics.count('NewTabPage.GoogleCalendar.ShownEvents'));
+           const zeroState =
+               element.shadowRoot.querySelector<HTMLElement>('#zeroState');
+           assertTrue(!!zeroState);
+           assertTrue(isVisible(zeroState));
+           assertTrue(isVisible(
+               element.shadowRoot.querySelector('ntp-calendar-timeline')));
+           assertEquals(
+               'Meetings for today and tomorrow show up here',
+               zeroState.querySelector('#zeroStateTitle')!.textContent.trim());
+           assertEquals(
+               'Meetings for the next 7 days show up here',
+               zeroState.querySelector('#zeroStateDescription')!
+                   .textContent.trim());
+
+           let usageFired = false;
+           element.addEventListener('usage', () => {
+             usageFired = true;
+           });
+           zeroState.click();
+           await microtasksFinished();
+           assertFalse(usageFired);
+           assertEquals(
+               0, metrics.count('NewTabPage.GoogleCalendar.UserAction'));
+
+           element.events = [
+             createEvent(0, {
+               startTime: toTime(new Date('2024-07-01T13:00:00')),
+               endTime: toTime(new Date('2024-07-01T14:00:00')),
+             }),
+           ];
+           await microtasksFinished();
+           assertEquals(null, element.shadowRoot.querySelector('#zeroState'));
+           assertEquals(
+               1, metrics.count('NewTabPage.GoogleCalendar.ShownEvents'));
+         });
+
+    test('renders tomorrow meeting time when free today', async () => {
+      element.events = [
+        createEvent(0, {
+          startTime: toTime(new Date('2024-07-02T13:00:00')),
+          endTime: toTime(new Date('2024-07-02T14:00:00')),
+        }),
+        createEvent(1, {
+          startTime: toTime(new Date('2024-07-02T09:00:00')),
+          endTime: toTime(new Date('2024-07-02T09:30:00')),
+        }),
+      ];
+      await microtasksFinished();
+
+      const zeroState =
+          element.shadowRoot.querySelector<HTMLElement>('#zeroState');
+      assertTrue(!!zeroState);
+      assertTrue(isVisible(zeroState));
+      assertEquals(
+          'No meetings today',
+          zeroState.querySelector('#zeroStateTitle')!.textContent.trim());
+      assertEquals(
+          'Your next meeting is tomorrow at 9:00',
+          zeroState.querySelector('#zeroStateDescription')!.textContent.trim());
+      assertEquals(
+          0, element.shadowRoot.querySelectorAll('ntp-calendar-event').length);
+      assertTrue(isVisible(element.$.seeMore));
+    });
+
+    test('renders weekday and time when next meeting is after tomorrow',
+         async () => {
+           element.events = [
+             createEvent(0, {
+               startTime: toTime(new Date('2024-07-03T09:00:00')),
+               endTime: toTime(new Date('2024-07-03T09:30:00')),
+             }),
+           ];
+           await microtasksFinished();
+
+           const zeroState =
+               element.shadowRoot.querySelector<HTMLElement>('#zeroState');
+           assertTrue(!!zeroState);
+           assertEquals(
+               'No meetings today',
+               zeroState.querySelector('#zeroStateTitle')!.textContent.trim());
+           assertEquals(
+               'Your next meeting is Wednesday at 9:00',
+               zeroState.querySelector('#zeroStateDescription')!
+                   .textContent.trim());
+         });
+  });
+
   suite('metrics', () => {
     let metrics: MetricsTracker;
 

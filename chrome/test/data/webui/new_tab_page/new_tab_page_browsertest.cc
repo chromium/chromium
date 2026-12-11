@@ -289,6 +289,11 @@ IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, CalendarMetrics) {
           "runMochaSuite('NewTabPageModulesCalendarTest metrics')");
 }
 
+IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, CalendarZeroState) {
+  RunTest("new_tab_page/modules/calendar/calendar_test.js",
+          "runMochaSuite('NewTabPageModulesCalendarTest zero state')");
+}
+
 IN_PROC_BROWSER_TEST_F(NewTabPageModulesTest, CalendarEvent) {
   RunTest("new_tab_page/modules/calendar/calendar_event_test.js",
           "runMochaSuite('NewTabPageModulesCalendarEventTest general')");

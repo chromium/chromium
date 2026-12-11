@@ -8454,6 +8454,21 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CALENDAR_OPEN_CALENDAR" translateable="false" desc="Text for a footer link on the NTP Calendar widget to open the user's calendar." meaning="Click here to open your calendar.">
         Open Calendar
       </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_TITLE" desc="Primary text shown in the zero state of the Calendar module on the New Tab Page when there are no upcoming meetings.">
+        Meetings for today and tomorrow show up here
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_TEXT" desc="Secondary text shown in the zero state of the Calendar module on the New Tab Page when there are no upcoming meetings.">
+        Meetings for the next 7 days show up here
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_TODAY_TITLE" desc="Primary text shown in the Calendar module on the New Tab Page when there are no meetings today, but there is an upcoming meeting on a future day.">
+        No meetings today
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_NEXT_TOMORROW_TEXT" desc="Secondary text shown in the Calendar module on the New Tab Page when there are no meetings today and the next meeting is tomorrow.">
+        Your next meeting is tomorrow at <ph name="START_TIME">$1<ex>9:00</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_ZERO_STATE_NEXT_DAY_TEXT" desc="Secondary text shown in the Calendar module on the New Tab Page when there are no meetings today and the next meeting is on a day after tomorrow.">
+        Your next meeting is <ph name="DAY">$1<ex>Wednesday</ex></ph> at <ph name="START_TIME">$2<ex>9:00</ex></ph>
+      </message>
       <message name="IDS_NTP_MODULES_KALEIDOSCOPE_TITLE" desc="Title shown in the header of the Kaleidoscope module.">
         Top picks for you
       </message>
