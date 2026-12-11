@@ -200,6 +200,8 @@ should be marked as medium severity.
   * The attacker script being allowed to execute is not arbitrary.
   * The bypass requires uncommon preconditions to happen beyond the threat model
     of CSP (i.e. more than the ability to parser insert elements).
+* Complete control of the displayed omnibox url from a compromised renderer, while
+  the site hosted in that renderer can receive user input and interaction.
 
 ### Other
 
@@ -268,6 +270,7 @@ scope.
   down a key, etc) ([400923](https://issues.chromium.org/issues/40092362)). Any
   complex gestures or preconditions render these usability bugs and not security
   issues.
+* FSA (File System Access API) blocklist bypasses.
 
 ## Can't impact Chrome users by default {#TOC-No-impact}
 
