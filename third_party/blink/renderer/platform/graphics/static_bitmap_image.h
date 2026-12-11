@@ -22,6 +22,8 @@ class GLES2Interface;
 }
 }  // namespace gpu
 
+class SkPixmap;
+
 namespace blink {
 
 class PLATFORM_EXPORT StaticBitmapImage : public Image {
@@ -112,6 +114,16 @@ class PLATFORM_EXPORT StaticBitmapImage : public Image {
   // information.
   Vector<uint8_t> CopyImageData(const SkImageInfo& info,
                                 bool apply_orientation);
+
+  // Reads pixels into `dst_pixmap`, applying `Orientation()` when
+  // `!HasDefaultOrientation()`. `dst_pixmap` dimensions must match
+  // `PreferredDisplaySize()`. Preserves unpremultiplied RGB channels losslessly
+  // when source is unpremultiplied and destination is not premultiplied.
+  // Returns true if pixels are successfully read into `dst_pixmap`, or false on
+  // failure (e.g., missing frame, mismatched or invalid `dst_pixmap`, or
+  // allocation/decode failure); on failure, `dst_pixmap` contents are
+  // unspecified.
+  bool ReadPixelsWithOrientation(const SkPixmap& dst_pixmap);
 
   virtual gfx::Size GetSize() const = 0;
   virtual SkAlphaType GetAlphaType() const = 0;
