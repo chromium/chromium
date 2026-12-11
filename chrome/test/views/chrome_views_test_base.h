@@ -5,6 +5,9 @@
 #ifndef CHROME_TEST_VIEWS_CHROME_VIEWS_TEST_BASE_H_
 #define CHROME_TEST_VIEWS_CHROME_VIEWS_TEST_BASE_H_
 
+#include <memory>
+
+#include "build/build_config.h"
 #include "ui/views/test/views_test_base.h"
 
 // A base class for Chrome views unit tests. Changes the dependencies when they
@@ -20,6 +23,13 @@ class ChromeViewsTestBase : public views::ViewsTestBase {
   void SetUp() override;
   void TearDown() override;
   std::unique_ptr<views::Widget> AllocateTestWidget() override;
+
+ protected:
+#if BUILDFLAG(IS_CHROMEOS)
+  // views::ViewsTestBase:
+  std::unique_ptr<views::ViewsTestHelper> CreateViewsTestHelper(
+      std::unique_ptr<views::TestViewsDelegate> views_delegate) override;
+#endif
 };
 
 #endif  // CHROME_TEST_VIEWS_CHROME_VIEWS_TEST_BASE_H_

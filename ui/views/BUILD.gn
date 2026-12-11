@@ -1230,9 +1230,7 @@ source_set("test_support") {
       "test/desktop_test_views_delegate_mac.mm",
       "test/event_generator_delegate_mac.h",
       "test/event_generator_delegate_mac.mm",
-      "test/scoped_views_test_helper_cocoa.mm",
       "test/test_views_delegate_mac.mm",
-      "test/views_test_helper_mac.h",
       "test/views_test_helper_mac.mm",
       "test/widget_test_mac.mm",
     ]
@@ -1252,7 +1250,6 @@ source_set("test_support") {
       "test/desktop_test_views_delegate_aura.cc",
       "test/test_views_delegate_aura.cc",
       "test/views_test_helper_aura.cc",
-      "test/views_test_helper_aura.h",
       "test/widget_test_aura.cc",
     ]
     deps += [

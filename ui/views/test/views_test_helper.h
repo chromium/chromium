@@ -6,48 +6,55 @@
 #define UI_VIEWS_TEST_VIEWS_TEST_HELPER_H_
 
 #include <memory>
-#include <optional>
 
 #include "ui/gfx/native_ui_types.h"
-#include "ui/views/views_delegate.h"
+#include "ui/views/buildflags.h"
+#include "ui/views/test/test_views_delegate.h"
 
 namespace views {
 
-class TestViewsDelegate;
+class Widget;
 
-// A helper class owned by tests that performs platform specific initialization
+// A helper class owned by tests that performs platform-specific initialization
 // required for running tests.
 class ViewsTestHelper {
  public:
-  // Create a platform specific instance.
-  static std::unique_ptr<ViewsTestHelper> Create();
+  // Creates and initializes a platform-specific instance. If `views_delegate`
+  // is null, a default `TestViewsDelegate` is created.
+  static std::unique_ptr<ViewsTestHelper> Create(
+      std::unique_ptr<TestViewsDelegate> views_delegate = nullptr);
+
+  // Simulates an OS-level destruction of the native window held by non-desktop
+  // `widget`.
+  static void SimulateNativeDestroy(Widget* widget);
+
+#if BUILDFLAG(ENABLE_DESKTOP_AURA)
+  // Simulates an OS-level destruction of the native window held by desktop
+  // `widget`.
+  static void SimulateDesktopNativeDestroy(Widget* widget);
+#endif
 
   ViewsTestHelper(const ViewsTestHelper&) = delete;
   ViewsTestHelper& operator=(const ViewsTestHelper&) = delete;
-  virtual ~ViewsTestHelper() = default;
-
-  // Returns the delegate to use if the test/owner does not create one.
-  virtual std::unique_ptr<TestViewsDelegate> GetFallbackTestViewsDelegate();
-
-  // Does any additional necessary setup of the provided `delegate`.
-  virtual void SetUpTestViewsDelegate(
-      TestViewsDelegate* delegate,
-      std::optional<ViewsDelegate::NativeWidgetFactory> factory);
-
-  // Does any additional necessary teardown of the provided `delegate`.
-  virtual void TearDownTestViewsDelegate(TestViewsDelegate* delegate);
-
-  // Does any additional necessary setup of this object or its members.
-  virtual void SetUp();
-
-  // Tears down anything that are set up in SetUp().
-  virtual void TearDown();
+  virtual ~ViewsTestHelper();
 
   // Returns a context window, e.g. the Aura root window.
   virtual gfx::NativeWindow GetContext();
 
+  TestViewsDelegate* test_views_delegate() {
+    return test_views_delegate_.get();
+  }
+
  protected:
-  ViewsTestHelper() = default;
+  explicit ViewsTestHelper(
+      std::unique_ptr<TestViewsDelegate> views_delegate = nullptr);
+
+ private:
+  // Owned by the base class so it is destroyed after subclass destructors
+  // finish. Subclasses may own objects like `gpu::RasterInProcessContext` that
+  // spin the run loop on destruction while accessing the delegate (e.g. its
+  // `LayoutProvider`).
+  std::unique_ptr<TestViewsDelegate> test_views_delegate_;
 };
 
 }  // namespace views

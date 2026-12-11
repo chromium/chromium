@@ -14,7 +14,6 @@
 #include "base/run_loop.h"
 #include "build/build_config.h"
 #include "mojo/core/embedder/embedder.h"
-#include "ui/base/clipboard/clipboard.h"
 #include "ui/base/resource/resource_bundle.h"
 #include "ui/base/ui_base_paths.h"
 #include "ui/gl/test/gl_surface_test_support.h"
@@ -53,21 +52,18 @@ void ViewsTestBase::SetUp() {
   testing::Test::SetUp();
   setup_called_ = true;
 
-  std::optional<ViewsDelegate::NativeWidgetFactory> factory;
+  test_helper_ = CreateViewsTestHelper(CreateTestViewsDelegate());
+  ASSERT_TRUE(test_helper_);
   if (native_widget_type_ == NativeWidgetType::kDesktop) {
-    factory = base::BindRepeating(&ViewsTestBase::CreateNativeWidgetForTest,
-                                  base::Unretained(this));
+    test_views_delegate()->set_native_widget_factory(base::BindRepeating(
+        &ViewsTestBase::CreateNativeWidgetForTest, base::Unretained(this)));
   }
-  test_helper_ = std::make_unique<ScopedViewsTestHelper>(
-      CreateTestViewsDelegate(), std::move(factory),
-      std::move(views_test_helper_for_setup_));
 }
 
 void ViewsTestBase::TearDown() {
   if (interactive_setup_called_) {
     ui::ResourceBundle::CleanupSharedInstance();
   }
-  ui::Clipboard::DestroyClipboardForCurrentThread();
 
   // Flush the message loop because we have pending release tasks
   // and these tasks if un-executed would upset Valgrind.
@@ -126,14 +122,19 @@ std::unique_ptr<Widget> ViewsTestBase::CreateTestWidget(
 }
 
 void ViewsTestBase::SimulateNativeDestroy(Widget* widget) {
-  test_helper_->SimulateNativeDestroy(widget);
+  ViewsTestHelper::SimulateNativeDestroy(widget);
 }
 
 #if BUILDFLAG(ENABLE_DESKTOP_AURA)
 void ViewsTestBase::SimulateDesktopNativeDestroy(Widget* widget) {
-  test_helper_->SimulateDesktopNativeDestroy(widget);
+  ViewsTestHelper::SimulateDesktopNativeDestroy(widget);
 }
 #endif
+
+std::unique_ptr<ViewsTestHelper> ViewsTestBase::CreateViewsTestHelper(
+    std::unique_ptr<TestViewsDelegate> views_delegate) {
+  return ViewsTestHelper::Create(std::move(views_delegate));
+}
 
 std::unique_ptr<TestViewsDelegate> ViewsTestBase::CreateTestViewsDelegate() {
   return nullptr;

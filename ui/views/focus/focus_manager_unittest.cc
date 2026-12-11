@@ -57,6 +57,7 @@
 #include "ui/aura/scoped_keyboard_hook.h"
 #include "ui/aura/window.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/events/event_sink.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/views/widget/native_widget_aura.h"
 #endif  // USE_AURA

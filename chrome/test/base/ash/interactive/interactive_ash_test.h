@@ -19,6 +19,10 @@
 class GURL;
 class Profile;
 
+namespace aura {
+class Env;
+}
+
 namespace content {
 class NavigationHandle;
 }
