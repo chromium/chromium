@@ -204,7 +204,7 @@ public class UndoClosureRestorerUnitTest {
         verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
 
         Snackbar snackbar = mSnackbarCaptor.getValue();
-        String expectedMessage = mContext.getString(R.string.undo_tab_restore_failed_message);
+        String expectedMessage = mContext.getString(R.string.undo_tabs_restore_failed_message);
         assertEquals(Snackbar.UMA_TAB_CLOSE_UNDO, snackbar.getIdentifierForTesting());
         assertEquals(expectedMessage, snackbar.getTextForTesting());
         assertNull(snackbar.getController());
@@ -216,6 +216,31 @@ public class UndoClosureRestorerUnitTest {
                         Snackbar.TYPE_NOTIFICATION,
                         Snackbar.UMA_TAB_CLOSE_UNDO),
                 snackbar);
+    }
+
+    @Test
+    public void testRestoreFailure_SingleTab_ShowsSingularFailureNotificationSnackbar() {
+        UndoClosureSnapshot snapshot =
+                createSnapshot(
+                        List.of(createClosedTab(10, "Tab 1")),
+                        TabClosingSource.UNKNOWN,
+                        /* undoCallback= */ null);
+        when(mTabModel.restoreClosedTabsForUndo(
+                        snapshot, /* reselect= */ false, /* tabGroupUiActionHandler= */ null))
+                .thenReturn(new int[] {Tab.INVALID_TAB_ID});
+
+        assertFalse(
+                UndoClosureRestorer.restoreClosure(
+                        mTabModel,
+                        snapshot,
+                        /* reselect= */ false,
+                        mContext,
+                        mSnackbarManager,
+                        /* tabGroupUiActionHandler= */ null));
+
+        verify(mSnackbarManager).showSnackbar(mSnackbarCaptor.capture());
+        String expectedMessage = mContext.getString(R.string.undo_tab_restore_failed_message);
+        assertEquals(expectedMessage, mSnackbarCaptor.getValue().getTextForTesting());
     }
 
     @Test

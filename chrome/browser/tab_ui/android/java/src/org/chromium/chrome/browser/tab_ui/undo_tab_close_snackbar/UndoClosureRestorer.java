@@ -65,9 +65,13 @@ public final class UndoClosureRestorer {
         }
 
         if (snackbarManager != null) {
+            int messageResId =
+                    snapshot.tabs.size() == 1
+                            ? R.string.undo_tab_restore_failed_message
+                            : R.string.undo_tabs_restore_failed_message;
             snackbarManager.showSnackbar(
                     Snackbar.make(
-                            context.getString(R.string.undo_tab_restore_failed_message),
+                            context.getString(messageResId),
                             /* controller= */ null,
                             Snackbar.TYPE_NOTIFICATION,
                             Snackbar.UMA_TAB_CLOSE_UNDO));
