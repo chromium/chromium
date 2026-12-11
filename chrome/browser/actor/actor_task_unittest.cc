@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/callback_list.h"
+#include "base/check_deref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -21,6 +22,8 @@
 #include "chrome/browser/actor/actor_surface_tab_helper.h"
 #include "chrome/browser/actor/actor_task_options.h"
 #include "chrome/browser/actor/actor_test_util.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
+#include "chrome/browser/actor/actuation_flow_test_util.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/tools/fake_tool_request.h"
 #include "chrome/browser/actor/tools/tool_callbacks.h"
@@ -34,6 +37,8 @@
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_ui_mode.h"
 #include "components/actor/core/task_id.h"
+#include "components/actor/core/task_source_info.h"
+#include "components/browser_actuator/public/features.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
@@ -57,6 +62,15 @@ using testing::Eq;
 using testing::Field;
 using testing::Property;
 using testing::VariantWith;
+
+using Step = browser_actuator::BrowserActuatorFlow::Step;
+using ActuationTurnMetadata = Step::ActuationTurnMetadata;
+
+constexpr char kFlowSessionId[] = "actor-task-session";
+
+TaskSourceInfo BrowserActuatorSource() {
+  return TaskSourceInfo(TaskSourceInfo::Client::kBrowserActuator, std::nullopt);
+}
 
 class ActorTaskTest : public testing::Test {
  public:
@@ -226,6 +240,26 @@ class ActorTaskTest : public testing::Test {
         std::move(dispatcher), TestTaskSourceInfo(),
         NoEnterprisePolicyChecker(), std::move(options));
     return service->GetTask(task_id);
+  }
+
+  // Creates a task with browser actuator flow logging options. Only tasks
+  // from the browser actuator get a flow logger.
+  ActorTask& CreateTaskWithFlowLogging(
+      TaskSourceInfo source_info,
+      ActuationFlowLogger::FlowSink sink,
+      std::optional<int32_t> initial_turn_index = 0) {
+    auto dispatcher =
+        std::make_unique<testing::NiceMock<ui::MockUiEventDispatcher>>();
+    ConfigureMockDispatcher(*dispatcher);
+    ActorTaskOptions options;
+    options.transport_session_id = kFlowSessionId;
+    options.initial_flow_turn_index = initial_turn_index;
+    options.flow_log_sink = std::move(sink);
+    auto* service = ActorKeyedService::Get(profile_.get());
+    TaskId task_id = service->CreateTaskForTesting(
+        std::move(dispatcher), std::move(source_info),
+        NoEnterprisePolicyChecker(), std::move(options));
+    return CHECK_DEREF(service->GetTask(task_id));
   }
 
   std::unique_ptr<content::WebContents> CreateTestWebContents() {
@@ -2101,6 +2135,318 @@ TEST_F(ActorTaskTest, Pause_RemovesTabsBeingAddedWhenNotRetainingTabs) {
             mojom::ActionResultCode::kTaskPaused);
   EXPECT_FALSE(non_retaining_task->HasActorSurface(
       ActorSurfaceHandle::From(tab_handle)));
+}
+
+// Sets the flow logging feature state. Listed as the first base class of
+// `ActorTaskFlowLoggingTest` so that the feature state is set before
+// `ActorTaskTest` starts the `BrowserTaskEnvironment` threads.
+class WithFlowLoggingFeature {
+ protected:
+  explicit WithFlowLoggingFeature(bool enabled) {
+    if (enabled) {
+      feature_list_.InitAndEnableFeature(
+          browser_actuator::kBrowserActuatorFlowLogging);
+    } else {
+      feature_list_.InitWithFeatures(
+          {browser_actuator::kBrowserActuator},
+          {browser_actuator::kBrowserActuatorFlowLogging});
+    }
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class ActorTaskFlowLoggingTest : private WithFlowLoggingFeature,
+                                 public ActorTaskTest {
+ public:
+  ActorTaskFlowLoggingTest() : ActorTaskFlowLoggingTest(/*enabled=*/true) {}
+
+ protected:
+  explicit ActorTaskFlowLoggingTest(bool enabled)
+      : WithFlowLoggingFeature(enabled) {}
+};
+
+class ActorTaskFlowLoggingDisabledTest : public ActorTaskFlowLoggingTest {
+ public:
+  ActorTaskFlowLoggingDisabledTest()
+      : ActorTaskFlowLoggingTest(/*enabled=*/false) {}
+};
+
+TEST_F(ActorTaskFlowLoggingTest, NonBrowserActuatorTaskHasNoFlowLogger) {
+  FlowRecorder recorder;
+
+  for (TaskSourceInfo::Client client :
+       {TaskSourceInfo::Client::kGlic, TaskSourceInfo::Client::kTtc,
+        TaskSourceInfo::Client::kTest}) {
+    ActorTask& task = CreateTaskWithFlowLogging(TaskSourceInfo(client, "id"),
+                                                recorder.GetSink());
+    EXPECT_EQ(task.flow_logger(), nullptr);
+    ActorKeyedService::Get(profile_.get())
+        ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  }
+  EXPECT_TRUE(recorder.batches().empty());
+}
+
+TEST_F(ActorTaskFlowLoggingDisabledTest,
+       BrowserActuatorTaskHasNoFlowLoggerWhenFlowLoggingOff) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+  EXPECT_EQ(task.flow_logger(), nullptr);
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  EXPECT_TRUE(recorder.batches().empty());
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskLogsPauseResumeAndBrowserStop) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+  ASSERT_NE(task.flow_logger(), nullptr);
+
+  task.Pause(/*from_actor=*/false);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_EQ(recorder.batches()[0].session_id, kFlowSessionId);
+  EXPECT_EQ(recorder.batches()[0].task_id, task.id().value());
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(AllOf(HasType(Step::ACTUATION_TURN_FLOW_START),
+                        HasTurnIndex(0), HasTaskStepIndex(1)),
+                  AllOf(HasType(Step::ACTUATION_TURN_TASK_PAUSED_BY_USER),
+                        HasTaskStepIndex(1))));
+
+  task.Resume();
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTabDetached);
+
+  ASSERT_EQ(recorder.batches().size(), 2u);
+  EXPECT_EQ(recorder.batches()[1].session_id, kFlowSessionId);
+  EXPECT_THAT(
+      recorder.flow(1).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(2)),
+          HasType(Step::ACTUATION_TURN_TASK_RESUMED_BY_USER),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                HasTaskDisposition(ActuationTurnMetadata::BROWSER_STOP))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskLogsFailedWithUnknownReason) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink(),
+                                /*initial_turn_index=*/2);
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kChromeFailure);
+
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTurnIndex(2),
+                HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED), HasTurnIndex(2),
+                HasTaskStepIndex(1),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest, BrowserActuatorTaskLogsTimeoutAsFailure) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTimeout);
+
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTurnIndex(0),
+                HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_FAILED), HasTurnIndex(0),
+                HasTaskStepIndex(1),
+                HasFailureReason(ActuationTurnMetadata::UNKNOWN_FAILURE_REASON),
+                HasFailureCode("UNKNOWN"))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskLogsCompletedOnTaskComplete) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTurnIndex(0),
+                HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED),
+                HasTurnIndex(0), HasTaskStepIndex(1))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskActorPauseAndResumeEmitNoPauseFlow) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+
+  task.Pause(/*from_actor=*/true);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  task.Resume();
+  EXPECT_TRUE(recorder.batches().empty());
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED),
+                HasTaskStepIndex(1))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskLogsStopDispositionsAndPausedStop) {
+  const struct {
+    ActorTask::StoppedReason reason;
+    ActuationTurnMetadata::TaskDisposition expected_disposition;
+  } kCases[] = {
+      {ActorTask::StoppedReason::kStoppedByUser,
+       ActuationTurnMetadata::USER_STOP_BUTTON},
+      {ActorTask::StoppedReason::kUserStartedNewChat,
+       ActuationTurnMetadata::USER_START_NEW_CHAT},
+      {ActorTask::StoppedReason::kUserLoadedPreviousChat,
+       ActuationTurnMetadata::USER_SWITCH_TO_PREVIOUS_CHAT},
+      {ActorTask::StoppedReason::kUserNavigatedAway,
+       ActuationTurnMetadata::BROWSER_STOP},
+      {ActorTask::StoppedReason::kShutdown,
+       ActuationTurnMetadata::BROWSER_STOP},
+  };
+
+  for (const auto& test_case : kCases) {
+    FlowRecorder recorder;
+    ActorTask& task =
+        CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+    ActorKeyedService::Get(profile_.get())
+        ->StopTask(task.id(), test_case.reason);
+    ASSERT_EQ(recorder.batches().size(), 1u);
+    EXPECT_THAT(
+        recorder.flow(0).steps(),
+        ElementsAre(AllOf(HasType(Step::ACTUATION_TURN_FLOW_START),
+                          HasTaskStepIndex(1)),
+                    AllOf(HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                          HasTaskDisposition(test_case.expected_disposition),
+                          HasTaskStepIndex(1))));
+  }
+
+  // Stopping a user-paused task emits the stop disposition after the pause.
+  FlowRecorder paused_recorder;
+  ActorTask& paused_task = CreateTaskWithFlowLogging(BrowserActuatorSource(),
+                                                     paused_recorder.GetSink());
+  paused_task.Pause(/*from_actor=*/false);
+  ASSERT_EQ(paused_recorder.batches().size(), 1u);
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(paused_task.id(), ActorTask::StoppedReason::kStoppedByUser);
+  ASSERT_EQ(paused_recorder.batches().size(), 2u);
+  EXPECT_THAT(paused_recorder.flow(1).steps(),
+              ElementsAre(AllOf(
+                  HasType(Step::ACTUATION_TURN_TASK_STOPPED_BY_USER),
+                  HasTaskDisposition(ActuationTurnMetadata::USER_STOP_BUTTON),
+                  HasTaskStepIndex(1))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest, BrowserActuatorTaskLogsRepeatedUserPauseOnce) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+
+  task.Pause(/*from_actor=*/false);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+
+  // A second user pause does not change the state, so it logs no step.
+  task.Pause(/*from_actor=*/false);
+  EXPECT_EQ(task.GetState(), ActorTask::State::kPausedByUser);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_PAUSED_BY_USER),
+                HasTaskStepIndex(1))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest,
+       BrowserActuatorTaskInterruptAndUninterruptEmitNoPauseOrResume) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+
+  task.Interrupt(/*retain_user_control=*/false,
+                 ActorTask::InterruptReason::kWaitingUserInput);
+  EXPECT_EQ(task.GetState(), ActorTask::State::kWaitingOnUser);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  task.Uninterrupt(ActorTask::State::kActing);
+  EXPECT_EQ(task.GetState(), ActorTask::State::kActing);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  task.Interrupt(/*retain_user_control=*/true,
+                 ActorTask::InterruptReason::kWaitingUserTakeOver);
+  task.Uninterrupt(ActorTask::State::kReflecting);
+  EXPECT_EQ(task.GetState(), ActorTask::State::kReflecting);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED),
+                HasTaskStepIndex(1))));
+}
+
+TEST_F(ActorTaskFlowLoggingTest, BrowserActuatorTaskActEmitsNoResume) {
+  FlowRecorder recorder;
+  ActorTask& task =
+      CreateTaskWithFlowLogging(BrowserActuatorSource(), recorder.GetSink());
+  ASSERT_EQ(task.GetState(), ActorTask::State::kCreated);
+
+  // `Act()` moves the task from kCreated to kActing, then to kReflecting.
+  std::vector<std::unique_ptr<ToolRequest>> actions;
+  actions.push_back(std::make_unique<FakeToolRequest>(
+      base::BindLambdaForTesting([](DeprecatedToolCallback callback) {
+        std::move(callback).Run(MakeOkResult());
+      }),
+      /*on_destroy=*/base::DoNothing()));
+  ActResultFuture future;
+  task.Act(std::move(actions), future.GetCallback());
+  ASSERT_TRUE(future.Wait());
+  EXPECT_EQ(task.GetState(), ActorTask::State::kReflecting);
+  EXPECT_TRUE(recorder.batches().empty());
+
+  ActorKeyedService::Get(profile_.get())
+      ->StopTask(task.id(), ActorTask::StoppedReason::kTaskComplete);
+  ASSERT_EQ(recorder.batches().size(), 1u);
+  EXPECT_THAT(
+      recorder.flow(0).steps(),
+      ElementsAre(
+          AllOf(HasType(Step::ACTUATION_TURN_FLOW_START), HasTaskStepIndex(1)),
+          AllOf(HasType(Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED),
+                HasTaskStepIndex(1))));
 }
 
 }  // namespace

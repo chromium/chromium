@@ -24,6 +24,7 @@
 #include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_util.h"
+#include "chrome/browser/actor/actuation_flow_logger.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
 #include "chrome/browser/actor/javascript_dialog_interceptor.h"
@@ -127,6 +128,29 @@ void StopPendingMainFrameNavigation(content::WebContents* contents) {
   }
 }
 
+ActuationFlowLogger::TaskDisposition ToTaskDisposition(
+    ActorTask::StoppedReason reason) {
+  using ActuationTurnMetadata = ActuationFlowLogger::ActuationTurnMetadata;
+  switch (reason) {
+    case ActorTask::StoppedReason::kStoppedByUser:
+      return ActuationTurnMetadata::USER_STOP_BUTTON;
+    case ActorTask::StoppedReason::kUserStartedNewChat:
+      return ActuationTurnMetadata::USER_START_NEW_CHAT;
+    case ActorTask::StoppedReason::kUserLoadedPreviousChat:
+      return ActuationTurnMetadata::USER_SWITCH_TO_PREVIOUS_CHAT;
+    case ActorTask::StoppedReason::kTabDetached:
+    case ActorTask::StoppedReason::kUserNavigatedAway:
+    case ActorTask::StoppedReason::kShutdown:
+      return ActuationTurnMetadata::BROWSER_STOP;
+    case ActorTask::StoppedReason::kTimeout:
+    case ActorTask::StoppedReason::kTaskComplete:
+    case ActorTask::StoppedReason::kModelError:
+    case ActorTask::StoppedReason::kChromeFailure:
+    case ActorTask::StoppedReason::kAbortedByPolicy:
+      return ActuationTurnMetadata::UNSPECIFIED_TASK_DISPOSITION;
+  }
+}
+
 }  // namespace
 
 ActorTask::ActorControlledTabState::ActorControlledTabState(
@@ -212,6 +236,12 @@ ActorTask::ActorTask(base::PassKey<ActorKeyedService, ActorTask>,
       ui_weak_ptr_factory_(ui_event_dispatcher_.get()) {
   CHECK(policy_checker);
   CHECK(!id_.is_null());
+  flow_logger_ = ActuationFlowLogger::MaybeCreate(
+      source_info_, options.transport_session_id.value_or(std::string()), id_,
+      options.flow_log_sink);
+  if (flow_logger_) {
+    flow_logger_->LogCreateTask(options.initial_flow_turn_index);
+  }
   execution_engine_ = ExecutionEngine::Create(*this, options.allowed_schemes);
 }
 
@@ -378,6 +408,9 @@ void ActorTask::SetState(State new_state) {
         ui::UiEventDispatcher::ChangeTaskState{.task_id = id_,
                                                .old_state = old_state,
                                                .new_state = ui_task_state});
+  }
+  if (flow_logger_ && old_state != new_state) {
+    RecordFlowStateTransition(old_state, new_state);
   }
   service_->NotifyTaskStateChanged(*this);
 
@@ -1426,6 +1459,42 @@ void ActorTask::OnActRequested() {
 void ActorTask::SetDelegateForTesting(
     base::WeakPtr<ActorTaskDelegate> delegate) {
   delegate_ = std::move(delegate);
+}
+
+void ActorTask::RecordFlowStateTransition(State old_state, State new_state) {
+  CHECK(flow_logger_);
+  using enum State;
+  switch (new_state) {
+    case kPausedByUser:
+      flow_logger_->LogActuationPaused();
+      return;
+    case kFinished:
+      flow_logger_->LogTaskCompleted();
+      return;
+    case kCancelled:
+      if (stopped_reason_ == StoppedReason::kTimeout) {
+        flow_logger_->LogActuationFailed(
+            ActuationFlowLogger::ActuationTurnMetadata::UNKNOWN_FAILURE_REASON);
+      } else {
+        flow_logger_->LogTaskStoppedByUser(ToTaskDisposition(
+            stopped_reason_.value_or(StoppedReason::kStoppedByUser)));
+      }
+      return;
+    case kFailed:
+      flow_logger_->LogActuationFailed(
+          ActuationFlowLogger::ActuationTurnMetadata::UNKNOWN_FAILURE_REASON);
+      return;
+    case kCreated:
+    case kPausedByActor:
+    case kWaitingOnUser:
+      return;
+    case kActing:
+    case kReflecting:
+      if (old_state == kPausedByUser) {
+        flow_logger_->LogActuationResumed();
+      }
+      return;
+  }
 }
 
 // static

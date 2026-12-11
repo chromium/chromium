@@ -53,6 +53,7 @@ namespace actor {
 
 class ActionTrackerForMetrics;
 class ActorKeyedService;
+class ActuationFlowLogger;
 class EnterprisePolicyChecker;
 class TabObservationStrategy;
 
@@ -364,6 +365,10 @@ class ActorTask : public base::SupportsUserData {
     return *action_tracker_for_metrics_;
   }
 
+  // Returns the browser actuator flow logger for this task, or nullptr for
+  // non-browser-actuator tasks or when flow logging is disabled.
+  ActuationFlowLogger* flow_logger() const { return flow_logger_.get(); }
+
   ActorKeyedService& actor_keyed_service() const { return service_.get(); }
   ui::UiEventDispatcher& ui_event_dispatcher() const {
     return *ui_event_dispatcher_;
@@ -524,6 +529,8 @@ class ActorTask : public base::SupportsUserData {
                        base::OnceClosure on_actions_accepted,
                        std::vector<mojom::ActionResultPtr> add_tab_results);
 
+  void RecordFlowStateTransition(State old_state, State new_state);
+
   State state_ = State::kCreated;
 
   const raw_ref<ActorKeyedService> service_;
@@ -541,6 +548,10 @@ class ActorTask : public base::SupportsUserData {
   base::Time end_time_;
 
   std::unique_ptr<ActionTrackerForMetrics> action_tracker_for_metrics_;
+
+  // Declared before `execution_engine_` so it outlives tool execution and
+  // flushes any remaining open flow steps on teardown.
+  std::unique_ptr<ActuationFlowLogger> flow_logger_;
 
   // This is used by and should be kept above `execution_engine_`.
   std::unique_ptr<ui::UiEventDispatcher> ui_event_dispatcher_;
