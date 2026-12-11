@@ -2,7 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <stddef.h>
+
 #include <array>
+#include <optional>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/location.h"
@@ -15,6 +19,7 @@
 #include "cc/base/completion_event.h"
 #include "cc/base/features.h"
 #include "cc/input/browser_controls_offset_manager_interface.h"
+#include "cc/input/browser_controls_state.h"
 #include "cc/input/main_thread_scrolling_reason.h"
 #include "cc/input/scroll_elasticity_helper.h"
 #include "cc/layers/layer.h"
@@ -27,8 +32,10 @@
 #include "cc/test/layer_tree_test.h"
 #include "cc/test/test_task_graph_runner.h"
 #include "cc/trees/clip_node.h"
+#include "cc/trees/compositor_commit_data.h"
 #include "cc/trees/effect_node.h"
 #include "cc/trees/layer_tree_host.h"
+#include "cc/trees/layer_tree_host_delegate.h"
 #include "cc/trees/layer_tree_impl.h"
 #include "cc/trees/proxy_impl.h"
 #include "cc/trees/scroll_node.h"
@@ -40,9 +47,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/events/types/scroll_input_type.h"
 #include "ui/gfx/geometry/point_conversions.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/test/geometry_util.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 
 using ::testing::Mock;
 
@@ -3860,6 +3869,322 @@ class LayerTreeHostScrollTestOverscroll_EnableNonRootOverscroll_Child
 };
 MULTI_THREAD_TEST_F(
     LayerTreeHostScrollTestOverscroll_EnableNonRootOverscroll_Child);
+
+// Checks the order in which the client gets the viewport changes, which have
+// the browser controls in them, and the scroll offset that the compositor
+// sends with one update.
+class LayerTreeHostScrollTestViewportChangesAndScrollOrder
+    : public LayerTreeHostScrollTest {
+ protected:
+  enum class Update { kViewportChanges, kScroll, kScrollAnimationEnd };
+
+  void BeginTest() override { PostSetNeedsCommitToMainThread(); }
+
+  void BeginMainFrame(const viz::BeginFrameArgs& args) override {
+    if (did_check_order_) {
+      return;
+    }
+    did_check_order_ = true;
+
+    // Controls that grow without either edge shrinking expand the scroll range,
+    // so viewport changes arrive before scroll deltas.
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/0.5f, /*bottom_controls_delta=*/0),
+        ::testing::ElementsAre(Update::kViewportChanges, Update::kScroll));
+
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/0, /*bottom_controls_delta=*/0.5f),
+        ::testing::ElementsAre(Update::kViewportChanges, Update::kScroll));
+
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/0.5f,
+                    /*bottom_controls_delta=*/0.5f),
+        ::testing::ElementsAre(Update::kViewportChanges, Update::kScroll));
+
+    // Shrinking either edge keeps scroll deltas first.
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/-0.5f, /*bottom_controls_delta=*/0),
+        ::testing::ElementsAre(Update::kScroll, Update::kViewportChanges));
+
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/0, /*bottom_controls_delta=*/-0.5f),
+        ::testing::ElementsAre(Update::kScroll, Update::kViewportChanges));
+
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/0.5f,
+                    /*bottom_controls_delta=*/-0.5f),
+        ::testing::ElementsAre(Update::kScroll, Update::kViewportChanges));
+
+    EXPECT_THAT(
+        ApplyUpdate(/*top_controls_delta=*/-0.5f,
+                    /*bottom_controls_delta=*/0.5f),
+        ::testing::ElementsAre(Update::kScroll, Update::kViewportChanges));
+
+    // Scroll animation end notifications run after scrolls and viewport
+    // changes even when growing controls apply viewport changes first.
+    {
+      CompositorCommitData start_animation;
+      start_animation.ongoing_scroll_animation = true;
+      start_animation.manipulation_info = kManipulationInfoWheel;
+      layer_tree_host()->ApplyCompositorChanges(&start_animation);
+
+      layer_tree_host()->RequestScrollAnimationEndNotification(
+          base::BindOnce(&LayerTreeHostScrollTestViewportChangesAndScrollOrder::
+                             OnScrollAnimationEnd,
+                         base::Unretained(this)));
+      EXPECT_THAT(
+          ApplyUpdate(/*top_controls_delta=*/0.5f, /*bottom_controls_delta=*/0),
+          ::testing::ElementsAre(Update::kViewportChanges, Update::kScroll,
+                                 Update::kScrollAnimationEnd));
+    }
+
+    EndTest();
+  }
+
+  // Applies an update that moves the browser controls by the given deltas and
+  // scrolls the outer viewport. Returns what the client got, in order.
+  std::vector<Update> ApplyUpdate(float top_controls_delta,
+                                  float bottom_controls_delta) {
+    CompositorCommitData commit_data;
+    commit_data.top_controls_delta = top_controls_delta;
+    commit_data.bottom_controls_delta = bottom_controls_delta;
+    commit_data.scrolls.emplace_back(
+        layer_tree_host()->OuterViewportScrollLayerForTesting()->element_id(),
+        gfx::Vector2dF(0, 10), std::nullopt);
+    updates_.clear();
+    layer_tree_host()->ApplyCompositorChanges(&commit_data);
+    return updates_;
+  }
+
+  void ApplyViewportChanges(const ApplyViewportChangesArgs& args) override {
+    updates_.push_back(Update::kViewportChanges);
+  }
+
+  void DidScrollOuterViewport(const gfx::PointF& scroll_offset) override {
+    updates_.push_back(Update::kScroll);
+  }
+
+  void OnScrollAnimationEnd() {
+    updates_.push_back(Update::kScrollAnimationEnd);
+  }
+
+ private:
+  bool did_check_order_ = false;
+  std::vector<Update> updates_;
+};
+
+SINGLE_AND_MULTI_THREAD_TEST_F(
+    LayerTreeHostScrollTestViewportChangesAndScrollOrder);
+
+// When growing browser controls arrive with a negative vertical inner viewport
+// delta or a page scale change, ApplyViewportChanges() splits the client update
+// so the inner viewport and scale update before the controls grow, then the
+// outer viewport scroll arrives untouched.
+class LayerTreeHostScrollTestGrowingControlsSplitsViewportChanges
+    : public LayerTreeHostScrollTest {
+ protected:
+  void BeginTest() override { PostSetNeedsCommitToMainThread(); }
+
+  void BeginMainFrame(const viz::BeginFrameArgs& args) override {
+    if (did_check_) {
+      return;
+    }
+    did_check_ = true;
+
+    SetScrollOffset(OuterViewport(), gfx::PointF(0, 20));
+
+    // Growing controls with negative inner Y delta splits into two viewport
+    // calls before the outer viewport scroll. On the first commit of a host,
+    // locking to kShown does not synthesize kBoth on the first call.
+    {
+      CompositorCommitData commit_data;
+      commit_data.top_controls_delta = 0.5f;
+      commit_data.inner_viewport_scroll = {
+          InnerViewport()->element_id(), gfx::Vector2dF(3, -10), std::nullopt};
+      commit_data.elastic_overscroll_delta = gfx::Vector2dF(0, 2);
+      commit_data.browser_controls_constraint = BrowserControlsState::kShown;
+      commit_data.browser_controls_constraint_changed = true;
+      commit_data.scroll_end_data.done_containers.insert(
+          OuterViewport()->element_id());
+      commit_data.scrolls.emplace_back(OuterViewport()->element_id(),
+                                       gfx::Vector2dF(0, 10), std::nullopt);
+      ApplyUpdate(&commit_data);
+
+      ASSERT_EQ(2u, viewport_calls_.size());
+      EXPECT_EQ(gfx::Vector2dF(3, -10), viewport_calls_[0].inner_delta);
+      EXPECT_EQ(gfx::Vector2dF(), viewport_calls_[0].elastic_overscroll_delta);
+      EXPECT_EQ(1.0f, viewport_calls_[0].page_scale_delta);
+      EXPECT_EQ(0.0f, viewport_calls_[0].top_controls_delta);
+      EXPECT_EQ(0.0f, viewport_calls_[0].bottom_controls_delta);
+      EXPECT_EQ(BrowserControlsState::kShown,
+                viewport_calls_[0].browser_controls_constraint);
+      EXPECT_FALSE(viewport_calls_[0].scroll_gesture_did_end);
+
+      EXPECT_EQ(gfx::Vector2dF(), viewport_calls_[1].inner_delta);
+      EXPECT_EQ(gfx::Vector2dF(0, 2),
+                viewport_calls_[1].elastic_overscroll_delta);
+      EXPECT_EQ(1.0f, viewport_calls_[1].page_scale_delta);
+      EXPECT_EQ(0.5f, viewport_calls_[1].top_controls_delta);
+      EXPECT_EQ(0.0f, viewport_calls_[1].bottom_controls_delta);
+      EXPECT_EQ(BrowserControlsState::kShown,
+                viewport_calls_[1].browser_controls_constraint);
+      EXPECT_TRUE(viewport_calls_[1].scroll_gesture_did_end);
+
+      EXPECT_THAT(outer_scrolls_, ::testing::ElementsAre(gfx::PointF(0, 30)));
+      EXPECT_EQ(2u, viewport_calls_before_first_outer_scroll_);
+    }
+
+    // Growing controls with negative inner Y delta and no outer scroll does not
+    // touch the outer viewport.
+    {
+      CompositorCommitData commit_data;
+      commit_data.top_controls_delta = 0.25f;
+      commit_data.inner_viewport_scroll = {InnerViewport()->element_id(),
+                                           gfx::Vector2dF(0, -5), std::nullopt};
+      ApplyUpdate(&commit_data);
+
+      EXPECT_EQ(2u, viewport_calls_.size());
+      EXPECT_TRUE(outer_scrolls_.empty());
+      EXPECT_EQ(gfx::PointF(0, 30), CurrentScrollOffset(OuterViewport()));
+    }
+
+    // Zoom-in applies page scale and inner delta together before controls,
+    // preserving pinch state on both calls.
+    {
+      CompositorCommitData commit_data;
+      commit_data.top_controls_delta = 0.25f;
+      commit_data.page_scale_delta = 2.0f;
+      commit_data.is_pinch_gesture_active = true;
+      commit_data.inner_viewport_scroll = {InnerViewport()->element_id(),
+                                           gfx::Vector2dF(4, 6), std::nullopt};
+      ApplyUpdate(&commit_data);
+
+      ASSERT_EQ(2u, viewport_calls_.size());
+      EXPECT_EQ(gfx::Vector2dF(4, 6), viewport_calls_[0].inner_delta);
+      EXPECT_EQ(2.0f, viewport_calls_[0].page_scale_delta);
+      EXPECT_TRUE(viewport_calls_[0].is_pinch_gesture_active);
+      EXPECT_EQ(0.0f, viewport_calls_[0].top_controls_delta);
+
+      EXPECT_EQ(gfx::Vector2dF(), viewport_calls_[1].inner_delta);
+      EXPECT_EQ(1.0f, viewport_calls_[1].page_scale_delta);
+      EXPECT_TRUE(viewport_calls_[1].is_pinch_gesture_active);
+      EXPECT_EQ(0.25f, viewport_calls_[1].top_controls_delta);
+    }
+
+    // Zoom-out applies page scale and inner delta together before controls.
+    {
+      CompositorCommitData commit_data;
+      commit_data.bottom_controls_delta = 0.25f;
+      commit_data.page_scale_delta = 0.5f;
+      commit_data.inner_viewport_scroll = {InnerViewport()->element_id(),
+                                           gfx::Vector2dF(-4, 6), std::nullopt};
+      ApplyUpdate(&commit_data);
+
+      ASSERT_EQ(2u, viewport_calls_.size());
+      EXPECT_EQ(gfx::Vector2dF(-4, 6), viewport_calls_[0].inner_delta);
+      EXPECT_EQ(0.5f, viewport_calls_[0].page_scale_delta);
+      EXPECT_EQ(0.0f, viewport_calls_[0].bottom_controls_delta);
+
+      EXPECT_EQ(gfx::Vector2dF(), viewport_calls_[1].inner_delta);
+      EXPECT_EQ(1.0f, viewport_calls_[1].page_scale_delta);
+      EXPECT_EQ(0.25f, viewport_calls_[1].bottom_controls_delta);
+    }
+
+    // Subsequent split commits keep the last delivered constraint on the first
+    // call even if browser_controls_constraint_changed was cleared by a
+    // pipelined commit.
+    {
+      CompositorCommitData set_hidden;
+      set_hidden.browser_controls_constraint = BrowserControlsState::kHidden;
+      set_hidden.browser_controls_constraint_changed = true;
+      ApplyUpdate(&set_hidden);
+      ASSERT_EQ(1u, viewport_calls_.size());
+      EXPECT_EQ(BrowserControlsState::kHidden,
+                viewport_calls_[0].browser_controls_constraint);
+
+      CompositorCommitData grow_and_unlock_pipelined;
+      grow_and_unlock_pipelined.top_controls_delta = 0.5f;
+      grow_and_unlock_pipelined.inner_viewport_scroll = {
+          InnerViewport()->element_id(), gfx::Vector2dF(0, -8), std::nullopt};
+      grow_and_unlock_pipelined.browser_controls_constraint =
+          BrowserControlsState::kBoth;
+      grow_and_unlock_pipelined.browser_controls_constraint_changed = false;
+      ApplyUpdate(&grow_and_unlock_pipelined);
+
+      ASSERT_EQ(2u, viewport_calls_.size());
+      EXPECT_EQ(BrowserControlsState::kHidden,
+                viewport_calls_[0].browser_controls_constraint);
+      EXPECT_EQ(BrowserControlsState::kBoth,
+                viewport_calls_[1].browser_controls_constraint);
+    }
+
+    // Growing controls with non-negative inner Y delta and unit page scale
+    // stays a single viewport call before the outer scroll.
+    {
+      CompositorCommitData commit_data;
+      commit_data.top_controls_delta = 0.25f;
+      commit_data.inner_viewport_scroll = {InnerViewport()->element_id(),
+                                           gfx::Vector2dF(0, 5), std::nullopt};
+      commit_data.scrolls.emplace_back(OuterViewport()->element_id(),
+                                       gfx::Vector2dF(0, 5), std::nullopt);
+      ApplyUpdate(&commit_data);
+
+      EXPECT_EQ(1u, viewport_calls_.size());
+      EXPECT_EQ(1u, viewport_calls_before_first_outer_scroll_);
+    }
+
+    // Shrinking controls keeps the outer scroll first and one viewport call.
+    {
+      CompositorCommitData commit_data;
+      commit_data.top_controls_delta = -0.5f;
+      commit_data.inner_viewport_scroll = {InnerViewport()->element_id(),
+                                           gfx::Vector2dF(0, -5), std::nullopt};
+      commit_data.scrolls.emplace_back(OuterViewport()->element_id(),
+                                       gfx::Vector2dF(0, -5), std::nullopt);
+      ApplyUpdate(&commit_data);
+
+      EXPECT_EQ(1u, viewport_calls_.size());
+      EXPECT_EQ(0u, viewport_calls_before_first_outer_scroll_);
+    }
+
+    EndTest();
+  }
+
+  Layer* InnerViewport() {
+    return layer_tree_host()->InnerViewportScrollLayerForTesting();
+  }
+
+  Layer* OuterViewport() {
+    return layer_tree_host()->OuterViewportScrollLayerForTesting();
+  }
+
+  void ApplyUpdate(CompositorCommitData* commit_data) {
+    viewport_calls_.clear();
+    outer_scrolls_.clear();
+    viewport_calls_before_first_outer_scroll_ = 0;
+    layer_tree_host()->ApplyCompositorChanges(commit_data);
+  }
+
+  void ApplyViewportChanges(const ApplyViewportChangesArgs& args) override {
+    viewport_calls_.push_back(args);
+  }
+
+  void DidScrollOuterViewport(const gfx::PointF& scroll_offset) override {
+    if (outer_scrolls_.empty()) {
+      viewport_calls_before_first_outer_scroll_ = viewport_calls_.size();
+    }
+    outer_scrolls_.push_back(scroll_offset);
+  }
+
+ private:
+  bool did_check_ = false;
+  std::vector<ApplyViewportChangesArgs> viewport_calls_;
+  std::vector<gfx::PointF> outer_scrolls_;
+  size_t viewport_calls_before_first_outer_scroll_ = 0;
+};
+
+SINGLE_AND_MULTI_THREAD_TEST_F(
+    LayerTreeHostScrollTestGrowingControlsSplitsViewportChanges);
 
 }  // namespace
 }  // namespace cc

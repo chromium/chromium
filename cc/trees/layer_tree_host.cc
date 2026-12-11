@@ -43,6 +43,7 @@
 #include "cc/base/math_util.h"
 #include "cc/debug/rendering_stats_instrumentation.h"
 #include "cc/input/browser_controls_offset_tag_modifications.h"
+#include "cc/input/browser_controls_state.h"
 #include "cc/input/layer_selection_bound.h"
 #include "cc/input/overscroll_behavior.h"
 #include "cc/input/page_scale_animation.h"
@@ -86,6 +87,7 @@
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
+#include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/gfx/presentation_feedback.h"
 #include "ui/latency/latency_info.h"
 
@@ -1187,6 +1189,17 @@ bool LayerTreeHost::DoUpdateLayers() {
   return PaintContent(update_layer_list);
 }
 
+namespace {
+
+bool AreBrowserControlsGrowing(const CompositorCommitData& commit_data) {
+  return commit_data.top_controls_delta >= 0 &&
+         commit_data.bottom_controls_delta >= 0 &&
+         (commit_data.top_controls_delta > 0 ||
+          commit_data.bottom_controls_delta > 0);
+}
+
+}  // namespace
+
 void LayerTreeHost::ApplyViewportChanges(
     const CompositorCommitData& commit_data) {
   DCHECK(IsMainThread());
@@ -1194,29 +1207,6 @@ void LayerTreeHost::ApplyViewportChanges(
   if (commit_data.inner_viewport_scroll.element_id)
     inner_viewport_scroll_delta =
         commit_data.inner_viewport_scroll.scroll_delta;
-
-  // When a new scroll-animation starts, it is necessary to check
-  // |commit_data.manipulation_info| to make sure the scroll-animation was
-  // started by an input event. If there is already an ongoing scroll-animation,
-  // then it is necessary to only look at |commit_data.ongoing_scroll_animation|
-  // (since it is possible for the scroll-animation to continue even if no event
-  // was handled).
-  bool new_ongoing_scroll = scroll_animation_.in_progress
-                                ? commit_data.ongoing_scroll_animation
-                                : (commit_data.ongoing_scroll_animation &&
-                                   commit_data.manipulation_info);
-  scroll_animation_.in_progress = new_ongoing_scroll;
-
-  // A pointer-down event on a scrollbar button triggers two scroll animations:
-  // one that starts immediately and ends after one scroll increment (typically
-  // 40px); and an autoscroll that starts after a 250ms delay and continues
-  // until pointer-up or until the end of the scroll node is reached.
-  // scroll_animation_.end_notification should wait for the first animation to
-  // finish, but it should *not* wait for the autoscroll to finish.
-  if (!scroll_animation_.end_notification.is_null() &&
-      (!scroll_animation_.in_progress || commit_data.is_auto_scrolling)) {
-    std::move(scroll_animation_.end_notification).Run();
-  }
 
   if (inner_viewport_scroll_delta.IsZero() &&
       commit_data.page_scale_delta == 1.f &&
@@ -1229,6 +1219,15 @@ void LayerTreeHost::ApplyViewportChanges(
     return;
   }
   is_pinch_gesture_active_from_impl_ = commit_data.is_pinch_gesture_active;
+  const BrowserControlsState prev_browser_controls_constraint =
+      browser_controls_constraint_from_impl_.value_or(
+          commit_data.browser_controls_constraint_changed &&
+                  commit_data.browser_controls_constraint ==
+                      BrowserControlsState::kHidden
+              ? BrowserControlsState::kBoth
+              : commit_data.browser_controls_constraint);
+  browser_controls_constraint_from_impl_ =
+      commit_data.browser_controls_constraint;
 
   // const_cast to ensure the compiler chooses to the const version of
   // property_trees(), to avoid blocking on commit.
@@ -1248,12 +1247,35 @@ void LayerTreeHost::ApplyViewportChanges(
                                    commit_data.elastic_overscroll_delta);
   // TODO(ccameron): pass the elastic overscroll here so that input events
   // may be translated appropriately.
-  client_->ApplyViewportChanges(
-      {inner_viewport_scroll_delta, commit_data.elastic_overscroll_delta,
-       commit_data.page_scale_delta, commit_data.is_pinch_gesture_active,
-       commit_data.top_controls_delta, commit_data.bottom_controls_delta,
-       commit_data.browser_controls_constraint,
-       !commit_data.scroll_end_data.done_containers.empty()});
+  const bool split_for_controls_growth =
+      has_root_layer() && AreBrowserControlsGrowing(commit_data) &&
+      (inner_viewport_scroll_delta.y() < 0 ||
+       commit_data.page_scale_delta != 1.0f);
+  if (split_for_controls_growth) {
+    // Growing browser controls shrink the visual viewport's maximum scroll
+    // offset when zoomed in. Apply page scale and inner viewport scroll before
+    // the controls delta so the client avoids clamping the visual viewport and
+    // anchor-shifting the layout viewport before the compositor's outer
+    // viewport scroll delta arrives.
+    client_->ApplyViewportChanges(
+        {inner_viewport_scroll_delta, /*elastic_overscroll_delta=*/{},
+         commit_data.page_scale_delta, commit_data.is_pinch_gesture_active,
+         /*top_controls_delta=*/0.0f, /*bottom_controls_delta=*/0.0f,
+         prev_browser_controls_constraint, /*scroll_gesture_did_end=*/false});
+    client_->ApplyViewportChanges(
+        {/*inner_delta=*/{}, commit_data.elastic_overscroll_delta,
+         /*page_scale_delta=*/1.0f, commit_data.is_pinch_gesture_active,
+         commit_data.top_controls_delta, commit_data.bottom_controls_delta,
+         commit_data.browser_controls_constraint,
+         !commit_data.scroll_end_data.done_containers.empty()});
+  } else {
+    client_->ApplyViewportChanges(
+        {inner_viewport_scroll_delta, commit_data.elastic_overscroll_delta,
+         commit_data.page_scale_delta, commit_data.is_pinch_gesture_active,
+         commit_data.top_controls_delta, commit_data.bottom_controls_delta,
+         commit_data.browser_controls_constraint,
+         !commit_data.scroll_end_data.done_containers.empty()});
+  }
   SetNeedsUpdateLayers();
 }
 
@@ -1286,6 +1308,17 @@ void LayerTreeHost::ApplyCompositorChanges(CompositorCommitData* commit_data) {
     swap_promise_manager_.QueueSwapPromise(std::move(swap_promise));
   }
 
+  // Browser controls change the scroll range of the viewport, and the client
+  // clamps a compositor scroll to the range that it has when the scroll
+  // arrives. When controls grow without either edge shrinking, they expand the
+  // outer viewport's scroll range, so viewport changes must arrive before the
+  // scroll deltas.
+  const bool viewport_changes_first =
+      has_root_layer() && AreBrowserControlsGrowing(*commit_data);
+  if (viewport_changes_first) {
+    ApplyViewportChanges(*commit_data);
+  }
+
   if (has_root_layer()) {
     for (auto& scroll : commit_data->scrolls) {
       ScrollSourceType scroll_type = ScrollSourceType::kNone;
@@ -1307,10 +1340,35 @@ void LayerTreeHost::ApplyCompositorChanges(CompositorCommitData* commit_data) {
   client_->UpdateCompositorScrollState(*commit_data);
   client_->UpdateAnimatedImageState(*commit_data);
 
-  // This needs to happen after scroll deltas have been sent to prevent top
-  // controls from clamping the layout viewport both on the compositor and
-  // on the main thread.
-  ApplyViewportChanges(*commit_data);
+  // Otherwise this needs to happen after scroll deltas have been sent to
+  // prevent top controls from clamping the layout viewport both on the
+  // compositor and on the main thread.
+  if (!viewport_changes_first) {
+    ApplyViewportChanges(*commit_data);
+  }
+
+  // When a new scroll-animation starts, it is necessary to check
+  // `commit_data->manipulation_info` to make sure the scroll-animation was
+  // started by an input event. If there is already an ongoing scroll-animation,
+  // then it is necessary to only look at
+  // `commit_data->ongoing_scroll_animation` (since it is possible for the
+  // scroll-animation to continue even if no event was handled).
+  bool new_ongoing_scroll = scroll_animation_.in_progress
+                                ? commit_data->ongoing_scroll_animation
+                                : (commit_data->ongoing_scroll_animation &&
+                                   commit_data->manipulation_info);
+  scroll_animation_.in_progress = new_ongoing_scroll;
+
+  // A pointer-down event on a scrollbar button triggers two scroll animations:
+  // one that starts immediately and ends after one scroll increment (typically
+  // 40px); and an autoscroll that starts after a 250ms delay and continues
+  // until pointer-up or until the end of the scroll node is reached.
+  // scroll_animation_.end_notification should wait for the first animation to
+  // finish, but it should *not* wait for the autoscroll to finish.
+  if (!scroll_animation_.end_notification.is_null() &&
+      (!scroll_animation_.in_progress || commit_data->is_auto_scrolling)) {
+    std::move(scroll_animation_.end_notification).Run();
+  }
 }
 
 void LayerTreeHost::ApplyMutatorEvents(std::unique_ptr<MutatorEvents> events) {

@@ -1193,6 +1193,7 @@ class CC_EXPORT LayerTreeHost : public MutatorHostDelegate {
   float recording_scale_factor_ = 1.f;
   // Used to track the out-bound state for ApplyViewportChanges.
   bool is_pinch_gesture_active_from_impl_ = false;
+  std::optional<BrowserControlsState> browser_controls_constraint_from_impl_;
 
   uint32_t defer_main_frame_update_count_ = 0;
   uint32_t pause_rendering_count_ = 0;
