@@ -2576,14 +2576,19 @@ suite('OmniboxEverywhereComposeboxTest', () => {
     assertEquals(1, composebox.attachedContext.size);
   });
 
-  test('computeShowDropdown returns true when context menu is open', () => {
-    composebox.isContextMenuOpen = true;
-    assertTrue(composebox.computeShowDropdown());
+  test(
+      'computeShowDropdown stays false when external menus are open without ' +
+          'matches',
+      () => {
+        composebox.isContextMenuOpen = true;
+        assertFalse(composebox.computeShowDropdown());
 
-    composebox.isContextMenuOpen = false;
-    composebox.showDropdown = false;
-    assertFalse(composebox.computeShowDropdown());
-  });
+        composebox.isContextMenuOpen = false;
+        composebox.isScreenshotMenuOpen = true;
+        assertFalse(composebox.computeShowDropdown());
+
+        composebox.isScreenshotMenuOpen = false;
+      });
 
   test('cancel button title reflects input and file state', async () => {
     const cancelIcon =
@@ -3061,6 +3066,50 @@ suite('OmniboxEverywhereComposeboxTest', () => {
     assertEquals(
         'rgb(10, 20, 30)', getComputedStyle(innerButton).backgroundColor);
   });
+
+  test(
+      'opening Views context menu does not expand composebox dropdown',
+      async () => {
+        composebox.inputState = {
+          allowedModels: [],
+          allowedTools: [],
+          allowedInputTypes: [InputType.kLensImage],
+          activeModel: ModelMode.kUnspecified,
+          activeTool: ToolMode.kUnspecified,
+          disabledModels: [],
+          disabledTools: [],
+          disabledInputTypes: [],
+          inputTypeConfigs: [],
+          toolConfigs: [],
+          modelConfigs: [],
+          toolsSectionConfig: null,
+          modelSectionConfig: null,
+          hintText: '',
+          maxInputsByType: {},
+          maxTotalInputs: 0,
+          isCanvasQuerySubmitted: false,
+          willFulfillInAim: false,
+        };
+        const file = ComposeboxFile.createFromFile(
+            'test-token', {name: 'file.png', type: 'image/png'});
+        composebox.onFileContextAdded(file);
+        await microtasksFinished();
+        assertFalse(composebox.showDropdown);
+
+        const entrypoint = composebox.shadowRoot.querySelector<HTMLElement>(
+            '#contextEntrypoint');
+        assertTrue(!!entrypoint);
+        entrypoint.dispatchEvent(
+            new CustomEvent('context-menu-entrypoint-click', {
+              detail: {anchorRect: {x: 10, y: 20, width: 32, height: 32}},
+              bubbles: true,
+              composed: true,
+            }));
+        await microtasksFinished();
+
+        assertTrue(composebox.isContextMenuOpen);
+        assertFalse(composebox.showDropdown);
+      });
 });
 
 declare global {
