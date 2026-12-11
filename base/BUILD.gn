@@ -1177,11 +1177,6 @@ component("base") {
     "//third_party/rust/serde_json_lenient/v0_2/wrapper",
   ]
 
-  # `raw_ptr` cannot be made a component due to CRT symbol issues.
-  # Its gateway to being a component is through `//base`, so we have
-  # to provide the appropriate `#define` here.
-  defines += [ "IS_RAW_PTR_IMPL" ]
-
   # native_unwinder_android is split into a separate target to avoid pulling
   # libunwindstack dependencies into cronet's base.
   assert_no_deps = [ ":native_unwinder_android" ]
