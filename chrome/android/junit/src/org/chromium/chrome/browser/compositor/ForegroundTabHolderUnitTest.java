@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.compositor;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyFloat;
@@ -535,6 +536,36 @@ public class ForegroundTabHolderUnitTest {
         assertFalse(holder.isContentViewScrolling());
         assertFalse(holder.isInMotion());
         verifyNoMoreInteractions(mListener);
+    }
+
+    @Test
+    public void testSetTab_otherTab_resetsGeometryChangeFiredOfVirtualKeyboardState() {
+        // Arrange: a holder whose tab was told the keyboard geometry.
+        ForegroundTabHolder holder = createHolderWithTab();
+        VirtualKeyboardState keyboardState = holder.getVirtualKeyboardState();
+        keyboardState.setHasGeometryChangeFired(true);
+
+        // Act: set another tab.
+        holder.setTab(mOtherTab);
+
+        // Assert: the holder told its virtual keyboard state that the tab changed, so the flag
+        // is reset for the new tab.
+        assertFalse(keyboardState.hasGeometryChangeFired());
+    }
+
+    @Test
+    public void testSetTab_otherTab_keepsVirtualKeyboardState() {
+        // Arrange: a holder whose virtual keyboard state has a mode that is not the default.
+        ForegroundTabHolder holder = createHolderWithTab();
+        VirtualKeyboardState keyboardState = holder.getVirtualKeyboardState();
+        keyboardState.setMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+
+        // Act: set another tab.
+        holder.setTab(mOtherTab);
+
+        // Assert: the holder keeps the same state object, and the mode stays.
+        assertSame(keyboardState, holder.getVirtualKeyboardState());
+        assertEquals(VirtualKeyboardMode.OVERLAYS_CONTENT, keyboardState.getMode());
     }
 
     /** Returns the observer that the holder added to {@code tab}. */

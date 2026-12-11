@@ -3029,6 +3029,334 @@ public class CompositorViewHolderUnitTest {
     }
 
     @Test
+    public void testOverrideTabNull_keepsVirtualKeyboardMode() {
+        // Arrange: show the current tab. Its page asks for a virtual keyboard mode that is not
+        // the default.
+        TabObserver tabObserver = showCurrentTabAndCaptureTabObserver();
+        tabObserver.onVirtualKeyboardModeChanged(mTab, VirtualKeyboardMode.OVERLAYS_CONTENT);
+
+        // Act: detach the tab the way Actor PiP does.
+        mCompositorViewHolder.overrideTab(null);
+
+        // Assert: the mode stays, although no tab is shown.
+        assertEquals(
+                VirtualKeyboardMode.OVERLAYS_CONTENT,
+                mCompositorViewHolder.getVirtualKeyboardModeForTesting());
+    }
+
+    @Test
+    public void testSwitchTab_afterKeyboardGeometryChange_incomingTabGetsNoKeyboardHidden() {
+        // Arrange: show the current tab. Its page asked for the keyboard to overlay content. The
+        // keyboard shows, so the page is told the keyboard geometry. Add another tab whose page
+        // asked for the same mode.
+        showCurrentTab();
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        when(mInsetObserver.isKeyboardInOverlayMode()).thenReturn(true);
+        mKeyboardInsetSupplier.set(KEYBOARD_HEIGHT);
+        verify(mCompositorViewJni)
+                .notifyVirtualKeyboardOverlayRect(
+                        any(), eq(mWebContents), anyInt(), anyInt(), anyInt(), anyInt());
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents newWebContents = mock(WebContents.class);
+        when(newWebContents.getVirtualKeyboardMode())
+                .thenReturn(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(newTab.getWebContents()).thenReturn(newWebContents);
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the other tab, then hide the keyboard.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        when(mMockKeyboard.calculateTotalKeyboardHeight(any())).thenReturn(0);
+        mKeyboardInsetSupplier.set(0);
+
+        // Assert: the page of the incoming tab was never told that the keyboard shows, so it is
+        // not told that the keyboard hid.
+        verify(mCompositorViewJni, never())
+                .notifyVirtualKeyboardOverlayRect(
+                        any(), eq(newWebContents), anyInt(), anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
+    public void testSwitchTab_duringKeyboardAnimation_incomingTabGetsHeldHeight() {
+        // Arrange: show the current tab with hidden browser controls. The keyboard starts to
+        // show, and the controls come back while the keyboard animates in. The height from before
+        // the animation is held meanwhile. Add another tab.
+        showCurrentTab();
+        startWithBrowserControls(/* bottomControlsHeight= */ 0);
+        setBrowserControlsShown(false);
+        startKeyboardAnimation();
+        showKeyboard(/* navigationBarHeight= */ 0);
+        setBrowserControlsShown(true);
+        Tab newTab = mTabModelSelector.addMockTab();
+        ContentView newContentView =
+                ContentView.createContentView(mActivity, /* webContents= */ null);
+        WebContents newWebContents = mock(WebContents.class);
+        when(newTab.getWebContents()).thenReturn(newWebContents);
+        when(newTab.getContentView()).thenReturn(newContentView);
+        when(newTab.getView()).thenReturn(newContentView);
+
+        // Act: switch to the other tab while the keyboard still animates.
+        mTabModelSelector.getModel(false).setIndex(1, TabSelectionType.FROM_USER);
+        mCompositorViewHolder.onContentChanged();
+
+        // Assert: the incoming tab gets the held height too, not the height that leaves room for
+        // the controls.
+        verify(newWebContents, atLeastOnce()).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        verify(newWebContents, never())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOP_CONTROLS_HEIGHT);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_LIVE_HEIGHT_ONCE_SETTLED)
+    public void testUpdateWebContentsSize_keyboardInsetAppliedWhileKeyboardHidden_keepsHeight() {
+        // Arrange: the keyboard overlays content. Size the WebContents while the keyboard is
+        // hidden and has no inset. This height is the stable height.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the view shrinks, and then the keyboard inset arrives, so the inset is applied
+        // at once. The view shrank by 30 less than the inset. The keyboard is still reported as
+        // hidden.
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - KEYBOARD_HEIGHT + 30);
+        mKeyboardInsetSupplier.set(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the WebContents keeps the stable height, because the keyboard inset is in
+        // use. It does not get the height that the view and the inset give.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        verify(mWebContents, never()).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 30);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_TRANSIENT_INNER_HEIGHT_FIX)
+    public void testUpdateWebContentsSize_keyboardShows_innerHeightFixDisabled_doesNotKeepHeight() {
+        // Arrange: the keyboard overlays content. Size the WebContents while the keyboard is
+        // hidden.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.OVERLAYS_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the keyboard shows. The keyboard inset arrives before the view shrinks.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mKeyboardInsetSupplier.set(KEYBOARD_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: with the fix disabled, the WebContents gets the height that the view and the
+        // inset give. The height from before the keyboard showed is not kept.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + KEYBOARD_HEIGHT);
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.VIRTUAL_KEYBOARD_RESIZES_CONTENT_TRANSIENT_OVERSHOOT_FIX)
+    public void testUpdateWebContentsSize_resizesContent_overshootFixDisabled_doesNotClamp() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the keyboard shows. The view is taller for a moment, before it shrinks for the
+        // keyboard.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: with the fix disabled, the WebContents gets the taller height. It is not
+        // clamped to the height from before the keyboard showed.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testOnSizeChanged_widthChanged_clearsStableHeightsForResizesContent() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, and again while a keyboard of 300 is shown, so that both heights are stable
+        // heights. The keyboard stays shown.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the view gets another width, and a height that is more than its height while the
+        // keyboard was hidden.
+        int newWidth = 1200;
+        int newHeight = VIEWPORT_HEIGHT + 100;
+        mCompositorViewHolder.setWidthForTesting(newWidth);
+        mCompositorViewHolder.setHeightForTesting(newHeight);
+        mCompositorViewHolder.onSizeChanged(
+                newWidth, newHeight, VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300);
+
+        // Assert: the WebContents gets the new height. The stable height from the old size does
+        // not clamp it, although the keyboard is shown.
+        verify(mWebContents).setSize(newWidth, newHeight - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testOnSizeChanged_heightChangedWithoutKeyboard_clearsStableHeights() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, and again while a keyboard of 300 is shown, so that both heights are stable
+        // heights.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the keyboard hides. The view keeps its width, and gets a height that is less
+        // than its height while the keyboard was shown.
+        int newHeight = 500;
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setHeightForTesting(newHeight);
+        mCompositorViewHolder.onSizeChanged(
+                VIEWPORT_WIDTH, newHeight, VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300);
+
+        // Assert: the WebContents gets the new height. The stable height from the old size does
+        // not clamp it.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, newHeight - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testOnSizeChanged_heightChangedByKeyboard_keepsStableHeights() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, so that this height is the stable height for the closed keyboard.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Act: a keyboard of 300 shows, and the view shrinks for it with the same width. Then
+        // the view is taller for a moment than it was while the keyboard was hidden.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.onSizeChanged(
+                VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300, VIEWPORT_WIDTH, VIEWPORT_HEIGHT);
+        clearInvocations(mWebContents);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the stable height for the closed keyboard still clamps the taller height.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - TOOLBAR_HEIGHT);
+        verify(mWebContents, never())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT + 100 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testOnSizeChanged_heightChangedWithInset_keepsStableHeights() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, and again while a keyboard of 300 is shown, so that both heights are stable
+        // heights. Then the keyboard is no longer reported as shown, and a keyboard accessory
+        // adds an inset of 50 for the WebContents height.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mKeyboardAccessoryInsetSupplier.set(50);
+        clearInvocations(mWebContents);
+
+        // Act: the view keeps its width, and gets a height that is less than its height while
+        // the keyboard was shown.
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 400);
+        mCompositorViewHolder.onSizeChanged(
+                VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 400, VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300);
+
+        // Assert: the stable height for the open keyboard still clamps the smaller height,
+        // because an inset for the WebContents height is in use.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 300 - TOOLBAR_HEIGHT);
+        verify(mWebContents, never())
+                .setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 400 - 50 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testUpdateWebContentsSize_resizesContent_aboveClosedHeight_isNotOpenHeight() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, so that this height is the stable height for the closed keyboard. Then the
+        // keyboard shows, and the view is taller for a moment, so the height is clamped to the
+        // stable height for the closed keyboard.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT + 100);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the keyboard hides, and the view gets a height that is less than its height
+        // while the keyboard was hidden before.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 50);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the WebContents gets the new height. The clamped height did not become the
+        // stable height for the open keyboard, which would be a lower limit now.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 50 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
+    public void testUpdateWebContentsSize_resizesContent_belowOpenHeight_isNotClosedHeight() {
+        // Arrange: the keyboard resizes content. Size the WebContents while the keyboard is
+        // hidden, and again while a keyboard of 300 is shown, so that both heights are stable
+        // heights. Then the keyboard hides, and the view is smaller for a moment, so the height
+        // is clamped to the stable height for the open keyboard.
+        mCompositorViewHolder.updateVirtualKeyboardMode(VirtualKeyboardMode.RESIZES_CONTENT);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setWidthForTesting(VIEWPORT_WIDTH);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 300);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(false);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 400);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+        clearInvocations(mWebContents);
+
+        // Act: the keyboard shows again, and the view gets a height between its heights with
+        // the keyboard shown and hidden.
+        when(mMockKeyboard.isKeyboardObscuring(any())).thenReturn(true);
+        mCompositorViewHolder.setHeightForTesting(VIEWPORT_HEIGHT - 200);
+        mCompositorViewHolder.updateWebContentsSize(mTab);
+
+        // Assert: the WebContents gets the new height. The clamped height did not become the
+        // stable height for the closed keyboard, which would be an upper limit now.
+        verify(mWebContents).setSize(VIEWPORT_WIDTH, VIEWPORT_HEIGHT - 200 - TOOLBAR_HEIGHT);
+    }
+
+    @Test
     public void testOverrideTabNull_stopsUpdatingCurrentTab() {
         // Arrange: show the current tab, then detach it the way Actor PiP does. The tab stays the
         // selector's current tab. It is not being captured.

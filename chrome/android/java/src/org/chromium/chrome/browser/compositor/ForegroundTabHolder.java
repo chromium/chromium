@@ -222,6 +222,12 @@ final class ForegroundTabHolder {
     private boolean mInTouch;
 
     /**
+     * The virtual keyboard state of the foreground tab. {@link #setTab(Tab)} tells it when the
+     * foreground tab changes.
+     */
+    private final VirtualKeyboardState mVirtualKeyboardState = new VirtualKeyboardState();
+
+    /**
      * Creates a holder that has no tab.
      *
      * @param listener Notified of the events of the foreground tab.
@@ -245,12 +251,15 @@ final class ForegroundTabHolder {
      * previous tab and stops deferring its keep-screen-on changes. Then tracks the view of {@code
      * tab} and, if the tab has a ContentView, adds the listeners to it.
      *
+     * <p>Also tells the {@link VirtualKeyboardState} that the foreground tab changed.
+     *
      * @param tab The new foreground tab, or null if no tab is shown.
      */
     void setTab(@Nullable Tab tab) {
         if (mTab != null) mTab.removeObserver(mTabObserver);
         if (tab != null) tab.addObserver(mTabObserver);
         resetMotionState();
+        mVirtualKeyboardState.onTabChanged();
         clearViewStateListener();
         mTab = tab;
         mTrackedTabView = tab != null ? tab.getView() : null;
@@ -302,6 +311,11 @@ final class ForegroundTabHolder {
 
     void setContentViewScrollingForTesting(boolean scrolling) {
         mContentViewScrolling = scrolling;
+    }
+
+    /** Returns the virtual keyboard state of the foreground tab. */
+    VirtualKeyboardState getVirtualKeyboardState() {
+        return mVirtualKeyboardState;
     }
 
     /**

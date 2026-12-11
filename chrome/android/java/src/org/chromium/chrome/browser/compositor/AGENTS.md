@@ -27,6 +27,9 @@ Rules for new code:
   visible tab.
 - The holder outlives its tab. If state in the holder must not carry over to
   the next tab, reset it in `ForegroundTabHolder#setTab()`.
+- The virtual keyboard state of a tab, such as the virtual keyboard mode, is per
+  tab. Keep it in `VirtualKeyboardState`, which `ForegroundTabHolder` owns, not
+  in `CompositorViewHolder`.
 - `ForegroundTabHolder` observes its tab. To handle another `TabObserver`
   callback for the visible tab, add it to the observer in `ForegroundTabHolder`.
   If `CompositorViewHolder` has to act on it, add a method to
