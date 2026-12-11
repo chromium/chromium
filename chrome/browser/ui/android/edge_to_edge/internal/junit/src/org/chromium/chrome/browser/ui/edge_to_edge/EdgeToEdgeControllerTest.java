@@ -803,16 +803,26 @@ public class EdgeToEdgeControllerTest {
 
     @Test
     @Config(qualifiers = "sw600dp")
-    @EnableFeatures(ChromeFeatureList.EDGE_TO_EDGE_TABLET)
     public void testShouldShowBottomChinByDefaultOnTablet() {
-        DisplayUtil.setCurrentSmallestScreenWidthForTesting(600);
         assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
-        assertFalse(EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity));
 
-        ChromeFeatureList.sEdgeToEdgeTabletInvisibleBottomChinMinWidth.setForTesting(800);
+        DisplayUtil.setCurrentSmallestScreenWidthForTesting(600);
         assertTrue(EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity));
 
-        ChromeFeatureList.sEdgeToEdgeTabletInvisibleBottomChinMinWidth.setForTesting(600);
+        DisplayUtil.setCurrentSmallestScreenWidthForTesting(768);
+        assertFalse(EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity));
+
+        DisplayUtil.setCurrentSmallestScreenWidthForTesting(800);
+        assertFalse(EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity));
+    }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    @DisableFeatures(ChromeFeatureList.SHOW_BOTTOM_CHIN_ON_SMALL_TABLETS)
+    public void testShouldShowBottomChinByDefaultOnTablet_featureDisabled() {
+        assertTrue(DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity));
+
+        DisplayUtil.setCurrentSmallestScreenWidthForTesting(600);
         assertFalse(EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity));
     }
 

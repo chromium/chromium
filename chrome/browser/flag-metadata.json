@@ -8954,6 +8954,11 @@
     "expiry_milestone": -1
   },
   {
+    "name": "show-bottom-chin-on-small-tablets",
+    "owners": [ "clhager@google.com", "edge-to-edge@chromium.org" ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "show-force-respect-ui-gains-toggle",
     "owners": ["eddyhsu@chromium.org"],
     "expiry_milestone": 136

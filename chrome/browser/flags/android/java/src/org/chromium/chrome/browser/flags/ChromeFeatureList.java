@@ -867,6 +867,7 @@ public abstract class ChromeFeatureList {
             "SettingsSearchCollapsibleSearchBox";
     public static final String SHARE_CUSTOM_ACTIONS_IN_CCT = "ShareCustomActionsInCCT";
     public static final String SHOW_BLOCKED_SENSITIVE_DOWNLOAD = "ShowBlockedSensitiveDownload";
+    public static final String SHOW_BOTTOM_CHIN_ON_SMALL_TABLETS = "ShowBottomChinOnSmallTablets";
     public static final String SHOW_DOWNLOAD_SCANNING_STATE = "ShowDownloadScanningState";
     public static final String SHOW_TAB_LIST_ANIMATIONS = "ShowTabListAnimations";
     public static final String SHOW_WARNINGS_FOR_SUSPICIOUS_NOTIFICATIONS =
@@ -1460,6 +1461,8 @@ public abstract class ChromeFeatureList {
             newCachedFlag(SETTINGS_IN_TAB_URL_NAV, /* defaultValue= */ true);
     public static final CachedFlag sSettingsSearchCollapsibleSearchBox =
             newCachedFlag(SETTINGS_SEARCH_COLLAPSIBLE_SEARCH_BOX, /* defaultValue= */ false);
+    public static final CachedFlag sShowBottomChinOnSmallTablets =
+            newCachedFlag(SHOW_BOTTOM_CHIN_ON_SMALL_TABLETS, /* defaultValue= */ true);
     public static final CachedFlag sShutdownPreNativeThreadPoolAfterStartup =
             newCachedFlag(
                     BaseFeatures.SHUTDOWN_PRE_NATIVE_THREAD_POOL_AFTER_STARTUP,
@@ -1735,6 +1738,7 @@ public abstract class ChromeFeatureList {
                     sSettingsInTabDesktop,
                     sSettingsInTabUrlNav,
                     sSettingsSearchCollapsibleSearchBox,
+                    sShowBottomChinOnSmallTablets,
                     sShutdownPreNativeThreadPoolAfterStartup,
                     sStartSurfaceReturnTime,
                     sTabClosureCommittedMethodRefactor,

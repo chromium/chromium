@@ -6518,6 +6518,12 @@ inline constexpr char kShareCustomActionsInCCTName[] = "Custom Actions in CCT";
 inline constexpr char kShareCustomActionsInCCTDescription[] =
     "Display share custom actions Chrome Custom Tabs.";
 
+inline constexpr char kShowBottomChinOnSmallTabletsName[] =
+    "Show Bottom Chin on Small Tablets";
+inline constexpr char kShowBottomChinOnSmallTabletsDescription[] =
+    "When enabled, small tablets (smallest screen width below 768dp) show "
+    "the edge-to-edge bottom chin by default, similar to phones.";
+
 inline constexpr char kShowReadyToPayDebugInfoName[] =
     "Show debug information about IS_READY_TO_PAY intents";
 inline constexpr char kShowReadyToPayDebugInfoDescription[] =

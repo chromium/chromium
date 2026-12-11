@@ -522,6 +522,7 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &kSettingsInTabUrlNav,
     &kSettingsSearchCollapsibleSearchBox,
     &kShareCustomActionsInCCT,
+    &kShowBottomChinOnSmallTablets,
     &kShowTabListAnimations,
     &kSidePanelTopHairlineRefactorAndroid,
     &kSkipDetachedTabResizeOnSizeChanged,
@@ -1023,6 +1024,7 @@ BASE_FEATURE(kSettingsInTabDesktop, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsInTabUrlNav, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kSettingsSearchCollapsibleSearchBox, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kShareCustomActionsInCCT, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kShowBottomChinOnSmallTablets, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kShowTabListAnimations, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSidePanelTopHairlineRefactorAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kSkipDetachedTabResizeOnSizeChanged, base::FEATURE_ENABLED_BY_DEFAULT);

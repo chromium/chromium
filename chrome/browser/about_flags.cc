@@ -6105,6 +6105,10 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(chrome::android::kHighPrioritySiteNotifications)},
 
     // Android Edge to edge
+    {"show-bottom-chin-on-small-tablets",
+     flag_descriptions::kShowBottomChinOnSmallTabletsName,
+     flag_descriptions::kShowBottomChinOnSmallTabletsDescription, kOsAndroid,
+     FEATURE_VALUE_TYPE(chrome::android::kShowBottomChinOnSmallTablets)},
     {"edge-to-edge-top-inset", flag_descriptions::kEdgeToEdgeTopInsetName,
      flag_descriptions::kEdgeToEdgeTopInsetDescription, kOsAndroid,
      FEATURE_WITH_PARAMS_VALUE_TYPE(chrome::android::kEdgeToEdgeTopInset,
