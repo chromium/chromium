@@ -115,12 +115,6 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
   // returns zero.
   base::TimeDelta animation_duration() const { return animation_duration_; }
 
-  // Returns the normalized initial velocity of the current animation, if called
-  // inside an animation block. Otherwise returns zero.
-  CGFloat animation_initial_velocity() const {
-    return animation_initial_velocity_;
-  }
-
   // Incrementally changes the fullscreen progress based on a drag or scroll.
   // `velocity` is the current velocity of the scroll gesture (in pt/s).
   void IncrementalScroll(CGFloat amount, CGFloat velocity, PassKey);
@@ -360,9 +354,6 @@ class FullscreenBrowserAgent : public BrowserUserData<FullscreenBrowserAgent> {
 
   // The current velocity of the scroll gesture.
   CGFloat scroll_velocity_ = 0.0;
-
-  // The normalized initial velocity for the current transition.
-  CGFloat animation_initial_velocity_ = 0.0;
 
   // Starting progress and obscured insets captured when an animated transition
   // begins.

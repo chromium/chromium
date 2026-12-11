@@ -5,10 +5,13 @@
 #import "ios/chrome/browser/fullscreen/coordinator/fullscreen_mediator.h"
 
 #import "base/memory/raw_ptr.h"
+#import "base/memory/ref_counted.h"
+#import "base/memory/scoped_refptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent.h"
+#import "ios/chrome/browser/fullscreen/model/fullscreen_browser_agent_observer_bridge.h"
 #import "ios/chrome/browser/fullscreen/model/fullscreen_constants.h"
 #import "ios/chrome/browser/fullscreen/public/fullscreen_metrics.h"
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
@@ -155,6 +158,32 @@ class FullscreenMediatorTest : public PlatformTest {
     FullscreenTestScrollView* scroll_view;
     CRWWebViewScrollViewProxy* scroll_view_proxy;
   };
+
+  class ObscuredInsetsCapture : public base::RefCounted<ObscuredInsetsCapture> {
+   public:
+    UIEdgeInsets applied_insets = UIEdgeInsetsZero;
+    int call_count = 0;
+
+   private:
+    friend class base::RefCounted<ObscuredInsetsCapture>;
+    ~ObscuredInsetsCapture() = default;
+  };
+
+  // Stubs `-setObscuredInsets:` on `web_state`'s mock proxy to record each
+  // applied inset and call count in a block-owned capture object.
+  scoped_refptr<ObscuredInsetsCapture> CaptureObscuredInsets(
+      web::WebState* web_state) {
+    auto capture = base::MakeRefCounted<ObscuredInsetsCapture>();
+    id<CRWWebViewProxy> web_view_proxy_mock =
+        WebViewProxyTabHelper::FromWebState(web_state)->GetWebViewProxy();
+    OCMStub([web_view_proxy_mock setObscuredInsets:UIEdgeInsetsZero])
+        .ignoringNonObjectArgs()
+        .andDo(^(NSInvocation* invocation) {
+          [invocation getArgument:&capture->applied_insets atIndex:2];
+          capture->call_count++;
+        });
+    return capture;
+  }
 
   // Sets up an active WebState with a scroll view proxy and returns the
   // test UIScrollView and CRWWebViewScrollViewProxy.
@@ -674,8 +703,7 @@ TEST_F(FullscreenMediatorTest,
       std::move(web_state),
       WebStateList::InsertionParams::Automatic().Activate());
 
-  OCMExpect([web_view_proxy_mock setObscuredInsets:expected_insets
-                                   initialVelocity:0.0]);
+  OCMExpect([web_view_proxy_mock setObscuredInsets:expected_insets]);
 
   id<CRWWebStateObserver> web_state_observer =
       static_cast<id<CRWWebStateObserver>>(mediator_);
@@ -1343,8 +1371,7 @@ TEST_F(FullscreenMediatorTest,
         WebViewProxyTabHelper::FromWebState(
             browser_->GetWebStateList()->GetActiveWebState())
             ->GetWebViewProxy();
-    OCMStub([web_view_proxy setObscuredInsets:UIEdgeInsetsZero
-                              initialVelocity:0.0])
+    OCMStub([web_view_proxy setObscuredInsets:UIEdgeInsetsZero])
         .ignoringNonObjectArgs()
         .andDo(^(NSInvocation* invocation) {
           UIEdgeInsets insets;
@@ -1388,4 +1415,122 @@ TEST_F(FullscreenMediatorTest,
   const CGFloat keyboard_bottom_offset = drag_at_collapsed_bottom();
   EXPECT_EQ(agent_->State(), FullscreenState::kUIExpanded);
   EXPECT_EQ(scroll_view.contentOffset.y, keyboard_bottom_offset);
+}
+
+// Tests that on iOS 26+, animated fullscreen transitions drive `obscuredInsets`
+// via `fullscreenDidUpdateInterpolatedProgress:`, while syncing keyboard and
+// mid-animation `InvalidateInsetRange()` updates without premature jumps.
+TEST_F(FullscreenMediatorTest,
+       AnimatedTransitionDefersObscuredInsetsToInterpolatedProgress) {
+  if (!@available(iOS 26, *)) {
+    GTEST_SKIP() << "Per-frame inset interpolation is iOS 26+ only.";
+  }
+
+  constexpr CGFloat kKeyboardHeight = 300.0;
+  const UIEdgeInsets expanded_insets = UIEdgeInsetsMake(50.0, 0, 60.0, 0);
+  observer_.set_top_obscured_inset(expanded_insets.top);
+  observer_.set_max_bottom_inset(expanded_insets.bottom);
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  web::WebState* web_state = browser_->GetWebStateList()->GetActiveWebState();
+  auto capture = CaptureObscuredInsets(web_state);
+
+  agent_->InvalidateInsetRange();
+  ASSERT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(expanded_insets, capture->applied_insets));
+
+  // Animated enter must not jump `obscuredInsets` to the collapsed target.
+  const int calls_before_animation = capture->call_count;
+  [mediator_
+      enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                        animated:YES];
+  ASSERT_TRUE(agent_->is_animating());
+  EXPECT_EQ(calls_before_animation, capture->call_count);
+
+  // Interpolated progress updates apply `interpolated_insets()`.
+  [static_cast<id<FullscreenBrowserAgentObserving>>(mediator_)
+      fullscreenDidUpdateInterpolatedProgress:agent_];
+  EXPECT_EQ(calls_before_animation + 1, capture->call_count);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(agent_->interpolated_insets(),
+                                            capture->applied_insets));
+
+  // Keyboard inset changes mid-animation update `scrollView.contentInset`
+  // without jumping `obscuredInsets`.
+  const int calls_before_keyboard = capture->call_count;
+  agent_->SetKeyboardObscuredInset(kKeyboardHeight);
+  EXPECT_EQ(calls_before_keyboard, capture->call_count);
+  EXPECT_EQ(scroll_view.contentInset.bottom, kKeyboardHeight);
+
+  // `InvalidateInsetRange()` mid-animation applies updated insets immediately.
+  const UIEdgeInsets updated_collapsed_insets = UIEdgeInsetsMake(60.0, 0, 0, 0);
+  observer_.set_top_obscured_inset(updated_collapsed_insets.top);
+  agent_->InvalidateInsetRange();
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(updated_collapsed_insets,
+                                            capture->applied_insets));
+
+  // Non-animated interruption snaps to target while preserving keyboard inset.
+  const int calls_before_interrupt = capture->call_count;
+  capture->applied_insets = UIEdgeInsetsZero;
+  [mediator_
+      enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::kForcedByCode
+                        animated:NO];
+  EXPECT_FALSE(agent_->is_animating());
+  EXPECT_EQ(calls_before_interrupt + 1, capture->call_count);
+  EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(updated_collapsed_insets,
+                                            capture->applied_insets));
+  EXPECT_EQ(scroll_view.contentInset.bottom, kKeyboardHeight);
+
+  // Navigation finish while collapsed starts an animated exit without jumping
+  // `obscuredInsets`. Clearing the keyboard inset before exit confirms that
+  // intermediate expansion ticks keep `scrollView.contentInset.bottom` at the
+  // expanded target instead of clamping it down.
+  agent_->SetKeyboardObscuredInset(0.0);
+  const int calls_before_navigation = capture->call_count;
+  web::FakeNavigationContext context;
+  context.SetIsSameDocument(false);
+  [static_cast<id<CRWWebStateObserver>>(mediator_) webState:web_state
+                                        didFinishNavigation:&context];
+  EXPECT_TRUE(agent_->is_animating());
+  EXPECT_EQ(calls_before_navigation, capture->call_count);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expanded_insets.bottom);
+
+  [static_cast<id<FullscreenBrowserAgentObserving>>(mediator_)
+      fullscreenDidUpdateInterpolatedProgress:agent_];
+  EXPECT_EQ(calls_before_navigation + 1, capture->call_count);
+  EXPECT_EQ(capture->applied_insets.bottom, 0.0);
+  EXPECT_EQ(scroll_view.contentInset.bottom, expanded_insets.bottom);
+}
+
+// Tests that fractional obscured insets are floored to physical pixel
+// boundaries across both immediate and per-frame interpolated updates.
+TEST_F(FullscreenMediatorTest, ObscuredInsetsFlooredToLowerPixel) {
+  const CGFloat scale = UIScreen.mainScreen.scale;
+  const CGFloat half_pixel = 0.5 / scale;
+
+  observer_.set_top_obscured_inset(50.0 + half_pixel);
+  observer_.set_max_bottom_inset(60.0 + half_pixel);
+
+  auto [scroll_view, scroll_view_proxy] = SetUpActiveWebStateWithScrollView();
+  web::WebState* web_state = browser_->GetWebStateList()->GetActiveWebState();
+  auto capture = CaptureObscuredInsets(web_state);
+
+  agent_->InvalidateInsetRange();
+
+  const UIEdgeInsets expected_insets = UIEdgeInsetsMake(50.0, 0.0, 60.0, 0.0);
+  EXPECT_TRUE(
+      UIEdgeInsetsEqualToEdgeInsets(expected_insets, capture->applied_insets));
+  if (@available(iOS 26, *)) {
+    EXPECT_DOUBLE_EQ(60.0, scroll_view.contentInset.bottom);
+
+    // Per-frame interpolated ticks also floor fractional insets.
+    [mediator_ enterFullscreenWithTrigger:FullscreenModeTransitionTrigger::
+                                              kForcedByCode
+                                 animated:YES];
+    capture->applied_insets = UIEdgeInsetsZero;
+    [static_cast<id<FullscreenBrowserAgentObserving>>(mediator_)
+        fullscreenDidUpdateInterpolatedProgress:agent_];
+    EXPECT_TRUE(UIEdgeInsetsEqualToEdgeInsets(expected_insets,
+                                              capture->applied_insets));
+    EXPECT_DOUBLE_EQ(60.0, scroll_view.contentInset.bottom);
+  }
 }

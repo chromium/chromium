@@ -415,18 +415,14 @@ void FullscreenBrowserAgent::StartAnimatedTransition(
   interpolated_insets_ = start_insets;
 
   base::TimeDelta duration = base::Seconds(kMaterialDuration1);
-  animation_initial_velocity_ = 0.0;
+  CGFloat initial_velocity = 0.0;
 
   if (IsFullscreenEasedTransitionsEnabled()) {
     auto params = CalculateSpringAnimationParams(
         transition, trigger, start_progress, scroll_velocity_);
     duration = params.duration;
-    animation_initial_velocity_ = params.initial_spring_velocity;
+    initial_velocity = params.initial_spring_velocity;
   }
-  // Capture before `[UIView animateWithDuration:...]` because
-  // `BroadcastUpdatedState()` clears `animation_initial_velocity_` before
-  // `StartInterpolatedProgressAnimation()` runs.
-  const CGFloat initial_velocity = animation_initial_velocity_;
   scroll_velocity_ = 0.0;
 
   base::WeakPtr<FullscreenBrowserAgent> weak_this =
@@ -561,7 +557,6 @@ void FullscreenBrowserAgent::BroadcastUpdatedState(base::TimeDelta duration) {
     }
   }
   animation_duration_ = base::TimeDelta();
-  animation_initial_velocity_ = 0.0;
 }
 
 void FullscreenBrowserAgent::AnimationDidComplete(

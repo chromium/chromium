@@ -24,6 +24,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/ui/util",
     "//ios/chrome/browser/web/model/web_view_proxy",
+    "//ios/chrome/common/ui/util",
     "//ios/web/public",
   ]
 }

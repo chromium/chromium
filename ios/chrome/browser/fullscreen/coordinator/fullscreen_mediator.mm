@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper.h"
 #import "ios/chrome/browser/web/model/web_view_proxy/web_view_proxy_tab_helper_observer_bridge.h"
+#import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/web/public/content_type_util.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/ui/crw_web_view_proxy.h"
@@ -45,10 +46,31 @@ class FullscreenMediatorPassKeyFactory {
 };
 
 namespace {
+
 // Helper function to return a passkey used to mutate the browser agent state.
 inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
   return FullscreenMediatorPassKeyFactory::passkey();
 }
+
+// Floors each edge of `insets` to the nearest lower physical pixel boundary so
+// web content slightly overlaps adjacent toolbars instead of leaving a subpixel
+// gap.
+UIEdgeInsets FloorInsetsToPixel(UIEdgeInsets insets) {
+  return UIEdgeInsetsMake(AlignValueToLowerPixel(insets.top),
+                          AlignValueToLowerPixel(insets.left),
+                          AlignValueToLowerPixel(insets.bottom),
+                          AlignValueToLowerPixel(insets.right));
+}
+
+// Returns true while viewport insets are updated per frame via
+// `-fullscreenDidUpdateInterpolatedProgress:`.
+bool IsAnimatingViewportInsets(const FullscreenBrowserAgent* browser_agent) {
+  if (@available(iOS 26, *)) {
+    return browser_agent->is_animating();
+  }
+  return false;
+}
+
 }  // namespace
 
 @interface FullscreenMediator () <BrowserLayoutStateObserver,
@@ -288,7 +310,9 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
     _browserAgent->ExitFullscreen(
         PassKey(), FullscreenModeTransitionTrigger::kForcedByCode,
         /*animated=*/true);
-    [self updateViewportInsets];
+    if (!IsAnimatingViewportInsets(_browserAgent)) {
+      [self updateViewportInsets];
+    }
   }
 }
 
@@ -632,8 +656,21 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
 #pragma mark - FullscreenBrowserAgentObserving
 
 - (void)fullscreenDidUpdateState:(FullscreenBrowserAgent*)agent {
-  [self updateViewportInsetsWithInitialVelocity:
-            agent->animation_initial_velocity()];
+  if (IsAnimatingViewportInsets(agent) && !agent->invalidating_inset_range()) {
+    // Sync bottom content inset (frame-0 expansion range and mid-animation
+    // keyboard updates); obscuredInsets are updated per frame via
+    // `-fullscreenDidUpdateInterpolatedProgress:`.
+    CGFloat bottomInset = agent->interpolated_insets().bottom;
+    [self syncBottomContentInsetForObscuredBottomInset:bottomInset];
+    return;
+  }
+  [self updateViewportInsets];
+}
+
+- (void)fullscreenDidUpdateInterpolatedProgress:(FullscreenBrowserAgent*)agent {
+  if (@available(iOS 26, *)) {
+    [self applyObscuredInsets:agent->interpolated_insets()];
+  }
 }
 
 - (void)fullscreenDidUpdateObscuredInsetRange:(FullscreenBrowserAgent*)agent {
@@ -660,53 +697,67 @@ inline base::PassKey<FullscreenMediatorPassKeyFactory> PassKey() {
               maximumViewportInset:_browserAgent->max_insets()];
 }
 
-// Updates the WebView's obscuredContentInset and the scroll view's
-// contentInset to adjust for the current position and size of
-// the toolbars and keyboard.
+// Updates the WebView's obscuredInsets and the scroll view's contentInset.
 - (void)updateViewportInsets {
-  [self updateViewportInsetsWithInitialVelocity:0.0];
+  [self applyObscuredInsets:_browserAgent->insets()];
 }
 
-- (void)updateViewportInsetsWithInitialVelocity:(CGFloat)initialVelocity {
+// Applies `obscuredInsets` to the active WebView and syncs the scroll view's
+// bottom content inset with any overlapping keyboard inset.
+- (void)applyObscuredInsets:(UIEdgeInsets)obscuredInsets {
   if (!self.webState) {
     return;
   }
 
-  UIEdgeInsets obscuredInsets = _browserAgent->insets();
-  UIEdgeInsets contentInsets = _browserAgent->content_insets();
-  CGFloat bottomContentInset = contentInsets.bottom;
-  if (!@available(iOS 26, *)) {
-    if (!web::IsContentTypePdf(self.webState->GetContentsMimeType())) {
-      // Below iOS 26, CRWWebViewContentView insets the WebView's frame by
-      // `obscuredInsets` (except for PDFs), so the scroll view only needs to be
-      // inset by the portion of the keyboard extending above the bottom
-      // toolbar.
-      bottomContentInset -= obscuredInsets.bottom;
-    }
-  }
+  obscuredInsets = FloorInsetsToPixel(obscuredInsets);
 
   id<CRWWebViewProxy> webView =
       WebViewProxyTabHelper::FromWebState(self.webState)->GetWebViewProxy();
-  CRWWebViewScrollViewProxy* scrollView = webView.scrollViewProxy;
+  CRWWebViewScrollViewProxy* scrollView = self.scrollViewProxy;
 
-  _updatingInsets = YES;
+  base::AutoReset<BOOL> updatingInsets(&_updatingInsets, YES);
   if (_browserAgent->invalidating_inset_range()) {
-    // Do not allow the perceived scroll position to change when the obscured
-    // inset is updated due to a device rotation or omnibox position change.
+    // Preserve perceived scroll position on rotation or omnibox position
+    // change.
     CGPoint offset = scrollView.contentOffset;
     offset.y += scrollView.contentInset.top;
-    [webView setObscuredInsets:obscuredInsets initialVelocity:initialVelocity];
+    webView.obscuredInsets = obscuredInsets;
     offset.y -= scrollView.contentInset.top;
     scrollView.contentOffset = offset;
   } else {
-    [webView setObscuredInsets:obscuredInsets initialVelocity:initialVelocity];
+    webView.obscuredInsets = obscuredInsets;
   }
+  [self syncBottomContentInsetForObscuredBottomInset:obscuredInsets.bottom];
+}
+
+// Syncs the scroll view's bottom content inset with `obscuredBottomInset` and
+// the keyboard inset, adjusted for pre-iOS 26 frame resizing.
+- (void)syncBottomContentInsetForObscuredBottomInset:
+    (CGFloat)obscuredBottomInset {
+  web::WebState* webState = self.webState;
+  if (!webState) {
+    return;
+  }
+  // On iOS 26+ while expanding, keep `contentInset.bottom` at least at
+  // `content_insets().bottom` (target toolbar + keyboard) so
+  // `animate_alongside` callbacks (such as `-scrollToBottom`) see the full
+  // scrollable range on frame 0 and later per-frame ticks do not clamp it.
+  CGFloat bottomContentInset = AlignValueToLowerPixel(
+      std::max(obscuredBottomInset, _browserAgent->content_insets().bottom));
+  if (!@available(iOS 26, *)) {
+    if (!web::IsContentTypePdf(webState->GetContentsMimeType())) {
+      // Below iOS 26, CRWWebViewContentView insets the frame by
+      // `obscuredInsets` (except PDFs), so only inset the keyboard overflow.
+      bottomContentInset -= AlignValueToLowerPixel(obscuredBottomInset);
+    }
+  }
+  CRWWebViewScrollViewProxy* scrollView = self.scrollViewProxy;
   if (scrollView.contentInset.bottom != bottomContentInset) {
+    base::AutoReset<BOOL> updatingInsets(&_updatingInsets, YES);
     UIEdgeInsets updatedContentInset = scrollView.contentInset;
     updatedContentInset.bottom = bottomContentInset;
     scrollView.contentInset = updatedContentInset;
   }
-  _updatingInsets = NO;
 }
 
 // Advances `_scrollViewProxy.contentOffset.y` so the bottom of the page rests

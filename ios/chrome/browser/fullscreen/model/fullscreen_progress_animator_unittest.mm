@@ -101,7 +101,10 @@ TEST_F(FullscreenProgressAnimatorTest, AnimateWithDurationRunsToCompletion) {
   EXPECT_TRUE(animator_.animating);
   EXPECT_DOUBLE_EQ(0.0, last_progress_);
 
-  timestamp->data = start_time + kDuration.InSecondsF();
+  // Advance past `kDuration` with a margin so floating-point rounding when
+  // `start_time` matches `_animationStartTime` cannot leave `elapsed` just
+  // below `kDuration`.
+  timestamp->data = start_time + kDuration.InSecondsF() + 1.0;
   [animator_ handleDisplayLink:display_link];
   EXPECT_FALSE(animator_.animating);
   EXPECT_DOUBLE_EQ(1.0, last_progress_);
@@ -134,7 +137,7 @@ TEST_F(FullscreenProgressAnimatorTest,
   [animator_ handleDisplayLink:display_link];
   EXPECT_GT(last_progress_, 1.0);
 
-  timestamp->data = start_time + kDuration.InSecondsF();
+  timestamp->data = start_time + kDuration.InSecondsF() + 1.0;
   [animator_ handleDisplayLink:display_link];
   EXPECT_FALSE(animator_.animating);
   EXPECT_DOUBLE_EQ(1.0, last_progress_);
