@@ -88,7 +88,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridge {
      * screen being shown. If not, opens a new bottom sheet and shows the FOP selector screen.
      *
      * <p>The bottom sheet may not be shown in some cases. See {@link
-     * BottomSheetController#requestShowContent}.
+     * BottomSheetController#requestShowContentWithResult}.
      *
      * @param bankAccounts User's bank accounts which passed from facilitated payments client.
      */

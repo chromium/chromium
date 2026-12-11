@@ -371,7 +371,7 @@ public final class FacilitatedPaymentsPaymentMethodsViewTest {
                             TestBottomSheetContent content =
                                     new TestBottomSheetContent(mActivityTestRule.getActivity());
                             content.setPeekHeight(BottomSheetContent.HeightMode.DISABLED);
-                            mBottomSheetController.requestShowContent(
+                            mBottomSheetController.requestShowContentWithResult(
                                     content, /* animate= */ false);
                             return content;
                         });

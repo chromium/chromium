@@ -17,6 +17,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
@@ -125,11 +126,19 @@ class FacilitatedPaymentsPaymentMethodsView implements BottomSheetContent {
                 mScreenHolder.removeAllViews();
                 mBottomSheetController.addObserver(mBottomSheetObserver);
                 mScreenHolder.addView(mNextScreen.getView());
-                if (!mBottomSheetController.requestShowContent(this, /* animate= */ true)) {
-                    mUiEventListener.onResult(UiEvent.SCREEN_COULD_NOT_BE_SHOWN);
+                @ShowContentResult
+                int result =
+                        mBottomSheetController.requestShowContentWithResult(
+                                this, /* animate= */ true);
+                if (result != ShowContentResult.SHOWN) {
                     mBottomSheetController.removeObserver(mBottomSheetObserver);
-                    mBottomSheetController.hideContent(this, /* animate= */ false);
+                    if (result == ShowContentResult.QUEUED) {
+                        // Retract the queued sheet before reporting failure so it is not left in
+                        // the queue without an observer.
+                        mBottomSheetController.hideContent(this, /* animate= */ false);
+                    }
                     mNextScreen = null;
+                    mUiEventListener.onResult(UiEvent.SCREEN_COULD_NOT_BE_SHOWN);
                     return;
                 }
             }

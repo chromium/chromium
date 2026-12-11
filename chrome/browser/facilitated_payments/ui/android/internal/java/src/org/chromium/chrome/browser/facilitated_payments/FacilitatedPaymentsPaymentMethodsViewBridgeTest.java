@@ -12,6 +12,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -50,6 +51,7 @@ import org.chromium.components.autofill.payments.BankAccount;
 import org.chromium.components.autofill.payments.Ewallet;
 import org.chromium.components.autofill.payments.PaymentInstrument;
 import org.chromium.components.autofill.payments.PaymentRail;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
 import org.chromium.ui.base.WindowAndroid;
@@ -138,6 +140,11 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge =
                 FacilitatedPaymentsPaymentMethodsViewBridge.create(
                         mDelegateMock, mWindow, mProfile);
+        lenient()
+                .when(
+                        mBottomSheetController.requestShowContentWithResult(
+                                any(FacilitatedPaymentsPaymentMethodsView.class), eq(true)))
+                .thenReturn(ShowContentResult.SHOWN);
     }
 
     @After
@@ -181,7 +188,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.requestShowContent(BANK_ACCOUNTS);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -192,7 +199,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         ArgumentCaptor<FacilitatedPaymentsPaymentMethodsView> contentCaptor =
                 ArgumentCaptor.forClass(FacilitatedPaymentsPaymentMethodsView.class);
         verify(mBottomSheetController)
-                .requestShowContent(contentCaptor.capture(), /* animate= */ anyBoolean());
+                .requestShowContentWithResult(contentCaptor.capture(), /* animate= */ anyBoolean());
         FacilitatedPaymentsPaymentMethodsView content = contentCaptor.getValue();
         assertThat(content.getContentView(), notNullValue());
         assertThat(
@@ -208,7 +215,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.requestShowContentForPaymentLink(EWALLETS, APPS);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -217,7 +224,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.requestShowContentForPaymentLink(EWALLETS, null);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -228,7 +235,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         ArgumentCaptor<FacilitatedPaymentsPaymentMethodsView> contentCaptor =
                 ArgumentCaptor.forClass(FacilitatedPaymentsPaymentMethodsView.class);
         verify(mBottomSheetController)
-                .requestShowContent(contentCaptor.capture(), /* animate= */ anyBoolean());
+                .requestShowContentWithResult(contentCaptor.capture(), /* animate= */ anyBoolean());
         FacilitatedPaymentsPaymentMethodsView content = contentCaptor.getValue();
 
         assertThat(content.getContentView(), notNullValue());
@@ -245,7 +252,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.showPixAccountLinkingPrompt(/* strikeCount= */ 0, "test@gmail.com");
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -254,7 +261,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.showPixAccountLinkingSuccessScreen();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -263,7 +270,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.showProgressScreen(ProgressScreenType.PAYMENT);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -272,7 +279,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
         mViewBridge.showErrorScreen();
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
@@ -294,7 +301,7 @@ public class FacilitatedPaymentsPaymentMethodsViewBridgeTest {
                 0);
 
         verify(mBottomSheetController)
-                .requestShowContent(
+                .requestShowContentWithResult(
                         any(FacilitatedPaymentsPaymentMethodsView.class), /* animate= */ eq(true));
     }
 
