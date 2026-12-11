@@ -278,12 +278,14 @@ public class BasicSuggestionProcessorUnitTest {
         mSuggestion =
                 createSuggestionBuilder(OmniboxSuggestionType.STARTER_PACK, "")
                         .setIsSearch(false)
+                        .setUrl(JUnitTestGURLs.URL_1)
                         .setStarterPackId(starterPackId)
                         .build();
         mModel = mProcessor.createModel();
         mProcessor.populateModel(mInput, mSuggestion, mModel, 0);
         OmniboxDrawableState icon = mModel.get(BaseSuggestionViewProperties.ICON);
         assertEquals(expectedDrawableRes, shadowOf(icon.drawable).getCreatedFromResId());
+        verify(mImageSupplier, never()).fetchFavicon(any(), any());
     }
 
     /** Create URL suggestion with supplied text and target URL for test. */

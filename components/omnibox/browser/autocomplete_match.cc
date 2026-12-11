@@ -1384,8 +1384,9 @@ bool AutocompleteMatch::HasInstantKeyword(
 
 bool AutocompleteMatch::ShouldHideBasedOnStarterPack(
     const TemplateURLService* template_url_service) const {
-  return StarterPackId(template_url_service) ==
-         template_url_starter_pack_data::StarterPackId::kGemini;
+  return from_keyword &&
+         StarterPackId(template_url_service) ==
+             template_url_starter_pack_data::StarterPackId::kGemini;
 }
 
 void AutocompleteMatch::GetKeywordUiState(
@@ -1473,9 +1474,6 @@ const TemplateURL* AutocompleteMatch::GetTemplateURL(
 
 template_url_starter_pack_data::StarterPackId AutocompleteMatch::StarterPackId(
     const TemplateURLService* template_url_service) const {
-  if (!from_keyword) {
-    return template_url_starter_pack_data::StarterPackId::kNone;
-  }
   const TemplateURL* turl = GetTemplateURL(template_url_service);
   return turl ? turl->starter_pack_id()
               : template_url_starter_pack_data::StarterPackId::kNone;
