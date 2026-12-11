@@ -33,11 +33,24 @@
 #include "ui/gl/init/gl_factory.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/android/pre_freeze_background_memory_trimmer.h"
 #include "base/command_line.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/viz/common/features.h"
+#include "components/viz/common/resources/shared_image_format.h"
 #include "components/viz/service/display_embedder/compositor_gpu_thread.h"
+#include "gpu/command_buffer/common/mailbox.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/command_buffer/service/memory_tracking.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+#include "gpu/command_buffer/service/shared_image/test_image_backing.h"
+#include "third_party/skia/include/core/SkAlphaType.h"
+#include "third_party/skia/include/gpu/ganesh/GrTypes.h"
+#include "ui/gfx/color_space.h"
+#include "ui/gfx/geometry/size.h"
 #endif
 
 namespace viz {
@@ -377,6 +390,146 @@ TEST_F(GpuServicePrewarmTest, PrewarmsGLSharedContext) {
   EXPECT_TRUE(snapshot.has_shared_context);
   EXPECT_TRUE(snapshot.has_real_gl_context);
   EXPECT_TRUE(snapshot.has_gr_context);
+}
+
+class GpuServiceBackgroundStatelessMetricsTest : public GpuServiceTest {
+ public:
+  void SetUp() override {
+    original_supports_modern_trim_ =
+        base::android::PreFreezeBackgroundMemoryTrimmer::SupportsModernTrim();
+    base::android::PreFreezeBackgroundMemoryTrimmer::
+        SetSupportsModernTrimForTesting(true);
+    GpuServiceTest::SetUp();
+  }
+
+  void TearDown() override {
+    GpuServiceTest::TearDown();
+    base::android::PreFreezeBackgroundMemoryTrimmer::ResetForTesting();
+    base::android::PreFreezeBackgroundMemoryTrimmer::
+        SetSupportsModernTrimForTesting(original_supports_modern_trim_);
+  }
+
+  mojo::Remote<mojom::GpuService> BindAndInitialize(GpuServiceImpl* service) {
+    mojo::Remote<mojom::GpuService> gpu_service_remote;
+    service->Bind(gpu_service_remote.BindNewPipeAndPassReceiver());
+    mojo::PendingRemote<mojom::GpuHost> gpu_host_proxy;
+    std::ignore = gpu_host_proxy.InitWithNewPipeAndPassReceiver();
+    service->InitializeWithHost(std::move(gpu_host_proxy),
+                                gpu::GpuProcessShmCount(),
+                                gl::init::CreateOffscreenGLSurface(
+                                    gl::GetDefaultDisplay(), gfx::Size()),
+                                mojom::GpuServiceCreationParams::New());
+    gpu_service_remote.FlushForTesting();
+    base::RunLoop().RunUntilIdle();
+    return gpu_service_remote;
+  }
+
+ private:
+  bool original_supports_modern_trim_ = false;
+};
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest,
+       RecordsStatelessImmediateAndDelayedOnPreFreeze) {
+  auto gpu_service_remote = BindAndInitialize(gpu_service());
+  base::HistogramTester histogram;
+
+  gpu_service_remote->OnBackgrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Immediate",
+                               true, 1);
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Delayed",
+                               true, 1);
+}
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest,
+       CancelsDelayedMetricOnForeground) {
+  auto gpu_service_remote = BindAndInitialize(gpu_service());
+  base::HistogramTester histogram;
+
+  gpu_service_remote->OnBackgrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Immediate", 1);
+
+  gpu_service_remote->OnForegrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+}
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest,
+       RecordsStatefulSharedImageAndDrainBeforePreFreeze) {
+  auto gpu_service_remote = BindAndInitialize(gpu_service());
+  base::HistogramTester histogram;
+
+  auto tracker = std::make_unique<gpu::MemoryTypeTracker>(nullptr);
+  gpu::SharedImageInfo si_info(
+      SinglePlaneFormat::kRGBA_8888, gfx::Size(256, 256),
+      gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+      kPremul_SkAlphaType,
+      gpu::SHARED_IMAGE_USAGE_GLES2_READ | gpu::SHARED_IMAGE_USAGE_RASTER_READ |
+          gpu::SHARED_IMAGE_USAGE_DISPLAY_READ |
+          gpu::SHARED_IMAGE_USAGE_SCANOUT,
+      "SIForAndroidVideo");
+  auto backing = std::make_unique<gpu::TestImageBacking>(
+      gpu::Mailbox::Generate(), si_info, 1024,
+      gpu::SharedImageBackingType::kVideo);
+  auto factory_ref = gpu_service()->shared_image_manager()->Register(
+      std::move(backing), tracker.get());
+
+  gpu_service_remote->OnBackgrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Immediate",
+                               false, 1);
+
+  // Release the stateful SharedImage before PreFreeze fires.
+  factory_ref.reset();
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Delayed",
+                               true, 1);
+}
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest, SkipsInProcessGpu) {
+  gpu::GPUInfo in_process_gpu_info;
+  in_process_gpu_info.in_process_gpu = true;
+  GpuServiceImpl::InitParams init_params;
+  init_params.io_runner = io_runner();
+  auto in_process_service =
+      std::make_unique<testing::NiceMock<MockGpuServiceImpl>>(
+          gpu::GpuPreferences(), in_process_gpu_info, gpu::GpuFeatureInfo(),
+          gpu::GPUInfo(), gpu::GpuFeatureInfo(), gfx::GpuExtraInfo(),
+          std::move(init_params));
+
+  auto gpu_service_remote = BindAndInitialize(in_process_service.get());
+  base::HistogramTester histogram;
+
+  gpu_service_remote->OnBackgrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Immediate", 0);
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+
+  in_process_service.reset();
+  base::RunLoop().RunUntilIdle();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

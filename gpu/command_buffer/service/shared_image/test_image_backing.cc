@@ -150,11 +150,13 @@ class TestDawnImageRepresentation : public DawnImageRepresentation {
 TestImageBacking::TestImageBacking(const Mailbox& mailbox,
                                    const SharedImageInfo& si_info,
                                    size_t estimated_size,
-                                   GLuint texture_id)
+                                   GLuint texture_id,
+                                   SharedImageBackingType type)
     : SharedImageBacking(mailbox,
                          si_info,
                          estimated_size,
-                         /*is_thread_safe=*/false) {
+                         /*is_thread_safe=*/false),
+      type_(type) {
   auto format = si_info.format;
   const int num_textures =
       format.PrefersExternalSampler() ? 1 : format.NumberOfPlanes();
@@ -192,11 +194,13 @@ TestImageBacking::TestImageBacking(const Mailbox& mailbox,
 
 TestImageBacking::TestImageBacking(const Mailbox& mailbox,
                                    const SharedImageInfo& si_info,
-                                   size_t estimated_size)
+                                   size_t estimated_size,
+                                   SharedImageBackingType type)
     : TestImageBacking(mailbox,
                        si_info,
                        estimated_size,
-                       /*texture_id=*/203) {
+                       /*texture_id=*/203,
+                       type) {
   // Using a dummy |texture_id|, so lose our context so we don't do anything
   // real with it.
   OnContextLost();
@@ -226,7 +230,7 @@ bool TestImageBacking::GetReadbackToMemoryCalledAndReset() {
 }
 
 SharedImageBackingType TestImageBacking::GetType() const {
-  return SharedImageBackingType::kTest;
+  return type_;
 }
 
 gfx::Rect TestImageBacking::ClearedRect() const {

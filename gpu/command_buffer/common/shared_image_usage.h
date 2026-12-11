@@ -248,6 +248,12 @@ inline constexpr bool operator==(gpu::SharedImageUsageSet set_a,
 // reporting if memory for shared images is attributed to exo imports or not.
 GPU_COMMAND_BUFFER_COMMON_EXPORT extern const char kExoTextureLabelPrefix[];
 
+// Debug label used by Blink for accelerated canvas raster SharedImages (e.g.,
+// BaseRenderingContext2D, CanvasNon2DResourceProvider, and canvas snapshots).
+// Checked in the GPU process by SharedImageManager::HasStatefulSharedImages().
+GPU_COMMAND_BUFFER_COMMON_EXPORT extern const char
+    kCanvasResourceRasterDebugLabel[];
+
 // Returns true if usage is a valid client usage.
 GPU_COMMAND_BUFFER_COMMON_EXPORT bool IsValidClientUsage(
     SharedImageUsageSet usage);

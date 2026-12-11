@@ -88,6 +88,7 @@
 #include "base/android/android_info.h"
 #include "base/android/scudo_features.h"
 #include "base/android/scudo_purge_coordinator.h"
+#include "base/metrics/histogram_functions.h"
 #include "components/viz/service/gl/throw_uncaught_exception.h"
 #include "media/base/android/media_codec_util.h"
 #endif
@@ -142,6 +143,10 @@ namespace {
 // crbug.com/1350257
 constexpr char kGpuInitializationEventCategory[] = "latency";
 constexpr char kGpuInitializationEvent[] = "GpuInitialization";
+
+#if BUILDFLAG(IS_ANDROID)
+constexpr base::TimeDelta kBackgroundStatelessMetricDelay = base::Seconds(30);
+#endif
 
 bool IsAcceleratedJpegDecodeSupported() {
 #if BUILDFLAG(IS_CHROMEOS)
@@ -1194,8 +1199,31 @@ void GpuServiceImpl::OnBackgroundedOnMainThread() {
   if (scudo_purge_coordinator_) {
     scudo_purge_coordinator_->OnBackgrounded();
   }
+  if (!in_host_process()) {
+    RecordBackgroundStatelessMetric(
+        "GPU.Android.Background.IsStateless.Immediate");
+    background_stateless_metric_timer_.Start(
+        FROM_HERE, kBackgroundStatelessMetricDelay,
+        base::BindOnce(&GpuServiceImpl::RecordBackgroundStatelessMetric,
+                       weak_ptr_,
+                       "GPU.Android.Background.IsStateless.Delayed"));
+  }
 #endif
 }
+
+#if BUILDFLAG(IS_ANDROID)
+void GpuServiceImpl::RecordBackgroundStatelessMetric(
+    const char* histogram_name) {
+  CHECK(main_runner_->BelongsToCurrentThread());
+  const bool has_stateful_client =
+      gpu_channel_manager_->HasActiveStatefulContext() ||
+      (webnn_context_provider_ &&
+       webnn_context_provider_->HasActiveContexts()) ||
+      shared_image_manager()->HasStatefulSharedImages();
+
+  base::UmaHistogramBoolean(histogram_name, !has_stateful_client);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 void GpuServiceImpl::OnForegrounded() {
   DCHECK(io_runner_->BelongsToCurrentThread());
@@ -1220,6 +1248,7 @@ void GpuServiceImpl::OnForegroundedOnMainThread() {
   gpu_channel_manager_->OnApplicationForegounded();
   base::allocator::PartitionAllocSupport::Get()->OnForegrounded();
 #if BUILDFLAG(IS_ANDROID)
+  background_stateless_metric_timer_.Stop();
   if (scudo_purge_coordinator_) {
     scudo_purge_coordinator_->OnForegrounded();
   }

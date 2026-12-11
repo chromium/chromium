@@ -174,6 +174,7 @@ class GPU_IPC_SERVICE_EXPORT GpuChannelManager
   void OnApplicationBackgrounded();
   void OnApplicationForegounded();
   bool application_backgrounded() const { return application_backgrounded_; }
+  bool HasActiveStatefulContext() const;
   // Make sure that delayed cleanup is happening now. Expensive.
   void PerformImmediateCleanup();
 

@@ -302,7 +302,7 @@ CanvasNon2DResourceProvider::CanvasNon2DResourceProvider(
   image_pool_ = gpu::SharedImagePool<Resource>::Create(
       image_info,
       context_provider_wrapper_->ContextProvider().SharedImageInterface(),
-      "CanvasResourceRaster", kMaxRecycledCanvasResources);
+      gpu::kCanvasResourceRasterDebugLabel, kMaxRecycledCanvasResources);
 
   resource_ = NewOrRecycledResource();
   FlushForImageListener::Get()->AddObserver(this);

@@ -8,6 +8,7 @@
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
 #include "gpu/command_buffer/common/shared_image_capabilities.h"
+#include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_canvas_tone_mapping.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_htmlcanvaselement_offscreencanvas.h"
@@ -1119,7 +1120,8 @@ scoped_refptr<StaticBitmapImage> GPUCanvasContext::SnapshotInternal(
           .SharedImageInterface()
           ->CreateSharedImage(
               {format, size, GetColorSpace(), kTopLeft_GrSurfaceOrigin,
-               GetAlphaType(), shared_image_usages, "CanvasResourceRaster"},
+               GetAlphaType(), shared_image_usages,
+               gpu::kCanvasResourceRasterDebugLabel},
               gpu::kNullSurfaceHandle);
 
   std::optional<gpu::SyncToken> sync_token = CopyTextureToSharedImage(

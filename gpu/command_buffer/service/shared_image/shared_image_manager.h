@@ -152,6 +152,11 @@ class GPU_GLES2_EXPORT SharedImageManager
   void OnRepresentationDestroyed(const Mailbox& mailbox,
                                  SharedImageRepresentation* representation);
 
+  // Heuristic for metrics: returns true if any registered backing appears to
+  // hold stateful video/VEA or accelerated canvas raster content (including
+  // non-2D canvas resources that share `kCanvasResourceRasterDebugLabel`).
+  bool HasStatefulSharedImages();
+
   void SetPurgeable(const Mailbox& mailbox, bool purgeable);
 
   bool is_thread_safe() const { return !!lock_; }

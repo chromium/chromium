@@ -1061,7 +1061,8 @@ scoped_refptr<StaticBitmapImage> WebGLRenderingContextBase::GetImage() {
             .SharedImageInterface()
             ->CreateSharedImage(
                 {format, size, GetColorSpace(), kTopLeft_GrSurfaceOrigin,
-                 GetAlphaType(), shared_image_usages, "CanvasResourceRaster"},
+                 GetAlphaType(), shared_image_usages,
+                 gpu::kCanvasResourceRasterDebugLabel},
                 gpu::kNullSurfaceHandle);
     // TODO(xlai): Flush should not be necessary if the synchronization in
     // CopyToPlatformTexture is done correctly. See crbug.com/794706.

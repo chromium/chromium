@@ -17,14 +17,18 @@ namespace gpu {
 class TestImageBacking : public SharedImageBacking {
  public:
   // Constructor which uses a dummy GL texture ID for the backing.
-  TestImageBacking(const Mailbox& mailbox,
-                   const SharedImageInfo& si_info,
-                   size_t estimated_size);
+  TestImageBacking(
+      const Mailbox& mailbox,
+      const SharedImageInfo& si_info,
+      size_t estimated_size,
+      SharedImageBackingType type = SharedImageBackingType::kTest);
   // Constructor which uses a provided GL texture ID for the backing.
-  TestImageBacking(const Mailbox& mailbox,
-                   const SharedImageInfo& si_info,
-                   size_t estimated_size,
-                   GLuint texture_id);
+  TestImageBacking(
+      const Mailbox& mailbox,
+      const SharedImageInfo& si_info,
+      size_t estimated_size,
+      GLuint texture_id,
+      SharedImageBackingType type = SharedImageBackingType::kTest);
   ~TestImageBacking() override;
 
   bool GetUploadFromMemoryCalledAndReset();
@@ -112,6 +116,7 @@ class TestImageBacking : public SharedImageBacking {
   bool readback_to_memory_called_ = false;
   PurgeableCallback set_purgeable_callback_;
   PurgeableCallback set_not_purgeable_callback_;
+  SharedImageBackingType type_ = SharedImageBackingType::kTest;
 };
 
 class TestOverlayImageRepresentation : public OverlayImageRepresentation {

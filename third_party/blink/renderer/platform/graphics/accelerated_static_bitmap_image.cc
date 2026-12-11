@@ -200,7 +200,7 @@ scoped_refptr<StaticBitmapImage> AcceleratedStaticBitmapImage::CreateFromRaster(
           .SharedImageInterface()
           ->CreateSharedImage(
               {format, size, color_space, kTopLeft_GrSurfaceOrigin, alpha_type,
-               shared_image_usage_flags, "CanvasResourceRaster"},
+               shared_image_usage_flags, gpu::kCanvasResourceRasterDebugLabel},
               gpu::kNullSurfaceHandle);
 
   MemoryManagedPaintRecorder recorder(size, /*client=*/nullptr);

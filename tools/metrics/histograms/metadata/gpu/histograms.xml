@@ -362,6 +362,31 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="GPU.Android.Background.IsStateless.{Timing}" enum="Boolean"
+    expires_after="2027-06-07">
+  <owner>thiabaud@google.com</owner>
+  <owner>chrome-gpu-metric-alerts@google.com</owner>
+  <summary>
+    Records whether the out-of-process GPU process on Android has zero stateful
+    clients (WebGL/WebGPU command buffer contexts, WebNN contexts, video/VEA
+    SharedImages, or accelerated canvas raster SharedImages including 2D and
+    non-2D canvas resources) when Chrome is backgrounded. Note: bare WebGPU
+    stubs without an active Dawn device are counted as stateful, and media
+    clients without a live video SharedImage (such as audio-only decoders or
+    CDMs) are not included. {Timing}
+  </summary>
+  <token key="Timing">
+    <variant name="Delayed"
+        summary="Recorded 30 seconds after Chrome Android is backgrounded (or
+                 earlier on Android Pre-Freeze), if Chrome remains
+                 backgrounded."/>
+    <variant name="Immediate"
+        summary="Recorded immediately in
+                 GpuServiceImpl::OnBackgroundedOnMainThread() when Chrome
+                 Android is backgrounded."/>
+  </token>
+</histogram>
+
 <histogram name="GPU.Android.HasEGLDupNativeFenceFunction" enum="Boolean"
     expires_after="2027-02-14">
   <owner>boliu@chromium.org</owner>

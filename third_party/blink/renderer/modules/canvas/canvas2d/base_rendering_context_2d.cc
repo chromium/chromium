@@ -583,7 +583,8 @@ void BaseRenderingContext2D::CreateSharedImagePool(
 
   image_pool_ = gpu::SharedImagePool<Resource>::Create(
       image_info, sii,
-      is_accelerated_ ? "CanvasResourceRaster" : "CanvasResourceRasterGmb",
+      is_accelerated_ ? gpu::kCanvasResourceRasterDebugLabel
+                      : "CanvasResourceRasterGmb",
       is_single_buffered ? 0 : kMaxRecycledCanvasResources);
   resource_recycling_enabled_ =
       base::MakeRefCounted<base::RefCountedData<bool>>(true);

@@ -244,7 +244,8 @@ VideoFrameAcceleratedSnapshotPool::VideoFrameAcceleratedSnapshotPool(
       /*buffer_usage=*/std::nullopt, /*is_software=*/false);
 
   image_pool_ = gpu::SharedImagePool<gpu::ClientImage>::Create(
-      image_info, sii, "CanvasResourceRaster", kMaxRecycledImages);
+      image_info, sii, gpu::kCanvasResourceRasterDebugLabel,
+      kMaxRecycledImages);
   current_image_ = image_pool_->GetImage();
 }
 

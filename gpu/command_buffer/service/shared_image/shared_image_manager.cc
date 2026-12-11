@@ -8,6 +8,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/debug/crash_logging.h"
@@ -617,6 +619,34 @@ bool SharedImageManager::UpdateSharedImage(const Mailbox& mailbox,
   }
   backing->Update(std::move(in_fence));
   return true;
+}
+
+bool SharedImageManager::HasStatefulSharedImages() {
+  CALLED_ON_VALID_THREAD();
+  AutoLock autolock(this);
+  constexpr std::string_view kPidSuffix = "_Pid:";
+  const std::string_view canvas_label(kCanvasResourceRasterDebugLabel);
+  for (const auto& [_, backing] : images_) {
+    // AndroidVideoImageBacking does not set SHARED_IMAGE_USAGE_VIDEO_DECODE.
+    if (backing->GetType() == SharedImageBackingType::kVideo) {
+      return true;
+    }
+    const SharedImageUsageSet usage = backing->usage();
+    if (usage.HasAny(SHARED_IMAGE_USAGE_VIDEO_DECODE |
+                     SHARED_IMAGE_USAGE_PROTECTED_VIDEO |
+                     SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR)) {
+      return true;
+    }
+    if (usage.Has(SHARED_IMAGE_USAGE_RASTER_WRITE)) {
+      const std::string_view label = backing->debug_label();
+      if (label == canvas_label ||
+          (label.starts_with(canvas_label) &&
+           label.substr(canvas_label.size()).starts_with(kPidSuffix))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 void SharedImageManager::SetPurgeable(const Mailbox& mailbox, bool purgeable) {

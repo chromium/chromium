@@ -849,6 +849,13 @@ void GpuChannelManager::OnApplicationForegounded() {
   application_backgrounded_ = false;
 }
 
+bool GpuChannelManager::HasActiveStatefulContext() const {
+  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  return std::ranges::any_of(gpu_channels_, [](const auto& kv) {
+    return kv.second->HasActiveStatefulContext();
+  });
+}
+
 void GpuChannelManager::PerformImmediateCleanup() {
   TRACE_EVENT0("viz", __PRETTY_FUNCTION__);
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);

@@ -13,6 +13,7 @@
 namespace gpu {
 
 const char kExoTextureLabelPrefix[] = "ExoTexture";
+const char kCanvasResourceRasterDebugLabel[] = "CanvasResourceRaster";
 
 bool IsValidClientUsage(SharedImageUsageSet usage) {
   const uint32_t usage_as_int = uint32_t(usage);

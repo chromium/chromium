@@ -61,6 +61,8 @@
 #endif  // BUILDFLAG(IS_WIN)
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/memory/post_delayed_memory_reduction_task.h"
+
 namespace base::android {
 class ScudoPurgeCoordinator;
 }  // namespace base::android
@@ -425,6 +427,10 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
   void OnBackgroundedOnMainThread();
   void OnForegroundedOnMainThread();
 
+#if BUILDFLAG(IS_ANDROID)
+  void RecordBackgroundStatelessMetric(const char* histogram_name);
+#endif
+
   void OnBackgroundCleanupGpuMainThread();
   void OnBackgroundCleanupCompositorGpuThread();
 
@@ -595,6 +601,7 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
   // Owned and accessed exclusively on main_runner_.
   std::unique_ptr<base::android::ScudoPurgeCoordinator>
       scudo_purge_coordinator_;
+  base::OneShotDelayedBackgroundTimer background_stateless_metric_timer_;
 #endif
 
   base::WeakPtr<GpuServiceImpl> weak_ptr_;

@@ -257,5 +257,99 @@ TEST(SharedImageManagerTest, GetUsageForMailbox) {
   EXPECT_EQ(std::nullopt, manager.GetUsageForMailbox(mailbox));
 }
 
+TEST(SharedImageManagerTest, HasStatefulSharedImages) {
+  auto make_backing = [](SharedImageUsageSet usage, const std::string& label) {
+    SharedImageInfo si_info(viz::SinglePlaneFormat::kRGBA_8888,
+                            gfx::Size(256, 256), gfx::ColorSpace::CreateSRGB(),
+                            kTopLeft_GrSurfaceOrigin, kPremul_SkAlphaType,
+                            usage, label);
+    return std::make_unique<TestImageBacking>(Mailbox::Generate(), si_info,
+                                              1024);
+  };
+
+  SharedImageManager manager;
+  auto tracker = std::make_unique<MemoryTypeTracker>(nullptr);
+
+  // Empty manager has no stateful SharedImages.
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  // Non-canvas raster tile and software-GMB canvas backings are ignored.
+  auto tile_ref =
+      manager.Register(make_backing(SHARED_IMAGE_USAGE_RASTER_READ |
+                                        SHARED_IMAGE_USAGE_RASTER_WRITE |
+                                        SHARED_IMAGE_USAGE_GLES2_READ,
+                                    "Tile_Pid:1"),
+                       tracker.get());
+  auto sw_canvas_ref =
+      manager.Register(make_backing(SHARED_IMAGE_USAGE_RASTER_READ |
+                                        SHARED_IMAGE_USAGE_RASTER_WRITE |
+                                        SHARED_IMAGE_USAGE_CPU_WRITE_ONLY,
+                                    "CanvasResourceRasterGmb_Pid:1"),
+                       tracker.get());
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  // Accelerated canvas raster SharedImage is stateful until released.
+  auto canvas_ref = manager.Register(
+      make_backing(SHARED_IMAGE_USAGE_RASTER_READ |
+                       SHARED_IMAGE_USAGE_RASTER_WRITE |
+                       SHARED_IMAGE_USAGE_GLES2_READ,
+                   std::string(kCanvasResourceRasterDebugLabel) + "_Pid:42"),
+      tracker.get());
+  EXPECT_TRUE(manager.HasStatefulSharedImages());
+  canvas_ref.reset();
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  // Android hardware video decode backings use SharedImageBackingType::kVideo
+  // with read-only usages (without SHARED_IMAGE_USAGE_VIDEO_DECODE).
+  SharedImageInfo android_video_info(
+      viz::SinglePlaneFormat::kRGBA_8888, gfx::Size(256, 256),
+      gfx::ColorSpace::CreateSRGB(), kTopLeft_GrSurfaceOrigin,
+      kPremul_SkAlphaType,
+      SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_RASTER_READ |
+          SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_SCANOUT,
+      "SIForAndroidVideo");
+  auto android_video_ref = manager.Register(
+      std::make_unique<TestImageBacking>(Mailbox::Generate(),
+                                         android_video_info, 1024,
+                                         SharedImageBackingType::kVideo),
+      tracker.get());
+  EXPECT_TRUE(manager.HasStatefulSharedImages());
+  android_video_ref.reset();
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  // Non-video backing with the same read-only usages is not stateful.
+  auto readonly_ref = manager.Register(
+      make_backing(SHARED_IMAGE_USAGE_GLES2_READ |
+                       SHARED_IMAGE_USAGE_RASTER_READ |
+                       SHARED_IMAGE_USAGE_DISPLAY_READ |
+                       SHARED_IMAGE_USAGE_SCANOUT,
+                   "ReadOnlyTexture"),
+      tracker.get());
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+  readonly_ref.reset();
+
+  // Video decode, protected video, and VEA SharedImages are stateful.
+  auto video_ref = manager.Register(
+      make_backing(SHARED_IMAGE_USAGE_VIDEO_DECODE, "MediaVideoFrame"),
+      tracker.get());
+  EXPECT_TRUE(manager.HasStatefulSharedImages());
+  video_ref.reset();
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  auto protected_video_ref = manager.Register(
+      make_backing(SHARED_IMAGE_USAGE_PROTECTED_VIDEO, "ProtectedVideoFrame"),
+      tracker.get());
+  EXPECT_TRUE(manager.HasStatefulSharedImages());
+  protected_video_ref.reset();
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+
+  auto vea_ref = manager.Register(
+      make_backing(SHARED_IMAGE_USAGE_VIDEO_ENCODE_ACCELERATOR, "VEAFrame"),
+      tracker.get());
+  EXPECT_TRUE(manager.HasStatefulSharedImages());
+  vea_ref.reset();
+  EXPECT_FALSE(manager.HasStatefulSharedImages());
+}
+
 }  // anonymous namespace
 }  // namespace gpu

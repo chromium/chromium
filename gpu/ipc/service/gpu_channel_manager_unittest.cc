@@ -70,20 +70,11 @@ class GpuChannelManagerTest : public GpuChannelTestCommon {
         id, old_size, new_size, GpuPeakMemoryAllocationSource::UNKNOWN);
   }
 
-#if BUILDFLAG(IS_ANDROID)
-  void TestApplicationBackgrounded(ContextType type,
-                                   bool should_destroy_channel) {
-    ASSERT_TRUE(channel_manager());
-
-    int32_t kClientId = 1;
-    GpuChannel* channel = CreateChannel(kClientId, true);
-    EXPECT_TRUE(channel);
-
+  void CreateGLESCommandBuffer(GpuChannel& channel,
+                               ContextType type,
+                               int32_t route_id) {
     auto attribs = mojom::GLESCreationAttribs::New();
     attribs->context_type = type;
-
-    int32_t kRouteId =
-        static_cast<int32_t>(GpuChannelReservedRoutes::kMaxValue) + 1;
     auto init_params = mojom::CreateCommandBufferParams::New();
     init_params->stream_id = 0;
     init_params->stream_priority = SchedulingPriority::kNormal;
@@ -94,11 +85,26 @@ class GpuChannelManagerTest : public GpuChannelTestCommon {
     ContextResult result = ContextResult::kFatalFailure;
     Capabilities capabilities;
     GLCapabilities gl_capabilities;
-    CreateCommandBuffer(*channel, std::move(init_params), kRouteId,
+    CreateCommandBuffer(channel, std::move(init_params), route_id,
                         GetSharedMemoryRegion(), &result, &capabilities,
                         &gl_capabilities);
-    EXPECT_EQ(result, ContextResult::kSuccess);
+    ASSERT_EQ(result, ContextResult::kSuccess);
+  }
 
+#if BUILDFLAG(IS_ANDROID)
+  void TestApplicationBackgrounded(ContextType type,
+                                   bool should_destroy_channel) {
+    ASSERT_TRUE(channel_manager());
+
+    int32_t kClientId = 1;
+    GpuChannel* channel = CreateChannel(kClientId, true);
+    ASSERT_TRUE(channel);
+
+    int32_t kRouteId =
+        static_cast<int32_t>(GpuChannelReservedRoutes::kMaxValue) + 1;
+    ASSERT_NO_FATAL_FAILURE(CreateGLESCommandBuffer(*channel, type, kRouteId));
+
+    ContextResult result = ContextResult::kFatalFailure;
     auto raster_decoder_state =
         channel_manager()->GetSharedContextState(&result);
     EXPECT_EQ(result, ContextResult::kSuccess);
@@ -171,6 +177,32 @@ TEST_F(GpuChannelManagerTest, OnBackgroundedWithWebGL) {
 }
 
 #endif
+
+TEST_F(GpuChannelManagerTest, HasActiveStatefulContext) {
+  ASSERT_TRUE(channel_manager());
+  EXPECT_FALSE(channel_manager()->HasActiveStatefulContext());
+
+  constexpr int32_t kClientId = 1;
+  GpuChannel* channel = CreateChannel(kClientId, true);
+  ASSERT_TRUE(channel);
+
+  const int32_t kBaseRouteId =
+      static_cast<int32_t>(GpuChannelReservedRoutes::kMaxValue) + 1;
+
+  // Non-WebGL GLES2 context is not counted as stateful.
+  ASSERT_NO_FATAL_FAILURE(
+      CreateGLESCommandBuffer(*channel, CONTEXT_TYPE_OPENGLES2, kBaseRouteId));
+  EXPECT_FALSE(channel_manager()->HasActiveStatefulContext());
+
+  // WebGL2 context is counted as stateful.
+  ASSERT_NO_FATAL_FAILURE(
+      CreateGLESCommandBuffer(*channel, CONTEXT_TYPE_WEBGL2, kBaseRouteId + 1));
+  EXPECT_TRUE(channel_manager()->HasActiveStatefulContext());
+
+  // Removing the channel clears the stateful state.
+  channel_manager()->RemoveChannel(kClientId);
+  EXPECT_FALSE(channel_manager()->HasActiveStatefulContext());
+}
 
 // Tests that peak memory usage is only reported for valid sequence numbers,
 // and that polling shuts down the monitoring.
