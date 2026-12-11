@@ -107,6 +107,36 @@ void SetChildDependencyChain(
   }
 }
 
+void ExpectTextChangeTriple(const BrowserAccessibilityAndroid& node,
+                            int expected_from,
+                            int expected_added,
+                            int expected_removed,
+                            const std::u16string& expected_before,
+                            const std::u16string& expected_after) {
+  const std::u16string before = node.GetTextChangeBeforeText();
+  const std::u16string after = node.GetTextContentUTF16();
+  const int from = node.GetTextChangeFromIndex();
+  const int added = node.GetTextChangeAddedCount();
+  const int removed = node.GetTextChangeRemovedCount();
+
+  EXPECT_EQ(expected_before, before);
+  EXPECT_EQ(expected_after, after);
+  EXPECT_EQ(expected_from, from);
+  EXPECT_EQ(expected_added, added);
+  EXPECT_EQ(expected_removed, removed);
+
+  // Verify the diff indices stay in bounds and the lengths add up.
+  EXPECT_GE(from, 0);
+  EXPECT_LE(from, static_cast<int>(before.length()));
+  EXPECT_LE(from, static_cast<int>(after.length()));
+  EXPECT_GE(added, 0);
+  EXPECT_GE(removed, 0);
+  EXPECT_LE(from + added, static_cast<int>(after.length()));
+  EXPECT_LE(from + removed, static_cast<int>(before.length()));
+  EXPECT_EQ(static_cast<int>(before.length()) - removed + added,
+            static_cast<int>(after.length()));
+}
+
 }  // namespace
 
 using RetargetEventType = ui::AXTreeManager::RetargetEventType;
@@ -206,6 +236,120 @@ class BrowserAccessibilityAndroidTest : public ::testing::Test {
         BrowserAccessibilityManagerAndroid::Create(
             tree_update, node_id_delegate_,
             test_browser_accessibility_delegate_.get()));
+  }
+
+  // Creates a `contenteditable` tree with `initial_text`, applies an update to
+  // `updated_text`, and returns the manager owning the node at ID 2.
+  std::unique_ptr<ui::BrowserAccessibilityManager>
+  CreateContentEditableWithTextUpdate(const std::u16string& initial_text,
+                                      const std::u16string& updated_text,
+                                      int updated_sel_offset = -1,
+                                      int committed_text_length = 0) {
+    ui::AXNodeData static_text;
+    static_text.id = 3;
+    static_text.role = ax::mojom::Role::kStaticText;
+    static_text.AddState(ax::mojom::State::kEditable);
+    static_text.AddState(ax::mojom::State::kRichlyEditable);
+    static_text.SetName(initial_text);
+
+    ui::AXNodeData editable;
+    editable.id = 2;
+    editable.role = ax::mojom::Role::kGenericContainer;
+    editable.AddState(ax::mojom::State::kEditable);
+    editable.AddState(ax::mojom::State::kRichlyEditable);
+    editable.AddState(ax::mojom::State::kFocusable);
+    editable.AddBoolAttribute(ax::mojom::BoolAttribute::kNonAtomicTextFieldRoot,
+                              true);
+    editable.child_ids = {static_text.id};
+
+    ui::AXNodeData root;
+    root.id = 1;
+    root.role = ax::mojom::Role::kRootWebArea;
+    root.child_ids = {editable.id};
+
+    ui::AXTreeUpdate initial_update =
+        MakeAXTreeUpdateForTesting(root, editable, static_text);
+    initial_update.has_tree_data = true;
+    initial_update.tree_data.focus_id = editable.id;
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateManager(initial_update);
+
+    ui::AXNodeData updated_static_text = static_text;
+    updated_static_text.SetName(updated_text);
+
+    ui::AXNodeData updated_editable = editable;
+    if (committed_text_length > 0) {
+      updated_editable.AddIntAttribute(
+          ax::mojom::IntAttribute::kCommittedTextLength, committed_text_length);
+    }
+
+    ui::AXUpdatesAndEvents updates_and_events;
+    updates_and_events.updates.resize(1);
+    updates_and_events.updates[0].nodes = {updated_editable,
+                                           updated_static_text};
+    if (updated_sel_offset >= 0) {
+      updates_and_events.updates[0].has_tree_data = true;
+      updates_and_events.updates[0].tree_data = manager->GetTreeData();
+      updates_and_events.updates[0].tree_data.sel_anchor_object_id =
+          static_text.id;
+      updates_and_events.updates[0].tree_data.sel_anchor_offset =
+          updated_sel_offset;
+      updates_and_events.updates[0].tree_data.sel_focus_object_id =
+          static_text.id;
+      updates_and_events.updates[0].tree_data.sel_focus_offset =
+          updated_sel_offset;
+    }
+    manager->OnAccessibilityEvents(updates_and_events);
+    return manager;
+  }
+
+  // Creates an atomic `kTextField` with `initial_value`, applies an update to
+  // `updated_value` with `updated_sel_start` and `committed_text_length`, and
+  // returns the manager owning the node at ID 2.
+  std::unique_ptr<ui::BrowserAccessibilityManager>
+  CreateAtomicTextFieldWithUpdate(const std::u16string& initial_value,
+                                  const std::u16string& updated_value,
+                                  int updated_sel_start,
+                                  int committed_text_length) {
+    ui::AXNodeData text_field;
+    text_field.id = 2;
+    text_field.role = ax::mojom::Role::kTextField;
+    text_field.AddState(ax::mojom::State::kEditable);
+    text_field.AddState(ax::mojom::State::kFocusable);
+    text_field.SetValue(initial_value);
+    text_field.AddIntAttribute(ax::mojom::IntAttribute::kTextSelStart,
+                               static_cast<int>(initial_value.length()));
+    text_field.AddIntAttribute(ax::mojom::IntAttribute::kTextSelEnd,
+                               static_cast<int>(initial_value.length()));
+
+    ui::AXNodeData root;
+    root.id = 1;
+    root.role = ax::mojom::Role::kRootWebArea;
+    root.child_ids = {text_field.id};
+
+    ui::AXTreeUpdate initial_update =
+        MakeAXTreeUpdateForTesting(root, text_field);
+    initial_update.has_tree_data = true;
+    initial_update.tree_data.focus_id = text_field.id;
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateManager(initial_update);
+
+    ui::AXNodeData updated_field = text_field;
+    updated_field.SetValue(updated_value);
+    updated_field.AddIntAttribute(ax::mojom::IntAttribute::kTextSelStart,
+                                  updated_sel_start);
+    updated_field.AddIntAttribute(ax::mojom::IntAttribute::kTextSelEnd,
+                                  updated_sel_start);
+    if (committed_text_length > 0) {
+      updated_field.AddIntAttribute(
+          ax::mojom::IntAttribute::kCommittedTextLength, committed_text_length);
+    }
+
+    ui::AXUpdatesAndEvents updates_and_events;
+    updates_and_events.updates.resize(1);
+    updates_and_events.updates[0].nodes = {updated_field};
+    manager->OnAccessibilityEvents(updates_and_events);
+    return manager;
   }
 
  protected:
@@ -4325,6 +4469,152 @@ TEST_F(BrowserAccessibilityAndroidTest,
       /*include_end_of_test=*/true);
   manager->OnAccessibilityEvents(updates_and_events);
   testing::Mock::VerifyAndClearExpectations(&text_wcax);
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       TestTextChangeNbspNormalizationInContentEditable) {
+  struct Case {
+    std::u16string before;
+    std::u16string after;
+    int expected_from;
+    int expected_added;
+    int expected_removed;
+  };
+  const Case cases[] = {
+      // Typing after a trailing NBSP normalizes NBSP to ASCII space without
+      // reporting the space as removed.
+      {u"Testing\u00A0", u"Testing T", 8, 1, 0},
+      // Backspacing a trailing NBSP still reports the space as removed.
+      {u"Testing\u00A0", u"Testing", 7, 0, 1},
+      // Inserting a second space after a trailing NBSP reports only the new
+      // space as added.
+      {u"Testing\u00A0", u"Testing \u00A0", 8, 1, 0},
+      // Backspacing after a space turns the remaining trailing space into NBSP
+      // without reporting the space as replaced.
+      {u"a b", u"a\u00A0", 2, 0, 1},
+      // Mid-string insertion before an NBSP that normalizes to ASCII space
+      // matches through the suffix as well.
+      {u"foo\u00A0bar", u"foox bar", 3, 1, 0},
+      // Identical-length NBSP-to-ASCII-space normalization is a zero-delta
+      // change.
+      {u"a\u00A0", u"a ", 2, 0, 0},
+      // Replacing a non-space character with a space still reports a
+      // replacement.
+      {u"abc", u"a c", 1, 1, 1},
+  };
+
+  for (const Case& c : cases) {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateContentEditableWithTextUpdate(c.before, c.after);
+    auto* editable =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, editable);
+    ExpectTextChangeTriple(*editable, c.expected_from, c.expected_added,
+                           c.expected_removed, c.before, c.after);
+  }
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       TestTextChangeImeCommitValidAndNbspPrefix) {
+  // Valid CJKV IME commit replaces the full composition span ("はn" -> "はな")
+  // rather than a minimal character diff ("n" -> "な").
+  {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateAtomicTextFieldWithUpdate(u"ab\u306Fncd", u"ab\u306F\u306Acd",
+                                        /*updated_sel_start=*/4,
+                                        /*committed_text_length=*/2);
+    auto* field =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, field);
+    ExpectTextChangeTriple(*field, /*expected_from=*/2, /*expected_added=*/2,
+                           /*expected_removed=*/2, u"ab\u306Fncd",
+                           u"ab\u306F\u306Acd");
+  }
+
+  // Valid IME commit after a trailing NBSP normalized to ASCII space in
+  // `contenteditable`.
+  {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateContentEditableWithTextUpdate(u"hi\u00A0", u"hi test",
+                                            /*updated_sel_offset=*/7,
+                                            /*committed_text_length=*/4);
+    auto* editable =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, editable);
+    ExpectTextChangeTriple(*editable, /*expected_from=*/3, /*expected_added=*/4,
+                           /*expected_removed=*/0, u"hi\u00A0", u"hi test");
+  }
+
+  // Valid IME commit of unchanged composition text when `old_value_` is empty.
+  {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateAtomicTextFieldWithUpdate(u"", u"test",
+                                        /*updated_sel_start=*/4,
+                                        /*committed_text_length=*/4);
+    auto* field =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, field);
+    ExpectTextChangeTriple(*field, /*expected_from=*/0, /*expected_added=*/4,
+                           /*expected_removed=*/0, u"", u"test");
+  }
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       TestTextChangeCoalescedImeCommitFallsBackConsistently) {
+  struct Case {
+    std::u16string before;
+    std::u16string after;
+    int sel_start;
+    int committed_len;
+    int expected_from;
+    int expected_added;
+    int expected_removed;
+  };
+  const Case cases[] = {
+      // Earlier keystrokes (" flow") coalesced before a 1-char IME commit (".")
+      // would make `old_len - (new_len - committed_len)` negative (-5); fall
+      // back to prefix/suffix diffing across all three getters.
+      {u"Testing TalkBack compose", u"Testing TalkBack compose flow.", 30, 1,
+       24, 6, 0},
+      // Coalesced prefix deletion plus trailing commit where
+      // `old_len >= new_len - committed_len` still holds, but prefix outside
+      // the commit does not match `old_value_`.
+      {u"hello world", u"worldab.", 8, 1, 0, 8, 11},
+      // Coalesced suffix change outside the committed span.
+      {u"abc", u"ab", 1, 1, 2, 0, 1},
+      // Selection before `committed_text_length` (including undefined `-1`).
+      {u"abc", u"abxy", 1, 3, 2, 2, 1},
+      {u"abc", u"abxy", -1, 2, 2, 2, 1},
+      // Selection beyond `new_value_.length()`.
+      {u"abc", u"abxy", 10, 2, 2, 2, 1},
+  };
+
+  for (const Case& c : cases) {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateAtomicTextFieldWithUpdate(c.before, c.after, c.sel_start,
+                                        c.committed_len);
+    auto* field =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, field);
+    ExpectTextChangeTriple(*field, c.expected_from, c.expected_added,
+                           c.expected_removed, c.before, c.after);
+  }
+
+  // Combined case in `contenteditable`: coalesced commit after trailing NBSP
+  // falls back to NBSP-aware prefix/suffix diffing with zero removed count.
+  {
+    std::unique_ptr<ui::BrowserAccessibilityManager> manager =
+        CreateContentEditableWithTextUpdate(u"Testing\u00A0",
+                                            u"Testing compose flow.",
+                                            /*updated_sel_offset=*/21,
+                                            /*committed_text_length=*/1);
+    auto* editable =
+        static_cast<BrowserAccessibilityAndroid*>(manager->GetFromID(2));
+    ASSERT_NE(nullptr, editable);
+    ExpectTextChangeTriple(*editable, /*expected_from=*/8,
+                           /*expected_added=*/13, /*expected_removed=*/0,
+                           u"Testing\u00A0", u"Testing compose flow.");
+  }
 }
 
 // Verifies that when `kAccessibilityDeferDocumentSelectionChanged` is enabled,

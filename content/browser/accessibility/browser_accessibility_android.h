@@ -352,6 +352,15 @@ class CONTENT_EXPORT BrowserAccessibilityAndroid
   friend class BrowserAccessibility;  // Needs access to our constructor.
 
  private:
+  // Text diff from `A + X' + B` to `A + X + B` for Android text-change events.
+  struct TextChange {
+    int from_index = 0;     // `len(A)`.
+    int added_count = 0;    // `len(X)`.
+    int removed_count = 0;  // `len(X')`.
+  };
+
+  std::optional<TextChange> TryGetImeCommittedTextChange() const;
+
   static size_t CommonPrefixLength(const std::u16string& a,
                                    const std::u16string& b);
   static size_t CommonSuffixLength(const std::u16string& a,

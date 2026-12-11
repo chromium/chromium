@@ -5,6 +5,7 @@
 #include "content/browser/accessibility/browser_accessibility_android.h"
 
 #include <algorithm>
+#include <string_view>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -122,6 +123,35 @@ UniqueIdMap& GetUniqueIdMap() {
 LeafMap& GetLeafMap() {
   static base::NoDestructor<LeafMap> leaf_map;
   return *leaf_map;
+}
+
+// Blink inserts non-breaking spaces (`u'\u00A0'`) at trailing and consecutive
+// space boundaries in `contenteditable` and converts them back to ASCII spaces
+// (`u' '`) on subsequent edits. Treat both as equivalent when diffing text
+// changes so normalization is not announced as replacing a space.
+bool AreCharactersEquivalentForTextDiff(char16_t a, char16_t b) {
+  if (a == b) {
+    return true;
+  }
+  constexpr char16_t kNbsp = u'\u00A0';
+  return (a == u' ' && b == kNbsp) || (a == kNbsp && b == u' ');
+}
+
+bool AreSpansEquivalentForTextDiff(std::u16string_view a,
+                                   size_t a_offset,
+                                   std::u16string_view b,
+                                   size_t b_offset,
+                                   size_t length) {
+  CHECK_LE(a_offset, a.length());
+  CHECK_LE(length, a.length() - a_offset);
+  CHECK_LE(b_offset, b.length());
+  CHECK_LE(length, b.length() - b_offset);
+  for (size_t i = 0; i < length; ++i) {
+    if (!AreCharactersEquivalentForTextDiff(a[a_offset + i], b[b_offset + i])) {
+      return false;
+    }
+  }
+  return true;
 }
 
 // Populates the computed style data from `node` into `style_data`.
@@ -2103,17 +2133,59 @@ bool BrowserAccessibilityAndroid::Scroll(int direction,
 // * fromIndex = location(|') = location(|) - len(X)
 // * addedCount = len(X)
 // * removedCount = len(X') = len(A|'X'B) - (len(AX|B) - len(X))
-int BrowserAccessibilityAndroid::GetTextChangeFromIndex() const {
+std::optional<BrowserAccessibilityAndroid::TextChange>
+BrowserAccessibilityAndroid::TryGetImeCommittedTextChange() const {
   int committed_text_length =
       node()->GetIntAttribute(ax::mojom::IntAttribute::kCommittedTextLength);
-  // If the text change is due to a IME text commit.
-  if (committed_text_length > 0) {
-    // Cursor should move to the end of committed text.
-    // TODO(crbug.com/557456841): CHECK-exclusion: Convert to a CHECK once we
-    // are confident it won't be triggered.
-    DCHECK_GE(GetSelectionStart() - committed_text_length, 0);
-    // This is current_cursor_location - len(X).
-    return GetSelectionStart() - committed_text_length;
+  if (committed_text_length <= 0) {
+    return std::nullopt;
+  }
+
+  int selection_start = GetSelectionStart();
+  if (selection_start < committed_text_length) {
+    return std::nullopt;
+  }
+
+  const size_t committed_len = static_cast<size_t>(committed_text_length);
+  const size_t commit_end = static_cast<size_t>(selection_start);
+  if (commit_end > new_value_.length()) {
+    return std::nullopt;
+  }
+
+  // `old_value_` is `A + X' + B` and `new_value_` is `A + X + B`, where
+  // `len(A) == from_index`, `len(X) == committed_len`, and
+  // `len(B) == new_value_.length() - commit_end`.
+  const size_t from_index = commit_end - committed_len;
+  // `unchanged_len` is `len(A + B)`.
+  const size_t unchanged_len = new_value_.length() - committed_len;
+  if (old_value_.length() < unchanged_len) {
+    // Earlier keystrokes coalesced into this update before the IME commit, so
+    // `committed_len` cannot account for the full delta without producing a
+    // negative removed count. Fall back to prefix/suffix diffing across all
+    // three getters so the event remains consistent.
+    return std::nullopt;
+  }
+
+  const size_t removed_count = old_value_.length() - unchanged_len;
+  const size_t suffix_len = new_value_.length() - commit_end;
+  // Verify prefix (`A`) and suffix (`B`) are unchanged.
+  if (!AreSpansEquivalentForTextDiff(old_value_, 0, new_value_, 0,
+                                     from_index) ||
+      !AreSpansEquivalentForTextDiff(old_value_, from_index + removed_count,
+                                     new_value_, commit_end, suffix_len)) {
+    return std::nullopt;
+  }
+
+  return TextChange{
+      .from_index = static_cast<int>(from_index),
+      .added_count = committed_text_length,
+      .removed_count = static_cast<int>(removed_count),
+  };
+}
+
+int BrowserAccessibilityAndroid::GetTextChangeFromIndex() const {
+  if (std::optional<TextChange> ime_change = TryGetImeCommittedTextChange()) {
+    return ime_change->from_index;
   }
 
   // This is len(A)
@@ -2121,12 +2193,8 @@ int BrowserAccessibilityAndroid::GetTextChangeFromIndex() const {
 }
 
 int BrowserAccessibilityAndroid::GetTextChangeAddedCount() const {
-  int committed_text_length =
-      node()->GetIntAttribute(ax::mojom::IntAttribute::kCommittedTextLength);
-  // If the text change is due to a IME text commit.
-  if (committed_text_length > 0) {
-    // This is len(X).
-    return committed_text_length;
+  if (std::optional<TextChange> ime_change = TryGetImeCommittedTextChange()) {
+    return ime_change->added_count;
   }
 
   // This is len(AYB) - (len(A) + len(B)), or len(Y), the added characters.
@@ -2134,12 +2202,8 @@ int BrowserAccessibilityAndroid::GetTextChangeAddedCount() const {
 }
 
 int BrowserAccessibilityAndroid::GetTextChangeRemovedCount() const {
-  int committed_text_length =
-      node()->GetIntAttribute(ax::mojom::IntAttribute::kCommittedTextLength);
-  // If the text change is due to a IME text commit.
-  if (committed_text_length > 0) {
-    // This is len(A|X'B)-(len(AX|B) - len(X))
-    return old_value_.length() - (new_value_.length() - committed_text_length);
+  if (std::optional<TextChange> ime_change = TryGetImeCommittedTextChange()) {
+    return ime_change->removed_count;
   }
 
   // This is len(AXB) - (len(A) + len(B)), or len(X), the removed characters.
@@ -2153,7 +2217,8 @@ size_t BrowserAccessibilityAndroid::CommonPrefixLength(
   size_t a_len = a.length();
   size_t b_len = b.length();
   size_t i = 0;
-  while (i < a_len && i < b_len && a[i] == b[i]) {
+  while (i < a_len && i < b_len &&
+         AreCharactersEquivalentForTextDiff(a[i], b[i])) {
     i++;
   }
   return i;
@@ -2166,7 +2231,9 @@ size_t BrowserAccessibilityAndroid::CommonSuffixLength(
   size_t a_len = a.length();
   size_t b_len = b.length();
   size_t i = 0;
-  while (i < a_len && i < b_len && a[a_len - i - 1] == b[b_len - i - 1]) {
+  while (
+      i < a_len && i < b_len &&
+      AreCharactersEquivalentForTextDiff(a[a_len - i - 1], b[b_len - i - 1])) {
     i++;
   }
   return i;
