@@ -2,13 +2,17 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-if (!is_component_build && (is_win || is_linux)) {
-  static_library("frame_generator_test_support") {
+import("//remoting/remoting_options.gni")
+
+if (enable_remoting_host || is_linux) {
+  # Core frame generators that only depend on RTC_EXPORTed WebRTC types and
+  # therefore build across component/Debug builds and all desktop platforms.
+  static_library("frame_generator_core") {
     testonly = true
 
     sources = [
-      "differ_frame_generator.cc",
-      "differ_frame_generator.h",
+      "composite_workflow_frame_generator.cc",
+      "composite_workflow_frame_generator.h",
       "file_frame_generator.cc",
       "file_frame_generator.h",
       "frame_generator.h",
@@ -24,7 +28,7 @@ if (!is_component_build && (is_win || is_linux)) {
       # Note: We do not explicitly depend on
       # //third_party/webrtc/modules/desktop_capture because it restricts
       # visibility to webrtc and webrtc_overrides. We get the required headers
-      # and static linkage via webrtc_component.
+      # and linkage via webrtc_component.
       "//third_party/webrtc_overrides:webrtc_component",
       "//ui/gfx/codec",
     ]
@@ -35,6 +39,45 @@ if (!is_component_build && (is_win || is_linux)) {
       "frame_generator.py",
       "scenarios/",
     ]
+  }
+
+  source_set("unit_tests") {
+    testonly = true
+
+    sources = [ "composite_workflow_frame_generator_unittest.cc" ]
+
+    deps = [
+      ":frame_generator_core",
+      "//base",
+      "//testing/gtest",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+  }
+} else {
+  group("unit_tests") {
+    testonly = true
+  }
+}
+
+# DifferFrameGenerator links against unexported webrtc::BlockDifference, so it
+# is restricted to non-component Windows/Linux builds.
+if (!is_component_build && (is_win || is_linux)) {
+  static_library("frame_generator_test_support") {
+    testonly = true
+
+    sources = [
+      "differ_frame_generator.cc",
+      "differ_frame_generator.h",
+    ]
+
+    public_deps = [ ":frame_generator_core" ]
+
+    deps = [
+      "//base",
+      "//third_party/webrtc_overrides:webrtc_component",
+    ]
+
+    configs += [ "//third_party/webrtc:common_config" ]
   }
 } else {
   group("frame_generator_test_support") {

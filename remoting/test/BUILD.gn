@@ -118,6 +118,7 @@ if (enable_remoting_host) {
       "//base",
       "//base/test:test_support",
       "//remoting/protocol",
+      "//remoting/test/frame_generator:unit_tests",
       "//testing/gmock",
       "//testing/gtest",
       "//third_party/webrtc_overrides:webrtc_component",
