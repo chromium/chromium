@@ -31,7 +31,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.AudioOverviews.PlaybackPositionOnManualClose"
     enum="PlaybackLocation" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records the playback location at the time when the user
     manually closes the readaloud player (using the X button). Recorded only in
@@ -42,7 +42,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.AudioOverviews.TimeToMidLoadingManualClose"
     units="ms" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Recorded when the user closes the player while the playback is
     still loading. Records how long it takes for users to hit X while the
@@ -88,7 +88,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.DurationListened" units="ms"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Record user's cumulative duration spent listening to a single playback.
     Emitted when playback is reset. Max value is 1 hour. Any listening durations
@@ -99,7 +99,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.DurationListened.LockedScreen" units="ms"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Record user's cumulative duration spent listening to a single playback with
     the screen locked. Emitted when playback is reset. Max value is 1 hour. Any
@@ -111,7 +111,7 @@ chromium-metrics-reviews@google.com.
     expires_after="2027-08-09">
   <owner>sanaakbani@google.com</owner>
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records when a user scrubs backwards on the expanded player seekbar.
     Measures the duration (in milliseconds) between the user starting and
@@ -124,7 +124,7 @@ chromium-metrics-reviews@google.com.
     expires_after="2027-08-09">
   <owner>sanaakbani@google.com</owner>
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records when a user scrubs forwards on the expanded player seekbar. Measures
     the duration (in milliseconds) between the user starting and stopping a
@@ -136,7 +136,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Eligibility.IneligiblityReason"
     enum="ReadAloudIneligibilityReason" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Histogram for recording why a user is not eligible for the
     ReadAloud feature. Emitted when the user profile is available and the user
@@ -148,7 +148,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Eligibility.IsUserEligible" enum="BooleanEligible"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Histogram for recording if a user is eligible for ReadAloud.
     Emitted when the user profile is available. Don't use data from before M123.
@@ -158,7 +158,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.EmptyURLPlayback" enum="ReadAloudEntrypoint"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records entrypoint from which a request to play an empty URL
     was executed. Recorded for each empty URL that had a playback requested.
@@ -168,7 +168,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.HasDateModified" enum="BooleanSuccess"
     expires_after="2027-10-26">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording if we were able to retrieve dateModified for the
     requested tab. False value could mean that the page either doesn't specify
@@ -179,7 +179,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.HasTapToSeekFoundMatch" enum="BooleanSuccess"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Record if Read Aloud finds a substring match between the user's requested
     word to seek to and the distilled Read Aloud text.
@@ -189,7 +189,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Highlighting.TimingError"
     enum="ReadAloudHighlightingTimingError" expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records errors encountered when validating speech synthesis word timings in
     ParseAndValidateSynthesisResponse (missing timestamps or non-monotonic
@@ -201,7 +201,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.HighlightingEnabled" enum="BooleanEnabled"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording if highlighting is enabled or disabled. Emitted when
     the user toggles the &quot;Highlighting enabled&quot; setting.
@@ -211,7 +211,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.HighlightingEnabled.OnStartup" enum="BooleanEnabled"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording if highlighting is enabled or disabled on session
     startup.
@@ -221,7 +221,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.HighlightingSupported" enum="BooleanSupported"
     expires_after="2027-10-26">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording if highlighting is supported. Emitted when a
     playback is successfully created. Warning: This histogram was expired from
@@ -232,7 +232,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.IsPageReadabilitySuccessful" enum="BooleanSuccess"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording if a page readability check is successful or fails.
     The readability check is run on each page load for Android clients who are
@@ -243,7 +243,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.IsPageReadable" enum="BooleanEligible"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Histogram for recording if a page is readable or not. Will be
     recorded only if ReadAloud is enabled and initialization of all
@@ -260,7 +260,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.IsTabPlaybackCreationSuccessful"
     enum="BooleanSuccess" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records if a tab playback creation succeeds or fails. Emitted in the tab
     playback creation callback. Does not mean playback has started.
@@ -271,7 +271,7 @@ chromium-metrics-reviews@google.com.
     enum="ReadAloudOverviewModelExecutionAbortReason"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Recorded when an AI Overview generation request is aborted before
     dispatching to the Optimization Guide model execution service due to missing
@@ -282,7 +282,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Overview.ModelExecution.Error"
     enum="OptimizationGuideModelExecutionError" expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the OptimizationGuideModelExecutionError returned by the
     Optimization Guide model execution service when executing the
@@ -296,7 +296,7 @@ chromium-metrics-reviews@google.com.
     enum="ReadAloudOverviewModelExecutionServerResult"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the server result of an AI Overview generation request when
     OverviewGenerationBroker receives a response from the Optimization Guide
@@ -307,7 +307,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Overview.Outcome" enum="ReadAloudOverviewOutcome"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the final outcome of preparing an AI Overview playback session in
     ReadAloudService (success, generation failure, or sandboxed script parsing
@@ -318,7 +318,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Overview.TotalDuration" units="ms"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Measures the end-to-end duration (in milliseconds) from when
     ReadAloudService requests AI Overview generation until the generated script
@@ -331,7 +331,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Playback.StallCount" units="stalls"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Recorded at the end of a Read Aloud playback session in
     ReadAloudPlaybackController. Measures the total number of mid-stream
@@ -343,7 +343,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Playback.StallDuration" units="ms"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Measures the duration (in milliseconds) spent stalled in kBuffering state
     before audio is replenished and kPlaying resumes in
@@ -356,7 +356,7 @@ chromium-metrics-reviews@google.com.
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
   <owner>juanmejia@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording what playback mode setting a user selects for the
     ReadAloud playback. Emitted when the ReadAloud playback mode is changed.
@@ -366,7 +366,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.ReadAloudError.{Phase}" enum="ReadAloudErrorCode"
     expires_after="2027-10-26">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records cause of a ReadAloud-speficic exception. In case more details are
     known, ReadAloud.ReadAloudUnsuportedError.{Phase} or
@@ -379,7 +379,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.ReadAloudNetError.{Phase}" enum="NetErrorCodes"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Network status codes recorded for each ReadAloudRequest that fails and has
     this information present. Recorded value is the absolute value of the
@@ -393,7 +393,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.ReadAloudPlaybackWithoutReadabilityCheckError"
     enum="ReadAloudEntrypoint" expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records entrypoint from which a request to play a tab was
     executed without checking for page readability readability first. Recorded
@@ -404,7 +404,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.ReadAloudUnsuportedError.{Phase}"
     enum="RejectionReason" expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records a rejection reason for not being able to trigger or continue read
     aloud. Recorded during {Phase}.
@@ -415,7 +415,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.ServerReadabilityResult" enum="BooleanEligible"
     expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Histogram for recording server side responses if a page is
     readable or not. Will be recorded only if ReadAloud is enabled,
@@ -429,7 +429,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.SpeedChange" enum="ReadAloudSpeed"
     expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Histogram for recording what speed setting a user selects for the ReadAloud
     playback. Emitted when the ReadAloud speed pref is changed.
@@ -439,7 +439,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.StandardPlayback.Outcome"
     enum="ReadAloudStandardPlaybackOutcome" expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the outcome of the initial standard playback startup phase, spanning
     from user Play trigger until the first audio chunk starts rendering (or
@@ -451,7 +451,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.StandardPlayback.PlaybackPositionOnManualClose"
     enum="PlaybackLocation" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records the playback location at the time when the user
     manually closes the readaloud player (using the X button). Recorded only in
@@ -462,7 +462,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.StandardPlayback.TimeToFirstAudio" units="ms"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Measures perceived cold-start latency from user Play trigger to the start of
     first audio output. Recorded only on initial playback success.
@@ -478,7 +478,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.StandardPlayback.TimeToMidLoadingManualClose"
     units="ms" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Recorded when the user closes the player while the playback is
     still loading. Records how long it takes for users to hit X while the
@@ -490,7 +490,7 @@ chromium-metrics-reviews@google.com.
     enum="ReadAloudSynthesisModelExecutionAbortReason"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Recorded when a speech synthesis request is aborted before dispatching to
     the Optimization Guide model execution service due to missing prerequisites
@@ -501,7 +501,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Synthesis.ModelExecution.Error"
     enum="OptimizationGuideModelExecutionError" expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the OptimizationGuideModelExecutionError returned by the
     Optimization Guide model execution service when executing the
@@ -515,7 +515,7 @@ chromium-metrics-reviews@google.com.
     enum="ReadAloudSynthesisModelExecutionServerResult"
     expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records the server result of a speech synthesis request when
     SpeechSynthesisBroker receives a response from the Optimization Guide model
@@ -529,7 +529,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.Synthesis.ParseError"
     enum="ReadAloudSynthesisParseError" expires_after="2027-10-26">
   <owner>ericchao@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Records errors encountered when parsing a speech synthesis response in
     ParseAndValidateSynthesisResponse (empty response buffer, payload exceeds
@@ -541,7 +541,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.TabPlaybackCreationFailure"
     enum="ReadAloudEntrypoint" expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records when a a request to create playback from given
     entrypoint fails. Emitted in the tab playback creation callback. Does not
@@ -552,7 +552,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.TabPlaybackCreationSuccess"
     enum="ReadAloudEntrypoint" expires_after="2027-04-18">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records when a a request to create playback from given
     entrypoint succeeds. Emitted in the tab playback creation callback. Does not
@@ -563,7 +563,7 @@ chromium-metrics-reviews@google.com.
 <histogram name="ReadAloud.TabPlaybackStoppedReason"
     enum="PlaybackStoppedReason" expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records reason for stopping a tab playback. Note that this
     doesn't include stopping the voice preview playbacks. Warning: This
@@ -573,7 +573,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="ReadAloud.TapToSeekTime" units="ms" expires_after="2027-08-09">
   <owner>andresmolina@google.com</owner>
-  <owner>chrome-readaloud-team@google.com</owner>
+  <owner>read-aloud-tiger-team@google.com</owner>
   <summary>
     Android only. Records processing time for a tap to seek feature. Finds a
     matching substring in the ReadAloud distilled text to seek playback to the
