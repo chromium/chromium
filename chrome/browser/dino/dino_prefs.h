@@ -31,6 +31,11 @@ inline constexpr char kDinoGameBookmarkedFromIph[] = "dino.bookmarked_from_iph";
 inline constexpr char kDinoGameBookmarkSaveTimestamp[] =
     "dino.bookmark_save_timestamp";
 
+// Whether `WebUI.Dino.Saver.BookmarkRetained28d` has already been recorded for
+// this profile.
+inline constexpr char kDinoGameBookmarkRetained28dLogged[] =
+    "dino.bookmark_retained_28d_logged";
+
 }  // namespace prefs
 
 // Registers Dino profile preferences.

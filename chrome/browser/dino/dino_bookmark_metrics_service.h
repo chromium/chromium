@@ -9,20 +9,23 @@
 #include "base/memory/weak_ptr.h"
 #include "components/keyed_service/core/keyed_service.h"
 
+class PrefService;
+
 namespace bookmarks {
 class BookmarkModel;
 }  // namespace bookmarks
 
 namespace dino {
 
-// Profile-scoped service that records baseline `chrome://dino` bookmark
-// prevalence (`WebUI.Dino.HasBookmark`) once `BookmarkModel` finishes loading
-// on a regular profile.
+// Profile-scoped service that records `WebUI.Dino.HasBookmark` and 28-day IPH
+// saver retention (`WebUI.Dino.Saver.BookmarkRetained28d`) once `BookmarkModel`
+// finishes loading on a regular profile.
 class DinoBookmarkMetricsService : public KeyedService {
  public:
-  // `model` must be non-null and must outlive `DinoBookmarkMetricsService` (or
-  // remain valid until `Shutdown()` is called).
-  explicit DinoBookmarkMetricsService(bookmarks::BookmarkModel* model);
+  // `model` and `pref_service` must be non-null and outlive
+  // `DinoBookmarkMetricsService` (or remain valid until `Shutdown()`).
+  DinoBookmarkMetricsService(bookmarks::BookmarkModel* model,
+                             PrefService* pref_service);
   DinoBookmarkMetricsService(const DinoBookmarkMetricsService&) = delete;
   DinoBookmarkMetricsService& operator=(const DinoBookmarkMetricsService&) =
       delete;
@@ -35,6 +38,7 @@ class DinoBookmarkMetricsService : public KeyedService {
   void RecordMetrics();
 
   raw_ptr<bookmarks::BookmarkModel> model_;
+  raw_ptr<PrefService> pref_service_;
   base::WeakPtrFactory<DinoBookmarkMetricsService> weak_ptr_factory_{this};
 };
 

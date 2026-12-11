@@ -33,6 +33,8 @@ TEST(DinoPrefsTest, RegisterProfilePrefsSetsDefaults) {
   EXPECT_FALSE(pref_service.GetBoolean(prefs::kDinoGameBookmarkedFromIph));
   EXPECT_TRUE(
       pref_service.GetTime(prefs::kDinoGameBookmarkSaveTimestamp).is_null());
+  EXPECT_FALSE(
+      pref_service.GetBoolean(prefs::kDinoGameBookmarkRetained28dLogged));
 }
 
 TEST(DinoPrefsTest, TestingProfileRegistersDinoPrefs) {

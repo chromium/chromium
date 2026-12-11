@@ -15,6 +15,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kDinoGameBookmarkedFromIph, false);
   registry->RegisterTimePref(prefs::kDinoGameBookmarkSaveTimestamp,
                              base::Time());
+  registry->RegisterBooleanPref(prefs::kDinoGameBookmarkRetained28dLogged,
+                                false);
 }
 
 }  // namespace dino

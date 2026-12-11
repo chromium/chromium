@@ -25,7 +25,8 @@ std::unique_ptr<KeyedService> BuildDinoBookmarkMetricsService(
   if (!model) {
     return nullptr;
   }
-  return std::make_unique<DinoBookmarkMetricsService>(model);
+  return std::make_unique<DinoBookmarkMetricsService>(
+      model, Profile::FromBrowserContext(context)->GetPrefs());
 }
 
 }  // namespace
