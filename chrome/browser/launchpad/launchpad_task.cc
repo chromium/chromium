@@ -7,11 +7,13 @@
 #include <array>
 #include <cstddef>
 #include <optional>
+#include <string_view>
 #include <tuple>
 #include <variant>
 
 #include "base/containers/span.h"
 #include "base/functional/function_ref.h"
+#include "base/strings/string_util.h"
 #include "base/time/time.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 
@@ -35,6 +37,11 @@ bool IsValidDeadlineDate(const DeadlineDate& date) {
 
 bool IsValidTimestamp(base::Time time) {
   return time > base::Time() && !time.is_max();
+}
+
+bool IsValidTaskId(std::string_view task_id) {
+  return !task_id.empty() && task_id.size() <= kMaxTaskIdLength &&
+         base::IsStringUTF8(task_id);
 }
 
 bool IsTaskDeadlineExpired(const TaskDeadline& deadline, base::Time now) {

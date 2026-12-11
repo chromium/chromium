@@ -4,7 +4,6 @@
 
 import 'chrome://context-hub/taskbox/todo_item.js';
 
-import {browserProxyFactory, PageHandlerRemote} from 'chrome://context-hub/context_hub.mojom-webui.js';
 import {browserProxyFactory as launchpadBrowserProxyFactory, PageHandlerRemote as LaunchpadPageHandlerRemote} from 'chrome://context-hub/launchpad.mojom-webui.js';
 import {TaskStatus} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
 import type {LaunchpadAction, LaunchpadTask, SourceReference} from 'chrome://context-hub/launchpad_types.mojom-webui.js';
@@ -70,7 +69,6 @@ function createBrowserTaskAction(
 }
 
 suite('TodoItem', () => {
-  let handler: TestMock<PageHandlerRemote>&PageHandlerRemote;
   let launchpadHandler: TestMock<LaunchpadPageHandlerRemote>&
       LaunchpadPageHandlerRemote;
   let openWindowProxy: TestOpenWindowProxy;
@@ -79,12 +77,6 @@ suite('TodoItem', () => {
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({kLaunchpad: true, can_act_on_web: false});
-    handler = TestMock.fromClass(PageHandlerRemote);
-    const {instance} = browserProxyFactory.createForTest(handler);
-    browserProxyFactory.setInstance(instance);
-    handler.setResultFor('setTodoFeedback', Promise.resolve());
-    handler.setResultFor('deleteTodoFeedback', Promise.resolve());
-
     launchpadHandler = TestMock.fromClass(LaunchpadPageHandlerRemote);
     const {instance: launchpadInstance} =
         launchpadBrowserProxyFactory.createForTest(launchpadHandler);
@@ -94,7 +86,10 @@ suite('TodoItem', () => {
     launchpadHandler.setResultFor('runTask', Promise.resolve({success: true}));
     launchpadHandler.setResultFor(
         'updateTaskStatus', Promise.resolve({success: true}));
-
+    launchpadHandler.setResultFor(
+        'setTaskFeedback', Promise.resolve({success: true}));
+    launchpadHandler.setResultFor(
+        'deleteTaskFeedback', Promise.resolve({success: true}));
     openWindowProxy = new TestOpenWindowProxy();
     OpenWindowProxyImpl.setInstance(openWindowProxy);
   });
@@ -812,8 +807,8 @@ suite('TodoItem', () => {
     thumbsDown.click();
     await microtasksFinished();
 
-    assertEquals(0, handler.getCallCount('setTodoFeedback'));
-    assertEquals(0, handler.getCallCount('deleteTodoFeedback'));
+    assertEquals(0, launchpadHandler.getCallCount('setTaskFeedback'));
+    assertEquals(0, launchpadHandler.getCallCount('deleteTaskFeedback'));
     assertEquals(0, feedbackChangedCount);
   });
 
@@ -848,9 +843,10 @@ suite('TodoItem', () => {
 
       // Clicking thumbs up records positive feedback and opens pre-filled form.
       thumbsUp.click();
-      const firstFeedback = await handler.whenCalled('setTodoFeedback');
+      const firstFeedback =
+          await launchpadHandler.whenCalled('setTaskFeedback');
       await microtasksFinished();
-      assertDeepEquals({todoId: 'task-1', liked: true}, firstFeedback);
+      assertDeepEquals({taskId: 'task-1', liked: true}, firstFeedback);
       assertEquals(true, item.liked);
       assertEquals('cr:thumb-up-filled', thumbsUp.getAttribute('iron-icon'));
       assertEquals(1, openedUrls.length);
@@ -862,9 +858,11 @@ suite('TodoItem', () => {
           likedUrl.searchParams.get('entry.809272442'));
 
       // Clicking thumbs up again clears feedback without opening form.
-      handler.resetResolver('setTodoFeedback');
+      launchpadHandler.resetResolver('setTaskFeedback');
+      launchpadHandler.setResultFor(
+          'setTaskFeedback', Promise.resolve({success: true}));
       thumbsUp.click();
-      const deletedId = await handler.whenCalled('deleteTodoFeedback');
+      const deletedId = await launchpadHandler.whenCalled('deleteTaskFeedback');
       await microtasksFinished();
       assertEquals('task-1', deletedId);
       assertNull(item.liked);
@@ -873,9 +871,10 @@ suite('TodoItem', () => {
 
       // Clicking thumbs down records negative feedback and opens form.
       thumbsDown.click();
-      const secondFeedback = await handler.whenCalled('setTodoFeedback');
+      const secondFeedback =
+          await launchpadHandler.whenCalled('setTaskFeedback');
       await microtasksFinished();
-      assertDeepEquals({todoId: 'task-1', liked: false}, secondFeedback);
+      assertDeepEquals({taskId: 'task-1', liked: false}, secondFeedback);
       assertEquals(false, item.liked);
       assertEquals(
           'cr:thumb-down-filled', thumbsDown.getAttribute('iron-icon'));
@@ -895,7 +894,6 @@ suite('TodoItem', () => {
       window.open = origOpen;
     }
   });
-
   test('renders deadline chip when deadlineLabel is set', async () => {
     await createItem();
     assertNull(item.shadowRoot.querySelector('.deadline-chip'));
@@ -917,4 +915,361 @@ suite('TodoItem', () => {
     await microtasksFinished();
     assertNull(item.shadowRoot.querySelector('.deadline-chip'));
   });
+
+  test(
+      'feedback skips Mojo when id is empty or kLaunchpad is disabled',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          item = document.createElement('todo-item');
+          updateModel({id: '', title: 'Missing id'});
+          item.feedbackMode = true;
+          let feedbackChangedCount = 0;
+          item.addEventListener('feedback-changed', () => {
+            feedbackChangedCount++;
+          });
+          document.body.appendChild(item);
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#thumbsUp')!.click();
+          query<CrIconButtonElement>('#thumbsDown')!.click();
+          await microtasksFinished();
+
+          assertNull(item.liked);
+          assertEquals(0, launchpadHandler.getCallCount('setTaskFeedback'));
+          assertEquals(0, feedbackChangedCount);
+          assertEquals(0, openedUrls.length);
+
+          document.body.innerHTML = window.trustedTypes!.emptyHTML;
+          loadTimeData.overrideValues(
+              {kLaunchpad: false, can_act_on_web: false});
+          item = document.createElement('todo-item');
+          updateModel({id: 'task-flag-off', title: 'Flag off'});
+          item.feedbackMode = true;
+          item.addEventListener('feedback-changed', () => {
+            feedbackChangedCount++;
+          });
+          document.body.appendChild(item);
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#thumbsUp')!.click();
+          await microtasksFinished();
+
+          assertNull(item.liked);
+          assertEquals(0, launchpadHandler.getCallCount('setTaskFeedback'));
+          assertEquals(0, feedbackChangedCount);
+          assertEquals(0, openedUrls.length);
+        } finally {
+          window.open = origOpen;
+        }
+      });
+
+  test(
+      'thumb controls disable and reject duplicate clicks while updating',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          const setResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.setResultFor('setTaskFeedback', setResolver.promise);
+          const deleteResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.setResultFor(
+              'deleteTaskFeedback', deleteResolver.promise);
+
+          item = document.createElement('todo-item');
+          updateModel({id: 'task-inflight-fb', title: 'Review doc'});
+          item.feedbackMode = true;
+          const events: Array<{todoId: string, liked: boolean | null}> = [];
+          item.addEventListener('feedback-changed', (e: Event) => {
+            events.push(
+                (e as CustomEvent<{todoId: string, liked: boolean | null}>)
+                    .detail);
+          });
+          document.body.appendChild(item);
+          await microtasksFinished();
+
+          const thumbsUp = query<CrIconButtonElement>('#thumbsUp')!;
+          const thumbsDown = query<CrIconButtonElement>('#thumbsDown')!;
+
+          thumbsUp.click();
+          // Duplicate clicks while IPC is pending must be ignored.
+          thumbsUp.click();
+          thumbsDown.click();
+          await microtasksFinished();
+
+          assertTrue(thumbsUp.disabled);
+          assertTrue(thumbsDown.disabled);
+          assertEquals(1, launchpadHandler.getCallCount('setTaskFeedback'));
+          assertEquals(0, launchpadHandler.getCallCount('deleteTaskFeedback'));
+          assertEquals(true, item.liked);
+          assertDeepEquals([{todoId: 'task-inflight-fb', liked: true}], events);
+          assertEquals(0, openedUrls.length);
+
+          setResolver.resolve({success: true});
+          await microtasksFinished();
+
+          assertFalse(thumbsUp.disabled);
+          assertFalse(thumbsDown.disabled);
+          assertEquals(1, openedUrls.length);
+
+          thumbsUp.click();
+          thumbsDown.click();
+          await microtasksFinished();
+
+          assertTrue(thumbsUp.disabled);
+          assertTrue(thumbsDown.disabled);
+          assertEquals(1, launchpadHandler.getCallCount('deleteTaskFeedback'));
+          assertNull(item.liked);
+
+          deleteResolver.resolve({success: true});
+          await microtasksFinished();
+
+          assertFalse(thumbsUp.disabled);
+          assertFalse(thumbsDown.disabled);
+          assertEquals(1, openedUrls.length);
+        } finally {
+          window.open = origOpen;
+        }
+      });
+
+  test(
+      'setTaskFeedback and deleteTaskFeedback failures or rejections roll ' +
+          'back feedback without opening form',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          for (const mode of ['reject', 'false'] as const) {
+            document.body.innerHTML = window.trustedTypes!.emptyHTML;
+            const setResolver = new PromiseResolver<{success: boolean}>();
+            launchpadHandler.resetResolver('setTaskFeedback');
+            launchpadHandler.setResultFor(
+                'setTaskFeedback', setResolver.promise);
+            const deleteResolver = new PromiseResolver<{success: boolean}>();
+            launchpadHandler.resetResolver('deleteTaskFeedback');
+            launchpadHandler.setResultFor(
+                'deleteTaskFeedback', deleteResolver.promise);
+
+            item = document.createElement('todo-item');
+            updateModel({id: `task-${mode}`, title: 'Review doc'});
+            item.feedbackMode = true;
+            const events: Array<{todoId: string, liked: boolean | null}> = [];
+            item.addEventListener('feedback-changed', (e: Event) => {
+              events.push(
+                  (e as CustomEvent<{todoId: string, liked: boolean | null}>)
+                      .detail);
+            });
+            document.body.appendChild(item);
+            await microtasksFinished();
+
+            query<CrIconButtonElement>('#thumbsUp')!.click();
+            await launchpadHandler.whenCalled('setTaskFeedback');
+            assertEquals(true, item.liked);
+
+            if (mode === 'reject') {
+              setResolver.reject(new Error('set failed'));
+            } else {
+              setResolver.resolve({success: false});
+            }
+            await microtasksFinished();
+            assertNull(item.liked);
+            assertEquals(0, openedUrls.length);
+
+            // Simulate a pre-liked item whose delete RPC fails or rejects.
+            item.liked = true;
+            await microtasksFinished();
+            query<CrIconButtonElement>('#thumbsUp')!.click();
+            await launchpadHandler.whenCalled('deleteTaskFeedback');
+            assertNull(item.liked);
+
+            if (mode === 'reject') {
+              deleteResolver.reject(new Error('delete failed'));
+            } else {
+              deleteResolver.resolve({success: false});
+            }
+            await microtasksFinished();
+            assertTrue(item.liked);
+            assertEquals(0, openedUrls.length);
+
+            assertDeepEquals(
+                [
+                  {todoId: item.model.id, liked: true},
+                  {todoId: item.model.id, liked: null},
+                  {todoId: item.model.id, liked: null},
+                  {todoId: item.model.id, liked: true},
+                ],
+                events);
+          }
+        } finally {
+          window.open = origOpen;
+        }
+      });
+
+  test(
+      'detached item mid-feedback IPC does not open feedback form',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          const setResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.setResultFor('setTaskFeedback', setResolver.promise);
+
+          item = document.createElement('todo-item');
+          updateModel({id: 'task-detach', title: 'Review doc'});
+          item.feedbackMode = true;
+          document.body.appendChild(item);
+          await microtasksFinished();
+
+          query<CrIconButtonElement>('#thumbsUp')!.click();
+          await launchpadHandler.whenCalled('setTaskFeedback');
+
+          item.remove();
+          setResolver.resolve({success: true});
+          await microtasksFinished();
+
+          assertEquals(0, openedUrls.length);
+        } finally {
+          window.open = origOpen;
+        }
+      });
+
+  test(
+      'reusing or reattaching item resets feedback lock and ignores stale ' +
+          'IPC settlement',
+      async () => {
+        const openedUrls: Array<{url: string, target?: string}> = [];
+        const origOpen = window.open;
+        window.open = ((url?: string|URL, target?: string) => {
+                        openedUrls.push({url: String(url), target});
+                        return null;
+                      }) as typeof window.open;
+
+        try {
+          // Part 1: Reusing element for a new task ID while IPC is in flight.
+          const firstResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.setResultFor(
+              'setTaskFeedback', firstResolver.promise);
+
+          item = document.createElement('todo-item');
+          updateModel({id: 'task-old', title: 'Old task'});
+          item.feedbackMode = true;
+          const events: Array<{todoId: string, liked: boolean | null}> = [];
+          item.addEventListener('feedback-changed', (e: Event) => {
+            events.push(
+                (e as CustomEvent<{todoId: string, liked: boolean | null}>)
+                    .detail);
+          });
+          document.body.appendChild(item);
+          await microtasksFinished();
+
+          const thumbsUp = query<CrIconButtonElement>('#thumbsUp')!;
+          const thumbsDown = query<CrIconButtonElement>('#thumbsDown')!;
+          thumbsUp.click();
+          await launchpadHandler.whenCalled('setTaskFeedback');
+          assertTrue(thumbsUp.disabled);
+          assertTrue(thumbsDown.disabled);
+
+          // Changing `model.id` unlocks thumb controls immediately.
+          updateModel({id: 'task-new', title: 'New task'});
+          item.liked = null;
+          await microtasksFinished();
+          assertFalse(thumbsUp.disabled);
+          assertFalse(thumbsDown.disabled);
+
+          // Start a second IPC on the new task before the stale IPC settles.
+          const secondResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.resetResolver('setTaskFeedback');
+          launchpadHandler.setResultFor(
+              'setTaskFeedback', secondResolver.promise);
+          thumbsDown.click();
+          await launchpadHandler.whenCalled('setTaskFeedback');
+          assertTrue(thumbsUp.disabled);
+          assertTrue(thumbsDown.disabled);
+
+          // Stale failure/settlement from task-old must not unlock task-new or
+          // roll back its rating or open the form.
+          firstResolver.resolve({success: false});
+          await microtasksFinished();
+          assertTrue(thumbsUp.disabled);
+          assertTrue(thumbsDown.disabled);
+          assertEquals(false, item.liked);
+          assertEquals(0, openedUrls.length);
+
+          secondResolver.resolve({success: true});
+          await microtasksFinished();
+          assertFalse(thumbsUp.disabled);
+          assertFalse(thumbsDown.disabled);
+          assertEquals(1, openedUrls.length);
+
+          // Part 2: Detaching and reattaching same task while IPC is pending.
+          const thirdResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.resetResolver('setTaskFeedback');
+          launchpadHandler.setResultFor(
+              'setTaskFeedback', thirdResolver.promise);
+          item.liked = null;
+          await microtasksFinished();
+
+          thumbsUp.click();
+          await launchpadHandler.whenCalled('setTaskFeedback');
+          assertTrue(thumbsUp.disabled);
+
+          item.remove();
+          document.body.appendChild(item);
+          item.liked = null;
+          await microtasksFinished();
+          assertFalse(thumbsUp.disabled);
+          assertFalse(thumbsDown.disabled);
+
+          // Click again after reattach; pre-detach failure must not clear the
+          // active lock or roll back the post-reattach rating.
+          const fourthResolver = new PromiseResolver<{success: boolean}>();
+          launchpadHandler.resetResolver('setTaskFeedback');
+          launchpadHandler.setResultFor(
+              'setTaskFeedback', fourthResolver.promise);
+          thumbsDown.click();
+          await launchpadHandler.whenCalled('setTaskFeedback');
+          assertTrue(thumbsUp.disabled);
+
+          thirdResolver.reject(new Error('stale failure'));
+          await microtasksFinished();
+          assertTrue(thumbsUp.disabled);
+          assertEquals(false, item.liked);
+
+          fourthResolver.resolve({success: true});
+          await microtasksFinished();
+          assertFalse(thumbsUp.disabled);
+          assertEquals(2, openedUrls.length);
+          assertDeepEquals(
+              [
+                {todoId: 'task-old', liked: true},
+                {todoId: 'task-new', liked: false},
+                {todoId: 'task-new', liked: true},
+                {todoId: 'task-new', liked: false},
+              ],
+              events);
+        } finally {
+          window.open = origOpen;
+        }
+      });
 });

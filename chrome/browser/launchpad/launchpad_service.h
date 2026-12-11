@@ -47,6 +47,11 @@ class LaunchpadService : public KeyedService {
     virtual void OnTasksChanged(base::span<const LaunchpadTask> tasks) = 0;
     virtual void OnTasksGenerationStateChanged(
         const TasksGenerationMetadata& metadata) = 0;
+    // Invoked when cached task feedback changes (via `SetTaskFeedback()`,
+    // `DeleteTaskFeedback()`, or clearing feedback via `ClearTaskFeedbacks()`
+    // / task regeneration).
+    virtual void OnTaskFeedbacksChanged(
+        base::span<const TaskFeedback> feedbacks) = 0;
   };
 
   LaunchpadService(
@@ -123,15 +128,19 @@ class LaunchpadService : public KeyedService {
                         LaunchpadTask::Status status,
                         TasksStore::OperationCallback callback);
 
-  // Stores or updates feedback for `task_id` in the in-memory cache. Ignores
-  // empty `task_id` or calls after `Shutdown()`.
-  void SetTaskFeedback(std::string_view task_id, bool liked);
+  // Stores or updates feedback for `task_id` in the in-memory cache and
+  // notifies observers. Returns false if `task_id` is empty or
+  // `LaunchpadService` has been shut down.
+  bool SetTaskFeedback(std::string_view task_id, bool liked);
 
-  // Deletes feedback for `task_id` from the in-memory cache, if present.
-  // Ignores empty `task_id` or calls after `Shutdown()`.
-  void DeleteTaskFeedback(std::string_view task_id);
+  // Deletes feedback for `task_id` from the in-memory cache, if present, and
+  // notifies observers if an entry was removed. Succeeds as an idempotent
+  // no-op when `task_id` is absent. Returns false if `task_id` is empty or
+  // `LaunchpadService` has been shut down.
+  bool DeleteTaskFeedback(std::string_view task_id);
 
-  // Clears all cached task feedback items.
+  // Clears all cached task feedback items and notifies observers if any items
+  // were cleared while the service is not shut down.
   void ClearTaskFeedbacks();
 
   // Returns all cached task feedback items from most-recently-used to
@@ -269,6 +278,12 @@ class LaunchpadService : public KeyedService {
   // during notification.
   [[nodiscard]] bool NotifyTasksChanged(base::span<const LaunchpadTask> tasks);
 
+  // Notifies observers of updated `task_feedback_cache_` while
+  // `feedbacks_epoch_` matches `expected_epoch` and `LaunchpadService` has not
+  // been shut down. Returns false if `this` was shut down or destroyed during
+  // notification.
+  [[nodiscard]] bool NotifyTaskFeedbacksChanged(uint64_t expected_epoch);
+
   // Arms or stops `deadline_timer_` for the earliest upcoming deadline
   // expiration across active tasks while observers are attached.
   void FilterExpiredAndScheduleDeadlineTimer(std::vector<LaunchpadTask>& tasks);
@@ -323,6 +338,7 @@ class LaunchpadService : public KeyedService {
   RequestState request_state_ = RequestState::kIdle;
   uint64_t generation_state_epoch_ = 0;
   uint64_t tasks_epoch_ = 0;
+  uint64_t feedbacks_epoch_ = 0;
   bool is_notifying_tasks_ = false;
   base::WallClockTimer deadline_timer_;
   base::Time next_deadline_expiration_;

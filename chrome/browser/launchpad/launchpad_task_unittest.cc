@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <limits>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "base/test/scoped_libc_timezone_override.h"
@@ -44,6 +45,16 @@ TEST(LaunchpadTaskTest, IsValidTimestampBoundaries) {
   EXPECT_FALSE(IsValidTimestamp(base::Time() - base::Microseconds(1)));
   EXPECT_FALSE(IsValidTimestamp(base::Time::Min()));
   EXPECT_FALSE(IsValidTimestamp(base::Time::Max()));
+}
+
+TEST(LaunchpadTaskTest, IsValidTaskIdBoundaries) {
+  EXPECT_TRUE(IsValidTaskId("task-1"));
+  EXPECT_TRUE(IsValidTaskId(std::string(kMaxTaskIdLength, 'x')));
+  EXPECT_TRUE(IsValidTaskId("t\xC3\xA1sk"));
+
+  EXPECT_FALSE(IsValidTaskId(""));
+  EXPECT_FALSE(IsValidTaskId(std::string(kMaxTaskIdLength + 1, 'x')));
+  EXPECT_FALSE(IsValidTaskId("\xff\xfe"));
 }
 
 TEST(LaunchpadTaskTest, IsTaskDeadlineExpiredBoundaries) {

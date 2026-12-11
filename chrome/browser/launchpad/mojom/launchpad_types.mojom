@@ -119,3 +119,12 @@ struct TasksGenerationMetadata {
   // Whether the last generation attempt failed.
   bool has_error;
 };
+
+// User feedback on a Launchpad task.
+struct TaskFeedback {
+  // Non-empty UTF-8 identifier of the Launchpad task (at most
+  // `launchpad::kMaxTaskIdLength` bytes).
+  string task_id;
+  // Whether the task was liked (`true`) or disliked (`false`) by the user.
+  bool liked;
+};

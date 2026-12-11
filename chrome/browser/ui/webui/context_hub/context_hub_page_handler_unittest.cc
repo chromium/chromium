@@ -5112,6 +5112,8 @@ TEST(ContextHubUITest, BindsLaunchpadPageHandlerFactory) {
     }
     void OnTasksGenerationStateChanged(
         const launchpad::TasksGenerationMetadata&) override {}
+    void OnTaskFeedbacksChanged(
+        const std::vector<launchpad::TaskFeedback>&) override {}
     mojo::PendingRemote<launchpad::mojom::Page> BindAndGetRemote() {
       return receiver_.BindNewPipeAndPassRemote();
     }

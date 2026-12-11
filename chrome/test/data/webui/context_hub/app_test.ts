@@ -46,6 +46,8 @@ suite('ContextHubApp', () => {
         hasError: false,
       },
     }));
+    launchpadHandler.setResultFor(
+        'getTaskFeedbacks', Promise.resolve({feedbacks: []}));
     const {instance: launchpadInstance} =
         launchpadBrowserProxyFactory.createForTest(launchpadHandler);
     launchpadBrowserProxyFactory.setInstance(launchpadInstance);

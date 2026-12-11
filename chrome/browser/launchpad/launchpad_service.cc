@@ -35,6 +35,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
 #include "chrome/browser/launchpad/features.h"
+#include "chrome/browser/launchpad/launchpad_task.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_features.h"
 #include "components/personal_context/core/personal_context_service.h"
@@ -340,6 +341,7 @@ void LaunchpadService::Shutdown() {
   generation_metadata_.is_generating = false;
   ++generation_state_epoch_;
   ++tasks_epoch_;
+  ++feedbacks_epoch_;
   deadline_timer_.Stop();
   next_deadline_expiration_ = base::Time();
   fetch_weak_factory_.InvalidateWeakPtrs();
@@ -485,25 +487,40 @@ void LaunchpadService::UpdateTaskStatus(
                      std::move(callback)));
 }
 
-void LaunchpadService::SetTaskFeedback(std::string_view task_id, bool liked) {
+bool LaunchpadService::SetTaskFeedback(std::string_view task_id, bool liked) {
   if (request_state_ == RequestState::kShutDown || task_id.empty()) {
-    return;
+    return false;
   }
   task_feedback_cache_.Put(std::string(task_id), liked);
+  const uint64_t feedbacks_epoch = ++feedbacks_epoch_;
+  std::ignore = NotifyTaskFeedbacksChanged(feedbacks_epoch);
+  return true;
 }
 
-void LaunchpadService::DeleteTaskFeedback(std::string_view task_id) {
+bool LaunchpadService::DeleteTaskFeedback(std::string_view task_id) {
   if (request_state_ == RequestState::kShutDown || task_id.empty()) {
-    return;
+    return false;
   }
   auto it = task_feedback_cache_.Peek(task_id);
-  if (it != task_feedback_cache_.end()) {
-    task_feedback_cache_.Erase(it);
+  if (it == task_feedback_cache_.end()) {
+    return true;
   }
+  task_feedback_cache_.Erase(it);
+  const uint64_t feedbacks_epoch = ++feedbacks_epoch_;
+  std::ignore = NotifyTaskFeedbacksChanged(feedbacks_epoch);
+  return true;
 }
 
 void LaunchpadService::ClearTaskFeedbacks() {
+  if (task_feedback_cache_.empty()) {
+    return;
+  }
   task_feedback_cache_.Clear();
+  if (request_state_ == RequestState::kShutDown) {
+    return;
+  }
+  const uint64_t feedbacks_epoch = ++feedbacks_epoch_;
+  std::ignore = NotifyTaskFeedbacksChanged(feedbacks_epoch);
 }
 
 std::vector<TaskFeedback> LaunchpadService::GetTaskFeedbacks() const {
@@ -578,7 +595,11 @@ void LaunchpadService::OnTasksGenerated(
     CompleteTaskGeneration(std::nullopt, std::nullopt);
     return;
   }
+  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
   ClearTaskFeedbacks();
+  if (!weak_this || request_state_ == RequestState::kShutDown) {
+    return;
+  }
 
   tasks_store_.GetAllTasks(
       base::BindOnce(&LaunchpadService::OnGeneratedTasksStored,
@@ -934,6 +955,26 @@ bool LaunchpadService::NotifyTasksChanged(
     }
   }
   is_notifying_tasks_ = was_notifying_tasks;
+  return true;
+}
+
+bool LaunchpadService::NotifyTaskFeedbacksChanged(uint64_t expected_epoch) {
+  if (feedbacks_epoch_ != expected_epoch ||
+      request_state_ == RequestState::kShutDown) {
+    return request_state_ != RequestState::kShutDown;
+  }
+  const std::vector<TaskFeedback> feedbacks_snapshot = GetTaskFeedbacks();
+  base::WeakPtr<LaunchpadService> weak_this = weak_factory_.GetWeakPtr();
+  for (Observer& observer : observers_) {
+    observer.OnTaskFeedbacksChanged(feedbacks_snapshot);
+    if (!weak_this) {
+      return false;
+    }
+    if (feedbacks_epoch_ != expected_epoch ||
+        request_state_ == RequestState::kShutDown) {
+      return request_state_ != RequestState::kShutDown;
+    }
+  }
   return true;
 }
 

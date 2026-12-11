@@ -67,6 +67,11 @@ class LaunchpadPageHandler::ServiceObserver
     (*page_)->OnTasksGenerationStateChanged(metadata);
   }
 
+  void OnTaskFeedbacksChanged(
+      base::span<const launchpad::TaskFeedback> feedbacks) override {
+    (*page_)->OnTaskFeedbacksChanged(base::ToVector(feedbacks));
+  }
+
  private:
   const raw_ref<LaunchpadPageHandler> handler_;
   const raw_ref<mojo::Remote<launchpad::mojom::Page>> page_;
@@ -348,4 +353,42 @@ void LaunchpadPageHandler::OpenUrlsInTabGroup(
     window->Show();
   }
   std::move(callback).Run(true);
+}
+
+void LaunchpadPageHandler::SetTaskFeedback(
+    const launchpad::TaskFeedback& feedback,
+    SetTaskFeedbackCallback callback) {
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(&profile_.get());
+  if (!service) {
+    std::move(callback).Run(false);
+    return;
+  }
+  std::move(callback).Run(
+      service->SetTaskFeedback(feedback.task_id, feedback.liked));
+}
+
+void LaunchpadPageHandler::DeleteTaskFeedback(
+    const std::string& task_id,
+    DeleteTaskFeedbackCallback callback) {
+  if (!launchpad::IsValidTaskId(task_id)) {
+    page_handler_.ReportBadMessage("Invalid task ID.");
+    return;
+  }
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(&profile_.get());
+  if (!service) {
+    std::move(callback).Run(false);
+    return;
+  }
+  std::move(callback).Run(service->DeleteTaskFeedback(task_id));
+}
+
+void LaunchpadPageHandler::GetTaskFeedbacks(GetTaskFeedbacksCallback callback) {
+  std::vector<launchpad::TaskFeedback> feedbacks;
+  if (launchpad::LaunchpadService* service =
+          LaunchpadServiceFactory::GetForProfile(&profile_.get())) {
+    feedbacks = service->GetTaskFeedbacks();
+  }
+  std::move(callback).Run(std::move(feedbacks));
 }

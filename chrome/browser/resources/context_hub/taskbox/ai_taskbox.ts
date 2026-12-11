@@ -16,10 +16,11 @@ import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webu
 
 import {browserProxyFactory} from '../launchpad.mojom-webui.js';
 import {TaskStatus} from '../launchpad_types.mojom-webui.js';
-import type {LaunchpadTask, TasksGenerationMetadata} from '../launchpad_types.mojom-webui.js';
+import type {LaunchpadTask, TaskFeedback, TasksGenerationMetadata} from '../launchpad_types.mojom-webui.js';
 
 import {getCss} from './ai_taskbox.css.js';
 import {getHtml} from './ai_taskbox.html.js';
+import type {TodoItemElement} from './todo_item.js';
 
 const GENERAL_FEEDBACK_FORM_URL = 'https://forms.gle/sfEC2J7QBuz6zmbD7';
 
@@ -90,6 +91,15 @@ export class AiTaskboxElement extends CrLitElement {
   // Guards against stale `getTasks()` task lists when a newer `onTasksChanged`
   // notification or reconnect supersedes it.
   private launchpadLoadEpoch_: number = 0;
+  // Guards against stale `getTaskFeedbacks()` replies when a newer fetch
+  // starts or the element disconnects/reconnects.
+  private launchpadFeedbackEpoch_: number = 0;
+  // Tracks per-task local feedback edits by sequence number so mid-fetch thumb
+  // clicks on one task override only that task when `getTaskFeedbacks()`
+  // settles, without discarding other fetched ratings or letting pre-fetch
+  // edits survive a newer `onTasksChanged()` reload.
+  private feedbackEditSeq_: number = 0;
+  private feedbackEditSeqByTaskId_: Map<string, number> = new Map();
   // Guards against stale `generateTasks()` replies across disconnect/reconnect.
   private launchpadGenerateEpoch_: number = 0;
   // Guards against stale `getTasks()` generation metadata when an observer
@@ -114,6 +124,7 @@ export class AiTaskboxElement extends CrLitElement {
           (tasks: LaunchpadTask[]) => {
             this.launchpadLoadEpoch_++;
             this.updateTasks_(tasks);
+            this.fetchLaunchpadFeedbacks_();
           }));
       this.listenerIds_.push(
           callbackRouter.onTasksGenerationStateChanged.addListener(
@@ -121,7 +132,12 @@ export class AiTaskboxElement extends CrLitElement {
                 this.launchpadGenerationStateEpoch_++;
                 this.applyLaunchpadMetadata_(metadata);
               }));
+      this.listenerIds_.push(callbackRouter.onTaskFeedbacksChanged.addListener(
+          (feedbacks: TaskFeedback[]) => {
+            this.applyAuthoritativeFeedbacks_(feedbacks);
+          }));
       this.fetchLaunchpadTasks_();
+      this.fetchLaunchpadFeedbacks_();
     }
   }
 
@@ -181,10 +197,65 @@ export class AiTaskboxElement extends CrLitElement {
     }
   }
 
-  // TODO(crbug.com/587591147): Make reachable via Launchpad.
+  private mergeLocalFeedbackOverride_(
+      nextFeedbacks: Map<string, boolean>, todoId: string) {
+    if (this.feedbacks_.has(todoId)) {
+      nextFeedbacks.set(todoId, this.feedbacks_.get(todoId)!);
+    } else {
+      nextFeedbacks.delete(todoId);
+    }
+  }
+
+  private applyAuthoritativeFeedbacks_(feedbacks: TaskFeedback[]) {
+    this.launchpadFeedbackEpoch_++;
+    const nextFeedbacks =
+        new Map(feedbacks.map(feedback => [feedback.taskId, feedback.liked]));
+    this.feedbackEditSeqByTaskId_.clear();
+    for (const item of this.shadowRoot.querySelectorAll<TodoItemElement>(
+             'todo-item')) {
+      const todoId = item.model.id;
+      if (todoId && item.isUpdatingFeedback()) {
+        this.mergeLocalFeedbackOverride_(nextFeedbacks, todoId);
+        this.feedbackEditSeqByTaskId_.set(todoId, ++this.feedbackEditSeq_);
+      }
+    }
+    this.feedbacks_ = nextFeedbacks;
+  }
+
+  private async fetchLaunchpadFeedbacks_() {
+    if (!this.isConnected) {
+      return;
+    }
+    const feedbackEpoch = ++this.launchpadFeedbackEpoch_;
+    const fetchStartEditSeq = this.feedbackEditSeq_;
+    try {
+      const {feedbacks} =
+          await browserProxyFactory.getInstance().handler.getTaskFeedbacks();
+      if (!this.isConnected || feedbackEpoch !== this.launchpadFeedbackEpoch_) {
+        return;
+      }
+      const nextFeedbacks =
+          new Map(feedbacks.map(feedback => [feedback.taskId, feedback.liked]));
+      for (const [todoId, editSeq] of this.feedbackEditSeqByTaskId_) {
+        if (editSeq > fetchStartEditSeq) {
+          this.mergeLocalFeedbackOverride_(nextFeedbacks, todoId);
+        } else {
+          this.feedbackEditSeqByTaskId_.delete(todoId);
+        }
+      }
+      this.feedbacks_ = nextFeedbacks;
+    } catch (e) {
+      if (!this.isConnected || feedbackEpoch !== this.launchpadFeedbackEpoch_) {
+        return;
+      }
+      console.error('Failed to fetch Launchpad task feedbacks:', e);
+    }
+  }
+
   protected onFeedbackChanged_(
       e: CustomEvent<{todoId: string, liked: boolean|null}>) {
     const {todoId, liked} = e.detail;
+    this.feedbackEditSeqByTaskId_.set(todoId, ++this.feedbackEditSeq_);
     const newFeedbackMap = new Map(this.feedbacks_);
     if (liked === null) {
       newFeedbackMap.delete(todoId);
@@ -198,6 +269,8 @@ export class AiTaskboxElement extends CrLitElement {
     super.disconnectedCallback();
     if (this.launchpadEnabled_) {
       this.launchpadLoadEpoch_++;
+      this.launchpadFeedbackEpoch_++;
+      this.feedbackEditSeqByTaskId_.clear();
       this.launchpadGenerateEpoch_++;
       this.launchpadGenerationStateEpoch_++;
       this.launchpadGeneratePhase_ = 'none';
@@ -275,6 +348,10 @@ export class AiTaskboxElement extends CrLitElement {
         this.syncLaunchpadGeneratingState_();
       }
     }
+  }
+
+  protected isFeedbackDisabled_(): boolean {
+    return !this.launchpadEnabled_ || this.isGeneratingGmailTodos_;
   }
 
   protected getFormattedTimeAgo_(date: Date|null): string {

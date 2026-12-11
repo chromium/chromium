@@ -144,6 +144,10 @@ class MockLaunchpadServiceObserver : public LaunchpadService::Observer {
               OnTasksGenerationStateChanged,
               (const TasksGenerationMetadata&),
               (override));
+  MOCK_METHOD(void,
+              OnTaskFeedbacksChanged,
+              (base::span<const TaskFeedback>),
+              (override));
 };
 
 personal_context::FetchContextResult MakeTasksResult(
@@ -4628,27 +4632,27 @@ TEST_F(
 TEST_F(LaunchpadServiceTest, TaskFeedback_SetGetUpdateDeleteAndClear) {
   EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
 
-  // Empty task IDs are ignored.
-  service_.SetTaskFeedback("", true);
+  // Empty task IDs are ignored and return false.
+  EXPECT_FALSE(service_.SetTaskFeedback("", true));
   EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
 
-  service_.SetTaskFeedback("task_1", true);
-  service_.SetTaskFeedback("task_2", false);
+  EXPECT_TRUE(service_.SetTaskFeedback("task_1", true));
+  EXPECT_TRUE(service_.SetTaskFeedback("task_2", false));
   EXPECT_THAT(
       service_.GetTaskFeedbacks(),
       ElementsAre(FieldsAre("task_2", false), FieldsAre("task_1", true)));
 
   // Updating an existing task ID overwrites its feedback and moves it to MRU.
-  service_.SetTaskFeedback("task_1", false);
+  EXPECT_TRUE(service_.SetTaskFeedback("task_1", false));
   EXPECT_THAT(
       service_.GetTaskFeedbacks(),
       ElementsAre(FieldsAre("task_1", false), FieldsAre("task_2", false)));
 
-  // Deleting a missing or empty ID is a no-op; deleting an existing ID removes
-  // it.
-  service_.DeleteTaskFeedback("missing");
-  service_.DeleteTaskFeedback("");
-  service_.DeleteTaskFeedback("task_1");
+  // Deleting a missing ID is an idempotent no-op returning true; empty IDs
+  // return false; deleting an existing ID removes it.
+  EXPECT_TRUE(service_.DeleteTaskFeedback("missing"));
+  EXPECT_FALSE(service_.DeleteTaskFeedback(""));
+  EXPECT_TRUE(service_.DeleteTaskFeedback("task_1"));
   EXPECT_THAT(service_.GetTaskFeedbacks(),
               ElementsAre(FieldsAre("task_2", false)));
 
@@ -4743,16 +4747,100 @@ TEST_F(LaunchpadServiceCooldownEnabledTest,
 
 TEST_F(LaunchpadServiceTest,
        TaskFeedback_ShutdownClearsCacheAndIgnoresPostShutdownWrites) {
-  service_.SetTaskFeedback("task_1", true);
-  service_.SetTaskFeedback("task_2", false);
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer> obs(
+      &observer);
+  obs.Observe(&service_);
+
+  EXPECT_TRUE(service_.SetTaskFeedback("task_1", true));
+  EXPECT_TRUE(service_.SetTaskFeedback("task_2", false));
   ASSERT_THAT(service_.GetTaskFeedbacks(), SizeIs(2));
 
+  // Shutdown must clear the cache without emitting `OnTaskFeedbacksChanged()`.
+  EXPECT_CALL(observer, OnTaskFeedbacksChanged(_)).Times(0);
   service_.Shutdown();
   EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
 
-  service_.SetTaskFeedback("task_3", true);
-  service_.DeleteTaskFeedback("task_1");
+  EXPECT_FALSE(service_.SetTaskFeedback("task_3", true));
+  EXPECT_FALSE(service_.DeleteTaskFeedback("task_1"));
   EXPECT_THAT(service_.GetTaskFeedbacks(), IsEmpty());
+}
+
+TEST_F(LaunchpadServiceTest,
+       TaskFeedback_SetDeleteClearAndRegenerateNotifyObservers) {
+  testing::NiceMock<MockLaunchpadServiceObserver> observer1;
+  testing::NiceMock<MockLaunchpadServiceObserver> observer2;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer> obs1(
+      &observer1);
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer> obs2(
+      &observer2);
+  obs1.Observe(&service_);
+  obs2.Observe(&service_);
+
+  {
+    testing::InSequence s;
+    EXPECT_CALL(observer1,
+                OnTaskFeedbacksChanged(ElementsAre(FieldsAre("task_1", true))));
+    EXPECT_CALL(observer2,
+                OnTaskFeedbacksChanged(ElementsAre(FieldsAre("task_1", true))));
+    EXPECT_CALL(observer1,
+                OnTaskFeedbacksChanged(ElementsAre(FieldsAre("task_2", false),
+                                                   FieldsAre("task_1", true))));
+    EXPECT_CALL(observer2,
+                OnTaskFeedbacksChanged(ElementsAre(FieldsAre("task_2", false),
+                                                   FieldsAre("task_1", true))));
+    EXPECT_CALL(observer1, OnTaskFeedbacksChanged(
+                               ElementsAre(FieldsAre("task_2", false))));
+    EXPECT_CALL(observer2, OnTaskFeedbacksChanged(
+                               ElementsAre(FieldsAre("task_2", false))));
+    EXPECT_CALL(observer1, OnTaskFeedbacksChanged(IsEmpty()));
+    EXPECT_CALL(observer2, OnTaskFeedbacksChanged(IsEmpty()));
+  }
+
+  EXPECT_TRUE(service_.SetTaskFeedback("task_1", true));
+  EXPECT_TRUE(service_.SetTaskFeedback("task_2", false));
+  // Deleting an absent ID or setting an empty ID must not notify observers.
+  EXPECT_TRUE(service_.DeleteTaskFeedback("missing"));
+  EXPECT_FALSE(service_.SetTaskFeedback("", true));
+  EXPECT_TRUE(service_.DeleteTaskFeedback("task_1"));
+
+  ExpectFetch(
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_3")));
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      gen_future;
+  service_.GenerateTasks(gen_future.GetCallback());
+  ASSERT_TRUE(gen_future.Get().has_value());
+}
+
+TEST_F(LaunchpadServiceTest,
+       TaskFeedback_ReentrantMutationDuringNotificationSkipsStaleSnapshot) {
+  testing::NiceMock<MockLaunchpadServiceObserver> observer1;
+  testing::NiceMock<MockLaunchpadServiceObserver> observer2;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer> obs1(
+      &observer1);
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer> obs2(
+      &observer2);
+  obs1.Observe(&service_);
+  obs2.Observe(&service_);
+
+  EXPECT_CALL(observer1, OnTaskFeedbacksChanged(_))
+      .WillOnce([&](base::span<const TaskFeedback> feedbacks) {
+        ASSERT_THAT(feedbacks, ElementsAre(FieldsAre("task_1", true)));
+        EXPECT_TRUE(service_.SetTaskFeedback("task_2", false));
+      })
+      .WillOnce([&](base::span<const TaskFeedback> feedbacks) {
+        EXPECT_THAT(feedbacks, ElementsAre(FieldsAre("task_2", false),
+                                           FieldsAre("task_1", true)));
+      });
+  // `observer2` must only see the latest snapshot, not the superseded
+  // `[task_1]` snapshot from the outer loop.
+  EXPECT_CALL(observer2,
+              OnTaskFeedbacksChanged(ElementsAre(FieldsAre("task_2", false),
+                                                 FieldsAre("task_1", true))))
+      .Times(1);
+
+  EXPECT_TRUE(service_.SetTaskFeedback("task_1", true));
 }
 }  // namespace
 }  // namespace launchpad

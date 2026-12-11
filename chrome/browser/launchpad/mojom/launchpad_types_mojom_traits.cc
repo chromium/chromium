@@ -11,6 +11,7 @@
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/time/time.h"
+#include "chrome/browser/launchpad/launchpad_task.h"
 #include "mojo/public/cpp/base/time_mojom_traits.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/mojom/url_gurl_mojom_traits.h"
@@ -232,6 +233,19 @@ bool StructTraits<launchpad::mojom::TasksGenerationMetadataDataView,
   }
   out->is_generating = data.is_generating();
   out->has_error = data.has_error();
+  return true;
+}
+
+// static
+bool StructTraits<
+    launchpad::mojom::TaskFeedbackDataView,
+    launchpad::TaskFeedback>::Read(launchpad::mojom::TaskFeedbackDataView data,
+                                   launchpad::TaskFeedback* out) {
+  if (!data.ReadTaskId(&out->task_id) ||
+      !launchpad::IsValidTaskId(out->task_id)) {
+    return false;
+  }
+  out->liked = data.liked();
   return true;
 }
 

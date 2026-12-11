@@ -72,6 +72,26 @@ interface PageHandler {
   [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   OpenUrlsInTabGroup(string group_label, array<url.mojom.Url> urls)
       => (bool success);
+
+  // Stores or updates feedback on a Launchpad task in the in-memory cache and
+  // notifies attached pages via `Page.OnTaskFeedbacksChanged`. Rejects empty,
+  // invalid UTF-8, or oversized (`> launchpad::kMaxTaskIdLength` bytes) task
+  // IDs. Returns `false` if `LaunchpadService` is unavailable or shut down.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  SetTaskFeedback(TaskFeedback feedback) => (bool success);
+
+  // Deletes feedback on a Launchpad task by `task_id` from the in-memory
+  // cache and notifies attached pages via `Page.OnTaskFeedbacksChanged` if an
+  // entry was removed. Succeeds as an idempotent no-op if `task_id` is not in
+  // the cache. Rejects empty, invalid UTF-8, or oversized
+  // (`> launchpad::kMaxTaskIdLength` bytes) task IDs. Returns `false` if
+  // `LaunchpadService` is unavailable or shut down.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  DeleteTaskFeedback(string task_id) => (bool success);
+
+  // Returns all cached task feedback items from the in-memory cache.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  GetTaskFeedbacks() => (array<TaskFeedback> feedbacks);
 };
 
 // Renderer-side callback interface implemented by trusted desktop Launchpad
@@ -84,4 +104,8 @@ interface Page {
   // Notifies the WebUI when Launchpad task generation metadata changes.
   [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
   OnTasksGenerationStateChanged(TasksGenerationMetadata metadata);
+
+  // Notifies the WebUI when cached task feedback items change.
+  [RuntimeFeature=launchpad.mojom.features.kLaunchpad]
+  OnTaskFeedbacksChanged(array<TaskFeedback> feedbacks);
 };

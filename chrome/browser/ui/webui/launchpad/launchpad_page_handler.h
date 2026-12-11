@@ -58,6 +58,11 @@ class LaunchpadPageHandler : public launchpad::mojom::PageHandler {
   void OpenUrlsInTabGroup(const std::string& group_label,
                           const std::vector<GURL>& urls,
                           OpenUrlsInTabGroupCallback callback) override;
+  void SetTaskFeedback(const launchpad::TaskFeedback& feedback,
+                       SetTaskFeedbackCallback callback) override;
+  void DeleteTaskFeedback(const std::string& task_id,
+                          DeleteTaskFeedbackCallback callback) override;
+  void GetTaskFeedbacks(GetTaskFeedbacksCallback callback) override;
 
   void OnGetTasksCompleted(uint64_t epoch,
                            GetTasksCallback callback,

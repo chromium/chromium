@@ -68,7 +68,7 @@ export function getHtml(this: AiTaskboxElement) {
                 .feedbackMode="${this.feedbackModeEnabled_}"
                 .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                 .disableRunTask="${this.isGeneratingGmailTodos_}"
-                .disable_feedback="${true}">
+                .disable_feedback="${this.isFeedbackDisabled_()}">
             </todo-item>
           `)}
         ` : html`
@@ -115,7 +115,7 @@ export function getHtml(this: AiTaskboxElement) {
                     .feedbackMode="${this.feedbackModeEnabled_}"
                     .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
-                    .disable_feedback="${true}">
+                    .disable_feedback="${this.isFeedbackDisabled_()}">
                 </todo-item>
               `)}
             ` : ''}
@@ -146,7 +146,7 @@ export function getHtml(this: AiTaskboxElement) {
                     .feedbackMode="${this.feedbackModeEnabled_}"
                     .disable_state_mgmt="${this.isGeneratingGmailTodos_}"
                     .disableRunTask="${this.isGeneratingGmailTodos_}"
-                    .disable_feedback="${true}">
+                    .disable_feedback="${this.isFeedbackDisabled_()}">
                 </todo-item>
               `)}
             ` : ''}

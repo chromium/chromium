@@ -6,6 +6,7 @@
 
 #include <limits>
 #include <optional>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -483,6 +484,32 @@ TEST(LaunchpadTypesMojomTraitsTest, DeadlineLabelRoundTrip) {
         mojo::test::SerializeAndDeserialize<launchpad::mojom::LaunchpadTask>(
             input, output));
     EXPECT_EQ("Due today", output.deadline_label);
+  }
+}
+
+TEST(LaunchpadTypesMojomTraitsTest, TaskFeedbackRoundTrip) {
+  for (bool liked : {true, false}) {
+    launchpad::TaskFeedback input{.task_id = "task_uuid_1", .liked = liked};
+    launchpad::TaskFeedback output;
+    ASSERT_TRUE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::TaskFeedback>(
+            input, output));
+    EXPECT_EQ(input.task_id, output.task_id);
+    EXPECT_EQ(input.liked, output.liked);
+  }
+}
+
+TEST(LaunchpadTypesMojomTraitsTest, RejectsInvalidTaskFeedback) {
+  for (const std::string& bad_id : {
+           std::string(),
+           std::string(launchpad::kMaxTaskIdLength + 1, 'a'),
+           std::string("\xff\xfe"),
+       }) {
+    launchpad::TaskFeedback input{.task_id = bad_id, .liked = true};
+    launchpad::TaskFeedback output;
+    EXPECT_FALSE(
+        mojo::test::SerializeAndDeserialize<launchpad::mojom::TaskFeedback>(
+            input, output));
   }
 }
 

@@ -221,6 +221,21 @@ struct StructTraits<launchpad::mojom::TasksGenerationMetadataDataView,
                    launchpad::TasksGenerationMetadata* out);
 };
 
+template <>
+struct StructTraits<launchpad::mojom::TaskFeedbackDataView,
+                    launchpad::TaskFeedback> {
+  static const std::string& task_id(const launchpad::TaskFeedback& feedback) {
+    return feedback.task_id;
+  }
+
+  static bool liked(const launchpad::TaskFeedback& feedback) {
+    return feedback.liked;
+  }
+
+  static bool Read(launchpad::mojom::TaskFeedbackDataView data,
+                   launchpad::TaskFeedback* out);
+};
+
 }  // namespace mojo
 
 #endif  // CHROME_BROWSER_LAUNCHPAD_MOJOM_LAUNCHPAD_TYPES_MOJOM_TRAITS_H_

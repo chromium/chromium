@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_TASK_H_
 #define CHROME_BROWSER_LAUNCHPAD_LAUNCHPAD_TASK_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -150,6 +152,13 @@ std::optional<base::Time> GetEarliestActiveDeadlineTime(
     base::FunctionRef<std::optional<base::Time>(const TaskDeadline&,
                                                 base::Time)> get_time,
     base::Time now = base::Time::Now());
+
+// Maximum UTF-8 byte length accepted for a Launchpad task ID over IPC.
+inline constexpr size_t kMaxTaskIdLength = 256;
+
+// Returns true if `task_id` is non-empty, valid UTF-8, and within
+// `kMaxTaskIdLength`.
+bool IsValidTaskId(std::string_view task_id);
 
 // User feedback on a `LaunchpadTask`.
 struct TaskFeedback {

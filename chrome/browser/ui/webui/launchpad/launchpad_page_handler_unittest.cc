@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gmock_callback_support.h"
@@ -67,6 +68,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
@@ -103,6 +105,10 @@ class MockLaunchpadPage : public launchpad::mojom::Page {
   MOCK_METHOD(void,
               OnTasksGenerationStateChanged,
               (const launchpad::TasksGenerationMetadata& metadata),
+              (override));
+  MOCK_METHOD(void,
+              OnTaskFeedbacksChanged,
+              (const std::vector<launchpad::TaskFeedback>& feedbacks),
               (override));
 
  private:
@@ -723,6 +729,21 @@ TEST_F(LaunchpadPageHandlerTest, NullServiceHandledGracefully) {
   base::test::TestFuture<bool> run_future;
   remote_->RunTask("Book flight", run_future.GetCallback());
   EXPECT_FALSE(run_future.Get());
+
+  base::test::TestFuture<bool> set_feedback_future;
+  remote_->SetTaskFeedback(
+      launchpad::TaskFeedback{.task_id = "task_1", .liked = true},
+      set_feedback_future.GetCallback());
+  EXPECT_FALSE(set_feedback_future.Get());
+
+  base::test::TestFuture<const std::vector<launchpad::TaskFeedback>&>
+      get_feedbacks_future;
+  remote_->GetTaskFeedbacks(get_feedbacks_future.GetCallback());
+  EXPECT_TRUE(get_feedbacks_future.Get().empty());
+
+  base::test::TestFuture<bool> delete_feedback_future;
+  remote_->DeleteTaskFeedback("task_1", delete_feedback_future.GetCallback());
+  EXPECT_FALSE(delete_feedback_future.Get());
 }
 
 TEST_F(LaunchpadPageHandlerTest,
@@ -1539,6 +1560,218 @@ TEST(LaunchpadPageHandlerFeatureTest, PageHandlerFactoryGatedByLaunchpadFlag) {
         [](mojo::PendingReceiver<launchpad::mojom::PageHandlerFactory>) {}));
     EXPECT_TRUE(map.Contains<launchpad::mojom::PageHandlerFactory>());
   }
+}
+
+TEST_F(LaunchpadPageHandlerTest, TaskFeedback_SetGetAndDelete) {
+  const std::string max_len_id(launchpad::kMaxTaskIdLength, 'x');
+  {
+    base::test::TestFuture<bool> set_future1;
+    remote_->SetTaskFeedback(
+        launchpad::TaskFeedback{.task_id = "task_1", .liked = true},
+        set_future1.GetCallback());
+    EXPECT_TRUE(set_future1.Get());
+
+    base::test::TestFuture<bool> set_future2;
+    remote_->SetTaskFeedback(
+        launchpad::TaskFeedback{.task_id = max_len_id, .liked = false},
+        set_future2.GetCallback());
+    EXPECT_TRUE(set_future2.Get());
+  }
+
+  {
+    base::test::TestFuture<const std::vector<launchpad::TaskFeedback>&>
+        get_future;
+    remote_->GetTaskFeedbacks(get_future.GetCallback());
+    const auto& feedbacks = get_future.Get();
+    ASSERT_EQ(2u, feedbacks.size());
+    EXPECT_EQ(max_len_id, feedbacks[0].task_id);
+    EXPECT_FALSE(feedbacks[0].liked);
+    EXPECT_EQ("task_1", feedbacks[1].task_id);
+    EXPECT_TRUE(feedbacks[1].liked);
+  }
+
+  {
+    base::test::TestFuture<bool> delete_future;
+    remote_->DeleteTaskFeedback("task_1", delete_future.GetCallback());
+    EXPECT_TRUE(delete_future.Get());
+
+    // Deleting an absent task ID is an idempotent no-op returning true.
+    base::test::TestFuture<bool> delete_missing_future;
+    remote_->DeleteTaskFeedback("nonexistent_task",
+                                delete_missing_future.GetCallback());
+    EXPECT_TRUE(delete_missing_future.Get());
+
+    base::test::TestFuture<const std::vector<launchpad::TaskFeedback>&>
+        get_future;
+    remote_->GetTaskFeedbacks(get_future.GetCallback());
+    const auto& feedbacks = get_future.Get();
+    ASSERT_EQ(1u, feedbacks.size());
+    EXPECT_EQ(max_len_id, feedbacks[0].task_id);
+    EXPECT_FALSE(feedbacks[0].liked);
+  }
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       DeleteTaskFeedback_InvalidIdReportsBadMessage) {
+  for (const std::string& bad_id : {
+           std::string(),
+           std::string(launchpad::kMaxTaskIdLength + 1, 'a'),
+           std::string("\xff\xfe"),
+       }) {
+    mojo::Remote<launchpad::mojom::PageHandler> test_remote;
+    testing::NiceMock<MockLaunchpadPage> test_page;
+    LaunchpadPageHandler test_handler(test_remote.BindNewPipeAndPassReceiver(),
+                                      test_page.BindAndGetRemote(),
+                                      web_contents());
+    mojo::test::BadMessageObserver bad_message_observer;
+    test_remote->DeleteTaskFeedback(bad_id, base::DoNothing());
+    EXPECT_EQ("Invalid task ID.", bad_message_observer.WaitForBadMessage());
+  }
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       SetTaskFeedback_InvalidIdDisconnectsAndLeavesCacheEmpty) {
+  for (const std::string& bad_id : {
+           std::string(),
+           std::string(launchpad::kMaxTaskIdLength + 1, 'a'),
+           std::string("\xff\xfe"),
+       }) {
+    mojo::Remote<launchpad::mojom::PageHandler> test_remote;
+    testing::NiceMock<MockLaunchpadPage> test_page;
+    LaunchpadPageHandler test_handler(test_remote.BindNewPipeAndPassReceiver(),
+                                      test_page.BindAndGetRemote(),
+                                      web_contents());
+    test_remote->SetTaskFeedback(
+        launchpad::TaskFeedback{.task_id = bad_id, .liked = true},
+        base::DoNothing());
+    test_remote.FlushForTesting();
+    EXPECT_FALSE(test_remote.is_connected());
+
+    base::test::TestFuture<const std::vector<launchpad::TaskFeedback>&>
+        get_future;
+    remote_->GetTaskFeedbacks(get_future.GetCallback());
+    EXPECT_TRUE(get_future.Get().empty());
+  }
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       TaskFeedback_SetDeleteAndRegenerationNotifyMultipleHandlers) {
+  mojo::Remote<launchpad::mojom::PageHandler> second_remote;
+  testing::NiceMock<MockLaunchpadPage> second_page;
+  LaunchpadPageHandler second_handler(
+      second_remote.BindNewPipeAndPassReceiver(),
+      second_page.BindAndGetRemote(), web_contents());
+
+  EXPECT_CALL(mock_page_,
+              OnTaskFeedbacksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::TaskFeedback::task_id, "task_1"),
+                  testing::Field(&launchpad::TaskFeedback::liked, true)))));
+  EXPECT_CALL(second_page,
+              OnTaskFeedbacksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::TaskFeedback::task_id, "task_1"),
+                  testing::Field(&launchpad::TaskFeedback::liked, true)))));
+
+  base::test::TestFuture<bool> set_future;
+  remote_->SetTaskFeedback(
+      launchpad::TaskFeedback{.task_id = "task_1", .liked = true},
+      set_future.GetCallback());
+  EXPECT_TRUE(set_future.Get());
+  mock_page_.Flush();
+  second_page.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  // Deleting an absent task ID succeeds as a no-op without notifying pages.
+  EXPECT_CALL(mock_page_, OnTaskFeedbacksChanged(_)).Times(0);
+  EXPECT_CALL(second_page, OnTaskFeedbacksChanged(_)).Times(0);
+  base::test::TestFuture<bool> delete_missing_future;
+  remote_->DeleteTaskFeedback("missing_task",
+                              delete_missing_future.GetCallback());
+  EXPECT_TRUE(delete_missing_future.Get());
+  mock_page_.Flush();
+  second_page.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  // Deleting an existing task ID notifies both attached pages.
+  EXPECT_CALL(mock_page_, OnTaskFeedbacksChanged(testing::IsEmpty()));
+  EXPECT_CALL(second_page, OnTaskFeedbacksChanged(testing::IsEmpty()));
+  base::test::TestFuture<bool> delete_future;
+  second_remote->DeleteTaskFeedback("task_1", delete_future.GetCallback());
+  EXPECT_TRUE(delete_future.Get());
+  mock_page_.Flush();
+  second_page.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  // Successful task generation clears cached feedback and notifies both pages.
+  EXPECT_CALL(mock_page_,
+              OnTaskFeedbacksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::TaskFeedback::task_id, "task_2"),
+                  testing::Field(&launchpad::TaskFeedback::liked, false)))));
+  EXPECT_CALL(second_page,
+              OnTaskFeedbacksChanged(testing::ElementsAre(testing::AllOf(
+                  testing::Field(&launchpad::TaskFeedback::task_id, "task_2"),
+                  testing::Field(&launchpad::TaskFeedback::liked, false)))));
+  base::test::TestFuture<bool> set_future2;
+  remote_->SetTaskFeedback(
+      launchpad::TaskFeedback{.task_id = "task_2", .liked = false},
+      set_future2.GetCallback());
+  EXPECT_TRUE(set_future2.Get());
+  mock_page_.Flush();
+  second_page.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+  testing::Mock::VerifyAndClearExpectations(&second_page);
+
+  personal_context::proto::AutoTodosResponse response;
+  response.add_todos()->set_id("task_3");
+  EXPECT_CALL(
+      *mock_personal_context_service_,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(personal_context::FetchContextResult(
+          base::ok(SerializeAutoTodosResponse(response)))));
+  EXPECT_CALL(mock_page_, OnTaskFeedbacksChanged(testing::IsEmpty()));
+  EXPECT_CALL(second_page, OnTaskFeedbacksChanged(testing::IsEmpty()));
+  GenerateTasksFuture gen_future;
+  remote_->GenerateTasks(gen_future.GetCallback());
+  EXPECT_TRUE(gen_future.Get());
+  mock_page_.Flush();
+  second_page.Flush();
+}
+
+TEST_F(LaunchpadPageHandlerTest,
+       TaskFeedback_ServiceShutDownReturnsFalseWithoutNotifying) {
+  base::test::TestFuture<bool> initial_set_future;
+  remote_->SetTaskFeedback(
+      launchpad::TaskFeedback{.task_id = "task_1", .liked = true},
+      initial_set_future.GetCallback());
+  EXPECT_TRUE(initial_set_future.Get());
+  mock_page_.Flush();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  launchpad::LaunchpadService* service =
+      LaunchpadServiceFactory::GetForProfile(profile());
+  ASSERT_TRUE(service);
+  EXPECT_CALL(mock_page_, OnTaskFeedbacksChanged(_)).Times(0);
+  service->Shutdown();
+
+  base::test::TestFuture<bool> set_future;
+  remote_->SetTaskFeedback(
+      launchpad::TaskFeedback{.task_id = "task_2", .liked = false},
+      set_future.GetCallback());
+  EXPECT_FALSE(set_future.Get());
+
+  base::test::TestFuture<bool> delete_future;
+  remote_->DeleteTaskFeedback("task_1", delete_future.GetCallback());
+  EXPECT_FALSE(delete_future.Get());
+
+  mock_page_.Flush();
+
+  base::test::TestFuture<const std::vector<launchpad::TaskFeedback>&>
+      get_future;
+  remote_->GetTaskFeedbacks(get_future.GetCallback());
+  EXPECT_TRUE(get_future.Get().empty());
 }
 
 }  // namespace
