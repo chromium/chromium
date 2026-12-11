@@ -44,8 +44,6 @@ class KioskSystemSession {
   // Destroys ash observers.
   void ShuttingDown();
 
-  void OnGuestAdded(content::WebContents* guest_web_contents);
-
   static void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
 
   bool is_shutting_down() const;

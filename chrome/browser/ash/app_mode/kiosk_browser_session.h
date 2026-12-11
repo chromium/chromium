@@ -14,7 +14,6 @@
 #include "base/memory/raw_ptr.h"
 #include "chrome/browser/ash/app_mode/kiosk_browser_window_handler.h"
 #include "chrome/browser/ash/app_mode/kiosk_metrics_service.h"
-#include "content/public/common/buildflags.h"
 
 class PrefRegistrySimple;
 class PrefService;
@@ -24,22 +23,11 @@ namespace ash {
 class BrowserDelegate;
 }
 
-namespace content {
-class WebContents;
-}
-
-namespace extensions {
-class AppWindow;
-}
-
 namespace user_prefs {
 class PrefRegistrySyncable;
 }
 
 namespace chromeos {
-
-class KioskSessionPluginHandler;
-class KioskSessionPluginHandlerDelegate;
 
 // KioskBrowserSession maintains a kiosk session and handles its lifetime.
 class KioskBrowserSession {
@@ -73,14 +61,9 @@ class KioskBrowserSession {
   // Initializes an app session for Isolated Web App Kiosk.
   void InitForIwaKiosk(const webapps::AppId& app_id);
 
-  // Invoked when GuestViewManager adds a guest web contents.
-  void OnGuestAdded(content::WebContents* guest_web_contents);
-
   ash::BrowserDelegate* GetSettingsBrowserForTesting();
   void SetOnHandleBrowserCallbackForTesting(
       base::RepeatingCallback<void(bool is_closing)> callback);
-
-  KioskSessionPluginHandlerDelegate* GetPluginHandlerDelegateForTesting();
 
   bool is_shutting_down() const { return is_shutting_down_; }
 
@@ -89,9 +72,6 @@ class KioskBrowserSession {
   // last window of a given app is closed. This class is only used for Chrome
   // App Kiosk.
   class AppWindowHandler;
-
-  // PluginHandlerDelegateImpl handles callbacks from `plugin_handler_`.
-  class PluginHandlerDelegateImpl;
 
   KioskBrowserSession(Profile* profile,
                       base::OnceClosure attempt_user_exit,
@@ -104,7 +84,6 @@ class KioskBrowserSession {
   Profile* profile() const { return profile_; }
 
   void OnHandledNewBrowserWindow(bool is_closing);
-  void OnAppWindowAdded(extensions::AppWindow* app_window);
   void Shutdown();
 
   bool is_shutting_down_ = false;
@@ -114,11 +93,6 @@ class KioskBrowserSession {
 
   std::unique_ptr<AppWindowHandler> app_window_handler_;
   std::unique_ptr<KioskBrowserWindowHandler> browser_window_handler_;
-#if BUILDFLAG(ENABLE_PLUGINS)
-  std::unique_ptr<PluginHandlerDelegateImpl> plugin_handler_delegate_;
-  // Initialized only for Chrome app kiosks in `InitForChromeAppKiosk`.
-  std::unique_ptr<KioskSessionPluginHandler> plugin_handler_;
-#endif
 
   base::OnceClosure attempt_user_exit_;
   const std::unique_ptr<KioskMetricsService> metrics_service_;

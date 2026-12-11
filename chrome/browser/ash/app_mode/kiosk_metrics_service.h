@@ -36,9 +36,9 @@ enum class KioskSessionState {
   kWebStarted = 1,
   kCrashed = 2,
   kStopped = 3,
-  // No longer used, There are no plugins now.
+  // No longer used, there are no plugins now.
   // kPluginCrashed = 4,
-  kPluginHung = 5,
+  // kPluginHung = 5,
   // No longer used, use kWebStarted for lacros platform.
   // kWebWithLacrosStarted = 6,
   kRestored = 7,
@@ -62,7 +62,6 @@ class KioskMetricsService {
   void RecordKioskSessionWebStarted();
   void RecordKioskSessionIwaStarted();
   void RecordKioskSessionStopped();
-  void RecordKioskSessionPluginHung();
 
  protected:
   KioskMetricsService(PrefService* prefs,

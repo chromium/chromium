@@ -130,12 +130,6 @@ void KioskMetricsService::RecordKioskSessionStopped() {
                              kKioskSessionDurationInDaysNormalHistogram);
 }
 
-void KioskMetricsService::RecordKioskSessionPluginHung() {
-  RecordKioskSessionState(KioskSessionState::kPluginHung);
-  RecordKioskSessionDuration(kKioskSessionDurationCrashedHistogram,
-                             kKioskSessionDurationInDaysCrashedHistogram);
-}
-
 KioskMetricsService::KioskMetricsService(
     PrefService* prefs,
     const std::vector<std::string>& crash_dirs)

@@ -12,7 +12,6 @@
 #include "chrome/browser/ash/app_mode/kiosk_app.h"
 #include "chrome/browser/ash/app_mode/kiosk_app_types.h"
 #include "chrome/browser/ash/app_mode/kiosk_controller.h"
-#include "content/public/browser/web_contents.h"
 
 namespace ash {
 
@@ -41,7 +40,6 @@ class FakeKioskController : public KioskController {
   void RemoveProfileLoadFailedObserver(
       KioskProfileLoadFailedObserver* observer) override;
   bool HandleAccelerator(LoginAcceleratorAction action) override;
-  void OnGuestAdded(content::WebContents* guest_web_contents) override;
   KioskSystemSession* GetKioskSystemSession() override;
   void RemoveObsoleteCryptohomes() override;
 };

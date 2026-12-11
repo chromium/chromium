@@ -30,7 +30,6 @@
 #include "chrome/browser/ash/app_mode/web_app/kiosk_web_app_manager.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
-#include "content/public/browser/web_contents.h"
 
 class PrefService;
 
@@ -83,8 +82,6 @@ class KioskControllerImpl : public KioskController,
       KioskProfileLoadFailedObserver* observer) override;
 
   bool HandleAccelerator(LoginAcceleratorAction action) override;
-
-  void OnGuestAdded(content::WebContents* guest_web_contents) override;
 
   KioskSystemSession* GetKioskSystemSession() override;
 

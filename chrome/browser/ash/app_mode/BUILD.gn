@@ -2,8 +2,6 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
-import("//content/public/common/features.gni")
-
 assert(is_chromeos)
 
 static_library("app_mode") {
@@ -116,14 +114,6 @@ static_library("app_mode") {
     "startup_app_launcher_update_checker.h",
   ]
 
-  if (enable_plugins) {
-    sources += [
-      "kiosk_session_plugin_handler.cc",
-      "kiosk_session_plugin_handler.h",
-      "kiosk_session_plugin_handler_delegate.h",
-    ]
-  }
-
   public_deps = [
     "//ash/public/cpp",
     "//base",
@@ -150,7 +140,6 @@ static_library("app_mode") {
     "//components/user_manager",
     "//components/webapps/common",
     "//content/public/browser",
-    "//content/public/common:buildflags",
     "//extensions/browser",
     "//extensions/browser:cws_item_service_proto",
     "//extensions/browser:webstore_installer",
@@ -292,9 +281,6 @@ source_set("unit_tests") {
     "retry_runner_unittest.cc",
     "startup_app_launcher_unittest.cc",
   ]
-  if (enable_plugins) {
-    sources += [ "kiosk_session_plugin_handler_unittest.cc" ]
-  }
   deps = [
     ":app_mode",
     ":test_support",
@@ -378,7 +364,6 @@ source_set("browser_tests") {
     "kiosk_browser_session_browsertest.cc",
     "kiosk_chrome_app_manager_browsertest.cc",
     "kiosk_crash_restore_browsertest.cc",
-    "kiosk_guest_view_browsertest.cc",
     "kiosk_network_state_observer_browsertest.cc",
     "kiosk_troubleshooting_tools_browsertest.cc",
   ]
@@ -445,7 +430,5 @@ source_set("browser_tests") {
     "//chrome/browser/ash/app_mode/test:browser_tests",
     "//chrome/browser/ash/app_mode/web_app:browser_tests",
     "//chromeos/ash/components/network:test_support",
-    "//components/guest_view/browser",
-    "//components/guest_view/browser:test_support",
   ]
 }

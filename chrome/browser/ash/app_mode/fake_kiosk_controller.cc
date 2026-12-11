@@ -12,7 +12,6 @@
 #include "chrome/browser/ash/app_mode/kiosk_app_types.h"
 #include "chrome/browser/ash/app_mode/kiosk_controller.h"
 #include "chrome/browser/ash/login/screens/app_launch_splash_screen.h"
-#include "content/public/browser/web_contents.h"
 
 namespace ash {
 
@@ -49,9 +48,6 @@ void FakeKioskController::RemoveProfileLoadFailedObserver(
 bool FakeKioskController::HandleAccelerator(LoginAcceleratorAction action) {
   return false;
 }
-
-void FakeKioskController::OnGuestAdded(
-    content::WebContents* guest_web_contents) {}
 
 KioskSystemSession* FakeKioskController::GetKioskSystemSession() {
   return nullptr;

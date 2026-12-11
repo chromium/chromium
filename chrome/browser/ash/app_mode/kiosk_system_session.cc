@@ -30,7 +30,6 @@
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service.h"
 #include "components/user_manager/user.h"
-#include "content/public/browser/web_contents.h"
 
 namespace ash {
 
@@ -128,11 +127,6 @@ void KioskSystemSession::SetRebootAfterUpdateIfNecessary() {
     local_state_->SetBoolean(ash::prefs::kRebootAfterUpdate, true);
     KioskModeIdleAppNameNotification::Initialize();
   }
-}
-
-void KioskSystemSession::OnGuestAdded(
-    content::WebContents* guest_web_contents) {
-  browser_session_.OnGuestAdded(guest_web_contents);
 }
 
 void KioskSystemSession::RegisterProfilePrefs(
