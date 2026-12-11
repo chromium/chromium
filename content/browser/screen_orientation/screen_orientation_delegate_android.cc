@@ -27,7 +27,7 @@ bool ScreenOrientationDelegateAndroid::FullScreenRequired(
   return true;
 }
 
-void ScreenOrientationDelegateAndroid::Lock(
+bool ScreenOrientationDelegateAndroid::Lock(
     WebContents* web_contents,
     device::mojom::ScreenOrientationLockType lock_orientation) {
   base::android::ScopedJavaLocalRef<jobject> java_instance =
@@ -37,6 +37,7 @@ void ScreenOrientationDelegateAndroid::Lock(
       base::android::AttachCurrentThread(), java_instance,
       static_cast<WebContentsImpl*>(web_contents)->GetJavaWebContents(),
       static_cast<int8_t>(lock_orientation));
+  return true;
 }
 
 bool ScreenOrientationDelegateAndroid::IsPhone() const {

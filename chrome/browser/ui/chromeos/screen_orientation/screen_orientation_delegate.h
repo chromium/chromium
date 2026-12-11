@@ -23,7 +23,7 @@ class ScreenOrientationDelegateChromeos
  private:
   // content::ScreenOrientationDelegate:
   bool FullScreenRequired(content::WebContents* web_contents) override;
-  void Lock(content::WebContents* web_contents,
+  bool Lock(content::WebContents* web_contents,
             device::mojom::ScreenOrientationLockType lock_orientation) override;
   bool ScreenOrientationProviderSupported(
       content::WebContents* web_contents) override;

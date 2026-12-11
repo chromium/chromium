@@ -75,7 +75,7 @@ bool HeadlessScreenOrientationDelegate::FullScreenRequired(
   return false;
 }
 
-void HeadlessScreenOrientationDelegate::Lock(
+bool HeadlessScreenOrientationDelegate::Lock(
     content::WebContents* web_contents,
     device::mojom::ScreenOrientationLockType lock_orientation) {
   int64_t display_id = GetDisplayIdFromWebContents(web_contents);
@@ -83,6 +83,7 @@ void HeadlessScreenOrientationDelegate::Lock(
       GetScreenOrientationFromLockOrientation(display_id, lock_orientation);
   HeadlessScreen::UpdateScreenSizeForScreenOrientation(display_id,
                                                        screen_orientation);
+  return true;
 }
 
 bool HeadlessScreenOrientationDelegate::ScreenOrientationProviderSupported(

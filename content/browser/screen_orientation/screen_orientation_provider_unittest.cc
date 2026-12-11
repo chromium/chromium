@@ -33,7 +33,9 @@ class FakeScreenOrientationDelegate : public ScreenOrientationDelegate {
   FakeScreenOrientationDelegate& operator=(
       const FakeScreenOrientationDelegate&) = delete;
 
-  ~FakeScreenOrientationDelegate() override = default;
+  ~FakeScreenOrientationDelegate() override {
+    ScreenOrientationProvider::SetDelegate(nullptr);
+  }
 
   bool FullScreenRequired(WebContents* web_contents) override {
     return full_screen_required_;
@@ -43,13 +45,16 @@ class FakeScreenOrientationDelegate : public ScreenOrientationDelegate {
     return supported_;
   }
 
-  void Lock(
+  bool Lock(
       WebContents* web_contents,
       device::mojom::ScreenOrientationLockType lock_orientation) override {
     lock_count_++;
+    return lock_succeeds_;
   }
 
   void Unlock(WebContents* web_contents) override { unlock_count_++; }
+
+  void set_lock_succeeds(bool lock_succeeds) { lock_succeeds_ = lock_succeeds; }
 
   int lock_count() const { return lock_count_; }
   int unlock_count() const { return unlock_count_; }
@@ -57,6 +62,7 @@ class FakeScreenOrientationDelegate : public ScreenOrientationDelegate {
  private:
   bool supported_ = true;
   bool full_screen_required_ = false;
+  bool lock_succeeds_ = true;
 
   int lock_count_ = 0;
   int unlock_count_ = 0;
@@ -534,6 +540,30 @@ TEST_F(ScreenOrientationProviderTest, DevToolsEmulationWithDelegate) {
             *result);
   // Delegate was NOT called since emulation path handles it.
   EXPECT_EQ(0, delegate.lock_count());
+}
+
+// When delegate->Lock() returns false, the lock request fails immediately with
+// ERROR_NOT_AVAILABLE without leaving a pending lock or marking lock_applied_.
+TEST_F(ScreenOrientationProviderTest, DelegateLockReturnsFalse) {
+  FakeScreenOrientationDelegate delegate(/*supported=*/true,
+                                         /*full_screen_required=*/false);
+  delegate.set_lock_succeeds(false);
+
+  const GURL url("http://www.google.com");
+  controller().LoadURL(url, Referrer(), ui::PAGE_TRANSITION_TYPED,
+                       std::string());
+
+  std::optional<ScreenOrientationLockResult> result;
+  CallLockAndGetResult(
+      device::mojom::ScreenOrientationLockType::LANDSCAPE_PRIMARY, &result);
+  EXPECT_EQ(ScreenOrientationLockResult::
+                SCREEN_ORIENTATION_LOCK_RESULT_ERROR_NOT_AVAILABLE,
+            result);
+  EXPECT_EQ(1, delegate.lock_count());
+
+  // Because the lock was not applied, UnlockOrientation() should be a no-op.
+  CallUnlock();
+  EXPECT_EQ(0, delegate.unlock_count());
 }
 
 }  // namespace content

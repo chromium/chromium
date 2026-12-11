@@ -50,12 +50,13 @@ bool ScreenOrientationDelegateChromeos::FullScreenRequired(
   return true;
 }
 
-void ScreenOrientationDelegateChromeos::Lock(
+bool ScreenOrientationDelegateChromeos::Lock(
     content::WebContents* web_contents,
     device::mojom::ScreenOrientationLockType orientation_lock) {
   ash::Shell::Get()->screen_orientation_controller()->LockOrientationForWindow(
       web_contents->GetNativeView(),
       ToAshOrientationLockType(orientation_lock));
+  return true;
 }
 
 bool ScreenOrientationDelegateChromeos::ScreenOrientationProviderSupported(

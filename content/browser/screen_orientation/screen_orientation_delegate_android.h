@@ -31,7 +31,7 @@ class CONTENT_EXPORT ScreenOrientationDelegateAndroid
 
   // ScreenOrientationDelegate:
   bool FullScreenRequired(WebContents* web_contents) override;
-  void Lock(WebContents* web_contents,
+  bool Lock(WebContents* web_contents,
             device::mojom::ScreenOrientationLockType lock_orientation) override;
   bool ScreenOrientationProviderSupported(WebContents* web_contents) override;
   void Unlock(WebContents* web_contents) override;

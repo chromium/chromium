@@ -117,8 +117,13 @@ void ScreenOrientationProvider::LockOrientation(
     }
   }
 
+  if (!delegate_->Lock(web_contents(), orientation)) {
+    NotifyLockResult(ScreenOrientationLockResult::
+                         SCREEN_ORIENTATION_LOCK_RESULT_ERROR_NOT_AVAILABLE);
+    return;
+  }
+
   lock_applied_ = true;
-  delegate_->Lock(web_contents(), orientation);
   if (auto* view = web_contents()->GetRenderWidgetHostView())
     static_cast<RenderWidgetHostViewBase*>(view)->LockOrientation(orientation);
 

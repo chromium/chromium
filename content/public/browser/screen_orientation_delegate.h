@@ -29,7 +29,9 @@ class CONTENT_EXPORT ScreenOrientationDelegate {
   virtual bool FullScreenRequired(WebContents* web_contents) = 0;
 
   // Lock the display with the provided `web_contents` to the given orientation.
-  virtual void Lock(
+  // Returns true if the lock request was accepted, or false if the embedder
+  // declined or was unable to apply the lock.
+  virtual bool Lock(
       WebContents* web_contents,
       device::mojom::ScreenOrientationLockType lock_orientation) = 0;
 

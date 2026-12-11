@@ -450,10 +450,11 @@ class FakeScreenOrientationDelegate : public ScreenOrientationDelegate {
   bool ScreenOrientationProviderSupported(WebContents* web_contents) override {
     return true;
   }
-  void Lock(
+  bool Lock(
       WebContents* web_contents,
       device::mojom::ScreenOrientationLockType lock_orientation) override {
     lock_count_++;
+    return true;
   }
   void Unlock(WebContents* web_contents) override { unlock_count_++; }
 
