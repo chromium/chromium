@@ -226,12 +226,7 @@ void CollaborationServiceImpl::OnPrimaryAccountChanged(
   RefreshServiceStatus();
   switch (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin)) {
     case signin::PrimaryAccountChangeEvent::Type::kNone:
-      break;
     case signin::PrimaryAccountChangeEvent::Type::kSet:
-      // Cancel only if the previous account was not empty.
-      if (!event_details.GetPreviousState().primary_account.IsEmpty()) {
-        CancelAllFlows();
-      }
       break;
     case signin::PrimaryAccountChangeEvent::Type::kCleared:
       CancelAllFlows();

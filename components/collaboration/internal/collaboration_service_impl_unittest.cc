@@ -44,9 +44,7 @@ namespace collaboration {
 namespace {
 
 constexpr GaiaId::Literal kUserGaia("gaia_id");
-constexpr GaiaId::Literal kOtherUserGaia("other_gaia_id");
 constexpr char kConsumerUserEmail[] = "test@email.com";
-constexpr char kOtherConsumerUserEmail[] = "other.test@email.com";
 constexpr char kManagedUserEmail[] = "test@google.com";
 constexpr char kGroupId[] = "/?-group_id";
 constexpr char kAccessToken[] = "/?-access_token";
@@ -664,84 +662,6 @@ TEST_F(CollaborationServiceImplTest,
 
   // Process the event.
   service_->OnPrimaryAccountChanged(event_details);
-}
-
-TEST_F(CollaborationServiceImplTest,
-       OnPrimaryAccountChanged_SwitchingAccount_CancelsJoin) {
-  // Start a join flow.
-  GURL url = GURL(data_sharing::features::kDataSharingURL.Get() +
-                  "?g=" + kGroupId + "&t=" + kAccessToken);
-  std::unique_ptr<MockCollaborationControllerDelegate> mock_delegate =
-      std::make_unique<MockCollaborationControllerDelegate>();
-  MockCollaborationControllerDelegate* delegate_ptr = mock_delegate.get();
-  service_->StartJoinFlow(std::move(mock_delegate), url);
-  bool cancel_called = false;
-  EXPECT_CALL(*delegate_ptr, Cancel(_))
-      .WillOnce([&](CollaborationControllerDelegate::ResultCallback result) {
-        cancel_called = true;
-        std::move(result).Run(
-            CollaborationControllerDelegate::Outcome::kSuccess);
-        return true;
-      });
-  // Prepare a kSet event, switching accounts.
-  CoreAccountInfo account_info_1;
-  account_info_1.gaia = kUserGaia;
-  account_info_1.account_id = CoreAccountId::FromGaiaId(account_info_1.gaia);
-  account_info_1.email = kConsumerUserEmail;
-  PrimaryAccountChangeEvent::State previous_state(
-      account_info_1, signin::ConsentLevel::kSignin);
-  CoreAccountInfo account_info_2;
-  account_info_2.gaia = kOtherUserGaia;
-  account_info_2.account_id = CoreAccountId::FromGaiaId(account_info_2.gaia);
-  account_info_2.email = kOtherConsumerUserEmail;
-  PrimaryAccountChangeEvent::State current_state(account_info_2,
-                                                 signin::ConsentLevel::kSignin);
-  PrimaryAccountChangeEvent event_details(
-      previous_state, current_state, signin_metrics::AccessPoint::kStartPage);
-
-  // Process the event.
-  service_->OnPrimaryAccountChanged(event_details);
-
-  EXPECT_TRUE(cancel_called);
-}
-
-TEST_F(CollaborationServiceImplTest,
-       OnPrimaryAccountChanged_SwitchingAccount_CancelsShare) {
-  // Start a share flow.
-  std::unique_ptr<MockCollaborationControllerDelegate> mock_delegate =
-      std::make_unique<MockCollaborationControllerDelegate>();
-  MockCollaborationControllerDelegate* delegate_ptr = mock_delegate.get();
-  service_->StartShareOrManageFlow(
-      std::move(mock_delegate), tab_groups::test::GenerateRandomTabGroupID(),
-      CollaborationServiceShareOrManageEntryPoint::kUnknown);
-  bool cancel_called = false;
-  EXPECT_CALL(*delegate_ptr, Cancel(_))
-      .WillOnce([&](CollaborationControllerDelegate::ResultCallback result) {
-        cancel_called = true;
-        std::move(result).Run(
-            CollaborationControllerDelegate::Outcome::kSuccess);
-        return true;
-      });
-  // Prepare a kSet event, switching accounts.
-  CoreAccountInfo account_info_1;
-  account_info_1.gaia = kUserGaia;
-  account_info_1.account_id = CoreAccountId::FromGaiaId(account_info_1.gaia);
-  account_info_1.email = kConsumerUserEmail;
-  PrimaryAccountChangeEvent::State previous_state(
-      account_info_1, signin::ConsentLevel::kSignin);
-  CoreAccountInfo account_info_2;
-  account_info_2.gaia = kOtherUserGaia;
-  account_info_2.account_id = CoreAccountId::FromGaiaId(account_info_2.gaia);
-  account_info_2.email = kOtherConsumerUserEmail;
-  PrimaryAccountChangeEvent::State current_state(account_info_2,
-                                                 signin::ConsentLevel::kSignin);
-  PrimaryAccountChangeEvent event_details(
-      previous_state, current_state, signin_metrics::AccessPoint::kStartPage);
-
-  // Process the event.
-  service_->OnPrimaryAccountChanged(event_details);
-
-  EXPECT_TRUE(cancel_called);
 }
 
 TEST_F(CollaborationServiceImplTest,
