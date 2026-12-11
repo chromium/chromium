@@ -96,6 +96,7 @@ const SplitOnWhitespaceTestCase SplitOnWhitespaceTest::test_cases[] = {
     {" \t ", {}},
     {" \t\t ", {}},
     {"\r\n\r\n", {}},
+    {"\f", {}},
     {"a", {"a"}},
     {"abc", {"abc"}},
     {"  a  ", {"a"}},
@@ -107,9 +108,11 @@ const SplitOnWhitespaceTestCase SplitOnWhitespaceTest::test_cases[] = {
     {"abc \r\n", {"abc"}},
     {" \tabc\n", {"abc"}},
     {"abc\v", {"abc\v"}},
+    {"abc\xA0xyz", {"abc\xA0xyz"}},
     {"abc def", {"abc", "def"}},
     {"abc  def", {"abc", "def"}},
     {"abc\ndef", {"abc", "def"}},
+    {"abc\fdef", {"abc", "def"}},
     {"\tabc\ndef\t", {"abc", "def"}},
     {"  abc\ndef ghi", {"abc", "def", "ghi"}},
 };
@@ -121,8 +124,8 @@ INSTANTIATE_TEST_SUITE_P(
 
 TEST_P(SplitOnWhitespaceTest, SplitOnASCIIWhitespace) {
   const SplitOnWhitespaceTestCase test_case = GetParam();
-  Vector<String> output = SplitOnASCIIWhitespace(test_case.input);
-  EXPECT_EQ(output.size(), test_case.expected.size());
+  Vector<StringView> output = SplitOnASCIIWhitespace(test_case.input);
+  ASSERT_EQ(output.size(), test_case.expected.size());
   for (wtf_size_t i = 0; i < output.size(); ++i) {
     EXPECT_EQ(output[i], test_case.expected[i]);
   }
@@ -132,12 +135,11 @@ TEST_P(SplitOnWhitespaceTest, UTF16SplitOnASCIIWhitespace) {
   const SplitOnWhitespaceTestCase test_case = GetParam();
   String input8 = test_case.input;
   String input16 = String::Make16BitFrom8BitSource(input8.Span8());
-  Vector<String> output = SplitOnASCIIWhitespace(input16);
-  EXPECT_EQ(output.size(), test_case.expected.size());
+  Vector<StringView> output = SplitOnASCIIWhitespace(input16);
+  ASSERT_EQ(output.size(), test_case.expected.size());
   for (wtf_size_t i = 0; i < output.size(); ++i) {
-    String output8 = test_case.expected[i];
-    String output16 = String::Make16BitFrom8BitSource(output8.Span8());
-    EXPECT_EQ(output[i], output16);
+    EXPECT_FALSE(output[i].Is8Bit());
+    EXPECT_EQ(output[i], test_case.expected[i]);
   }
 }
 

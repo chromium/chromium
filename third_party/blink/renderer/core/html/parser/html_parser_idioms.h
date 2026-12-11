@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/html/parser/literal_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/decimal.h"
 #include "third_party/blink/renderer/platform/wtf/forward.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -42,7 +43,8 @@ class TextEncoding;
 CORE_EXPORT StringView StripLeadingAndTrailingHtmlSpaces(const StringView&);
 
 // https://infra.spec.whatwg.org/#split-on-ascii-whitespace
-CORE_EXPORT Vector<String> SplitOnASCIIWhitespace(const String&);
+// The returned substrings are views and must not outlive the underlying string.
+CORE_EXPORT Vector<StringView> SplitOnASCIIWhitespace(const StringView&);
 
 // An implementation of the HTML specification's algorithm to convert a number
 // to a string for number and range types.

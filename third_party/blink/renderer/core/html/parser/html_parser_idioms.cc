@@ -24,6 +24,10 @@
 
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 
+#include <limits>
+#include <optional>
+
+#include "base/compiler_specific.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
@@ -32,8 +36,6 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_hash.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
-
-#include <limits>
 
 namespace blink {
 
@@ -44,11 +46,11 @@ StringView StripLeadingAndTrailingHtmlSpaces(const StringView& string) {
   return string.StripWhiteSpace(IsHTMLSpace);
 }
 
-Vector<String> SplitOnASCIIWhitespace(const String& input) {
+Vector<StringView> SplitOnASCIIWhitespace(const StringView& input) {
   return input.SplitSkippingEmpty(
-      [](const StringView& input, wtf_size_t pos) -> std::optional<wtf_size_t> {
+      [](const StringView& str, wtf_size_t pos) -> std::optional<wtf_size_t> {
         // SAFETY: SplitSkippingEmpty() guarantees that pos is always in bounds.
-        if (IsHTMLSpace(UNSAFE_BUFFERS(input[pos]))) {
+        if (IsHTMLSpace(UNSAFE_BUFFERS(str[pos]))) {
           return 1u;
         }
         return std::nullopt;

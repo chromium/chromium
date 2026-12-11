@@ -36,7 +36,7 @@
 namespace blink {
 
 // TODO(dcheng): This is a bit gross. Refactor this to not take so many bools...
-static inline void TestLinkRelAttribute(const String& value,
+static inline void TestLinkRelAttribute(const StringView& value,
                                         bool is_style_sheet,
                                         mojom::blink::FaviconIconType icon_type,
                                         bool is_alternate,
@@ -164,6 +164,14 @@ TEST(LinkRelAttributeTest, Constructor) {
       "fAciLitaTed-pAymENt", false, mojom::blink::FaviconIconType::kInvalid,
       false, false, false, /*is_preconnect=*/false, /*is_canonical=*/false,
       /*is_compression_dictionary=*/false, /*is_facilitated_payment=*/true);
+}
+
+TEST(LinkRelAttributeTest, AsciiWhitespace) {
+  LinkRelAttribute rel(u"\tStyleSheet\r\nicon\fpreconnect\t");
+  EXPECT_TRUE(rel.IsStyleSheet());
+  EXPECT_EQ(mojom::blink::FaviconIconType::kFavicon, rel.GetIconType());
+  EXPECT_TRUE(rel.IsPreconnect());
+  EXPECT_FALSE(LinkRelAttribute("\vstylesheet").IsStyleSheet());
 }
 
 }  // namespace blink

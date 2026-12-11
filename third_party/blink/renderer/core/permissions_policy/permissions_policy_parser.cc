@@ -10,6 +10,7 @@
 #include <variant>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/notreached.h"
@@ -34,6 +35,7 @@
 #include "third_party/blink/renderer/platform/wtf/hash_set.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_utf8_adaptor.h"
+#include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "url/origin.h"
 
 namespace blink {
@@ -411,18 +413,21 @@ PermissionsPolicyParser::Node ParsingContext::ParseFeaturePolicyToIR(
     return {};
   }
 
-  Vector<String> policy_items;
+  const StringView policy_view(policy);
+  Vector<StringView> split_policy_items;
+  base::span<const StringView> policy_items;
 
   if (src_origin_) {
     // Attribute parsing.
-    policy_items.push_back(policy);
+    policy_items = base::span_from_ref(policy_view);
   } else {
     // Header parsing.
     // RFC2616, section 4.2 specifies that headers appearing multiple times can
     // be combined with a comma. Walk the header string, and parse each comma
     // separated chunk as a separate header.
     // policy_items = [ policy *( "," [ policy ] ) ]
-    policy_items = policy.SplitSkippingEmpty(',');
+    split_policy_items = policy_view.SplitSkippingEmpty(',');
+    policy_items = split_policy_items;
   }
 
   if (policy_items.size() > 1) {
@@ -431,9 +436,9 @@ PermissionsPolicyParser::Node ParsingContext::ParseFeaturePolicyToIR(
         mojom::blink::WebFeature::kFeaturePolicyCommaSeparatedDeclarations);
   }
 
-  for (const String& item : policy_items) {
+  for (const StringView& item : policy_items) {
     // feature_entries = [ feature_entry *( ";" [ feature_entry ] ) ]
-    Vector<String> feature_entries = item.SplitSkippingEmpty(';');
+    Vector<StringView> feature_entries = item.SplitSkippingEmpty(';');
 
     if (feature_entries.size() > 1) {
       UseCounter::Count(execution_context_,
@@ -441,23 +446,21 @@ PermissionsPolicyParser::Node ParsingContext::ParseFeaturePolicyToIR(
                             kFeaturePolicySemicolonSeparatedDeclarations);
     }
 
-    for (const String& feature_entry : feature_entries) {
-      Vector<String> tokens = SplitOnASCIIWhitespace(feature_entry);
+    for (const StringView& feature_entry : feature_entries) {
+      Vector<StringView> tokens = SplitOnASCIIWhitespace(feature_entry);
 
       if (tokens.empty()) {
         continue;
       }
 
-      PermissionsPolicyParser::Declaration declaration_node;
       // Break tokens into head & tail, where
       // head = feature_name
       // tail = allowlist
-      // After feature_name has been set, take tail of tokens vector by
-      // erasing the first element.
-      declaration_node.feature_name = std::move(tokens.front());
-      tokens.erase(tokens.begin());
-      declaration_node.allowlist = std::move(tokens);
-      root.declarations.push_back(declaration_node);
+      root.declarations.push_back(PermissionsPolicyParser::Declaration{
+          .feature_name = tokens.front().ToString(),
+          .allowlist =
+              ToVector(base::span(tokens).subspan(1u), &StringView::ToString),
+      });
     }
   }
 
