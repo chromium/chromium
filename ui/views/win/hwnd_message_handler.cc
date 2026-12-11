@@ -685,7 +685,9 @@ void HWNDMessageHandler::GetWindowPlacement(
   WINDOWPLACEMENT wp;
   wp.length = sizeof(wp);
   bool succeeded = !!::GetWindowPlacement(hwnd(), &wp);
-  CHECK(succeeded, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595611866): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(succeeded);
 
   if (bounds != nullptr) {
     if (wp.showCmd == SW_SHOWNORMAL) {
