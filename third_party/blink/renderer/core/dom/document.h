@@ -1642,6 +1642,8 @@ class CORE_EXPORT Document : public ContainerNode,
     dom_tree_version_ = ++global_tree_version_;
   }
   uint64_t DomTreeVersion() const { return dom_tree_version_; }
+  // Monotonically increasing counter across all Documents on the main thread.
+  static uint64_t GlobalTreeVersion() { return global_tree_version_; }
 
   uint64_t StyleVersion() const { return style_version_; }
 
