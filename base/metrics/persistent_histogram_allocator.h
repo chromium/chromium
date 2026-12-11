@@ -38,6 +38,13 @@ class UnsafeSharedMemoryRegion;
 // to separately iterate over the entire memory segment.
 class BASE_EXPORT PersistentSparseHistogramDataManager {
  public:
+  // A persistent sample-record reference paired with the sample value
+  // snapshotted when the record was first discovered.
+  struct ReferenceAndSample {
+    PersistentMemoryAllocator::Reference reference;
+    HistogramBase::Sample32 value;
+  };
+
   // Constructs the data manager. The allocator must live longer than any
   // managers that reference it.
   explicit PersistentSparseHistogramDataManager(
@@ -66,16 +73,12 @@ class BASE_EXPORT PersistentSparseHistogramDataManager {
  private:
   friend class PersistentSampleMapRecords;
 
-  struct ReferenceAndSample {
-    PersistentMemoryAllocator::Reference reference;
-    HistogramBase::Sample32 value;
-  };
-
   // Gets the vector holding records for a given sample-map id.
   std::vector<ReferenceAndSample>* GetSampleMapRecordsWhileLocked(uint64_t id)
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
-  // Returns sample-map records belonging to the specified `sample_map_records`.
+  // Returns sample-map records (each pairing a persistent reference with its
+  // snapshotted sample value) belonging to the specified `sample_map_records`.
   // Only records found that were not yet seen by `sample_map_records` will be
   // returned, determined by its `seen_` field. Records found for other
   // sample-maps are held for later use without having to iterate again. This
@@ -88,7 +91,7 @@ class BASE_EXPORT PersistentSparseHistogramDataManager {
   // for `sample_map_records`. If this is needed, then repeatedly call this
   // until an empty vector is returned, which definitely means that
   // `sample_map_records` has seen all its records.
-  std::vector<PersistentMemoryAllocator::Reference> LoadRecords(
+  std::vector<ReferenceAndSample> LoadRecords(
       PersistentSampleMapRecords* sample_map_records,
       std::optional<HistogramBase::Sample32> until_value);
 
@@ -128,16 +131,17 @@ class BASE_EXPORT PersistentSampleMapRecords {
 
   ~PersistentSampleMapRecords();
 
-  // Gets next references to persistent sample-map records. If `until_value` is
-  // passed, and said value is found, then it will be the last element in the
-  // returned vector. The type and layout of the data being referenced is
-  // defined entirely within the PersistentSampleMap class.
+  // Gets next persistent sample-map records (each pairing a reference with the
+  // sample value snapshotted when first loaded). If `until_value` is passed,
+  // and said value is found, then it will be the last element in the returned
+  // vector. The type and layout of the data being referenced is defined
+  // entirely within the PersistentSampleMap class.
   // Note: The returned vector is not guaranteed to contain all unseen records
   // for `this`. If this is needed, then repeatedly call this until an empty
   // vector is returned, which definitely means that `this` has seen all its
   // records.
-  std::vector<PersistentMemoryAllocator::Reference> GetNextRecords(
-      std::optional<HistogramBase::Sample32> until_value);
+  std::vector<PersistentSparseHistogramDataManager::ReferenceAndSample>
+  GetNextRecords(std::optional<HistogramBase::Sample32> until_value);
 
   // Creates a new persistent sample-map record for sample `value` and returns
   // a reference to it.

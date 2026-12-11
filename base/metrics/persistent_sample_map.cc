@@ -9,9 +9,11 @@
 
 #include <atomic>
 #include <type_traits>
+#include <vector>
 
 #include "base/check_op.h"
 #include "base/debug/crash_logging.h"
+#include "base/debug/leak_annotations.h"
 #include "base/metrics/histogram_base.h"
 #include "base/metrics/histogram_samples.h"
 #include "base/metrics/persistent_histogram_allocator.h"
@@ -121,8 +123,9 @@ PersistentSampleMap::GetNextPersistentRecord(
     return 0;
   }
 
-  *sample_map_id = record->id;
-  *value = record->value;
+  *sample_map_id =
+      PersistentMemoryAllocator::AtomicLoadPossiblyTearing64(record->id);
+  *value = PersistentMemoryAllocator::AtomicLoadRelaxed(record->value);
   return iterator.GetAsReference(record);
 }
 
@@ -195,27 +198,30 @@ std::atomic<Count32>* PersistentSampleMap::GetOrCreateSampleCountStorage(
   // have been initialized by the GetSampleCountStorage() call above.
   CHECK(records_);
   PersistentMemoryAllocator::Reference ref = records_->CreateNew(value);
-  if (!ref) {
-    // If a new record could not be created then the underlying allocator is
-    // full or corrupt. Instead, allocate the counter from the heap. This
-    // sample will not be persistent, will not be shared, and will leak...
-    // but it's better than crashing.
-    count_pointer = new std::atomic<Count32>(0);
-    sample_counts_[value] = count_pointer;
-    return count_pointer;
+  if (ref) {
+    // A race condition between two independent processes (i.e. two independent
+    // histogram objects sharing the same sample data) could cause two of the
+    // above records to be created. The allocator, however, forces a strict
+    // ordering on iterable objects so use the import method to actually add the
+    // just-created record. This ensures that all PersistentSampleMap objects
+    // will always use the same record, whichever was first made iterable.
+    // Thread-safety within a process where multiple threads use the same
+    // histogram object is delegated to the controlling histogram object which,
+    // for sparse histograms, is a lock object.
+    count_pointer = ImportSamples(value);
+    if (count_pointer) {
+      return count_pointer;
+    }
   }
 
-  // A race condition between two independent processes (i.e. two independent
-  // histogram objects sharing the same sample data) could cause two of the
-  // above records to be created. The allocator, however, forces a strict
-  // ordering on iterable objects so use the import method to actually add the
-  // just-created record. This ensures that all PersistentSampleMap objects
-  // will always use the same record, whichever was first made iterable.
-  // Thread-safety within a process where multiple threads use the same
-  // histogram object is delegated to the controlling histogram object which,
-  // for sparse histograms, is a lock object.
-  count_pointer = ImportSamples(value);
-  DCHECK(count_pointer);
+  // If a new record could not be created (e.g. the allocator is full or
+  // corrupt) or could not be imported (e.g. a compromised child process mutated
+  // the record before `ImportSamples()` scanned it), allocate the counter from
+  // the heap. This sample will not be persistent, will not be shared, and will
+  // leak... but it's better than crashing.
+  count_pointer = new std::atomic<Count32>(0);
+  ANNOTATE_LEAKING_OBJECT_PTR(count_pointer);
+  sample_counts_[value] = count_pointer;
   return count_pointer;
 }
 
@@ -233,37 +239,38 @@ PersistentSampleMapRecords* PersistentSampleMap::GetRecords() const {
 
 std::atomic<Count32>* PersistentSampleMap::ImportSamples(
     std::optional<Sample32> until_value) const {
-  std::vector<PersistentMemoryAllocator::Reference> refs;
+  std::vector<PersistentSparseHistogramDataManager::ReferenceAndSample> refs;
   PersistentSampleMapRecords* records = GetRecords();
   while (!(refs = records->GetNextRecords(until_value)).empty()) {
     // GetNextRecords() returns a list of new unseen records belonging to this
-    // map. Iterate through them all and store them internally. Note that if
-    // |until_value| was found, it will be the last element in |refs|.
-    for (auto ref : refs) {
-      SampleRecord* const record = records->GetAsObject<SampleRecord>(ref);
+    // map, each pairing a persistent reference with the sample value
+    // snapshotted when it was first discovered. Iterate through them all and
+    // store them internally. Note that if `until_value` was found, it will be
+    // the last element in `refs`.
+    for (const auto& entry : refs) {
+      SampleRecord* const record =
+          records->GetAsObject<SampleRecord>(entry.reference);
       if (!record) {
         continue;
       }
 
-      DCHECK_EQ(id(), record->id);
-
-      // Check if the record's value is already known.
-      const auto ret = sample_counts_.insert({record->value, &record->count});
-      if (!ret.second) {
-        // Yes: Ignore it; it's a duplicate caused by a race condition -- see
-        // code & comment in GetOrCreateSampleCountStorage() for details.
-        // Check that nothing ever operated on the duplicate record.
-        DCHECK_EQ(0, record->count);
-      }
+      // Record the count pointer if this value is not yet known, using the
+      // snapshotted `entry.value` rather than re-reading `record->id` or
+      // `record->value` from potentially untrusted shared memory. Duplicates
+      // (from concurrent record creation or an untrusted child process, which
+      // may also concurrently write to a duplicate record's `count`) are
+      // ignored so the first record always wins.
+      const auto [it, inserted] =
+          sample_counts_.insert({entry.value, &record->count});
 
       // Check if it's the value being searched for and, if so, stop here.
       // Because race conditions can cause multiple records for a single value,
       // be sure to return the first one found.
-      if (until_value.has_value() && record->value == until_value.value()) {
-        // Ensure that this was the last value in |refs|.
-        CHECK_EQ(refs.back(), ref);
+      if (until_value.has_value() && entry.value == until_value.value()) {
+        // Ensure that this was the last entry in `refs`.
+        CHECK_EQ(refs.back().reference, entry.reference);
 
-        return &record->count;
+        return it->second.get();
       }
     }
   }
