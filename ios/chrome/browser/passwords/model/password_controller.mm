@@ -71,7 +71,6 @@
 #import "ios/chrome/browser/shared/public/commands/password_protection_commands.h"
 #import "ios/chrome/browser/shared/public/commands/password_suggestion_commands.h"
 #import "ios/chrome/browser/shared/public/commands/primary_account_reauth_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
 #import "ios/chrome/browser/shared/public/commands/sync_presenter_commands.h"
 #import "ios/chrome/browser/sync/model/sync_service_factory.h"
@@ -329,7 +328,8 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 }
 
 - (void)showCredentialProviderPromo:(CredentialProviderPromoTrigger)trigger {
-  [self.promosManagerDispatcher showCredentialProviderPromoWithTrigger:trigger];
+  [HandlerForProtocol(self.dispatcher, CredentialProviderPromoCommands)
+      showCredentialProviderPromoWithTrigger:trigger];
 }
 
 #pragma mark - Private methods
@@ -344,12 +344,6 @@ enum class PasswordInfoBarType { SAVE, UPDATE };
 - (id<PasswordProtectionCommands>)passwordProtectionDispatcher {
   DCHECK(self.dispatcher);
   return HandlerForProtocol(self.dispatcher, PasswordProtectionCommands);
-}
-
-// The dispatcher used for PromosManagerCommands.
-- (id<PromosManagerCommands>)promosManagerDispatcher {
-  DCHECK(self.dispatcher);
-  return HandlerForProtocol(self.dispatcher, PromosManagerCommands);
 }
 
 // The dispatcher used for PasswordSuggestionCommands.

@@ -10,6 +10,7 @@
 #import "components/prefs/testing_pref_service.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_constants.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_consumer.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
 #import "ios/chrome/browser/promos_manager/model/mock_promos_manager.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -96,6 +97,12 @@ class CredentialProviderPromoMediatorTest : public PlatformTest {
     CreateCredentialProviderPromoMediator();
   }
 
+  void TearDown() override {
+    [mediator_ disconnect];
+    mediator_ = nil;
+    PlatformTest::TearDown();
+  }
+
   PrefService* local_state() {
     return GetApplicationContext()->GetLocalState();
   }
@@ -107,7 +114,7 @@ class CredentialProviderPromoMediatorTest : public PlatformTest {
   id consumer_;
 
   void CreateCredentialProviderPromoMediator() {
-    promos_manager_ = std::make_unique<MockPromosManager>();
+    promos_manager_ = std::make_unique<testing::NiceMock<MockPromosManager>>();
     consumer_ = OCMProtocolMock(@protocol(CredentialProviderPromoConsumer));
     mediator_ = [[CredentialProviderPromoMediator alloc]
         initWithPromosManager:promos_manager_.get()];
@@ -144,6 +151,23 @@ class CredentialProviderPromoMediatorTest : public PlatformTest {
                    tertiaryActionString:promo_strings.tertiary_action_string
                                   image:nil]);
     OCMExpect([consumer_ setAnimation:kLearnMoreAnimation]);
+  }
+
+  // Configures the consumer for a promo displayed with `trigger`.
+  void ConfigureConsumerWithTrigger(CredentialProviderPromoTrigger trigger) {
+    [mediator_ configureConsumerWithTrigger:trigger
+                                    context:CredentialProviderPromoContext::
+                                                kFirstStep];
+  }
+
+  // Configures the mediator as displayed by the Promos Manager, expecting a
+  // single query of `CurrentPromo()` returning `promo`.
+  void ConfigureForRemindMeLaterWithCurrentPromo(
+      promos_manager::Promo promo =
+          promos_manager::Promo::CredentialProviderExtension) {
+    ConfigureConsumerWithTrigger(CredentialProviderPromoTrigger::RemindMeLater);
+    EXPECT_CALL(*promos_manager_, CurrentPromo())
+        .WillOnce(testing::Return(promo));
   }
 };
 
@@ -267,4 +291,74 @@ TEST_F(
                            context:CredentialProviderPromoContext::kFirstStep];
 
   EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that disconnecting the mediator reports the dismissal of the promo
+// displayed by the Promos Manager when it was not reported yet.
+TEST_F(CredentialProviderPromoMediatorTest, DisconnectReportsPendingDismissal) {
+  ConfigureForRemindMeLaterWithCurrentPromo();
+
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed());
+  [mediator_ disconnect];
+}
+
+// Tests that the dismissal of the promo is not reported when another promo is
+// currently displayed, which can happen if this promo was already released and
+// another window displayed a promo since.
+TEST_F(CredentialProviderPromoMediatorTest,
+       DismissalNotReportedWhenAnotherPromoIsCurrent) {
+  ConfigureForRemindMeLaterWithCurrentPromo(promos_manager::Promo::WhatsNew);
+
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(0);
+  [mediator_ promoWasDismissed];
+}
+
+// Tests that the dismissal of the promo displayed by the Promos Manager is only
+// reported once.
+TEST_F(CredentialProviderPromoMediatorTest, DismissalReportedOnlyOnce) {
+  ConfigureForRemindMeLaterWithCurrentPromo();
+
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(1);
+  [mediator_ promoWasDismissed];
+  [mediator_ promoWasDismissed];
+  [mediator_ disconnect];
+}
+
+// Tests that re-configuring the mediator with a non-promo trigger flushes any
+// pending dismissal from an earlier `RemindMeLater` promo.
+TEST_F(CredentialProviderPromoMediatorTest,
+       ReconfigureWithOtherTriggerFlushesPendingDismissal) {
+  ConfigureForRemindMeLaterWithCurrentPromo();
+
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(1);
+  ConfigureConsumerWithTrigger(CredentialProviderPromoTrigger::SetUpList);
+}
+
+// Tests that re-configuring the mediator with `RemindMeLater` does not flush
+// the pending dismissal for the incoming promo.
+TEST_F(CredentialProviderPromoMediatorTest,
+       ReconfigureWithRemindMeLaterKeepsPendingDismissal) {
+  ConfigureConsumerWithTrigger(CredentialProviderPromoTrigger::RemindMeLater);
+
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(0);
+  ConfigureConsumerWithTrigger(CredentialProviderPromoTrigger::RemindMeLater);
+  testing::Mock::VerifyAndClearExpectations(promos_manager_.get());
+
+  EXPECT_CALL(*promos_manager_, CurrentPromo())
+      .WillOnce(
+          testing::Return(promos_manager::Promo::CredentialProviderExtension));
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(1);
+  [mediator_ promoWasDismissed];
+}
+
+// Tests that `-reportRemindMeLaterPromoNotDisplayed` dismisses the current
+// Credential Provider promo when the promo could not be presented.
+TEST_F(CredentialProviderPromoMediatorTest,
+       ReportRemindMeLaterPromoNotDisplayedDismissesCurrentPromo) {
+  EXPECT_CALL(*promos_manager_, CurrentPromo())
+      .WillOnce(
+          testing::Return(promos_manager::Promo::CredentialProviderExtension));
+  EXPECT_CALL(*promos_manager_, PromoWasDismissed()).Times(1);
+
+  [mediator_ reportRemindMeLaterPromoNotDisplayed];
 }

@@ -57,12 +57,16 @@ NSString* GetLearnMoreSubtitleString() {
 // being presented.
 @property(nonatomic, assign) CredentialProviderPromoContext promoContext;
 
-// The PromosManager is used to register the promo.
+// The PromosManager is used to register the promo and to report its dismissal.
 @property(nonatomic, assign) PromosManager* promosManager;
 
 @end
 
-@implementation CredentialProviderPromoMediator
+@implementation CredentialProviderPromoMediator {
+  // Whether the dismissal of the promo configured last still has to be
+  // reported to the Promos Manager.
+  BOOL _dismissalReportPending;
+}
 
 - (instancetype)initWithPromosManager:(PromosManager*)promosManager {
   if ((self = [super init])) {
@@ -98,6 +102,18 @@ NSString* GetLearnMoreSubtitleString() {
                              context:(CredentialProviderPromoContext)context {
   IOSCredentialProviderPromoSource source;
   self.promoContext = context;
+  // Flush any prior pending dismissal before updating `_dismissalReportPending`
+  // so re-configuring with a non-promo trigger does not leak it.
+  if (_dismissalReportPending &&
+      trigger != CredentialProviderPromoTrigger::RemindMeLater) {
+    [self promoWasDismissed];
+  }
+  // The promo is only displayed by the Promos Manager with the `RemindMeLater`
+  // trigger, in which case its dismissal has to be reported to the Promos
+  // Manager. With any other trigger, reporting the dismissal would wrongly
+  // dismiss the promo that the Promos Manager may be displaying.
+  _dismissalReportPending =
+      trigger == CredentialProviderPromoTrigger::RemindMeLater;
   switch (trigger) {
     case CredentialProviderPromoTrigger::SuccessfulLoginUsingExistingPassword:
       source = IOSCredentialProviderPromoSource::kAutofillUsed;
@@ -143,6 +159,19 @@ NSString* GetLearnMoreSubtitleString() {
   }
 }
 
+- (void)promoWasDismissed {
+  if (!_dismissalReportPending) {
+    return;
+  }
+  _dismissalReportPending = NO;
+  [self dismissCurrentCredentialProviderPromo];
+}
+
+- (void)reportRemindMeLaterPromoNotDisplayed {
+  _dismissalReportPending = NO;
+  [self dismissCurrentCredentialProviderPromo];
+}
+
 - (IOSCredentialProviderPromoSource)promoOriginalSource {
   int sourceAsInteger = GetApplicationContext()->GetLocalState()->GetInteger(
       prefs::kIosCredentialProviderPromoSource);
@@ -151,7 +180,25 @@ NSString* GetLearnMoreSubtitleString() {
   return static_cast<IOSCredentialProviderPromoSource>(sourceAsInteger);
 }
 
+- (void)disconnect {
+  [self promoWasDismissed];
+  self.promosManager = nullptr;
+  self.tracker = nullptr;
+}
+
 #pragma mark - Private
+
+// Reports the dismissal of the Credential Provider promo to the Promos Manager
+// if it is still the promo currently displayed.
+- (void)dismissCurrentCredentialProviderPromo {
+  PromosManager* promosManager = self.promosManager;
+  // The promo may already have been released, and another window may have
+  // displayed a promo since.
+  if (promosManager && promosManager->CurrentPromo() ==
+                           promos_manager::Promo::CredentialProviderExtension) {
+    promosManager->PromoWasDismissed();
+  }
+}
 
 // Sets the animation to the consumer that corresponds to the value of
 // promoContext. Depending on the value of promoContext, either the 'first step'

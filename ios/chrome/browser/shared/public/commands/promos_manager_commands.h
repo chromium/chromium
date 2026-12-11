@@ -8,7 +8,6 @@
 #import <StoreKit/StoreKit.h>
 
 @class ShowSigninCommand;
-enum class CredentialProviderPromoTrigger;
 
 // Commands to show app-wide promos.
 // TODO(crbug.com/557070838): Rename this protocol, drop the "Manager".
@@ -31,10 +30,6 @@ enum class CredentialProviderPromoTrigger;
 
 // Shows the fullscreen sign-in promo.
 - (void)showFullscreenSigninPromo;
-
-// Shows the Credential Provider Promo with `trigger`.
-- (void)showCredentialProviderPromoWithTrigger:
-    (CredentialProviderPromoTrigger)trigger;
 
 // Shows the smart account switching startup promo.
 - (void)showAccountSwitchingPromo;

@@ -49,10 +49,6 @@
 - (void)showFullscreenSigninPromo {
 }
 
-- (void)showCredentialProviderPromoWithTrigger:
-    (CredentialProviderPromoTrigger)trigger {
-}
-
 - (void)showAccountSwitchingPromo {
 }
 

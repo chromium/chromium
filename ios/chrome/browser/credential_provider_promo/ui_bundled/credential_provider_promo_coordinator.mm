@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_metrics.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_view_controller.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
 #import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/coordinator/utils/credential_provider_settings_utils.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
@@ -21,7 +20,6 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/top_view_controller.h"
 #import "ios/chrome/common/ui/confirmation_alert/confirmation_alert_action_handler.h"
@@ -48,9 +46,6 @@
 // app session.
 @property(nonatomic, assign) BOOL promoSeenInCurrentSession;
 
-// The PromosManagerUIHandler to alert about UI changes.
-@property(nonatomic, weak) id<PromosManagerUIHandler> promosUIHandler;
-
 @end
 
 using credential_provider_promo::IOSCredentialProviderPromoAction;
@@ -74,30 +69,53 @@ using credential_provider_promo::IOSCredentialProviderPromoAction;
   [self.viewController.presentingViewController
       dismissViewControllerAnimated:YES
                          completion:nil];
+  [self.mediator disconnect];
   self.mediator = nil;
   self.viewController = nil;
-  self.promosUIHandler = nil;
+}
+
+#pragma mark - Public
+
+- (void)clearPresentedState {
+  UIViewController* viewController = self.viewController;
+  if (!viewController) {
+    return;
+  }
+  [viewController.presentingViewController dismissViewControllerAnimated:NO
+                                                              completion:nil];
+  self.viewController = nil;
+  [self promoWasDismissed];
 }
 
 #pragma mark - CredentialProviderPromoCommands
 
 - (void)showCredentialProviderPromoWithTrigger:
-            (CredentialProviderPromoTrigger)trigger
-                               promosUIHandler:
-                                   (id<PromosManagerUIHandler>)promosUIHandler {
-  // If the user is not eligible to be shown the promo, or the VC is already
-  // being presented, return early.
-  if (![self.mediator
-          canShowCredentialProviderPromoWithTrigger:trigger
-                                          promoSeen:
-                                              self.promoSeenInCurrentSession] ||
-      [self.viewController isBeingPresented]) {
+    (CredentialProviderPromoTrigger)trigger {
+  CredentialProviderPromoMediator* mediator = self.mediator;
+  // If the view controller is already being presented, return early.
+  if ([self.viewController isBeingPresented]) {
+    // The promo being presented was not displayed for this `RemindMeLater`
+    // trigger, so release the promo recorded by the Promos Manager.
+    if (trigger == CredentialProviderPromoTrigger::RemindMeLater &&
+        self.trigger != CredentialProviderPromoTrigger::RemindMeLater) {
+      [mediator reportRemindMeLaterPromoNotDisplayed];
+    }
     return;
   }
-  self.promosUIHandler = promosUIHandler;
+  // If the user is not eligible to be shown the promo, release any
+  // `RemindMeLater` promo so it does not stay active across windows.
+  if (![mediator
+          canShowCredentialProviderPromoWithTrigger:trigger
+                                          promoSeen:
+                                              self.promoSeenInCurrentSession]) {
+    if (trigger == CredentialProviderPromoTrigger::RemindMeLater) {
+      [mediator reportRemindMeLaterPromoNotDisplayed];
+    }
+    return;
+  }
   self.viewController = [[CredentialProviderPromoViewController alloc] init];
-  self.mediator.consumer = self.viewController;
-  self.mediator.tracker =
+  mediator.consumer = self.viewController;
+  mediator.tracker =
       feature_engagement::TrackerFactory::GetForProfile(self.profile);
   self.viewController.actionHandler = self;
 
@@ -117,13 +135,14 @@ using credential_provider_promo::IOSCredentialProviderPromoAction;
         [[UINavigationController alloc]
             initWithRootViewController:self.viewController];
     navigationController.modalPresentationStyle = UIModalPresentationFormSheet;
-    navigationController.presentationController.delegate = self;
     viewControllerToPresent = navigationController;
   }
+  // Observe the dismissal of the promo for every trigger, so that swiping away
+  // a promo displayed by the Promos Manager reports its dismissal.
+  viewControllerToPresent.presentationController.delegate = self;
 
   self.promoContext = [self promoContextFromTrigger:trigger];
-  [self.mediator configureConsumerWithTrigger:trigger
-                                      context:self.promoContext];
+  [mediator configureConsumerWithTrigger:trigger context:self.promoContext];
   self.trigger = trigger;
   UIViewController* topViewController =
       top_view_controller::TopPresentedViewControllerFrom(
@@ -136,7 +155,7 @@ using credential_provider_promo::IOSCredentialProviderPromoAction;
   GetApplicationContext()->GetLocalState()->SetTime(
       prefs::kIosCredentialProviderPromoDisplayTime, base::Time::Now());
   credential_provider_promo::RecordImpression(
-      [self.mediator promoOriginalSource],
+      [mediator promoOriginalSource],
       self.trigger == CredentialProviderPromoTrigger::RemindMeLater);
 }
 
@@ -155,12 +174,11 @@ using credential_provider_promo::IOSCredentialProviderPromoAction;
                         appWasEnabledForAutoFill];
         }];
     [self recordAction:IOSCredentialProviderPromoAction::kTurnOnAutofill];
-    return;
   } else {
     [self openIOSCredentialProviderSettings];
     [self recordAction:IOSCredentialProviderPromoAction::kGoToSettings];
-    [self promoWasDismissed];
   }
+  [self promoWasDismissed];
 }
 
 - (void)confirmationAlertSecondaryAction {
@@ -198,9 +216,7 @@ using credential_provider_promo::IOSCredentialProviderPromoAction;
 
 // Does any clean up for when the promo is fully dismissed.
 - (void)promoWasDismissed {
-  if (self.trigger == CredentialProviderPromoTrigger::RemindMeLater) {
-    [self.promosUIHandler promoWasDismissed];
-  }
+  [self.mediator promoWasDismissed];
 }
 
 // Help function for metrics.

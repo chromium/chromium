@@ -1922,9 +1922,9 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
 }
 
 - (void)showCredentialProviderPromoOnPasskeyCreated {
-  id<PromosManagerCommands> promosManagerHandler =
-      HandlerForProtocol(self.dispatcher, PromosManagerCommands);
-  [promosManagerHandler
+  id<CredentialProviderPromoCommands> credentialProviderPromoHandler =
+      HandlerForProtocol(self.dispatcher, CredentialProviderPromoCommands);
+  [credentialProviderPromoHandler
       showCredentialProviderPromoWithTrigger:CredentialProviderPromoTrigger::
                                                  SuccessfulPasskeyCreation];
 }
@@ -2407,17 +2407,6 @@ const char kOpenDownloadsPerProfileTypeHistogram[] =
                                    [weakPromosManagerCoordinator
                                        promoWasDismissed];
                                  }];
-}
-
-- (void)showCredentialProviderPromoWithTrigger:
-    (CredentialProviderPromoTrigger)trigger {
-  id<CredentialProviderPromoCommands> credentialProviderPromoHandler =
-      HandlerForProtocol(self.dispatcher, CredentialProviderPromoCommands);
-  // TODO(crbug.com/557066085): Do not pass the promosUIHandler and directly
-  // call the command.
-  [credentialProviderPromoHandler
-      showCredentialProviderPromoWithTrigger:trigger
-                             promosUIHandler:_promosManagerCoordinator];
 }
 
 - (void)showDeferredFirstRunPromo {

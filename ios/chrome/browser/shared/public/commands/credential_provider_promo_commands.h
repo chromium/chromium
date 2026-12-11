@@ -17,16 +17,12 @@ enum class CredentialProviderPromoTrigger {
   SuccessfulPasskeyCreation,             // User successfully created a passkey.
 };
 
-@protocol PromosManagerUIHandler;
-
 // Commands to show app-wide promos.
 @protocol CredentialProviderPromoCommands <NSObject>
 
-// Show Credential Provider Promo.
+// Shows the Credential Provider Promo with `trigger`.
 - (void)showCredentialProviderPromoWithTrigger:
-            (CredentialProviderPromoTrigger)trigger
-                               promosUIHandler:
-                                   (id<PromosManagerUIHandler>)promosUIHandler;
+    (CredentialProviderPromoTrigger)trigger;
 
 @end
 

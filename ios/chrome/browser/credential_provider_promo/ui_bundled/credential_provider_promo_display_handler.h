@@ -8,7 +8,7 @@
 #import "ios/chrome/browser/promos_manager/coordinator/standard_promo_display_handler.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 
-@protocol PromosManagerCommands;
+@protocol CredentialProviderPromoCommands;
 
 // Handler for displaying the Credential Provider Promo.
 //
@@ -17,8 +17,13 @@
 @interface CredentialProviderPromoDisplayHandler
     : NSObject <StandardPromoDisplayHandler>
 
-// PromosManagerCommands handler.
-@property(nonatomic, weak) id<PromosManagerCommands> handler;
+// Initializes the handler with `credentialProviderPromoHandler`, used to show
+// the Credential Provider Promo.
+- (instancetype)initWithCredentialProviderPromoHandler:
+    (id<CredentialProviderPromoCommands>)credentialProviderPromoHandler
+    NS_DESIGNATED_INITIALIZER;
+
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

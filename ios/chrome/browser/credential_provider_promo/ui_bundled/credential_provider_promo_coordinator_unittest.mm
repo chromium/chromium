@@ -11,7 +11,9 @@
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_constants.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_coordinator.h"
 #import "ios/chrome/browser/credential_provider_promo/ui_bundled/credential_provider_promo_metrics.h"
-#import "ios/chrome/browser/promos_manager/coordinator/promos_manager_ui_handler.h"
+#import "ios/chrome/browser/promos_manager/model/constants.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager.h"
+#import "ios/chrome/browser/promos_manager/model/promos_manager_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
@@ -23,8 +25,6 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
-#import "third_party/ocmock/OCMock/OCMock.h"
-#import "third_party/ocmock/gtest_support.h"
 
 using credential_provider_promo::IOSCredentialProviderPromoAction;
 
@@ -82,11 +82,28 @@ class CredentialProviderPromoCoordinatorTest : public PlatformTest {
     return GetApplicationContext()->GetLocalState();
   }
 
-  void ShowPromo(CredentialProviderPromoTrigger trigger,
-                 id<PromosManagerUIHandler> promos_ui_handler = nil) {
+  // Returns the `PromosManager` of the profile.
+  PromosManager* GetPromosManager() {
+    return PromosManagerFactory::GetForProfile(profile_.get());
+  }
+
+  void ShowPromo(CredentialProviderPromoTrigger trigger) {
     [credential_provider_promo_command_handler_
-        showCredentialProviderPromoWithTrigger:trigger
-                               promosUIHandler:promos_ui_handler];
+        showCredentialProviderPromoWithTrigger:trigger];
+  }
+
+  // Displays the promo with the `RemindMeLater` trigger, as the Promos Manager
+  // does.
+  void ShowPromoFromPromosManager() {
+    // Set the original source.
+    ShowPromo(
+        CredentialProviderPromoTrigger::SuccessfulLoginUsingExistingPassword);
+
+    GetPromosManager()->ForcedPromoWillBeDisplayed(
+        promos_manager::Promo::CredentialProviderExtension);
+    ShowPromo(CredentialProviderPromoTrigger::RemindMeLater);
+    ASSERT_EQ(promos_manager::Promo::CredentialProviderExtension,
+              GetPromosManager()->CurrentPromo());
   }
 
  protected:
@@ -343,26 +360,61 @@ TEST_F(CredentialProviderPromoCoordinatorTest, LastActionTaken) {
             static_cast<int>(IOSCredentialProviderPromoAction::kGoToSettings));
 }
 
-// Tests that promoWasDismissed is sent to PromosManagerUIHandler on dismissal
-// when triggered with RemindMeLater.
+// Tests that the dismissal of the promo is reported to the Promos Manager when
+// the promo was displayed by the Promos Manager, with the `RemindMeLater`
+// trigger.
 TEST_F(CredentialProviderPromoCoordinatorTest,
-       PromosUIHandlerNotifiedOnDismissal) {
-  id mock_promos_ui_handler =
-      OCMProtocolMock(@protocol(PromosManagerUIHandler));
-  OCMExpect([mock_promos_ui_handler promoWasDismissed]);
-
-  // Set the original source.
-  ShowPromo(
-      CredentialProviderPromoTrigger::SuccessfulLoginUsingExistingPassword);
-
-  // Trigger remind me later promo.
-  ShowPromo(CredentialProviderPromoTrigger::RemindMeLater,
-            mock_promos_ui_handler);
+       DismissalReportedToPromosManagerForRemindMeLaterTrigger) {
+  ASSERT_NO_FATAL_FAILURE(ShowPromoFromPromosManager());
 
   ASSERT_TRUE([coordinator_
       conformsToProtocol:@protocol(ConfirmationAlertActionHandler)]);
   [(id<ConfirmationAlertActionHandler>)
           coordinator_ confirmationAlertSecondaryAction];
 
-  EXPECT_OCMOCK_VERIFY(mock_promos_ui_handler);
+  EXPECT_FALSE(GetPromosManager()->CurrentPromo().has_value());
+}
+
+// Tests that tapping the primary action of the promo displayed by the Promos
+// Manager also reports its dismissal to the Promos Manager.
+TEST_F(CredentialProviderPromoCoordinatorTest,
+       PrimaryActionReportsDismissalToPromosManagerForRemindMeLaterTrigger) {
+  ASSERT_NO_FATAL_FAILURE(ShowPromoFromPromosManager());
+
+  ASSERT_TRUE([coordinator_
+      conformsToProtocol:@protocol(ConfirmationAlertActionHandler)]);
+  [(id<ConfirmationAlertActionHandler>)
+          coordinator_ confirmationAlertPrimaryAction];
+
+  EXPECT_FALSE(GetPromosManager()->CurrentPromo().has_value());
+}
+
+// Tests that the dismissal of the promo is not reported to the Promos Manager
+// when the promo was not displayed by the Promos Manager, so that the
+// Credential Provider promo displayed by the Promos Manager in another window
+// stays the current promo.
+TEST_F(CredentialProviderPromoCoordinatorTest,
+       DismissalNotReportedToPromosManagerForOtherTrigger) {
+  GetPromosManager()->ForcedPromoWillBeDisplayed(
+      promos_manager::Promo::CredentialProviderExtension);
+
+  ShowPromo(CredentialProviderPromoTrigger::SetUpList);
+  ASSERT_TRUE([coordinator_
+      conformsToProtocol:@protocol(ConfirmationAlertActionHandler)]);
+  [(id<ConfirmationAlertActionHandler>)
+          coordinator_ confirmationAlertSecondaryAction];
+
+  EXPECT_EQ(promos_manager::Promo::CredentialProviderExtension,
+            GetPromosManager()->CurrentPromo());
+}
+
+// Tests that `-clearPresentedState` reports the dismissal of a promo displayed
+// by the Promos Manager.
+TEST_F(CredentialProviderPromoCoordinatorTest,
+       ClearPresentedStateReportsDismissal) {
+  ShowPromoFromPromosManager();
+
+  [coordinator_ clearPresentedState];
+
+  EXPECT_FALSE(GetPromosManager()->CurrentPromo().has_value());
 }

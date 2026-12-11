@@ -66,6 +66,7 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
 #import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/picture_in_picture_commands.h"
@@ -597,8 +598,12 @@
           initWithWhatsNewHandler:whatsNewHandler];
 
   // Credentials provider promo handler.
+  id<CredentialProviderPromoCommands> credentialProviderPromoHandler =
+      HandlerForProtocol(dispatcher, CredentialProviderPromoCommands);
   _displayHandlerPromos[promos_manager::Promo::CredentialProviderExtension] =
-      [[CredentialProviderPromoDisplayHandler alloc] init];
+      [[CredentialProviderPromoDisplayHandler alloc]
+          initWithCredentialProviderPromoHandler:
+              credentialProviderPromoHandler];
 
   // Default browser promo handler.
   _displayHandlerPromos[promos_manager::Promo::DefaultBrowser] =

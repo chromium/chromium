@@ -1776,6 +1776,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
 
   [self stopRepostFormCoordinator];
 
+  [_credentialProviderPromoCoordinator clearPresentedState];
   [_formInputAccessoryCoordinator clearPresentedState];
 
   [self updateLensUIForBackground];

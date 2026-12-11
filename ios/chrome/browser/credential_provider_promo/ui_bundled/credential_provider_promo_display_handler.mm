@@ -8,16 +8,31 @@
 #import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/promos_manager/model/promo_config.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 
-@implementation CredentialProviderPromoDisplayHandler
+@implementation CredentialProviderPromoDisplayHandler {
+  // Handler used to show the Credential Provider Promo.
+  __weak id<CredentialProviderPromoCommands> _credentialProviderPromoHandler;
+}
+
+- (instancetype)initWithCredentialProviderPromoHandler:
+    (id<CredentialProviderPromoCommands>)credentialProviderPromoHandler {
+  self = [super init];
+  if (self) {
+    CHECK(credentialProviderPromoHandler);
+    _credentialProviderPromoHandler = credentialProviderPromoHandler;
+  }
+  return self;
+}
 
 #pragma mark - StandardPromoDisplayHandler
 
 - (void)handleDisplay {
-  DCHECK(self.handler);
-  [self.handler showCredentialProviderPromoWithTrigger:
-                    CredentialProviderPromoTrigger::RemindMeLater];
+  // The command dispatcher outlives `PromosManagerCoordinator`, which clears
+  // its display handlers in `-stop`.
+  CHECK(_credentialProviderPromoHandler);
+  [_credentialProviderPromoHandler
+      showCredentialProviderPromoWithTrigger:CredentialProviderPromoTrigger::
+                                                 RemindMeLater];
 }
 
 #pragma mark - PromoProtocol

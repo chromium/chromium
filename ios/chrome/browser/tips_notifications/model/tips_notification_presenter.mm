@@ -19,7 +19,6 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/docking_promo_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -230,7 +229,8 @@ void TipsNotificationPresenter::ShowEnhancedSafeBrowsingPromo() {
 }
 
 void TipsNotificationPresenter::ShowCPEPromo() {
-  [HandlerForProtocol(browser_->GetCommandDispatcher(), PromosManagerCommands)
+  [HandlerForProtocol(browser_->GetCommandDispatcher(),
+                      CredentialProviderPromoCommands)
       showCredentialProviderPromoWithTrigger:CredentialProviderPromoTrigger::
                                                  TipsNotification];
 }

@@ -50,10 +50,24 @@ class Tracker;
 // Registers the promo for single display.
 - (void)registerPromoWithPromosManager;
 
+// Reports to the Promos Manager that the promo was dismissed, if the promo was
+// displayed by the Promos Manager. The dismissal of a promo is only reported
+// once.
+- (void)promoWasDismissed;
+
+// Reports to the Promos Manager that a `RemindMeLater` promo could not be
+// displayed (e.g., because the user is no longer eligible), so the promo is not
+// left active across windows.
+- (void)reportRemindMeLaterPromoNotDisplayed;
+
 // Returns the source for the last time the promo was displayed. ::kUnknown is
 // returned by default. This is persisted so subsequent resurfacing of the promo
 // can access it.
 - (IOSCredentialProviderPromoSource)promoOriginalSource;
+
+// Disconnects the mediator. Reports the dismissal of the promo if it was
+// displayed by the Promos Manager and its dismissal was not reported yet.
+- (void)disconnect;
 
 @end
 

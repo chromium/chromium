@@ -38,6 +38,7 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
+#import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/docking_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/picture_in_picture_commands.h"
@@ -118,6 +119,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
     mock_tracker_ = nullptr;
     mock_whats_new_handler_ = nil;
     mock_new_tab_page_handler_ = nil;
+    mock_credential_provider_promo_handler_ = nil;
     scene_state_ = nil;
     profile_state_ = nil;
     [[NSUserDefaults standardUserDefaults]
@@ -154,6 +156,11 @@ class PromosManagerCoordinatorTest : public PlatformTest {
     [browser->GetCommandDispatcher()
         startDispatchingToTarget:mock_new_tab_page_handler_
                      forProtocol:@protocol(NewTabPageCommands)];
+    mock_credential_provider_promo_handler_ =
+        OCMProtocolMock(@protocol(CredentialProviderPromoCommands));
+    [browser->GetCommandDispatcher()
+        startDispatchingToTarget:mock_credential_provider_promo_handler_
+                     forProtocol:@protocol(CredentialProviderPromoCommands)];
 
     coordinator_ = [[PromosManagerCoordinator alloc]
         initWithBaseViewController:view_controller_
@@ -218,6 +225,7 @@ class PromosManagerCoordinatorTest : public PlatformTest {
   id mock_scene_sign_in_handler_;
   id mock_whats_new_handler_;
   id mock_new_tab_page_handler_;
+  id mock_credential_provider_promo_handler_;
 };
 
 }  // namespace

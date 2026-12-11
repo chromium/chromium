@@ -18,7 +18,6 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/credential_provider_promo_commands.h"
 #import "ios/chrome/browser/shared/public/commands/docking_promo_commands.h"
-#import "ios/chrome/browser/shared/public/commands/promos_manager_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/browser/shared/public/commands/scene_sign_in_commands.h"
 #import "ios/chrome/browser/shared/public/commands/settings_commands.h"
@@ -160,7 +159,7 @@ TEST_F(TipsNotificationPresenterTest, TestShowEnhancedSafeBrowsingPromo) {
 
 // Tests that the presenter can show the CPE promo.
 TEST_F(TipsNotificationPresenterTest, TestShowCPEPromo) {
-  id mock_handler = MockHandler(@protocol(PromosManagerCommands));
+  id mock_handler = MockHandler(@protocol(CredentialProviderPromoCommands));
   OCMExpect(
       [mock_handler showCredentialProviderPromoWithTrigger:
                         CredentialProviderPromoTrigger::TipsNotification]);

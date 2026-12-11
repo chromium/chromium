@@ -30,6 +30,10 @@
     id<CredentialProviderPromoCoordinatorSettingsOpenerDelegate>
         settingsOpenerDelegate;
 
+// Dismisses the presented promo view controller, if any, and reports its
+// dismissal to the Promos Manager.
+- (void)clearPresentedState;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_CREDENTIAL_PROVIDER_PROMO_UI_BUNDLED_CREDENTIAL_PROVIDER_PROMO_COORDINATOR_H_
