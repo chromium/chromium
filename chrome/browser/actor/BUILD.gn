@@ -465,13 +465,11 @@ source_set("impl") {
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/views/side_panel",
       "//chrome/browser/ui/waap:window_creation",
+      "//ui/views",
     ]
   }
   if (use_aura) {
-    deps += [
-      "//ui/views",
-      "//ui/views/controls/webview",
-    ]
+    deps += [ "//ui/views/controls/webview" ]
   }
   if (enterprise_cloud_content_analysis || is_android) {
     deps += [

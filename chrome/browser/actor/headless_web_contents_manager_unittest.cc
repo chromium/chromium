@@ -8,6 +8,7 @@
 
 #include "build/build_config.h"
 #include "chrome/test/base/testing_profile.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
@@ -68,6 +69,26 @@ TEST_F(HeadlessWebContentsManagerTest, CreateSizesToViewport) {
   ExpectNotifiedWhileValid(contents);
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+TEST_F(HeadlessWebContentsManagerTest, CreateStartsHidden) {
+  content::WebContents* contents = manager_->Create();
+
+  EXPECT_EQ(contents->GetVisibility(), content::Visibility::HIDDEN);
+
+  ExpectNotifiedWhileValid(contents);
+}
+
+TEST_F(HeadlessWebContentsManagerTest, AdoptContentsHidesVisibleContents) {
+  std::unique_ptr<content::WebContents> external = content::WebContents::Create(
+      content::WebContents::CreateParams(&profile_));
+  content::WebContents* raw = external.get();
+  ASSERT_EQ(raw->GetVisibility(), content::Visibility::VISIBLE);
+
+  manager_->AdoptContents(std::move(external));
+
+  EXPECT_EQ(raw->GetVisibility(), content::Visibility::HIDDEN);
+  ExpectNotifiedWhileValid(raw);
+}
 
 TEST_F(HeadlessWebContentsManagerTest, DestroyNotifiesThenDestroys) {
   content::WebContents* contents = manager_->Create();

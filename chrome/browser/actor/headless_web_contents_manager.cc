@@ -11,8 +11,8 @@
 #include "base/check_op.h"
 #include "chrome/browser/actor/headless_page_host.h"
 #include "chrome/browser/actor/javascript_dialog_interceptor.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/gfx/geometry/rect.h"
 
 namespace actor {
 
@@ -42,10 +42,10 @@ HeadlessWebContentsManager::~HeadlessWebContentsManager() {
 
 content::WebContents* HeadlessWebContentsManager::Create() {
   content::WebContents::CreateParams params(browser_context_);
+  params.initially_hidden = true;
   std::unique_ptr<content::WebContents> contents =
       content::WebContents::Create(params);
   contents->SetDelegate(this);
-  contents->Resize(gfx::Rect(kViewportSize));
   return pages_.emplace_back(std::move(contents)).contents.get();
 }
 
@@ -78,7 +78,12 @@ void HeadlessWebContentsManager::AdoptContents(
   CHECK(contents);
   CHECK_EQ(contents->GetBrowserContext(), browser_context_.get());
   contents->SetDelegate(this);
-  pages_.emplace_back(std::move(contents));
+  content::WebContents* contents_ptr =
+      pages_.emplace_back(std::move(contents)).contents.get();
+  // Hide the WebContents after capture starts to avoid a visibility flicker.
+  if (contents_ptr->GetVisibility() != content::Visibility::HIDDEN) {
+    contents_ptr->WasHidden();
+  }
 }
 
 bool HeadlessWebContentsManager::Contains(

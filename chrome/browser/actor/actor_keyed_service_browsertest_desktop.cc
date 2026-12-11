@@ -36,6 +36,7 @@
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_utils.h"
@@ -149,6 +150,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   content::WebContents* contents = handle.Get()->GetWebContents();
   ASSERT_TRUE(chrome_test_utils::NavigateToURL(
       contents, embedded_https_test_server().GetURL("/actor/blank.html")));
+  EXPECT_EQ(contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_EQ(content::EvalJs(contents, "document.visibilityState"), "visible");
   ASSERT_TRUE(content::ExecJs(contents, "window.promotionMarker = 'kept';"));
 
   TaskId task_id = actor_keyed_service()->CreateTask(
@@ -167,6 +170,7 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
 
   ASSERT_TRUE(tab);
   EXPECT_EQ(tab->GetContents(), contents);
+  EXPECT_EQ(contents->GetVisibility(), content::Visibility::VISIBLE);
   EXPECT_EQ(browser()->tab_strip_model()->count(), tab_count + 1);
   EXPECT_EQ(browser()->tab_strip_model()->GetActiveWebContents(), contents);
   EXPECT_EQ(content::EvalJs(contents, "window.promotionMarker"), "kept");
@@ -326,6 +330,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   EXPECT_EQ(handle.Get(), surface);
   EXPECT_FALSE(surface->IsTab());
   EXPECT_EQ(surface->GetWebContents(), contents);
+  EXPECT_EQ(contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_EQ(content::EvalJs(contents, "document.visibilityState"), "visible");
   EXPECT_FALSE(tabs::TabInterface::MaybeGetFromContents(contents));
   ActorSurfaceRegistry& registry = actor_keyed_service()->GetSurfaceRegistry();
   EXPECT_FALSE(registry.GetForTab(tab_handle));

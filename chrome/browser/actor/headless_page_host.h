@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback_helpers.h"
+#include "build/build_config.h"
 
 namespace content {
 class WebContents;
@@ -25,7 +26,7 @@ namespace actor {
 
 // Keeps a headless page rendering as if it were visible, so it can be
 // captured. On Aura a page only draws frames while its view is in a window
-// tree, so the page is hosted in a hidden widget. Elsewhere this does nothing.
+// tree, so the page is also hosted in a hidden widget.
 // Must be destroyed before its page.
 class HeadlessPageHost {
  public:
@@ -38,9 +39,11 @@ class HeadlessPageHost {
 #if defined(USE_AURA)
   // The widget that gives the page a window tree. It is never shown.
   std::unique_ptr<views::Widget> widget_;
-  // Keeps the page rendering as if visible, though its widget is hidden.
+#endif  // defined(USE_AURA)
+#if !BUILDFLAG(IS_ANDROID)
+  // Keeps the page rendering as if visible, though the WebContents is hidden.
   base::ScopedClosureRunner capturer_;
-#endif
+#endif  // !BUILDFLAG(IS_ANDROID)
 };
 
 }  // namespace actor
