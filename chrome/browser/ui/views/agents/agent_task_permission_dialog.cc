@@ -11,12 +11,15 @@
 #include <utility>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/no_destructor.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/constrained_window/constrained_window_views.h"
+#include "components/tabs/public/tab_interface.h"
 #include "components/url_formatter/elide_url.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -29,12 +32,21 @@ namespace agents {
 
 namespace {
 
+AgentTaskPermissionPromptCallback& GetPermissionPromptCallbackOverride() {
+  static base::NoDestructor<AgentTaskPermissionPromptCallback> callback;
+  return *callback;
+}
+
 // Owns the callback and runs it at most once, whichever way the dialog ends.
 class AgentTaskPermissionDialogDelegate : public ui::DialogModelDelegate {
  public:
-  explicit AgentTaskPermissionDialogDelegate(
-      AgentTaskPermissionCallback callback)
-      : callback_(std::move(callback)) {}
+  AgentTaskPermissionDialogDelegate(
+      AgentTaskPermissionCallback callback,
+      base::flat_set<tabs::TabHandle> allowed_read_tabs,
+      base::flat_set<tabs::TabHandle> allowed_write_tabs)
+      : callback_(std::move(callback)),
+        allowed_read_tabs_(std::move(allowed_read_tabs)),
+        allowed_write_tabs_(std::move(allowed_write_tabs)) {}
   AgentTaskPermissionDialogDelegate(const AgentTaskPermissionDialogDelegate&) =
       delete;
   AgentTaskPermissionDialogDelegate& operator=(
@@ -44,13 +56,22 @@ class AgentTaskPermissionDialogDelegate : public ui::DialogModelDelegate {
   }
 
   void Resolve(AgentTaskPermissionDecision decision) {
-    if (callback_) {
-      std::move(callback_).Run(decision);
+    if (!callback_) {
+      return;
     }
+    AgentTaskPermissionResult result;
+    result.decision = decision;
+    if (decision == AgentTaskPermissionDecision::kAllowed) {
+      result.allowed_read_tabs = std::move(allowed_read_tabs_);
+      result.allowed_write_tabs = std::move(allowed_write_tabs_);
+    }
+    std::move(callback_).Run(std::move(result));
   }
 
  private:
   AgentTaskPermissionCallback callback_;
+  base::flat_set<tabs::TabHandle> allowed_read_tabs_;
+  base::flat_set<tabs::TabHandle> allowed_write_tabs_;
 };
 
 std::u16string Truncate(std::u16string_view text, size_t max_length) {
@@ -86,8 +107,17 @@ std::u16string FormatOrigins(const std::vector<url::Origin>& origins) {
 std::unique_ptr<ui::DialogModel> CreateAgentTaskPermissionDialogModel(
     AgentTaskPermissionRequest request,
     AgentTaskPermissionCallback callback) {
-  auto delegate =
-      std::make_unique<AgentTaskPermissionDialogDelegate>(std::move(callback));
+  base::flat_set<tabs::TabHandle> allowed_read_tabs;
+  for (const AgentTaskPermissionTab& tab : request.read_tabs) {
+    allowed_read_tabs.insert(tab.handle);
+  }
+  base::flat_set<tabs::TabHandle> allowed_write_tabs;
+  for (const AgentTaskPermissionTab& tab : request.write_tabs) {
+    allowed_write_tabs.insert(tab.handle);
+  }
+  auto delegate = std::make_unique<AgentTaskPermissionDialogDelegate>(
+      std::move(callback), std::move(allowed_read_tabs),
+      std::move(allowed_write_tabs));
   // The model owns both the delegate and the callbacks bound to it.
   AgentTaskPermissionDialogDelegate* const delegate_ptr = delegate.get();
   auto resolve_with = [delegate_ptr](AgentTaskPermissionDecision decision) {
@@ -152,10 +182,23 @@ std::unique_ptr<ui::DialogModel> CreateAgentTaskPermissionDialogModel(
 void ShowAgentTaskPermissionDialog(BrowserWindowInterface& browser,
                                    AgentTaskPermissionRequest request,
                                    AgentTaskPermissionCallback callback) {
+  if (AgentTaskPermissionPromptCallback& override_callback =
+          GetPermissionPromptCallbackOverride();
+      override_callback) {
+    override_callback.Run(std::move(request), std::move(callback));
+    return;
+  }
   constrained_window::ShowBrowserModal(
       CreateAgentTaskPermissionDialogModel(std::move(request),
                                            std::move(callback)),
       browser.GetWindow()->GetNativeWindow());
+}
+
+base::AutoReset<AgentTaskPermissionPromptCallback>
+SetPermissionPromptCallbackForTesting(
+    AgentTaskPermissionPromptCallback callback) {
+  return base::AutoReset<AgentTaskPermissionPromptCallback>(
+      &GetPermissionPromptCallbackOverride(), std::move(callback));
 }
 
 }  // namespace agents

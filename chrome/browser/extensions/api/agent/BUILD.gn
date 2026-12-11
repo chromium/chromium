@@ -32,6 +32,9 @@ source_set("agent") {
   ]
 
   if (!is_android) {
-    deps += [ "//chrome/browser/ui/views/agents:task_permission_dialog" ]
+    deps += [
+      "//chrome/browser/ui:tab_ui_helper",
+      "//chrome/browser/ui/views/agents:task_permission_dialog",
+    ]
   }
 }

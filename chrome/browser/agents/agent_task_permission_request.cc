@@ -6,6 +6,17 @@
 
 namespace agents {
 
+AgentTaskPermissionTab::AgentTaskPermissionTab() = default;
+AgentTaskPermissionTab::AgentTaskPermissionTab(const AgentTaskPermissionTab&) =
+    default;
+AgentTaskPermissionTab& AgentTaskPermissionTab::operator=(
+    const AgentTaskPermissionTab&) = default;
+AgentTaskPermissionTab::AgentTaskPermissionTab(
+    AgentTaskPermissionTab&&) noexcept = default;
+AgentTaskPermissionTab& AgentTaskPermissionTab::operator=(
+    AgentTaskPermissionTab&&) noexcept = default;
+AgentTaskPermissionTab::~AgentTaskPermissionTab() = default;
+
 AgentTaskPermissionRequest::AgentTaskPermissionRequest() = default;
 AgentTaskPermissionRequest::AgentTaskPermissionRequest(
     const AgentTaskPermissionRequest&) = default;
@@ -16,5 +27,16 @@ AgentTaskPermissionRequest::AgentTaskPermissionRequest(
 AgentTaskPermissionRequest& AgentTaskPermissionRequest::operator=(
     AgentTaskPermissionRequest&&) noexcept = default;
 AgentTaskPermissionRequest::~AgentTaskPermissionRequest() = default;
+
+AgentTaskPermissionResult::AgentTaskPermissionResult() = default;
+AgentTaskPermissionResult::AgentTaskPermissionResult(
+    const AgentTaskPermissionResult&) = default;
+AgentTaskPermissionResult& AgentTaskPermissionResult::operator=(
+    const AgentTaskPermissionResult&) = default;
+AgentTaskPermissionResult::AgentTaskPermissionResult(
+    AgentTaskPermissionResult&&) noexcept = default;
+AgentTaskPermissionResult& AgentTaskPermissionResult::operator=(
+    AgentTaskPermissionResult&&) noexcept = default;
+AgentTaskPermissionResult::~AgentTaskPermissionResult() = default;
 
 }  // namespace agents

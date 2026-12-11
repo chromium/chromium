@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "base/containers/flat_set.h"
 #include "base/functional/callback_forward.h"
+#include "components/tabs/public/tab_interface.h"
 #include "ui/base/models/image_model.h"
 #include "url/origin.h"
 
@@ -16,17 +18,24 @@ namespace agents {
 
 // A tab that an agent asks to read or actuate during a task. Chrome fills this
 // in from its own tab state, never from agent-provided strings, so the user
-// sees the tab's real title and origin.
+// sees the tab's real title, origin, and favicon.
 struct AgentTaskPermissionTab {
+  AgentTaskPermissionTab();
+  AgentTaskPermissionTab(const AgentTaskPermissionTab&);
+  AgentTaskPermissionTab& operator=(const AgentTaskPermissionTab&);
+  AgentTaskPermissionTab(AgentTaskPermissionTab&&) noexcept;
+  AgentTaskPermissionTab& operator=(AgentTaskPermissionTab&&) noexcept;
+  ~AgentTaskPermissionTab();
+
+  tabs::TabHandle handle;
   std::u16string title;
   url::Origin origin;
+  ui::ImageModel favicon;
 };
 
-// What an agent asks to access when it starts a task. The permission prompt
-// shows this to the user, who either allows or denies all of it.
-//
-// TODO(romanarora): Fill this in from AgentPermissionsManager once the
-// startTask() / BiDi session.setAcl() contract is settled.
+// What an agent asks to access when it starts or updates a task. The permission
+// prompt displays these tabs and origins to the user, who may allow (optionally
+// deselecting tabs or adjusting per-tab read/write access) or deny the request.
 struct AgentTaskPermissionRequest {
   AgentTaskPermissionRequest();
   AgentTaskPermissionRequest(const AgentTaskPermissionRequest&);
@@ -43,9 +52,9 @@ struct AgentTaskPermissionRequest {
   std::u16string task_title;
   std::u16string task_description;
 
-  // Tabs the agent may read (screenshots) but not actuate.
+  // Tabs the agent asks to read (screenshots) but not actuate.
   std::vector<AgentTaskPermissionTab> read_tabs;
-  // Tabs the agent may read and actuate.
+  // Tabs the agent asks to read and actuate.
   std::vector<AgentTaskPermissionTab> write_tabs;
   // Origins the agent may navigate to.
   std::vector<url::Origin> allowed_origins;
@@ -62,8 +71,25 @@ enum class AgentTaskPermissionDecision {
   kDismissed,
 };
 
+// The user's decision together with the approved per-tab access selection.
+struct AgentTaskPermissionResult {
+  AgentTaskPermissionResult();
+  AgentTaskPermissionResult(const AgentTaskPermissionResult&);
+  AgentTaskPermissionResult& operator=(const AgentTaskPermissionResult&);
+  AgentTaskPermissionResult(AgentTaskPermissionResult&&) noexcept;
+  AgentTaskPermissionResult& operator=(AgentTaskPermissionResult&&) noexcept;
+  ~AgentTaskPermissionResult();
+
+  AgentTaskPermissionDecision decision =
+      AgentTaskPermissionDecision::kDismissed;
+  // Populated when `decision == kAllowed`: the tabs the user approved for
+  // read-only access or read-and-write access.
+  base::flat_set<tabs::TabHandle> allowed_read_tabs;
+  base::flat_set<tabs::TabHandle> allowed_write_tabs;
+};
+
 using AgentTaskPermissionCallback =
-    base::OnceCallback<void(AgentTaskPermissionDecision)>;
+    base::OnceCallback<void(AgentTaskPermissionResult)>;
 
 }  // namespace agents
 

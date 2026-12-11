@@ -8,6 +8,8 @@
 #include <cstddef>
 #include <memory>
 
+#include "base/auto_reset.h"
+#include "base/functional/callback.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 
 class BrowserWindowInterface;
@@ -39,6 +41,15 @@ std::unique_ptr<ui::DialogModel> CreateAgentTaskPermissionDialogModel(
 void ShowAgentTaskPermissionDialog(BrowserWindowInterface& browser,
                                    AgentTaskPermissionRequest request,
                                    AgentTaskPermissionCallback callback);
+
+using AgentTaskPermissionPromptCallback =
+    base::RepeatingCallback<void(AgentTaskPermissionRequest,
+                                 AgentTaskPermissionCallback)>;
+
+// Overrides ShowAgentTaskPermissionDialog() for testing.
+base::AutoReset<AgentTaskPermissionPromptCallback>
+SetPermissionPromptCallbackForTesting(
+    AgentTaskPermissionPromptCallback callback);
 
 }  // namespace agents
 

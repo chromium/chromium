@@ -53,6 +53,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_collection.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/profile_browser_collection.h"
+#include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 #endif
 
@@ -405,8 +406,12 @@ std::optional<agents::AgentTaskPermissionTab> ResolvePermissionTab(
   }
   content::WebContents* contents = tab->GetContents();
   agents::AgentTaskPermissionTab entry;
+  entry.handle = handle;
   entry.title = contents->GetTitle();
   entry.origin = contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
+  if (TabUIHelper* tab_ui_helper = TabUIHelper::From(tab)) {
+    entry.favicon = tab_ui_helper->GetFavicon();
+  }
   return entry;
 }
 
@@ -753,14 +758,16 @@ ExtensionFunction::ResponseAction AgentStartTaskFunction::Run() {
 void AgentStartTaskFunction::OnPermissionDecision(
     std::string conversation_id,
     agents::Agent::Conversation::Task task,
-    agents::AgentTaskPermissionDecision decision) {
+    agents::AgentTaskPermissionResult result) {
   base::expected<AgentCallContext, std::string> context =
       ResolveAllowedPermissionContext(browser_context(), extension_id(),
-                                      conversation_id, decision);
+                                      conversation_id, result.decision);
   if (!context.has_value()) {
     Respond(Error(std::move(context.error())));
     return;
   }
+  task.permissions.allowed_read_tabs = std::move(result.allowed_read_tabs);
+  task.permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   if (!context->service->StartTask(extension_id(), context->conversation_id,
                                    std::move(task))) {
     Respond(Error(kTaskAlreadyActiveError, context->conversation_id));
@@ -833,14 +840,16 @@ ExtensionFunction::ResponseAction AgentSetTaskPermissionsFunction::Run() {
 void AgentSetTaskPermissionsFunction::OnPermissionDecision(
     std::string conversation_id,
     agents::Agent::Conversation::Permissions permissions,
-    agents::AgentTaskPermissionDecision decision) {
+    agents::AgentTaskPermissionResult result) {
   base::expected<AgentCallContext, std::string> context =
       ResolveAllowedPermissionContext(browser_context(), extension_id(),
-                                      conversation_id, decision);
+                                      conversation_id, result.decision);
   if (!context.has_value()) {
     Respond(Error(std::move(context.error())));
     return;
   }
+  permissions.allowed_read_tabs = std::move(result.allowed_read_tabs);
+  permissions.allowed_write_tabs = std::move(result.allowed_write_tabs);
   if (!context->service->UpdateTaskPermissions(
           extension_id(), context->conversation_id, std::move(permissions))) {
     Respond(Error(kNoActiveTaskError, context->conversation_id));

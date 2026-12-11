@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -23,6 +24,7 @@
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/browser/extensions/extension_apitest.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/common/chrome_features.h"
@@ -311,6 +313,58 @@ IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
   EXPECT_THAT(
       agent->conversations[0].active_task->permissions.allowed_read_tabs,
       IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentTaskPermissionDialogBrowserTest,
+                       StartTaskAppliesNarrowedPermissionResult) {
+  const extensions::Extension* extension = LoadAgentExtension();
+  ASSERT_TRUE(extension);
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "setConversations", R"([
+    {id: 'c1', title: 'Trip', status: 'ongoing', lastActivityTime: 1000}
+  ])"));
+
+  content::WebContents* tab_contents = GetActiveWebContents();
+  ASSERT_NE(nullptr, tab_contents);
+  const int tab_id = extensions::ExtensionTabUtil::GetTabId(tab_contents);
+  tabs::TabInterface* tab =
+      tabs::TabInterface::MaybeGetFromContents(tab_contents);
+  ASSERT_NE(nullptr, tab);
+  const tabs::TabHandle tab_handle = tab->GetHandle();
+
+  bool prompt_called = false;
+  auto override_prompt =
+      SetPermissionPromptCallbackForTesting(base::BindLambdaForTesting(
+          [&prompt_called, tab_handle](AgentTaskPermissionRequest request,
+                                       AgentTaskPermissionCallback callback) {
+            prompt_called = true;
+            ASSERT_EQ(1u, request.write_tabs.size());
+            EXPECT_EQ(tab_handle, request.write_tabs[0].handle);
+
+            AgentTaskPermissionResult result;
+            result.decision = AgentTaskPermissionDecision::kAllowed;
+            result.allowed_read_tabs.insert(tab_handle);
+            std::move(callback).Run(std::move(result));
+          }));
+
+  EXPECT_EQ("ok", CallAgentFunction(extension->id(), "startTask",
+                                    base::StringPrintf(R"('c1', {
+                          title: 'Book flight',
+                          permissions: {allowedWriteTabs: [%d]}
+                        })",
+                                                       tab_id)));
+  EXPECT_TRUE(prompt_called);
+
+  const Agent* agent = GetAgent(extension->id());
+  ASSERT_NE(nullptr, agent);
+  ASSERT_EQ(1u, agent->conversations.size());
+  ASSERT_TRUE(agent->conversations[0].active_task.has_value());
+  EXPECT_THAT(
+      agent->conversations[0].active_task->permissions.allowed_write_tabs,
+      IsEmpty());
+  EXPECT_THAT(
+      agent->conversations[0].active_task->permissions.allowed_read_tabs,
+      ElementsAre(tab_handle));
 }
 
 }  // namespace

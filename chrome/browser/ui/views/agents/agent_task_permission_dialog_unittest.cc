@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/agents/agent_task_permission_dialog.h"
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/agents/agent_task_permission_request.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/tabs/public/tab_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/models/dialog_model.h"
@@ -38,17 +40,27 @@ using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Not;
 
+constexpr int32_t kWriteTabId = 1;
+constexpr int32_t kReadTabId = 2;
+
 AgentTaskPermissionRequest CreateRequest() {
   AgentTaskPermissionRequest request;
   request.agent_title = u"Test Agent";
   request.task_title = u"Book a flight";
   request.task_description = u"Find a Friday morning flight to Munich.";
-  request.write_tabs.push_back(
-      {.title = u"Flight search",
-       .origin = url::Origin::Create(GURL("https://airline.example/search"))});
-  request.read_tabs.push_back(
-      {.title = u"Calendar",
-       .origin = url::Origin::Create(GURL("https://calendar.example/"))});
+  AgentTaskPermissionTab write_tab;
+  write_tab.handle = tabs::TabHandle(kWriteTabId);
+  write_tab.title = u"Flight search";
+  write_tab.origin =
+      url::Origin::Create(GURL("https://airline.example/search"));
+  request.write_tabs.push_back(std::move(write_tab));
+
+  AgentTaskPermissionTab read_tab;
+  read_tab.handle = tabs::TabHandle(kReadTabId);
+  read_tab.title = u"Calendar";
+  read_tab.origin = url::Origin::Create(GURL("https://calendar.example/"));
+  request.read_tabs.push_back(std::move(read_tab));
+
   request.allowed_origins.push_back(
       url::Origin::Create(GURL("https://hotel.example/")));
   return request;
@@ -81,7 +93,7 @@ class AgentTaskPermissionDialogTest : public ChromeViewsTestBase {
   }
 
   // Shows the dialog for `request` as a window-modal child of
-  // `parent_widget_`. Decisions are appended to `decisions_`.
+  // `parent_widget_`. Results are appended to `results_`.
   void ShowDialog(AgentTaskPermissionRequest request) {
     auto host = views::BubbleDialogModelHost::CreateModal(
         CreateAgentTaskPermissionDialogModel(
@@ -133,14 +145,14 @@ class AgentTaskPermissionDialogTest : public ChromeViewsTestBase {
     return texts;
   }
 
-  void OnDecision(AgentTaskPermissionDecision decision) {
-    decisions_.push_back(decision);
+  void OnDecision(AgentTaskPermissionResult result) {
+    results_.push_back(std::move(result));
   }
 
   std::unique_ptr<views::Widget> parent_widget_;
   raw_ptr<views::Widget> dialog_widget_ = nullptr;
   raw_ptr<views::BubbleDialogModelHost> dialog_delegate_ = nullptr;
-  std::vector<AgentTaskPermissionDecision> decisions_;
+  std::vector<AgentTaskPermissionResult> results_;
 };
 
 TEST_F(AgentTaskPermissionDialogTest, AllowButtonAllowsExactlyOnce) {
@@ -148,7 +160,12 @@ TEST_F(AgentTaskPermissionDialogTest, AllowButtonAllowsExactlyOnce) {
 
   AcceptDialogAndWait();
 
-  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kAllowed));
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kAllowed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs,
+              ElementsAre(tabs::TabHandle(kWriteTabId)));
+  EXPECT_THAT(results_[0].allowed_read_tabs,
+              ElementsAre(tabs::TabHandle(kReadTabId)));
 }
 
 TEST_F(AgentTaskPermissionDialogTest, DenyButtonDeniesExactlyOnce) {
@@ -156,7 +173,10 @@ TEST_F(AgentTaskPermissionDialogTest, DenyButtonDeniesExactlyOnce) {
 
   CancelDialogAndWait();
 
-  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDenied));
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kDenied, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs, IsEmpty());
 }
 
 TEST_F(AgentTaskPermissionDialogTest, CloseButtonDismisses) {
@@ -164,7 +184,10 @@ TEST_F(AgentTaskPermissionDialogTest, CloseButtonDismisses) {
 
   CloseWithReasonAndWait(views::Widget::ClosedReason::kCloseButtonClicked);
 
-  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDismissed));
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kDismissed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs, IsEmpty());
 }
 
 // The dialog must fail closed when its browser window goes away while the
@@ -174,12 +197,15 @@ TEST_F(AgentTaskPermissionDialogTest, ClosingParentWindowDismisses) {
   views::test::WidgetDestroyedWaiter waiter(dialog_widget_);
   dialog_widget_ = nullptr;
   dialog_delegate_ = nullptr;
-  EXPECT_THAT(decisions_, IsEmpty());
+  EXPECT_THAT(results_, IsEmpty());
 
   parent_widget_.reset();
   waiter.Wait();
 
-  EXPECT_THAT(decisions_, ElementsAre(AgentTaskPermissionDecision::kDismissed));
+  ASSERT_EQ(1u, results_.size());
+  EXPECT_EQ(AgentTaskPermissionDecision::kDismissed, results_[0].decision);
+  EXPECT_THAT(results_[0].allowed_write_tabs, IsEmpty());
+  EXPECT_THAT(results_[0].allowed_read_tabs, IsEmpty());
 }
 
 TEST_F(AgentTaskPermissionDialogTest, DefaultButtonIsDeny) {
