@@ -5462,6 +5462,9 @@ class GlicApiTestWithGlicVoice : public GlicApiTest {
 // microphone.
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithGlicVoice,
                        testStopMicrophoneOnWindowDeactivated) {
+  if (!GlicGlobalEnabling::IsGlicVoiceEnabled()) {
+    GTEST_SKIP() << "GlicVoice is only enabled on Android phones and tablets.";
+  }
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
   BrowserWindowInterface* browser =
@@ -5474,6 +5477,9 @@ IN_PROC_BROWSER_TEST_P(GlicApiTestWithGlicVoice,
 // Closing the bottom sheet asks the web client to stop the microphone.
 IN_PROC_BROWSER_TEST_P(GlicApiTestWithGlicVoice,
                        testStopMicrophoneOnBottomSheetClosed) {
+  if (!GlicGlobalEnabling::IsGlicVoiceEnabled()) {
+    GTEST_SKIP() << "GlicVoice is only enabled on Android phones and tablets.";
+  }
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
   ASSERT_OK(CloseGlicForTabAndWait(GetTabListInterface()->GetActiveTab()));

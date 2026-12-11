@@ -20,6 +20,7 @@
 #include "base/location.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/glic/android/glic_helper_android.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #endif
@@ -84,6 +85,11 @@ class GlicPermissionEnforcementBrowserTest : public GlicApiBrowserTest {
 #endif
 IN_PROC_BROWSER_TEST_F(GlicPermissionEnforcementBrowserTest,
                        MAYBE_testMicrophonePermissionTestDeny) {
+#if BUILDFLAG(IS_ANDROID)
+  if (!GlicGlobalEnabling::IsGlicVoiceEnabled()) {
+    GTEST_SKIP() << "GlicVoice is only enabled on Android phones and tablets.";
+  }
+#endif
   GetProfile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, false);
   ASSERT_OK(OpenGlicForActiveTab());
   ExecuteJsTest();
