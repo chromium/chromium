@@ -102,6 +102,19 @@ constexpr std::array kSupportedVideoCodecs{
     media::VideoCodec::kH264, media::VideoCodec::kVP8,
 };
 
+OpenscreenSessionHost::DscpOutcome GetDscpOutcome(
+    const openscreen::cast::SenderSession::ConfiguredSenders& senders) {
+  if (!base::FeatureList::IsEnabled(features::kCastStreamingDscp)) {
+    return OpenscreenSessionHost::DscpOutcome::kDisabled;
+  }
+  if (!senders.dscp_mode) {
+    return OpenscreenSessionHost::DscpOutcome::kNotMarked;
+  }
+  return senders.receiver_supports_dscp
+             ? OpenscreenSessionHost::DscpOutcome::kMarkedWithReceiverSupport
+             : OpenscreenSessionHost::DscpOutcome::kMarkedSansReceiverSupport;
+}
+
 int NumberOfEncodeThreads() {
   // Do not saturate CPU utilization just for encoding. On a lower-end system
   // with only 1 or 2 cores, use only one thread for encoding. On systems with
@@ -286,7 +299,11 @@ OpenscreenSessionHost::OpenscreenSessionHost(
           .message_source_id = session_params_.source_id,
           .message_destination_id = session_params_.destination_id,
           .enable_dscp =
-              base::FeatureList::IsEnabled(features::kCastStreamingDscp)});
+              base::FeatureList::IsEnabled(features::kCastStreamingDscp),
+          // The receiver's confirmation only covers its own RTCP packets, and
+          // most receivers never send it, so mark our packets regardless.
+          .dscp_marking =
+              openscreen::cast::SenderSession::DscpMarking::kAlways});
 
   if (session_params_.enable_rtcp_reporting) {
     stats_client_ = std::make_unique<OpenscreenStatsClient>();
@@ -359,6 +376,9 @@ void OpenscreenSessionHost::OnNegotiated(
     NegotiateMirroring();
     return;
   }
+
+  base::UmaHistogramEnumeration("CastStreaming.Sender.Dscp.Outcome",
+                                GetDscpOutcome(senders));
 
   const media::AudioCodec audio_codec =
       media::cast::ToAudioCodec(senders.audio_config.codec);

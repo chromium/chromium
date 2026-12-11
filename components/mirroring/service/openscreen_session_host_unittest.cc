@@ -1850,6 +1850,7 @@ TEST_F(OpenscreenSessionHostTest, Vp9CodecEnabledInOffer) {
 }
 
 TEST_F(OpenscreenSessionHostTest, DscpNotOfferedOrSetByDefault) {
+  base::HistogramTester histogram_tester;
   CreateSession(SessionType::AUDIO_AND_VIDEO);
   const auto& offer = std::get<Offer>(last_sent_offer().body);
   ASSERT_FALSE(offer.audio_streams.empty());
@@ -1866,6 +1867,10 @@ TEST_F(OpenscreenSessionHostTest, DscpNotOfferedOrSetByDefault) {
   EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(_)).Times(0);
   StartSession();
   Mock::VerifyAndClearExpectations(udp_socket());
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Dscp.Outcome",
+      OpenscreenSessionHost::DscpOutcome::kDisabled, 1);
+  histogram_tester.ExpectTotalCount("CastStreaming.Sender.Dscp.SetResult", 0);
   StopSession();
 }
 
@@ -1876,6 +1881,7 @@ class OpenscreenSessionHostDscpTest : public OpenscreenSessionHostTest {
 };
 
 TEST_F(OpenscreenSessionHostDscpTest, DscpOfferedAndSetWhenReceiverConfirms) {
+  base::HistogramTester histogram_tester;
   CreateSession(SessionType::AUDIO_AND_VIDEO);
   const auto& offer = std::get<Offer>(last_sent_offer().body);
   ASSERT_FALSE(offer.audio_streams.empty());
@@ -1895,16 +1901,22 @@ TEST_F(OpenscreenSessionHostDscpTest, DscpOfferedAndSetWhenReceiverConfirms) {
   EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(kAf41)).Times(1);
   StartSession();
   Mock::VerifyAndClearExpectations(udp_socket());
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Dscp.Outcome",
+      OpenscreenSessionHost::DscpOutcome::kMarkedWithReceiverSupport, 1);
+  histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                      net::OK, 1);
   StopSession();
 }
 
-TEST_F(OpenscreenSessionHostDscpTest, DscpNotSetWhenReceiverDoesNotConfirm) {
+TEST_F(OpenscreenSessionHostDscpTest, DscpMarksEvenWhenReceiverDoesNotConfirm) {
+  base::HistogramTester histogram_tester;
   CreateSession(SessionType::AUDIO_AND_VIDEO);
   const auto& offer = std::get<Offer>(last_sent_offer().body);
   ASSERT_FALSE(offer.audio_streams.empty());
   ASSERT_FALSE(offer.video_streams.empty());
 
-  constexpr int kAf41 = 34;
+  constexpr uint8_t kAf41 = 34;
   for (const auto& stream : offer.audio_streams) {
     EXPECT_EQ(stream.stream.receiver_rtcp_dscp, kAf41);
   }
@@ -1913,14 +1925,20 @@ TEST_F(OpenscreenSessionHostDscpTest, DscpNotSetWhenReceiverDoesNotConfirm) {
   }
 
   ASSERT_TRUE(udp_socket());
-  EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(_)).Times(0);
+  EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(kAf41)).Times(1);
   StartSession();
   Mock::VerifyAndClearExpectations(udp_socket());
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Dscp.Outcome",
+      OpenscreenSessionHost::DscpOutcome::kMarkedSansReceiverSupport, 1);
+  histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                      net::OK, 1);
   StopSession();
 }
 
 TEST_F(OpenscreenSessionHostDscpTest,
-       DscpNotSetWhenReceiverConfirmsOnlySubset) {
+       DscpMarksEvenWhenReceiverConfirmsOnlySubset) {
+  base::HistogramTester histogram_tester;
   CreateSession(SessionType::AUDIO_AND_VIDEO);
   const auto& offer = std::get<Offer>(last_sent_offer().body);
   ASSERT_FALSE(offer.audio_streams.empty());
@@ -1931,14 +1949,21 @@ TEST_F(OpenscreenSessionHostDscpTest,
   partial_answer->receiver_rtcp_dscp = {offer.audio_streams[0].stream.index};
   SetAnswer(std::move(partial_answer));
 
+  constexpr uint8_t kAf41 = 34;
   ASSERT_TRUE(udp_socket());
-  EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(_)).Times(0);
+  EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(kAf41)).Times(1);
   StartSession();
   Mock::VerifyAndClearExpectations(udp_socket());
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Dscp.Outcome",
+      OpenscreenSessionHost::DscpOutcome::kMarkedSansReceiverSupport, 1);
+  histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                      net::OK, 1);
   StopSession();
 }
 
 TEST_F(OpenscreenSessionHostDscpTest, DscpSetErrorDoesNotFailSession) {
+  base::HistogramTester histogram_tester;
   CreateSession(SessionType::AUDIO_AND_VIDEO);
   ASSERT_TRUE(udp_socket());
   SetConfirmDscpInAnswer(true);
@@ -1948,6 +1973,11 @@ TEST_F(OpenscreenSessionHostDscpTest, DscpSetErrorDoesNotFailSession) {
   EXPECT_CALL(*udp_socket(), OnSetDiffServCodePoint(kAf41)).Times(1);
   StartSession();
   Mock::VerifyAndClearExpectations(udp_socket());
+  histogram_tester.ExpectUniqueSample(
+      "CastStreaming.Sender.Dscp.Outcome",
+      OpenscreenSessionHost::DscpOutcome::kMarkedWithReceiverSupport, 1);
+  histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                      -net::ERR_NOT_IMPLEMENTED, 1);
 
   // Streaming must continue normally even when setting DSCP fails.
   CaptureOneVideoFrame();

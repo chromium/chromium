@@ -13,6 +13,8 @@
 
 #include "base/containers/span.h"
 #include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/task_environment.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -145,6 +147,7 @@ TEST_F(UdpSocketTest, SetDscpForwardsCodePoint) {
       DscpMode::kBestEffort, DscpMode::kAF11, DscpMode::kAF41, DscpMode::kEF,
       DscpMode::kMaxValue};
   for (DscpMode mode : kModes) {
+    base::HistogramTester histogram_tester;
     base::RunLoop run_loop;
     EXPECT_CALL(fake_mojo_socket_,
                 SetDiffServCodePoint(static_cast<uint8_t>(mode), _))
@@ -159,6 +162,13 @@ TEST_F(UdpSocketTest, SetDscpForwardsCodePoint) {
     run_loop.Run();
     fake_mojo_socket_.FlushForTesting();
     Mock::VerifyAndClearExpectations(&fake_mojo_socket_);
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return !histogram_tester
+                  .GetAllSamples("CastStreaming.Sender.Dscp.SetResult")
+                  .empty();
+    }));
+    histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                        net::OK, 1);
   }
 }
 
@@ -169,6 +179,7 @@ TEST_F(UdpSocketTest, SetDscpFailureDoesNotCallClientOnError) {
       net::ERR_NOT_IMPLEMENTED, net::ERR_UNEXPECTED, net::ERR_INVALID_ARGUMENT,
       net::ERR_FAILED, net::ERR_SOCKET_NOT_CONNECTED};
   for (int error : kErrors) {
+    base::HistogramTester histogram_tester;
     base::RunLoop run_loop;
     EXPECT_CALL(fake_mojo_socket_,
                 SetDiffServCodePoint(static_cast<uint8_t>(DscpMode::kAF41), _))
@@ -183,6 +194,13 @@ TEST_F(UdpSocketTest, SetDscpFailureDoesNotCallClientOnError) {
     run_loop.Run();
     fake_mojo_socket_.FlushForTesting();
     Mock::VerifyAndClearExpectations(&fake_mojo_socket_);
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return !histogram_tester
+                  .GetAllSamples("CastStreaming.Sender.Dscp.SetResult")
+                  .empty();
+    }));
+    histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                        -error, 1);
   }
 
   // The socket must remain usable after DSCP marking fails.
@@ -204,6 +222,7 @@ TEST_F(UdpSocketTest, SetDscpFailureDoesNotCallClientOnError) {
 }
 
 TEST_F(UdpSocketTest, SetDscpBeforeBindForwardsAndIgnoresError) {
+  base::HistogramTester histogram_tester;
   base::RunLoop run_loop;
   EXPECT_CALL(fake_mojo_socket_,
               SetDiffServCodePoint(static_cast<uint8_t>(DscpMode::kAF41), _))
@@ -218,11 +237,19 @@ TEST_F(UdpSocketTest, SetDscpBeforeBindForwardsAndIgnoresError) {
   socket_->SetDscp(DscpMode::kAF41);
   run_loop.Run();
   fake_mojo_socket_.FlushForTesting();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return !histogram_tester
+                .GetAllSamples("CastStreaming.Sender.Dscp.SetResult")
+                .empty();
+  }));
+  histogram_tester.ExpectUniqueSample("CastStreaming.Sender.Dscp.SetResult",
+                                      -net::ERR_UNEXPECTED, 1);
 }
 
 TEST_F(UdpSocketTest, SetDscpSafeWhenDestroyedBeforeCallbackRuns) {
   BindSocket();
 
+  base::HistogramTester histogram_tester;
   base::RunLoop run_loop;
   network::mojom::UDPSocket::SetDiffServCodePointCallback captured_callback;
   EXPECT_CALL(fake_mojo_socket_,
@@ -242,6 +269,7 @@ TEST_F(UdpSocketTest, SetDscpSafeWhenDestroyedBeforeCallbackRuns) {
   socket_.reset();
   std::move(captured_callback).Run(net::ERR_FAILED);
   fake_mojo_socket_.FlushForTesting();
+  histogram_tester.ExpectTotalCount("CastStreaming.Sender.Dscp.SetResult", 0);
 }
 
 }  // namespace openscreen_platform

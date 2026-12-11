@@ -89,6 +89,24 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
     : public openscreen::cast::SenderSession::Client,
       public MediaRemoter::Client {
  public:
+  // What happened with DSCP marking in a negotiated session. These values are
+  // persisted to logs. Entries should not be renumbered and numeric values
+  // should never be reused.
+  //
+  // LINT.IfChange(CastStreamingDscpOutcome)
+  enum class DscpOutcome {
+    // DSCP was not offered because kCastStreamingDscp is disabled.
+    kDisabled = 0,
+    // DSCP was offered, but the sender is not marking its packets.
+    kNotMarked = 1,
+    // The sender is marking its packets, and the receiver did not confirm DSCP.
+    kMarkedSansReceiverSupport = 2,
+    // The sender is marking its packets, and the receiver confirmed DSCP.
+    kMarkedWithReceiverSupport = 3,
+    kMaxValue = kMarkedWithReceiverSupport,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/media/enums.xml:CastStreamingDscpOutcome)
+
   // NOTE: some notes on constructor arguments:
   //    `session_params`: connection information for the receiver.
   //    `max_resolution`: width and height that should never be exceeded.

@@ -552,6 +552,28 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="CastStreaming.Sender.Dscp.Outcome"
+    enum="CastStreamingDscpOutcome" expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records whether the sender marked its packets with DSCP, and whether the
+    receiver confirmed DSCP support in its ANSWER. Recorded each time a
+    mirroring or remoting session is negotiated.
+  </summary>
+</histogram>
+
+<histogram name="CastStreaming.Sender.Dscp.SetResult" enum="NetErrorCodes"
+    expires_after="2027-12-01">
+  <owner>jophba@chromium.org</owner>
+  <owner>openscreen-eng@google.com</owner>
+  <summary>
+    Records the net error returned when the Cast Streaming sender sets DSCP on
+    its UDP socket. 0 means success. Recorded each time the sender sets DSCP,
+    which happens once per negotiated session when marking is enabled.
+  </summary>
+</histogram>
+
 <histogram
     name="CastStreaming.Sender.Video.AverageEncoderUtilization.{EncoderType}"
     units="%" expires_after="2027-08-01">

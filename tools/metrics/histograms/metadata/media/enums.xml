@@ -558,6 +558,17 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//components/cast_receiver/browser/bindings_message_port_connector.h:CastReceiverBindingsConnectTrigger) -->
 
+<!-- LINT.IfChange(CastStreamingDscpOutcome) -->
+
+<enum name="CastStreamingDscpOutcome">
+  <int value="0" label="Disabled"/>
+  <int value="1" label="Offered, not marked"/>
+  <int value="2" label="Marked, receiver did not confirm"/>
+  <int value="3" label="Marked, receiver confirmed"/>
+</enum>
+
+<!-- LINT.ThenChange(//components/mirroring/service/openscreen_session_host.h:CastStreamingDscpOutcome) -->
+
 <!-- LINT.IfChange(CastStreamingFrameDropReason) -->
 
 <enum name="CastStreamingFrameDropReason">
