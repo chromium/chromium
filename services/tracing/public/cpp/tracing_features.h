@@ -13,6 +13,8 @@
 #include "base/component_export.h"
 #include "base/feature_list.h"
 #include "base/metrics/field_trial_params.h"
+#include "build/build_config.h"
+#include "build/chromecast_buildflags.h"
 
 namespace features {
 
@@ -44,8 +46,19 @@ namespace tracing {
 inline constexpr size_t kDefaultSharedMemorySizeBytes =
     4 * 1024 * 1024;  // 4 MB
 
+// Desktop runs `TracingService` out-of-process and needs a larger browser SMB
+// to buffer startup trace events while the service process launches. Android
+// and CastOS run `TracingService` in-process by default
+// (`kTracingServiceInProcess`), and Android shares this SMB size hint with the
+// system `traced` backend across Chrome and WebView host apps, so keep the
+// 4 MB default there.
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_CASTOS)
+inline constexpr size_t kDefaultBrowserSharedMemorySizeBytes =
+    kDefaultSharedMemorySizeBytes;
+#else
 inline constexpr size_t kDefaultBrowserSharedMemorySizeBytes =
     32 * 1024 * 1024;  // 32 MB
+#endif
 
 inline constexpr size_t kDefaultSMBPageSizeBytes = 4 * 1024;
 
