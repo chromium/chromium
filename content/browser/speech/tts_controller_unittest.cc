@@ -22,6 +22,7 @@
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_web_contents.h"
+#include "services/data_decoder/public/cpp/test_support/in_process_data_decoder.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/speech/speech_synthesis.mojom.h"
 
@@ -1668,5 +1669,83 @@ TEST_F(TtsControllerTest, SpeakWhenLoadingBuiltInEngine) {
   EXPECT_FALSE(controller()->IsSpeaking());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+// SSML stripping delegates XML parsing to the data decoder service, provided
+// in-process here.
+class TtsSsmlTest : public testing::Test {
+ public:
+  // If no SSML is stripped, then we want input == output.
+  void RunNoStripSSMLTest(std::string input) { RunSSMLStripTest(input, input); }
+
+  void RunSSMLStripTest(std::string input, std::string expected_string) {
+    auto controller = std::make_unique<TestTtsControllerImpl>();
+
+    std::unique_ptr<TtsUtterance> utterance = TtsUtterance::Create();
+    utterance->SetText(input);
+
+    base::RunLoop run_loop;
+    controller->StripSSML(
+        utterance->GetText(),
+        base::BindOnce(&TtsSsmlTest::CheckCorrect, base::Unretained(this),
+                       run_loop.QuitClosure(), expected_string));
+    run_loop.Run();
+  }
+
+  // Passed as callback to StripSSML.
+  void CheckCorrect(base::OnceClosure quit_loop_closure,
+                    const std::string& expected_string,
+                    const std::string& actual_string) {
+    EXPECT_EQ(expected_string, actual_string);
+    base::ScopedClosureRunner runner(std::move(quit_loop_closure));
+  }
+
+ private:
+  content::BrowserTaskEnvironment task_environment_;
+  data_decoder::test::InProcessDataDecoder in_process_data_decoder_;
+};
+
+TEST_F(TtsSsmlTest, TestStripSSML) {
+  // No SSML should be stripped.
+  RunNoStripSSMLTest("");
+  RunNoStripSSMLTest("What if I told you that 5 < 4?");
+  RunNoStripSSMLTest("What if I told you that  4 > 5?");
+  RunNoStripSSMLTest("Truth is, 4 < 5! And 5 > 4!");
+  RunNoStripSSMLTest(
+      "<?xml version='1.0'?><paragraph>Hello world<speak>Invalid "
+      "ssml</speak></paragraph>");
+  RunNoStripSSMLTest(
+      "<?xml version='1.0'?><paragraph><sentence>Invalid"
+      "SSML</sentence></paragraph>");
+
+  // SSML should be stripped.
+  RunSSMLStripTest("<?xml version='1.0'?><speak>Hello world</speak>",
+                   "Hello world");
+  RunSSMLStripTest(
+      "<?xml version='1.0'?>"
+      "<speak>"
+      "<voice gender='female'>Any female voice here."
+      "<voice category='child'>"
+      "A female child voice here."
+      "<paragraph xml:lang='ja'>"
+      "\u3053\u3093\u306b\u3061\u306f"
+      "</paragraph>"
+      "</voice>"
+      "</voice>"
+      "</speak>",
+      "Any female voice here.A female child voice here."
+      "\u3053\u3093\u306b\u3061\u306f");
+  RunSSMLStripTest(
+      "<?xml version='1.0'?>"
+      "<speak>The <emphasis>second</emphasis> word of this sentence was "
+      "emphasized.</speak>",
+      "The second word of this sentence was emphasized.");
+  RunSSMLStripTest(
+      "<?xml version='1.0'?>"
+      "<!-- Ignore this -->"
+      "<speak xml:lang='en-US'>"
+      "<paragraph>I would like to have a hamburger.</paragraph>"
+      "</speak>",
+      "I would like to have a hamburger.");
+}
 
 }  // namespace content
