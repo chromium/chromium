@@ -832,7 +832,7 @@ unsigned HTMLImageElement::naturalHeight() const {
 
 unsigned HTMLImageElement::LayoutBoxWidth() const {
   LayoutBox* box = GetLayoutBox();
-  return box ? AdjustForAbsoluteZoom::AdjustLayoutUnit(
+  return box ? absolute_zoom::AdjustLayoutUnit(
                    box->PhysicalContentBoxRect().Width(), *box)
                    .Round()
              : 0;
@@ -840,7 +840,7 @@ unsigned HTMLImageElement::LayoutBoxWidth() const {
 
 unsigned HTMLImageElement::LayoutBoxHeight() const {
   LayoutBox* box = GetLayoutBox();
-  return box ? AdjustForAbsoluteZoom::AdjustLayoutUnit(
+  return box ? absolute_zoom::AdjustLayoutUnit(
                    box->PhysicalContentBoxRect().Height(), *box)
                    .Round()
              : 0;

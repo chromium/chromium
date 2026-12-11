@@ -796,8 +796,8 @@ std::unique_ptr<protocol::ListValue> BuildGridTrackSizes(
     if (rtl_offset && direction == kForColumns) {
       main_axis_pos = *rtl_offset + prev_position - width / 2;
     }
-    auto adjusted_size = AdjustForAbsoluteZoom::AdjustFloat(
-        width.ToFloat(), layout_box->Style());
+    auto adjusted_size =
+        absolute_zoom::AdjustFloat(width.ToFloat(), layout_box->Style());
     PhysicalOffset track_size_pos(main_axis_pos, *alt_axis_pos);
     if (direction == kForRows)
       track_size_pos = Transpose(track_size_pos);
@@ -1364,8 +1364,8 @@ const DevtoolsFlexInfo* GetFlexLinesAndItems(LayoutBox* layout_box,
           LogicalBoxFragment(layout_box->Style().GetWritingDirection(),
                              *To<PhysicalBoxFragment>(child_fragment))
               .FirstBaselineOrSynthesize(layout_box->Style().GetFontBaseline());
-      float adjusted_baseline = AdjustForAbsoluteZoom::AdjustFloat(
-          baseline + margins.top, box->Style());
+      float adjusted_baseline =
+          absolute_zoom::AdjustFloat(baseline + margins.top, box->Style());
 
       PhysicalRect item_rect =
           PhysicalRect(fragment_offset.left, fragment_offset.top,
@@ -1996,8 +1996,8 @@ void CollectQuads(Node* node,
       if (containing_view)
         FrameQuadToViewport(containing_view, out_quads[i]);
       if (adjust_for_absolute_zoom) {
-        AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(out_quads[i],
-                                                               *layout_object);
+        absolute_zoom::AdjustQuadMaybeExcludingCssZoom(out_quads[i],
+                                                       *layout_object);
       }
     }
   }
@@ -2563,14 +2563,10 @@ bool InspectorHighlight::GetBoxModel(
   }
 
   if (use_absolute_zoom) {
-    AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(content,
-                                                           *layout_object);
-    AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(padding,
-                                                           *layout_object);
-    AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(border,
-                                                           *layout_object);
-    AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(margin,
-                                                           *layout_object);
+    absolute_zoom::AdjustQuadMaybeExcludingCssZoom(content, *layout_object);
+    absolute_zoom::AdjustQuadMaybeExcludingCssZoom(padding, *layout_object);
+    absolute_zoom::AdjustQuadMaybeExcludingCssZoom(border, *layout_object);
+    absolute_zoom::AdjustQuadMaybeExcludingCssZoom(margin, *layout_object);
   }
 
   float scale = PageScaleFromFrameView(view);
@@ -2589,12 +2585,12 @@ bool InspectorHighlight::GetBoxModel(
                .setBorder(BuildArrayForQuad(border))
                .setMargin(BuildArrayForQuad(margin))
                .setWidth(model_object
-                             ? AdjustForAbsoluteZoom::AdjustLayoutUnit(
+                             ? absolute_zoom::AdjustLayoutUnit(
                                    model_object->OffsetWidth(), *model_object)
                                    .Round()
                              : bounding_box.width())
                .setHeight(model_object
-                              ? AdjustForAbsoluteZoom::AdjustLayoutUnit(
+                              ? absolute_zoom::AdjustLayoutUnit(
                                     model_object->OffsetHeight(), *model_object)
                                     .Round()
                               : bounding_box.height())

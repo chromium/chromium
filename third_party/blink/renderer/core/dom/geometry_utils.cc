@@ -79,7 +79,7 @@ gfx::QuadF ScaleQuadToCSSPixels(const gfx::QuadF& quad,
     return quad;
   }
 
-  float zoom = AdjustForAbsoluteZoom::GetAbsoluteZoom(*layout_object);
+  float zoom = absolute_zoom::Get(*layout_object);
   if (zoom == 1) {
     return quad;
   }
@@ -95,7 +95,7 @@ gfx::QuadF ScaleQuadToLayoutUnits(const gfx::QuadF& quad,
     return quad;
   }
 
-  float zoom = AdjustForAbsoluteZoom::GetAbsoluteZoom(*layout_object);
+  float zoom = absolute_zoom::Get(*layout_object);
   if (zoom == 1) {
     return quad;
   }

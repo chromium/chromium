@@ -33,108 +33,94 @@
 #include "third_party/blink/renderer/platform/geometry/layout_unit.h"
 #include "third_party/blink/renderer/platform/geometry/physical_size.h"
 
-namespace blink {
+namespace blink::absolute_zoom {
 
-class AdjustForAbsoluteZoom {
-  STATIC_ONLY(AdjustForAbsoluteZoom);
-
- public:
-  inline static float GetAbsoluteZoom(const LayoutObject& layout_object) {
-    if (layout_object.GetDocument().StandardizedBrowserZoomEnabled()) {
-      if (LocalFrame* frame = layout_object.GetFrame()) {
-        return frame->LayoutZoomFactor();
-      }
-    }
-    return layout_object.Style().EffectiveZoom();
-  }
-
-  // FIXME: Reduce/remove the dependency on zoom adjusted int values.
-  // The float or LayoutUnit versions of layout values should be used.
-  static int AdjustInt(int value, float zoom_factor) {
-    if (zoom_factor == 1)
-      return value;
-    // Needed because computeLengthInt truncates (rather than rounds) when
-    // scaling up.
-    float fvalue = value;
-    if (zoom_factor > 1) {
-      if (value < 0)
-        fvalue -= 0.5f;
-      else
-        fvalue += 0.5f;
-    }
-    return RoundForImpreciseConversion<int>(fvalue / zoom_factor);
-  }
-  inline static int AdjustInt(int value, const ComputedStyle& style) {
-    float zoom_factor = style.EffectiveZoom();
-    if (zoom_factor == 1)
-      return value;
-    return AdjustInt(value, zoom_factor);
-  }
-  inline static int AdjustInt(int value, LayoutObject* layout_object) {
-    DCHECK(layout_object);
-    return AdjustInt(value, layout_object->Style());
-  }
-
-  inline static float AdjustFloat(float value, const ComputedStyle& style) {
-    return value / style.EffectiveZoom();
-  }
-  inline static float AdjustFloat(float value,
-                                  const LayoutObject& layout_object) {
-    return AdjustFloat(value, layout_object.Style());
-  }
-
-  inline static double AdjustDouble(double value, const ComputedStyle& style) {
-    return value / style.EffectiveZoom();
-  }
-
-  inline static LayoutUnit AdjustLayoutUnit(LayoutUnit value,
-                                            const ComputedStyle& style) {
-    return LayoutUnit(value / style.EffectiveZoom());
-  }
-  inline static LayoutUnit AdjustLayoutUnit(LayoutUnit value,
-                                            LayoutObject& layout_object) {
-    return AdjustLayoutUnit(value, layout_object.Style());
-  }
-  inline static PhysicalSize AdjustPhysicalSize(PhysicalSize size,
-                                                const ComputedStyle& style) {
-    return PhysicalSize(AdjustLayoutUnit(size.width, style),
-                        AdjustLayoutUnit(size.height, style));
-  }
-  inline static gfx::SizeF AdjustSize(gfx::SizeF size,
-                                      const ComputedStyle& style) {
-    return gfx::SizeF{AdjustFloat(size.width(), style),
-                      AdjustFloat(size.height(), style)};
-  }
-
-  inline static void AdjustQuadMaybeExcludingCSSZoom(
-      gfx::QuadF& quad,
-      const LayoutObject& layout_object) {
-    float zoom = GetAbsoluteZoom(layout_object);
-    if (zoom != 1)
-      quad.Scale(1 / zoom, 1 / zoom);
-  }
-  inline static void AdjustRectMaybeExcludingCSSZoom(
-      gfx::RectF& rect,
-      const LayoutObject& layout_object) {
-    float zoom = GetAbsoluteZoom(layout_object);
-
-    if (zoom != 1) {
-      rect.Scale(1 / zoom, 1 / zoom);
+inline float Get(const LayoutObject& layout_object) {
+  if (layout_object.GetDocument().StandardizedBrowserZoomEnabled()) {
+    if (LocalFrame* frame = layout_object.GetFrame()) {
+      return frame->LayoutZoomFactor();
     }
   }
+  return layout_object.Style().EffectiveZoom();
+}
 
-  inline static float AdjustScroll(float scroll_offset, float zoom_factor) {
-    return scroll_offset / zoom_factor;
+// FIXME: Reduce/remove the dependency on zoom adjusted int values.
+// The float or LayoutUnit versions of layout values should be used.
+inline int AdjustInt(int value, float zoom_factor) {
+  if (zoom_factor == 1) {
+    return value;
   }
-  inline static float AdjustScroll(float scroll_offset,
+  // Needed because computeLengthInt truncates (rather than rounds) when
+  // scaling up.
+  float fvalue = value;
+  if (zoom_factor > 1) {
+    if (value < 0) {
+      fvalue -= 0.5f;
+    } else {
+      fvalue += 0.5f;
+    }
+  }
+  return RoundForImpreciseConversion<int>(fvalue / zoom_factor);
+}
+inline int AdjustInt(int value, const ComputedStyle& style) {
+  float zoom_factor = style.EffectiveZoom();
+  if (zoom_factor == 1) {
+    return value;
+  }
+  return AdjustInt(value, zoom_factor);
+}
+inline int AdjustInt(int value, const LayoutObject& layout_object) {
+  return AdjustInt(value, layout_object.Style());
+}
+
+inline float AdjustFloat(float value, const ComputedStyle& style) {
+  return value / style.EffectiveZoom();
+}
+
+inline LayoutUnit AdjustLayoutUnit(LayoutUnit value,
                                    const ComputedStyle& style) {
-    return AdjustScroll(scroll_offset, style.EffectiveZoom());
-  }
-  inline static double AdjustScroll(double value, LayoutObject& layout_object) {
-    return AdjustScroll(value, layout_object.Style());
-  }
-};
+  return LayoutUnit(value / style.EffectiveZoom());
+}
+inline LayoutUnit AdjustLayoutUnit(LayoutUnit value,
+                                   const LayoutObject& layout_object) {
+  return AdjustLayoutUnit(value, layout_object.Style());
+}
+inline PhysicalSize AdjustPhysicalSize(PhysicalSize size,
+                                       const ComputedStyle& style) {
+  return PhysicalSize(AdjustLayoutUnit(size.width, style),
+                      AdjustLayoutUnit(size.height, style));
+}
+inline gfx::SizeF AdjustSize(gfx::SizeF size, const ComputedStyle& style) {
+  return gfx::SizeF{AdjustFloat(size.width(), style),
+                    AdjustFloat(size.height(), style)};
+}
 
-}  // namespace blink
+inline void AdjustQuadMaybeExcludingCssZoom(gfx::QuadF& quad,
+                                            const LayoutObject& layout_object) {
+  float zoom = Get(layout_object);
+  if (zoom != 1) {
+    quad.Scale(1 / zoom, 1 / zoom);
+  }
+}
+inline void AdjustRectMaybeExcludingCssZoom(gfx::RectF& rect,
+                                            const LayoutObject& layout_object) {
+  float zoom = Get(layout_object);
+
+  if (zoom != 1) {
+    rect.Scale(1 / zoom, 1 / zoom);
+  }
+}
+
+inline float AdjustScroll(float scroll_offset, float zoom_factor) {
+  return scroll_offset / zoom_factor;
+}
+inline float AdjustScroll(float scroll_offset, const ComputedStyle& style) {
+  return AdjustScroll(scroll_offset, style.EffectiveZoom());
+}
+inline double AdjustScroll(double value, const LayoutObject& layout_object) {
+  return AdjustScroll(value, layout_object.Style());
+}
+
+}  // namespace blink::absolute_zoom
 
 #endif  // THIRD_PARTY_BLINK_RENDERER_CORE_LAYOUT_ADJUST_FOR_ABSOLUTE_ZOOM_H_

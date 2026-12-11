@@ -2322,8 +2322,8 @@ int HTMLInputElement::scrollWidth() {
   // in the client rect.
   LayoutUnit adjustment = PhysicalClientRect(*box).Width() -
                           editor_box->PhysicalPaddingBoxRect().Width();
-  return AdjustForAbsoluteZoom::AdjustLayoutUnit(
-             editor_box->ScrollWidth() + adjustment, box->Style())
+  return absolute_zoom::AdjustLayoutUnit(editor_box->ScrollWidth() + adjustment,
+                                         box->Style())
       .Round();
 }
 
@@ -2347,7 +2347,7 @@ int HTMLInputElement::scrollHeight() {
   // in the client rect.
   LayoutUnit adjustment = PhysicalClientRect(*box).Height() -
                           editor_box->PhysicalPaddingBoxRect().Height();
-  return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+  return absolute_zoom::AdjustLayoutUnit(
              editor_box->ScrollHeight() + adjustment, box->Style())
       .Round();
 }

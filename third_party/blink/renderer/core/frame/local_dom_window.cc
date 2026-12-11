@@ -1759,8 +1759,8 @@ int LocalDOMWindow::innerHeight() const {
     return 0;
   }
 
-  return AdjustForAbsoluteZoom::AdjustInt(GetViewportSize().height(),
-                                          GetFrame()->LayoutZoomFactor());
+  return absolute_zoom::AdjustInt(GetViewportSize().height(),
+                                  GetFrame()->LayoutZoomFactor());
 }
 
 int LocalDOMWindow::innerWidth() const {
@@ -1768,8 +1768,8 @@ int LocalDOMWindow::innerWidth() const {
     return 0;
   }
 
-  return AdjustForAbsoluteZoom::AdjustInt(GetViewportSize().width(),
-                                          GetFrame()->LayoutZoomFactor());
+  return absolute_zoom::AdjustInt(GetViewportSize().width(),
+                                  GetFrame()->LayoutZoomFactor());
 }
 
 int LocalDOMWindow::screenX() const {
@@ -1841,8 +1841,8 @@ double LocalDOMWindow::scrollX() const {
   // TODO(bokan): This is wrong when the document.rootScroller is non-default.
   // crbug.com/505516.
   double viewport_x = view->LayoutViewport()->GetWebExposedScrollOffset().x();
-  return AdjustForAbsoluteZoom::AdjustScroll(viewport_x,
-                                             GetFrame()->LayoutZoomFactor());
+  return absolute_zoom::AdjustScroll(viewport_x,
+                                     GetFrame()->LayoutZoomFactor());
 }
 
 double LocalDOMWindow::scrollY() const {
@@ -1864,8 +1864,8 @@ double LocalDOMWindow::scrollY() const {
   // TODO(bokan): This is wrong when the document.rootScroller is non-default.
   // crbug.com/505516.
   double viewport_y = view->LayoutViewport()->GetWebExposedScrollOffset().y();
-  return AdjustForAbsoluteZoom::AdjustScroll(viewport_y,
-                                             GetFrame()->LayoutZoomFactor());
+  return absolute_zoom::AdjustScroll(viewport_y,
+                                     GetFrame()->LayoutZoomFactor());
 }
 
 DOMViewport* LocalDOMWindow::viewport() {

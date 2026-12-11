@@ -16,7 +16,7 @@ class ComputedStyle;
 inline CSSPrimitiveValue* ZoomAdjustedPixelValue(double value,
                                                  const ComputedStyle& style) {
   return CSSNumericLiteralValue::Create(
-      AdjustForAbsoluteZoom::AdjustFloat(value, style),
+      absolute_zoom::AdjustFloat(value, style),
       CSSPrimitiveValue::UnitType::kPixels);
 }
 

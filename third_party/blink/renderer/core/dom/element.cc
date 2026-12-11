@@ -2567,7 +2567,7 @@ int Element::OffsetLeft() {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
   if (const auto* layout_object = GetLayoutBoxModelObject()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                layout_object->OffsetPoint(OffsetParent()).left,
                layout_object->Style())
         .Round();
@@ -2579,7 +2579,7 @@ int Element::OffsetTop() {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
   if (const auto* layout_object = GetLayoutBoxModelObject()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                layout_object->OffsetPoint(OffsetParent()).top,
                layout_object->Style())
         .Round();
@@ -2591,8 +2591,8 @@ int Element::OffsetWidth() {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
   if (const auto* layout_object = GetLayoutBoxModelObject()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(layout_object->OffsetWidth(),
-                                                   layout_object->Style())
+    return absolute_zoom::AdjustLayoutUnit(layout_object->OffsetWidth(),
+                                           layout_object->Style())
         .Round();
   }
   return 0;
@@ -2602,8 +2602,8 @@ int Element::OffsetHeight() {
   GetDocument().UpdateStyleAndLayoutForNode(this,
                                             DocumentUpdateReason::kJavaScript);
   if (const auto* layout_object = GetLayoutBoxModelObject()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
-               layout_object->OffsetHeight(), layout_object->Style())
+    return absolute_zoom::AdjustLayoutUnit(layout_object->OffsetHeight(),
+                                           layout_object->Style())
         .Round();
   }
   return 0;
@@ -2655,7 +2655,7 @@ PhysicalRect Element::PhysicalClientRect(const LayoutBox& box) {
 
 int Element::ClientLeftNoLayout() const {
   if (const auto* layout_object = GetLayoutBox()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                PhysicalClientRect(*layout_object).offset.left,
                layout_object->Style())
         .Round();
@@ -2665,7 +2665,7 @@ int Element::ClientLeftNoLayout() const {
 
 int Element::ClientTopNoLayout() const {
   if (const auto* layout_object = GetLayoutBox()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                PhysicalClientRect(*layout_object).offset.top,
                layout_object->Style())
         .Round();
@@ -2761,12 +2761,12 @@ int Element::clientWidth() {
         // OverflowClipRect() may return infinite along a particular axis if
         // |layout_view| is not a scroll-container.
         DCHECK(layout_view->IsScrollContainer());
-        return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+        return absolute_zoom::AdjustLayoutUnit(
                    layout_view->OverflowClipRect().Width(),
                    layout_view->Style())
             .Round();
       }
-      return AdjustForAbsoluteZoom::AdjustInt(
+      return absolute_zoom::AdjustInt(
           layout_view->GetLayoutSize(kExcludeScrollbars).width(),
           layout_view->Style());
     }
@@ -2777,7 +2777,7 @@ int Element::clientWidth() {
   if (const auto* box = GetLayoutBox()) {
     // We don't have a table-wrapper box which is what clientWidth should be
     // using, just use the border-box size.
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                box->IsTable() ? box->StitchedSize().width
                               : PhysicalClientRect(*box).Width(),
                box->Style())
@@ -2806,12 +2806,12 @@ int Element::clientHeight() {
         // OverflowClipRect() may return infinite along a particular axis if
         // |layout_view| is not a scroll-container.
         DCHECK(layout_view->IsScrollContainer());
-        return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+        return absolute_zoom::AdjustLayoutUnit(
                    layout_view->OverflowClipRect().Height(),
                    layout_view->Style())
             .Round();
       }
-      return AdjustForAbsoluteZoom::AdjustInt(
+      return absolute_zoom::AdjustInt(
           layout_view->GetLayoutSize(kExcludeScrollbars).height(),
           layout_view->Style());
     }
@@ -2823,7 +2823,7 @@ int Element::clientHeight() {
   if (const auto* box = GetLayoutBox()) {
     // We don't have a table-wrapper box which is what clientHeight should be
     // using, just use the border-box size.
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(
+    return absolute_zoom::AdjustLayoutUnit(
                box->IsTable() ? box->StitchedSize().height
                               : PhysicalClientRect(*box).Height(),
                box->Style())
@@ -2875,7 +2875,7 @@ double Element::scrollLeft() {
               kElementWithLeftwardOrUpwardOverflowDirection_ScrollLeftOrTop);
     }
 
-    return AdjustForAbsoluteZoom::AdjustScroll(
+    return absolute_zoom::AdjustScroll(
         scrollable_area->GetWebExposedScrollOffset().x(), *GetLayoutBox());
   }
 
@@ -2915,7 +2915,7 @@ double Element::scrollTop() {
               kElementWithLeftwardOrUpwardOverflowDirection_ScrollLeftOrTop);
     }
 
-    return AdjustForAbsoluteZoom::AdjustScroll(
+    return absolute_zoom::AdjustScroll(
         scrollable_area->GetWebExposedScrollOffset().y(), *GetLayoutBox());
   }
 
@@ -3047,7 +3047,7 @@ int Element::scrollWidth() {
 
   if (GetDocument().ScrollingElementNoLayout() == this) {
     if (GetDocument().View()) {
-      return AdjustForAbsoluteZoom::AdjustInt(
+      return absolute_zoom::AdjustInt(
           GetDocument().View()->LayoutViewport()->ContentsSize().width(),
           GetDocument().GetFrame()->LayoutZoomFactor());
     }
@@ -3055,8 +3055,7 @@ int Element::scrollWidth() {
   }
 
   if (LayoutBox* box = GetLayoutBox()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(box->ScrollWidth(), *box)
-        .Round();
+    return absolute_zoom::AdjustLayoutUnit(box->ScrollWidth(), *box).Round();
   }
   return 0;
 }
@@ -3071,7 +3070,7 @@ int Element::scrollHeight() {
 
   if (GetDocument().ScrollingElementNoLayout() == this) {
     if (GetDocument().View()) {
-      return AdjustForAbsoluteZoom::AdjustInt(
+      return absolute_zoom::AdjustInt(
           GetDocument().View()->LayoutViewport()->ContentsSize().height(),
           GetDocument().GetFrame()->LayoutZoomFactor());
     }
@@ -3079,8 +3078,7 @@ int Element::scrollHeight() {
   }
 
   if (LayoutBox* box = GetLayoutBox()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(box->ScrollHeight(), *box)
-        .Round();
+    return absolute_zoom::AdjustLayoutUnit(box->ScrollHeight(), *box).Round();
   }
   return 0;
 }

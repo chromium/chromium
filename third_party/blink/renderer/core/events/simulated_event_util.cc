@@ -66,13 +66,13 @@ void PopulateMouseEventInitCoordinates(
         dom_window->GetFrame()->View()->FrameToScreen(center_rect).origin();
 
     initializer->setScreenX(
-        AdjustForAbsoluteZoom::AdjustInt(screen_center.x(), layout_object));
+        absolute_zoom::AdjustInt(screen_center.x(), *layout_object));
     initializer->setScreenY(
-        AdjustForAbsoluteZoom::AdjustInt(screen_center.y(), layout_object));
-    initializer->setClientX(AdjustForAbsoluteZoom::AdjustInt(
-        frame_center_point.x(), layout_object));
-    initializer->setClientY(AdjustForAbsoluteZoom::AdjustInt(
-        frame_center_point.y(), layout_object));
+        absolute_zoom::AdjustInt(screen_center.y(), *layout_object));
+    initializer->setClientX(
+        absolute_zoom::AdjustInt(frame_center_point.x(), *layout_object));
+    initializer->setClientY(
+        absolute_zoom::AdjustInt(frame_center_point.y(), *layout_object));
   }
 }
 

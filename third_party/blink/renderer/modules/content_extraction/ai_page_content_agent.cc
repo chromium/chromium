@@ -2117,8 +2117,7 @@ LayoutUnit ResolveDefaultLineHeight(const ComputedStyle& style) {
 
 uint32_t ComputeDefaultLineHeightPx(const ComputedStyle& style) {
   const LayoutUnit adjusted_line_height =
-      AdjustForAbsoluteZoom::AdjustLayoutUnit(ResolveDefaultLineHeight(style),
-                                              style);
+      absolute_zoom::AdjustLayoutUnit(ResolveDefaultLineHeight(style), style);
   // Consumers use this as a minimum row size, so keep fractional and zero-ish
   // values conservative instead of rounding down to 0.
   return static_cast<uint32_t>(std::max(1, adjusted_line_height.Ceil()));

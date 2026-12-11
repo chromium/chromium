@@ -279,7 +279,7 @@ float MediaValues::CalculateLineHeight(LocalFrame* frame) {
   CHECK(frame);
   CHECK(frame->ContentLayoutObject());
   const ComputedStyle& style = frame->ContentLayoutObject()->Style();
-  return AdjustForAbsoluteZoom::AdjustFloat(style.ComputedLineHeight(), style);
+  return absolute_zoom::AdjustFloat(style.ComputedLineHeight(), style);
 }
 
 const String MediaValues::CalculateMediaType(LocalFrame* frame) {

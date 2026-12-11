@@ -193,8 +193,8 @@ unsigned ImageInputType::Height() const {
   }
 
   LayoutBox* box = GetElement().GetLayoutBox();
-  return box ? AdjustForAbsoluteZoom::AdjustInt(
-                   box->PhysicalContentBoxRect().Height().ToInt(), box)
+  return box ? absolute_zoom::AdjustInt(
+                   box->PhysicalContentBoxRect().Height().ToInt(), *box)
              : 0;
 }
 
@@ -217,8 +217,8 @@ unsigned ImageInputType::Width() const {
   }
 
   LayoutBox* box = GetElement().GetLayoutBox();
-  return box ? AdjustForAbsoluteZoom::AdjustInt(
-                   box->PhysicalContentBoxRect().Width().ToInt(), box)
+  return box ? absolute_zoom::AdjustInt(
+                   box->PhysicalContentBoxRect().Width().ToInt(), *box)
              : 0;
 }
 

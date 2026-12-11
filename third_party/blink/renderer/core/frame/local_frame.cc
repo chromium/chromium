@@ -4003,9 +4003,9 @@ void LocalFrame::SetVirtualKeyboardOverlayGeometry(const gfx::Rect& rect) {
           document->View() ? document->View()->Size() : gfx::Size();
       const float layout_zoom = LayoutZoomFactor();
       const int viewport_width =
-          AdjustForAbsoluteZoom::AdjustInt(viewport_size.width(), layout_zoom);
+          absolute_zoom::AdjustInt(viewport_size.width(), layout_zoom);
       const int viewport_height =
-          AdjustForAbsoluteZoom::AdjustInt(viewport_size.height(), layout_zoom);
+          absolute_zoom::AdjustInt(viewport_size.height(), layout_zoom);
       right = std::max(0, viewport_width - visible_rect.right());
       bottom = std::max(0, viewport_height - visible_rect.bottom());
     }

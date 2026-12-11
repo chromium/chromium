@@ -105,8 +105,7 @@ float DOMVisualViewport::pageLeft() const {
   if (frame->IsMainFrame() && page->GetVisualViewport().IsActiveViewport())
     viewport_x += page->GetVisualViewport().GetWebExposedScrollOffset().x();
 
-  return AdjustForAbsoluteZoom::AdjustScroll(viewport_x,
-                                             frame->LayoutZoomFactor());
+  return absolute_zoom::AdjustScroll(viewport_x, frame->LayoutZoomFactor());
 }
 
 float DOMVisualViewport::pageTop() const {
@@ -132,8 +131,7 @@ float DOMVisualViewport::pageTop() const {
   if (frame->IsMainFrame() && page->GetVisualViewport().IsActiveViewport())
     viewport_y += page->GetVisualViewport().GetWebExposedScrollOffset().y();
 
-  return AdjustForAbsoluteZoom::AdjustScroll(viewport_y,
-                                             frame->LayoutZoomFactor());
+  return absolute_zoom::AdjustScroll(viewport_y, frame->LayoutZoomFactor());
 }
 
 double DOMVisualViewport::width() const {
@@ -148,8 +146,8 @@ double DOMVisualViewport::width() const {
     auto* scrollable_area = frame->View()->LayoutViewport();
     float width =
         scrollable_area->VisibleContentRect(kExcludeScrollbars).width();
-    return AdjustForAbsoluteZoom::AdjustInt(ClampTo<int>(ceilf(width)),
-                                            frame->LayoutZoomFactor());
+    return absolute_zoom::AdjustInt(ClampTo<int>(ceilf(width)),
+                                    frame->LayoutZoomFactor());
   }
 
   if (Page* page = frame->GetPage())
@@ -170,8 +168,8 @@ double DOMVisualViewport::height() const {
     auto* scrollable_area = frame->View()->LayoutViewport();
     float height =
         scrollable_area->VisibleContentRect(kExcludeScrollbars).height();
-    return AdjustForAbsoluteZoom::AdjustInt(ClampTo<int>(ceilf(height)),
-                                            frame->LayoutZoomFactor());
+    return absolute_zoom::AdjustInt(ClampTo<int>(ceilf(height)),
+                                    frame->LayoutZoomFactor());
   }
 
   if (Page* page = frame->GetPage())

@@ -95,11 +95,11 @@ double ComputeTriggerBoundary(std::optional<TimelineOffset> offset,
   if (offset) {
     // |range_offsets| is in physical pixels. Get the range values in CSS
     // pixels.
-    double range_start_in_css = AdjustForAbsoluteZoom::AdjustScroll(
+    double range_start_in_css = absolute_zoom::AdjustScroll(
         range_offsets.start, *timeline_source.GetLayoutBox());
-    double range_in_css = AdjustForAbsoluteZoom::AdjustScroll(
-        range_offsets.end - range_offsets.start,
-        *timeline_source.GetLayoutBox());
+    double range_in_css =
+        absolute_zoom::AdjustScroll(range_offsets.end - range_offsets.start,
+                                    *timeline_source.GetLayoutBox());
 
     LayoutUnit range_offset_in_css;
     if (timeline.IsViewTimeline()) {
@@ -322,9 +322,9 @@ TimelineTriggerRange::ComputeTriggerBoundaries(double current_offset,
   // the associated scroll container.
   // For a ViewTimeline, these correspond to the cover 0% and cover 100%
   // respectively.
-  const double default_start_position = AdjustForAbsoluteZoom::AdjustScroll(
+  const double default_start_position = absolute_zoom::AdjustScroll(
       scroll_offsets->start, *timeline_source.GetLayoutBox());
-  const double default_end_position = AdjustForAbsoluteZoom::AdjustScroll(
+  const double default_end_position = absolute_zoom::AdjustScroll(
       scroll_offsets->end, *timeline_source.GetLayoutBox());
 
   boundaries.activation_start =
@@ -390,7 +390,7 @@ TimelineTriggerRange::ComputeState() {
 
     Node* timeline_source = ComputeBoundariesSource(*timeline);
 
-    current_offset = AdjustForAbsoluteZoom::AdjustScroll(
+    current_offset = absolute_zoom::AdjustScroll(
         *current_offset, *timeline_source->GetLayoutObject());
 
     const std::optional<TriggerBoundaries>& trigger_boundaries =

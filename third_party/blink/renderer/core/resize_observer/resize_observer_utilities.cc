@@ -37,9 +37,9 @@ LogicalOffset ComputePaintOffset(const LayoutObject& layout_object,
 float AdjustForZoom(LayoutUnit value, const ComputedStyle& style) {
   if (!RuntimeEnabledFeatures::
           ResizeObserverUnroundedZoomAdjustedSizesEnabled()) {
-    return AdjustForAbsoluteZoom::AdjustLayoutUnit(value, style);
+    return absolute_zoom::AdjustLayoutUnit(value, style);
   }
-  return AdjustForAbsoluteZoom::AdjustFloat(value, style);
+  return absolute_zoom::AdjustFloat(value, style);
 }
 
 }  // namespace

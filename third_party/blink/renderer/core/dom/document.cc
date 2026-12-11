@@ -9169,7 +9169,7 @@ void Document::AdjustQuadsForScrollAndAbsoluteZoom(
   }
 
   for (auto& quad : quads)
-    AdjustForAbsoluteZoom::AdjustQuadMaybeExcludingCSSZoom(quad, layout_object);
+    absolute_zoom::AdjustQuadMaybeExcludingCssZoom(quad, layout_object);
 }
 
 void Document::AdjustRectForScrollAndAbsoluteZoom(
@@ -9179,7 +9179,7 @@ void Document::AdjustRectForScrollAndAbsoluteZoom(
     return;
   }
 
-  AdjustForAbsoluteZoom::AdjustRectMaybeExcludingCSSZoom(rect, layout_object);
+  absolute_zoom::AdjustRectMaybeExcludingCssZoom(rect, layout_object);
 }
 
 void Document::SetForceSynchronousParsingForTesting(bool enabled) {

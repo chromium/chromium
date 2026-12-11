@@ -4658,7 +4658,7 @@ void HTMLElement::HandleKeypressEvent(KeyboardEvent& event) {
 int HTMLElement::AdjustedOffsetForZoom(LayoutUnit offset) {
   const auto* layout_object = GetLayoutObject();
   DCHECK(layout_object);
-  return AdjustForAbsoluteZoom::AdjustLayoutUnit(offset, layout_object->Style())
+  return absolute_zoom::AdjustLayoutUnit(offset, layout_object->Style())
       .Round();
 }
 

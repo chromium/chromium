@@ -4046,8 +4046,7 @@ void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
       (physical_size.width >= 0 || physical_size.width == kIndefiniteSize) &&
       (physical_size.height >= 0 || physical_size.height == kIndefiniteSize));
   physical_size.ClampNegativeToZero();
-  physical_size =
-      AdjustForAbsoluteZoom::AdjustPhysicalSize(physical_size, style);
+  physical_size = absolute_zoom::AdjustPhysicalSize(physical_size, style);
   PhysicalAxes physical_axes = ToPhysicalAxes(contained_axes, writing_mode);
 
   StyleRecalcChange change;

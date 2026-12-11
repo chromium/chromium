@@ -1422,7 +1422,7 @@ bool LocalFrameView::RecordNaturalDimensions() {
       return false;
     }
     recorded_size =
-        AdjustForAbsoluteZoom::AdjustSize(recorded_size, layout_view->Style());
+        absolute_zoom::AdjustSize(recorded_size, layout_view->Style());
   }
   if (unscaled_natural_size_ == recorded_size) {
     return false;
@@ -1562,8 +1562,8 @@ std::optional<NaturalSizingInfo> LocalFrameView::GetNaturalDimensions() const {
   }
   const LayoutView* layout_view = GetLayoutView();
   DCHECK(layout_view);
-  const gfx::SizeF unscaled_natural_size = AdjustForAbsoluteZoom::AdjustSize(
-      *unscaled_natural_size_, layout_view->Style());
+  const gfx::SizeF unscaled_natural_size =
+      absolute_zoom::AdjustSize(*unscaled_natural_size_, layout_view->Style());
   return NaturalSizingInfo::MakeSize(unscaled_natural_size);
 }
 
@@ -5094,12 +5094,12 @@ void LocalFrameView::Hide() {
 
 int LocalFrameView::ViewportWidth() const {
   int viewport_width = GetLayoutSize().width();
-  return AdjustForAbsoluteZoom::AdjustInt(viewport_width, GetLayoutView());
+  return absolute_zoom::AdjustInt(viewport_width, *GetLayoutView());
 }
 
 int LocalFrameView::ViewportHeight() const {
   int viewport_height = GetLayoutSize().height();
-  return AdjustForAbsoluteZoom::AdjustInt(viewport_height, GetLayoutView());
+  return absolute_zoom::AdjustInt(viewport_height, *GetLayoutView());
 }
 
 ScrollableArea* LocalFrameView::GetScrollableArea() {

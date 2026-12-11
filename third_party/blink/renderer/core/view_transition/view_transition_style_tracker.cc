@@ -1801,8 +1801,8 @@ bool ViewTransitionStyleTracker::RunPostPrePaintStepsForElement(
 
   const auto& style = layout_object->Style();
   gfx::Vector2dF border_offset(
-      AdjustForAbsoluteZoom::AdjustFloat(style.BorderLeftWidth(), style),
-      AdjustForAbsoluteZoom::AdjustFloat(style.BorderTopWidth(), style));
+      absolute_zoom::AdjustFloat(style.BorderLeftWidth(), style),
+      absolute_zoom::AdjustFloat(style.BorderTopWidth(), style));
 
   if (element_data->container_properties == container_properties &&
       visual_overflow_rect_in_layout_space ==

@@ -678,11 +678,9 @@ void IntersectionGeometry::ComputeGeometry(const RootGeometry& root_geometry,
 
   // This must be the last step after all calculations in zoomed coordinates.
   if (flags_.Has(kShouldConvertToCSSPixels)) {
-    AdjustForAbsoluteZoom::AdjustRectMaybeExcludingCSSZoom(target_rect_,
-                                                           *target);
-    AdjustForAbsoluteZoom::AdjustRectMaybeExcludingCSSZoom(intersection_rect_,
-                                                           *target);
-    AdjustForAbsoluteZoom::AdjustRectMaybeExcludingCSSZoom(root_rect_, *root);
+    absolute_zoom::AdjustRectMaybeExcludingCssZoom(target_rect_, *target);
+    absolute_zoom::AdjustRectMaybeExcludingCssZoom(intersection_rect_, *target);
+    absolute_zoom::AdjustRectMaybeExcludingCssZoom(root_rect_, *root);
   }
 }
 

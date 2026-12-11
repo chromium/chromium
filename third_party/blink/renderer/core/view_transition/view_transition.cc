@@ -1086,11 +1086,11 @@ void ViewTransition::SaveRememberedSizeIfNeeded(State old_state,
       const auto* style = scope_->GetComputedStyle();
       if (style) {
         PhysicalRect content_box = box->PhysicalContentBoxRect();
-        LayoutUnit inline_size = AdjustForAbsoluteZoom::AdjustLayoutUnit(
+        LayoutUnit inline_size = absolute_zoom::AdjustLayoutUnit(
             style->IsHorizontalWritingMode() ? content_box.Width()
                                              : content_box.Height(),
             *style);
-        LayoutUnit block_size = AdjustForAbsoluteZoom::AdjustLayoutUnit(
+        LayoutUnit block_size = absolute_zoom::AdjustLayoutUnit(
             style->IsHorizontalWritingMode() ? content_box.Height()
                                              : content_box.Width(),
             *style);

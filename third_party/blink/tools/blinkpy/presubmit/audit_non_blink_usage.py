@@ -860,6 +860,7 @@ _CONFIG = [
             'url::.+',
             # Nested namespaces under the blink namespace
             '[a-z_]+_names::.+',
+            'absolute_zoom::.+',
             'bindings::.+',
             'canvas_heuristic_parameters::.+',
             'compositor_target_property::.+',
