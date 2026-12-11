@@ -172,10 +172,17 @@ using chrome_test_util::SettingsSignInRowMatcher;
                  chrome_test_util::ActionSheetItemWithAccessibilityLabelId(
                      IDS_IOS_REMOVE_ACCOUNT_LABEL)] performAction:grey_tap()];
 
-  // Check that the user is signed out and the Main Settings screen is shown.
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:SettingsSignInRowMatcher()];
+  // Forgetting the identity and the resulting sign-out are asynchronous and not
+  // tracked by EarlGrey, so wait for the sign-out first.
   [SigninEarlGrey verifySignedOut];
+
+  // The sign-out has already triggered closing the account settings screen, so
+  // only wait for its dismissal and pop animations to finish, allowing extra
+  // time for the Main Settings screen to be shown.
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:SettingsSignInRowMatcher()
+                                  timeout:base::test::ios::
+                                              kWaitForActionTimeout];
 
   [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
       performAction:grey_tap()];
