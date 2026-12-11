@@ -2,7 +2,7 @@ Name: Earl Grey 2
 Short Name: EG2
 URL: https://github.com/google/EarlGrey
 Version: N/A
-Revision: a95dde797980bb559afdf28dc581f90130da81d8
+Revision: 46da16ae4bd4b63c52125aaad230aaa382a00d35
 Update Mechanism: Autoroll
 License: CC-BY-4.0, Apache-2.0
 License File: LICENSE
