@@ -16,18 +16,42 @@ export function getHtml(this: RecentlyClosedWidgetElement) {
         '', 'modulesMoreActions', 'widgetsRecentlyClosedTitle')}"
     @disable-button-click="${this.onDisableButtonClick_}">
 </ntp-module-header>
-<div id="zeroState">
-  <div id="zeroStateIconContainer" aria-hidden="true">
-    <cr-icon id="zeroStateIconBackground" icon="modules:cookie"></cr-icon>
-    <cr-icon id="zeroStateIcon" icon="cr:history"></cr-icon>
+${this.entries.length === 0 ? html`
+  <div id="zeroState">
+    <div id="zeroStateIconContainer" aria-hidden="true">
+      <cr-icon id="zeroStateIconBackground" icon="modules:cookie"></cr-icon>
+      <cr-icon id="zeroStateIcon" icon="cr:history"></cr-icon>
+    </div>
+    <p id="zeroStateHeading">
+      ${this.i18n('widgetsRecentlyClosedZeroStateHeading')}
+    </p>
+    <p id="zeroStateDescription">
+      ${this.i18n('widgetsRecentlyClosedZeroStateDescription')}
+    </p>
   </div>
-  <p id="zeroStateHeading">
-    ${this.i18n('widgetsRecentlyClosedZeroStateHeading')}
-  </p>
-  <p id="zeroStateDescription">
-    ${this.i18n('widgetsRecentlyClosedZeroStateDescription')}
-  </p>
-</div>
+` : html`
+  <div id="entries">
+    ${this.entries.map(item => html`
+      <div class="entry" title="${item.title}">
+        <div class="entry-mark" aria-hidden="true">
+          <cr-icon class="entry-mark-background" icon="modules:cookie">
+          </cr-icon>
+          ${this.isTabEntry_(item) ? html`
+            <div class="entry-favicon-wrapper">
+              <div class="entry-favicon"
+                  .style="${this.getFaviconStyle_(item)}">
+              </div>
+            </div>
+          ` : html`
+            <cr-icon class="entry-icon" icon="modules:select-window"></cr-icon>
+          `}
+        </div>
+        <span class="entry-title">${item.title}</span>
+        <span class="entry-time">${item.timeSinceClosedText}</span>
+      </div>
+    `)}
+  </div>
+`}
 <div id="footer">
   <a id="openHistoryLink" href="chrome://history"
       @click="${this.onOpenHistoryLinkClick_}">

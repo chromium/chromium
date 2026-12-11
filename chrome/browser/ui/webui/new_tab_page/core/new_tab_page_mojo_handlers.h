@@ -20,6 +20,7 @@
 #include "chrome/browser/new_tab_page/modules/v2/most_relevant_tab_resumption/most_relevant_tab_resumption.mojom.h"
 #include "chrome/browser/new_tab_page/modules/v2/tab_groups/tab_groups.mojom.h"
 #include "chrome/browser/new_tab_page/modules/widget_platform/widget_platform.mojom.h"
+#include "chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed/recently_closed.mojom.h"
 #include "chrome/browser/ui/webui/customize_buttons/customize_buttons.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/action_chips/action_chips.mojom.h"
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page.mojom.h"
@@ -55,6 +56,7 @@ class MostVisitedPrefObserver;
 class NewTabPageHandler;
 class Profile;
 class RealboxHandler;
+class RecentlyClosedPageHandler;
 class WidgetPlatformPageHandler;
 #if !BUILDFLAG(IS_ANDROID)
 class LaunchpadPageHandler;
@@ -99,6 +101,7 @@ class NewTabPageMojoHandlers
       public customize_buttons::mojom::CustomizeButtonsHandlerFactory,
       public help_bubble::mojom::HelpBubbleHandlerFactory,
       public ntp::widget_platform::mojom::PageHandlerFactory,
+      public ntp::recently_closed::mojom::PageHandlerFactory,
 #if !BUILDFLAG(IS_ANDROID)
       public launchpad::mojom::PageHandlerFactory,
       public ntp_promo::mojom::NtpPromoHandlerFactory,
@@ -147,6 +150,9 @@ class NewTabPageMojoHandlers
                 pending_receiver);
   void Bind(
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandlerFactory>
+          pending_receiver);
+  void Bind(
+      mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandlerFactory>
           pending_receiver);
 
   // Handlers bound directly.
@@ -263,6 +269,12 @@ class NewTabPageMojoHandlers
       mojo::PendingReceiver<ntp::widget_platform::mojom::PageHandler>
           pending_page_handler) override;
 
+  // ntp::recently_closed::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingRemote<ntp::recently_closed::mojom::Page> pending_page,
+      mojo::PendingReceiver<ntp::recently_closed::mojom::PageHandler>
+          pending_page_handler) override;
+
   void ClearContextualSessionHandle();
 
   // The number of live New Tab Pages, for the NewTabPage.Count histogram.
@@ -329,6 +341,9 @@ class NewTabPageMojoHandlers
   // Mojo implementations for modules:
   std::unique_ptr<DriveSuggestionHandler> drive_handler_;
   std::unique_ptr<GoogleCalendarPageHandler> google_calendar_handler_;
+  std::unique_ptr<RecentlyClosedPageHandler> recently_closed_handler_;
+  mojo::Receiver<ntp::recently_closed::mojom::PageHandlerFactory>
+      recently_closed_page_factory_receiver_{this};
   std::unique_ptr<WidgetPlatformPageHandler> widget_platform_page_handler_;
   mojo::Receiver<ntp::widget_platform::mojom::PageHandlerFactory>
       widget_platform_page_factory_receiver_{this};

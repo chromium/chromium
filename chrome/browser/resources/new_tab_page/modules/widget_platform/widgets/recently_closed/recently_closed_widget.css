@@ -9,6 +9,7 @@
 :host {
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 
 #zeroState {
@@ -63,8 +64,105 @@
   margin: 0;
 }
 
+#entries {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.entry {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 4px;
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  gap: 10px;
+  height: 38px;
+  padding-inline: 6px 14px;
+  width: 100%;
+}
+
+.entry:first-of-type {
+  border-start-start-radius: var(--ntp-module-item-border-radius);
+  border-start-end-radius: var(--ntp-module-item-border-radius);
+}
+
+.entry:last-of-type {
+  border-end-start-radius: var(--ntp-module-item-border-radius);
+  border-end-end-radius: var(--ntp-module-item-border-radius);
+}
+
+.entry-mark {
+  align-items: center;
+  display: flex;
+  flex-shrink: 0;
+  height: 32px;
+  justify-content: center;
+  position: relative;
+  width: 32px;
+}
+
+.entry-mark-background {
+  color: var(--color-new-tab-page-module-background);
+  height: 100%;
+  position: absolute;
+  width: 100%;
+}
+
+.entry-favicon-wrapper {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-item-background);
+  border-radius: 4px;
+  display: flex;
+  height: 20px;
+  justify-content: center;
+  position: relative;
+  width: 20px;
+}
+
+.entry-favicon {
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 16px;
+  height: 16px;
+  width: 16px;
+}
+
+.entry-icon {
+  color: var(--color-new-tab-page-secondary-foreground);
+  height: 16px;
+  position: relative;
+  width: 16px;
+}
+
+.entry-title {
+  color: var(--color-new-tab-page-primary-foreground);
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-time {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
 #footer {
-  padding-block: 24px 6px;
+  flex-shrink: 0;
+  padding-block: 16px 6px;
 }
 
 #openHistoryLink {

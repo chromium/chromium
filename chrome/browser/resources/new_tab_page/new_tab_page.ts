@@ -63,6 +63,8 @@ export {MicrosoftFilesPageHandlerRemote} from './microsoft_files.mojom-webui.js'
 export {PageHandlerRemote as TabResumptionPageHandlerRemote, ScoredURLUserAction} from './most_relevant_tab_resumption.mojom-webui.js';
 export {AuthType, MicrosoftAuthUntrustedDocumentRemote} from './ntp_microsoft_auth_shared_ui.mojom-webui.js';
 export {OutlookCalendarPageHandlerRemote} from './outlook_calendar.mojom-webui.js';
+export type {PageRemote as RecentlyClosedPageRemote, RecentlyClosedEntry} from './recently_closed.mojom-webui.js';
+export {browserProxyFactory as recentlyClosedProxyFactory, EntryType as RecentlyClosedEntryType, PageHandlerRemote as RecentlyClosedPageHandlerRemote} from './recently_closed.mojom-webui.js';
 export type {TabGroup} from './tab_groups.mojom-webui.js';
 export {PageHandlerRemote as TabGroupsPageHandlerRemote} from './tab_groups.mojom-webui.js';
 export {Color} from './tab_group_types.mojom-webui.js';

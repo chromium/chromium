@@ -7,9 +7,12 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import '../../../icons.html.js';
 import '../../../module_header.js';
 
+import {getFaviconForPageURL} from 'chrome://resources/js/icon.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
 import {I18nMixinLit, loadTimeData} from '../../../../i18n_setup.js';
+import type {RecentlyClosedEntry} from '../../../../recently_closed.mojom-webui.js';
+import {browserProxyFactory, EntryType} from '../../../../recently_closed.mojom-webui.js';
 import {ModuleDescriptor} from '../../../module_descriptor.js';
 import type {MenuItem, ModuleHeaderElement} from '../../../module_header.js';
 
@@ -43,6 +46,12 @@ export class RecentlyClosedWidgetElement extends
     return getHtml.bind(this)();
   }
 
+  static override get properties() {
+    return {
+      entries: {type: Array},
+    };
+  }
+
   protected getMenuItems_(): MenuItem[] {
     return [
       {
@@ -65,6 +74,40 @@ export class RecentlyClosedWidgetElement extends
 
   protected onOpenHistoryLinkClick_() {
     this.fire('usage');
+  }
+
+  accessor entries: RecentlyClosedEntry[] = [];
+
+  private setEntriesListenerId_: number|null = null;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    const {callbackRouter, handler} = browserProxyFactory.getInstance();
+    this.setEntriesListenerId_ =
+        callbackRouter.setRecentlyClosedEntries.addListener(
+            (entries: RecentlyClosedEntry[]) => {
+              this.entries = entries;
+            });
+    handler.updateRecentlyClosedEntries();
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    if (this.setEntriesListenerId_ !== null) {
+      browserProxyFactory.getInstance().callbackRouter.removeListener(
+          this.setEntriesListenerId_);
+      this.setEntriesListenerId_ = null;
+    }
+  }
+
+  protected isTabEntry_(entry: RecentlyClosedEntry): boolean {
+    return entry.type === EntryType.kTab;
+  }
+
+  protected getFaviconStyle_(entry: RecentlyClosedEntry): string {
+    return entry.url ?
+        `background-image: ${getFaviconForPageURL(entry.url, false)};` :
+        '';
   }
 }
 

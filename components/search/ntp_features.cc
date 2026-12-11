@@ -621,6 +621,10 @@ const base::FeatureParam<bool> kNtpWidgetPlatformChromeShortcutsParam{
 
 const base::FeatureParam<bool> kNtpRecentlyClosedWidgetParam{
     &ntp_features::kNtpWidgetPlatform, "NtpRecentlyClosedWidgetParam", true};
+const base::FeatureParam<base::TimeDelta> kNtpRecentlyClosedMaxTimeParam(
+    &ntp_features::kNtpWidgetPlatform,
+    "NtpRecentlyClosedMaxTimeParam",
+    base::Hours(1));
 
 base::TimeDelta GetModulesLoadTimeout() {
   std::string param_value = base::GetFieldTrialParamValueByFeature(

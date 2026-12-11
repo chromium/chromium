@@ -376,6 +376,7 @@ if (enable_ttc_debug_tools) {
 
 if (enable_webui_ntp) {
   browser_exposed_mojom_targets += [
+    "//chrome/browser/new_tab_page/modules/widget_platform/widgets/recently_closed:mojo_bindings",
     "//chrome/browser/ui/webui/new_tab_page_third_party:mojo_bindings",
     "//chrome/browser/ui/webui/new_tab_page:mojo_bindings",
     "//chrome/browser/ui/webui/new_tab_page/action_chips:mojo_bindings",

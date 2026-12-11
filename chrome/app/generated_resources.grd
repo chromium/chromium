@@ -8615,6 +8615,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_LAUNCHPAD_ZERO_STATE_GREETING" translateable="false" desc="Greeting shown in the zero state Launchpad module on the New Tab Page when there are no tasks to display.">
         You're all caught up
       </message>
+
+      <!-- NTP Recently closed widget -->
       <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_TITLE" desc="Title for the Recently Closed widget on the New Tab Page.">
         Recently closed
       </message>
@@ -8626,6 +8628,19 @@ Keep your key file in a safe place. You will need it to create new versions of y
       </message>
       <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_OPEN_HISTORY" desc="Link label in the Recently Closed widget on the New Tab Page that opens chrome://history.">
         Open History
+      </message>
+      <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_WINDOW_TITLE" desc="Row title in the Recently Closed widget on the New Tab Page for a recently closed window, showing the number of tabs in that window.">
+        {TAB_COUNT, plural,
+          =1 {Window · 1 tab}
+          other {Window · # tabs}}
+      </message>
+      <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_JUST_NOW" desc="Short relative timestamp in the Recently Closed widget on the New Tab Page for a tab or window closed less than a minute ago.">
+        Just now
+      </message>
+      <message name="IDS_NTP_WIDGET_RECENTLY_CLOSED_MINUTES_AGO" desc="Short relative timestamp in the Recently Closed widget on the New Tab Page for a tab or window closed within the last hour (for example, 1 min or 14 min).">
+        {MINUTES, plural,
+          =1 {1 min}
+          other {# min}}
       </message>
       <message name="IDS_NTP_MODULES_CHROME_SHORTCUTS_TITLE" desc="Title for the Chrome shortcuts module on the New Tab Page.">
         Chrome shortcuts
