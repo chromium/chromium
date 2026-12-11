@@ -548,13 +548,14 @@ KeyboardCode FindVK(const T_MAP& key, const T_MAP (&map)[n]) {
 // generate them by applying the Control/AltGr modifier to some other key.
 // e.g. in de(neo), AltGr+V generates XK_Enter.
 bool IsTtyFunctionOrSpaceKey(uint32_t keysym) {
-  uint32_t keysyms[] = {XK_BackSpace, XK_Tab,    XK_Linefeed,    XK_Clear,
-                        XK_Return,    XK_Pause,  XK_Scroll_Lock, XK_Sys_Req,
-                        XK_Escape,    XK_Delete, XK_space};
+  static constexpr uint32_t kKeysyms[] = {
+      XK_BackSpace,   XK_Tab,     XK_Linefeed, XK_Clear,  XK_Return, XK_Pause,
+      XK_Scroll_Lock, XK_Sys_Req, XK_Escape,   XK_Delete, XK_space};
 
-  for (unsigned long i : keysyms) {
-    if (i == keysym)
+  for (uint32_t i : kKeysyms) {
+    if (i == keysym) {
       return true;
+    }
   }
   return false;
 }
