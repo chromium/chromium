@@ -20,7 +20,6 @@ source_set("model") {
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/common:timing",
-    "//ios/web/common:critically_damped_spring",
   ]
 }
 

@@ -19,7 +19,6 @@
 #import "ios/web/common/crw_web_view_resizing_type.h"
 #import "ios/web/public/content_type_util.h"
 #import "ios/web/public/web_client.h"
-#import "ios/web/web_state/ui/crw_viewport_insets_animator.h"
 
 namespace {
 
@@ -89,6 +88,10 @@ const CGFloat kBackgroundRGBComponents[] = {0.75f, 0.74f, 0.76f};
 constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
     base::Milliseconds(150);
 
+// Tolerance (in points) for treating `_scrollView.contentOffset.y` as pinned
+// at the top inset edge `-oldInsets.top`.
+constexpr CGFloat kTopScrollOffsetTolerance = 0.1;
+
 }  // namespace
 
 @implementation CRWWebViewContentView {
@@ -100,7 +103,6 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
   std::optional<CGSize> _lastViewportInsetsBoundsSize;
   BOOL _usesObscuredInsets;
   std::string _mimeTypeString;
-  CRWViewportInsetsAnimator* _insetsAnimator;
   // Coalesces `UIAccessibilityLayoutChangedNotification` across per-frame
   // viewport inset updates.
   base::OneShotTimer _accessibilityNotificationTimer;
@@ -169,16 +171,12 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
 }
 
 - (void)dealloc {
-  [_insetsAnimator stop];
-  _insetsAnimator = nil;
   _accessibilityNotificationTimer.Stop();
 }
 
 - (void)willMoveToWindow:(UIWindow*)newWindow {
   [super willMoveToWindow:newWindow];
   if (!newWindow) {
-    [_insetsAnimator stop];
-    _insetsAnimator = nil;
     _accessibilityNotificationTimer.Stop();
   }
 }
@@ -211,14 +209,10 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
              maximumViewportInset:*_maxViewportInset];
   }
   if (_usesObscuredInsets) {
-    if (_insetsAnimator) {
-      [self applyContentInsetModeObscuredInsets:_insetsAnimator.currentInsets];
-    } else {
-      UIEdgeInsets obscuredInsets = _obscuredInsets;
-      [UIView performWithoutAnimation:^{
-        [self setObscuredInsets:obscuredInsets];
-      }];
-    }
+    UIEdgeInsets obscuredInsets = self.obscuredInsets;
+    [UIView performWithoutAnimation:^{
+      self.obscuredInsets = obscuredInsets;
+    }];
   }
 }
 
@@ -320,24 +314,12 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
   }
 }
 
-- (UIEdgeInsets)obscuredInsets {
-  if (_insetsAnimator) {
-    return _insetsAnimator.currentInsets;
-  }
-  return _obscuredInsets;
-}
-
 - (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets {
-  [self setObscuredInsets:obscuredInsets initialVelocity:0.0];
-}
-
-- (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets
-          initialVelocity:(CGFloat)initialVelocity {
   if (!UIEdgeInsetsEqualToEdgeInsets(obscuredInsets, UIEdgeInsetsZero)) {
     _usesObscuredInsets = YES;
   }
   BOOL insetsEqual =
-      UIEdgeInsetsEqualToEdgeInsets(self.obscuredInsets, obscuredInsets);
+      UIEdgeInsetsEqualToEdgeInsets(_obscuredInsets, obscuredInsets);
 
   UIEdgeInsets contentInsets =
       AdjustInsetsForSafeArea(obscuredInsets, self.safeAreaInsets);
@@ -381,45 +363,29 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
     case WebViewResizingType::kContentInset: {
       _scrollView.contentInsetAdjustmentBehavior =
           UIScrollViewContentInsetAdjustmentNever;
-      NSTimeInterval duration = [UIView inheritedAnimationDuration];
-      if (duration > 0) {
-        if (_insetsAnimator) {
-          if (UIEdgeInsetsEqualToEdgeInsets(_insetsAnimator.targetInsets,
-                                            obscuredInsets)) {
-            return;
-          }
-          _obscuredInsets = _insetsAnimator.currentInsets;
-          [_insetsAnimator stop];
-          _insetsAnimator = nil;
+      UIEdgeInsets oldInsets = _scrollView.contentInset;
+      _scrollView.contentInset = contentInsets;
+      // Keep non-PDF pages pinned to the top edge when the top inset changes
+      // while scrolled to the top (PDFs manage their own offset).
+      CGFloat topDelta = contentInsets.top - oldInsets.top;
+      if (!web::IsContentTypePdf(_mimeTypeString) && topDelta != 0) {
+        CGPoint offset = _scrollView.contentOffset;
+        if (std::fabs(offset.y - (-oldInsets.top)) <
+            kTopScrollOffsetTolerance) {
+          offset.y = -contentInsets.top;
+          _scrollView.contentOffset = offset;
         }
-        __weak __typeof(self) weakSelf = self;
-        _insetsAnimator = [[CRWViewportInsetsAnimator alloc]
-            initWithStartInsets:_obscuredInsets
-            targetInsets:obscuredInsets
-            duration:duration
-            initialVelocity:initialVelocity
-            updateHandler:^(UIEdgeInsets insets) {
-              [weakSelf applyContentInsetModeObscuredInsets:insets];
-            }
-            completion:^{
-              [weakSelf insetsAnimationDidComplete];
-            }];
-        [_insetsAnimator start];
-      } else {
-        if (_insetsAnimator) {
-          _obscuredInsets = _insetsAnimator.currentInsets;
-          [_insetsAnimator stop];
-          _insetsAnimator = nil;
-        }
-        [self applyContentInsetModeObscuredInsets:obscuredInsets];
+      }
+      if (@available(iOS 26, *)) {
+        _webView.obscuredContentInsets = obscuredInsets;
+      }
+      _obscuredInsets = obscuredInsets;
+      if (!UIEdgeInsetsEqualToEdgeInsets(oldInsets, contentInsets)) {
+        [self scheduleAccessibilityLayoutChangedNotification];
       }
       break;
     }
     case WebViewResizingType::kFrame: {
-      if (_insetsAnimator) {
-        [_insetsAnimator stop];
-        _insetsAnimator = nil;
-      }
       if (!_usesObscuredInsets) {
         break;
       }
@@ -555,45 +521,6 @@ constexpr base::TimeDelta kAccessibilityLayoutNotificationDelay =
 // TODO(crbug.com/40123534): Implement.
 - (void)updateMinViewportInsets:(UIEdgeInsets)minInsets
               maxViewportInsets:(UIEdgeInsets)maxInsets {
-}
-
-#pragma mark - Private
-
-// Applies obscured insets to the scroll view and web view when using
-// WebViewResizingType::kContentInset.
-- (void)applyContentInsetModeObscuredInsets:(UIEdgeInsets)obscuredInsets {
-  UIEdgeInsets contentInsets =
-      AdjustInsetsForSafeArea(obscuredInsets, self.safeAreaInsets);
-
-  UIEdgeInsets oldInsets = _scrollView.contentInset;
-  // Preserve any larger bottom content inset set by external callers (such as
-  // for the virtual keyboard) so toolbar inset updates do not clobber it. Note
-  // that this must check against `_obscuredInsets.bottom` (the previous toolbar
-  // inset) rather than `obscuredInsets.bottom`, otherwise the inset would never
-  // shrink when collapsing toolbars on scroll.
-  if (oldInsets.bottom > _obscuredInsets.bottom) {
-    contentInsets.bottom = std::max(contentInsets.bottom, oldInsets.bottom);
-  }
-  _scrollView.contentInset = contentInsets;
-  CGFloat topDelta = contentInsets.top - oldInsets.top;
-  if (!web::IsContentTypePdf(_mimeTypeString) && topDelta != 0 &&
-      std::fabs(_scrollView.contentOffset.y - (-oldInsets.top)) < 0.1) {
-    CGPoint offset = _scrollView.contentOffset;
-    offset.y = -contentInsets.top;
-    _scrollView.contentOffset = offset;
-  }
-  if (@available(iOS 26, *)) {
-    [_webView setObscuredContentInsets:obscuredInsets];
-  }
-  _obscuredInsets = obscuredInsets;
-  if (!UIEdgeInsetsEqualToEdgeInsets(oldInsets, contentInsets)) {
-    [self scheduleAccessibilityLayoutChangedNotification];
-  }
-}
-
-// Called when an insets animation completes, clearing the animator instance.
-- (void)insetsAnimationDidComplete {
-  _insetsAnimator = nil;
 }
 
 @end

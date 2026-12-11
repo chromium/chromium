@@ -32,10 +32,6 @@
 // set to `YES` then setting this property will not have any effect.
 @property(nonatomic, assign) UIEdgeInsets obscuredInsets;
 
-// Sets the obscured insets with an initial velocity for spring animations.
-- (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets
-          initialVelocity:(CGFloat)initialVelocity;
-
 // The insets that specify the portion of the web view that is obscured by UI
 // elements. Unlike `obscuredInsets`, this property is forwarded directly to the
 // underlying web view's `obscuredContentInsets` without modifying

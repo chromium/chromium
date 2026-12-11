@@ -176,8 +176,8 @@ TEST_F(CRWWebViewContentViewTest,
   EXPECT_EQ(1, insetCallCount);
 }
 
-// Tests that setting obscuredInsets forwards directly when not animating.
-TEST_F(CRWWebViewContentViewTest, ObscuredInsetsWithoutAnimation) {
+// Tests that setting obscuredInsets forwards directly in kContentInset mode.
+TEST_F(CRWWebViewContentViewTest, ObscuredInsetsForwardedInContentInsetMode) {
   if (@available(iOS 26, *)) {
     CRWWebView* webView = [[CRWWebView alloc] initWithFrame:CGRectZero];
     UIScrollView* scrollView = [[UIScrollView alloc] init];

@@ -149,11 +149,6 @@
 }
 
 - (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets {
-  [self setObscuredInsets:obscuredInsets initialVelocity:0.0];
-}
-
-- (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets
-          initialVelocity:(CGFloat)initialVelocity {
   [self setContentInset:obscuredInsets];
 }
 

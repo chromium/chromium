@@ -20,7 +20,7 @@
 @property(nonatomic, readonly) UIEdgeInsets maximumViewportInset;
 // The number of calls to `setMinimumViewportInset:maximumViewportInset:`.
 @property(nonatomic, readonly) int viewportInsetsCallCount;
-// The number of calls to `setObscuredInsets:initialVelocity:`.
+// The number of calls to `setObscuredInsets:`.
 @property(nonatomic, readonly) int obscuredInsetsCallCount;
 @end
 
@@ -36,11 +36,6 @@
 }
 
 - (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets {
-  [self setObscuredInsets:obscuredInsets initialVelocity:0.0];
-}
-
-- (void)setObscuredInsets:(UIEdgeInsets)obscuredInsets
-          initialVelocity:(CGFloat)initialVelocity {
   _obscuredInsets = obscuredInsets;
   _obscuredInsetsCallCount++;
 }

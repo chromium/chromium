@@ -7,9 +7,38 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import <algorithm>
+#import <cmath>
 
 #import "base/check.h"
-#import "ios/web/common/critically_damped_spring.h"
+
+namespace {
+
+// Empirically derived factor relating a UIKit spring's nominal duration to its
+// angular frequency. UIKit treats the duration as the point at which the
+// spring has visually settled rather than as a hard stop, so this converts
+// between the two conventions.
+constexpr double kSpringSettlingFactor = 9.233414;
+
+// Evaluates the unit step response of a critically damped spring at `elapsed`
+// seconds, matching UIKit's `usingSpringWithDamping:1.0` curve.
+double CriticallyDampedSpringProgress(double elapsed,
+                                      double duration,
+                                      double initial_velocity) {
+  if (duration <= 0.0 || elapsed >= duration) {
+    return 1.0;
+  }
+  if (elapsed <= 0.0) {
+    return 0.0;
+  }
+
+  // Unit step response of a critically damped second order system:
+  //   x(t) = 1 - (1 + (w - v0) * t) * e^(-w * t)
+  const double omega = kSpringSettlingFactor / duration;
+  return 1.0 - (1.0 + (omega - initial_velocity) * elapsed) *
+                   std::exp(-omega * elapsed);
+}
+
+}  // namespace
 
 @implementation FullscreenProgressAnimator {
   FullscreenProgressUpdateHandler _updateHandler;
@@ -91,7 +120,7 @@
     return;
   }
 
-  const double easedProgress = web::CriticallyDampedSpringProgress(
+  const double easedProgress = CriticallyDampedSpringProgress(
       elapsed, _duration.InSecondsF(), _initialVelocity);
   _updateHandler(easedProgress);
 }
