@@ -117,6 +117,10 @@ class CORE_EXPORT SVGImage final : public Image {
                   /*is_cors_same_origin=*/true);
   }
 
+  // Releases `image` on a cleanup task, allowing synchronous teardown of
+  // `document_host_` when `image` is destroyed by that task.
+  static void ReleaseOnCleanupTask(scoped_refptr<SVGImage> image);
+
   static bool IsInSVGImage(const Node*);
 
   bool IsSVGImage() const override { return true; }
@@ -322,6 +326,7 @@ class CORE_EXPORT SVGImage final : public Image {
   FRIEND_TEST_ALL_PREFIXES(SVGImageTest, ContainerScaleChangeLayoutWithNSS);
   FRIEND_TEST_ALL_PREFIXES(SVGImageSimTest,
                            CachedFiniteCssAnimationResetWhileDetached);
+  FRIEND_TEST_ALL_PREFIXES(SVGImageSimTest, ClearImageDefersSVGImageRelease);
 };
 
 template <>

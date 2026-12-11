@@ -5,8 +5,12 @@
 #include "third_party/blink/renderer/core/svg/graphics/svg_image.h"
 
 #include <memory>
+#include <utility>
 
+#include "base/containers/span.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "cc/paint/paint_flags.h"
@@ -23,6 +27,7 @@
 #include "third_party/blink/renderer/core/layout/layout_shift_tracker.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
 #include "third_party/blink/renderer/core/layout/svg/layout_svg_root.h"
+#include "third_party/blink/renderer/core/loader/resource/image_resource_content.h"
 #include "third_party/blink/renderer/core/paint/paint_layer.h"
 #include "third_party/blink/renderer/core/svg/animation/smil_time_container.h"
 #include "third_party/blink/renderer/core/svg/graphics/svg_image_chrome_client.h"
@@ -32,9 +37,12 @@
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/graphics/graphics_context.h"
 #include "third_party/blink/renderer/platform/graphics/paint/paint_canvas.h"
+#include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/scheduler/public/thread_scheduler.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/timer.h"
+#include "third_party/blink/renderer/platform/wtf/functional.h"
 #include "third_party/blink/renderer/platform/wtf/shared_buffer.h"
 #include "third_party/skia/include/core/SkCanvas.h"
 #include "third_party/skia/include/utils/SkNullCanvas.h"
@@ -1340,6 +1348,133 @@ TEST_F(SVGImageTest, AllowedDuringOuterSlotAssignmentRecalcForbiddenScope) {
   ASSERT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
   PumpFrame();
   EXPECT_TRUE(SlotAssignmentRecalcForbiddenScope::IsForbidden());
+}
+
+TEST_F(SVGImageSimTest, ClearImageDefersSVGImageRelease) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  SimSubresourceRequest image_resource("https://example.com/image.svg",
+                                       "image/svg+xml");
+
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(<img id="img" src="image.svg">)HTML");
+  image_resource.Complete(
+      R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="green"/>
+            </svg>)SVG");
+  Compositor().BeginFrame();
+
+  auto* img =
+      To<HTMLImageElement>(GetDocument().getElementById(AtomicString("img")));
+  ASSERT_TRUE(img);
+  ImageResourceContent* content = img->CachedImage();
+  ASSERT_TRUE(content);
+  auto* svg_image = DynamicTo<SVGImage>(content->GetImage());
+  ASSERT_TRUE(svg_image);
+  Persistent<SVGImageChromeClient> chrome_client =
+      &svg_image->ChromeClientForTesting();
+  Persistent<LocalFrame> svg_frame =
+      To<LocalFrame>(svg_image->GetPageForTesting()->MainFrame());
+  ASSERT_TRUE(svg_frame);
+  EXPECT_FALSE(svg_frame->IsDetached());
+
+  // Clearing the image drops ImageResourceContent's reference, but the
+  // SVGImage must stay alive on CleanupTaskRunner until the current task ends.
+  EXPECT_EQ(
+      ImageResourceContent::UpdateImageResult::kNoDecodeError,
+      content->UpdateImage(nullptr, ResourceStatus::kLoadError,
+                           ImageResourceContent::kClearImageAndNotifyObservers,
+                           /*all_data_received=*/true, /*is_multipart=*/false));
+  EXPECT_FALSE(content->HasImage());
+  ASSERT_EQ(svg_image, chrome_client->GetImage());
+  EXPECT_EQ(nullptr, svg_image->GetImageObserver());
+
+  // Raw SVGImage* accesses during the same task must not UAF.
+  EXPECT_EQ(PaintImage::CompletionState::kDone,
+            svg_image->PaintImageForCurrentFrame().completion_state());
+
+  // Verify that ReleaseOnCleanupTask() shuts down the document host
+  // synchronously on the first CleanupTaskRunner task without posting a second
+  // shutdown task behind this probe.
+  bool probe_ran = false;
+  bool detached_after_first_cleanup_task = false;
+  ThreadScheduler::Current()->CleanupTaskRunner()->PostTask(
+      FROM_HERE,
+      blink::BindOnce(
+          [](LocalFrame* frame, bool* ran, bool* detached) {
+            *ran = true;
+            *detached = frame->IsDetached();
+          },
+          WrapPersistent(svg_frame.Get()), blink::Unretained(&probe_ran),
+          blink::Unretained(&detached_after_first_cleanup_task)));
+
+  // Once CleanupTaskRunner runs, ReleaseOnCleanupTask() detaches
+  // SVGImageChromeClient and shuts down the document host.
+  test::RunPendingTasks();
+  EXPECT_TRUE(probe_ran);
+  EXPECT_TRUE(detached_after_first_cleanup_task);
+  EXPECT_EQ(nullptr, chrome_client->GetImage());
+}
+
+TEST_F(SVGImageTest, ImageResourceContentDestructorDefersSVGImageRelease) {
+  static constexpr char kStaticDocument[] =
+      R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="green"/>
+            </svg>)SVG";
+  scoped_refptr<SVGImage> owned_image = SVGImage::CreateForTesting();
+  owned_image->SetData(
+      SharedBuffer::Create(base::span_from_cstring(kStaticDocument)),
+      /*all_data_received=*/true);
+  SVGImage* raw_svg_image = owned_image.get();
+  Persistent<SVGImageChromeClient> chrome_client =
+      &raw_svg_image->ChromeClientForTesting();
+
+  WeakPersistent<ImageResourceContent> weak_content =
+      ImageResourceContent::CreateLoaded(std::move(owned_image));
+  ASSERT_TRUE(weak_content);
+
+  // Sweeping ImageResourceContent must defer releasing SVGImage onto
+  // CleanupTaskRunner rather than destroying it synchronously mid-sweep.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_EQ(nullptr, weak_content);
+  ASSERT_EQ(raw_svg_image, chrome_client->GetImage());
+
+  EXPECT_EQ(PaintImage::CompletionState::kDone,
+            raw_svg_image->PaintImageForCurrentFrame().completion_state());
+
+  test::RunPendingTasks();
+  EXPECT_EQ(nullptr, chrome_client->GetImage());
+}
+
+TEST_F(SVGImageTest, ReleaseOnCleanupTaskKeepsSVGImageAliveWithExtraRef) {
+  static constexpr char kStaticDocument[] =
+      R"SVG(<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+              <rect width="40" height="40" fill="green"/>
+            </svg>)SVG";
+  scoped_refptr<SVGImage> extra_ref = SVGImage::CreateForTesting();
+  extra_ref->SetData(
+      SharedBuffer::Create(base::span_from_cstring(kStaticDocument)),
+      /*all_data_received=*/true);
+  Persistent<SVGImageChromeClient> chrome_client =
+      &extra_ref->ChromeClientForTesting();
+
+  WeakPersistent<ImageResourceContent> weak_content =
+      ImageResourceContent::CreateLoaded(extra_ref);
+  ASSERT_TRUE(weak_content);
+
+  // Sweeping ImageResourceContent queues ReleaseOnCleanupTask, which must not
+  // tear down the SVGImage while another reference is still held.
+  ThreadState::Current()->CollectAllGarbageForTesting();
+  ASSERT_EQ(nullptr, weak_content);
+  test::RunPendingTasks();
+
+  ASSERT_EQ(extra_ref.get(), chrome_client->GetImage());
+  EXPECT_EQ(PaintImage::CompletionState::kDone,
+            extra_ref->PaintImageForCurrentFrame().completion_state());
+
+  // Dropping the final reference tears down the SVGImage cleanly.
+  extra_ref.reset();
+  test::RunPendingTasks();
+  EXPECT_EQ(nullptr, chrome_client->GetImage());
 }
 
 }  // namespace blink

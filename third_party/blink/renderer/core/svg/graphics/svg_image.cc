@@ -135,6 +135,18 @@ SVGImage::~SVGImage() {
   DCHECK(!chrome_client_ || !chrome_client_->GetImage());
 }
 
+// static
+void SVGImage::ReleaseOnCleanupTask(scoped_refptr<SVGImage> image) {
+  if (image && image->HasOneRef()) {
+    if (image->chrome_client_) {
+      image->chrome_client_->DetachImage();
+    }
+    if (auto* document_host = image->document_host_.Release()) {
+      document_host->Shutdown();
+    }
+  }
+}
+
 bool SVGImage::IsInSVGImage(const Node* node) {
   DCHECK(node);
 
