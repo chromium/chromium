@@ -6830,6 +6830,101 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(popup_bindings->IsTrustedLocalFrontend());
 }
 
+// Regression test for https://crbug.com/574207296.
+// Verifies that an untrusted remote DevTools frontend cannot obtain a local
+// DevToolsFrontendHost by opening a sibling script-holder and a
+// devtools://devtools/blank popup, closing itself to erase the opener chain,
+// and triggering a browser-initiated reload of the blank popup.
+IN_PROC_BROWSER_TEST_F(DevToolsPopupOpenerTest,
+                       RemoteFrontendSiblingReloadDoesNotGrantFrontendHost) {
+  WebContents* opener = chrome_test_utils::GetActiveWebContents(this);
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      opener,
+      GURL("devtools://devtools-remote/remote/serve_rev/@12345/empty.html")));
+  VerifyRemoteOpenerHasRestrictedBindings(opener);
+
+  // Open two siblings from the remote frontend: a remote sibling that keeps a
+  // WindowProxy reference, and a devtools://devtools/blank popup.
+  WebContents* sibling = nullptr;
+  {
+    content::WebContentsAddedObserver sibling_observer;
+    ASSERT_TRUE(content::ExecJs(
+        opener,
+        "window.__p1 = window.open("
+        "'devtools://devtools-remote/remote/serve_rev/@12345/empty.html"
+        "?ws=127.0.0.1:9222/p1');"));
+    sibling = sibling_observer.GetWebContents();
+  }
+  ASSERT_TRUE(sibling);
+  ASSERT_TRUE(content::WaitForLoadStop(sibling));
+
+  WebContents* popup = nullptr;
+  {
+    content::WebContentsAddedObserver popup_observer;
+    ASSERT_TRUE(content::ExecJs(
+        opener, "window.__p2 = window.open('devtools://devtools/blank');"));
+    popup = popup_observer.GetWebContents();
+  }
+  ASSERT_TRUE(popup);
+  ASSERT_TRUE(content::WaitForLoadStop(popup));
+
+  ASSERT_TRUE(content::ExecJs(opener, "window.__p1.__p2 = window.__p2;"));
+
+  // While the opener is alive, the blank popup must have no frontend host, and
+  // the remote sibling must not be able to script it across origins.
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* initial_popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(initial_popup_bindings);
+  EXPECT_FALSE(initial_popup_bindings->has_frontend_host_for_testing());
+  EXPECT_FALSE(initial_popup_bindings->IsTrustedLocalFrontend());
+  EXPECT_EQ("SecurityError", content::EvalJs(sibling, R"(
+    (() => {
+      try {
+        void window.__p2.document;
+        return 'accessible';
+      } catch (e) {
+        return e.name;
+      }
+    })()
+  )"));
+
+  // Close the remote opener so the live original-opener chain becomes empty.
+  content::WebContentsDestroyedWatcher destroyed_watcher(opener);
+  opener->Close();
+  destroyed_watcher.Wait();
+  EXPECT_FALSE(popup->HasLiveOriginalOpenerChain());
+
+  // Trigger a browser-initiated reload (equivalent to the user pressing F5).
+  popup->GetController().Reload(content::ReloadType::NORMAL, false);
+  ASSERT_TRUE(content::WaitForLoadStop(popup));
+
+  // Sticky untrusted-opener taint must still deny a DevToolsFrontendHost after
+  // a browser-initiated reload, and origin isolation must keep the remote
+  // sibling unable to script the blank popup.
+  EXPECT_EQ("undefined", content::EvalJs(popup, "typeof DevToolsHost"));
+  auto* popup_bindings = DevToolsUIBindings::ForWebContents(popup);
+  ASSERT_TRUE(popup_bindings);
+  EXPECT_FALSE(popup_bindings->has_frontend_host_for_testing());
+  EXPECT_FALSE(popup_bindings->IsTrustedLocalFrontend());
+  EXPECT_EQ("SecurityError", content::EvalJs(sibling, R"(
+    (() => {
+      try {
+        void window.__p2.DevToolsHost;
+        return 'accessible';
+      } catch (e) {
+        return e.name;
+      }
+    })()
+  )"));
+
+  // Also verify that /remote/ is no longer served under the local
+  // devtools://devtools origin.
+  ASSERT_TRUE(chrome_test_utils::NavigateToURL(
+      sibling, GURL("devtools://devtools/remote/serve_rev/@12345/empty.html")));
+  EXPECT_EQ("HTTP/1.1 404 Not Found",
+            content::EvalJs(sibling, "document.body.innerText.trim()"));
+}
+
 IN_PROC_BROWSER_TEST_F(DevToolsTest,
                        CaretBlinkIntervalHostConfigAndLiveUpdate) {
   ui::MockOsSettingsProvider os_settings_provider;
