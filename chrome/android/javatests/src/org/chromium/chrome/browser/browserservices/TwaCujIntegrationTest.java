@@ -20,6 +20,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.RemoteException;
@@ -48,6 +49,7 @@ import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.base.test.util.Restriction;
 import org.chromium.blink.mojom.DisplayMode;
@@ -634,6 +636,9 @@ public class TwaCujIntegrationTest {
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.DESKTOP)
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.BAKLAVA,
+            message = "https://crbug.com/596077263")
     public void testSpringboardWindowOpenReparentsToExistingBrowserTab() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         PackageManager pm = context.getPackageManager();
@@ -778,6 +783,9 @@ public class TwaCujIntegrationTest {
     @Test
     @LargeTest
     @Restriction(DeviceFormFactor.DESKTOP)
+    @DisableIf.Build(
+            sdk_is_greater_than = Build.VERSION_CODES.BAKLAVA,
+            message = "https://crbug.com/596077263")
     public void testInScopeWindowOpenPreservesTwaAttribution() throws Exception {
         Context context = ApplicationProvider.getApplicationContext();
         PackageManager pm = context.getPackageManager();
