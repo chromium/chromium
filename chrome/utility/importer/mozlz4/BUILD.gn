@@ -1,0 +1,38 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/rust/rust_static_library.gni")
+
+source_set("mozlz4") {
+  check_includes_strict = true
+  public = [ "mozlz4.h" ]
+  sources = [ "mozlz4.cc" ]
+  public_deps = [ "//base" ]
+  deps = [
+    ":mozlz4_rs_bindings",
+    "//build/rust/crubit",
+  ]
+}
+
+rust_static_library("mozlz4_rs") {
+  visibility = [ ":*" ]
+  crate_root = "mozlz4.rs"
+  sources = [ crate_root ]
+  deps = [ "//third_party/rust/lz4_flex/v0_14:lib" ]
+
+  cpp_api_from_rust = {
+    target_name = "mozlz4_rs_bindings"
+    cpp_namespace = "mozlz4::rust"
+  }
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "mozlz4_unittest.cc" ]
+  deps = [
+    ":mozlz4",
+    "//base",
+    "//testing/gtest",
+  ]
+}

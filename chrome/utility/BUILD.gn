@@ -313,5 +313,8 @@ if (!is_android) {
       "//ui/gfx/codec",
       "//url",
     ]
+    if (!is_chromeos) {
+      deps += [ "//chrome/utility/importer/mozlz4:unit_tests" ]
+    }
   }
 }
