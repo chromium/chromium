@@ -23,6 +23,7 @@
 #include "components/password_manager/core/browser/password_store/test_password_store.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -407,6 +408,56 @@ class CookieBrowsingDataCounterUtilsTest : public BrowsingDataCounterUtilsTest {
     EXPECT_EQ(output, base::ASCIIToUTF16(test_case.expected_output));
   }
 };
+
+TEST_F(CookieBrowsingDataCounterUtilsTest, ShouldShowCookieException) {
+  std::unique_ptr<TestingProfile> testing_profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment();
+  auto identity_test_env_adaptor =
+      std::make_unique<IdentityTestEnvironmentProfileAdaptor>(
+          testing_profile.get());
+  signin::IdentityTestEnvironment* identity_test_env =
+      identity_test_env_adaptor->identity_test_env();
+  syncer::TestSyncService* test_sync_service =
+      SyncServiceFactory::GetInstance()->SetTestingSubclassFactoryAndUse(
+          testing_profile.get(), base::BindOnce([](content::BrowserContext*) {
+            return std::make_unique<syncer::TestSyncService>();
+          }));
+
+  // A signed-out profile gets no cookie exception.
+  SetSignedOutState(test_sync_service);
+  EXPECT_FALSE(ShouldShowCookieException(testing_profile.get()));
+
+  // An account in the cookie jar without a primary account does not either.
+  SetAccountAwareState(identity_test_env, test_sync_service);
+  EXPECT_FALSE(ShouldShowCookieException(testing_profile.get()));
+
+  // A primary account at ConsentLevel::kSignin qualifies on Dice platforms
+  // (explicit signin) and on Mirror (ChromeOS).
+  CoreAccountInfo account =
+      SetSignedInState(identity_test_env, test_sync_service);
+  EXPECT_EQ(BUILDFLAG(ENABLE_DICE_SUPPORT) || BUILDFLAG(IS_CHROMEOS),
+            ShouldShowCookieException(testing_profile.get()));
+
+  // On Dice, an account whose refresh token is in a persistent error state
+  // can not rebuild its cookies, so there is no point in an exception.
+  identity_test_env->UpdatePersistentErrorOfRefreshTokenForAccount(
+      account.account_id,
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  // Mirror (ChromeOS) only requires the primary account to exist; Dice
+  // additionally requires a usable refresh token.
+  EXPECT_EQ(BUILDFLAG(IS_CHROMEOS),
+            ShouldShowCookieException(testing_profile.get()));
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  // Signing out withdraws the exception.
+  identity_test_env->ClearPrimaryAccount();
+  SetSignedOutState(test_sync_service);
+  EXPECT_FALSE(ShouldShowCookieException(testing_profile.get()));
+#endif
+}
 
 TEST_F(CookieBrowsingDataCounterUtilsTest, CookieCounterResult) {
   // This test assumes that the strings are served exactly as defined, i.e. that

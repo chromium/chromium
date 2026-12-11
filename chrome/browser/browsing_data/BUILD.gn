@@ -430,7 +430,6 @@ if (!is_android) {
       "browsing_data_model_browsertest.cc",
       "browsing_data_remover_browsertest.cc",
       "counters/autofill_counter_browsertest.cc",
-      "counters/browsing_data_counter_utils_browsertest.cc",
       "counters/cache_counter_browsertest.cc",
       "counters/conditional_cache_counting_helper_browsertest.cc",
       "counters/downloads_counter_browsertest.cc",
