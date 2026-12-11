@@ -21,6 +21,7 @@
 #include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "build/build_config.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_base.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -33,11 +34,11 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/speech_recognition_manager.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/contextual_tasks/contextual_tasks_location_bar.h"
-#include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/ui/location_bar/location_bar_override_data.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
@@ -329,7 +330,29 @@ void ContextualTasksPermissionController::DeactivateWebContents(
     user_data->ResetAudioCapture();
   }
 
+  // Abort any starting or active Web Speech recognition sessions across frames.
   AbortSpeechRecognitionSessions(web_contents);
+}
+
+bool ContextualTasksPermissionController::IsActiveWebContents(
+    const content::WebContents* web_contents) const {
+  return web_contents && active_web_contents_.get() == web_contents;
+}
+
+// static
+bool ContextualTasksPermissionController::IsMediaAccessAllowed(
+    BrowserWindowInterface* browser_window,
+    content::WebContents* web_contents) {
+  if (!browser_window || !web_contents ||
+      web_contents->GetVisibility() != content::Visibility::VISIBLE) {
+    return false;
+  }
+  auto* panel_controller = ContextualTasksPanelController::From(browser_window);
+  if (!panel_controller || !panel_controller->permission_controller()) {
+    return false;
+  }
+  return panel_controller->permission_controller()->IsActiveWebContents(
+      web_contents);
 }
 
 void ContextualTasksPermissionController::Update(

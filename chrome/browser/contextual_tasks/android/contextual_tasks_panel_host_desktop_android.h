@@ -89,6 +89,11 @@ class ContextualTasksPanelHostDesktopAndroid
       ContextualTasksPanelHost::SurfaceState state,
       ContextualTasksPanelHost::StateChangeReason reason);
 
+  // Returns whether `web_contents` is visible in an open, active side panel
+  // and allowed to request media capture or Web Speech microphone access.
+  // Returns false if `web_contents` is `nullptr`.
+  bool IsMediaAccessAllowed(content::WebContents* web_contents) const;
+
   const raw_ptr<BrowserWindowInterface> browser_window_;
   base::ObserverList<ContextualTasksPanelHost::Observer> observers_;
 

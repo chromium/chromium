@@ -60,6 +60,7 @@
 #include "net/base/url_util.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
@@ -540,13 +541,25 @@ void ContextualTasksWebView::AnnounceAlert(const std::u16string& text) {
 
 void ContextualTasksWebView::AddedToWidget() {
   has_attached_to_widget_ = true;
-  if (content_web_view_ && content_web_view_->web_contents()) {
+  // Skip visibility updates during `WebContents` teardown to avoid re-entering
+  // observers on a dying view.
+  if (content_web_view_ && content_web_view_->web_contents() &&
+      !content_web_view_->web_contents()->IsBeingDestroyed()) {
     content_web_view_->web_contents()->WasShown();
   }
   if (pending_alert_.has_value() && toolbar_web_view_ &&
       toolbar_web_view_->GetWidget()) {
     std::u16string alert = *std::exchange(pending_alert_, std::nullopt);
     toolbar_web_view_->GetViewAccessibility().AnnounceAlert(alert);
+  }
+}
+
+void ContextualTasksWebView::RemovedFromWidget() {
+  // Hide the cached `WebContents` when detached from the widget (for example,
+  // when another side panel entry replaces Contextual Tasks).
+  if (content_web_view_ && content_web_view_->web_contents() &&
+      !content_web_view_->web_contents()->IsBeingDestroyed()) {
+    content_web_view_->web_contents()->WasHidden();
   }
 }
 
@@ -773,6 +786,16 @@ void ContextualTasksWebView::RequestMediaAccessPermission(
     content::WebContents* web_contents,
     const content::MediaStreamRequest& request,
     content::MediaResponseCallback callback) {
+  // Reject media capture requests immediately while the side panel is hidden or
+  // inactive, using a non-permission-denied error so
+  // `PageSpecificContentSettings` does not mark the origin as user-blocked.
+  if (!IsMediaAccessAllowed(web_contents)) {
+    std::move(callback).Run(
+        blink::mojom::StreamDevicesSet(),
+        blink::mojom::MediaStreamRequestResult::INVALID_STATE,
+        /*ui=*/nullptr);
+    return;
+  }
   // Handle the media access requests for voice search by routing them through
   // `MediaCaptureDevicesDispatcher`.
   MediaCaptureDevicesDispatcher::GetInstance()->ProcessMediaAccessRequest(
@@ -1140,6 +1163,13 @@ bool ContextualTasksWebView::ConsumeUserActivation(
   }
   last_consumed_interaction_time_ = interaction_time;
   return true;
+}
+
+bool ContextualTasksWebView::IsMediaAccessAllowed(
+    content::WebContents* web_contents) const {
+  return GetWidget() != nullptr &&
+         ContextualTasksPermissionController::IsMediaAccessAllowed(
+             browser_window_, web_contents);
 }
 
 BEGIN_METADATA(ContextualTasksWebView)

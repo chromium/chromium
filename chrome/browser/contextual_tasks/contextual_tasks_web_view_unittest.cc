@@ -48,6 +48,8 @@
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/variations/scoped_variations_ids_provider.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/media_stream_request.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/visibility.h"
@@ -59,9 +61,11 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
@@ -75,6 +79,7 @@
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/widget/widget.h"
+#include "url/origin.h"
 
 using testing::_;
 using testing::NiceMock;
@@ -1234,6 +1239,15 @@ TEST_F(ContextualTasksWebViewTest,
   // WebContents visible.
   web_view_->AddedToWidget();
   EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Removing `web_view_` from the Widget (e.g. when cached in `SidePanelEntry`
+  // while another side panel entry is shown) hides the hosted `WebContents`.
+  web_view_->RemovedFromWidget();
+  EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::HIDDEN);
+
+  // Re-attaching the cached view restores visibility.
+  web_view_->AddedToWidget();
+  EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
 }
 
 class FakePermissionController : public ContextualTasksPermissionController {
@@ -1428,6 +1442,52 @@ class ContextualTasksWebViewFocusTest : public ChromeViewsTestBase {
   }
 
  protected:
+  std::unique_ptr<content::WebContents> CreateSearchWebContents() {
+    std::unique_ptr<content::WebContents> web_contents =
+        content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                          nullptr);
+    content::NavigationSimulator::NavigateAndCommitFromBrowser(
+        web_contents.get(), GURL("https://www.google.com/search?q=test"));
+    return web_contents;
+  }
+
+  static blink::mojom::MediaStreamRequestResult SendMediaAccessRequest(
+      content::WebContents* web_contents,
+      blink::mojom::MediaStreamType audio_type) {
+    blink::mojom::MediaStreamRequestResult out_result =
+        blink::mojom::MediaStreamRequestResult::OK;
+    bool callback_called = false;
+    content::MediaStreamRequest request(
+        web_contents->GetPrimaryMainFrame()
+            ->GetProcess()
+            ->GetID()
+            .GetUnsafeValue(),
+        web_contents->GetPrimaryMainFrame()->GetRoutingID(),
+        /*page_request_id=*/0,
+        url::Origin::Create(GURL("https://www.google.com")),
+        /*user_gesture=*/true, blink::MEDIA_GENERATE_STREAM,
+        /*requested_audio_device_ids=*/{}, /*requested_video_device_ids=*/{},
+        audio_type, blink::mojom::MediaStreamType::NO_SERVICE,
+        /*disable_local_echo=*/false,
+        /*request_pan_tilt_zoom_permission=*/false,
+        /*captured_surface_control_active=*/false);
+    web_contents->GetDelegate()->RequestMediaAccessPermission(
+        web_contents, request,
+        base::BindOnce(
+            [](bool* called, blink::mojom::MediaStreamRequestResult* result_out,
+               const blink::mojom::StreamDevicesSet& devices,
+               blink::mojom::MediaStreamRequestResult result,
+               std::unique_ptr<content::MediaStreamUI> ui) {
+              *called = true;
+              *result_out = result;
+              EXPECT_TRUE(devices.stream_devices.empty());
+              EXPECT_EQ(ui, nullptr);
+            },
+            &callback_called, &out_result));
+    EXPECT_TRUE(callback_called);
+    return out_result;
+  }
+
   variations::test::ScopedVariationsIdsProvider scoped_variations_ids_provider_{
       variations::VariationsIdsProvider::Mode::kUseSignedInState};
   content::RenderViewHostTestEnabler rvh_test_enabler_;
@@ -1739,6 +1799,132 @@ TEST_F(ContextualTasksWebViewTest,
   aborted_sim->AbortCommit();
   EXPECT_FALSE(toolbar_ui->IsAiPage());
   EXPECT_EQ(toolbar_ui->GetThreadTitle(), std::nullopt);
+}
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       BlocksMediaAccessWhenUnattachedToWidget) {
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  auto unattached_view =
+      std::make_unique<ContextualTasksWebView>(browser_window_.get());
+  unattached_view->SetWebContents(web_contents.get());
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  // Even when marked active in the permission controller, an unattached view
+  // cannot request media capture.
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ContextualTasksPermissionController permission_controller(nullptr);
+  ON_CALL(panel_controller, permission_controller())
+      .WillByDefault(Return(&permission_controller));
+  permission_controller.RegisterWebContents(web_contents.get(),
+                                            /*start_inactive=*/false);
+  permission_controller.SetActiveWebContents(web_contents.get());
+  ASSERT_TRUE(permission_controller.IsActiveWebContents(web_contents.get()));
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  permission_controller.UnregisterWebContents(web_contents.get());
+  unattached_view->SetWebContents(nullptr);
+}
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       BlocksMediaAccessWhenDetachedFromWidgetAndRestoresOnAttach) {
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  ContextualTasksWebView* web_view = widget->SetContentsView(
+      std::make_unique<ContextualTasksWebView>(browser_window_.get()));
+  web_view->SetWebContents(web_contents.get());
+  widget->Show();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  // Without a panel permission controller, media access fails closed.
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ContextualTasksPermissionController permission_controller(nullptr);
+  ON_CALL(panel_controller, permission_controller())
+      .WillByDefault(Return(&permission_controller));
+  permission_controller.RegisterWebContents(web_contents.get(),
+                                            /*start_inactive=*/false);
+  permission_controller.SetActiveWebContents(web_contents.get());
+
+  // Detaching the view from its widget hides `web_contents` and blocks media.
+  web_view->RemovedFromWidget();
+  EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::HIDDEN);
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  // Re-attaching with an active `WebContents` lets requests reach
+  // `MediaCaptureDevicesDispatcher` (`NO_SERVICE` yields `NOT_SUPPORTED`).
+  web_view->AddedToWidget();
+  EXPECT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+  EXPECT_EQ(SendMediaAccessRequest(web_contents.get(),
+                                   blink::mojom::MediaStreamType::NO_SERVICE),
+            blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
+
+  permission_controller.UnregisterWebContents(web_contents.get());
+  web_view->SetWebContents(nullptr);
+  widget.reset();
+}
+
+TEST_F(ContextualTasksWebViewFocusTest,
+       GatesMediaAccessOnPermissionControllerActiveState) {
+  std::unique_ptr<content::WebContents> web_contents =
+      CreateSearchWebContents();
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  ContextualTasksWebView* web_view = widget->SetContentsView(
+      std::make_unique<ContextualTasksWebView>(browser_window_.get()));
+  web_view->SetWebContents(web_contents.get());
+  widget->Show();
+  ASSERT_EQ(web_contents->GetVisibility(), content::Visibility::VISIBLE);
+
+  NiceMock<MockContextualTasksPanelController> panel_controller(
+      browser_window_.get());
+  ContextualTasksPermissionController permission_controller(nullptr);
+  ON_CALL(panel_controller, permission_controller())
+      .WillByDefault(Return(&permission_controller));
+
+  permission_controller.RegisterWebContents(web_contents.get(),
+                                            /*start_inactive=*/true);
+  EXPECT_FALSE(permission_controller.IsActiveWebContents(web_contents.get()));
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  permission_controller.SetActiveWebContents(web_contents.get());
+  EXPECT_TRUE(permission_controller.IsActiveWebContents(web_contents.get()));
+  EXPECT_EQ(SendMediaAccessRequest(web_contents.get(),
+                                   blink::mojom::MediaStreamType::NO_SERVICE),
+            blink::mojom::MediaStreamRequestResult::NOT_SUPPORTED);
+
+  permission_controller.SetActiveWebContents(nullptr);
+  EXPECT_FALSE(permission_controller.IsActiveWebContents(web_contents.get()));
+  EXPECT_EQ(SendMediaAccessRequest(
+                web_contents.get(),
+                blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE),
+            blink::mojom::MediaStreamRequestResult::INVALID_STATE);
+
+  permission_controller.UnregisterWebContents(web_contents.get());
+  web_view->SetWebContents(nullptr);
+  widget.reset();
 }
 
 }  // namespace
