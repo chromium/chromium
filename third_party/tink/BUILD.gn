@@ -1,0 +1,630 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//third_party/protobuf/proto_library.gni")
+
+_public_visibility = [
+  "//components/sync/*",
+  "//components/sync_tab_context/*",
+  "//components/trusted_vault/*",
+  "//third_party/tink:*",
+]
+
+config("tink_config") {
+  visibility = [ ":*" ]
+  include_dirs = [ "src" ]
+  defines = [ "TINK_USE_CUSTOM_RTTI" ]
+
+  # Tink's custom RTTI macros expand to member function definitions followed by
+  # a semicolon, which trips -Wextra-semi in chromium_code dependents.
+  if (is_clang) {
+    cflags = [ "-Wno-extra-semi" ]
+  }
+}
+
+config("tink_internal_config") {
+  visibility = [ ":*" ]
+  if (is_clang) {
+    cflags = [
+      "-Wno-defaulted-function-deleted",
+      "-Wno-deprecated-declarations",
+    ]
+  }
+}
+
+# Subset of Tink protos required by :core and :aead so AEAD-only consumers do
+# not compile and link unrelated Tink protos (e.g. signatures, JWT, PQC).
+proto_library("aead_proto") {
+  visibility = [ ":*" ]
+  sources = [
+    "src/proto/aes_cmac.proto",
+    "src/proto/aes_ctr.proto",
+    "src/proto/aes_ctr_hmac_aead.proto",
+    "src/proto/aes_eax.proto",
+    "src/proto/aes_gcm.proto",
+    "src/proto/aes_gcm_siv.proto",
+    "src/proto/common.proto",
+    "src/proto/ecdsa.proto",
+    "src/proto/hmac.proto",
+    "src/proto/kms_envelope.proto",
+    "src/proto/tink.proto",
+    "src/proto/x_aes_gcm.proto",
+    "src/proto/xchacha20_poly1305.proto",
+  ]
+  generate_python = false
+  cc_generator_options = "lite"
+  proto_out_dir = "third_party/tink"
+  proto_in_dir = "src"
+}
+
+proto_library("tink_proto") {
+  visibility = _public_visibility
+
+  sources = [
+    "src/proto/aes_cmac_prf.proto",
+    "src/proto/aes_ctr_hmac_streaming.proto",
+    "src/proto/aes_gcm_hkdf_streaming.proto",
+    "src/proto/aes_siv.proto",
+    "src/proto/chacha20_poly1305.proto",
+    "src/proto/composite_ml_dsa.proto",
+    "src/proto/config.proto",
+    "src/proto/ecies_aead_hkdf.proto",
+    "src/proto/ed25519.proto",
+    "src/proto/empty.proto",
+    "src/proto/experimental/pqcrypto/cecpq2_aead_hkdf.proto",
+    "src/proto/experimental/pqcrypto/ml_kem.proto",
+    "src/proto/hkdf_prf.proto",
+    "src/proto/hmac_prf.proto",
+    "src/proto/hpke.proto",
+    "src/proto/jwt_ecdsa.proto",
+    "src/proto/jwt_hmac.proto",
+    "src/proto/jwt_ml_dsa.proto",
+    "src/proto/jwt_rsa_ssa_pkcs1.proto",
+    "src/proto/jwt_rsa_ssa_pss.proto",
+    "src/proto/kms_aead.proto",
+    "src/proto/ml_dsa.proto",
+    "src/proto/prf_based_deriver.proto",
+    "src/proto/rsa_ssa_pkcs1.proto",
+    "src/proto/rsa_ssa_pss.proto",
+    "src/proto/slh_dsa.proto",
+  ]
+  deps = [ ":aead_proto" ]
+  generate_python = false
+  cc_generator_options = "lite"
+  proto_out_dir = "third_party/tink"
+  proto_in_dir = "src"
+}
+
+source_set("core") {
+  visibility = _public_visibility
+
+  sources = [
+    "src/tink/config/global_registry.cc",
+    "src/tink/core/binary_keyset_reader.cc",
+    "src/tink/core/binary_keyset_writer.cc",
+    "src/tink/core/crypto_format.cc",
+    "src/tink/core/keyset_handle.cc",
+    "src/tink/core/proto_keyset_format.cc",
+    "src/tink/internal/fips_utils.cc",
+    "src/tink/internal/internal_insecure_secret_key_access.cc",
+    "src/tink/internal/key_info.cc",
+    "src/tink/internal/key_status_util.cc",
+    "src/tink/internal/key_type_info_store.cc",
+    "src/tink/internal/legacy_proto_key.cc",
+    "src/tink/internal/legacy_proto_parameters.cc",
+    "src/tink/internal/mutable_serialization_registry.cc",
+    "src/tink/internal/proto_key_serialization.cc",
+    "src/tink/internal/proto_parameters_serialization.cc",
+    "src/tink/internal/proto_parser_enum_field.cc",
+    "src/tink/internal/proto_parser_message.cc",
+    "src/tink/internal/proto_parser_scalar_fields.cc",
+    "src/tink/internal/proto_parser_secret_data_field.cc",
+    "src/tink/internal/proto_parser_state.cc",
+    "src/tink/internal/proto_parsing_helpers.cc",
+    "src/tink/internal/registry_impl.cc",
+    "src/tink/internal/safe_stringops.cc",
+    "src/tink/internal/sanitizing_allocator.cc",
+    "src/tink/internal/serialization_registry.cc",
+    "src/tink/internal/util.cc",
+    "src/tink/subtle/common_enums.cc",
+    "src/tink/subtle/random.cc",
+    "src/tink/subtle/subtle_util.cc",
+    "src/tink/util/constants.cc",
+    "src/tink/util/enums.cc",
+    "src/tink/util/keyset_util.cc",
+    "src/tink/util/secret_data.cc",
+    "src/tink/util/validation.cc",
+  ]
+
+  public = [
+    "src/tink/aead.h",
+    "src/tink/binary_keyset_reader.h",
+    "src/tink/binary_keyset_writer.h",
+    "src/tink/configuration.h",
+    "src/tink/insecure_secret_key_access.h",
+    "src/tink/key.h",
+    "src/tink/key_gen_configuration.h",
+    "src/tink/key_status.h",
+    "src/tink/keyset_handle.h",
+    "src/tink/keyset_reader.h",
+    "src/tink/keyset_writer.h",
+    "src/tink/parameters.h",
+    "src/tink/partial_key_access.h",
+    "src/tink/partial_key_access_token.h",
+    "src/tink/proto_keyset_format.h",
+    "src/tink/rtti.h",
+    "src/tink/secret_data.h",
+    "src/tink/secret_key_access_token.h",
+  ]
+
+  public_configs = [ ":tink_config" ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  public_deps = [
+    ":aead_proto",
+    "//third_party/abseil-cpp:absl",
+  ]
+  deps = [ "//third_party/boringssl" ]
+}
+
+# Separated from :aead_internal to avoid an object filename collision between
+# tink/mac/internal/hmac_boringssl.cc and tink/subtle/hmac_boringssl.cc.
+source_set("hmac_boringssl") {
+  visibility = [ ":aead_internal" ]
+
+  sources = [
+    "src/tink/internal/md_util.cc",
+    "src/tink/mac/hmac_key.cc",
+    "src/tink/mac/hmac_parameters.cc",
+    "src/tink/mac/internal/hmac_boringssl.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  deps = [
+    ":core",
+    "//third_party/abseil-cpp:absl",
+    "//third_party/boringssl",
+  ]
+}
+
+# Separated from :aead to avoid object filename collisions between
+# tink/aead/{,internal/}{config_2026,key_gen_config_2026}.cc.
+source_set("aead_internal") {
+  visibility = [
+    ":aead",
+    ":aead_unit_tests",
+    ":aes_siv_boringssl",
+    ":hybrid_internal",
+  ]
+
+  sources = [
+    "src/tink/aead/aead_key_templates.cc",
+    "src/tink/aead/aead_wrapper.cc",
+    "src/tink/aead/aes_ctr_hmac_aead_key.cc",
+    "src/tink/aead/aes_ctr_hmac_aead_key_manager.cc",
+    "src/tink/aead/aes_ctr_hmac_aead_parameters.cc",
+    "src/tink/aead/aes_eax_key.cc",
+    "src/tink/aead/aes_eax_key_manager.cc",
+    "src/tink/aead/aes_eax_parameters.cc",
+    "src/tink/aead/aes_gcm_key.cc",
+    "src/tink/aead/aes_gcm_key_manager.cc",
+    "src/tink/aead/aes_gcm_parameters.cc",
+    "src/tink/aead/aes_gcm_siv_key.cc",
+    "src/tink/aead/aes_gcm_siv_key_manager.cc",
+    "src/tink/aead/aes_gcm_siv_parameters.cc",
+    "src/tink/aead/cord_aead_wrapper.cc",
+    "src/tink/aead/internal/aead_from_zero_copy.cc",
+    "src/tink/aead/internal/aead_util.cc",
+    "src/tink/aead/internal/aes_ctr_hmac_aead_proto_serialization_impl.cc",
+    "src/tink/aead/internal/aes_ctr_hmac_key_creator.cc",
+    "src/tink/aead/internal/aes_eax_key_creator.cc",
+    "src/tink/aead/internal/aes_eax_proto_serialization_impl.cc",
+    "src/tink/aead/internal/aes_gcm_key_creator.cc",
+    "src/tink/aead/internal/aes_gcm_proto_serialization_impl.cc",
+    "src/tink/aead/internal/aes_gcm_siv_key_creator.cc",
+    "src/tink/aead/internal/aes_gcm_siv_proto_serialization_impl.cc",
+    "src/tink/aead/internal/base_x_aes_gcm.cc",
+    "src/tink/aead/internal/config_2026.cc",
+    "src/tink/aead/internal/cord_aes_gcm_boringssl.cc",
+    "src/tink/aead/internal/cord_aes_gcm_siv_boringssl.cc",
+    "src/tink/aead/internal/cord_utils.cc",
+    "src/tink/aead/internal/cord_x_aes_gcm_boringssl.cc",
+    "src/tink/aead/internal/key_gen_config_2026.cc",
+    "src/tink/aead/internal/ssl_aead.cc",
+    "src/tink/aead/internal/x_aes_gcm_key_creator.cc",
+    "src/tink/aead/internal/x_aes_gcm_proto_serialization_impl.cc",
+    "src/tink/aead/internal/xchacha20_poly1305_key_creator.cc",
+    "src/tink/aead/internal/xchacha20_poly1305_proto_serialization_impl.cc",
+    "src/tink/aead/internal/zero_copy_aes_ctr_hmac_boringssl.cc",
+    "src/tink/aead/internal/zero_copy_aes_eax_boringssl.cc",
+    "src/tink/aead/internal/zero_copy_aes_gcm_boringssl.cc",
+    "src/tink/aead/internal/zero_copy_aes_gcm_siv_boringssl.cc",
+    "src/tink/aead/internal/zero_copy_x_aes_gcm_boringssl.cc",
+    "src/tink/aead/internal/zero_copy_xchacha20_poly1305_boringssl.cc",
+    "src/tink/aead/subtle/create_aes_eax_aead.cc",
+    "src/tink/aead/subtle/create_aes_gcm_aead.cc",
+    "src/tink/aead/subtle/create_aes_gcm_siv_aead.cc",
+    "src/tink/aead/subtle/create_xchacha20_poly1305_aead.cc",
+    "src/tink/aead/x_aes_gcm_key.cc",
+    "src/tink/aead/x_aes_gcm_key_manager.cc",
+    "src/tink/aead/x_aes_gcm_parameters.cc",
+    "src/tink/aead/xchacha20_poly1305_key.cc",
+    "src/tink/aead/xchacha20_poly1305_key_manager.cc",
+    "src/tink/aead/xchacha20_poly1305_parameters.cc",
+    "src/tink/internal/aes_util.cc",
+    "src/tink/mac/hmac_key_manager.cc",
+    "src/tink/mac/internal/chunked_mac_impl.cc",
+    "src/tink/mac/internal/stateful_cmac_boringssl.cc",
+    "src/tink/mac/internal/stateful_hmac_boringssl.cc",
+    "src/tink/mac/subtle/create_hmac_mac.cc",
+    "src/tink/subtle/aes_eax_boringssl.cc",
+    "src/tink/subtle/aes_gcm_boringssl.cc",
+    "src/tink/subtle/aes_gcm_siv_boringssl.cc",
+    "src/tink/subtle/hmac_boringssl.cc",
+    "src/tink/subtle/xchacha20_poly1305_boringssl.cc",
+    "src/tink/util/input_stream_util.cc",
+  ]
+
+  public = [
+    "src/tink/aead/aead_key.h",
+    "src/tink/aead/aead_key_templates.h",
+    "src/tink/aead/aead_parameters.h",
+    "src/tink/aead/aes_ctr_hmac_aead_key.h",
+    "src/tink/aead/aes_ctr_hmac_aead_parameters.h",
+    "src/tink/aead/aes_eax_key.h",
+    "src/tink/aead/aes_eax_parameters.h",
+    "src/tink/aead/aes_gcm_key.h",
+    "src/tink/aead/aes_gcm_parameters.h",
+    "src/tink/aead/aes_gcm_siv_key.h",
+    "src/tink/aead/aes_gcm_siv_parameters.h",
+    "src/tink/aead/cord_aead.h",
+    "src/tink/aead/x_aes_gcm_key.h",
+    "src/tink/aead/x_aes_gcm_parameters.h",
+    "src/tink/aead/xchacha20_poly1305_key.h",
+    "src/tink/aead/xchacha20_poly1305_parameters.h",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  public_deps = [
+    ":aead_proto",
+    ":core",
+    "//third_party/abseil-cpp:absl",
+  ]
+  deps = [
+    ":hmac_boringssl",
+    "//third_party/boringssl",
+  ]
+}
+
+source_set("aead") {
+  visibility = _public_visibility
+
+  sources = [
+    "src/tink/aead/config_2026.cc",
+    "src/tink/aead/key_gen_config_2026.cc",
+  ]
+
+  public = [
+    "src/tink/aead/config_2026.h",
+    "src/tink/aead/key_gen_config_2026.h",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Allow dependents of :aead to include public headers from :aead_internal
+  # without depending on the internal target directly.
+  check_includes_strict = false
+
+  public_deps = [
+    ":aead_internal",
+    ":core",
+  ]
+  deps = [ "//third_party/abseil-cpp:absl" ]
+}
+
+# Separated from :hybrid_internal to avoid an object filename collision between
+# tink/daead/internal/aes_siv_boringssl.cc and tink/subtle/aes_siv_boringssl.cc.
+source_set("aes_siv_boringssl") {
+  visibility = [ ":hybrid_internal" ]
+
+  sources = [
+    "src/tink/daead/aes_siv_key.cc",
+    "src/tink/daead/aes_siv_parameters.cc",
+    "src/tink/daead/internal/aes_siv_boringssl.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  deps = [
+    ":aead_internal",
+    ":core",
+    ":tink_proto",
+    "//third_party/abseil-cpp:absl",
+    "//third_party/boringssl",
+  ]
+}
+
+# Separated from :hybrid to avoid object filename collisions between
+# tink/hybrid/{,internal/}{config_2026,key_gen_config_2026}.cc.
+source_set("hybrid_internal") {
+  visibility = [
+    ":hybrid",
+    ":hybrid_unit_tests",
+  ]
+
+  sources = [
+    "src/tink/core/big_integer.cc",
+    "src/tink/daead/deterministic_aead_key_templates.cc",
+    "src/tink/daead/subtle/aead_or_daead.cc",
+    "src/tink/daead/subtle/create_aes_siv_deterministic_aead.cc",
+    "src/tink/hybrid/ecies_aead_hkdf_hybrid_decrypt.cc",
+    "src/tink/hybrid/ecies_aead_hkdf_hybrid_encrypt.cc",
+    "src/tink/hybrid/ecies_aead_hkdf_private_key_manager.cc",
+    "src/tink/hybrid/ecies_aead_hkdf_public_key_manager.cc",
+    "src/tink/hybrid/ecies_parameters.cc",
+    "src/tink/hybrid/ecies_private_key.cc",
+    "src/tink/hybrid/ecies_public_key.cc",
+    "src/tink/hybrid/hpke_parameters.cc",
+    "src/tink/hybrid/hpke_private_key.cc",
+    "src/tink/hybrid/hpke_public_key.cc",
+    "src/tink/hybrid/hybrid_decrypt_wrapper.cc",
+    "src/tink/hybrid/hybrid_encrypt_wrapper.cc",
+    "src/tink/hybrid/hybrid_key_templates.cc",
+    "src/tink/hybrid/internal/config_2026.cc",
+    "src/tink/hybrid/internal/ecies_aead_hkdf_dem_helper.cc",
+    "src/tink/hybrid/internal/ecies_key_creator.cc",
+    "src/tink/hybrid/internal/ecies_proto_serialization_impl.cc",
+    "src/tink/hybrid/internal/hpke_context.cc",
+    "src/tink/hybrid/internal/hpke_context_boringssl.cc",
+    "src/tink/hybrid/internal/hpke_decrypt.cc",
+    "src/tink/hybrid/internal/hpke_encrypt.cc",
+    "src/tink/hybrid/internal/hpke_key_creator.cc",
+    "src/tink/hybrid/internal/hpke_key_manager_util.cc",
+    "src/tink/hybrid/internal/hpke_private_key_manager.cc",
+    "src/tink/hybrid/internal/hpke_proto_serialization_impl.cc",
+    "src/tink/hybrid/internal/hpke_proto_structs.cc",
+    "src/tink/hybrid/internal/hpke_public_key_manager.cc",
+    "src/tink/hybrid/internal/hpke_util.cc",
+    "src/tink/hybrid/internal/hpke_util_boringssl.cc",
+    "src/tink/hybrid/internal/key_gen_config_2026.cc",
+    "src/tink/internal/aes_ctr128.cc",
+    "src/tink/internal/bn_encoding_util.cc",
+    "src/tink/internal/bn_util.cc",
+    "src/tink/internal/ec_util.cc",
+    "src/tink/internal/mlkem_util.cc",
+    "src/tink/internal/xwing_util.cc",
+    "src/tink/signature/ecdsa_parameters.cc",
+    "src/tink/subtle/aes_siv_boringssl.cc",
+    "src/tink/subtle/ecies_hkdf_recipient_kem_boringssl.cc",
+    "src/tink/subtle/ecies_hkdf_sender_kem_boringssl.cc",
+    "src/tink/subtle/hkdf.cc",
+  ]
+
+  public = [
+    "src/tink/hybrid/ecies_parameters.h",
+    "src/tink/hybrid/ecies_private_key.h",
+    "src/tink/hybrid/ecies_public_key.h",
+    "src/tink/hybrid/hpke_parameters.h",
+    "src/tink/hybrid/hpke_private_key.h",
+    "src/tink/hybrid/hpke_public_key.h",
+    "src/tink/hybrid/hybrid_key_templates.h",
+    "src/tink/hybrid/hybrid_parameters.h",
+    "src/tink/hybrid/hybrid_private_key.h",
+    "src/tink/hybrid/hybrid_public_key.h",
+    "src/tink/hybrid_decrypt.h",
+    "src/tink/hybrid_encrypt.h",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Tink's ec_util.cc, xwing_util.cc, and hpke_private_key.cc have unused
+  # #include "absl/log/log.h" directives, which belong to
+  # //third_party/abseil-cpp/absl/log:log (not exposed by
+  # //third_party/abseil-cpp:absl).
+  check_includes = false
+
+  public_deps = [
+    ":aead_proto",
+    ":core",
+    "//third_party/abseil-cpp:absl",
+  ]
+  deps = [
+    ":aead_internal",
+    ":aes_siv_boringssl",
+    ":tink_proto",
+    "//third_party/boringssl",
+  ]
+}
+
+source_set("hybrid") {
+  visibility = _public_visibility
+
+  sources = [
+    "src/tink/hybrid/config_2026.cc",
+    "src/tink/hybrid/key_gen_config_2026.cc",
+  ]
+
+  public = [
+    "src/tink/hybrid/config_2026.h",
+    "src/tink/hybrid/key_gen_config_2026.h",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Allow dependents of :hybrid to include public headers from :hybrid_internal
+  # without depending on the internal target directly.
+  check_includes_strict = false
+
+  public_deps = [
+    ":core",
+    ":hybrid_internal",
+  ]
+  deps = [ "//third_party/abseil-cpp:absl" ]
+}
+
+source_set("test_support") {
+  testonly = true
+  visibility = [
+    ":aead_unit_tests",
+    ":hybrid_unit_tests",
+    ":unit_tests",
+  ]
+
+  sources = [
+    "src/tink/core/cleartext_keyset_handle.cc",
+    "src/tink/core/keyset_handle_builder.cc",
+    "src/tink/internal/keyset_handle_builder_entry.cc",
+    "src/tink/util/buffer.cc",
+    "src/tink/util/test_util.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  public_deps = [ ":tink_proto" ]
+  deps = [
+    ":core",
+    "//third_party/abseil-cpp:absl",
+  ]
+}
+
+source_set("aead_unit_tests") {
+  testonly = true
+  visibility = [ ":unit_tests" ]
+
+  sources = [
+    "src/tink/aead/internal/config_2026_test.cc",
+    "src/tink/aead/internal/testing/aes_ctr_hmac_aead_test_vectors.cc",
+    "src/tink/aead/internal/testing/aes_eax_test_vectors.cc",
+    "src/tink/aead/internal/testing/aes_gcm_siv_test_vectors.cc",
+    "src/tink/aead/internal/testing/aes_gcm_test_vectors.cc",
+    "src/tink/aead/internal/testing/x_aes_gcm_test_vectors.cc",
+    "src/tink/aead/internal/testing/xchacha20_poly1305_test_vectors.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Tink's tests include "absl/status/status_matchers.h" (not publicly exposed
+  # by //third_party/abseil-cpp) and "gtest/gtest.h"/"gmock/gmock.h" rather
+  # than Chromium's //testing/{gtest,gmock} wrapper paths.
+  check_includes = false
+
+  deps = [
+    ":aead",
+    ":aead_internal",
+    ":aead_proto",
+    ":core",
+    ":test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/abseil-cpp:absl",
+  ]
+}
+
+source_set("hybrid_unit_tests") {
+  testonly = true
+  visibility = [ ":unit_tests" ]
+
+  sources = [
+    "src/tink/hybrid/internal/config_2026_test.cc",
+    "src/tink/hybrid/internal/testing/ecies_aead_hkdf_test_vectors.cc",
+    "src/tink/hybrid/internal/testing/hpke_test_vectors.cc",
+    "src/tink/internal/testing/ec_test_vectors.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Tink's tests include "absl/status/status_matchers.h" (not publicly exposed
+  # by //third_party/abseil-cpp) and "gtest/gtest.h"/"gmock/gmock.h" rather
+  # than Chromium's //testing/{gtest,gmock} wrapper paths.
+  check_includes = false
+
+  deps = [
+    ":aead_proto",
+    ":core",
+    ":hybrid",
+    ":hybrid_internal",
+    ":test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/abseil-cpp:absl",
+    "//third_party/boringssl",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  visibility = [ "//crypto:*" ]
+
+  sources = [
+    "src/tink/aead/config_2026_test.cc",
+    "src/tink/rtti_test.cc",
+    "src/tink/subtle/random_test.cc",
+  ]
+
+  configs -= [ "//build/config/compiler:chromium_code" ]
+  configs += [
+    ":tink_internal_config",
+    "//build/config/compiler:no_chromium_code",
+  ]
+
+  # Tink's tests include "absl/status/status_matchers.h" (not publicly exposed
+  # by //third_party/abseil-cpp) and "gtest/gtest.h"/"gmock/gmock.h" rather
+  # than Chromium's //testing/{gtest,gmock} wrapper paths.
+  check_includes = false
+
+  deps = [
+    ":aead",
+    ":aead_proto",
+    ":aead_unit_tests",
+    ":core",
+    ":hybrid",
+    ":hybrid_unit_tests",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//third_party/abseil-cpp:absl",
+  ]
+}

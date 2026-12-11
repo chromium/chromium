@@ -275,6 +275,10 @@ test("crypto_unittests") {
     "//components/cbor",
     "//testing/gmock",
     "//testing/gtest",
+
+    # Run Tink's unit tests in crypto_unittests to avoid the build and Swarming
+    # overhead of a separate tink_unittests binary.
+    "//third_party/tink:unit_tests",
   ]
 
   if (is_apple) {

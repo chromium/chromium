@@ -1,0 +1,9 @@
+include_rules = [
+  "+absl",
+  "+gmock",
+  "+google/protobuf",
+  "+gtest",
+  "+openssl",
+  "+proto",
+  "+tink",
+]
