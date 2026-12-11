@@ -670,23 +670,6 @@ class SitePerProcessAutoplayBrowserTest : public SitePerProcessBrowserTest {
   }
 };
 
-// Certain tests require the speculative RFH to be created before the browser
-// receives any data from the server. The delay of creating the RFH is set to 0
-// in these tests so that the speculative RFH is created when the request is
-// sent.
-class SitePerProcessBrowserTestWithoutSpeculativeRFHDelay
-    : public SitePerProcessBrowserTest {
- public:
-  SitePerProcessBrowserTestWithoutSpeculativeRFHDelay() {
-    feature_list_for_defer_speculative_rfh_.InitAndEnableFeatureWithParameters(
-        features::kDeferSpeculativeRFHCreation,
-        {{"create_speculative_rfh_delay_ms", "0"}});
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_for_defer_speculative_rfh_;
-};
-
 // Ensure that navigating subframes in --site-per-process mode works and the
 // correct documents are committed.
 IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest, CrossSiteIframe) {
@@ -6960,7 +6943,7 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 // https://crbug.com/653746.
 // The test disables the delay of creating the speculative RFH since it requires
 // the created RFH to be cancelld because of the cross-origin redirect.
-IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
+IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        CommunicateWithProxyAfterCancelPending) {
   GURL a_url(embedded_test_server()->GetURL("a.com", "/title1.html"));
   GURL b_url(embedded_test_server()->GetURL("b.com", "/title2.html"));
@@ -8819,11 +8802,8 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 
   const bool using_speculative_rfh =
       !!first_child->render_manager()->speculative_frame_host();
-  // Speculative RFH will not be created at this point if we enable deferring.
   EXPECT_EQ(using_speculative_rfh,
-            GetRenderDocumentLevel() >= RenderDocumentLevel::kSubframe &&
-                !base::FeatureList::IsEnabled(
-                    features::kDeferSpeculativeRFHCreation));
+            GetRenderDocumentLevel() >= RenderDocumentLevel::kSubframe);
 
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   // There should be no commit...
@@ -8842,7 +8822,7 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
 // The test disables the delay of creating the speculative RFH since it
 // will check the created speculative RFH for a failing request. The speculative
 // RFH will not be created after receiving the 404 response.
-IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
+IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        ObjectTagCrossSiteNavigationWithHTTPError) {
   // Set up a test page with a same-site child frame hosted in an <object> tag.
   // TODO(dcheng): In the future, it might be useful to also have a test where
@@ -8947,11 +8927,8 @@ IN_PROC_BROWSER_TEST_P(
 
   const bool using_speculative_rfh =
       !!first_child->render_manager()->speculative_frame_host();
-  // Speculative RFH will not be created at this point if we enable deferring.
   EXPECT_EQ(using_speculative_rfh,
-            GetRenderDocumentLevel() >= RenderDocumentLevel::kSubframe &&
-                !base::FeatureList::IsEnabled(
-                    features::kDeferSpeculativeRFHCreation));
+            GetRenderDocumentLevel() >= RenderDocumentLevel::kSubframe);
 
   ASSERT_TRUE(nav_manager.WaitForNavigationFinished());
   // There should be no commit...
@@ -8972,7 +8949,7 @@ IN_PROC_BROWSER_TEST_P(
 // will check the created speculative RFH for a failing request. The speculative
 // RFH will not be created after receiving the 404 response.
 IN_PROC_BROWSER_TEST_P(
-    SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
+    SitePerProcessBrowserTest,
     ObjectTagCrossSiteNavigationWithHTTPErrorAndFailedBodyLoad) {
   // Set up a test page with a same-site child frame hosted in an <object> tag.
   // TODO(dcheng): In the future, it might be useful to also have a test where
@@ -9049,7 +9026,7 @@ IN_PROC_BROWSER_TEST_P(
 // The test disables the delay of creating the speculative RFH since it
 // will check the created speculative RFH for a failing request. The speculative
 // RFH will not be created after the network error.
-IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
+IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        ObjectTagSameSiteNavigationWithNetworkError) {
   // Set up a test page with a same-site child frame hosted in an <object> tag.
   GURL url1(embedded_test_server()->GetURL("a.com", "/object-frame.html"));
@@ -9096,7 +9073,7 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
 // The test disables the delay of creating the speculative RFH since it
 // will check the created speculative RFH for a failing request. The speculative
 // RFH will not be created after the network error.
-IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
+IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
                        ObjectTagCrossSiteNavigationWithNetworkError) {
   // Set up a test page with a same-site child frame hosted in an <object> tag.
   GURL url1(embedded_test_server()->GetURL("a.com", "/object-frame.html"));
@@ -15149,9 +15126,6 @@ INSTANTIATE_TEST_SUITE_P(All,
                          testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 INSTANTIATE_TEST_SUITE_P(All,
                          SitePerProcessNoSharingBrowserTest,
-                         testing::ValuesIn(RenderDocumentFeatureLevelValues()));
-INSTANTIATE_TEST_SUITE_P(All,
-                         SitePerProcessBrowserTestWithoutSpeculativeRFHDelay,
                          testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 INSTANTIATE_TEST_SUITE_P(All,
                          SitePerProcessBrowserTouchActionTest,

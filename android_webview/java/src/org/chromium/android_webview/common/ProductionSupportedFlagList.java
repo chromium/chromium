@@ -597,10 +597,6 @@ public final class ProductionSupportedFlagList {
                 "If enabled, some renderer tasks will be deferred after discrete input events, e.g."
                         + " keypress, and the subsequent frame"),
         Flag.baseFeature(
-                ContentFeatures.DEFER_SPECULATIVE_RFH_CREATION,
-                "Enables deferring the speculative render frame host creation when the"
-                        + " navigation starts"),
-        Flag.baseFeature(
                 NetworkServiceFeatures.DEPRECATE_UNLOAD,
                 "If false prevents the gradual deprecation of the unload event."),
         Flag.baseFeature(

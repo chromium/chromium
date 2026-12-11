@@ -231,16 +231,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//net/cookies/cookie_change_dispatcher.h:CookieChangeCause) -->
 
-<!-- LINT.IfChange(DeferSpeculativeRFHAction) -->
-
-<enum name="DeferSpeculativeRFHAction">
-  <int value="0" label="NotDeferred"/>
-  <int value="1" label="DeferredWithRenderProcessWarmUp"/>
-  <int value="2" label="DeferredWithoutRenderProcessWarmUp"/>
-</enum>
-
-<!-- LINT.ThenChange(//content/browser/renderer_host/render_frame_host_manager.h:DeferSpeculativeRFHAction) -->
-
 <!-- LINT.IfChange(DuplicateNavsCookieStatus) -->
 
 <enum name="DuplicateNavsCookieStatus">

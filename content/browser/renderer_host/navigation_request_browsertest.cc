@@ -1101,28 +1101,21 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
   EXPECT_TRUE(NavigateToURL(shell(), start_url));
 
   // Navigate cross-site so that a speculative RenderFrameHost is used. Pause
-  // the navigation when the response is received. Note that the
-  // TestNavigationManager must be created before the throttle installer, so
-  // that its throttle runs (and defers) first.
+  // the navigation at WILL_START_REQUEST. Note that the TestNavigationManager
+  // must be created before the throttle installer, so that its throttle runs
+  // (and defers) first.
   //
-  // In practice, the crash happens when a navigation is canceled during
-  // WILL_START_REQUEST, as OnStartChecksComplete() posts a task to fail the
-  // navigation, leaving it in CANCELING in the meantime. However, with
-  // `kDeferSpeculativeRFHCreation`, the speculative RenderFrameHost might not
-  // exist yet at WILL_START_REQUEST. So instead, cancel the navigation during
-  // WILL_PROCESS_RESPONSE (where the speculative RenderFrameHost always exists)
-  // and use `set_complete_callback_for_testing()` to keep the navigation in
-  // CANCELING (normally it'd move to WILL_FAIL_REQUEST synchronously).
-  // TODO(https://crbug.com/556520606): Test the WILL_START_REQUEST case
-  // directly once `kDeferSpeculativeRFHCreation` is removed.
+  // When the navigation is canceled during WILL_START_REQUEST,
+  // OnStartChecksComplete() posts a task to fail the navigation, leaving it in
+  // CANCELING in the meantime.
   GURL cross_site_url(embedded_test_server()->GetURL("b.com", "/title2.html"));
   TestNavigationManager manager(shell()->web_contents(), cross_site_url);
   auto installer = TestNavigationThrottleInstaller::CreateForMethod(
       shell()->web_contents(),
-      TestNavigationThrottleInstaller::WILL_PROCESS_RESPONSE,
+      TestNavigationThrottleInstaller::WILL_START_REQUEST,
       NavigationThrottle::CANCEL);
   shell()->LoadURL(cross_site_url);
-  ASSERT_TRUE(manager.WaitForResponse());
+  ASSERT_TRUE(manager.WaitForRequestStart());
 
   FrameTreeNode* root = contents()->GetPrimaryFrameTree().root();
   NavigationRequest* request = root->navigation_request();
@@ -1133,17 +1126,10 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
   ASSERT_TRUE(speculative_rfh);
   EXPECT_FALSE(speculative_rfh->HasPendingCommitNavigation());
 
-  // Stop the NavigationRequest right after it moved to the CANCELING state
-  // (before it gets failed / deleted).
-  bool reached_canceling = false;
-  request->set_complete_callback_for_testing(base::BindLambdaForTesting(
-      [&](NavigationThrottle::ThrottleCheckResult result) {
-        EXPECT_EQ(NavigationThrottle::CANCEL, result.action());
-        reached_canceling = true;
-        return true;
-      }));
+  // Resume past TestNavigationManager's throttle so the cancel throttle runs
+  // and moves the NavigationRequest to CANCELING (with failure posted
+  // asynchronously).
   manager.ResumeNavigation();
-  ASSERT_TRUE(reached_canceling);
   ASSERT_EQ(request, root->navigation_request());
   EXPECT_EQ(NavigationRequest::CANCELING, request->state());
 
@@ -1154,9 +1140,9 @@ IN_PROC_BROWSER_TEST_F(NavigationRequestBrowserTest,
       NavigationDiscardReason::kInternalCancellation);
   EXPECT_EQ(speculative_rfh, render_manager->speculative_frame_host());
 
-  // Clean up the stuck navigation. This also discards the speculative
+  // Let the posted failure task finish. This also discards the speculative
   // RenderFrameHost, as nothing uses it anymore.
-  root->ResetNavigationRequest(NavigationDiscardReason::kInternalCancellation);
+  ASSERT_TRUE(manager.WaitForNavigationFinished());
   EXPECT_FALSE(root->navigation_request());
   EXPECT_FALSE(render_manager->speculative_frame_host());
   EXPECT_EQ(start_url, shell()->web_contents()->GetLastCommittedURL());

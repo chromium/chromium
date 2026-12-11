@@ -88,18 +88,6 @@ enum class GetFrameHostForNavigationFailed {
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
 //
-// LINT.IfChange(DeferSpeculativeRFHAction)
-enum class DeferSpeculativeRFHAction {
-  kNotDeferred = 0,
-  kDeferredWithRenderProcessWarmUp = 1,
-  kDeferredWithoutRenderProcessWarmUp = 2,
-  kMaxValue = kDeferredWithoutRenderProcessWarmUp,
-};
-// LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:DeferSpeculativeRFHAction)
-
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-//
 // Describes cases where calling `GetFrameHostForNavigation()` results in a
 // wasted speculative RenderFrameHost for the navigation (values starting with
 // kWasted) or not (values starting with kNotWasted).

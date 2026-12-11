@@ -6357,15 +6357,7 @@ IN_PROC_BROWSER_TEST_P(
     RenderFrameHostManagerTest,
     ForegroundNavigationIsNeverBackgroundedWithSpareProcess) {
   // This test applies only when spare RenderProcessHost is enabled and in use.
-  if (!RenderProcessHostImpl::IsSpareProcessKeptAtAllTimes() ||
-      // If the navigation throttle is required for the Android spare
-      // renderer, the spare process cannot be used if the creation of the RFH
-      // gets deferred. The throttle requires the process allocation to happen
-      // before sending the network request.
-      (base::FeatureList::IsEnabled(
-           features::kAndroidWarmUpSpareRendererWithTimeout) &&
-       features::kAndroidSpareRendererAddNavigationThrottle.Get() &&
-       base::FeatureList::IsEnabled(features::kDeferSpeculativeRFHCreation))) {
+  if (!RenderProcessHostImpl::IsSpareProcessKeptAtAllTimes()) {
     return;
   }
 
@@ -7063,27 +7055,8 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_TRUE(ExecJs(shell(), script));
 }
 
-// Tests that disable kDeferSpeculativeRFHCreation. This is to ensure that
-// GetFrameHostNavigation is called immediately on NavigationRequest creation
-// instead of getting queued in a task, which possibly causes it not to be run
-// if the network response is already received and the final RenderFrameHost
-// has been picked by another GetFrameHostNavigation call.
-class RenderFrameHostManagerDisableDeferSpeculativeRFHCreationTest
-    : public RenderFrameHostManagerTest {
- public:
-  RenderFrameHostManagerDisableDeferSpeculativeRFHCreationTest() {
-    feature_list_.InitAndDisableFeature(features::kDeferSpeculativeRFHCreation);
-  }
-  ~RenderFrameHostManagerDisableDeferSpeculativeRFHCreationTest() override =
-      default;
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_P(
-    RenderFrameHostManagerDisableDeferSpeculativeRFHCreationTest,
-    WastedSpeculativeRFHMetrics) {
+IN_PROC_BROWSER_TEST_P(RenderFrameHostManagerTest,
+                       WastedSpeculativeRFHMetrics) {
   StartEmbeddedServer();
 
   GURL url_a(embedded_test_server()->GetURL("a.com", "/title1.html"));
@@ -8798,10 +8771,6 @@ INSTANTIATE_TEST_SUITE_P(All,
 INSTANTIATE_TEST_SUITE_P(All,
                          RenderFrameHostManagerNoSiteIsolationTest,
                          testing::ValuesIn(RenderDocumentFeatureLevelValues()));
-INSTANTIATE_TEST_SUITE_P(
-    All,
-    RenderFrameHostManagerDisableDeferSpeculativeRFHCreationTest,
-    testing::ValuesIn(RenderDocumentFeatureLevelValues()));
 INSTANTIATE_TEST_SUITE_P(All,
                          RenderFrameHostManagerClearWindowNameTest,
                          testing::ValuesIn(RenderDocumentFeatureLevelValues()));

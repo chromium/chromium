@@ -5345,31 +5345,6 @@ TEST_P(RenderFrameHostManagerPrewarmTest,
         cross_origin_host->prerender_host_id(),
         PrerenderFinalStatus::kDestroyed);
   }
-
-  // 3. Activating the source `PrerenderHost` immediately discards
-  // `prewarmed_speculative_rfh_` when speculative RFH creation is deferred
-  // until activation resolves.
-  {
-    base::test::ScopedFeatureList defer_speculative_rfh;
-    defer_speculative_rfh.InitAndEnableFeatureWithParameters(
-        features::kDeferSpeculativeRFHCreation,
-        {{"wait_until_final_response", "true"}});
-    PrerenderHost* activated_host =
-        CreatePrerenderHost(contents(), isolated_cross_site_url());
-    ASSERT_TRUE(activated_host);
-    ASSERT_TRUE(
-        manager->CreateRenderFrameHostForPrewarmedProcess(*activated_host));
-    RenderFrameHostImpl* activated_prewarmed =
-        manager->prewarmed_speculative_frame_host();
-    ASSERT_TRUE(activated_prewarmed);
-    RenderFrameDeletedObserver activated_deleted(activated_prewarmed);
-    auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
-        isolated_cross_site_url(), contents());
-    nav->Commit();
-    EXPECT_TRUE(activated_deleted.deleted());
-    EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
-    EXPECT_NE(manager->current_frame_host(), activated_prewarmed);
-  }
 }
 
 TEST_P(
@@ -5908,62 +5883,6 @@ TEST_P(
   ASSERT_TRUE(manager->prewarmed_speculative_frame_host());
   EXPECT_EQ(manager->prewarmed_speculative_frame_host()->GetProcess(),
             process2);
-}
-
-// TODO(crbug.com/595182229): Fails on first attempt in Android batch runs.
-#if BUILDFLAG(IS_ANDROID)
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH \
-  DISABLED_CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH
-#else
-#define MAYBE_CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH \
-  CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH
-#endif
-TEST_P(
-    RenderFrameHostManagerPrewarmTest,
-    MAYBE_CreateRenderFrameHostForPrewarmedProcess_DiscardedOnServerRedirectUnderDeferredRFH) {
-  base::test::ScopedFeatureList defer_speculative_rfh;
-  defer_speculative_rfh.InitAndEnableFeatureWithParameters(
-      features::kDeferSpeculativeRFHCreation,
-      {{"wait_until_final_response", "true"}});
-
-  NavigationSimulator::NavigateAndCommitFromBrowser(contents(),
-                                                    GURL(url::kAboutBlankURL));
-  PrerenderHost* prerender_host =
-      CreateCommittedPrerenderHost(isolated_cross_site_url());
-  ASSERT_TRUE(prerender_host);
-  MockRenderProcessHost* warm_process = static_cast<MockRenderProcessHost*>(
-      prerender_host->GetPrerenderedMainFrameHost()->GetProcess());
-
-  // Server redirects are ineligible for adopting `prewarmed_speculative_rfh_`,
-  // so under `kDeferSpeculativeRFHCreation`, `OnRequestRedirected()` discards
-  // `prewarmed_speculative_rfh_` immediately instead of pinning its pre-bound
-  // SiteInstance in `NavigationRequest::speculative_site_instance_`.
-  RenderFrameHostManager* manager =
-      contents()->GetPrimaryFrameTree().root()->render_manager();
-  ASSERT_TRUE(
-      manager->CreateRenderFrameHostForPrewarmedProcess(*prerender_host));
-  RenderFrameHostImpl* prewarmed_rfh =
-      manager->prewarmed_speculative_frame_host();
-  ASSERT_TRUE(prewarmed_rfh);
-  const SiteInstanceId prewarmed_si_id =
-      prewarmed_rfh->GetSiteInstance()->GetId();
-  RenderFrameDeletedObserver prewarmed_deleted(prewarmed_rfh);
-
-  auto nav = NavigationSimulatorImpl::CreateBrowserInitiated(
-      GURL("http://redirect-start.example/"), contents());
-  nav->Start();
-  ASSERT_EQ(manager->prewarmed_speculative_frame_host(), prewarmed_rfh);
-  ASSERT_EQ(manager->speculative_frame_host(), nullptr);
-
-  nav->Redirect(isolated_cross_site_url().Resolve("/search"));
-  EXPECT_TRUE(prewarmed_deleted.deleted());
-  EXPECT_EQ(manager->prewarmed_speculative_frame_host(), nullptr);
-
-  warm_process->set_is_only_hosting_prerendered_frames_or_empty(false);
-  nav->Commit();
-  EXPECT_NE(manager->current_frame_host()->GetProcess(), warm_process);
-  EXPECT_NE(manager->current_frame_host()->GetSiteInstance()->GetId(),
-            prewarmed_si_id);
 }
 
 INSTANTIATE_TEST_SUITE_P(All,

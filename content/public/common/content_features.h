@@ -109,13 +109,6 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(
 CONTENT_EXPORT BASE_DECLARE_FEATURE(
     kClearCrossSiteCrossBrowsingContextGroupWindowName);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kDeferSessionStorageScavengingOnStartup);
-CONTENT_EXPORT BASE_DECLARE_FEATURE(kDeferSpeculativeRFHCreation);
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kWarmupSpareProcessCreationWhenDeferRFH;
-CONTENT_EXPORT extern const base::FeatureParam<bool>
-    kCreateSpeculativeRFHFilterRestore;
-CONTENT_EXPORT extern const base::FeatureParam<int>
-    kCreateSpeculativeRFHDelayMs;
 // Allows full debugging of Top Chrome Webium in devtools.
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kDebugTopChromeWebUI);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kDeviceBoundSessionJsApi);

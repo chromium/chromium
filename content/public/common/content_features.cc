@@ -280,32 +280,6 @@ BASE_FEATURE(kClearCrossSiteCrossBrowsingContextGroupWindowName,
 BASE_FEATURE(kDeferSessionStorageScavengingOnStartup,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables deferring the creation of the speculative RFH when the navigation
-// starts. The creation of a speculative RFH consumes about 2ms and is blocking
-// the network request. With this feature the creation will be deferred until
-// the browser initializes the network request. The speculative RFH will be
-// created while the network service is sending the request in parallel.
-BASE_FEATURE(kDeferSpeculativeRFHCreation, base::FEATURE_DISABLED_BY_DEFAULT);
-// When enabled, the browser will create the render process if necessary even
-// if the speculative render frame host creation is deferred by feature
-// DeferSpeculativeRFHCreation.
-const base::FeatureParam<bool> kWarmupSpareProcessCreationWhenDeferRFH{
-    &kDeferSpeculativeRFHCreation, "warmup_spare_process", false};
-// When enabled, the browser will not try to create a speculative RFH after
-// loading starts for BFCache restore and prerender activation. The
-// `OnResponseStarted` function will be called immediately and the RFH will be
-// created there.
-const base::FeatureParam<bool> kCreateSpeculativeRFHFilterRestore{
-    &kDeferSpeculativeRFHCreation, "create_speculative_rfh_filter_restore",
-    false};
-// When enabled, the creation of the speculative RFH will be delayed for
-// a short time after the loading starts. The loading start functions are
-// critical for performance. We try not to interfere with it.
-// Zero or negative value will disable the delay and create the speculative
-// RFH instantly.
-const base::FeatureParam<int> kCreateSpeculativeRFHDelayMs{
-    &kDeferSpeculativeRFHCreation, "create_speculative_rfh_delay_ms", 0};
-
 // Lets the browser tell each document at commit whether it may bind
 // RestrictedDeviceBoundSessionManager, and bind it for those that may. Also
 // turns on the DeviceBoundSessionJsApi Blink feature, which exposes

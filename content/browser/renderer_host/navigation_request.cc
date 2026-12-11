@@ -297,10 +297,6 @@ BASE_FEATURE(kSanitizeRedirectUrlsDuringNavigation,
 BASE_FEATURE(kReplaceEntryWhenRecoveringFromError,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-const base::FeatureParam<bool> kDeferSpeculativeRFHWaitUntilFinalResponse{
-    &features::kDeferSpeculativeRFHCreation, "wait_until_final_response",
-    false};
-
 // Denotes the type of user agent string value sent in the User-Agent request
 // header.
 //
@@ -3552,8 +3548,7 @@ void NavigationRequest::StartNavigation() {
   // navigation (when navigation queueing is enabled), or it had an associated
   // RenderFrameHost when the NavigationRequest was created but another
   // navigation had committed in between that time and StartNavigation, which
-  // invalidates the `associated_rfh_type_`, or it's intentionally deferred with
-  // feature flag DeferSpeculativeRFHCreation. It's fine to skip setting the
+  // invalidates the `associated_rfh_type_`. It's fine to skip setting the
   // expected process in this case, as we'll set the expected process again from
   // ReadyToCommitNavigation(), when we know the final RenderFrameHost for the
   // navigation.
@@ -6730,62 +6725,9 @@ void NavigationRequest::OnStartChecksComplete(
     }
   };
 
-  base::WeakPtr<NavigationRequest> this_ptr(weak_factory_.GetWeakPtr());
   loader_->Start();
-
-  if (!this_ptr) {
-    // `this` have been deleted by NavigationURLLoader::Start
-    // DO NOT ADD CODE HERE.
-    return;
-  }
-
-  // Try to create the speculative RFH after sending the network request
-  // if DeferSpeculativeRFHCreation is enabled.
-  // Only create the speculative RFH if it is a normal loading rather than
-  // a BFCache restore or prerender activation or a sync initial WebUI
-  // navigation. Otherwise, `OnResponseStarted` will have already been called
-  // instantly and the navigation would have reached READY_TO_COMMIT already
-  // with an appropriate RenderFrameHost already chosen, and the
-  // creation of the speculative RFH is redundant.
-  // TODO(crbug.com/394732486): All the speculative RFH creation will be skipped
-  // if kDeferSpeculativeRFHWaitUntilFinalResponse is set. The behavior can
-  // be more adaptive by limiting to sites that commonly use COOP.
-  if (base::FeatureList::IsEnabled(features::kDeferSpeculativeRFHCreation) &&
-      !kDeferSpeculativeRFHWaitUntilFinalResponse.Get() &&
-      state_ < NavigationState::READY_TO_COMMIT &&
-      GetAssociatedRFHType() == AssociatedRenderFrameHostType::NONE) {
-    if (features::kCreateSpeculativeRFHFilterRestore.Get() &&
-        loader_type != NavigationURLLoader::LoaderType::kRegular) {
-      return;
-    }
-    auto create_speculative_rfh_task = base::BindOnce(
-        [](base::WeakPtr<NavigationRequest> request, int64_t navigation_id) {
-          if (!request || request->state_ >= WILL_PROCESS_RESPONSE ||
-              request->HasRenderFrameHost()) {
-            return;
-          }
-          auto rfh_creation_result =
-              request->frame_tree_node_->render_manager()
-                  ->GetFrameHostForNavigation(
-                      request.get(), &request->browsing_context_group_swap_,
-                      ProcessAllocationContext::CreateForNavigationRequest(
-                          ProcessAllocationNavigationStage::
-                              kAfterNetworkRequest,
-                          navigation_id, request->IsInOutermostMainFrame()));
-          if (rfh_creation_result.has_value()) {
-            request->SetExpectedProcessIfAssociated();
-          }
-        },
-        weak_factory_.GetWeakPtr(), navigation_id_);
-    int delay_ms = features::kCreateSpeculativeRFHDelayMs.Get();
-    if (delay_ms > 0) {
-      GetUIThreadTaskRunner()->PostDelayedTask(
-          FROM_HERE, std::move(create_speculative_rfh_task),
-          base::Milliseconds(delay_ms));
-    } else {
-      std::move(create_speculative_rfh_task).Run();
-    }
-  }
+  // `this` may have been deleted by `NavigationURLLoader::Start`.
+  // DO NOT ADD CODE HERE.
 }
 
 void NavigationRequest::OnServiceWorkerAccessed(

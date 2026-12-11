@@ -603,29 +603,6 @@ bool NavigationRequestUsesWebUI(NavigationRequest* request,
           request->state() < NavigationRequest::CANCELING);
 }
 
-bool CanIntentionallyDeferSpeculativeRFHForRequest(
-    NavigationRequest* request,
-    BrowserContext* browser_context,
-    FrameTreeNode* frame_tree_node) {
-  return request->state() ==
-             NavigationRequest::NavigationRequest::NOT_STARTED &&
-         // We defer creation of the speculative RFH to allow the network
-         // request to be sent first. If the navigation doesn't go through the
-         // network, we shouldn't defer the creation of speculative RFH.
-         request->NeedsUrlLoader() &&
-         // If the navigation to a page with WebUI fails and the RFH
-         // creation is deferred, the browser will try to create a RFH
-         // and set a WebUI for the error page. This will cause the browser
-         // to crash since the error page does not need a WebUI.
-         !NavigationRequestUsesWebUI(request, browser_context) &&
-         // Do not defer the creation of the RFH if the previous renderer
-         // crashed or is not live (e.g. for initial RFHs), since we might need
-         // to do an early RFH swap, which requires the speculative RFH to be
-         // created before the network request is sent.
-         frame_tree_node->current_frame_host()->IsRenderFrameLive() &&
-         !frame_tree_node->current_frame_host()->must_be_replaced_for_crash();
-}
-
 void RecordWastedSpeculativeRFHCase(bool from_ad_click,
                                     WastedSpeculativeRFHCase result) {
   std::string initiator_types[] = {"All",
@@ -1743,55 +1720,14 @@ void RenderFrameHostManager::DidCreateNavigationRequest(
     base::ElapsedTimer timer;
     BrowsingContextGroupSwap ignored_bcg_swap_info =
         BrowsingContextGroupSwap::CreateDefault();
-    BrowserContext* browser_context =
-        frame_tree_node_->navigator().controller().GetBrowserContext();
-    DeferSpeculativeRFHAction defer_action =
-        DeferSpeculativeRFHAction::kNotDeferred;
-    if (base::FeatureList::IsEnabled(features::kDeferSpeculativeRFHCreation) &&
-        CanIntentionallyDeferSpeculativeRFHForRequest(request, browser_context,
-                                                      frame_tree_node_)) {
-      // By skipping GetFrameHostForNavigation(), we are no longer calculating
-      // the site instance here.
-      // Traces showed that calculating the site instance will take 0.5ms even
-      // on a very powerful workstation in a release build.
-      // The GetFrameHostForNavigation() function will be called in
-      // NavigationRequest::OnStartChecksComplete after staring the URL loader.
-      if (features::kWarmupSpareProcessCreationWhenDeferRFH.Get() &&
-          RenderProcessHostImpl::IsSpareProcessKeptAtAllTimes()) {
-        // Since Android does not create a spare renderer by default, we choose
-        // to check IsSpareProcessKeptAtAllTimes() before warming up a renderer.
-        // Also we need to respect the spare renderer timeout value on Android
-        // so as not to accidentally create a permanent spare renderer.
-        // Otherwise the performance improvement might be caused by keeping a
-        // spare renderer rather than skipping the creation of the RFH.
-        std::optional<base::TimeDelta> timeout = std::nullopt;
-        // TODO(crbug.com/394973143): Move the timeout logic to
-        // SpareRenderProcessHostManagerImpl
-        if (base::FeatureList::IsEnabled(
-                features::kAndroidWarmUpSpareRendererWithTimeout)) {
-          timeout = base::Seconds(
-              features::kAndroidSpareRendererTimeoutSeconds.Get());
-        }
-        SpareRenderProcessHostManagerImpl::Get().WarmupSpare(browser_context,
-                                                             timeout);
-        defer_action =
-            DeferSpeculativeRFHAction::kDeferredWithRenderProcessWarmUp;
-      } else {
-        defer_action =
-            DeferSpeculativeRFHAction::kDeferredWithoutRenderProcessWarmUp;
-      }
-    } else {
-      auto result = GetFrameHostForNavigation(
-          request, &ignored_bcg_swap_info,
-          ProcessAllocationContext::CreateForNavigationRequest(
-              ProcessAllocationNavigationStage::kBeforeNetworkRequest,
-              request->GetNavigationId(), request->IsInOutermostMainFrame()));
-      if (result.has_value()) {
-        CHECK(result.value());
-      }
+    auto result = GetFrameHostForNavigation(
+        request, &ignored_bcg_swap_info,
+        ProcessAllocationContext::CreateForNavigationRequest(
+            ProcessAllocationNavigationStage::kBeforeNetworkRequest,
+            request->GetNavigationId(), request->IsInOutermostMainFrame()));
+    if (result.has_value()) {
+      CHECK(result.value());
     }
-    base::UmaHistogramEnumeration("Navigation.DeferSpeculativeRFHAction",
-                                  defer_action);
     if (request->GetURL().SchemeIsHTTPOrHTTPS()) {
       base::UmaHistogramMicrosecondsTimes(
           "Navigation.GetFrameHostForNavigationTime"

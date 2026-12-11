@@ -102,19 +102,10 @@ class DocumentIsolationPolicyBrowserTest
             base::Unretained(this))),
         https_server_(net::EmbeddedTestServer::TYPE_HTTPS),
         site_isolation_status_(std::get<3>(GetParam())) {
-    // Enable DIP and disable speculative RFH creation deferral. Currently,
-    // speculative RFH creation deferral makes it impossible to check that a
-    // speculative RFH is not created at the start of the navigation. This is
-    // needed to check that we do not create an extra process when navigating
-    // between two same-origin documents with DIP. Once RenderDocument ships, a
-    // speculative RFH will always be created, we'll then check that it is in
-    // the same SiteInstance as the current one. Then, we'll be able to
-    // re-enable the deferred speculative RFH creation, and just wait for the
-    // deferred creation of the speculative RenderDocument.
     feature_list_.InitWithFeatures(
         {network::features::kDocumentIsolationPolicy,
          features::kDocumentIsolationPolicyWithoutSiteIsolation},
-        {features::kDeferSpeculativeRFHCreation, features::kSharedArrayBuffer});
+        {features::kSharedArrayBuffer});
 
     // If we do not have full SiteIsolation, disable origin-keyed processes by
     // default.

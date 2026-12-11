@@ -2191,13 +2191,6 @@ class RenderWidgetHostViewOOPIFNavigatesMainFrameLocationReplaceBrowserTest
       scoped_feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
       command_line->AppendSwitch(switches::kDisableBackForwardCache);
     }
-    // Disable the delay of creating the speculative RFH for test
-    // TouchEventsForwardedToTheCorrectRenderWidgetHostView.
-    // The test involves receiving a coop header for a non-coop speculative RFH.
-    // The speculatve RFH must be created when the request is sent.
-    feature_list_for_defer_speculative_rfh_.InitAndEnableFeatureWithParameters(
-        features::kDeferSpeculativeRFHCreation,
-        {{"create_speculative_rfh_delay_ms", "0"}});
 
     RenderWidgetHostViewBrowserTest::SetUpCommandLine(command_line);
   }
@@ -2250,7 +2243,6 @@ class RenderWidgetHostViewOOPIFNavigatesMainFrameLocationReplaceBrowserTest
   net::EmbeddedTestServer https_server_{
       net::EmbeddedTestServer::Type::TYPE_HTTPS};
   base::test::ScopedFeatureList scoped_feature_list_;
-  base::test::ScopedFeatureList feature_list_for_defer_speculative_rfh_;
 };
 
 std::string DescribeBFCacheFeatureStatus(
@@ -2349,10 +2341,6 @@ IN_PROC_BROWSER_TEST_P(
   // view from the native view tree. Thus the number of ViewAndroids is two
   // instead of three, when the old main frame and the OOPIF are BFCached. See
   // `WebContentsViewAndroid::RenderViewHostChanged()`.
-  // If the DeferSpeculativeRFHCreation feature is enabled, the RWHV won't be
-  // created when the navigation starts so only one native view will be left.
-  // For some reason the android view for the first speculative RFH is not
-  // removed when the response arrives (a new speculiatve RFH will be created).
   //
   // TODO(crbug.com/40285569): The number of `ui::ViewAndroid`s should be
   // one, regardless of BFCache.
