@@ -4,11 +4,14 @@
 
 #include "third_party/blink/renderer/core/clipboard/data_transfer.h"
 
+#include <memory>
+
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/clipboard/data_object.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
 #include "third_party/blink/renderer/core/css/properties/longhands.h"
 #include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/dom_implementation.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -19,7 +22,10 @@
 #include "third_party/blink/renderer/core/page/drag_image.h"
 #include "third_party/blink/renderer/core/paint/paint_layer_scrollable_area.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -633,6 +639,57 @@ TEST_F(DataTransferFramelessDragImageTest,
       transfer->CreateDragImage(location, 1, &GetFrame());
   EXPECT_FALSE(image);
   EXPECT_EQ(gfx::Point(4, 6), location);
+}
+
+// Regression test fixture for https://crbug.com/524451298: cross-page drag
+// images must not be painted from another local frame tree. The foreign
+// document has no :-webkit-drag rule, so SetDragged() does not rewind it.
+// Without the crbug.com/524451298 fix, NodeImage() returns a bitmap; with the
+// fix, it returns nullptr.
+class DataTransferDragImageFrameTest : public RenderingTest {
+ protected:
+  // Inserts a 30x20 #box element into `document`, updates all lifecycle
+  // phases to kPaintClean, and returns the element (or nullptr on failure).
+  static Element* PreparePaintCleanBox(Document& document) {
+    if (!document.body()) {
+      return nullptr;
+    }
+    DummyExceptionStateForTesting exception_state;
+    document.body()->SetInnerHTMLWithoutTrustedTypes(
+        R"(<div id="box" style="width: 30px; height: 20px; background: red"></div>)",
+        exception_state);
+    if (exception_state.HadException() || !document.View() ||
+        !document.View()->UpdateAllLifecyclePhasesForTest()) {
+      return nullptr;
+    }
+    Element* box = document.getElementById(AtomicString("box"));
+    if (!box || !box->GetLayoutObject() ||
+        document.Lifecycle().GetState() != DocumentLifecycle::kPaintClean) {
+      return nullptr;
+    }
+    return box;
+  }
+};
+
+TEST_F(DataTransferDragImageFrameTest, NodeImageOfSameLocalRoot) {
+  Element* box = PreparePaintCleanBox(GetDocument());
+  ASSERT_TRUE(box);
+  const std::unique_ptr<DragImage> image =
+      DataTransfer::NodeImage(GetFrame(), *box);
+  ASSERT_TRUE(image);
+  EXPECT_EQ(gfx::Size(30, 20), image->Size());
+}
+
+// Regression test for https://crbug.com/524451298.
+TEST_F(DataTransferDragImageFrameTest,
+       NodeImageRejectsElementOfAnotherLocalRoot) {
+  auto other = std::make_unique<DummyPageHolder>(gfx::Size(800, 600));
+  Element* box = PreparePaintCleanBox(other->GetDocument());
+  ASSERT_TRUE(box);
+  ASSERT_NE(&GetFrame().LocalFrameRoot(), &other->GetFrame().LocalFrameRoot());
+  const std::unique_ptr<DragImage> image =
+      DataTransfer::NodeImage(GetFrame(), *box);
+  EXPECT_FALSE(image);
 }
 
 }  // namespace blink

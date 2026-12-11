@@ -35,6 +35,8 @@
 #include "third_party/blink/renderer/core/clipboard/data_transfer_access_policy.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer_item.h"
 #include "third_party/blink/renderer/core/clipboard/data_transfer_item_list.h"
+#include "third_party/blink/renderer/core/dom/document.h"
+#include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/editing/ephemeral_range.h"
 #include "third_party/blink/renderer/core/editing/frame_selection.h"
 #include "third_party/blink/renderer/core/editing/serializers/serialization.h"
@@ -591,6 +593,14 @@ std::unique_ptr<DragImage> DataTransfer::CreateDragImageForFrame(
 // static
 std::unique_ptr<DragImage> DataTransfer::NodeImage(LocalFrame& frame,
                                                    Node& node) {
+  // Drag-image lifecycle update covers only `frame`'s local root. An element
+  // from another page, another local root, or a frameless document is not in
+  // that tree. Painting it would use a stale lifecycle, so use the default
+  // drag image instead.
+  LocalFrame* node_frame = node.GetDocument().GetFrame();
+  if (!node_frame || &node_frame->LocalFrameRoot() != &frame.LocalFrameRoot()) {
+    return nullptr;
+  }
   NodeImageBuilder image_node(frame, node, NodeImagePurpose::kDrag);
   return image_node.CreateImage();
 }
