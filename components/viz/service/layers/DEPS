@@ -6,6 +6,13 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  # Starts an unbounded frame sink past the surfaces that a previous frame sink
+  # for the same FrameSinkId left in the allocation group.
+  "layer_context_impl\\.cc": [
+    "+components/viz/service/surfaces/surface.h",
+    "+components/viz/service/surfaces/surface_allocation_group.h",
+    "+components/viz/service/surfaces/surface_manager.h",
+  ],
   "layer_context_impl_mojolpm_fuzzer\\.cc": [
     "+mojo/core/embedder/embedder.h",
     "+third_party/libprotobuf-mutator/src/src/libfuzzer/libfuzzer_macro.h",

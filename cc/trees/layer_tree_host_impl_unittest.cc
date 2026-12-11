@@ -17470,21 +17470,35 @@ TEST_P(UnboundedFrameDamageTest, FrameSinkAfterFirstDrawForcesFullDamage) {
   EXPECT_TRUE(LastUnboundedRootPass().has_damage_from_contributing_content);
 }
 
-TEST_P(UnboundedFrameDamageTest, GrowBeforeNewLocalSurfaceIdIsClamped) {
-  SetUpUnboundedLayer(MakeId(1));
+TEST_P(UnboundedFrameDamageTest,
+       GrowAllocatesChildLocalSurfaceIdWithFullDamage) {
+  const viz::LocalSurfaceId initial_id = MakeId(1);
+  SetUpUnboundedLayer(initial_id);
   DrawFrame();
+  EXPECT_EQ(initial_id, unbounded_sink_->local_surface_id());
+  EXPECT_EQ(gfx::Rect(0, 0, 50, 50), LastUnboundedRootPass().output_rect);
 
-  // Viz rejects size changes under the same LocalSurfaceId, so the frame is
-  // clamped to the previous size.
+  // Growing before a new LocalSurfaceId arrives submits at the new size under
+  // a child id.
   SetUnboundedBounds(gfx::Size(50, 120));
   DrawFrame();
-  EXPECT_EQ(gfx::Rect(0, 0, 50, 50), LastUnboundedRootPass().output_rect);
-  EXPECT_EQ(gfx::Rect(0, 0, 50, 50), LastUnboundedRootPass().damage_rect);
+  const viz::LocalSurfaceId resized_id = unbounded_sink_->local_surface_id();
+  EXPECT_TRUE(resized_id.IsNewerThan(initial_id));
+  EXPECT_EQ(initial_id.parent_sequence_number(),
+            resized_id.parent_sequence_number());
+  EXPECT_EQ(gfx::Rect(0, 0, 50, 120), LastUnboundedRootPass().output_rect);
+  EXPECT_EQ(gfx::Rect(0, 0, 50, 120), LastUnboundedRootPass().damage_rect);
+  EXPECT_TRUE(LastUnboundedRootPass().has_damage_from_contributing_content);
 
-  // The clamped frame consumed the resize damage, so the first frame under
-  // the new LocalSurfaceId must still be fully damaged.
+  // The resized frame consumed the resize damage, so the first frame under
+  // the browser's new LocalSurfaceId must still be submitted, fully damaged.
+  const size_t num_sent_frames = unbounded_sink_->num_sent_frames();
   host_impl_->SetUnboundedLocalSurfaceId(MakeId(2));
   DrawFrame();
+  EXPECT_EQ(num_sent_frames + 1, unbounded_sink_->num_sent_frames());
+  EXPECT_EQ(viz::LocalSurfaceId(2, resized_id.child_sequence_number(),
+                                resized_id.embed_token()),
+            unbounded_sink_->local_surface_id());
   EXPECT_EQ(gfx::Rect(0, 0, 50, 120), LastUnboundedRootPass().output_rect);
   EXPECT_EQ(gfx::Rect(0, 0, 50, 120), LastUnboundedRootPass().damage_rect);
   EXPECT_TRUE(LastUnboundedRootPass().has_damage_from_contributing_content);
@@ -17508,11 +17522,12 @@ TEST_P(UnboundedFrameDamageTest, ViewportDamageDoesNotForceFullDamage) {
 }
 
 TEST_P(UnboundedFrameDamageTest,
-       ClampedResizeDoesNotForceFullDamageOnSubsequentFrames) {
+       ResizeDoesNotForceFullDamageOnSubsequentFrames) {
   SetUpUnboundedLayer(MakeId(1));
   DrawFrame();
 
-  // Resize before a new LocalSurfaceId arrives; this frame is clamped.
+  // Resize before a new LocalSurfaceId arrives; this frame submits under a
+  // child id.
   SetUnboundedBounds(gfx::Size(50, 120));
   DrawFrame();
 
@@ -17520,7 +17535,7 @@ TEST_P(UnboundedFrameDamageTest,
   // viewport is damaged must not force full damage on the unbounded frame.
   host_impl_->SetViewportDamage(gfx::Rect(5, 5, 10, 10));
   DrawFrame();
-  EXPECT_EQ(gfx::Rect(0, 0, 50, 50), LastUnboundedRootPass().output_rect);
+  EXPECT_EQ(gfx::Rect(0, 0, 50, 120), LastUnboundedRootPass().output_rect);
   EXPECT_EQ(gfx::Rect(), LastUnboundedRootPass().damage_rect);
   EXPECT_FALSE(LastUnboundedRootPass().has_damage_from_contributing_content);
 }

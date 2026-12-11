@@ -5,6 +5,7 @@
 #include "components/viz/service/layers/layer_context_impl.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <string>
@@ -56,6 +57,9 @@
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
 #include "components/viz/service/layers/viz_layer_tree_host_impl.h"
+#include "components/viz/service/surfaces/surface.h"
+#include "components/viz/service/surfaces/surface_allocation_group.h"
+#include "components/viz/service/surfaces/surface_manager.h"
 #include "ui/gfx/animation/keyframe/keyframed_animation_curve.h"
 
 namespace viz {
@@ -1746,6 +1750,56 @@ class DirectLayerTreeFrameSink : public cc::LayerTreeFrameSink {
   LocalSurfaceId local_surface_id_;
 };
 
+// Returns the `LocalSurfaceId` that a new unbounded frame sink for
+// `frame_sink_id` starts from: `local_surface_id`, the last id that the
+// renderer was given, unless a previous frame sink left surfaces in its
+// allocation group that it isn't past. That happens when the renderer's
+// `LayerContext` is re-created while Viz stays alive: the previous frame sink
+// allocated child ids that the renderer doesn't know about, and the browser may
+// still embed a surface under one of them. Surfaces in an allocation group must
+// be created in order, and an id can't be reused, so start past the latest one:
+// take each sequence number from whichever id is further along, and allocate a
+// child sequence number only if that isn't past it (parent sequence numbers
+// are the browser's to allocate). Returns an invalid id if there is no id past
+// it.
+LocalSurfaceId GetUnboundedFrameSinkStartId(
+    SurfaceManager& surface_manager,
+    const FrameSinkId& frame_sink_id,
+    const LocalSurfaceId& local_surface_id) {
+  if (!local_surface_id.is_valid()) {
+    return local_surface_id;
+  }
+  const SurfaceAllocationGroup* allocation_group =
+      surface_manager.GetAllocationGroupForSurfaceId(
+          SurfaceId(frame_sink_id, local_surface_id));
+  const Surface* last_surface =
+      allocation_group ? allocation_group->last_created_surface() : nullptr;
+  if (!last_surface) {
+    return local_surface_id;
+  }
+  const LocalSurfaceId& last_id = last_surface->surface_id().local_surface_id();
+  // Sequence numbers are compared without wraparound here, so that e.g. (1, 1)
+  // isn't taken to be past an id near `kMaxChildSequenceNumber`.
+  const uint32_t parent_sequence_number =
+      std::max(local_surface_id.parent_sequence_number(),
+               last_id.parent_sequence_number());
+  uint32_t child_sequence_number =
+      std::max(local_surface_id.child_sequence_number(),
+               last_id.child_sequence_number());
+  if (parent_sequence_number == last_id.parent_sequence_number() &&
+      child_sequence_number == last_id.child_sequence_number()) {
+    if (child_sequence_number == kMaxChildSequenceNumber) {
+      return LocalSurfaceId();
+    }
+    ++child_sequence_number;
+  }
+  const LocalSurfaceId start_id(parent_sequence_number, child_sequence_number,
+                                local_surface_id.embed_token());
+  // Surfaces are ordered with wraparound though, so an id from the renderer
+  // that is too far ahead of `last_id` isn't newer than it.
+  return start_id.IsNewerThan(last_id) ? start_id : LocalSurfaceId();
+}
+
 }  // namespace
 
 LayerContextImpl::LayerContextImpl(CompositorFrameSinkSupport* compositor_sink,
@@ -2674,6 +2728,12 @@ void LayerContextImpl::TryBindUnboundedFrameSink() {
     // once that support is gone.
     return;
   }
+  // If there is no id left past the surfaces in the allocation group, the frame
+  // sink is bound without one. Its frames are dropped until the renderer sends
+  // an id of another allocation group.
+  const LocalSurfaceId local_surface_id = GetUnboundedFrameSinkStartId(
+      *compositor_sink_->frame_sink_manager()->surface_manager(),
+      pending_unbounded_frame_sink_id_, pending_unbounded_local_surface_id_);
   if (bound_unbounded_frame_sink_id_.is_valid()) {
     ResetBoundUnboundedFrameSink();
     host_impl_->DismissUnboundedFrameSink();
@@ -2686,9 +2746,8 @@ void LayerContextImpl::TryBindUnboundedFrameSink() {
   unbounded_frame_sink_->set_resource_return_delegate(this);
   bound_unbounded_frame_sink_id_ = pending_unbounded_frame_sink_id_;
   auto direct_sink = std::make_unique<DirectLayerTreeFrameSink>(
-      unbounded_frame_sink_->GetWeakPtr(), pending_unbounded_local_surface_id_);
-  host_impl_->SetUnboundedFrameSink(std::move(direct_sink),
-                                    pending_unbounded_local_surface_id_);
+      unbounded_frame_sink_->GetWeakPtr(), local_surface_id);
+  host_impl_->SetUnboundedFrameSink(std::move(direct_sink), local_surface_id);
   pending_unbounded_frame_sink_id_ = FrameSinkId();
   pending_unbounded_local_surface_id_ = LocalSurfaceId();
 }

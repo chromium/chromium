@@ -35,6 +35,9 @@
 #include "components/viz/service/frame_sinks/frame_sink_manager_impl.h"
 #include "components/viz/service/layers/layer_context_impl_base_unittest.h"
 #include "components/viz/service/layers/viz_layer_tree_host_impl.h"
+#include "components/viz/service/surfaces/surface.h"
+#include "components/viz/service/surfaces/surface_manager.h"
+#include "components/viz/service/surfaces/surface_reference.h"
 #include "components/viz/test/fake_compositor_frame_sink_client.h"
 #include "gpu/GLES2/gl2extchromium.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
@@ -5226,6 +5229,179 @@ TEST_F(LayerContextImplTest,
     EXPECT_TRUE(dummy_client_.returned_resources()[i].lost);
   }
 
+  frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                   kUnboundedFrameSinkId);
+  frame_sink_manager_.InvalidateFrameSinkId(kUnboundedFrameSinkId, {});
+}
+
+// The unbounded frame sink of a re-created LayerContextImpl starts from the
+// last id that the renderer was given. If Viz outlived the previous one, its
+// surfaces with newer child ids can still be in the allocation group (e.g.
+// because the browser embeds one), so the new frame sink starts past them.
+TEST_F(LayerContextImplTest, UnboundedFrameSinkStartsPastSurvivingSurfaces) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({features::kTreesInViz},
+                                {features::kTreeAnimationsInViz});
+  const FrameSinkId kUnboundedFrameSinkId(kBrowserClientId, 2);
+  frame_sink_manager_.RegisterFrameSinkId(
+      kUnboundedFrameSinkId, /*report_activation=*/false,
+      /*unbounded_owner_frame_sink_id=*/kDefaultFrameSinkId);
+  frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                 kUnboundedFrameSinkId);
+  SurfaceManager& surface_manager = *frame_sink_manager_.surface_manager();
+  // The allocation group that `surface_id()` and `surface()` refer to.
+  base::UnguessableToken embed_token =
+      base::UnguessableToken::CreateForTesting(4u, 5u);
+  auto surface_id = [&](uint32_t parent_sequence_number,
+                        uint32_t child_sequence_number) {
+    return SurfaceId(kUnboundedFrameSinkId,
+                     LocalSurfaceId(parent_sequence_number,
+                                    child_sequence_number, embed_token));
+  };
+  auto surface = [&](uint32_t parent_sequence_number,
+                     uint32_t child_sequence_number) {
+    return surface_manager.GetSurfaceForId(
+        surface_id(parent_sequence_number, child_sequence_number));
+  };
+
+  uint32_t next_frame_token = 1;
+  int effect_id = cc::kInvalidPropertyNodeId;
+  std::optional<int> layer_id;
+  // Draws the unbounded element at `bounds`, setting it up first if needed.
+  auto draw = [&](const gfx::Size& bounds) {
+    auto update = CreateDefaultUpdate();
+    update->next_frame_token = next_frame_token++;
+    update->display_transform_hint = gfx::OVERLAY_TRANSFORM_NONE;
+    const BeginFrameArgs args = update->begin_frame_args;
+    if (!layer_id) {
+      effect_id = AddEffectNode(update.get(), cc::kSecondaryRootPropertyNodeId);
+      for (auto& node : update->transform_nodes) {
+        node->is_invertible = true;
+        node->ancestors_are_invertible = true;
+        node->node_and_ancestors_are_animated_or_invertible = true;
+      }
+      for (auto& node : update->clip_nodes) {
+        node->clip = gfx::RectF(kDefaultDeviceViewportRect);
+      }
+      for (auto& node : update->effect_nodes) {
+        node->opacity = 1.0f;
+        node->surface_contents_scale = gfx::Vector2dF(1.0f, 1.0f);
+      }
+      auto& effect_node = *update->effect_nodes.back();
+      effect_node.transform_id = cc::kSecondaryRootPropertyNodeId;
+      effect_node.clip_id = cc::kRootPropertyNodeId;
+      effect_node.target_id = cc::kSecondaryRootPropertyNodeId;
+      effect_node.element_id = cc::ElementId(2ULL);
+      effect_node.render_surface_reason =
+          cc::RenderSurfaceReason::kUnboundedElement;
+      layer_id = AddDefaultLayerToUpdate(update.get(),
+                                         cc::mojom::LayerType::kSolidColor);
+    } else {
+      update->layers.push_back(
+          CreateManualLayer(*layer_id, cc::mojom::LayerType::kSolidColor));
+    }
+    mojom::Layer* layer = update->layers.back().get();
+    SetLayerEffectTreeIndex(layer, effect_id);
+    SetLayerIsDrawable(layer, true);
+    SetLayerBounds(layer, bounds);
+    SetLayerBackgroundColor(layer, SkColors::kGreen);
+    auto result = layer_context_impl_->DoUpdateDisplayTree(std::move(update));
+    ASSERT_TRUE(result.has_value()) << result.error();
+    layer_context_impl_->DoDraw(args, base::TimeTicks::Now(),
+                                /*frame_has_damage=*/true);
+  };
+  // Shows the unbounded element through a new LayerContextImpl, as when the
+  // renderer's LayerContext is re-created, from `local_surface_id`.
+  auto show = [&](const LocalSurfaceId& local_surface_id,
+                  const gfx::Size& bounds) {
+    ResetTestState();
+    layer_id.reset();
+    auto settings = mojom::LayerContextSettings::New();
+    settings->draw_mode_is_gpu = true;
+    settings->enable_unbounded_element = true;
+    RecreateLayerContextImplWithSettings(std::move(settings));
+    mojom::LayerContext& layer_context = *layer_context_impl_;
+    layer_context.SetVisible(true);
+    layer_context.SetUnboundedFrameSinkId(kUnboundedFrameSinkId,
+                                          local_surface_id);
+    draw(bounds);
+  };
+
+  // The first frame sink submits under the id that it is given, and allocates
+  // a child id for a new size.
+  show(surface_id(1, 1).local_surface_id(), gfx::Size(50, 50));
+  ASSERT_TRUE(surface(1, 1));
+  draw(gfx::Size(80, 80));
+  ASSERT_TRUE(surface(1, 2));
+
+  // The browser embeds the resized surface, and the older one is garbage
+  // collected.
+  surface_manager.AddSurfaceReferences(
+      {SurfaceReference(surface_manager.GetRootSurfaceId(), surface_id(1, 2))});
+  surface_manager.DropTemporaryReference(surface_id(1, 1));
+  surface_manager.GarbageCollectSurfaces();
+  ASSERT_FALSE(surface(1, 1));
+
+  // The next frame sink is given (1, 1) again. Submitting under it would
+  // create a surface out of order in the allocation group, so the frame sink
+  // starts past (1, 2), and allocates child ids from there.
+  show(surface_id(1, 1).local_surface_id(), gfx::Size(80, 80));
+  EXPECT_FALSE(surface(1, 1));
+  ASSERT_TRUE(surface(1, 3));
+  EXPECT_EQ(gfx::Size(80, 80), surface(1, 3)->size_in_pixels());
+  draw(gfx::Size(100, 100));
+  ASSERT_TRUE(surface(1, 4));
+  EXPECT_EQ(gfx::Size(100, 100), surface(1, 4)->size_in_pixels());
+
+  // An id that is newer than the surfaces in the allocation group is used as
+  // is.
+  show(surface_id(2, 4).local_surface_id(), gfx::Size(100, 100));
+  EXPECT_TRUE(surface(2, 4));
+  EXPECT_FALSE(surface(2, 5));
+
+  // An id with a newer parent sequence number is past the surfaces once it
+  // takes their child sequence number, so no child sequence number is
+  // allocated for it.
+  show(surface_id(3, 1).local_surface_id(), gfx::Size(100, 100));
+  EXPECT_FALSE(surface(3, 1));
+  EXPECT_TRUE(surface(3, 4));
+  EXPECT_FALSE(surface(3, 5));
+
+  // Surfaces are ordered with wraparound, so an id that is too far ahead of
+  // the surfaces in the allocation group (which only an untrusted renderer
+  // would send) isn't newer than them. The frame sink is bound without an id,
+  // so its frames are dropped.
+  const SurfaceId far_ahead_id = surface_id(3 + (1u << 31), 4);
+  show(far_ahead_id.local_surface_id(), gfx::Size(100, 100));
+  EXPECT_TRUE(frame_sink_manager_.GetFrameSinkForId(kUnboundedFrameSinkId));
+  EXPECT_FALSE(surface_manager.GetSurfaceForId(far_ahead_id));
+  EXPECT_FALSE(surface(3, 5));
+
+  // They go through once the renderer sends an id of another allocation
+  // group.
+  embed_token = base::UnguessableToken::CreateForTesting(6u, 7u);
+  static_cast<mojom::LayerContext*>(layer_context_impl_.get())
+      ->SetUnboundedLocalSurfaceId(
+          surface_id(1, kMaxChildSequenceNumber - 1).local_surface_id());
+  draw(gfx::Size(100, 100));
+  ASSERT_TRUE(surface(1, kMaxChildSequenceNumber - 1));
+  draw(gfx::Size(80, 80));
+  ASSERT_TRUE(surface(1, kMaxChildSequenceNumber));
+
+  // Sequence numbers are compared without wraparound to find an id past the
+  // surfaces, so (1, 1) isn't taken to be past the maximum child sequence
+  // number, and there is no child sequence number left to allocate.
+  show(surface_id(1, 1).local_surface_id(), gfx::Size(80, 80));
+  EXPECT_TRUE(frame_sink_manager_.GetFrameSinkForId(kUnboundedFrameSinkId));
+  EXPECT_FALSE(surface(1, 1));
+
+  // A newer parent sequence number is past them even then.
+  show(surface_id(2, 1).local_surface_id(), gfx::Size(80, 80));
+  EXPECT_FALSE(surface(2, 1));
+  EXPECT_TRUE(surface(2, kMaxChildSequenceNumber));
+
+  static_cast<mojom::LayerContext*>(layer_context_impl_.get())
+      ->DismissUnboundedFrameSink();
   frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
                                                    kUnboundedFrameSinkId);
   frame_sink_manager_.InvalidateFrameSinkId(kUnboundedFrameSinkId, {});

@@ -20,6 +20,7 @@
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "components/viz/common/frame_timing_details.h"
 #include "components/viz/common/quads/compositor_frame.h"
+#include "components/viz/common/surfaces/local_surface_id.h"
 #include "components/viz/service/display/software_output_device.h"
 #include "components/viz/test/test_context_provider.h"
 #include "components/viz/test/test_gles2_interface.h"
@@ -106,12 +107,17 @@ class FakeLayerTreeFrameSink : public LayerTreeFrameSink {
                              bool hit_test_data_changed) override;
   void DidNotProduceFrame(const viz::BeginFrameAck& ack,
                           FrameSkippedReason reason) override;
+  void SetLocalSurfaceId(const viz::LocalSurfaceId& local_surface_id) override;
   std::unique_ptr<LayerContext> CreateLayerContext(
       LayerTreeHostImpl& host_impl) override;
   void NotifyNewLocalSurfaceIdExpectedWhilePaused() override {}
 
   viz::CompositorFrame* last_sent_frame() { return last_sent_frame_.get(); }
   size_t num_sent_frames() { return num_sent_frames_; }
+  // The id that frames are submitted under, as last set by the client.
+  const viz::LocalSurfaceId& local_surface_id() const {
+    return local_surface_id_;
+  }
 
   // What the LayerContexts created by this sink (in TreesInViz mode) received.
   const FakeLayerContext::Updates& layer_context_updates() const {
@@ -156,6 +162,7 @@ class FakeLayerTreeFrameSink : public LayerTreeFrameSink {
 
   std::unique_ptr<viz::BeginFrameSource> begin_frame_source_;
   FakeLayerContext::Updates layer_context_updates_;
+  viz::LocalSurfaceId local_surface_id_;
   base::WeakPtrFactory<FakeLayerTreeFrameSink> weak_ptr_factory_{this};
 };
 

@@ -6,6 +6,8 @@
 #define CC_TREES_UNBOUNDED_FRAME_SINK_HANDLER_H_
 
 #include <memory>
+#include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -15,6 +17,7 @@
 #include "components/viz/common/hit_test/hit_test_region_list.h"
 #include "components/viz/common/resources/resource_id.h"
 #include "components/viz/common/resources/returned_resource.h"
+#include "components/viz/common/surfaces/child_local_surface_id_allocator.h"
 #include "components/viz/common/surfaces/local_surface_id.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "ui/gfx/geometry/size.h"
@@ -32,15 +35,25 @@ class CC_EXPORT UnboundedFrameSinkHandler : public LayerTreeFrameSinkClient {
   explicit UnboundedFrameSinkHandler(LayerTreeHostImpl* host_impl);
   ~UnboundedFrameSinkHandler() override;
 
+  // Binds `frame_sink` and starts allocating child `LocalSurfaceId`s from
+  // `local_surface_id`, forgetting the ones allocated for a previous frame
+  // sink. A `frame_sink` that fails to bind is destroyed, which leaves the
+  // handler without a frame sink.
+  // Under TreesInViz this handler runs in Viz and is re-created along with the
+  // renderer's `LayerContext`, from the last parent id that the renderer was
+  // given, which doesn't have the child ids allocated here since. If Viz
+  // outlived the previous handler, `LayerContextImpl` starts the new one past
+  // the surfaces that it left in the allocation group. Otherwise (e.g. after a
+  // GPU process crash), the browser starts a new allocation group once a
+  // surface under the older id activates.
   void SetFrameSink(std::unique_ptr<LayerTreeFrameSink> frame_sink,
                     const viz::LocalSurfaceId& local_surface_id);
   void DismissFrameSink();
 
+  // Merges a newer parent `local_surface_id` into the current id. Does nothing
+  // without a frame sink, or if `local_surface_id` is invalid.
   void SetLocalSurfaceId(const viz::LocalSurfaceId& local_surface_id);
-  bool HasUnsubmittedLocalSurfaceId() const {
-    return local_surface_id_.is_valid() &&
-           local_surface_id_ != last_submitted_local_surface_id_;
-  }
+  bool HasUnsubmittedLocalSurfaceId() const;
 
   void SubmitFrame(viz::CompositorFrame frame);
 
@@ -69,13 +82,17 @@ class CC_EXPORT UnboundedFrameSinkHandler : public LayerTreeFrameSinkClient {
   // Unreturned export counts for resources submitted through `frame_sink_`,
   // tracked so dismissing or replacing it releases only this sink's references.
   absl::flat_hash_map<viz::ResourceId, int> exported_resources_;
-  viz::LocalSurfaceId local_surface_id_;
+  // Starts out without a valid id, and starts over for each frame sink.
+  std::optional<viz::ChildLocalSurfaceIdAllocator> local_surface_id_allocator_{
+      std::in_place};
   viz::LocalSurfaceId last_submitted_local_surface_id_;
-  // Size of the last submitted frame, which later frames under the same
-  // LocalSurfaceId are clamped to.
   gfx::Size last_submitted_size_in_pixels_;
-  // Size of the last submitted frame before clamping.
-  gfx::Size last_requested_size_in_pixels_;
+  float last_submitted_device_scale_factor_ = 0.0f;
+  // Whether the last submitted frame had no size of its own, and was shown as
+  // an empty frame of `last_submitted_size_in_pixels_`.
+  bool last_submitted_frame_was_empty_ = false;
+  // Whether a frame was dropped since the last one that was submitted.
+  bool needs_full_damage_ = false;
 };
 
 }  // namespace cc

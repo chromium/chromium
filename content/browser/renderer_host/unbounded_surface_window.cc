@@ -49,12 +49,9 @@ UnboundedSurfaceWindow::MergeActivatedSurfaceId(
   // of its surfaces would be embedded until its child sequence number caught
   // up, so move both sides to a new allocation group: only a new embed token
   // makes `ChildLocalSurfaceIdAllocator::UpdateFromParent()` adopt the
-  // parent's child sequence number and resync the two sides.
-  // TODO(crbug.com/508672616): If `LayerContext` is re-created while Viz
-  // stays alive, submitting an older child id fails in
-  // `SurfaceManager::CreateSurface()` or hits the `IsNewerThan()` DCHECK in
-  // `SurfaceAllocationGroup::RegisterSurface()` before activation; Viz needs
-  // to start the new frame sink past existing surfaces.
+  // parent's child sequence number and resync the two sides. (If the
+  // `LayerContext` is re-created while Viz stays alive, `LayerContextImpl`
+  // starts the new frame sink past the surfaces of the previous one instead.)
   // Without TreesInViz the renderer's allocator lives as long as its frame
   // sink, so ids don't go back.
   if (!base::FeatureList::IsEnabled(::features::kTreesInViz) ||
