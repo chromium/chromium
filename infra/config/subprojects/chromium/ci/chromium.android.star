@@ -4311,9 +4311,6 @@ ci.builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
-        # Also enables the check on try/android-16-x64-rel, try/android-x64-rel,
-        # which mirror this builder.
-        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [
@@ -4510,6 +4507,9 @@ ci.builder(
         android_config = builder_config.android_config(
             config = "base_config",
         ),
+        # Also enables the check on try/android-17-x64-rel, try/android-x64-rel,
+        # which mirror this builder.
+        gn_check_generated = True,
     ),
     gn_args = gn_args.config(
         configs = [

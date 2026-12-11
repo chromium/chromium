@@ -1175,12 +1175,12 @@ try_.orchestrator_builder(
     branch_selector = branches.selector.ANDROID_BRANCHES,
     mirrors = [
         "ci/android-12l-x64-rel-cq",
-        "ci/android-16-x64-rel",
+        "ci/android-17-x64-rel",
         "ci/android-webview-13-x64-hostside-rel",
     ],
     gn_args = gn_args.config(
         configs = [
-            "ci/android-16-x64-rel",
+            "ci/android-17-x64-rel",
             "release_try_builder",
             "use_clang_coverage",
             "use_java_coverage",

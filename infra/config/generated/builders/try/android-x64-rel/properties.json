@@ -44,7 +44,7 @@
           {
             "builder_id": {
               "bucket": "ci",
-              "builder": "android-16-x64-rel",
+              "builder": "android-17-x64-rel",
               "project": "chromium"
             },
             "builder_spec": {
@@ -113,7 +113,7 @@
         },
         {
           "bucket": "ci",
-          "builder": "android-16-x64-rel",
+          "builder": "android-17-x64-rel",
           "project": "chromium"
         },
         {

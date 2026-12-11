@@ -15,6 +15,7 @@
             "builder_spec": {
               "builder_group": "chromium.android",
               "execution_mode": "COMPILE_AND_TEST",
+              "gn_check_generated": true,
               "legacy_android_config": {
                 "config": "base_config"
               },
@@ -48,6 +49,10 @@
       "mirroring_builder_group_and_names": [
         {
           "builder": "android-17-x64-rel",
+          "group": "tryserver.chromium.android"
+        },
+        {
+          "builder": "android-x64-rel",
           "group": "tryserver.chromium.android"
         }
       ],
