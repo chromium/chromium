@@ -3961,7 +3961,7 @@ deps = {
 
   'src/services/shape_detection/internal': {
       'url': Var('chrome_git') + '/chrome/services/shape_detection.git' + '@' +
-        'f69498246139dbaf6af1432d4817b9aa5c86f8c7',
+        'aeb7714573d7201a3c73240bd9e06865bcec9470',
       'condition': 'checkout_src_internal',
   },
 
