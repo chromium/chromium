@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host.h"
 
 #include <memory>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -50,6 +51,7 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/dom/keycode_converter.h"
@@ -68,6 +70,12 @@
 #if defined(USE_AURA)
 #include "ui/aura/window.h"
 #include "ui/wm/core/window_util.h"
+#endif
+
+#if BUILDFLAG(IS_MAC)
+#include "base/memory/raw_ref.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #endif
 
 namespace {
@@ -165,6 +173,47 @@ class OmniboxStateRecorder : public OmniboxTabHelper::Observer {
       observation_{this};
   base::CallbackListSubscription subscription_;
 };
+
+#if BUILDFLAG(IS_MAC)
+// Records Views focus transitions while alive.
+class FocusChangeRecorder : public views::FocusChangeListener {
+ public:
+  struct Change {
+    std::string before_class;
+    std::string now_class;
+    views::FocusManager::FocusChangeReason reason;
+  };
+
+  explicit FocusChangeRecorder(views::FocusManager& focus_manager)
+      : focus_manager_(focus_manager) {
+    observation_.Observe(&focus_manager);
+  }
+
+  const std::vector<Change>& changes() const { return changes_; }
+
+  // views::FocusChangeListener:
+  void OnWillChangeFocus(views::View* focused_before,
+                         views::View* focused_now) override {}
+  void OnDidChangeFocus(views::View* focused_before,
+                        views::View* focused_now) override {
+    changes_.push_back(
+        {std::string(focused_before ? focused_before->GetClassName() : "null"),
+         std::string(focused_now ? focused_now->GetClassName() : "null"),
+         focus_manager_->focus_change_reason()});
+  }
+
+ private:
+  const raw_ref<views::FocusManager> focus_manager_;
+  std::vector<Change> changes_;
+  base::ScopedObservation<views::FocusManager, views::FocusChangeListener>
+      observation_{this};
+};
+
+void PrintTo(const FocusChangeRecorder::Change& change, std::ostream* os) {
+  *os << change.before_class << " -> " << change.now_class
+      << " (reason=" << static_cast<int>(change.reason) << ")";
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 }  // namespace
 
@@ -479,6 +528,28 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
     active_tab()->Focus();
   }
 
+#if BUILDFLAG(IS_MAC)
+  void EnterImmersiveFullscreen() {
+    ui_test_utils::ToggleFullscreenModeAndWait(browser());
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return browser_view()->IsFullscreen() &&
+             ImmersiveModeController::From(browser())->IsEnabled() &&
+             location_bar()->GetWidget() == browser_view()->overlay_widget();
+    }));
+    ASSERT_TRUE(ActivateBrowserWindow());
+    ASSERT_TRUE(browser_view()->GetWidget()->IsActive());
+    ASSERT_FALSE(location_bar()->GetWidget()->IsActive());
+  }
+
+  void ExitImmersiveFullscreen() {
+    ui_test_utils::ToggleFullscreenModeAndWait(browser());
+    ASSERT_TRUE(base::test::RunUntil([&] {
+      return !browser_view()->IsFullscreen() &&
+             location_bar()->GetWidget() == browser_view()->GetWidget();
+    }));
+  }
+#endif  // BUILDFLAG(IS_MAC)
+
  private:
   base::test::ScopedFeatureList feature_list_;
 };
@@ -692,6 +763,35 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(omnibox_view()->GetVisible());
 }
 
+// Normal-window baseline: blurring the omnibox in an active window reverts
+// text that still matches the page's URL rather than preserving it as a draft,
+// so it passes regardless of overlay-widget activation handling in macOS
+// fullscreen.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       BlurRevertsUneditedText) {
+  NavigateTo("/title1.html");
+  FocusAndWaitForPopup();
+  const std::string permanent_text =
+      base::UTF16ToUTF8(edit_model()->GetPermanentDisplayText());
+  // Change the input first so replacing it back to `permanent_text` registers
+  // as an edit matching the page's URL.
+  TypeAndWaitForDropdown("other");
+  TypeAndWaitForDropdown(permanent_text);
+  ASSERT_TRUE(edit_model()->user_input_in_progress());
+  ASSERT_TRUE(edit_model()->HasDraft());
+
+  BlurToWebContents();
+
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(edit_model()->has_focus());
+  EXPECT_FALSE(edit_model()->user_input_in_progress());
+  EXPECT_FALSE(edit_model()->HasDraft());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(OmniboxPopupState::kNone, popup_state());
+  EXPECT_EQ(browser_view()->GetActiveContentsWebView(),
+            browser_view()->GetFocusManager()->GetStoredFocusView());
+}
+
 // Tab / Shift+Tab in the WebUI move focus out of LocationBarView (not trapped
 // in it) and close the popup.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
@@ -902,6 +1002,135 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
   EXPECT_TRUE(WaitForInputValue("draft"));
   EXPECT_EQ(0, starts.count());
 }
+
+#if BUILDFLAG(IS_MAC)
+// In macOS fullscreen, `LocationBarView` lives in a non-activatable overlay
+// widget, so `OnViewBlurred()` must check the top-level browser widget's
+// activation; blurring in an active fullscreen window reverts unedited text
+// and does not store `LocationBarView` for reactivation.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       FullscreenActiveBlurRevertsUneditedText) {
+  NavigateTo("/title1.html");
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+
+  FocusAndWaitForPopup();
+  TypeAndWaitForDropdown("other");
+  TypeAndWaitForDropdown(
+      base::UTF16ToUTF8(edit_model()->GetPermanentDisplayText()));
+  ASSERT_TRUE(edit_model()->user_input_in_progress());
+  ASSERT_TRUE(edit_model()->HasDraft());
+
+  BlurToWebContents();
+  RunPostedActivationTasks();
+
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(edit_model()->has_focus());
+  EXPECT_FALSE(edit_model()->user_input_in_progress());
+  EXPECT_FALSE(edit_model()->HasDraft());
+  EXPECT_FALSE(web_view()->GetVisible());
+  EXPECT_EQ(OmniboxPopupState::kNone, popup_state());
+  views::FocusManager* focus_manager = browser_view()->GetFocusManager();
+  EXPECT_EQ(browser_view()->GetActiveContentsWebView(),
+            focus_manager->GetFocusedView());
+  EXPECT_EQ(browser_view()->GetActiveContentsWebView(),
+            focus_manager->GetStoredFocusView());
+  ASSERT_TRUE(active_tab()->GetRenderWidgetHostView());
+  EXPECT_TRUE(active_tab()->GetRenderWidgetHostView()->HasFocus());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+
+// Switching between tabs whose omnibox is focused in an active macOS
+// fullscreen window must not post `StoreLocationBarForReactivation()`, which
+// would otherwise clear native focus and bounce Views focus through
+// `LocationBarView` on the next message-loop turn.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       FullscreenTabSwitchDoesNotBounceFocus) {
+  NavigateTo("/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("/title2.html"),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(2, browser()->tab_strip_model()->count());
+
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+
+  ASSERT_EQ(1, browser()->tab_strip_model()->active_index());
+  ASSERT_TRUE(FocusAndWaitForPopup());
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  ASSERT_TRUE(FocusAndWaitForPopup());
+  RunPostedActivationTasks();
+  ASSERT_TRUE(WaitForOmniboxRefocused());
+
+  views::FocusManager* focus_manager = browser_view()->GetFocusManager();
+  ASSERT_TRUE(ActivateBrowserWindow());
+  browser()->GetTabStripModel()->ActivateTabAt(1);
+  ASSERT_EQ(web_view(), focus_manager->GetFocusedView());
+  ASSERT_EQ(web_view(), focus_manager->GetStoredFocusView());
+
+  FocusChangeRecorder recorder(*focus_manager);
+  RunPostedActivationTasks();
+
+  EXPECT_THAT(recorder.changes(), testing::IsEmpty());
+  EXPECT_EQ(web_view(), focus_manager->GetFocusedView());
+  EXPECT_EQ(web_view(), focus_manager->GetStoredFocusView());
+  EXPECT_TRUE(edit_model()->has_focus());
+  ASSERT_TRUE(popup_contents());
+  ASSERT_TRUE(popup_contents()->GetRenderWidgetHostView());
+  EXPECT_TRUE(popup_contents()->GetRenderWidgetHostView()->HasFocus());
+  EXPECT_TRUE(WaitForOmniboxRefocused());
+
+  BlurToWebContents();
+  ASSERT_TRUE(WaitForPopupClosed());
+  EXPECT_FALSE(edit_model()->has_focus());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+
+// Genuine-deactivation control for macOS fullscreen: when the top-level
+// browser window really loses activation, both the overlay widget and the
+// browser window are inactive, so blurring keeps unedited text, stores
+// `LocationBarView` for reactivation, and refocuses the omnibox once the
+// browser window becomes active again.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
+                       FullscreenDeactivationBlursAndReactivationRefocuses) {
+  NavigateTo("/title1.html");
+  ASSERT_NO_FATAL_FAILURE(EnterImmersiveFullscreen());
+
+  FocusAndWaitForPopup();
+  const std::u16string permanent_text = edit_model()->GetPermanentDisplayText();
+  TypeAndWaitForDropdown("other");
+  TypeAndWaitForDropdown(base::UTF16ToUTF8(permanent_text));
+  ASSERT_TRUE(edit_model()->user_input_in_progress());
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !browser_view()->GetWidget()->IsActive(); }));
+  ASSERT_TRUE(base::test::RunUntil([&] { return !edit_model()->has_focus(); }));
+  RunPostedActivationTasks();
+
+  EXPECT_FALSE(popup_view()->is_focused());
+  EXPECT_TRUE(edit_model()->user_input_in_progress());
+  EXPECT_EQ(permanent_text, edit_model()->user_text());
+  EXPECT_TRUE(web_view()->GetVisible());
+  EXPECT_TRUE(WaitForJs(kDropdownClosed));
+  EXPECT_EQ(location_bar(),
+            browser_view()->GetFocusManager()->GetStoredFocusView());
+
+  AutocompleteStartCounter starts(controller()->autocomplete_controller());
+  CloseBrowserSynchronously(second_browser);
+  ASSERT_TRUE(ActivateBrowserWindow());
+  ASSERT_TRUE(WaitForOmniboxRefocused());
+  EXPECT_EQ(permanent_text, edit_model()->user_text());
+  EXPECT_EQ(OmniboxPopupState::kFull, popup_state());
+  EXPECT_TRUE(WaitForInputValue(base::UTF16ToUTF8(permanent_text)));
+  EXPECT_EQ(0, starts.count());
+
+  ASSERT_NO_FATAL_FAILURE(ExitImmersiveFullscreen());
+}
+#endif  // BUILDFLAG(IS_MAC)
 
 // With kOmniboxFullWebUIShadow, `ShouldDrawFullPopupShadowInWebUI()` stays
 // false while every Full popup is hosted in the location bar, so
