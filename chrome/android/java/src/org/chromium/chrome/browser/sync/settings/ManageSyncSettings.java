@@ -524,7 +524,7 @@ public class ManageSyncSettings extends ChromeBaseSettingsFragment
                 findPreference(PREF_ACCOUNT_ANDROID_DEVICE_ACCOUNTS);
         manageAccountsOnThisDevice.setOnPreferenceClickListener(
                 SyncSettingsUtils.toOnClickListener(
-                        this, () -> SigninUtils.openSettingsForAllAccounts(getActivity())));
+                        this, () -> SigninUtils.openDeviceSettingsForAllAccounts(getActivity())));
     }
 
     private void setupSwitchToIncognitoPreference(Profile profile) {

@@ -285,7 +285,7 @@ final class SigninBridge {
                         SigninFeatures.OPEN_SYSTEM_ACCOUNT_SETTINGS_DIRECTLY)) {
             Activity activity = windowAndroid.getActivity().get();
             if (activity != null) {
-                SigninUtils.openSettingsForAllAccounts(activity);
+                SigninUtils.openDeviceSettingsForAllAccounts(activity);
             }
             return;
         }

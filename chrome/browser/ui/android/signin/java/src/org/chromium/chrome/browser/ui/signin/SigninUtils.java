@@ -38,12 +38,12 @@ public final class SigninUtils {
     private SigninUtils() {}
 
     /**
-     * Opens a Settings page with all accounts on the device.
+     * Opens the device's Settings page with all accounts.
      *
      * @param activity Activity to use when starting the Activity.
      * @return Whether or not Android accepted the Intent.
      */
-    public static boolean openSettingsForAllAccounts(Activity activity) {
+    public static boolean openDeviceSettingsForAllAccounts(Activity activity) {
         Intent intent = new Intent(Settings.ACTION_SYNC_SETTINGS);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         return IntentUtils.safeStartActivity(activity, intent);
@@ -242,6 +242,6 @@ public final class SigninUtils {
         if (!signinManager.canAddAccount()) {
             return;
         }
-        openSettingsForAllAccounts(activity);
+        openDeviceSettingsForAllAccounts(activity);
     }
 }

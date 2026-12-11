@@ -306,7 +306,7 @@ public class AccountManagementFragment extends ChromeBaseSettingsFragment
 
         accountPreference.setOnPreferenceClickListener(
                 SyncSettingsUtils.toOnClickListener(
-                        this, () -> SigninUtils.openSettingsForAllAccounts(getActivity())));
+                        this, () -> SigninUtils.openDeviceSettingsForAllAccounts(getActivity())));
 
         return accountPreference;
     }

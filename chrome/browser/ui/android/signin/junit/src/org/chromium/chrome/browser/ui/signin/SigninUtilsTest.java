@@ -68,8 +68,8 @@ public class SigninUtilsTest {
     }
 
     @Test
-    public void testOpenSettingsForAllAccounts() {
-        assertTrue(SigninUtils.openSettingsForAllAccounts(mActivity));
+    public void testOpenDeviceSettingsForAllAccounts() {
+        assertTrue(SigninUtils.openDeviceSettingsForAllAccounts(mActivity));
 
         final Intent intent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(intent);
