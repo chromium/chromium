@@ -77,6 +77,9 @@ elevated_tracing_service.exe: %(VersionDir)s\
 elevation_service.exe: %(VersionDir)s\
 os_update_handler.exe: %(VersionDir)s\
 chromecompaneros.dll: %(VersionDir)s\
+# Preloaded by the Shape Detection utility process in branded builds; see
+# //services/shape_detection/features.gni.
+shape_detection_internal.dll: %(VersionDir)s\
 
 #
 # VisualElements sub-dir.
