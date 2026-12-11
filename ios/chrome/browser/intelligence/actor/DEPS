@@ -10,6 +10,7 @@ include_rules = [
   "+ios/chrome/browser/favicon/model",
   "+ios/chrome/browser/optimization_guide/model",
   "+ios/chrome/browser/origin_gating/model",
+  "+ios/chrome/browser/signin/model/identity_manager_factory.h",
   "+ios/chrome/browser/tab_insertion/model",
   "+third_party/perfetto",
   # keep-sorted end

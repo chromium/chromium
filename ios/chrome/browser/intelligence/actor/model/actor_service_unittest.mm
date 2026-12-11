@@ -13,6 +13,7 @@
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/functional/function_ref.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/strings/stringprintf.h"
@@ -33,6 +34,9 @@
 #import "components/optimization_guide/core/optimization_guide_features.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/optimization_guide/proto/hints.pb.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
+#import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
@@ -58,6 +62,8 @@
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
+#import "ios/chrome/browser/signin/model/identity_test_environment_browser_state_adaptor.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
@@ -165,6 +171,10 @@ constexpr ActorTaskId kUnknownTaskId(999);
 
 // Confirm button label of the test confirmations.
 constexpr char kTestButtonText[] = "Continue";
+
+// Primary account signed in by default, and the account switched to.
+constexpr char kPrimaryAccountEmail[] = "primary@gmail.com";
+constexpr char kOtherAccountEmail[] = "other@gmail.com";
 
 // Receives the terminal result of an interrupt.
 using InterruptFuture =
@@ -324,6 +334,10 @@ class ActorServiceTest : public PlatformTest {
         {kEnableBackgroundContinuedProcessing});
 
     TestProfileIOS::Builder builder;
+    builder.AddTestingFactory(
+        IdentityManagerFactory::GetInstance(),
+        base::BindOnce(&IdentityTestEnvironmentBrowserStateAdaptor::
+                           BuildIdentityManagerForTests));
     builder.AddTestingFactory(ActorServiceFactory::GetInstance(),
                               ActorServiceFactory::GetDefaultFactory());
     profile_ = std::move(builder).Build();
@@ -332,6 +346,11 @@ class ActorServiceTest : public PlatformTest {
         ->SetJavaScriptFeatures({
             PageContextExtractorJavaScriptFeature::GetInstance(),
         });
+
+    // Account change tests start signed in.
+    signin::MakePrimaryAccountAvailable(GetIdentityManager(),
+                                        kPrimaryAccountEmail,
+                                        signin::ConsentLevel::kSignin);
   }
 
  protected:
@@ -343,6 +362,32 @@ class ActorServiceTest : public PlatformTest {
       const std::string& title = "Test Task") {
     return service->CreateTask(
         ActorTaskOptions(title, TestSource(), std::move(policy_checker)));
+  }
+
+  signin::IdentityManager* GetIdentityManager() {
+    return IdentityManagerFactory::GetForProfile(profile_.get());
+  }
+
+  // Creates a task, runs `change_account`, then expects the task to stop
+  // exactly once.
+  void ExpectAccountChangeStopsTask(base::FunctionRef<void()> change_account) {
+    ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+    ASSERT_NE(nullptr, service);
+    FakeActorTaskLifecycleObserver* lifecycle_observer =
+        [[FakeActorTaskLifecycleObserver alloc] init];
+    service->AddTaskLifecycleObserver(lifecycle_observer);
+
+    ActorTaskId task_id = CreateTask(service);
+    ASSERT_FALSE(task_id.is_null());
+
+    change_account();
+
+    EXPECT_TRUE(
+        base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+    FlushCurrentSequence();
+    EXPECT_EQ(1, lifecycle_observer.stoppedCount);
+
+    service->RemoveTaskLifecycleObserver(lifecycle_observer);
   }
 
   // Creates a non-incognito task attributed to `TestSource()`.
@@ -3218,6 +3263,92 @@ TEST_F(ActorServiceTest, PerformActionsFailsClosedWhenPolicyCheckerDestroyed) {
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_EQ(mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy,
             result.action_results[0].tool_result.code());
+}
+
+// Tests that signing out stops active tasks.
+TEST_F(ActorServiceTest, StopsActiveTasksOnSignout) {
+  ExpectAccountChangeStopsTask(
+      [&]() { signin::ClearPrimaryAccount(GetIdentityManager()); });
+}
+
+// Tests that switching the primary account stops active tasks.
+TEST_F(ActorServiceTest, StopsActiveTasksOnAccountSwitch) {
+  // Signs out and in within one call stack, as `AuthenticationFlowInProfile`
+  // does.
+  ExpectAccountChangeStopsTask([&]() {
+    signin::ClearPrimaryAccount(GetIdentityManager());
+    signin::MakePrimaryAccountAvailable(GetIdentityManager(),
+                                        kOtherAccountEmail,
+                                        signin::ConsentLevel::kSignin);
+  });
+}
+
+// Tests that an action batch enqueued before an account switch never executes
+// for the new account, and is answered with `kTaskWentAway`.
+TEST_F(ActorServiceTest, DropsQueuedActionsOnAccountSwitch) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+  RecordingJournalObserver observer(*GetJournal(service));
+
+  ActorTaskId task_id = CreateTask(service);
+  ASSERT_FALSE(task_id.is_null());
+
+  base::test::TestFuture<PerformActionsResult> future;
+  service->PerformActions(task_id, {MakeSuccessfulActorAction()}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          future.GetCallback());
+  signin::ClearPrimaryAccount(GetIdentityManager());
+  signin::MakePrimaryAccountAvailable(GetIdentityManager(), kOtherAccountEmail,
+                                      signin::ConsentLevel::kSignin);
+
+  const PerformActionsResult& result = future.Get();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
+  EXPECT_TRUE(observer.EntriesNamed("PerformActionsFinished").empty());
+  EXPECT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+}
+
+// Tests that a task created for the new account right after an account switch
+// is not stopped by the stops enqueued for the previous account's tasks.
+TEST_F(ActorServiceTest, KeepsTaskOfNewAccountAfterAccountSwitch) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId old_task_id = CreateTask(service);
+  ASSERT_FALSE(old_task_id.is_null());
+
+  signin::ClearPrimaryAccount(GetIdentityManager());
+  signin::MakePrimaryAccountAvailable(GetIdentityManager(), kOtherAccountEmail,
+                                      signin::ConsentLevel::kSignin);
+  // Created before the enqueued stops run.
+  ActorTaskId new_task_id = CreateTask(service);
+  ASSERT_FALSE(new_task_id.is_null());
+
+  FlushCurrentSequence();
+  EXPECT_FALSE(HasTask(service, old_task_id));
+  ASSERT_TRUE(HasTask(service, new_task_id));
+
+  // An empty batch is accepted with no results, while a rejection replies a
+  // single `kTaskWentAway` result.
+  const PerformActionsResult result = PerformActions(service, new_task_id);
+  EXPECT_TRUE(result.action_results.empty());
+}
+
+// Tests that a refresh token update for the signed-in primary account does not
+// stop active tasks.
+TEST_F(ActorServiceTest, KeepsActiveTasksOnRefreshTokenUpdate) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = CreateTask(service);
+  ASSERT_FALSE(task_id.is_null());
+
+  signin::SetRefreshTokenForPrimaryAccount(GetIdentityManager());
+  FlushCurrentSequence();
+
+  EXPECT_NE(nullptr, GetTask(service, task_id));
 }
 
 // Tests that `PerformActions` grants `added_writable_mainframe_origins` so

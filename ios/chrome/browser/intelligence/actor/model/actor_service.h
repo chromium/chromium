@@ -16,9 +16,11 @@
 #import "base/location.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
+#import "base/scoped_observation.h"
 #import "base/sequence_checker.h"
 #import "components/keyed_service/core/keyed_service.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
+#import "components/signin/public/identity_manager/identity_manager.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_entry.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
@@ -77,13 +79,22 @@ struct ActorTaskOptions;
 //   replies and notifications over polling getters.
 // - A stopped task leaves the active set immediately and is destroyed from a
 //   posted task, since it may still be on the call stack.
-class ActorService : public KeyedService {
+// - When the primary account is signed out or replaced, the stop of every
+//   active task is enqueued.
+class ActorService : public KeyedService,
+                     public signin::IdentityManager::Observer {
  public:
-  explicit ActorService(ProfileIOS* profile);
+  ActorService(ProfileIOS* profile, signin::IdentityManager* identity_manager);
   ~ActorService() override;
 
   // KeyedService:
   void Shutdown() override;
+
+  // signin::IdentityManager::Observer:
+  void OnPrimaryAccountChanged(
+      const signin::PrimaryAccountChangeEvent& event_details) override;
+  void OnIdentityManagerShutdown(
+      signin::IdentityManager* identity_manager) override;
 
   // Creates a new task configured with `options`. Fails closed (returning a
   // null task ID) if `options.policy_checker` is null or disallows web
@@ -237,6 +248,11 @@ class ActorService : public KeyedService {
   // Per-task subscriptions to enterprise policy actuation-capability updates.
   std::map<ActorTaskId, base::CallbackListSubscription>
       task_policy_subscriptions_;
+
+  // Observes primary account changes to stop tasks of a previous account.
+  base::ScopedObservation<signin::IdentityManager,
+                          signin::IdentityManager::Observer>
+      identity_manager_observation_{this};
 
   // Map of active tasks, keyed by their task ID.
   std::map<ActorTaskId, ActorTaskEntry> active_tasks_;

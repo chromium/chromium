@@ -35,6 +35,7 @@ source_set("model") {
     "//base",
     "//components/actor/core:journal",
     "//components/sessions:session_id",
+    "//components/signin/public/identity_manager",
     "//ios/chrome/browser/intelligence/actor/metrics",
     "//ios/chrome/browser/intelligence/proto_wrappers",
     "//third_party/abseil-cpp:absl",
@@ -77,6 +78,7 @@ source_set("model") {
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/model/web_state_list:utils",
     "//ios/chrome/browser/shared/public/commands",
+    "//ios/chrome/browser/signin/model",
     "//ios/chrome/browser/tab_insertion/model",
     "//ios/web/public",
     "//ios/web/public/js_messaging",
@@ -136,6 +138,8 @@ source_set("unit_tests") {
     "//components/password_manager/core/browser/actor_login:common",
     "//components/prefs",
     "//components/safe_browsing/core/common:safe_browsing_prefs",
+    "//components/signin/public/identity_manager",
+    "//components/signin/public/identity_manager:test_support",
 
     # TODO(crbug.com/496196467): Invert dependencies on //ios/chrome/app/.
     "//ios/chrome/app/background_task",
@@ -168,6 +172,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/shared/model/web_state_list/test:test_support",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/signin/model",
+    "//ios/chrome/browser/signin/model:test_support",
     "//ios/chrome/browser/snapshots/model",
     "//ios/chrome/browser/snapshots/model:snapshot_source",
     "//ios/chrome/browser/snapshots/model:test_utils",

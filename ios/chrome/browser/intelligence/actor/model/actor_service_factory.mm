@@ -14,6 +14,7 @@
 #import "ios/chrome/browser/origin_gating/model/origin_gating_service_factory.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list_factory.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
+#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 
 namespace actor {
 namespace {
@@ -24,7 +25,8 @@ std::unique_ptr<KeyedService> BuildActorService(ProfileIOS& profile) {
   if (!IsActorEnabled()) {
     return nullptr;
   }
-  return std::make_unique<ActorService>(&profile);
+  return std::make_unique<ActorService>(
+      &profile, IdentityManagerFactory::GetForProfile(&profile));
 }
 
 }  // namespace
@@ -35,6 +37,7 @@ ActorServiceFactory::ActorServiceFactory(PassKey key)
                                          ServiceCreation::kCreateWithProfile,
                                          TestingCreation::kNoServiceForTests) {
   DependsOn(BrowserListFactory::GetInstance());
+  DependsOn(IdentityManagerFactory::GetInstance());
   DependsOn(IOSChromeFaviconLoaderFactory::GetInstance());
   DependsOn(origin_gating::OriginGatingServiceFactory::GetInstance());
   DependsOn(OptimizationGuideServiceFactory::GetInstance());

@@ -19,6 +19,8 @@
 #import "components/optimization_guide/core/hints/optimization_guide_decider.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
 #import "components/optimization_guide/proto/hints.pb.h"
+#import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
@@ -96,7 +98,8 @@ void LogActionsProto(
 
 #pragma mark - ActorService
 
-ActorService::ActorService(ProfileIOS* profile)
+ActorService::ActorService(ProfileIOS* profile,
+                           signin::IdentityManager* identity_manager)
     : tool_factory_(std::make_unique<ActorToolFactory>(profile)),
       profile_context_resolver_(
           std::make_unique<ProfileContextResolver>(profile)),
@@ -105,12 +108,14 @@ ActorService::ActorService(ProfileIOS* profile)
           initWithProtocol:@protocol(ActorTaskLifecycleObserver)]) {
   CHECK(tool_factory_);
   CHECK(profile_context_resolver_);
+  CHECK(identity_manager);
   weak_this_ = weak_ptr_factory_.GetWeakPtr();
   if (optimization_guide::OptimizationGuideDecider* optimization_guide_decider =
           profile_context_resolver_->GetOptimizationGuideDecider()) {
     optimization_guide_decider->RegisterOptimizationTypes(
         {optimization_guide::proto::GLIC_ACTION_PAGE_BLOCK});
   }
+  identity_manager_observation_.Observe(identity_manager);
 }
 
 ActorService::~ActorService() {
@@ -126,6 +131,7 @@ void ActorService::Shutdown() {
   // queued and pending ones are dropped, as are the ones issued afterwards.
   weak_ptr_factory_.InvalidateWeakPtrsAndDoom();
   task_policy_subscriptions_.clear();
+  identity_manager_observation_.Reset();
   [lifecycle_observers_ removeAllObservers];
   active_tasks_.clear();
   pending_delete_tasks_.clear();
@@ -641,6 +647,27 @@ void ActorService::OnTaskCanActOnWebChanged(ActorTaskId task_id,
   if (FindTask(task_id)) {
     StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
   }
+}
+
+void ActorService::OnPrimaryAccountChanged(
+    const signin::PrimaryAccountChangeEvent& event_details) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (event_details.GetEventTypeFor(signin::ConsentLevel::kSignin) ==
+      signin::PrimaryAccountChangeEvent::Type::kNone) {
+    return;
+  }
+
+  // Switching accounts signs out then in, so this runs twice. The second
+  // call is harmless: tasks from the first are already stopping or gone.
+  for (const auto& [task_id, task] : active_tasks_) {
+    StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
+  }
+}
+
+void ActorService::OnIdentityManagerShutdown(
+    signin::IdentityManager* identity_manager) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  identity_manager_observation_.Reset();
 }
 
 }  // namespace actor
