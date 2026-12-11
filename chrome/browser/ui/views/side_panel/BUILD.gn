@@ -195,6 +195,7 @@ source_set("browser_tests") {
   defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
   sources = [
     "actor_task/actor_task_side_panel_browsertest.cc",
+    "actor_task/actor_task_side_panel_fake_model_ui_browsertest.cc",
     "actor_task/actor_task_side_panel_ui_browsertest.cc",
     "extensions/extension_side_panel_browsertest.cc",
     "history_clusters/history_clusters_side_panel_coordinator_browsertest.cc",
@@ -208,6 +209,7 @@ source_set("browser_tests") {
     "//chrome/browser/actor",
     "//chrome/browser/actor:transport_test_support",
     "//chrome/browser/actor/task_ui",
+    "//chrome/browser/actor/task_ui/test:test_support",
     "//chrome/browser/metrics/critical_user_journeys",
     "//chrome/browser/sync",
     "//chrome/browser/ui:browser_actions",

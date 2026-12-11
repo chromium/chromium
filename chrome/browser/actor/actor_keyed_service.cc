@@ -11,6 +11,7 @@
 #include <tuple>
 #include <utility>
 
+#include "base/check.h"
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/feature_list.h"
@@ -1319,6 +1320,12 @@ ui::ActorUiStateManager* ActorKeyedService::GetActorUiStateManager(
 
 ActorTaskUiModel* ActorKeyedService::GetActorTaskUiModel() {
   return actor_task_ui_model_.get();
+}
+
+void ActorKeyedService::SetActorTaskUiModelForTesting(
+    std::unique_ptr<ActorTaskUiModel> model) {
+  CHECK(model);
+  actor_task_ui_model_ = std::move(model);
 }
 
 #if BUILDFLAG(ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO)

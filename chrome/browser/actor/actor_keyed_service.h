@@ -259,6 +259,9 @@ class ActorKeyedService : public KeyedService,
   // after `Shutdown()`, which destroys the model, so observers must stop
   // observing it before then.
   ActorTaskUiModel* GetActorTaskUiModel();
+  // Replaces the per-profile task UI model for tests. Must be called before
+  // any UI surface observes the model.
+  void SetActorTaskUiModelForTesting(std::unique_ptr<ActorTaskUiModel> model);
 #if BUILDFLAG(ENABLE_ACTOR_TASK_UI_FAKE_SCENARIO)
   // Replaces the default task UI model with a fake for trying the UI without
   // a server (`--actor-task-ui-fake-scenario`). Called only during factory
