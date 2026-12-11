@@ -35,7 +35,6 @@
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/sync/base/command_line_switches.h"
-#include "components/sync/base/features.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_controller.h"
@@ -93,23 +92,11 @@ IN_PROC_BROWSER_TEST_F(SettingsUITest, TriggerHappinessTrackingSurveys) {
 // Test fixture for testing the kDisableSync flag.
 class SettingsUITestDisableSync : public SettingsUITest {
  public:
-  SettingsUITestDisableSync() {
-    std::vector<base::test::FeatureRef> enabled_features;
-#if !BUILDFLAG(IS_CHROMEOS)
-    enabled_features.push_back(syncer::kUnoPhase2FollowUp);
-#endif
-    scoped_feature_list_.InitWithFeatures(enabled_features,
-                                          /*disabled_features=*/{});
-  }
-
   void SetUp() override {
     // Append the switch *before* the profile is built.
     base::CommandLine::ForCurrentProcess()->AppendSwitch(syncer::kDisableSync);
     SettingsUITest::SetUp();
   }
-
- private:
-  base::test::ScopedFeatureList scoped_feature_list_;
 };
 
 // Regression test for crbug.com/484893496 and crbug.com/578427565.
