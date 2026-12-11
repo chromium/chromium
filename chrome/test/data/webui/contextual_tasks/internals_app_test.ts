@@ -9,6 +9,9 @@ import type {ContextualTasksInternalsPageHandlerInterface, EligibilityState, Get
 import type {ContextualTasksInternalsAppElement} from 'chrome://contextual-tasks/internals/app.js';
 import {parseQueryParams} from 'chrome://contextual-tasks/internals/app.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
+// <if expr="not is_android">
+import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+// </if>
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -17,6 +20,9 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
     implements ContextualTasksInternalsPageHandlerInterface {
   private host_: string = '';
   private params_: QueryParam[] = [];
+  // <if expr="not is_android">
+  private isRearchitectureEnabled_: boolean = true;
+  // </if>
 
   constructor() {
     super([
@@ -62,8 +68,18 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
         {params: this.params_.map(p => ({key: p.key, value: p.value}))});
   }
 
+  // <if expr="not is_android">
+  setRearchitectureEnabled(enabled: boolean) {
+    this.isRearchitectureEnabled_ = enabled;
+  }
+  // </if>
+
   getEligibilityState() {
     this.methodCalled('getEligibilityState');
+    let isRearchitectureEnabled = true;
+    // <if expr="not is_android">
+    isRearchitectureEnabled = this.isRearchitectureEnabled_;
+    // </if>
     const state: EligibilityState = {
       isEligible: true,
       isContextualTasksEnabled: true,
@@ -74,9 +90,9 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
       isCobrowseEligible: true,
       isContextSharingEnabled: true,
       isAimAllowedByPolicy: true,
-      isRearchitectureEnabled: true,
-      isContextualTasksRearchitectureEnabled: true,
-      isSidePanelRearchitectureEnabled: true,
+      isRearchitectureEnabled,
+      isContextualTasksRearchitectureEnabled: isRearchitectureEnabled,
+      isSidePanelRearchitectureEnabled: isRearchitectureEnabled,
       isApiContextualTasksPrivateEnabled: true,
       isFuseboxEligible: true,
       isAimTabsPickerEligible: true,
@@ -123,6 +139,7 @@ suite('ContextualTasksInternalsAppTest', () => {
     document.body.appendChild(app);
     await handler.whenCalled('getForcedEmbeddedPageHost');
     await handler.whenCalled('getForcedEmbeddedPageParams');
+    await handler.whenCalled('getEligibilityState');
     await microtasksFinished();
   });
 
@@ -312,4 +329,44 @@ suite('ContextualTasksInternalsAppTest', () => {
             'https://www.google.com/search?...',
             app.$.effectiveUrlDisplay.textContent?.trim());
       });
+
+  // <if expr="not is_android">
+  test('toggles Chrome-rendered UI debug borders control', async () => {
+    const toggle =
+        app.shadowRoot.querySelector<CrToggleElement>('#debugUiBordersToggle');
+    assertTrue(!!toggle);
+    assertFalse(toggle.checked);
+    assertTrue(!!app.shadowRoot.querySelector('#debugUiBordersLabel'));
+    assertTrue(!!app.shadowRoot.querySelector('#debugUiBordersDescription'));
+    assertEquals('debugUiBordersLabel', toggle.getAttribute('aria-labelledby'));
+    assertEquals(
+        'debugUiBordersDescription', toggle.getAttribute('aria-describedby'));
+
+    toggle.click();
+    await microtasksFinished();
+    assertTrue(toggle.checked);
+
+    toggle.click();
+    await microtasksFinished();
+    assertFalse(toggle.checked);
+  });
+
+  test(
+      'hides visual debugging card when rearchitecture is disabled',
+      async () => {
+        document.body.innerHTML = window.trustedTypes!.emptyHTML;
+        handler = new TestContextualTasksInternalsPageHandler();
+        handler.setRearchitectureEnabled(false);
+        const {instance} = browserProxyFactory.createForTest(handler);
+        browserProxyFactory.setInstance(instance);
+
+        app = document.createElement('contextual-tasks-internals-app');
+        document.body.appendChild(app);
+        await handler.whenCalled('getEligibilityState');
+        await microtasksFinished();
+
+        assertEquals(
+            null, app.shadowRoot.querySelector('#debugUiBordersToggle'));
+      });
+  // </if>
 });

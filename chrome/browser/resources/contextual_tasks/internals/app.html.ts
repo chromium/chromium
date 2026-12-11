@@ -179,6 +179,32 @@ export function getHtml(this: ContextualTasksInternalsAppElement) {
         --></div>
       </div>
     </div>
+<if expr="not is_android">
+    ${this.eligibilityState_?.isRearchitectureEnabled ? html`
+      <div class="card debug-section">
+        <h2>Visual Debugging</h2>
+        <div class="debug-toggle-row">
+          <div class="debug-toggle-text">
+            <span id="debugUiBordersLabel" class="debug-toggle-title">
+              Highlight Chrome-rendered UI
+            </span>
+            <span id="debugUiBordersDescription"
+                class="debug-toggle-description">
+              Show a dashed red border around Chrome-rendered Contextual Tasks
+              surfaces on new side panel opens (extension iframes and top
+              toolbar).
+            </span>
+          </div>
+          <cr-toggle id="debugUiBordersToggle"
+              aria-labelledby="debugUiBordersLabel"
+              aria-describedby="debugUiBordersDescription"
+              ?checked="${this.debugUiBordersEnabled_}"
+              @change="${this.onDebugUiBordersChange_}">
+          </cr-toggle>
+        </div>
+      </div>
+    ` : ''}
+</if>
   </div>
   <div slot="tab">Eligibility</div>
   <div slot="panel">

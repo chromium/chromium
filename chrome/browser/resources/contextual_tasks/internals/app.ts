@@ -7,6 +7,9 @@ import '//resources/cr_elements/cr_input/cr_input.js';
 import '//resources/cr_elements/cr_slider/cr_slider.js';
 import '//resources/cr_elements/cr_tab_box/cr_tab_box.js';
 import '//resources/cr_elements/cr_textarea/cr_textarea.js';
+// <if expr="not is_android">
+import '//resources/cr_elements/cr_toggle/cr_toggle.js';
+// </if>
 import '/strings.m.js';
 import './session_state_tab.js';
 
@@ -183,6 +186,9 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
       paramValue_: {type: String},
       currentParams_: {type: Object},
       forcedParamsError_: {type: String},
+      // <if expr="not is_android">
+      debugUiBordersEnabled_: {type: Boolean},
+      // </if>
       eligibilityState_: {type: Object},
     };
   }
@@ -200,6 +206,9 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
   protected accessor paramValue_: string = '';
   private accessor currentParams_: Map<string, string> = new Map();
   protected accessor forcedParamsError_: string = '';
+  // <if expr="not is_android">
+  protected accessor debugUiBordersEnabled_: boolean = false;
+  // </if>
   protected accessor eligibilityState_: EligibilityState|null = null;
 
   private proxy_: BrowserProxy = browserProxyFactory.getInstance();
@@ -569,6 +578,12 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     await this.proxy_.handler.setForcedEmbeddedPageParams(serialized);
     await this.refreshCurrentParams_();
   }
+
+  // <if expr="not is_android">
+  protected onDebugUiBordersChange_(e: CustomEvent<boolean>) {
+    this.debugUiBordersEnabled_ = e.detail;
+  }
+  // </if>
 
   protected async onSubmitClick_() {
     this.eventLogMessages_ = [];

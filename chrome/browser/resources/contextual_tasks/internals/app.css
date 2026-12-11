@@ -209,6 +209,10 @@ tbody tr:hover {
   gap: 14px;
 }
 
+.debug-section > h2 {
+  margin-bottom: 0;
+}
+
 .overrides-header {
   display: flex;
   align-items: center;
@@ -365,6 +369,30 @@ tbody tr:hover {
 .url-params-override {
   color: rgb(24, 128, 56);
   font-weight: 600;
+}
+
+.debug-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.debug-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.debug-toggle-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--cr-primary-text-color);
+}
+
+.debug-toggle-description {
+  font-size: 12px;
+  color: var(--cr-secondary-text-color);
 }
 
 @media (prefers-color-scheme: dark) {
