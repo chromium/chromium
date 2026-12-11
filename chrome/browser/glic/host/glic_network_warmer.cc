@@ -96,6 +96,7 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
           "metadata (Chrome version, release channel, and Gemini onboarding "
           "state)."
         destination: GOOGLE_OWNED_SERVICE
+        legacy_api_url: "https://gemini.google.com/glic"
         internal {
           contacts {
             owners: "//chrome/browser/glic/OWNERS"
