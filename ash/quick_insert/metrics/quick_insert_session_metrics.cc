@@ -133,7 +133,7 @@ cros_events::PickerAction ConvertToCrosEventAction(
 }
 
 cros_events::PickerResultSource GetResultSource(
-    std::optional<QuickInsertSearchResult> result) {
+    const std::optional<QuickInsertSearchResult>& result) {
   if (!result.has_value()) {
     return cros_events::PickerResultSource::UNKNOWN;
   }
@@ -198,7 +198,7 @@ cros_events::PickerResultSource GetResultSource(
 }
 
 cros_events::PickerResultType GetResultType(
-    std::optional<QuickInsertSearchResult> result) {
+    const std::optional<QuickInsertSearchResult>& result) {
   if (!result.has_value()) {
     return cros_events::PickerResultType::UNKNOWN;
   }
@@ -334,8 +334,8 @@ void QuickInsertSessionMetrics::OnFinishSession() {
       cros_events::Picker_FinishSession()
           .SetOutcome(ConvertToCrosEventSessionOutcome(outcome_))
           .SetAction(ConvertToCrosEventAction(last_category_))
-          .SetResultSource(GetResultSource(std::move(selected_result_)))
-          .SetResultType(GetResultType(std::move(selected_result_)))
+          .SetResultSource(GetResultSource(selected_result_))
+          .SetResultType(GetResultType(selected_result_))
           .SetTotalEdits(search_query_total_edits_)
           .SetFinalQuerySize(search_query_length_)
           .SetResultIndex(result_index_));
