@@ -286,6 +286,32 @@ void HTMLFrameOwnerElement::RemovedFrom(ContainerNode& insertion_point) {
   HTMLElement::RemovedFrom(insertion_point);
 }
 
+void HTMLFrameOwnerElement::DetachLayoutTree(DetachReason reason) {
+  if (reason == DetachReason::kAtomicMove) {
+    DCHECK(RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled());
+    ClearEmbeddedContentViewForAtomicMove();
+  }
+  HTMLElement::DetachLayoutTree(reason);
+  if (reason == DetachReason::kRemove) {
+    FlushDeferredDisplayNoneNotification();
+  }
+}
+
+void HTMLFrameOwnerElement::ClearEmbeddedContentViewForAtomicMove() {
+  SetEmbeddedContentViewInternal(nullptr,
+                                 /*defer_display_none_notification=*/true);
+}
+
+void HTMLFrameOwnerElement::FlushDeferredDisplayNoneNotification() {
+  if (!has_deferred_display_none_notification_) {
+    return;
+  }
+  has_deferred_display_none_notification_ = false;
+  if (IsDisplayNone()) {
+    FrameOwnerPropertiesChanged();
+  }
+}
+
 void HTMLFrameOwnerElement::SetContentFrame(Frame& frame) {
   // Make sure we will not end up with two frames referencing the same owner
   // element.
@@ -345,6 +371,7 @@ void HTMLFrameOwnerElement::ClearContentFrame() {
       *content_frame_, *this);
 
   content_frame_ = nullptr;
+  has_deferred_display_none_notification_ = false;
 
   for (ContainerNode* node = this; node; node = node->ParentOrShadowHostNode())
     node->DecrementConnectedSubframeCount();
@@ -531,7 +558,8 @@ void HTMLFrameOwnerElement::FrameOwnerPropertiesChanged() {
   properties->margin_height = MarginHeight();
   properties->allow_fullscreen = AllowFullscreen();
   properties->allow_payment_request = AllowPaymentRequest();
-  properties->is_display_none = IsDisplayNone();
+  properties->is_display_none =
+      IsDisplayNone() && !has_deferred_display_none_notification_;
   properties->color_scheme = GetColorScheme();
   properties->preferred_color_scheme = GetPreferredColorScheme();
   properties->responsive_sizing = GetResponsiveSizing();
@@ -606,6 +634,13 @@ Document* HTMLFrameOwnerElement::getSVGDocument() const {
 
 void HTMLFrameOwnerElement::SetEmbeddedContentView(
     EmbeddedContentView* embedded_content_view) {
+  SetEmbeddedContentViewInternal(embedded_content_view,
+                                 /*defer_display_none_notification=*/false);
+}
+
+void HTMLFrameOwnerElement::SetEmbeddedContentViewInternal(
+    EmbeddedContentView* embedded_content_view,
+    bool defer_display_none_notification) {
   if (embedded_content_view == embedded_content_view_)
     return;
 
@@ -631,7 +666,17 @@ void HTMLFrameOwnerElement::SetEmbeddedContentView(
     }
   }
 
-  FrameOwnerPropertiesChanged();
+  if (!embedded_content_view && defer_display_none_notification) {
+    // Defer the `is_display_none` IPC across an atomic move's eager detach so
+    // an OOPIF does not transiently detach and rebuild its layout tree before
+    // the outer frame reattaches this owner element on the next update.
+    has_deferred_display_none_notification_ = true;
+  } else {
+    if (embedded_content_view_) {
+      has_deferred_display_none_notification_ = false;
+    }
+    FrameOwnerPropertiesChanged();
+  }
 
   GetDocument().GetRootScrollerController().DidUpdateIFrameFrameView(*this);
 

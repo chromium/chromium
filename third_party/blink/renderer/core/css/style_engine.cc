@@ -4028,7 +4028,7 @@ void StyleEngine::UpdateStyleAndLayoutTreeForSizeContainer(
     const LogicalSize& logical_size,
     LogicalAxes contained_axes) {
   DCHECK(!style_recalc_root_.GetRootNode());
-  DCHECK(!container.NeedsStyleRecalc());
+  CHECK(!container.NeedsStyleRecalc());
   DCHECK(!in_container_query_style_recalc_);
 
   std::optional<base::AutoReset<bool>> cq_recalc(

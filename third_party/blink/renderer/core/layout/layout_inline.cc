@@ -338,8 +338,9 @@ void LayoutInline::AddChildAsBlockInInline(LayoutObject* new_child,
     // If |before_child| is not inline, it should have been added to the
     // anonymous block.
     anonymous_box = DynamicTo<LayoutBlockFlow>(before_child->Parent());
-    DCHECK(anonymous_box);
-    DCHECK(anonymous_box->IsBlockInInline());
+    CHECK(anonymous_box);
+    CHECK(anonymous_box->IsBlockInInline());
+    CHECK_EQ(anonymous_box->Parent(), this);
     anonymous_box->AddChild(new_child, before_child);
     return;
   }

@@ -5012,6 +5012,14 @@
       name: "MonospaceGlyphCompaction",
       status: "stable",
     },
+    {
+      // Kill switch for eagerly detaching LayoutObjects during moveBefore()
+      // and slot moves via DetachReason::kAtomicMove.
+      // https://crbug.com/591887552
+      // Landed in M161, remove after M163.
+      name: "MoveBeforeEagerDetachLayoutTree",
+      status: "stable",
+    },
     // Move the selection to the last position in the list item. See
     // https://crbug.com/331841851
     {

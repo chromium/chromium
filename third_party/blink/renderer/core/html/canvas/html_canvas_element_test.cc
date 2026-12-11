@@ -1542,10 +1542,13 @@ TEST_P(HTMLCanvasElementTest,
                                ASSERT_NO_EXCEPTION);
 
   // 3. Moving an element between unlocked containers inside canvas preserves
-  // its LayoutObject and IsInCanvasSubtree.
+  // IsInCanvasSubtree and reattaches its LayoutObject under the new parent on
+  // the next lifecycle update (eagerly detaching from the old parent when
+  // MoveBeforeEagerDetachLayoutTree is enabled).
   unlocked_in_canvas->moveBefore(benign, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_TRUE(benign->HasInCanvasSubtreeStyle());
-  EXPECT_TRUE(benign->GetLayoutObject());
+  EXPECT_EQ(benign->GetLayoutObject() != nullptr,
+            !RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled());
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_FALSE(target->HasInCanvasSubtreeStyle());

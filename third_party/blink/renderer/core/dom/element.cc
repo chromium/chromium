@@ -4417,7 +4417,7 @@ Node::InsertionNotificationRequest Element::InsertedInto(
       }
 
       if (auto* context = rare_data->GetDisplayLockContext();
-          context && !GetDocument().StatePreservingAtomicMoveInProgress()) {
+          context && !is_in_atomic_move_subtree) {
         context->ElementConnected();
       }
 
@@ -4669,7 +4669,10 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
     local_frame_view->NotifyElementWithRememberedSizeDisconnected(this);
   }
 
-  SetSavedLayerScrollOffset(ScrollOffset());
+  if (!is_in_atomic_move_subtree ||
+      !RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled()) {
+    SetSavedLayerScrollOffset(ScrollOffset());
+  }
 
   const AtomicString id_value = GetIdAttribute();
   if (insertion_point.IsInTreeScope() && GetTreeScope() == document) {
@@ -4745,7 +4748,7 @@ void Element::RemovedFrom(ContainerNode& insertion_point) {
       }
     }
 
-    DCHECK(!data->HasPseudoElements() || is_in_atomic_move_subtree);
+    CHECK(!data->HasPseudoElements() || is_in_atomic_move_subtree);
   }
 
   // Make sure the element's custom element registry is explicitly set
@@ -5131,6 +5134,14 @@ void Element::DetachLayoutTree(DetachReason reason) {
 
   ContainerQueryListController::InvalidateSelectorCacheFor(*this);
   DetachColumnPseudoElements(reason);
+  if (reason == DetachReason::kAtomicMove && HasPseudoElements()) {
+    DCHECK(RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled());
+    // Detach `::first-letter` before preceding pseudo-elements and DOM children
+    // so destroying the remaining `LayoutTextFragment` does not call
+    // `FirstLetterPseudoElement::ClearRemainingTextLayoutObject()` and mark the
+    // originating element's old ancestors style-dirty mid-move.
+    DetachPseudoElement(kPseudoIdFirstLetter, reason);
+  }
   DetachPrecedingPseudoElements(reason);
 
   auto* context = GetDisplayLockContext();

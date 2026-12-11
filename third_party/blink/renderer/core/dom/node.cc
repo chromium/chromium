@@ -2144,6 +2144,8 @@ void Node::DetachLayoutTree(DetachReason reason,
   DCHECK(reason != DetachReason::kReattach ||
          GetDocument().GetStyleEngine().InRebuildLayoutTree() ||
          GetDocument().GetStyleEngine().InScrollMarkersAttachment());
+  DCHECK(reason != DetachReason::kAtomicMove ||
+         RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled());
   DocumentLifecycle::DetachScope will_detach(GetDocument().Lifecycle());
 
   if (auto* cache = GetDocument().ExistingAXObjectCache()) {
@@ -4148,6 +4150,18 @@ void Node::ParentSlotChanged() {
   }
   DCHECK(IsSlotable());
   DCHECK(IsShadowHost(parentNode()) || IsA<HTMLSlotElement>(parentNode()));
+  if (InActiveDocument() &&
+      (GetLayoutObject() ||
+       (IsElementNode() && To<Element>(this)->GetComputedStyle())) &&
+      RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled()) {
+    // Slot reassignment moves this node to a new flat-tree parent while
+    // preserving ComputedStyle and element state (the same layout pattern as
+    // moveBefore()), so eagerly detach its old layout tree with kAtomicMove.
+    StyleEngine& engine = GetDocument().GetStyleEngine();
+    StyleEngine::DetachLayoutTreeScope detach_scope(engine);
+    DetachLayoutTree(DetachReason::kAtomicMove);
+    CHECK(!GetLayoutObject());
+  }
   FlatTreeParentChanged();
 }
 

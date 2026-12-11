@@ -773,20 +773,20 @@ TEST_F(NodeTest, moveBefore_ShadowDomInvalidationAndDetach) {
   EXPECT_FALSE(item5->GetLayoutObject());
 
   // 6. Moving into a <slot> whose assigned node was removed in the same task
-  // preserves ComputedStyle and LayoutObject instead of detaching.
+  // preserves ComputedStyle while eagerly detaching its LayoutObject.
   const ComputedStyle* old_item6_style = item6->GetComputedStyle();
-  const LayoutObject* old_item6_layout = item6->GetLayoutObject();
   slotted_span->remove();
   active_slot->moveBefore(item6, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_EQ(item6->GetComputedStyle(), old_item6_style);
-  EXPECT_EQ(item6->GetLayoutObject(), old_item6_layout);
+  EXPECT_FALSE(item6->GetLayoutObject());
   GetDocument().GetSlotAssignmentEngine().RecalcSlotAssignments();
   EXPECT_EQ(item6->GetComputedStyle(), old_item6_style);
-  EXPECT_EQ(item6->GetLayoutObject(), old_item6_layout);
+  EXPECT_FALSE(item6->GetLayoutObject());
   EXPECT_TRUE(item6->NeedsStyleRecalc());
   EXPECT_TRUE(active_slot->ChildNeedsStyleRecalc());
 
   UpdateAllLifecyclePhasesForTest();
+  EXPECT_TRUE(item6->GetLayoutObject());
 
   // 7. Moving a slotted child out of its shadow host, mutating style, and
   // moving it back into the same shadow host (or moving between assigned and
@@ -1171,28 +1171,27 @@ TEST_F(NodeTest, moveBefore_SlotAssignedNodesDetachAndPreserve) {
   Element* assigned2 = GetElementById("assigned2");
 
   // 1. Moving a <slot> (directly or via an ancestor) within the same shadow
-  // tree does not detach its assigned nodes during removal.
+  // tree eagerly detaches LayoutObjects while preserving ComputedStyle.
   const ComputedStyle* old_assigned1_style = assigned1->GetComputedStyle();
-  const LayoutObject* old_assigned1_layout = assigned1->GetLayoutObject();
   const ComputedStyle* old_slot1_style = slot1->GetComputedStyle();
-  const LayoutObject* old_slot1_layout = slot1->GetLayoutObject();
   ASSERT_TRUE(old_assigned1_style);
-  ASSERT_TRUE(old_assigned1_layout);
+  ASSERT_TRUE(assigned1->GetLayoutObject());
   ASSERT_TRUE(old_slot1_style);
-  ASSERT_TRUE(old_slot1_layout);
+  ASSERT_TRUE(slot1->GetLayoutObject());
 
   same_tree_dest->moveBefore(slot1, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_EQ(assigned1->GetComputedStyle(), old_assigned1_style);
-  EXPECT_EQ(assigned1->GetLayoutObject(), old_assigned1_layout);
+  EXPECT_FALSE(assigned1->GetLayoutObject());
   EXPECT_EQ(slot1->GetComputedStyle(), old_slot1_style);
-  EXPECT_EQ(slot1->GetLayoutObject(), old_slot1_layout);
+  EXPECT_FALSE(slot1->GetLayoutObject());
 
   same_tree_src->moveBefore(same_tree_dest, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_EQ(assigned1->GetComputedStyle(), old_assigned1_style);
-  EXPECT_EQ(assigned1->GetLayoutObject(), old_assigned1_layout);
+  EXPECT_FALSE(assigned1->GetLayoutObject());
 
   UpdateAllLifecyclePhasesForTest();
   ASSERT_TRUE(assigned1->GetLayoutObject());
+  ASSERT_TRUE(slot1->GetLayoutObject());
   ASSERT_TRUE(slot1->GetComputedStyle());
 
   // 2. Moving a <slot> between trees synchronously detaches its assigned nodes
@@ -1208,21 +1207,20 @@ TEST_F(NodeTest, moveBefore_SlotAssignedNodesDetachAndPreserve) {
 
   // 3. Moving a subtree across trees synchronously detaches assigned nodes of
   // descendant <slot>s in the same TreeScope (cleaning up StyleRecalcRoot if an
-  // assigned node was dirty), without detaching assigned nodes of <slot>s in a
-  // nested shadow host's TreeScope.
+  // assigned node was dirty), while preserving ComputedStyle on assigned nodes
+  // of <slot>s in a nested shadow host's TreeScope.
   assigned2->SetInlineStyleProperty(CSSPropertyID::kColor, "red");
   EXPECT_EQ(GetStyleRecalcRoot(), assigned2);
   const ComputedStyle* old_nested_style = nested_assigned->GetComputedStyle();
-  const LayoutObject* old_nested_layout = nested_assigned->GetLayoutObject();
   ASSERT_TRUE(old_nested_style);
-  ASSERT_TRUE(old_nested_layout);
+  ASSERT_TRUE(nested_assigned->GetLayoutObject());
 
   move_to->moveBefore(subtree, nullptr, ASSERT_NO_EXCEPTION);
   EXPECT_FALSE(assigned2->GetLayoutObject());
   EXPECT_FALSE(assigned2->GetComputedStyle());
   EXPECT_FALSE(assigned2->NeedsStyleRecalc());
   EXPECT_EQ(nested_assigned->GetComputedStyle(), old_nested_style);
-  EXPECT_EQ(nested_assigned->GetLayoutObject(), old_nested_layout);
+  EXPECT_FALSE(nested_assigned->GetLayoutObject());
 
   UpdateAllLifecyclePhasesForTest();
   EXPECT_TRUE(nested_assigned->GetLayoutObject());

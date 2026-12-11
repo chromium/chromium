@@ -2704,7 +2704,7 @@ static void AssertLayoutTreeUpdated(
 #if EXPENSIVE_DCHECKS_ARE_ON()
 void Document::AssertLayoutTreeUpdatedAfterLayout() {
   AssertLayoutTreeUpdated(*this, /*allow_dirty_container_subtrees=*/false);
-  DCHECK(!GetStyleEngine().SkippedContainerRecalc());
+  CHECK(!GetStyleEngine().SkippedContainerRecalc());
 }
 #endif
 
@@ -2751,7 +2751,7 @@ void Document::UpdateStyleAndLayoutTree(LayoutUpgrade& upgrade) {
   // layout to clear that flag again.
   //
   // [1] LayoutUpgrade::ShouldUpgrade
-  DCHECK(!GetStyleEngine().SkippedContainerRecalc());
+  CHECK(!GetStyleEngine().SkippedContainerRecalc());
 }
 
 void Document::UpdateStyleAndLayoutTreeForThisDocument() {

@@ -505,7 +505,21 @@ void HTMLSlotElement::AttachLayoutTreeForSlotChildren(AttachContext& context) {
 }
 
 void HTMLSlotElement::DetachLayoutTree(DetachReason reason) {
-  DetachAssignedNodesLayoutTree(reason);
+  DetachReason assigned_reason = reason;
+  if (reason == DetachReason::kAtomicMove &&
+      GetDocument().StatePreservingAtomicMoveBetweenTrees()) {
+    DCHECK(RuntimeEnabledFeatures::MoveBeforeEagerDetachLayoutTreeEnabled());
+    Element* host = OwnerShadowHost();
+    if (host && !host->IsInAtomicMoveSubtree()) {
+      // Moving a <slot> out of a shadow tree whose host is staying behind
+      // removes its assigned nodes from the flat tree, so detach them as a full
+      // removal rather than preserving state. Slots inside a moved nested
+      // shadow host move together with their assigned nodes, so preserve state
+      // with `kAtomicMove`.
+      assigned_reason = DetachReason::kRemove;
+    }
+  }
+  DetachAssignedNodesLayoutTree(assigned_reason);
   HTMLElement::DetachLayoutTree(reason);
 }
 

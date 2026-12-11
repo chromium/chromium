@@ -30,6 +30,7 @@ class ScrollMarkerPseudoElement : public PseudoElement {
   }
 
   void AttachLayoutTree(AttachContext&) final;
+  void DetachLayoutTree(DetachReason) final;
   void Dispose() final;
   void RemovedFrom(ContainerNode&) override;
   void Trace(Visitor* v) const final;

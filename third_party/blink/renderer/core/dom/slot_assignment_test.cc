@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/core/style/computed_style.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 
@@ -699,11 +700,13 @@ TEST_F(SlotAssignmentTest,
 }
 
 // Verifies that DetachAssignedNodesLayoutTree() checks layout-object parenting
-// when `assigned_nodes_` is empty: a display:contents child with layout
-// descendants under the detached slot is detached, while an unrelated
-// unassigned child parented under a different slot is left intact.
+// when `assigned_nodes_` is empty (reachable when eager moveBefore() detach is
+// disabled): a display:contents child with layout descendants under the
+// detached slot is detached, while an unrelated unassigned child parented under
+// a different slot is left intact.
 TEST_F(SlotAssignmentTest,
        DetachAssignedNodesChecksParentingAndDisplayContents) {
+  ScopedMoveBeforeEagerDetachLayoutTreeForTest disable_eager_detach(false);
   SetBody(R"HTML(
     <div id="host">
       <template shadowrootmode="open">
@@ -742,6 +745,54 @@ TEST_F(SlotAssignmentTest,
   EXPECT_EQ(nullptr, grandchild->GetLayoutObject());
   EXPECT_NE(nullptr, other->GetLayoutObject());
 
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+}
+
+// Verifies that with MoveBeforeEagerDetachLayoutTree enabled, moving a slot via
+// moveBefore() eagerly detaches only its own assigned nodes (including
+// display:contents descendants) without touching nodes assigned to sibling
+// slots.
+TEST_F(SlotAssignmentTest,
+       MoveBeforeSlotEagerlyDetachesAssignedNodesAndDisplayContents) {
+  ScopedMoveBeforeEagerDetachLayoutTreeForTest enable_eager_detach(true);
+  SetBody(R"HTML(
+    <div id="host">
+      <template shadowrootmode="open">
+        <slot id="s1" name="a" style="display:block"></slot>
+        <slot id="s2" name="b" style="display:block"></slot>
+      </template>
+      <div id="contents" slot="a" style="display:contents">
+        <span id="grandchild">hello</span>
+      </div>
+      <div id="other" slot="b">world</div>
+    </div>
+  )HTML");
+  GetDocument().View()->UpdateAllLifecyclePhasesForTest();
+
+  Element* host = GetDocument().getElementById(AtomicString("host"));
+  Element* contents = GetDocument().getElementById(AtomicString("contents"));
+  Element* grandchild =
+      GetDocument().getElementById(AtomicString("grandchild"));
+  Element* other = GetDocument().getElementById(AtomicString("other"));
+  ShadowRoot* sr = host->OpenShadowRoot();
+  auto* s1 = To<HTMLSlotElement>(sr->getElementById(AtomicString("s1")));
+  auto* s2 = To<HTMLSlotElement>(sr->getElementById(AtomicString("s2")));
+  ASSERT_EQ(nullptr, contents->GetLayoutObject());
+  ASSERT_TRUE(contents->HasDisplayContentsStyle());
+  ASSERT_NE(nullptr, grandchild->GetLayoutObject());
+  ASSERT_NE(nullptr, other->GetLayoutObject());
+
+  // Moving s1 eagerly detaches `contents`'s layout descendants without touching
+  // `other` assigned to s2.
+  sr->moveBefore(s1, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(nullptr, grandchild->GetLayoutObject());
+  EXPECT_NE(nullptr, other->GetLayoutObject());
+
+  // Moving s2 eagerly detaches `other`.
+  sr->moveBefore(s2, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_EQ(nullptr, other->GetLayoutObject());
+
+  s1->remove();
   GetDocument().View()->UpdateAllLifecyclePhasesForTest();
 }
 

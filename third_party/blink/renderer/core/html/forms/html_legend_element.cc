@@ -54,7 +54,8 @@ HTMLElement* HTMLLegendElement::formForBinding() const {
 
 void HTMLLegendElement::DetachLayoutTree(DetachReason reason) {
   LayoutObject* object = GetLayoutObject();
-  if (reason == DetachReason::kRemove && object && object->IsRenderedLegend()) {
+  if (reason != DetachReason::kReattach && object &&
+      object->IsRenderedLegend()) {
     object->Parent()->GetNode()->SetForceReattachLayoutTree();
   }
   HTMLElement::DetachLayoutTree(reason);

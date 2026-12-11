@@ -1249,6 +1249,10 @@ void ContainerNode::RemoveBetween(Node* previous_child,
   if (InActiveDocument()) {
     if (!GetDocument().IsNodeBeingAtomicallyMoved(old_child)) {
       old_child.DetachLayoutTree();
+    } else if (RuntimeEnabledFeatures::
+                   MoveBeforeEagerDetachLayoutTreeEnabled()) {
+      old_child.DetachLayoutTree(DetachReason::kAtomicMove);
+      CHECK(!old_child.GetLayoutObject());
     } else if (IsInShadowTree() &&
                GetDocument().StatePreservingAtomicMoveBetweenTrees() &&
                ContainingShadowRoot()->HasSlotAssignment()) {

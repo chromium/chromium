@@ -213,8 +213,11 @@ void HTMLFrameElementBase::DidNotifySubtreeInsertionsToDocument() {
 void HTMLFrameElementBase::AttachLayoutTree(AttachContext& context) {
   HTMLFrameOwnerElement::AttachLayoutTree(context);
 
-  if (GetLayoutEmbeddedContent() && ContentFrame())
+  if (GetLayoutEmbeddedContent() && ContentFrame()) {
     SetEmbeddedContentView(ContentFrame()->View());
+  } else {
+    FlushDeferredDisplayNoneNotification();
+  }
 }
 
 void HTMLFrameElementBase::SetLocation(const StringView& str) {

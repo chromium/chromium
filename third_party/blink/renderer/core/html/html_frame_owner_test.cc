@@ -2,22 +2,31 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
 #include <string_view>
 
+#include "base/memory/raw_ptr.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_body_element.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_object_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/testing/fake_local_frame_host.h"
+#include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
@@ -267,6 +276,196 @@ TEST_P(HTMLFrameOwnerTest, MoveBeforeIntoUserAgentShadowRootCrashes) {
   DummyExceptionStateForTesting exception_state;
   EXPECT_DEATH_IF_SUPPORTED(ua_shadow.moveBefore(el, nullptr, exception_state),
                             "");
+}
+
+namespace {
+
+class FrameOwnerPropertiesLocalFrameHost : public FakeLocalFrameHost {
+ public:
+  void DidChangeFrameOwnerProperties(
+      const blink::FrameToken& child_frame_token,
+      mojom::blink::FrameOwnerPropertiesPtr properties) override {
+    display_none_updates_.push_back(properties->is_display_none);
+  }
+
+  const Vector<bool>& DisplayNoneUpdates() const {
+    return display_none_updates_;
+  }
+  void ClearUpdates() { display_none_updates_.clear(); }
+
+ private:
+  Vector<bool> display_none_updates_;
+};
+
+class FrameOwnerPropertiesWebFrameClient
+    : public frame_test_helpers::TestWebFrameClient {
+ public:
+  explicit FrameOwnerPropertiesWebFrameClient(
+      FrameOwnerPropertiesLocalFrameHost* host)
+      : host_(host) {}
+
+  void BindToFrame(WebNavigationControl* frame) override {
+    TestWebFrameClient::BindToFrame(frame);
+    host_->Init(GetRemoteNavigationAssociatedInterfaces());
+  }
+
+ private:
+  raw_ptr<FrameOwnerPropertiesLocalFrameHost> host_;
+};
+
+class HTMLFrameOwnerMoveBeforeTest : public SimTest {
+ protected:
+  std::unique_ptr<frame_test_helpers::TestWebFrameClient>
+  CreateWebFrameClientForMainFrame() override {
+    return std::make_unique<FrameOwnerPropertiesWebFrameClient>(&frame_host_);
+  }
+
+  void LoadMainDocument(const String& main_html) {
+    SimRequest main("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main.Complete(main_html);
+    Compositor().BeginFrame();
+    test::RunPendingTasks();
+    if (Compositor().NeedsBeginFrame()) {
+      Compositor().BeginFrame();
+    }
+  }
+
+  void FlushAndResetHost() {
+    MainFrame().GetFrame()->FlushLocalFrameHostForTesting();
+    frame_host_.ClearUpdates();
+  }
+
+  const Vector<bool>& FlushAndGetDisplayNoneUpdates() {
+    MainFrame().GetFrame()->FlushLocalFrameHostForTesting();
+    return frame_host_.DisplayNoneUpdates();
+  }
+
+ private:
+  FrameOwnerPropertiesLocalFrameHost frame_host_;
+};
+
+}  // namespace
+
+TEST_F(HTMLFrameOwnerMoveBeforeTest,
+       MoveBeforeVisibleDoesNotSendTransientDisplayNone) {
+  LoadMainDocument(R"HTML(
+    <!doctype html>
+    <div id="src"><iframe id="f" src="about:blank"></iframe></div>
+    <div id="dst"></div>
+    <div id="hidden" style="display: none"></div>
+    <div id="locked" style="content-visibility: hidden"></div>
+  )HTML");
+
+  auto* dst = GetElementById("dst");
+  auto* hidden = GetElementById("hidden");
+  auto* locked = GetElementById("locked");
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("f"));
+  ASSERT_TRUE(iframe && iframe->ContentFrame());
+  ASSERT_FALSE(iframe->IsDisplayNone());
+
+  // 1. Moving to a visible destination must not send a transient
+  // is_display_none=true IPC before the next frame rebuilds the layout tree.
+  FlushAndResetHost();
+  dst->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_FALSE(FlushAndGetDisplayNoneUpdates().Contains(true));
+
+  Compositor().BeginFrame();
+  EXPECT_FALSE(FlushAndGetDisplayNoneUpdates().Contains(true));
+  EXPECT_FALSE(iframe->IsDisplayNone());
+
+  // 2. Moving into a display:none container must send is_display_none=true.
+  FlushAndResetHost();
+  hidden->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(FlushAndGetDisplayNoneUpdates().Contains(true));
+  EXPECT_TRUE(iframe->IsDisplayNone());
+
+  // Move back to visible and verify is_display_none=false is sent.
+  FlushAndResetHost();
+  dst->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(FlushAndGetDisplayNoneUpdates().Contains(false));
+  EXPECT_FALSE(iframe->IsDisplayNone());
+
+  // 3. Moving to a visible container and setting display:none in the same turn
+  // must send is_display_none=true once style/layout updates.
+  FlushAndResetHost();
+  dst->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  iframe->setAttribute(html_names::kStyleAttr, AtomicString("display: none"));
+  Compositor().BeginFrame();
+  EXPECT_TRUE(FlushAndGetDisplayNoneUpdates().Contains(true));
+  EXPECT_TRUE(iframe->IsDisplayNone());
+
+  // Restore visible.
+  iframe->removeAttribute(html_names::kStyleAttr);
+  Compositor().BeginFrame();
+  ASSERT_FALSE(iframe->IsDisplayNone());
+
+  // 4. Moving into a content-visibility:hidden container must send
+  // is_display_none=true once style/layout skips the locked subtree.
+  FlushAndResetHost();
+  locked->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  Compositor().BeginFrame();
+  EXPECT_TRUE(FlushAndGetDisplayNoneUpdates().Contains(true));
+  EXPECT_TRUE(iframe->IsDisplayNone());
+}
+
+TEST_F(HTMLFrameOwnerMoveBeforeTest,
+       MoveBeforeWithEagerDetachKillSwitchDisabled) {
+  ScopedMoveBeforeEagerDetachLayoutTreeForTest disable_eager_detach(false);
+
+  LoadMainDocument(R"HTML(
+    <!doctype html>
+    <div id="src"><iframe id="f" src="about:blank"></iframe></div>
+    <div id="dst"></div>
+  )HTML");
+
+  auto* dst = GetElementById("dst");
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("f"));
+  ASSERT_TRUE(iframe && iframe->ContentFrame());
+  ASSERT_TRUE(iframe->GetLayoutObject());
+
+  // With the kill switch disabled, `moveBefore()` defers detaching the
+  // `LayoutObject` until the next lifecycle update.
+  FlushAndResetHost();
+  dst->moveBefore(iframe, nullptr, ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(iframe->GetLayoutObject());
+  EXPECT_FALSE(FlushAndGetDisplayNoneUpdates().Contains(true));
+
+  Compositor().BeginFrame();
+  EXPECT_TRUE(iframe->GetLayoutObject());
+  EXPECT_FALSE(iframe->IsDisplayNone());
+}
+
+TEST_F(HTMLFrameOwnerMoveBeforeTest,
+       MoveBeforeObjectDisposeViewFlushesDeferredDisplayNone) {
+  LoadMainDocument(R"HTML(
+    <!doctype html>
+    <div id="src">
+      <object id="obj" type="text/html" data="data:text/html,child"></object>
+    </div>
+    <div id="dst"></div>
+  )HTML");
+
+  auto* dst = GetElementById("dst");
+  auto* obj = To<HTMLObjectElement>(GetElementById("obj"));
+  ASSERT_TRUE(obj && obj->ContentFrame());
+  ASSERT_FALSE(obj->IsDisplayNone());
+
+  // Move `<object>` and change its `type` attribute to an image type in the
+  // same turn so `dispose_view_` is set before `AttachLayoutTree()` runs and
+  // the frame reuse branch is skipped. The deferred `is_display_none=true`
+  // notification must still flush cleanly at the end of `AttachLayoutTree()`.
+  FlushAndResetHost();
+  dst->moveBefore(obj, nullptr, ASSERT_NO_EXCEPTION);
+  obj->setAttribute(html_names::kTypeAttr, AtomicString("image/gif"));
+  obj->setAttribute(
+      html_names::kDataAttr,
+      AtomicString("data:image/gif;base64,"
+                   "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"));
+  Compositor().BeginFrame();
+  EXPECT_TRUE(FlushAndGetDisplayNoneUpdates().Contains(true));
+  EXPECT_TRUE(obj->IsDisplayNone());
 }
 
 }  // namespace blink

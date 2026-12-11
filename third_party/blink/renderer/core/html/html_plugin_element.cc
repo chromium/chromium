@@ -219,6 +219,7 @@ void HTMLPlugInElement::AttachLayoutTree(AttachContext& context) {
     if (persisted_plugin_) {
       SetPersistedPlugin(nullptr);
     }
+    FlushDeferredDisplayNoneNotification();
     return;
   }
 
@@ -235,8 +236,9 @@ void HTMLPlugInElement::AttachLayoutTree(AttachContext& context) {
     // having triggered a plugin reload, and that this layout object type change
     // happens now "for free" for completely different reasons (e.g. CSS display
     // type change).
-    if (layout_object->IsLayoutEmbeddedContent())
+    if (layout_object->IsLayoutEmbeddedContent()) {
       SetEmbeddedContentView(content_frame->View());
+    }
   } else if (!IsImageType() && NeedsPluginUpdate() &&
              GetLayoutEmbeddedObject() &&
              !GetLayoutEmbeddedObject()->ShowsUnavailablePluginIndicator() &&
@@ -261,6 +263,7 @@ void HTMLPlugInElement::AttachLayoutTree(AttachContext& context) {
   if (layout_object->AffectsWhitespaceSiblings())
     context.previous_in_flow = layout_object;
 
+  FlushDeferredDisplayNoneNotification();
   dispose_view_ = false;
 }
 
@@ -287,8 +290,8 @@ Node::InsertionNotificationRequest HTMLPlugInElement::InsertedInto(
 
 void HTMLPlugInElement::RemovedFrom(ContainerNode& insertion_point) {
   // Plugins can persist only through reattachment during a lifecycle
-  // update. This method shouldn't be called in that lifecycle phase.
-  DCHECK(!persisted_plugin_);
+  // update or a state-preserving atomic move.
+  CHECK(!persisted_plugin_ || IsInAtomicMoveSubtree());
 
   HTMLFrameOwnerElement::RemovedFrom(insertion_point);
 }
@@ -304,7 +307,7 @@ network::ParsedPermissionsPolicy HTMLPlugInElement::ConstructContainerPolicy()
 }
 
 void HTMLPlugInElement::DetachLayoutTree(DetachReason reason) {
-  const bool is_reattaching = reason == DetachReason::kReattach;
+  const bool is_preserving_state = reason != DetachReason::kRemove;
   // Update the EmbeddedContentView the next time we attach (detaching destroys
   // the plugin).
   // FIXME: None of this "needsPluginUpdate" related code looks right.
@@ -316,7 +319,7 @@ void HTMLPlugInElement::DetachLayoutTree(DetachReason reason) {
     GetDocument().DecrementLoadEventDelayCount();
   }
 
-  bool keep_plugin = is_reattaching && !dispose_view_;
+  const bool keep_plugin = is_preserving_state && !dispose_view_;
 
   // Only try to persist a plugin we actually own.
   WebPluginContainerImpl* plugin = OwnedPlugin();
@@ -332,15 +335,20 @@ void HTMLPlugInElement::DetachLayoutTree(DetachReason reason) {
       SetPersistedPlugin(nullptr);
 
     // Clear the plugin; will trigger disposal of it with Oilpan.
-    if (!persisted_plugin_)
-      SetEmbeddedContentView(nullptr);
+    if (!persisted_plugin_) {
+      if (reason == DetachReason::kAtomicMove) {
+        ClearEmbeddedContentViewForAtomicMove();
+      } else {
+        SetEmbeddedContentView(nullptr);
+      }
+    }
   }
 
   // We should attempt to use the same view afterwards, so that we don't lose
-  // state. But only if we're reattaching. Otherwise we need to throw it away,
-  // since there's no telling what's going to happen next, and it wouldn't be
-  // safe to keep it.
-  if (!is_reattaching) {
+  // state. But only if we're reattaching or atomically moving. Otherwise we
+  // need to throw it away, since there's no telling what's going to happen
+  // next, and it wouldn't be safe to keep it.
+  if (!is_preserving_state) {
     SetDisposeView();
   }
 

@@ -928,6 +928,12 @@ class CORE_EXPORT Node : public EventTarget {
     // (including transitions to `display: none`). Preserves `ComputedStyle`
     // and associated state.
     kReattach,
+    // State-preserving flat-tree move (`moveBefore()` or
+    // `ParentSlotChanged()`). Destroys layout objects from the old parent
+    // (still calling `StyleEngine::DetachedFromParent()` and
+    // `HTMLLegendElement` old-fieldset invalidation), while preserving
+    // `ComputedStyle`, animations, scroll offset, and plugin/frame views.
+    kAtomicMove,
   };
 
   // Detaches the node from the layout tree, making it invisible in the rendered

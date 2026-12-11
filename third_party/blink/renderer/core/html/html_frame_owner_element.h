@@ -97,6 +97,7 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   Node::InsertionNotificationRequest InsertedInto(
       ContainerNode& insertion_point) override;
   void RemovedFrom(ContainerNode& insertion_point) override;
+  void DetachLayoutTree(DetachReason) override;
   // Element overrides:
   void DidRecalcStyle(const StyleRecalcChange) override;
 
@@ -193,6 +194,13 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
           UpdateBehavior::kStyleAndLayout) const override;
   FocusgroupFlags NativeArrowKeyAxes() const final;
   void FrameOwnerPropertiesChanged();
+  // Clears `embedded_content_view_` during an atomic move while deferring the
+  // `is_display_none` frame owner property notification until reattach.
+  void ClearEmbeddedContentViewForAtomicMove();
+  // Sends a deferred `is_display_none=true` notification if no view was
+  // reattached. Subclasses overriding `AttachLayoutTree()` must call this on
+  // paths that do not call `SetEmbeddedContentView()`.
+  void FlushDeferredDisplayNoneNotification();
   virtual void DidChangeAttributes() {}
 
   // Return the origin which is to be used for permissions policy container
@@ -264,6 +272,14 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
     return network::mojom::ReferrerPolicy::kDefault;
   }
 
+  // Updates `embedded_content_view_` and notifies the browser of changed
+  // FrameOwnerProperties. When `defer_display_none_notification` is true and
+  // clearing the view during an atomic move's eager detach, defers the
+  // `is_display_none` notification until the next attach or full removal so an
+  // OOPIF does not transiently tear down its layout tree.
+  void SetEmbeddedContentViewInternal(EmbeddedContentView*,
+                                      bool defer_display_none_notification);
+
   Member<Frame> content_frame_;
   Member<EmbeddedContentView> embedded_content_view_;
   FramePolicy frame_policy_;
@@ -273,6 +289,7 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   std::optional<NaturalSizingInfo> last_natural_sizing_info_;
   bool should_lazy_load_children_;
   bool is_swapping_frames_{false};
+  bool has_deferred_display_none_notification_{false};
   mojom::blink::FrameResponsiveSizing responsive_sizing_{
       mojom::blink::FrameResponsiveSizing::kNone};
   mojom::blink::PreferredColorScheme preferred_color_scheme_{

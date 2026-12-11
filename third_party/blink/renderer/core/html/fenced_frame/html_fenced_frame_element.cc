@@ -348,8 +348,10 @@ void HTMLFencedFrameElement::CreateDelegateAndNavigate() {
 
 void HTMLFencedFrameElement::AttachLayoutTree(AttachContext& context) {
   HTMLFrameOwnerElement::AttachLayoutTree(context);
-  if (frame_delegate_)
+  if (frame_delegate_) {
     frame_delegate_->AttachLayoutTree();
+  }
+  FlushDeferredDisplayNoneNotification();
 }
 
 bool HTMLFencedFrameElement::LayoutObjectIsNeeded(
