@@ -11,6 +11,7 @@ import type {CustomizeChromePageRemote, ModuleSettings} from 'chrome://customize
 import {browserProxyFactory, CustomizeChromePageHandlerRemote} from 'chrome://customize-chrome-side-panel.top-chrome/customize_chrome.mojom-webui.js';
 import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -27,6 +28,9 @@ suite('CardsTest', () => {
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      widgetPlatformEnabled: false,
+    });
     metrics = fakeMetricsPrivate();
     handler = installMock(
         CustomizeChromePageHandlerRemote,
@@ -433,7 +437,56 @@ suite('CardsTest', () => {
     assertFalse(getCollapseElement().noAnimation);
   });
 
+  test(
+      'hides show cards description when widget platform is disabled',
+      async () => {
+        await setupTest(
+            [], /*modulesManaged=*/ false, /*modulesVisible=*/ true);
+
+        const titleEl = customizeCards.$.showToggleTitle;
+        assertEquals(null, titleEl.labelDescription);
+        assertFalse(isVisible(titleEl.$.labelDescription));
+        assertFalse(getToggleElement().hasAttribute('aria-description'));
+      });
+
+  test(
+      'shows show cards description when widget platform is enabled',
+      async () => {
+        const description = 'Turn off to switch your page to Focus';
+        loadTimeData.overrideValues({
+          widgetPlatformEnabled: true,
+          showCardsToggleDescription: description,
+        });
+        await setupTest(
+            [], /*modulesManaged=*/ false, /*modulesVisible=*/ true);
+
+        const titleEl = customizeCards.$.showToggleTitle;
+        assertEquals(description, titleEl.labelDescription);
+        assertTrue(isVisible(titleEl.$.labelDescription));
+        assertEquals(
+            description, titleEl.$.labelDescription.textContent.trim());
+        assertEquals(
+            description, getToggleElement().getAttribute('aria-description'));
+      });
+
+  test('hides show cards description when managed by policy', async () => {
+    loadTimeData.overrideValues({
+      widgetPlatformEnabled: true,
+      showCardsToggleDescription: 'Turn off to switch your page to Focus',
+    });
+    await setupTest([], /*modulesManaged=*/ true, /*modulesVisible=*/ true);
+
+    const titleEl = customizeCards.$.showToggleTitle;
+    assertEquals(null, titleEl.labelDescription);
+    assertFalse(isVisible(titleEl.$.labelDescription));
+    assertFalse(getToggleElement().hasAttribute('aria-description'));
+  });
+
   suite('Metrics', () => {
+    setup(async () => {
+      await setupTest([], /*modulesManaged=*/ false, /*modulesVisible=*/ true);
+    });
+
     test('Clicking show cards toggle sets metric', async () => {
       getToggleElement().click();
       await callbackRouterRemote.$.flushForTesting();

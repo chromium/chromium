@@ -9,8 +9,10 @@ import 'chrome://resources/cr_elements/policy/cr_policy_indicator.js';
 import '/strings.m.js';
 import './button_label.js';
 
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import type {ButtonLabelElement} from './button_label.js';
 import {getCss} from './cards.css.js';
 import {getHtml} from './cards.html.js';
 import {CustomizeChromeAction, recordCustomizeChromeAction} from './common.js';
@@ -20,6 +22,7 @@ import {browserProxyFactory} from './customize_chrome.mojom-webui.js';
 export interface CardsElement {
   $: {
     showToggleContainer: HTMLElement,
+    showToggleTitle: ButtonLabelElement,
   };
 }
 
@@ -58,6 +61,8 @@ export class CardsElement extends CrLitElement {
   protected accessor modules_: ModuleSettings[] = [];
   protected accessor show_: boolean = false;
   protected accessor managedByPolicy_: boolean = false;
+  private readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
 
   private apiProxy_: BrowserProxy = browserProxyFactory.getInstance();
   private setModulesSettingsListenerId_: number|null = null;
@@ -88,6 +93,12 @@ export class CardsElement extends CrLitElement {
         CustomizeChromeAction.SHOW_CARDS_TOGGLE_CLICKED);
     this.show_ = show;
     this.apiProxy_.handler.setModulesVisible(this.show_);
+  }
+
+  protected computeShowCardsToggleDescription_(): string|null {
+    return this.widgetPlatformEnabled_ && !this.managedByPolicy_ ?
+        loadTimeData.getString('showCardsToggleDescription') :
+        null;
   }
 
   protected onShowChange_(e: CustomEvent<boolean>) {

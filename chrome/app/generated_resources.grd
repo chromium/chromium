@@ -7349,6 +7349,9 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_SHOW_CARDS_LABEL" desc="The label for the option to show cards in the customization menu on the New Tab Page">
         Show cards
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_SHOW_CARDS_DESC" desc="The description shown under the 'Show cards' toggle in the Customize Chrome side panel when the New Tab Page widget platform is enabled, explaining that turning off cards switches the page to Focus mode.">
+        Turn off to switch your page to Focus
+      </message>
       <message name="IDS_NTP_CUSTOMIZE_SHOW_FOOTER_LABEL" desc="The label for the option to show footer in the customization menu on the New Tab Page">
         Show footer on new tab page
       </message>

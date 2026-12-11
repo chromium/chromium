@@ -192,6 +192,10 @@ CustomizeChromePageHandler::CustomizeChromePageHandler(
         ntp_prefs::kNtpWidgetPlatformPresets,
         base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
                             base::Unretained(this)));
+    pref_change_registrar_.Add(
+        ntp_prefs::kNtpFocusModeEnabled,
+        base::BindRepeating(&CustomizeChromePageHandler::UpdateModulesSettings,
+                            base::Unretained(this)));
   } else {
     pref_change_registrar_.Add(
         prefs::kNtpModulesVisible,
@@ -687,6 +691,11 @@ void CustomizeChromePageHandler::UpdateFooterSettings() {
 }
 
 void CustomizeChromePageHandler::SetModulesVisible(bool visible) {
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
+    ntp::SetFocusModeEnabled(profile_->GetPrefs(), !visible);
+    NotifyCustomizationApplied();
+    return;
+  }
   DisableModuleAutoRemoval(profile_, ntp_modules::kAllModulesId);
   profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, visible);
   NotifyCustomizationApplied();
@@ -752,11 +761,10 @@ void CustomizeChromePageHandler::UpdateModulesSettings() {
     }
     modules_settings.push_back(std::move(module_settings));
   }
-
   const bool managed = prefs->IsManagedPreference(prefs::kNtpModulesVisible);
-  const bool visible = (!widget_platform_enabled || managed)
-                           ? prefs->GetBoolean(prefs::kNtpModulesVisible)
-                           : true;
+  const bool visible = widget_platform_enabled
+                           ? !ntp::IsFocusModeEnabled(prefs)
+                           : prefs->GetBoolean(prefs::kNtpModulesVisible);
   page_->SetModulesSettings(std::move(modules_settings), managed, visible);
 }
 

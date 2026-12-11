@@ -878,12 +878,9 @@ base::DictValue BuildNavigationLoadTimeData(
   update.Set("modulesEnabled",
              HasModulesEnabled(module_id_details,
                                IdentityManagerFactory::GetForProfile(profile)));
-  const bool widget_platform_enabled =
-      IsWidgetPlatformEnabled(profile->GetPrefs());
-  update.Set("widgetPlatformEnabled", widget_platform_enabled);
-  update.Set("focusModeEnabled",
-             widget_platform_enabled && profile->GetPrefs()->GetBoolean(
-                                            ntp_prefs::kNtpFocusModeEnabled));
+  update.Set("widgetPlatformEnabled",
+             IsWidgetPlatformEnabled(profile->GetPrefs()));
+  update.Set("focusModeEnabled", ntp::IsFocusModeEnabled(profile->GetPrefs()));
   update.Set("browseWidgetsDismissed",
              profile->GetPrefs()->GetBoolean(
                  ntp_prefs::kNtpWidgetPlatformBrowseWidgetsDismissed));

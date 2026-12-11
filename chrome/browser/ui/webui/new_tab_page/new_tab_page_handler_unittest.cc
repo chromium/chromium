@@ -2341,3 +2341,63 @@ TEST_F(NewTabPageHandlerWidgetPlatformManagedPolicyTest,
   ASSERT_TRUE(layout);
   EXPECT_TRUE(layout->empty());
 }
+
+TEST_F(NewTabPageHandlerWidgetPlatformManagedPolicyTest,
+       SetModulesVisibleFallsBackWhenModulesVisibleManaged) {
+  handler_->SetModulesVisible(false);
+  mock_page_.FlushForTesting();
+
+  EXPECT_FALSE(
+      profile_->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .FindBool(ntp_modules::kAllModulesId)
+                  .value_or(false));
+}
+
+TEST_F(NewTabPageHandlerWidgetPlatformTest,
+       SetModulesVisibleUpdatesFocusModeEnabled) {
+  EXPECT_CALL(mock_page_, SetDisabledModules).Times(0);
+
+  handler_->SetModulesVisible(false);
+  mock_page_.FlushForTesting();
+  EXPECT_TRUE(
+      profile_->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible));
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+
+  handler_->SetModulesVisible(true);
+  mock_page_.FlushForTesting();
+  EXPECT_FALSE(
+      profile_->GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible));
+  EXPECT_TRUE(profile_->GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+}
+
+TEST_F(NewTabPageHandlerWidgetPlatformTest,
+       UpdateDisabledModulesIgnoresUnmanagedModulesVisible) {
+  profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, false);
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/false, _)).Times(1);
+  handler_->UpdateDisabledModules();
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  profile_->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(false));
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/true, testing::IsEmpty()))
+      .Times(1);
+  handler_->UpdateDisabledModules();
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  profile_->GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(true));
+  EXPECT_CALL(mock_page_, SetDisabledModules(/*all=*/false, testing::IsEmpty()))
+      .Times(1);
+  handler_->UpdateDisabledModules();
+  mock_page_.FlushForTesting();
+}

@@ -12,6 +12,7 @@
 
 #showToggleTitle {
   flex-grow: 1;
+  min-width: 0;
 }
 
 #cards {
@@ -48,6 +49,8 @@ cr-collapse {
   width: auto;
 }
 
+cr-policy-indicator,
 cr-toggle {
+  flex-shrink: 0;
   margin-inline-start: 16px;
 }

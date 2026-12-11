@@ -659,6 +659,10 @@ void NewTabPageHandler::OnDismissModule(const std::string& module_id) {
 }
 
 void NewTabPageHandler::SetModulesVisible(bool visible) {
+  if (ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())) {
+    ntp::SetFocusModeEnabled(profile_->GetPrefs(), !visible);
+    return;
+  }
   DisableModuleAutoRemoval(profile_, ntp_modules::kAllModulesId);
   profile_->GetPrefs()->SetBoolean(prefs::kNtpModulesVisible, visible);
 }
@@ -712,8 +716,13 @@ void NewTabPageHandler::UpdateDisabledModules() {
     }
   }
 
+  const bool modules_visible =
+      ntp::IsWidgetPlatformEnabled(profile_->GetPrefs())
+          ? true
+          : profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible);
+
   // Hidden modules should be respected as long as modules are visible.
-  if (profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible)) {
+  if (modules_visible) {
     const auto& hidden_module_ids_value =
         profile_->GetPrefs()->GetList(prefs::kNtpHiddenModules);
     for (const auto& id : hidden_module_ids_value) {
@@ -723,9 +732,7 @@ void NewTabPageHandler::UpdateDisabledModules() {
 
   std::vector<std::string> module_ids(module_ids_set.begin(),
                                       module_ids_set.end());
-  page_->SetDisabledModules(
-      !profile_->GetPrefs()->GetBoolean(prefs::kNtpModulesVisible),
-      std::move(module_ids));
+  page_->SetDisabledModules(!modules_visible, std::move(module_ids));
 }
 
 void NewTabPageHandler::OnModulesLoadedWithData(

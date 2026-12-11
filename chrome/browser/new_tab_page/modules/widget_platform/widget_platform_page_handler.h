@@ -57,6 +57,16 @@ void SetWidgetModulesDisabled(PrefService* pref_service,
                               const std::vector<std::string>& module_ids,
                               bool disabled);
 
+// Returns whether Focus Mode is currently enabled. Returns false when
+// `ntp::IsWidgetPlatformEnabled(pref_service)` is false (including when
+// `pref_service` is null).
+bool IsFocusModeEnabled(const PrefService* pref_service);
+
+// Persists `enabled` to `ntp_prefs::kNtpFocusModeEnabled`. No-op when
+// `ntp::IsWidgetPlatformEnabled(pref_service)` is false (including when
+// `pref_service` is null).
+void SetFocusModeEnabled(PrefService* pref_service, bool enabled);
+
 }  // namespace ntp
 
 // Handles Mojo requests for NTP widget platform layout, presets (backed by

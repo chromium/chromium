@@ -170,6 +170,7 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_SHOW_PERSONAL_SHORTCUTS_DESC},
       // Card strings.
       {"showCardsToggleTitle", IDS_NTP_CUSTOMIZE_SHOW_CARDS_LABEL},
+      {"showCardsToggleDescription", IDS_NTP_CUSTOMIZE_SHOW_CARDS_DESC},
       // Footer strings.
       {"showFooterToggleTitle", IDS_NTP_CUSTOMIZE_SHOW_FOOTER_LABEL},
       // Required by <managed-dialog>. "close" is also the label of the close
@@ -285,6 +286,8 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
       "modulesEnabled",
       ntp::HasModulesEnabled(module_id_details_,
                              IdentityManagerFactory::GetForProfile(profile_)));
+  source->AddBoolean("widgetPlatformEnabled",
+                     ntp::IsWidgetPlatformEnabled(profile_->GetPrefs()));
 
 #if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
   bool show_device_theme_toggle = true;

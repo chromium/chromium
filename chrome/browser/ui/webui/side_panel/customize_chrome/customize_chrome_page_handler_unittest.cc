@@ -60,6 +60,7 @@
 #include "components/ntp_tiles/features.h"
 #include "components/ntp_tiles/tile_type.h"
 #include "components/optimization_guide/core/optimization_guide_features.h"
+#include "components/prefs/pref_service.h"
 #include "components/search/ntp_features.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -2027,4 +2028,127 @@ TEST_F(CustomizeChromePageHandlerWidgetPlatformManagedPolicyTest,
                ->FindList(ntp::kWidgetPresetLayoutKey);
   ASSERT_TRUE(layout);
   EXPECT_TRUE(layout->empty());
+}
+
+TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
+       SetModulesVisibleUpdatesFocusModeEnabled) {
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/false))
+      .Times(1);
+  handler().SetModulesVisible(false);
+  mock_page_.FlushForTesting();
+
+  EXPECT_TRUE(
+      profile().GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile().GetPrefs()->GetBoolean(prefs::kNtpModulesVisible));
+  EXPECT_TRUE(profile()
+                  .GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/true))
+      .Times(1);
+  handler().SetModulesVisible(true);
+  mock_page_.FlushForTesting();
+
+  EXPECT_FALSE(
+      profile().GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile().GetPrefs()->GetBoolean(prefs::kNtpModulesVisible));
+  EXPECT_TRUE(profile()
+                  .GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .empty());
+}
+
+TEST_F(CustomizeChromePageHandlerWidgetPlatformTest,
+       FocusModePrefChangeUpdatesModulesSettings) {
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/false))
+      .Times(1);
+  profile().GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/true))
+      .Times(1);
+  profile().GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, false);
+  mock_page_.FlushForTesting();
+}
+
+TEST_F(CustomizeChromePageHandlerWidgetPlatformManagedPolicyTest,
+       ModulesVisibleFallsBackWhenManagedByPolicy) {
+  ASSERT_FALSE(
+      profile().GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+
+  // When `prefs::kNtpModulesVisible` is managed at construction, the handler
+  // does not observe `ntp_prefs::kNtpFocusModeEnabled`.
+  EXPECT_CALL(mock_page_, SetModulesSettings).Times(0);
+  profile().GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  mock_page_.FlushForTesting();
+  profile().GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, false);
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // With `prefs::kNtpModulesVisible` managed false, Customize Chrome reports
+  // managed=true, visible=false and SetModulesVisible falls back without
+  // modifying `kNtpFocusModeEnabled`.
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/false))
+      .Times(1);
+  handler().UpdateModulesSettings();
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/false))
+      .Times(1);
+  handler().SetModulesVisible(true);
+  mock_page_.FlushForTesting();
+  EXPECT_FALSE(
+      profile().GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  EXPECT_TRUE(profile()
+                  .GetPrefs()
+                  ->GetDict(ntp_prefs::kNtpModulesAutoRemovalDisabledDict)
+                  .FindBool(ntp_modules::kAllModulesId)
+                  .value_or(false));
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // With `prefs::kNtpModulesVisible` managed true, Customize Chrome reports
+  // managed=true, visible=true and SetModulesVisible falls back without
+  // modifying `kNtpFocusModeEnabled`.
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/true))
+      .Times(1);
+  profile().GetTestingPrefService()->SetManagedPref(prefs::kNtpModulesVisible,
+                                                    base::Value(true));
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/true, /*visible=*/true))
+      .Times(1);
+  handler().SetModulesVisible(false);
+  mock_page_.FlushForTesting();
+  EXPECT_FALSE(
+      profile().GetPrefs()->GetBoolean(ntp_prefs::kNtpFocusModeEnabled));
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  // Removing the managed pref restores Focus Mode as the source of truth.
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/true))
+      .Times(1);
+  profile().GetTestingPrefService()->RemoveManagedPref(
+      prefs::kNtpModulesVisible);
+  mock_page_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&mock_page_);
+
+  profile().GetPrefs()->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, true);
+  EXPECT_CALL(mock_page_,
+              SetModulesSettings(_, /*managed=*/false, /*visible=*/false))
+      .Times(1);
+  handler().UpdateModulesSettings();
+  mock_page_.FlushForTesting();
 }

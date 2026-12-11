@@ -2,19 +2,25 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
+import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {CardsElement} from './cards.js';
 
 export function getHtml(this: CardsElement) {
   return html`<!--_html_template_start_-->
 <div id="showToggleContainer" @click="${this.onShowToggleClick_}">
-  <div id="showToggleTitle">$i18n{showCardsToggleTitle}</div>
+  <customize-chrome-button-label id="showToggleTitle"
+      label="$i18n{showCardsToggleTitle}"
+      .labelDescription="${this.computeShowCardsToggleDescription_()}">
+  </customize-chrome-button-label>
   <cr-policy-indicator indicator-type="devicePolicy"
       ?hidden="${!this.managedByPolicy_}">
   </cr-policy-indicator>
-  <cr-toggle title="$i18n{showCardsToggleTitle}" ?checked="${this.show_}"
-      ?disabled="${this.managedByPolicy_}" @change="${this.onShowChange_}">
+  <cr-toggle title="$i18n{showCardsToggleTitle}"
+      aria-description="${
+          this.computeShowCardsToggleDescription_() || nothing}"
+      ?checked="${this.show_}" ?disabled="${this.managedByPolicy_}"
+      @change="${this.onShowChange_}">
   </cr-toggle>
 </div>
 <div id="cards">

@@ -272,6 +272,18 @@ void SetWidgetModulesDisabled(PrefService* pref_service,
   SavePresetLayout(pref_service, *active_preset_id, items);
 }
 
+bool IsFocusModeEnabled(const PrefService* pref_service) {
+  return IsWidgetPlatformEnabled(pref_service) &&
+         pref_service->GetBoolean(ntp_prefs::kNtpFocusModeEnabled);
+}
+
+void SetFocusModeEnabled(PrefService* pref_service, bool enabled) {
+  if (!IsWidgetPlatformEnabled(pref_service)) {
+    return;
+  }
+  pref_service->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, enabled);
+}
+
 }  // namespace ntp
 
 WidgetPlatformPageHandler::WidgetPlatformPageHandler(
@@ -456,10 +468,7 @@ void WidgetPlatformPageHandler::UpdatePresetDetails() {
 }
 
 void WidgetPlatformPageHandler::SetFocusModeEnabled(bool enabled) {
-  if (!ntp::IsWidgetPlatformEnabled(pref_service_)) {
-    return;
-  }
-  pref_service_->SetBoolean(ntp_prefs::kNtpFocusModeEnabled, enabled);
+  ntp::SetFocusModeEnabled(pref_service_, enabled);
 }
 
 void WidgetPlatformPageHandler::UpdateFocusModeEnabled() {
@@ -500,6 +509,5 @@ void WidgetPlatformPageHandler::PushWidgetPlatformState() {
 }
 
 bool WidgetPlatformPageHandler::IsFocusModeEnabled() const {
-  return ntp::IsWidgetPlatformEnabled(pref_service_) &&
-         pref_service_->GetBoolean(ntp_prefs::kNtpFocusModeEnabled);
+  return ntp::IsFocusModeEnabled(pref_service_);
 }
