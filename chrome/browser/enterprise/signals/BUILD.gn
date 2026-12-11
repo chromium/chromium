@@ -36,6 +36,7 @@ source_set("unit_tests") {
     "//chrome/browser/enterprise",
     "//chrome/browser/enterprise:impl",
     "//chrome/browser/net",
+    "//chrome/browser/policy",
     "//chrome/common:constants",
     "//chrome/test/base:testing_browser_process",
     "//chrome/test/base:testing_profile",
@@ -46,6 +47,8 @@ source_set("unit_tests") {
     "//components/enterprise/device_trust",
     "//components/enterprise/device_trust/core:device_trust_connector_service",
     "//components/enterprise/device_trust/core:test_support",
+    "//components/enterprise/isolated_mode",
+    "//components/enterprise/isolated_mode:test_support",
     "//components/keyed_service/core",
     "//components/policy/core/common:test_support",
     "//components/prefs",
@@ -55,6 +58,7 @@ source_set("unit_tests") {
     "//components/sync_preferences:test_support",
     "//content/test:test_support",
     "//net",
+    "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
   ]
@@ -62,7 +66,6 @@ source_set("unit_tests") {
   if (enterprise_cloud_content_analysis || is_android) {
     deps += [
       "//chrome/browser/enterprise/connectors/test:test_support",
-      "//chrome/browser/policy",
       "//components/enterprise/connectors/core",
     ]
   }
@@ -71,6 +74,7 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/ash/profiles",
       "//chromeos/ash/components/browser_context_helper",
+      "//components/account_id",
     ]
   } else {
     # ChromeOS uses `UserPermissionServiceAsh`, which has its own rules.
@@ -90,45 +94,6 @@ source_set("unit_tests") {
     deps += [
       ":test_support",
       "//components/prefs:test_support",
-    ]
-  }
-}
-
-if (!is_android) {
-  source_set("browser_tests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-
-    sources = [ "profile_signals_collector_browsertest.cc" ]
-
-    deps = [
-      "//base",
-      "//chrome/browser/enterprise:impl",
-      "//chrome/test/base:chrome_test_utils",
-      "//chrome/test/base:platform_browser_test",
-      "//components/enterprise/isolated_mode",
-      "//components/enterprise/isolated_mode:test_support",
-      "//content/test:test_support",
-      "//testing/gmock",
-    ]
-  }
-}
-
-if (is_android) {
-  source_set("android_browsertests") {
-    testonly = true
-    defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-
-    sources = [ "profile_signals_collector_browsertest.cc" ]
-
-    deps = [
-      "//base",
-      "//chrome/browser/enterprise:impl",
-      "//chrome/test/base:chrome_test_utils",
-      "//components/enterprise/isolated_mode",
-      "//components/enterprise/isolated_mode:test_support",
-      "//content/test:test_support",
-      "//testing/gmock",
     ]
   }
 }

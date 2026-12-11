@@ -73,6 +73,10 @@ class ProfilePolicyConnector final : public PolicyService::Observer {
   void InitForTesting(std::unique_ptr<PolicyService> service);
   void OverrideIsManagedForTesting(bool is_managed);
 
+  // Backs user_affiliation_ids() and IsManaged() in tests; InitForTesting()
+  // leaves `policy_store_` null, unlike Init().
+  void SetPolicyStoreForTesting(const CloudPolicyStore* policy_store);
+
   void Shutdown();
 
   // This is never NULL.

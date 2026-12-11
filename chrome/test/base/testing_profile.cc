@@ -942,6 +942,10 @@ TestingProfile::GetProfileCloudPolicyManager() {
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 policy::CloudPolicyManager* TestingProfile::GetCloudPolicyManager() {
+  // OffTheRecordProfileImpl delegates to the original profile.
+  if (IsOffTheRecord()) {
+    return original_profile_->GetCloudPolicyManager();
+  }
 #if BUILDFLAG(IS_CHROMEOS)
   return GetUserCloudPolicyManagerAsh();
 #else

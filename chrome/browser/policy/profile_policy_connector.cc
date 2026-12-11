@@ -644,6 +644,11 @@ void ProfilePolicyConnector::OverrideIsManagedForTesting(bool is_managed) {
   is_managed_override_ = std::make_unique<bool>(is_managed);
 }
 
+void ProfilePolicyConnector::SetPolicyStoreForTesting(
+    const CloudPolicyStore* policy_store) {
+  policy_store_ = policy_store;
+}
+
 void ProfilePolicyConnector::Shutdown() {
 #if BUILDFLAG(IS_CHROMEOS)
   if (is_primary_user_)
