@@ -5,6 +5,8 @@
 package org.chromium.chrome.browser.tabmodel;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +28,7 @@ public class TabReparentingParamsUnitTest {
 
     @Mock private Tab mTab;
     @Mock private TabModelSelector mSourceSelector;
+    @Mock private TabModelSelector mOtherSelector;
 
     @Test
     public void testDestroy_returnsTabDestroyStatus() {
@@ -56,5 +59,30 @@ public class TabReparentingParamsUnitTest {
         assertEquals(TabDestroyStatus.FAST_SHUTDOWN, params.destroy());
         verify(mSourceSelector).detachTabForReparenting(mTab);
         verify(mTab).destroy();
+    }
+
+    @Test
+    public void testDefersDetachFrom() {
+        TabReparentingParams untrackedParams =
+                new TabReparentingParams(
+                        mTab,
+                        /* sourceSelector= */ null,
+                        /* shouldReload= */ false,
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ 42L);
+        assertFalse(untrackedParams.defersDetachFrom(mSourceSelector));
+
+        TabReparentingParams trackedParams =
+                new TabReparentingParams(
+                        mTab,
+                        mSourceSelector,
+                        /* shouldReload= */ false,
+                        /* finalizeCallback= */ null,
+                        /* recreationToken= */ 42L);
+        assertTrue(trackedParams.defersDetachFrom(mSourceSelector));
+        assertFalse(trackedParams.defersDetachFrom(mOtherSelector));
+
+        trackedParams.detachFromOriginalModel();
+        assertFalse(trackedParams.defersDetachFrom(mSourceSelector));
     }
 }

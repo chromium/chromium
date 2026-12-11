@@ -180,6 +180,22 @@ public class MockTabModel extends EmptyTabModel {
     }
 
     @Override
+    public void detachTabForReparenting(Tab tab) {
+        int removedIndex = mTabs.indexOf(tab);
+        if (removedIndex == TabModel.INVALID_TAB_INDEX) return;
+        mTabs.remove(removedIndex);
+        mComprehensiveModel.getTabList().remove(tab);
+        if (mIndex == removedIndex) {
+            mIndex = TabModel.INVALID_TAB_INDEX;
+            mCurrentTabSupplier.set(null);
+            mForegroundTabsSupplier.set(Collections.emptyList());
+        } else if (removedIndex < mIndex) {
+            mIndex--;
+        }
+        mTabCountSupplier.set(mTabs.size());
+    }
+
+    @Override
     public Profile getProfile() {
         return mProfile;
     }

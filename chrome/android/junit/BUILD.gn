@@ -1413,6 +1413,7 @@ if (is_android) {
       ":chrome_junit_tests_helper",
       "//chrome/browser/actor/android:java",
       "//chrome/browser/tabpersistence:java",
+      "//components/split_tabs:split_tabs_java",
       "//components/tabs/public/android:java",
       "//components/visited_url_ranking/public:public_java",
     ]

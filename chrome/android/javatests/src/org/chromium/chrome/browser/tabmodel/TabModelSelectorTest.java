@@ -24,6 +24,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.RequiresRestart;
 import org.chromium.chrome.browser.app.tab_activity_glue.ReparentingTask;
+import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.tab.Tab;
@@ -689,27 +690,13 @@ public class TabModelSelectorTest {
                 });
 
         // Act & Assert: simulate reparenting inactive pane tab1 out of the current Activity
-        // (enterReparentingMode() prevents window detachment from removing the tab,
-        // ReparentingTask#detach() detaches it from WindowAndroid, and ReparentingTask#finish()
-        // re-attaches it to a WindowAndroid before its finalizeCallback calls
-        // detachTabForReparenting() silently). Keeping tab1 attached ensures the tab switch below
-        // actually exercises mTabsRequestedToShow.remove(tab1) rather than hideTab()'s !attached
-        // guard. Neither pane should be hidden.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    var windowAndroid = tab1.getWindowAndroidChecked();
-                    mTabModelSelector.enterReparentingMode();
-                    ReparentingTask.from(tab1).detach();
-                    ReparentingTask.from(tab1)
-                            .finish(
-                                    /* compositorViewHolder= */ null,
-                                    windowAndroid,
-                                    /* tabDelegateFactory= */ null,
-                                    /* finalizeCallback= */ () ->
-                                            mTabModelSelector.detachTabForReparenting(tab1));
-                    assertNotNull(tab1.getWebContents());
-                    assertNotNull(tab1.getWebContents().getTopLevelNativeWindow());
-                });
+        // (enterReparentingMode() plus parked TabReparentingParams prevent window detachment from
+        // removing the tab, ReparentingTask#detach() detaches it from WindowAndroid, and
+        // ReparentingTask#finish() re-attaches it to a WindowAndroid before its finalizeCallback
+        // calls detachTabForReparenting() silently). Keeping tab1 attached ensures the tab switch
+        // below actually exercises mTabsRequestedToShow.remove(tab1) rather than hideTab()'s
+        // !attached guard. Neither pane should be hidden.
+        detachTabForReparentingInUiThread(tab1);
         assertFalse(isTabHidden(tab1));
         assertFalse(isTabHidden(tab2));
         assertEquals(0, observer1.mHiddenCount);
@@ -762,21 +749,7 @@ public class TabModelSelectorTest {
                 });
 
         // Act: simulate reparenting active pane tab2 out of the current Activity.
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    var windowAndroid = tab2.getWindowAndroidChecked();
-                    mTabModelSelector.enterReparentingMode();
-                    ReparentingTask.from(tab2).detach();
-                    ReparentingTask.from(tab2)
-                            .finish(
-                                    /* compositorViewHolder= */ null,
-                                    windowAndroid,
-                                    /* tabDelegateFactory= */ null,
-                                    /* finalizeCallback= */ () ->
-                                            mTabModelSelector.detachTabForReparenting(tab2));
-                    assertNotNull(tab2.getWebContents());
-                    assertNotNull(tab2.getWebContents().getTopLevelNativeWindow());
-                });
+        detachTabForReparentingInUiThread(tab2);
 
         // Assert: detached tab2 stays shown while remaining attached partner tab1 is hidden.
         assertFalse(isTabHidden(tab2));
@@ -795,6 +768,36 @@ public class TabModelSelectorTest {
                     tab2.removeObserver(observer2);
                     mRegularModel.setIndex(mRegularModel.indexOf(tab0), TabSelectionType.FROM_USER);
                     tab2.destroy();
+                });
+    }
+
+    private void detachTabForReparentingInUiThread(Tab tab) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var windowAndroid = tab.getWindowAndroidChecked();
+                    mTabModelSelector.enterReparentingMode();
+                    AsyncTabParamsManagerSingleton.getInstance()
+                            .add(
+                                    tab.getId(),
+                                    new TabReparentingParams(
+                                            tab,
+                                            mTabModelSelector,
+                                            /* shouldReload= */ false,
+                                            /* finalizeCallback= */ null,
+                                            AsyncTabParams.NO_RECREATION_TOKEN));
+                    ReparentingTask.from(tab).detach();
+                    ReparentingTask.from(tab)
+                            .finish(
+                                    /* compositorViewHolder= */ null,
+                                    windowAndroid,
+                                    /* tabDelegateFactory= */ null,
+                                    /* finalizeCallback= */ () -> {
+                                        AsyncTabParamsManagerSingleton.getInstance()
+                                                .remove(tab.getId());
+                                        mTabModelSelector.detachTabForReparenting(tab);
+                                    });
+                    assertNotNull(tab.getWebContents());
+                    assertNotNull(tab.getWebContents().getTopLevelNativeWindow());
                 });
     }
 

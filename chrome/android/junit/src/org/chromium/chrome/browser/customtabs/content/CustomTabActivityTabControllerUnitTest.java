@@ -1005,10 +1005,11 @@ public class CustomTabActivityTabControllerUnitTest {
 
         mTabController.detachTabsForMove(List.of(openerTab, activeTab));
 
-        // Reparenting mode must be entered before detaching so TabModelSelector does not fall back
-        // to TabRemover#removeTab() (which would call show() on doomed sibling tabs). Observers
-        // must also be removed before hide() so CustomTabObserver#onHidden() does not schedule a
-        // navigation-info capture on the departing tab.
+        // Detaching via detachTabForReparenting(tab) before ReparentingTask#detach() prevents
+        // TabModelSelector from falling back to TabRemover#removeTab() (which would call show() on
+        // doomed sibling tabs). Observers must also be removed before hide() so
+        // CustomTabObserver#onHidden() does not schedule a navigation-info capture on the departing
+        // tab.
         InOrder order =
                 inOrder(
                         env.tabModelSelector,
@@ -1019,6 +1020,7 @@ public class CustomTabActivityTabControllerUnitTest {
         order.verify(env.tabModelSelector).enterReparentingMode();
         order.verify(env.tabObserverRegistrar).removeObserversForTab(activeTab);
         order.verify(activeTab).hide(TabHidingType.CHANGED_TABS);
+        order.verify(env.tabModelSelector).detachTabForReparenting(activeTab);
         order.verify(env.reparentingTask).detach();
         order.verify(env.customTabObserver).destroy();
 

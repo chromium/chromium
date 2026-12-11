@@ -41,6 +41,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.Callback;
+import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplierImpl;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -68,6 +69,9 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelectorImplTest.TestTabMode
 import org.chromium.chrome.browser.tabmodel.undo.UndoClosureSnapshot.ClosedTab;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabCreatorManager;
 import org.chromium.chrome.test.util.browser.tabmodel.MockTabModel;
+import org.chromium.components.split_tabs.SplitTabId;
+import org.chromium.components.split_tabs.SplitTabLayout;
+import org.chromium.components.split_tabs.SplitTabVisualData;
 import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.content_public.browser.WebContents;
@@ -145,7 +149,7 @@ public class TabModelSelectorImplTest {
 
         TabRemover regularTabRemover =
                 new PassthroughTabRemover(() -> mTabModelSelector.getModel(false));
-        mRegularTabModel = new MockTabModel(mProfile, null);
+        mRegularTabModel = spy(new MockTabModel(mProfile, null));
         mRegularTabModel.setActive(true);
         mRegularTabModel.setTabRemoverForTesting(regularTabRemover);
         TabRemover incognitoTabRemover =
@@ -328,6 +332,14 @@ public class TabModelSelectorImplTest {
         mTabModelSelector
                 .getModel(false)
                 .addTab(tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+        mAsyncTabParamsManager.add(
+                tab.getId(),
+                new TabReparentingParams(
+                        tab,
+                        mTabModelSelector,
+                        /* shouldReload= */ false,
+                        /* finalizeCallback= */ null,
+                        AsyncTabParams.NO_RECREATION_TOKEN));
 
         mTabModelSelector.enterReparentingMode();
         tab.updateAttachment(null, null);
@@ -336,6 +348,99 @@ public class TabModelSelectorImplTest {
                 "tab shouldn't be removed while reparenting is in progress",
                 1,
                 mTabModelSelector.getModel(false).getCount());
+    }
+
+    @Test
+    public void
+            testTabActivityAttachmentChanged_detachingWhileReparentingInProgress_untrackedTabRemoved() {
+        MockTab tab = new MockTab(1, mProfile);
+        mTabModelSelector
+                .getModel(false)
+                .addTab(tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+        mAsyncTabParamsManager.add(
+                tab.getId(),
+                new TabReparentingParams(
+                        tab,
+                        /* sourceSelector= */ null,
+                        /* shouldReload= */ false,
+                        /* finalizeCallback= */ null,
+                        AsyncTabParams.NO_RECREATION_TOKEN));
+
+        mTabModelSelector.enterReparentingMode();
+        tab.updateAttachment(null, null);
+
+        assertEquals(
+                "tab not parked for this selector should be removed on detach",
+                0,
+                mTabModelSelector.getModel(false).getCount());
+    }
+
+    @Test
+    public void testTabActivityAttachmentChanged_detachingMovedTabsAfterDetachForReparenting() {
+        TabRemover tabRemover =
+                spy(new PassthroughTabRemover(() -> mTabModelSelector.getModel(false)));
+        mRegularTabModel.setTabRemoverForTesting(tabRemover);
+        MockTab tab = new MockTab(1, mProfile);
+        mRegularTabModel.addTab(
+                tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+
+        mTabModelSelector.enterReparentingMode();
+        mTabModelSelector.detachTabForReparenting(tab);
+        tab.updateAttachment(null, null);
+
+        assertEquals(0, mRegularTabModel.getCount());
+        verify(tabRemover, never()).removeTab(any(), anyBoolean());
+    }
+
+    @Test
+    public void
+            testTabActivityAttachmentChanged_removingActiveTabWhileReparentingDoesNotShowParkedSibling() {
+        MockTab parkedSibling = spy(new MockTab(1, mProfile));
+        doReturn(true).when(parkedSibling).isDetachedFromActivity();
+        MockTab activeTab = new MockTab(2, mProfile);
+
+        // Mimic TabCollectionTabModelImpl#removeTabsAndSelectNext selecting the remaining sibling
+        // and calling requestToShowTab(..., FROM_CLOSE) when the active tab is removed.
+        mRegularTabModel.setTabRemoverForTesting(
+                new PassthroughTabRemover(() -> mRegularTabModel) {
+                    @Override
+                    public void removeTab(
+                            Tab tab, boolean allowDialog, TabModelActionListener listener) {
+                        super.removeTab(tab, allowDialog, listener);
+                        if (mRegularTabModel.getCount() > 0) {
+                            mRegularTabModel.setIndex(0, TabSelectionType.FROM_CLOSE);
+                            mTabModelSelector.requestToShowTab(
+                                    mRegularTabModel.getTabAt(0), TabSelectionType.FROM_CLOSE);
+                        }
+                    }
+                });
+
+        mRegularTabModel.addTab(
+                parkedSibling,
+                0,
+                TabLaunchType.FROM_CHROME_UI,
+                TabCreationState.LIVE_IN_BACKGROUND);
+        mRegularTabModel.addTab(
+                activeTab, 1, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_FOREGROUND);
+        mRegularTabModel.setIndex(1, TabSelectionType.FROM_USER);
+        mTabModelSelector.requestToShowTab(activeTab, TabSelectionType.FROM_USER);
+
+        mAsyncTabParamsManager.add(
+                parkedSibling.getId(),
+                new TabReparentingParams(
+                        parkedSibling,
+                        mTabModelSelector,
+                        /* shouldReload= */ false,
+                        /* finalizeCallback= */ null,
+                        AsyncTabParams.NO_RECREATION_TOKEN));
+
+        mTabModelSelector.enterReparentingMode();
+        activeTab.updateAttachment(null, null);
+
+        assertEquals(1, mRegularTabModel.getCount());
+        assertNull(mRegularTabModel.getTabById(activeTab.getId()));
+        assertEquals(parkedSibling, mRegularTabModel.getTabAt(0));
+        verify(parkedSibling, never()).show(anyInt());
     }
 
     /**
@@ -784,6 +889,29 @@ public class TabModelSelectorImplTest {
         // Switch away from tab3 to null: does NOT defer thumbnail capture.
         mTabModelSelector.requestToShowTab(/* tab= */ null, TabSelectionType.FROM_USER);
         verify(mMockTabContentManager).cacheTabThumbnail(tab3, /* deferUntilNextFrame= */ false);
+    }
+
+    @Test
+    public void testRequestToShowTab_skipsDetachedSplitViewPartner() {
+        Tab attachedTab = createAttachedTab();
+        Tab detachedPartnerTab = mock(Tab.class);
+        when(detachedPartnerTab.isDetachedFromActivity()).thenReturn(true);
+
+        SplitTabId splitTabId = SplitTabId.fromRawToken(new Token(1L, 2L));
+        when(attachedTab.getSplitTabId()).thenReturn(splitTabId);
+        SplitTabData splitTabData =
+                new SplitTabData(
+                        splitTabId,
+                        List.of(attachedTab, detachedPartnerTab),
+                        new SplitTabVisualData(
+                                SplitTabLayout.SIDE_BY_SIDE,
+                                SplitTabVisualData.DEFAULT_SPLIT_RATIO));
+        doReturn(splitTabData).when(mRegularTabModel).getSplitTabData(splitTabId);
+
+        mTabModelSelector.requestToShowTab(attachedTab, TabSelectionType.FROM_USER);
+
+        verify(attachedTab).show(TabSelectionType.FROM_USER);
+        verify(detachedPartnerTab, never()).show(anyInt());
     }
 
     private static Tab createAttachedTab() {

@@ -343,8 +343,8 @@ public class CustomTabActivityTabController implements PauseResumeWithNativeObse
             if (!tab.isHidden()) {
                 tab.hide(TabHidingType.CHANGED_TABS);
             }
-            ReparentingTask.from(tab).detach();
             selector.detachTabForReparenting(tab);
+            ReparentingTask.from(tab).detach();
             if (mTabProvider.getTab() == tab) {
                 mTabProvider.removeTab();
             }

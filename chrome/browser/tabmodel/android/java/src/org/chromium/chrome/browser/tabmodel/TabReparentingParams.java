@@ -98,6 +98,11 @@ public class TabReparentingParams implements AsyncTabParams {
     }
 
     @Override
+    public boolean defersDetachFrom(TabModelSelector selector) {
+        return mSourceSelector != null && mSourceSelector.get() == selector;
+    }
+
+    @Override
     public void detachFromOriginalModel() {
         if (mSourceSelector == null) return;
         TabModelSelector selector = mSourceSelector.get();

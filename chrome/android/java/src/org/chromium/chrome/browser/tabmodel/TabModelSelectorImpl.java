@@ -372,8 +372,18 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
                     @Override
                     public void onActivityAttachmentChanged(
                             Tab tab, @Nullable WindowAndroid window) {
-                        if (window == null && !isReparentingInProgress()) {
+                        if (window == null) {
+                            if (isReparentingInProgress()) {
+                                AsyncTabParams params =
+                                        mAsyncTabParamsManager.getAsyncTabParams().get(tab.getId());
+                                if (params != null
+                                        && params.defersDetachFrom(TabModelSelectorImpl.this)) {
+                                    return;
+                                }
+                            }
+
                             TabModel tabModel = getModel(tab.isIncognito());
+                            if (tabModel.getTabById(tab.getId()) == null) return;
 
                             // Do not currently support moving grouped tabs.
                             if (tabModel.isTabInTabGroup(tab)) {
@@ -519,6 +529,13 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
     @Override
     public void requestToShowTab(@Nullable Tab tab, @TabSelectionType int type) {
+        // Do not show a tab if it is detached from its activity (e.g., parked in
+        // AsyncTabParamsManager while a sibling tab is removed), while still allowing attached
+        // tabs (such as in Split View tests after enterReparentingMode()) to be shown.
+        if (tab != null && tab.isDetachedFromActivity()) {
+            tab = null;
+        }
+
         // Determine how to capture thumbnails for tabs that will be hidden below.
         //
         // TODO(dtrainor): Once we figure out why we can't grab a snapshot from the current
@@ -560,15 +577,19 @@ public class TabModelSelectorImpl extends TabModelSelectorBase {
 
     /**
      * Returns all tabs that should be shown together with {@code tab} (including {@code tab} itself
-     * and its Split View partner, if any), or an empty list if {@code tab} is {@code null}.
+     * and its Split View partner, if any), or an empty list if {@code tab} is {@code null} or
+     * detached from its activity. A Split View partner that is detached from its activity is also
+     * omitted.
      */
     private List<Tab> getAllTabsToShow(@Nullable Tab tab) {
-        if (tab == null) {
+        if (tab == null || tab.isDetachedFromActivity()) {
             return Collections.emptyList();
         }
 
         @Nullable Tab partnerTab = getSplitViewPartner(tab);
-        return partnerTab == null ? List.of(tab) : List.of(tab, partnerTab);
+        return partnerTab == null || partnerTab.isDetachedFromActivity()
+                ? List.of(tab)
+                : List.of(tab, partnerTab);
     }
 
     /**

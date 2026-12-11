@@ -48,6 +48,14 @@ public interface AsyncTabParams {
         return NO_RECREATION_TOKEN;
     }
 
+    /**
+     * Returns whether these params will detach the tab from {@code selector} on finalize/destroy,
+     * so {@code selector} can defer detaching on {@code onActivityAttachmentChanged(null)}.
+     */
+    default boolean defersDetachFrom(TabModelSelector selector) {
+        return false;
+    }
+
     /** Detaches the tab to reparent from its source {@link TabModelSelector}, if still pending. */
     void detachFromOriginalModel();
 
