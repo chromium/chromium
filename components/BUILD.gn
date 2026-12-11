@@ -827,7 +827,7 @@ test("components_unittests") {
     }
   }
 
-  if (enable_library_cdms) {
+  if (enable_library_cdms || is_android) {
     deps += [ "//components/cdm/common:unit_tests" ]
   }
 

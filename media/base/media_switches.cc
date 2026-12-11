@@ -1361,6 +1361,11 @@ BASE_FEATURE(kMediaDrmPreprovisioningAtStartup,
 // that it can be disabled for WebView as separate processes are not allowed.
 BASE_FEATURE(kMediaDrmQueryInSeparateProcess, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// Enables passing raw CENC initData (concatenated 'pssh' boxes) directly to
+// MediaDrm in session creation (e.g. for embedded keys in the PSSH to support
+// key rotation) when supported by the platform CDM.
+BASE_FEATURE(kMediaDrmRawCencInitData, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // Allows setting SVC bitrate layers for NdkVideoEncodeAccelerator.
 BASE_FEATURE(kNdkVideoEncodeAcceleratorBitrateLayering,
              base::FEATURE_DISABLED_BY_DEFAULT);

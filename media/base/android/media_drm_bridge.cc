@@ -2,7 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-
 #include "media/base/android/media_drm_bridge.h"
 
 #include <stddef.h>
@@ -32,6 +31,7 @@
 #include "base/system/sys_info.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
+#include "base/version.h"
 #include "media/base/android/media_codec_util.h"
 #include "media/base/android/media_drm_bridge_client.h"
 #include "media/base/android/media_drm_bridge_delegate.h"
@@ -525,9 +525,12 @@ void MediaDrmBridge::CreateSessionAndGenerateRequest(
     if (delegate) {
       std::vector<uint8_t> init_data_from_delegate;
       std::vector<std::string> optional_parameters_from_delegate;
-      if (!delegate->OnCreateSession(init_data_type, init_data,
-                                     &init_data_from_delegate,
-                                     &optional_parameters_from_delegate)) {
+      const bool pass_raw_cenc_init_data =
+          init_data_type == EmeInitDataType::CENC &&
+          SupportsRawCencInitData(delegate);
+      if (!delegate->OnCreateSession(
+              init_data_type, init_data, &init_data_from_delegate,
+              &optional_parameters_from_delegate, pass_raw_cenc_init_data)) {
         RejectPromise(promise_id, CdmPromise::Exception::TYPE_ERROR,
                       MediaDrmSystemCode::CREATE_SESSION_FAILED,
                       "Invalid init data.");
@@ -1083,6 +1086,23 @@ std::string MediaDrmBridge::GetVersionInternal() {
   ScopedJavaLocalRef<jstring> j_version =
       Java_MediaDrmBridge_getVersion(env, j_media_drm_);
   return ConvertJavaStringToUTF8(env, j_version.obj());
+}
+
+bool MediaDrmBridge::SupportsRawCencInitData(
+    const MediaDrmBridgeDelegate* delegate) {
+  DCHECK(task_runner_->BelongsToCurrentThread());
+  if (!delegate || !base::FeatureList::IsEnabled(kMediaDrmRawCencInitData)) {
+    return false;
+  }
+
+  if (!supports_raw_cenc_init_data_.has_value()) {
+    const base::Version cdm_version =
+        MaybeParseCdmVersion(GetVersionInternal());
+    supports_raw_cenc_init_data_ =
+        delegate->SupportsRawCencInitData(cdm_version);
+  }
+
+  return *supports_raw_cenc_init_data_;
 }
 
 HdcpVersion MediaDrmBridge::GetCurrentHdcpLevel() {

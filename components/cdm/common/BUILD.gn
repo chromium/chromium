@@ -58,17 +58,27 @@ static_library("common") {
   }
 }
 
-if (enable_library_cdms) {
+if (enable_library_cdms || is_android) {
   source_set("unit_tests") {
     testonly = true
-    sources = [ "cdm_manifest_unittest.cc" ]
+    sources = []
     deps = [
       ":common",
-      "//content/public/common",
+      "//base",
       "//media",
-      "//media/cdm:cdm_api",
       "//testing/gmock",
       "//testing/gtest",
     ]
+    if (enable_library_cdms) {
+      sources += [ "cdm_manifest_unittest.cc" ]
+      deps += [
+        "//content/public/common",
+        "//media/cdm:cdm_api",
+      ]
+    }
+    if (is_android) {
+      sources += [ "widevine_drm_delegate_android_unittest.cc" ]
+      deps += [ "//third_party/widevine/cdm:headers" ]
+    }
   }
 }

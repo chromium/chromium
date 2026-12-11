@@ -44,6 +44,8 @@ class SingleThreadTaskRunner;
 
 namespace media {
 
+class MediaDrmBridgeDelegate;
+
 // Implements a CDM using Android MediaDrm API.
 //
 // Thread Safety:
@@ -353,6 +355,11 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest, MaybeParseCdmVersion);
   FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
                            ProvisionAfterDestroyedWhileProvisioning_Widevine);
+  FRIEND_TEST_ALL_PREFIXES(MediaDrmBridgeTest,
+                           SupportsRawCencInitData_CachesPerInstance);
+  FRIEND_TEST_ALL_PREFIXES(
+      MediaDrmBridgeTest,
+      SupportsRawCencInitData_FeatureFlagDisabledAndDefaultDelegate);
   FRIEND_TEST_ALL_PREFIXES(
       MediaDrmBridgeTest,
       UpdateSession_ClearKey_DeliversListenerCallbacksOnTaskRunner);
@@ -384,6 +391,10 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
 
   // Returns the version of the CDM.
   std::string GetVersionInternal();
+
+  // Returns whether raw CENC initData (concatenated 'pssh' boxes) should be
+  // passed to MediaDrm based on |delegate| and this instance's CDM version.
+  bool SupportsRawCencInitData(const MediaDrmBridgeDelegate* delegate);
 
   // Get the Current HDCP level of the device.
   HdcpVersion GetCurrentHdcpLevel();
@@ -455,6 +466,9 @@ class MEDIA_EXPORT MediaDrmBridge : public ContentDecryptionModule,
   const SecurityLevel security_level_;
 
   MediaCryptoContextImpl media_crypto_context_;
+
+  // Cached result of SupportsRawCencInitData() for this MediaDrm instance.
+  std::optional<bool> supports_raw_cenc_init_data_;
 
   // Error recorded when creating MediaDrmBridge Java object or completing its
   // initialization. Only set on failure.

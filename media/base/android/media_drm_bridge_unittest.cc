@@ -29,7 +29,10 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/unguessable_token.h"
+#include "base/version.h"
+#include "media/base/android/media_drm_bridge_delegate.h"
 #include "media/base/android/media_drm_bridge_factory.h"
+#include "media/base/android/media_drm_storage_bridge.h"
 #include "media/base/cdm_config.h"
 #include "media/base/media_drm_storage.h"
 #include "media/base/media_switches.h"
@@ -102,6 +105,34 @@ class ProvisionFetcherWrapper : public ProvisionFetcher {
 
  private:
   raw_ptr<ProvisionFetcher> provision_fetcher_;
+};
+
+class TestRawCencInitDataDelegate : public MediaDrmBridgeDelegate {
+ public:
+  const UUID GetUUID() const override {
+    return UUID(std::begin(kClearKeyUuid), std::end(kClearKeyUuid));
+  }
+
+  bool SupportsRawCencInitData(
+      const base::Version& cdm_version) const override {
+    ++call_count_;
+    last_cdm_version_ = cdm_version;
+    return last_cdm_version_.IsValid();
+  }
+
+  int call_count() const { return call_count_; }
+  const base::Version& last_cdm_version() const { return last_cdm_version_; }
+
+ private:
+  mutable int call_count_ = 0;
+  mutable base::Version last_cdm_version_;
+};
+
+class DefaultMediaDrmBridgeDelegate : public MediaDrmBridgeDelegate {
+ public:
+  const UUID GetUUID() const override {
+    return UUID(std::begin(kClearKeyUuid), std::end(kClearKeyUuid));
+  }
 };
 
 }  // namespace
@@ -835,6 +866,83 @@ TEST_F(MediaDrmBridgeTest,
   EXPECT_CALL(client, OnSessionClosed(session_id, _));
   bridge->CloseSession(session_id, std::move(close_promise));
   close_loop.Run();
+}
+
+TEST_F(MediaDrmBridgeTest, SupportsRawCencInitData_CachesPerInstance) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kMediaDrmRawCencInitData);
+
+  auto create_bridge = []() {
+    return MediaDrmBridge::CreateInternal(
+        base::ToVector(kClearKeyUuid), kEmptyOrigin, kDefault, "Test",
+        /*requires_media_crypto=*/false,
+        std::make_unique<MediaDrmStorageBridge>(), base::NullCallback(),
+        base::DoNothing(), base::DoNothing(), base::DoNothing(),
+        base::DoNothing());
+  };
+
+  auto creation_result = create_bridge();
+  if (!creation_result.has_value() &&
+      creation_result.error() == CreateCdmStatus::kUnsupportedKeySystem) {
+    GTEST_SKIP() << "ClearKey not supported on device.";
+  }
+  ASSERT_TRUE(creation_result.has_value());
+  scoped_refptr<MediaDrmBridge> bridge = std::move(creation_result).value();
+
+  const std::string version_str = bridge->GetVersionInternal();
+  const base::Version cdm_version =
+      MediaDrmBridge::MaybeParseCdmVersion(version_str);
+
+  EXPECT_TRUE(cdm_version.IsValid());
+  EXPECT_FALSE(bridge->SupportsRawCencInitData(/*delegate=*/nullptr));
+
+  TestRawCencInitDataDelegate delegate;
+  EXPECT_TRUE(bridge->SupportsRawCencInitData(&delegate));
+  EXPECT_EQ(delegate.call_count(), 1);
+  EXPECT_EQ(delegate.last_cdm_version(), cdm_version);
+
+  // Subsequent calls on the same MediaDrmBridge instance must use the cached
+  // result without re-querying JNI.
+  EXPECT_TRUE(bridge->SupportsRawCencInitData(&delegate));
+  EXPECT_EQ(delegate.call_count(), 1);
+
+  // A separate MediaDrmBridge instance must evaluate its own capability
+  // independently.
+  auto second_result = create_bridge();
+  ASSERT_TRUE(second_result.has_value());
+  EXPECT_TRUE(second_result.value()->SupportsRawCencInitData(&delegate));
+  EXPECT_EQ(delegate.call_count(), 2);
+}
+
+TEST_F(MediaDrmBridgeTest,
+       SupportsRawCencInitData_FeatureFlagDisabledAndDefaultDelegate) {
+  auto creation_result = MediaDrmBridge::CreateInternal(
+      base::ToVector(kClearKeyUuid), kEmptyOrigin, kDefault, "Test",
+      /*requires_media_crypto=*/false,
+      std::make_unique<MediaDrmStorageBridge>(), base::NullCallback(),
+      base::DoNothing(), base::DoNothing(), base::DoNothing(),
+      base::DoNothing());
+  if (!creation_result.has_value() &&
+      creation_result.error() == CreateCdmStatus::kUnsupportedKeySystem) {
+    GTEST_SKIP() << "ClearKey not supported on device.";
+  }
+  ASSERT_TRUE(creation_result.has_value());
+  scoped_refptr<MediaDrmBridge> bridge = std::move(creation_result).value();
+
+  TestRawCencInitDataDelegate delegate;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(kMediaDrmRawCencInitData);
+    EXPECT_FALSE(bridge->SupportsRawCencInitData(&delegate));
+    EXPECT_EQ(delegate.call_count(), 0);
+  }
+
+  DefaultMediaDrmBridgeDelegate default_delegate;
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(kMediaDrmRawCencInitData);
+    EXPECT_FALSE(bridge->SupportsRawCencInitData(&default_delegate));
+  }
 }
 
 }  // namespace media
