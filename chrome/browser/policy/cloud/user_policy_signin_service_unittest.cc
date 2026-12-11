@@ -24,7 +24,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/enterprise/groups/enterprise_groups_handler_factory.h"
 #include "chrome/browser/enterprise/remote_commands/user_remote_commands_service_factory.h"
-#include "chrome/browser/policy/chrome_browser_policy_connector.h"
 #include "chrome/browser/policy/cloud/user_policy_signin_service_factory.h"
 #include "chrome/browser/policy/device_management_service_configuration.h"
 #include "chrome/browser/prefs/browser_prefs.h"
@@ -43,7 +42,6 @@
 #include "components/account_id/account_id.h"
 #include "components/enterprise/browser/groups/enterprise_groups_handler.h"
 #include "components/enterprise/browser/groups/groups_features.h"
-#include "components/policy/core/browser/browser_policy_connector.h"
 #include "components/policy/core/common/cloud/cloud_external_data_manager.h"
 #include "components/policy/core/common/cloud/cloud_policy_constants.h"
 #include "components/policy/core/common/cloud/cloud_policy_core.h"
@@ -185,10 +183,6 @@ class UserPolicySigninServiceTest : public testing::Test {
         &device_management_service_);
 
     TestingBrowserProcess::GetGlobal()->SetSharedURLLoaderFactory(
-        test_url_loader_factory_.GetSafeWeakWrapper());
-
-    g_browser_process->browser_policy_connector()->Init(
-        TestingBrowserProcess::GetGlobal()->local_state(),
         test_url_loader_factory_.GetSafeWeakWrapper());
 
     // Create a testing profile with cloud-policy-on-signin enabled, and bring
@@ -344,8 +338,8 @@ class UserPolicySigninServiceTest : public testing::Test {
   raw_ptr<EnterpriseGroupsProfileHandler> enterprise_groups_profile_handler_ =
       nullptr;
 
-  // BrowserPolicyConnector and UrlFetcherFactory want to initialize and free
-  // various components asynchronously via tasks, so create fake threads here.
+  // TestingProfile and its keyed services post tasks, so create a task
+  // environment.
   content::BrowserTaskEnvironment task_environment_;
 
   // Used in conjunction with OnRegisterCompleted() to test client registration
