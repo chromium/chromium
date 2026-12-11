@@ -26,7 +26,7 @@ TestAutofillClientBase::GetAutofillManagerForPrimaryMainFrame() {
   for (AutofillDriver* d : GetAutofillDriverFactory().GetExistingDrivers()) {
     if (d->IsActive() &&
         d->GetLifecycleState() == AutofillDriver::LifecycleState::kActive &&
-        !d->IsEmbedded() && !d->GetParent()) {
+        !d->IsEmbedded() && d->IsMain()) {
       return &d->GetAutofillManager();
     }
   }
