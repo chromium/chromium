@@ -162,6 +162,7 @@ class ToolbarButtonUITest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
+    button_ = nullptr;
     widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -169,7 +170,7 @@ class ToolbarButtonUITest : public ChromeViewsTestBase {
   views::Widget* widget() { return widget_.get(); }
 
  protected:
-  raw_ptr<TestToolbarButton, DanglingUntriaged> button_ = nullptr;
+  raw_ptr<TestToolbarButton> button_ = nullptr;
 
  private:
   std::unique_ptr<views::Widget> widget_;
@@ -228,6 +229,7 @@ TEST_F(ToolbarButtonUITest, DeleteWithMenu) {
   button_->ShowContextMenuForView(nullptr, gfx::Point(),
                                   ui::mojom::MenuSourceType::kMouse);
   EXPECT_TRUE(test::ToolbarButtonTestApi(button_).menu_runner());
+  button_ = nullptr;
   widget()->SetContentsView(
       std::make_unique<views::View>());  // Deletes |button_|.
 }

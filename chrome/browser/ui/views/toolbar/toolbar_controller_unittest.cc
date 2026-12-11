@@ -107,9 +107,7 @@ class TestDelegate : public ToolbarController::PinnedActionsDelegate {
   int overflowed_count_ = 0;
   std::vector<actions::ActionId> action_ids_ = {0, 1, 2};
   std::vector<std::unique_ptr<actions::ActionItem>> action_items_;
-  base::flat_map<actions::ActionId,
-                 raw_ptr<actions::ActionItem, DanglingUntriaged>>
-      kIdToItemMap_;
+  base::flat_map<actions::ActionId, raw_ptr<actions::ActionItem>> kIdToItemMap_;
   base::flat_map<actions::ActionId, bool> kIdToOverflowedMap_;
   raw_ptr<views::View> container_view_;
 };
@@ -222,8 +220,8 @@ class PopOutHandlerTest : public ChromeViewsTestBase {
 
  private:
   std::unique_ptr<views::Widget> widget_;
-  raw_ptr<views::View, DanglingUntriaged> container_view_;
-  raw_ptr<OverflowButton, DanglingUntriaged> overflow_button_;
+  raw_ptr<views::View> container_view_;
+  raw_ptr<OverflowButton> overflow_button_;
 
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
@@ -256,6 +254,8 @@ class PopOutHandlerTest : public ChromeViewsTestBase {
   }
 
   void TearDown() override {
+    overflow_button_ = nullptr;
+    container_view_ = nullptr;
     widget_.reset();
     ChromeViewsTestBase::TearDown();
   }
@@ -430,6 +430,7 @@ class ToolbarControllerUnitTest : public ChromeViewsTestBase {
     overflow_button_->set_toolbar_controller(nullptr);
     overflow_button_ = nullptr;
     toolbar_container_view_ = nullptr;
+    test_buttons_.clear();
     event_generator_.reset();
     toolbar_controller_.reset();
     widget_.reset();
@@ -453,7 +454,9 @@ class ToolbarControllerUnitTest : public ChromeViewsTestBase {
   ui::test::EventGenerator* event_generator() { return event_generator_.get(); }
   views::View* toolbar_container_view() { return toolbar_container_view_; }
   OverflowButton* overflow_button() { return overflow_button_; }
-  const views::View::Views& test_buttons() { return test_buttons_; }
+  const std::vector<raw_ptr<views::View>>& test_buttons() {
+    return test_buttons_;
+  }
   const ui::SimpleMenuModel* overflow_menu_for_testing() {
     return toolbar_controller_->overflow_menu_for_testing()
         .menu_model_for_testing();
@@ -506,7 +509,7 @@ class ToolbarControllerUnitTest : public ChromeViewsTestBase {
   std::unique_ptr<TestingProfile> testing_profile_;
 
   // Buttons being tested.
-  views::View::Views test_buttons_;
+  std::vector<raw_ptr<views::View>> test_buttons_;
 };
 
 TEST_F(ToolbarControllerUnitTest, OverflowButtonVisibility) {
