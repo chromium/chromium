@@ -1,0 +1,8 @@
+# Gives the AI code reviewer knowledge base rules for CLs that touch APC
+# proto conversion in this directory.
+agentic_review: {
+  capability_groups: {
+    path_expression: "components/optimization_guide/content/browser/page_content_proto_util\\.cc"
+    rules: "third_party/blink/renderer/modules/content_extraction/knowledge_base/maintain-ios-apc-parity.md"
+  }
+}

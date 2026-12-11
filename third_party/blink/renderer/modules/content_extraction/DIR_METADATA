@@ -9,4 +9,8 @@ agentic_review: {
     rules: "third_party/blink/renderer/modules/content_extraction/knowledge_base/no-layout-or-style-updates-during-traversal.md"
     rules: "third_party/blink/renderer/modules/content_extraction/knowledge_base/sanitize-dom-strings-for-mojom.md"
   }
+  capability_groups: {
+    path_expression: "third_party/blink/renderer/modules/content_extraction/(?:ai_page_content_agent|paid_content)\\.cc"
+    rules: "third_party/blink/renderer/modules/content_extraction/knowledge_base/maintain-ios-apc-parity.md"
+  }
 }
