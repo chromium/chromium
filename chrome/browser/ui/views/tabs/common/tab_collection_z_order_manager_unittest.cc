@@ -20,9 +20,24 @@ namespace {
 using ZOrderLevel = TabCollectionZOrderManager::ZOrderLevel;
 using testing::ElementsAre;
 
+class FakeZOrderDelegate : public TabCollectionZOrderManager::Delegate {
+ public:
+  void set_suppress_updates(bool suppress) { suppress_updates_ = suppress; }
+
+  // TabCollectionZOrderManager::Delegate:
+  bool ShouldSuppressZOrderUpdates() const override {
+    return suppress_updates_;
+  }
+
+ private:
+  bool suppress_updates_ = false;
+};
+
 class TestZOrderContainer : public TabCollectionZOrderManager {
   METADATA_HEADER(TestZOrderContainer, TabCollectionZOrderManager)
  public:
+  explicit TestZOrderContainer(Delegate* delegate = nullptr)
+      : TabCollectionZOrderManager(delegate) {}
   using TabCollectionZOrderManager::InvalidateZOrder;
 };
 
@@ -549,10 +564,11 @@ TEST_F(TabCollectionZOrderManagerTest,
 
 TEST_F(TabCollectionZOrderManagerTest,
        SuppressUpdatesSkipsPropertyAndLayerUpdatesUntilInvalidated) {
-  TestZOrderContainer parent_container;
+  FakeZOrderDelegate delegate;
+  TestZOrderContainer parent_container(&delegate);
   parent_container.SetPaintToLayer();
-  TestZOrderContainer* child_container =
-      parent_container.AddChildView(std::make_unique<TestZOrderContainer>());
+  TestZOrderContainer* child_container = parent_container.AddChildView(
+      std::make_unique<TestZOrderContainer>(&delegate));
   views::View* sibling =
       parent_container.AddChildView(CreateChild(ZOrderLevel::kSelected));
   sibling->SetPaintToLayer();
@@ -572,8 +588,7 @@ TEST_F(TabCollectionZOrderManagerTest,
               ElementsAre(sibling->layer(), default_child->layer(),
                           active_child->layer()));
 
-  parent_container.set_suppress_updates(true);
-  child_container->set_suppress_updates(true);
+  delegate.set_suppress_updates(true);
 
   // Removing the active child must still clear the cache so it cannot retain
   // dangling pointers, while skipping property and layer updates.
@@ -590,8 +605,7 @@ TEST_F(TabCollectionZOrderManagerTest,
   EXPECT_EQ(child_container->GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
   EXPECT_EQ(parent_container.GetProperty(kTabZOrderKey), ZOrderLevel::kActive);
 
-  parent_container.set_suppress_updates(false);
-  child_container->set_suppress_updates(false);
+  delegate.set_suppress_updates(false);
   child_container->InvalidateZOrder();
   parent_container.InvalidateZOrder();
 

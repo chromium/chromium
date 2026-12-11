@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_COLLECTION_Z_ORDER_MANAGER_H_
 #define CHROME_BROWSER_UI_VIEWS_TABS_COMMON_TAB_COLLECTION_Z_ORDER_MANAGER_H_
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "ui/base/class_property.h"
@@ -39,7 +40,18 @@ class TabCollectionZOrderManager : public views::View {
     return level >= ZOrderLevel::kDefault && level <= ZOrderLevel::kMaxTabLevel;
   }
 
-  TabCollectionZOrderManager();
+  class Delegate {
+   public:
+    // When true, skips z-order property propagation and layer reordering while
+    // still clearing the cache on hierarchy changes so it never retains
+    // dangling pointers.
+    virtual bool ShouldSuppressZOrderUpdates() const = 0;
+
+   protected:
+    virtual ~Delegate() = default;
+  };
+
+  explicit TabCollectionZOrderManager(Delegate* delegate = nullptr);
   TabCollectionZOrderManager(const TabCollectionZOrderManager&) = delete;
   TabCollectionZOrderManager& operator=(const TabCollectionZOrderManager&) =
       delete;
@@ -50,11 +62,6 @@ class TabCollectionZOrderManager : public views::View {
 
   // Recomputes this container's z-order cache, property, and layer ordering.
   void InvalidateZOrder();
-
-  // When true, skips z-order property propagation and layer reordering while
-  // still clearing the cache on hierarchy changes so it never retains dangling
-  // pointers. Callers should call InvalidateZOrder() after clearing this flag.
-  void set_suppress_updates(bool suppress) { suppress_updates_ = suppress; }
 
   // views::View:
   views::View::Views GetChildrenInZOrder() override;
@@ -89,14 +96,15 @@ class TabCollectionZOrderManager : public views::View {
         this};
   };
 
+  bool IsSuppressingUpdates() const;
   void ClearZOrderCache();
   // Recomputes this container's `kTabZOrderKey` and bubbles changes up to a
   // parent `TabCollectionZOrderManager`. Returns true if a parent container was
   // notified.
   bool UpdateOwnZOrderProperty(const views::View* excluded_child = nullptr);
 
+  raw_ptr<Delegate> delegate_ = nullptr;
   bool z_order_dirty_ = true;
-  bool suppress_updates_ = false;
   views::View::Views z_order_cache_;
   ChildObserver child_observer_{*this};
 };

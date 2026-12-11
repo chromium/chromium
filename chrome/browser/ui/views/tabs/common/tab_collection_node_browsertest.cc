@@ -1130,7 +1130,10 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
 
   auto* observer = static_cast<TabStripModelObserver*>(root_node());
   observer->WillCloseAllTabs(GetTabStripModel());
-  EXPECT_TRUE(controller->animation_coordinator().fast_removal_enabled());
+  EXPECT_TRUE(controller->IsClosingAllTabs());
+  EXPECT_TRUE(controller->ShouldSuppressLayout());
+  EXPECT_TRUE(controller->ShouldSuppressZOrderUpdates());
+  EXPECT_FALSE(controller->ShouldAnimateLayout());
 
   const int close_index =
       GetTabStripModel()->GetIndexOfWebContents(tab_to_close);
@@ -1149,7 +1152,9 @@ IN_PROC_BROWSER_TEST_P(TabCollectionNodeBrowserTest,
 
   observer->CloseAllTabsStopped(GetTabStripModel(),
                                 TabStripModelObserver::kCloseAllCanceled);
-  EXPECT_FALSE(controller->animation_coordinator().fast_removal_enabled());
+  EXPECT_FALSE(controller->IsClosingAllTabs());
+  EXPECT_FALSE(controller->ShouldSuppressLayout());
+  EXPECT_FALSE(controller->ShouldSuppressZOrderUpdates());
 
   // Adding a tab after close-all is canceled still animates normally.
   AppendTab();

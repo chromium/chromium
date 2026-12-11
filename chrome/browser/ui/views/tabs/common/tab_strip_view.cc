@@ -31,6 +31,7 @@
 #include "chrome/browser/ui/views/tabs/common/pinned_tab_container_view.h"
 #include "chrome/browser/ui/views/tabs/common/root_tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_collection_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
@@ -458,12 +459,24 @@ void TabStripView::OnChildrenAdded(const tabs::TabCollectionNodes& handles) {
 }
 
 void TabStripView::OnChildrenRemoved() {
-  if (collection_node_->GetController()
-          ->animation_coordinator()
-          .fast_removal_enabled()) {
+  if (collection_node_->GetController()->IsClosingAllTabs()) {
     return;
   }
   UpdateSeparatorVisibility();
+}
+
+void TabStripView::InvalidateZOrder() {
+  auto invalidate_node = [](this const auto& self,
+                            const TabCollectionNode& node) -> void {
+    for (const auto& child : node.children()) {
+      self(*child);
+    }
+    if (auto* z_order_manager =
+            views::AsViewClass<TabCollectionZOrderManager>(node.view())) {
+      z_order_manager->InvalidateZOrder();
+    }
+  };
+  invalidate_node(*collection_node_);
 }
 
 void TabStripView::OnChildMoved(TabCollectionNode* moved_node) {

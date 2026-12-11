@@ -35,7 +35,8 @@
 #include "ui/views/widget/widget.h"
 
 SplitTabView::SplitTabView(TabCollectionNode* collection_node)
-    : orientation_(collection_node->orientation()),
+    : TabCollectionZOrderManager(collection_node->GetController()),
+      orientation_(collection_node->orientation()),
       collection_node_(collection_node),
       hover_controller_(gfx::Animation::ShouldRenderRichAnimation()
                             ? std::make_unique<GlowHoverController>(

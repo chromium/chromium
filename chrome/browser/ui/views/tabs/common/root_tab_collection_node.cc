@@ -47,14 +47,7 @@ void RootTabCollectionNode::Init() {
 void RootTabCollectionNode::Reset() {
   tab_strip_model_->Root()->RemoveObserver(this);
   tab_strip_model_->RemoveObserver(this);
-  TabCollectionAnimatingLayoutManager::AnimationCoordinator*
-      animation_coordinator =
-          tab_strip_controller_
-              ? &tab_strip_controller_->animation_coordinator()
-              : nullptr;
-  if (animation_coordinator) {
-    animation_coordinator->BeginFastRemoval();
-  }
+  tab_strip_controller_->OnWillReset();
   // Drop the index before destroying nodes so lookups cannot return dangling
   // pointers, then let `remove_node_view_from_parent_` delete the entire view
   // subtree in one pass instead of removing each descendant individually.
@@ -62,9 +55,7 @@ void RootTabCollectionNode::Reset() {
   DeinitializeWithoutRemovingViews();
   views::View* view = std::exchange(node_view_, nullptr);
   remove_node_view_from_parent_.Run(view);
-  if (animation_coordinator) {
-    animation_coordinator->EndFastRemoval();
-  }
+  tab_strip_controller_->OnResetComplete();
 }
 
 void RootTabCollectionNode::Deinitialize() {
@@ -351,16 +342,12 @@ void RootTabCollectionNode::OnTabGroupPromoted(
 }
 
 void RootTabCollectionNode::WillCloseAllTabs(TabStripModel* tab_strip_model) {
-  if (tab_strip_controller_) {
-    tab_strip_controller_->OnWillCloseAllTabs();
-  }
+  tab_strip_controller_->OnWillCloseAllTabs();
 }
 
 void RootTabCollectionNode::CloseAllTabsStopped(TabStripModel* tab_strip_model,
                                                 CloseAllStoppedReason reason) {
-  if (tab_strip_controller_) {
-    tab_strip_controller_->OnCloseAllTabsStopped();
-  }
+  tab_strip_controller_->OnCloseAllTabsStopped();
   if (reason == CloseAllStoppedReason::kCloseAllCanceled) {
     UpdateAccessibleTabIndices();
     on_children_removed_callback_list_.Notify();
@@ -402,8 +389,7 @@ void RootTabCollectionNode::NotifyTabSelectionChanged(
 }
 
 void RootTabCollectionNode::UpdateAccessibleTabIndices() {
-  if (tab_strip_controller_ &&
-      tab_strip_controller_->animation_coordinator().fast_removal_enabled()) {
+  if (tab_strip_controller_->IsClosingAllTabs()) {
     return;
   }
 

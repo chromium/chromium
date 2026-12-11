@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_user_gesture_details.h"
 #include "chrome/browser/ui/tabs/vertical_tab_strip_state_controller.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
+#include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_context_menu_controller.h"
@@ -51,7 +52,8 @@ class View;
 // rest of the browser.
 class TabStripCollectionController
     : public TabContextMenuController::Delegate,
-      public TabCollectionAnimatingLayoutManager::Controller {
+      public TabCollectionAnimatingLayoutManager::Controller,
+      public TabCollectionZOrderManager::Delegate {
  public:
   TabStripCollectionController(TabStripModel* model,
                                BrowserView* browser_view,
@@ -182,6 +184,12 @@ class TabStripCollectionController
   // TabStripModel::closing_all(), which stays true if close-all is canceled).
   void OnWillCloseAllTabs();
   void OnCloseAllTabsStopped();
+  bool IsClosingAllTabs() const { return is_closing_all_tabs_; }
+
+  // Cancels animations and suppresses layout while `RootTabCollectionNode` is
+  // tearing down or switching tab strip orientations.
+  void OnWillReset();
+  void OnResetComplete();
 
   void OnHoverStateRefreshed();
   bool hover_state_needs_refresh() const { return hover_state_needs_refresh_; }
@@ -190,7 +198,11 @@ class TabStripCollectionController
   bool IsDragging() const override;
   bool IsViewDragging(const views::View& child_view) const override;
   bool ShouldAnimateLayout() const override;
+  bool ShouldSuppressLayout() const override;
   void InvalidateHoverState() override;
+
+  // TabCollectionZOrderManager::Delegate:
+  bool ShouldSuppressZOrderUpdates() const override;
 
  private:
   // TabContextMenuController::Delegate:
@@ -247,6 +259,8 @@ class TabStripCollectionController
   base::ScopedClosureRunner ephemeral_group_removal_lock_;
 
   bool is_animating_layout_change_ = false;
+  bool is_closing_all_tabs_ = false;
+  bool is_resetting_ = false;
   bool hover_state_needs_refresh_ = false;
 
   std::unique_ptr<HorizontalTabClosingHelper> tab_closing_helper_;

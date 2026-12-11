@@ -53,18 +53,15 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     // animation progress to the end state.
     void StopAllAnimationsForTesting();
 
-    // Disables layout animations, target recalculations, z-order updates, and
-    // deferred child removal across all registered managers until
-    // EndFastRemoval() is called (or the managers are destroyed). Used during
-    // teardown and close-all sequences so removing many views stays linear.
-    void BeginFastRemoval();
+    // Cancels all running animations across all registered managers, clears
+    // layout caches and animation metadata, and removes pending-delete views
+    // without triggering layout recalculations.
+    void CancelAllAnimations();
 
-    // Restores normal layout, animation, and z-order behavior after
-    // BeginFastRemoval() and schedules a single layout and z-order refresh for
-    // any surviving views.
-    void EndFastRemoval();
-
-    bool fast_removal_enabled() const { return fast_removal_enabled_; }
+    // Schedules a single top-down layout invalidation across all registered
+    // managers (invalidating nested managers first without redundant target
+    // recalculations). Used when resuming layout after bulk suppression.
+    void InvalidateAllManagers();
 
     using AnimationStateChangedCallback =
         base::RepeatingCallback<void(bool is_animating)>;
@@ -101,7 +98,6 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     double starting_offset_ = 0.0;
     // The current animation progress.
     double current_offset_ = 1.0;
-    bool fast_removal_enabled_ = false;
   };
 
   // Controls along which axis view bounds are animated during animate-in and
@@ -144,6 +140,7 @@ class TabCollectionAnimatingLayoutManager : public views::LayoutManagerBase {
     virtual bool IsDragging() const = 0;
     virtual bool IsViewDragging(const views::View& child_view) const = 0;
     virtual bool ShouldAnimateLayout() const = 0;
+    virtual bool ShouldSuppressLayout() const = 0;
     virtual void InvalidateHoverState() = 0;
 
    protected:

@@ -46,7 +46,8 @@ void TabCollectionZOrderManager::ChildObserver::OnChildViewReordered(
   owner_->ClearZOrderCache();
 }
 
-TabCollectionZOrderManager::TabCollectionZOrderManager() = default;
+TabCollectionZOrderManager::TabCollectionZOrderManager(Delegate* delegate)
+    : delegate_(delegate) {}
 
 TabCollectionZOrderManager::~TabCollectionZOrderManager() = default;
 
@@ -62,7 +63,7 @@ void TabCollectionZOrderManager::InvalidateZOrder() {
 void TabCollectionZOrderManager::OnChildZOrderChanged(views::View* child) {
   CHECK(child);
   z_order_dirty_ = true;
-  if (suppress_updates_) {
+  if (IsSuppressingUpdates()) {
     return;
   }
   const bool notified_parent = UpdateOwnZOrderProperty();
@@ -71,6 +72,10 @@ void TabCollectionZOrderManager::OnChildZOrderChanged(views::View* child) {
   if ((layer() || !notified_parent) && SubtreeHasLayer(child)) {
     ReorderLayers();
   }
+}
+
+bool TabCollectionZOrderManager::IsSuppressingUpdates() const {
+  return delegate_ && delegate_->ShouldSuppressZOrderUpdates();
 }
 
 void TabCollectionZOrderManager::ClearZOrderCache() {
@@ -129,7 +134,7 @@ void TabCollectionZOrderManager::ViewHierarchyChanged(
 
   if (details.parent == this) {
     ClearZOrderCache();
-    if (suppress_updates_) {
+    if (IsSuppressingUpdates()) {
       return;
     }
     // The view to be removed shouldn't be part of the z-order calculation.

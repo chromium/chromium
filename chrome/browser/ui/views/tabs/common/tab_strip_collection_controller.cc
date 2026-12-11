@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_drag_handler.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_view.h"
+#include "chrome/browser/ui/views/tabs/common/tab_strip_view.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view.h"
 #include "chrome/browser/ui/views/tabs/groups/tab_group_editor_bubble_view.h"
 #include "chrome/browser/ui/views/tabs/horizontal/horizontal_tab_closing_helper.h"
@@ -1138,7 +1139,11 @@ base::AutoReset<bool> TabStripCollectionController::ScopedAnimateLayout() {
 }
 
 void TabStripCollectionController::OnWillCloseAllTabs() {
-  animation_coordinator_.BeginFastRemoval();
+  if (is_closing_all_tabs_) {
+    return;
+  }
+  is_closing_all_tabs_ = true;
+  animation_coordinator_.CancelAllAnimations();
   if (tab_closing_helper_) {
     // Clear closing mode without scheduling a layout pass or animation.
     tab_closing_helper_->ResetTabClosingMode();
@@ -1146,7 +1151,27 @@ void TabStripCollectionController::OnWillCloseAllTabs() {
 }
 
 void TabStripCollectionController::OnCloseAllTabsStopped() {
-  animation_coordinator_.EndFastRemoval();
+  if (!is_closing_all_tabs_) {
+    return;
+  }
+  is_closing_all_tabs_ = false;
+  animation_coordinator_.InvalidateAllManagers();
+  if (auto* tab_strip_view =
+          views::AsViewClass<TabStripView>(root_node_->view())) {
+    tab_strip_view->InvalidateZOrder();
+  }
+}
+
+void TabStripCollectionController::OnWillReset() {
+  is_resetting_ = true;
+  animation_coordinator_.CancelAllAnimations();
+  if (tab_closing_helper_) {
+    tab_closing_helper_->ResetTabClosingMode();
+  }
+}
+
+void TabStripCollectionController::OnResetComplete() {
+  is_resetting_ = false;
 }
 
 void TabStripCollectionController::OnHoverStateRefreshed() {
@@ -1163,6 +1188,9 @@ bool TabStripCollectionController::IsViewDragging(
 }
 
 bool TabStripCollectionController::ShouldAnimateLayout() const {
+  if (ShouldSuppressLayout()) {
+    return false;
+  }
   if (StartupBrowserCreator::InSynchronousProfileLaunch()) {
     return false;
   }
@@ -1184,6 +1212,14 @@ bool TabStripCollectionController::ShouldAnimateLayout() const {
     return false;
   }
   return is_animating_layout_change_ || drag_handler_->IsDragging();
+}
+
+bool TabStripCollectionController::ShouldSuppressLayout() const {
+  return is_closing_all_tabs_ || is_resetting_;
+}
+
+bool TabStripCollectionController::ShouldSuppressZOrderUpdates() const {
+  return ShouldSuppressLayout();
 }
 
 void TabStripCollectionController::InvalidateHoverState() {

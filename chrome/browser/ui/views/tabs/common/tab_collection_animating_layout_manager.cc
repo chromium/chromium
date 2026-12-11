@@ -11,7 +11,6 @@
 #include "base/check_deref.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
-#include "chrome/browser/ui/views/tabs/common/tab_collection_z_order_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_layout_utils.h"
 #include "chrome/browser/ui/views/tabs/common/tab_strip_utils.h"
 #include "third_party/abseil-cpp/absl/container/inlined_vector.h"
@@ -178,9 +177,6 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
 void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     StartOrUpdateAnimation(
         TabCollectionAnimatingLayoutManager* requesting_manager) {
-  if (fast_removal_enabled_) {
-    return;
-  }
   // If we haven't actually rendered a frame yet since the shared animation
   // started or retargeted in this UI turn, synchronize `requesting_manager`
   // with the current turn's `starting_offset_`.
@@ -257,11 +253,7 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
 }
 
 void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
-    BeginFastRemoval() {
-  if (fast_removal_enabled_) {
-    return;
-  }
-  fast_removal_enabled_ = true;
+    CancelAllAnimations() {
   animation_.Reset(1.0);
   starting_offset_ = 0.0;
   current_offset_ = 1.0;
@@ -270,14 +262,10 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
   // destroy nested managers and mutate `managers_`.
   absl::InlinedVector<TabCollectionAnimatingLayoutManager*, 8> manager_snapshot(
       managers_.begin(), managers_.end());
-  // Suppress recalculations and z-order updates on every manager before ending
-  // animations or removing views so callbacks cannot trigger cascading work.
+  // Suppress target recalculations on every manager before ending animations
+  // or removing views so callbacks cannot trigger cascading work.
   for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
     manager->suppress_recalculate_target_ = true;
-    if (auto* z_order_manager = views::AsViewClass<TabCollectionZOrderManager>(
-            manager->host_view())) {
-      z_order_manager->set_suppress_updates(true);
-    }
   }
 
   for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
@@ -302,21 +290,26 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     manager->RemoveNonAnimatingPendingDeleteViews();
   }
 
+  for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
+    if (std::ranges::contains(managers_, manager)) {
+      manager->suppress_recalculate_target_ = false;
+    }
+  }
+
   NotifyAnimationStateChanged(false);
 }
 
 void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
-    EndFastRemoval() {
-  if (!fast_removal_enabled_) {
-    return;
-  }
-  fast_removal_enabled_ = false;
-
+    InvalidateAllManagers() {
   absl::InlinedVector<TabCollectionAnimatingLayoutManager*, 8> manager_snapshot(
       managers_.begin(), managers_.end());
-  // Invalidate nested managers while `suppress_recalculate_target_` is still
-  // true so their `needs_layout_` flags and layout caches are cleared without
-  // triggering redundant target recalculations via parent invalidation.
+  // Suppress target recalculations on all managers while invalidating nested
+  // managers so their `needs_layout_` flags and layout caches are cleared
+  // without triggering redundant target recalculations via parent invalidation.
+  for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
+    manager->suppress_recalculate_target_ = true;
+  }
+
   for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
     if (!std::ranges::contains(managers_, manager) || !manager->host_view()) {
       continue;
@@ -326,16 +319,9 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     }
   }
 
-  // Restore flags on every manager before invalidating top-level hosts so
-  // top-down recalculation and z-order bubbling see consistent state.
   for (TabCollectionAnimatingLayoutManager* manager : manager_snapshot) {
-    if (!std::ranges::contains(managers_, manager)) {
-      continue;
-    }
-    manager->suppress_recalculate_target_ = false;
-    if (auto* z_order_manager = views::AsViewClass<TabCollectionZOrderManager>(
-            manager->host_view())) {
-      z_order_manager->set_suppress_updates(false);
+    if (std::ranges::contains(managers_, manager)) {
+      manager->suppress_recalculate_target_ = false;
     }
   }
 
@@ -345,10 +331,6 @@ void TabCollectionAnimatingLayoutManager::AnimationCoordinator::
     }
     if (GetTopLevelAnimatingLayoutManager(manager) == manager) {
       manager->InvalidateHost(/*mark_layouts_changed=*/true);
-    }
-    if (auto* z_order_manager = views::AsViewClass<TabCollectionZOrderManager>(
-            manager->host_view())) {
-      z_order_manager->InvalidateZOrder();
     }
   }
 }
@@ -441,8 +423,8 @@ TabCollectionAnimatingLayoutManager::~TabCollectionAnimatingLayoutManager() {
 bool TabCollectionAnimatingLayoutManager::OnViewAdded(views::View* host,
                                                       views::View* view) {
   // Do not attempt to animate opacity for views reparented from another
-  // collection or added during fast removal.
-  if (!animation_coordinator_->fast_removal_enabled() &&
+  // collection or while layout is suppressed.
+  if (!controller_->ShouldSuppressLayout() &&
       !view->GetProperty(kPreviousCollectionBounds) &&
       !controller_->IsViewDragging(*view) &&
       delegate_->ShouldAnimateOpacityForAddAndRemove(*view)) {
@@ -545,7 +527,7 @@ int TabCollectionAnimatingLayoutManager::GetPreferredHeightForWidth(
 
 void TabCollectionAnimatingLayoutManager::OnLayoutChanged() {
   LayoutManagerBase::OnLayoutChanged();
-  if (suppress_recalculate_target_ ||
+  if (suppress_recalculate_target_ || controller_->ShouldSuppressLayout() ||
       GetTopLevelAnimatingLayoutManager(this) != this) {
     // `View::InvalidateLayout()` always bubbles up to `parent()`, whose own
     // `OnLayoutChanged()` will trigger the single top-down
@@ -603,7 +585,7 @@ TabCollectionAnimatingLayoutManager::CalculateProposedLayout(
 }
 
 void TabCollectionAnimatingLayoutManager::LayoutImpl() {
-  if (animation_coordinator_->fast_removal_enabled()) {
+  if (controller_->ShouldSuppressLayout()) {
     return;
   }
   // Recalculate the target layout if the available size bounds changed (e.g.
@@ -628,12 +610,7 @@ void TabCollectionAnimatingLayoutManager::LayoutImpl() {
 void TabCollectionAnimatingLayoutManager::OnInstalled(views::View* host) {
   LayoutManagerBase::OnInstalled(host);
   host->SetProperty(kHasAnimatingLayoutManagerKey, true);
-  if (animation_coordinator_->fast_removal_enabled()) {
-    suppress_recalculate_target_ = true;
-    if (auto* z_order_manager =
-            views::AsViewClass<TabCollectionZOrderManager>(host)) {
-      z_order_manager->set_suppress_updates(true);
-    }
+  if (controller_->ShouldSuppressLayout()) {
     return;
   }
   RecalculateTarget();
@@ -880,7 +857,7 @@ void TabCollectionAnimatingLayoutManager::AnimateAndDestroyChildView(
     views::View* child_view) {
   CHECK(std::ranges::contains(host_view()->children(), child_view),
         base::NotFatalUntil::M162);
-  if (animation_coordinator_->fast_removal_enabled()) {
+  if (controller_->ShouldSuppressLayout()) {
     host_view()->RemoveChildViewT(child_view);
     return;
   }
@@ -903,9 +880,9 @@ void TabCollectionAnimatingLayoutManager::AnimateAndReparentView(
   // Ensure `kPreviousCollectionBounds` metadata is set before adding
   // `view_to_reparent` to ensure view-added lifecycle hooks have the necessary
   // information to determine whether the view was reparented or newly-added.
-  // Skip layer allocation and bounds conversion during fast removal (e.g.
-  // split tabs unsplitting during close-all).
-  if (!animation_coordinator_->fast_removal_enabled() &&
+  // Skip layer allocation and bounds conversion while layout is suppressed
+  // (e.g. split tabs unsplitting during close-all).
+  if (!controller_->ShouldSuppressLayout() &&
       !controller_->IsViewDragging(*view_to_reparent) &&
       !previous_bounds_in_screen.IsEmpty()) {
     AcquireLayoutAnimationLayer(view_to_reparent.get());

@@ -38,7 +38,8 @@ CreatePinnedTabContainerViewLayout(TabStripOrientation orientation) {
 
 PinnedTabContainerView::PinnedTabContainerView(
     TabCollectionNode* collection_node)
-    : DraggedTabsContainer(
+    : TabCollectionZOrderManager(collection_node->GetController()),
+      DraggedTabsContainer(
           static_cast<views::View&>(*this),
           collection_node,
           collection_node && collection_node->orientation() ==

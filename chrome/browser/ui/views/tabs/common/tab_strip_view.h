@@ -85,6 +85,7 @@ class TabStripView final : public views::View,
 
   void SetCollapsedState(bool is_collapsed);
   void SetIsAnimatingSize(bool is_animating);
+  void InvalidateZOrder();
 
   bool IsPositionInWindowCaption(const gfx::Point& point);
 
