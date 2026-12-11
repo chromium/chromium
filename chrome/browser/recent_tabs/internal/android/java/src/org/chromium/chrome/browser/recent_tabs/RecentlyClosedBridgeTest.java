@@ -1906,16 +1906,14 @@ public class RecentlyClosedBridgeTest {
     public void testRestoreForUndo_DroppedTabAtSave_PlacementIndexMinusOneOthersPlaced() {
         final Tab keepAlive1 =
                 mActivityTestRule.loadUrlInNewTab(getUrl(TEST_PAGE_B), /* incognito= */ false);
-        // Unvisited lazy background tab has no committed URL or saved WebContentsState, so
-        // HistoricalTabSaver drops it at save time.
+        // Tab with an empty URL has no valid URL to save, so HistoricalTabSaver drops it at save
+        // time.
         final Tab droppedTab =
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->
                                 mActivity
                                         .getTabCreator(/* incognito= */ false)
-                                        .launchUrl(
-                                                getUrl(TEST_PAGE_C),
-                                                TabLaunchType.FROM_SYNC_BACKGROUND));
+                                        .launchUrl("", TabLaunchType.FROM_SYNC_BACKGROUND));
         final String urlA = getUrl(TEST_PAGE_A);
         final Tab tab1 = mActivityTestRule.loadUrlInNewTab(urlA, /* incognito= */ false);
         final Tab keepAlive2 =

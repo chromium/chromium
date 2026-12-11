@@ -10,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,10 @@ import org.chromium.base.Token;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.Features.DisableFeatures;
+import org.chromium.base.test.util.Features.EnableFeatures;
+import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.price_tracking.PriceTrackingFeatures;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.MockTab;
@@ -34,9 +39,13 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabRestoreEntryId;
 import org.chromium.chrome.browser.tab.TabTestUtils;
 import org.chromium.chrome.browser.tab.WebContentsState;
+import org.chromium.chrome.browser.tab.WebContentsStateJni;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.components.tab_groups.TabGroupColorId;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationEntry;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
@@ -58,15 +67,20 @@ public class HistoricalTabSaverImplUnitTest {
 
     @Mock private Profile mProfile;
     @Mock private Profile mIncognitoProfile;
+    @Mock private Tab mTab;
+    @Mock private WebContents mWebContents;
+    @Mock private NavigationController mNavigationController;
     @Mock private TabModel mTabModel;
     @Mock private TabModel mSecondaryTabModel;
     @Mock private HistoricalTabSaverImpl.Natives mHistoricalTabSaverJni;
+    @Mock private WebContentsState.Natives mWebContentsStateJni;
 
     private HistoricalTabSaverImpl mHistoricalTabSaver;
 
     @Before
     public void setUp() {
         HistoricalTabSaverImplJni.setInstanceForTesting(mHistoricalTabSaverJni);
+        WebContentsStateJni.setInstanceForTesting(mWebContentsStateJni);
         mHistoricalTabSaver = new HistoricalTabSaverImpl(mTabModel);
 
         when(mIncognitoProfile.isOffTheRecord()).thenReturn(true);
@@ -183,6 +197,366 @@ public class HistoricalTabSaverImplUnitTest {
 
         assertEquals(11, entryId);
         verify(mHistoricalTabSaverJni).createHistoricalTab(tab, 0, buf, 1);
+    }
+
+    /**
+     * Tests saving a lazy-load tab with pendingLoadParams and no WebContents or WebContentsState.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_PendingLoadParams() {
+        stubPendingLoadTab(/* webContents= */ null);
+        ByteBuffer buf = stubSingleNavigationState();
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(mTab, 0, buf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /** Tests saving a lazy-load tab that has an unnavigated WebContents and pendingLoadParams. */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_PendingLoadParams_WithUnnavigatedWebContents() {
+        stubPendingLoadTab(mWebContents);
+        when(mWebContentsStateJni.getContentsStateAsByteBuffer(mWebContents)).thenReturn(null);
+        ByteBuffer buf = stubSingleNavigationState();
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(mTab, 0, buf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /**
+     * Tests saving a tab that has both a navigated WebContents and pendingLoadParams by appending
+     * the pending navigation to the extracted state.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_PendingLoadParams_WithNavigatedWebContents() {
+        stubPendingLoadTab(mWebContents);
+        ByteBuffer existingBuf = ByteBuffer.allocateDirect(4);
+        ByteBuffer appendedBuf = ByteBuffer.allocateDirect(8);
+        when(mWebContentsStateJni.getContentsStateAsByteBuffer(mWebContents))
+                .thenReturn(existingBuf);
+        when(mWebContentsStateJni.appendPendingNavigation(
+                        mProfile,
+                        existingBuf,
+                        WebContentsState.CONTENTS_STATE_CURRENT_VERSION,
+                        false,
+                        "Google",
+                        "https://www.google.com",
+                        null,
+                        0,
+                        null))
+                .thenReturn(appendedBuf);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(
+                        mTab, 0, appendedBuf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /** Tests that lazy-load pendingLoadParams tabs are skipped when rework is disabled. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_PendingLoadParams_ReworkDisabled() {
+        stubPendingLoadTab(/* webContents= */ null);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID, entryId);
+        verifyNoMoreInteractions(mHistoricalTabSaverJni, mWebContentsStateJni);
+    }
+
+    /**
+     * Tests that a live navigated WebContents with pendingLoadParams still uses tempState without
+     * synthesizing or appending WebContentsState when rework is disabled.
+     */
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void
+            testCreateHistoricalTab_PendingLoadParams_WithNavigatedWebContents_ReworkDisabled() {
+        stubPendingLoadTab(mWebContents);
+        when(mWebContents.getLastCommittedUrl()).thenReturn(TEST_URL);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        ByteBuffer emptyBuf = ByteBuffer.allocateDirect(0);
+        verify(mHistoricalTabSaverJni).createHistoricalTab(mTab, 0, emptyBuf, -1);
+        verifyNoMoreInteractions(mWebContentsStateJni);
+    }
+
+    /**
+     * Tests collapsing a bulk closure with a single lazy-load tab synthesizes WebContentsState
+     * once.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_FromBulk_PendingLoadParams() {
+        stubPendingLoadTab(/* webContents= */ null);
+        ByteBuffer buf = stubSingleNavigationState();
+
+        @TabRestoreEntryId
+        int entryId =
+                mHistoricalTabSaver.createHistoricalBulkClosure(
+                        Collections.singletonList(new HistoricalEntry(mTab)));
+
+        assertEquals(11, entryId);
+        verify(mWebContentsStateJni, times(1))
+                .createSingleNavigationStateAsByteBuffer(
+                        mProfile, "Google", "https://www.google.com", null, 0, null);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(mTab, 0, buf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /**
+     * Tests saving a live navigated tab when rework is enabled reuses native WebContents without
+     * synthesizing WebContentsState.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_NavigatedWebContents_ReworkEnabled() {
+        Tab tab = createMockTab(0, mProfile);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(tab);
+
+        assertEquals(11, entryId);
+        ByteBuffer emptyBuf = ByteBuffer.allocateDirect(0);
+        verify(mHistoricalTabSaverJni).createHistoricalTab(tab, 0, emptyBuf, -1);
+        verifyNoMoreInteractions(mWebContentsStateJni);
+    }
+
+    /**
+     * Tests saving a tab whose initial navigation is still pending commit (no committed URL and
+     * pendingLoadParams already cleared by TabImpl#loadIfNeeded).
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry() {
+        GURL actualUrl = new GURL("https://actual.example.com");
+        GURL virtualUrl = new GURL("https://www.google.com");
+        NavigationEntry pendingEntry =
+                createNavigationEntry(
+                        actualUrl, virtualUrl, "Pending Title", /* isInitialEntry= */ false);
+        stubPendingEntryTab(pendingEntry, "Tab Title");
+        ByteBuffer buf = stubSingleNavigationState("Tab Title", virtualUrl.getSpec());
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(mTab, 0, buf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /**
+     * Tests that pending-entry synthesis falls back to the entry title when the tab title is empty.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_EmptyTabTitle() {
+        GURL pendingUrl = new GURL("https://www.google.com");
+        NavigationEntry pendingEntry =
+                createNavigationEntry(
+                        pendingUrl, pendingUrl, "Pending Title", /* isInitialEntry= */ false);
+        stubPendingEntryTab(pendingEntry, "");
+        ByteBuffer buf = stubSingleNavigationState("Pending Title", pendingUrl.getSpec());
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalTab(mTab, 0, buf, WebContentsState.CONTENTS_STATE_CURRENT_VERSION);
+    }
+
+    /**
+     * Tests that pending-entry synthesis falls back to tempState (-1) when state synthesis returns
+     * null.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_SynthesisReturnsNull() {
+        GURL pendingUrl = new GURL("https://www.google.com");
+        NavigationEntry pendingEntry =
+                createNavigationEntry(
+                        pendingUrl, pendingUrl, "Pending Title", /* isInitialEntry= */ false);
+        stubPendingEntryTab(pendingEntry, "Tab Title");
+        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
+                        mProfile, "Tab Title", pendingUrl.getSpec(), null, 0, null))
+                .thenReturn(null);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        ByteBuffer emptyBuf = ByteBuffer.allocateDirect(0);
+        verify(mHistoricalTabSaverJni).createHistoricalTab(mTab, 0, emptyBuf, -1);
+    }
+
+    /**
+     * Tests that initial entries and non-HTTP(S) pending entries (e.g. data: URLs) are not
+     * synthesized into WebContentsState.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_SkipsInitialAndData() {
+        GURL httpUrl = new GURL("https://www.google.com");
+        NavigationEntry initialEntry =
+                createNavigationEntry(httpUrl, httpUrl, "Google", /* isInitialEntry= */ true);
+        stubPendingEntryTab(initialEntry, /* tabTitle= */ null);
+
+        assertEquals(
+                HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID,
+                mHistoricalTabSaver.createHistoricalTab(mTab));
+
+        GURL dataUrl = new GURL("data:text/html,hello");
+        // Non-HTTP(S) actual URL with HTTP(S) virtual URL exercises entry.getUrl() check.
+        when(mNavigationController.getVisibleEntry())
+                .thenReturn(
+                        createNavigationEntry(
+                                dataUrl, httpUrl, "Data", /* isInitialEntry= */ false));
+
+        assertEquals(
+                HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID,
+                mHistoricalTabSaver.createHistoricalTab(mTab));
+
+        // HTTP(S) actual URL with non-HTTP(S) virtual URL exercises entry.getVirtualUrl() check.
+        when(mNavigationController.getVisibleEntry())
+                .thenReturn(
+                        createNavigationEntry(
+                                httpUrl, dataUrl, "Data", /* isInitialEntry= */ false));
+
+        assertEquals(
+                HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID,
+                mHistoricalTabSaver.createHistoricalTab(mTab));
+        verifyNoMoreInteractions(mHistoricalTabSaverJni, mWebContentsStateJni);
+    }
+
+    /** Tests that an unnavigated WebContents with a pending entry is skipped when rework is off. */
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_UnnavigatedWebContents_PendingEntry_ReworkDisabled() {
+        GURL pendingUrl = new GURL("https://www.google.com");
+        NavigationEntry pendingEntry =
+                createNavigationEntry(
+                        pendingUrl, pendingUrl, "Google", /* isInitialEntry= */ false);
+        stubPendingEntryTab(pendingEntry, /* tabTitle= */ null);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(HistoricalTabSaver.INVALID_TAB_RESTORE_ENTRY_ID, entryId);
+        verifyNoMoreInteractions(mHistoricalTabSaverJni, mWebContentsStateJni);
+    }
+
+    /**
+     * Tests that a pendingLoadParams tab falls back to tempState (-1) when state synthesis returns
+     * null.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalTab_PendingLoadParams_SynthesisReturnsNull() {
+        stubPendingLoadTab(/* webContents= */ null);
+        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
+                        mProfile, "Google", "https://www.google.com", null, 0, null))
+                .thenReturn(null);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTab(mTab);
+
+        assertEquals(11, entryId);
+        ByteBuffer emptyBuf = ByteBuffer.allocateDirect(0);
+        verify(mHistoricalTabSaverJni).createHistoricalTab(mTab, 0, emptyBuf, -1);
+    }
+
+    /**
+     * Tests that a multi-tab group closure with a pendingLoadParams tab populates per-tab
+     * byteBuffers and savedStateVersions without collapsing.
+     */
+    @Test
+    @EnableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCreateHistoricalGroup_PendingLoadParams() {
+        Tab liveTab = createMockTab(1, mProfile);
+        stubPendingLoadTab(/* webContents= */ null);
+        ByteBuffer synthesizedBuf = stubSingleNavigationState();
+
+        List<Tab> tabList = List.of(liveTab, mTab);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(new Token(728L, 324789L));
+        HistoricalEntry group =
+                new HistoricalEntry(
+                        tabGroupId,
+                        "Foo",
+                        TabGroupColorId.GREY,
+                        tabList,
+                        /* savedTabGroupSyncId= */ null);
+
+        @TabRestoreEntryId int entryId = mHistoricalTabSaver.createHistoricalTabOrGroup(group);
+
+        assertEquals(22, entryId);
+        List<ByteBuffer> expectedBuffers = List.of(ByteBuffer.wrap(new byte[0]), synthesizedBuf);
+        int[] expectedVersions = new int[] {-1, WebContentsState.CONTENTS_STATE_CURRENT_VERSION};
+        verify(mHistoricalTabSaverJni)
+                .createHistoricalGroup(
+                        eq(mTabModel),
+                        eq(tabGroupId),
+                        eq(""),
+                        eq("Foo"),
+                        eq(TabGroupColorId.GREY),
+                        eq(tabList),
+                        eq(expectedBuffers),
+                        eq(expectedVersions));
+    }
+
+    private void stubPendingLoadTab(@Nullable WebContents webContents) {
+        LoadUrlParams pendingLoadParams = new LoadUrlParams("https://www.google.com");
+        when(mTab.getId()).thenReturn(0);
+        when(mTab.getProfile()).thenReturn(mProfile);
+        when(mTab.getTitle()).thenReturn("Google");
+        when(mTab.getUrl()).thenReturn(new GURL("https://www.google.com"));
+        when(mTab.getWebContents()).thenReturn(webContents);
+        when(mTab.getPendingLoadParams()).thenReturn(pendingLoadParams);
+    }
+
+    private void stubPendingEntryTab(NavigationEntry pendingEntry, @Nullable String tabTitle) {
+        when(mWebContents.getLastCommittedUrl()).thenReturn(GURL.emptyGURL());
+        when(mWebContents.getNavigationController()).thenReturn(mNavigationController);
+        when(mNavigationController.getVisibleEntry()).thenReturn(pendingEntry);
+        when(mTab.getId()).thenReturn(0);
+        when(mTab.getProfile()).thenReturn(mProfile);
+        if (tabTitle != null) {
+            when(mTab.getTitle()).thenReturn(tabTitle);
+        }
+        when(mTab.getWebContents()).thenReturn(mWebContents);
+        when(mTab.getPendingLoadParams()).thenReturn(null);
+    }
+
+    private static NavigationEntry createNavigationEntry(
+            GURL url, GURL virtualUrl, String title, boolean isInitialEntry) {
+        return new NavigationEntry(
+                /* index= */ 0,
+                url,
+                virtualUrl,
+                url,
+                title,
+                /* favicon= */ null,
+                /* transition= */ 0,
+                /* timestamp= */ 0L,
+                isInitialEntry);
+    }
+
+    private ByteBuffer stubSingleNavigationState() {
+        return stubSingleNavigationState("Google", "https://www.google.com");
+    }
+
+    private ByteBuffer stubSingleNavigationState(String title, String url) {
+        ByteBuffer buf = ByteBuffer.allocateDirect(4);
+        when(mWebContentsStateJni.createSingleNavigationStateAsByteBuffer(
+                        mProfile, title, url, null, 0, null))
+                .thenReturn(buf);
+        return buf;
     }
 
     /** Tests a bulk closure is collapsed to a group if there is just a group. */

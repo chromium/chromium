@@ -17,6 +17,7 @@
 #include "base/containers/flat_map.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
+#include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
@@ -24,6 +25,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/uuid.h"
 #include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/flags/android/chrome_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
 #include "chrome/browser/tab/web_contents_state.h"
@@ -36,6 +38,7 @@
 #include "components/sessions/core/tab_restore_service.h"
 #include "components/tab_groups/android/tab_group_id_jni_conversion.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -96,25 +99,42 @@ std::optional<SessionID> CreateHistoricalTab(
 
   auto scoped_web_contents = ScopedWebContents::CreateForTab(
       tab_android, &web_contents_state_byte_buffer);
-  if (!scoped_web_contents->web_contents()) {
+  content::WebContents* web_contents = scoped_web_contents->web_contents();
+  if (!web_contents) {
     return std::nullopt;
   }
 
   sessions::TabRestoreService* service =
-      TabRestoreServiceFactory::GetForProfile(Profile::FromBrowserContext(
-          scoped_web_contents->web_contents()->GetBrowserContext()));
+      TabRestoreServiceFactory::GetForProfile(
+          Profile::FromBrowserContext(web_contents->GetBrowserContext()));
   if (!service) {
     return std::nullopt;
+  }
+
+  // Attach TabLookupFromWebContents when `web_contents` is a temporary restored
+  // instance under kUndoableTabClosureRework so
+  // `TabRestoreServiceHelper::CreateHistoricalTab()` can resolve
+  // `AndroidLiveTabContext` and preserve `browser_id`, `pinned`, and
+  // `extra_data` (such as `kUndoOldTabIdKey` and `glic.*`).
+  bool attached_tab_lookup = false;
+  if (base::FeatureList::IsEnabled(
+          chrome::android::kUndoableTabClosureRework) &&
+      !tabs::TabLookupFromWebContents::FromWebContents(web_contents)) {
+    tabs::TabLookupFromWebContents::CreateForWebContents(web_contents,
+                                                         tab_android);
+    attached_tab_lookup = true;
   }
 
   // TODO(crbug/41496693): We should update AndroidLiveTabContext to return
   // group data for single tabs when not closing an entire group to align with
   // desktop. Right now any individual tab closure is treated as not being in a
   // group.
-  return service->CreateHistoricalTab(
-      sessions::ContentLiveTab::GetOrCreateForWebContents(
-          scoped_web_contents->web_contents()),
-      index);
+  std::optional<SessionID> id = service->CreateHistoricalTab(
+      sessions::ContentLiveTab::GetOrCreateForWebContents(web_contents), index);
+  if (attached_tab_lookup) {
+    web_contents->RemoveUserData(tabs::TabLookupFromWebContents::UserDataKey());
+  }
+  return id;
 }
 
 std::optional<SessionID> CreateHistoricalGroup(
@@ -262,9 +282,9 @@ content::WebContents* ScopedWebContents::web_contents() const {
 std::unique_ptr<ScopedWebContents> ScopedWebContents::CreateForTab(
     TabAndroid* tab,
     const WebContentsStateByteBuffer* web_contents_state) {
-  if (tab->web_contents()) {
-    return std::make_unique<ScopedWebContents>(tab->web_contents());
-  }
+  // Prefer an explicit valid `web_contents_state` over `tab->web_contents()` so
+  // tabs with an unnavigated or discarded `WebContents` plus
+  // `pendingLoadParams` restore the synthesized or appended navigation state.
   if (web_contents_state->state_version() !=
       WebContentsState::kInvalidBufferVersion) {
     auto native_contents = WebContentsState::RestoreContentsFromByteBuffer(
@@ -273,6 +293,9 @@ std::unique_ptr<ScopedWebContents> ScopedWebContents::CreateForTab(
     if (native_contents) {
       return std::make_unique<ScopedWebContents>(std::move(native_contents));
     }
+  }
+  if (tab->web_contents()) {
+    return std::make_unique<ScopedWebContents>(tab->web_contents());
   }
   // Fallback to an empty web contents in the event state restoration
   // fails. This will just not be added to the TabRestoreService.
@@ -285,6 +308,14 @@ std::unique_ptr<ScopedWebContents> ScopedWebContents::CreateForTab(
       content::WebContents::CreateParams::kNoRendererProcess;
   return std::make_unique<ScopedWebContents>(
       content::WebContents::Create(params));
+}
+
+std::optional<SessionID> CreateHistoricalTabForTesting(
+    TabAndroid* tab_android,
+    int index,
+    WebContentsStateByteBuffer web_contents_state_byte_buffer) {
+  return CreateHistoricalTab(tab_android, index,
+                             std::move(web_contents_state_byte_buffer));
 }
 
 // Static JNI methods.

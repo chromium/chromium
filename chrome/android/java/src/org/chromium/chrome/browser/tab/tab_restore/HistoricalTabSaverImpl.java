@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.tab.tab_restore;
 
+import android.text.TextUtils;
+
 import androidx.annotation.IntDef;
 
 import org.jni_zero.JNINamespace;
@@ -13,11 +15,18 @@ import org.jni_zero.NativeMethods;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabRestoreEntryId;
+import org.chromium.chrome.browser.tab.TabStateExtractor;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tabmodel.TabModel;
+import org.chromium.components.embedder_support.util.UrlUtilities;
 import org.chromium.components.tab_groups.TabGroupId;
+import org.chromium.content_public.browser.LoadUrlParams;
+import org.chromium.content_public.browser.NavigationController;
+import org.chromium.content_public.browser.NavigationEntry;
+import org.chromium.content_public.browser.WebContents;
 import org.chromium.url.GURL;
 
 import java.lang.annotation.Retention;
@@ -96,6 +105,11 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
         List<HistoricalEntry> validEntries = getValidatedEntries(entries);
         if (validEntries.isEmpty()) return INVALID_TAB_RESTORE_ENTRY_ID;
 
+        // If there is only a single valid tab remaining save it individually.
+        if (validEntries.size() == 1 && validEntries.get(0).isSingleTab()) {
+            return createHistoricalTabInternal(validEntries.get(0).getTabs().get(0));
+        }
+
         int totalTabs = 0;
         int groupCount = 0;
         for (HistoricalEntry entry : validEntries) {
@@ -156,11 +170,6 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
             }
         }
 
-        // If there is only a single valid tab remaining save it individually.
-        if (validEntries.size() == 1 && validEntries.get(0).isSingleTab()) {
-            return createHistoricalTabInternal(allTabs.get(0));
-        }
-
         // If there is only a single entry and more than one tab remaining so this is a group.
         if (validEntries.size() == 1 && !validEntries.get(0).isSingleTab()) {
             RecordHistogram.recordEnumeratedHistogram(
@@ -219,17 +228,45 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
         if (tabIdExistsInSecondaryModel(tab.getId())) return false;
 
         GURL committedUrlOrFrozenUrl;
-        if (tab.getWebContents() != null) {
+        boolean reworkEnabled = ChromeFeatureList.sUndoableTabClosureRework.isEnabled();
+        if (reworkEnabled && tab.getPendingLoadParams() != null) {
+            committedUrlOrFrozenUrl = tab.getUrl();
+        } else if (tab.getWebContents() != null) {
             committedUrlOrFrozenUrl = tab.getWebContents().getLastCommittedUrl();
+            if (reworkEnabled && !isValidNonEmptyUrl(committedUrlOrFrozenUrl)) {
+                NavigationEntry pendingEntry = getPendingNavigationEntry(tab.getWebContents());
+                if (pendingEntry != null) {
+                    committedUrlOrFrozenUrl = pendingEntry.getVirtualUrl();
+                }
+            }
         } else {
             if (tab.getWebContentsState() == null) return false;
 
             committedUrlOrFrozenUrl = tab.getUrl();
         }
 
-        return committedUrlOrFrozenUrl != null
-                && committedUrlOrFrozenUrl.isValid()
-                && !committedUrlOrFrozenUrl.isEmpty();
+        return isValidNonEmptyUrl(committedUrlOrFrozenUrl);
+    }
+
+    private static boolean isValidNonEmptyUrl(@Nullable GURL url) {
+        return url != null && url.isValid() && !url.isEmpty();
+    }
+
+    private static @Nullable NavigationEntry getPendingNavigationEntry(WebContents webContents) {
+        NavigationController controller = webContents.getNavigationController();
+        NavigationEntry entry = controller != null ? controller.getVisibleEntry() : null;
+        if (entry == null || entry.isInitialEntry()) return null;
+        // Restrict uncommitted synthesis to HTTP/HTTPS so renderer-initiated data:/filesystem:
+        // pending entries cannot bypass BlockedSchemeNavigationThrottle on restore. Note that
+        // uncommitted renderer-initiated HTTP/HTTPS entries on unmodified blank tabs still restore
+        // as browser-initiated (is_renderer_initiated = false, no initiator origin /
+        // Sec-Fetch-Site: none); check !entry->IsRendererInitiated() natively in a follow-up if
+        // that needs to be restricted further.
+        if (!UrlUtilities.isHttpOrHttps(entry.getUrl())
+                || !UrlUtilities.isHttpOrHttps(entry.getVirtualUrl())) {
+            return null;
+        }
+        return entry;
     }
 
     private boolean tabIdExistsInSecondaryModel(int tabId) {
@@ -258,9 +295,8 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
     }
 
     /**
-     * Generate a valid list of {@link HistoricalEntry}s.
-     * - Filter out {@link Tab}s that do not pass the {@link #shouldSave(Tab)}.
-     * - Drop {@link HistoricalEntry} if empty after validation.
+     * Generate a valid list of {@link HistoricalEntry}s. - Filter out {@link Tab}s that do not pass
+     * the {@link #shouldSave(Tab)}. - Drop {@link HistoricalEntry} if empty after validation.
      */
     private List<HistoricalEntry> getValidatedEntries(List<HistoricalEntry> entries) {
         List<HistoricalEntry> validatedEntries = new ArrayList<>();
@@ -287,12 +323,35 @@ public class HistoricalTabSaverImpl implements HistoricalTabSaver {
 
     private static WebContentsState getWebContentsState(Tab tab) {
         WebContentsState tempState = WebContentsState.getTempWebContentsState();
-        // If WebContents exists, on the native side during frozen tab restoration the same check
-        // will be made and return the contents immediately, skipping the logic that requires
-        // restoring from the WebContentsState. This tempState acts as an empty object placeholder.
-        if (tab.getWebContents() != null) return tempState;
+        boolean reworkEnabled = ChromeFeatureList.sUndoableTabClosureRework.isEnabled();
+        boolean usePendingLoad = reworkEnabled && tab.getPendingLoadParams() != null;
+        WebContents webContents = tab.getWebContents();
+        // If WebContents exists and there are no pending load params to synthesize or append,
+        // native uses tab->web_contents() directly unless the WebContents is still on its initial
+        // blank navigation with a pending entry (e.g. a lazy tab closed before commit).
+        if (webContents != null && !usePendingLoad) {
+            if (reworkEnabled && !isValidNonEmptyUrl(webContents.getLastCommittedUrl())) {
+                NavigationEntry pendingEntry = getPendingNavigationEntry(webContents);
+                if (pendingEntry != null) {
+                    String title =
+                            !TextUtils.isEmpty(tab.getTitle())
+                                    ? tab.getTitle()
+                                    : pendingEntry.getTitle();
+                    WebContentsState state =
+                            WebContentsState.createSingleNavigationWebContentsState(
+                                    tab.getProfile(),
+                                    title,
+                                    new LoadUrlParams(pendingEntry.getVirtualUrl()));
+                    return (state == null) ? tempState : state;
+                }
+            }
+            return tempState;
+        }
 
-        WebContentsState state = tab.getWebContentsState();
+        WebContentsState state =
+                usePendingLoad
+                        ? TabStateExtractor.getWebContentsState(tab)
+                        : tab.getWebContentsState();
         return (state == null) ? tempState : state;
     }
 
