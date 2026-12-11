@@ -2,12 +2,15 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/values.h"
@@ -43,6 +46,7 @@
 #include "components/permissions/features.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/permissions/permission_uma_constants.h"
+#include "components/permissions/test/mock_permission_request.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
@@ -470,6 +474,68 @@ INSTANTIATE_TEST_SUITE_P(
     [](const testing::TestParamInfo<TabSwitchTestCase>& info) {
       return info.param.name;
     });
+
+class PermissionRequestChipIgnoreReentrancyBrowserTest
+    : public InProcessBrowserTest {};
+
+// Ignoring the requests runs their callbacks synchronously, and
+// `PermissionContextBase::NotifyPermissionSet()` refreshes the location bar
+// from them. While the user is typing in the omnibox, that refresh resets the
+// chip again before `Ignore()` returns. The nested reset must not ignore the
+// requests a second time, which would free the requests that the outer
+// `Ignore()` is still cancelling (crbug.com/593522968).
+IN_PROC_BROWSER_TEST_F(PermissionRequestChipIgnoreReentrancyBrowserTest,
+                       LocationBarRefreshWhileIgnoringDoesNotIgnoreAgain) {
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  LocationBar* lb = GetLocationBar(browser());
+  permissions::PermissionRequestManager* manager =
+      permissions::PermissionRequestManager::FromWebContents(web_contents);
+  RequestDecisionRecorder decisions(manager);
+
+  auto request = std::make_unique<permissions::MockPermissionRequest>(
+      permissions::RequestType::kNotifications,
+      permissions::PermissionRequestGestureType::GESTURE);
+  auto duplicate = request->CreateDuplicateRequest();
+  ChipController* chip_controller = lb->GetChipController();
+  bool requests_pending_after_refresh = false;
+  duplicate->RegisterOnPermissionDecidedCallback(
+      base::BindLambdaForTesting([&] {
+        // The chip has already cleared its own state, so the refresh below
+        // finds no active prompt and doesn't reach `Ignore()` at all. This
+        // checks the `ChipController` side of the fix; the
+        // `PermissionRequestManager` guard would block a nested `Ignore()`
+        // anyway.
+        EXPECT_FALSE(chip_controller->IsPermissionPromptChipVisible());
+        EXPECT_FALSE(
+            chip_controller->active_permission_request_manager().has_value());
+        EXPECT_FALSE(chip_controller->permission_prompt_model());
+        // Stands in for the location bar refresh that `NotifyPermissionSet()`
+        // triggers through `UpdateTabContext()`.
+        lb->OnChanged();
+        requests_pending_after_refresh = manager->IsRequestInProgress();
+      }));
+
+  permissions::PermissionRequestObserver observer(web_contents);
+  manager->AddRequest(web_contents->GetPrimaryMainFrame(), std::move(request));
+  manager->AddRequest(web_contents->GetPrimaryMainFrame(),
+                      std::move(duplicate));
+  observer.Wait();
+  chip_controller->chip()->EndAnimationForTesting();
+  ASSERT_TRUE(WaitForBubbleAnchor(lb));
+  ASSERT_TRUE(chip_controller->IsPermissionPromptChipVisible());
+
+  // Typing in the omnibox resets the chip, which ignores the requests.
+  lb->GetOmniboxView()->SetUserText(u"search query");
+  lb->GetOmniboxController()->edit_model()->SetInputInProgress(true);
+  ASSERT_TRUE(
+      base::test::RunUntil([&] { return !manager->IsRequestInProgress(); }));
+
+  // The refresh during `Ignore()` didn't finalize the requests itself.
+  EXPECT_TRUE(requests_pending_after_refresh);
+  EXPECT_THAT(decisions.decisions(),
+              testing::ElementsAre(permissions::PermissionAction::IGNORED));
+}
 
 class PermissionRequestChipBrowserUiTest : public UiBrowserTest {
  public:

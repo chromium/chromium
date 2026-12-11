@@ -16,8 +16,11 @@
 #include "base/containers/flat_set.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -871,6 +874,149 @@ TEST_F(PermissionRequestManagerTest, DuplicateRequest) {
     EXPECT_TRUE(request2_state.finished);
   }
 }
+
+namespace {
+
+enum class NestedDecisionType {
+  kAccept,
+  kAcceptThisTime,
+  kDeny,
+  kDismiss,
+  kIgnore,
+};
+
+// Counts decisions, and optionally runs `on_decided` from `OnRequestDecided()`.
+class DecisionObserver : public PermissionRequestManager::Observer {
+ public:
+  DecisionObserver(PermissionRequestManager* manager,
+                   base::RepeatingClosure on_decided)
+      : on_decided_(std::move(on_decided)) {
+    observation_.Observe(manager);
+  }
+
+  int decision_count() const { return decision_count_; }
+
+  // PermissionRequestManager::Observer:
+  void OnRequestDecided(PermissionAction action) override {
+    ++decision_count_;
+    if (on_decided_) {
+      on_decided_.Run();
+    }
+  }
+
+ private:
+  base::RepeatingClosure on_decided_;
+  int decision_count_ = 0;
+  base::ScopedObservation<PermissionRequestManager,
+                          PermissionRequestManager::Observer>
+      observation_{this};
+};
+
+// Runs each decision method both as the outer decision and as the nested one,
+// so every method's guard is exercised on both sides.
+class PermissionRequestManagerNestedDecisionTest
+    : public PermissionRequestManagerTest,
+      public testing::WithParamInterface<NestedDecisionType> {
+ protected:
+  void Decide() {
+    switch (GetParam()) {
+      case NestedDecisionType::kAccept:
+        Accept();
+        break;
+      case NestedDecisionType::kAcceptThisTime:
+        AcceptThisTime();
+        break;
+      case NestedDecisionType::kDeny:
+        Deny();
+        break;
+      case NestedDecisionType::kDismiss:
+        Dismiss();
+        break;
+      case NestedDecisionType::kIgnore:
+        Ignore();
+        break;
+    }
+  }
+};
+
+// A request's callback can lead to another decision on the requests that are
+// being decided, e.g. when the location bar refreshes and resets its permission
+// chip (crbug.com/593522968). The nested decision must be ignored, since
+// finalizing the requests would free them while the outer decision is still
+// using them.
+TEST_P(PermissionRequestManagerNestedDecisionTest,
+       NestedDecisionFromRequestCallbackIsIgnored) {
+  auto request = std::make_unique<MockPermissionRequest>(
+      request1_.first, PermissionRequestGestureType::GESTURE);
+  auto request_dupe = request->CreateDuplicateRequest();
+  bool request_in_progress_after_nested_decision = false;
+  request_dupe->RegisterOnPermissionDecidedCallback(
+      base::BindLambdaForTesting([&] {
+        Decide();
+        request_in_progress_after_nested_decision =
+            manager_->IsRequestInProgress();
+      }));
+
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request));
+  WaitForBubbleToBeShown();
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request_dupe));
+  DecisionObserver observer(manager_, base::RepeatingClosure());
+
+  Decide();
+
+  EXPECT_TRUE(request_in_progress_after_nested_decision);
+  EXPECT_EQ(observer.decision_count(), 1);
+  EXPECT_FALSE(manager_->IsRequestInProgress());
+}
+
+// Same as above, but the nested decision comes from an observer of the outer
+// decision, e.g. `ChipController::OnRequestDecided()` resetting the chip.
+TEST_P(PermissionRequestManagerNestedDecisionTest,
+       NestedDecisionFromObserverIsIgnored) {
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       CreateRequest(request1_));
+  WaitForBubbleToBeShown();
+  bool request_in_progress_after_nested_decision = false;
+  DecisionObserver observer(manager_, base::BindLambdaForTesting([&] {
+                              Ignore();
+                              request_in_progress_after_nested_decision =
+                                  manager_->IsRequestInProgress();
+                            }));
+
+  Decide();
+
+  EXPECT_TRUE(request_in_progress_after_nested_decision);
+  EXPECT_EQ(observer.decision_count(), 1);
+  EXPECT_FALSE(manager_->IsRequestInProgress());
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    PermissionRequestManagerNestedDecisionTest,
+    testing::Values(NestedDecisionType::kAccept,
+                    NestedDecisionType::kAcceptThisTime,
+                    NestedDecisionType::kDeny,
+                    NestedDecisionType::kDismiss,
+                    NestedDecisionType::kIgnore),
+    [](const testing::TestParamInfo<NestedDecisionType>& info) {
+      switch (info.param) {
+        case NestedDecisionType::kAccept:
+          return "Accept";
+        case NestedDecisionType::kAcceptThisTime:
+          return "AcceptThisTime";
+        case NestedDecisionType::kDeny:
+          return "Deny";
+        case NestedDecisionType::kDismiss:
+          return "Dismiss";
+        case NestedDecisionType::kIgnore:
+          return "Ignore";
+      }
+      NOTREACHED();
+    });
+
+}  // namespace
 
 TEST_F(PermissionRequestManagerTest,
        QueuedRequestFromDetachedSubframeCancelsDuplicates) {
@@ -4041,6 +4187,32 @@ TEST_F(PermissionRequestManagerTest,
   EXPECT_FALSE(prompt_factory_->is_visible());
   EXPECT_FALSE(manager_->IsRequestInProgress());
   EXPECT_EQ(prompt_factory_->show_count(), 2);
+}
+
+// When accepting an embedded permission prompt advances the flow to a prompt
+// whose view can't be created, `RecreateView()` ignores the requests from
+// within the accept. That `Ignore()` must still finalize them.
+TEST_F(PermissionRequestManagerTest,
+       EmbeddedPromptFinalizesWhenNextViewCannotBeCreatedDuringAccept) {
+  client_.SetCanPromptSystemPermission(true);
+
+  MockPermissionRequest::MockPermissionRequestState request_state;
+  auto request = std::make_unique<MockPermissionRequest>(
+      GURL(MockPermissionRequest::kDefaultOrigin), RequestType::kCameraStream,
+      /*embedded_permission_element_initiated=*/true,
+      request_state.GetWeakPtr());
+  manager_->AddRequest(web_contents()->GetPrimaryMainFrame(),
+                       std::move(request));
+  WaitForBubbleToBeShown();
+  ASSERT_TRUE(prompt_factory_->is_visible());
+
+  manager_->set_view_factory_for_testing(base::BindRepeating(
+      [](content::WebContents*, PermissionPrompt::Delegate*)
+          -> std::unique_ptr<PermissionPrompt> { return nullptr; }));
+  Accept();
+
+  EXPECT_TRUE(request_state.finished);
+  EXPECT_FALSE(manager_->IsRequestInProgress());
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
 

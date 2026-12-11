@@ -725,6 +725,16 @@ class PermissionRequestManager
   // and thus invalidate the iterator being used to issue the callback.
   bool can_preempt_current_request_ = true;
 
+  // True while `Accept()`, `AcceptThisTime()`, `Deny()`, `Dismiss()` or
+  // `Ignore()` runs. They run the requests' callbacks and notify observers
+  // synchronously, and that can lead to another decision on the same requests
+  // (e.g. the location bar refreshes and resets its permission chip, which
+  // calls `Ignore()`). That nested decision would finalize and free the
+  // requests that the outer one is still using, so it is ignored instead.
+  // `RecreateView()` clears this around its own `Ignore()`, which can
+  // legitimately run once the outer decision has finished its callbacks.
+  bool is_deciding_current_requests_ = false;
+
   std::optional<base::TimeDelta> time_to_decision_for_test_;
 
   std::optional<bool> enabled_app_level_notification_permission_for_testing_;
