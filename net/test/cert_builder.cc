@@ -1254,19 +1254,16 @@ void CertBuilder::Invalidate() {
 }
 
 void CertBuilder::GenerateECKey() {
-  auto private_key = crypto::keypair::PrivateKey::GenerateEcP256();
-  SetKey(bssl::UpRef(private_key.key()));
+  SetKey(crypto::keypair::PrivateKey::GenerateEcP384());
 }
 
 void CertBuilder::GenerateRSAKey() {
   // TODO(https://crbug.com/426228064): Can we just use a hardcoded key here?
-  auto private_key = crypto::keypair::PrivateKey::GenerateRsa2048();
-  SetKey(bssl::UpRef(private_key.key()));
+  SetKey(crypto::keypair::PrivateKey::GenerateRsa2048());
 }
 
 void CertBuilder::GenerateMldsa44Key() {
-  auto private_key = crypto::keypair::PrivateKey::GenerateMldsa44();
-  SetKey(bssl::UpRef(private_key.key()));
+  SetKey(crypto::keypair::PrivateKey::GenerateMldsa44());
 }
 
 bool CertBuilder::UseKeyFromFile(const base::FilePath& key_file) {
@@ -1281,6 +1278,10 @@ bool CertBuilder::UseKeyFromFile(const base::FilePath& key_file) {
 void CertBuilder::SetKey(bssl::UniquePtr<EVP_PKEY> key) {
   key_ = std::move(key);
   Invalidate();
+}
+
+void CertBuilder::SetKey(crypto::keypair::PrivateKey key) {
+  SetKey(bssl::UpRef(key.key()));
 }
 
 void CertBuilder::GenerateSubjectKeyIdentifier() {

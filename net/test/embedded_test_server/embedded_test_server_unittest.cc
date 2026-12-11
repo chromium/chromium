@@ -37,6 +37,7 @@
 #include "net/base/proxy_server.h"
 #include "net/base/test_completion_callback.h"
 #include "net/base/upload_bytes_element_reader.h"
+#include "net/cert/x509_certificate.h"
 #include "net/http/bidirectional_stream.h"
 #include "net/http/bidirectional_stream_request_info.h"
 #include "net/http/http_network_session.h"
@@ -922,6 +923,41 @@ TEST_P(EmbeddedTestServerTest, GetCertificate) {
     EXPECT_EQ(cert->issuer().common_name, cert_entry.issuer_common_name);
     EXPECT_EQ(cert->intermediate_buffers().size(), cert_entry.certs_count - 1);
   }
+}
+
+TEST_P(EmbeddedTestServerTest, GeneratedCertificateKeyTypes) {
+  if (GetParam().type != EmbeddedTestServer::TYPE_HTTPS) {
+    return;
+  }
+
+  EmbeddedTestServer::ServerCertificateConfig cert_config;
+  cert_config.root = EmbeddedTestServer::RootType::kUniqueRoot;
+  cert_config.intermediate = EmbeddedTestServer::IntermediateType::kInHandshake;
+  server_->SetSSLConfig(cert_config);
+  ASSERT_TRUE(server_->InitializeAndListen());
+
+  scoped_refptr<X509Certificate> leaf = server_->GetCertificate();
+  ASSERT_TRUE(leaf);
+  size_t key_bits = 0;
+  X509Certificate::PublicKeyType key_type =
+      X509Certificate::kPublicKeyTypeUnknown;
+  X509Certificate::GetPublicKeyInfo(leaf->cert_buffer(), &key_bits, &key_type);
+  EXPECT_EQ(X509Certificate::kPublicKeyTypeECDSA, key_type);
+  EXPECT_EQ(256u, key_bits);
+
+  scoped_refptr<X509Certificate> intermediate =
+      server_->GetGeneratedIntermediate();
+  ASSERT_TRUE(intermediate);
+  X509Certificate::GetPublicKeyInfo(intermediate->cert_buffer(), &key_bits,
+                                    &key_type);
+  EXPECT_EQ(X509Certificate::kPublicKeyTypeECDSA, key_type);
+  EXPECT_EQ(384u, key_bits);
+
+  scoped_refptr<X509Certificate> root = server_->GetRoot();
+  ASSERT_TRUE(root);
+  X509Certificate::GetPublicKeyInfo(root->cert_buffer(), &key_bits, &key_type);
+  EXPECT_EQ(X509Certificate::kPublicKeyTypeECDSA, key_type);
+  EXPECT_EQ(384u, key_bits);
 }
 
 TEST_P(EmbeddedTestServerTest, AcceptCHFrame) {

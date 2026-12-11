@@ -12,6 +12,7 @@
 #include "base/base64url.h"
 #include "base/json/json_string_value_serializer.h"
 #include "crypto/ecdsa_utils.h"
+#include "crypto/keypair.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/ec_key.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
@@ -41,7 +42,7 @@ void TwoQwacCertBindingBuilder::GenerateKeyForSigAlg() {
       cert_chain_[0]->GenerateRSAKey();
       break;
     case JwsSigAlg::kEcdsaP256Sha256:
-      cert_chain_[0]->GenerateECKey();
+      cert_chain_[0]->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
   }
   Invalidate();
 }

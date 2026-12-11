@@ -33,6 +33,7 @@
 #include "base/test/bind.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
+#include "crypto/keypair.h"
 #include "net/base/hex_utils.h"
 #include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
@@ -601,6 +602,11 @@ EmbeddedTestServer::GenerateCertAndKey(
   } else {
     leaf = std::make_unique<CertBuilder>(nullptr, root.get());
   }
+  // Use a P-256 key for the leaf certificate rather than CertBuilder's default
+  // P-384 so that older TLS clients that do not support P-384 (such as Android
+  // 7.0's Conscrypt) can still complete the handshake. This can be removed if
+  // the cronet minimum supported Android version is increased past API 24.
+  leaf->SetKey(crypto::keypair::PrivateKey::GenerateEcP256());
   std::vector<GURL> leaf_ca_issuers_urls;
   std::vector<GURL> leaf_ocsp_urls;
 
