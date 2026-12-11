@@ -83,6 +83,7 @@ the following, which also corresponds to an implementation in code:
 - Desktop - note that a desktop Figma component may correspond to a WebUI
   implementation, a C++ Views implementation, or both.
 - Android (Clank)
+- iOS (Bling)
 
 ### Step 3: Identify Equivalent Component(s) in Code
 
@@ -127,22 +128,26 @@ Keep in mind that **Figma-to-code mappings can be many-to-many**:
 #### Android (Clank)
 
 1. Clank Android components are located under:
-   - `ui/android/java/src/org/chromium/ui/widget/` (e.g., `ButtonCompat.java`,
-     `ChromeImageButton.java`, `AnchoredPopupWindow.java`,
-     `EditTextWithLeading.java`).
-   - `components/browser_ui/widget/android/java/src/org/chromium/components/browser_ui/widget/`
-     (e.g., `chips/ChipView.java`, `CheckBoxWithDescription.java`,
-     `RadioButtonWithDescription.java`, `MaterialSwitchWithText.java`,
-     `textbubble/TextBubble.java`, `listmenu/ListMenu.java`).
-   - `components/browser_ui/bottomsheet/android/` (e.g.,
-     `BottomSheetController.java`).
-   - `components/browser_ui/modaldialog/android/` (e.g.,
-     `ModalDialogView.java`).
+   - `ui/android/java/src/org/chromium/ui/widget/`
+   - `components/browser_ui/` (especially `widget/android/`,
+     `bottomsheet/android/`, and `modaldialog/android/`)
 2. Identify the corresponding Java class files and XML resource styles in
    `components/browser_ui/styles/android/java/res/values/styles.xml` and
-   `ui/android/java/res/values/styles.xml` (e.g., `@style/FilledButton`,
-   `@style/Widget.BrowserUI.CheckBox`).
+   `ui/android/java/res/values/styles.xml`.
 3. Identify MVC bindings if applicable (`PropertyModel`, `ViewBinder`).
+
+#### iOS (Bling)
+
+1. Bling iOS components are located under:
+   - `ios/chrome/common/ui/`
+   - `ios/chrome/browser/shared/ui/`
+   - Feature `ui_bundled/` or `ui/` directories under `ios/chrome/browser/`
+2. Identify both UIKit system controls and any shared Bling subclasses, content
+   configurations, or coordinators.
+3. Check `ios/chrome/common/ui/colors/semantic_color_names.h` (and its
+   `resources/*.colorset/Contents.json` assets) for semantic color definitions,
+   and `ios/chrome/browser/appearance/ui_bundled/appearance_customization.mm`
+   for global `UIAppearance` overrides.
 
 ### Step 4: Map Design Tokens
 
@@ -155,6 +160,9 @@ Keep in mind that **Figma-to-code mappings can be many-to-many**:
      - Clank (Android) resource macros/attributes (e.g.,
        `@macro/default_control_color_active`, `?attr/colorPrimary`, or
        `SemanticColorUtils.getFilledButtonBgColor(context)`).
+     - Bling (iOS) semantic color names (e.g., `kBlueColor`, `kTextPrimaryColor`
+       in `ios/chrome/common/ui/colors/semantic_color_names.h`) or UIKit dynamic
+       colors (e.g., `UIColor.labelColor`).
 2. Compare typography:
    - Inspect font weights, font sizes, and line heights. Note any delta
      calculations or hardcoded styles (`@dimen/text_size_*`,

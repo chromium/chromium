@@ -16,6 +16,8 @@ Design System components mapped to their equivalents in code:
   C++ Views, and WebUI.
 - Clank ([components_clank.md](./references/components_clank.md)): Figma and
   Android.
+- Bling ([components_bling.md](./references/components_bling.md)): Figma and
+  iOS.
 
 For example, to find what a Figma `Checkbox` maps to in WebUI, find `Checkbox`
 under the **Figma Component** column and then in that row, see the value under
