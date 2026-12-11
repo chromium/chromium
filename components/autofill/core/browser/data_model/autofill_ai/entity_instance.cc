@@ -51,6 +51,7 @@
 #include "components/personal_context/proto/features/at_memory.pb.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 #include "url/url_constants.h"
 
 namespace autofill {
@@ -807,7 +808,7 @@ bool EntityInstance::IsUnmaskedEntity() const {
              });
 }
 
-bool EntityInstance::IsAffiliatedWithUrl(const GURL& url) const {
+bool EntityInstance::IsAffiliatedWithOrigin(const url::Origin& origin) const {
   std::optional<AttributeType> domain_attr_type =
       GetDomainAttributeType(type());
   if (!domain_attr_type) {
@@ -823,7 +824,7 @@ bool EntityInstance::IsAffiliatedWithUrl(const GURL& url) const {
     return false;
   }
   return affiliations::IsExtendedPublicSuffixDomainMatch(
-      GetGURLFromDomain(domain_val), url, {});
+      GetGURLFromDomain(domain_val), origin.GetURL(), {});
 }
 
 EntityInstance EntityInstance::CopyWithNewEntityId(EntityId id) const {

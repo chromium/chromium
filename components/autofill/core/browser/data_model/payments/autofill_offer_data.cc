@@ -11,6 +11,7 @@
 #include "base/time/time.h"
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -132,11 +133,15 @@ bool AutofillOfferData::IsActive() const {
   return expiry_ > base::Time::Now();
 }
 
-bool AutofillOfferData::IsEligibleForOrigin(const GURL& origin) const {
+bool AutofillOfferData::IsEligibleForOrigin(const url::Origin& origin) const {
+  if (origin.opaque()) {
+    return false;
+  }
+  const GURL origin_url = origin.GetURL();
   return std::ranges::any_of(
-      merchant_origins_, [&origin](const GURL& merchant_origin) {
+      merchant_origins_, [&origin_url](const GURL& merchant_origin) {
         return affiliations::IsExtendedPublicSuffixDomainMatch(merchant_origin,
-                                                               origin, {});
+                                                               origin_url, {});
       });
 }
 

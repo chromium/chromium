@@ -523,9 +523,7 @@ PaymentMethodAccessoryControllerImpl::GetPromoCodeOffers() const {
   }
 
   return paydm()->GetActiveAutofillPromoCodeOffersForOrigin(
-      autofill_manager->client()
-          .GetLastCommittedPrimaryMainFrameURL()
-          .DeprecatedGetOriginAsURL());
+      autofill_manager->client().GetLastCommittedPrimaryMainFrameOrigin());
 }
 
 std::vector<Iban> PaymentMethodAccessoryControllerImpl::GetIbans() const {

@@ -10,6 +10,7 @@
 #include "base/check_deref.h"
 #include "components/autofill/core/browser/data_manager/payments/payments_data_manager.h"
 #include "components/autofill/core/browser/data_model/payments/autofill_offer_data.h"
+#include "url/origin.h"
 
 namespace autofill {
 AutofillOfferManager::AutofillOfferManager(
@@ -18,22 +19,12 @@ AutofillOfferManager::AutofillOfferManager(
 
 AutofillOfferManager::~AutofillOfferManager() = default;
 
-bool AutofillOfferManager::IsUrlEligible(
-    const GURL& last_committed_primary_main_frame_url) {
-  return !payments_data_manager_
-              ->GetActiveAutofillPromoCodeOffersForOrigin(
-                  last_committed_primary_main_frame_url
-                      .DeprecatedGetOriginAsURL())
-              .empty();
-}
-
-const AutofillOfferData* AutofillOfferManager::GetOfferForUrl(
-    const GURL& last_committed_primary_main_frame_url) const {
+const AutofillOfferData* AutofillOfferManager::GetOfferForOrigin(
+    const url::Origin& origin) const {
   // `GetActiveAutofillPromoCodeOffersForOrigin()` returns the most recently
   // issued offers first, so the first offer is the most recently issued one.
   std::vector<const AutofillOfferData*> offers =
-      payments_data_manager_->GetActiveAutofillPromoCodeOffersForOrigin(
-          last_committed_primary_main_frame_url.DeprecatedGetOriginAsURL());
+      payments_data_manager_->GetActiveAutofillPromoCodeOffersForOrigin(origin);
   return offers.empty() ? nullptr : offers.front();
 }
 

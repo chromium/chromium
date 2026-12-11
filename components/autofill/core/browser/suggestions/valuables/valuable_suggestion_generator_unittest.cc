@@ -4,6 +4,7 @@
 
 #include "components/autofill/core/browser/suggestions/valuables/valuable_suggestion_generator.h"
 
+#include <string_view>
 #include <variant>
 #include <vector>
 
@@ -36,6 +37,10 @@ namespace {
 
 using testing::Field;
 using testing::Matcher;
+
+url::Origin MakeOrigin(std::string_view url) {
+  return url::Origin::Create(GURL(url));
+}
 
 // Custom matcher to verify the icon image expectations.
 MATCHER_P2(SuggestionIconHasImageOrUrl, expected_image, expected_url, "") {
@@ -322,12 +327,11 @@ TEST_F(ValuableSuggestionGeneratorTest,
       Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
                  SuggestionType::kManageAddress)};
 
+  const url::Origin main_frame_origin =
+      MakeOrigin("https://common-matching-domain.example/test");
   std::vector<Suggestion> loyalty_card_suggestions =
       CreateLoyaltyCardSuggestionsForMerge(
-          valuables_data_manager(),
-          GURL("https://common-matching-domain.example/test"),
-          url::Origin::Create(
-              GURL("https://common-matching-domain.example/test")));
+          valuables_data_manager(), main_frame_origin, main_frame_origin);
   MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
                                          std::move(loyalty_card_suggestions));
 
@@ -394,10 +398,11 @@ TEST_F(ValuableSuggestionGeneratorTest,
       Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
                  SuggestionType::kManageAddress)};
 
+  const url::Origin main_frame_origin =
+      MakeOrigin("https://common-domain.example/test");
   std::vector<Suggestion> loyalty_card_suggestions =
       CreateLoyaltyCardSuggestionsForMerge(
-          valuables_data_manager(), GURL("https://common-domain.example/test"),
-          url::Origin::Create(GURL("https://common-domain.example/test")));
+          valuables_data_manager(), main_frame_origin, main_frame_origin);
   MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
                                          std::move(loyalty_card_suggestions));
 
@@ -452,12 +457,11 @@ TEST_F(ValuableSuggestionGeneratorTest,
       Suggestion(l10n_util::GetStringUTF16(IDS_AUTOFILL_MANAGE_ADDRESSES),
                  SuggestionType::kManageAddress)};
 
+  const url::Origin main_frame_origin =
+      MakeOrigin("https://common-matching-domain.example/test");
   std::vector<Suggestion> loyalty_card_suggestions =
       CreateLoyaltyCardSuggestionsForMerge(
-          valuables_data_manager(),
-          GURL("https://common-matching-domain.example/test"),
-          url::Origin::Create(
-              GURL("https://common-matching-domain.example/test")));
+          valuables_data_manager(), main_frame_origin, main_frame_origin);
   MergeLoyaltyCardsAndAddressSuggestions(email_suggestions,
                                          std::move(loyalty_card_suggestions));
 
@@ -532,8 +536,8 @@ TEST_F(ValuableSuggestionGeneratorTest,
   std::vector<Suggestion> loyalty_card_suggestions =
       CreateLoyaltyCardSuggestionsForMerge(
           valuables_data_manager(),
-          GURL("https://common-matching-domain.example/test"),
-          url::Origin::Create(GURL("https://cross-origin.example")));
+          MakeOrigin("https://common-matching-domain.example/test"),
+          MakeOrigin("https://cross-origin.example"));
   EXPECT_TRUE(loyalty_card_suggestions.empty());
 }
 

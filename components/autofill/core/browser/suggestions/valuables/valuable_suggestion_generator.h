@@ -17,8 +17,6 @@
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_field_data.h"
 
-class GURL;
-
 namespace url {
 class Origin;
 }
@@ -28,8 +26,8 @@ namespace autofill {
 class ValuablesDataManager;
 
 // Generates loyalty card suggestions for the value of trigger `field` and the
-// last committed primary main frame URL obtained from `client`. Loyalty cards
-// are extracted from the `ValuablesDataManager` using `client`.
+// last committed primary main frame origin obtained from `client`. Loyalty
+// cards are extracted from the `ValuablesDataManager` using `client`.
 // TODO(crbug.com/409962888): Remove after new suggestion generation logic is
 // launched.
 std::vector<Suggestion> GetSuggestionsForLoyaltyCards(
@@ -50,12 +48,13 @@ void MergeLoyaltyCardsAndAddressSuggestions(
 // Creates loyalty card suggestions specifically for the merge with the email
 // suggestions. We cannot use GetLoyaltyCardSuggestions() here because merging
 // requires constructing the suggestions directly, rather than using the full
-// LoyaltyCardSuggestionGenerator flow.
+// LoyaltyCardSuggestionGenerator flow. Returns an empty vector if
+// `main_frame_origin` is opaque or differs from `trigger_field_origin`.
 // TODO(crbug.com/409962888): Remove after new suggestion generation logic is
 // launched.
 std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
     const ValuablesDataManager& valuables_manager,
-    const GURL& main_frame_url,
+    const url::Origin& main_frame_origin,
     const url::Origin& trigger_field_origin);
 
 class LoyaltyCardSuggestionGenerator : public SuggestionGenerator {

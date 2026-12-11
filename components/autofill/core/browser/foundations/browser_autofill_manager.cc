@@ -2972,8 +2972,7 @@ void BrowserAutofillManager::UpdateLoggersReadinessData(
           client().GetValuablesDataManager()) {
     metrics_->loyalty_card_form_event_logger
         .UpdateLoyaltyCardsAvailabilityForReadiness(
-            valuables_manager->GetLoyaltyCards(),
-            client().GetLastCommittedPrimaryMainFrameURL());
+            valuables_manager->GetLoyaltyCards());
   }
   if (AutofillAiManager* ai_manager = client().GetAutofillAiManager();
       ai_manager && form_structure) {
@@ -3149,8 +3148,7 @@ void BrowserAutofillManager::LogAndRecordLoyaltyCardFill(
                                                             base::Time::Now());
   // TODO(crbug.com/422366498): Move the Onfill event to `FillOrPreviewField`.
   metrics_->loyalty_card_form_event_logger.OnDidFillSuggestion(
-      *form_structure, *autofill_field, loyalty_card,
-      client().GetLastCommittedPrimaryMainFrameURL());
+      *form_structure, *autofill_field, loyalty_card);
 }
 
 std::unique_ptr<FormStructure> BrowserAutofillManager::CloneAndUpdateCachedForm(
@@ -3443,7 +3441,7 @@ std::vector<Suggestion> BrowserAutofillManager::GetAvailableSuggestions(
             std::vector<Suggestion> loyalty_cards_suggestions_for_merge =
                 CreateLoyaltyCardSuggestionsForMerge(
                     *valuables_manager,
-                    client().GetLastCommittedPrimaryMainFrameURL(),
+                    client().GetLastCommittedPrimaryMainFrameOrigin(),
                     field.origin());
             MergeLoyaltyCardsAndAddressSuggestions(
                 suggestions, std::move(loyalty_cards_suggestions_for_merge));

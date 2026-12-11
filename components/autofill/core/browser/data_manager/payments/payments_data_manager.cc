@@ -978,7 +978,7 @@ PaymentsDataManager::GetAutofillOffersForSettings() const {
 
 std::vector<const AutofillOfferData*>
 PaymentsDataManager::GetActiveAutofillPromoCodeOffersForOrigin(
-    GURL origin) const {
+    const url::Origin& origin) const {
   std::vector<const AutofillOfferData*> promo_code_offers_for_origin =
       GetActiveAutofillPromoCodeOffers();
   std::erase_if(promo_code_offers_for_origin,
@@ -989,7 +989,7 @@ PaymentsDataManager::GetActiveAutofillPromoCodeOffersForOrigin(
   // site-specific ones for `origin` here.
   if (!promo_code_offers_for_origin.empty() && pref_service_ &&
       AutofillPolicyService::IsAutofillTypeBlockedByPolicyFromPref(
-          *pref_service_, origin,
+          *pref_service_, origin.GetURL(),
           AutofillPolicyService::
               GetOffersAndLoyaltyCardsPolicyDataCategory())) {
     return {};

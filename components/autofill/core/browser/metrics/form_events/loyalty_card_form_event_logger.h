@@ -19,7 +19,6 @@
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
 #include "components/autofill/core/common/dense_set.h"
 #include "components/autofill/core/common/signatures.h"
-#include "url/gurl.h"
 
 namespace autofill::autofill_metrics {
 
@@ -47,14 +46,12 @@ class LoyaltyCardFormEventLogger : public FormEventLoggerBase {
   // Triggered when the autofill manager fills a loyalty card suggestion.
   void OnDidFillSuggestion(const FormStructure& form,
                            const AutofillField& field,
-                           const LoyaltyCard& loyalty_card,
-                           const GURL& url);
+                           const LoyaltyCard& loyalty_card);
 
   // Triggered when the list of loyalty card suggestions is loaded by the
   // autofill manager.
   void UpdateLoyaltyCardsAvailabilityForReadiness(
-      const std::vector<LoyaltyCard>& loyalty_cards,
-      const GURL& url);
+      const std::vector<LoyaltyCard>& loyalty_cards);
 
  protected:
   void RecordParseForm() override;

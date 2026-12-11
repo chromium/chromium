@@ -78,6 +78,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/android/preferences/autofill/settings_navigation_helper.h"
@@ -982,13 +983,14 @@ bool ChromePaymentsAutofillClient::ShowTouchToFillAffiliatedLoyaltyCard(
     base::WeakPtr<TouchToFillPaymentMethodDelegate> delegate,
     std::vector<LoyaltyCard> loyalty_cards_to_suggest) {
 #if BUILDFLAG(IS_ANDROID)
-  const GURL& current_domain = client_->GetLastCommittedPrimaryMainFrameURL();
+  const url::Origin current_origin =
+      client_->GetLastCommittedPrimaryMainFrameOrigin();
 
   std::vector<LoyaltyCard> affiliated_loyalty_cards;
   std::ranges::copy_if(loyalty_cards_to_suggest,
                        std::back_inserter(affiliated_loyalty_cards),
-                       [&current_domain](const LoyaltyCard& card) {
-                         return card.GetAffiliationCategory(current_domain) ==
+                       [&current_origin](const LoyaltyCard& card) {
+                         return card.GetAffiliationCategory(current_origin) ==
                                 LoyaltyCard::AffiliationCategory::kAffiliated;
                        });
 

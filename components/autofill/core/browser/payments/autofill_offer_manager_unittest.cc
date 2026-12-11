@@ -5,6 +5,7 @@
 #include "components/autofill/core/browser/payments/autofill_offer_manager.h"
 
 #include <memory>
+#include <string_view>
 #include <tuple>
 
 #include "base/functional/bind.h"
@@ -28,8 +29,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 using testing::ElementsAre;
+using testing::IsNull;
+using testing::NotNull;
 using testing::Pair;
 using testing::Pointee;
 
@@ -37,6 +41,10 @@ namespace autofill {
 namespace {
 
 const char kTestUrl[] = "http://www.example.com/";
+
+url::Origin MakeOrigin(std::string_view url) {
+  return url::Origin::Create(GURL(url));
+}
 
 }  // namespace
 // The anonymous namespace needs to end here because of `friend`ships between
@@ -76,55 +84,21 @@ class AutofillOfferManagerTest : public testing::Test {
   std::unique_ptr<AutofillOfferManager> autofill_offer_manager_;
 };
 
-// Verify that URLs with promo code offers available are marked as eligible.
-TEST_F(AutofillOfferManagerTest, IsUrlEligible) {
-  payments_data_manager().AddAutofillOfferData(
-      test::GetPromoCodeOfferData(GURL("http://www.google.com"),
-                                  /*is_expired=*/false, /*offer_id=*/"google"));
-  payments_data_manager().AddAutofillOfferData(test::GetPromoCodeOfferData(
-      GURL("http://www.youtube.com"), /*is_expired=*/false,
-      /*offer_id=*/"youtube"));
-
-  EXPECT_TRUE(
-      autofill_offer_manager_->IsUrlEligible(GURL("http://www.google.com")));
-  EXPECT_FALSE(
-      autofill_offer_manager_->IsUrlEligible(GURL("http://www.example.com")));
-  EXPECT_TRUE(
-      autofill_offer_manager_->IsUrlEligible(GURL("http://maps.google.com")));
-}
-
-// Verify that URLs whose only offers are expired or have no promo code are not
-// marked as eligible.
-TEST_F(AutofillOfferManagerTest, IsUrlEligible_ExpiredOrNoPromoCode) {
-  payments_data_manager().AddAutofillOfferData(
-      test::GetPromoCodeOfferData(GURL("http://www.google.com"),
-                                  /*is_expired=*/true, /*offer_id=*/"expired"));
-  AutofillOfferData no_promo_code_offer = test::GetPromoCodeOfferData(
-      GURL("http://www.youtube.com"), /*is_expired=*/false,
-      /*offer_id=*/"no_promo_code");
-  no_promo_code_offer.SetPromoCode("");
-  payments_data_manager().AddAutofillOfferData(no_promo_code_offer);
-
-  EXPECT_FALSE(
-      autofill_offer_manager_->IsUrlEligible(GURL("http://www.google.com")));
-  EXPECT_FALSE(
-      autofill_offer_manager_->IsUrlEligible(GURL("http://www.youtube.com")));
-}
-
-// Verify no offer is returned given a mismatch URL.
-TEST_F(AutofillOfferManagerTest, GetOfferForUrl_ReturnNothingWhenFindNoMatch) {
-  payments_data_manager().AddAutofillOfferData(
-      test::GetPromoCodeOfferData(GURL("http://www.google.com"),
-                                  /*is_expired=*/false, /*offer_id=*/"google"));
-
-  const AutofillOfferData* result =
-      autofill_offer_manager_->GetOfferForUrl(GURL("http://www.example.com"));
-  EXPECT_EQ(nullptr, result);
-}
-
-// Verify the correct promo code offer is returned given an eligible URL.
+// Verify no offer is returned given a mismatch origin.
 TEST_F(AutofillOfferManagerTest,
-       GetOfferForUrl_ReturnCorrectOfferWhenFindMatch) {
+       GetOfferForOrigin_ReturnNothingWhenFindNoMatch) {
+  payments_data_manager().AddAutofillOfferData(
+      test::GetPromoCodeOfferData(GURL("http://www.google.com"),
+                                  /*is_expired=*/false, /*offer_id=*/"google"));
+
+  EXPECT_THAT(autofill_offer_manager_->GetOfferForOrigin(
+                  MakeOrigin("http://www.example.com")),
+              IsNull());
+}
+
+// Verify the correct promo code offer is returned given an eligible origin.
+TEST_F(AutofillOfferManagerTest,
+       GetOfferForOrigin_ReturnCorrectOfferWhenFindMatch) {
   payments_data_manager().AddAutofillOfferData(
       test::GetPromoCodeOfferData(GURL("http://www.google.com"),
                                   /*is_expired=*/false, /*offer_id=*/"google"));
@@ -132,15 +106,15 @@ TEST_F(AutofillOfferManagerTest,
       GURL("http://www.example.com"), /*is_expired=*/false,
       /*offer_id=*/"example"));
 
-  const AutofillOfferData* result =
-      autofill_offer_manager_->GetOfferForUrl(GURL("http://www.example.com"));
-  ASSERT_TRUE(result);
+  const AutofillOfferData* result = autofill_offer_manager_->GetOfferForOrigin(
+      MakeOrigin("http://www.example.com"));
+  ASSERT_THAT(result, NotNull());
   EXPECT_EQ(result->offer_id(), "example");
 }
 
 // Verify that offers which are expired or have no promo code are skipped, even
 // if they come before an eligible offer.
-TEST_F(AutofillOfferManagerTest, GetOfferForUrl_SkipsExpiredOrNoPromoCode) {
+TEST_F(AutofillOfferManagerTest, GetOfferForOrigin_SkipsExpiredOrNoPromoCode) {
   payments_data_manager().AddAutofillOfferData(test::GetPromoCodeOfferData(
       GURL(kTestUrl), /*is_expired=*/true, /*offer_id=*/"expired"));
   AutofillOfferData no_promo_code_offer = test::GetPromoCodeOfferData(
@@ -151,8 +125,8 @@ TEST_F(AutofillOfferManagerTest, GetOfferForUrl_SkipsExpiredOrNoPromoCode) {
       GURL(kTestUrl), /*is_expired=*/false, /*offer_id=*/"eligible"));
 
   const AutofillOfferData* result =
-      autofill_offer_manager_->GetOfferForUrl(GURL(kTestUrl));
-  ASSERT_TRUE(result);
+      autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(kTestUrl));
+  ASSERT_THAT(result, NotNull());
   EXPECT_EQ(result->offer_id(), "eligible");
 }
 
@@ -166,9 +140,9 @@ TEST_F(AutofillOfferManagerTest, MarkNotificationShown) {
   EXPECT_FALSE(autofill_offer_manager_->HasShownNotification("2"));
 }
 
-// Verify that if several offers apply to a URL, the first matching one in the
-// order returned by `PaymentsDataManager::GetAutofillOffers()` is returned.
-TEST_F(AutofillOfferManagerTest, GetOfferForUrl_ReturnsFirstMatchingOffer) {
+// Verify that if several offers apply to an origin, the first matching one in
+// the order returned by `PaymentsDataManager::GetAutofillOffers()` is returned.
+TEST_F(AutofillOfferManagerTest, GetOfferForOrigin_ReturnsFirstMatchingOffer) {
   payments_data_manager().AddAutofillOfferData(test::GetPromoCodeOfferData(
       GURL("https://www.other.com/"), /*is_expired=*/false, "other_site"));
   payments_data_manager().AddAutofillOfferData(test::GetPromoCodeOfferData(
@@ -177,13 +151,13 @@ TEST_F(AutofillOfferManagerTest, GetOfferForUrl_ReturnsFirstMatchingOffer) {
       GURL(kTestUrl), /*is_expired=*/false, "second_match"));
 
   const AutofillOfferData* result =
-      autofill_offer_manager_->GetOfferForUrl(GURL(kTestUrl));
-  ASSERT_TRUE(result);
+      autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(kTestUrl));
+  ASSERT_THAT(result, NotNull());
   EXPECT_EQ(result->offer_id(), "first_match");
 }
 
-// Verify that a Wallet direct offer applies to any URL with the same eTLD+1 as
-// its merchant origin, but not to look-alike hosts.
+// Verify that a Wallet direct offer applies to any origin with the same eTLD+1
+// as its merchant origin, but not to look-alike hosts.
 TEST_F(AutofillOfferManagerTest, WalletDirectOffer_MatchesSameDomain) {
   payments_data_manager().AddAutofillOfferData(test::GetPromoCodeOfferData(
       GURL("https://example.com/"), /*is_expired=*/false, "offer"));
@@ -193,10 +167,9 @@ TEST_F(AutofillOfferManagerTest, WalletDirectOffer_MatchesSameDomain) {
         "https://www.example.com/", "https://store.example.com/shop",
         "https://a.b.example.com/"}) {
     SCOPED_TRACE(url);
-    EXPECT_TRUE(autofill_offer_manager_->IsUrlEligible(GURL(url)));
     const AutofillOfferData* offer =
-        autofill_offer_manager_->GetOfferForUrl(GURL(url));
-    ASSERT_TRUE(offer);
+        autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(url));
+    ASSERT_THAT(offer, NotNull());
     EXPECT_EQ(offer->offer_id(), "offer");
   }
 
@@ -204,8 +177,8 @@ TEST_F(AutofillOfferManagerTest, WalletDirectOffer_MatchesSameDomain) {
        {"https://notexample.com/", "https://example.com.evil.com/",
         "https://example.org/"}) {
     SCOPED_TRACE(url);
-    EXPECT_FALSE(autofill_offer_manager_->IsUrlEligible(GURL(url)));
-    EXPECT_FALSE(autofill_offer_manager_->GetOfferForUrl(GURL(url)));
+    EXPECT_THAT(autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(url)),
+                IsNull());
   }
 }
 
@@ -219,40 +192,42 @@ TEST_F(AutofillOfferManagerTest,
   for (const char* url : {"https://store.example.com/shop",
                           "https://example.com/", "https://www.example.com/"}) {
     SCOPED_TRACE(url);
-    EXPECT_TRUE(autofill_offer_manager_->IsUrlEligible(GURL(url)));
+    EXPECT_THAT(autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(url)),
+                NotNull());
   }
-  EXPECT_FALSE(
-      autofill_offer_manager_->IsUrlEligible(GURL("https://notexample.com/")));
+  EXPECT_THAT(autofill_offer_manager_->GetOfferForOrigin(
+                  MakeOrigin("https://notexample.com/")),
+              IsNull());
 }
 
-// Verify that no URL is eligible when the user's locale is not eligible for
+// Verify that no origin is eligible when the user's locale is not eligible for
 // Wallet direct offers. This matches the eligibility used for promo code
 // suggestions.
-TEST_F(AutofillOfferManagerTest, IneligibleLocale_UrlNotEligible) {
+TEST_F(AutofillOfferManagerTest, IneligibleLocale_OriginNotEligible) {
   TestPaymentsDataManager ineligible_payments_data_manager(
       /*app_locale=*/base::i18n::GetKnownLanguageTag("de-DE"));
   ineligible_payments_data_manager.SetAutofillOffersEnabled(true);
   ineligible_payments_data_manager.SetAutofillWalletImportEnabled(true);
   ineligible_payments_data_manager.AddAutofillOfferData(
       test::GetPromoCodeOfferData(GURL(kTestUrl)));
+  const url::Origin test_origin = MakeOrigin(kTestUrl);
   ASSERT_TRUE(ineligible_payments_data_manager
-                  .GetActiveAutofillPromoCodeOffersForOrigin(GURL(kTestUrl))
+                  .GetActiveAutofillPromoCodeOffersForOrigin(test_origin)
                   .empty());
 
   AutofillOfferManager offer_manager(&ineligible_payments_data_manager);
-  EXPECT_FALSE(offer_manager.IsUrlEligible(GURL(kTestUrl)));
-  EXPECT_FALSE(offer_manager.GetOfferForUrl(GURL(kTestUrl)));
+  EXPECT_THAT(offer_manager.GetOfferForOrigin(test_origin), IsNull());
 }
 
-// Verify that no URL is eligible when Wallet import is disabled, matching the
-// eligibility used for promo code suggestions.
-TEST_F(AutofillOfferManagerTest, WalletImportDisabled_UrlNotEligible) {
+// Verify that no origin is eligible when Wallet import is disabled, matching
+// the eligibility used for promo code suggestions.
+TEST_F(AutofillOfferManagerTest, WalletImportDisabled_OriginNotEligible) {
   payments_data_manager().AddAutofillOfferData(
       test::GetPromoCodeOfferData(GURL(kTestUrl)));
   payments_data_manager().SetAutofillWalletImportEnabled(false);
 
-  EXPECT_FALSE(autofill_offer_manager_->IsUrlEligible(GURL(kTestUrl)));
-  EXPECT_FALSE(autofill_offer_manager_->GetOfferForUrl(GURL(kTestUrl)));
+  EXPECT_THAT(autofill_offer_manager_->GetOfferForOrigin(MakeOrigin(kTestUrl)),
+              IsNull());
 }
 
 }  // namespace autofill

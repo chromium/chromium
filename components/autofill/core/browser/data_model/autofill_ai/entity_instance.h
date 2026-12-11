@@ -49,6 +49,10 @@ class Entity;
 class TypedValue;
 }  // namespace personal_context::proto
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 // Entity and attribute types are blueprints for entity and attribute instances.
@@ -595,10 +599,11 @@ class EntityInstance final {
   bool IsUnmaskedEntity() const;
 
   // Returns whether the entity's domain attribute (e.g., merchant domain for
-  // orders or carrier domain for shipments) matches `url` via extended public
-  // suffix domain matching. Returns `false` if the entity type is not
-  // domain-constrained or if the domain attribute is missing or empty.
-  bool IsAffiliatedWithUrl(const GURL& url) const;
+  // orders or carrier domain for shipments) matches `origin` via extended
+  // public suffix domain matching. Returns `false` for opaque origins, if the
+  // entity type is not domain-constrained, or if the domain attribute is
+  // missing or empty.
+  bool IsAffiliatedWithOrigin(const url::Origin& origin) const;
 
   // Returns a copy of `this` with a new `id`.
   EntityInstance CopyWithNewEntityId(EntityId id) const;

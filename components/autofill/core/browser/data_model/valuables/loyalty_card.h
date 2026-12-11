@@ -16,13 +16,17 @@
 #include "components/autofill/core/browser/data_model/valuables/valuable_types.h"
 #include "url/gurl.h"
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 // Represents a loyalty card coming from the Google Wallet.
 class LoyaltyCard final {
  public:
-  // A loyalty card is considered `kAffiliated` with a specific URL if any of
-  // its merchant domains match the URL.
+  // A loyalty card is considered `kAffiliated` with a specific non-opaque
+  // origin if any of its merchant domains match the origin.
   enum class AffiliationCategory {
     kNonAffiliated = 0,
     kAffiliated = 1,
@@ -101,10 +105,10 @@ class LoyaltyCard final {
   // valid.
   bool IsValid() const;
 
-  // Returns whether the card is an affiliated card i.e. whether any of its
-  // merchang domains matches `url`.  URLs are compared using their public
-  // suffix domains.
-  AffiliationCategory GetAffiliationCategory(const GURL& url) const;
+  // Returns whether the card is an affiliated card for `origin`, i.e., whether
+  // `origin` is non-opaque and any of its merchant domains match `origin` via
+  // extended public suffix domain matching.
+  AffiliationCategory GetAffiliationCategory(const url::Origin& origin) const;
 
   friend bool operator==(const LoyaltyCard&, const LoyaltyCard&) = default;
   friend auto operator<=>(const LoyaltyCard&, const LoyaltyCard&) = default;

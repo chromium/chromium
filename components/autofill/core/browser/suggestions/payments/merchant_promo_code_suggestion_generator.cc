@@ -131,7 +131,7 @@ void MerchantPromoCodeSuggestionGenerator::GenerateSuggestions(
 
   const std::vector<const AutofillOfferData*> promo_code_offers =
       payments_data_manager.GetActiveAutofillPromoCodeOffersForOrigin(
-          form_structure->main_frame_origin().GetURL());
+          form_structure->main_frame_origin());
 
   // If the input box content equals any of the available promo codes, then
   // assume the promo code has been filled, and don't show any suggestions.

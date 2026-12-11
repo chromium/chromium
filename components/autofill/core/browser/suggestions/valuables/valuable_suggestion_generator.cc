@@ -175,23 +175,25 @@ std::vector<Suggestion> GetSuggestionsForLoyaltyCards(
 
 std::vector<Suggestion> CreateLoyaltyCardSuggestionsForMerge(
     const ValuablesDataManager& valuables_manager,
-    const GURL& main_frame_url,
+    const url::Origin& main_frame_origin,
     const url::Origin& trigger_field_origin) {
-  if (url::Origin::Create(main_frame_url) != trigger_field_origin) {
+  if (!main_frame_origin.IsSameOriginWith(trigger_field_origin)) {
     return {};
   }
   std::vector<LoyaltyCard> all_loyalty_cards =
-      valuables_manager.GetLoyaltyCardsToSuggestForUrl(main_frame_url);
+      valuables_manager.GetLoyaltyCardsToSuggestForUrl(
+          main_frame_origin.GetURL());
   if (all_loyalty_cards.empty()) {
     return {};
   }
 
   std::vector<LoyaltyCard> affiliated_cards;
-  std::ranges::copy_if(all_loyalty_cards, std::back_inserter(affiliated_cards),
-                       [&](const LoyaltyCard& card) {
-                         return card.GetAffiliationCategory(main_frame_url) ==
-                                LoyaltyCard::AffiliationCategory::kAffiliated;
-                       });
+  std::ranges::copy_if(
+      all_loyalty_cards, std::back_inserter(affiliated_cards),
+      [&](const LoyaltyCard& card) {
+        return card.GetAffiliationCategory(main_frame_origin) ==
+               LoyaltyCard::AffiliationCategory::kAffiliated;
+      });
   if (affiliated_cards.empty()) {
     return {};
   }
@@ -290,7 +292,7 @@ void LoyaltyCardSuggestionGenerator::GenerateSuggestions(
   auto non_affiliated_cards = std::ranges::stable_partition(
       all_loyalty_cards, [&](const LoyaltyCard& card) {
         return card.GetAffiliationCategory(
-                   client.GetLastCommittedPrimaryMainFrameURL()) ==
+                   client.GetLastCommittedPrimaryMainFrameOrigin()) ==
                    LoyaltyCard::AffiliationCategory::kAffiliated &&
                client.GetLastCommittedPrimaryMainFrameOrigin() ==
                    trigger_field.origin();

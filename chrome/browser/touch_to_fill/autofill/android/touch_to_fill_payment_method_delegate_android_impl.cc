@@ -246,7 +246,9 @@ TouchToFillPaymentMethodDelegateAndroidImpl::DryRunForAffiliatedLoyaltyCard(
   // Only show the TTF surface if any loyalty card have a matching merchant
   // domain.
   if (std::ranges::any_of(loyalty_cards, [&](const LoyaltyCard& loyalty_card) {
-        return loyalty_card.GetAffiliationCategory(main_frame_url) ==
+        return loyalty_card.GetAffiliationCategory(
+                   manager_->client()
+                       .GetLastCommittedPrimaryMainFrameOrigin()) ==
                LoyaltyCard::AffiliationCategory::kAffiliated;
       })) {
     return DryRunResult(TriggerOutcome::kShown, std::move(loyalty_cards));

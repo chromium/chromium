@@ -15,6 +15,7 @@
 #include "components/affiliations/core/browser/affiliation_utils.h"
 #include "components/autofill/core/browser/data_model/valuables/valuable_types.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -46,11 +47,15 @@ bool LoyaltyCard::IsValid() const {
 }
 
 LoyaltyCard::AffiliationCategory LoyaltyCard::GetAffiliationCategory(
-    const GURL& url) const {
-  const bool has_affiliated_domain =
-      std::ranges::any_of(merchant_domains(), [&url](const GURL& merchant_url) {
+    const url::Origin& origin) const {
+  if (origin.opaque() || merchant_domains_.empty()) {
+    return AffiliationCategory::kNonAffiliated;
+  }
+  const GURL origin_url = origin.GetURL();
+  const bool has_affiliated_domain = std::ranges::any_of(
+      merchant_domains(), [&origin_url](const GURL& merchant_url) {
         return affiliations::IsExtendedPublicSuffixDomainMatch(merchant_url,
-                                                               url, {});
+                                                               origin_url, {});
       });
   return has_affiliated_domain ? AffiliationCategory::kAffiliated
                                : AffiliationCategory::kNonAffiliated;

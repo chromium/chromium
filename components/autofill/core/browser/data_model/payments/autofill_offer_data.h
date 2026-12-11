@@ -11,6 +11,10 @@
 #include "base/time/time.h"
 #include "url/gurl.h"
 
+namespace url {
+class Origin;
+}  // namespace url
+
 namespace autofill {
 
 // Server-driven strings for certain Offer UI elements.
@@ -65,11 +69,12 @@ class AutofillOfferData {
   // Returns true if the offer is not expired.
   bool IsActive() const;
 
-  // Returns true if the given `origin` has the same eTLD+1 as one of the
-  // `merchant_origins`, e.g. a merchant origin of https://store.example.com/
-  // matches https://example.com/ and https://www.example.com/, but not
-  // https://notexample.com/. This is the same matching as for loyalty cards.
-  bool IsEligibleForOrigin(const GURL& origin) const;
+  // Returns true if `origin` is non-opaque and has the same eTLD+1 as one of
+  // the `merchant_origins`, e.g. a merchant origin of
+  // https://store.example.com/ matches https://example.com/ and
+  // https://www.example.com/, but not https://notexample.com/. This is the same
+  // matching as for loyalty cards.
+  bool IsEligibleForOrigin(const url::Origin& origin) const;
 
   OfferType offer_type() const { return offer_type_; }
   const std::string& offer_id() const { return offer_id_; }

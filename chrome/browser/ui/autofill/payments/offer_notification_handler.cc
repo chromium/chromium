@@ -6,7 +6,6 @@
 
 #include <string>
 
-#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
@@ -21,7 +20,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
-#include "url/gurl.h"
+#include "url/origin.h"
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/ui/autofill/payments/offer_notification_bubble_controller_impl.h"
@@ -93,8 +92,8 @@ void OfferNotificationHandler::OnPaymentsDataChanged() {
   // offer is gone, e.g. because offers were turned off, the notification is
   // dismissed.
   if (IsOfferNotificationBubbleShowing() &&
-      ValidOfferExistsForUrl(
-          web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL())) {
+      IsOfferValid(GetOfferManager().GetOfferForOrigin(
+          web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin()))) {
     return;
   }
   UpdateOfferNotificationVisibility();
@@ -127,19 +126,16 @@ void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
     return;
   }
 
-  const GURL& url =
-      web_contents()->GetPrimaryMainFrame()->GetLastCommittedURL();
+  AutofillOfferManager& offer_manager = GetOfferManager();
+  const AutofillOfferData* const offer = offer_manager.GetOfferForOrigin(
+      web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin());
 
-  if (ValidOfferExistsForUrl(url)) {
-    // TODO(crbug.com/40179715): GetOfferForUrl needs to know whether to give
-    //   precedence to card-linked offers or promo code offers. Eventually,
-    //   promo code offers should take precedence if a bubble is shown.
-    //   Currently, if a url has both types of offers and the promo code offer
-    //   is selected, no bubble will end up being shown (due to not yet being
-    //   implemented).
-    AutofillOfferManager& offer_manager = GetOfferManager();
-    const AutofillOfferData* const offer = offer_manager.GetOfferForUrl(url);
-    CHECK(IsOfferValid(offer));
+  if (IsOfferValid(offer)) {
+    // TODO(crbug.com/40179715): GetOfferForOrigin needs to know whether to give
+    // precedence to card-linked offers or promo code offers. Eventually, promo
+    // code offers should take precedence if a bubble is shown. Currently, if an
+    // origin has both types of offers and the promo code offer is selected, no
+    // bubble will end up being shown (due to not yet being implemented).
     const std::string& offer_id = offer->offer_id();
     bool offer_id_has_shown_before =
         offer_manager.HasShownNotification(offer_id);
@@ -153,12 +149,6 @@ void OfferNotificationHandler::UpdateOfferNotificationVisibility() {
   } else {
     client_->GetPaymentsAutofillClient()->DismissOfferNotification();
   }
-}
-
-bool OfferNotificationHandler::ValidOfferExistsForUrl(const GURL& url) const {
-  AutofillOfferManager& offer_manager = GetOfferManager();
-  return offer_manager.IsUrlEligible(url) &&
-         IsOfferValid(offer_manager.GetOfferForUrl(url));
 }
 
 AutofillOfferManager& OfferNotificationHandler::GetOfferManager() const {

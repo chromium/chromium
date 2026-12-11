@@ -80,9 +80,7 @@ void MerchantPromoCodeManager::OnFieldTypesDetermined(
           .GetPaymentsAutofillClient()
           ->GetPaymentsDataManager()
           .GetActiveAutofillPromoCodeOffersForOrigin(
-              manager.client()
-                  .GetLastCommittedPrimaryMainFrameOrigin()
-                  .GetURL());
+              manager.client().GetLastCommittedPrimaryMainFrameOrigin());
 
   // Log the page load funnel event on the first detection of a visible promo
   // code field on the current page.
@@ -143,7 +141,7 @@ void MerchantPromoCodeManager::OnBeforeFormSubmitted(AutofillManager& manager,
       payments_client &&
       !payments_client->GetPaymentsDataManager()
            .GetActiveAutofillPromoCodeOffersForOrigin(
-               client.GetLastCommittedPrimaryMainFrameOrigin().GetURL())
+               client.GetLastCommittedPrimaryMainFrameOrigin())
            .empty();
 
   if (has_promo_code_for_page) {

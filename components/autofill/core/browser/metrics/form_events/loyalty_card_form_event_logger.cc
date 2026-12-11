@@ -21,6 +21,7 @@
 #include "components/autofill/core/browser/data_model/valuables/loyalty_card.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/form_types.h"
+#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics_util.h"
 #include "components/autofill/core/browser/metrics/form_events/form_event_logger_base.h"
@@ -29,7 +30,7 @@
 #include "components/autofill/core/browser/suggestions/suggestion_util.h"
 #include "components/autofill/core/common/dense_set.h"
 #include "components/autofill/core/common/signatures.h"
-#include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill::autofill_metrics {
 namespace {
@@ -89,20 +90,24 @@ void LoyaltyCardFormEventLogger::OnDidShowSuggestions(
 }
 
 void LoyaltyCardFormEventLogger::UpdateLoyaltyCardsAvailabilityForReadiness(
-    const std::vector<LoyaltyCard>& loyalty_cards,
-    const GURL& url) {
+    const std::vector<LoyaltyCard>& loyalty_cards) {
   record_type_count_ = loyalty_cards.size();
   card_categories_available_.clear();
+  if (loyalty_cards.empty()) {
+    return;
+  }
+  const url::Origin primary_main_frame_origin =
+      client().GetLastCommittedPrimaryMainFrameOrigin();
   for (const LoyaltyCard& loyalty_card : loyalty_cards) {
-    card_categories_available_.insert(loyalty_card.GetAffiliationCategory(url));
+    card_categories_available_.insert(
+        loyalty_card.GetAffiliationCategory(primary_main_frame_origin));
   }
 }
 
 void LoyaltyCardFormEventLogger::OnDidFillSuggestion(
     const FormStructure& form,
     const AutofillField& field,
-    const LoyaltyCard& loyalty_card,
-    const GURL& url) {
+    const LoyaltyCard& loyalty_card) {
   client().GetFormInteractionsUkmLogger().LogDidFillSuggestion(
       driver().GetPageUkmSourceId(), form, field,
       /*record_type=*/std::nullopt);
@@ -116,7 +121,8 @@ void LoyaltyCardFormEventLogger::OnDidFillSuggestion(
   field_types_with_accepted_suggestions_.insert(field_type);
   ++form_interaction_counts_.autofill_fills;
 
-  card_categories_filled_.insert(loyalty_card.GetAffiliationCategory(url));
+  card_categories_filled_.insert(loyalty_card.GetAffiliationCategory(
+      client().GetLastCommittedPrimaryMainFrameOrigin()));
 }
 
 void LoyaltyCardFormEventLogger::RecordParseForm() {

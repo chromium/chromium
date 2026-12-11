@@ -44,6 +44,7 @@
 #include "components/metrics/profile_metrics_service.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 
@@ -141,14 +142,15 @@ void AutofillAiLogger::OnFormHasDataToFill(
     FormGlobalId form_id,
     DenseSet<EntityType> form_relevant_entity_types,
     base::span<const EntityInstance> stored_entities) {
-  const GURL& main_frame_url = client_->GetLastCommittedPrimaryMainFrameURL();
+  const url::Origin main_frame_origin =
+      client_->GetLastCommittedPrimaryMainFrameOrigin();
   std::map<EntityInstance::RecordType, DenseSet<EntityType>>
       entity_types_by_record_type;
   std::map<EntityInstance::RecordType, DenseSet<EntityType>>
       affiliated_entity_types_by_record_type;
   for (const EntityInstance& entity : stored_entities) {
     entity_types_by_record_type[entity.record_type()].insert(entity.type());
-    if (entity.IsAffiliatedWithUrl(main_frame_url)) {
+    if (entity.IsAffiliatedWithOrigin(main_frame_origin)) {
       affiliated_entity_types_by_record_type[entity.record_type()].insert(
           entity.type());
     }
@@ -186,9 +188,10 @@ void AutofillAiLogger::OnSuggestionsShown(
                               record_type,
                               AutofillAiUkmLogger::EventType::kSuggestionShown);
   }
-  const GURL& main_frame_url = client_->GetLastCommittedPrimaryMainFrameURL();
+  const url::Origin main_frame_origin =
+      client_->GetLastCommittedPrimaryMainFrameOrigin();
   for (const EntityInstance* const entity : entities_suggested) {
-    if (entity->IsAffiliatedWithUrl(main_frame_url)) {
+    if (entity->IsAffiliatedWithOrigin(main_frame_origin)) {
       affiliated_form_states_[form.global_id()][entity->type()]
                              [entity->record_type()]
                                  .suggestions_shown = true;
@@ -206,8 +209,8 @@ void AutofillAiLogger::OnDidFillSuggestion(const FormStructure& form,
   form_states_[form.global_id()][entity_filled.type()]
               [entity_filled.record_type()]
                   .did_fill_suggestions = true;
-  if (entity_filled.IsAffiliatedWithUrl(
-          client_->GetLastCommittedPrimaryMainFrameURL())) {
+  if (entity_filled.IsAffiliatedWithOrigin(
+          client_->GetLastCommittedPrimaryMainFrameOrigin())) {
     affiliated_form_states_[form.global_id()][entity_filled.type()]
                            [entity_filled.record_type()]
                                .did_fill_suggestions = true;
@@ -250,8 +253,8 @@ void AutofillAiLogger::OnDidFillField(const FormStructure& form,
       field.global_id(),
       FilledEntityInfo{.entity_type = entity_filled.type(),
                        .record_type = entity_filled.record_type(),
-                       .is_affiliated = entity_filled.IsAffiliatedWithUrl(
-                           client_->GetLastCommittedPrimaryMainFrameURL())});
+                       .is_affiliated = entity_filled.IsAffiliatedWithOrigin(
+                           client_->GetLastCommittedPrimaryMainFrameOrigin())});
   ukm_logger_.LogFieldEvent(ukm_source_id, form, field, entity_filled.type(),
                             entity_filled.record_type(),
                             AutofillAiUkmLogger::EventType::kFieldFilled);

@@ -914,19 +914,19 @@ std::vector<const EntityInstance*> OrderedEntitiesForSuggestion(
 // suggestion for `trigger_field_origin` on `client`.
 // For domain-constrained entity types (such as `kOrder` or `kShipment`), this
 // requires `trigger_field_origin` to match the primary main frame's origin and
-// the entity's associated domain to match the primary main frame's URL (via PSL
-// matching). For other entity types, returns true.
-bool IsAllowedForPageUrl(const EntityInstance& entity,
-                         const AutofillClient& client,
-                         const url::Origin& trigger_field_origin) {
+// the entity's associated domain to match that origin (via PSL matching). For
+// other entity types, returns true.
+bool IsAllowedForPageOrigin(const EntityInstance& entity,
+                            const AutofillClient& client,
+                            const url::Origin& trigger_field_origin) {
   if (!DoesEntityTypeSupportAffiliations(entity.type())) {
     return true;
   }
   if (client.GetLastCommittedPrimaryMainFrameOrigin() != trigger_field_origin) {
     return false;
   }
-  return entity.IsAffiliatedWithUrl(
-      client.GetLastCommittedPrimaryMainFrameURL());
+  return entity.IsAffiliatedWithOrigin(
+      client.GetLastCommittedPrimaryMainFrameOrigin());
 }
 
 std::vector<const EntityInstance*> GetEntitiesForSuggestion(
@@ -941,7 +941,7 @@ std::vector<const EntityInstance*> GetEntitiesForSuggestion(
     return !trigger_field_with_type ||
            !EntityShouldProduceSuggestion(*entity, *trigger_field_with_type,
                                           client.GetAppLocale()) ||
-           !IsAllowedForPageUrl(*entity, client, trigger_field.origin());
+           !IsAllowedForPageOrigin(*entity, client, trigger_field.origin());
   });
   return DedupedEntitiesForSuggestions(
       OrderedEntitiesForSuggestion(std::move(entities)), assignment,
@@ -1138,7 +1138,7 @@ std::optional<Suggestion> CreateDomainFallbackSuggestion(
   std::vector<const EntityInstance*> fallback_entities;
   for (const EntityInstance& entity : all_entities) {
     if (entity.type() != entity_type ||
-        IsAllowedForPageUrl(entity, client, trigger_field.origin())) {
+        IsAllowedForPageOrigin(entity, client, trigger_field.origin())) {
       continue;
     }
 

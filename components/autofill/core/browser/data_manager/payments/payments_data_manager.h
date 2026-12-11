@@ -251,9 +251,9 @@ class PaymentsDataManager : public AutofillWebDataServiceObserverOnUISequence,
       const;
 
   // Returns the offers from `GetActiveAutofillPromoCodeOffers()` that are for
-  // the given `origin`, in the same order.
+  // `origin`, in the same order. Returns an empty list if `origin` is opaque.
   std::vector<const AutofillOfferData*>
-  GetActiveAutofillPromoCodeOffersForOrigin(GURL origin) const;
+  GetActiveAutofillPromoCodeOffersForOrigin(const url::Origin& origin) const;
 
   // Returns all offers stored on the client, including expired ones and ones
   // that `GetActiveAutofillPromoCodeOffers()` doesn't return, e.g. because

@@ -76,6 +76,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -125,6 +126,10 @@ void ExpectSameElements(const std::vector<T*>& expectations,
       std::ranges::mismatch(results_copy, expectations_copy, ElementsEqual<T>)
           .in1,
       results_copy.end());
+}
+
+url::Origin MakeOrigin(std::string_view url) {
+  return url::Origin::Create(GURL(url));
 }
 
 class MockPaymentsDataManagerObserver : public PaymentsDataManager::Observer {
@@ -1150,7 +1155,7 @@ TEST_P(PaymentsDataManagerServerTest,
   // Only the active offer for example.com should be returned.
   EXPECT_EQ(payments_data_manager()
                 .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("http://www.example.com"))
+                    MakeOrigin("http://www.example.com"))
                 .size(),
             1U);
 }
@@ -1346,9 +1351,9 @@ TEST_P(PaymentsDataManagerServerTest,
   AddOfferDataForTest(test::GetPromoCodeOfferData(
       /*origin=*/GURL("http://www.example.com")));
 
+  const url::Origin example_origin = MakeOrigin("http://www.example.com");
   ASSERT_EQ(payments_data_manager()
-                .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("http://www.example.com"))
+                .GetActiveAutofillPromoCodeOffersForOrigin(example_origin)
                 .size(),
             1U);
 
@@ -1357,8 +1362,7 @@ TEST_P(PaymentsDataManagerServerTest,
 
   // Should not return the offer as the wallet import pref is disabled.
   EXPECT_EQ(payments_data_manager()
-                .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("http://www.example.com"))
+                .GetActiveAutofillPromoCodeOffersForOrigin(example_origin)
                 .size(),
             0U);
 }
@@ -1380,10 +1384,9 @@ TEST_P(PaymentsDataManagerServerTest,
   prefs::SetAutofillPaymentMethodsEnabled(prefs_.get(), false);
 
   // Should not return the offer as the autofill credit card pref is disabled.
-  EXPECT_TRUE(payments_data_manager()
-                  .GetActiveAutofillPromoCodeOffersForOrigin(
-                      GURL("http://www.example.com"))
-                  .empty());
+  EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
+                  MakeOrigin("http://www.example.com")),
+              testing::IsEmpty());
 }
 
 // Tests that `GetActiveAutofillPromoCodeOffersForOrigin()` returns promo code
@@ -1403,7 +1406,7 @@ TEST_P(PaymentsDataManagerServerTest,
 
   EXPECT_EQ(payments_data_manager()
                 .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("http://www.example.com"))
+                    MakeOrigin("http://www.example.com"))
                 .size(),
             1U);
 }
@@ -1424,7 +1427,7 @@ TEST_P(PaymentsDataManagerServerTest,
   prefs_->SetBoolean(prefs::kAutofillOffersAndLoyaltyCardsEnabled, false);
 
   EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
-                  GURL("http://www.example.com")),
+                  MakeOrigin("http://www.example.com")),
               IsEmpty());
 }
 
@@ -1445,7 +1448,7 @@ TEST_P(PaymentsDataManagerServerTest,
       ->SetManagedPref(prefs::kAutofillCreditCardEnabled, base::Value(false));
 
   EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
-                  GURL("http://www.example.com")),
+                  MakeOrigin("http://www.example.com")),
               IsEmpty());
 }
 
@@ -1468,11 +1471,11 @@ TEST_P(PaymentsDataManagerServerTest,
   SetAutofillTypeBlockedForExampleCom("deals_and_rewards");
 
   EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
-                  GURL("https://www.example.com")),
+                  MakeOrigin("https://www.example.com")),
               IsEmpty());
   EXPECT_EQ(payments_data_manager()
                 .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("https://www.other.com"))
+                    MakeOrigin("https://www.other.com"))
                 .size(),
             1U);
 }
@@ -1495,11 +1498,11 @@ TEST_P(PaymentsDataManagerServerTest,
   SetAutofillTypeBlockedForExampleCom("payments");
 
   EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
-                  GURL("https://www.example.com")),
+                  MakeOrigin("https://www.example.com")),
               IsEmpty());
   EXPECT_EQ(payments_data_manager()
                 .GetActiveAutofillPromoCodeOffersForOrigin(
-                    GURL("https://www.other.com"))
+                    MakeOrigin("https://www.other.com"))
                 .size(),
             1U);
 }
@@ -1546,10 +1549,9 @@ TEST_P(PaymentsDataManagerServerTest,
   AddOfferDataForTest(test::GetPromoCodeOfferData(
       /*origin=*/GURL("http://www.example.com")));
 
-  EXPECT_TRUE(payments_data_manager()
-                  .GetActiveAutofillPromoCodeOffersForOrigin(
-                      GURL("http://www.example.com"))
-                  .empty());
+  EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
+                  MakeOrigin("http://www.example.com")),
+              testing::IsEmpty());
 }
 
 // Tests that GetActiveAutofillPromoCodeOffersForOrigin returns only active
@@ -1604,7 +1606,7 @@ TEST_P(PaymentsDataManagerServerTest,
   // Active matching offers for example.com should be returned.
   auto offers =
       payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
-          GURL("http://www.example.com"));
+          MakeOrigin("http://www.example.com"));
   ASSERT_EQ(offers.size(), 2U);
   EXPECT_EQ(offers[0]->offer_id(), "333");
   EXPECT_EQ(offers[1]->offer_id(), "555");
@@ -1622,10 +1624,9 @@ TEST_P(PaymentsDataManagerServerTest,
   AddOfferDataForTest(test::GetPromoCodeOfferData(
       /*origin=*/GURL("http://www.example.com")));
 
-  EXPECT_TRUE(payments_data_manager()
-                  .GetActiveAutofillPromoCodeOffersForOrigin(
-                      GURL("http://www.example.com"))
-                  .empty());
+  EXPECT_THAT(payments_data_manager().GetActiveAutofillPromoCodeOffersForOrigin(
+                  MakeOrigin("http://www.example.com")),
+              testing::IsEmpty());
 }
 
 // Test that local credit cards are ordered as expected.

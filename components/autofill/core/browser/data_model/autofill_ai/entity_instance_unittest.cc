@@ -4,6 +4,8 @@
 
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 
+#include <string_view>
+
 #include "base/i18n/language_tag.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/gtest_util.h"
@@ -25,6 +27,7 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace autofill {
 namespace {
@@ -1110,32 +1113,51 @@ TEST_F(AutofillEntityInstanceTest, DoesEntityTypeSupportAffiliations) {
   }
 }
 
-TEST_F(AutofillEntityInstanceTest, IsAffiliatedWithUrl) {
+TEST_F(AutofillEntityInstanceTest, IsAffiliatedWithOrigin) {
+  auto make_origin = [](std::string_view url) {
+    return url::Origin::Create(GURL(url));
+  };
+
   const EntityInstance order =
       test::GetOrderEntityInstance({.merchant_domain = u"amazon.com"});
-  EXPECT_TRUE(order.IsAffiliatedWithUrl(GURL("https://amazon.com/orders")));
+  const url::Origin amazon_origin = make_origin("https://amazon.com/orders");
+  EXPECT_TRUE(order.IsAffiliatedWithOrigin(amazon_origin));
+  EXPECT_TRUE(order.IsAffiliatedWithOrigin(
+      make_origin("https://shop.amazon.com/checkout")));
   EXPECT_TRUE(
-      order.IsAffiliatedWithUrl(GURL("https://shop.amazon.com/checkout")));
-  EXPECT_FALSE(order.IsAffiliatedWithUrl(GURL("https://bestbuy.com")));
-  EXPECT_FALSE(order.IsAffiliatedWithUrl(GURL()));
+      order.IsAffiliatedWithOrigin(make_origin("http://amazon.com/orders")));
+  EXPECT_TRUE(order.IsAffiliatedWithOrigin(make_origin(
+      "blob:https://amazon.com/550e8400-e29b-41d4-a716-446655440000")));
+  EXPECT_FALSE(
+      order.IsAffiliatedWithOrigin(make_origin("https://bestbuy.com")));
+  EXPECT_FALSE(order.IsAffiliatedWithOrigin(url::Origin()));
+  EXPECT_FALSE(
+      order.IsAffiliatedWithOrigin(amazon_origin.DeriveNewOpaqueOrigin()));
+  EXPECT_FALSE(order.IsAffiliatedWithOrigin(
+      make_origin("file://amazon.com/orders.html")));
+  EXPECT_FALSE(order.IsAffiliatedWithOrigin(
+      make_origin("blob:null/550e8400-e29b-41d4-a716-446655440000")));
 
   const EntityInstance order_with_scheme =
       test::GetOrderEntityInstance({.merchant_domain = u"https://amazon.com"});
-  EXPECT_TRUE(
-      order_with_scheme.IsAffiliatedWithUrl(GURL("https://amazon.com")));
+  EXPECT_TRUE(order_with_scheme.IsAffiliatedWithOrigin(amazon_origin));
 
   const EntityInstance order_empty_domain =
       test::GetOrderEntityInstance({.merchant_domain = u""});
-  EXPECT_FALSE(
-      order_empty_domain.IsAffiliatedWithUrl(GURL("https://amazon.com")));
+  EXPECT_FALSE(order_empty_domain.IsAffiliatedWithOrigin(amazon_origin));
 
   const EntityInstance shipment =
       test::GetShipmentEntityInstance({.carrier_domain = u"ups.com"});
-  EXPECT_TRUE(shipment.IsAffiliatedWithUrl(GURL("https://www.ups.com/track")));
-  EXPECT_FALSE(shipment.IsAffiliatedWithUrl(GURL("https://fedex.com/track")));
+  const url::Origin ups_origin = make_origin("https://www.ups.com/track");
+  EXPECT_TRUE(shipment.IsAffiliatedWithOrigin(ups_origin));
+  EXPECT_FALSE(
+      shipment.IsAffiliatedWithOrigin(make_origin("https://fedex.com/track")));
+  EXPECT_FALSE(
+      shipment.IsAffiliatedWithOrigin(ups_origin.DeriveNewOpaqueOrigin()));
 
   const EntityInstance passport = test::GetPassportEntityInstance();
-  EXPECT_FALSE(passport.IsAffiliatedWithUrl(GURL("https://example.com")));
+  EXPECT_FALSE(
+      passport.IsAffiliatedWithOrigin(make_origin("https://example.com")));
 }
 
 }  // namespace
