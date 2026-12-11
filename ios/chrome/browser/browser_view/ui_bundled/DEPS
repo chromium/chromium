@@ -104,7 +104,6 @@ include_rules = [
   "+ios/chrome/browser/picture_in_picture",
   "+ios/chrome/browser/policy/model/policy_util.h",
   "+ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h",
-  "+ios/chrome/browser/popup_menu/overflow_menu/public/features.h",
   "+ios/chrome/browser/prerender/model",
   "+ios/chrome/browser/presenters/ui_bundled/vertical_animation_container.h",
   "+ios/chrome/browser/price_notifications/ui_bundled/price_notifications_view_coordinator.h",

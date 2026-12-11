@@ -41,7 +41,6 @@
 #import "ios/chrome/browser/omnibox/public/omnibox_ui_features.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_container_view.h"
 #import "ios/chrome/browser/omnibox/ui/omnibox_text_field_ios.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/shared/public/commands/help_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/elements/extended_touch_target_button.h"
@@ -190,13 +189,6 @@ CGFloat Interpolate(CGFloat from, CGFloat to, CGFloat percent) {
     return to;
   }
   return from + (to - from) * percent;
-}
-
-// Whether the Tools menu button anchors the feed IPH, instead of the
-// customization menu button.
-bool IsFeedIPHAnchoredToToolsMenuButton() {
-  return IsOverflowMenuHomeCustomizationEntrypointEnabled() &&
-         IsNTPEphemeralThemeEnabled();
 }
 
 }  // namespace
@@ -475,9 +467,7 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
   [self setupFakeTapView];
   [self setupIdentityDisc];
   [self addSeparatorToSearchField:self.fakeOmniboxContainer];
-  if (!IsOverflowMenuHomeCustomizationEntrypointEnabled()) {
-    [self addCustomizationMenu];
-  }
+  [self addCustomizationMenu];
   if (IsChromeNextIaEnabled()) {
     if (!CanShowTabStrip(self) && !IsRegularXRegularSizeClass(self)) {
       [self addToolsMenu];
@@ -1146,7 +1136,6 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
 
 - (void)setCustomizationMenuButton:(UIButton*)customizationMenuButton
                       withNewBadge:(BOOL)hasNewBadge {
-  CHECK(!IsOverflowMenuHomeCustomizationEntrypointEnabled());
   if (_customizationMenuButton) {
     [_customizationMenuButton removeFromSuperview];
   }
@@ -1228,7 +1217,7 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
 - (void)setToolsMenuButton:(NTPToolsMenuButton*)toolsMenuButton {
   CHECK(IsChromeNextIaEnabled());
   if (!toolsMenuButton) {
-    [self releaseToolsMenuButtonGuides];
+    [self releaseToolsMenuGuide];
     [_toolsMenuButton removeFromSuperview];
     _toolsMenuButton = nil;
     return;
@@ -1237,15 +1226,6 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
   toolsMenuButton.translatesAutoresizingMaskIntoConstraints = NO;
   [self.toolBarView addSubview:toolsMenuButton];
 
-  NSLayoutAnchor* leadingAnchor =
-      IsOverflowMenuHomeCustomizationEntrypointEnabled()
-          ? self.safeAreaLayoutGuide.leadingAnchor
-          : self.customizationMenuButton.trailingAnchor;
-  CGFloat leadingConstant =
-      IsOverflowMenuHomeCustomizationEntrypointEnabled()
-          ? (ntp_home::kIdentityAvatarPadding + ntp_home::kHeaderIconMargin)
-          : ntp_home::kHeaderIconMargin;
-
   [NSLayoutConstraint activateConstraints:@[
     [toolsMenuButton.centerYAnchor
         constraintEqualToAnchor:self.toolBarView.centerYAnchor],
@@ -1253,19 +1233,14 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
         constraintEqualToConstant:ntp_home::kNTPMenuButtonDimension],
     [toolsMenuButton.widthAnchor
         constraintEqualToAnchor:toolsMenuButton.heightAnchor],
-    [toolsMenuButton.leadingAnchor constraintEqualToAnchor:leadingAnchor
-                                                  constant:leadingConstant]
+    [toolsMenuButton.leadingAnchor
+        constraintEqualToAnchor:self.customizationMenuButton.trailingAnchor
+                       constant:ntp_home::kHeaderIconMargin]
   ]];
 
   _toolsMenuButton = toolsMenuButton;
   _toolsMenuButton.blueDot = _hasToolsMenuBlueDot;
   [self updateToolsMenuButtonVisibility];
-
-  // A hidden button can't anchor the IPH. It takes the guide once shown.
-  if (IsFeedIPHAnchoredToToolsMenuButton() && !toolsMenuButton.hidden) {
-    [self.layoutGuideCenter referenceView:toolsMenuButton
-                                underName:kFeedIPHNamedGuide];
-  }
 
   [self applyBackgroundTheme];
 }
@@ -1436,7 +1411,6 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
 
 // Creates the Home customization menu and adds it to the header view.
 - (void)addCustomizationMenu {
-  CHECK(!IsOverflowMenuHomeCustomizationEntrypointEnabled());
   UIButton* customizationMenuButton =
       [[ExtendedTouchTargetButton alloc] initWithFrame:CGRectZero];
 
@@ -1467,31 +1441,25 @@ bool IsFeedIPHAnchoredToToolsMenuButton() {
   toolsMenuButton.hidden = hidden;
   if (hidden) {
     // The vertical sidebar's button takes the Tools menu guide.
-    [self releaseToolsMenuButtonGuides];
+    [self releaseToolsMenuGuide];
     return;
-  }
-  LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
-  if (IsFeedIPHAnchoredToToolsMenuButton()) {
-    [layoutGuideCenter referenceView:toolsMenuButton
-                           underName:kFeedIPHNamedGuide];
   }
   if (self.scrollProgress == 0.0) {
     // When the vertical sidebar goes away, the toolbar drops the guide while it
     // is hidden at the top of the NTP.
-    [layoutGuideCenter referenceView:toolsMenuButton underName:kToolsMenuGuide];
+    [self.layoutGuideCenter referenceView:toolsMenuButton
+                                underName:kToolsMenuGuide];
   }
 }
 
-// Releases the guides that the header's Tools menu button holds, as a hidden or
-// removed button can't anchor the Tools menu or the feed IPH. Leaves each guide
-// to any other view that already took it (e.g. the vertical sidebar's button).
-- (void)releaseToolsMenuButtonGuides {
-  NTPToolsMenuButton* toolsMenuButton = self.toolsMenuButton;
+// Releases the Tools menu guide held by the header's Tools menu button, as a
+// hidden or removed button can't anchor the Tools menu. Leaves the guide to any
+// other view that already took it (e.g. the vertical sidebar's button).
+- (void)releaseToolsMenuGuide {
   LayoutGuideCenter* layoutGuideCenter = self.layoutGuideCenter;
-  for (GuideName* guide in @[ kToolsMenuGuide, kFeedIPHNamedGuide ]) {
-    if ([layoutGuideCenter referencedViewUnderName:guide] == toolsMenuButton) {
-      [layoutGuideCenter referenceView:nil underName:guide];
-    }
+  if ([layoutGuideCenter referencedViewUnderName:kToolsMenuGuide] ==
+      self.toolsMenuButton) {
+    [layoutGuideCenter referenceView:nil underName:kToolsMenuGuide];
   }
 }
 

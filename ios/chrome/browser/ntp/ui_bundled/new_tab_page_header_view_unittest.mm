@@ -12,7 +12,6 @@
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_feature.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_header_commands.h"
 #import "ios/chrome/browser/ntp/ui_bundled/ntp_tools_menu_button.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/layout_guide_names.h"
 #import "ios/chrome/browser/shared/ui/util/util_swift.h"
@@ -188,32 +187,18 @@ TEST_F(NewTabPageHeaderViewTest, FakeboxPlusButtonSizingUICleanup) {
 // its toolbar set up.
 class NewTabPageHeaderViewToolsMenuTest : public PlatformTest {
  protected:
-  // If `feed_iph_on_tools_menu`, the Tools menu button anchors the feed IPH,
-  // with the overflow menu's Home customization entry point instead of the
-  // customization menu button.
-  explicit NewTabPageHeaderViewToolsMenuTest(
-      bool feed_iph_on_tools_menu = false) {
-    if (feed_iph_on_tools_menu) {
-      feature_list_.InitWithFeatures(
-          {kChromeNextIa, kOverflowMenuNTPRefactor,
-           kOverflowMenuHomeCustomizationEntrypoint, kNewTabPageEphemeralTheme},
-          {});
-    } else {
-      feature_list_.InitWithFeatures(
-          {kChromeNextIa}, {kOverflowMenuHomeCustomizationEntrypoint});
-    }
+  NewTabPageHeaderViewToolsMenuTest() {
+    feature_list_.InitAndEnableFeature(kChromeNextIa);
     layout_guide_center_ = [[LayoutGuideCenter alloc] init];
     header_ =
         [[NewTabPageHeaderView alloc] initWithUseNewBadgeForLensButton:NO
                                        useNewBadgeForCustomizationMenu:NO];
     header_.layoutGuideCenter = layout_guide_center_;
     // The Tools menu button is laid out in the toolbar, next to the
-    // customization menu without the overflow menu's Home customization entry
-    // point, so they must exist before any size class change adds it.
+    // customization menu, so they must exist before any size class change adds
+    // it.
     [header_ addToolbarView:[[UIView alloc] init]];
-    if (!feed_iph_on_tools_menu) {
-      [header_ addCustomizationMenu];
-    }
+    [header_ addCustomizationMenu];
     // Regular-Compact (e.g. iPhone landscape) shows the Tools menu button in
     // the header and isn't the iPhone Duo folded layout.
     header_.traitOverrides.horizontalSizeClass =
@@ -292,40 +277,6 @@ TEST_F(NewTabPageHeaderViewToolsMenuTest, HiddenToolsMenuButtonReleasesGuide) {
   EXPECT_TRUE(button.hidden);
   EXPECT_EQ(sidebar_button,
             [layout_guide_center_ referencedViewUnderName:kToolsMenuGuide]);
-}
-
-// Tests the header's Tools menu button when it anchors the feed IPH.
-class NewTabPageHeaderViewToolsMenuFeedIPHTest
-    : public NewTabPageHeaderViewToolsMenuTest {
- protected:
-  NewTabPageHeaderViewToolsMenuFeedIPHTest()
-      : NewTabPageHeaderViewToolsMenuTest(/*feed_iph_on_tools_menu=*/true) {}
-};
-
-// Tests that the Tools menu button only anchors the feed IPH while it's shown,
-// so the IPH never points at the button hidden in the iPhone Duo folded layout,
-// or at a removed one.
-TEST_F(NewTabPageHeaderViewToolsMenuFeedIPHTest,
-       FeedIPHGuideFollowsToolsMenuButtonVisibility) {
-  ScopedDuoVerticalBarSupportedForTesting duo_supported;
-  NTPToolsMenuButton* button = header_.toolsMenuButton;
-  ASSERT_NE(button, nil);
-  EXPECT_EQ(button,
-            [layout_guide_center_ referencedViewUnderName:kFeedIPHNamedGuide]);
-
-  SetHorizontalSizeClass(UIUserInterfaceSizeClassCompact);
-  EXPECT_TRUE(button.hidden);
-  EXPECT_EQ(nil,
-            [layout_guide_center_ referencedViewUnderName:kFeedIPHNamedGuide]);
-
-  SetHorizontalSizeClass(UIUserInterfaceSizeClassRegular);
-  EXPECT_FALSE(button.hidden);
-  EXPECT_EQ(button,
-            [layout_guide_center_ referencedViewUnderName:kFeedIPHNamedGuide]);
-
-  header_.toolsMenuButton = nil;
-  EXPECT_EQ(nil,
-            [layout_guide_center_ referencedViewUnderName:kFeedIPHNamedGuide]);
 }
 
 }  // namespace

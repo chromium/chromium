@@ -31,9 +31,6 @@ typedef NS_ENUM(NSInteger, FeedLayoutUpdateType);
 // Presents an IPH bubble to highlight scrolling on the feed.
 - (void)presentFeedSwipeFirstRunBubble;
 
-// Presents the Home Customization menu.
-- (void)customizationMenuWasTapped;
-
 // Controls the visibility of the blue dot on the NTP.
 - (void)setNTPBlueDotVisible:(BOOL)visible;
 

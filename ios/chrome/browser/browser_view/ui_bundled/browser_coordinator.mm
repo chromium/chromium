@@ -127,7 +127,6 @@
 #import "ios/chrome/browser/overscroll_actions/model/overscroll_actions_tab_helper.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
 #import "ios/chrome/browser/popup_menu/coordinator/popup_menu_coordinator.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent.h"
 #import "ios/chrome/browser/prerender/model/prerender_browser_agent_delegate.h"
 #import "ios/chrome/browser/presenters/ui_bundled/vertical_animation_container.h"
@@ -2658,11 +2657,6 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     [HandlerForProtocol(_dispatcher, HelpCommands)
         presentInProductHelpWithType:InProductHelpType::kFeedSwipe];
   }
-}
-
-- (void)customizationMenuWasTapped {
-  CHECK(IsOverflowMenuHomeCustomizationEntrypointEnabled());
-  [_NTPCoordinator customizationMenuWasTapped];
 }
 
 - (void)setNTPBlueDotVisible:(BOOL)visible {

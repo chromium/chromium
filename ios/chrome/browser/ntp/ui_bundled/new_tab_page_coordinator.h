@@ -110,10 +110,6 @@ class WebState;
 // Dismisses all presented views owned by the NTP.
 - (void)clearPresentedState;
 
-// Called when the home customization action is tapped in the NTP overflow menu.
-// Presents the  customization menu.
-- (void)customizationMenuWasTapped;
-
 // Controls the visibility of the blue dot on the NTP.
 - (void)setBlueDotVisible:(BOOL)visible;
 

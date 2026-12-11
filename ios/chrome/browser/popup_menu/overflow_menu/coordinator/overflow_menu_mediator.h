@@ -18,9 +18,6 @@ class BookmarkModel;
 namespace feature_engagement {
 class Tracker;
 }  // namespace feature_engagement
-namespace image_fetcher {
-class ImageFetcher;
-}  // namespace image_fetcher
 namespace signin {
 class AvatarProvider;
 class IdentityManager;
@@ -46,7 +43,6 @@ class BrowserPolicyConnectorIOS;
 @protocol FullscreenCommands;
 @protocol GeminiCommands;
 @protocol HelpCommands;
-class HomeBackgroundCustomizationService;
 @class LayoutGuideCenter;
 @protocol LensOverlayCommands;
 @protocol LevelUpCommands;
@@ -60,7 +56,6 @@ class PrefService;
 @protocol PriceTrackedItemsCommands;
 class PromosManager;
 @protocol QuickDeleteCommands;
-@protocol NewTabPageCommands;
 @protocol ReaderModeCommands;
 class ReadingListBrowserAgent;
 class ReadingListModel;
@@ -71,7 +66,6 @@ class ReadingListModel;
 class TabBasedIPHBrowserAgent;
 class TemplateURLService;
 @protocol TextZoomCommands;
-class UserUploadedImageManager;
 class WebNavigationBrowserAgent;
 class WebStateList;
 @protocol WhatsNewCommands;
@@ -118,7 +112,6 @@ class WebStateList;
 @property(nonatomic, weak) id<GeminiCommands> geminiHandler;
 @property(nonatomic, weak) id<CobaltCommands> cobaltHandler;
 @property(nonatomic, weak) id<DownloadListCommands> downloadListHandler;
-@property(nonatomic, weak) id<NewTabPageCommands> NTPCommandHandler;
 @property(nonatomic, weak) id<PictureInPictureCommands> pictureInPictureHandler;
 
 // Navigation agent for reloading pages.
@@ -141,16 +134,6 @@ class WebStateList;
 
 // Readinglist model to know if model has finished loading.
 @property(nonatomic, assign) ReadingListModel* readingListModel;
-
-// Service for NTP background customization.
-@property(nonatomic, assign)
-    HomeBackgroundCustomizationService* backgroundCustomizationService;
-
-// Manager for user-uploaded NTP background images.
-@property(nonatomic, assign) UserUploadedImageManager* userUploadedImageManager;
-
-// Fetcher for preset NTP background images.
-@property(nonatomic, assign) image_fetcher::ImageFetcher* imageFetcher;
 
 // Pref service to retrieve profile preference values.
 @property(nonatomic, assign) PrefService* profilePrefs;

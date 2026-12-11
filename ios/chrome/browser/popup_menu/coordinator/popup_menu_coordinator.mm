@@ -12,7 +12,6 @@
 #import "base/metrics/user_metrics_action.h"
 #import "components/feature_engagement/public/event_constants.h"
 #import "components/feature_engagement/public/tracker.h"
-#import "components/image_fetcher/core/image_fetcher_service.h"
 #import "components/send_tab_to_self/features.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
@@ -22,9 +21,6 @@
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/default_browser/promo/non_modal/model/non_modal_default_browser_promo_scheduler_scene_agent.h"
 #import "ios/chrome/browser/feature_engagement/model/tracker_factory.h"
-#import "ios/chrome/browser/home_customization/model/home_background_customization_service_factory.h"
-#import "ios/chrome/browser/home_customization/model/user_uploaded_image_manager_factory.h"
-#import "ios/chrome/browser/image_fetcher/model/image_fetcher_service_factory.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/lens_overlay/public/lens_overlay_availability.h"
 #import "ios/chrome/browser/ntp/model/new_tab_page_util.h"
@@ -64,7 +60,6 @@
 #import "ios/chrome/browser/shared/public/commands/lens_commands.h"
 #import "ios/chrome/browser/shared/public/commands/lens_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/level_up_commands.h"
-#import "ios/chrome/browser/shared/public/commands/new_tab_page_commands.h"
 #import "ios/chrome/browser/shared/public/commands/omnibox_commands.h"
 #import "ios/chrome/browser/shared/public/commands/overflow_menu_customization_commands.h"
 #import "ios/chrome/browser/shared/public/commands/page_info_commands.h"
@@ -348,18 +343,6 @@ NSString* const kPreferredContentSizeKey = @"preferredContentSize";
   mediator.browserPolicyConnector =
       GetApplicationContext()->GetBrowserPolicyConnector();
   mediator.syncService = SyncServiceFactory::GetForProfile(profile);
-  if (IsOverflowMenuHomeCustomizationEntrypointEnabled() && !incognito) {
-    mediator.NTPCommandHandler =
-        HandlerForProtocol(dispatcher, NewTabPageCommands);
-    mediator.backgroundCustomizationService =
-        HomeBackgroundCustomizationServiceFactory::GetForProfile(profile);
-    mediator.userUploadedImageManager =
-        UserUploadedImageManagerFactory::GetForProfile(profile);
-    image_fetcher::ImageFetcherService* imageFetcherService =
-        ImageFetcherServiceFactory::GetForProfile(profile);
-    mediator.imageFetcher = imageFetcherService->GetImageFetcher(
-        image_fetcher::ImageFetcherConfig::kDiskCacheOnly);
-  }
   mediator.templateURLService =
       ios::TemplateURLServiceFactory::GetForProfile(profile);
   mediator.browserManagementService =

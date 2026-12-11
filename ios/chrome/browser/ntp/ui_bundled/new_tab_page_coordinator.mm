@@ -137,7 +137,6 @@
 #import "ios/chrome/browser/omnibox/model/placeholder_service/placeholder_service_factory.h"
 #import "ios/chrome/browser/overscroll_actions/ui_bundled/overscroll_actions_controller.h"
 #import "ios/chrome/browser/policy/model/policy_util.h"
-#import "ios/chrome/browser/popup_menu/overflow_menu/public/features.h"
 #import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_child_coordinator_delegate.h"
 #import "ios/chrome/browser/safari_data_import/coordinator/safari_data_import_export_coordinator.h"
 #import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
@@ -1290,7 +1289,6 @@
 }
 
 - (void)customizationMenuWasTapped:(UIView*)customizationMenu {
-  CHECK(!IsOverflowMenuHomeCustomizationEntrypointEnabled());
   if (_customizationCoordinator) {
     // The menu is already opened, so tapping an entrypoint again should close
     // it.
@@ -1300,21 +1298,6 @@
 
   // Hide the 'new' badge for the current session after being tapped.
   [self.headerView hideBadgeOnCustomizationMenu];
-
-  [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
-                               HomeCustomizationEntrypoint::kMain];
-  [self.contentSuggestionsCoordinator didOpenMainCustomizationMenu];
-  [self openCustomizationMenuAtPage:CustomizationMenuPage::kMain animated:YES];
-}
-
-- (void)customizationMenuWasTapped {
-  CHECK(IsOverflowMenuHomeCustomizationEntrypointEnabled());
-  if (_customizationCoordinator) {
-    // The menu is already opened, so tapping an entrypoint again should close
-    // it.
-    [self dismissCustomizationMenu];
-    return;
-  }
 
   [self.NTPMetricsRecorder recordHomeCustomizationMenuOpenedFromEntrypoint:
                                HomeCustomizationEntrypoint::kMain];
