@@ -3355,7 +3355,7 @@ IN_PROC_BROWSER_TEST_F(
       }));
 
   SigninViewController::From(popup_browser)
-      ->ShowAccountSwitchingConfirmationBubble();
+      ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(popup_browser)->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
@@ -3370,7 +3370,7 @@ IN_PROC_BROWSER_TEST_F(
   // Closing the bubble while RunWhenVisible is pending cancels display.
   {
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
     EXPECT_TRUE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
     SigninViewController::From(browser())->CloseBubbleSignin();
@@ -3394,7 +3394,7 @@ IN_PROC_BROWSER_TEST_F(
         views::test::AnyWidgetTestPasskey{},
         "AccountSwitchingConfirmationBubbleViews");
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
 
     views::Widget* bubble_widget = widget_waiter.WaitIfNeededAndGet();
     ASSERT_TRUE(bubble_widget);
@@ -3426,7 +3426,7 @@ IN_PROC_BROWSER_TEST_F(
   {
     ASSERT_TRUE(WaitForAvatarElementVisible(false));
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
     EXPECT_TRUE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
 
@@ -3434,7 +3434,7 @@ IN_PROC_BROWSER_TEST_F(
         views::test::AnyWidgetTestPasskey{},
         "AccountSwitchingConfirmationBubbleViews");
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
     EXPECT_TRUE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
 
@@ -3451,7 +3451,7 @@ IN_PROC_BROWSER_TEST_F(
   {
     ASSERT_TRUE(WaitForAvatarElementVisible(false));
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(AccountInfo());
     EXPECT_TRUE(
         SigninViewController::From(browser())->ShowsOrHasPendingBubble());
 

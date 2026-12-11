@@ -66,6 +66,8 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/search/search.h"
 #include "chrome/browser/search_engines/ui_thread_search_terms_data.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
@@ -964,7 +966,8 @@ void SigninViewController::OnAccountSwitchingBubbleClosed(
   OnBubbleClosed(reason);
 }
 
-void SigninViewController::ShowAccountSwitchingConfirmationBubble() {
+void SigninViewController::ShowAccountSwitchingConfirmationBubble(
+    const AccountInfo& previous_account) {
   ToolbarButtonProvider* provider =
       ToolbarButtonProvider::From(&browser_.get());
   AvatarToolbarButtonInterface* avatar_button =
@@ -995,11 +998,12 @@ void SigninViewController::ShowAccountSwitchingConfirmationBubble() {
   avatar_button->RunWhenVisible(base::BindOnce(
       &SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved,
       account_switching_bubble_weak_factory_.GetWeakPtr(),
-      primary_account.account_id, std::move(reset_pending)));
+      primary_account.account_id, previous_account, std::move(reset_pending)));
 }
 
 void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
     const CoreAccountId& expected_account_id,
+    AccountInfo previous_account,
     base::ScopedClosureRunner reset_pending,
     views::BubbleAnchor anchor,
     base::ScopedClosureRunner keep_visible) {
@@ -1028,8 +1032,8 @@ void SigninViewController::OnAccountSwitchingConfirmationBubbleAnchorResolved(
   }
 
   bubble_widget_ = ::CreateAccountSwitchingConfirmationBubble(
-      *identity_manager, *avatar_button, anchor, std::move(keep_visible),
-      primary_account,
+      *GetProfile(), *identity_manager, *avatar_button, anchor,
+      std::move(keep_visible), primary_account, previous_account,
       base::BindOnce(&SigninViewController::OnAccountSwitchingBubbleClosed,
                      account_switching_bubble_weak_factory_.GetWeakPtr()));
   bubble_widget_->Show();

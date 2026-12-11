@@ -234,8 +234,10 @@ class AccountSwitchingManager : public KeyedService,
   void OnSwitchFinished(bool success);
   void ShowInProfileConfirmationBubble(
       base::WeakPtr<BrowserWindowInterface> preferred_browser,
+      const GaiaId& source_gaia_id,
       const GaiaId& expected_gaia_id);
-  void ShowConfirmationBubble(BrowserWindowInterface* browser_window);
+  void ShowConfirmationBubble(BrowserWindowInterface* browser_window,
+                              const GaiaId& source_gaia_id);
 
   // Cold-startup promo trigger, preview-data fetch, and presentation.
   void MaybeEvaluateStartupEligibility();

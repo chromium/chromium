@@ -770,11 +770,12 @@ bool AccountSwitchingManager::StartSwitching(
               &profile_metrics_service_.get(), target_account_id,
               signin_metrics::AccessPoint::kAccountSwitchingPromo) ==
           signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
+      const GaiaId source_gaia_id = active_switch_->primary_gaia_id;
       const GaiaId target_gaia_id = active_switch_->target_gaia_id;
       if (success) {
         const base::Time now = base::Time::Now();
-        MarkInProfileAccountSwitch(*prefs_, active_switch_->primary_gaia_id,
-                                   target_gaia_id, now);
+        MarkInProfileAccountSwitch(*prefs_, source_gaia_id, target_gaia_id,
+                                   now);
         ActivateSwitchBackWindow(*active_switch_, now);
       }
       OnSwitchFinished(success);
@@ -786,7 +787,7 @@ bool AccountSwitchingManager::StartSwitching(
             base::BindOnce(
                 &AccountSwitchingManager::ShowInProfileConfirmationBubble,
                 weak_ptr_factory_.GetWeakPtr(), std::move(promo_browser),
-                target_gaia_id));
+                source_gaia_id, target_gaia_id));
       }
       return success;
     }
@@ -814,13 +815,14 @@ bool AccountSwitchingManager::StartSwitching(
 void AccountSwitchingManager::OnNewProfileCreated(
     AccountSwitchingProfileCreationResult result) {
   CHECK(active_switch_.has_value());
+  const GaiaId source_gaia_id = active_switch_->primary_gaia_id;
   const GaiaId target_gaia_id = active_switch_->target_gaia_id;
   // Count the switch as completed once the new profile was created (even if
   // `result.new_browser` is null, e.g. window closed mid-FRE) so cooldown and
   // pair suppression still apply.
   if (result.new_profile && result.new_profile->GetPrefs()) {
     MarkNewProfileAccountSwitch(*prefs_, *result.new_profile->GetPrefs(),
-                                active_switch_->primary_gaia_id, target_gaia_id,
+                                source_gaia_id, target_gaia_id,
                                 base::Time::Now());
   }
   OnSwitchFinished(static_cast<bool>(result.new_profile));
@@ -836,11 +838,12 @@ void AccountSwitchingManager::OnNewProfileCreated(
           target_gaia_id) {
     return;
   }
-  ShowConfirmationBubble(result.new_browser.get());
+  ShowConfirmationBubble(result.new_browser.get(), source_gaia_id);
 }
 
 void AccountSwitchingManager::ShowInProfileConfirmationBubble(
     base::WeakPtr<BrowserWindowInterface> preferred_browser,
+    const GaiaId& source_gaia_id,
     const GaiaId& expected_gaia_id) {
   if (identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia !=
       expected_gaia_id) {
@@ -853,11 +856,12 @@ void AccountSwitchingManager::ShowInProfileConfirmationBubble(
   if (!target_browser) {
     return;
   }
-  ShowConfirmationBubble(target_browser);
+  ShowConfirmationBubble(target_browser, source_gaia_id);
 }
 
 void AccountSwitchingManager::ShowConfirmationBubble(
-    BrowserWindowInterface* browser_window) {
+    BrowserWindowInterface* browser_window,
+    const GaiaId& source_gaia_id) {
   CHECK(browser_window);
   if (g_show_confirmation_bubble_callback_for_testing) {
     g_show_confirmation_bubble_callback_for_testing->Run(browser_window);
@@ -865,7 +869,8 @@ void AccountSwitchingManager::ShowConfirmationBubble(
   }
   if (SigninViewController* controller =
           SigninViewController::From(browser_window)) {
-    controller->ShowAccountSwitchingConfirmationBubble();
+    controller->ShowAccountSwitchingConfirmationBubble(
+        identity_manager_->FindExtendedAccountInfoByGaiaId(source_gaia_id));
   }
 }
 

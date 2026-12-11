@@ -1104,8 +1104,8 @@ IN_PROC_BROWSER_TEST_F(
                                       signin::ConsentLevel::kSignin);
   ASSERT_FALSE(IsShowingSigninAvatarUi(browser()));
 
-  SigninViewController::From(browser())
-      ->ShowAccountSwitchingConfirmationBubble();
+  SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
+      AccountInfo());
   EXPECT_TRUE(SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_TRUE(IsShowingSigninAvatarUi(browser()));
 

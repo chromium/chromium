@@ -15,11 +15,14 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/signin_browser_test_base.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/profiles/profile_colors_util.h"
 #include "chrome/browser/ui/signin/signin_view_controller.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -40,14 +43,19 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "content/public/test/browser_test.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/events/test/test_event.h"
+#include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
+#include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/interaction/element_tracker_views.h"
@@ -122,11 +130,12 @@ class AccountSwitchingConfirmationBubbleBrowserTest
     }
   }
 
-  views::Widget* ShowConfirmationBubbleAndWait() {
+  views::Widget* ShowConfirmationBubbleAndWait(
+      const AccountInfo& previous_account = AccountInfo()) {
     views::NamedWidgetShownWaiter waiter(views::test::AnyWidgetTestPasskey{},
                                          kConfirmationBubbleWidgetName);
     SigninViewController::From(browser())
-        ->ShowAccountSwitchingConfirmationBubble();
+        ->ShowAccountSwitchingConfirmationBubble(previous_account);
     return waiter.WaitIfNeededAndGet();
   }
 
@@ -487,8 +496,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
       }));
 
   // Signed out.
-  SigninViewController::From(browser())
-      ->ShowAccountSwitchingConfirmationBubble();
+  SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
+      AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
@@ -499,8 +508,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
       primary_account_.GetAccountId(),
       GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
           GoogleServiceAuthError::InvalidGaiaCredentialsReason::UNKNOWN));
-  SigninViewController::From(browser())
-      ->ShowAccountSwitchingConfirmationBubble();
+  SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
+      AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
@@ -623,8 +632,8 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   // Hidden avatar button: `RunWhenVisible()` falls back to the parent container
   // view, so no confirmation bubble or pill should be shown.
   avatar_view->SetVisible(false);
-  SigninViewController::From(browser())
-      ->ShowAccountSwitchingConfirmationBubble();
+  SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
+      AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
@@ -636,13 +645,80 @@ IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
   toolbar->SetVisible(false);
   ASSERT_TRUE(avatar_view->GetVisible());
   ASSERT_FALSE(avatar_view->IsDrawn());
-  SigninViewController::From(browser())
-      ->ShowAccountSwitchingConfirmationBubble();
+  SigninViewController::From(browser())->ShowAccountSwitchingConfirmationBubble(
+      AccountInfo());
   EXPECT_FALSE(
       SigninViewController::From(browser())->ShowsOrHasPendingBubble());
   EXPECT_FALSE(bubble_shown);
   EXPECT_FALSE(GetAvatarButton()->HasExplicitButtonState());
   toolbar->SetVisible(true);
+}
+
+IN_PROC_BROWSER_TEST_F(AccountSwitchingConfirmationBubbleBrowserTest,
+                       InProfileArmHasNoIllustrationAndStyledTitle) {
+  SetUpSignedInAccount();
+
+  views::Widget* bubble_widget = ShowConfirmationBubbleAndWait();
+  ASSERT_TRUE(bubble_widget);
+
+  views::BubbleDialogDelegate* bubble_delegate =
+      bubble_widget->widget_delegate()->AsBubbleDialogDelegate();
+  ASSERT_TRUE(bubble_delegate);
+  views::BubbleFrameView* frame_view = bubble_delegate->GetBubbleFrameView();
+  ASSERT_TRUE(frame_view);
+  auto* title_label = views::AsViewClass<views::Label>(frame_view->title());
+  ASSERT_TRUE(title_label);
+  EXPECT_TRUE(title_label->GetAllowCharacterBreak());
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+  EXPECT_EQ(
+      views::ElementTrackerViews::GetInstance()->GetFirstMatchingView(
+          kAccountSwitchingConfirmationBubbleIllustrationElementId, context),
+      nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AccountSwitchingConfirmationBubbleNewProfileArmBrowserTest,
+    NewProfileArmShowsIllustrationWithPreviousAccountAndColors) {
+  SetUpSignedInAccount();
+
+  if (ProfileAttributesEntry* entry =
+          g_browser_process->profile_manager()
+              ->GetProfileAttributesStorage()
+              .GetProfileAttributesWithPath(GetProfile()->GetPath())) {
+    entry->SetProfileThemeColors(ProfileThemeColors{
+        .profile_highlight_color = SkColorSetRGB(0xD2, 0xE3, 0xFC),
+        .default_avatar_fill_color = SkColorSetRGB(0xD2, 0xE3, 0xFC),
+        .default_avatar_stroke_color = SK_ColorWHITE,
+    });
+  }
+
+  const AccountInfo previous_account =
+      AccountInfo::Builder(GaiaId("previous_gaia_id"), "previous@gmail.com")
+          .SetAvatarImage(gfx::test::CreateImage(64, 64))
+          .Build();
+
+  views::Widget* bubble_widget =
+      ShowConfirmationBubbleAndWait(previous_account);
+  ASSERT_TRUE(bubble_widget);
+
+  ui::ElementContext context =
+      views::ElementTrackerViews::GetContextForWidget(bubble_widget);
+  views::View* illustration =
+      views::ElementTrackerViews::GetInstance()->GetUniqueView(
+          kAccountSwitchingConfirmationBubbleIllustrationElementId, context);
+  ASSERT_TRUE(illustration);
+  EXPECT_TRUE(illustration->GetVisible());
+  EXPECT_EQ(illustration->GetPreferredSize().height(), 108);
+  EXPECT_FALSE(illustration->bounds().IsEmpty());
+  EXPECT_TRUE(illustration->GetViewAccessibility().GetIsIgnored());
+
+  // Simulate async account avatar arrival while the bubble is open.
+  signin::SimulateAccountImageFetch(
+      identity_manager(), primary_account_.GetAccountId(),
+      "https://example.com/avatar.png", gfx::test::CreateImage(64, 64));
+  EXPECT_TRUE(bubble_widget->IsVisible());
 }
 
 }  // namespace

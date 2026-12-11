@@ -37,6 +37,7 @@
 #include "chrome/browser/signin/web_signin_interceptor.h"
 #include "chrome/browser/ui/profiles/signin_intercept_first_run_experience_options.h"
 #include "chrome/browser/ui/webui/signin/signin_email_confirmation_dialog.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
@@ -212,12 +213,11 @@ class SigninViewController {
 
   // Shows the Smart Account Switching post-switch confirmation bubble anchored
   // to the profile avatar button for the profile's current primary account.
-  // Branches internally on
-  // `switches::kAccountPreviewSwitchingAccountDesktopArm` to display the
-  // in-profile ("Account changed") or new-profile ("Profile created") avatar
-  // pill and confirmation copy. Does nothing if no eligible primary account or
-  // visible avatar button is available.
-  void ShowAccountSwitchingConfirmationBubble();
+  // `previous_account` is the account switched from (used by the bubble to
+  // render arm-specific illustration details when applicable). Does nothing if
+  // no eligible primary account or visible avatar button is available.
+  void ShowAccountSwitchingConfirmationBubble(
+      const AccountInfo& previous_account);
 
   // Shows the Dice web sign-in interception bubble and returns a handle that
   // closes the bubble when destroyed. Replaces any existing interception
@@ -388,6 +388,7 @@ class SigninViewController {
 
   void OnAccountSwitchingConfirmationBubbleAnchorResolved(
       const CoreAccountId& expected_account_id,
+      AccountInfo previous_account,
       base::ScopedClosureRunner reset_pending,
       views::BubbleAnchor anchor,
       base::ScopedClosureRunner keep_visible);
