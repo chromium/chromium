@@ -613,6 +613,11 @@ bool MultipleFieldsTemporalInputTypeView::HasOpenedPopup() const {
 }
 
 bool MultipleFieldsTemporalInputTypeView::IsPickerVisible() const {
+  // This is called during selector matching for :open, so it must not create
+  // the shadow subtree. The picker can't be visible without one.
+  if (!HasCreatedShadowSubtree()) {
+    return false;
+  }
   if (PickerIndicatorElement* picker = GetPickerIndicatorElement()) {
     return picker->IsPickerVisible();
   }
