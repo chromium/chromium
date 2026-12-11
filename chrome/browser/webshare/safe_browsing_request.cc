@@ -13,6 +13,9 @@
 #include "base/task/task_runner.h"
 #include "base/task/task_traits.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/safe_browsing/db/v5_get_hash_protocol_manager_factory.h"
+#include "chrome/browser/safe_browsing/safe_browsing_service.h"
 #include "components/safe_browsing/core/browser/db/database_manager.h"
 #include "components/safe_browsing/core/browser/db/v5_get_hash_protocol_manager.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -23,6 +26,15 @@ namespace {
 
 // The maximum amount of time to wait for the Safe Browsing response.
 constexpr base::TimeDelta kSafeBrowsingCheckTimeout = base::Seconds(2);
+
+base::WeakPtr<safe_browsing::V5GetHashProtocolManager> GetV5ManagerForContext(
+    content::BrowserContext* browser_context) {
+  auto* v5_manager = browser_context
+                         ? safe_browsing::V5GetHashProtocolManagerFactory::
+                               GetForBrowserContext(browser_context)
+                         : nullptr;
+  return v5_manager ? v5_manager->GetWeakPtr() : nullptr;
+}
 
 }  // namespace
 
@@ -127,6 +139,16 @@ SafeBrowsingRequest::SafeBrowsingRequest(
       base::SequencedTaskRunner::GetCurrentDefault());
   client_->CheckUrl(url);
 }
+
+SafeBrowsingRequest::SafeBrowsingRequest(
+    content::BrowserContext* browser_context,
+    const GURL& url,
+    base::OnceCallback<void(bool)> callback)
+    : SafeBrowsingRequest(
+          g_browser_process->safe_browsing_service()->database_manager(),
+          GetV5ManagerForContext(browser_context),
+          url,
+          std::move(callback)) {}
 
 SafeBrowsingRequest::~SafeBrowsingRequest() = default;
 

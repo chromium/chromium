@@ -13,6 +13,10 @@
 #include "base/time/time.h"
 #include "url/gurl.h"
 
+namespace content {
+class BrowserContext;
+}
+
 namespace safe_browsing {
 class SafeBrowsingDatabaseManager;
 class V5GetHashProtocolManager;
@@ -48,6 +52,13 @@ class SafeBrowsingRequest {
                           database_manager,
                       base::WeakPtr<safe_browsing::V5GetHashProtocolManager>
                           v5_get_hash_protocol_manager,
+                      const GURL& url,
+                      base::OnceCallback<void(bool)> callback);
+
+  // Same as above, using the browser's Safe Browsing database manager and the
+  // V5GetHashProtocolManager of |browser_context|. The browser process must
+  // have a SafeBrowsingService.
+  SafeBrowsingRequest(content::BrowserContext* browser_context,
                       const GURL& url,
                       base::OnceCallback<void(bool)> callback);
   ~SafeBrowsingRequest();

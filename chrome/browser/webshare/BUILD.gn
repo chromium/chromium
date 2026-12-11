@@ -112,6 +112,7 @@ if (is_win || is_chromeos || is_mac) {
         "//net",
         "//storage/browser",
         "//ui/display",
+        "//ui/views",
       ]
     }
 
