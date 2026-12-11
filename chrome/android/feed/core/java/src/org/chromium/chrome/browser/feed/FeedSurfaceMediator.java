@@ -661,7 +661,7 @@ public class FeedSurfaceMediator
         return mTouchEnabled;
     }
 
-    private PrefService getPrefService() {
+    PrefService getPrefService() {
         return FeedFeatures.getPrefService(mProfile);
     }
 

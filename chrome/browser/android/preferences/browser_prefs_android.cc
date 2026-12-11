@@ -19,6 +19,7 @@
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/commerce/core/pref_names.h"
 #include "components/content_settings/core/common/pref_names.h"
+#include "components/feed/core/common/pref_names.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/safety_check/safety_check_pref_names.h"
@@ -75,6 +76,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
                                 false);
   registry->RegisterBooleanPref(prefs::kDesktopSiteWindowSettingEnabled, false);
+  registry->RegisterBooleanPref(feed::prefs::kFeedPreviousWidescreenState,
+                                false);
   registry->RegisterBooleanPref(glic::prefs::kGlicPromoAccepted, false);
   registry->RegisterBooleanPref(prefs::kHistoryAppSpecificInfoSeen, false);
   registry->RegisterBooleanPref(prefs::kHistoryHomeShowInfo, true);
@@ -139,6 +142,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.CrossDeviceImport.FinishedNonNtpSettings",
        prefs::kCrossDeviceImportFinishedNonNtpSettings, kBoolean},
+      // Added 12/2026.
+      {"Chrome.Feed.PreviousWidescreenState",
+       feed::prefs::kFeedPreviousWidescreenState, kBoolean},
       // Added 12/2026.
       {"Chrome.Glic.PromoAccepted", glic::prefs::kGlicPromoAccepted, kBoolean,
        /*copy_default_value=*/true},

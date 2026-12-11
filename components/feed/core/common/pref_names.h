@@ -76,6 +76,13 @@ extern const char kExperimentsV3[];
 // Contains a dictionary of tracking states for all info cards in the feed.
 extern const char kInfoCardTrackingStateDict[];
 
+#if BUILDFLAG(IS_ANDROID)
+// Boolean storing whether the feed was last laid out in wide screen mode, used
+// to detect a change of the wide screen state. Migrated from the Android
+// SharedPreferences key "Chrome.Feed.PreviousWidescreenState".
+extern const char kFeedPreviousWidescreenState[];
+#endif  // BUILDFLAG(IS_ANDROID)
+
 // Deprecated prefs
 
 // The pref name for storing the server experiments the client is in.

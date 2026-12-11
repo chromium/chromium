@@ -43,6 +43,9 @@ const char kHasStoredData[] = "feedv2.has_stored_data";
 const char kInfoCardStates[] = "feed.info_card_states";
 const char kExperimentsV3[] = "feedv2.experiments_v3";
 const char kInfoCardTrackingStateDict[] = "info-card-tracking-state-dict";
+#if BUILDFLAG(IS_ANDROID)
+const char kFeedPreviousWidescreenState[] = "feed.previous_widescreen_state";
+#endif  // BUILDFLAG(IS_ANDROID)
 
 // Deprecated June 2024
 const char kExperimentsV2Deprecated[] = "feedv2.experiments_v2";

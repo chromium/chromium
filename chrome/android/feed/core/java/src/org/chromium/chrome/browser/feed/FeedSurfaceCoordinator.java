@@ -59,8 +59,7 @@ import org.chromium.chrome.browser.ntp_customization.NtpCustomizationUtils.NtpBa
 import org.chromium.chrome.browser.ntp_customization.theme.NtpBackgroundImageCoordinator;
 import org.chromium.chrome.browser.ntp_customization.theme.chrome_colors.NtpThemeColorInfo;
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.share.ShareDelegate;
@@ -83,6 +82,7 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.widget.displaystyle.UiConfig;
 import org.chromium.components.feature_engagement.EventConstants;
 import org.chromium.components.feature_engagement.Tracker;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.third_party.android.swiperefresh.SwipeRefreshLayout;
 import org.chromium.ui.base.DeviceFormFactor;
 import org.chromium.ui.base.DeviceInput;
@@ -981,15 +981,11 @@ public class FeedSurfaceCoordinator
                 DeviceInfo.isFoldable()
                         && ChromeFeatureList.isEnabled(
                                 ChromeFeatureList.WIDE_SCREEN_FEED_FOR_FOLDABLES);
-        boolean prevWideScreenValue =
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, false);
+        PrefService prefs = mMediator.getPrefService();
+        boolean prevWideScreenValue = prefs.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE);
 
         if (currWideScreenValue != prevWideScreenValue) {
-            ChromeSharedPreferences.getInstance()
-                    .writeBoolean(
-                            ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE,
-                            currWideScreenValue);
+            prefs.setBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE, currWideScreenValue);
             return true;
         }
         return false;

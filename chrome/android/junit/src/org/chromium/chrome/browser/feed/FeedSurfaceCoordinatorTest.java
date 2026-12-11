@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -77,8 +78,6 @@ import org.chromium.chrome.browser.ntp_customization.theme.NtpBackgroundImageCoo
 import org.chromium.chrome.browser.ntp_customization.theme.upload_image.BackgroundImageInfo;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.NtpBackgroundDataUploadImage;
 import org.chromium.chrome.browser.ntp_customization.theme_sync.data.PlatformType;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacyPreferencesManagerImpl;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -537,42 +536,37 @@ public class FeedSurfaceCoordinatorTest {
     @EnableFeatures(ChromeFeatureList.WIDE_SCREEN_FEED_FOR_FOLDABLES)
     public void testOnSurfaceOpened_wideScreenStateChanged() {
         DeviceInfo.setIsFoldableForTesting(true);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, false);
+        when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(false);
 
         FeedSurfaceTracker.getInstance().startup();
 
         verify(mMediatorSpy).manualRefresh(any());
-        assertTrue(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, false));
+        verify(mPrefService).setBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE, true);
     }
 
     @Test
     @EnableFeatures(ChromeFeatureList.WIDE_SCREEN_FEED_FOR_FOLDABLES)
     public void testOnSurfaceOpened_wideScreenStateNotChanged() {
         DeviceInfo.setIsFoldableForTesting(true);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, true);
+        when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(true);
 
         FeedSurfaceTracker.getInstance().startup();
 
         verify(mMediatorSpy, never()).manualRefresh(any());
+        verify(mPrefService, never())
+                .setBoolean(eq(Pref.FEED_PREVIOUS_WIDESCREEN_STATE), anyBoolean());
     }
 
     @Test
     @DisableFeatures(ChromeFeatureList.WIDE_SCREEN_FEED_FOR_FOLDABLES)
     public void testOnSurfaceOpened_wideScreenStateChanged_featureDisabled() {
         DeviceInfo.setIsFoldableForTesting(true);
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, true);
+        when(mPrefService.getBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE)).thenReturn(true);
 
         FeedSurfaceTracker.getInstance().startup();
 
         verify(mMediatorSpy).manualRefresh(any());
-        assertFalse(
-                ChromeSharedPreferences.getInstance()
-                        .readBoolean(ChromePreferenceKeys.FEED_PREVIOUS_WIDESCREEN_STATE, true));
+        verify(mPrefService).setBoolean(Pref.FEED_PREVIOUS_WIDESCREEN_STATE, false);
     }
 
     @Test

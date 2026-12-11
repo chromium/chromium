@@ -340,10 +340,6 @@ public final class ChromePreferenceKeys {
     public static final KeyPrefix EXTENSIONS_CHROME_PAGE_URL_OVERRIDE_ENABLED =
             new KeyPrefix("Chrome.ExtensionsUrlOverrides.Page.*");
 
-    /** Indicates the previous widescreen state of the feed. */
-    public static final String FEED_PREVIOUS_WIDESCREEN_STATE =
-            "Chrome.Feed.PreviousWidescreenState";
-
     public static final String FIRST_RUN_FLOW_COMPLETE = "first_run_flow";
 
     /** Timestamp for when the user opened a ChromeTabbedActivity for the first time. */
@@ -983,7 +979,8 @@ public final class ChromePreferenceKeys {
                 EDUCATIONAL_TIP_LAST_DEFAULT_BROWSER_PROMO_TIMESTAMP,
                 EXPLORE_OFFLINE_CONTENT_AVAILABILITY_STATUS,
                 EXTENSIONS_CHROME_PAGE_URL_OVERRIDE_ENABLED.pattern(),
-                FEED_PREVIOUS_WIDESCREEN_STATE,
+                // Migrated 12/2026 to prefs::kFeedPreviousWidescreenState.
+                "Chrome.Feed.PreviousWidescreenState",
                 FIRST_RUN_RESUME_PAGE,
                 FIRST_RUN_RESUME_SAFETY_PROMO_ITEM_KEY,
                 FIRST_RUN_SKIPPED_BY_POLICY,
