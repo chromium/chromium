@@ -20,7 +20,7 @@ namespace feature_engagement {
 struct FeatureConfig;
 class AvailabilityModel;
 class DisplayLockController;
-class EventModelReader;
+class EventModelProvider;
 class TimeProvider;
 
 // A ConditionValidator checks the requred conditions for a given feature,
@@ -98,7 +98,7 @@ class ConditionValidator {
       const base::Feature& feature,
       const FeatureConfig& config,
       const std::vector<GroupConfig>& group_configs,
-      const EventModelReader& event_model_reader,
+      const EventModelProvider& event_model_provider,
       const AvailabilityModel& availability_model,
       const DisplayLockController& display_lock_controller,
       const Configuration* configuration,

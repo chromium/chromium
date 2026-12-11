@@ -17,7 +17,7 @@ namespace feature_engagement {
 class AvailabilityModel;
 struct Comparator;
 struct EventConfig;
-class EventModelReader;
+class EventModelProvider;
 class TimeProvider;
 
 // A ConditionValidator that uses the FeatureConfigs as the source of truth.
@@ -37,7 +37,7 @@ class FeatureConfigConditionValidator : public ConditionValidator {
       const base::Feature& feature,
       const FeatureConfig& config,
       const std::vector<GroupConfig>& group_configs,
-      const EventModelReader& event_model_reader,
+      const EventModelProvider& event_model_provider,
       const AvailabilityModel& availability_model,
       const DisplayLockController& display_lock_controller,
       const Configuration* configuration,
@@ -53,9 +53,14 @@ class FeatureConfigConditionValidator : public ConditionValidator {
   void ResetSession() override;
 
  private:
-  bool EventConfigMeetsConditions(const EventConfig& event_config,
-                                  const EventModelReader& event_model_reader,
-                                  uint32_t current_day) const;
+  // Returns whether `event_config` meets its comparator criteria using the
+  // reader resolved from `event_model_provider` for `feature_config` and
+  // `event_config`.
+  bool EventConfigMeetsConditions(
+      const FeatureConfig& feature_config,
+      const EventConfig& event_config,
+      const EventModelProvider& event_model_provider,
+      uint32_t current_day) const;
 
   bool AvailabilityMeetsConditions(const base::Feature& feature,
                                    Comparator comparator,

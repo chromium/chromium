@@ -6,7 +6,8 @@
 
 #include <optional>
 
-#include "components/feature_engagement/internal/event_model.h"
+#include "components/feature_engagement/internal/event_model_provider.h"
+#include "components/feature_engagement/internal/event_model_reader.h"
 #include "components/feature_engagement/internal/time_provider.h"
 #include "components/feature_engagement/public/configuration.h"
 
@@ -20,13 +21,13 @@ ConditionValidator::Result OnceConditionValidator::MeetsConditions(
     const base::Feature& feature,
     const FeatureConfig& config,
     const std::vector<GroupConfig>& group_configs,
-    const EventModelReader& event_model_reader,
+    const EventModelProvider& event_model_provider,
     const AvailabilityModel& availability_model,
     const DisplayLockController& display_lock_controller,
     const Configuration* configuration,
     const TimeProvider& time_provider) const {
   ConditionValidator::Result result(true);
-  result.event_model_ready_ok = event_model_reader.IsReady();
+  result.event_model_ready_ok = event_model_provider.IsReady();
 
   result.currently_showing_ok =
       allows_multiple_features_ || currently_showing_features_.empty();
@@ -38,9 +39,11 @@ ConditionValidator::Result OnceConditionValidator::MeetsConditions(
   result.session_rate_ok =
       shown_features_.find(feature.name) == shown_features_.end();
 
+  const EventModelReader* trigger_reader =
+      event_model_provider.GetEventModelReader(config, config.trigger);
   result.snooze_expiration_ok =
-      !event_model_reader.IsSnoozeDismissed(config.trigger.name) &&
-      (event_model_reader.GetLastSnoozeTimestamp(config.trigger.name) <
+      !trigger_reader->IsSnoozeDismissed(config.trigger.name) &&
+      (trigger_reader->GetLastSnoozeTimestamp(config.trigger.name) <
        time_provider.Now() - base::Days(config.snooze_params.snooze_interval));
 
   result.priority_notification_ok =
@@ -49,9 +52,9 @@ ConditionValidator::Result OnceConditionValidator::MeetsConditions(
 
   result.should_show_snooze =
       result.snooze_expiration_ok &&
-      event_model_reader.GetSnoozeCount(
-          config.trigger.name, config.trigger.window,
-          time_provider.GetCurrentDay()) < config.snooze_params.max_limit;
+      trigger_reader->GetSnoozeCount(config.trigger.name, config.trigger.window,
+                                     time_provider.GetCurrentDay()) <
+          config.snooze_params.max_limit;
 
   return result;
 }

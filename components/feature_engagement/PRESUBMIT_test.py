@@ -670,6 +670,44 @@ class FeatureEngagementConstantsPresubmitTest(unittest.TestCase):
         self.assertEqual('Error', results[0].type)
         self.assertIn('if and only if window is 0', results[0].message)
 
+    def testEventConfigFiveArgsWithStorageType(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile(
+                (
+                    'components/feature_engagement/public/'
+                    'feature_configurations.cc'
+                ),
+                [],
+                [
+                    (
+                        10,
+                        'config->used = EventConfig('
+                        '"u", Comparator(EQUAL, 0), 360, 360, '
+                        'StorageType::DEVICE);',
+                    ),
+                    (
+                        11,
+                        'config->trigger = EventConfig('
+                        '"t", kAlwaysTrue, 0, 360, StorageType::DEVICE);',
+                    ),
+                    (
+                        12,
+                        'config->event_configs.insert(EventConfig('
+                        '"e", Comparator(EQUAL, 0), 0, 90, '
+                        'StorageType::PROFILE));',
+                    ),
+                ],
+            )
+        ]
+        results = PRESUBMIT.CheckChangeOnUpload(input_api, MockOutputApi())
+        warnings = [r for r in results if r.type == 'Warning']
+        errors = [r for r in results if r.type == 'Error']
+        self.assertEqual(1, len(warnings))
+        self.assertIn('passive data recording only', warnings[0].message)
+        self.assertEqual(1, len(errors))
+        self.assertIn('if and only if window is 0', errors[0].message)
+
     def testNewFlagsHaveMetrics_AllFilesPresent(self):
         input_api = MockInputApi()
         input_api.files = [

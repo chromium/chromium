@@ -29,8 +29,9 @@ class SingleEventModelProvider : public EventModelProvider {
   void Initialize(OnModelInitializationFinished callback,
                   uint32_t current_day) override;
   bool IsReady() const override;
-  const EventModelReader* GetEventModelReaderForFeature(
-      const FeatureConfig& feature_config) const override;
+  const EventModelReader* GetEventModelReader(
+      const FeatureConfig& feature_config,
+      const EventConfig& event_config) const override;
   EventModelWriter* GetEventModelWriter() override;
 
  private:

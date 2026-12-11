@@ -30,6 +30,8 @@
 #include "components/feature_engagement/internal/editable_configuration.h"
 #include "components/feature_engagement/internal/event_model.h"
 #include "components/feature_engagement/internal/event_model_impl.h"
+#include "components/feature_engagement/internal/event_model_provider.h"
+#include "components/feature_engagement/internal/event_model_reader.h"
 #include "components/feature_engagement/internal/feature_config_condition_validator.h"
 #include "components/feature_engagement/internal/feature_config_event_storage_validator.h"
 #include "components/feature_engagement/internal/in_memory_event_store.h"
@@ -65,18 +67,21 @@ const char kAvailabilityDBName[] = "AvailabilityDB";
 
 #if !BUILDFLAG(IS_ANDROID)
 
-// Reads event data from `config` and - if valid - places it into `result` along
-// with the event count in the appropriate window.
+// Reads event data from `event_config` and - if valid - places it into `result`
+// along with the event count in the appropriate window.
 void MaybeGetEventData(Tracker::EventList& result,
-                       const EventConfig& config,
-                       const EventModelReader& event_model_reader,
+                       const FeatureConfig& feature_config,
+                       const EventConfig& event_config,
+                       const EventModelProvider& event_model_provider,
                        uint32_t current_day) {
-  if (config.name.empty()) {
+  if (event_config.name.empty()) {
     return;
   }
-  result.emplace_back(
-      std::make_pair(config, event_model_reader.GetEventCount(
-                                 config.name, current_day, config.window)));
+  const EventModelReader* event_model_reader =
+      event_model_provider.GetEventModelReader(feature_config, event_config);
+  result.emplace_back(std::make_pair(
+      event_config, event_model_reader->GetEventCount(
+                        event_config.name, current_day, event_config.window)));
 }
 
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -321,13 +326,13 @@ Tracker::EventList TrackerImpl::ListEvents(const base::Feature& feature) const {
   }
   const auto& feature_config = configuration_->GetFeatureConfig(feature);
   const auto current_day = time_provider_->GetCurrentDay();
-  auto* event_model_reader = GetEventModelReaderForFeature(feature_config);
-  MaybeGetEventData(result, feature_config.trigger, *event_model_reader,
-                    current_day);
-  MaybeGetEventData(result, feature_config.used, *event_model_reader,
-                    current_day);
+  MaybeGetEventData(result, feature_config, feature_config.trigger,
+                    *event_model_provider_, current_day);
+  MaybeGetEventData(result, feature_config, feature_config.used,
+                    *event_model_provider_, current_day);
   for (const auto& event_config : feature_config.event_configs) {
-    MaybeGetEventData(result, event_config, *event_model_reader, current_day);
+    MaybeGetEventData(result, feature_config, event_config,
+                      *event_model_provider_, current_day);
   }
   return result;
 }
@@ -352,9 +357,8 @@ TrackerImpl::TriggerDetails TrackerImpl::ShouldTriggerHelpUIWithSnooze(
   for (auto group : feature_config.groups) {
     group_configs.push_back(configuration_->GetGroupConfigByName(group));
   }
-  auto* event_model_reader = GetEventModelReaderForFeature(feature_config);
   ConditionValidator::Result result = condition_validator_->MeetsConditions(
-      feature, feature_config, group_configs, *event_model_reader,
+      feature, feature_config, group_configs, *event_model_provider_,
       *availability_model_, *display_lock_controller_, configuration_.get(),
       *time_provider_);
   if (result.NoErrors()) {
@@ -415,9 +419,8 @@ bool TrackerImpl::WouldTriggerHelpUI(const base::Feature& feature) const {
   for (auto group : feature_config.groups) {
     group_configs.push_back(configuration_->GetGroupConfigByName(group));
   }
-  auto* event_model_reader = GetEventModelReaderForFeature(feature_config);
   ConditionValidator::Result result = condition_validator_->MeetsConditions(
-      feature, feature_config, group_configs, *event_model_reader,
+      feature, feature_config, group_configs, *event_model_provider_,
       *availability_model_, *display_lock_controller_, configuration_.get(),
       *time_provider_);
   DVLOG(2) << "Would trigger result for " << feature.name
@@ -437,7 +440,7 @@ bool TrackerImpl::HasEverTriggered(const base::Feature& feature,
       from_window ? trigger_config.window : trigger_config.storage;
 
   uint32_t event_count =
-      GetEventModelReaderForFeature(feature_config)
+      GetEventModelReader(feature_config, trigger_config)
           ->GetEventCount(trigger_config.name, time_provider_->GetCurrentDay(),
                           window_size);
 
@@ -673,9 +676,11 @@ EventModelWriter* TrackerImpl::GetEventModelWriter() {
   return event_model_provider_->GetEventModelWriter();
 }
 
-const EventModelReader* TrackerImpl::GetEventModelReaderForFeature(
-    const FeatureConfig& feature_config) const {
-  return event_model_provider_->GetEventModelReaderForFeature(feature_config);
+const EventModelReader* TrackerImpl::GetEventModelReader(
+    const FeatureConfig& feature_config,
+    const EventConfig& event_config) const {
+  return event_model_provider_->GetEventModelReader(feature_config,
+                                                    event_config);
 }
 
 // static

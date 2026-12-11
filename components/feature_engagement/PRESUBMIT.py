@@ -328,7 +328,7 @@ def _ExtractEventConfigs(input_api, text):
                 args.append(text[arg_start:i].strip())
                 arg_start = i + 1
             i += 1
-        if len(args) == 4:
+        if len(args) in (4, 5):
             yield prefix, args
 
 

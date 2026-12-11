@@ -6,6 +6,7 @@
 
 #include "base/barrier_closure.h"
 #include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "components/feature_engagement/internal/event_model.h"
 #include "components/feature_engagement/internal/event_model_reader.h"
 #include "components/feature_engagement/internal/event_model_writer.h"
@@ -66,13 +67,18 @@ bool MultipleEventModelProvider::IsReady() const {
   return profile_event_model_->IsReady() && device_event_model_->IsReady();
 }
 
-const EventModelReader*
-MultipleEventModelProvider::GetEventModelReaderForFeature(
-    const FeatureConfig& feature_config) const {
-  if (feature_config.storage_type == StorageType::PROFILE) {
-    return profile_event_model_.get();
+const EventModelReader* MultipleEventModelProvider::GetEventModelReader(
+    const FeatureConfig& feature_config,
+    const EventConfig& event_config) const {
+  StorageType storage_type =
+      event_config.storage_type.value_or(feature_config.storage_type);
+  switch (storage_type) {
+    case StorageType::PROFILE:
+      return profile_event_model_.get();
+    case StorageType::DEVICE:
+      return device_event_model_.get();
   }
-  return device_event_model_.get();
+  NOTREACHED();
 }
 
 EventModelWriter* MultipleEventModelProvider::GetEventModelWriter() {

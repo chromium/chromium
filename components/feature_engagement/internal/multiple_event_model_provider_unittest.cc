@@ -132,8 +132,9 @@ TEST_F(MultipleEventModelProviderTest,
        WhenProfileStorageIsRequestedGetEventCallsProfileModel) {
   FeatureConfig config;
   config.storage_type = StorageType::PROFILE;
+  EventConfig event_config;
 
-  EXPECT_EQ(model_->GetEventModelReaderForFeature(config),
+  EXPECT_EQ(model_->GetEventModelReader(config, event_config),
             profile_mocked_model_);
 }
 
@@ -141,8 +142,45 @@ TEST_F(MultipleEventModelProviderTest,
        WhenDeviceStorageIsRequestedGetEventCallsDeviceModel) {
   FeatureConfig config;
   config.storage_type = StorageType::DEVICE;
+  EventConfig event_config;
 
-  EXPECT_EQ(model_->GetEventModelReaderForFeature(config),
+  EXPECT_EQ(model_->GetEventModelReader(config, event_config),
+            device_mocked_model_);
+}
+
+// Tests that an explicit `EventConfig::storage_type` overrides a `PROFILE`
+// `FeatureConfig::storage_type`.
+TEST_F(MultipleEventModelProviderTest,
+       EventStorageTypeOverridesProfileFeatureStorageType) {
+  FeatureConfig config;
+  config.storage_type = StorageType::PROFILE;
+
+  EventConfig profile_event;
+  profile_event.storage_type = StorageType::PROFILE;
+  EXPECT_EQ(model_->GetEventModelReader(config, profile_event),
+            profile_mocked_model_);
+
+  EventConfig device_event;
+  device_event.storage_type = StorageType::DEVICE;
+  EXPECT_EQ(model_->GetEventModelReader(config, device_event),
+            device_mocked_model_);
+}
+
+// Tests that an explicit `EventConfig::storage_type` overrides a `DEVICE`
+// `FeatureConfig::storage_type`.
+TEST_F(MultipleEventModelProviderTest,
+       EventStorageTypeOverridesDeviceFeatureStorageType) {
+  FeatureConfig config;
+  config.storage_type = StorageType::DEVICE;
+
+  EventConfig profile_event;
+  profile_event.storage_type = StorageType::PROFILE;
+  EXPECT_EQ(model_->GetEventModelReader(config, profile_event),
+            profile_mocked_model_);
+
+  EventConfig device_event;
+  device_event.storage_type = StorageType::DEVICE;
+  EXPECT_EQ(model_->GetEventModelReader(config, device_event),
             device_mocked_model_);
 }
 

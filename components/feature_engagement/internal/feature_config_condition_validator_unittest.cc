@@ -6,17 +6,23 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/feature_list.h"
+#include "base/memory/raw_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/feature_engagement/internal/availability_model.h"
 #include "components/feature_engagement/internal/event_model.h"
+#include "components/feature_engagement/internal/event_model_provider.h"
+#include "components/feature_engagement/internal/multiple_event_model_provider.h"
 #include "components/feature_engagement/internal/noop_display_lock_controller.h"
 #include "components/feature_engagement/internal/proto/feature_event.pb.h"
+#include "components/feature_engagement/internal/single_event_model_provider.h"
 #include "components/feature_engagement/internal/test/event_util.h"
 #include "components/feature_engagement/internal/test/test_time_provider.h"
 #include "components/feature_engagement/public/configuration.h"
@@ -312,7 +318,12 @@ class TestDisplayLockController : public DisplayLockController {
 
 class FeatureConfigConditionValidatorTest : public ::testing::Test {
  public:
-  FeatureConfigConditionValidatorTest() = default;
+  FeatureConfigConditionValidatorTest() {
+    auto event_model = std::make_unique<TestEventModel>();
+    event_model_ = event_model.get();
+    event_model_provider_ =
+        std::make_unique<SingleEventModelProvider>(std::move(event_model));
+  }
 
   FeatureConfigConditionValidatorTest(
       const FeatureConfigConditionValidatorTest&) = delete;
@@ -325,10 +336,10 @@ class FeatureConfigConditionValidatorTest : public ::testing::Test {
     FeatureConfig config = GetAcceptingFeatureConfig();
     config.event_configs.insert(
         EventConfig("event1", comparator, /*window=*/window, /*storage=*/0));
-    return validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+    return validator_.MeetsConditions(
+        kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+        availability_model_, display_lock_controller_, &configuration_,
+        time_provider_);
   }
 
   ConditionValidator::Result GetResult(const FeatureConfig& config) {
@@ -338,20 +349,29 @@ class FeatureConfigConditionValidatorTest : public ::testing::Test {
   ConditionValidator::Result GetResultForFeature(const base::Feature& feature,
                                                  const FeatureConfig& config) {
     return validator_.MeetsConditions(
-        feature, config, {}, event_model_, availability_model_,
+        feature, config, {}, *event_model_provider_, availability_model_,
         display_lock_controller_, &configuration_, time_provider_);
   }
 
   ConditionValidator::Result GetResultWithGroups(
       const FeatureConfig& config,
       std::vector<GroupConfig> group_configs) {
-    return validator_.MeetsConditions(
-        kFeatureConfigTestFeatureFoo, config, group_configs, event_model_,
-        availability_model_, display_lock_controller_, &configuration_,
-        time_provider_);
+    return GetResultWithProvider(config, std::move(group_configs),
+                                 *event_model_provider_);
   }
 
-  TestEventModel event_model_;
+  ConditionValidator::Result GetResultWithProvider(
+      const FeatureConfig& config,
+      std::vector<GroupConfig> group_configs,
+      const EventModelProvider& event_model_provider) {
+    return validator_.MeetsConditions(
+        kFeatureConfigTestFeatureFoo, config, group_configs,
+        event_model_provider, availability_model_, display_lock_controller_,
+        &configuration_, time_provider_);
+  }
+
+  std::unique_ptr<SingleEventModelProvider> event_model_provider_;
+  raw_ptr<TestEventModel> event_model_ = nullptr;
   TestAvailabilityModel availability_model_;
   TestDisplayLockController display_lock_controller_;
   FeatureConfigConditionValidator validator_;
@@ -365,7 +385,7 @@ TEST_F(FeatureConfigConditionValidatorTest, ModelNotReadyShouldFail) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
 
-  event_model_.SetIsReady(false);
+  event_model_->SetIsReady(false);
 
   ConditionValidator::Result result = GetResult(GetValidFeatureConfig());
   EXPECT_FALSE(result.NoErrors());
@@ -385,7 +405,7 @@ TEST_F(FeatureConfigConditionValidatorTest, MultipleErrorsShouldBeSet) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
 
-  event_model_.SetIsReady(false);
+  event_model_->SetIsReady(false);
 
   ConditionValidator::Result result = GetResult(FeatureConfig());
   EXPECT_FALSE(result.NoErrors());
@@ -861,11 +881,11 @@ TEST_F(FeatureConfigConditionValidatorTest, SnoozeExpiration) {
   test::SetSnoozeCountForDay(&event, 1u, 1u);
   test::SetSnoozeCountForDay(&event, 3u, 2u);
   test::SetSnoozeCountForDay(&event, 5u, 2u);
-  event_model_.SetEvent(event);
+  event_model_->SetEvent(event);
 
   // Updating last snooze timestamp.
-  event_model_.IncrementSnooze(config.trigger.name, 1u,
-                               baseline - base::Days(4));
+  event_model_->IncrementSnooze(config.trigger.name, 1u,
+                                baseline - base::Days(4));
 
   // Verify that snooze conditions are met at day 3.
   time_provider_.SetCurrentDay(3u);
@@ -875,23 +895,23 @@ TEST_F(FeatureConfigConditionValidatorTest, SnoozeExpiration) {
   EXPECT_TRUE(result.should_show_snooze);
 
   // When last snooze timestamp is too recent.
-  event_model_.IncrementSnooze(config.trigger.name, 1u,
-                               baseline - base::Days(2));
+  event_model_->IncrementSnooze(config.trigger.name, 1u,
+                                baseline - base::Days(2));
   result = GetResult(config);
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.snooze_expiration_ok);
   EXPECT_FALSE(result.should_show_snooze);
 
   // Reset the last snooze timestamp.
-  event_model_.IncrementSnooze(config.trigger.name, 1u,
-                               baseline - base::Days(4));
+  event_model_->IncrementSnooze(config.trigger.name, 1u,
+                                baseline - base::Days(4));
   result = GetResult(config);
   EXPECT_TRUE(result.NoErrors());
   EXPECT_TRUE(result.snooze_expiration_ok);
   EXPECT_TRUE(result.should_show_snooze);
 
   // When snooze is dismissed.
-  event_model_.DismissSnooze(config.trigger.name);
+  event_model_->DismissSnooze(config.trigger.name);
   result = GetResult(config);
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.snooze_expiration_ok);
@@ -918,7 +938,7 @@ TEST_F(FeatureConfigConditionValidatorTest, ShouldShowSnooze) {
   Event event;
   event.set_name(config.trigger.name);
   test::SetSnoozeCountForDay(&event, 1u, 10u);
-  event_model_.SetEvent(event);
+  event_model_->SetEvent(event);
 
   // When snooze count exceeds the maximum limit.
   time_provider_.SetCurrentDay(5u);
@@ -940,7 +960,7 @@ TEST_F(FeatureConfigConditionValidatorTest, SingleEventChangingComparator) {
   test::SetEventCountForDay(&event1, 100u, 10u);
   test::SetEventCountForDay(&event1, 101u, 10u);
   test::SetEventCountForDay(&event1, 102u, 10u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
 
   EXPECT_TRUE(
       GetResultForEventWindow(Comparator(LESS_THAN, 50u), window).NoErrors());
@@ -961,7 +981,7 @@ TEST_F(FeatureConfigConditionValidatorTest, SingleEventChangingWindow) {
   test::SetEventCountForDay(&event1, 102u, 10u);
   test::SetEventCountForDay(&event1, 103u, 10u);
   test::SetEventCountForDay(&event1, 104u, 10u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
 
   time_provider_.SetCurrentDay(104u);
 
@@ -988,7 +1008,7 @@ TEST_F(FeatureConfigConditionValidatorTest, CapEarliestAcceptedDayAtEpoch) {
   test::SetEventCountForDay(&event1, 0, 10u);
   test::SetEventCountForDay(&event1, 1u, 10u);
   test::SetEventCountForDay(&event1, 2u, 10u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
 
   time_provider_.SetCurrentDay(100u);
 
@@ -1008,14 +1028,14 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
   test::SetEventCountForDay(&event1, 0, 10u);
   test::SetEventCountForDay(&event1, 1u, 10u);
   test::SetEventCountForDay(&event1, 2u, 10u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
 
   Event event2;
   event2.set_name("event2");
   test::SetEventCountForDay(&event2, 0, 5u);
   test::SetEventCountForDay(&event2, 1u, 5u);
   test::SetEventCountForDay(&event2, 2u, 5u);
-  event_model_.SetEvent(event2);
+  event_model_->SetEvent(event2);
 
   time_provider_.SetCurrentDay(100u);
 
@@ -1026,7 +1046,7 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 5u),
                                           /*window=*/99u, /*storage=*/0));
   ConditionValidator::Result result = validator_.MeetsConditions(
-      kFeatureConfigTestFeatureFoo, config, {}, event_model_,
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
       availability_model_, display_lock_controller_, &configuration_,
       time_provider_);
   EXPECT_TRUE(result.NoErrors());
@@ -1037,10 +1057,10 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
                                           /*window=*/100u, /*storage=*/0));
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 10u),
                                           /*window=*/100u, /*storage=*/0));
-  result = validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+  result = validator_.MeetsConditions(
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+      availability_model_, display_lock_controller_, &configuration_,
+      time_provider_);
   EXPECT_TRUE(result.NoErrors());
 
   // Verify validator counts correctly for two events last 101 days.
@@ -1049,10 +1069,10 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
                                           /*window=*/101u, /*storage=*/0));
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 15u),
                                           /*window=*/101u, /*storage=*/0));
-  result = validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+  result = validator_.MeetsConditions(
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+      availability_model_, display_lock_controller_, &configuration_,
+      time_provider_);
   EXPECT_TRUE(result.NoErrors());
 
   // Verify validator counts correctly for two events last 101 days, and returns
@@ -1062,10 +1082,10 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
                                           /*window=*/101u, /*storage=*/0));
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 15u),
                                           /*window=*/101u, /*storage=*/0));
-  result = validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+  result = validator_.MeetsConditions(
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+      availability_model_, display_lock_controller_, &configuration_,
+      time_provider_);
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.preconditions_ok);
 
@@ -1076,10 +1096,10 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
                                           /*window=*/101u, /*storage=*/0));
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 0),
                                           /*window=*/101u, /*storage=*/0));
-  result = validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+  result = validator_.MeetsConditions(
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+      availability_model_, display_lock_controller_, &configuration_,
+      time_provider_);
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.preconditions_ok);
 
@@ -1090,10 +1110,10 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEvents) {
                                           /*window=*/101u, /*storage=*/0));
   config.event_configs.insert(EventConfig("event2", Comparator(EQUAL, 0),
                                           /*window=*/101u, /*storage=*/0));
-  result = validator_.MeetsConditions(kFeatureConfigTestFeatureFoo, config, {},
-                                      event_model_, availability_model_,
-                                      display_lock_controller_, &configuration_,
-                                      time_provider_);
+  result = validator_.MeetsConditions(
+      kFeatureConfigTestFeatureFoo, config, {}, *event_model_provider_,
+      availability_model_, display_lock_controller_, &configuration_,
+      time_provider_);
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.preconditions_ok);
 }
@@ -1121,7 +1141,7 @@ TEST_F(FeatureConfigConditionValidatorTest, TestStaggeredTriggering) {
   Event trigger_event;
   trigger_event.set_name("trigger");
   test::SetEventCountForDay(&trigger_event, 0u, 1u);
-  event_model_.SetEvent(trigger_event);
+  event_model_->SetEvent(trigger_event);
   EXPECT_FALSE(GetResult(config).NoErrors());
   time_provider_.SetCurrentDay(1u);
   EXPECT_FALSE(GetResult(config).NoErrors());
@@ -1134,7 +1154,7 @@ TEST_F(FeatureConfigConditionValidatorTest, TestStaggeredTriggering) {
   // until max storage time has passed (100 days), which would expire the
   // trigger from day 0.
   test::SetEventCountForDay(&trigger_event, 2u, 1u);
-  event_model_.SetEvent(trigger_event);
+  event_model_->SetEvent(trigger_event);
   time_provider_.SetCurrentDay(2u);
   EXPECT_FALSE(GetResult(config).NoErrors());
   time_provider_.SetCurrentDay(3u);
@@ -1167,7 +1187,7 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEventsWithSameName) {
   Event event1;
   event1.set_name("event1");
   test::SetEventCountForDay(&event1, 0u, 1u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
   EXPECT_FALSE(GetResult(config).NoErrors());
   time_provider_.SetCurrentDay(1u);
   EXPECT_FALSE(GetResult(config).NoErrors());
@@ -1180,7 +1200,7 @@ TEST_F(FeatureConfigConditionValidatorTest, TestMultipleEventsWithSameName) {
   // until max storage time has passed (100 days), which would expire the
   // trigger from day 0.
   test::SetEventCountForDay(&event1, 2u, 1u);
-  event_model_.SetEvent(event1);
+  event_model_->SetEvent(event1);
   time_provider_.SetCurrentDay(2u);
   EXPECT_FALSE(GetResult(config).NoErrors());
   time_provider_.SetCurrentDay(3u);
@@ -1695,6 +1715,397 @@ TEST_F(FeatureConfigConditionValidatorTest, TwoGroupsSessionRate) {
   EXPECT_FALSE(result.NoErrors());
   EXPECT_FALSE(result.session_rate_ok);
   EXPECT_FALSE(result.groups_ok);
+}
+
+// Tests that a `PROFILE`-scoped `FeatureConfig` can override `used`, `trigger`,
+// and `event_configs` rules to `DEVICE` storage while unset rules inherit
+// `PROFILE` storage.
+TEST_F(FeatureConfigConditionValidatorTest,
+       EventConfigStorageTypeOverridesProfileFeatureStorageType) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  time_provider_.SetCurrentDay(10u);
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::PROFILE;
+  config.used = EventConfig("used", Comparator(EQUAL, 0), /*window=*/10u,
+                            /*storage=*/10u, StorageType::DEVICE);
+  config.trigger = EventConfig("trigger", Comparator(EQUAL, 0), /*window=*/10u,
+                               /*storage=*/10u, StorageType::DEVICE);
+  config.event_configs.insert(
+      EventConfig("device_event", Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                  /*window=*/10u, /*storage=*/10u, StorageType::DEVICE));
+  config.event_configs.insert(EventConfig("profile_event",
+                                          Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                                          /*window=*/10u, /*storage=*/10u));
+
+  // Populate preconditions only in their authoritative stores.
+  Event profile_event;
+  profile_event.set_name("profile_event");
+  test::SetEventCountForDay(&profile_event, 10u, 1u);
+  profile_model->SetEvent(profile_event);
+
+  Event device_event;
+  device_event.set_name("device_event");
+  test::SetEventCountForDay(&device_event, 10u, 1u);
+  device_model->SetEvent(device_event);
+
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  // Recording `used` in profile storage does not block a `DEVICE`-scoped `used`
+  // rule, whereas recording it in device storage does.
+  Event used_event;
+  used_event.set_name("used");
+  test::SetEventCountForDay(&used_event, 10u, 1u);
+  profile_model->SetEvent(used_event);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  device_model->SetEvent(used_event);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.used_ok);
+
+  Event empty_used;
+  empty_used.set_name("used");
+  device_model->SetEvent(empty_used);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  // Recording `trigger` in profile storage does not block a `DEVICE`-scoped
+  // `trigger` rule, whereas recording it in device storage does.
+  Event trigger_event;
+  trigger_event.set_name("trigger");
+  test::SetEventCountForDay(&trigger_event, 10u, 1u);
+  profile_model->SetEvent(trigger_event);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  device_model->SetEvent(trigger_event);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.trigger_ok);
+
+  Event empty_trigger;
+  empty_trigger.set_name("trigger");
+  device_model->SetEvent(empty_trigger);
+
+  // Moving `device_event` from device storage to profile storage fails the
+  // `DEVICE`-scoped precondition.
+  Event empty_device_event;
+  empty_device_event.set_name("device_event");
+  device_model->SetEvent(empty_device_event);
+  profile_model->SetEvent(device_event);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.preconditions_ok);
+}
+
+// Tests that a `DEVICE`-scoped `FeatureConfig` can override individual
+// `EventConfig` rules to `PROFILE` storage while unset rules inherit `DEVICE`.
+TEST_F(FeatureConfigConditionValidatorTest,
+       EventConfigStorageTypeOverridesDeviceFeatureStorageType) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  time_provider_.SetCurrentDay(10u);
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::DEVICE;
+  config.used = EventConfig("used", Comparator(EQUAL, 0), /*window=*/10u,
+                            /*storage=*/10u);
+  config.trigger = EventConfig("trigger", Comparator(EQUAL, 0), /*window=*/10u,
+                               /*storage=*/10u, StorageType::PROFILE);
+  config.event_configs.insert(
+      EventConfig("profile_event", Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                  /*window=*/10u, /*storage=*/10u, StorageType::PROFILE));
+  config.event_configs.insert(EventConfig("device_event",
+                                          Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                                          /*window=*/10u, /*storage=*/10u));
+
+  Event profile_event;
+  profile_event.set_name("profile_event");
+  test::SetEventCountForDay(&profile_event, 10u, 1u);
+  profile_model->SetEvent(profile_event);
+
+  Event device_event;
+  device_event.set_name("device_event");
+  test::SetEventCountForDay(&device_event, 10u, 1u);
+  device_model->SetEvent(device_event);
+
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  // `trigger` is overridden to `PROFILE`, so a count in device storage does not
+  // block it, while a count in profile storage does.
+  Event trigger_event;
+  trigger_event.set_name("trigger");
+  test::SetEventCountForDay(&trigger_event, 10u, 1u);
+  device_model->SetEvent(trigger_event);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  profile_model->SetEvent(trigger_event);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.trigger_ok);
+
+  Event empty_trigger;
+  empty_trigger.set_name("trigger");
+  profile_model->SetEvent(empty_trigger);
+
+  // `used` inherits `DEVICE`, so a count in profile storage does not block it,
+  // while a count in device storage does.
+  Event used_event;
+  used_event.set_name("used");
+  test::SetEventCountForDay(&used_event, 10u, 1u);
+  profile_model->SetEvent(used_event);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  device_model->SetEvent(used_event);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.used_ok);
+}
+
+// Tests that a single feature can contain two `EventConfig` rules with the same
+// event name — one `PROFILE` and one `DEVICE` — evaluated independently against
+// their respective event models.
+TEST_F(FeatureConfigConditionValidatorTest,
+       SameEventNameEvaluatedIndependentlyAcrossProfileAndDeviceStorage) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  time_provider_.SetCurrentDay(10u);
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::PROFILE;
+  config.event_configs.insert(EventConfig("shared_event", Comparator(EQUAL, 1u),
+                                          /*window=*/10u, /*storage=*/10u,
+                                          StorageType::PROFILE));
+  config.event_configs.insert(EventConfig("shared_event", Comparator(EQUAL, 2u),
+                                          /*window=*/10u, /*storage=*/10u,
+                                          StorageType::DEVICE));
+  ASSERT_EQ(config.event_configs.size(), 2u);
+
+  Event profile_shared;
+  profile_shared.set_name("shared_event");
+  test::SetEventCountForDay(&profile_shared, 10u, 1u);
+  profile_model->SetEvent(profile_shared);
+
+  Event device_shared;
+  device_shared.set_name("shared_event");
+  test::SetEventCountForDay(&device_shared, 10u, 2u);
+  device_model->SetEvent(device_shared);
+
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
+
+  // Swapping counts between stores fails precondition checks.
+  profile_model->SetEvent(device_shared);
+  device_model->SetEvent(profile_shared);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.preconditions_ok);
+
+  // Matching only the `PROFILE` rule while failing the `DEVICE` rule fails.
+  profile_model->SetEvent(profile_shared);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.preconditions_ok);
+}
+
+// Tests that snooze expiration and `should_show_snooze` checks read from the
+// event model resolved for `config.trigger`.
+TEST_F(FeatureConfigConditionValidatorTest,
+       SnoozeChecksFollowTriggerEventStorageType) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  base::Time baseline = base::Time::Now();
+  time_provider_.SetCurrentTime(baseline);
+  time_provider_.SetCurrentDay(5u);
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::PROFILE;
+  config.snooze_params.max_limit = 2;
+  config.snooze_params.snooze_interval = 3;
+  config.trigger = EventConfig("trigger", Comparator(ANY, 0), /*window=*/5u,
+                               /*storage=*/10u, StorageType::DEVICE);
+
+  // Dismiss snooze in profile storage only; `DEVICE`-scoped `trigger` should
+  // ignore profile snooze state.
+  profile_model->DismissSnooze(config.trigger.name);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_TRUE(result.NoErrors());
+  EXPECT_TRUE(result.snooze_expiration_ok);
+  EXPECT_TRUE(result.should_show_snooze);
+
+  // A recent snooze in device storage blocks triggering.
+  device_model->IncrementSnooze(config.trigger.name, 5u,
+                                baseline - base::Days(1));
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.snooze_expiration_ok);
+  EXPECT_FALSE(result.should_show_snooze);
+
+  // Once expired in device storage, reaching `max_limit` in device storage
+  // suppresses `should_show_snooze` while allowing triggering.
+  device_model->IncrementSnooze(config.trigger.name, 1u,
+                                baseline - base::Days(4));
+  Event device_trigger;
+  device_trigger.set_name(config.trigger.name);
+  test::SetSnoozeCountForDay(&device_trigger, 1u, 2u);
+  device_model->SetEvent(device_trigger);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_TRUE(result.NoErrors());
+  EXPECT_TRUE(result.snooze_expiration_ok);
+  EXPECT_FALSE(result.should_show_snooze);
+
+  // Clearing `trigger.storage_type` falls back to `config.storage_type`
+  // (`PROFILE`), where snooze was dismissed.
+  config.trigger.storage_type = std::nullopt;
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.snooze_expiration_ok);
+  EXPECT_FALSE(result.should_show_snooze);
+}
+
+// Tests that `GroupConfig` `trigger` and `event_configs` honor explicit
+// `EventConfig::storage_type` overrides and otherwise fall back to the member
+// feature's `FeatureConfig::storage_type`.
+TEST_F(FeatureConfigConditionValidatorTest,
+       GroupConfigEventStorageTypeOverridesAndInheritsFeatureStorageType) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  time_provider_.SetCurrentDay(10u);
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::PROFILE;
+
+  GroupConfig group_config = GetAcceptingGroupConfig();
+  group_config.trigger =
+      EventConfig("group_trigger", Comparator(EQUAL, 0), /*window=*/10u,
+                  /*storage=*/10u, StorageType::DEVICE);
+  group_config.event_configs.insert(
+      EventConfig("group_device_event", Comparator(EQUAL, 1u), /*window=*/10u,
+                  /*storage=*/10u, StorageType::DEVICE));
+  group_config.event_configs.insert(
+      EventConfig("group_inherited_event", Comparator(EQUAL, 1u),
+                  /*window=*/10u, /*storage=*/10u));
+
+  Event group_device_event;
+  group_device_event.set_name("group_device_event");
+  test::SetEventCountForDay(&group_device_event, 10u, 1u);
+  device_model->SetEvent(group_device_event);
+
+  Event group_inherited_event;
+  group_inherited_event.set_name("group_inherited_event");
+  test::SetEventCountForDay(&group_inherited_event, 10u, 1u);
+  profile_model->SetEvent(group_inherited_event);
+
+  // `group_trigger` in profile storage does not block the `DEVICE`-scoped
+  // group trigger rule.
+  Event group_trigger;
+  group_trigger.set_name("group_trigger");
+  test::SetEventCountForDay(&group_trigger, 10u, 1u);
+  profile_model->SetEvent(group_trigger);
+
+  EXPECT_TRUE(
+      GetResultWithProvider(config, {group_config}, multi_provider).NoErrors());
+
+  // Recording `group_trigger` in device storage fails `groups_ok`.
+  device_model->SetEvent(group_trigger);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {group_config}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.trigger_ok);
+  EXPECT_FALSE(result.groups_ok);
+
+  Event empty_group_trigger;
+  empty_group_trigger.set_name("group_trigger");
+  device_model->SetEvent(empty_group_trigger);
+
+  // Switching the member feature to `DEVICE` storage causes the unset
+  // `group_inherited_event` rule to read from device storage (count == 0).
+  config.storage_type = StorageType::DEVICE;
+  result = GetResultWithProvider(config, {group_config}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.preconditions_ok);
+  EXPECT_FALSE(result.groups_ok);
+
+  // Populating `group_inherited_event` in device storage satisfies it again.
+  device_model->SetEvent(group_inherited_event);
+  EXPECT_TRUE(
+      GetResultWithProvider(config, {group_config}, multi_provider).NoErrors());
+}
+
+// Tests that `event_model_ready_ok` is false if either underlying model in a
+// `MultipleEventModelProvider` is not ready.
+TEST_F(FeatureConfigConditionValidatorTest,
+       MultipleEventModelProviderNotReadyIfEitherModelNotReady) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kFeatureConfigTestFeatureFoo}, {});
+
+  auto profile_model_owned = std::make_unique<TestEventModel>();
+  auto device_model_owned = std::make_unique<TestEventModel>();
+  TestEventModel* profile_model = profile_model_owned.get();
+  TestEventModel* device_model = device_model_owned.get();
+  MultipleEventModelProvider multi_provider(std::move(profile_model_owned),
+                                            std::move(device_model_owned));
+
+  FeatureConfig config = GetAcceptingFeatureConfig();
+  config.storage_type = StorageType::PROFILE;
+
+  device_model->SetIsReady(false);
+  ConditionValidator::Result result =
+      GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.event_model_ready_ok);
+
+  device_model->SetIsReady(true);
+  profile_model->SetIsReady(false);
+  result = GetResultWithProvider(config, {}, multi_provider);
+  EXPECT_FALSE(result.NoErrors());
+  EXPECT_FALSE(result.event_model_ready_ok);
+
+  profile_model->SetIsReady(true);
+  EXPECT_TRUE(GetResultWithProvider(config, {}, multi_provider).NoErrors());
 }
 
 }  // namespace feature_engagement

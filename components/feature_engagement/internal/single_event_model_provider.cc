@@ -31,8 +31,9 @@ bool SingleEventModelProvider::IsReady() const {
   return event_model_->IsReady();
 }
 
-const EventModelReader* SingleEventModelProvider::GetEventModelReaderForFeature(
-    const FeatureConfig& feature_config) const {
+const EventModelReader* SingleEventModelProvider::GetEventModelReader(
+    const FeatureConfig& feature_config,
+    const EventConfig& event_config) const {
   return event_model_.get();
 }
 

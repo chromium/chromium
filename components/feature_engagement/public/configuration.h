@@ -50,8 +50,12 @@ enum StorageType {
   // Profile storage is used to store feature engagement events per profile.
   PROFILE = 0,
   // Device storage is used to store feature engagement events on the device.
+  // Only takes effect when on-device storage is enabled (currently iOS-only
+  // via `IsOnDeviceStorageEnabled()`); otherwise profile storage is used.
   DEVICE = 1,
 };
+
+std::ostream& operator<<(std::ostream& os, StorageType storage_type);
 
 // A Comparator provides a way of comparing a uint32_t another uint32_t and
 // verifying their relationship.
@@ -93,6 +97,11 @@ struct EventConfig {
               Comparator comparator,
               uint32_t window,
               uint32_t storage);
+  EventConfig(std::string_view name,
+              Comparator comparator,
+              uint32_t window,
+              uint32_t storage,
+              StorageType storage_type);
   EventConfig(const EventConfig&);
   EventConfig& operator=(const EventConfig&);
   EventConfig(EventConfig&&) noexcept;
@@ -114,6 +123,12 @@ struct EventConfig {
   // Store client side data related to events for this minimum this long,
   // see the `kMaxStoragePeriod` constant for the max supported value.
   uint32_t storage;
+
+  // Optional override for whether to read this event from on-device or profile
+  // storage. When unset, falls back to `FeatureConfig::storage_type`. Note that
+  // `StorageType::DEVICE` is only supported on some platforms, currently only
+  // iOS.
+  std::optional<StorageType> storage_type;
 };
 
 std::ostream& operator<<(std::ostream& os, const EventConfig& event_config);

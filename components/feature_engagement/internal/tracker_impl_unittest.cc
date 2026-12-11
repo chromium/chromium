@@ -19,6 +19,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "components/feature_engagement/internal/availability_model_impl.h"
@@ -66,6 +67,8 @@ BASE_FEATURE(kTrackerTestFeatureSnooze,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kTrackerTestFeatureDeviceStorage,
              "test_device_storage",
+             base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kTrackerTestFeatureMixedStorage,
              base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kTrackerTestGroupOne,
              "test_group_one",
@@ -1785,6 +1788,154 @@ TEST_F(MultipleEventModelTrackerImplTest, TestReadEventFromSingleStorage) {
   device_event_model_->ClearEvent(event_trigger_name);
   EXPECT_FALSE(
       tracker_->HasEverTriggered(kTrackerTestFeatureDeviceStorage, false));
+}
+
+class MultipleEventModelFeatureConfigTrackerImplTest
+    : public MultipleEventModelTrackerImplTest {
+ public:
+  MultipleEventModelFeatureConfigTrackerImplTest() = default;
+  ~MultipleEventModelFeatureConfigTrackerImplTest() override = default;
+
+ protected:
+  std::unique_ptr<ConditionValidator> CreateConditionValidator() override {
+    return std::make_unique<FeatureConfigConditionValidator>();
+  }
+};
+
+// Tests that a single feature can mix profile-scoped and device-scoped
+// `EventConfig` rules across `trigger`, `used`, and `event_configs`, and that
+// `ShouldTriggerHelpUI`, `WouldTriggerHelpUI`, `HasEverTriggered`, and
+// `ListEvents` each read from the expected backing store.
+TEST_F(MultipleEventModelFeatureConfigTrackerImplTest,
+       TestMixedEventConfigStorageTypes) {
+  FeatureConfig config;
+  config.valid = true;
+  config.storage_type = StorageType::PROFILE;
+  config.availability = Comparator(ANY, 0);
+  config.session_rate = Comparator(ANY, 0);
+  config.trigger = EventConfig("mixed_trigger", Comparator(EQUAL, 0), 10u, 10u,
+                               StorageType::DEVICE);
+  config.used = EventConfig("mixed_used", Comparator(EQUAL, 0), 10u, 10u);
+  config.event_configs.insert(EventConfig("mixed_device_precond",
+                                          Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                                          10u, 10u, StorageType::DEVICE));
+  config.event_configs.insert(EventConfig("mixed_profile_precond",
+                                          Comparator(GREATER_THAN_OR_EQUAL, 1u),
+                                          10u, 10u));
+  configuration_->SetConfiguration(&kTrackerTestFeatureMixedStorage, config);
+
+  test::ScopedIphFeatureList list;
+  list.InitAndEnableFeatures({kTrackerTestFeatureMixedStorage});
+
+  base::test::TestFuture<bool> init_future;
+  tracker_->AddOnInitializedCallback(init_future.GetCallback());
+  ASSERT_TRUE(init_future.Get());
+
+  // Preconditions are not met yet.
+  EXPECT_FALSE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+
+  // Notify both precondition events (dual-written to both stores), then clear
+  // each from the non-authoritative store to prove each rule reads from its own
+  // backing store.
+  tracker_->NotifyEvent("mixed_device_precond");
+  tracker_->NotifyEvent("mixed_profile_precond");
+  profile_event_model_->ClearEvent("mixed_device_precond");
+  device_event_model_->ClearEvent("mixed_profile_precond");
+
+  EXPECT_TRUE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+#if !BUILDFLAG(IS_ANDROID)
+  {
+    std::map<std::string, uint32_t> counts;
+    for (const auto& [event_config, count] :
+         tracker_->ListEvents(kTrackerTestFeatureMixedStorage)) {
+      counts.emplace(event_config.name, count);
+    }
+    ASSERT_EQ(counts.size(), 4u);
+    EXPECT_EQ(counts.at("mixed_trigger"), 0u);
+    EXPECT_EQ(counts.at("mixed_used"), 0u);
+    EXPECT_EQ(counts.at("mixed_device_precond"), 1u);
+    EXPECT_EQ(counts.at("mixed_profile_precond"), 1u);
+  }
+#endif
+
+  // Triggering writes `mixed_trigger` to both stores.
+  EXPECT_TRUE(tracker_->ShouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+  tracker_->Dismissed(kTrackerTestFeatureMixedStorage);
+
+  // Clearing `mixed_trigger` from profile storage does not affect `DEVICE`
+  // reads in `HasEverTriggered`, `WouldTriggerHelpUI`, or `ListEvents`.
+  profile_event_model_->ClearEvent("mixed_trigger");
+  EXPECT_TRUE(tracker_->HasEverTriggered(kTrackerTestFeatureMixedStorage,
+                                         /*from_window=*/true));
+  EXPECT_TRUE(tracker_->HasEverTriggered(kTrackerTestFeatureMixedStorage,
+                                         /*from_window=*/false));
+  EXPECT_FALSE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+#if !BUILDFLAG(IS_ANDROID)
+  {
+    std::map<std::string, uint32_t> counts;
+    for (const auto& [event_config, count] :
+         tracker_->ListEvents(kTrackerTestFeatureMixedStorage)) {
+      counts.emplace(event_config.name, count);
+    }
+    ASSERT_EQ(counts.size(), 4u);
+    EXPECT_EQ(counts.at("mixed_trigger"), 1u);
+  }
+#endif
+
+  // Clearing `mixed_trigger` from device storage unblocks triggering and resets
+  // `HasEverTriggered`.
+  device_event_model_->ClearEvent("mixed_trigger");
+  EXPECT_FALSE(tracker_->HasEverTriggered(kTrackerTestFeatureMixedStorage,
+                                          /*from_window=*/true));
+  EXPECT_FALSE(tracker_->HasEverTriggered(kTrackerTestFeatureMixedStorage,
+                                          /*from_window=*/false));
+  EXPECT_TRUE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+
+  // `used` inherits `PROFILE` storage: clearing it from device storage still
+  // blocks triggering, while clearing it from profile storage unblocks it.
+  tracker_->NotifyEvent("mixed_used");
+  device_event_model_->ClearEvent("mixed_used");
+  EXPECT_FALSE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+#if !BUILDFLAG(IS_ANDROID)
+  {
+    std::map<std::string, uint32_t> counts;
+    for (const auto& [event_config, count] :
+         tracker_->ListEvents(kTrackerTestFeatureMixedStorage)) {
+      counts.emplace(event_config.name, count);
+    }
+    ASSERT_EQ(counts.size(), 4u);
+    EXPECT_EQ(counts.at("mixed_used"), 1u);
+  }
+#endif
+  profile_event_model_->ClearEvent("mixed_used");
+  EXPECT_TRUE(tracker_->WouldTriggerHelpUI(kTrackerTestFeatureMixedStorage));
+
+#if !BUILDFLAG(IS_ANDROID)
+  // Verify `ListEvents` reports independent counts when two `EventConfig` rules
+  // share the same event name with different `StorageType`s.
+  EventConfig shared_profile_rule("shared_event", Comparator(EQUAL, 1u), 10u,
+                                  10u, StorageType::PROFILE);
+  EventConfig shared_device_rule("shared_event", Comparator(EQUAL, 2u), 10u,
+                                 10u, StorageType::DEVICE);
+  config.event_configs.insert(shared_profile_rule);
+  config.event_configs.insert(shared_device_rule);
+  configuration_->SetConfiguration(&kTrackerTestFeatureMixedStorage, config);
+
+  tracker_->NotifyEvent("shared_event");
+  tracker_->NotifyEvent("shared_event");
+  // Reset profile storage to 1 occurrence while keeping 2 in device storage.
+  profile_event_model_->ClearEvent("shared_event");
+  profile_event_model_->IncrementEvent("shared_event", 1u);
+
+  std::map<EventConfig, uint32_t> event_counts;
+  for (const auto& [event_config, count] :
+       tracker_->ListEvents(kTrackerTestFeatureMixedStorage)) {
+    event_counts.emplace(event_config, count);
+  }
+  ASSERT_EQ(event_counts.size(), 6u);
+  EXPECT_EQ(event_counts.at(shared_profile_rule), 1u);
+  EXPECT_EQ(event_counts.at(shared_device_rule), 2u);
+#endif
 }
 
 namespace test {

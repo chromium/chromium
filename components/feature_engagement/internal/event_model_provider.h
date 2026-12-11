@@ -30,9 +30,11 @@ class EventModelProvider {
   // initialized.
   virtual bool IsReady() const = 0;
 
-  // Returns the EventModelReader for the given feature config.
-  virtual const EventModelReader* GetEventModelReaderForFeature(
-      const FeatureConfig& feature_config) const = 0;
+  // Returns the EventModelReader for `event_config`, falling back to
+  // `feature_config`'s storage type when `event_config.storage_type` is unset.
+  virtual const EventModelReader* GetEventModelReader(
+      const FeatureConfig& feature_config,
+      const EventConfig& event_config) const = 0;
 
   // Returns the EventModelWriter.
   virtual EventModelWriter* GetEventModelWriter() = 0;

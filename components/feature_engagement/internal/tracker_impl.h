@@ -32,10 +32,12 @@ class ConditionValidator;
 class Configuration;
 class DisplayLockController;
 class DisplayLockHandle;
+struct EventConfig;
 class EventModelProvider;
-class TimeProvider;
 class EventModelReader;
 class EventModelWriter;
+struct FeatureConfig;
+class TimeProvider;
 
 // The internal implementation of the Tracker.
 class TrackerImpl : public Tracker {
@@ -123,9 +125,11 @@ class TrackerImpl : public Tracker {
   // test::ScopedIphFeatureList.
   static bool IsFeatureBlockedByTest(const base::Feature& feature);
 
-  // Returns the EventModelReader for the given feature config.
-  const EventModelReader* GetEventModelReaderForFeature(
-      const FeatureConfig& feature_config) const;
+  // Returns the EventModelReader for `event_config`, falling back to
+  // `feature_config`'s storage type when `event_config.storage_type` is unset.
+  const EventModelReader* GetEventModelReader(
+      const FeatureConfig& feature_config,
+      const EventConfig& event_config) const;
 
   // Returns the EventModelWriter.
   EventModelWriter* GetEventModelWriter();

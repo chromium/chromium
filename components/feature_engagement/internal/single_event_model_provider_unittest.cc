@@ -100,63 +100,90 @@ TEST_F(SingleEventModelProviderTest, EventProviderReturnsReaderForGetEvent) {
   foo.set_name("foo");
   test::SetEventCountForDay(&foo, 1, 1);
   FeatureConfig config;
+  EventConfig event_config;
 
   EXPECT_CALL(*mocked_model_, GetEvent(foo.name()))
       .Times(1)
       .WillRepeatedly(Return(&foo));
 
-  test::VerifyEventsEqual(
-      &foo,
-      provider_->GetEventModelReaderForFeature(config)->GetEvent(foo.name()));
+  test::VerifyEventsEqual(&foo,
+                          provider_->GetEventModelReader(config, event_config)
+                              ->GetEvent(foo.name()));
 }
 
 TEST_F(SingleEventModelProviderTest,
        EventProviderReturnsReaderForGetEventCount) {
   FeatureConfig config;
+  EventConfig event_config;
 
   EXPECT_CALL(*mocked_model_, GetEventCount("foo", _, _))
       .WillRepeatedly(ReturnArg<1>());
 
-  EXPECT_EQ(2u, provider_->GetEventModelReaderForFeature(config)->GetEventCount(
-                    "foo", 2, 1));
+  EXPECT_EQ(2u, provider_->GetEventModelReader(config, event_config)
+                    ->GetEventCount("foo", 2, 1));
 }
 
 TEST_F(SingleEventModelProviderTest,
        EventProviderReturnsReaderForGetLastSnoozeTimestamp) {
   base::Time time = base::Time::Now();
   FeatureConfig config;
+  EventConfig event_config;
 
   EXPECT_CALL(*mocked_model_, GetLastSnoozeTimestamp("bar"))
       .Times(1)
       .WillOnce(Return(time));
 
-  EXPECT_EQ(time, provider_->GetEventModelReaderForFeature(config)
+  EXPECT_EQ(time, provider_->GetEventModelReader(config, event_config)
                       ->GetLastSnoozeTimestamp("bar"));
 }
 
 TEST_F(SingleEventModelProviderTest,
        EventProviderReturnsReaderForGetSnoozeCount) {
   FeatureConfig config;
+  EventConfig event_config;
 
   EXPECT_CALL(*mocked_model_, GetSnoozeCount("foo", _, _))
       .WillRepeatedly(ReturnArg<1>());
 
-  EXPECT_EQ(2u,
-            provider_->GetEventModelReaderForFeature(config)->GetSnoozeCount(
-                "foo", 2, 1));
+  EXPECT_EQ(2u, provider_->GetEventModelReader(config, event_config)
+                    ->GetSnoozeCount("foo", 2, 1));
 }
 
 TEST_F(SingleEventModelProviderTest,
        EventProviderReturnsReaderForIsSnoozeDismissed) {
   FeatureConfig config;
+  EventConfig event_config;
 
   EXPECT_CALL(*mocked_model_, IsSnoozeDismissed("foo"))
       .Times(1)
       .WillOnce(Return(true));
 
-  EXPECT_TRUE(
-      provider_->GetEventModelReaderForFeature(config)->IsSnoozeDismissed(
-          "foo"));
+  EXPECT_TRUE(provider_->GetEventModelReader(config, event_config)
+                  ->IsSnoozeDismissed("foo"));
+}
+
+// Tests that `GetEventModelReader` always returns the single underlying event
+// model regardless of feature-level or event-level `StorageType`.
+TEST_F(SingleEventModelProviderTest, GetEventModelReaderIgnoresStorageTypes) {
+  FeatureConfig profile_config;
+  profile_config.storage_type = StorageType::PROFILE;
+  FeatureConfig device_config;
+  device_config.storage_type = StorageType::DEVICE;
+
+  EventConfig default_event;
+  EventConfig profile_event;
+  profile_event.storage_type = StorageType::PROFILE;
+  EventConfig device_event;
+  device_event.storage_type = StorageType::DEVICE;
+
+  EXPECT_EQ(provider_->GetEventModelReader(profile_config, default_event),
+            mocked_model_);
+  EXPECT_EQ(provider_->GetEventModelReader(profile_config, device_event),
+            mocked_model_);
+  EXPECT_EQ(provider_->GetEventModelReader(device_config, default_event),
+            mocked_model_);
+  EXPECT_EQ(provider_->GetEventModelReader(device_config, profile_event),
+            mocked_model_);
 }
 
 TEST_F(SingleEventModelProviderTest,

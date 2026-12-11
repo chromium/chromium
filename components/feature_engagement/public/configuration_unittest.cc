@@ -5,13 +5,22 @@
 #include "components/feature_engagement/public/configuration.h"
 
 #include <optional>
+#include <set>
+#include <sstream>
+#include <string>
 #include <string_view>
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
+#include "build/build_config.h"
 #include "components/feature_engagement/public/feature_configurations.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if !BUILDFLAG(IS_IOS)
+#include "components/feature_engagement/public/group_configurations.h"
+#include "components/feature_engagement/public/group_list.h"
+#endif  // !BUILDFLAG(IS_IOS)
 
 namespace feature_engagement {
 
@@ -150,6 +159,123 @@ TEST(FeatureConfigurationsTest, ClientSideConfigsSetTriggerAndUsed) {
       EXPECT_FALSE(config->used.name.empty()) << feature->name;
     }
   }
+}
+
+#if !BUILDFLAG(IS_IOS)
+// Tests that client-side feature and group configs on non-iOS platforms do not
+// request `StorageType::DEVICE`, which only takes effect when on-device storage
+// is enabled (currently iOS-only).
+TEST(FeatureConfigurationsTest,
+     ClientSideConfigsDoNotUseDeviceStorageOnNonIOS) {
+  for (const base::Feature* feature : GetAllFeatures()) {
+    std::optional<FeatureConfig> config = GetClientSideFeatureConfig(feature);
+    if (!config.has_value()) {
+      continue;
+    }
+    EXPECT_NE(config->storage_type, StorageType::DEVICE) << feature->name;
+    EXPECT_NE(config->used.storage_type, StorageType::DEVICE) << feature->name;
+    EXPECT_NE(config->trigger.storage_type, StorageType::DEVICE)
+        << feature->name;
+    for (const EventConfig& event_config : config->event_configs) {
+      EXPECT_NE(event_config.storage_type, StorageType::DEVICE)
+          << feature->name << " / " << event_config.name;
+    }
+  }
+
+  for (const base::Feature* group : GetAllGroups()) {
+    std::optional<GroupConfig> config = GetClientSideGroupConfig(group);
+    if (!config.has_value()) {
+      continue;
+    }
+    EXPECT_NE(config->trigger.storage_type, StorageType::DEVICE) << group->name;
+    for (const EventConfig& event_config : config->event_configs) {
+      EXPECT_NE(event_config.storage_type, StorageType::DEVICE)
+          << group->name << " / " << event_config.name;
+    }
+  }
+}
+#endif  // !BUILDFLAG(IS_IOS)
+
+// Tests that default and 4-argument `EventConfig` constructors leave
+// `storage_type` unset.
+TEST(EventConfigTest, StorageTypeUnsetByDefault) {
+  EventConfig default_config;
+  EXPECT_EQ(default_config.storage_type, std::nullopt);
+
+  EventConfig four_arg_config("event", Comparator(EQUAL, 0), 7, 30);
+  EXPECT_EQ(four_arg_config.storage_type, std::nullopt);
+}
+
+// Tests that the 5-argument `EventConfig` constructor populates `storage_type`.
+TEST(EventConfigTest, FiveArgConstructorSetsStorageType) {
+  EventConfig profile_config("event", Comparator(LESS_THAN, 3), 7, 30,
+                             StorageType::PROFILE);
+  EXPECT_EQ(profile_config.name, "event");
+  EXPECT_EQ(profile_config.comparator, Comparator(LESS_THAN, 3));
+  EXPECT_EQ(profile_config.window, 7u);
+  EXPECT_EQ(profile_config.storage, 30u);
+  EXPECT_EQ(profile_config.storage_type, StorageType::PROFILE);
+
+  EventConfig device_config("event", Comparator(LESS_THAN, 3), 7, 30,
+                            StorageType::DEVICE);
+  EXPECT_EQ(device_config.storage_type, StorageType::DEVICE);
+}
+
+// Tests that `EventConfig` equality and `std::set` ordering distinguish rules
+// that differ only in `storage_type`.
+TEST(EventConfigTest, EqualityAndSetOrderingDistinguishStorageType) {
+  EventConfig unset_config("shared_event", Comparator(EQUAL, 0), 7, 30);
+  EventConfig profile_config("shared_event", Comparator(EQUAL, 0), 7, 30,
+                             StorageType::PROFILE);
+  EventConfig device_config("shared_event", Comparator(EQUAL, 0), 7, 30,
+                            StorageType::DEVICE);
+
+  EXPECT_NE(unset_config, profile_config);
+  EXPECT_NE(unset_config, device_config);
+  EXPECT_NE(profile_config, device_config);
+
+  std::set<EventConfig> configs;
+  configs.insert(unset_config);
+  configs.insert(profile_config);
+  configs.insert(device_config);
+  EXPECT_EQ(configs.size(), 3u);
+
+  // Inserting an identical rule does not add a duplicate.
+  configs.insert(EventConfig("shared_event", Comparator(EQUAL, 0), 7, 30,
+                             StorageType::DEVICE));
+  EXPECT_EQ(configs.size(), 3u);
+}
+
+// Tests that `operator<<` prints `storage_type` on `EventConfig` only when
+// explicitly set, and always prints `storage_type` on `FeatureConfig`.
+TEST(EventConfigTest, StreamOperatorPrintsStorageType) {
+  std::ostringstream unset_stream;
+  unset_stream << EventConfig("event", Comparator(EQUAL, 0), 7, 30);
+  EXPECT_EQ(unset_stream.str().find("storage_type"), std::string::npos);
+
+  std::ostringstream profile_stream;
+  profile_stream << EventConfig("event", Comparator(EQUAL, 0), 7, 30,
+                                StorageType::PROFILE);
+  EXPECT_NE(profile_stream.str().find("storage_type: PROFILE"),
+            std::string::npos);
+
+  std::ostringstream device_stream;
+  device_stream << EventConfig("event", Comparator(EQUAL, 0), 7, 30,
+                               StorageType::DEVICE);
+  EXPECT_NE(device_stream.str().find("storage_type: DEVICE"),
+            std::string::npos);
+
+  FeatureConfig feature_config;
+  std::ostringstream feature_profile_stream;
+  feature_profile_stream << feature_config;
+  EXPECT_NE(feature_profile_stream.str().find("storage_type: PROFILE"),
+            std::string::npos);
+
+  feature_config.storage_type = StorageType::DEVICE;
+  std::ostringstream feature_device_stream;
+  feature_device_stream << feature_config;
+  EXPECT_NE(feature_device_stream.str().find("storage_type: DEVICE"),
+            std::string::npos);
 }
 
 }  // namespace feature_engagement

@@ -4,6 +4,7 @@ ComparatorTest.*
 ConditionValidatorResultTest.*
 DisplayLockControllerImplTest.*
 EditableConfigurationTest.*
+EventConfigTest.*
 EventModelImplTest.*
 FailingAvailabilityModelInitTrackerImplTest.*
 FailingStoreInitTrackerImplTest.*
@@ -14,6 +15,7 @@ FeatureListTest.*
 InitAwareEventModelTest.*
 InMemoryEventStoreTest.*
 LoadFailingEventModelImplTest.*
+MultipleEventModelFeatureConfigTrackerImplTest.*
 NeverAvailabilityModelTest.*
 NeverConditionValidatorTest.*
 NeverEventStorageValidatorTest.*
