@@ -75,6 +75,24 @@ bool IsAccessibilityMapToNewClassNamesEnabled() {
       ::features::kAccessibilityMapToNewClassNames);
 }
 
+BASE_FEATURE(kAccessibilityMapToNewLandmarkClassNames,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityMapToNewLandmarkClassNamesEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kAccessibilityMapToNewLandmarkClassNames);
+}
+
+BASE_FEATURE(kAccessibilityDeprecateLandmarkRoleDescriptions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool ShouldDeprecateLandmarkRoleDescriptions() {
+  // Only deprecate roleDescription when the new landmark classNames are
+  // enabled. Check the deprecation feature last so clients without the
+  // mapping flag do not activate a field trial for it.
+  return IsAccessibilityMapToNewLandmarkClassNamesEnabled() &&
+         base::FeatureList::IsEnabled(
+             ::features::kAccessibilityDeprecateLandmarkRoleDescriptions);
+}
+
 BASE_FEATURE(kAccessibilityTreeForViews, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityTreeForViewsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityTreeForViews);

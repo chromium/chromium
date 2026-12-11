@@ -175,6 +175,11 @@ public final class ProductionSupportedFlagList {
                 AccessibilityFeatures.ACCESSIBILITY_CLEAR_CACHE_ON_CROSS_DOCUMENT_NAV,
                 "Clear AccessibilityNodeInfo cache on cross-document navigation"),
         Flag.baseFeature(
+                AccessibilityFeatures.ACCESSIBILITY_DEPRECATE_LANDMARK_ROLE_DESCRIPTIONS,
+                "When enabled alongside AccessibilityMapToNewLandmarkClassNames, stops populating"
+                        + " the role string in roleDescription for landmark roles"
+                        + " (aria-roledescription is preserved)."),
+        Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAGNIFICATION_FOLLOWS_FOCUS_KEYBOARD_ATTACHED,
                 "When enabled, the Android framework will be notified when the text cursor or input"
                         + " focus moves and a physical keyboard is attached."),
@@ -188,6 +193,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature(
                 AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_CLASS_NAMES,
                 "When enabled, maps Android a11y controls to their new className strings."),
+        Flag.baseFeature(
+                AccessibilityFeatures.ACCESSIBILITY_MAP_TO_NEW_LANDMARK_CLASS_NAMES,
+                "When enabled, maps Android a11y landmark roles to their new className strings."),
         Flag.baseFeature(
                 ContentFeatures.ACCESSIBILITY_SEQUENTIAL_FOCUS,
                 "When enabled, keyboard focus starting point will be synchronized with"

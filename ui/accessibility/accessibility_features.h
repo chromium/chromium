@@ -73,6 +73,23 @@ AX_BASE_EXPORT bool IsAccessibilityLabeledByEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityMapToNewClassNames);
 AX_BASE_EXPORT bool IsAccessibilityMapToNewClassNamesEnabled();
 
+// When enabled, uses new Android API className mappings for landmark roles
+// (banner, contentinfo, header, footer, sectionheader, sectionfooter, etc.)
+// while continuing to populate the role string in roleDescription until
+// deprecated.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityMapToNewLandmarkClassNames);
+AX_BASE_EXPORT bool IsAccessibilityMapToNewLandmarkClassNamesEnabled();
+
+// When enabled alongside kAccessibilityMapToNewLandmarkClassNames, stops
+// populating the role string in roleDescription for landmark roles that use the
+// new Android className mappings (author-specified aria-roledescription is
+// preserved). Use ShouldDeprecateLandmarkRoleDescriptions() to check whether
+// deprecation is active, as it also requires
+// kAccessibilityMapToNewLandmarkClassNames to be enabled.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityDeprecateLandmarkRoleDescriptions);
+AX_BASE_EXPORT bool ShouldDeprecateLandmarkRoleDescriptions();
+
 // Expose the accessibility tree for views via an AXTree of AXNodes.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityTreeForViews);
 AX_BASE_EXPORT bool IsAccessibilityTreeForViewsEnabled();

@@ -3354,6 +3354,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "enable-accessibility-deprecate-landmark-role-descriptions",
+    "owners": [ "kavyamehta@google.com", "kyraseevers@chromium.org", "//ui/accessibility/OWNERS" ],
+    "expiry_milestone": 177
+  },
+  {
     "name": "enable-accessibility-google-tts-automatic-reconnect",
     "owners": [ "katydek@chromium.org", "//ui/accessibility/OWNERS" ],
     "expiry_milestone": 160
@@ -3398,6 +3403,11 @@
   {
     "name": "enable-accessibility-map-to-new-class-names",
     "owners": ["kyraseevers@chromium.org", "//ui/accessibility/OWNERS"],
+    "expiry_milestone": 177
+  },
+  {
+    "name": "enable-accessibility-map-to-new-landmark-class-names",
+    "owners": [ "kavyamehta@google.com", "kyraseevers@chromium.org", "//ui/accessibility/OWNERS" ],
     "expiry_milestone": 177
   },
   {

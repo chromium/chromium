@@ -6289,6 +6289,18 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAccessibilityMapToNewClassNamesName,
      flag_descriptions::kAccessibilityMapToNewClassNamesDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(features::kAccessibilityMapToNewClassNames)},
+    {"enable-accessibility-map-to-new-landmark-class-names",
+     flag_descriptions::kAccessibilityMapToNewLandmarkClassNamesName,
+     flag_descriptions::kAccessibilityMapToNewLandmarkClassNamesDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kAccessibilityMapToNewLandmarkClassNames)},
+    {"enable-accessibility-deprecate-landmark-role-descriptions",
+     flag_descriptions::kAccessibilityDeprecateLandmarkRoleDescriptionsName,
+     flag_descriptions::
+         kAccessibilityDeprecateLandmarkRoleDescriptionsDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(
+         features::kAccessibilityDeprecateLandmarkRoleDescriptions)},
     {"enable-smart-zoom", flag_descriptions::kSmartZoomName,
      flag_descriptions::kSmartZoomDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(features::kSmartZoom)},

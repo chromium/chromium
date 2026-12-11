@@ -5280,6 +5280,21 @@ inline constexpr char kAccessibilityMapToNewClassNamesDescription[] =
     "When enabled, controls will be mapped to their new Android className "
     "strings";
 
+inline constexpr char kAccessibilityMapToNewLandmarkClassNamesName[] =
+    "Accessibility Map To New Android Landmark classNames";
+inline constexpr char kAccessibilityMapToNewLandmarkClassNamesDescription[] =
+    "When enabled, landmark roles will be mapped to their new Android "
+    "className strings while keeping the role string in roleDescription "
+    "populated.";
+
+inline constexpr char kAccessibilityDeprecateLandmarkRoleDescriptionsName[] =
+    "Accessibility Deprecate Android Landmark roleDescriptions";
+inline constexpr char
+    kAccessibilityDeprecateLandmarkRoleDescriptionsDescription[] =
+        "When enabled alongside Accessibility Map To New Android Landmark "
+        "classNames, stops populating the role string in roleDescription for "
+        "landmark roles (aria-roledescription is preserved).";
+
 inline constexpr char kAccessibilityPopulateSupplementalDescriptionApiName[] =
     "Accessibility populate supplemental description";
 inline constexpr char

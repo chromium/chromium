@@ -9837,6 +9837,8 @@ from previous Chrome versions.
   <int value="-1535694535" label="PageInfoPerformanceHints:enabled"/>
   <int value="-1535690979" label="PartitionAllocMemoryTagging:disabled"/>
   <int value="-1535608870" label="JourneysLabel:enabled"/>
+  <int value="-1535224614"
+      label="AccessibilityDeprecateLandmarkRoleDescriptions:disabled"/>
   <int value="-1534970225" label="FilesArchivemount:disabled"/>
   <int value="-1534702850" label="RenderPassDrawnRect:disabled"/>
   <int value="-1533989961" label="AutofillEnableBuyNowPayLater:enabled"/>
@@ -15149,6 +15151,8 @@ from previous Chrome versions.
   <int value="11924259"
       label="AutofillEnableUpdateVirtualCardEnrollment:enabled"/>
   <int value="12016364" label="OmniboxBubbleUrlSuggestions:enabled"/>
+  <int value="12190529"
+      label="AccessibilityMapToNewLandmarkClassNames:disabled"/>
   <int value="12423208" label="ImprovedSettingsUIOnDesktop:enabled"/>
   <int value="13976438" label="ReduceTransferSizeUpdatedIPC:disabled"/>
   <int value="14378964" label="AccessibilitySelectionOffsetTypes:enabled"/>
@@ -18656,6 +18660,8 @@ from previous Chrome versions.
   <int value="1055737615" label="VideoToolboxAv1Decoding:enabled"/>
   <int value="1055904164" label="WebUIOmniboxDynamicAiModeButton:disabled"/>
   <int value="1055907260" label="ReleaseTrackUi:disabled"/>
+  <int value="1056943914"
+      label="AccessibilityDeprecateLandmarkRoleDescriptions:enabled"/>
   <int value="1057014709" label="EnforceTLS13Downgrade:enabled"/>
   <int value="1057337924" label="RestartToGainAccessToKeychain:disabled"/>
   <int value="1057709415" label="DeprecateAltBasedSixPack:disabled"/>
@@ -19242,6 +19248,8 @@ from previous Chrome versions.
       label="EphemeralPinningVisibleWhenPermanentlyPinned:enabled"/>
   <int value="1226624874" label="Mus:disabled"/>
   <int value="1226676061" label="PageInfoV2Desktop:enabled"/>
+  <int value="1226697766"
+      label="AccessibilityMapToNewLandmarkClassNames:enabled"/>
   <int value="1226782541"
       label="SharedHighlightingRefinedMaxContextWords:enabled"/>
   <int value="1226962257" label="SendTabToSelfGesture:enabled"/>

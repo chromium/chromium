@@ -161,6 +161,10 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
   // NewClassNamesDumpAccessibilityTreeTest runs with the new className
   // mappings enabled.
   disabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
+  disabled_features->emplace_back(
+      features::kAccessibilityMapToNewLandmarkClassNames);
+  disabled_features->emplace_back(
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions);
 #endif  // BUILDFLAG(IS_ANDROID)
   DumpAccessibilityTestBase::ChooseFeatures(enabled_features,
                                             disabled_features);
@@ -232,8 +236,9 @@ class OnScreenModeDumpAccessibilityTreeTest : public DumpAccessibilityTreeTest {
 };
 
 #if BUILDFLAG(IS_ANDROID)
-// Runs dump tests with kAccessibilityMapToNewClassNames enabled. Tests compare
-// against expectations files with the following name scheme:
+// Runs dump tests with new Android className mapping features enabled (and
+// roleDescription deprecation features disabled). Tests compare against
+// expectations files with the following name scheme:
 // "<test>-new-class-feature-expected-android.txt".
 class NewClassNamesDumpAccessibilityTreeTest
     : public DumpAccessibilityTreeTest {
@@ -253,7 +258,12 @@ class NewClassNamesDumpAccessibilityTreeTest
     std::erase(
         *disabled_features,
         base::test::FeatureRef(features::kAccessibilityMapToNewClassNames));
+    std::erase(*disabled_features,
+               base::test::FeatureRef(
+                   features::kAccessibilityMapToNewLandmarkClassNames));
     enabled_features->emplace_back(features::kAccessibilityMapToNewClassNames);
+    enabled_features->emplace_back(
+        features::kAccessibilityMapToNewLandmarkClassNames);
   }
 };
 #endif  // BUILDFLAG(IS_ANDROID)
