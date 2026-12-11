@@ -56,21 +56,25 @@ void ReaderModeDistillerViewer::OnArticleReady(
     const web_distiller::DistilledArticleProto* article_proto) {
   DCHECK(!callback_.is_null());
   WebDistillerRequestViewBase::OnArticleReady(article_proto);
+  // Copy member arguments and update member state before invoking `callback_`,
+  // since running `callback_` may synchronously destroy `this`.
+  const GURL url = url_;
   bool is_empty = article_proto->pages_size() == 0 ||
                   article_proto->pages(0).html().empty();
   if (!is_empty) {
+    const std::string csp_nonce = csp_nonce_;
     const std::string html = web_distiller::viewer::GetArticleTemplateHtml(
         distilled_page_prefs_->GetTheme(),
-        distilled_page_prefs_->GetFontFamily(), csp_nonce_);
+        distilled_page_prefs_->GetFontFamily(), csp_nonce);
     std::string html_and_script(html);
     html_and_script +=
-        "<script nonce=\"" + csp_nonce_ + "\">" + buffer_ + "</script>";
-    std::move(callback_).Run(url_, html_and_script, article_proto->title(),
-                             csp_nonce_);
+        "<script nonce=\"" + csp_nonce + "\">" + buffer_ + "</script>";
     buffer_.clear();
     waiting_for_page_ready_ = false;
+    std::move(callback_).Run(url, html_and_script, article_proto->title(),
+                             csp_nonce);
   } else {
-    std::move(callback_).Run(url_, std::string(), std::string(), std::string());
+    std::move(callback_).Run(url, std::string(), std::string(), std::string());
   }
 }
 

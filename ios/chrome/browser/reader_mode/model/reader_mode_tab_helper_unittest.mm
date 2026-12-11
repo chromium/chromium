@@ -1608,6 +1608,52 @@ TEST_F(ReaderModeTabHelperTest,
   EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
 }
 
+// Tests that if a same-document navigation changes the host URL while Reader
+// Mode distillation is in flight, completing distillation with non-empty HTML
+// safely deactivates Reader Mode without use-after-free on the distiller
+// viewer.
+TEST_F(ReaderModeTabHelperTest,
+       DeactivatesOnSameDocumentURLChangeDuringDistillation) {
+  ManualDistillerService* distiller = InstallManualDistillerService();
+  LoadEligiblePage(GURL("https://test.url/page-one"), "Page 1 content");
+
+  MockReaderModeTabHelperObserver mock_observer;
+  base::ScopedObservation<ReaderModeTabHelper, ReaderModeTabHelper::Observer>
+      observation(&mock_observer);
+  observation.Observe(reader_mode_tab_helper());
+
+  // Activate Reader Mode so distillation is in flight for `page-one`.
+  reader_mode_tab_helper()->ActivateReader(
+      ReaderModeAccessPoint::kContextualChip);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+  ASSERT_TRUE(distiller->HasPendingCallback());
+
+  // Perform a same-document navigation (e.g. history.pushState) to a different
+  // path before distillation finishes.
+  const GURL page2_url("https://test.url/page-two");
+  web::FakeNavigationContext same_doc_context;
+  same_doc_context.SetIsSameDocument(true);
+  same_doc_context.SetHasCommitted(true);
+  same_doc_context.SetUrl(page2_url);
+  web_state()->OnNavigationStarted(&same_doc_context);
+  web_state()->SetCurrentURL(page2_url);
+  web_state()->OnNavigationFinished(&same_doc_context);
+  ASSERT_TRUE(reader_mode_tab_helper()->IsActive());
+
+  // Completing distillation with non-empty HTML detects the URL mismatch and
+  // synchronously destroys `distiller_viewer_` during deactivation.
+  EXPECT_CALL(mock_observer, ReaderModeWebStateDidLoadContent(_, _)).Times(0);
+  EXPECT_CALL(mock_observer,
+              ReaderModeWebStateWillBecomeUnavailable(
+                  reader_mode_tab_helper(), _,
+                  ReaderModeDeactivationReason::kNavigationDeactivated));
+  distiller->CompleteDistillationWithHtml("<div>Page 1 content</div>");
+  testing::Mock::VerifyAndClearExpectations(&mock_observer);
+
+  EXPECT_FALSE(reader_mode_tab_helper()->IsActive());
+  EXPECT_EQ(nullptr, reader_mode_tab_helper()->GetReaderModeWebState());
+}
+
 // Tests that deactivating Reader Mode before distillation completes stops the
 // distillation timeout timer so no spurious timeout or failure is recorded.
 TEST_F(ReaderModeTabHelperTest, DeactivationStopsDistillationTimeoutTimer) {

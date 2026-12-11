@@ -2,17 +2,30 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import "ios/chrome/browser/reader_mode/model/reader_mode_distiller_viewer.h"
+
 #import <algorithm>
+#import <memory>
+#import <optional>
 #import <string>
+#import <string_view>
 #import <utility>
 #import <vector>
 
+#import "base/test/bind.h"
 #import "base/test/ios/wait_util.h"
+#import "components/prefs/pref_service.h"
+#import "components/web_distiller/core/distiller.h"
+#import "components/web_distiller/core/distiller_page.h"
 #import "components/web_distiller/core/mojom/distilled_page_prefs.mojom.h"
+#import "components/web_distiller/core/proto/distilled_article.pb.h"
 #import "components/web_distiller/core/viewer.h"
+#import "ios/chrome/browser/reader_mode/model/reader_mode_distiller_page.h"
+#import "ios/chrome/browser/web_distiller/model/distiller_service.h"
 #import "ios/chrome/test/ios_chrome_test_with_web_state.h"
 #import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/web_state_test_util.h"
+#import "ios/web/public/web_state.h"
 #import "net/base/apple/url_conversions.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -21,6 +34,7 @@
 namespace {
 
 constexpr char kTestArticleUrl[] = "https://example.com/article";
+constexpr char kTestArticleTitle[] = "Article Title";
 constexpr char kTestCspNonce[] = "secret_nonce_12345678";
 constexpr char kEvilBaseUrl[] = "https://evil.example/";
 constexpr char kInsecureSubframeUrl[] =
@@ -56,6 +70,68 @@ class RecordingSubframePolicyDecider : public web::WebStatePolicyDecider {
  private:
   std::vector<GURL> subframe_urls_;
 };
+
+// Minimal `DistillerService` that ignores `DistillPage()` requests so tests can
+// invoke `ReaderModeDistillerViewer::OnArticleReady()` directly.
+class NoOpDistillerService : public DistillerService {
+ public:
+  explicit NoOpDistillerService(PrefService* pref_service)
+      : DistillerService(nullptr, pref_service) {}
+  ~NoOpDistillerService() override = default;
+
+  // DistillerService:
+  void DistillPage(const GURL& url,
+                   std::unique_ptr<web_distiller::DistillerPage> distiller_page,
+                   web_distiller::Distiller::DistillationFinishedCallback
+                       finished_cb) override {}
+};
+
+// Arguments received by `ReaderModeDistillerViewer`'s completion callback.
+struct DistillationCallbackResult {
+  GURL url;
+  std::string html;
+  std::string title;
+  std::string csp_nonce;
+};
+
+// Creates a `ReaderModeDistillerViewer`, triggers `OnArticleReady()` with
+// `article_html` (empty to simulate an empty distillation result), destroys the
+// viewer synchronously inside the completion callback, and returns copies of
+// the callback arguments read after destruction.
+std::optional<DistillationCallbackResult> CompleteDistillationDestroyingViewer(
+    web::WebState* web_state,
+    PrefService* pref_service,
+    const GURL& article_url,
+    std::string_view article_html) {
+  NoOpDistillerService distiller_service(pref_service);
+  std::optional<DistillationCallbackResult> result;
+  std::unique_ptr<ReaderModeDistillerViewer> viewer;
+  viewer = std::make_unique<ReaderModeDistillerViewer>(
+      web_state, &distiller_service,
+      std::make_unique<ReaderModeDistillerPage>(web_state), article_url,
+      base::BindLambdaForTesting([&](const GURL& url, const std::string& html,
+                                     const std::string& title,
+                                     const std::string& csp_nonce) {
+        viewer.reset();
+        // Copy reference arguments after destroying `viewer` to verify none
+        // alias freed viewer members.
+        result = DistillationCallbackResult{
+            .url = url,
+            .html = html,
+            .title = title,
+            .csp_nonce = csp_nonce,
+        };
+      }));
+
+  web_distiller::DistilledArticleProto article;
+  article.set_title(kTestArticleTitle);
+  if (!article_html.empty()) {
+    article.add_pages()->set_html(std::string(article_html));
+  }
+  viewer->OnArticleReady(&article);
+  EXPECT_EQ(viewer, nullptr);
+  return result;
+}
 
 }  // namespace
 
@@ -390,4 +466,37 @@ TEST_F(ReaderModeDistillerViewerTest,
       base::test::ios::kWaitForJSCompletionTimeout, ^bool {
         return policy_decider_ptr->SawSubframeUrl(GURL(kInsecureSubframeUrl));
       }));
+}
+
+// Tests that destroying `ReaderModeDistillerViewer` synchronously from its
+// completion callback when distillation succeeds does not access freed state or
+// leave callback reference parameters dangling.
+TEST_F(ReaderModeDistillerViewerTest,
+       TestCallbackDestroyingViewerOnNonEmptyArticle) {
+  const GURL article_url(kTestArticleUrl);
+  const std::optional<DistillationCallbackResult> result =
+      CompleteDistillationDestroyingViewer(web_state(), profile()->GetPrefs(),
+                                           article_url, "<p>Article body</p>");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->url, article_url);
+  EXPECT_FALSE(result->html.empty());
+  EXPECT_EQ(result->title, kTestArticleTitle);
+  EXPECT_FALSE(result->csp_nonce.empty());
+  EXPECT_NE(result->html.find(result->csp_nonce), std::string::npos);
+}
+
+// Tests that destroying `ReaderModeDistillerViewer` synchronously from its
+// completion callback when distillation produces empty content keeps callback
+// reference parameters valid.
+TEST_F(ReaderModeDistillerViewerTest,
+       TestCallbackDestroyingViewerOnEmptyArticle) {
+  const GURL article_url(kTestArticleUrl);
+  const std::optional<DistillationCallbackResult> result =
+      CompleteDistillationDestroyingViewer(web_state(), profile()->GetPrefs(),
+                                           article_url, /*article_html=*/"");
+  ASSERT_TRUE(result.has_value());
+  EXPECT_EQ(result->url, article_url);
+  EXPECT_TRUE(result->html.empty());
+  EXPECT_TRUE(result->title.empty());
+  EXPECT_TRUE(result->csp_nonce.empty());
 }
