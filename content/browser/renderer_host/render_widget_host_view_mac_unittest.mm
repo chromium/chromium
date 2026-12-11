@@ -17,6 +17,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "base/apple/foundation_util.h"
 #include "base/apple/scoped_cftyperef.h"
@@ -81,6 +82,7 @@
 #include "third_party/blink/public/common/input/synthetic_web_input_event_builders.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/ocmock_extensions.h"
+#include "ui/base/cocoa/drag_coordinator.h"
 #include "ui/base/cocoa/secure_password_input.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
 #include "ui/base/ime/text_input_flags.h"
@@ -3662,6 +3664,106 @@ TEST_F(RenderWidgetHostViewMacFrameEvictionTest,
             locked_before - 1);
   EXPECT_EQ(eviction_manager->GetUnlockedFramesCountForTesting(),
             unlocked_before + 1);
+}
+
+class RenderWidgetHostViewMacDragPressTest
+    : public RenderWidgetHostViewMacTest {
+ public:
+  void SetUp() override {
+    RenderWidgetHostViewMacTest::SetUp();
+    [window_ orderBack:nil];
+    other_view_ = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 10)];
+    [window_.contentView addSubview:other_view_];
+    ui::SetPressedMouseButtonsForTesting(/*buttons=*/1u << 0);
+    ui::SetMouseEventCountersForTesting(std::pair{1u, 1u});
+    ui::ClearLeftMousePressForDrag();
+  }
+
+  void TearDown() override {
+    ui::SetMouseEventCountersForTesting(/*counters=*/std::nullopt);
+    ui::SetPressedMouseButtonsForTesting(/*buttons=*/std::nullopt);
+    ui::ClearLeftMousePressForDrag();
+    [other_view_ removeFromSuperview];
+    [window_ close];
+    RenderWidgetHostViewMacTest::TearDown();
+  }
+
+ protected:
+  NSPoint CenterPoint() const {
+    const NSRect bounds = window_.contentView.bounds;
+    return NSMakePoint(NSMidX(bounds), NSMidY(bounds));
+  }
+
+  void PressLeftMouseAt(NSPoint point) {
+    [rwhv_cocoa_ mouseDown:cocoa_test_event_utils::LeftMouseDownAtPointInWindow(
+                               point, window_)];
+  }
+
+  NSView* __strong other_view_;
+};
+
+TEST_F(RenderWidgetHostViewMacDragPressTest, ArmsOnDownAndClearsOnUp) {
+  PressLeftMouseAt(CenterPoint());
+  EXPECT_TRUE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+
+  PressLeftMouseAt(CenterPoint());
+  [rwhv_cocoa_ mouseEvent:cocoa_test_event_utils::MouseEventAtPointInWindow(
+                              CenterPoint(), NSEventTypeLeftMouseUp, window_,
+                              /*clickCount=*/1)];
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+TEST_F(RenderWidgetHostViewMacDragPressTest, ClearsOnMouseMoved) {
+  PressLeftMouseAt(CenterPoint());
+  [rwhv_cocoa_ mouseMoved:cocoa_test_event_utils::MouseEventAtPointInWindow(
+                              CenterPoint(), NSEventTypeMouseMoved, window_,
+                              /*clickCount=*/0)];
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+TEST_F(RenderWidgetHostViewMacDragPressTest, ClearedOnHostDisconnected) {
+  PressLeftMouseAt(CenterPoint());
+  rwhv_mac_.ExtractAsDangling()->DestroyOrDefer();
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+
+  PressLeftMouseAt(CenterPoint());
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+TEST_F(RenderWidgetHostViewMacDragPressTest,
+       IgnoredClickUnderOverlappingViewClearsPriorPress) {
+  const NSRect bounds = window_.contentView.bounds;
+  NSView* overlapping = [[NSView alloc]
+      initWithFrame:NSMakeRect(NSMidX(bounds), NSMinY(bounds),
+                               NSWidth(bounds) / 2, NSHeight(bounds))];
+  [window_.contentView addSubview:overlapping];
+  ui::RecordLeftMousePressForDrag(other_view_);
+  PressLeftMouseAt(
+      NSMakePoint(NSMaxX(bounds) - NSWidth(bounds) / 4, NSMidY(bounds)));
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+TEST_F(RenderWidgetHostViewMacDragPressTest,
+       DelegateHandledClickClearsPriorPress) {
+  id mock_delegate = [OCMockObject
+      niceMockForProtocol:@protocol(RenderWidgetHostViewMacDelegate)];
+  [[[mock_delegate stub] andReturnValue:@YES] handleEvent:[OCMArg any]];
+  [rwhv_cocoa_ setResponderDelegate:mock_delegate];
+  ui::RecordLeftMousePressForDrag(other_view_);
+  PressLeftMouseAt(CenterPoint());
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+}
+
+TEST_F(RenderWidgetHostViewMacDragPressTest, ClearedWhenRemovedFromWindow) {
+  PressLeftMouseAt(CenterPoint());
+  [rwhv_cocoa_ removeFromSuperview];
+  [window_.contentView addSubview:rwhv_cocoa_];
+  EXPECT_FALSE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
+
+  ui::RecordLeftMousePressForDrag(other_view_);
+  [rwhv_cocoa_ removeFromSuperview];
+  [window_.contentView addSubview:rwhv_cocoa_];
+  EXPECT_TRUE(ui::ConsumeLeftMousePressForDrag(window_.contentView));
 }
 
 }  // namespace content

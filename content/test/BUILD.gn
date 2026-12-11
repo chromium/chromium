@@ -3696,6 +3696,7 @@ test("content_unittests") {
       "//sandbox/mac:seatbelt",
       "//third_party/ocmock",
       "//ui/accelerated_widget_mac",
+      "//ui/base",
       "//ui/base/mojom",
     ]
     frameworks = [

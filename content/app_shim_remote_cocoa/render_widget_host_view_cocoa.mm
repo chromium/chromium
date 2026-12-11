@@ -49,6 +49,7 @@
 #include "ui/accessibility/platform/browser_accessibility_manager_mac.h"
 #import "ui/base/clipboard/clipboard_util_mac.h"
 #import "ui/base/cocoa/appkit_utils.h"
+#include "ui/base/cocoa/drag_coordinator.h"
 #import "ui/base/cocoa/menu_utils.h"
 #import "ui/base/cocoa/nsmenu_additions.h"
 #import "ui/base/cocoa/nsmenuitem_additions.h"
@@ -1069,6 +1070,8 @@ static NSWindow* __weak _deferredResignKeyWindow;
 }
 
 - (void)setHostDisconnected {
+  ui::ClearLeftMousePressForDragForView(self);
+
   // Set the host to be an abandoned message pipe, and set the hostHelper
   // to forward messages to that host.
   std::ignore = _dummyHost.BindNewPipeAndPassReceiver();
@@ -1274,6 +1277,12 @@ static NSWindow* __weak _deferredResignKeyWindow;
     [self synchronizeFirstResponderWithKeyTrackingWindow:YES];
   }
 
+  if (theEvent.type == NSEventTypeLeftMouseDown ||
+      theEvent.type == NSEventTypeLeftMouseUp ||
+      theEvent.type == NSEventTypeMouseMoved) {
+    ui::ClearLeftMousePressForDrag();
+  }
+
   if (_responderDelegate &&
       [_responderDelegate respondsToSelector:@selector(handleEvent:)]) {
     BOOL handled = [_responderDelegate handleEvent:theEvent];
@@ -1411,10 +1420,16 @@ static NSWindow* __weak _deferredResignKeyWindow;
   // popup. A click outside the text field would cause the text field to drop
   // the focus, and then EditorHostImpl::textFieldDidEndEditing() would cancel
   // the popup anyway, so we're OK.
-  if (type == NSEventTypeLeftMouseDown)
+  if (type == NSEventTypeLeftMouseDown) {
     _hasOpenMouseDown = YES;
-  else if (type == NSEventTypeLeftMouseUp)
+    // Only record presses for drag initiation while connected to a live host,
+    // so clicks on a disconnected view cannot authorize a drag in an ancestor.
+    if (![self hostIsDisconnected]) {
+      ui::RecordLeftMousePressForDrag(self);
+    }
+  } else if (type == NSEventTypeLeftMouseUp) {
     _hasOpenMouseDown = NO;
+  }
 
   // TODO(suzhe): We should send mouse events to the input method first if it
   // wants to handle them. But it won't work without implementing method
@@ -3227,6 +3242,7 @@ extern NSString* NSTextInputReplacementRangeAttributeName;
 
   // If we switch windows (or are removed from the view hierarchy), cancel any
   // open mouse-downs.
+  ui::ClearLeftMousePressForDragForView(self);
   if (_hasOpenMouseDown) {
     WebMouseEvent event(WebInputEvent::Type::kMouseUp,
                         WebInputEvent::kNoModifiers, ui::EventTimeForNow());
