@@ -19,6 +19,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetType;
 import org.chromium.components.browser_ui.bottomsheet.UserCriticalFeature;
@@ -89,8 +90,14 @@ class TouchToFillAutofillView implements BottomSheetContent {
         if (visible == mIsShowing) return true;
         if (visible) {
             mBottomSheetController.addObserver(mBottomSheetObserver);
-            if (!mBottomSheetController.requestShowContent(this, true)) {
+            @ShowContentResult
+            int result =
+                    mBottomSheetController.requestShowContentWithResult(this, /* animate= */ true);
+            if (result != ShowContentResult.SHOWN) {
                 mBottomSheetController.removeObserver(mBottomSheetObserver);
+                if (result == ShowContentResult.QUEUED) {
+                    mBottomSheetController.hideContent(this, /* animate= */ false);
+                }
                 return false;
             }
             mIsShowing = true;

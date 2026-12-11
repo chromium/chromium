@@ -7,9 +7,15 @@ package org.chromium.chrome.browser.touch_to_fill.autofill;
 import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 
 import static org.hamcrest.Matchers.is;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +41,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -50,6 +57,8 @@ import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
 import org.chromium.components.autofill.PopupNoticeInteractions;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 
@@ -63,6 +72,7 @@ public class TouchToFillAutofillControllerRobolectricTest {
     @Mock private TouchToFillAutofillComponent.Delegate mDelegateMock;
     @Mock private BottomSheetFocusHelper mBottomSheetFocusHelper;
     @Captor private ArgumentCaptor<BottomSheetContent> mContentCaptor;
+    @Captor private ArgumentCaptor<BottomSheetObserver> mObserverCaptor;
 
     private Activity mActivity;
     private TouchToFillAutofillCoordinator mCoordinator;
@@ -70,8 +80,9 @@ public class TouchToFillAutofillControllerRobolectricTest {
     @Before
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).create().get();
-        when(mBottomSheetController.requestShowContent(any(BottomSheetContent.class), anyBoolean()))
-                .thenReturn(true);
+        when(mBottomSheetController.requestShowContentWithResult(
+                        any(BottomSheetContent.class), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
 
         mCoordinator =
                 new TouchToFillAutofillCoordinator(
@@ -105,7 +116,8 @@ public class TouchToFillAutofillControllerRobolectricTest {
 
         histogramWatcher.assertExpected();
         verify(mBottomSheetFocusHelper).registerForOneTimeUse();
-        verify(mBottomSheetController).requestShowContent(any(BottomSheetContent.class), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(any(BottomSheetContent.class), eq(true));
     }
 
     @Test
@@ -139,13 +151,15 @@ public class TouchToFillAutofillControllerRobolectricTest {
 
         histogramWatcher.assertExpected();
         verify(mBottomSheetFocusHelper).registerForOneTimeUse();
-        verify(mBottomSheetController).requestShowContent(any(BottomSheetContent.class), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(any(BottomSheetContent.class), eq(true));
     }
 
     @Test
     public void testAcknowledgePrivateInferenceNotice() {
         mCoordinator.showPrivateInferenceNotice();
-        verify(mBottomSheetController).requestShowContent(mContentCaptor.capture(), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mContentCaptor.capture(), eq(true));
 
         HistogramWatcher ackWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -166,7 +180,8 @@ public class TouchToFillAutofillControllerRobolectricTest {
     @Test
     public void testSettingsLinkPrivateInferenceNotice() {
         mCoordinator.showPrivateInferenceNotice();
-        verify(mBottomSheetController).requestShowContent(mContentCaptor.capture(), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mContentCaptor.capture(), eq(true));
 
         HistogramWatcher settingsWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -193,7 +208,8 @@ public class TouchToFillAutofillControllerRobolectricTest {
         mCoordinator.showPersonalContextNotice();
         shownWatcher.assertExpected();
 
-        verify(mBottomSheetController).requestShowContent(mContentCaptor.capture(), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mContentCaptor.capture(), eq(true));
 
         HistogramWatcher ackWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -225,7 +241,8 @@ public class TouchToFillAutofillControllerRobolectricTest {
         mCoordinator.showPersonalContextNotice();
         shownWatcher.assertExpected();
 
-        verify(mBottomSheetController).requestShowContent(mContentCaptor.capture(), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mContentCaptor.capture(), eq(true));
 
         HistogramWatcher settingsWatcher =
                 HistogramWatcher.newSingleRecordWatcher(
@@ -285,10 +302,74 @@ public class TouchToFillAutofillControllerRobolectricTest {
     @Test
     public void testGetVerticalScrollOffset() {
         mCoordinator.showPersonalContextNotice();
-        verify(mBottomSheetController).requestShowContent(mContentCaptor.capture(), eq(true));
+        verify(mBottomSheetController)
+                .requestShowContentWithResult(mContentCaptor.capture(), eq(true));
         BottomSheetContent content = mContentCaptor.getValue();
         RecyclerView recyclerView = content.getContentView().findViewById(R.id.sheet_item_list);
         assertThat(
                 content.getVerticalScrollOffset(), is(recyclerView.computeVerticalScrollOffset()));
+    }
+
+    @Test
+    public void testSetVisibleShown() {
+        TouchToFillAutofillView view =
+                new TouchToFillAutofillView(mActivity, mBottomSheetController);
+        when(mBottomSheetController.requestShowContentWithResult(view, /* animate= */ true))
+                .thenReturn(ShowContentResult.SHOWN);
+
+        assertTrue(view.setVisible(true));
+
+        verify(mBottomSheetController).addObserver(mObserverCaptor.capture());
+        verify(mBottomSheetController).requestShowContentWithResult(view, /* animate= */ true);
+        verify(mBottomSheetController, never()).removeObserver(any());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+
+        // mIsShowing became true, so a subsequent setVisible(false) hides the sheet.
+        assertTrue(view.setVisible(false));
+        verify(mBottomSheetController).hideContent(view, /* animate= */ true);
+    }
+
+    @Test
+    public void testSetVisibleQueued() {
+        TouchToFillAutofillView view =
+                new TouchToFillAutofillView(mActivity, mBottomSheetController);
+        when(mBottomSheetController.requestShowContentWithResult(view, /* animate= */ true))
+                .thenReturn(ShowContentResult.QUEUED);
+
+        assertFalse(view.setVisible(true));
+
+        InOrder inOrder = inOrder(mBottomSheetController);
+        inOrder.verify(mBottomSheetController).addObserver(mObserverCaptor.capture());
+        inOrder.verify(mBottomSheetController)
+                .requestShowContentWithResult(view, /* animate= */ true);
+        inOrder.verify(mBottomSheetController).removeObserver(mObserverCaptor.getValue());
+        inOrder.verify(mBottomSheetController).hideContent(view, /* animate= */ false);
+
+        // mIsShowing remained false, so a subsequent setVisible(false) does not hide again.
+        assertTrue(view.setVisible(false));
+        verify(mBottomSheetController, times(1)).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void testSetVisibleFailed() {
+        TouchToFillAutofillView view =
+                new TouchToFillAutofillView(mActivity, mBottomSheetController);
+        when(mBottomSheetController.requestShowContentWithResult(view, /* animate= */ true))
+                .thenReturn(ShowContentResult.FAILED);
+
+        assertFalse(view.setVisible(true));
+
+        InOrder inOrder = inOrder(mBottomSheetController);
+        inOrder.verify(mBottomSheetController).addObserver(mObserverCaptor.capture());
+        inOrder.verify(mBottomSheetController)
+                .requestShowContentWithResult(view, /* animate= */ true);
+        inOrder.verify(mBottomSheetController).removeObserver(mObserverCaptor.getValue());
+
+        // mIsShowing remained false, so a subsequent setVisible(false) does not call hideContent.
+        assertTrue(view.setVisible(false));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
     }
 }
