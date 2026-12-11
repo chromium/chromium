@@ -16,9 +16,11 @@ namespace syncer {
 
 RequiredPassphraseVerifierImpl::RequiredPassphraseVerifierImpl(
     KeyDerivationParams derivation_params,
-    sync_pb::EncryptedData pending_keys)
+    sync_pb::EncryptedData pending_keys,
+    bool allow_bootstrap_token)
     : derivation_params_(std::move(derivation_params)),
-      pending_keys_(std::move(pending_keys)) {}
+      pending_keys_(std::move(pending_keys)),
+      allow_bootstrap_token_(allow_bootstrap_token) {}
 
 RequiredPassphraseVerifierImpl::~RequiredPassphraseVerifierImpl() = default;
 
@@ -37,7 +39,8 @@ bool RequiredPassphraseVerifierImpl::IsValidDecryptionPassphrase(
 
 bool RequiredPassphraseVerifierImpl::IsValidDecryptionBootstrapToken(
     const CustomPassphraseBootstrapToken& bootstrap_token) {
-  if (bootstrap_token.IsEmpty() || pending_keys_.blob().empty()) {
+  if (!allow_bootstrap_token_ || bootstrap_token.IsEmpty() ||
+      pending_keys_.blob().empty()) {
     return false;
   }
   const sync_pb::NigoriKey& proto = bootstrap_token.ToProto();
@@ -52,8 +55,8 @@ bool RequiredPassphraseVerifierImpl::IsValidDecryptionBootstrapToken(
 
 std::unique_ptr<RequiredPassphraseVerifier>
 RequiredPassphraseVerifierImpl::Clone() const {
-  return std::make_unique<RequiredPassphraseVerifierImpl>(derivation_params_,
-                                                          pending_keys_);
+  return std::make_unique<RequiredPassphraseVerifierImpl>(
+      derivation_params_, pending_keys_, allow_bootstrap_token_);
 }
 
 }  // namespace syncer

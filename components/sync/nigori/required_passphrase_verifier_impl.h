@@ -18,8 +18,15 @@ class CustomPassphraseBootstrapToken;
 
 class RequiredPassphraseVerifierImpl : public RequiredPassphraseVerifier {
  public:
+  // If `allow_bootstrap_token` is false, `IsValidDecryptionBootstrapToken()`
+  // always returns false (used for passphrase types that only permit
+  // interactive passphrase entry, such as `IMPLICIT_PASSPHRASE`).
+  //
+  // TODO(crbug.com/595919201): Remove `allow_bootstrap_token` once
+  // `IMPLICIT_PASSPHRASE` support is removed.
   RequiredPassphraseVerifierImpl(KeyDerivationParams derivation_params,
-                                 sync_pb::EncryptedData pending_keys);
+                                 sync_pb::EncryptedData pending_keys,
+                                 bool allow_bootstrap_token);
 
   RequiredPassphraseVerifierImpl(const RequiredPassphraseVerifierImpl&) =
       delete;
@@ -37,6 +44,7 @@ class RequiredPassphraseVerifierImpl : public RequiredPassphraseVerifier {
  private:
   const KeyDerivationParams derivation_params_;
   const sync_pb::EncryptedData pending_keys_;
+  const bool allow_bootstrap_token_;
 };
 
 }  // namespace syncer

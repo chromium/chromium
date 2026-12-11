@@ -489,6 +489,12 @@ void NigoriSyncBridgeImpl::SetDecryptionBootstrapToken(
   if (bootstrap_token.IsEmpty()) {
     return;
   }
+  if (state_.passphrase_type == NigoriSpecifics::IMPLICIT_PASSPHRASE) {
+    // Re-notify observers if `pending_keys` is still set, in case they
+    // optimistically cleared their pending-keys state before this call arrived.
+    MaybeNotifyOfPendingKeys();
+    return;
+  }
   NigoriKeyBag tmp_key_bag = NigoriKeyBag::CreateEmpty();
   tmp_key_bag.AddKeyFromProto(bootstrap_token.ToProto());
   SetExplicitPassphraseDecryptionKeyBag(tmp_key_bag);
@@ -1017,7 +1023,9 @@ void NigoriSyncBridgeImpl::MaybeNotifyOfPendingKeys() const {
     case NigoriSpecifics::CUSTOM_PASSPHRASE:
     case NigoriSpecifics::FROZEN_IMPLICIT_PASSPHRASE:
       observer_list_.NotifyPassphraseRequired(RequiredPassphraseVerifierImpl(
-          GetKeyDerivationParamsForPendingKeys(), *state_.pending_keys));
+          GetKeyDerivationParamsForPendingKeys(), *state_.pending_keys,
+          /*allow_bootstrap_token=*/state_.passphrase_type !=
+              NigoriSpecifics::IMPLICIT_PASSPHRASE));
       break;
     case NigoriSpecifics::KEYSTORE_PASSPHRASE:
       observer_list_.NotifyKeystoreKeysRequired();

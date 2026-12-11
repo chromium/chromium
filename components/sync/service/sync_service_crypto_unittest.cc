@@ -74,7 +74,8 @@ CoreAccountInfo MakeAccountInfoWithGaia(const GaiaId& gaia) {
 std::unique_ptr<RequiredPassphraseVerifier> CreateVerifier(
     const KeyDerivationParams& params,
     const sync_pb::EncryptedData& pending_keys) {
-  return std::make_unique<RequiredPassphraseVerifierImpl>(params, pending_keys);
+  return std::make_unique<RequiredPassphraseVerifierImpl>(
+      params, pending_keys, /*allow_bootstrap_token=*/true);
 }
 
 CustomPassphraseBootstrapToken CreateBootstrapToken(

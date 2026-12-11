@@ -582,4 +582,51 @@ IN_PROC_BROWSER_TEST_P(
   EXPECT_FALSE(GetSyncService()->GetUserSettings()->IsPassphraseRequired());
   EXPECT_FALSE(GetSyncService()->GetActiveDataTypes().Has(syncer::PASSWORDS));
 }
+
+IN_PROC_BROWSER_TEST_P(
+    SingleClientCustomPassphraseSyncTest,
+    ShouldNotApplyBootstrapTokenToImplicitPassphraseNigoriOnClientDataObsoleteResponse) {
+  // Set up sync with a scrypt custom passphrase so the bootstrap token is
+  // persisted.
+  ASSERT_TRUE(SetupSync());
+  const KeyParamsForTesting kCustomKeyParams =
+      ScryptPassphraseKeyParamsForTesting("hunter2");
+  SetNigoriInFakeServer(BuildCustomPassphraseNigoriSpecifics(
+                            kCustomKeyParams,
+                            /*old_key_params=*/KeystoreKeyParamsForTesting(
+                                GetFakeServer()->GetKeystoreKeys().back())),
+                        GetFakeServer());
+  ASSERT_TRUE(WaitForPassphraseRequired());
+  ASSERT_TRUE(GetSyncService()->GetUserSettings()->SetDecryptionPassphrase(
+      kCustomKeyParams.password));
+  ASSERT_TRUE(WaitForPassphraseAccepted());
+
+  // Trigger CLIENT_DATA_OBSOLETE to wipe local Nigori state while keeping the
+  // cached custom passphrase bootstrap token.
+  GetFakeServer()->TriggerError(sync_pb::SyncEnums::CLIENT_DATA_OBSOLETE);
+  ASSERT_TRUE(AddURL(/*profile=*/0, /*title=*/u"title1",
+                     GURL("https://www.google.com"), GetBookmarksStoreType()));
+  ASSERT_TRUE(SyncEngineStoppedChecker(GetSyncService()).Wait());
+
+  // Serve a relabelled IMPLICIT_PASSPHRASE Nigori carrying the custom
+  // passphrase keybag.
+  std::unique_ptr<syncer::CryptographerImpl> custom_cryptographer =
+      syncer::CryptographerImpl::FromSingleKeyForTesting(
+          kCustomKeyParams.password, kCustomKeyParams.derivation_params);
+  NigoriSpecifics implicit_nigori;
+  *implicit_nigori.mutable_encryption_keybag() =
+      custom_cryptographer->ExportEncryptedKeyBag();
+  SetNigoriInFakeServer(implicit_nigori, GetFakeServer());
+
+  GetFakeServer()->TriggerError(sync_pb::SyncEnums::SUCCESS);
+  ASSERT_TRUE(GetClient(0)->AwaitEngineInitialization());
+
+  // The cached custom passphrase bootstrap token must not be auto-applied to
+  // an IMPLICIT_PASSPHRASE Nigori.
+  EXPECT_TRUE(WaitForPassphraseRequired());
+  EXPECT_EQ(GetSyncService()->GetPassphraseType(),
+            PassphraseType::kImplicitPassphrase);
+  EXPECT_FALSE(GetSyncService()->GetActiveDataTypes().Has(syncer::PASSWORDS));
+}
+
 }  // namespace

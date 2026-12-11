@@ -541,6 +541,55 @@ TEST_F(NigoriSyncBridgeImplTest, ShouldAcceptKeysFromImplicitPassphraseNigori) {
   EXPECT_THAT(*cryptographer(), HasPrimaryKeyDerivedFrom(kKeyParams));
 }
 
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldNotAcceptBootstrapTokenForImplicitPassphrase) {
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("password");
+  const CustomPassphraseBootstrapToken kBootstrapToken =
+      MakeBootstrapToken(kKeyParams);
+  std::unique_ptr<CryptographerImpl> temp_cryptographer =
+      CryptographerImpl::FromSingleKeyForTesting(kKeyParams.password,
+                                                 kKeyParams.derivation_params);
+
+  EntityData entity_data;
+  *entity_data.specifics.mutable_nigori() =
+      sync_pb::NigoriSpecifics::default_instance();
+  *entity_data.specifics.mutable_nigori()->mutable_encryption_keybag() =
+      temp_cryptographer->ExportEncryptedKeyBag();
+
+  // The verifier notified for IMPLICIT_PASSPHRASE must accept a typed
+  // passphrase but decline a CustomPassphraseBootstrapToken.
+  EXPECT_CALL(*observer(), OnPassphraseRequired)
+      .Times(2)
+      .WillRepeatedly(
+          [&](std::unique_ptr<RequiredPassphraseVerifier> verifier) {
+            ASSERT_THAT(verifier, NotNull());
+            EXPECT_TRUE(
+                verifier->IsValidDecryptionPassphrase(kKeyParams.password));
+            EXPECT_FALSE(
+                verifier->IsValidDecryptionBootstrapToken(kBootstrapToken));
+          });
+  ASSERT_THAT(bridge()->MergeFullSyncData(std::move(entity_data)),
+              Eq(std::nullopt));
+  ASSERT_TRUE(bridge()->HasPendingKeysForTesting());
+
+  // Attempting to unlock via bootstrap token must be rejected.
+  EXPECT_CALL(*observer(), OnPassphraseAccepted).Times(0);
+  bridge()->SetDecryptionBootstrapToken(kBootstrapToken);
+  EXPECT_TRUE(bridge()->HasPendingKeysForTesting());
+  EXPECT_FALSE(cryptographer()->CanEncrypt());
+
+  // Interactive passphrase entry should still unlock IMPLICIT_PASSPHRASE.
+  testing::InSequence seq;
+  EXPECT_CALL(*observer(), OnCryptographerStateChanged(
+                               NotNull(), /*has_pending_keys=*/false));
+  EXPECT_CALL(*observer(), OnPassphraseAccepted(
+                               HasBootstrapTokenKeyDerivedFrom(kKeyParams)));
+  bridge()->SetDecryptionPassphrase(kKeyParams.password);
+  EXPECT_FALSE(bridge()->HasPendingKeysForTesting());
+  EXPECT_THAT(*cryptographer(), HasPrimaryKeyDerivedFrom(kKeyParams));
+}
+
 // Simplest case of keystore Nigori: we have only one keystore key and no old
 // keys. This keystore key is encrypted in both encryption_keybag and
 // keystore_decryptor_token. Client receives such Nigori if initialization of
@@ -1274,6 +1323,90 @@ TEST_P(NigoriSyncBridgeImplTestWithOptionalScryptDerivation,
   EXPECT_THAT(*cryptographer(), CanDecryptWith(passphrase_key_params));
   EXPECT_THAT(*cryptographer(),
               HasPrimaryKeyDerivedFrom(passphrase_key_params));
+}
+
+TEST_P(NigoriSyncBridgeImplTestWithOptionalScryptDerivation,
+       ShouldDecryptWithBootstrapTokenInCustomPassphraseMode) {
+  const KeyParamsForTesting kOldKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("old_key");
+  const KeyParamsForTesting& passphrase_key_params =
+      GetCustomPassphraseKeyParams();
+  const CustomPassphraseBootstrapToken kBootstrapToken =
+      MakeBootstrapToken(passphrase_key_params);
+  EntityData entity_data;
+  *entity_data.specifics.mutable_nigori() =
+      BuildCustomPassphraseNigoriSpecifics(passphrase_key_params,
+                                           kOldKeyParams);
+
+  // Merge a custom passphrase Nigori; the verifier should accept the bootstrap
+  // token.
+  ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+  EXPECT_CALL(*observer(), OnPassphraseRequired)
+      .WillOnce([&](std::unique_ptr<RequiredPassphraseVerifier> verifier) {
+        ASSERT_THAT(verifier, NotNull());
+        EXPECT_TRUE(verifier->IsValidDecryptionPassphrase(
+            passphrase_key_params.password));
+        EXPECT_TRUE(verifier->IsValidDecryptionBootstrapToken(kBootstrapToken));
+      });
+  ASSERT_THAT(bridge()->MergeFullSyncData(std::move(entity_data)),
+              Eq(std::nullopt));
+
+  // Decrypting via the bootstrap token should unlock pending keys.
+  testing::InSequence seq;
+  EXPECT_CALL(*observer(), OnCryptographerStateChanged(
+                               NotNull(), /*has_pending_keys=*/false));
+  EXPECT_CALL(*observer(), OnPassphraseAccepted(HasBootstrapTokenKeyDerivedFrom(
+                               passphrase_key_params)));
+  bridge()->SetDecryptionBootstrapToken(kBootstrapToken);
+
+  EXPECT_THAT(*cryptographer(), CanDecryptWith(kOldKeyParams));
+  EXPECT_THAT(*cryptographer(), CanDecryptWith(passphrase_key_params));
+  EXPECT_THAT(*cryptographer(),
+              HasPrimaryKeyDerivedFrom(passphrase_key_params));
+}
+
+TEST_F(NigoriSyncBridgeImplTest,
+       ShouldDecryptWithBootstrapTokenInFrozenImplicitPassphraseMode) {
+  const KeyParamsForTesting kKeyParams =
+      Pbkdf2PassphraseKeyParamsForTesting("frozen_password");
+  const CustomPassphraseBootstrapToken kBootstrapToken =
+      MakeBootstrapToken(kKeyParams);
+  std::unique_ptr<CryptographerImpl> temp_cryptographer =
+      CryptographerImpl::FromSingleKeyForTesting(kKeyParams.password,
+                                                 kKeyParams.derivation_params);
+
+  EntityData entity_data;
+  sync_pb::NigoriSpecifics* specifics = entity_data.specifics.mutable_nigori();
+  *specifics->mutable_encryption_keybag() =
+      temp_cryptographer->ExportEncryptedKeyBag();
+  specifics->set_passphrase_type(
+      sync_pb::NigoriSpecifics::FROZEN_IMPLICIT_PASSPHRASE);
+  specifics->set_encrypt_everything(true);
+  specifics->set_keybag_is_frozen(true);
+  specifics->set_keystore_migration_time(TimeToProtoTime(base::Time::Now()));
+
+  // Merge the frozen implicit passphrase Nigori; the verifier should accept the
+  // bootstrap token.
+  ASSERT_TRUE(bridge()->SetKeystoreKeys({kRawKeystoreKey}));
+  EXPECT_CALL(*observer(), OnPassphraseRequired)
+      .WillOnce([&](std::unique_ptr<RequiredPassphraseVerifier> verifier) {
+        ASSERT_THAT(verifier, NotNull());
+        EXPECT_TRUE(verifier->IsValidDecryptionPassphrase(kKeyParams.password));
+        EXPECT_TRUE(verifier->IsValidDecryptionBootstrapToken(kBootstrapToken));
+      });
+  ASSERT_THAT(bridge()->MergeFullSyncData(std::move(entity_data)),
+              Eq(std::nullopt));
+
+  // Decrypting via the bootstrap token should unlock pending keys.
+  testing::InSequence seq;
+  EXPECT_CALL(*observer(), OnCryptographerStateChanged(
+                               NotNull(), /*has_pending_keys=*/false));
+  EXPECT_CALL(*observer(), OnPassphraseAccepted(
+                               HasBootstrapTokenKeyDerivedFrom(kKeyParams)));
+  bridge()->SetDecryptionBootstrapToken(kBootstrapToken);
+
+  EXPECT_FALSE(bridge()->HasPendingKeysForTesting());
+  EXPECT_THAT(*cryptographer(), HasPrimaryKeyDerivedFrom(kKeyParams));
 }
 
 TEST_P(NigoriSyncBridgeImplTestWithOptionalScryptDerivation,

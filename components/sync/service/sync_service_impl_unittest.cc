@@ -275,7 +275,8 @@ class SyncServiceImplTest : public ::testing::Test {
   void TriggerPassphraseRequired() {
     service_->GetEncryptionObserverForTest()->OnPassphraseRequired(
         std::make_unique<RequiredPassphraseVerifierImpl>(
-            KeyDerivationParams::CreateForPbkdf2(), sync_pb::EncryptedData()));
+            KeyDerivationParams::CreateForPbkdf2(), sync_pb::EncryptedData(),
+            /*allow_bootstrap_token=*/true));
   }
 
   void RunUntilSyncTransportState(SyncService::TransportState expected_state) {
