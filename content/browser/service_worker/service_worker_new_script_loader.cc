@@ -222,14 +222,20 @@ ServiceWorkerNewScriptLoader::ServiceWorkerNewScriptLoader(
     }
   }
 
-  network_loader_ = blink::ThrottlingURLLoader::CreateLoaderAndStart(
-      std::move(loader_factory_), std::move(throttles), request_id, options,
-      &resource_request, this,
+  // A throttle can complete the load synchronously inside Start() (calling
+  // OnComplete() -> CommitCompleted(), which resets `network_loader_` and
+  // transitions `network_loader_state_` to kCompleted), so enter
+  // kLoadingHeader before starting. See ThrottlingURLLoader::CreateLoader().
+  network_loader_ = blink::ThrottlingURLLoader::CreateLoader(
+      std::move(throttles), this,
       net::NetworkTrafficAnnotationTag(traffic_annotation),
-      base::SingleThreadTaskRunner::GetCurrentDefault());
-
+      /*client_receiver_delegate=*/nullptr);
   CHECK_EQ(LoaderState::kNotStarted, network_loader_state_);
   network_loader_state_ = LoaderState::kLoadingHeader;
+  network_loader_->Start(std::move(loader_factory_), request_id, options,
+                         &resource_request,
+                         base::SingleThreadTaskRunner::GetCurrentDefault(),
+                         /*cors_exempt_header_list=*/std::nullopt);
 }
 
 ServiceWorkerNewScriptLoader::~ServiceWorkerNewScriptLoader() {

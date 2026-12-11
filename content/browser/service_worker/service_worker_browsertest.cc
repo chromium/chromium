@@ -58,6 +58,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_client.h"
+#include "content/browser/service_worker/service_worker_consts.h"
 #include "content/browser/service_worker/service_worker_container_host.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_core_observer.h"
@@ -5263,6 +5264,80 @@ IN_PROC_BROWSER_TEST_F(ServiceWorkerURLLoaderThrottleTest,
   EXPECT_EQ("true\ninjected value",
             EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
                    "document.body.textContent"));
+}
+
+namespace {
+
+// Cancels the request synchronously inside ThrottlingURLLoader::Start().
+class CancelAtStartThrottle final : public blink::URLLoaderThrottle {
+ public:
+  void WillStartRequest(network::ResourceRequest*, bool*) override {
+    delegate_->CancelWithError(net::ERR_BLOCKED_BY_CLIENT);
+  }
+};
+
+class CancelServiceWorkerScriptBrowserClient final
+    : public ContentBrowserTestContentBrowserClient {
+ public:
+  void set_blocked_url(const GURL& url) { blocked_url_ = url; }
+
+  std::vector<std::unique_ptr<blink::URLLoaderThrottle>>
+  CreateURLLoaderThrottles(
+      const network::ResourceRequest& request,
+      BrowserContext* browser_context,
+      const base::RepeatingCallback<WebContents*()>& wc_getter,
+      NavigationUIData* navigation_ui_data,
+      FrameTreeNodeId frame_tree_node_id,
+      std::optional<int64_t> navigation_id) override {
+    std::vector<std::unique_ptr<blink::URLLoaderThrottle>> throttles;
+    if (request.destination ==
+            network::mojom::RequestDestination::kServiceWorker &&
+        request.url == blocked_url_) {
+      throttles.push_back(std::make_unique<CancelAtStartThrottle>());
+    }
+    return throttles;
+  }
+
+ private:
+  GURL blocked_url_;
+};
+
+}  // namespace
+
+// Regression test: a throttle that synchronously cancels the main script fetch
+// inside Start() must not fail the constructor's LoaderState::kNotStarted
+// CHECK.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerURLLoaderThrottleTest,
+                       CanceledServiceWorkerScriptAtStart) {
+  CancelServiceWorkerScriptBrowserClient browser_client;
+  browser_client.set_blocked_url(
+      embedded_test_server()->GetURL("/service_worker/empty.js"));
+
+  EXPECT_TRUE(NavigateToURL(shell(),
+                            embedded_test_server()->GetURL(
+                                "/service_worker/create_service_worker.html")));
+  EXPECT_THAT(EvalJs(shell(), "register('empty.js');").ExtractString(),
+              ::testing::HasSubstr(
+                  ServiceWorkerConsts::kServiceWorkerFetchScriptError));
+
+  browser_client.set_blocked_url(GURL());
+  RegisterServiceWorker("empty.js");
+}
+
+// Verifies the same synchronous-cancel path for byte-for-byte update checks.
+IN_PROC_BROWSER_TEST_F(ServiceWorkerURLLoaderThrottleTest,
+                       CanceledServiceWorkerUpdateCheckAtStart) {
+  CancelServiceWorkerScriptBrowserClient browser_client;
+  RegisterServiceWorker("empty.js");
+
+  browser_client.set_blocked_url(
+      embedded_test_server()->GetURL("/service_worker/empty.js"));
+  EXPECT_THAT(EvalJs(shell(), "update();").ExtractString(),
+              ::testing::HasSubstr(
+                  ServiceWorkerConsts::kServiceWorkerFetchScriptError));
+
+  browser_client.set_blocked_url(GURL());
+  EXPECT_EQ("DONE", EvalJs(shell(), "update();"));
 }
 
 // Test fixture to support validating throttling from within an installing
