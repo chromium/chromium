@@ -1146,7 +1146,8 @@ public class LocationBarMediator
                 && !CommandLine.getInstance().hasSwitch(ChromeSwitches.DISABLE_INSTANT)
                 && DeviceClassManager.enablePrerendering()
                 && PreloadPagesSettingsBridge.getState(profile) != PreloadPagesState.NO_PRELOADING
-                && mLocationBarDataProvider.hasTab()) {
+                && mLocationBarDataProvider.hasTab()
+                && mCurrentInput.isConventionalRequestType()) {
             assumeNonNull(mOmniboxPrerender);
             mOmniboxPrerender.prerenderMaybe(
                     userText,

@@ -139,6 +139,7 @@ public class OmniboxMetrics {
         ImeActionKeyDownResult.DROPPED_ZERO_PREFIX,
         ImeActionKeyDownResult.DROPPED_STALE_SUGGESTIONS,
         ImeActionKeyDownResult.DROPPED_PREFETCH_LIMIT_REACHED,
+        ImeActionKeyDownResult.DROPPED_NON_CONVENTIONAL_REQUEST,
         ImeActionKeyDownResult.COUNT
     })
     @Retention(RetentionPolicy.SOURCE)
@@ -169,7 +170,10 @@ public class OmniboxMetrics {
         /// The per-session limit of touch down events forwarded for prefetch was reached.
         int DROPPED_PREFETCH_LIMIT_REACHED = 6;
 
-        int COUNT = 7;
+        /// The input was for a non-conventional request type (e.g. AI Mode or Image Generation).
+        int DROPPED_NON_CONVENTIONAL_REQUEST = 7;
+
+        int COUNT = 8;
         // LINT.ThenChange(//tools/metrics/histograms/metadata/android/enums.xml:OmniboxImeActionKeyDownResult)
     }
 

@@ -107,6 +107,7 @@ public class NavigationPrefetcherUnitTest {
                 mWebContents,
                 downTimeMs,
                 /* isInZeroPrefixContext= */ false,
+                /* isConventionalRequestType= */ true,
                 defaultMatch);
     }
 
@@ -283,6 +284,25 @@ public class NavigationPrefetcherUnitTest {
                 mWebContents,
                 TEST_EVENT_TIME,
                 /* isInZeroPrefixContext= */ true,
+                /* isConventionalRequestType= */ true,
+                mMatch);
+
+        verify(mAutocomplete, never()).onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void imeActionKeyDown_nonConventionalRequest() {
+        HistogramWatcher histogramWatcher =
+                expectImeActionKeyDownResult(
+                        ImeActionKeyDownResult.DROPPED_NON_CONVENTIONAL_REQUEST);
+
+        mPrefetcher.onImeActionKeyDown(
+                mAutocomplete,
+                mWebContents,
+                TEST_EVENT_TIME,
+                /* isInZeroPrefixContext= */ false,
+                /* isConventionalRequestType= */ false,
                 mMatch);
 
         verify(mAutocomplete, never()).onNavigationLikely(any(), any(), anyInt(), anyInt());
@@ -299,6 +319,7 @@ public class NavigationPrefetcherUnitTest {
                 mWebContents,
                 TEST_EVENT_TIME,
                 /* isInZeroPrefixContext= */ true,
+                /* isConventionalRequestType= */ true,
                 /* defaultMatchForCurrentText= */ null);
 
         histogramWatcher.assertExpected();
@@ -338,6 +359,25 @@ public class NavigationPrefetcherUnitTest {
         }
 
         sendImeActionKeyDownWithStaleSuggestions();
+
+        histogramWatcher.assertExpected();
+    }
+
+    @Test
+    public void imeActionKeyDown_prefetchLimitCheckedBeforeNonConventionalRequest() {
+        HistogramWatcher histogramWatcher =
+                expectImeActionKeyDownResult(ImeActionKeyDownResult.DROPPED_PREFETCH_LIMIT_REACHED);
+        for (int i = 0; i < MAX_SIGNALS; i++) {
+            sendTouchDown(mMatch);
+        }
+
+        mPrefetcher.onImeActionKeyDown(
+                mAutocomplete,
+                mWebContents,
+                TEST_EVENT_TIME,
+                /* isInZeroPrefixContext= */ false,
+                /* isConventionalRequestType= */ false,
+                mMatch);
 
         histogramWatcher.assertExpected();
     }

@@ -1141,9 +1141,17 @@ public class LocationBarMediatorUnitTest {
         verify(mUrlCoordinator)
                 .setAutocompleteText("text", "textWithAutocomplete", "additionalText", null);
 
+        clearInvocations(mPrerenderJni);
         var state = mSessionState;
         state.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
         mMediator.onSuggestionsChanged(defaultMatch, /* hasSuggestions= */ true);
+        verify(mPrerenderJni, never())
+                .prerenderMaybe(any(), anyString(), anyString(), anyLong(), any(), any());
+
+        state.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+        mMediator.onSuggestionsChanged(defaultMatch, /* hasSuggestions= */ true);
+        verify(mPrerenderJni, never())
+                .prerenderMaybe(any(), anyString(), anyString(), anyLong(), any(), any());
     }
 
     @Test

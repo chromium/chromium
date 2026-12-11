@@ -2362,6 +2362,7 @@ chromium-metrics-reviews@google.com.
   <int value="4" label="Dropped: zero-prefix input"/>
   <int value="5" label="Dropped: suggestions not for the current text"/>
   <int value="6" label="Dropped: per-session prefetch limit reached"/>
+  <int value="7" label="Dropped: non-conventional request type"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/OmniboxMetrics.java:ImeActionKeyDownResult) -->

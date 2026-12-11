@@ -113,15 +113,16 @@ final class NavigationPrefetcher {
     /**
      * Handles the IME signal for a touch-down on its action key (e.g. Go/Search), sent before the
      * key is released, during an input session. Prefetches the default match, only if the current
-     * suggestions were computed for the current Omnibox text. Stale suggestions (e.g. when the
-     * latest keystroke has not been processed by autocomplete yet) and zero-prefix suggestions are
-     * not prefetched.
+     * suggestions were computed for the current Omnibox text in a conventional search request.
+     * Non-conventional requests, stale suggestions (e.g. when the latest keystroke has not been
+     * processed by autocomplete yet) and zero-prefix suggestions are not prefetched.
      *
      * @param autocomplete The controller of the current input session.
      * @param webContents The web contents for the tab where the suggestion will be shown.
      * @param downTimeMs The validated touch-down time in the uptimeMillis time base, or {@code
      *     null} if the IME did not provide a valid timestamp.
      * @param isInZeroPrefixContext Whether the input is in zero-prefix context.
+     * @param isConventionalRequestType Whether the input is a conventional search request.
      * @param defaultMatchForCurrentText The default match, or {@code null} if the current
      *     suggestions were not computed for the current Omnibox text.
      */
@@ -130,6 +131,7 @@ final class NavigationPrefetcher {
             @Nullable WebContents webContents,
             @Nullable Long downTimeMs,
             boolean isInZeroPrefixContext,
+            boolean isConventionalRequestType,
             @Nullable AutocompleteMatch defaultMatchForCurrentText) {
         mImeActionKeyDownTimeMs = downTimeMs != null ? downTimeMs : NO_IME_ACTION_KEY_DOWN;
         OmniboxMetrics.recordImeActionKeyDownResult(
@@ -138,6 +140,7 @@ final class NavigationPrefetcher {
                         webContents,
                         downTimeMs,
                         isInZeroPrefixContext,
+                        isConventionalRequestType,
                         defaultMatchForCurrentText));
     }
 
@@ -185,12 +188,16 @@ final class NavigationPrefetcher {
             @Nullable WebContents webContents,
             @Nullable Long downTimeMs,
             boolean isInZeroPrefixContext,
+            boolean isConventionalRequestType,
             @Nullable AutocompleteMatch defaultMatchForCurrentText) {
         if (isInZeroPrefixContext) return ImeActionKeyDownResult.DROPPED_ZERO_PREFIX;
         if (defaultMatchForCurrentText == null) {
             return ImeActionKeyDownResult.DROPPED_STALE_SUGGESTIONS;
         }
         if (isLimitReached()) return ImeActionKeyDownResult.DROPPED_PREFETCH_LIMIT_REACHED;
+        if (!isConventionalRequestType) {
+            return ImeActionKeyDownResult.DROPPED_NON_CONVENTIONAL_REQUEST;
+        }
         // Remember the match even if no prefetch was started: native declined it (e.g. it is
         // already prefetched), so forwarding it again on Enter would usually be declined as well.
         mImeActionKeyDownForwardedUrl = defaultMatchForCurrentText.getUrl();

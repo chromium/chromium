@@ -848,7 +848,9 @@ class AutocompleteMediator
     @Override
     public void onSuggestionTouchDown(
             AutocompleteMatch suggestion, int matchIndex, long eventTime) {
-        if (!isInInputSession()) return;
+        if (!isInInputSession() || !mAutocompleteInput.isConventionalRequestType()) {
+            return;
+        }
         mNavigationPrefetcher.onNavigationLikely(
                 mAutocomplete,
                 mSessionState.getContextualTasksWebContents(),
@@ -1690,8 +1692,9 @@ class AutocompleteMediator
     /**
      * Handles the IME signal for a touch-down on its action key (e.g. Go/Search), sent before the
      * key is released. Prefetches the default match, only if the current suggestions were computed
-     * for the current Omnibox text. Stale suggestions (e.g. when the latest keystroke has not been
-     * processed by autocomplete yet) and zero-prefix suggestions are not prefetched.
+     * for the current Omnibox text in a conventional search request. Non-conventional requests,
+     * stale suggestions (e.g. when the latest keystroke has not been processed by autocomplete yet)
+     * and zero-prefix suggestions are not prefetched.
      *
      * @param downTimeMs The validated touch-down time in the uptimeMillis time base, or {@code
      *     null} if the IME did not provide a valid timestamp.
@@ -1712,6 +1715,7 @@ class AutocompleteMediator
                 mSessionState.getContextualTasksWebContents(),
                 downTimeMs,
                 mAutocompleteInput.isInZeroPrefixContext(),
+                mAutocompleteInput.isConventionalRequestType(),
                 defaultMatchForCurrentText);
     }
 
@@ -1726,7 +1730,11 @@ class AutocompleteMediator
     void prefetchDefaultMatch(
             long eventTime, @NavigationPredictor.EnumType int navigationPredictor) {
         AutocompleteMatch defaultMatch = getDefaultMatch();
-        if (defaultMatch == null || !isInInputSession()) return;
+        if (defaultMatch == null
+                || !isInInputSession()
+                || !mAutocompleteInput.isConventionalRequestType()) {
+            return;
+        }
         mNavigationPrefetcher.onNavigationLikely(
                 mAutocomplete,
                 mSessionState.getContextualTasksWebContents(),

@@ -521,7 +521,7 @@ public class AutocompleteMediatorUnitTest {
     }
 
     /** Begins input and offers suggestions computed for the supplied user text. */
-    private void beginInputWithSuggestionsFor(String userText) {
+    private FuseboxSessionState beginInputWithSuggestionsFor(String userText) {
         var session = createEmptySession();
         session.getAutocompleteInput().setUserText(userText);
         mMediator.beginInput(session);
@@ -531,6 +531,7 @@ public class AutocompleteMediatorUnitTest {
         mMediator.onSuggestionsReceived(
                 AutocompleteResult.fromCache(new ArrayList<>(mSuggestionsList), null),
                 /* isFinal= */ true);
+        return session;
     }
 
     private static AutocompleteMatch createDefaultMatch(String userText, GURL url) {
@@ -2271,6 +2272,52 @@ public class AutocompleteMediatorUnitTest {
 
         verify(mAutocompleteController, never())
                 .onNavigationLikely(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void prefetchDefaultMatchOnEnterKeyDown_nonConventionalRequestSkipped() {
+        FuseboxSessionState session = beginInputWithSuggestionsFor("a red fox");
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+        mMediator.prefetchDefaultMatch(TEST_EVENT_TIME, NavigationPredictor.ENTER_KEY_DOWN);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void onSuggestionTouchDown_nonConventionalRequestSkipped() {
+        FuseboxSessionState session = beginInputWithSuggestionsFor("a red fox");
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.IMAGE_GENERATION);
+
+        mMediator.onSuggestionTouchDown(
+                mSuggestionsList.get(0), /* matchIndex= */ 0, TEST_EVENT_TIME);
+
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+        mMediator.onSuggestionTouchDown(
+                mSuggestionsList.get(0), /* matchIndex= */ 0, TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void onImeActionKeyDown_nonConventionalRequestSkipped() {
+        HistogramWatcher histogramWatcher =
+                expectImeActionKeyDownResult(
+                        ImeActionKeyDownResult.DROPPED_NON_CONVENTIONAL_REQUEST);
+        FuseboxSessionState session = beginInputWithSuggestionsFor("a red fox");
+        when(mTextStateProvider.getTextWithAutocomplete()).thenReturn("a red fox");
+        session.getAutocompleteInput().setRequestType(AutocompleteRequestType.AI_MODE);
+
+        mMediator.onImeActionKeyDown(TEST_EVENT_TIME);
+
+        verify(mAutocompleteController, never())
+                .onNavigationLikely(any(), any(), anyInt(), anyInt());
+        histogramWatcher.assertExpected();
     }
 
     @Test
