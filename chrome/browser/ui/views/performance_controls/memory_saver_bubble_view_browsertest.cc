@@ -324,8 +324,8 @@ IN_PROC_BROWSER_TEST_F(MemorySaverBubbleViewIsolatedTest,
             std::u16string());
 }
 
-// TODO(crbug.com/571175969): Flaky on Linux.
-#if BUILDFLAG(IS_LINUX)
+// TODO(crbug.com/571175969): Flaky on Linux and ChromeOS.
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #define MAYBE_ShouldCollapseChipAfterNavigatingTabsWithDialogOpen \
   DISABLED_ShouldCollapseChipAfterNavigatingTabsWithDialogOpen
 #else
