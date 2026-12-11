@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/webrtc/voice_isolation/speech_mask_estimator.h"
+#include "media/webrtc/voice_isolation/speech_mask_and_noise_estimator.h"
 
 #include <array>
 #include <cmath>
@@ -97,9 +97,9 @@ enum class ToneSignal {
 };
 
 // Returns the DFTs of `kNumCalls` consecutive calls for `signal`, aligned for
-// SpeechMaskEstimator::Estimate(). Analyzing a waveform, rather than scaling
-// the input DFTs bin by bin, keeps the denoised DFTs consistent, so that their
-// overlap-add is exact.
+// SpeechMaskAndNoiseEstimator::Estimate(). Analyzing a waveform, rather than
+// scaling the input DFTs bin by bin, keeps the denoised DFTs consistent, so
+// that their overlap-add is exact.
 std::vector<base::AlignedHeapArray<float>> MakeToneDfts(ToneSignal signal) {
   WindowedFft windowed_fft(/*fft_size=*/kDftSize);
   std::vector<float> audio(kDftSize);
@@ -121,7 +121,7 @@ std::vector<base::AlignedHeapArray<float>> MakeToneDfts(ToneSignal signal) {
       }
     }
     dfts.push_back(base::AlignedUninit<float>(
-        kFrameSize, SpeechMaskEstimator::kDftAlignment));
+        kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment));
     windowed_fft.ForwardTransform(audio, dfts.back());
   }
   return dfts;
@@ -130,12 +130,12 @@ std::vector<base::AlignedHeapArray<float>> MakeToneDfts(ToneSignal signal) {
 // Feeds `estimator` the calls of `input_dfts`, with denoised DFTs equal to the
 // input DFTs times `denoised_gain`, and returns the mask after each call.
 std::vector<std::vector<float>> EstimateMasks(
-    SpeechMaskEstimator& estimator,
+    SpeechMaskAndNoiseEstimator& estimator,
     const std::vector<std::vector<float>>& input_dfts,
     float denoised_gain) {
   std::vector<std::vector<float>> masks;
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedUninit<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
   for (const std::vector<float>& call_dfts : input_dfts) {
     for (size_t i = 0; i < kFrameSize; ++i) {
       denoised_dfts[i] = denoised_gain * call_dfts[i];
@@ -182,15 +182,15 @@ double WindowedEnergy(base::span<const float> slice,
 
 }  // namespace
 
-TEST(SpeechMaskEstimatorTest, MaskIsOneBeforeFirstEstimate) {
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+TEST(SpeechMaskAndNoiseEstimatorTest, MaskIsOneBeforeFirstEstimate) {
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   EXPECT_EQ(estimator.mask().size(), kMaskSize);
   EXPECT_THAT(base::ToVector(estimator.mask()), Each(1.0f));
 }
 
-TEST(SpeechMaskEstimatorTest, IdentityGivesUnitMask) {
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+TEST(SpeechMaskAndNoiseEstimatorTest, IdentityGivesUnitMask) {
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   const std::vector<std::vector<float>> masks = EstimateMasks(
       estimator,
@@ -203,9 +203,9 @@ TEST(SpeechMaskEstimatorTest, IdentityGivesUnitMask) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, ScaledDenoisedGivesScaledMask) {
+TEST(SpeechMaskAndNoiseEstimatorTest, ScaledDenoisedGivesScaledMask) {
   constexpr float kDenoisedGain = 0.25f;
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   const std::vector<std::vector<float>> masks = EstimateMasks(
       estimator,
@@ -218,9 +218,9 @@ TEST(SpeechMaskEstimatorTest, ScaledDenoisedGivesScaledMask) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, MaskIsCappedAtOne) {
+TEST(SpeechMaskAndNoiseEstimatorTest, MaskIsCappedAtOne) {
   constexpr float kDenoisedGain = 4.0f;
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   const std::vector<std::vector<float>> masks = EstimateMasks(
       estimator,
@@ -232,12 +232,12 @@ TEST(SpeechMaskEstimatorTest, MaskIsCappedAtOne) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, FrequencySelectiveGainsMapToTheirBins) {
+TEST(SpeechMaskAndNoiseEstimatorTest, FrequencySelectiveGainsMapToTheirBins) {
   const std::vector<base::AlignedHeapArray<float>> input_dfts =
       MakeToneDfts(ToneSignal::kInput);
   const std::vector<base::AlignedHeapArray<float>> denoised_dfts =
       MakeToneDfts(ToneSignal::kDenoised);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     estimator.Estimate(input_dfts[call], denoised_dfts[call]);
@@ -263,7 +263,8 @@ TEST(SpeechMaskEstimatorTest, FrequencySelectiveGainsMapToTheirBins) {
 // sees each cosine through the window w^3 / (w^2 + w'^2) instead of `w`, and
 // its center bin keeps
 // sum(w^3 / (w^2 + w'^2)) / sum(w) = (3 - sqrt(2)) / 2 of its magnitude.
-TEST(SpeechMaskEstimatorTest, OverlapAddAttenuatesInconsistentNeighboringDfts) {
+TEST(SpeechMaskAndNoiseEstimatorTest,
+     OverlapAddAttenuatesInconsistentNeighboringDfts) {
   constexpr float kExpectedMask = (3.0f - std::numbers::sqrt2_v<float>) / 2.0f;
 
   // The window w^3 / (w^2 + w'^2) is narrower than the Hann window, so its
@@ -277,8 +278,8 @@ TEST(SpeechMaskEstimatorTest, OverlapAddAttenuatesInconsistentNeighboringDfts) {
   const std::vector<base::AlignedHeapArray<float>> input_dfts =
       MakeToneDfts(ToneSignal::kInput);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     // Keep the first DFT. The second one stays zero.
@@ -301,9 +302,9 @@ TEST(SpeechMaskEstimatorTest, OverlapAddAttenuatesInconsistentNeighboringDfts) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, SilentInputGivesUnitMask) {
+TEST(SpeechMaskAndNoiseEstimatorTest, SilentInputGivesUnitMask) {
   constexpr float kDenoisedGain = 0.25f;
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   // Drive the mask away from its initial 1.0f values first so that the check
   // below verifies that silent bins reset the mask to 1.0f.
@@ -323,7 +324,7 @@ TEST(SpeechMaskEstimatorTest, SilentInputGivesUnitMask) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, ClearMatchesFreshInstance) {
+TEST(SpeechMaskAndNoiseEstimatorTest, ClearMatchesFreshInstance) {
   // A quarter of the input keeps the mask away from the cap at 1, which could
   // hide differences.
   constexpr float kDenoisedGain = 0.25f;
@@ -333,21 +334,21 @@ TEST(SpeechMaskEstimatorTest, ClearMatchesFreshInstance) {
       kSecondSeed, /*dft_size=*/kDftSize, /*num_calls=*/kNumCalls);
 
   // Reference: a fresh instance fed the second signal.
-  SpeechMaskEstimator fresh_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator fresh_estimator(/*dft_size=*/kDftSize);
   const std::vector<std::vector<float>> expected_masks =
       EstimateMasks(fresh_estimator, second_signal, kDenoisedGain);
 
   // Without Clear(), the overlap-add history of the first signal changes the
   // mask of the second one. Otherwise this test could not detect whether
   // Clear() resets anything.
-  SpeechMaskEstimator uncleared_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator uncleared_estimator(/*dft_size=*/kDftSize);
   EstimateMasks(uncleared_estimator, first_signal, kDenoisedGain);
   ASSERT_NE(EstimateMasks(uncleared_estimator, second_signal, kDenoisedGain),
             expected_masks);
 
   // Clear() resets the mask to all ones and the estimator behaves as a fresh
   // one.
-  SpeechMaskEstimator cleared_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator cleared_estimator(/*dft_size=*/kDftSize);
   EstimateMasks(cleared_estimator, first_signal, kDenoisedGain);
   cleared_estimator.Clear();
   EXPECT_THAT(base::ToVector(cleared_estimator.mask()), Each(1.0f));
@@ -355,14 +356,14 @@ TEST(SpeechMaskEstimatorTest, ClearMatchesFreshInstance) {
             expected_masks);
 }
 
-TEST(SpeechMaskEstimatorTest, NoisePowerIsNulloptUntilSecondEstimate) {
+TEST(SpeechMaskAndNoiseEstimatorTest, NoisePowerIsNulloptUntilSecondEstimate) {
   constexpr size_t kTwoCalls = 2;
   constexpr double kExpectedZeroNoisePower = 0.0;
   const std::vector<std::vector<float>> input_dfts =
       MakeNoiseDfts(kFirstSeed, /*dft_size=*/kDftSize, /*num_calls=*/kTwoCalls);
   const base::AlignedHeapArray<float> zero_dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   EXPECT_EQ(estimator.noise_power(), std::nullopt);
 
@@ -373,7 +374,7 @@ TEST(SpeechMaskEstimatorTest, NoisePowerIsNulloptUntilSecondEstimate) {
   EXPECT_THAT(estimator.noise_power(), Optional(Gt(kExpectedZeroNoisePower)));
 }
 
-TEST(SpeechMaskEstimatorTest, IdentityDenoiserGivesNearZeroNoisePower) {
+TEST(SpeechMaskAndNoiseEstimatorTest, IdentityDenoiserGivesNearZeroNoisePower) {
   // Single-precision overlap-add and forward FFT round-trip noise scales
   // `E_in - E_den` by about 1e-7 * E_in.
   constexpr double kExpectedZeroNoisePower = 0.0;
@@ -381,8 +382,8 @@ TEST(SpeechMaskEstimatorTest, IdentityDenoiserGivesNearZeroNoisePower) {
   const std::vector<std::vector<float>> input_dfts =
       MakeNoiseDfts(kFirstSeed, /*dft_size=*/kDftSize, /*num_calls=*/kNumCalls);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedUninit<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     base::span(denoised_dfts).copy_from_nonoverlapping(input_dfts[call]);
@@ -404,7 +405,7 @@ TEST(SpeechMaskEstimatorTest, IdentityDenoiserGivesNearZeroNoisePower) {
 // pairs) and gives each overlapping slice a distinct energy. That allows the
 // test to catch bin-indexing errors, 2x symmetry mistakes, and half-window
 // alignment bugs in `prev_input_energy_`.
-TEST(SpeechMaskEstimatorTest,
+TEST(SpeechMaskAndNoiseEstimatorTest,
      NoisePowerMatchesHannWindowedWaveformEnergyOnWhiteNoise) {
   constexpr uint64_t kSeed = 42;
   constexpr float kDenoisedGain = 0.6f;
@@ -424,8 +425,8 @@ TEST(SpeechMaskEstimatorTest,
 
   std::vector<float> input_dfts(kFrameSize);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedUninit<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     windowed_fft.ForwardTransform(
@@ -473,7 +474,8 @@ TEST(SpeechMaskEstimatorTest,
 // noise_power() must match the windowed energy lost between `x` and `y`
 // (~0.555 of stationary white-noise power, versus 0.5 for the raw denoised
 // DFTs).
-TEST(SpeechMaskEstimatorTest, NoisePowerReflectsOverlapAddOfInconsistentDfts) {
+TEST(SpeechMaskAndNoiseEstimatorTest,
+     NoisePowerReflectsOverlapAddOfInconsistentDfts) {
   constexpr uint64_t kSeed = 42;
   constexpr double kNoisePowerTolerance = 1e-6;
   constexpr double kMinRawDftSeparation = 1e-3;
@@ -511,8 +513,8 @@ TEST(SpeechMaskEstimatorTest, NoisePowerReflectsOverlapAddOfInconsistentDfts) {
 
   std::vector<float> input_dfts(kFrameSize);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     windowed_fft.ForwardTransform(
@@ -561,7 +563,7 @@ TEST(SpeechMaskEstimatorTest, NoisePowerReflectsOverlapAddOfInconsistentDfts) {
 // directly against the exact unwindowed power `0.64 * A_noise^2 / 2` also
 // verifies that Parseval normalization, frame averaging, and Hann window
 // compensation recover squared sample power units.
-TEST(SpeechMaskEstimatorTest,
+TEST(SpeechMaskAndNoiseEstimatorTest,
      NoisePowerMatchesPartialSuppressionOfOrthogonalTones) {
   constexpr size_t kSpeechBin = 10;
   constexpr float kSpeechAmplitude = 0.3f;
@@ -587,8 +589,8 @@ TEST(SpeechMaskEstimatorTest,
   std::vector<float> denoised_audio(kDftSize);
   std::vector<float> input_dfts(kFrameSize);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedUninit<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   for (size_t call = 0; call < kNumCalls; ++call) {
     for (size_t i = 0; i < kDftSize; ++i) {
@@ -624,7 +626,8 @@ TEST(SpeechMaskEstimatorTest,
   }
 }
 
-TEST(SpeechMaskEstimatorTest, NoisePowerClampsNegativeEnergyDifferenceToZero) {
+TEST(SpeechMaskAndNoiseEstimatorTest,
+     NoisePowerClampsNegativeEnergyDifferenceToZero) {
   // A denoiser can briefly amplify speech onsets so that denoised energy
   // exceeds input energy; scaling by 2x forces `input_energy < denoised_energy`
   // on every call.
@@ -633,13 +636,13 @@ TEST(SpeechMaskEstimatorTest, NoisePowerClampsNegativeEnergyDifferenceToZero) {
   const std::vector<std::vector<float>> input_dfts =
       MakeNoiseDfts(kFirstSeed, /*dft_size=*/kDftSize, /*num_calls=*/kNumCalls);
   base::AlignedHeapArray<float> denoised_dfts = base::AlignedUninit<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
 
   // Drive `noise_power()` strictly positive first so the test catches
   // implementations that fail to overwrite a previous positive value with 0.0.
   const base::AlignedHeapArray<float> zero_dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
   for (const std::vector<float>& call_dfts : input_dfts) {
     estimator.Estimate(call_dfts, zero_dfts);
   }
@@ -660,18 +663,19 @@ TEST(SpeechMaskEstimatorTest, NoisePowerClampsNegativeEnergyDifferenceToZero) {
   }
 }
 
-TEST(SpeechMaskEstimatorTest, ClearResetsNoisePowerAndInputEnergyHistory) {
+TEST(SpeechMaskAndNoiseEstimatorTest,
+     ClearResetsNoisePowerAndInputEnergyHistory) {
   constexpr double kExpectedZeroNoisePower = 0.0;
   const std::vector<std::vector<float>> first_signal =
       MakeNoiseDfts(kFirstSeed, /*dft_size=*/kDftSize, /*num_calls=*/kNumCalls);
   const std::vector<std::vector<float>> second_signal = MakeNoiseDfts(
       kSecondSeed, /*dft_size=*/kDftSize, /*num_calls=*/kNumCalls);
   const base::AlignedHeapArray<float> zero_dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
 
   // Record the reference noise power from a fresh instance fed the second
   // signal.
-  SpeechMaskEstimator fresh_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator fresh_estimator(/*dft_size=*/kDftSize);
   std::vector<std::optional<double>> expected_power;
   for (size_t call = 0; call < kNumCalls; ++call) {
     fresh_estimator.Estimate(second_signal[call], zero_dfts);
@@ -686,7 +690,7 @@ TEST(SpeechMaskEstimatorTest, ClearResetsNoisePowerAndInputEnergyHistory) {
   // Without Clear(), the `prev_input_energy_` history of the first signal keeps
   // `noise_power()` populated on the first call of the second signal instead of
   // returning std::nullopt.
-  SpeechMaskEstimator uncleared_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator uncleared_estimator(/*dft_size=*/kDftSize);
   for (const std::vector<float>& call_dfts : first_signal) {
     uncleared_estimator.Estimate(call_dfts, zero_dfts);
   }
@@ -698,7 +702,7 @@ TEST(SpeechMaskEstimatorTest, ClearResetsNoisePowerAndInputEnergyHistory) {
   // Clear() resets `noise_power()` and `prev_input_energy_` to std::nullopt so
   // the first call stays std::nullopt and subsequent calls match a fresh
   // estimator.
-  SpeechMaskEstimator cleared_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator cleared_estimator(/*dft_size=*/kDftSize);
   for (const std::vector<float>& call_dfts : first_signal) {
     cleared_estimator.Estimate(call_dfts, zero_dfts);
   }
@@ -720,30 +724,30 @@ TEST(SpeechMaskEstimatorTest, ClearResetsNoisePowerAndInputEnergyHistory) {
   }
 }
 
-TEST(SpeechMaskEstimatorDeathTest, DiesOnWrongInputSize) {
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+TEST(SpeechMaskAndNoiseEstimatorDeathTest, DiesOnWrongInputSize) {
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
   const std::vector<float> single_dft(kDftSize);
   const base::AlignedHeapArray<float> dfts = base::AlignedZeroed<float>(
-      kFrameSize, SpeechMaskEstimator::kDftAlignment);
+      kFrameSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
 
   EXPECT_CHECK_DEATH(estimator.Estimate(single_dft, dfts));
 }
 
-TEST(SpeechMaskEstimatorDeathTest, DiesOnWrongDenoisedSize) {
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+TEST(SpeechMaskAndNoiseEstimatorDeathTest, DiesOnWrongDenoisedSize) {
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
   const std::vector<float> dfts(kFrameSize);
-  const base::AlignedHeapArray<float> single_dft =
-      base::AlignedZeroed<float>(kDftSize, SpeechMaskEstimator::kDftAlignment);
+  const base::AlignedHeapArray<float> single_dft = base::AlignedZeroed<float>(
+      kDftSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
 
   EXPECT_CHECK_DEATH(estimator.Estimate(dfts, single_dft));
 }
 
-TEST(SpeechMaskEstimatorDeathTest, DiesOnUnalignedDenoisedDfts) {
-  SpeechMaskEstimator estimator(/*dft_size=*/kDftSize);
+TEST(SpeechMaskAndNoiseEstimatorDeathTest, DiesOnUnalignedDenoisedDfts) {
+  SpeechMaskAndNoiseEstimator estimator(/*dft_size=*/kDftSize);
   const std::vector<float> input_dfts(kFrameSize);
   const base::AlignedHeapArray<float> aligned_buffer =
       base::AlignedZeroed<float>(kFrameSize + 1,
-                                 SpeechMaskEstimator::kDftAlignment);
+                                 SpeechMaskAndNoiseEstimator::kDftAlignment);
 
   // Offset by one float (4 bytes) from a 16-byte aligned base.
   EXPECT_CHECK_DEATH(estimator.Estimate(input_dfts, aligned_buffer.subspan(1)));

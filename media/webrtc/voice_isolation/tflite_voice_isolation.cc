@@ -243,10 +243,10 @@ TfLiteVoiceIsolation::TfLiteVoiceIsolation(
       input_tensor_span_(WrapInputTensor(interpreter_.get(), /*index=*/0)),
       output_tensor_span_(WrapOutputTensor(interpreter_.get(), /*index=*/0)),
       bias_(std::move(bias)),
-      denoising_only_dfts_(
-          base::AlignedUninit<float>(kFrameSize,
-                                     SpeechMaskEstimator::kDftAlignment)),
-      speech_mask_estimator_(/*dft_size=*/kExpectedFftSize) {
+      denoising_only_dfts_(base::AlignedUninit<float>(
+          kFrameSize,
+          SpeechMaskAndNoiseEstimator::kDftAlignment)),
+      speech_mask_and_noise_estimator_(/*dft_size=*/kExpectedFftSize) {
   CHECK_EQ(input_tensor_span_.size(), kFrameSize);
   CHECK_EQ(interpreter_->inputs().size(), 1u);
   CHECK_EQ(interpreter_->outputs().size(), 1u);
@@ -481,7 +481,7 @@ void TfLiteVoiceIsolation::ProcessAudio(base::span<const float> input_dfts,
       denoising_only_slice[j + 3] = temp_output_[denoising_only_index + 1];
     }
   }
-  speech_mask_estimator_.Estimate(input_dfts, denoising_only_dfts);
+  speech_mask_and_noise_estimator_.Estimate(input_dfts, denoising_only_dfts);
 
   // Mix the dereverberated output (channel 0 of the model) with the
   // denoising-only output unpacked above, so that a little of the room
@@ -544,7 +544,7 @@ void TfLiteVoiceIsolation::RecordInferenceExecutionTime(
 }
 
 void TfLiteVoiceIsolation::ClearBuffers() {
-  speech_mask_estimator_.Clear();
+  speech_mask_and_noise_estimator_.Clear();
   CHECK(ResetState());
 }
 
@@ -555,8 +555,13 @@ base::TimeDelta TfLiteVoiceIsolation::AlgorithmicDelay() const {
   return base::TimeDelta();
 }
 
+// 161 values, one per bin of the 16kHz DFTs, from DC to Nyquist. Estimated
+// over the window of the first input DFT of the call (so it lags the second
+// DFT by 10 ms at 50 calls per second with 50%-overlapping 20 ms windows);
+// see speech_mask_and_noise_estimator.cc for the boundary limitations at DC
+// (bin 0), Nyquist (bin 160), and the top bins near 8 kHz (bins 158..160).
 base::span<const float> TfLiteVoiceIsolation::SpeechMask() const {
-  return speech_mask_estimator_.mask();
+  return speech_mask_and_noise_estimator_.mask();
 }
 
 }  // namespace media

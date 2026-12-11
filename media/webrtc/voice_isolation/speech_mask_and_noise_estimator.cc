@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "media/webrtc/voice_isolation/speech_mask_estimator.h"
+#include "media/webrtc/voice_isolation/speech_mask_and_noise_estimator.h"
 
 #include <algorithm>
 #include <cmath>
@@ -53,7 +53,7 @@ double DftEnergy(base::span<const float> dft) {
 
 }  // namespace
 
-SpeechMaskEstimator::SpeechMaskEstimator(size_t dft_size)
+SpeechMaskAndNoiseEstimator::SpeechMaskAndNoiseEstimator(size_t dft_size)
     : dft_size_(dft_size),
       windowed_fft_(base::checked_cast<int>(dft_size)),
       denoised_waveform_(base::HeapArray<float>::WithSize(dft_size)),
@@ -62,7 +62,7 @@ SpeechMaskEstimator::SpeechMaskEstimator(size_t dft_size)
   std::fill(mask_.begin(), mask_.end(), 1.0f);
 }
 
-SpeechMaskEstimator::~SpeechMaskEstimator() = default;
+SpeechMaskAndNoiseEstimator::~SpeechMaskAndNoiseEstimator() = default;
 
 // The denoised DFTs are overlap-added first, and the resulting waveform is
 // analyzed again with Hann-windowed DFTs. Overlap-add cancels the parts of the
@@ -106,8 +106,9 @@ SpeechMaskEstimator::~SpeechMaskEstimator() = default;
 // phase-dependent, reaching about -8.6 dB relative to full-band tone power
 // (about -0.8 dB relative to the low-band input power) for an 8 kHz sine
 // whose 8 kHz bin is purely imaginary.
-void SpeechMaskEstimator::Estimate(base::span<const float> input_dfts,
-                                   base::span<const float> denoised_dfts) {
+void SpeechMaskAndNoiseEstimator::Estimate(
+    base::span<const float> input_dfts,
+    base::span<const float> denoised_dfts) {
   CHECK_EQ(input_dfts.size(), kNumDfts * dft_size_);
   CHECK_EQ(denoised_dfts.size(), kNumDfts * dft_size_);
   // Matches the PFFFT (SSE) alignment requirement of
@@ -184,7 +185,7 @@ void SpeechMaskEstimator::Estimate(base::span<const float> input_dfts,
   noise_power_ = removed_windowed_power / kPeriodicHannWindowMeanSquare;
 }
 
-void SpeechMaskEstimator::Clear() {
+void SpeechMaskAndNoiseEstimator::Clear() {
   windowed_fft_.Clear();
   std::fill(mask_.begin(), mask_.end(), 1.0f);
   prev_input_energy_.reset();

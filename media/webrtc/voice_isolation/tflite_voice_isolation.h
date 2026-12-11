@@ -17,7 +17,7 @@
 #include "base/time/time.h"
 #include "base/types/expected.h"
 #include "media/webrtc/voice_isolation/spectral_voice_isolation_component.h"
-#include "media/webrtc/voice_isolation/speech_mask_estimator.h"
+#include "media/webrtc/voice_isolation/speech_mask_and_noise_estimator.h"
 #include "media/webrtc/voice_isolation/voice_isolation_component.h"
 #include "third_party/tflite/src/tensorflow/lite/interpreter.h"
 #include "third_party/tflite/src/tensorflow/lite/model_builder.h"
@@ -49,12 +49,6 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) TfLiteVoiceIsolation
   size_t FramesPerSecond() const override;
   void ClearBuffers() override;
   base::TimeDelta AlgorithmicDelay() const override;
-
-  // 161 values, one per bin of the 16kHz DFTs, from DC to Nyquist. Estimated
-  // over the window of the first input DFT of the call (so it lags the second
-  // DFT by 10 ms); see SpectralVoiceIsolationComponent::SpeechMask() for the
-  // boundary limitations at DC (bin 0), Nyquist (bin 160), and the top bins
-  // near 8 kHz (bins 158..160).
   base::span<const float> SpeechMask() const override;
 
   // Creates a TfLiteVoiceIsolation running `model`, which needs to outlive the
@@ -119,9 +113,10 @@ class COMPONENT_EXPORT(MEDIA_WEBRTC) TfLiteVoiceIsolation
   std::vector<float> temp_output_;
 
   // Denoising-only output of the last model call, unpacked into two 16-byte
-  // aligned DFTs for SpeechMaskEstimator::Estimate() and the output mix.
+  // aligned DFTs for SpeechMaskAndNoiseEstimator::Estimate() and the output
+  // mix.
   base::AlignedHeapArray<float> denoising_only_dfts_;
-  SpeechMaskEstimator speech_mask_estimator_;
+  SpeechMaskAndNoiseEstimator speech_mask_and_noise_estimator_;
   // Declared after `interpreter_`, which owns the resource variables.
   std::vector<ResourceVariableState> resource_variables_;
 

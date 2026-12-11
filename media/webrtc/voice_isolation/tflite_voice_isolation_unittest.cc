@@ -19,7 +19,7 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
-#include "media/webrtc/voice_isolation/speech_mask_estimator.h"
+#include "media/webrtc/voice_isolation/speech_mask_and_noise_estimator.h"
 #include "media/webrtc/voice_isolation/voice_isolation_test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -833,7 +833,7 @@ TEST(TfLiteVoiceIsolation, SpeechMaskMatchesStatelessModelDenoisingOnlyGain) {
 }
 
 // The speech mask comes from the denoising-only output alone, not from the
-// output mix: it matches a SpeechMaskEstimator fed the closed-form
+// output mix: it matches a SpeechMaskAndNoiseEstimator fed the closed-form
 // denoising-only output of the stateful test model, whose mask differs from
 // that of the mix ProcessAudio() returns.
 TEST(TfLiteVoiceIsolation, SpeechMaskIgnoresDereverberatedOutput) {
@@ -847,10 +847,10 @@ TEST(TfLiteVoiceIsolation, SpeechMaskIgnoresDereverberatedOutput) {
   // Reference estimators fed the closed-form denoising-only output, which the
   // mask must come from, and the closed-form mix, which it must not.
   StatefulTestModelReference reference;
-  SpeechMaskEstimator denoising_only_estimator(/*dft_size=*/kDftSize);
-  SpeechMaskEstimator mix_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator denoising_only_estimator(/*dft_size=*/kDftSize);
+  SpeechMaskAndNoiseEstimator mix_estimator(/*dft_size=*/kDftSize);
   base::AlignedHeapArray<float> reference_dfts = base::AlignedUninit<float>(
-      kNumDfts * kDftSize, SpeechMaskEstimator::kDftAlignment);
+      kNumDfts * kDftSize, SpeechMaskAndNoiseEstimator::kDftAlignment);
   std::vector<float> output(voice_isolation->FrameSize());
 
   // Feeds one frame to TfLiteVoiceIsolation and to both reference estimators.
