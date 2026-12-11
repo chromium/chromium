@@ -17,6 +17,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.build.annotations.NullMarked;
@@ -32,7 +33,8 @@ import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
 public class IncognitoProfileDestroyerUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ProfileManager.Natives mProfileManagerJni;
     @Mock private TabModelSelector mTabModelSelector;
@@ -56,9 +58,6 @@ public class IncognitoProfileDestroyerUnitTest {
 
     @Test
     public void testDidBecomeEmpty_destroysProfileWhenOtherHostOnlyActiveForDifferentProfile() {
-        // Other host has incognito tabs for another profile (globally non-empty), but not for
-        // mOtrProfileA.
-        when(mOtherHost.hasIncognitoTabs(/* otrProfile= */ null)).thenReturn(true);
         IncognitoTabHostRegistry.getInstance().register(mOtherHost);
 
         new IncognitoProfileDestroyer(mTabModelSelector).didBecomeEmpty();
