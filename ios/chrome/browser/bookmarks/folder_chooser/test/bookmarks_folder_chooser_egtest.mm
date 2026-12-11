@@ -1285,6 +1285,18 @@ BookmarkStorageType kindOfTestToStorageType(KindOfTest kind) {
       selectElementWithMatcher:TappableBookmarkNodeWithLabel(@"Folder 3")]
       assertWithMatcher:grey_sufficientlyVisible()];
 
+  // In the iPhone Duo folded layout, UIKit collapses the folder chooser's
+  // search bar into a button in the vertical sidebar. Tap it to expand the
+  // search bar.
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    [[EarlGrey
+        selectElementWithMatcher:grey_allOf(grey_kindOfClassName(
+                                                @"_UIButtonBarButton"),
+                                            grey_accessibilityLabel(@"Search"),
+                                            grey_sufficientlyVisible(), nil)]
+        performAction:grey_tap()];
+  }
+
   // Tap on the search bar and check that the scrim is visible.
   [[EarlGrey selectElementWithMatcher:SearchBar()] performAction:grey_tap()];
 

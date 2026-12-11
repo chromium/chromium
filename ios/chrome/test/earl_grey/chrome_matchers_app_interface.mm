@@ -969,8 +969,8 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
 + (id<GREYMatcher>)bookmarksNavigationBarBackButton {
   if (@available(iOS 26, *)) {
     return grey_allOf(grey_accessibilityID(@"BackButton"),
-                      grey_kindOfClassName(@"UIAccessibilityBackButtonElement"),
-                      nil);
+                      grey_kindOfClassName(@"_UIButtonBarButton"),
+                      grey_sufficientlyVisible(), nil);
   } else {
     UINavigationBar* navBar = base::apple::ObjCCastStrict<UINavigationBar>(
         SubviewWithAccessibilityIdentifier(kBookmarkNavigationBarIdentifier,
