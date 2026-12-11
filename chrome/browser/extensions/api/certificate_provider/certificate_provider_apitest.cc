@@ -9,6 +9,7 @@
 #include <memory>
 #include <ranges>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "base/check.h"
@@ -237,11 +238,15 @@ class CertificateProviderApiTest : public extensions::ExtensionApiTest {
   }
 
   // Starts an HTTPS test server that requests a client certificate.
-  bool StartHttpsServer(uint16_t ssl_protocol_version) {
+  bool StartHttpsServer(
+      uint16_t ssl_protocol_version,
+      std::vector<uint16_t> client_cert_signature_algorithms = {}) {
     net::SSLServerConfig ssl_server_config;
     ssl_server_config.client_cert_type =
         net::SSLServerConfig::REQUIRE_CLIENT_CERT;
     ssl_server_config.version_max = ssl_protocol_version;
+    ssl_server_config.client_cert_signature_algorithms =
+        std::move(client_cert_signature_algorithms);
     https_server_ = std::make_unique<net::EmbeddedTestServer>(
         net::EmbeddedTestServer::TYPE_HTTPS);
     https_server_->SetSSLConfig(net::EmbeddedTestServer::CERT_OK,
@@ -608,8 +613,9 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   ExecuteJavascript("registerAsCertificateProvider();");
   ExecuteJavascript("registerForSignatureRequests();");
 
-  TestNavigationToCertificateRequestingWebPage(
-      "RSASSA_PKCS1_v1_5_SHA1", SSL_SIGN_RSA_PKCS1_SHA1, /*is_raw_data=*/true);
+  TestNavigationToCertificateRequestingWebPage("RSASSA_PKCS1_v1_5_SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
+                                               /*is_raw_data=*/true);
 }
 
 // Tests an extension that only provides certificates in response to the
@@ -620,7 +626,8 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   ExecuteJavascript("registerAsLegacyCertificateProvider();");
   ExecuteJavascript("registerForLegacySignatureRequests();");
 
-  TestNavigationToCertificateRequestingWebPage("SHA1", SSL_SIGN_RSA_PKCS1_SHA1,
+  TestNavigationToCertificateRequestingWebPage("SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
                                                /*is_raw_data=*/false);
 }
 
@@ -633,7 +640,8 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   ExecuteJavascript("registerForLegacySignatureRequests();");
 
   // This causes a signature request that will be replied to.
-  TestNavigationToCertificateRequestingWebPage("SHA1", SSL_SIGN_RSA_PKCS1_SHA1,
+  TestNavigationToCertificateRequestingWebPage("SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
                                                /*is_raw_data=*/false);
 
   // Replying to the signature request a second time must fail.
@@ -653,8 +661,9 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   scoped_refptr<net::X509Certificate> certificate = GetCertificate();
   CheckCertificateProvidedByExtension(*certificate, *extension());
 
-  TestNavigationToCertificateRequestingWebPage(
-      "RSASSA_PKCS1_v1_5_SHA1", SSL_SIGN_RSA_PKCS1_SHA1, /*is_raw_data=*/true);
+  TestNavigationToCertificateRequestingWebPage("RSASSA_PKCS1_v1_5_SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
+                                               /*is_raw_data=*/true);
 
   // Remove the certificate.
   ExecuteJavascriptAndWaitForCallback("unsetCertificates();");
@@ -673,7 +682,8 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   scoped_refptr<net::X509Certificate> certificate = GetCertificate();
   CheckCertificateProvidedByExtension(*certificate, *extension());
 
-  TestNavigationToCertificateRequestingWebPage("SHA1", SSL_SIGN_RSA_PKCS1_SHA1,
+  TestNavigationToCertificateRequestingWebPage("SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
                                                /*is_raw_data=*/false);
 
   // Remove the certificate.
@@ -697,8 +707,9 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   scoped_refptr<net::X509Certificate> certificate = GetCertificate();
   CheckCertificateProvidedByExtension(*certificate, *extension());
 
-  TestNavigationToCertificateRequestingWebPage(
-      "RSASSA_PKCS1_v1_5_SHA1", SSL_SIGN_RSA_PKCS1_SHA1, /*is_raw_data=*/true);
+  TestNavigationToCertificateRequestingWebPage("RSASSA_PKCS1_v1_5_SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
+                                               /*is_raw_data=*/true);
 
   // Remove the certificate.
   ExecuteJavascriptAndWaitForCallback("unsetCertificates();");
@@ -717,8 +728,9 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
   CheckCertificateProvidedByExtension(*certificate, *extension());
   EXPECT_EQ(GetAllProvidedCertificates().size(), 1U);
 
-  TestNavigationToCertificateRequestingWebPage(
-      "RSASSA_PKCS1_v1_5_SHA1", SSL_SIGN_RSA_PKCS1_SHA1, /*is_raw_data=*/true);
+  TestNavigationToCertificateRequestingWebPage("RSASSA_PKCS1_v1_5_SHA256",
+                                               SSL_SIGN_RSA_PKCS1_SHA256,
+                                               /*is_raw_data=*/true);
 
   // Remove the certificate.
   ExecuteJavascriptAndWaitForCallback("unsetCertificates();");
@@ -735,7 +747,8 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
 
 // Tests the RSA SHA-1 signature algorithm.
 IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest, RsaSha1) {
-  ASSERT_TRUE(StartHttpsServer(net::SSL_PROTOCOL_VERSION_TLS1_2));
+  ASSERT_TRUE(StartHttpsServer(net::SSL_PROTOCOL_VERSION_TLS1_2,
+                               {SSL_SIGN_RSA_PKCS1_SHA1}));
   ExecuteJavascript("supportedAlgorithms = ['RSASSA_PKCS1_v1_5_SHA1'];");
   ExecuteJavascript("registerForSignatureRequests();");
   ExecuteJavascriptAndWaitForCallback("setCertificates();");
@@ -747,7 +760,8 @@ IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest, RsaSha1) {
 // Tests the RSA SHA-1 signature algorithm using the legacy version of the API.
 IN_PROC_BROWSER_TEST_F(CertificateProviderApiMockedExtensionTest,
                        LegacyRsaSha1) {
-  ASSERT_TRUE(StartHttpsServer(net::SSL_PROTOCOL_VERSION_TLS1_2));
+  ASSERT_TRUE(StartHttpsServer(net::SSL_PROTOCOL_VERSION_TLS1_2,
+                               {SSL_SIGN_RSA_PKCS1_SHA1}));
   ExecuteJavascript("supportedLegacyHashes = ['SHA1'];");
   ExecuteJavascript("registerAsLegacyCertificateProvider();");
   ExecuteJavascript("registerForLegacySignatureRequests();");
