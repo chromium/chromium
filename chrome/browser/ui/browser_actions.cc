@@ -229,7 +229,6 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_member.h"
 #include "components/prefs/pref_service.h"
-#include "components/profile_metrics/browser_profile_type.h"
 #include "components/saved_tab_groups/public/features.h"
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
@@ -4241,13 +4240,6 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
           base::BindRepeating(
               [](BrowserWindowInterface* bwi, actions::ActionItem* item,
                  actions::ActionInvocationContext context) {
-                if (context.GetProperty(chrome::kActionInvocationSourceKey) ==
-                    chrome::ActionInvocationSource::kAppMenu) {
-                  base::UmaHistogramEnumeration(
-                      "Settings.OpenSettingsFromMenu.PerProfileType",
-                      profile_metrics::GetBrowserProfileType(
-                          bwi->GetProfile()));
-                }
                 chrome::ShowSettings(bwi);
               },
               bwi))

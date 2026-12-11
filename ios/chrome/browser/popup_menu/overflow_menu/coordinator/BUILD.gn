@@ -22,7 +22,6 @@ source_set("coordinator") {
     "//components/password_manager/core/browser",
     "//components/prefs",
     "//components/prefs/ios",
-    "//components/profile_metrics",
     "//components/reading_list/core",
     "//components/reading_list/ios",
     "//components/search_engines",

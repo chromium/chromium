@@ -282,7 +282,6 @@ import org.chromium.components.policy.CombinedPolicyProvider;
 import org.chromium.components.policy.CombinedPolicyProvider.PolicyChangeListener;
 import org.chromium.components.policy.EnterpriseInfo;
 import org.chromium.components.prefs.PrefService;
-import org.chromium.components.profile_metrics.BrowserProfileType;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.web_distiller.core.WebDistillerUrlUtils;
 import org.chromium.components.webxr.XrDelegateProvider;
@@ -3342,8 +3341,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
         Profile currentProfile = getCurrentTabModel().getProfile();
         assert currentProfile != null;
 
-        @BrowserProfileType int type = Profile.getBrowserProfileTypeFromProfile(currentProfile);
-
         if (id == R.id.preferences_id) {
             if (shouldOpenSettingsInTab()) {
                 Tab settingsTab =
@@ -3365,10 +3362,6 @@ public abstract class ChromeActivity extends AsyncInitializationActivity
                 SettingsNavigationFactory.createSettingsNavigation().startSettings(this);
             }
             RecordUserAction.record("MobileMenuSettings");
-            RecordHistogram.recordEnumeratedHistogram(
-                    "Settings.OpenSettingsFromMenu.PerProfileType",
-                    type,
-                    BrowserProfileType.MAX_VALUE + 1);
             return true;
         }
 
