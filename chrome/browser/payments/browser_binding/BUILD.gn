@@ -49,10 +49,13 @@ source_set("browser_bound_key_deleter") {
 
 source_set("unittests") {
   testonly = true
-  sources = []
+  sources = [ "browser_bound_key_deleter_service_factory_unittest.cc" ]
   deps = [
     ":browser_bound_key_deleter",
+    ":test_support",
     "//base/test:test_support",
+    "//chrome/browser/webdata_services",
+    "//chrome/test:test_support",
     "//components/payments/content:test_support",
     "//components/payments/content/browser_binding:fake_browser_bound_key_store",
     "//components/payments/content/browser_binding:test_support",
@@ -70,18 +73,6 @@ source_set("unittests") {
     sources += [ "browser_bound_key_deleter_service_desktop_unittest.cc" ]
     deps += [ "//chrome/browser/webauthn:test_support" ]
   }
-}
-
-source_set("browsertests") {
-  testonly = true
-  sources = [ "browser_bound_key_deleter_service_factory_browsertest.cc" ]
-  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
-  deps = [
-    ":browser_bound_key_deleter",
-    ":test_support",
-    "//chrome/test:test_support",
-    "//chrome/test/base:platform_browser_test",
-  ]
 }
 
 source_set("test_support") {
