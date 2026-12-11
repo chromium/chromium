@@ -9,7 +9,9 @@
 
 #include "base/at_exit.h"
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/i18n/icu_util.h"
+#include "base/memory/raw_ref.h"
 #include "components/cbor/reader.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/authenticator_get_info_response.h"
@@ -40,10 +42,11 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size) {
   std::vector<uint8_t> input(data, UNSAFE_TODO(data + size));
   std::optional<cbor::Value> input_cbor = cbor::Reader::Read(input, config);
   if (input_cbor &&
-      !FixInvalidUTF8(*input_cbor,
-                      [](const std::vector<const cbor::Value*>& path) {
-                        return path.size() == 2;
-                      })) {
+      !FixInvalidUTF8(
+          *input_cbor,
+          [](base::span<const base::raw_ref<const cbor::Value>> path) {
+            return path.size() == 2;
+          })) {
     input_cbor.reset();
   }
 

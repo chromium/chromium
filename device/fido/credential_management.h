@@ -9,6 +9,8 @@
 #include <optional>
 
 #include "base/component_export.h"
+#include "base/containers/span.h"
+#include "base/memory/raw_ref.h"
 #include "device/fido/pin.h"
 #include "device/fido/public/fido_constants.h"
 #include "device/fido/public/public_key_credential_descriptor.h"
@@ -157,9 +159,9 @@ struct EnumerateRPsResponse {
       const std::optional<cbor::Value>& cbor_response);
 
   // StringFixupPredicate indicates which fields of an EnumerateRPsResponse may
-  // contain truncated UTF-8 strings. See
-  // |Ctap2DeviceOperation::CBORPathPredicate|.
-  static bool StringFixupPredicate(const std::vector<const cbor::Value*>& path);
+  // contain truncated UTF-8 strings. See `CBORPathPredicate`.
+  static bool StringFixupPredicate(
+      base::span<const base::raw_ref<const cbor::Value>> path);
 
   EnumerateRPsResponse(EnumerateRPsResponse&&);
   EnumerateRPsResponse& operator=(EnumerateRPsResponse&&);
@@ -185,8 +187,9 @@ struct EnumerateCredentialsResponse {
 
   // StringFixupPredicate indicates which fields of an
   // EnumerateCredentialsResponse may contain truncated UTF-8 strings. See
-  // |Ctap2DeviceOperation::CBORPathPredicate|.
-  static bool StringFixupPredicate(const std::vector<const cbor::Value*>& path);
+  // `CBORPathPredicate`.
+  static bool StringFixupPredicate(
+      base::span<const base::raw_ref<const cbor::Value>> path);
 
   EnumerateCredentialsResponse(EnumerateCredentialsResponse&&);
   EnumerateCredentialsResponse& operator=(EnumerateCredentialsResponse&&);

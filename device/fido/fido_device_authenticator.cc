@@ -25,6 +25,7 @@
 #include "device/fido/ctap_authenticator_selection_request.h"
 #include "device/fido/ctap_get_assertion_request.h"
 #include "device/fido/ctap_make_credential_request.h"
+#include "device/fido/device_response_converter.h"
 #include "device/fido/fido_device.h"
 #include "device/fido/get_assertion_task.h"
 #include "device/fido/large_blob.h"
@@ -924,7 +925,7 @@ void FidoDeviceAuthenticator::RunOperation(
         callback,
     base::OnceCallback<
         std::optional<Response>(const std::optional<cbor::Value>&)> parser,
-    bool (*string_fixup_predicate)(const std::vector<const cbor::Value*>&)) {
+    CBORPathPredicate string_fixup_predicate) {
   DCHECK(!task_);
   DCHECK(!operation_);
   DCHECK(initialized_);

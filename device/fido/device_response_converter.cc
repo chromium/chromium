@@ -11,10 +11,12 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/i18n/streaming_utf8_validator.h"
+#include "base/memory/raw_ref.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
@@ -912,8 +914,6 @@ static std::optional<std::string> FixInvalidUTF8String(
   }
 }
 
-typedef bool (*PathPredicate)(const std::vector<const cbor::Value*>&);
-
 // Recursively repairs truncated UTF-8 strings in `v` in-place at paths
 // permitted by `predicate`. Returns true if all `INVALID_UTF8` values in `v`
 // were successfully repaired (or none were present), and false if any
@@ -921,8 +921,8 @@ typedef bool (*PathPredicate)(const std::vector<const cbor::Value*>&);
 // `predicate`, or if an unsupported map key type was encountered.
 [[nodiscard]] static bool FixInvalidUTF8Value(
     cbor::Value& v,
-    std::vector<const cbor::Value*>& path,
-    PathPredicate predicate) {
+    std::vector<base::raw_ref<const cbor::Value>>& path,
+    CBORPathPredicate predicate) {
   switch (v.type()) {
     case cbor::Value::Type::INVALID_UTF8: {
       if (!predicate(path)) {
@@ -971,7 +971,7 @@ typedef bool (*PathPredicate)(const std::vector<const cbor::Value*>&);
             return false;
         }
 
-        path.push_back(&key);
+        path.emplace_back(key);
         const bool ok = FixInvalidUTF8Value(value, path, predicate);
         path.pop_back();
         if (!ok) {
@@ -984,8 +984,8 @@ typedef bool (*PathPredicate)(const std::vector<const cbor::Value*>&);
   }
 }
 
-bool FixInvalidUTF8(cbor::Value& in, PathPredicate predicate) {
-  std::vector<const cbor::Value*> path;
+bool FixInvalidUTF8(cbor::Value& in, CBORPathPredicate predicate) {
+  std::vector<base::raw_ref<const cbor::Value>> path;
   return FixInvalidUTF8Value(in, path, predicate);
 }
 

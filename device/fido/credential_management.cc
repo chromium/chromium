@@ -7,6 +7,7 @@
 #include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/containers/to_array.h"
+#include "base/memory/raw_ref.h"
 #include "components/cbor/values.h"
 #include "components/cbor/writer.h"
 #include "device/fido/pin.h"
@@ -239,8 +240,8 @@ std::optional<EnumerateRPsResponse> EnumerateRPsResponse::Parse(
 
 // static
 bool EnumerateRPsResponse::StringFixupPredicate(
-    const std::vector<const cbor::Value*>& path) {
-  // In the rp field (0x04), "name" may be truncated.
+    base::span<const base::raw_ref<const cbor::Value>> path) {
+  // In the rp field (0x03), "name" may be truncated.
   if (path.size() != 2 || !path[0]->is_unsigned() ||
       path[0]->GetUnsigned() !=
           static_cast<int>(CredentialManagementResponseKey::kRP) ||
@@ -343,7 +344,7 @@ std::optional<EnumerateCredentialsResponse> EnumerateCredentialsResponse::Parse(
 
 // static
 bool EnumerateCredentialsResponse::StringFixupPredicate(
-    const std::vector<const cbor::Value*>& path) {
+    base::span<const base::raw_ref<const cbor::Value>> path) {
   // In the user field (0x06), "name" or "displayName" may be truncated.
   if (path.size() != 2 || !path[0]->is_unsigned() ||
       path[0]->GetUnsigned() !=

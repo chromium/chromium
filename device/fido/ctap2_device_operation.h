@@ -50,16 +50,6 @@ class Ctap2DeviceOperation : public DeviceOperation<Request, Response> {
   // CborRedacter returns a copy of the passed value with all the sensitive
   // fields redacted for display on logs.
   using CborRedacter = base::OnceCallback<cbor::Value(const cbor::Value&)>;
-  // CBORPathPredicate takes a vector of CBOR |Value|s that are map keys and
-  // returns true if the string at that location may validly be truncated.
-  // For example, the path of the string "bar" in {"x": {"y": "foo",
-  // "z": "bar"}} is ["x", "z"].
-  //
-  // It's a function pointer rather than a callback to emphasise that the result
-  // should be stateless and based only on the static structure of the expected
-  // message.
-  typedef bool (*CBORPathPredicate)(
-      const std::vector<const cbor::Value*>& path);
 
   Ctap2DeviceOperation(FidoDevice* device,
                        Request request,

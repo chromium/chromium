@@ -15,6 +15,7 @@
 #include "build/build_config.h"
 #include "device/fido/authenticator_get_assertion_response.h"
 #include "device/fido/device_operation.h"
+#include "device/fido/device_response_converter.h"
 #include "device/fido/fido_authenticator.h"
 #include "device/fido/fido_request_handler_base.h"
 #include "device/fido/large_blob.h"
@@ -313,8 +314,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoDeviceAuthenticator
                                             std::optional<Response>)> callback,
                     base::OnceCallback<std::optional<Response>(
                         const std::optional<cbor::Value>&)> parser,
-                    bool (*string_fixup_predicate)(
-                        const std::vector<const cbor::Value*>&) = nullptr);
+                    CBORPathPredicate string_fixup_predicate = nullptr);
 
   struct EnumerateCredentialsState;
   void OnEnumerateRPsDone(EnumerateCredentialsState state,
