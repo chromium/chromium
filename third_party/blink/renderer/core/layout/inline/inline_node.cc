@@ -734,8 +734,8 @@ class InlineNodeDataEditor final {
     if (layout_text_.HasBidiControlInlineItems())
       return nullptr;
 
-    // Note: We should compute offset mapping before calling
-    // |LayoutBlockFlow::TakeInlineNodeData()|
+    // Note: We should compute offset mapping before resetting
+    // |InlineNodeData|.
     const OffsetMapping* const offset_mapping =
         InlineNode::GetOffsetMapping(block_flow_);
     DCHECK(offset_mapping);
@@ -744,7 +744,9 @@ class InlineNodeDataEditor final {
       // better to eagerly clear HeapVector to improve memory utilization.
       data_->items.clear();
     }
-    data_ = block_flow_->TakeInlineNodeData();
+    data_ = RuntimeEnabledFeatures::InlineNodeSetTextKeepDataEnabled()
+                ? block_flow_->GetInlineNodeData()
+                : block_flow_->TakeInlineNodeData();
     return data_;
   }
 
@@ -1009,8 +1011,9 @@ bool InlineNode::SetTextWithOffset(LayoutText* layout_text,
 
   InlineNodeDataEditor editor(*layout_text);
   InlineNodeData* const previous_data = editor.Prepare();
-  if (!previous_data)
+  if (!previous_data) {
     return false;
+  }
 
   TextOffsetMap offset_map;
   new_text = layout_text->TransformAndSecureText(new_text, offset_map);
@@ -1021,8 +1024,12 @@ bool InlineNode::SetTextWithOffset(LayoutText* layout_text,
   layout_text->ClearHasNoControlItems();
   layout_text->ClearHasVariableLengthTransform();
 
+  if (RuntimeEnabledFeatures::InlineNodeSetTextKeepDataEnabled()) {
+    editor.GetLayoutBlockFlow()->ResetInlineNodeData();
+  }
   InlineNode node(editor.GetLayoutBlockFlow());
   InlineNodeData* data = node.MutableData();
+  DCHECK_NE(data, previous_data);
   data->items.reserve(previous_data->items.size());
   InlineItemsBuilder builder(
       editor.GetLayoutBlockFlow(), &data->items,
