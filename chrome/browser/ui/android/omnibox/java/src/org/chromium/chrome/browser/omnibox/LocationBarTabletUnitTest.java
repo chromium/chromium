@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.omnibox;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -1137,30 +1136,25 @@ public class LocationBarTabletUnitTest {
         ChipView chip = mLocationBarTablet.getActivationChip();
         ImageView startIcon = chip.findViewById(R.id.chip_view_start_icon);
         Drawable aiModeIcon = mActivity.getDrawable(R.drawable.ic_search_24dp);
+        Drawable closeIcon = mActivity.getDrawable(R.drawable.material_ic_close_24dp);
 
-        mLocationBarTablet.setAiModeButtonIcons(
-                aiModeIcon, /* tintWithTextColor= */ true, /* isSend= */ false);
+        mLocationBarTablet.setAiModeButtonStartIcon(aiModeIcon, /* tintWithTextColor= */ true);
+        mLocationBarTablet.setAiModeButtonEndIcon(null);
         assertEquals(View.VISIBLE, startIcon.getVisibility());
         assertEquals(aiModeIcon, startIcon.getDrawable());
         assertNull(chip.findViewById(R.id.chip_view_end_icon));
 
-        mLocationBarTablet.setAiModeButtonIcons(
-                aiModeIcon, /* tintWithTextColor= */ true, /* isSend= */ true);
+        mLocationBarTablet.setAiModeButtonStartIcon(
+                /* icon= */ null, /* tintWithTextColor= */ false);
+        mLocationBarTablet.setAiModeButtonEndIcon(closeIcon);
         ImageView endIcon = chip.findViewById(R.id.chip_view_end_icon);
         assertEquals(View.GONE, startIcon.getVisibility());
-        assertNotNull(endIcon.getDrawable());
+        assertEquals(closeIcon, endIcon.getDrawable());
         assertEquals(View.VISIBLE, ((View) endIcon.getParent()).getVisibility());
 
-        mLocationBarTablet.setActivationChipCompact(true);
-        mLocationBarTablet.setAiModeButtonIcons(
-                aiModeIcon, /* tintWithTextColor= */ true, /* isSend= */ true);
+        mLocationBarTablet.setAiModeButtonStartIcon(aiModeIcon, /* tintWithTextColor= */ true);
+        mLocationBarTablet.setAiModeButtonEndIcon(null);
         assertEquals(View.VISIBLE, startIcon.getVisibility());
-        assertNotNull(startIcon.getDrawable());
-        assertNotEquals(aiModeIcon, startIcon.getDrawable());
-        assertNull(endIcon.getDrawable());
-
-        mLocationBarTablet.setAiModeButtonIcons(
-                aiModeIcon, /* tintWithTextColor= */ true, /* isSend= */ false);
         assertEquals(aiModeIcon, startIcon.getDrawable());
         assertNull(endIcon.getDrawable());
     }

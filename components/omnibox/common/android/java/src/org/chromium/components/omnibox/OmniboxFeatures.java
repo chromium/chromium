@@ -300,6 +300,9 @@ public class OmniboxFeatures {
                     OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON,
                     FeatureState.DISABLED_IN_PROD);
 
+    public static final BooleanCachedFeatureParam sOmniboxStatefulAiModeButtonShowExitIcon =
+            newBooleanParam(sOmniboxStatefulAiModeButton, "show_exit_icon", false);
+
     private static final MutableFlagWithSafeDefault sDynamicAimFulfillment =
             OmniboxFeatureMap.getInstance()
                     .mutableFlagWithSafeDefault(
@@ -444,6 +447,15 @@ public class OmniboxFeatures {
     /** Returns whether the AI Mode button stays visible in AI Mode and doubles as send button. */
     public static boolean isStatefulAiModeButtonEnabled() {
         return OmniboxCapabilities.isDesktopPlatform() && sOmniboxStatefulAiModeButton.isEnabled();
+    }
+
+    /**
+     * Returns whether the active stateful AI Mode button shows a close ("X") icon when there is no
+     * text or attachment to submit.
+     */
+    public static boolean isStatefulAiModeButtonExitIconEnabled() {
+        return isStatefulAiModeButtonEnabled()
+                && sOmniboxStatefulAiModeButtonShowExitIcon.getValue();
     }
 
     /** Returns whether dynamic AI Mode fulfillment routing is enabled for the Android Omnibox. */

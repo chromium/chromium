@@ -1975,6 +1975,13 @@ constexpr FeatureEntry::FeatureParam kOmniboxDiagInputConnection[]{
 constexpr FeatureEntry::FeatureVariation kOmniboxDiagnosticsAndroidVaiants[] = {
     {"- InputConnection", kOmniboxDiagInputConnection, nullptr}};
 
+constexpr FeatureEntry::FeatureParam kOmniboxStatefulAiModeButtonWithX[] = {
+    {"show_exit_icon", "true"}};
+
+constexpr FeatureEntry::FeatureVariation
+    kOmniboxStatefulAiModeButtonVariations[] = {
+        {"With X icon", kOmniboxStatefulAiModeButtonWithX, nullptr}};
+
 const FeatureEntry::FeatureParam kOmniboxAimRedirectComposeplate[] = {
     {"redirect_composeplate_button", "true"}};
 const FeatureEntry::FeatureParam kOmniboxAimNtpPlusMenuPopup[] = {
@@ -6956,7 +6963,9 @@ const FeatureEntry kFeatureEntries[] = {
     {"omnibox-stateful-ai-mode-button",
      flag_descriptions::kOmniboxStatefulAiModeButtonName,
      flag_descriptions::kOmniboxStatefulAiModeButtonDescription, kOsAndroid,
-     FEATURE_VALUE_TYPE(omnibox::kOmniboxStatefulAiModeButton)},
+     FEATURE_WITH_PARAMS_VALUE_TYPE(omnibox::kOmniboxStatefulAiModeButton,
+                                    kOmniboxStatefulAiModeButtonVariations,
+                                    "OmniboxStatefulAiModeButton")},
 
     {"omnibox-post-frame-autocomplete-start",
      flag_descriptions::kOmniboxPostFrameAutocompleteStartName,

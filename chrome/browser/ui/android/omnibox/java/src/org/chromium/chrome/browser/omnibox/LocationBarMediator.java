@@ -3919,8 +3919,23 @@ public class LocationBarMediator
 
     private void updateAiModeButtonIcons(@AiModeButtonState int state) {
         if (mAiModeButtonIcon == null) return;
-        mLocationBarLayout.setAiModeButtonIcons(
-                mAiModeButtonIcon, mTintAiModeButtonIcon, isSendState(state));
+        boolean isCompact = mLocationBarLayout.isActivationChipCompact();
+        if (isSendState(state)) {
+            Drawable sendIcon =
+                    mResourceProvider.getDrawable(R.drawable.ic_arrow_forward_accent1_24dp);
+            mLocationBarLayout.setAiModeButtonStartIcon(
+                    isCompact ? sendIcon.mutate() : null, /* tintWithTextColor= */ true);
+            mLocationBarLayout.setAiModeButtonEndIcon(isCompact ? null : sendIcon);
+        } else if (state == AiModeButtonState.VISIBLE_ACTIVE
+                && !isCompact
+                && OmniboxFeatures.isStatefulAiModeButtonExitIconEnabled()) {
+            mLocationBarLayout.setAiModeButtonStartIcon(null, /* tintWithTextColor= */ false);
+            mLocationBarLayout.setAiModeButtonEndIcon(
+                    mResourceProvider.getDrawable(R.drawable.material_ic_close_24dp));
+        } else {
+            mLocationBarLayout.setAiModeButtonStartIcon(mAiModeButtonIcon, mTintAiModeButtonIcon);
+            mLocationBarLayout.setAiModeButtonEndIcon(null);
+        }
     }
 
     /* package */ void updateActivationChip() {

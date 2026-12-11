@@ -6732,10 +6732,8 @@ public class LocationBarMediatorUnitTest {
                         R.drawable.ic_search_24dp, R.color.default_icon_color_tint_list));
 
         verify(mLocationBarLayout)
-                .setAiModeButtonIcons(
-                        any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(false));
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(true));
+        verify(mLocationBarLayout).setAiModeButtonEndIcon(null);
     }
 
     @Test
@@ -6748,10 +6746,8 @@ public class LocationBarMediatorUnitTest {
                 new StatusIconResource("https://3p.com/favicon.ico", bitmap, 0));
 
         verify(mLocationBarLayout)
-                .setAiModeButtonIcons(
-                        any(Drawable.class),
-                        /* tintWithTextColor= */ eq(false),
-                        /* isSend= */ eq(false));
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(false));
+        verify(mLocationBarLayout).setAiModeButtonEndIcon(null);
     }
 
     @Test
@@ -6830,19 +6826,15 @@ public class LocationBarMediatorUnitTest {
         mHasAttachmentsSupplier.set(true);
         verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(true));
+                .setAiModeButtonStartIcon(/* icon= */ null, /* tintWithTextColor= */ true);
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(any(Drawable.class));
 
         clearInvocations(mLocationBarLayout);
         mHasAttachmentsSupplier.set(false);
         verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE);
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(false));
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(true));
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(null);
     }
 
     @Test
@@ -6859,10 +6851,8 @@ public class LocationBarMediatorUnitTest {
         verify(mLocationBarLayout, atLeastOnce())
                 .setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE_SEND);
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(true));
+                .setAiModeButtonStartIcon(/* icon= */ null, /* tintWithTextColor= */ true);
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(any(Drawable.class));
 
         clearInvocations(mLocationBarLayout);
         doReturn("").when(mUrlCoordinator).getTextWithAutocomplete();
@@ -6870,10 +6860,8 @@ public class LocationBarMediatorUnitTest {
         verify(mLocationBarLayout, atLeastOnce())
                 .setAiModeButtonState(AiModeButtonState.VISIBLE_ACTIVE);
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(false));
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(true));
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(null);
     }
 
     @Test
@@ -6890,10 +6878,8 @@ public class LocationBarMediatorUnitTest {
 
         verify(mLocationBarLayout).setActivationChipCompact(true);
         verify(mLocationBarLayout)
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(true));
+                .setAiModeButtonStartIcon(/* icon= */ null, /* tintWithTextColor= */ true);
+        verify(mLocationBarLayout).setAiModeButtonEndIcon(any(Drawable.class));
     }
 
     @Test
@@ -6909,10 +6895,30 @@ public class LocationBarMediatorUnitTest {
 
         verify(mLocationBarLayout).updateVisualsForState();
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(false));
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(true));
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(null);
+    }
+
+    @Test
+    @EnableFeatures(OmniboxFeatureList.OMNIBOX_STATEFUL_AI_MODE_BUTTON + ":show_exit_icon/true")
+    public void testAiModeButtonIcons_exitIconVariation() {
+        OmniboxCapabilities.setIsDesktopPlatformForTesting(true);
+        AutocompleteInput input = beginPopoverInputForAiModeButton();
+        clearInvocations(mLocationBarLayout);
+
+        // Expanded active AI Mode shows the trailing close icon.
+        input.setRequestType(AutocompleteRequestType.AI_MODE);
+        verify(mLocationBarLayout, atLeastOnce())
+                .setAiModeButtonStartIcon(/* icon= */ null, /* tintWithTextColor= */ false);
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(any(Drawable.class));
+
+        // Compact active AI Mode keeps the AI Mode icon instead of showing the close icon.
+        clearInvocations(mLocationBarLayout);
+        doReturn(true).when(mLocationBarLayout).isActivationChipCompact();
+        mMediator.updateActivationChip();
+        verify(mLocationBarLayout, atLeastOnce())
+                .setAiModeButtonStartIcon(any(Drawable.class), /* tintWithTextColor= */ eq(true));
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(null);
     }
 
     @Test
@@ -7157,10 +7163,8 @@ public class LocationBarMediatorUnitTest {
         mHasAttachmentsSupplier.set(true);
         verify(mLocationBarLayout).setAiModeButtonState(AiModeButtonState.VISIBLE_INACTIVE_SEND);
         verify(mLocationBarLayout, atLeastOnce())
-                .setAiModeButtonIcons(
-                        /* icon= */ any(Drawable.class),
-                        /* tintWithTextColor= */ eq(true),
-                        /* isSend= */ eq(true));
+                .setAiModeButtonStartIcon(/* icon= */ null, /* tintWithTextColor= */ true);
+        verify(mLocationBarLayout, atLeastOnce()).setAiModeButtonEndIcon(any(Drawable.class));
         assertFalse(mNavigateButtonIsVisible);
 
         clearInvocations(mLocationBarLayout);
