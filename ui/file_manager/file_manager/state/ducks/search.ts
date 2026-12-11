@@ -83,20 +83,24 @@ function searchReducer(state: State, payload: SearchData): State {
  * Generates a search action based on the supplied data.
  * Query, status and options can be adjusted independently of each other.
  */
-export const updateSearch = (data: SearchData) => setSearchParameters({
-  query: data.query,
-  status: data.status,
-  options: data.options,
-});
+export const updateSearch = (data: SearchData) => {
+  return setSearchParameters({
+    query: data.query,
+    status: data.status,
+    options: data.options,
+  });
+};
 
 /**
  * Create action to clear all search settings.
  */
-export const clearSearch = () => setSearchParameters({
-  query: undefined,
-  status: undefined,
-  options: undefined,
-});
+export const clearSearch = () => {
+  return setSearchParameters({
+    query: undefined,
+    status: undefined,
+    options: undefined,
+  });
+};
 
 /**
  * Search options to be used if the user did not specify their own.

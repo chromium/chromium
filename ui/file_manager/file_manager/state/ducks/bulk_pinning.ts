@@ -21,7 +21,9 @@ export {slice as bulkPinningSlice};
 /** Create action to update the bulk pin progress. */
 export const updateBulkPinProgress = slice.addReducer(
     'set-progress',
-    (state, bulkPinning: chrome.fileManagerPrivate.BulkPinProgress) => ({
-      ...state,
-      bulkPinning,
-    }));
+    (state, bulkPinning: chrome.fileManagerPrivate.BulkPinProgress) => {
+      return {
+        ...state,
+        bulkPinning,
+      };
+    });

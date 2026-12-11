@@ -346,10 +346,12 @@ export function testUndefinedThresholdAndSizeStats() {
  * results.
  */
 export function testMinSizeReturnsCorrectly() {
-  const createMinSizeThreshold = (minSize: number) => ({
-    type: RootType.DOWNLOADS,
-    minSize,
-  });
+  const createMinSizeThreshold = (minSize: number) => {
+    return {
+      type: RootType.DOWNLOADS,
+      minSize,
+    };
+  };
 
   // Remaining Size: 512 KB, Min Size: 1 GB
   assertTrue(isBelowThreshold(
@@ -372,10 +374,12 @@ export function testMinSizeReturnsCorrectly() {
  * results.
  */
 export function testMinRatioReturnsCorrectly() {
-  const createMinRatioThreshold = (minRatio: number) => ({
-    type: RootType.DOWNLOADS,
-    minRatio,
-  });
+  const createMinRatioThreshold = (minRatio: number) => {
+    return {
+      type: RootType.DOWNLOADS,
+      minRatio,
+    };
+  };
 
   // Remaining Size Ratio: 0.1, Threshold: 0.2
   assertTrue(isBelowThreshold(

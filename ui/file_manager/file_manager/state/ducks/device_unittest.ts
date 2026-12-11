@@ -66,9 +66,11 @@ export async function testUpdateDeviceConnection(done: () => void) {
       },
     },
   };
-  await waitDeepEquals(store, want2, (state) => ({
-                                       volumes: state.volumes,
-                                     }));
+  await waitDeepEquals(store, want2, (state) => {
+    return {
+      volumes: state.volumes,
+    };
+  });
   assertEquals(
       chrome.fileManagerPrivate.DeviceConnectionState.OFFLINE,
       store.getState().device.connection);

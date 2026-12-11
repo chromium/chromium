@@ -1479,8 +1479,10 @@ export async function driveItemsOutOfViewportShouldUpdateTheirSyncStatus() {
     progress: 50,
   });
 
-  const inlineSyncSelector = (fileName: string) => `#file-list [file-name="${
-      fileName}"] xf-inline-status[sync-status=in_progress]`;
+  const inlineSyncSelector = (fileName: string) => {
+    return `#file-list [file-name="${
+        fileName}"] xf-inline-status[sync-status=in_progress]`;
+  };
 
   // Wait for the progress to appear on the last file and assert it received the
   // correct progress value.

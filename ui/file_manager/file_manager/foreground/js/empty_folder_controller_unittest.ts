@@ -591,9 +591,10 @@ export async function testShownForODFSOnFailureFromFrozenAccount(
   // is present. Need to wait for |updateUi| (where the element is shown) to be
   // called as the check for a frozen account is asynchronous.
   await waitUntil(() => !element.hidden);
-  await waitUntil(
-      () => emptyFolderController.label.innerHTML.includes(
-          str('ONEDRIVE_FROZEN_ACCOUNT_SUBTITLE')));
+  await waitUntil(() => {
+    return emptyFolderController.label.innerHTML.includes(
+        str('ONEDRIVE_FROZEN_ACCOUNT_SUBTITLE'));
+  });
 
   // Expect that ODFS is non-interactive.
   assertFalse(isInteractiveVolume(odfsVolumeInfo));

@@ -53,9 +53,9 @@ export function setUp() {
       // Assign all the properties from `metadata` with keys in `names` to the
       // same named property in `result`.
       (names as Array<keyof MetadataItem>)
-          .forEach(
-              <K extends keyof MetadataItem>(name: K) => result[name] =
-                  metadata[name]);
+          .forEach(<K extends keyof MetadataItem>(name: K) => {
+            result[name] = metadata[name];
+          });
       return Promise.resolve([result]);
     },
   } as MetadataModel);

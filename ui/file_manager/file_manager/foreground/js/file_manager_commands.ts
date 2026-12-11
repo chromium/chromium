@@ -101,10 +101,11 @@ export class UnmountCommand extends FilesCommand {
       }
       // Add child partitions to the list of volumes to be unmounted.
       volumes = entry.getUiChildren()
-                    .map(
-                        child => ('volumeInfo' in child) ?
-                            child.volumeInfo as VolumeInfo :
-                            null)
+                    .map(child => {
+                      return ('volumeInfo' in child) ?
+                          child.volumeInfo as VolumeInfo :
+                          null;
+                    })
                     .filter(isVolumeInfo);
       label = entry.label || '';
     } else {
@@ -1757,9 +1758,10 @@ export class ZipSelectionCommand extends FilesCommand {
     const hasEncryptedFile =
         fileManager.metadataModel
             .getCache(selection.entries, ['contentMimeType'])
-            .some(
-                (metadata, i) => isEncrypted(
-                    selection.entries[i]!, metadata.contentMimeType));
+            .some((metadata, i) => {
+              return isEncrypted(
+                  selection.entries[i]!, metadata.contentMimeType);
+            });
 
     event.canExecute = !!dirEntry && !fileManager.directoryModel.isReadOnly() &&
         isOnEligibleLocation && selection && selection.totalCount > 0 &&

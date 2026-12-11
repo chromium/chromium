@@ -77,9 +77,10 @@ export async function testKeepLatest() {
 
   // The second action generates 4 results: 1 at start, 2 from the args [2, 2]
   // and 1 for the final action.
-  await waitUntil(
-      () => results.filter(r => r.payload.includes('second-action')).length ===
-          4);
+  await waitUntil(() => {
+    return results.filter(r => r.payload.includes('second-action')).length ===
+        4;
+  });
 }
 
 /**
@@ -137,9 +138,10 @@ export async function testKeyedKeepFirst() {
   await consumeGenerator(third, results);
   // The third action generates 4 results: 1 at start, 2 from the args [2,
   // 2] / and 1 for the final action.
-  await waitUntil(
-      () => results.filter(r => r.payload.includes('another-key-2')).length ===
-          4);
+  await waitUntil(() => {
+    return results.filter(r => r.payload.includes('another-key-2')).length ===
+        4;
+  });
 }
 
 /**

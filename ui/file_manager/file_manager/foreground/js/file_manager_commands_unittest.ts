@@ -482,10 +482,12 @@ async function createAndAddNonInteractiveDownloadsVolume():
       [volume.volumeId]: volume,
     },
   };
-  await waitDeepEquals(store, wantNewVol, (state) => ({
-                                            allEntries: state.allEntries,
-                                            volumes: state.volumes,
-                                          }));
+  await waitDeepEquals(store, wantNewVol, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+    };
+  });
 
   // Dispatch an action to set |isInteractive| for the volume to false.
   store.dispatch(updateIsInteractiveVolume({
@@ -501,9 +503,11 @@ async function createAndAddNonInteractiveDownloadsVolume():
       },
     },
   };
-  await waitDeepEquals(store, wantUpdatedVol, (state) => ({
-                                                volumes: state.volumes,
-                                              }));
+  await waitDeepEquals(store, wantUpdatedVol, (state) => {
+    return {
+      volumes: state.volumes,
+    };
+  });
   return volumeInfo;
 }
 

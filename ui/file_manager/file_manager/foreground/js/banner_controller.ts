@@ -362,8 +362,10 @@ export class BannerController extends EventTarget {
       ]);
 
       this.registerCustomBannerFilter(SharedWithCrostiniBanner, {
-        shouldShow: () => isPathSharedWithVm(
-            this.crostini_, this.currentEntry_, DEFAULT_CROSTINI_VM),
+        shouldShow: () => {
+          return isPathSharedWithVm(
+              this.crostini_, this.currentEntry_, DEFAULT_CROSTINI_VM);
+        },
         context: () => ({type: DEFAULT_CROSTINI_VM}),
       });
 
@@ -382,14 +384,18 @@ export class BannerController extends EventTarget {
       // the Drive banner only if the volume stats are available. The general
       // volume available handler will run before this ensuring the minimum
       // ratio has been met.
-      const notOutOfSpace = () => this.driveQuotaMetadata_ &&
-          this.driveQuotaMetadata_.usedBytes <
-              this.driveQuotaMetadata_.totalBytes &&
-          this.driveQuotaMetadata_.totalBytes >= 0;  // not unlimited
-      const outOfSpace = () => this.driveQuotaMetadata_ &&
-          this.driveQuotaMetadata_.usedBytes >=
-              this.driveQuotaMetadata_.totalBytes &&
-          this.driveQuotaMetadata_.totalBytes >= 0;  // not unlimited
+      const notOutOfSpace = () => {
+        return this.driveQuotaMetadata_ &&
+            this.driveQuotaMetadata_.usedBytes <
+            this.driveQuotaMetadata_.totalBytes &&
+            this.driveQuotaMetadata_.totalBytes >= 0;  // not unlimited
+      };
+      const outOfSpace = () => {
+        return this.driveQuotaMetadata_ &&
+            this.driveQuotaMetadata_.usedBytes >=
+            this.driveQuotaMetadata_.totalBytes &&
+            this.driveQuotaMetadata_.totalBytes >= 0;  // not unlimited
+      };
       this.registerCustomBannerFilter(DriveLowIndividualSpaceBanner, {
         shouldShow: notOutOfSpace,
         context: () => this.driveQuotaMetadata_,
@@ -401,8 +407,10 @@ export class BannerController extends EventTarget {
       });
 
       this.registerCustomBannerFilter(DriveOutOfOrganizationSpaceBanner, {
-        shouldShow: () => this.driveQuotaMetadata_ &&
-            this.driveQuotaMetadata_.organizationLimitExceeded,
+        shouldShow: () => {
+          return this.driveQuotaMetadata_ &&
+              this.driveQuotaMetadata_.organizationLimitExceeded;
+        },
         context: () => this.driveQuotaMetadata_,
       });
 
@@ -426,19 +434,24 @@ export class BannerController extends EventTarget {
       // Register a custom filter that checks if DLP restricted banner should
       // be shown.
       this.registerCustomBannerFilter(DlpRestrictedBannerName, {
-        shouldShow: () =>
-            (this.volumeManager_.hasDisabledVolumes() ||
-             this.hasDlpDisabledFiles_),
+        shouldShow: () => {
+          return this.volumeManager_.hasDisabledVolumes() ||
+              this.hasDlpDisabledFiles_;
+        },
         context: () => ({type: this.dialogType_}),
       });
 
       this.registerCustomBannerFilter(FilesMigratingToCloudBannerTagName, {
-        shouldShow: () => this.migrationDestination_ !==
-            chrome.fileManagerPrivate.MigrationDestination.NOT_SPECIFIED,
-        context: () => ({
-          migrationDestination: this.migrationDestination_,
-          migrationStartTime: this.migrationStartTime_,
-        }),
+        shouldShow: () => {
+          return this.migrationDestination_ !==
+              chrome.fileManagerPrivate.MigrationDestination.NOT_SPECIFIED;
+        },
+        context: () => {
+          return {
+            migrationDestination: this.migrationDestination_,
+            migrationStartTime: this.migrationStartTime_,
+          };
+        },
       });
 
       this.registerCustomBannerFilter(OdfsOfflineBannerTagName, {

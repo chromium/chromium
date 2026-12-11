@@ -151,11 +151,12 @@ export class ListSingleSelectionModel extends EventTarget {
         const indexes = [this.selectedIndexBefore_, this.selectedIndex_];
         this.dispatchEvent(new CustomEvent('change', {
           detail: {
-            changes: indexes.filter(index => index !== -1)
-                         .map((index) => ({
-                                index: index,
-                                selected: index === this.selectedIndex_,
-                              })),
+            changes: indexes.filter(index => index !== -1).map((index) => {
+              return {
+                index: index,
+                selected: index === this.selectedIndex_,
+              };
+            }),
           },
         }));
       }

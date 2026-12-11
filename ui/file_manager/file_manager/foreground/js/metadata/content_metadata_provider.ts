@@ -247,9 +247,9 @@ export class ContentMetadataProvider extends MetadataProvider {
         return null;  // Only audio and video are supported.
       } else if (names.includes('contentThumbnailUrl')) {
         return true;  // Metadata tags and images.
-      } else if (names.find(
-                     (name) => name.startsWith('media') &&
-                         name !== 'mediaMimeType')) {
+      } else if (names.find((name) => {
+                   return name.startsWith('media') && name !== 'mediaMimeType';
+                 })) {
         return false;  // Metadata tags only.
       }
       return null;

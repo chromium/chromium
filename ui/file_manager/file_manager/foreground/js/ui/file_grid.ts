@@ -119,10 +119,10 @@ export class FileGrid extends Grid {
         'mouseover', self.onMouseOver_.bind(self), {passive: true});
 
     // Update the item's inline status when it's restored from List's cache.
-    self.addEventListener(
-        'cachedItemRestored',
-        (e) => updateCacheItemInlineStatus(
-            e.detail, self.dataModel!, self.metadataModel_!));
+    self.addEventListener('cachedItemRestored', (e) => {
+      updateCacheItemInlineStatus(
+          e.detail, self.dataModel!, self.metadataModel_!);
+    });
   }
 
   private onMouseOver_(event: MouseEvent) {

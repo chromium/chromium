@@ -100,15 +100,15 @@ export class EducationalBanner extends Banner {
     const defaultDismissButton = this.shadowRoot!.querySelector(
         isCrosComponentsEnabled() ? '#dismiss-button' : '#dismiss-button-old');
     if (overridenDismissButton) {
-      overridenDismissButton.addEventListener(
-          'click',
-          (event: Event) => this.onDismissClickHandler_(
-              event, DismissedForeverEventSource.OVERRIDEN_DISMISS_BUTTON));
+      overridenDismissButton.addEventListener('click', (event: Event) => {
+        this.onDismissClickHandler_(
+            event, DismissedForeverEventSource.OVERRIDEN_DISMISS_BUTTON);
+      });
     } else if (defaultDismissButton) {
-      defaultDismissButton.addEventListener(
-          'click',
-          (event: Event) => this.onDismissClickHandler_(
-              event, DismissedForeverEventSource.DEFAULT_DISMISS_BUTTON));
+      defaultDismissButton.addEventListener('click', (event: Event) => {
+        this.onDismissClickHandler_(
+            event, DismissedForeverEventSource.DEFAULT_DISMISS_BUTTON);
+      });
     }
 
     // Attach an onclick handler to the extra-button slot. This enables a new

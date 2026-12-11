@@ -497,10 +497,12 @@ export class EntryList extends FilesAppDirEntry {
    */
   findIndexByVolumeInfo(volumeInfo: VolumeInfo): number {
     return this.children_.findIndex(
-        childEntry => (childEntry as VolumeEntry).volumeInfo ?
-            (childEntry as VolumeEntry).volumeInfo.volumeId ===
-                volumeInfo.volumeId :
-            false,
+        childEntry => {
+          return (childEntry as VolumeEntry).volumeInfo ?
+              (childEntry as VolumeEntry).volumeInfo.volumeId ===
+                  volumeInfo.volumeId :
+              false;
+        },
     );
   }
 
@@ -783,10 +785,10 @@ export class VolumeEntry extends FilesAppDirEntry {
    * @return index of entry within VolumeEntry or -1 if not found.
    */
   findIndexByVolumeInfo(volumeInfo: VolumeInfo): number {
-    return this.children_.findIndex(
-        childEntry =>
-            (childEntry as unknown as VolumeEntry).volumeInfo?.volumeId ===
-            volumeInfo.volumeId);
+    return this.children_.findIndex(childEntry => {
+      return (childEntry as unknown as VolumeEntry).volumeInfo?.volumeId ===
+          volumeInfo.volumeId;
+    });
   }
 
   /**

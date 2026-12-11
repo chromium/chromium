@@ -473,10 +473,10 @@ export class FileTable extends Table {
         'mouseover', self.onMouseOver_.bind(self), {passive: true});
 
     // Update the item's inline status when it's restored from List's cache.
-    list.addEventListener(
-        'cachedItemRestored',
-        (e) => updateCacheItemInlineStatus(
-            e.detail, self.dataModel, self.metadataModel_!));
+    list.addEventListener('cachedItemRestored', (e) => {
+      updateCacheItemInlineStatus(
+          e.detail, self.dataModel, self.metadataModel_!);
+    });
   }
 
   private onMouseOver_(event: MouseEvent) {

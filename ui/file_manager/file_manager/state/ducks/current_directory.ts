@@ -321,12 +321,14 @@ function updateDirectoryContentReducer(currentState: State, payload: {
   };
 }
 
-const emptyAction = (status: PropStatus) => updateFileTasks({
-  tasks: [],
-  policyDefaultHandlerStatus: undefined,
-  defaultTask: undefined,
-  status,
-});
+const emptyAction = (status: PropStatus) => {
+  return updateFileTasks({
+    tasks: [],
+    policyDefaultHandlerStatus: undefined,
+    defaultTask: undefined,
+    status,
+  });
+};
 
 export async function*
     fetchFileTasksInternal(filesData: FileData[]): ActionsProducerGen {

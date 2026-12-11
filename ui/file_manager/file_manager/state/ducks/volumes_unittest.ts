@@ -108,11 +108,13 @@ export async function testAddMyFilesVolume(done: () => void) {
     },
     uiEntries: [playFilesEntry.toURL()],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   done();
 }
@@ -171,11 +173,13 @@ export async function testAddNestedMyFilesVolume(done: () => void) {
     },
     uiEntries: [playFilesUiEntry.toURL()],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   done();
 }
@@ -245,11 +249,13 @@ export async function testAddDriveVolume(done: () => void) {
       fakeOfflineEntry.toURL(),
     ],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   done();
 }
@@ -287,10 +293,12 @@ export async function testAddVolumeForSinglePartitionRemovable(
       },
     },
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+    };
+  });
 
   done();
 }
@@ -392,10 +400,12 @@ export async function testAddVolumeForMultipleUsbPartitionsGrouping(
       },
     },
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+    };
+  });
 
   done();
 }
@@ -503,10 +513,12 @@ export async function testAddArchiveVolume(done: () => void) {
       },
     },
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+    };
+  });
 
   done();
 }
@@ -586,10 +598,12 @@ export async function testRemoveVolumeFromMyFiles(done: () => void) {
       [myFilesVolume.volumeId]: myFilesVolume,
     },
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      volumes: state.volumes,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      volumes: state.volumes,
+    };
+  });
 
   // Check the volume entry has also been removed from MyFiles entry.
   const uiChildren = myFilesVolumeEntry.getUiChildren();
@@ -676,12 +690,13 @@ export async function testRemoveGroupedRemovableVolume(done: () => void) {
     },
     uiEntries: [parentEntry.toURL()],
   };
-  await waitDeepEquals(
-      store, wantAfterRemovingPartition1, (state) => ({
-                                            allEntries: state.allEntries,
-                                            uiEntries: state.uiEntries,
-                                            volumes: state.volumes,
-                                          }));
+  await waitDeepEquals(store, wantAfterRemovingPartition1, (state) => {
+    return {
+      allEntries: state.allEntries,
+      uiEntries: state.uiEntries,
+      volumes: state.volumes,
+    };
+  });
 
   // Check the partition1 entry has also been removed from parent entry.
   const uiChildrenAfterRemovingPartition1 = parentEntry.getUiChildren();
@@ -713,12 +728,13 @@ export async function testRemoveGroupedRemovableVolume(done: () => void) {
     volumes: {},
     uiEntries: [],
   };
-  await waitDeepEquals(
-      store, wantAfterRemovingPartition2, (state) => ({
-                                            allEntries: state.allEntries,
-                                            uiEntries: state.uiEntries,
-                                            volumes: state.volumes,
-                                          }));
+  await waitDeepEquals(store, wantAfterRemovingPartition2, (state) => {
+    return {
+      allEntries: state.allEntries,
+      uiEntries: state.uiEntries,
+      volumes: state.volumes,
+    };
+  });
 
   // Check parent entry now has no children.
   const uiChildrenAfterRemovingPartition2 = parentEntry.getUiChildren();
@@ -757,9 +773,11 @@ export async function testUpdateIsInteractiveVolume(done: () => void) {
       },
     },
   };
-  await waitDeepEquals(store, wantUpdatedVol, (state) => ({
-                                                volumes: state.volumes,
-                                              }));
+  await waitDeepEquals(store, wantUpdatedVol, (state) => {
+    return {
+      volumes: state.volumes,
+    };
+  });
 
   done();
 }

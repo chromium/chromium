@@ -1000,7 +1000,8 @@ export async function testNavigateToMyDriveAfterAddingChildrenForDrive() {
   // Note: the fake "directoryModel" used here won't do the actual navigation,
   // so we can't assert `myDriveItem.selected` directly, instead we just assert
   // the store state value.
-  await waitUntil(
-      () => store.getState().currentDirectory?.key ===
-          myDriveItem.dataset['navigationKey']);
+  await waitUntil(() => {
+    return store.getState().currentDirectory?.key ===
+        myDriveItem.dataset['navigationKey'];
+  });
 }

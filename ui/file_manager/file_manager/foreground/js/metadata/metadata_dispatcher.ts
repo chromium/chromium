@@ -173,9 +173,9 @@ class MetadataDispatcher implements MetadataParserLogger {
     const metadata: ParserMetadata = parser.createDefaultMetadata();
 
     // Step two, turn the url into an entry.
-    const entry = await new Promise<Entry>(
-        (resolve, reject) => globalThis.webkitResolveLocalFileSystemURL(
-            fileURL, resolve, reject));
+    const entry = await new Promise<Entry>((resolve, reject) => {
+      globalThis.webkitResolveLocalFileSystemURL(fileURL, resolve, reject);
+    });
     if (!isFileEntry(entry)) {
       this.error(fileURL, 'getEntry', 'url does not refer a file', metadata);
       return;

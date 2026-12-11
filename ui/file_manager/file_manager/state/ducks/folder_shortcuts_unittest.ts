@@ -53,10 +53,12 @@ export async function testRefreshFolderShortcuts(done: () => void) {
     },
     folderShortcuts: [shortcutEntry2.toURL(), shortcutEntry3.toURL()],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      folderShortcuts: state.folderShortcuts,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      folderShortcuts: state.folderShortcuts,
+    };
+  });
 
   done();
 }
@@ -94,19 +96,23 @@ export async function testAddFolderShortcut(done: () => void) {
       shortcutEntry4.toURL(),
     ],
   };
-  await waitDeepEquals(store, want1, (state) => ({
-                                       allEntries: state.allEntries,
-                                       folderShortcuts: state.folderShortcuts,
-                                     }));
+  await waitDeepEquals(store, want1, (state) => {
+    return {
+      allEntries: state.allEntries,
+      folderShortcuts: state.folderShortcuts,
+    };
+  });
 
   // Dispatch another action to add already existed shortcut 1.
   store.dispatch(addFolderShortcut({entry: shortcutEntry1}));
 
   // Expect no changes in the store.
-  await waitDeepEquals(store, want1, (state) => ({
-                                       allEntries: state.allEntries,
-                                       folderShortcuts: state.folderShortcuts,
-                                     }));
+  await waitDeepEquals(store, want1, (state) => {
+    return {
+      allEntries: state.allEntries,
+      folderShortcuts: state.folderShortcuts,
+    };
+  });
 
   // Dispatch another action to add shortcut 2 to check sorting.
   const shortcutEntry2 = fileSystem.entries['/shortcut-2'] as DirectoryEntry;
@@ -125,10 +131,12 @@ export async function testAddFolderShortcut(done: () => void) {
       shortcutEntry4.toURL(),
     ],
   };
-  await waitDeepEquals(store, want2, (state) => ({
-                                       allEntries: state.allEntries,
-                                       folderShortcuts: state.folderShortcuts,
-                                     }));
+  await waitDeepEquals(store, want2, (state) => {
+    return {
+      allEntries: state.allEntries,
+      folderShortcuts: state.folderShortcuts,
+    };
+  });
 
   done();
 }

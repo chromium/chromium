@@ -469,10 +469,11 @@ export class FileTransferController {
 
     const encrypted =
         this.metadataModel_.getCache(entries, ['contentMimeType'])
-            .every(
-                (metadata, i) => entries[i] ?
-                    isEncrypted(entries[i]!, metadata.contentMimeType) :
-                    false);
+            .every((metadata, i) => {
+              return entries[i] ?
+                  isEncrypted(entries[i]!, metadata.contentMimeType) :
+                  false;
+            });
 
     const sourceURLs = entriesToURLs(entries);
     clipboardData.setData('fs/sources', sourceURLs.join('\n'));
@@ -1245,10 +1246,11 @@ export class FileTransferController {
     }
     // Don't allow copy of encrypted files.
     if (this.metadataModel_.getCache(entries, ['contentMimeType'])
-            .every(
-                (metadata, i) => entries[i] ?
-                    isEncrypted(entries[i]!, metadata.contentMimeType) :
-                    false)) {
+            .every((metadata, i) => {
+              return entries[i] ?
+                  isEncrypted(entries[i]!, metadata.contentMimeType) :
+                  false;
+            })) {
       return false;
     }
 

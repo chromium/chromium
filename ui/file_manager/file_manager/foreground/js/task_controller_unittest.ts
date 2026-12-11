@@ -249,30 +249,27 @@ export async function testFileTasksUpdatedAfterSelectionChange() {
   const fileSystem = downloads.fileSystem as MockFileSystem;
 
   // Check no file tasks initially in the store.
-  await waitForState(
-      store,
-      (st: State) =>
-          st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
-          st.currentDirectory?.selection.fileTasks.tasks.length === 0);
+  await waitForState(store, (st: State) => {
+    return st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
+        st.currentDirectory?.selection.fileTasks.tasks.length === 0;
+  });
 
   // Select entry.
   selectionHandler.updateSelection(
       [MockFileEntry.create(fileSystem, '/test.png')], ['image/png'], store);
   // Check file tasks in store.
-  await waitForState(
-      store,
-      (st: State) =>
-          st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
-          st.currentDirectory?.selection.fileTasks.tasks.length > 0);
+  await waitForState(store, (st: State) => {
+    return st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
+        st.currentDirectory?.selection.fileTasks.tasks.length > 0;
+  });
 
   // Select blank.
   selectionHandler.updateSelection([], [], store);
   // Check no file tasks in the store.
-  await waitForState(
-      store,
-      (st: State) =>
-          st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
-          st.currentDirectory?.selection.fileTasks.tasks.length === 0);
+  await waitForState(store, (st: State) => {
+    return st.currentDirectory?.selection.fileTasks.tasks !== undefined &&
+        st.currentDirectory?.selection.fileTasks.tasks.length === 0;
+  });
 }
 
 /**

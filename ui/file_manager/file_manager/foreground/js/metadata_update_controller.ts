@@ -100,12 +100,14 @@ export class MetadataUpdateController {
 
   /** Sends the new metadata to the Store. */
   private updateStore_(entries: Array<Entry|FilesAppEntry>) {
-    const metadata: EntryMetadata[] = entries.map(
-        (e: Entry|FilesAppEntry): EntryMetadata => ({
-          entry: e,
-          metadata: this.metadataModel_.getCache(
-              [e], this.directoryModel_.getPrefetchPropertyNames())[0]!,
-        }));
+    const metadata: EntryMetadata[] =
+        entries.map((e: Entry|FilesAppEntry): EntryMetadata => {
+          return {
+            entry: e,
+            metadata: this.metadataModel_.getCache(
+                [e], this.directoryModel_.getPrefetchPropertyNames())[0]!,
+          };
+        });
 
     this.store_.dispatch(updateMetadata({metadata}));
   }

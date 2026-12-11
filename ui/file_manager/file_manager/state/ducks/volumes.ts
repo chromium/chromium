@@ -317,8 +317,10 @@ function addVolumeReducer(currentState: State, payload: {
       // Update the siblings too.
       Object.values<Volume>(currentState.volumes)
           .filter(
-              v => v.volumeType === VolumeType.REMOVABLE &&
-                  removableGroupKey(v) === groupingKey,
+              v => {
+                return v.volumeType === VolumeType.REMOVABLE &&
+                    removableGroupKey(v) === groupingKey;
+              },
               )
           .forEach(v => {
             const fileData = getFileData(currentState, v.rootKey!);

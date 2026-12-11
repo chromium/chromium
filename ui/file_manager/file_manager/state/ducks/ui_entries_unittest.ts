@@ -50,10 +50,12 @@ export async function testAddUiEntry(done: () => void) {
     },
     uiEntries: [uiEntry.toURL()],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   done();
 }
@@ -123,10 +125,12 @@ export async function testAddUiEntryForMyFiles(done: () => void) {
     // No sorting order, order is based on the push order.
     uiEntries: [childEntry.toURL(), uiEntry.toURL()],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   // Check the UI entry is added to MyFiles entry.
   assertEquals(2, myFilesEntry.getUiChildren().length);
@@ -301,10 +305,12 @@ export async function testRemoveUiEntryFromMyFiles(done: () => void) {
     },
     uiEntries: [],
   };
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                      uiEntries: state.uiEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+      uiEntries: state.uiEntries,
+    };
+  });
 
   // Check the UI entry has also been removed from MyFiles entry.
   assertEquals(0, myFilesEntry.getUiChildren().length);
@@ -361,9 +367,11 @@ export async function testPlayFilesAddedDuringScanningMyFiles() {
     },
   };
 
-  await waitDeepEquals(store, want, (state) => ({
-                                      allEntries: state.allEntries,
-                                    }));
+  await waitDeepEquals(store, want, (state) => {
+    return {
+      allEntries: state.allEntries,
+    };
+  });
   const uiChildren = myFilesEntryInStore.getUiChildren();
   assertEquals(1, uiChildren.length);
   assertEquals(playFilesUiEntry, uiChildren[0]);

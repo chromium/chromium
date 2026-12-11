@@ -122,9 +122,10 @@ export class EmptyFolderController {
         this.localUserFilesAllowed_ !== localUserFilesAllowed) {
       // MyFiles might still be present as an UI entry, in case the migration is
       // in process.
-      const filteredUIEntries = state.uiEntries.filter(
-          uiEntryKey => uiEntryKey !== myFilesEntryListKey &&
-              uiEntryKey !== recentRootKey);
+      const filteredUIEntries = state.uiEntries.filter(uiEntryKey => {
+        return uiEntryKey !== myFilesEntryListKey &&
+            uiEntryKey !== recentRootKey;
+      });
       if (Object.values(state.volumes).length === 0 &&
           filteredUIEntries.length === 0 && localUserFilesAllowed === false) {
         this.showFilesystemError_();

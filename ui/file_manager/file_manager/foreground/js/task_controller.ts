@@ -442,10 +442,10 @@ export class TaskController {
     }
     // Request to fetch the tasks just to double check.
     this.store_.dispatch(fetchFileTasks(this.selectionFilesData_));
-    await waitForState(
-        this.store_,
-        (st: State) => st.currentDirectory?.selection.fileTasks.status ===
-            PropStatus.SUCCESS);
+    await waitForState(this.store_, (st: State) => {
+      return st.currentDirectory?.selection.fileTasks.status ===
+          PropStatus.SUCCESS;
+    });
     const entries = this.selectionFilesData_.map(fd => fd.entry) as Entry[];
     this.tasks_ = Promise.resolve(FileTasks.fromStoreTasks(
         this.selectionTasks_!, this.volumeManager_, this.metadataModel_,

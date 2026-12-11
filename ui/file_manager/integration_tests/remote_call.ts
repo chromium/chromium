@@ -55,9 +55,10 @@ export class RemoteCall {
    */
   private async isStepByStepEnabled_(): Promise<boolean> {
     if (this.cachedStepByStepEnabled_ === null) {
-      this.cachedStepByStepEnabled_ = await new Promise(
-          fulfill => chrome.commandLinePrivate.hasSwitch(
-              'enable-file-manager-step-by-step-tests', fulfill));
+      this.cachedStepByStepEnabled_ = await new Promise(fulfill => {
+        chrome.commandLinePrivate.hasSwitch(
+            'enable-file-manager-step-by-step-tests', fulfill);
+      });
     }
     return this.cachedStepByStepEnabled_!;
   }

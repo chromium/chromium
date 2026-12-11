@@ -305,17 +305,18 @@ export class SearchV2ContentScanner extends ContentScanner {
     // null, otherwise. Used to filter entries by modified time. If we fail to
     // get metadata for an entry we return it without comparison, to be on the
     // safe side.
-    const newDateFilterPromise = (entry: UniversalEntry, cutoffDate: Date) =>
-        new Promise<UniversalEntry|null>(resolve => {
-          entry.getMetadata(
-              // TODO(b:289003444): Check if metadata is available in the store.
-              (metadata) => {
-                resolve(metadata.modificationTime > cutoffDate ? entry : null);
-              },
-              () => {
-                resolve(entry);
-              });
-        });
+    const newDateFilterPromise = (entry: UniversalEntry, cutoffDate: Date) => {
+      return new Promise<UniversalEntry|null>(resolve => {
+        entry.getMetadata(
+            // TODO(b:289003444): Check if metadata is available in the store.
+            (metadata) => {
+              resolve(metadata.modificationTime > cutoffDate ? entry : null);
+            },
+            () => {
+              resolve(entry);
+            });
+      });
+    };
     return new Promise<UniversalEntry[]>((resolve, reject) => {
       startInterval(`Search.${metricVariant}.Latency`);
       const collectedEntries: UniversalEntry[] = [];
@@ -400,13 +401,14 @@ export class SearchV2ContentScanner extends ContentScanner {
       category: category,
     };
     return folders.map(
-        (searchDir: UniversalDirectory): Promise<UniversalEntry[]> =>
-            this.makeFileSearchPromise_(
-                {
-                  ...baseParams,
-                  rootDir: searchDir as DirectoryEntry,
-                },
-                metricVariant));
+        (searchDir: UniversalDirectory): Promise<UniversalEntry[]> => {
+          return this.makeFileSearchPromise_(
+              {
+                ...baseParams,
+                rootDir: searchDir as DirectoryEntry,
+              },
+              metricVariant);
+        });
   }
 
   /**
@@ -454,10 +456,11 @@ export class SearchV2ContentScanner extends ContentScanner {
       maxResults: number): Array<Promise<UniversalEntry[]>> {
     const rootFolderList =
         this.getRootFoldersByVolumeType_(VolumeType.DOCUMENTS_PROVIDER);
-    return rootFolderList.map(
-        rootFolder => this.makeReadEntriesRecursivelyPromise_(
-            rootFolder, modifiedTimestamp, category, maxResults,
-            LatencyVariant.DOCUMENTS_PROVIDER));
+    return rootFolderList.map(rootFolder => {
+      return this.makeReadEntriesRecursivelyPromise_(
+          rootFolder, modifiedTimestamp, category, maxResults,
+          LatencyVariant.DOCUMENTS_PROVIDER);
+    });
   }
 
   /**
@@ -471,10 +474,11 @@ export class SearchV2ContentScanner extends ContentScanner {
       maxResults: number): Array<Promise<UniversalEntry[]>> {
     const rootFolderList =
         this.getRootFoldersByVolumeType_(VolumeType.PROVIDED);
-    return rootFolderList.map(
-        rootFolder => this.makeReadEntriesRecursivelyPromise_(
-            rootFolder, modifiedTimestamp, category, maxResults,
-            LatencyVariant.PROVIDED));
+    return rootFolderList.map(rootFolder => {
+      return this.makeReadEntriesRecursivelyPromise_(
+          rootFolder, modifiedTimestamp, category, maxResults,
+          LatencyVariant.PROVIDED);
+    });
   }
 
   /**
@@ -1364,9 +1368,10 @@ export class DirectoryContents extends
           for (let i = 0; i < this.fileList_.length; ++i) {
             currentURLs.add(this.fileList_.item(i)!.toURL());
           }
-          const entriesFiltered = entries.filter(
-              (e) => this.context_.fileFilter.filter(e) &&
-                  !(currentURLs.has(e.toURL())));
+          const entriesFiltered = entries.filter((e) => {
+            return this.context_.fileFilter.filter(e) &&
+                !(currentURLs.has(e.toURL()));
+          });
 
           // Update the filelist without waiting the metadata.
           this.fileList_.push.apply(this.fileList_, entriesFiltered);

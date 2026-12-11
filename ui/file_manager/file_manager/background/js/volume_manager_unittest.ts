@@ -371,22 +371,23 @@ export async function testCancelMountingArchive(done: VoidCallback) {
   const numberOfVolumes = 3;
   await waitAllVolumes(volumeManager);
 
-  setTimeout(
-      () => mockChrome.fileManagerPrivate.onMountCompleted.dispatchEvent({
-        eventType: 'mount',
-        status: VolumeError.CANCELLED,
-        volumeMetadata: {
-          volumeId: null,
-          volumeLabel: null,
-          volumeType: null,
-          isReadOnly: null,
-          sourcePath: mountSourcePath,
-          profile: null,
-          configurable: null,
-          watchable: null,
-          source: null,
-        },
-      }));
+  setTimeout(() => {
+    mockChrome.fileManagerPrivate.onMountCompleted.dispatchEvent({
+      eventType: 'mount',
+      status: VolumeError.CANCELLED,
+      volumeMetadata: {
+        volumeId: null,
+        volumeLabel: null,
+        volumeType: null,
+        isReadOnly: null,
+        sourcePath: mountSourcePath,
+        profile: null,
+        configurable: null,
+        watchable: null,
+        source: null,
+      },
+    });
+  });
 
   try {
     await volumeManager.mountArchive(

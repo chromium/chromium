@@ -40,9 +40,10 @@ export function getAllowedVolumeTypes(): VolumeType[] {
  */
 function getTimeOfFirstPin(): Promise<number|undefined> {
   const key = TIME_OF_FIRST_PIN_KEY;
-  return new Promise(
-      resolve => storage.local.get(
-          key, (values: Record<string, any>) => resolve(values[key])));
+  return new Promise(resolve => {
+    storage.local.get(
+        key, (values: Record<string, any>) => resolve(values[key]));
+  });
 }
 
 /**
@@ -52,9 +53,10 @@ function getTimeOfFirstPin(): Promise<number|undefined> {
  */
 function getTimeOfFirstWelcomeBannerShow(): Promise<number|undefined> {
   const key = TIME_OF_FIRST_WELCOME_BANNER_SHOW_KEY;
-  return new Promise(
-      resolve => storage.local.get(
-          key, (values: Record<string, any>) => resolve(values[key])));
+  return new Promise(resolve => {
+    storage.local.get(
+        key, (values: Record<string, any>) => resolve(values[key]));
+  });
 }
 
 /**

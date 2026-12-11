@@ -298,10 +298,10 @@ test.util.sync.taskWasExecuted =
         return null;
       }
       const fileNamesStr = JSON.stringify(fileNames);
-      const task = executedTasks.find(
-          (task: ExecutedTask) =>
-              descriptorEqual(task.descriptor, descriptor) &&
-              fileNamesStr === JSON.stringify(task.entries.map(e => e.name)));
+      const task = executedTasks.find((task: ExecutedTask) => {
+        return descriptorEqual(task.descriptor, descriptor) &&
+            fileNamesStr === JSON.stringify(task.entries.map(e => e.name));
+      });
       return task !== undefined;
     };
 

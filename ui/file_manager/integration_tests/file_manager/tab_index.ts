@@ -281,20 +281,22 @@ export async function tabindexOpenDialogDownloads() {
             appId, 'holding-space-welcome-banner');
       },
       ['#ok-button:not([disabled])'],
-      async (appId) =>
-          ['cancel-button',
-           'ok-button',
-           // format: directory-tree#<tree item label>
-           'directory-tree#Downloads',
-           /* first breadcrumb */ 'first',
-           'search-button',
-           'view-button',
-           'sort-button',
-           'gear-button',
-           await getDismissButtonId(appId),
-           'sort-direction-button',
-           'file-list',
-  ]);
+      async (appId) => {
+        return [
+          'cancel-button',
+          'ok-button',
+          // format: directory-tree#<tree item label>
+          'directory-tree#Downloads',
+          /* first breadcrumb */ 'first',
+          'search-button',
+          'view-button',
+          'sort-button',
+          'gear-button',
+          await getDismissButtonId(appId),
+          'sort-direction-button',
+          'file-list',
+        ];
+      });
 }
 
 
@@ -309,19 +311,21 @@ export async function tabindexOpenDialogDrive() {
         await remoteCall.isolateBannerForTesting(appId, 'drive-welcome-banner');
       },
       ['#ok-button:not([disabled])'],
-      async (appId) =>
-          ['cancel-button',
-           'ok-button',
-           'search-button',
-           'view-button',
-           'sort-button',
-           'gear-button',
-           'drive-learn-more-button',
-           await getDismissButtonId(appId),
-           // format: directory-tree#<tree item label>
-           'directory-tree#My Drive',
-           'file-list',
-  ]);
+      async (appId) => {
+        return [
+          'cancel-button',
+          'ok-button',
+          'search-button',
+          'view-button',
+          'sort-button',
+          'gear-button',
+          'drive-learn-more-button',
+          await getDismissButtonId(appId),
+          // format: directory-tree#<tree item label>
+          'directory-tree#My Drive',
+          'file-list',
+        ];
+      });
 }
 
 /**
@@ -334,20 +338,22 @@ export async function tabindexSaveFileDialogDownloads() {
         suggestedName: 'hoge.txt',  // Prevent showing a override prompt
       },
       'downloads', BASIC_LOCAL_ENTRY_SET, null, ['#ok-button:not([disabled])'],
-      async () =>
-          ['cancel-button',
-           'ok-button',
-           // format: directory-tree#<tree item label>
-           'directory-tree#Downloads',
-           /* first breadcrumb */ 'first',
-           'search-button',
-           'view-button',
-           'sort-button',
-           'gear-button',
-           'file-list',
-           'new-folder-button',
-           'filename-input-textbox',
-  ]);
+      async () => {
+        return [
+          'cancel-button',
+          'ok-button',
+          // format: directory-tree#<tree item label>
+          'directory-tree#Downloads',
+          /* first breadcrumb */ 'first',
+          'search-button',
+          'view-button',
+          'sort-button',
+          'gear-button',
+          'file-list',
+          'new-folder-button',
+          'filename-input-textbox',
+        ];
+      });
 }
 
 
@@ -361,17 +367,19 @@ export async function tabindexSaveFileDialogDrive() {
         suggestedName: 'hoge.txt',  // Prevent showing a override prompt
       },
       'drive', BASIC_DRIVE_ENTRY_SET, null, ['#ok-button:not([disabled])'],
-      async () =>
-          ['cancel-button',
-           'ok-button',
-           // format: directory-tree#<tree item label>
-           'directory-tree#My Drive',
-           'search-button',
-           'view-button',
-           'sort-button',
-           'gear-button',
-           'file-list',
-           'new-folder-button',
-           'filename-input-textbox',
-  ]);
+      async () => {
+        return [
+          'cancel-button',
+          'ok-button',
+          // format: directory-tree#<tree item label>
+          'directory-tree#My Drive',
+          'search-button',
+          'view-button',
+          'sort-button',
+          'gear-button',
+          'file-list',
+          'new-folder-button',
+          'filename-input-textbox',
+        ];
+      });
 }
