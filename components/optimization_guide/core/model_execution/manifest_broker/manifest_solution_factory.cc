@@ -49,11 +49,6 @@ const base::FeatureParam<base::TimeDelta> kOnDeviceModelIdleTimeoutParam{
     &kOnDeviceModelIdleTimeout, "on_device_model_idle_timeout",
     base::Minutes(1)};
 
-BASE_FEATURE(kOnDeviceModelCacheEviction, base::FEATURE_ENABLED_BY_DEFAULT);
-const base::FeatureParam<base::TimeDelta>
-    kOnDeviceModelCacheEvictionUnusedPeriod{&kOnDeviceModelCacheEviction,
-                                            "unused_period", base::Days(30)};
-
 // TODO(crbug.com/585215282): Remove backend weight-cache fingerprinting once
 // ML Drift validates a backend header and truncates open cache FDs on rebuild.
 const char* GetWeightCacheFingerprint(
@@ -65,28 +60,17 @@ const char* GetWeightCacheFingerprint(
 
 namespace {
 
-// Returns whether any of the caches in `paths` exist. If `evict` is true, the
-// caches and their fingerprint files are deleted first.
 bool CheckCachesExistOnWorkerThread(
-    const on_device_model::ModelAssetPaths& paths,
-    bool evict) {
-  bool caches_exist = false;
+    const on_device_model::ModelAssetPaths& paths) {
   for (const auto& path :
        {paths.cache, paths.program_cache, paths.encoder_cache,
         paths.adapter_cache, paths.mtp_drafter_cache,
         paths.mtp_drafter_program_cache}) {
-    if (path.empty()) {
-      continue;
-    }
-    if (evict) {
-      base::DeleteFile(path);
-      base::DeleteFile(on_device_model::GetCacheFingerprintPath(path));
-    }
-    if (base::GetFileSize(path).value_or(0) > 0) {
-      caches_exist = true;
+    if (!path.empty() && base::GetFileSize(path).value_or(0) > 0) {
+      return true;
     }
   }
-  return caches_exist;
+  return false;
 }
 
 ml::ModelBackendType ConvertBackendType(
@@ -474,7 +458,7 @@ void ManifestSolutionFactory::UnloadAsset(const std::string& asset_id) {
     if (recipe.weights_file().asset_id() == asset_id) {
       base_models_.at(model_id).remote_.reset();
       base_models_.at(model_id).decision_remote_.reset();
-      base_models_.at(model_id).has_caches = std::nullopt;
+      base_models_.at(model_id).has_caches = false;
       for (const auto& [adaptation_id, adaptation_recipe] :
            manifest_.GetRecipes().adaptations()) {
         if (adaptation_recipe.base_model_recipe_id() == model_id) {
@@ -560,14 +544,12 @@ void ManifestSolutionFactory::CheckCachesExist(const std::string& asset_id,
   base::RepeatingClosure barrier =
       base::BarrierClosure(matching_model_ids.size(), std::move(on_complete));
 
-  const bool evict = ShouldEvictCaches(asset_id);
   for (const std::string& model_id : matching_model_ids) {
     const auto& recipe = manifest_.GetRecipes().base_models().at(model_id);
     on_device_model::ModelAssetPaths paths = GetModelAssetPaths(recipe);
     base::ThreadPool::PostTaskAndReplyWithResult(
         FROM_HERE, {base::MayBlock()},
-        base::BindOnce(&CheckCachesExistOnWorkerThread, std::move(paths),
-                       evict),
+        base::BindOnce(&CheckCachesExistOnWorkerThread, std::move(paths)),
         base::BindOnce(&ManifestSolutionFactory::OnCachesExistChecked,
                        weak_ptr_factory_.GetWeakPtr(), model_id, barrier));
   }
@@ -585,24 +567,6 @@ void ManifestSolutionFactory::OnCachesExistChecked(
     base_models_.at(model_id).has_caches = caches_exist;
   }
   std::move(on_complete).Run();
-}
-
-bool ManifestSolutionFactory::ShouldEvictCaches(
-    const std::string& asset_id) const {
-  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!base::FeatureList::IsEnabled(kOnDeviceModelCacheEviction)) {
-    return false;
-  }
-  // This runs when the asset becomes available, before any model built from it
-  // is loaded, so its cache files are not in use.
-  for (const auto& use_case_name :
-       manifest_.GetUseCasesRequiringAsset(asset_id)) {
-    if (usage_tracker_->WasUseCaseUsedWithin(
-            use_case_name, kOnDeviceModelCacheEvictionUnusedPeriod.Get())) {
-      return false;
-    }
-  }
-  return true;
 }
 
 void ManifestSolutionFactory::UpdateSolutions() {
@@ -844,13 +808,8 @@ ManifestSolutionFactory::CreateSolutionForUseCase(
 
   const std::string& base_model_id = GetBaseModelRecipeId(solution_id);
 
-  const std::optional<bool> has_caches =
-      base_models_.at(base_model_id).has_caches;
-  if (!has_caches.has_value()) {
-    return base::unexpected(
-        OnDeviceModelEligibilityReason::kModelToBeInstalled);
-  }
-  if (!*has_caches && free_disk_space_.has_value() &&
+  if (!base_models_.at(base_model_id).has_caches &&
+      free_disk_space_.has_value() &&
       IsFreeDiskSpaceTooLowForOnDeviceModelCachesBuild(*free_disk_space_)) {
     return base::unexpected(
         OnDeviceModelEligibilityReason::kInsufficientDiskSpaceForCaches);
@@ -895,7 +854,7 @@ void ManifestSolutionFactory::LogBaseModelInitialization(
               : "GPU")
       << "], max tokens [" << base::NumberToString(recipe.max_tokens())
       << "]; model cache files ["
-      << (state.has_caches.value_or(false) ? "exist" : "do not exist")
+      << (state.has_caches ? "exist" : "do not exist")
       << "], GPU weight cache ["
       << (base::FeatureList::IsEnabled(
               on_device_model::features::kOnDeviceModelGpuWeightCache)
