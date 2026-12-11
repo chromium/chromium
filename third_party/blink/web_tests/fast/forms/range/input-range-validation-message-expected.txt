@@ -15,7 +15,7 @@ PASS testIt("10", "50", "100") is ""
 Step mismatch
 PASS testIt("55", "0", "100", "10") is ""
 Range invalid
-PASS testIt("10", "100", "50") is ""
+PASS testIt("10", "100", "50") is "Minimum value (100) must be less than the maximum value (50)."
 PASS successfullyParsed is true
 
 TEST COMPLETE

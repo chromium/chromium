@@ -85,6 +85,13 @@ Decimal StepRange::AlignValueForStep(const Decimal& current_value,
 }
 
 Decimal StepRange::ClampValue(const Decimal& value) const {
+  // When the maximum is less than the minimum, the spec
+  // (https://html.spec.whatwg.org/C/#range-state-(type=range)) does not
+  // require clamping, but pin the value to the minimum to match Gecko and
+  // the sanitized value Chromium has historically produced.
+  if (maximum_ < minimum_ && !supports_reversed_range_) {
+    return minimum_;
+  }
   const Decimal in_range_value = std::max(minimum_, std::min(value, maximum_));
   if (!has_step_)
     return in_range_value;

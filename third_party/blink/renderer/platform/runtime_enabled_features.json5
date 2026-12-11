@@ -5945,6 +5945,14 @@
       status: "experimental",
     },
     {
+      // Kill switch for https://crbug.com/593030563. When max < min on an
+      // <input type=range>, keep the parsed maximum so the control suffers
+      // from an overflow per
+      // https://html.spec.whatwg.org/C/#range-state-(type=range).
+      name: "RangeInputReversedRangeOverflow",
+      status: "stable",
+    },
+    {
       name: "RasterInducingScroll",
       status: "stable",
     },

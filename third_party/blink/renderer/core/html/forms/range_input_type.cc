@@ -155,10 +155,16 @@ StepRange RangeInputType::CreateStepRange(
   const Decimal minimum =
       ParseToNumber(GetElement().FastGetAttribute(html_names::kMinAttr),
                     kRangeDefaultMinimum);
-  const Decimal maximum = EnsureMaximum(
+  // When the maximum is less than the minimum the control suffers from an
+  // overflow per
+  // https://html.spec.whatwg.org/C/#range-state-(type=range). The legacy
+  // behavior clamped the maximum up to the minimum, which hid the overflow.
+  Decimal maximum =
       ParseToNumber(GetElement().FastGetAttribute(html_names::kMaxAttr),
-                    kRangeDefaultMaximum),
-      minimum);
+                    kRangeDefaultMaximum);
+  if (!RuntimeEnabledFeatures::RangeInputReversedRangeOverflowEnabled()) {
+    maximum = EnsureMaximum(maximum, minimum);
+  }
 
   const Decimal step = StepRange::ParseStep(
       any_step_handling, step_description,
@@ -252,6 +258,13 @@ void RangeInputType::HandleKeydownEvent(KeyboardEvent& event) {
     new_value = step_range.Maximum();
   } else {
     return;  // Did not match any key binding.
+  }
+
+  // A reversed range has no values the keyboard could step to; still consume
+  // the matched navigation key so it does not scroll the page.
+  if (step_range.Maximum() < step_range.Minimum()) {
+    event.SetDefaultHandled();
+    return;
   }
 
   new_value = step_range.ClampValue(new_value);

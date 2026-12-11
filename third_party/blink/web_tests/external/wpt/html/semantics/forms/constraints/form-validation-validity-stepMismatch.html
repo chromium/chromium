@@ -70,9 +70,34 @@
         {conditions: {step: 2 * 1 * 1, value: ""}, expected: false, name: "[target] The value attribute is empty string"},
         {conditions: {step: 2 * 1 * 1, value: "2"}, expected: false, name: "[target] The value must match the step"},
         {conditions: {step: 2 * 1 * 1, value: "3"}, expected: true, name: "[target] The value must mismatch the step"},
+        {conditions: {step: 2 * 1 * 1, min: "1", value: "2"}, expected: true, name: "[target] Step mismatch when min is the step-base and value is not an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "1", value: "3"}, expected: false, name: "[target] No step mismatch when min is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, defaultValue: "1", value: "2"}, expected: true, name: "[target] Step mismatch when defaultValue is the step-base and value is not an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, defaultValue: "1", value: "3"}, expected: false, name: "[target] No step mismatch when defaultValue is the step-base and value is an integral multiple of step"},
         {conditions: {step: 0.003, value: "3.6"}, expected: false, name: "[target] No step mismatch when step is a floating number and value is its integral multiple"},
         {conditions: {step: 1e-12, value: "-12345678.9"}, expected: false, name: "[target] No step mismatch when step is a floating number in exponent format and value is its integral multiple"},
         {conditions: {step: 3e-15, value: "17"}, expected: true, name: "[target] Step mismatch when step is a very small floating number and value is not its integral multiple"},
+        {conditions: {step: 2 * 1 * 1, min: "0", max: "-1", value: "0"}, expected: false, name: "[target] No step mismatch when max is less than min and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "0", max: "1", value: "2"}, expected: false, name: "[target] No step mismatch when step is bigger than the interval and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "0", max: "-1", value: "3"}, expected: true, name: "[target] Step mismatch when max is less than min and value is not an integral multiple of step"},
+      ]
+    },
+    {
+      tag: "input",
+      types: ["range"],
+      testData: [
+        {conditions: {step: 2 * 1 * 1, value: "2"}, expected: false, name: "[target] No step mismatch when value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "1", value: "3"}, expected: false, name: "[target] No step mismatch when min is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, defaultValue: "1", value: "3"}, expected: false, name: "[target] No step mismatch when defaultValue is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "200", value: "200"}, expected: false, name: "[target] No step mismatch when min is greater than max and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "-1", value: "0"}, expected: false, name: "[target] No step mismatch when max is less than min and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "1", value: "0"}, expected: false, name: "[target] No step mismatch when step is bigger than the interval and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "0.5", max: "-1", value: "0.5"}, expected: false, name: "[target] No step mismatch when max is less than min, min is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, min: "0.5", max: "1", value: "0.5"}, expected: false, name: "[target] No step mismatch when step is bigger than the interval, min is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "-1", defaultValue: "2", value: "0"}, expected: false, name: "[target] No step mismatch when max is less than min, defaultValue is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "1", defaultValue: "0.5", value: "0.5"}, expected: false, name: "[target] No step mismatch when step is bigger than the interval, defaultValue is the step-base and value is an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "1", defaultValue: "1.5", value: "0"}, expected: true, name: "[target] Step mismatch when step is bigger than the interval and value is not an integral multiple of step"},
+        {conditions: {step: 2 * 1 * 1, max: "-1", defaultValue: "0.5", value: "0"}, expected: true, name: "[target] Step mismatch when max is less than min and value is not an integral multiple of step"}
       ]
     }
   ];

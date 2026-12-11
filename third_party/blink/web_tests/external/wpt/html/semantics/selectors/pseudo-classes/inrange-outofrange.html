@@ -3,82 +3,208 @@
 <title>Selector: pseudo-classes (:in-range, :out-of-range)</title>
 <link rel="author" title="Denis Ah-Kang" href="mailto:denis@w3.org" id="link1">
 <link rel="author" title="Chris Rebert" href="http://chrisrebert.com" id="link2">
+<link rel="author" title="Ibrahim Bendebka" href="https://github.com/sb3nder">
 <link rel="help" href="https://html.spec.whatwg.org/multipage/#selector-in-range" id="link3">
 <link rel="help" href="https://html.spec.whatwg.org/multipage/#selector-out-of-range" id="link4">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <script src="utils.js"></script>
 <div id="log"></div>
-<input type=number value=0 min=0 max=10 id=number1>
-<input type=number value=0 min=0 max=10 id=number2 disabled>
-<input type=number value=0 min=1 max=10 id=number3>
-<input type=number value=11 min=0 max=10 id=number4>
-<input type=number value=0 min=0 max=10 id=number5 readonly>
 
-<input type="date" min="2005-10-10" max="2020-10-10" value="2010-10-10" id="datein">
-<input type="date" min="2010-10-10" max="2020-10-10" value="2005-10-10" id="dateunder">
-<input type="date" min="2010-10-10" max="2020-10-10" value="2030-10-10" id="dateover">
+<div id="inputNumber">
+  <input type=number value=0 min=0 max=10 id="numberin">
+  <input type=number value=0 min=1 max=10 id="numberunder">
+  <input type=number value=11 min=0 max=10 id="numberover">
+</div>
 
-<input type="time" min="01:00:00" max="05:00:00" value="02:00:00" id="timein">
-<input type="time" min="02:00:00" max="05:00:00" value="01:00:00" id="timeunder">
-<input type="time" min="02:00:00" max="05:00:00" value="07:00:00" id="timeover">
+<div id="inputRange">
+  <!-- range inputs have default minimum of 0 and default maximum of 100 -->
+  <input type="range" value="50" id="rangein1">
 
-<input type="week" min="2016-W05" max="2016-W10" value="2016-W07" id="weekin">
-<input type="week" min="2016-W05" max="2016-W10" value="2016-W02" id="weekunder">
-<input type="week" min="2016-W05" max="2016-W10" value="2016-W26" id="weekover">
+  <!-- range input's value gets immediately clamped to the nearest boundary point -->
+  <input type="range" min="2" max="7" value="5" id="rangein2">
+  <input type="range" min="2" max="7" value="1" id="rangein3">
+  <input type="range" min="2" max="7" value="9" id="rangein4">
 
-<input type="month" min="2000-04" max="2000-09" value="2000-06" id="monthin">
-<input type="month" min="2000-04" max="2000-09" value="2000-02" id="monthunder">
-<input type="month" min="2000-04" max="2000-09" value="2000-11" id="monthover">
+  <input type="range" min="5" id="rangein5">
+  <input type="range" min="5" value="4" id="rangein6">
+  <input type="range" min="-10.6" max="-5.5" value="-5.6" id="rangein7">
+  <input type="range" max="0" value="0" id="rangein8">
 
-<input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2012-11-28T23:59:59" id="datetimelocalin">
-<input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2008-03-01T23:59:59" id="datetimelocalunder">
-<input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2016-01-01T23:59:59" id="datetimelocalover">
+  <input type="range" max="-1" id="rangeover1">
+  <input type="range" min="200" id="rangeover2">
+  <input type="range" min="2" max="1" id="rangeover3">
+</div>
+
+<div id="inputDate">
+  <input type="date" min="2005-10-10" max="2020-10-10" value="2010-10-10" id="datein">
+  <input type="date" min="2010-10-10" max="2020-10-10" value="2005-10-10" id="dateunder">
+  <input type="date" min="2010-10-10" max="2020-10-10" value="2030-10-10" id="dateover">
+</div>
+
+<div id="inputTime">
+  <input type="time" min="01:00:00" max="05:00:00" value="02:00:00" id="timein">
+  <input type="time" min="02:00:00" max="05:00:00" value="01:00:00" id="timeunder">
+  <input type="time" min="02:00:00" max="05:00:00" value="07:00:00" id="timeover">
+</div>
+
+<div id="inputWeek">
+  <input type="week" min="2016-W05" max="2016-W10" value="2016-W07" id="weekin">
+  <input type="week" min="2016-W05" max="2016-W10" value="2016-W02" id="weekunder">
+  <input type="week" min="2016-W05" max="2016-W10" value="2016-W26" id="weekover">
+</div>
+
+<div id="inputMonth">
+  <input type="month" min="2000-04" max="2000-09" value="2000-06" id="monthin">
+  <input type="month" min="2000-04" max="2000-09" value="2000-02" id="monthunder">
+  <input type="month" min="2000-04" max="2000-09" value="2000-11" id="monthover">
+</div>
+
+<div id="inputDatetimeLocal">
+  <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2012-11-28T23:59:59" id="datetimelocalin">
+  <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2008-03-01T23:59:59" id="datetimelocalunder">
+  <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2016-01-01T23:59:59" id="datetimelocalover">
+</div>
 
 <!-- None of the following have range limitations since they have neither min nor max attributes -->
-<input type="number" value="0" id="numbernolimit">
-<input type="date" value="2010-10-10" id="datenolimit">
-<input type="time" value="02:00:00" id="timenolimit">
-<input type="week" value="2016-W07" id="weeknolimit">
-<input type="month" value="2000-06" id="monthnolimit">
-<input type="datetime-local" value="2012-11-28T23:59:59" id="datetimelocalnolimit">
+<div id="noLimit">
+  <input type="number" value="0" id="numbernolimit">
+  <input type="date" value="2010-10-10" id="datenolimit">
+  <input type="time" value="02:00:00" id="timenolimit">
+  <input type="week" value="2016-W07" id="weeknolimit">
+  <input type="month" value="2000-06" id="monthnolimit">
+  <input type="datetime-local" value="2012-11-28T23:59:59" id="datetimelocalnolimit">
+</div>
 
-<!-- range inputs have default minimum of 0 and default maximum of 100 -->
-<input type="range" value="50" id="range0">
+<div id="noValidate">
+  <input type=number value=0 min=0 max=10 disabled>
+  <input type="range" min="2" max="7" value="5" disabled>
+  <input type="date" min="2005-10-10" max="2020-10-10" value="2010-10-10" disabled>
+  <input type="time" min="01:00:00" max="05:00:00" value="02:00:00" disabled>
+  <input type="week" min="2016-W05" max="2016-W10" value="2016-W07" disabled>
+  <input type="month" min="2000-04" max="2000-09" value="2000-06" disabled>
+  <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2012-11-28T23:59:59" disabled>
 
-<!-- range input's value gets immediately clamped to the nearest boundary point -->
-<input type="range" min="2" max="7" value="5" id="range1">
-<input type="range" min="2" max="7" value="1" id="range2">
-<input type="range" min="2" max="7" value="9" id="range3">
+  <input type=number value=0 min=1 max=10 readonly>
+  <input type="range" max="-1" readonly>
+  <input type="date" min="2005-10-10" max="2020-10-10" value="2010-10-10" readonly>
+  <input type="time" min="02:00:00" max="05:00:00" value="01:00:00" readonly>
+  <input type="week" min="2016-W05" max="2016-W10" value="2016-W02" readonly>
+  <input type="month" min="2000-04" max="2000-09" value="2000-02" readonly>
+  <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2008-03-01T23:59:59" readonly>
+
+  <fieldset disabled>
+    <input type=number value=0 min=1 max=10>
+    <input type="range" max="-1">
+    <input type="date" min="2005-10-10" max="2020-10-10" value="2010-10-10">
+    <input type="time" min="02:00:00" max="05:00:00" value="01:00:00">
+    <input type="week" min="2016-W05" max="2016-W10" value="2016-W02">
+    <input type="month" min="2000-04" max="2000-09" value="2000-02">
+    <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2008-03-01T23:59:59">
+  </fieldset>
+
+  <datalist>
+    <input type=number value=11 min=0 max=10 >
+    <input type="range" min="2" max="1" >
+    <input type="date" min="2010-10-10" max="2020-10-10" value="2030-10-10" >
+    <input type="time" min="02:00:00" max="05:00:00" value="07:00:00" >
+    <input type="week" min="2016-W05" max="2016-W10" value="2016-W26" >
+    <input type="month" min="2000-04" max="2000-09" value="2000-11" >
+    <input type="datetime-local" min="2008-03-12T23:59:59" max="2015-02-13T23:59:59" value="2016-01-01T23:59:59" >
+  </datalist>
+</div>
 
 <!-- None of the following input types can have range limitations -->
-<input min="1" value="0" type="text">
-<input min="1" value="0" type="search">
-<input min="1" value="0" type="url">
-<input min="1" value="0" type="tel">
-<input min="1" value="0" type="email">
-<input min="1" value="0" type="password">
-<input min="1" value="#000000" type="color">
-<input min="1" value="0" type="checkbox">
-<input min="1" value="0" type="radio">
-<input min="1" value="0" type="file">
-<input min="1" value="0" type="submit">
-<input min="1" value="0" type="image">
-<!-- The following types are also barred from constraint validation -->
-<input min="1" value="0" type="hidden">
-<input min="1" value="0" type="button">
-<input min="1" value="0" type="reset">
+<div id="cantLimit">
+  <input min="1" value="0" type="text">
+  <input min="1" value="0" type="search">
+  <input min="1" value="0" type="url">
+  <input min="1" value="0" type="tel">
+  <input min="1" value="0" type="email">
+  <input min="1" value="0" type="password">
+  <input min="1" value="#000000" type="color">
+  <input min="1" value="0" type="checkbox">
+  <input min="1" value="0" type="radio">
+  <input min="1" value="0" type="file">
+  <input min="1" value="0" type="submit">
+  <input min="1" value="0" type="image">
+  <!-- The following types are also barred from constraint validation -->
+  <input min="1" value="0" type="hidden">
+  <input min="1" value="0" type="button">
+  <input min="1" value="0" type="reset">
+</div>
 
 <script>
-  testSelectorIdsMatch(":in-range", ["number1", "datein", "timein", "weekin", "monthin", "datetimelocalin", "range0", "range1", "range2", "range3"], "':in-range' matches all elements that are candidates for constraint validation, have range limitations, and that are neither suffering from an underflow nor suffering from an overflow");
+  function testName(inRange, element) {
+    let name = `:${inRange ? "in" : "out-of"}-range matches ${element} that are candidates for constraint validation, have range limitations, `;
+    name += `and that are ${inRange ? "n" : ""}either suffering from an underflow ${inRange ? "n" : ""}or suffering from an overflow`;
+    return name;
+  }
 
-  testSelectorIdsMatch(":out-of-range", ["number3", "number4", "dateunder", "dateover", "timeunder", "timeover", "weekunder", "weekover", "monthunder", "monthover", "datetimelocalunder", "datetimelocalover"], "':out-of-range' matches all elements that are candidates for constraint validation, have range limitations, and that are either suffering from an underflow or suffering from an overflow");
+  testSelectorIdsMatch(':in-range:out-of-range', [], ":in-range and :out-of-range don't match at the same time");
 
-  document.getElementById("number1").value = -10;
-  testSelectorIdsMatch(":in-range", ["datein", "timein", "weekin", "monthin", "datetimelocalin", "range0", "range1", "range2", "range3"], "':in-range' update number1's value < min");
-  testSelectorIdsMatch(":out-of-range", ["number1", "number3", "number4", "dateunder", "dateover", "timeunder", "timeover", "weekunder", "weekover", "monthunder", "monthover", "datetimelocalunder", "datetimelocalover"], "':out-of-range' update number1's value < min");
+  testSelectorIdsMatch("#inputNumber :in-range", ["numberin"], testName(true, "<input type=number>"));
+  testSelectorIdsMatch("#inputNumber :out-of-range", ["numberunder", "numberover"], testName(false, "<input type=number>"));
 
-  document.getElementById("number3").min = 0;
-  testSelectorIdsMatch(":in-range", ["number3", "datein", "timein", "weekin", "monthin", "datetimelocalin", "range0", "range1", "range2", "range3"], "':in-range' update number3's min < value");
-  testSelectorIdsMatch(":out-of-range", ["number1", "number4", "dateunder", "dateover", "timeunder", "timeover", "weekunder", "weekover", "monthunder", "monthover", "datetimelocalunder", "datetimelocalover"], "':out-of-range' update number3's min < value");
+  numberin.value = -10;
+  testSelectorIdsMatch("#numberin:in-range", [], ":in-range doesn't <input type=number> after changing value");
+  testSelectorIdsMatch("#numberin:out-of-range", ["numberin"], ":out-of-range matches <input type=number> after changing value");
+
+  numberunder.min = 0;
+  testSelectorIdsMatch("#numberunder:in-range", ["numberunder"], ":in-range matches <input type=number> after changing min");
+  testSelectorIdsMatch("#numberunder:out-of-range", [], ":out-of-range doesn't match <input type=number> after changing min");
+
+  numberover.max = 20;
+  testSelectorIdsMatch("#numberover:in-range", ["numberover"], ":in-range matches <input type=number> after changing max");
+  testSelectorIdsMatch("#numberover:out-of-range", [], ":out-of-range doesn't match <input type=number> after changing max");
+
+
+  testSelectorIdsMatch("#inputRange :in-range", ["rangein1", "rangein2", "rangein3", "rangein4", "rangein5", "rangein6", "rangein7", "rangein8"], testName(true, "<input type=range>"));
+  testSelectorIdsMatch("#inputRange :out-of-range", ["rangeover1", "rangeover2", "rangeover3"], testName(false, "<input type=range>"));
+
+  rangein8.max = -1;
+  testSelectorIdsMatch("#rangein8:in-range", [], ":in-range doesn't match <input type=range> after changing max");
+  testSelectorIdsMatch("#rangein8:out-of-range", ["rangein8"], ":out-of-range matches <input type=range> after changing max");
+
+  rangeover1.min = -1;
+  testSelectorIdsMatch("#rangeover1:in-range", ["rangeover1"], ":in-range matches <input type=range> after changing min");
+  testSelectorIdsMatch("#rangeover1:out-of-range", [], ":out-of-range doesn't match <input type=range> after changing min");
+
+  rangeover2.value = 50;
+  testSelectorIdsMatch("#rangeover2:in-range", [], ":in-range still doesn't match <input type=range> after setting value");
+  testSelectorIdsMatch("#rangeover2:out-of-range", ["rangeover2"], ":out-of-range still matches <input type=range> after setting value");
+
+  rangeover2.max = 300;
+  testSelectorIdsMatch("#rangeover2:in-range", ["rangeover2"], ":in-range matches <input type=range> after changing max");
+  testSelectorIdsMatch("#rangeover2:out-of-range", [], ":out-of-range doesn't match <input type=range> after changing max");
+
+  rangeover3.max = 5.6;
+  testSelectorIdsMatch("#rangeover3:in-range", ["rangeover3"], ":in-range matches <input type=range> after changing max(floating number)");
+  testSelectorIdsMatch("#rangeover3:out-of-range", [], ":out-of-range doesn't match <input type=range> after changing max(floating number)");
+
+
+  testSelectorIdsMatch("#inputDate :in-range", ["datein"], testName(true, "<input type=date>"));
+  testSelectorIdsMatch("#inputDate :out-of-range", ["dateunder", "dateover"], testName(false, "<input type=date>"));
+
+  testSelectorIdsMatch("#inputTime :in-range", ["timein"], testName(true, "<input type=time>"));
+  testSelectorIdsMatch("#inputTime :out-of-range", ["timeunder", "timeover"], testName(false, "<input type=time>"));
+
+  testSelectorIdsMatch("#inputWeek :in-range", ["weekin"], testName(true, "<input type=week>"));
+  testSelectorIdsMatch("#inputWeek :out-of-range", ["weekunder", "weekover"], testName(false, "<input type=week>"));
+
+  testSelectorIdsMatch("#inputMonth :in-range", ["monthin"], testName(true, "<input type=month>"));
+  testSelectorIdsMatch("#inputMonth :out-of-range", ["monthunder", "monthover"], testName(false, "<input type=month>"));
+
+  testSelectorIdsMatch("#inputDatetimeLocal :in-range", ["datetimelocalin"], testName(true, "<input type=datetime-local>"));
+  testSelectorIdsMatch("#inputDatetimeLocal :out-of-range", ["datetimelocalunder", "datetimelocalover"], testName(false, "<input type=datetime-local>"));
+
+
+  testSelectorIdsMatch("#noLimit :in-range", [], ":in-range doesn't match elements that are candidates for constraint validation and don't have range limitations");
+  testSelectorIdsMatch("#noLimit :out-of-range", [], ":out-of-range doesn't match elements that are candidates for constraint validation and don't have range limitations");
+
+  testSelectorIdsMatch("#noValidate :in-range", [], ":in-range doesn't match elements that are not candidates for constraint validation");
+  testSelectorIdsMatch("#noValidate :out-of-range", [], ":out-of-range doesn't match elements that are not candidates for constraint validation");
+
+  testSelectorIdsMatch("#cantLimit :in-range", [], ":in-range doesn't match elements that can't be range limited");
+  testSelectorIdsMatch("#cantLimit :out-of-range", [], ":out-of-range doesn't match elements that can't be range limited");
 </script>

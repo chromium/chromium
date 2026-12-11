@@ -82,6 +82,20 @@
         {conditions: {max: "-1", value: "-.8"}, expected: true, name: "[target] The value is greater than max(special floating number)"},
         {conditions: {max: "-5e-1", value: "5e+2"}, expected: true, name: "[target] The value is greater than max(scientific notation)"},
       ]
+    },
+    {
+      tag: "input",
+      types: ["range"],
+      testData: [
+        {conditions: {max: "", value: "10"}, expected: false, name: "[target] The default max is greater than value"},
+        {conditions: {max: "5", value: ""}, expected: false, name: "[target] The max is greater than the default value"},
+        {conditions: {max: "5", value: "4"}, expected: false, name: "[target] The max is greater than value(integer)"},
+        {conditions: {max: "-5.5", min: "-10.6", value: "-5.6"}, expected: false, name: "[target] The max is greater than value(floating number)"},
+        {conditions: {max: "-0", value: "0"}, expected: false, name: "[target] The max is equal to value"},
+        {conditions: {max: "-1", value: "0"}, expected: true, name: "[target] The value is greater than max and equal to the default min"},
+        {conditions: {max: "", min: "200", value: "200"}, expected: true, name: "[target] The value is greater than the default max and equal to min"},
+        {conditions: {max: "1", min: "2", value: "2"}, expected: true, name: "[target] The value is greater than max and equal to min"}
+      ]
     }
    ];
 

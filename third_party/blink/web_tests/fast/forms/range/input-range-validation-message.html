@@ -41,7 +41,7 @@ debug('Step mismatch')
 shouldBeEqualToString('testIt("55", "0", "100", "10")', '');
 
 debug('Range invalid');
-shouldBeEqualToString('testIt("10", "100", "50")', '');
+shouldBeEqualToString('testIt("10", "100", "50")', 'Minimum value (100) must be less than the maximum value (50).');
 
 </script>
 </body>

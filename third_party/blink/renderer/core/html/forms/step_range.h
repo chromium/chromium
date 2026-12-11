@@ -110,8 +110,9 @@ class CORE_EXPORT StepRange {
 
   // Map value into 0-1 range
   Decimal ProportionFromValue(const Decimal& value) const {
-    if (minimum_ == maximum_)
+    if (minimum_ >= maximum_) {
       return 0;
+    }
 
     return (value - minimum_) / (maximum_ - minimum_);
   }
@@ -126,7 +127,7 @@ class CORE_EXPORT StepRange {
   Decimal AcceptableError() const;
   Decimal RoundByStep(const Decimal& value, const Decimal& base) const;
 
-  const Decimal maximum_;  // maximum must be >= minimum.
+  const Decimal maximum_;  // maximum may be less than minimum.
   const Decimal minimum_;
   const Decimal step_;
   const Decimal step_base_;

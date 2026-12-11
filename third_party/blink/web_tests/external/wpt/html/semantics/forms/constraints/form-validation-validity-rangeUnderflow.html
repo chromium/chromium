@@ -80,6 +80,17 @@
         {conditions: {min: "1", value: "-.8"}, expected: true, name: "[target] The value is less than min(special floating number)"},
         {conditions: {min: "5e+2", value: "-5e-1"}, expected: true, name: "[target] The value is less than min(scientific notation)"}
       ]
+    },
+    {
+      tag: "input",
+      types: ["range"],
+      testData: [
+        {conditions: {min: "", value: "10"}, expected: false, name: "[target] The default min is less than value"},
+        {conditions: {min: "5", value: ""}, expected: false, name: "[target] The min is less than the default value"},
+        {conditions: {min: "4", value: "5"}, expected: false, name: "[target] The min is less than value(integer)"},
+        {conditions: {min: "-5.6", value: "-5.5"}, expected: false, name: "[target] The min is less than value(floating number)"},
+        {conditions: {min: "+0", value: "0"}, expected: false, name: "[target] The min is equal to value"}
+      ]
     }
   ];
 

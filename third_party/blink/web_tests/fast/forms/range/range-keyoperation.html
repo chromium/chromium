@@ -15,6 +15,7 @@
 <input type=range id=step-any min=0 max=200 value=100 step='any' onchange='handleChange()' style='writing-mode: vertical-lr;'>
 <input type=range id=small-range min=0 max=10 value=6 step=3 onchange='handleChange()' style='writing-mode: vertical-lr;'>
 <input type=range id=disabled disabled min=0 max=100 value=1 step=1 onchange='handleChange()' style='writing-mode: vertical-lr;'>
+<input type=range id=reversed-range min=10 max=5 value=7 onchange='handleChange()'>
 
 <script>
 
@@ -337,6 +338,19 @@ test(() => {
   assert_equals(input.value, '1');
   input.readOnly = false;
 }, 'Disabled and read-only');
+
+test(() => {
+  const input = document.getElementById('reversed-range');
+  input.focus();
+  const lastChangeEventCounter = changeEventCounter;
+  const expected = input.value;
+  for (const key of ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+                     'PageUp', 'PageDown', 'Home', 'End']) {
+    sendKey(input, key);
+    assert_equals(input.value, expected, `${key} must not change value`);
+  }
+  assert_equals(changeEventCounter, lastChangeEventCounter);
+}, 'Reversed range (max < min) ignores keyboard stepping');
 </script>
 </body>
 </html>
