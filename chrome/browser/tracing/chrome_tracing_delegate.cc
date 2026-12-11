@@ -21,11 +21,11 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_otr_state.h"
 #include "chrome/common/channel_info.h"
 #include "chrome/common/pref_names.h"
-#include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/tracing/common/background_tracing_metrics_provider.h"
 #include "components/tracing/common/background_tracing_state_manager.h"
@@ -144,9 +144,10 @@ bool ChromeTracingDelegate::IsRecordingAllowed(
   }
 
   // Local scenarios save traces locally without uploading to metrics servers,
-  // so they do not require UMA metrics consent.
+  // so they do not require UMA metrics choice to be enabled.
   if (!*is_local_scenario &&
-      !local_state_->GetBoolean(metrics::prefs::kMetricsReportingEnabled)) {
+      !ChromeMetricsServiceAccessor::IsMetricsAndCrashReportingEnabled(
+          &local_state_.get())) {
     UMA_HISTOGRAM_ENUMERATION(
         "Tracing.Background.FinalizationDisallowedReason",
         TracingFinalizationDisallowedReason::kMetricsReportingDisabled);

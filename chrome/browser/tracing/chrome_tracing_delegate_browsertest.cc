@@ -25,13 +25,13 @@
 #include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/browser_process.h"
+#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_otr_state.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/in_process_browser_test.h"
-#include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/tracing/common/background_tracing_state_manager.h"
 #include "components/tracing/common/pref_names.h"
@@ -108,10 +108,15 @@ class ChromeTracingDelegateBrowserTest : public InProcessBrowserTest {
   void SetUpOnMainThread() override {
     InProcessBrowserTest::SetUpOnMainThread();
 
-    PrefService* local_state = g_browser_process->local_state();
-    DCHECK(local_state);
-    local_state->SetBoolean(metrics::prefs::kMetricsReportingEnabled, true);
+    ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+        &metrics_reporting_enabled_);
     content::TracingController::GetInstance();  // Create tracing agents.
+  }
+
+  void TearDownOnMainThread() override {
+    ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+        nullptr);
+    InProcessBrowserTest::TearDownOnMainThread();
   }
 
   bool StartScenario(
@@ -148,6 +153,9 @@ class ChromeTracingDelegateBrowserTest : public InProcessBrowserTest {
       const std::string& trigger_name = "upload_trigger") {
     base::trace_event::EmitNamedTrigger(trigger_name);
   }
+
+ protected:
+  bool metrics_reporting_enabled_ = true;
 };
 
 std::string GetSessionStateJson() {
@@ -218,6 +226,13 @@ IN_PROC_BROWSER_TEST_F(ChromeTracingDelegateBrowserTest,
   TestBackgroundTracingHelper background_tracing_helper;
   TriggerPreemptiveScenario();
   background_tracing_helper.WaitForScenarioIdle();
+}
+
+IN_PROC_BROWSER_TEST_F(ChromeTracingDelegateBrowserTest,
+                       MetricsReportingDisabledBlocksRecording) {
+  metrics_reporting_enabled_ = false;
+  EXPECT_FALSE(
+      StartScenario(tracing::BackgroundTracingManager::ANONYMIZE_DATA));
 }
 
 }  // namespace tracing

@@ -6,11 +6,11 @@
 
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "chrome/browser/metrics/chrome_metrics_service_accessor.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/android/tab_model/tab_model_test_helper.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
-#include "components/metrics/metrics_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/tracing_delegate.h"
 #include "content/public/test/browser_task_environment.h"
@@ -21,7 +21,9 @@ TEST(ChromeTracingDelegateAndroidTest,
   content::BrowserTaskEnvironment task_environment{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
-  local_state->SetBoolean(metrics::prefs::kMetricsReportingEnabled, true);
+  bool metrics_enabled = true;
+  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+      &metrics_enabled);
 
   ChromeTracingDelegate delegate(*local_state);
   TestingProfile regular_profile;
@@ -48,4 +50,26 @@ TEST(ChromeTracingDelegateAndroidTest,
   const base::TimeTicks next_session_start = base::TimeTicks::Now();
   EXPECT_TRUE(delegate.IsRecordingAllowed(
       content::TracingDelegate::IsLocalScenario(false), next_session_start));
+
+  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(nullptr);
+}
+
+TEST(ChromeTracingDelegateAndroidTest,
+     DisallowsRecordingWhenMetricsChoiceDisabled) {
+  content::BrowserTaskEnvironment task_environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  PrefService* local_state = TestingBrowserProcess::GetGlobal()->local_state();
+  bool metrics_enabled = false;
+  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(
+      &metrics_enabled);
+
+  ChromeTracingDelegate delegate(*local_state);
+  const base::TimeTicks session_start = base::TimeTicks::Now();
+
+  EXPECT_FALSE(delegate.IsRecordingAllowed(
+      content::TracingDelegate::IsLocalScenario(false), session_start));
+  EXPECT_TRUE(delegate.IsRecordingAllowed(
+      content::TracingDelegate::IsLocalScenario(true), session_start));
+
+  ChromeMetricsServiceAccessor::SetMetricsAndCrashReportingForTesting(nullptr);
 }

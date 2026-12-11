@@ -22,6 +22,7 @@ class CampaignsManagerClientImpl;
 class ChromeMetricsServiceClient;
 class ChromePasswordManagerClient;
 class ChromeSyncClient;
+class ChromeTracingDelegate;
 class DeviceInfoSyncClientImpl;
 class GlobalFeatures;
 class HttpsFirstModeService;
@@ -145,6 +146,7 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class ChromeContentBrowserClient;
   friend class ChromeMetricsServicesManagerClient;
   friend class ChromeSyncClient;
+  friend class ChromeTracingDelegate;
   friend class ChromeDomainReliabilityDelegate;
   friend class domain_reliability::TestDomainReliabilityServiceDelegate;
   friend class extensions::ChromeGuestViewManagerDelegate;

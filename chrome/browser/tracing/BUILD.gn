@@ -45,7 +45,6 @@ source_set("impl") {
     "//chrome/common:channel_info",
     "//chrome/common:constants",
     "//components/metrics",
-    "//components/metrics:metrics_pref_names",
     "//components/metrics:net",
     "//components/prefs",
     "//components/tracing:background_tracing_utils",
@@ -102,7 +101,6 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui/android/tab_model:test_support",
-      "//components/metrics:metrics_pref_names",
       "//components/prefs",
     ]
   }
@@ -119,12 +117,12 @@ if (!is_android) {
       "//base/test:test_support",
       "//chrome/app:command_ids",
       "//chrome/browser:browser_process",
+      "//chrome/browser/metrics",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/ui:browser_commands",
       "//chrome/browser/ui:browser_otr_state",
       "//chrome/common:constants",
       "//chrome/test/base:in_process_browser_test",
-      "//components/metrics:metrics_pref_names",
       "//components/prefs",
       "//content/test:test_support",
       "//services/tracing/public/cpp/background_tracing",
