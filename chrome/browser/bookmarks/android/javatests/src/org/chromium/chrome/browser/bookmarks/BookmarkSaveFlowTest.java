@@ -46,7 +46,6 @@ import org.chromium.chrome.browser.commerce.PriceTrackingUtilsJni;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.SyncTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
@@ -120,7 +119,7 @@ public class BookmarkSaveFlowTest {
                                     mActivity,
                                     mBottomSheetController,
                                     mShoppingService,
-                                    ProfileManager.getLastUsedRegularProfile(),
+                                    mCtaTestRule.getProfile(/* incognito= */ false),
                                     mIdentityManager,
                                     new BookmarkManagerOpenerImpl(),
                                     mPriceDropNotificationManager);

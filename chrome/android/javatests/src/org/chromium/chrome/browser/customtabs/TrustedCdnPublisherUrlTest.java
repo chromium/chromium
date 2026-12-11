@@ -73,7 +73,6 @@ import org.chromium.chrome.browser.offlinepages.ClientId;
 import org.chromium.chrome.browser.offlinepages.OfflinePageBridge;
 import org.chromium.chrome.browser.omnibox.UrlBar;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TrustedCdn;
 import org.chromium.chrome.browser.test.ScreenShooter;
@@ -382,7 +381,8 @@ public class TrustedCdnPublisherUrlTest {
         OfflinePageBridge offlinePageBridge =
                 ThreadUtils.runOnUiThreadBlocking(
                         () -> {
-                            Profile profile = ProfileManager.getLastUsedRegularProfile();
+                            Profile profile =
+                                    mCustomTabActivityTestRule.getProfile(/* incognito= */ false);
                             return OfflinePageBridge.getForProfile(profile);
                         });
 

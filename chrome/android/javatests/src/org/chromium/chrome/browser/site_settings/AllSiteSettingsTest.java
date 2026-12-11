@@ -42,7 +42,6 @@ import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.settings.SettingsActivity;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
@@ -93,8 +92,8 @@ public class AllSiteSettingsTest {
     public final AutoResetCtaTransitTestRule mActivityTestRule =
             ChromeTransitTestRules.autoResetCtaActivityRule();
 
-    private static BrowserContextHandle getBrowserContextHandle() {
-        return ProfileManager.getLastUsedRegularProfile();
+    private BrowserContextHandle getBrowserContextHandle() {
+        return mActivityTestRule.getProfile(/* incognito= */ false);
     }
 
     @Before
