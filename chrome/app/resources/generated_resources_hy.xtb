@@ -520,7 +520,7 @@
 <translation id="1570990174567554976">«<ph name="BOOKMARK_TITLE" />» էջանիշների պանակը ստեղծված է։</translation>
 <translation id="1571041387761170095">Թույլ կամ կրկնվող գաղտնաբառեր չեն հայտնաբերվել</translation>
 <translation id="1571304935088121812">Պատճենել օգտանունը</translation>
-<translation id="1571371559291327711">&amp;Որոնում, խմբագրում և այլ գործիքներ</translation>
+<translation id="1571371559291327711">&amp;Գտնել, խմբագրել և այլ գործիքներ</translation>
 <translation id="1571738973904005196">Դիտել ներդիրը՝ <ph name="TAB_ORIGIN" /></translation>
 <translation id="1572139610531470719"><ph name="WINDOW_TITLE" /> (հյուր)</translation>
 <translation id="1573127087832371028">Նկարագրեք խնդիրը</translation>
@@ -1229,7 +1229,7 @@
 <translation id="2348729153658512593"><ph name="WINDOW_TITLE" /> – Պահանջվում է թույլտվություն։ Արձագանքելու համար սեղմեք Ctrl + Forward։</translation>
 <translation id="2349610121459545414">Թույլատրել այս կայքին նախկինի պես օգտագործել ձեր տեղադրության մասին տվյալները</translation>
 <translation id="2350133097354918058">Կրկին բեռնվեց</translation>
-<translation id="2351165193188463938">Դուք այժմ դիտարկում եք Gemini Enterprise-ով</translation>
+<translation id="2351165193188463938">Դուք այժմ օգտագործում եք Gemini Enterprise</translation>
 <translation id="2352662711729498748">&lt;1 ՄԲ</translation>
 <translation id="2353297238722298836">Տեսախցիկի ու խոսափողի օգտագործումը թույլատրված է</translation>
 <translation id="2353682139907904963">Նոր ընդլայնումներ ամրացրեք գործիքագոտում</translation>
