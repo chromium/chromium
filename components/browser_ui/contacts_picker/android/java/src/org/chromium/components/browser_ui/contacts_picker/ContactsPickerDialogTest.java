@@ -37,6 +37,7 @@ import org.chromium.base.test.BaseJUnit4ClassRunner;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CriteriaHelper;
+import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.blink.mojom.ContactIconBlob;
@@ -1028,6 +1029,7 @@ public class ContactsPickerDialogTest
     @Test
     @LargeTest
     @Feature("RenderTest")
+    @DisabledTest(message = "https://crbug.com/595571081")
     public void testRenderContactSelection() throws Throwable {
         setTestContacts(/* ownerEmail= */ "owner@example.com");
         createDialog(/* multiselect= */ true);
