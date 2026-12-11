@@ -9,6 +9,8 @@
 #include "third_party/blink/renderer/core/editing/markers/custom_highlight_marker.h"
 #include "third_party/blink/renderer/core/editing/markers/document_marker_controller.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/geometry/dom_rect.h"
+#include "third_party/blink/renderer/core/geometry/dom_rect_list.h"
 #include "third_party/blink/renderer/core/highlight/highlight.h"
 #include "third_party/blink/renderer/core/highlight/highlight_registry.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -250,6 +252,42 @@ TEST_F(OpaqueRangeTest, GeometryQueriesDisposeInnerRanges) {
   EXPECT_FALSE(GetDocument().HasRanges());
   collapsed_range->getBoundingClientRect();
   EXPECT_FALSE(GetDocument().HasRanges());
+}
+
+TEST_F(OpaqueRangeTest, GeometryAndHighlightsDuringAutofillPreview) {
+  SetBodyContent("<textarea>Hello World</textarea>");
+  auto* textarea =
+      To<HTMLTextAreaElement>(GetDocument().body()->firstElementChild());
+  auto* range = textarea->createValueRange(0, 5, ASSERT_NO_EXCEPTION);
+
+  ASSERT_EQ(1u, RegisterHighlightAndGetMarkers(range).size());
+  const DOMRect* initial_rect = range->getBoundingClientRect();
+  const gfx::PointF center = initial_rect->Center();
+  auto* registry = HighlightRegistry::From(*GetDocument().domWindow());
+  auto hits_highlight = [&] {
+    return !registry->highlightsFromPoint(center.x(), center.y(), nullptr)
+                .empty();
+  };
+  ASSERT_TRUE(hits_highlight());
+  ASSERT_EQ(1u, range->getClientRects()->length());
+
+  textarea->SetSuggestedValue("Autofill preview");
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(0u, range->getClientRects()->length());
+  EXPECT_EQ(*DOMRect::Create(), *range->getBoundingClientRect());
+  auto* text_node = To<Text>(textarea->InnerEditorElement()->firstChild());
+  EXPECT_TRUE(GetDocument()
+                  .Markers()
+                  .MarkersFor(*text_node,
+                              DocumentMarker::MarkerTypes::CustomHighlight())
+                  .empty());
+  EXPECT_FALSE(hits_highlight());
+
+  textarea->SetSuggestedValue(String());
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(1u, range->getClientRects()->length());
+  EXPECT_EQ(*initial_rect, *range->getBoundingClientRect());
+  EXPECT_TRUE(hits_highlight());
 }
 
 TEST_F(OpaqueRangeTest, GetRangeForValueResolvesToInnerEditor) {

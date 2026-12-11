@@ -168,7 +168,10 @@ DOMRect* OpaqueRange::getBoundingClientRect() const {
 }
 
 EphemeralRange OpaqueRange::GetRangeForValue() const {
-  if (!element_ || !element_->isConnected()) {
+  // The inner editor displays preview text while a suggested value is active.
+  // Skip resolving so geometry and highlights do not leak unaccepted previews.
+  if (!element_ || !element_->isConnected() ||
+      !element_->SuggestedValue().empty()) {
     return EphemeralRange();
   }
 

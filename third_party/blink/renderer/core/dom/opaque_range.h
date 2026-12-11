@@ -72,8 +72,9 @@ class CORE_EXPORT OpaqueRange final : public AbstractRange {
   // Returns an EphemeralRange spanning the stored value offsets within the
   // element's inner editor, forcing a style/layout update. Returns a null
   // EphemeralRange if the element is disconnected, has no layout object, or
-  // has no inner editor. Callers needing a live `Range` must create it
-  // themselves from the returned positions, and own disposing of it.
+  // has no inner editor, or is displaying a suggested value. Callers needing a
+  // live `Range` must create it themselves from the returned positions, and own
+  // disposing of it.
   EphemeralRange GetRangeForValue() const;
 
  private:
