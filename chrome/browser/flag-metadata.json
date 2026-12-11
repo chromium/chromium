@@ -6690,11 +6690,6 @@
     "expiry_milestone": 165
   },
   {
-    "name": "light-app-bar",
-    "owners": [ "gambard@chromium.org", "meridian@google.com" ],
-    "expiry_milestone": 160
-  },
-  {
     "name": "linked-accounts",
     "owners": ["msalama@chromium.org", "chrome-signin-desktop-team@google.com"],
     "expiry_milestone": 170

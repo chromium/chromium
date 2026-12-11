@@ -179,13 +179,8 @@ void AddCutoutToPath(UIBezierPath* path,
     return;
   }
 
-  UIBlurEffectStyle blurStyle;
-  if (IsLightAppBarEnabled()) {
-    blurStyle = _incognito ? UIBlurEffectStyleSystemMaterialDark
-                           : UIBlurEffectStyleSystemMaterial;
-  } else {
-    blurStyle = UIBlurEffectStyleSystemMaterialDark;
-  }
+  UIBlurEffectStyle blurStyle = _incognito ? UIBlurEffectStyleSystemMaterialDark
+                                           : UIBlurEffectStyleSystemMaterial;
   _blurView.effect = [UIBlurEffect effectWithStyle:blurStyle];
 }
 
@@ -198,8 +193,7 @@ void AddCutoutToPath(UIBezierPath* path,
 // Updates the shadow of the app bar.
 - (void)updateShadow {
   if (!_incognito &&
-      self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight &&
-      IsLightAppBarEnabled()) {
+      self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight) {
     _shadowLayer.opacity = _hideColorBackground ? 0 : kLightShadowOpacity;
     _shadowLayer.shadowOffset = CGSizeMake(0, kLightShadowOffset);
     _shadowLayer.shadowRadius = kLightShadowRadius;

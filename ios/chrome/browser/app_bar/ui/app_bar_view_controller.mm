@@ -158,14 +158,12 @@ bool IsTabGridAppearance(std::optional<OpenNewTabButtonAppearance> appearance) {
 
 // Returns the color to be used as foreground color for the buttons.
 UIColor* ButtonsForegroundColor() {
-  return IsLightAppBarEnabled() ? [UIColor colorNamed:kGrey900Color]
-                                : UIColor.whiteColor;
+  return [UIColor colorNamed:kGrey900Color];
 }
 
 // Returns the inverted foreground color for the buttons.
 UIColor* InvertedButtonsForegroundColor() {
-  return IsLightAppBarEnabled() ? [UIColor colorNamed:kGrey50Color]
-                                : UIColor.blackColor;
+  return [UIColor colorNamed:kGrey50Color];
 }
 
 // Returns the configuration for all the symbols.
@@ -1360,17 +1358,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   UIColor* foregroundColor =
       [ButtonsForegroundColor() colorWithAlphaComponent:activeAlpha];
   config.baseForegroundColor = foregroundColor;
-  if (IsFiveButtonAppBarLayoutEnabled() && !IsLightAppBarEnabled() &&
-      (button == _backButton || button == _forwardButton)) {
-    // `plainButtonConfiguration` ignores `baseForegroundColor` when disabled
-    // and substitutes `tertiaryLabelColor` for the button's trait collection,
-    // which renders dark-on-dark when the device is in Light Mode and
-    // `kLightAppBar` is off. Applying `foregroundColor` via
-    // `imageColorTransformer` preserves the intended 50% dimmed symbol color.
-    config.imageColorTransformer = ^UIColor*(UIColor*) {
-      return foregroundColor;
-    };
-  }
 
   [self updateVerticalInsetsForButtonConfiguration:config];
 
@@ -1773,17 +1760,13 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
 // Tab Grid visibility.
 - (void)updateShadowForButton:(UIButton*)button {
   BOOL hideShadow =
-      (self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight &&
-       IsLightAppBarEnabled()) ||
+      self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight ||
       (_isTabGridVisible && [self hasOpenNewTabBackgroundForButton:button]);
   button.layer.shadowOpacity = hideShadow ? 0 : kButtonShadowOpacity;
 }
 
 // Updates the interface style of the app bar.
 - (void)updateInterfaceStyle {
-  if (!IsLightAppBarEnabled()) {
-    return;
-  }
   if (_isTabGridVisible || _incognito) {
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   } else {
@@ -1958,19 +1941,13 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   }
   UIPreviewParameters* parameters =
       [self contextMenuPreviewParametersForView:previewView];
-  if (IsLightAppBarEnabled()) {
-    parameters.backgroundColor = [UIColor
-        colorWithDynamicProvider:^UIColor*(UITraitCollection* traitCollection) {
-          if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
-            return [UIColor colorNamed:kAppBarIncognitoColor];
-          }
-          return [UIColor colorNamed:kGrey200Color];
-        }];
-  } else {
-    parameters.backgroundColor =
-        _incognito ? [UIColor colorNamed:kAppBarIncognitoColor]
-                   : [UIColor colorNamed:kAppBarColor];
-  }
+  parameters.backgroundColor = [UIColor
+      colorWithDynamicProvider:^UIColor*(UITraitCollection* traitCollection) {
+        if (traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark) {
+          return [UIColor colorNamed:kAppBarIncognitoColor];
+        }
+        return [UIColor colorNamed:kGrey200Color];
+      }];
   return [[UITargetedPreview alloc] initWithView:previewView
                                       parameters:parameters];
 }

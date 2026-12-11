@@ -1117,12 +1117,6 @@ bool IsGreyImageCIFilterEnabled() {
   return base::FeatureList::IsEnabled(kGreyImageCIFilter);
 }
 
-BASE_FEATURE(kLightAppBar, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsLightAppBarEnabled() {
-  return base::FeatureList::IsEnabled(kLightAppBar);
-}
-
 BASE_FEATURE(kAssistantAimThreads, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsAssistantAimThreadsEnabled() {

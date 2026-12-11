@@ -903,12 +903,6 @@ BASE_DECLARE_FEATURE(kGreyImageCIFilter);
 // Returns true if the `kGreyImageCIFilter` feature flag is enabled.
 bool IsGreyImageCIFilterEnabled();
 
-// Enables the LightAppBar feature.
-BASE_DECLARE_FEATURE(kLightAppBar);
-
-// Returns true if the LightAppBar feature is enabled.
-bool IsLightAppBarEnabled();
-
 // Enables the AssistantAimThreads feature.
 BASE_DECLARE_FEATURE(kAssistantAimThreads);
 

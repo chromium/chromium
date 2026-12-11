@@ -978,11 +978,9 @@ TEST_F(AppBarViewControllerTest, TestTabGridSymbolUpdatedWhenHidden) {
   }
 }
 
-// Test that the user interface style is overridden to dark in the Tab Grid or
-// Incognito when `kLightAppBar` is enabled.
-TEST_F(AppBarViewControllerTest, TestLightAppBarInterfaceStyle) {
-  base::test::ScopedFeatureList scoped_feature_list(kLightAppBar);
-
+// Tests that the user interface style is overridden to dark in the Tab Grid or
+// Incognito.
+TEST_F(AppBarViewControllerTest, TestInterfaceStyle) {
   EXPECT_EQ(view_controller_.overrideUserInterfaceStyle,
             UIUserInterfaceStyleUnspecified);
 
@@ -1003,63 +1001,28 @@ TEST_F(AppBarViewControllerTest, TestLightAppBarInterfaceStyle) {
             UIUserInterfaceStyleUnspecified);
 }
 
-// Test that the user interface style is not overridden when `kLightAppBar` is
-// disabled.
-TEST_F(AppBarViewControllerTest, TestLightAppBarDisabledInterfaceStyle) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(kLightAppBar);
+// Tests that button shadows are hidden in the light interface style and shown
+// in Incognito.
+TEST_F(AppBarViewControllerTestManual, TestButtonShadowOpacity) {
+  AppBarViewController* vc = [[AppBarViewController alloc] init];
+  vc.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+  [vc loadViewIfNeeded];
 
-  [view_controller_ setTabGridVisible:YES];
-  EXPECT_EQ(view_controller_.overrideUserInterfaceStyle,
-            UIUserInterfaceStyleUnspecified);
+  UIButton* assistantButton = [vc valueForKey:@"assistantButton"];
+  UIButton* openNewTabButton = [vc valueForKey:@"openNewTabButton"];
+  UIButton* tabGridButton = [vc valueForKey:@"tabGridButton"];
+  ASSERT_NE(assistantButton, nil);
+  ASSERT_NE(openNewTabButton, nil);
+  ASSERT_NE(tabGridButton, nil);
+  EXPECT_EQ(assistantButton.layer.shadowOpacity, 0.0f);
+  EXPECT_EQ(openNewTabButton.layer.shadowOpacity, 0.0f);
+  EXPECT_EQ(tabGridButton.layer.shadowOpacity, 0.0f);
 
-  [view_controller_ setIncognito:YES];
-  EXPECT_EQ(view_controller_.overrideUserInterfaceStyle,
-            UIUserInterfaceStyleUnspecified);
-}
-
-// Test that button shadow opacity updates for light and dark interface styles
-// when `kLightAppBar` is enabled vs. disabled.
-TEST_F(AppBarViewControllerTestManual, TestLightAppBarButtonShadowOpacity) {
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitAndDisableFeature(kLightAppBar);
-
-    AppBarViewController* vc = [[AppBarViewController alloc] init];
-    vc.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-    [vc loadViewIfNeeded];
-
-    UIButton* assistantButton = [vc valueForKey:@"assistantButton"];
-    ASSERT_NE(assistantButton, nil);
-    EXPECT_GT(assistantButton.layer.shadowOpacity, 0.0f);
-  }
-
-  {
-    base::test::ScopedFeatureList scoped_feature_list;
-    scoped_feature_list.InitWithFeatures(
-        {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout, kLightAppBar},
-        {});
-
-    AppBarViewController* vc = [[AppBarViewController alloc] init];
-    vc.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-    [vc loadViewIfNeeded];
-
-    UIButton* assistantButton = [vc valueForKey:@"assistantButton"];
-    UIButton* openNewTabButton = [vc valueForKey:@"openNewTabButton"];
-    UIButton* tabGridButton = [vc valueForKey:@"tabGridButton"];
-    ASSERT_NE(assistantButton, nil);
-    ASSERT_NE(openNewTabButton, nil);
-    ASSERT_NE(tabGridButton, nil);
-    EXPECT_EQ(assistantButton.layer.shadowOpacity, 0.0f);
-    EXPECT_EQ(openNewTabButton.layer.shadowOpacity, 0.0f);
-    EXPECT_EQ(tabGridButton.layer.shadowOpacity, 0.0f);
-
-    [vc setIncognito:YES];
-    [vc.view layoutIfNeeded];
-    EXPECT_GT(assistantButton.layer.shadowOpacity, 0.0f);
-    EXPECT_GT(openNewTabButton.layer.shadowOpacity, 0.0f);
-    EXPECT_GT(tabGridButton.layer.shadowOpacity, 0.0f);
-  }
+  [vc setIncognito:YES];
+  [vc.view layoutIfNeeded];
+  EXPECT_GT(assistantButton.layer.shadowOpacity, 0.0f);
+  EXPECT_GT(openNewTabButton.layer.shadowOpacity, 0.0f);
+  EXPECT_GT(tabGridButton.layer.shadowOpacity, 0.0f);
 }
 
 // Returns whether `view` has a `UIContextMenuInteraction` attached whose
@@ -1151,78 +1114,6 @@ TEST_F(AppBarViewControllerTest, TestTabGridButtonTouchDown) {
   [view_controller_ setTabGridVisible:YES];
   [button sendActionsForControlEvents:UIControlEventTouchDown];
   EXPECT_OCMOCK_VERIFY(scene_handler);
-}
-
-// Tests that in the five-button layout, disabled back and forward buttons keep
-// a dimmed white `imageColorTransformer` in Light Mode when `kLightAppBar` is
-// disabled rather than falling back to dark `tertiaryLabelColor`.
-TEST_F(AppBarViewControllerTestManual,
-       TestFiveButtonNavigationButtonsDisabledImageColor) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {kLightAppBar});
-
-  AppBarViewController* vc = [[AppBarViewController alloc] init];
-  vc.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-  [vc loadViewIfNeeded];
-
-  UIButton* back_button = [vc valueForKey:@"backButton"];
-  UIButton* forward_button = [vc valueForKey:@"forwardButton"];
-  UIButton* assistant_button = [vc valueForKey:@"assistantButton"];
-  ASSERT_NE(back_button, nil);
-  ASSERT_NE(forward_button, nil);
-  ASSERT_NE(assistant_button, nil);
-
-  [vc setCanNavigateBack:NO forward:NO];
-  [back_button setNeedsUpdateConfiguration];
-  [back_button layoutIfNeeded];
-  [forward_button setNeedsUpdateConfiguration];
-  [forward_button layoutIfNeeded];
-
-  EXPECT_FALSE(back_button.enabled);
-  EXPECT_FALSE(forward_button.enabled);
-  ASSERT_NE(back_button.configuration.imageColorTransformer, nil);
-  ASSERT_NE(forward_button.configuration.imageColorTransformer, nil);
-  EXPECT_EQ(assistant_button.configuration.imageColorTransformer, nil);
-  UIColor* expected_disabled_color =
-      [UIColor.whiteColor colorWithAlphaComponent:kDisabledAlpha];
-  EXPECT_NSEQ(
-      back_button.configuration.imageColorTransformer(UIColor.blackColor),
-      expected_disabled_color);
-  EXPECT_NSEQ(
-      forward_button.configuration.imageColorTransformer(UIColor.blackColor),
-      expected_disabled_color);
-
-  [vc setCanNavigateBack:YES forward:YES];
-  [back_button setNeedsUpdateConfiguration];
-  [back_button layoutIfNeeded];
-  [forward_button setNeedsUpdateConfiguration];
-  [forward_button layoutIfNeeded];
-
-  EXPECT_TRUE(back_button.enabled);
-  EXPECT_TRUE(forward_button.enabled);
-  UIColor* expected_enabled_color =
-      [UIColor.whiteColor colorWithAlphaComponent:kEnabledAlpha];
-  EXPECT_NSEQ(
-      back_button.configuration.imageColorTransformer(UIColor.blackColor),
-      expected_enabled_color);
-  EXPECT_NSEQ(
-      forward_button.configuration.imageColorTransformer(UIColor.blackColor),
-      expected_enabled_color);
-
-  // When `kLightAppBar` is enabled, the workaround is skipped.
-  base::test::ScopedFeatureList light_app_bar_feature_list;
-  light_app_bar_feature_list.InitWithFeatures(
-      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout, kLightAppBar},
-      {});
-  AppBarViewController* light_vc = [[AppBarViewController alloc] init];
-  [light_vc loadViewIfNeeded];
-  UIButton* light_back_button = [light_vc valueForKey:@"backButton"];
-  ASSERT_NE(light_back_button, nil);
-  [light_vc setCanNavigateBack:NO forward:NO];
-  [light_back_button setNeedsUpdateConfiguration];
-  [light_back_button layoutIfNeeded];
-  EXPECT_EQ(light_back_button.configuration.imageColorTransformer, nil);
 }
 
 // Tests that `setActorControlled:` enables
@@ -1443,9 +1334,10 @@ void ExpectBrowsingBackgroundColor(UIColor* color) {
 TEST_F(AppBarViewControllerTestManual, TestThreeButtonNewTabButtonAppearance) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures({kChromeNextIa, kNextOldDesign},
-                                       {kFiveButtonAppBarLayout, kLightAppBar});
+                                       {kFiveButtonAppBarLayout});
 
   AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  view_controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   [view_controller loadViewIfNeeded];
   UIButton* button = [view_controller valueForKey:@"openNewTabButton"];
   EXPECT_EQ([view_controller valueForKey:@"openNewTabButtonContainer"], nil);
@@ -1458,9 +1350,10 @@ TEST_F(AppBarViewControllerTestManual, TestThreeButtonNewTabButtonAppearance) {
 TEST_F(AppBarViewControllerTestManual, TestFiveButtonNewTabButtonAppearance) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {kLightAppBar});
+      {kChromeNextIa, kNextOldDesign, kFiveButtonAppBarLayout}, {});
 
   AppBarViewController* view_controller = [[AppBarViewController alloc] init];
+  view_controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
   [view_controller loadViewIfNeeded];
   UIView* container =
       [view_controller valueForKey:@"openNewTabButtonContainer"];
@@ -1470,14 +1363,15 @@ TEST_F(AppBarViewControllerTestManual, TestFiveButtonNewTabButtonAppearance) {
   ASSERT_NE(container, nil);
   ASSERT_NE(background, nil);
 
-  // Browsing: circle background behind `+`, white symbol, drop shadow enabled.
+  // Browsing: circle background behind `+`, foreground symbol, drop shadow
+  // enabled in dark mode.
   EXPECT_EQ(container.subviews.firstObject, background);
   EXPECT_EQ(button.superview, container);
   ExpectBrowsingBackgroundColor(background.backgroundColor);
   EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
   ASSERT_NE(button.configuration.imageColorTransformer, nil);
   EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.blackColor),
-              UIColor.whiteColor);
+              [UIColor colorNamed:kGrey900Color]);
   EXPECT_GT(button.layer.shadowOpacity, 0.0f);
 
   // Regular Tab Grid: blue circle, black symbol, no shadow.
@@ -1511,18 +1405,20 @@ TEST_F(AppBarViewControllerTestManual, TestFiveButtonNewTabButtonAppearance) {
   EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.whiteColor),
               UIColor.blackColor);
 
-  // Exiting Tab Grid restores browsing appearance and drop shadow.
+  // Exiting Tab Grid restores browsing appearance and drop shadow in dark mode.
   [view_controller setButtonsEnabled:YES];
   [view_controller setTabGridVisible:NO];
   [view_controller setTabGroupsPageVisible:NO];
   [view_controller setIncognito:NO];
+  view_controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  [button setNeedsUpdateConfiguration];
   [button layoutIfNeeded];
   EXPECT_EQ(container.alpha, kEnabledAlpha);
   ExpectBrowsingBackgroundColor(background.backgroundColor);
   EXPECT_EQ(background.layer.cornerRadius, kExpectedNewTabCircleCornerRadius);
   ASSERT_NE(button.configuration.imageColorTransformer, nil);
   EXPECT_NSEQ(button.configuration.imageColorTransformer(UIColor.blackColor),
-              UIColor.whiteColor);
+              [UIColor colorNamed:kGrey900Color]);
   EXPECT_GT(button.layer.shadowOpacity, 0.0f);
 }
 
