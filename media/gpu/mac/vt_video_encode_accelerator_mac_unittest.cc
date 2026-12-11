@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/unsafe_shared_memory_region.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -21,9 +22,11 @@
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
 #include "gpu/command_buffer/service/memory_tracking.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+#include "gpu/command_buffer/service/sync_point_manager.h"
 #include "media/base/bitstream_buffer.h"
 #include "media/base/media_switches.h"
 #include "media/base/media_util.h"
@@ -303,11 +306,7 @@ class TestCommandBufferHelper : public CommandBufferHelper {
 
   void WaitForSyncToken(gpu::SyncToken sync_token,
                         base::OnceClosure done_cb) override {
-    std::move(done_cb).Run();
-  }
-  void WaitForSyncTokens(std::vector<gpu::SyncToken> sync_tokens,
-                         base::OnceClosure done_cb) override {
-    std::move(done_cb).Run();
+    NOTREACHED();
   }
   gpu::SharedImageStub* GetSharedImageStub() override { return nullptr; }
   gpu::MemoryTypeTracker* GetMemoryTypeTracker() override { return &tracker_; }
@@ -712,13 +711,16 @@ TEST(VTVideoEncodeAcceleratorTest, EncodeOpaqueSharedImageRgbFrames) {
 
   for (VideoCodecProfile profile : profiles) {
     for (const auto& [rgb_format, usage] : frame_cases) {
+      gpu::SyncPointManager sync_point_manager;
+      std::unique_ptr<gpu::Scheduler> gpu_scheduler =
+          gpu::Scheduler::Create(&sync_point_manager);
       gpu::SharedImageManager shared_image_manager;
       auto command_buffer_helper =
           base::MakeRefCounted<TestCommandBufferHelper>(
               task_environment.GetMainThreadTaskRunner(),
               &shared_image_manager);
 
-      auto* vt_encoder = new VTVideoEncodeAccelerator();
+      auto* vt_encoder = new VTVideoEncodeAccelerator(gpu_scheduler.get());
       std::unique_ptr<VideoEncodeAccelerator> encoder(vt_encoder);
 
       base::RunLoop encode_loop;

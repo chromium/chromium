@@ -15,6 +15,7 @@
 #include "base/sequence_checker.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "media/base/bitrate.h"
 #include "media/base/encoder_status.h"
 #include "media/base/video_codecs.h"
@@ -24,6 +25,10 @@
 #include "media/video/video_encode_accelerator.h"
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/hdr_metadata.h"
+
+namespace gpu {
+class Scheduler;
+}  // namespace gpu
 
 namespace media {
 
@@ -38,7 +43,7 @@ struct SharedImageEncodeAccess;
 class MEDIA_GPU_EXPORT VTVideoEncodeAccelerator
     : public VideoEncodeAccelerator {
  public:
-  VTVideoEncodeAccelerator();
+  explicit VTVideoEncodeAccelerator(gpu::Scheduler* gpu_scheduler = nullptr);
 
   VTVideoEncodeAccelerator(const VTVideoEncodeAccelerator&) = delete;
   VTVideoEncodeAccelerator& operator=(const VTVideoEncodeAccelerator&) = delete;
@@ -208,6 +213,8 @@ class MEDIA_GPU_EXPORT VTVideoEncodeAccelerator
   scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
   scoped_refptr<CommandBufferHelper> command_buffer_helper_;
   bool command_buffer_helper_failed_ = false;
+  const raw_ptr<gpu::Scheduler> gpu_scheduler_;
+  gpu::SequenceId wait_sequence_id_;
 
   // Input frames waiting for in-order submission to VideoToolbox.
   base::circular_deque<std::unique_ptr<PendingEncode>> pending_encode_queue_;

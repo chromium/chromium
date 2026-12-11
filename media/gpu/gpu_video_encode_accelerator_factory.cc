@@ -107,9 +107,9 @@ std::unique_ptr<VideoEncodeAccelerator> CreateVTVEA(
     const gpu::GpuPreferences&,
     const gpu::GpuDriverBugWorkarounds&,
     const gpu::GPUInfo::GPUDevice&,
-    gpu::Scheduler*) {
+    gpu::Scheduler* gpu_scheduler) {
   return base::WrapUnique<VideoEncodeAccelerator>(
-      new VTVideoEncodeAccelerator());
+      new VTVideoEncodeAccelerator(gpu_scheduler));
 }
 #endif
 

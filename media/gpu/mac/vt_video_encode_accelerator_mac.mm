@@ -37,7 +37,10 @@
 #include "base/trace_event/trace_event.h"
 #include "base/types/expected.h"
 #include "build/build_config.h"
+#include "gpu/command_buffer/common/scheduling_priority.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
+#include "gpu/command_buffer/common/sync_token.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_manager.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "media/base/bitrate.h"
@@ -736,14 +739,17 @@ using PixelBufferResolvedCB =
 using CommandBufferHelperResolvedCB =
     base::OnceCallback<void(scoped_refptr<CommandBufferHelper>)>;
 
-// Called after the acquire sync token is released.
+// Called on the GPU thread after the acquire sync tokens are released.
 void CreatePixelBufferFromSharedImage(scoped_refptr<CommandBufferHelper> helper,
                                       scoped_refptr<VideoFrame> frame,
-                                      PixelBufferResolvedCB done_cb) {
+                                      PixelBufferResolvedCB done_cb,
+                                      base::ScopedClosureRunner done_guard) {
   TRACE_EVENT0("media",
                "VTVideoEncodeAccelerator::CreatePixelBufferFromSharedImage");
+  done_guard.ReplaceClosure(base::OnceClosure());
   DCHECK(helper);
   DCHECK(frame);
+  DCHECK(frame->HasSharedImage());
 
   gpu::SharedImageManager* shared_image_manager =
       helper->GetSharedImageManager();
@@ -805,31 +811,6 @@ void CreatePixelBufferFromSharedImage(scoped_refptr<CommandBufferHelper> helper,
 
   std::move(done_cb).Run(std::move(pixel_buffer), std::move(access),
                          EncoderStatus::Codes::kOk);
-}
-
-// Waits for |frame|'s acquire sync token, then creates a CVPixelBuffer.
-void ResolveSharedImageOnGpuThread(scoped_refptr<CommandBufferHelper> helper,
-                                   scoped_refptr<VideoFrame> frame,
-                                   PixelBufferResolvedCB done_cb,
-                                   base::ScopedClosureRunner done_guard) {
-  DCHECK(helper);
-  DCHECK(frame);
-  DCHECK(frame->HasSharedImage());
-
-  std::vector<gpu::SyncToken> sync_tokens =
-      frame->shared_image()->GetSyncTokensForVideoFrame(
-          frame->acquire_sync_token());
-  helper->WaitForSyncTokens(
-      std::move(sync_tokens),
-      base::BindOnce(
-          [](scoped_refptr<CommandBufferHelper> helper,
-             scoped_refptr<VideoFrame> frame, PixelBufferResolvedCB callback,
-             base::ScopedClosureRunner callback_guard) {
-            callback_guard.ReplaceClosure(base::OnceClosure());
-            CreatePixelBufferFromSharedImage(
-                std::move(helper), std::move(frame), std::move(callback));
-          },
-          helper, std::move(frame), std::move(done_cb), std::move(done_guard)));
 }
 
 }  // namespace
@@ -903,14 +884,17 @@ struct VTVideoEncodeAccelerator::BitstreamBufferRef {
   const size_t size;
 };
 
-VTVideoEncodeAccelerator::VTVideoEncodeAccelerator()
-    : task_runner_(base::SequencedTaskRunner::GetCurrentDefault()) {
+VTVideoEncodeAccelerator::VTVideoEncodeAccelerator(
+    gpu::Scheduler* gpu_scheduler)
+    : task_runner_(base::SequencedTaskRunner::GetCurrentDefault()),
+      gpu_scheduler_(gpu_scheduler) {
   encoder_weak_ptr_ = encoder_weak_factory_.GetWeakPtr();
 }
 
 VTVideoEncodeAccelerator::~VTVideoEncodeAccelerator() {
   DVLOG(3) << __func__;
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  DCHECK(wait_sequence_id_.is_null());
 
   // Flush the compression session and make it join its internal threads. After
   // this, no callbacks will be issued by the session and we can proceed with
@@ -1194,6 +1178,12 @@ void VTVideoEncodeAccelerator::ProcessPendingEncodes() {
         return;
       }
 
+      CHECK(gpu_scheduler_);
+      if (wait_sequence_id_.is_null()) {
+        wait_sequence_id_ = gpu_scheduler_->CreateSequence(
+            gpu::SchedulingPriority::kNormal, gpu_task_runner_);
+      }
+
       pending->resolve_requested = true;
       auto resolve_cb = base::BindPostTaskToCurrentDefault(base::BindOnce(
           &VTVideoEncodeAccelerator::OnSharedImageResolved, encoder_weak_ptr_));
@@ -1208,11 +1198,16 @@ void VTVideoEncodeAccelerator::ProcessPendingEncodes() {
                  "SharedImage sync token wait was cancelled"});
           },
           std::move(resolve_cancelled_cb)));
-      gpu_task_runner_->PostTask(
-          FROM_HERE,
-          base::BindOnce(&ResolveSharedImageOnGpuThread, command_buffer_helper_,
-                         pending->frame, std::move(resolve_success_cb),
-                         std::move(resolve_guard)));
+      std::vector<gpu::SyncToken> sync_tokens =
+          pending->frame->shared_image()->GetSyncTokensForVideoFrame(
+              pending->frame->acquire_sync_token());
+      gpu_scheduler_->ScheduleTask(gpu::Scheduler::Task(
+          wait_sequence_id_,
+          base::BindOnce(&CreatePixelBufferFromSharedImage,
+                         command_buffer_helper_, pending->frame,
+                         std::move(resolve_success_cb),
+                         std::move(resolve_guard)),
+          std::move(sync_tokens)));
       return;
     }
 
@@ -1536,6 +1531,10 @@ void VTVideoEncodeAccelerator::Destroy() {
   DVLOG(3) << __func__;
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   pending_encode_queue_.clear();
+  if (!wait_sequence_id_.is_null()) {
+    gpu_scheduler_->DestroySequence(wait_sequence_id_);
+    wait_sequence_id_ = gpu::SequenceId();
+  }
   delete this;
 }
 
