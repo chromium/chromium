@@ -5478,6 +5478,48 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Enterprise.SecureGateway.StartupGate.BypassedNavigations"
+    units="navigations" expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records the number of main-frame HTTP(S) responses seen on iOS 18.1+ while
+    the profile's enterprise proxy startup gate (created only for profiles with
+    at least one valid Provisioning Domain refreshing at startup) was still
+    closed. Recorded once per startup gate when it opens. Any value above 0
+    means a main-frame HTTP(S) navigation produced a response before the gate
+    opened.
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.SecureGateway.StartupGate.HeldNavigations"
+    units="navigations" expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records the number of main-frame HTTP(S) navigation requests held on iOS
+    18.1+ while the profile's enterprise proxy startup gate (created only for
+    profiles with at least one valid Provisioning Domain refreshing at startup)
+    was closed. Recorded once per startup gate when it opens. A value of 0 means
+    no navigation needed to wait for the gate.
+  </summary>
+</histogram>
+
+<histogram name="Enterprise.SecureGateway.StartupGate.HoldDuration" units="ms"
+    expires_after="2027-11-17">
+  <owner>eic@google.com</owner>
+  <owner>bling-enterprise@google.com</owner>
+  <owner>chrome-enterprise-networking-core@google.com</owner>
+  <summary>
+    Records how long a held main-frame HTTP(S) navigation waited on the iOS
+    18.1+ enterprise proxy startup gate before being released. Recorded once for
+    each held navigation released when the gate opens (excluding navigations
+    superseded or canceled before the gate opened).
+  </summary>
+</histogram>
+
 <histogram name="Enterprise.SecureGateway.StartupGate.OpenReason"
     enum="EnterpriseSecureGatewayStartupGateOpenReason"
     expires_after="2027-11-17">

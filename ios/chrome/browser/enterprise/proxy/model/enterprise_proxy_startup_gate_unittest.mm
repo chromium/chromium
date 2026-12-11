@@ -5,9 +5,12 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 
 #import <string_view>
+#import <vector>
 
+#import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/task_environment.h"
+#import "base/test/test_future.h"
 #import "base/time/time.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -24,6 +27,10 @@ constexpr std::string_view kTimeToRulesAppliedCachedRulesHistogram =
     "Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.CachedRules";
 constexpr std::string_view kTimeToRulesAppliedNoCachedRulesHistogram =
     "Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.NoCachedRules";
+constexpr std::string_view kHeldNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.HeldNavigations";
+constexpr std::string_view kBypassedNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.BypassedNavigations";
 
 using RuleCacheState = EnterpriseProxyStartupGate::RuleCacheState;
 
@@ -165,19 +172,83 @@ TEST_F(EnterpriseProxyStartupGateTest, OnRulesAppliedTwiceRecordsOnce) {
       kTimeToRulesAppliedCachedRulesHistogram, base::Seconds(1), 1);
 }
 
-// Tests that destroying the gate before it opens stops the timer and records no
-// open metrics.
+// Tests that destroying the gate before it opens stops the timer, drops pending
+// waiters without running them, and records no open metrics.
 TEST_F(EnterpriseProxyStartupGateTest, DestroyingBeforeOpenRecordsNoMetrics) {
+  bool waiter_ran = false;
   {
     EnterpriseProxyStartupGate gate(RuleCacheState::kNoCachedRules);
+    gate.WaitUntilOpen(
+        base::BindLambdaForTesting([&waiter_ran]() { waiter_ran = true; }));
   }
 
   EXPECT_EQ(task_environment_.GetPendingMainThreadTaskCount(), 0u);
   task_environment_.FastForwardBy(EnterpriseProxyStartupGate::kDeadline);
+  EXPECT_FALSE(waiter_ran);
   histogram_tester_.ExpectTotalCount(kOpenReasonHistogram, 0);
   histogram_tester_.ExpectTotalCount(kTimeToOpenNoCachedRulesHistogram, 0);
   histogram_tester_.ExpectTotalCount(kTimeToRulesAppliedNoCachedRulesHistogram,
                                      0);
+  histogram_tester_.ExpectTotalCount(kHeldNavigationsHistogram, 0);
+  histogram_tester_.ExpectTotalCount(kBypassedNavigationsHistogram, 0);
+}
+
+// Tests that `WaitUntilOpen()` never runs callbacks synchronously when the gate
+// opens, and runs queued callbacks in FIFO order once posted tasks execute.
+TEST_F(EnterpriseProxyStartupGateTest,
+       WaitUntilOpenPostsCallbacksAndRunsInOrderOnOpen) {
+  EnterpriseProxyStartupGate gate(RuleCacheState::kCachedRules);
+  std::vector<int> order;
+  base::test::TestFuture<void> second_waiter;
+
+  gate.WaitUntilOpen(
+      base::BindLambdaForTesting([&order]() { order.push_back(1); }));
+  gate.WaitUntilOpen(base::BindLambdaForTesting([&order, &second_waiter]() {
+    order.push_back(2);
+    second_waiter.SetValue();
+  }));
+
+  gate.OnRulesApplied();
+  // Never synchronous inside `OnRulesApplied()`.
+  EXPECT_TRUE(order.empty());
+
+  ASSERT_TRUE(second_waiter.Wait());
+  EXPECT_EQ(order, (std::vector<int>{1, 2}));
+}
+
+// Tests that `WaitUntilOpen()` posts the callback asynchronously even when the
+// gate is already open.
+TEST_F(EnterpriseProxyStartupGateTest, WaitUntilOpenPostsWhenAlreadyOpen) {
+  EnterpriseProxyStartupGate gate(RuleCacheState::kCachedRules);
+  gate.OnRulesApplied();
+  ASSERT_TRUE(gate.IsOpen());
+
+  bool ran = false;
+  base::test::TestFuture<void> waiter;
+  gate.WaitUntilOpen(base::BindLambdaForTesting([&ran, &waiter]() {
+    ran = true;
+    waiter.SetValue();
+  }));
+  EXPECT_FALSE(ran);
+
+  ASSERT_TRUE(waiter.Wait());
+  EXPECT_TRUE(ran);
+}
+
+// Tests that `RecordHeldNavigation()` and `RecordBypassedNavigation()` emit
+// their accumulated counts once when the gate opens.
+TEST_F(EnterpriseProxyStartupGateTest,
+       RecordsHeldAndBypassedNavigationCountsOnOpen) {
+  EnterpriseProxyStartupGate gate(RuleCacheState::kNoCachedRules);
+  gate.RecordHeldNavigation();
+  gate.RecordHeldNavigation();
+  gate.RecordHeldNavigation();
+  gate.RecordBypassedNavigation();
+
+  gate.OnRulesApplied();
+
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 3, 1);
+  histogram_tester_.ExpectUniqueSample(kBypassedNavigationsHistogram, 1, 1);
 }
 
 }  // namespace

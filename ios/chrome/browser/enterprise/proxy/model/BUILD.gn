@@ -49,6 +49,7 @@ source_set("model") {
     "//ios/chrome/common",
     "//ios/components/security_interstitials",
     "//ios/components/ui_util",
+    "//ios/components/webui:url_constants",
     "//ios/net",
     "//ios/web/common:user_agent",
     "//ios/web/public",

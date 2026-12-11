@@ -5,6 +5,9 @@
 #ifndef IOS_CHROME_BROWSER_ENTERPRISE_PROXY_MODEL_ENTERPRISE_PROXY_STARTUP_GATE_H_
 #define IOS_CHROME_BROWSER_ENTERPRISE_PROXY_MODEL_ENTERPRISE_PROXY_STARTUP_GATE_H_
 
+#import "base/functional/callback_forward.h"
+#import "base/memory/weak_ptr.h"
+#import "base/one_shot_event.h"
 #import "base/sequence_checker.h"
 #import "base/time/time.h"
 #import "base/timer/timer.h"
@@ -54,9 +57,24 @@ class EnterpriseProxyStartupGate {
   // Returns whether the gate has opened.
   bool IsOpen() const;
 
+  // Posts `callback` to run once the gate opens (or posts it immediately if
+  // already open). Never runs `callback` synchronously. If the gate is
+  // destroyed before opening, pending callbacks are dropped without running.
+  void WaitUntilOpen(base::OnceClosure callback);
+
   // Opens the gate if it is still closed, and records `TimeToRulesApplied`
   // once (including when rules arrive after a deadline open).
   void OnRulesApplied();
+
+  // Increments the count of main-frame HTTP(S) navigations held while closed,
+  // emitted when the gate opens. Must only be called while `!IsOpen()`.
+  void RecordHeldNavigation();
+
+  // Increments the count of main-frame HTTP(S) responses seen while closed,
+  // emitted when the gate opens. Must only be called while `!IsOpen()`.
+  void RecordBypassedNavigation();
+
+  base::WeakPtr<EnterpriseProxyStartupGate> GetWeakPtr();
 
  private:
   void OnDeadlineExpired();
@@ -71,13 +89,19 @@ class EnterpriseProxyStartupGate {
   const RuleCacheState rule_cache_state_;
   // Timestamp when the gate was created, used to compute elapsed durations.
   const base::TimeTicks creation_time_;
-  // Set once when the gate opens (either on complete rules or deadline).
-  bool opened_ = false;
+  // Signaled once when the gate opens (either on complete rules or deadline).
+  base::OneShotEvent opened_;
   // Fail-open timer stopped once the gate opens or is destroyed.
   base::OneShotTimer deadline_timer_;
   // Guards one-shot `TimeToRulesApplied` recording independently of `opened_`,
-  // which may be set earlier when `kDeadline` expires.
+  // which may signal earlier when `kDeadline` expires.
   bool rules_applied_ = false;
+  // Count of main-frame HTTP(S) requests held while the gate is closed.
+  int held_navigations_ = 0;
+  // Count of main-frame HTTP(S) responses seen while the gate is closed.
+  int bypassed_navigations_ = 0;
+
+  base::WeakPtrFactory<EnterpriseProxyStartupGate> weak_ptr_factory_{this};
 };
 
 #endif  // IOS_CHROME_BROWSER_ENTERPRISE_PROXY_MODEL_ENTERPRISE_PROXY_STARTUP_GATE_H_

@@ -5,8 +5,11 @@
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 
 #import <string_view>
+#import <utility>
 
+#import "base/check.h"
 #import "base/functional/bind.h"
+#import "base/functional/callback.h"
 #import "base/location.h"
 #import "base/metrics/histogram_functions.h"
 
@@ -22,6 +25,10 @@ constexpr std::string_view kTimeToRulesAppliedCachedRulesHistogram =
     "Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.CachedRules";
 constexpr std::string_view kTimeToRulesAppliedNoCachedRulesHistogram =
     "Enterprise.SecureGateway.StartupGate.TimeToRulesApplied.NoCachedRules";
+constexpr std::string_view kHeldNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.HeldNavigations";
+constexpr std::string_view kBypassedNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.BypassedNavigations";
 
 }  // namespace
 
@@ -43,7 +50,12 @@ EnterpriseProxyStartupGate::~EnterpriseProxyStartupGate() {
 
 bool EnterpriseProxyStartupGate::IsOpen() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  return opened_;
+  return opened_.is_signaled();
+}
+
+void EnterpriseProxyStartupGate::WaitUntilOpen(base::OnceClosure callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  opened_.Post(FROM_HERE, std::move(callback));
 }
 
 void EnterpriseProxyStartupGate::OnRulesApplied() {
@@ -61,6 +73,24 @@ void EnterpriseProxyStartupGate::OnRulesApplied() {
   Open(OpenReason::kRulesApplied, elapsed);
 }
 
+void EnterpriseProxyStartupGate::RecordHeldNavigation() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!IsOpen());
+  ++held_navigations_;
+}
+
+void EnterpriseProxyStartupGate::RecordBypassedNavigation() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!IsOpen());
+  ++bypassed_navigations_;
+}
+
+base::WeakPtr<EnterpriseProxyStartupGate>
+EnterpriseProxyStartupGate::GetWeakPtr() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return weak_ptr_factory_.GetWeakPtr();
+}
+
 void EnterpriseProxyStartupGate::OnDeadlineExpired() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Open(OpenReason::kDeadline, base::TimeTicks::Now() - creation_time_);
@@ -69,7 +99,7 @@ void EnterpriseProxyStartupGate::OnDeadlineExpired() {
 void EnterpriseProxyStartupGate::Open(OpenReason reason,
                                       base::TimeDelta elapsed) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (opened_) {
+  if (opened_.is_signaled()) {
     return;
   }
   deadline_timer_.Stop();
@@ -79,5 +109,8 @@ void EnterpriseProxyStartupGate::Open(OpenReason reason,
           ? kTimeToOpenCachedRulesHistogram
           : kTimeToOpenNoCachedRulesHistogram,
       elapsed);
-  opened_ = true;
+  base::UmaHistogramCounts100(kHeldNavigationsHistogram, held_navigations_);
+  base::UmaHistogramCounts100(kBypassedNavigationsHistogram,
+                              bypassed_navigations_);
+  opened_.Signal();
 }

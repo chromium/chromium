@@ -8,21 +8,30 @@
 
 #import <optional>
 #import <string_view>
+#import <utility>
 
 #import "base/check_deref.h"
 #import "base/feature_list.h"
+#import "base/functional/bind.h"
+#import "base/functional/callback.h"
 #import "base/ios/ns_error_util.h"
+#import "base/location.h"
 #import "base/metrics/histogram_functions.h"
 #import "base/strings/strcat.h"
+#import "base/task/sequenced_task_runner.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_service.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/features.h"
+#import "ios/components/webui/web_ui_url_constants.h"
 #import "ios/net/protocol_handler_util.h"
 #import "ios/web/public/navigation/https_upgrade_type.h"
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/proxy/proxy_configuration_provider.h"
 #import "ios/web/public/web_state.h"
+#import "net/base/apple/url_conversions.h"
 #import "ui/base/page_transition_types.h"
+#import "url/url_constants.h"
 
 namespace {
 
@@ -33,15 +42,34 @@ constexpr char kPageLoadNetErrorHistogram[] =
 constexpr char kRoutedSuffix[] = ".Routed";
 constexpr char kDirectSuffix[] = ".Direct";
 
+// Histogram recording how long a released navigation waited on the startup
+// gate.
+constexpr std::string_view kHoldDurationHistogram =
+    "Enterprise.SecureGateway.StartupGate.HoldDuration";
+
+// Returns whether `url` is a document or internal browser navigation that
+// replaces the main frame's load (`http(s)`, `about:`, `data:`, `file:`,
+// `blob:`, or `chrome://`), as opposed to an external app scheme (`tel:`,
+// `mailto:`, etc.) that also arrives with `target_frame_is_main` set without
+// replacing the main-frame document load.
+bool IsDocumentOrInternalNavigationUrl(const GURL& url) {
+  return url.SchemeIsHTTPOrHTTPS() || url.SchemeIs(url::kAboutScheme) ||
+         url.SchemeIs(url::kDataScheme) || url.SchemeIs(url::kFileScheme) ||
+         url.SchemeIs(url::kBlobScheme) || url.SchemeIs(kChromeUIScheme);
+}
+
 }  // namespace
 
 EnterpriseProxyTabHelper::EnterpriseProxyTabHelper(
     web::WebState* web_state,
     enterprise_net::EnterpriseProxyErrorService* error_service,
-    const web::ProxyConfigurationProvider* proxy_configuration_provider)
-    : web_state_(*web_state),
+    const web::ProxyConfigurationProvider* proxy_configuration_provider,
+    EnterpriseProxyStartupGate* startup_gate)
+    : web::WebStatePolicyDecider(web_state),
+      web_state_(*web_state),
       error_service_(CHECK_DEREF(error_service)),
-      proxy_configuration_provider_(proxy_configuration_provider) {
+      proxy_configuration_provider_(proxy_configuration_provider),
+      startup_gate_(startup_gate ? startup_gate->GetWeakPtr() : nullptr) {
   web_state_observation_.Observe(web_state);
 }
 
@@ -71,6 +99,62 @@ void EnterpriseProxyTabHelper::SignIn() {
 void EnterpriseProxyTabHelper::OnSecureGatewayErrorPageCreated(
     int64_t navigation_id) {
   secure_gateway_error_page_navigation_id_ = navigation_id;
+}
+
+void EnterpriseProxyTabHelper::ShouldAllowRequest(
+    NSURLRequest* request,
+    RequestInfo request_info,
+    PolicyDecisionCallback callback) {
+  const bool startup_gate_closed = IsStartupGateClosed();
+  // Allows sub-frame requests right away, and avoids converting the URL in the
+  // steady state, when there is neither a held request to supersede nor a
+  // closed gate to hold this one.
+  if (!request_info.target_frame_is_main ||
+      (!held_decision_ && !startup_gate_closed)) {
+    std::move(callback).Run(PolicyDecision::Allow());
+    return;
+  }
+
+  const GURL url = net::GURLWithNSURL(request.URL);
+  if (held_decision_ && IsDocumentOrInternalNavigationUrl(url)) {
+    // Running `Cancel()` can synchronously re-enter ios/web and close the
+    // `WebState`, so post the cancellation of the superseded navigation.
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(std::move(held_decision_), PolicyDecision::Cancel()));
+  }
+
+  if (!startup_gate_closed || !url.SchemeIsHTTPOrHTTPS()) {
+    std::move(callback).Run(PolicyDecision::Allow());
+    return;
+  }
+
+  startup_gate_->RecordHeldNavigation();
+  held_decision_ = std::move(callback);
+  hold_start_time_ = base::TimeTicks::Now();
+  if (!waiting_for_gate_) {
+    waiting_for_gate_ = true;
+    startup_gate_->WaitUntilOpen(
+        base::BindOnce(&EnterpriseProxyTabHelper::OnStartupGateOpened,
+                       weak_ptr_factory_.GetWeakPtr()));
+  }
+}
+
+void EnterpriseProxyTabHelper::ShouldAllowResponse(
+    NSURLResponse* response,
+    ResponseInfo response_info,
+    PolicyDecisionCallback callback) {
+  if (IsStartupGateClosed() && response_info.for_main_frame &&
+      net::GURLWithNSURL(response.URL).SchemeIsHTTPOrHTTPS()) {
+    startup_gate_->RecordBypassedNavigation();
+  }
+  std::move(callback).Run(PolicyDecision::Allow());
+}
+
+void EnterpriseProxyTabHelper::WebStateDestroyed() {
+  if (held_decision_) {
+    std::move(held_decision_).Run(PolicyDecision::Cancel());
+  }
 }
 
 void EnterpriseProxyTabHelper::DidStartNavigation(
@@ -112,6 +196,27 @@ void EnterpriseProxyTabHelper::DidFinishNavigation(
   }
   pending_navigation_id_.reset();
   pending_navigation_url_ = GURL();
+}
+
+void EnterpriseProxyTabHelper::WebStateDestroyed(web::WebState* web_state) {
+  web_state_observation_.Reset();
+}
+
+void EnterpriseProxyTabHelper::OnStartupGateOpened() {
+  waiting_for_gate_ = false;
+  if (!held_decision_) {
+    return;
+  }
+  PolicyDecisionCallback callback = std::move(held_decision_);
+  base::UmaHistogramMediumTimes(kHoldDurationHistogram,
+                                base::TimeTicks::Now() - hold_start_time_);
+  // Running `callback` may close the `WebState` and destroy `this`, so do not
+  // touch `this` afterwards.
+  std::move(callback).Run(PolicyDecision::Allow());
+}
+
+bool EnterpriseProxyTabHelper::IsStartupGateClosed() const {
+  return startup_gate_ && !startup_gate_->IsOpen();
 }
 
 bool EnterpriseProxyTabHelper::IsPendingNavigation(

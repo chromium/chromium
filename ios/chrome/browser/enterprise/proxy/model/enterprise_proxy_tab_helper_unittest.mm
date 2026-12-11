@@ -7,26 +7,38 @@
 #import <Foundation/Foundation.h>
 
 #import <memory>
+#import <optional>
+#import <string_view>
+#import <utility>
 
 #import "base/ios/ns_error_util.h"
 #import "base/memory/raw_ptr.h"
+#import "base/strings/sys_string_conversions.h"
+#import "base/test/bind.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/task_environment.h"
+#import "base/test/test_future.h"
+#import "base/time/time.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_data.h"
 #import "components/enterprise/net/core/enterprise_proxy_error_service.h"
 #import "components/enterprise/net/core/mock_enterprise_proxy_service.h"
 #import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_error.h"
+#import "ios/chrome/browser/enterprise/proxy/model/enterprise_proxy_startup_gate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/fake_enterprise_proxy_tab_helper_delegate.h"
 #import "ios/chrome/browser/enterprise/proxy/model/fake_proxy_configuration_provider.h"
 #import "ios/chrome/browser/enterprise/proxy/model/features.h"
 #import "ios/net/protocol_handler_util.h"
 #import "ios/web/public/navigation/https_upgrade_type.h"
+#import "ios/web/public/navigation/web_state_policy_decider.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
+#import "ios/web/public/test/web_task_environment.h"
 #import "net/base/net_errors.h"
 #import "net/log/net_log_with_source.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "ui/base/page_transition_types.h"
 #import "url/gurl.h"
@@ -35,6 +47,7 @@ namespace {
 
 constexpr char kStartHost[] = "start.example.com";
 constexpr char kStartURL[] = "https://start.example.com/";
+constexpr char kHttpURL[] = "http://plain.example.com/";
 constexpr char kRedirectURL[] = "https://redirect.example.com/";
 constexpr char kOtherURL[] = "https://other.example.com/";
 constexpr char kProxyURL[] = "https://proxy.example.com/";
@@ -79,6 +92,33 @@ NSError* CreateNetError(int net_error) {
                       userInfo:nil]);
 }
 
+constexpr std::string_view kHeldNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.HeldNavigations";
+constexpr std::string_view kBypassedNavigationsHistogram =
+    "Enterprise.SecureGateway.StartupGate.BypassedNavigations";
+constexpr std::string_view kHoldDurationHistogram =
+    "Enterprise.SecureGateway.StartupGate.HoldDuration";
+
+using RuleCacheState = EnterpriseProxyStartupGate::RuleCacheState;
+
+// Simulates an async `WebStatePolicyDecider` whose callback is held in an
+// external service outliving the `WebState`.
+class CallbackRetainingDecider : public web::WebStatePolicyDecider {
+ public:
+  CallbackRetainingDecider(web::WebState* web_state,
+                           PolicyDecisionCallback* out_callback)
+      : web::WebStatePolicyDecider(web_state), out_callback_(out_callback) {}
+
+  void ShouldAllowRequest(NSURLRequest*,
+                          RequestInfo,
+                          PolicyDecisionCallback callback) override {
+    *out_callback_ = std::move(callback);
+  }
+
+ private:
+  raw_ptr<PolicyDecisionCallback> out_callback_;
+};
+
 }  // namespace
 
 class EnterpriseProxyTabHelperTest : public PlatformTest {
@@ -87,6 +127,57 @@ class EnterpriseProxyTabHelperTest : public PlatformTest {
     EnterpriseProxyTabHelper::CreateForWebState(&web_state_, &error_service_,
                                                 &proxy_configuration_provider_);
     tab_helper_ = EnterpriseProxyTabHelper::FromWebState(&web_state_);
+  }
+
+  // Creates a `FakeWebState` whose `EnterpriseProxyTabHelper` is wired to
+  // `gate` (which may be null).
+  std::unique_ptr<web::FakeWebState> CreateWebStateWithGate(
+      EnterpriseProxyStartupGate* gate) {
+    auto web_state = std::make_unique<web::FakeWebState>();
+    EnterpriseProxyTabHelper::CreateForWebState(
+        web_state.get(), &error_service_, &proxy_configuration_provider_, gate);
+    return web_state;
+  }
+
+  // Asks `web_state` whether `url` may load and forwards the aggregated
+  // decision to `decision_future`.
+  void AskShouldAllowRequest(
+      web::FakeWebState& web_state,
+      std::string_view url,
+      bool target_frame_is_main,
+      base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>&
+          decision_future) {
+    web_state.ShouldAllowRequest(
+        [NSURLRequest
+            requestWithURL:[NSURL URLWithString:base::SysUTF8ToNSString(url)]],
+        web::WebStatePolicyDecider::RequestInfo(
+            ui::PAGE_TRANSITION_TYPED, target_frame_is_main,
+            /*target_frame_is_cross_origin=*/false,
+            /*target_window_is_cross_origin=*/false,
+            /*is_user_initiated=*/true,
+            /*user_tapped_recently=*/false),
+        decision_future.GetCallback());
+  }
+
+  // Asks `web_state` whether a response for `url` may proceed and writes the
+  // aggregated decision into `out_decision` when it arrives.
+  void AskShouldAllowResponse(
+      web::FakeWebState& web_state,
+      std::string_view url,
+      bool for_main_frame,
+      std::optional<web::WebStatePolicyDecider::PolicyDecision>& out_decision) {
+    NSURLResponse* response = [[NSURLResponse alloc]
+                  initWithURL:[NSURL URLWithString:base::SysUTF8ToNSString(url)]
+                     MIMEType:@"text/html"
+        expectedContentLength:0
+             textEncodingName:nil];
+    web_state.ShouldAllowResponse(
+        response, web::WebStatePolicyDecider::ResponseInfo(for_main_frame),
+        base::BindLambdaForTesting(
+            [&out_decision](
+                web::WebStatePolicyDecider::PolicyDecision decision) {
+              out_decision = decision;
+            }));
   }
 
   // Returns a cross-document navigation context for `url`.
@@ -119,6 +210,9 @@ class EnterpriseProxyTabHelperTest : public PlatformTest {
     web_state_.OnNavigationFinished(context.get());
   }
 
+  web::WebTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  base::HistogramTester histogram_tester_;
   testing::NiceMock<enterprise_net::MockEnterpriseProxyService> proxy_service_;
   enterprise_net::EnterpriseProxyErrorService error_service_{&proxy_service_};
   web::FakeBrowserState browser_state_;
@@ -127,6 +221,17 @@ class EnterpriseProxyTabHelperTest : public PlatformTest {
   FakeEnterpriseProxyTabHelperDelegate delegate_;
   web::FakeWebState web_state_;
   raw_ptr<EnterpriseProxyTabHelper> tab_helper_ = nullptr;
+};
+
+// Fixture for the tests of a `WebState` whose `EnterpriseProxyTabHelper` is
+// wired to a closed startup gate.
+class EnterpriseProxyTabHelperClosedGateTest
+    : public EnterpriseProxyTabHelperTest {
+ protected:
+  EnterpriseProxyStartupGate gate_{RuleCacheState::kNoCachedRules};
+  // Declared after `gate_` so that it is destroyed first.
+  std::unique_ptr<web::FakeWebState> gated_web_state_ =
+      CreateWebStateWithGate(&gate_);
 };
 
 // Test that no navigation is pending before any navigation starts.
@@ -234,9 +339,7 @@ TEST_F(EnterpriseProxyTabHelperTest, RemovesRecordedErrorOnFinish) {
 // pending navigation, which then never finishes.
 TEST_F(EnterpriseProxyTabHelperTest, RemovesPendingNavigationErrorOnDestroy) {
   std::unique_ptr<web::FakeWebState> web_state =
-      std::make_unique<web::FakeWebState>();
-  EnterpriseProxyTabHelper::CreateForWebState(web_state.get(), &error_service_,
-                                              &proxy_configuration_provider_);
+      CreateWebStateWithGate(/*gate=*/nullptr);
   web::FakeNavigationContext context;
   context.SetUrl(GURL(kStartURL));
   context.SetIsSameDocument(false);
@@ -515,4 +618,318 @@ TEST_F(EnterpriseProxyTabHelperTest, IgnoresNonHttpPageLoads) {
 
   histogram_tester.ExpectTotalCount(kPageLoadResultRoutedHistogram, 0);
   histogram_tester.ExpectTotalCount(kPageLoadResultDirectHistogram, 0);
+}
+
+// Tests that main-frame HTTP(S) requests are allowed synchronously when there
+// is no startup gate, or when the startup gate is already open.
+TEST_F(EnterpriseProxyTabHelperTest,
+       AllowsRequestsImmediatelyWithNullOrOpenGate) {
+  // Null gate (`web_state_`).
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      null_gate_decision;
+  AskShouldAllowRequest(web_state_, kStartURL, /*target_frame_is_main=*/true,
+                        null_gate_decision);
+  ASSERT_TRUE(null_gate_decision.IsReady());
+  EXPECT_TRUE(null_gate_decision.Get().ShouldAllowNavigation());
+
+  // Already-open gate.
+  EnterpriseProxyStartupGate gate(RuleCacheState::kCachedRules);
+  gate.OnRulesApplied();
+  std::unique_ptr<web::FakeWebState> web_state = CreateWebStateWithGate(&gate);
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      open_gate_decision;
+  AskShouldAllowRequest(*web_state, kStartURL, /*target_frame_is_main=*/true,
+                        open_gate_decision);
+  ASSERT_TRUE(open_gate_decision.IsReady());
+  EXPECT_TRUE(open_gate_decision.Get().ShouldAllowNavigation());
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 0, 1);
+  histogram_tester_.ExpectTotalCount(kHoldDurationHistogram, 0);
+}
+
+// Tests that sub-frame requests and non-HTTP(S) schemes are allowed
+// synchronously even while the startup gate is closed.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       AllowsSubFramesAndNonHttpSchemesWhileGateClosed) {
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      sub_frame_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/false, sub_frame_decision);
+  ASSERT_TRUE(sub_frame_decision.IsReady());
+  EXPECT_TRUE(sub_frame_decision.Get().ShouldAllowNavigation());
+
+  for (std::string_view url :
+       {"about:blank", "chrome://version", "data:text/html,hi",
+        "file:///tmp/test.html", "tel:12345"}) {
+    SCOPED_TRACE(url);
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> decision;
+    AskShouldAllowRequest(*gated_web_state_, url, /*target_frame_is_main=*/true,
+                          decision);
+    ASSERT_TRUE(decision.IsReady());
+    EXPECT_TRUE(decision.Get().ShouldAllowNavigation());
+  }
+
+  gate_.OnRulesApplied();
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 0, 1);
+  histogram_tester_.ExpectTotalCount(kHoldDurationHistogram, 0);
+}
+
+// Tests that main-frame HTTP and HTTPS requests are held while the gate is
+// closed and released with `Allow` as posted tasks once the gate opens.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       HoldsMainFrameHttpAndHttpsRequestsUntilGateOpens) {
+  std::unique_ptr<web::FakeWebState> http_web_state =
+      CreateWebStateWithGate(&gate_);
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      https_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, https_decision);
+  EXPECT_FALSE(https_decision.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      http_decision;
+  AskShouldAllowRequest(*http_web_state, kHttpURL,
+                        /*target_frame_is_main=*/true, http_decision);
+  EXPECT_FALSE(http_decision.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(1000));
+  gate_.OnRulesApplied();
+  // Decisions are never released synchronously inside `OnRulesApplied()`.
+  EXPECT_FALSE(https_decision.IsReady());
+  EXPECT_FALSE(http_decision.IsReady());
+
+  EXPECT_TRUE(https_decision.Get().ShouldAllowNavigation());
+  EXPECT_TRUE(http_decision.Get().ShouldAllowNavigation());
+
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 2, 1);
+  histogram_tester_.ExpectTotalCount(kHoldDurationHistogram, 2);
+  histogram_tester_.ExpectTimeBucketCount(kHoldDurationHistogram,
+                                          base::Milliseconds(1500), 1);
+  histogram_tester_.ExpectTimeBucketCount(kHoldDurationHistogram,
+                                          base::Milliseconds(1000), 1);
+}
+
+// Tests that when a newer main-frame HTTP(S) request arrives while one is
+// already held, the older request is answered `Cancel` via a posted task at
+// once, and only the newest request is released with `Allow` when the gate
+// opens.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       NewerRequestCancelsSupersededHeldRequest) {
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      first_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, first_decision);
+  EXPECT_FALSE(first_decision.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(400));
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      second_decision;
+  AskShouldAllowRequest(*gated_web_state_, kOtherURL,
+                        /*target_frame_is_main=*/true, second_decision);
+  // Cancellation of the superseded request is posted, never synchronous.
+  EXPECT_FALSE(first_decision.IsReady());
+  EXPECT_FALSE(second_decision.IsReady());
+
+  EXPECT_TRUE(first_decision.Get().ShouldCancelNavigation());
+  EXPECT_FALSE(second_decision.IsReady());
+  ASSERT_FALSE(gate_.IsOpen());
+
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+  gate_.OnRulesApplied();
+
+  EXPECT_TRUE(second_decision.Get().ShouldAllowNavigation());
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 2, 1);
+  histogram_tester_.ExpectUniqueTimeSample(kHoldDurationHistogram,
+                                           base::Milliseconds(600), 1);
+}
+
+// Tests that a main-frame document/internal non-HTTP(S) request (`about:`,
+// `chrome://`, etc., which takes the fast-path `Allow`) cancels a superseded
+// held HTTP(S) request, and that a subsequent HTTP(S) request while the gate is
+// still closed is still held and released once.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       DocumentSchemeMainFrameRequestCancelsSupersededHeldRequest) {
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      first_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, first_decision);
+  ASSERT_FALSE(first_decision.IsReady());
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      blank_decision;
+  AskShouldAllowRequest(*gated_web_state_, "about:blank",
+                        /*target_frame_is_main=*/true, blank_decision);
+  ASSERT_TRUE(blank_decision.IsReady());
+  EXPECT_TRUE(blank_decision.Get().ShouldAllowNavigation());
+  EXPECT_FALSE(first_decision.IsReady());
+  EXPECT_TRUE(first_decision.Get().ShouldCancelNavigation());
+
+  // Hold a second HTTP(S) request, then supersede it with `chrome://newtab`.
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      second_decision;
+  AskShouldAllowRequest(*gated_web_state_, kHttpURL,
+                        /*target_frame_is_main=*/true, second_decision);
+  ASSERT_FALSE(second_decision.IsReady());
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      ntp_decision;
+  AskShouldAllowRequest(*gated_web_state_, "chrome://newtab",
+                        /*target_frame_is_main=*/true, ntp_decision);
+  ASSERT_TRUE(ntp_decision.IsReady());
+  EXPECT_TRUE(ntp_decision.Get().ShouldAllowNavigation());
+  EXPECT_TRUE(second_decision.Get().ShouldCancelNavigation());
+  ASSERT_FALSE(gate_.IsOpen());
+
+  // Another HTTP(S) request while still closed waits on the gate without
+  // registering a duplicate wake-up.
+  task_environment_.FastForwardBy(base::Milliseconds(300));
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      third_decision;
+  AskShouldAllowRequest(*gated_web_state_, kOtherURL,
+                        /*target_frame_is_main=*/true, third_decision);
+  EXPECT_FALSE(third_decision.IsReady());
+
+  task_environment_.FastForwardBy(base::Milliseconds(700));
+  gate_.OnRulesApplied();
+  EXPECT_TRUE(third_decision.Get().ShouldAllowNavigation());
+
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 3, 1);
+  histogram_tester_.ExpectUniqueTimeSample(kHoldDurationHistogram,
+                                           base::Milliseconds(700), 1);
+}
+
+// Tests that external app-scheme requests (`tel:`, `mailto:`) arriving with
+// `target_frame_is_main` set are allowed synchronously without canceling an
+// in-flight held HTTP(S) request.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       ExternalSchemeMainFrameRequestDoesNotCancelHeldRequest) {
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      held_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, held_decision);
+  ASSERT_FALSE(held_decision.IsReady());
+
+  for (std::string_view external_url : {"tel:12345", "mailto:a@example.com"}) {
+    SCOPED_TRACE(external_url);
+    base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+        external_decision;
+    AskShouldAllowRequest(*gated_web_state_, external_url,
+                          /*target_frame_is_main=*/true, external_decision);
+    ASSERT_TRUE(external_decision.IsReady());
+    EXPECT_TRUE(external_decision.Get().ShouldAllowNavigation());
+    EXPECT_FALSE(held_decision.IsReady());
+  }
+
+  task_environment_.FastForwardBy(base::Milliseconds(500));
+  gate_.OnRulesApplied();
+  EXPECT_TRUE(held_decision.Get().ShouldAllowNavigation());
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 1, 1);
+  histogram_tester_.ExpectUniqueTimeSample(kHoldDurationHistogram,
+                                           base::Milliseconds(500), 1);
+}
+
+// Tests that a main-frame request arriving after the gate opens, before the
+// posted wake-up task runs, cancels the superseded held request instead of
+// letting the wake-up answer it with `Allow`.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       PostOpenMainFrameRequestBeforeWakeUpCancelsSupersededHeldRequest) {
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      first_decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, first_decision);
+  ASSERT_FALSE(first_decision.IsReady());
+
+  // Gate opens, posting `OnStartupGateOpened()` without running it yet.
+  gate_.OnRulesApplied();
+  ASSERT_FALSE(first_decision.IsReady());
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision>
+      second_decision;
+  AskShouldAllowRequest(*gated_web_state_, kOtherURL,
+                        /*target_frame_is_main=*/true, second_decision);
+  ASSERT_TRUE(second_decision.IsReady());
+  EXPECT_TRUE(second_decision.Get().ShouldAllowNavigation());
+
+  base::test::TestFuture<void> wake_up_drained;
+  gate_.WaitUntilOpen(wake_up_drained.GetCallback());
+  ASSERT_TRUE(wake_up_drained.Wait());
+
+  EXPECT_TRUE(first_decision.Get().ShouldCancelNavigation());
+  histogram_tester_.ExpectTotalCount(kHoldDurationHistogram, 0);
+}
+
+// Tests that destroying the `WebState` while a request is held explicitly runs
+// `Cancel` in `WebStateDestroyed()` (immediately short-circuiting the decision
+// tracker even if another async decider retains its callback beyond `WebState`
+// destruction), and opening the gate afterwards is a no-op.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       DestroyingWebStateWhileHoldingCancelsWithoutCrash) {
+  web::WebStatePolicyDecider::PolicyDecisionCallback external_callback;
+  std::optional<CallbackRetainingDecider> other_decider(
+      std::in_place, gated_web_state_.get(), &external_callback);
+
+  base::test::TestFuture<web::WebStatePolicyDecider::PolicyDecision> decision;
+  AskShouldAllowRequest(*gated_web_state_, kStartURL,
+                        /*target_frame_is_main=*/true, decision);
+  ASSERT_TRUE(external_callback);
+  ASSERT_FALSE(decision.IsReady());
+
+  gated_web_state_.reset();
+  other_decider.reset();
+  // `external_callback` is still alive, proving `WebStateDestroyed()` actively
+  // ran `Cancel()` rather than relying on passive callback destruction.
+  ASSERT_TRUE(external_callback);
+  ASSERT_TRUE(decision.IsReady());
+  EXPECT_TRUE(decision.Get().ShouldCancelNavigation());
+
+  base::test::TestFuture<void> gate_opened;
+  gate_.WaitUntilOpen(gate_opened.GetCallback());
+  gate_.OnRulesApplied();
+  ASSERT_TRUE(gate_opened.Wait());
+
+  histogram_tester_.ExpectUniqueSample(kHeldNavigationsHistogram, 1, 1);
+  histogram_tester_.ExpectTotalCount(kHoldDurationHistogram, 0);
+}
+
+// Tests that a main-frame HTTP(S) response while the gate is closed is counted
+// as a bypass and allowed synchronously, whereas sub-frame/non-HTTP(S)
+// responses and responses after the gate opens are not counted.
+TEST_F(EnterpriseProxyTabHelperClosedGateTest,
+       CountsMainFrameHttpResponsesWhileGateClosedAsBypass) {
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> bypassed_https;
+  AskShouldAllowResponse(*gated_web_state_, kStartURL, /*for_main_frame=*/true,
+                         bypassed_https);
+  ASSERT_TRUE(bypassed_https.has_value());
+  EXPECT_TRUE(bypassed_https->ShouldAllowNavigation());
+
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> bypassed_http;
+  AskShouldAllowResponse(*gated_web_state_, kHttpURL, /*for_main_frame=*/true,
+                         bypassed_http);
+  ASSERT_TRUE(bypassed_http.has_value());
+  EXPECT_TRUE(bypassed_http->ShouldAllowNavigation());
+
+  // Sub-frame and non-HTTP(S) responses while closed do not count as bypasses.
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> sub_frame_response;
+  AskShouldAllowResponse(*gated_web_state_, kStartURL, /*for_main_frame=*/false,
+                         sub_frame_response);
+  ASSERT_TRUE(sub_frame_response.has_value());
+  EXPECT_TRUE(sub_frame_response->ShouldAllowNavigation());
+
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> non_http_response;
+  AskShouldAllowResponse(*gated_web_state_, "about:blank",
+                         /*for_main_frame=*/true, non_http_response);
+  ASSERT_TRUE(non_http_response.has_value());
+  EXPECT_TRUE(non_http_response->ShouldAllowNavigation());
+
+  gate_.OnRulesApplied();
+  histogram_tester_.ExpectUniqueSample(kBypassedNavigationsHistogram, 2, 1);
+
+  // Responses after the gate opens are still allowed synchronously.
+  std::optional<web::WebStatePolicyDecider::PolicyDecision> post_open_response;
+  AskShouldAllowResponse(*gated_web_state_, kStartURL, /*for_main_frame=*/true,
+                         post_open_response);
+  ASSERT_TRUE(post_open_response.has_value());
+  EXPECT_TRUE(post_open_response->ShouldAllowNavigation());
 }
