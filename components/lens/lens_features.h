@@ -259,17 +259,13 @@ extern int GetLensOverlayMinRamMb();
 COMPONENT_EXPORT(LENS_FEATURES)
 extern std::string GetLensOverlayResultsSearchURL();
 
-// Returns the finch configured image compression quality for the Lens overlay
-// feature.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern int GetLensOverlayImageCompressionQuality();
-
 // Returns whether the updated Desktop image upload params are enabled.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool IsLensDesktopImageUploadParamsEnabled();
 
-// Returns the finch configured JPEG quality (0-100) to use for Desktop image
-// uploads when `kLensDesktopImageUploadParams` is enabled.
+// Returns the JPEG quality (0-100) to use for Desktop image uploads. This is
+// the finch configured value when `kLensDesktopImageUploadParams` is enabled,
+// and the legacy quality of 40 otherwise.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopImageUploadJpegQuality();
 
@@ -278,22 +274,27 @@ extern int GetLensDesktopImageUploadJpegQuality();
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopNtpImageUploadMaxArea();
 
-// Returns the finch configured max image area, in pixels, to use for Desktop
-// image uploads outside of the NTP Lens upload dialog when
-// `kLensDesktopImageUploadParams` is enabled. Images are only downscaled if
-// they exceed this area and one of the max width or max height.
+// Returns the max image area, in pixels, to use for Desktop image uploads
+// outside of the NTP Lens upload dialog. This is finch configurable through
+// `kLensDesktopImageUploadParams`, and is the default value when that feature
+// is disabled. Images are only downscaled if they exceed this area and one of
+// the max width or max height.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopImageUploadMaxArea();
 
-// Returns the finch configured max image height, in pixels, to use for Desktop
-// image uploads outside of the NTP Lens upload dialog when
-// `kLensDesktopImageUploadParams` is enabled.
+// Returns the max image height, in pixels, to use for Desktop image uploads
+// outside of the NTP Lens upload dialog. This is finch configurable through
+// `kLensDesktopImageUploadParams`, and is the default value when that feature
+// is disabled. This is also the height used for Tier 1.5 of the Lens overlay
+// tiered downscaling approach; see go/lens-overlay-tiered-downscaling.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopImageUploadMaxHeight();
 
-// Returns the finch configured max image width, in pixels, to use for Desktop
-// image uploads outside of the NTP Lens upload dialog when
-// `kLensDesktopImageUploadParams` is enabled.
+// Returns the max image width, in pixels, to use for Desktop image uploads
+// outside of the NTP Lens upload dialog. This is finch configurable through
+// `kLensDesktopImageUploadParams`, and is the default value when that feature
+// is disabled. This is also the width used for Tier 1.5 of the Lens overlay
+// tiered downscaling approach; see go/lens-overlay-tiered-downscaling.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensDesktopImageUploadMaxWidth();
 
@@ -320,28 +321,6 @@ extern bool GetLensOverlaySendTaskCompletionGen204();
 // Returns whether or not to send semantic event pings.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool GetLensOverlaySendSemanticEventGen204();
-
-// Returns the finch configured max image height for the Lens overlay feature
-// when tiered downscaling approach is disabled.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern int GetLensOverlayImageMaxArea();
-
-// Returns the finch configured max image height for the Lens overlay feature
-// between Tiers 1 and 2. With the UI scaling, there is a possibility the image
-// needs to be downscaled, but doesn't fit in a specific tier, which is when the
-// image gets downscaled to this value. Corresponds to Tier 1.5 in
-// go/lens-overlay-tiered-downscaling. This is also the value used if tier
-// downscaling approach is disabled.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern int GetLensOverlayImageMaxHeight();
-
-// Returns the finch configured max image width for the Lens overlay feature
-// between Tiers 1 and 2. With the UI scaling, there is a possibility the image
-// needs to be downscaled, but doesn't fit in a specific tier, which is when the
-// image gets downscaled to this value. Corresponds to Tier 1.5 in
-// go/lens-overlay-tiered-downscaling.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern int GetLensOverlayImageMaxWidth();
 
 // Returns the finch configured max image area for the Lens overlay feature at
 // Tier 1. Tier 1 is the lower resolution we downscale to.

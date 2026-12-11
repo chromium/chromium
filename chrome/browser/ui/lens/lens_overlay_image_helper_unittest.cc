@@ -7,6 +7,7 @@
 #include <array>
 
 #include "base/functional/callback.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/strings/string_view_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/scoped_feature_list.h"
@@ -46,16 +47,22 @@ class LensOverlayImageHelperTest : public testing::Test {
   void SetUp() override {
     // Set all the feature params here to keep the test consistent if future
     // default values are changed.
-    feature_list_.InitAndEnableFeatureWithParameters(
-        lens::features::kLensOverlay,
-        {{"enable-tiered-downscaling", "false"},
-         {"image-compression-quality",
-          base::StringPrintf("%d", kImageCompressionQuality)},
-         {"image-dimensions-max-area", base::StringPrintf("%d", kImageMaxArea)},
-         {"image-dimensions-max-height",
-          base::StringPrintf("%d", kImageMaxHeight)},
-         {"image-dimensions-max-width",
-          base::StringPrintf("%d", kImageMaxWidth)}});
+    feature_list_.InitWithFeaturesAndParameters(
+        {{lens::features::kLensOverlay,
+          {{"enable-tiered-downscaling", "false"}}},
+         {lens::features::kLensDesktopImageUploadParams,
+          GetDesktopImageUploadParams()}},
+        /*disabled_features=*/{});
+  }
+
+  // Returns the `kLensDesktopImageUploadParams` params used by default in
+  // these tests.
+  base::FieldTrialParams GetDesktopImageUploadParams() {
+    return {
+        {"jpeg-quality", base::StringPrintf("%d", kImageCompressionQuality)},
+        {"max-area", base::StringPrintf("%d", kImageMaxArea)},
+        {"max-height", base::StringPrintf("%d", kImageMaxHeight)},
+        {"max-width", base::StringPrintf("%d", kImageMaxWidth)}};
   }
 
   const SkBitmap CreateNonEmptyBitmap(int width, int height) {
@@ -88,36 +95,32 @@ class LensOverlayImageHelperTest : public testing::Test {
 
   void EnableTieredDownscaling() {
     feature_list_.Reset();
-    feature_list_.InitAndEnableFeatureWithParameters(
-        lens::features::kLensOverlay,
-        {{"enable-tiered-downscaling", "true"},
-         {"image-compression-quality",
-          base::StringPrintf("%d", kImageCompressionQuality)},
-         {"image-dimensions-max-area", base::StringPrintf("%d", kImageMaxArea)},
-         {"image-dimensions-max-height",
-          base::StringPrintf("%d", kImageMaxHeight)},
-         {"image-dimensions-max-width",
-          base::StringPrintf("%d", kImageMaxWidth)},
-         {"image-dimensions-max-area-tier-3",
-          base::StringPrintf("%d", kImageMaxAreaTier3)},
-         {"image-dimensions-max-height-tier-3",
-          base::StringPrintf("%d", kImageMaxHeightTier3)},
-         {"image-dimensions-max-width-tier-3",
-          base::StringPrintf("%d", kImageMaxWidthTier3)},
-         {"image-dimensions-max-area-tier-2",
-          base::StringPrintf("%d", kImageMaxAreaTier2)},
-         {"image-dimensions-max-height-tier-2",
-          base::StringPrintf("%d", kImageMaxHeightTier2)},
-         {"image-dimensions-max-width-tier-2",
-          base::StringPrintf("%d", kImageMaxWidthTier2)},
-         {"image-dimensions-max-area-tier-1",
-          base::StringPrintf("%d", kImageMaxAreaTier1)},
-         {"image-dimensions-max-height-tier-1",
-          base::StringPrintf("%d", kImageMaxHeightTier1)},
-         {"image-dimensions-max-width-tier-1",
-          base::StringPrintf("%d", kImageMaxWidthTier1)},
-         {"image-downscale-ui-scaling-factor",
-          base::StringPrintf("%d", kImageDownscaleUIScalingFactor)}});
+    feature_list_.InitWithFeaturesAndParameters(
+        {{lens::features::kLensDesktopImageUploadParams,
+          GetDesktopImageUploadParams()},
+         {lens::features::kLensOverlay,
+          {{"enable-tiered-downscaling", "true"},
+           {"image-dimensions-max-area-tier-3",
+            base::StringPrintf("%d", kImageMaxAreaTier3)},
+           {"image-dimensions-max-height-tier-3",
+            base::StringPrintf("%d", kImageMaxHeightTier3)},
+           {"image-dimensions-max-width-tier-3",
+            base::StringPrintf("%d", kImageMaxWidthTier3)},
+           {"image-dimensions-max-area-tier-2",
+            base::StringPrintf("%d", kImageMaxAreaTier2)},
+           {"image-dimensions-max-height-tier-2",
+            base::StringPrintf("%d", kImageMaxHeightTier2)},
+           {"image-dimensions-max-width-tier-2",
+            base::StringPrintf("%d", kImageMaxWidthTier2)},
+           {"image-dimensions-max-area-tier-1",
+            base::StringPrintf("%d", kImageMaxAreaTier1)},
+           {"image-dimensions-max-height-tier-1",
+            base::StringPrintf("%d", kImageMaxHeightTier1)},
+           {"image-dimensions-max-width-tier-1",
+            base::StringPrintf("%d", kImageMaxWidthTier1)},
+           {"image-downscale-ui-scaling-factor",
+            base::StringPrintf("%d", kImageDownscaleUIScalingFactor)}}}},
+        /*disabled_features=*/{});
   }
 
  protected:
@@ -204,6 +207,38 @@ TEST_F(LensOverlayImageHelperTest, DownscaleAndEncodeBitmapLargeSize) {
                       .encoded_image_size_bytes());
 }
 
+// Tests that the legacy JPEG quality and the default size limits are used when
+// `kLensDesktopImageUploadParams` is disabled.
+TEST_F(LensOverlayImageHelperTest,
+       DownscaleAndEncodeBitmapDesktopImageUploadParamsDisabled) {
+  constexpr int kLegacyJpegQuality = 40;
+  constexpr int kDefaultMaxWidth = 1600;
+  constexpr int kDefaultMaxHeight = 1600;
+  feature_list_.Reset();
+  feature_list_.InitWithFeaturesAndParameters(
+      {{lens::features::kLensOverlay,
+        {{"enable-tiered-downscaling", "false"}}}},
+      /*disabled_features=*/{lens::features::kLensDesktopImageUploadParams});
+
+  // This bitmap exceeds the default size limits.
+  const SkBitmap bitmap = CreateNonEmptyBitmap(/*width=*/3200, /*height=*/3200);
+  auto ref_counted_logs =
+      base::MakeRefCounted<lens::RefCountedLensOverlayClientLogs>();
+  lens::ImageData image_data =
+      lens::DownscaleAndEncodeBitmap(bitmap, 2, ref_counted_logs);
+
+  const SkBitmap expected_bitmap =
+      CreateNonEmptyBitmap(kDefaultMaxWidth, kDefaultMaxHeight);
+  std::optional<std::vector<uint8_t>> expected_data =
+      gfx::JPEGCodec::Encode(expected_bitmap, kLegacyJpegQuality);
+  ASSERT_TRUE(expected_data.has_value());
+
+  EXPECT_EQ(kDefaultMaxWidth, image_data.image_metadata().width());
+  EXPECT_EQ(kDefaultMaxHeight, image_data.image_metadata().height());
+  EXPECT_EQ(std::string(base::as_string_view(expected_data.value())),
+            image_data.payload().image_bytes());
+}
+
 TEST_F(LensOverlayImageHelperTest,
        DownscaleAndEncodeBitmapUsesDesktopImageUploadParams) {
   constexpr int kDesktopUploadJpegQuality = 80;
@@ -211,15 +246,7 @@ TEST_F(LensOverlayImageHelperTest,
   constexpr int kDesktopUploadMaxHeight = 500;
   feature_list_.Reset();
   feature_list_.InitWithFeaturesAndParameters(
-      {{lens::features::kLensOverlay,
-        {{"enable-tiered-downscaling", "false"},
-         {"image-compression-quality",
-          base::StringPrintf("%d", kImageCompressionQuality)},
-         {"image-dimensions-max-area", base::StringPrintf("%d", kImageMaxArea)},
-         {"image-dimensions-max-height",
-          base::StringPrintf("%d", kImageMaxHeight)},
-         {"image-dimensions-max-width",
-          base::StringPrintf("%d", kImageMaxWidth)}}},
+      {{lens::features::kLensOverlay, {{"enable-tiered-downscaling", "false"}}},
        {lens::features::kLensDesktopImageUploadParams,
         {{"jpeg-quality", base::StringPrintf("%d", kDesktopUploadJpegQuality)},
          {"max-area", base::StringPrintf("%d", kDesktopUploadMaxWidth *
@@ -228,8 +255,8 @@ TEST_F(LensOverlayImageHelperTest,
          {"max-width", base::StringPrintf("%d", kDesktopUploadMaxWidth)}}}},
       /*disabled_features=*/{});
 
-  // This bitmap is within the `kLensOverlay` limits, but exceeds the limits
-  // from `kLensDesktopImageUploadParams`.
+  // This bitmap is within the default limits used in these tests, but exceeds
+  // the limits configured above.
   const SkBitmap bitmap = CreateNonEmptyBitmap(kImageMaxWidth, kImageMaxHeight);
   auto ref_counted_logs =
       base::MakeRefCounted<lens::RefCountedLensOverlayClientLogs>();
@@ -242,8 +269,8 @@ TEST_F(LensOverlayImageHelperTest,
       gfx::JPEGCodec::Encode(expected_bitmap, kDesktopUploadJpegQuality);
   ASSERT_TRUE(expected_data.has_value());
 
-  // The image should have been downscaled and encoded using the params from
-  // `kLensDesktopImageUploadParams` instead of the ones from `kLensOverlay`.
+  // The image should have been downscaled and encoded using the params
+  // configured above.
   EXPECT_EQ(kDesktopUploadMaxWidth, image_data.image_metadata().width());
   EXPECT_EQ(kDesktopUploadMaxHeight, image_data.image_metadata().height());
   EXPECT_EQ(std::string(base::as_string_view(expected_data.value())),

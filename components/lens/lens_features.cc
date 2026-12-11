@@ -165,8 +165,6 @@ const base::FeatureParam<std::string> kResultsSearchUrl{
     &kLensOverlay, "results-search-url", "https://www.google.com/search"};
 const base::FeatureParam<int> kLensOverlayScreenshotRenderQuality{
     &kLensOverlay, "overlay-screenshot-render-quality", 90};
-const base::FeatureParam<int> kLensOverlayImageCompressionQuality{
-    &kLensOverlay, "image-compression-quality", 40};
 const base::FeatureParam<int> kLensDesktopImageUploadJpegQuality{
     &kLensDesktopImageUploadParams, "jpeg-quality", 70};
 const base::FeatureParam<int> kLensDesktopNtpImageUploadMaxArea{
@@ -185,12 +183,6 @@ const base::FeatureParam<bool> kLensOverlaySendTaskCompletionGen204{
     &kLensOverlay, "enable-gen204-task-completion", true};
 const base::FeatureParam<bool> kLensOverlaySendSemanticEventGen204{
     &kLensOverlay, "enable-gen204-semantic-event", true};
-const base::FeatureParam<int> kLensOverlayImageMaxArea{
-    &kLensOverlay, "image-dimensions-max-area", 1500000};
-const base::FeatureParam<int> kLensOverlayImageMaxHeight{
-    &kLensOverlay, "image-dimensions-max-height", 1600};
-const base::FeatureParam<int> kLensOverlayImageMaxWidth{
-    &kLensOverlay, "image-dimensions-max-width", 1600};
 const base::FeatureParam<int> kLensOverlayImageMaxAreaTier1{
     &kLensOverlay, "image-dimensions-max-area-tier-1", 1000000};
 const base::FeatureParam<int> kLensOverlayImageMaxHeightTier1{
@@ -564,16 +556,17 @@ std::string GetLensOverlayResultsSearchURL() {
   return kResultsSearchUrl.Get();
 }
 
-int GetLensOverlayImageCompressionQuality() {
-  return kLensOverlayImageCompressionQuality.Get();
-}
-
 bool IsLensDesktopImageUploadParamsEnabled() {
   return base::FeatureList::IsEnabled(kLensDesktopImageUploadParams);
 }
 
 int GetLensDesktopImageUploadJpegQuality() {
-  return kLensDesktopImageUploadJpegQuality.Get();
+  // The JPEG quality used for Desktop image uploads before
+  // `kLensDesktopImageUploadParams` was introduced.
+  constexpr int kLegacyJpegQuality = 40;
+  return IsLensDesktopImageUploadParamsEnabled()
+             ? kLensDesktopImageUploadJpegQuality.Get()
+             : kLegacyJpegQuality;
 }
 
 int GetLensDesktopNtpImageUploadMaxArea() {
@@ -618,18 +611,6 @@ bool GetLensOverlaySendTaskCompletionGen204() {
 
 bool GetLensOverlaySendSemanticEventGen204() {
   return kLensOverlaySendSemanticEventGen204.Get();
-}
-
-int GetLensOverlayImageMaxArea() {
-  return kLensOverlayImageMaxArea.Get();
-}
-
-int GetLensOverlayImageMaxHeight() {
-  return kLensOverlayImageMaxHeight.Get();
-}
-
-int GetLensOverlayImageMaxWidth() {
-  return kLensOverlayImageMaxWidth.Get();
 }
 
 int GetLensOverlayImageMaxWidthTier1() {
