@@ -4,6 +4,7 @@
 
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
+#include "components/safe_browsing/buildflags.h"
 #include "content/public/test/browser_test.h"
 
 class FeedbackBrowserTest : public WebUIMochaBrowserTest {
@@ -31,6 +32,8 @@ IN_PROC_BROWSER_TEST_F(FeedbackBrowserTest, SystemInfo) {
   RunTest("feedback/system_info_test.js", "mocha.run()");
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_F(FeedbackBrowserTest, ReportUnsafeSite) {
   RunTest("feedback/report_unsafe_site_test.js", "mocha.run()");
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)

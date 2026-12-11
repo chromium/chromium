@@ -36,7 +36,8 @@ class ScreenshotTaker {
   // Starts taking the screenshot. The callback does not need to be set to start
   // the screenshot-taking process.
   static std::unique_ptr<ScreenshotTaker> Start(
-      content::RenderWidgetHostView* render_widget_host_view);
+      content::RenderWidgetHostView* render_widget_host_view,
+      gfx::Size max_size);
   ~ScreenshotTaker();
 
   // Sets callback to run once screenshot is captured. If there is already a
@@ -49,9 +50,10 @@ class ScreenshotTaker {
   // Constructs a ScreenshotTaker.
   // `copy_from_surface_callback` is the callback that should be called to take
   // a screenshot. `view_size` is the size of RenderWidgetHostView in pixels on
-  // screen (not DIP).
+  // screen (not DIP). `max_size` is the maximum size of the screenshot.
   ScreenshotTaker(CopyFromSurfaceCallback copy_from_surface_callback,
-                  gfx::Size view_size);
+                  gfx::Size view_size,
+                  gfx::Size max_size);
 
   static gfx::Size ComputeTargetSize(gfx::Size source_size, gfx::Size max_size);
 

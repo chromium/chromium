@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import("//components/safe_browsing/buildflags.gni")
 import("//mojo/public/tools/bindings/mojom.gni")
 
 mojom("mojo_bindings") {
@@ -26,7 +27,7 @@ static_library("report_unsafe_site") {
     "//chrome/browser/feedback/report_unsafe_site",
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/common",
-    "//components/safe_browsing/content/browser:client_side_detection",
+    "//components/safe_browsing:buildflags",
     "//components/url_formatter",
     "//components/viz/common",
     "//content/public/browser",
@@ -34,4 +35,9 @@ static_library("report_unsafe_site") {
     "//ui/base",
     "//ui/views",
   ]
+
+  if (safe_browsing_mode != 0) {
+    deps +=
+        [ "//components/safe_browsing/content/browser:client_side_detection" ]
+  }
 }

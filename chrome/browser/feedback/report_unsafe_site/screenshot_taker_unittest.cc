@@ -12,6 +12,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace feedback {
 
@@ -19,6 +20,8 @@ namespace {
 
 struct CallbackHolder {
   base::OnceClosure callback;
+  // The size which the screenshot was requested at.
+  gfx::Size output_size;
 };
 
 void CopyFromSurface(
@@ -29,6 +32,7 @@ void CopyFromSurface(
   SkBitmap bitmap;
   bitmap.allocN32Pixels(10, 10);
   bitmap.eraseColor(SK_ColorBLUE);
+  finish_taking_screenshot_callback_holder->output_size = output_size;
   finish_taking_screenshot_callback_holder->callback = base::BindOnce(
       std::move(callback), viz::CopyOutputBitmapWithMetadata(bitmap));
 }
@@ -58,13 +62,14 @@ class FeedbackScreenshotTakerTest : public testing::Test {
   }
 
   std::unique_ptr<ScreenshotTaker> StartScreenshotTaker(
-      CallbackHolder& finish_taking_screenshot_callback_holder) {
+      CallbackHolder& finish_taking_screenshot_callback_holder,
+      gfx::Size view_size = gfx::Size(100, 100)) {
     auto screenshot_taker =
         base::WrapUnique<ScreenshotTaker>(new ScreenshotTaker(
             base::BindOnce(
                 &CopyFromSurface,
                 base::Unretained(&finish_taking_screenshot_callback_holder)),
-            /*view_size=*/gfx::Size(100, 100)));
+            view_size, /*max_size=*/gfx::Size(200, 100)));
     return screenshot_taker;
   }
 
@@ -73,7 +78,8 @@ class FeedbackScreenshotTakerTest : public testing::Test {
 };
 
 TEST_F(FeedbackScreenshotTakerTest, NullRenderWidgetHostView) {
-  auto screenshot_taker = ScreenshotTaker::Start(nullptr);
+  auto screenshot_taker =
+      ScreenshotTaker::Start(nullptr, /*max_size=*/gfx::Size(200, 100));
   SkBitmap out_screenshot;
   base::RunLoop run_loop;
   screenshot_taker->SetCallback(base::BindOnce(
@@ -107,6 +113,15 @@ TEST_F(FeedbackScreenshotTakerTest, ScreenshotTakenAfterCallbackSet) {
   std::move(finish_screenshot_callback_holder.callback).Run();
   run_loop.Run();
   EXPECT_FALSE(out_screenshot.drawsNothing());
+}
+
+TEST_F(FeedbackScreenshotTakerTest, ScreenshotLimitedToMaxSize) {
+  CallbackHolder finish_screenshot_callback_holder;
+  auto screenshot_taker =
+      StartScreenshotTaker(finish_screenshot_callback_holder,
+                           /*view_size=*/gfx::Size(400, 400));
+  // Should maintain aspect ratio.
+  EXPECT_EQ(finish_screenshot_callback_holder.output_size, gfx::Size(100, 100));
 }
 
 TEST_F(FeedbackScreenshotTakerTest, ComputeTargetSize_SourceIsSmallerThanMax) {

@@ -447,6 +447,7 @@ source_set("browser_tests") {
       "//components/policy/core/common:common_constants",
       "//components/policy/core/common:test_support",
       "//components/privacy_sandbox:features",
+      "//components/safe_browsing:buildflags",
       "//components/safe_browsing/core/common",
       "//components/search",
       "//components/site_engagement/content",

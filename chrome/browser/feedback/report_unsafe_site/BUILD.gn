@@ -11,10 +11,7 @@ if (!is_android) {
       "//content/public/browser",
       "//skia",
     ]
-    deps = [
-      "//components/safe_browsing/content/browser:client_side_detection",
-      "//components/viz/common",
-    ]
+    deps = [ "//components/viz/common" ]
   }
 
   source_set("unit_tests") {

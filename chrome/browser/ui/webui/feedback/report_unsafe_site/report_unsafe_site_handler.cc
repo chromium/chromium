@@ -5,14 +5,17 @@
 #include "chrome/browser/ui/webui/feedback/report_unsafe_site/report_unsafe_site_handler.h"
 
 #include "base/strings/utf_string_conversions.h"
-#include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_host.h"
-#include "components/safe_browsing/content/browser/safe_browsing_tab_observer.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/gfx/geometry/rect.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_host.h"
+#include "components/safe_browsing/content/browser/safe_browsing_tab_observer.h"
 
 namespace {
 safe_browsing::ClientSideDetectionHost* GetClientSideDetectionHost(
@@ -30,6 +33,7 @@ safe_browsing::ClientSideDetectionHost* GetClientSideDetectionHost(
 }
 
 }  // anonymous namespace
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 ReportUnsafeSitePageHandler::ReportUnsafeSitePageHandler(
     base::WeakPtr<TopChromeWebUIController::Embedder> embedder,
@@ -83,6 +87,7 @@ void ReportUnsafeSitePageHandler::SendReport(bool include_screenshot,
     std::move(callback).Run();
     return;
   }
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   auto* client_side_detection_host =
       GetClientSideDetectionHost(triggering_web_contents_.get());
   if (!client_side_detection_host) {
@@ -94,6 +99,13 @@ void ReportUnsafeSitePageHandler::SendReport(bool include_screenshot,
   }
   client_side_detection_host->ReportUnsafeSite(screenshot_,
                                                std::move(callback));
+#else
+  // Not expected to be reached: FeedbackUI only serves the report-unsafe-site
+  // page when ReportUnsafeSiteDialog::IsEnabled() is true, which never happens
+  // without Safe Browsing. The callback still runs because a renderer can make
+  // this call regardless.
+  std::move(callback).Run();
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 }
 
 void ReportUnsafeSitePageHandler::CloseDialog() {

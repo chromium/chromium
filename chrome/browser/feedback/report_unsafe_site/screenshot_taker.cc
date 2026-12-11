@@ -7,7 +7,6 @@
 #include <algorithm>
 #include <memory>
 
-#include "components/safe_browsing/content/browser/client_side_detection/client_side_detection_host.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
@@ -35,13 +34,15 @@ void CopyFromSurface(
 }  // anonymous namespace
 
 // static
-std::unique_ptr<ScreenshotTaker> ScreenshotTaker::ScreenshotTaker::Start(
-    content::RenderWidgetHostView* render_widget_host_view) {
+std::unique_ptr<ScreenshotTaker> ScreenshotTaker::Start(
+    content::RenderWidgetHostView* render_widget_host_view,
+    gfx::Size max_size) {
   gfx::Size view_size = render_widget_host_view
                             ? render_widget_host_view->GetViewBounds().size()
                             : gfx::Size();
   auto screenshot_taker = base::WrapUnique<ScreenshotTaker>(new ScreenshotTaker(
-      base::BindOnce(&CopyFromSurface, render_widget_host_view), view_size));
+      base::BindOnce(&CopyFromSurface, render_widget_host_view), view_size,
+      max_size));
   return screenshot_taker;
 }
 
@@ -56,12 +57,9 @@ void ScreenshotTaker::SetCallback(Callback callback) {
 
 ScreenshotTaker::ScreenshotTaker(
     CopyFromSurfaceCallback copy_from_surface_callback,
-    gfx::Size view_size) {
-  gfx::Size target_size = ComputeTargetSize(
-      view_size,
-      gfx::Size(
-          safe_browsing::ClientSideDetectionHost::kMaxHighResScreenshotWidth,
-          safe_browsing::ClientSideDetectionHost::kMaxHighResScreenshotHeight));
+    gfx::Size view_size,
+    gfx::Size max_size) {
+  gfx::Size target_size = ComputeTargetSize(view_size, max_size);
   std::move(copy_from_surface_callback)
       .Run(gfx::Rect(view_size), target_size,
            base::BindOnce(&ScreenshotTaker::OnGotScreenshot,
