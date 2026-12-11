@@ -5140,4 +5140,126 @@ TEST_F(VariationsSeedStoreHybridSignatureTest,
   EXPECT_FALSE(IsLegacyKeyDistrusted());
 }
 
+TEST_F(VariationsSeedStoreHybridSignatureTest,
+       LegacySafeSeedRejectedWhenLoadVerificationDisabled) {
+  base::ScopedClosureRunner key_override =
+      VariationsSeedStore::OverridePinnedHybridKeyForTesting(
+          /*key_id=*/1, key_pair_.mldsa_pub, key_pair_.ecdsa_pub);
+
+  // Configure the store like Android/iOS Chrome: signature verification runs on
+  // receive, but full crypto verification is disabled on startup load.
+  MockEntropyProviders entropy(
+      MockEntropyProviders::Results{.low_entropy = kAlwaysUseLastGroup});
+  VariationsSeedStore mobile_store(
+      &prefs_, /*initial_seed=*/nullptr,
+      /*signature_verification_enabled_on_load=*/false,
+      /*signature_verification_enabled_on_receive=*/true,
+      std::make_unique<VariationsSafeSeedStore>(
+          &prefs_, base::FilePath(), version_info::Channel::UNKNOWN, &entropy),
+      version_info::Channel::UNKNOWN, base::FilePath(), &entropy,
+      /*use_first_run_prefs=*/false);
+
+  const std::string legacy_seed_bytes =
+      Base64DecodeData(TestSeedData().base64_uncompressed_data);
+  std::unique_ptr<ClientFilterableState> client_state =
+      CreateTestClientFilterableState();
+
+  // Store and load a legacy-signed safe seed while the legacy key is trusted.
+  {
+    base::test::TestFuture<bool> store_safe_future;
+    mobile_store.StoreSafeSeed(
+        store_safe_future.GetCallback(), legacy_seed_bytes,
+        TestSeedData().base64_signature,
+        /*seed_milestone=*/1, *client_state, base::Time::Now());
+    ASSERT_TRUE(store_safe_future.Get());
+    ASSERT_FALSE(IsLegacyKeyDistrusted());
+
+    VariationsSeed loaded_seed;
+    EXPECT_TRUE(
+        mobile_store.LoadSafeSeedSync(&loaded_seed, client_state.get()));
+  }
+
+  // Receive a valid PQ-signed latest seed, transitioning to distrust the legacy
+  // key.
+  const std::string pq_seed_bytes = SerializeSeed(CreateTestSeed());
+  const std::string pq_signature =
+      key_pair_.SignHeader(pq_seed_bytes, /*key_id=*/1);
+  {
+    base::test::TestFuture<bool, VariationsSeed> store_latest_future;
+    mobile_store.StoreSeedData(
+        store_latest_future.GetCallback(), pq_seed_bytes, pq_signature,
+        /*country_code=*/"us", /*geo_level1=*/"", base::Time::Now(),
+        /*is_delta_compressed=*/false, /*is_gzip_compressed=*/false,
+        /*require_synchronous=*/true);
+    ASSERT_TRUE(store_latest_future.Get<0>());
+    ASSERT_TRUE(IsLegacyKeyDistrusted());
+  }
+
+  // Loading the previously stored legacy-signed safe seed must still reject and
+  // clear it even though startup crypto verification is disabled.
+  {
+    base::HistogramTester histogram_tester;
+    VariationsSeed loaded_seed;
+    EXPECT_FALSE(
+        mobile_store.LoadSafeSeedSync(&loaded_seed, client_state.get()));
+    histogram_tester.ExpectUniqueSample(
+        "Variations.SafeMode.LoadSafeSeed.SignatureValidity",
+        VerifySignatureResult::kLegacyKeyDistrusted, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Variations.SafeMode.LoadSafeSeed.Result",
+        LoadSeedResult::kInvalidSignature, 1);
+    EXPECT_TRUE(mobile_store.GetSafeSeedReaderWriterForTesting()->IsEmpty());
+  }
+
+  // Loading the PQ-signed latest seed succeeds without running full startup
+  // signature verification.
+  {
+    base::HistogramTester histogram_tester;
+    LoadAndExpectSeed(mobile_store, pq_seed_bytes, pq_signature);
+    histogram_tester.ExpectTotalCount("Variations.LoadSeedSignature", 0);
+  }
+}
+
+TEST_F(VariationsSeedStoreHybridSignatureTest,
+       LegacyLatestSeedRejectedWhenLoadVerificationDisabled) {
+  MockEntropyProviders entropy(
+      MockEntropyProviders::Results{.low_entropy = kAlwaysUseLastGroup});
+  VariationsSeedStore mobile_store(
+      &prefs_, /*initial_seed=*/nullptr,
+      /*signature_verification_enabled_on_load=*/false,
+      /*signature_verification_enabled_on_receive=*/true,
+      std::make_unique<VariationsSafeSeedStore>(
+          &prefs_, base::FilePath(), version_info::Channel::UNKNOWN, &entropy),
+      version_info::Channel::UNKNOWN, base::FilePath(), &entropy,
+      /*use_first_run_prefs=*/false);
+
+  const std::string legacy_seed_bytes =
+      Base64DecodeData(TestSeedData().base64_uncompressed_data);
+  {
+    base::test::TestFuture<bool, VariationsSeed> store_future;
+    mobile_store.StoreSeedData(
+        store_future.GetCallback(), legacy_seed_bytes,
+        TestSeedData().base64_signature, /*country_code=*/"us",
+        /*geo_level1=*/"", base::Time::Now(), /*is_delta_compressed=*/false,
+        /*is_gzip_compressed=*/false, /*require_synchronous=*/true);
+    ASSERT_TRUE(store_future.Get<0>());
+    ASSERT_FALSE(IsLegacyKeyDistrusted());
+  }
+
+  prefs_.SetBoolean(prefs::kVariationsLegacySeedKeyDistrusted, true);
+
+  base::HistogramTester histogram_tester;
+  VariationsSeed loaded_seed;
+  std::string loaded_data;
+  std::string loaded_sig;
+  EXPECT_FALSE(
+      mobile_store.LoadSeedSync(&loaded_seed, &loaded_data, &loaded_sig));
+  histogram_tester.ExpectUniqueSample(
+      "Variations.LoadSeedSignature",
+      VerifySignatureResult::kLegacyKeyDistrusted, 1);
+  histogram_tester.ExpectUniqueSample("Variations.SeedLoadResult",
+                                      LoadSeedResult::kInvalidSignature, 1);
+  EXPECT_TRUE(mobile_store.GetSeedReaderWriterForTesting()->IsEmpty());
+}
+
 }  // namespace variations

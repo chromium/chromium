@@ -1341,10 +1341,18 @@ LoadSeedResult VariationsSeedStore::VerifyAndParseSeedImpl(
     const std::string& seed_data,
     const std::string& base64_seed_signature,
     std::optional<VerifySignatureResult>* verify_signature_result) {
-  if (signature_verification_enabled_on_load_ &&
+  const bool legacy_key_distrusted =
+      local_state_->GetBoolean(prefs::kVariationsLegacySeedKeyDistrusted);
+  // Even when full startup crypto verification is disabled (Android/iOS
+  // Chrome), enforce legacy-key distrust by rejecting stored seeds that lack a
+  // valid hybrid key prefix. For those signatures, `VerifySeedSignature()`
+  // fails fast without performing cryptographic verification.
+  const bool should_verify_signature =
+      signature_verification_enabled_on_load_ ||
+      (signature_verification_enabled_on_receive_ && legacy_key_distrusted &&
+       !IsHybridSeedSignature(base64_seed_signature));
+  if (should_verify_signature &&
       !AcceptEmptySeedSignatureForTesting(base64_seed_signature)) {
-    const bool legacy_key_distrusted =
-        local_state_->GetBoolean(prefs::kVariationsLegacySeedKeyDistrusted);
     *verify_signature_result = VerifySeedSignature(
         seed_data, base64_seed_signature, legacy_key_distrusted);
     if (*verify_signature_result != VerifySignatureResult::kValidSignature) {
