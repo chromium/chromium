@@ -21,7 +21,6 @@
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
 #include "chrome/browser/ui/tabs/saved_tab_groups/collaboration_messaging_tab_data.h"
-#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_image.h"
 #include "chrome/browser/ui/thumbnails/thumbnail_tab_helper.h"
@@ -41,12 +40,22 @@
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "extensions/buildflags/buildflags.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/gfx/image/image_skia.h"
 #include "url/url_constants.h"
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "base/test/bind.h"
+#include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/common/chrome_features.h"
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace tabs {
 
@@ -587,5 +596,149 @@ IN_PROC_BROWSER_TEST_P(TabDataObserverDiscardBrowserTest,
   EXPECT_EQ(original_thumbnail == tab_data_observer->tab_data().thumbnail,
             base::FeatureList::IsEnabled(features::kWebContentsDiscard));
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+class TabDataObserverAgentActivityBrowserTest
+    : public InProcessBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  TabDataObserverAgentActivityBrowserTest() {
+    if (GetParam()) {
+      scoped_feature_list_.InitAndEnableFeature(features::kAgents);
+    } else {
+      scoped_feature_list_.InitAndDisableFeature(features::kAgents);
+    }
+  }
+
+  agents::AgentService* SetUpAgentWithConversation(
+      const std::string& extension_id,
+      const std::string& conversation_id) {
+    agents::AgentService* service =
+        agents::AgentServiceFactory::GetForProfile(browser()->GetProfile());
+    if (!service) {
+      return nullptr;
+    }
+    agents::Agent agent(extension_id);
+    agents::Agent::Conversation conversation;
+    conversation.id = conversation_id;
+    agent.conversations.push_back(std::move(conversation));
+    service->SetAgentsForTesting({std::move(agent)});
+    return service;
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         TabDataObserverAgentActivityBrowserTest,
+                         testing::Bool());
+
+IN_PROC_BROWSER_TEST_P(TabDataObserverAgentActivityBrowserTest,
+                       MapsAndDeduplicatesAgentTabActivityStates) {
+  using TabState = agents::Agent::Conversation::Task::TabState;
+
+  tabs::TabInterface* const tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(0);
+  ASSERT_NE(nullptr, tab);
+  TabDataObserver observer(tab);
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kNone);
+
+  constexpr char kExtensionId[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  agents::AgentService* service =
+      SetUpAgentWithConversation(kExtensionId, "c1");
+  if (!GetParam()) {
+    EXPECT_EQ(service, nullptr);
+    EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
+              AgentActivityState::kNone);
+    return;
+  }
+  ASSERT_NE(nullptr, service);
+
+  // Verify TabData::operator== detects agent_activity_state differences.
+  TabData idle_data = observer.tab_data();
+  TabData working_data = idle_data;
+  working_data.agent_activity_state = AgentActivityState::kWorking;
+  EXPECT_NE(idle_data, working_data);
+
+  std::vector<AgentActivityState> observed_states;
+  base::CallbackListSubscription sub = observer.RegisterTabDataChangedCallback(
+      base::BindLambdaForTesting([&](TabChangeType, const TabData& data) {
+        observed_states.push_back(data.agent_activity_state);
+      }));
+
+  const tabs::TabHandle tab_handle = tab->GetHandle();
+  agents::Agent::Conversation::Task task;
+  task.title = u"Task";
+  task.permissions.allowed_write_tabs = {tab_handle};
+  ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(task)));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kWorking);
+  EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
+            AgentActivityState::kWorking);
+
+  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
+                                    {{tab_handle, TabState::kReading}}));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kViewing);
+
+  // kPausedByUser -> kPausedByAgent both map to kPaused and must not emit a
+  // duplicate TabData change notification.
+  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
+                                    {{tab_handle, TabState::kWorking}}));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kWorking);
+  ASSERT_TRUE(service->PauseTabActuation(tab_handle));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kPaused);
+  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
+                                    {{tab_handle, TabState::kPaused}}));
+  ASSERT_TRUE(service->ResumeTabActuation(tab_handle));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kPaused);
+
+  ASSERT_TRUE(service->SetTabStates(kExtensionId, "c1",
+                                    {{tab_handle, TabState::kWorking}}));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kWorking);
+
+  ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
+  EXPECT_EQ(observer.tab_data().agent_activity_state,
+            AgentActivityState::kNone);
+  EXPECT_EQ(TabData::FromTabInterface(tab).agent_activity_state,
+            AgentActivityState::kNone);
+
+  EXPECT_EQ(observed_states, (std::vector<AgentActivityState>{
+                                 AgentActivityState::kWorking,
+                                 AgentActivityState::kViewing,
+                                 AgentActivityState::kWorking,
+                                 AgentActivityState::kPaused,
+                                 AgentActivityState::kWorking,
+                                 AgentActivityState::kNone,
+                             }));
+
+  // Closing a tab with an active task cleanly detaches the agent subscription
+  // when TabDataObserver outlives detachment.
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), GURL(url::kAboutBlankURL),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  tabs::TabInterface* const closing_tab =
+      browser()->GetTabStripModel()->GetTabAtIndex(1);
+  ASSERT_NE(nullptr, closing_tab);
+  TabDataObserver closing_observer(closing_tab);
+  agents::Agent::Conversation::Task closing_task;
+  closing_task.title = u"Task";
+  closing_task.permissions.allowed_write_tabs = {closing_tab->GetHandle()};
+  ASSERT_TRUE(service->StartTask(kExtensionId, "c1", std::move(closing_task)));
+  EXPECT_EQ(closing_observer.tab_data().agent_activity_state,
+            AgentActivityState::kWorking);
+
+  browser()->GetTabStripModel()->CloseWebContentsAt(1,
+                                                    TabCloseTypes::CLOSE_NONE);
+  ASSERT_TRUE(service->StopTask(kExtensionId, "c1"));
+}
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 }  // namespace tabs

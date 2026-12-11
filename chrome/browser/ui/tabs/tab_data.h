@@ -13,8 +13,10 @@
 #include "base/observer_list.h"
 #include "chrome/browser/ui/tabs/contents_observing_tab_feature.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "components/tabs/public/tab_alert.h"
 #include "components/tabs/public/tab_network_state.h"
+#include "extensions/buildflags/buildflags.h"
 #include "ui/base/models/image_model.h"
 #include "url/gurl.h"
 
@@ -24,6 +26,12 @@ class ThumbnailImage;
 namespace content {
 class WebContents;
 }
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace agents {
+enum class TabActivityState;
+}  // namespace agents
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 namespace tab_groups {
 class CollaborationMessagingTabData;
@@ -65,6 +73,9 @@ struct TabData {
   // Alert properties:
   std::optional<TabAlert> alert_state;
 
+  // Agent properties:
+  AgentActivityState agent_activity_state = AgentActivityState::kNone;
+
   // TabInterface properties:
   bool pinned = false;
   bool blocked = false;
@@ -102,6 +113,10 @@ class TabDataObserver {
                      tabs::TabInterface::DetachReason reason);
   void OnResourceUsageChanged(scoped_refptr<const ::TabResourceUsage> usage);
 
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  void OnAgentActivityStateChanged(agents::TabActivityState activity_state);
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
   TabData tab_data_;
 
   raw_ptr<tabs::TabInterface> tab_interface_;
@@ -112,6 +127,11 @@ class TabDataObserver {
   base::CallbackListSubscription tab_discarded_subscription_;
   base::CallbackListSubscription tab_detached_subscription_;
   base::CallbackListSubscription tab_resource_usage_subscription_;
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+  base::CallbackListSubscription agent_activity_state_subscription_;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
   base::RepeatingCallbackList<void(TabChangeType, const TabData&)>
       tab_data_changed_callback_list_;
 };

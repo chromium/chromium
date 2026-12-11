@@ -514,6 +514,7 @@ if (!is_android) {
       "//components/split_tabs",
       "//components/tabs:public",
       "//content/public/browser",
+      "//extensions/buildflags",
       "//skia",
       "//ui/base",
       "//ui/base/unowned_user_data",
@@ -1069,6 +1070,7 @@ if (!is_android) {
       "//components/webapps/common",
       "//content/public/browser",
       "//content/test:test_support",
+      "//extensions/buildflags",
       "//skia",
       "//ui/base:features",
       "//ui/base:types",
@@ -1076,6 +1078,10 @@ if (!is_android) {
       "//ui/gfx:test_support",
       "//url",
     ]
+
+    if (enable_extensions_core) {
+      deps += [ "//chrome/browser/agents" ]
+    }
   }
 
   source_set("interactive_ui_tests") {
