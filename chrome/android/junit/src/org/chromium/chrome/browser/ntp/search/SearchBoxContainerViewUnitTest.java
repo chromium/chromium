@@ -21,6 +21,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.ntp.R;
@@ -30,7 +31,8 @@ import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 /** Unit tests for {@link SearchBoxContainerView}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SearchBoxContainerViewUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     private Context mContext;
     private SearchBoxContainerView mSearchBoxLayout;
