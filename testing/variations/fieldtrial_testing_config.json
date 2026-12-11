@@ -10531,24 +10531,6 @@
             ]
         }
     ],
-    "GlicExperimentalTriggering": [
-        {
-            "platforms": [
-                "chromeos",
-                "linux",
-                "mac",
-                "windows"
-            ],
-            "experiments": [
-                {
-                    "name": "Enabled",
-                    "enable_features": [
-                        "GlicExperimentalTriggering"
-                    ]
-                }
-            ]
-        }
-    ],
     "GlicExperimentalTriggeringBrowserActuator": [
         {
             "platforms": [

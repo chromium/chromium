@@ -178,6 +178,17 @@ class GlicHandlerSubscriptionTierBrowserTest : public GlicHandlerBrowserTest {
       browser_management_override_;
 };
 
+class GlicHandlerExperimentalTriggeringDisabledBrowserTest
+    : public GlicHandlerConsentBrowserTest {
+ public:
+  GlicHandlerExperimentalTriggeringDisabledBrowserTest() {
+    feature_list_.InitAndDisableFeature(features::kGlicExperimentalTriggering);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
 class GlicHandlerExperimentalTriggeringBrowserTest
     : public GlicHandlerConsentBrowserTest {
  public:
@@ -631,10 +642,13 @@ IN_PROC_BROWSER_TEST_F(
 }
 
 IN_PROC_BROWSER_TEST_F(
-    GlicHandlerBrowserTest,
+    GlicHandlerExperimentalTriggeringDisabledBrowserTest,
     ShouldShowExperimentalTriggeringToggle_FeatureFlagDisabled) {
-  // 1. When kGlicExperimentalTriggering is disabled by default in
-  // GlicHandlerBrowserTest, it should return false.
+  auto& enabling =
+      glic::GlicKeyedService::Get(browser()->GetProfile())->enabling();
+  enabling.SetUserEnabledActuationOnWeb(true);
+  enabling.SetExperimentalTriggeringEnabled(true);
+
   EXPECT_FALSE(GlicHandler::ShouldShowExperimentalTriggeringToggle(
       browser()->GetProfile()));
 }
