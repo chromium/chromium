@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 #include "chrome/browser/ui/views/toolbar/toolbar_glic_button.h"
 
+#include <algorithm>
+
 #include "base/logging.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/glic/public/features.h"
@@ -26,6 +28,7 @@
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/background.h"
 #include "ui/views/layout/box_layout.h"
+#include "ui/views/view_class_properties.h"
 
 namespace {
 constexpr int kCloseButtonSize = 16;
@@ -49,8 +52,15 @@ ToolbarGlicButton::ToolbarGlicButton(
   UpdateIcon();
   auto* image_view = static_cast<views::ImageView*>(image_container_view());
   image_view->SetImageSize({kToolbarGlicIconSize, kToolbarGlicIconSize});
-  image_view->SetProperty(views::kMarginsKey,
-                          gfx::Insets().set_left(kIconToolbarButtonLeftMargin));
+  if (ShouldShowDefaultLabel()) {
+    image_view->SetProperty(
+        views::kMarginsKey,
+        gfx::Insets().set_left(kIconToolbarButtonLeftMargin));
+  } else {
+    image_view->SetProperty(views::kMarginsKey, gfx::Insets());
+    static_cast<views::BoxLayout*>(GetLayoutManager())
+        ->set_main_axis_alignment(views::BoxLayout::MainAxisAlignment::kCenter);
+  }
 
   SetLabelMargins();
 
@@ -63,7 +73,12 @@ gfx::Size ToolbarGlicButton::CalculatePreferredSize(
     const views::SizeBounds& available_size) const {
   gfx::Size size =
       GlicButton<ToolbarButton>::CalculatePreferredSize(available_size);
-  size.set_height(GetLayoutConstant(LayoutConstant::kToolbarButtonHeight));
+  const int height = GetLayoutConstant(LayoutConstant::kToolbarButtonHeight);
+  size.set_height(height);
+  const gfx::Insets* internal_padding = GetProperty(views::kInternalPaddingKey);
+  const int min_width =
+      height + (internal_padding ? internal_padding->width() : 0);
+  size.set_width(std::max(size.width(), min_width));
   return size;
 }
 
@@ -257,11 +272,42 @@ ui::ColorId ToolbarGlicButton::GetBackgroundColor() {
 
 void ToolbarGlicButton::OnBoundsChanged(const gfx::Rect& previous_bounds) {
   GlicButton<ToolbarButton>::OnBoundsChanged(previous_bounds);
+  UpdateLabelLayout(/*check_bounds_width=*/true);
+}
 
+void ToolbarGlicButton::OnLabelVisibilityChanged() {
+  UpdateLabelLayout(/*check_bounds_width=*/false);
+}
+
+int ToolbarGlicButton::GetCollapsedWidth() const {
+  if (!ShouldShowDefaultLabel()) {
+    const int height = GetLayoutConstant(LayoutConstant::kToolbarButtonHeight);
+    const gfx::Insets* internal_padding =
+        GetProperty(views::kInternalPaddingKey);
+    return height + (internal_padding ? internal_padding->width() : 0);
+  }
+  return GlicButton<ToolbarButton>::GetCollapsedWidth();
+}
+
+int ToolbarGlicButton::GetExtraNudgeLabelWidth() const {
+  // ToolbarButton::UpdateColorsAndInsets() adds label side spacing whenever
+  // text is non-empty; include it after subtracting the current label width.
+  return GetRoundedCornerRadius() / 2;
+}
+
+void ToolbarGlicButton::UpdateLabelLayout(bool check_bounds_width) {
   // Button layout is kPreferredSnapToMinimum, so if the width is smaller than
-  // the normal width or if the button is collapsed, the label will be hidden.
-  bool should_hide_label =
-      width() < normal_width() || width_state() == WidthState::kCollapsed;
+  // the normal width, the button is collapsed, or the current state does not
+  // show a label, hide the label and center the icon.
+  const bool keep_label_for_nudge_hide =
+      IsHidingNudge() && width_state() != WidthState::kCollapsed;
+  const bool too_narrow = check_bounds_width && width() > 0 &&
+                          (ShouldShowDefaultLabel()
+                               ? width() < normal_width()
+                               : (!width_animation_controller_->IsAnimating() &&
+                                  width() <= GetCollapsedWidth()));
+  const bool should_hide_label =
+      (!ShouldShowLabel() && !keep_label_for_nudge_hide) || too_narrow;
 
   auto* image_view = static_cast<views::ImageView*>(image_container_view());
   auto* box_layout = static_cast<views::BoxLayout*>(GetLayoutManager());

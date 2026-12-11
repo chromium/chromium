@@ -81,12 +81,16 @@ class ToolbarGlicButton : public GlicButton<ToolbarButton>,
   void UpdateBackground();
   void UpdateInkDrop();
   void UpdateCloseButton();
+  void UpdateLabelLayout(bool check_bounds_width);
 
   void SetWidthFactor(float factor) override;
 
   // GlicButton:
   ui::ColorId GetCustomThemeForegroundId() const override;
   std::optional<SkColor> GetHighlightTextColor() const override;
+  void OnLabelVisibilityChanged() override;
+  int GetCollapsedWidth() const override;
+  int GetExtraNudgeLabelWidth() const override;
 
   std::optional<int> left_corner_radius_;
   std::optional<int> right_corner_radius_;

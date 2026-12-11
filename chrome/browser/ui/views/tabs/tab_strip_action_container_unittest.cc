@@ -42,8 +42,10 @@
 #include "chrome/browser/ui/views/glic/wayfinding_cue.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_actor_task_icon.h"
 #include "chrome/browser/ui/views/tabs/glic/tab_strip_glic_button.h"
+#include "chrome/browser/ui/views/tabs/tab_strip_control_button.h"
 #include "chrome/browser/ui/views/tabs/tab_strip_nudge_button.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
@@ -1973,4 +1975,101 @@ TEST_F(TabStripActionContainerTest,
   EXPECT_FALSE(glic_button->GetVisible());
   EXPECT_FALSE(
       tab_strip_action_container_->glic_actor_button_container()->GetVisible());
+}
+
+class TabStripActionContainerAgentsTest : public TabStripActionContainerTest {
+ public:
+  TabStripActionContainerAgentsTest()
+      : TabStripActionContainerTest(
+            {features::kAgents},
+            {features::kGlicHorizontalTabToolbarButton}) {}
+};
+
+TEST_F(TabStripActionContainerAgentsTest,
+       GlicButtonIsIconOnlyAndMatchesTabSearchShape) {
+  base::AutoReset<bool> disable_hover_lock =
+      TabStripActionContainer::DisableHoverLockForTesting();
+  gfx::ScopedAnimationDurationScaleMode disable_animations(
+      gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+  BuildGlicContainer(/*use_otr_profile=*/false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 500, 50));
+  auto* container =
+      widget->SetContentsView(std::move(tab_strip_action_container_));
+  container->UpdateButtonBorders(kTabStripBorderInsets);
+  widget->Show();
+  widget->LayoutRootViewIfNecessary();
+
+  auto* glic_button = views::AsViewClass<glic::TabStripGlicButton>(
+      container->GetGlicButtonForTesting());
+  ASSERT_TRUE(glic_button);
+
+  // Default state has no "Ask Gemini" text and matches the square 28x28
+  // rounded-square shape of the tab search button.
+  EXPECT_TRUE(glic_button->GetText().empty());
+  EXPECT_EQ(glic_button->GetInsets(), kUnsplitInsets);
+  EXPECT_EQ(glic_button->GetContentsBounds().size(),
+            TabStripControlButton::kButtonSize);
+  EXPECT_EQ(glic_button->GetLeftCornerRadius(), 10);
+  EXPECT_EQ(glic_button->GetRightCornerRadius(), 10);
+
+  // Accessible name falls back to the tooltip instead of becoming empty.
+  EXPECT_EQ(glic_button->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP));
+  glic_button->SetGlicPanelIsOpen(true);
+  EXPECT_EQ(glic_button->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP_CLOSE));
+  glic_button->SetGlicPanelIsOpen(false);
+  EXPECT_EQ(glic_button->GetViewAccessibility().GetCachedName(),
+            l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP));
+
+  // Showing a contextual nudge expands to show the nudge text, and hiding it
+  // returns to the icon-only square shape.
+  const int icon_only_width = glic_button->GetPreferredSize().width();
+  container->OnTriggerGlicNudgeUI(glic::NudgeParams("Ask about this page"));
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(glic_button->GetIsShowingNudge());
+  EXPECT_EQ(glic_button->GetText(), u"Ask about this page");
+  const int first_nudge_width = glic_button->GetPreferredSize().width();
+  EXPECT_GT(first_nudge_width, icon_only_width);
+
+  container->OnHideGlicNudgeUI();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(glic_button->GetIsShowingNudge());
+  EXPECT_TRUE(glic_button->GetText().empty());
+  EXPECT_EQ(glic_button->GetPreferredSize().width(), icon_only_width);
+  EXPECT_EQ(glic_button->GetContentsBounds().size(),
+            TabStripControlButton::kButtonSize);
+
+  // Triggering a second nudge after hiding still re-expands to the full nudge
+  // width (not subtracting stale hidden label bounds).
+  container->OnTriggerGlicNudgeUI(glic::NudgeParams("Ask about this page"));
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(glic_button->GetIsShowingNudge());
+  EXPECT_EQ(glic_button->GetText(), u"Ask about this page");
+  EXPECT_EQ(glic_button->GetPreferredSize().width(), first_nudge_width);
+
+  container->OnHideGlicNudgeUI();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(glic_button->GetIsShowingNudge());
+  EXPECT_TRUE(glic_button->GetText().empty());
+  EXPECT_EQ(glic_button->GetPreferredSize().width(), icon_only_width);
+
+  // Returning from split secondary button mode stays icon-only without
+  // restoring "Ask Gemini".
+  container->ShowGlicSecondaryButton();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(glic_button->GetText().empty());
+  container->HideGlicSecondaryButton();
+  glic_button->GetExpansionAnimationForTesting()->End();
+  widget->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(glic_button->GetText().empty());
+  EXPECT_EQ(glic_button->GetContentsBounds().size(),
+            TabStripControlButton::kButtonSize);
 }

@@ -53,7 +53,7 @@ namespace {
 
 gfx::Insets GetIconMargins(bool label_shown) {
   int left = 6;
-  int right = 5;
+  int right = label_shown ? 5 : 6;
 
   if (label_shown) {
     // Extra left margin if the label is shown.
@@ -108,8 +108,12 @@ gfx::Rect TabStripGlicButton::GetBoundsWithInset() const {
 }
 
 void TabStripGlicButton::OnLabelVisibilityChanged() {
-  image_container_view()->SetProperty(
-      views::kMarginsKey, GetIconMargins(!IsAnimatingTextVisibility()));
+  const bool label_shown = ShouldShowLabel();
+  if (!ShouldShowDefaultLabel()) {
+    label()->SetVisible(label_shown);
+  }
+  image_container_view()->SetProperty(views::kMarginsKey,
+                                      GetIconMargins(label_shown));
 }
 
 void TabStripGlicButton::ResetSplitButtonCornerStyling() {

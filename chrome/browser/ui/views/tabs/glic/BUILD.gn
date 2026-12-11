@@ -102,6 +102,7 @@ source_set("browser_tests") {
     "//chrome/browser/ui/views/glic",
     "//chrome/browser/ui/views/interaction",
     "//chrome/browser/ui/views/tabs:tab_strip",
+    "//chrome/browser/ui/views/tabs:tab_strip_button",
     "//chrome/browser/ui/views/toolbar",
     "//chrome/browser/ui/views/toolbar:test_support",
     "//chrome/browser/ui/webui/context_hub:mojo_bindings_shared",
@@ -118,5 +119,6 @@ source_set("browser_tests") {
     "//ui/events",
     "//ui/gfx",
     "//ui/views",
+    "//ui/views:test_support",
   ]
 }

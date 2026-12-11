@@ -284,7 +284,7 @@ class GlicButton : public GlicBaseShim<T>,
     SetCloseButtonVisible(false);
 
     start_width_ = current_width;
-    end_width_ = kCollapsedWidth;
+    end_width_ = GetCollapsedWidth();
 
     width_animation_controller_->Start(old_width_state, width_state_);
 
@@ -303,7 +303,7 @@ class GlicButton : public GlicBaseShim<T>,
     }
     const int current_width = width_animation_controller_->IsAnimating()
                                   ? CalculatePreferredSize({}).width()
-                                  : kCollapsedWidth;
+                                  : GetCollapsedWidth();
     WidthState old_width_state = width_state_;
     SetWidthState(WidthState::kNormal);
 
@@ -413,12 +413,17 @@ class GlicButton : public GlicBaseShim<T>,
                                        : IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP);
     this->SetTooltipText(tooltip_text);
 
-    // The accessibility text mirrors the visible label, unless glic is open, in
-    // which case this text should communicate that clicking will close it.
-    this->GetViewAccessibility().SetName(
+    // The accessibility text mirrors the visible label, unless glic is open (in
+    // which case this text should communicate that clicking will close it) or
+    // there is no default label (in which case fall back to the tooltip).
+    std::u16string accessible_name =
         open
             ? l10n_util::GetStringUTF16(IDS_GLIC_TAB_STRIP_BUTTON_TOOLTIP_CLOSE)
-            : GetLabelText());
+            : GetLabelText();
+    if (accessible_name.empty()) {
+      accessible_name = tooltip_text;
+    }
+    this->GetViewAccessibility().SetName(accessible_name);
   }
 
   // Shows where Gemini lives, see `WayfindingCue`.
@@ -506,6 +511,12 @@ class GlicButton : public GlicBaseShim<T>,
         T::CalculatePreferredSize(
             views::SizeBounds(current_preferred_width, available_size.height()))
             .height();
+
+    if (!ShouldShowDefaultLabel() && width_state_ != WidthState::kNudge &&
+        last_width_state_ == width_state_ &&
+        !width_animation_controller_->IsAnimating()) {
+      return gfx::Size(std::max(current_preferred_width, height), height);
+    }
 
     // Button must always be at least as wide as it is tall.
     int start = std::max(start_width_, height);
@@ -719,6 +730,9 @@ class GlicButton : public GlicBaseShim<T>,
       // the same opacity animation whether or not the label has text.
       this->label()->SetPaintToLayer();
     }
+    if (!ShouldShowDefaultLabel()) {
+      this->label()->SetVisible(false);
+    }
     if (close_button() != nullptr) {
       close_button()->SetProperty(
           views::kMarginsKey,
@@ -786,14 +800,26 @@ class GlicButton : public GlicBaseShim<T>,
     return close_button_;
   }
 
-  static std::u16string GetLabelText() {
-          return l10n_util::GetStringUTF16(
-              IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL);
+  static bool ShouldShowDefaultLabel() {
+    return !base::FeatureList::IsEnabled(features::kAgents);
   }
 
-  bool IsAnimatingTextVisibility() const {
-    return width_state_ == WidthState::kCollapsed ||
-           last_width_state_ == WidthState::kCollapsed;
+  bool ShouldShowLabel() const {
+    return width_state_ == WidthState::kNudge ||
+           (width_state_ == WidthState::kNormal && ShouldShowDefaultLabel());
+  }
+
+  bool IsHidingNudge() const {
+    return (width_state_ == WidthState::kNormal ||
+            width_state_ == WidthState::kCollapsed) &&
+           last_width_state_ == WidthState::kNudge;
+  }
+
+  static std::u16string GetLabelText() {
+    return ShouldShowDefaultLabel()
+               ? l10n_util::GetStringUTF16(
+                     IDS_GLIC_BUTTON_ENTRYPOINT_ASK_GEMINI_LABEL)
+               : std::u16string();
   }
 
   void SetLeftRightCornerRadii(int left, int right) override {
@@ -816,6 +842,8 @@ class GlicButton : public GlicBaseShim<T>,
   WidthState width_state() { return width_state_; }
 
   int normal_width() { return normal_width_; }
+
+  virtual int GetCollapsedWidth() const { return kCollapsedWidth; }
 
   const raw_ptr<BrowserWindowInterface> browser_window_interface_;
 
@@ -1087,6 +1115,11 @@ class GlicButton : public GlicBaseShim<T>,
     // Remember the button's original width before changing the text and showing
     // the close button.
     start_width_ = PreferredSize().width();
+    if (!ShouldShowDefaultLabel() && !this->label()->GetVisible()) {
+      OnLabelVisibilityChanged();
+      this->label()->SetVisible(true);
+      this->label()->layer()->SetOpacity(0.0f);
+    }
     SetCloseButtonVisible(true);
     end_width_ = CalculateExpandedWidth();
 
@@ -1127,7 +1160,7 @@ class GlicButton : public GlicBaseShim<T>,
 
     const base::TimeDelta kNudgeFadeOutStart = DurationMs(0);
     const base::TimeDelta kNudgeFadeOutDuration = DurationMs(133);
-    const float kNudgeFinalOpacity = 0.5;
+    const float kNudgeFinalOpacity = ShouldShowDefaultLabel() ? 0.5f : 0.0f;
     const base::TimeDelta kLabelFadeInStart = DurationMs(34);
     const base::TimeDelta kLabelFadeInDuration = DurationMs(17);
 
@@ -1159,7 +1192,7 @@ class GlicButton : public GlicBaseShim<T>,
     UpdateTextAndBackgroundColors();
     UpdateIcon();
 
-    if (width_state_ == WidthState::kNudge) {
+    if (width_state_ == WidthState::kNudge && ShouldShowDefaultLabel()) {
       // Start at 50% opacity if replacing default label with nudge.
       this->label()->layer()->SetOpacity(0.5);
     }
@@ -1184,9 +1217,27 @@ class GlicButton : public GlicBaseShim<T>,
     }
 
     const int old_width = PreferredSize().width();
+    const int current_label_width =
+        this->label()->GetVisible() ? this->label()->GetPreferredSize().width()
+                                    : 0;
+    int label_margin_delta = 0;
+    if (current_label_width == 0 && nudge_text_width > 0) {
+      // BoxLayout skips a zero-width child's trailing margin (and all margins
+      // for a hidden child); include it when expanding from an empty label.
+      if (const gfx::Insets* label_margins =
+              this->label()->GetProperty(views::kMarginsKey)) {
+        label_margin_delta = this->label()->GetVisible()
+                                 ? label_margins->right()
+                                 : label_margins->width();
+      }
+    }
+    const int extra_label_width =
+        nudge_text_width > 0 ? GetExtraNudgeLabelWidth() : 0;
     // Replace old label with new.
-    int new_width = old_width - this->label()->width() + nudge_text_width;
-    if (last_width_state_ == WidthState::kCollapsed) {
+    int new_width = old_width - current_label_width + nudge_text_width +
+                    label_margin_delta + extra_label_width;
+    if (last_width_state_ == WidthState::kCollapsed &&
+        ShouldShowDefaultLabel() && label_margin_delta == 0) {
       // Add extra margin if the label was previously collapsed, as the
       // old_width is smaller.
       new_width += kCloseButtonMargin;
@@ -1194,11 +1245,7 @@ class GlicButton : public GlicBaseShim<T>,
     return new_width;
   }
 
-  bool IsHidingNudge() const {
-    return (width_state_ == WidthState::kNormal ||
-            width_state_ == WidthState::kCollapsed) &&
-           last_width_state_ == WidthState::kNudge;
-  }
+  virtual int GetExtraNudgeLabelWidth() const { return 0; }
 
   void SetWidthState(WidthState state) {
     last_width_state_ = width_state_;
