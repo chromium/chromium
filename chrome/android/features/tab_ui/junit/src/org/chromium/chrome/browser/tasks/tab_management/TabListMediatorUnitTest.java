@@ -3582,6 +3582,110 @@ public class TabListMediatorUnitTest {
     }
 
     @Test
+    public void testAccessibilitySelectedState_tracksCurrentTab() {
+        when(mItemView1.getParent()).thenReturn(mRecyclerView);
+        when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
+        PropertyModel model = mModelList.get(0).model;
+        model.set(TabProperties.TAB_ACTION_STATE, TabActionState.CLOSABLE);
+        model.set(TabProperties.IS_SELECTED, true);
+        mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+        View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
+        assertNotNull(delegate);
+
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+        verify(mAccessibilityNodeInfo).setSelected(true);
+
+        model.set(TabProperties.IS_SELECTED, false);
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+        verify(mAccessibilityNodeInfo).setSelected(false);
+        verify(mItemView1, never()).setSelected(anyBoolean());
+    }
+
+    @Test
+    public void testAccessibilitySelectedState_doesNotReplaceEditorCheckedState() {
+        when(mItemView1.getParent()).thenReturn(mRecyclerView);
+        when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
+        PropertyModel model = mModelList.get(0).model;
+        model.set(TabProperties.TAB_ACTION_STATE, TabActionState.SELECTABLE);
+        model.set(TabProperties.IS_SELECTED, true);
+        mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+        View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
+        assertNotNull(delegate);
+
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+
+        verify(mAccessibilityNodeInfo, never()).setSelected(anyBoolean());
+    }
+
+    @Test
+    public void testAccessibilitySelectedState_preservesVerticalMultiSelection() {
+        mMediator.destroy();
+        mMediator = new MediatorBuilder().setComponentId(TabComponentId.VERTICAL_TABS).build();
+        when(mItemView1.getParent()).thenReturn(mRecyclerView);
+        when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
+        PropertyModel model = mModelList.get(0).model;
+        model.set(TabProperties.TAB_ACTION_STATE, TabActionState.CLOSABLE);
+        model.set(TabProperties.IS_SELECTED, false);
+        model.set(TabProperties.IS_MULTI_SELECTED, true);
+        mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+        View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
+        assertNotNull(delegate);
+
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+
+        verify(mAccessibilityNodeInfo, never()).setSelected(anyBoolean());
+    }
+
+    @Test
+    public void testAccessibilitySelectedState_tracksCurrentGroup() {
+        when(mItemView1.getParent()).thenReturn(mRecyclerView);
+        when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
+        PropertyModel model = mModelList.get(0).model;
+        model.set(CARD_TYPE, TAB_GROUP);
+        model.set(TabProperties.TAB_ACTION_STATE, TabActionState.CLOSABLE);
+        model.set(TabProperties.IS_SELECTED, true);
+        mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+        View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
+        assertNotNull(delegate);
+
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+        verify(mAccessibilityNodeInfo).setSelected(true);
+
+        model.set(TabProperties.IS_SELECTED, false);
+        delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+        verify(mAccessibilityNodeInfo).setSelected(false);
+    }
+
+    @Test
+    public void testAccessibilitySelectedState_tracksCurrentTabInTabGridDialogs() {
+        for (@TabComponentId
+        int componentId :
+                new int[] {
+                    TabComponentId.TAB_GRID_DIALOG_IN_SWITCHER,
+                    TabComponentId.TAB_GRID_DIALOG_FROM_STRIP,
+                }) {
+            mMediator.destroy();
+            mMediator = new MediatorBuilder().setComponentId(componentId).build();
+            clearInvocations(mAccessibilityNodeInfo);
+            when(mItemView1.getParent()).thenReturn(mRecyclerView);
+            when(mRecyclerView.getChildAdapterPosition(mItemView1)).thenReturn(0);
+            PropertyModel model = mModelList.get(0).model;
+            model.set(TabProperties.TAB_ACTION_STATE, TabActionState.CLOSABLE);
+            model.set(TabProperties.IS_SELECTED, true);
+            mMediator.setupAccessibilityDelegate(mTabGridAccessibilityHelper);
+            View.AccessibilityDelegate delegate = mMediator.getAccessibilityDelegateForTesting();
+            assertNotNull(delegate);
+
+            delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+            verify(mAccessibilityNodeInfo).setSelected(true);
+
+            model.set(TabProperties.IS_SELECTED, false);
+            delegate.onInitializeAccessibilityNodeInfo(mItemView1, mAccessibilityNodeInfo);
+            verify(mAccessibilityNodeInfo).setSelected(false);
+        }
+    }
+
+    @Test
     public void testPerformAccessibilityAction() {
         assertThat(mModelList.get(0).model.get(TabProperties.TAB_ID), equalTo(TAB1_ID));
         assertThat(mModelList.get(1).model.get(TabProperties.TAB_ID), equalTo(TAB2_ID));

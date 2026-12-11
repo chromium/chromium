@@ -1658,6 +1658,12 @@ public class TabListMediator implements TabListNotificationHandler {
                 : TabListCoordinator.GRID_LAYOUT_SPAN_COUNT_MEDIUM;
     }
 
+    private boolean shouldExposeAccessibilitySelectedState() {
+        return mComponentId == TabComponentId.GRID_TAB_SWITCHER
+                || mComponentId == TabComponentId.TAB_GRID_DIALOG_IN_SWITCHER
+                || mComponentId == TabComponentId.TAB_GRID_DIALOG_FROM_STRIP;
+    }
+
     /**
      * Sets up the {@link View.AccessibilityDelegate} for tab list accessibility actions.
      *
@@ -1677,6 +1683,16 @@ public class TabListMediator implements TabListNotificationHandler {
 
                         // 1. Layout-specific accessibility info and reorder actions.
                         mTabListLayoutDelegate.populateAccessibilityNodeInfo(host, info, model);
+
+                        // Expose the active tab/group selection state in grid tab surfaces without
+                        // interfering with the tab list editor's checked state.
+                        if (shouldExposeAccessibilitySelectedState()
+                                && model != null
+                                && TabProperties.isTabOrTabGroup(model)
+                                && model.get(TabProperties.TAB_ACTION_STATE)
+                                        == TabActionState.CLOSABLE) {
+                            info.setSelected(model.get(TabProperties.IS_SELECTED));
+                        }
 
                         // 2. Context menu actions.
                         info.addAction(AccessibilityAction.ACTION_LONG_CLICK);
