@@ -93,7 +93,7 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
           type: NONE
         }
         data: "None"
-        destination: GOOGLE_OWNED_SERVICE
+        destination: LOCAL
         last_reviewed: "2025-12-11"
       }
       policy {
