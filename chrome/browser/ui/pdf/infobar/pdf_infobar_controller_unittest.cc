@@ -223,6 +223,20 @@ TEST_F(PdfInfoBarControllerTest, MaybeShowInfoBarCallbackMigrated) {
   EXPECT_TRUE(
       DidShowInfoBar(BrowserWindowInterface::Type::TYPE_NORMAL,
                      shell_integration::DefaultWebClientState::NOT_DEFAULT));
+  EXPECT_EQ(1, local_state()->GetInteger(prefs::kPdfInfoBarTimesShown));
+}
+
+TEST_F(PdfInfoBarControllerTest, DontRecordShownPrefIfMigratedShowSuppressed) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      infobars::kCentralizedInfoBarFramework,
+      {{infobars::kMigratedPdf.name, "true"}});
+
+  local_state()->SetManagedPref(prefs::kPromotionsEnabled, base::Value(false));
+  EXPECT_FALSE(
+      DidShowInfoBar(BrowserWindowInterface::Type::TYPE_NORMAL,
+                     shell_integration::DefaultWebClientState::NOT_DEFAULT));
+  EXPECT_EQ(0, local_state()->GetInteger(prefs::kPdfInfoBarTimesShown));
 }
 
 }  // namespace pdf::infobar

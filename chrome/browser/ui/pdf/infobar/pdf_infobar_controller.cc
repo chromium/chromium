@@ -339,6 +339,7 @@ void PdfInfoBarController::MaybeShowInfoBarCallback(
   auto* infobar_manager =
       infobars::ContentInfoBarManager::FromWebContents(web_contents);
 
+  bool shown = false;
   if (infobars::IsInfoBarMigrated(
           infobars::InfoBarDelegate::PDF_INFOBAR_DELEGATE)) {
     auto* browser_infobar_manager =
@@ -351,15 +352,23 @@ void PdfInfoBarController::MaybeShowInfoBarCallback(
         // Record the shown metric only for the centralized InfoBarSpec path
         // (the legacy path records it in `PdfInfoBarDelegate::Create`).
         base::UmaHistogramBoolean("PDF.InfoBar.Shown", true);
+        shown = true;
       }
     }
   } else {
     if (infobar_manager) {
       infobar_scoped_observation_.Observe(infobar_manager);
       infobar_ = PdfInfoBarDelegate::Create(infobar_manager);
+      if (infobar_) {
+        shown = true;
+      } else {
+        infobar_scoped_observation_.Reset();
+      }
     }
   }
-  SetInfoBarShownRecently();
+  if (shown) {
+    SetInfoBarShownRecently();
+  }
 }
 
 // static
