@@ -174,9 +174,14 @@
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_controller.h"
 #include "chrome/browser/touch_to_fill/password_manager/touch_to_fill_password_manager_delegate.h"
 #include "components/password_manager/content/browser/mock_keyboard_replacing_surface_visibility_controller.h"
+#include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/passkey_credential.h"
+#include "components/ukm/test_ukm_recorder.h"
 #include "components/webauthn/android/cred_man_support.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate.h"
+#include "content/public/browser/visibility.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
+#include "ui/android/view_android.h"
 #else
 #include "chrome/browser/ui/hats/hats_service_factory.h"
 #include "chrome/browser/ui/hats/mock_hats_service.h"
@@ -3386,6 +3391,35 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
           /*credentials=*/{},
           ChromeWebAuthnCredentialsDelegate::SecurityKeyOrHybridFlowAvailable(
               true));
+}
+
+TEST_F(ChromePasswordManagerClientAndroidTest,
+       NotifyUserCredentialsWereLeakedWithNullWindowDoesNotCrash) {
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
+
+  web_contents()->WasShown();
+  ASSERT_EQ(web_contents()->GetVisibility(), content::Visibility::VISIBLE);
+  // Detach from the parent view so there is no top-level WindowAndroid.
+  web_contents()->GetNativeView()->RemoveFromParent();
+  ASSERT_EQ(web_contents()->GetTopLevelNativeWindow(), nullptr);
+
+  PasswordForm form = MakePasswordForm();
+  password_manager::CredentialLeakType leak_type =
+      password_manager::CreateLeakType(password_manager::IsSaved(true),
+                                       password_manager::IsReused(true),
+                                       password_manager::IsSyncing(true));
+  GetClient()->NotifyUserCredentialsWereLeaked(
+      password_manager::LeakedPasswordDetails(leak_type, std::move(form),
+                                              /*in_account_store=*/false));
+
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+  EXPECT_TRUE(
+      test_ukm_recorder
+          .GetEntriesByName(
+              ukm::builders::PasswordManager_LeakWarningDialog::kEntryName)
+          .empty());
 }
 
 #endif  // BUILDFLAG(IS_ANDROID)

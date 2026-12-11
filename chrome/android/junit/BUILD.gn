@@ -1134,6 +1134,7 @@ if (is_android) {
   robolectric_library(
       "chrome_junit_tests_org.chromium.chrome.browser.password_manager") {
     sources = [
+      "src/org/chromium/chrome/browser/password_manager/CredentialLeakDialogBridgeTest.java",
       "src/org/chromium/chrome/browser/password_manager/PasswordCheckupLauncherTest.java",
       "src/org/chromium/chrome/browser/password_manager/PasswordManagerErrorMessageHelperBridgeTest.java",
     ]

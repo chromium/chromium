@@ -244,6 +244,7 @@ source_set("impl") {
       "//components/password_manager/core/browser/form_parsing",
       "//components/password_manager/core/browser/leak_detection",
       "//components/webauthn/android",
+      "//ui/android",
     ]
   } else {
     sources += [
@@ -498,6 +499,7 @@ source_set("unit_tests") {
     "//components/sync/base",
     "//components/sync_preferences:test_support",
     "//components/tabs:test_support",
+    "//components/ukm:test_support",
     "//components/variations",
     "//components/variations:test_support",
     "//components/variations/service",
@@ -509,6 +511,7 @@ source_set("unit_tests") {
     "//mojo/public/cpp/bindings",
     "//net",
     "//net:test_support",
+    "//services/metrics/public/cpp:ukm_builders",
     "//testing/gmock",
     "//testing/gtest",
     "//third_party/blink/public/common:headers",
@@ -525,6 +528,7 @@ source_set("unit_tests") {
       "//chrome/browser/webauthn:webauthn_request_delegate_android",
       "//components/password_manager/content/browser:test_support",
       "//components/webauthn/android",
+      "//ui/android",
     ]
   } else {
     sources += [
@@ -550,7 +554,6 @@ source_set("unit_tests") {
       "//components/safe_browsing/core/common:safe_browsing_prefs",
       "//components/signin/public/identity_manager:test_support",
       "//components/trusted_vault",
-      "//components/ukm:test_support",
       "//services/metrics/public/cpp:metrics_cpp",
       "//services/network:test_support",
     ]

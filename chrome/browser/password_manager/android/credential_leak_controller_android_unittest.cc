@@ -6,10 +6,14 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "base/android/device_info.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/password_manager/android/mock_password_checkup_launcher_helper.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/testing_profile.h"
@@ -23,6 +27,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/android/window_android.h"
 #include "url/gurl.h"
 
 constexpr ukm::SourceId kTestSourceId = 0x1234;
@@ -44,15 +49,16 @@ constexpr char kOrigin[] = "https://example.com";
 constexpr char16_t kUsername[] = u"test_username";
 constexpr char kTestAccount[] = "test@gmail.com";
 
-// The On*Dialog() methods used by the tests below all invoke `delete this;`,
-// thus there is no memory leak here.
+// The On*Dialog() methods and failing ShowDialog() calls used by the tests
+// below all invoke `delete this;`, thus there is no memory leak here.
 CredentialLeakControllerAndroid* MakeController(
     Profile* profile,
     std::unique_ptr<MockPasswordCheckupLauncherHelper> check_launcher,
     IsSaved is_saved,
     IsReused is_reused,
     IsSyncing is_syncing,
-    std::string account_email) {
+    std::string account_email,
+    ui::WindowAndroid* window_android = nullptr) {
   password_manager::CredentialLeakType leak_type =
       CreateLeakType(is_saved, is_reused, is_syncing);
   auto recorder = std::make_unique<LeakDialogMetricsRecorder>(
@@ -60,9 +66,8 @@ CredentialLeakControllerAndroid* MakeController(
   // Set sampling rate to 100% to avoid flakiness.
   recorder->SetSamplingRateForTesting(1.0);
   return new CredentialLeakControllerAndroid(
-      leak_type, GURL(kOrigin), kUsername, profile,
-      /*window_android=*/nullptr, std::move(check_launcher),
-      std::move(recorder), account_email);
+      leak_type, GURL(kOrigin), kUsername, profile, window_android,
+      std::move(check_launcher), std::move(recorder), account_email);
 }
 
 void CheckUkmMetricsExpectations(
@@ -81,6 +86,16 @@ void CheckUkmMetricsExpectations(
         static_cast<int64_t>(expected_dismissal_reason));
   }
 }
+
+class DestructionTrackingLauncherHelper
+    : public MockPasswordCheckupLauncherHelper {
+ public:
+  explicit DestructionTrackingLauncherHelper(base::OnceClosure on_destroyed)
+      : on_destroyed_(std::move(on_destroyed)) {}
+
+ private:
+  base::ScopedClosureRunner on_destroyed_;
+};
 
 }  // namespace
 
@@ -251,4 +266,49 @@ TEST_F(CredentialLeakControllerAndroidTest, LeakType) {
           password_manager::PasswordCheckReferrerAndroid::kLeakDialog, _))
       .Times(1);
   controller->OnAcceptDialog();
+}
+
+TEST_F(CredentialLeakControllerAndroidTest,
+       ShowDialogWithNullWindowDestroysControllerWithoutLoggingMetrics) {
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
+  base::test::TestFuture<void> controller_destroyed;
+  MakeController(profile(),
+                 std::make_unique<DestructionTrackingLauncherHelper>(
+                     controller_destroyed.GetCallback()),
+                 IsSaved(false), IsReused(true), IsSyncing(true), kTestAccount)
+      ->ShowDialog();
+
+  EXPECT_TRUE(controller_destroyed.IsReady());
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason.Checkup", 0);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason.Change", 0);
+  EXPECT_TRUE(test_ukm_recorder.GetEntriesByName(UkmEntry::kEntryName).empty());
+}
+
+TEST_F(CredentialLeakControllerAndroidTest,
+       ShowDialogWithUnattachedWindowDestroysControllerWithoutLoggingMetrics) {
+  base::HistogramTester histogram_tester;
+  ukm::TestAutoSetUkmRecorder test_ukm_recorder;
+  std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window =
+      ui::WindowAndroid::CreateForTesting();
+  base::test::TestFuture<void> controller_destroyed;
+  MakeController(profile(),
+                 std::make_unique<DestructionTrackingLauncherHelper>(
+                     controller_destroyed.GetCallback()),
+                 IsSaved(false), IsReused(true), IsSyncing(true), kTestAccount,
+                 window->get())
+      ->ShowDialog();
+
+  EXPECT_TRUE(controller_destroyed.IsReady());
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason", 0);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason.Checkup", 0);
+  histogram_tester.ExpectTotalCount(
+      "PasswordManager.LeakDetection.DialogDismissalReason.Change", 0);
+  EXPECT_TRUE(test_ukm_recorder.GetEntriesByName(UkmEntry::kEntryName).empty());
 }

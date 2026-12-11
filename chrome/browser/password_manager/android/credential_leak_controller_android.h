@@ -44,6 +44,7 @@ class CredentialLeakControllerAndroid {
   ~CredentialLeakControllerAndroid();
 
   // Called when a leaked credential was detected.
+  // Destroys the controller if the dialog cannot be shown.
   void ShowDialog();
 
   // Called from the UI when the "Close" button was pressed.

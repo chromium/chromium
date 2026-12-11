@@ -22,16 +22,24 @@ CredentialLeakDialogViewAndroid::CredentialLeakDialogViewAndroid(
     : controller_(controller) {}
 
 CredentialLeakDialogViewAndroid::~CredentialLeakDialogViewAndroid() {
-  Java_CredentialLeakDialogBridge_destroy(base::android::AttachCurrentThread(),
-                                          java_object_);
+  if (java_object_) {
+    Java_CredentialLeakDialogBridge_destroy(
+        base::android::AttachCurrentThread(), java_object_);
+  }
 }
 
-void CredentialLeakDialogViewAndroid::Show(ui::WindowAndroid* window_android) {
+bool CredentialLeakDialogViewAndroid::Show(ui::WindowAndroid* window_android) {
+  if (!window_android) {
+    return false;
+  }
   JNIEnv* env = base::android::AttachCurrentThread();
   java_object_.Reset(Java_CredentialLeakDialogBridge_create(
       env, window_android, jni_zero::MakeRaw(this)));
+  if (!java_object_) {
+    return false;
+  }
 
-  Java_CredentialLeakDialogBridge_showDialog(
+  return Java_CredentialLeakDialogBridge_showDialog(
       env, java_object_, controller_->GetTitle(), controller_->GetDescription(),
       controller_->GetAcceptButtonLabel(),
       controller_->ShouldShowCancelButton()

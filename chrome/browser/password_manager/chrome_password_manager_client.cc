@@ -199,6 +199,7 @@
 #include "components/password_manager/core/browser/password_credential_filler_impl.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate_factory.h"
+#include "ui/android/window_android.h"
 #else  // BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/password_manager/factories/password_counter_factory.h"
 #include "chrome/browser/sync/sync_ui_util.h"
@@ -1110,6 +1111,10 @@ void ChromePasswordManagerClient::NotifyUserCredentialsWereLeaked(
   if (web_contents()->GetVisibility() != content::Visibility::VISIBLE) {
     return;
   }
+  ui::WindowAndroid* window_android = web_contents()->GetTopLevelNativeWindow();
+  if (!window_android) {
+    return;
+  }
   auto metrics_recorder = std::make_unique<
       password_manager::metrics_util::LeakDialogMetricsRecorder>(
       web_contents()->GetPrimaryMainFrame()->GetPageUkmSourceId(),
@@ -1129,8 +1134,7 @@ void ChromePasswordManagerClient::NotifyUserCredentialsWereLeaked(
           : "";
   (new CredentialLeakControllerAndroid(
        details.leak_type, details.credentials.url,
-       details.credentials.username_value, GetProfile(),
-       web_contents()->GetTopLevelNativeWindow(),
+       details.credentials.username_value, GetProfile(), window_android,
        std::make_unique<PasswordCheckupLauncherHelperImpl>(),
        std::move(metrics_recorder), std::move(account)))
       ->ShowDialog();

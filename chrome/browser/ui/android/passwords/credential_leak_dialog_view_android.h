@@ -31,8 +31,10 @@ class CredentialLeakDialogViewAndroid {
 
   ~CredentialLeakDialogViewAndroid();
 
-  // Called to create and show the dialog.
-  void Show(ui::WindowAndroid* window_android);
+  // Called to create and show the dialog. `window_android` may be null (in
+  // which case this returns false) and is not retained. Returns whether the
+  // dialog was shown.
+  [[nodiscard]] bool Show(ui::WindowAndroid* window_android);
 
   // Called from Java via JNI.
   void Accepted();

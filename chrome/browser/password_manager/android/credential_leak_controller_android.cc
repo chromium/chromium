@@ -45,7 +45,9 @@ CredentialLeakControllerAndroid::~CredentialLeakControllerAndroid() = default;
 
 void CredentialLeakControllerAndroid::ShowDialog() {
   dialog_view_ = std::make_unique<CredentialLeakDialogViewAndroid>(this);
-  dialog_view_->Show(window_android_);
+  if (!dialog_view_->Show(window_android_)) {
+    delete this;
+  }
 }
 
 void CredentialLeakControllerAndroid::OnCancelDialog() {

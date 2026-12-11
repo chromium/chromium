@@ -5,8 +5,10 @@
 package org.chromium.chrome.browser.password_manager;
 
 import android.app.Activity;
+import android.view.View;
 
 import androidx.annotation.DrawableRes;
+import androidx.annotation.VisibleForTesting;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JniPtr;
@@ -41,40 +43,62 @@ public class CredentialLeakDialogBridge {
 
     private CredentialLeakDialogBridge(
             WindowAndroid windowAndroid,
-            JniRawPtr<NativeCredentialLeakDialogViewAndroid>
-                    nativeCredentialLeakDialogViewAndroid) {
+            JniRawPtr<NativeCredentialLeakDialogViewAndroid> nativeCredentialLeakDialogViewAndroid,
+            ModalDialogManager modalDialogManager,
+            View contentView) {
         mNativeCredentialLeakDialogViewAndroid = nativeCredentialLeakDialogViewAndroid;
         mWindowAndroid = windowAndroid;
-
-        ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
-        assert modalDialogManager != null;
-        Activity activity = windowAndroid.getActivity().get();
-        assert activity != null;
 
         BrowserControlsManager browserControlsManager =
                 BrowserControlsManagerSupplier.getValueOrNullFrom(windowAndroid);
         mCredentialLeakDialog =
                 new PasswordManagerDialogCoordinator(
-                        modalDialogManager,
-                        activity.findViewById(android.R.id.content),
-                        browserControlsManager);
+                        modalDialogManager, contentView, browserControlsManager);
     }
 
+    /**
+     * Creates a {@link CredentialLeakDialogBridge} for the given window.
+     *
+     * @param windowAndroid The {@link WindowAndroid} hosting the dialog.
+     * @param nativeDialog Pointer to the native {@code CredentialLeakDialogViewAndroid}. Released
+     *     if creation fails.
+     * @return The created bridge, or {@code null} if the window has no {@link ModalDialogManager},
+     *     live {@link Activity}, or content view.
+     */
     @CalledByNative
-    public static CredentialLeakDialogBridge create(
+    public static @Nullable CredentialLeakDialogBridge create(
             @JniType("ui::WindowAndroid*") WindowAndroid windowAndroid,
             JniRawPtr<NativeCredentialLeakDialogViewAndroid> nativeDialog) {
-        return new CredentialLeakDialogBridge(windowAndroid, nativeDialog);
+        ModalDialogManager modalDialogManager = windowAndroid.getModalDialogManager();
+        Activity activity = getLiveActivity(windowAndroid);
+        View contentView = activity != null ? activity.findViewById(android.R.id.content) : null;
+        if (modalDialogManager == null || contentView == null) {
+            nativeDialog.release();
+            return null;
+        }
+        return new CredentialLeakDialogBridge(
+                windowAndroid, nativeDialog, modalDialogManager, contentView);
     }
 
+    /**
+     * Initializes and displays the credential leak warning dialog.
+     *
+     * @param credentialLeakTitle Title displayed in the dialog.
+     * @param credentialLeakDetails Explanation text displayed in the dialog.
+     * @param positiveButton Label for the primary action button.
+     * @param negativeButton Optional label for the secondary action button, or {@code null} to omit
+     *     it.
+     * @return {@code true} if the dialog was shown, or {@code false} if the hosting {@link
+     *     Activity} is no longer live.
+     */
     @CalledByNative
-    public void showDialog(
+    public boolean showDialog(
             @JniType("std::u16string") String credentialLeakTitle,
             @JniType("std::u16string") String credentialLeakDetails,
             @JniType("std::u16string") String positiveButton,
             @JniType("std::optional<std::u16string>") @Nullable String negativeButton) {
-        Activity activity = mWindowAndroid.getActivity().get();
-        if (activity == null) return;
+        Activity activity = getLiveActivity(mWindowAndroid);
+        if (activity == null) return false;
 
         @DrawableRes int headerDrawableId;
         headerDrawableId = R.drawable.password_check_header_red;
@@ -91,6 +115,7 @@ public class CredentialLeakDialogBridge {
 
         mCredentialLeakDialog.initialize(activity, contents);
         mCredentialLeakDialog.showDialog();
+        return true;
     }
 
     private PasswordManagerDialogContents createDialogContents(
@@ -109,7 +134,8 @@ public class CredentialLeakDialogBridge {
     }
 
     @CalledByNative
-    private void destroy() {
+    @VisibleForTesting
+    void destroy() {
         if (mNativeCredentialLeakDialogViewAndroid != null) {
             mNativeCredentialLeakDialogViewAndroid.release();
             mNativeCredentialLeakDialogViewAndroid = null;
@@ -146,6 +172,14 @@ public class CredentialLeakDialogBridge {
                         activity,
                         activity.getString(R.string.help_context_password_leak_detection),
                         null);
+    }
+
+    private static @Nullable Activity getLiveActivity(WindowAndroid windowAndroid) {
+        Activity activity = windowAndroid.getActivity().get();
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+            return null;
+        }
+        return activity;
     }
 
     @NativeMethods
