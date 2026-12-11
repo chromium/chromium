@@ -6,8 +6,6 @@ package org.chromium.chrome.browser.media;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,6 +20,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.content_public.browser.WebContents;
@@ -32,7 +31,8 @@ import org.chromium.ui.display.DisplayAndroid;
 /** Unit tests for {@link AutoPictureInPictureTabHelper}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class AutoPictureInPictureTabHelperUnitTest {
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private PictureInPictureBoundsCacheBridge.Natives mMockNatives;
 
@@ -57,10 +57,6 @@ public class AutoPictureInPictureTabHelperUnitTest {
         when(mWindow.getDisplay()).thenReturn(mDisplay);
         when(mDisplay.getDisplayId()).thenReturn(1);
         when(mDisplay.getDipScale()).thenReturn(1.0f);
-
-        // Mock getOrSetUserData to return our helper instance.
-        when(mWebContents.getOrSetUserData(eq(AutoPictureInPictureTabHelper.USER_DATA_KEY), any()))
-                .thenReturn(mHelper);
     }
 
     @Test
