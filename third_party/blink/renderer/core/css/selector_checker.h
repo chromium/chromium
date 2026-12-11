@@ -349,9 +349,11 @@ class CORE_EXPORT SelectorChecker {
     MatchFlags flags{0};
   };
 
-  // Used for situations where we have "inner" selector matching, such as
-  // :is(...). Ensures that we propagate the necessary sub-result data
-  // to the outer MatchResult.
+  // A scoped MatchResult used for inner selector matching (such as :is() or
+  // :has()) and individual CheckOne() calls. On destruction, invalidation flags
+  // are always merged back into `parent_`, while other fields (dynamic_pseudo,
+  // custom_highlight_name, pseudo_ancestor_index) are discarded unless the
+  // caller explicitly commits them on a match.
   class SubResult : public MatchResult {
     STACK_ALLOCATED();
 
@@ -359,17 +361,15 @@ class CORE_EXPORT SelectorChecker {
     explicit SubResult(MatchResult& parent) : parent_(parent) {
       pseudo_ancestor_index = parent_.pseudo_ancestor_index;
     }
-    ~SubResult() {
-      parent_.flags |= flags;
-      PropagatePseudoAncestorIndex();
-    }
+    ~SubResult() { parent_.flags |= flags; }
+    // Propagates forward progress on `pseudo_ancestor_index` (see MatchResult)
+    // back to `parent_` so subsequent simple selectors in the compound match
+    // against the next ancestor in `context.pseudo_element_ancestors`, and the
+    // end-of-compound check can verify the entire ancestor chain was matched.
+    //
+    // Must only be called when the sub-match succeeded; calling it on a failed
+    // sub-match would incorrectly advance `parent_`'s position in the chain.
     void PropagatePseudoAncestorIndex() {
-      // Propagate only useful change in index, which is either:
-      // a) kNotFound -> 0;
-      // b) increasing index value.
-      // Propagating is needed to later check that we've reached the end of
-      // the ancestors array, meaning that the selector matches the full
-      // ancestors chain.
       if (pseudo_ancestor_index != kNotFound) {
         parent_.pseudo_ancestor_index =
             parent_.pseudo_ancestor_index == kNotFound
