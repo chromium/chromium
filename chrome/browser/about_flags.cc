@@ -3605,11 +3605,14 @@ const FeatureEntry::FeatureParam kApiGlicPrivateTabSharingModalParams[] = {
     {"tab_picker_mode", extensions::kGlicTabPickerModeModal}};
 const FeatureEntry::FeatureParam kApiGlicPrivateTabSharingIframeParams[] = {
     {"tab_picker_mode", extensions::kGlicTabPickerModeIframe}};
+const FeatureEntry::FeatureParam kApiGlicPrivateTabSharingWebParams[] = {
+    {"tab_picker_mode", extensions::kGlicTabPickerModeWeb}};
 
 const FeatureEntry::FeatureVariation kApiGlicPrivateTabSharingVariations[] = {
     {"Native modal", kApiGlicPrivateTabSharingModalParams, nullptr},
     {"Unbounded extension submenu", kApiGlicPrivateTabSharingIframeParams,
-     nullptr}};
+     nullptr},
+    {"Gemini Web native picker", kApiGlicPrivateTabSharingWebParams, nullptr}};
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 // The durations match the arms of the

@@ -12,7 +12,8 @@ namespace extensions {
 const base::FeatureParam<GlicTabPickerMode>::Option
     kGlicTabSharingPickerModeOptions[] = {
         {GlicTabPickerMode::kModal, kGlicTabPickerModeModal},
-        {GlicTabPickerMode::kIframe, kGlicTabPickerModeIframe}};
+        {GlicTabPickerMode::kIframe, kGlicTabPickerModeIframe},
+        {GlicTabPickerMode::kWeb, kGlicTabPickerModeWeb}};
 
 const base::FeatureParam<GlicTabPickerMode> kGlicTabSharingPickerModeParam{
     &extensions_features::kApiGlicPrivateTabSharing, "tab_picker_mode",
@@ -25,6 +26,15 @@ bool IsGlicTabPickerIframeModeEnabled() {
     return false;
   }
   return kGlicTabSharingPickerModeParam.Get() == GlicTabPickerMode::kIframe;
+}
+
+bool IsGlicTabPickerWebModeEnabled() {
+  if (!base::FeatureList::IsEnabled(extensions_features::kApiGlicPrivate) ||
+      !base::FeatureList::IsEnabled(
+          extensions_features::kApiGlicPrivateTabSharing)) {
+    return false;
+  }
+  return kGlicTabSharingPickerModeParam.Get() == GlicTabPickerMode::kWeb;
 }
 
 }  // namespace extensions

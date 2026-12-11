@@ -9,15 +9,19 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/circular_deque.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
+#include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
@@ -73,6 +77,48 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   // changes broadcast `glicPrivate.onPinCandidatesChanged`.
   void MarkSessionIframePickerActive(const std::string& document_id);
 
+  // Marks `document_id`'s session as actively using the `kWeb` native web tab
+  // picker so `GlicPinCandidateProvider` and `PageContextEligibilityHelper`
+  // changes broadcast `glicPrivate.tabSharing.onPinCandidatesChanged`. Starts
+  // or resets the live-observer inactivity expiry timer when activating or when
+  // `trimmed_query` changes (so passive refreshes do not keep background
+  // candidate observers alive indefinitely).
+  void MarkSessionWebPickerActive(const std::string& document_id,
+                                  std::u16string_view trimmed_query);
+
+  // Returns true if a `kWeb` `getPinCandidates` call for `document_id` with
+  // `trimmed_query` requires transient user activation on the host tab (i.e.
+  // starting/re-arming a picker session or changing the search query; passive
+  // same-query refreshes while `web_picker_active` do not require activation).
+  bool DoesWebPickerQueryRequireUserActivation(
+      const std::string& document_id,
+      std::u16string_view trimmed_query) const;
+
+  // Consumes one token from `document_id`'s per-session `kWeb`
+  // `getPinCandidates` pull rate limiter. Returns false if the session has
+  // exceeded its burst/refill budget.
+  bool ConsumeWebPickerRateLimitToken(const std::string& document_id);
+
+  // Records `handles` as recently surfaced candidates for `document_id` in
+  // `kWeb` mode (bounded and cleared on detach, conversation switch, or
+  // session eviction) so `pinTabs` only accepts tabs actually surfaced to the
+  // web picker. Kept separate from the 60s live-observer inactivity timeout so
+  // clicking a visible row after pausing >60s still succeeds.
+  void RecordSurfacedWebCandidates(const std::string& document_id,
+                                   const std::vector<tabs::TabHandle>& handles);
+
+  // Returns true if `handle` was recently surfaced by `getPinCandidates` for
+  // `document_id` in `kWeb` mode.
+  bool IsWebCandidateSurfaced(const std::string& document_id,
+                              tabs::TabHandle handle) const;
+
+  void SetWebPickerInactivityTimeoutForTesting(base::TimeDelta timeout);
+  void SetWebPickerRateLimitForTesting(double burst,
+                                       base::TimeDelta refill_interval);
+  std::optional<base::TimeTicks> GetWebPickerExpiryTimeForTesting(
+      const std::string& document_id) const;
+  void FireWebPickerExpiryForTesting(const std::string& document_id);
+  bool IsWebPickerActiveForTesting(const std::string& document_id) const;
   bool HasCandidateObserverForTesting() const;
 
   // BrowserContextKeyedAPI:
@@ -109,12 +155,31 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
 #endif
   };
 
+  struct SurfacedWebCandidate {
+    tabs::TabHandle handle;
+    content::WeakDocumentPtr document;
+  };
+
   struct ObservedSession {
     ObservedSession();
     ~ObservedSession();
 
+    bool is_picker_active() const {
+      return iframe_picker_active || web_picker_active;
+    }
+
+    bool ClearWebPickerObserverState();
+    bool ClearWebPickerState();
+    bool ClearPickerState();
+
     base::WeakPtr<glic::GlicWebDocumentSession> session;
     bool iframe_picker_active = false;
+    bool web_picker_active = false;
+    std::u16string last_web_query;
+    base::circular_deque<SurfacedWebCandidate> surfaced_web_candidate_handles;
+    base::OneShotTimer web_picker_expiry_timer;
+    std::optional<double> web_picker_rate_tokens;
+    base::TimeTicks last_web_picker_rate_refill;
     base::CallbackListSubscription instance_subscription;
     base::CallbackListSubscription pinned_tabs_subscription;
     base::CallbackListSubscription pinned_tab_data_subscription;
@@ -132,6 +197,7 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   static const bool kServiceRedirectedInIncognito = false;
 
   bool ValidateOrEvictObservedSession(const std::string& document_id);
+  void OnWebPickerExpired(const std::string& document_id);
   void RebindSharingManagerSubscriptions(const std::string& document_id,
                                          ObservedSession& entry);
   void SyncPinnedTabFaviconSubscribers(
@@ -179,6 +245,9 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   const raw_ptr<content::BrowserContext> browser_context_;
   bool is_shut_down_ = false;
   bool candidate_broadcast_posted_ = false;
+  base::TimeDelta web_picker_inactivity_timeout_;
+  double web_picker_rate_limit_burst_;
+  base::TimeDelta web_picker_rate_limit_refill_interval_;
   base::flat_map<std::string, std::unique_ptr<ObservedSession>> sessions_;
   base::flat_map<tabs::TabHandle, std::unique_ptr<TabEligibilityTracker>>
       pinned_tab_trackers_;

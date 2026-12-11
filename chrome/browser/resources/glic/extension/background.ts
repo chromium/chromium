@@ -19,6 +19,95 @@ const ALLOWED_URL_PATTERN = new URLPattern('https://*.google.com/*');
 const TAB_SHARING_PORT_NAME = 'glicPrivate.tabSharing';
 const portsByDocumentId = new Map<string, Set<chrome.runtime.Port>>();
 const lastPinnedTabIdsByDocumentId = new Map<string, Set<string>>();
+const webPickerConfirmedDocumentIds = new Set<string>();
+const webPickerInFlightCountByDocumentId = new Map<string, number>();
+const webPickerEpochByDocumentId = new Map<string, number>();
+let cachedTabPickerMode: chrome.glicPrivate.TabPickerMode|undefined;
+let pinCandidatesListenerRegistered = false;
+const pendingTabPickerModeByDocumentId =
+    new Map<string, Promise<chrome.glicPrivate.TabPickerMode|undefined>>();
+
+function onPinCandidatesChangedListener(documentId: string): void {
+  if (!portsByDocumentId.has(documentId) ||
+      !webPickerConfirmedDocumentIds.has(documentId) ||
+      cachedTabPickerMode !== 'web') {
+    return;
+  }
+  broadcastToDocumentPorts(documentId, {
+    type: 'pinCandidatesChanged',
+  });
+}
+
+function syncPinCandidatesListener(): void {
+  const onPinCandidatesChanged = chrome.glicPrivate?.onPinCandidatesChanged;
+  if (!onPinCandidatesChanged) {
+    return;
+  }
+  const shouldListen = cachedTabPickerMode === 'web' &&
+      portsByDocumentId.size > 0 &&
+      (webPickerConfirmedDocumentIds.size > 0 ||
+       webPickerInFlightCountByDocumentId.size > 0);
+  if (shouldListen && !pinCandidatesListenerRegistered) {
+    onPinCandidatesChanged.addListener(onPinCandidatesChangedListener);
+    pinCandidatesListenerRegistered = true;
+  } else if (!shouldListen && pinCandidatesListenerRegistered) {
+    onPinCandidatesChanged.removeListener(onPinCandidatesChangedListener);
+    pinCandidatesListenerRegistered = false;
+  }
+}
+
+function resetWebPickerForDocument(documentId: string): void {
+  webPickerEpochByDocumentId.set(
+      documentId, (webPickerEpochByDocumentId.get(documentId) ?? 0) + 1);
+  webPickerConfirmedDocumentIds.delete(documentId);
+  syncPinCandidatesListener();
+}
+
+function updateCachedTabPickerMode(state: chrome.glicPrivate.ProfileState):
+    void {
+  cachedTabPickerMode =
+      state.tabSharingAllowed ? state.tabPickerMode : undefined;
+  if (cachedTabPickerMode !== 'web') {
+    webPickerConfirmedDocumentIds.clear();
+  }
+  syncPinCandidatesListener();
+}
+
+function clearCachedTabPickerMode(): void {
+  cachedTabPickerMode = undefined;
+  webPickerConfirmedDocumentIds.clear();
+  syncPinCandidatesListener();
+}
+
+function maybeClearCachedModeOnError(err: unknown): void {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.includes('local-glic-')) {
+    clearCachedTabPickerMode();
+  }
+}
+
+async function isWebTabPickerMode(documentId: string): Promise<boolean> {
+  if (cachedTabPickerMode !== undefined) {
+    return cachedTabPickerMode === 'web';
+  }
+  let pending = pendingTabPickerModeByDocumentId.get(documentId);
+  if (!pending) {
+    // Let structured `getState` errors (e.g. `local-account-mismatch`,
+    // `local-invalid-document-id`) propagate rather than masking them into
+    // `Unhandled message` on a cold service worker.
+    pending =
+        chrome.glicPrivate.getState(documentId)
+            .then((state) => {
+              updateCachedTabPickerMode(state);
+              return state.tabSharingAllowed ? state.tabPickerMode : undefined;
+            })
+            .finally(() => {
+              pendingTabPickerModeByDocumentId.delete(documentId);
+            });
+    pendingTabPickerModeByDocumentId.set(documentId, pending);
+  }
+  return (await pending) === 'web';
+}
 
 function urlMatchesAllowList(url: string): boolean {
   return ALLOWED_URL_PATTERN.test(url);
@@ -48,6 +137,7 @@ function assertTabSharingAvailable(): void {
 function cleanupDisconnectedDocument(documentId: string): void {
   portsByDocumentId.delete(documentId);
   lastPinnedTabIdsByDocumentId.delete(documentId);
+  resetWebPickerForDocument(documentId);
   void resetUploaderStateForDocument(documentId);
 }
 
@@ -179,6 +269,7 @@ chrome.runtime.onMessageExternal.addListener(
             sender.documentId,
             isRecord(rawArgs) ? (rawArgs as chrome.glicPrivate.GetStateParams) :
                                 undefined);
+        updateCachedTabPickerMode(state);
         return {state};
       }
 
@@ -271,6 +362,7 @@ chrome.runtime.onMessageExternal.addListener(
         // synchronous onPinnedTabsChanged events dispatched during switching
         // never race with a post-switch cache wipe.
         lastPinnedTabIdsByDocumentId.delete(sender.documentId);
+        resetWebPickerForDocument(sender.documentId);
         await resetUploaderStateForDocument(sender.documentId);
         const switchInfo: chrome.glicPrivate.SwitchConversationInfo|undefined =
             isRecord(rawArgs) ? {
@@ -311,6 +403,86 @@ chrome.runtime.onMessageExternal.addListener(
       if (messageType === 'glicPrivate.tabSharing.openPinnedTabPicker') {
         await chrome.glicPrivate.openPinnedTabPicker(sender.documentId);
         return {ok: true};
+      }
+
+      if (messageType === 'glicPrivate.tabSharing.getPinCandidates' &&
+          await isWebTabPickerMode(sender.documentId)) {
+        const opts: chrome.glicPrivate.GetPinCandidatesOptions = {};
+        if (isRecord(rawArgs)) {
+          if (typeof rawArgs['query'] === 'string') {
+            opts.query = rawArgs['query'];
+          }
+          if (typeof rawArgs['maxCandidates'] === 'number' &&
+              Number.isFinite(rawArgs['maxCandidates'])) {
+            opts.maxCandidates = Math.min(
+                Math.max(1, Math.floor(rawArgs['maxCandidates'])), 2147483647);
+          }
+        }
+        const epoch = webPickerEpochByDocumentId.get(sender.documentId) ?? 0;
+        const hadPort = portsByDocumentId.has(sender.documentId);
+        if (hadPort) {
+          webPickerInFlightCountByDocumentId.set(
+              sender.documentId,
+              (webPickerInFlightCountByDocumentId.get(sender.documentId) ?? 0) +
+                  1);
+          syncPinCandidatesListener();
+        }
+        let snapshot: chrome.glicPrivate.PinCandidatesSnapshot;
+        try {
+          snapshot = await chrome.glicPrivate.getPinCandidates(
+              sender.documentId, opts);
+          if ((webPickerEpochByDocumentId.get(sender.documentId) ?? 0) ===
+                  epoch &&
+              portsByDocumentId.has(sender.documentId) &&
+              cachedTabPickerMode === 'web') {
+            webPickerConfirmedDocumentIds.add(sender.documentId);
+          }
+        } catch (err) {
+          maybeClearCachedModeOnError(err);
+          throw err;
+        } finally {
+          if (hadPort) {
+            const remaining =
+                (webPickerInFlightCountByDocumentId.get(sender.documentId) ??
+                 1) -
+                1;
+            if (remaining <= 0) {
+              webPickerInFlightCountByDocumentId.delete(sender.documentId);
+            } else {
+              webPickerInFlightCountByDocumentId.set(
+                  sender.documentId, remaining);
+            }
+            syncPinCandidatesListener();
+          }
+        }
+        return {
+          tabs: snapshot.windows.flatMap(
+              (w) => w.tabs.map((tab) => ({
+                                  tabId: tab.tabId,
+                                  title: tab.title,
+                                  ...(tab.faviconDataUrl ?
+                                          {faviconDataUrl: tab.faviconDataUrl} :
+                                          {}),
+                                  isPinned: tab.isPinned,
+                                }))),
+          maxSelectableTabs: snapshot.maxSelectableTabs,
+        };
+      }
+
+      if (messageType === 'glicPrivate.tabSharing.pinTabs' &&
+          await isWebTabPickerMode(sender.documentId)) {
+        if (!isRecord(rawArgs) || !Array.isArray(rawArgs['tabIds']) ||
+            !rawArgs['tabIds'].every(id => typeof id === 'string')) {
+          throw new Error('missing tabIds');
+        }
+        try {
+          const ok = await chrome.glicPrivate.pinTabs(
+              sender.documentId, rawArgs['tabIds'] as string[]);
+          return {ok};
+        } catch (err) {
+          maybeClearCachedModeOnError(err);
+          throw err;
+        }
       }
 
       if (messageType === 'glicPrivate.tabSharing.getPinnedTabs') {
@@ -369,6 +541,7 @@ chrome.runtime.onMessageExternal.addListener(
 
       if (messageType === 'glicPrivate.tabSharing.resetState') {
         lastPinnedTabIdsByDocumentId.delete(sender.documentId);
+        resetWebPickerForDocument(sender.documentId);
         await resetUploaderStateForDocument(sender.documentId);
         return {ok: true};
       }

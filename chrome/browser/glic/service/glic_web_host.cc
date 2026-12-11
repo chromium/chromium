@@ -772,6 +772,17 @@ void GlicWebDocumentSession::UnpinAllTabs(GlicUnpinTrigger trigger) {
   }
 }
 
+std::vector<raw_ptr<tabs::TabInterface>>
+GlicWebDocumentSession::GetPinCandidates(
+    const mojom::GetPinCandidatesOptions& options) const {
+  GlicWebHost::InstanceDelegate* delegate =
+      web_host_ ? web_host_->instance_delegate() : nullptr;
+  if (!delegate) {
+    return {};
+  }
+  return delegate->pin_candidate_provider().GetPinCandidates(options);
+}
+
 void GlicWebDocumentSession::GetContextFromTab(
     tabs::TabHandle tab_handle,
     const mojom::TabContextOptions& options,

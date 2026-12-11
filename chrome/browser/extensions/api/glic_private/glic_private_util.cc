@@ -4,7 +4,10 @@
 
 #include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 
+#include <algorithm>
+
 #include "base/strings/string_number_conversions.h"
+#include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
@@ -206,6 +209,25 @@ bool IsValidGlicTabPickerSubframe(Profile* profile,
          parent_rfh->IsInPrimaryMainFrame() &&
          glic::IsGeminiOrigin(parent_rfh->GetLastCommittedOrigin());
 }
+std::string GetExplicitTabTitle(tabs::TabInterface* tab) {
+  // Read strictly an explicit page/WebUI title—never `WebContents::GetTitle()`
+  // or `TabInterface::GetTitle()`, which delegate to
+  // `NavigationEntryImpl::GetTitleForDisplay()` and format the full URL + query
+  // string whenever `<title>` is absent or has not yet been parsed.
+  std::u16string title_u16;
+  if (content::WebContents* contents = tab ? tab->GetContents() : nullptr) {
+    if (content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
+        rfh && rfh->GetWebUI() &&
+        !rfh->GetWebUI()->GetOverriddenTitle().empty()) {
+      title_u16 = rfh->GetWebUI()->GetOverriddenTitle();
+    } else if (content::NavigationEntry* entry =
+                   contents->GetController().GetLastCommittedEntry()) {
+      title_u16 = entry->GetTitle();
+    }
+  }
+  base::TrimWhitespace(title_u16, base::TRIM_ALL, &title_u16);
+  return base::UTF16ToUTF8(title_u16);
+}
 
 api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab) {
   api::glic_private::TabData data;
@@ -213,21 +235,7 @@ api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab) {
     return data;
   }
   data.tab_id = base::NumberToString(tab->GetHandle().raw_value());
-  // Read strictly an explicit page/WebUI title—never `WebContents::GetTitle()`
-  // or `TabInterface::GetTitle()`, which delegate to
-  // `NavigationEntryImpl::GetTitleForDisplay()` and format the full URL + query
-  // string whenever `<title>` is absent or has not yet been parsed.
-  std::string utf8_title;
-  if (content::WebContents* contents = tab->GetContents()) {
-    if (content::RenderFrameHost* rfh = contents->GetPrimaryMainFrame();
-        rfh && rfh->GetWebUI() &&
-        !rfh->GetWebUI()->GetOverriddenTitle().empty()) {
-      utf8_title = base::UTF16ToUTF8(rfh->GetWebUI()->GetOverriddenTitle());
-    } else if (content::NavigationEntry* entry =
-                   contents->GetController().GetLastCommittedEntry()) {
-      utf8_title = base::UTF16ToUTF8(entry->GetTitle());
-    }
-  }
+  std::string utf8_title = GetExplicitTabTitle(tab);
   if (!utf8_title.empty()) {
     data.title = std::move(utf8_title);
   }
@@ -279,6 +287,50 @@ std::optional<std::vector<uint8_t>> EncodeTabFaviconAsPng(
   return gfx::PNGCodec::EncodeBGRASkBitmap(favicon,
                                            /*discard_transparency=*/false);
 #endif
+}
+
+std::u16string NormalizePinCandidatesQuery(std::string_view raw_utf8_query,
+                                           size_t max_utf16_length) {
+  if (raw_utf8_query.empty() || max_utf16_length == 0) {
+    return {};
+  }
+  // Strip leading ASCII whitespace and cap raw UTF-8 bytes before UTF-16
+  // conversion so an oversized page payload is never fully converted on the UI
+  // thread. Each UTF-16 code unit takes at most 3 UTF-8 bytes (4 bytes for a
+  // surrogate pair of 2 code units), plus a small margin for leading/trailing
+  // Unicode whitespace.
+  std::string_view trimmed_ascii =
+      base::TrimWhitespaceASCII(raw_utf8_query, base::TRIM_LEADING);
+  const size_t max_raw_utf8_bytes = max_utf16_length * 4 + 64;
+  if (trimmed_ascii.size() > max_raw_utf8_bytes) {
+    trimmed_ascii =
+        base::TruncateUTF8ToByteSize(trimmed_ascii, max_raw_utf8_bytes);
+  }
+  std::u16string query;
+  base::TrimWhitespace(base::UTF8ToUTF16(trimmed_ascii), base::TRIM_ALL,
+                       &query);
+  if (query.size() > max_utf16_length) {
+    size_t len = max_utf16_length;
+    // Avoid splitting a UTF-16 surrogate pair.
+    if (len > 0 && query[len - 1] >= 0xD800 && query[len - 1] <= 0xDBFF) {
+      --len;
+    }
+    query.resize(len);
+    base::TrimWhitespace(query, base::TRIM_TRAILING, &query);
+  }
+  return query;
+}
+
+size_t ClampPinCandidateLimit(std::optional<int> requested, bool is_web_mode) {
+  constexpr int kIframeMaxPinCandidates = 50;
+  constexpr int kWebMaxPinCandidates = 5;
+
+  const int hard_cap =
+      is_web_mode ? kWebMaxPinCandidates : kIframeMaxPinCandidates;
+  if (!requested.has_value()) {
+    return static_cast<size_t>(hard_cap);
+  }
+  return static_cast<size_t>(std::clamp(*requested, 1, hard_cap));
 }
 
 glic::GlicUnpinTrigger ConvertUnpinTrigger(

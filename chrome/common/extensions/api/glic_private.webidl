@@ -22,7 +22,8 @@ enum ProfileReadyState {
 
 enum TabPickerMode {
   "modal",
-  "iframe"
+  "iframe",
+  "web"
 };
 
 dictionary ProfileState {
@@ -297,7 +298,9 @@ enum ErrorCode {
   "local-tab-picker-modal-disabled",
   "local-tab-picker-iframe-disabled",
   "local-invalid-tab-picker-subframe",
-  "local-service-worker-required"
+  "local-invalid-tab-picker-caller",
+  "local-service-worker-required",
+  "local-rate-limited"
 };
 
 // Private API for Gemini (Glic) synchronization.
@@ -383,8 +386,9 @@ interface GlicPrivate {
   static Promise<DOMString> getEmbedderDocumentId();
 
   // Lists candidate tabs eligible for pinning in `documentId`'s session,
-  // grouped by browser window. Only callable from the `tab_picker.html`
-  // subframe in `kIframe` mode (validated against the embedder's `documentId`).
+  // grouped by browser window. Callable from the `tab_picker.html` subframe
+  // in `kIframe` mode (validated against the embedder's `documentId`) or from
+  // the component extension service worker in `kWeb` mode.
   // |Returns|: Promise that resolves to the pin-candidates snapshot.
   // |PromiseValue|: snapshot: Grouped candidate tabs and selection cap.
   static Promise<PinCandidatesSnapshot> getPinCandidates(
@@ -393,9 +397,10 @@ interface GlicPrivate {
 
   // Pins each valid, eligible tab in `tabIds` up to the session's pin cap,
   // skipping invalid, ineligible, excluded, or over-cap entries. Valid entries
-  // in the same batch are still pinned even if others are skipped. Only
-  // callable from the `tab_picker.html` subframe in `kIframe` mode (validated
-  // against the embedder's `documentId`).
+  // in the same batch are still pinned even if others are skipped. Callable
+  // from the `tab_picker.html` subframe in `kIframe` mode (validated against
+  // the embedder's `documentId`) or from the component extension service
+  // worker in `kWeb` mode.
   // |Returns|: Promise that resolves to whether every requested tab was pinned.
   // |PromiseValue|: pinnedAll: True when every requested tab ID was valid and
   // pinned (or already pinned), false if any entry was skipped.

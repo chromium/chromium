@@ -1990,9 +1990,9 @@ inline constexpr char kGlicWarmingDescription[] =
 inline constexpr char kGlicPrivateTabSharingName[] = "Glic Private Tab Sharing";
 inline constexpr char kGlicPrivateTabSharingDescription[] =
     "Enables tab sharing on Gemini for Web via chrome.glicPrivate, "
-    "with selectable native modal or unbounded extension submenu tab picker UI "
-    "(the unbounded submenu variation requires UnboundedElement to be "
-    "enabled).";
+    "with selectable native modal, unbounded extension submenu, or Gemini Web "
+    "native tab picker UI (the unbounded submenu variation requires "
+    "UnboundedElement to be enabled).";
 
 inline constexpr char kGlicUseToolbarHeightSidePanelName[] =
     "Glic Use Toolbar Height Side Panel";

@@ -22,7 +22,7 @@ declare namespace chrome {
       INELIGIBLE_ACCOUNT = 'ineligible-account',
     }
 
-    export type TabPickerMode = 'modal'|'iframe';
+    export type TabPickerMode = 'modal'|'iframe'|'web';
 
     export interface ProfileState {
       isEnabled: boolean;
@@ -103,7 +103,9 @@ declare namespace chrome {
       LOCAL_TAB_PICKER_MODAL_DISABLED = 'local-tab-picker-modal-disabled',
       LOCAL_TAB_PICKER_IFRAME_DISABLED = 'local-tab-picker-iframe-disabled',
       LOCAL_INVALID_TAB_PICKER_SUBFRAME = 'local-invalid-tab-picker-subframe',
+      LOCAL_INVALID_TAB_PICKER_CALLER = 'local-invalid-tab-picker-caller',
       LOCAL_SERVICE_WORKER_REQUIRED = 'local-service-worker-required',
+      LOCAL_RATE_LIMITED = 'local-rate-limited',
     }
 
     export function getState(documentId: string, params?: GetStateParams):

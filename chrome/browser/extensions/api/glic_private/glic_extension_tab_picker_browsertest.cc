@@ -11,15 +11,18 @@
 
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
+#include "base/json/json_reader.h"
+#include "base/strings/escape.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "build/build_config.h"
-#include "chrome/browser/extensions/api/glic_private/glic_private_api_test_base.h"
+#include "chrome/browser/extensions/api/glic_private/glic_extension_tab_picker_browsertest_base.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/glic/glic_pref_names.h"
@@ -37,6 +40,7 @@
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/extensions/extension_constants.h"
 #include "chrome/common/webui_url_constants.h"
@@ -50,6 +54,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
@@ -88,407 +93,6 @@
 
 namespace extensions {
 namespace {
-
-constexpr char kGeminiPickerHostHtml[] = R"html(
-<!DOCTYPE html>
-<html>
-<head><title>Gemini Picker Host</title></head>
-<body>
-<div id="picker-container" style="width: 224px;"></div>
-<script>
-  window.__pinnedTabIds = [];
-  window.__portEvents = [];
-
-  window.connectTabSharingPort = (extId) => {
-    if (window.__tabSharingPort) {
-      window.__tabSharingPort.disconnect();
-    }
-    window.__tabSharingPort = chrome.runtime.connect(
-        extId, {name: 'glicPrivate.tabSharing'});
-    window.__tabSharingPort.onMessage.addListener((msg) => {
-      window.__portEvents.push(msg);
-      if (msg && msg.type === 'pinnedTabsChanged' && Array.isArray(msg.tabs)) {
-        window.__pinnedTabIds = msg.tabs.map((t) => t.tabId);
-      }
-    });
-  };
-
-  window.mountPickerIframe = (id, src) => {
-    const container = document.getElementById('picker-container');
-    container.replaceChildren();
-    const iframe = document.createElement('iframe');
-    iframe.id = id;
-    iframe.setAttribute('allow', 'unbounded-element');
-    iframe.style.cssText =
-        'border: 0; display: block; width: 100%; height: 36px;';
-    iframe.src = src;
-    container.appendChild(iframe);
-  };
-
-  window.unmountPickerIframe = () => {
-    document.getElementById('picker-container').replaceChildren();
-  };
-</script>
-</body>
-</html>
-)html";
-
-constexpr char kAlphaHtml[] =
-    "<!DOCTYPE html><html><head>"
-    "<link rel=\"icon\" href=\"data:image/png;base64,"
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGA"
-    "hKmMIQAAAABJRU5ErkJggg==\">"
-    "<title>Alpha Spec</title></head>"
-    "<body>Alpha Spec Content</body></html>";
-
-constexpr char kBetaHtml[] = R"html(
-<!DOCTYPE html><html><head><title>Beta Notes</title></head>
-<body>Beta Notes Content</body></html>
-)html";
-
-constexpr char kGammaHtml[] = R"html(
-<!DOCTYPE html><html><head><title>Gamma Dashboard</title></head>
-<body>Gamma Dashboard Content</body></html>
-)html";
-
-class GlicExtensionTabPickerBaseFixture : public GlicPrivateApiTestBase {
- public:
-  explicit GlicExtensionTabPickerBaseFixture(
-      std::optional<std::string> picker_mode) {
-    ComponentLoader::EnableBackgroundExtensionsForTesting();
-
-    base::FieldTrialParams tab_sharing_params{
-        {"disable_context_sharing_list",
-         "blocked-denylist.example.com, /forbidden-context/"}};
-    if (picker_mode.has_value()) {
-      tab_sharing_params["tab_picker_mode"] = *picker_mode;
-    }
-
-    std::vector<base::test::FeatureRefAndParams> enabled = {
-        {extensions_features::kApiGlicPrivate, {}},
-        {extensions_features::kApiGlicPrivateTabSharing, tab_sharing_params},
-        {features::kGlicMultiInstance, {}},
-        {blink::features::kUnboundedElement, {}},
-#if BUILDFLAG(IS_CHROMEOS)
-        {chromeos::features::kFeatureManagementGlic, {}},
-#endif
-    };
-    std::vector<base::test::FeatureRef> disabled = {
-        features::kGlicCountryFiltering,
-        features::kGlicLocaleFiltering,
-    };
-    feature_list_.InitWithFeaturesAndParameters(enabled, disabled);
-
-    https_server_.SetCertHostnames(
-        {"gemini.google.com", "gemini-autopush.corp.google.com", "example.com",
-         "alpha.example.com", "beta.example.com", "gamma.example.com",
-         "docs.google.com", "ineligible.example.com",
-         "blocked-denylist.example.com"});
-    https_server_.RegisterRequestHandler(base::BindRepeating(
-        &GlicExtensionTabPickerBaseFixture::HandleHttpsRequest,
-        base::Unretained(this)));
-    https_server_.ServeFilesFromSourceDirectory("chrome/test/data");
-    EXPECT_TRUE(https_server_.Start());
-  }
-
-  void SetUpCommandLine(base::CommandLine* command_line) override {
-    GlicPrivateApiTestBase::SetUpCommandLine(command_line);
-    command_line->AppendSwitch(syncer::kDisableSync);
-    command_line->RemoveSwitch(network::switches::kHostResolverRules);
-    command_line->AppendSwitchASCII(
-        network::switches::kHostResolverRules,
-        base::StringPrintf("MAP * 127.0.0.1:%d", https_server_.port()));
-  }
-
-  void SetUpInProcessBrowserTestFixture() override {
-    GlicPrivateApiTestBase::SetUpInProcessBrowserTestFixture();
-    create_services_subscription_ =
-        BrowserContextDependencyManager::GetInstance()
-            ->RegisterCreateServicesCallbackForTesting(
-                base::BindRepeating(&GlicExtensionTabPickerBaseFixture::
-                                        OnWillCreateBrowserContextServices,
-                                    base::Unretained(this)));
-  }
-
-  void SetUpOnMainThread() override {
-    GlicPrivateApiTestBase::SetUpOnMainThread();
-    SetupIdentityAndCapabilities();
-    IdentityTestEnvironmentProfileAdaptor adaptor(profile());
-    adaptor.identity_test_env()->SetTestURLLoaderFactory(
-        &test_url_loader_factory_);
-    adaptor.identity_test_env()->SetCookieAccounts(
-        {{.email = "test@example.com",
-          .gaia_id = signin::GetTestGaiaIdForEmail("test@example.com")},
-         {.email = "secondary@example.com",
-          .gaia_id = signin::GetTestGaiaIdForEmail("secondary@example.com")}});
-    adaptor.identity_test_env()->SetAutomaticIssueOfAccessTokens(true);
-    profile()->GetPrefs()->SetInteger(
-        ::glic::prefs::kGlicCompletedFre,
-        static_cast<int>(::glic::prefs::FreStatus::kCompleted));
-  }
-
-  void TearDownOnMainThread() override {
-    ASSERT_TRUE(https_server_.ShutdownAndWaitUntilComplete());
-    GlicPrivateApiTestBase::TearDownOnMainThread();
-  }
-
- protected:
-  GURL GeminiHostUrl() const {
-    return GURL("https://gemini.google.com/gemini_picker_host.html");
-  }
-  GURL AlphaUrl() const { return GURL("https://alpha.example.com/alpha.html"); }
-  GURL BetaUrl() const { return GURL("https://beta.example.com/beta.html"); }
-  GURL GammaUrl() const { return GURL("https://gamma.example.com/gamma.html"); }
-
-  content::EvalJsResult SendExternalMessage(
-      const content::ToRenderFrameHost& target,
-      const std::string& type,
-      const std::string& args_json = "undefined") {
-    return content::EvalJs(
-        target, content::JsReplace(base::StrCat({
-                                       R"js(
-                (async () => {
-                  if (!chrome.runtime?.sendMessage) {
-                    return JSON.stringify({__error: 'no_runtime'});
-                  }
-                  return await new Promise(resolve => {
-                    chrome.runtime.sendMessage(
-                        $1, {type: $2, args: )js",
-                                       args_json,
-                                       R"js(}, response => {
-                          if (chrome.runtime.lastError) {
-                            resolve(JSON.stringify(
-                                {__error: chrome.runtime.lastError.message}));
-                          } else {
-                            resolve(JSON.stringify(response ?? null));
-                          }
-                        });
-                  });
-                })()
-                )js"}),
-                                   extension_misc::kGlicExtensionId, type));
-  }
-
-  tabs::TabInterface* GetActiveTab() {
-    TabListInterface* tab_list =
-        TabListInterface::From(browser_window_interface());
-    return tab_list ? tab_list->GetActiveTab() : nullptr;
-  }
-
-  void ActivateTabHandle(tabs::TabHandle handle) {
-    if (TabListInterface* tab_list =
-            TabListInterface::From(browser_window_interface())) {
-      tab_list->ActivateTab(handle);
-    }
-  }
-
-  tabs::TabInterface* OpenNewTab(const GURL& url) {
-    content::RenderFrameHost* rfh = NavigateToURLInNewTab(url);
-    if (!rfh) {
-      return nullptr;
-    }
-    return tabs::TabInterface::MaybeGetFromContents(
-        content::WebContents::FromRenderFrameHost(rfh));
-  }
-
-  glic::GlicInstanceCoordinator* coordinator() {
-    auto* service =
-        glic::GlicKeyedServiceFactory::GetGlicKeyedService(profile(), true);
-    return service ? &service->instance_coordinator() : nullptr;
-  }
-
-  content::RenderFrameHost* FindPickerSubframe(
-      content::WebContents* web_contents,
-      std::string_view expected_query) {
-    content::RenderFrameHost* picker_rfh = nullptr;
-    EXPECT_TRUE(base::test::RunUntil([&]() {
-      picker_rfh = content::FrameMatchingPredicateOrNullptr(
-          web_contents->GetPrimaryPage(),
-          base::BindRepeating(
-              [](std::string_view query, content::RenderFrameHost* rfh) {
-                const GURL& url = rfh->GetLastCommittedURL();
-                return url.SchemeIs(kExtensionScheme) &&
-                       url.host() == extension_misc::kGlicExtensionId &&
-                       url.path() == "/tab_picker.html" && url.query() == query;
-              },
-              expected_query));
-      return picker_rfh != nullptr;
-    }));
-    return picker_rfh;
-  }
-
-  content::RenderFrameHost* WaitForConnectedPickerSubframe(
-      content::WebContents* web_contents,
-      std::string_view expected_query,
-      bool bypass_settling_window = true) {
-    content::RenderFrameHost* picker_rfh =
-        FindPickerSubframe(web_contents, expected_query);
-    if (!picker_rfh) {
-      return nullptr;
-    }
-    if (!base::test::RunUntil([&]() {
-          return content::EvalJs(picker_rfh, R"(
-            (() => {
-              const app = document.querySelector('glic-tab-picker-app');
-              return typeof app?.isConnectedForTesting === 'function' &&
-                  app.isConnectedForTesting() &&
-                  app.isTriggerVisibleForTesting() &&
-                  !!app.shadowRoot?.querySelector('#shareTabsTrigger');
-            })()
-          )",
-                                 content::EXECUTE_SCRIPT_NO_USER_GESTURE) ==
-                 true;
-        })) {
-      ADD_FAILURE() << "Timed out waiting for connected visible picker";
-      return nullptr;
-    }
-    if (bypass_settling_window) {
-      EXPECT_TRUE(
-          content::ExecJs(picker_rfh,
-                          "document.querySelector('glic-tab-picker-app')"
-                          ".setMinVisibilityDurationForTesting(0);",
-                          content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-    }
-    return picker_rfh;
-  }
-
-  void FocusPickerElement(content::RenderFrameHost* picker_rfh,
-                          const std::string& focus_js) {
-    content::WebContents* contents =
-        content::WebContents::FromRenderFrameHost(picker_rfh);
-    ASSERT_TRUE(contents);
-    if (content::RenderWidgetHost* rwh = picker_rfh->GetRenderWidgetHost()) {
-      rwh->Focus();
-    }
-    ASSERT_TRUE(content::ExecJs(picker_rfh, "window.focus();" + focus_js,
-                                content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-    ASSERT_TRUE(base::test::RunUntil(
-        [&]() { return contents->GetFocusedFrame() == picker_rfh; }));
-    if (content::RenderWidgetHost* rwh = picker_rfh->GetRenderWidgetHost()) {
-      rwh->Focus();
-    }
-    ASSERT_EQ(true,
-              content::EvalJs(
-                  picker_rfh,
-                  "new Promise((r) => requestAnimationFrame(() => r(true)))",
-                  content::EXECUTE_SCRIPT_NO_USER_GESTURE));
-  }
-
-  void SendTrustedKeyToPicker(content::RenderFrameHost* picker_rfh,
-                              ui::DomKey key,
-                              ui::DomCode code,
-                              ui::KeyboardCode key_code,
-                              bool shift = false) {
-    content::WebContents* contents =
-        content::WebContents::FromRenderFrameHost(picker_rfh);
-    ASSERT_TRUE(contents);
-    ASSERT_EQ(contents->GetFocusedFrame(), picker_rfh);
-    if (key.IsCharacter() || key == ui::DomKey::ENTER) {
-      content::SimulateKeyPress(contents, key, code, key_code,
-                                /*control=*/false, shift,
-                                /*alt=*/false, /*command=*/false);
-    } else {
-      content::SimulateKeyPressWithoutChar(contents, key, code, key_code,
-                                           /*control=*/false, shift,
-                                           /*alt=*/false, /*command=*/false);
-    }
-    if (content::RenderWidgetHost* rwh = picker_rfh->GetRenderWidgetHost()) {
-      content::RunUntilInputProcessed(rwh);
-    }
-  }
-
-  void OpenPickerMenuWithTrustedKey(content::RenderFrameHost* picker_rfh) {
-    FocusPickerElement(picker_rfh,
-                       "document.querySelector('glic-tab-picker-app')"
-                       ".shadowRoot.querySelector('#shareTabsTrigger')"
-                       ".focus();");
-    SendTrustedKeyToPicker(picker_rfh, ui::DomKey::ENTER, ui::DomCode::ENTER,
-                           ui::VKEY_RETURN);
-  }
-
-  void ClickTabRowWithTrustedKey(content::RenderFrameHost* picker_rfh,
-                                 const std::string& tab_id) {
-    FocusPickerElement(
-        picker_rfh,
-        content::JsReplace(
-            "document.querySelector('glic-tab-picker-app')"
-            ".shadowRoot.querySelector('.tab-row[data-tab-id=\"' + $1 + '\"]')"
-            ".focus();",
-            tab_id));
-    SendTrustedKeyToPicker(picker_rfh, ui::DomKey::ENTER, ui::DomCode::ENTER,
-                           ui::VKEY_RETURN);
-  }
-
-  void SetupGeminiHostTab(content::WebContents* contents,
-                          const std::string& conversation_id) {
-    ASSERT_TRUE(content::ExecJs(
-        contents, content::JsReplace("window.connectTabSharingPort($1);",
-                                     extension_misc::kGlicExtensionId)));
-    EXPECT_THAT(
-        SendExternalMessage(contents, "glicPrivate.switchConversation",
-                            base::StringPrintf(R"({"conversationId":"%s"})",
-                                               conversation_id.c_str()))
-            .ExtractString(),
-        testing::HasSubstr("\"ok\":true"));
-  }
-
- private:
-  void OnWillCreateBrowserContextServices(content::BrowserContext* context) {
-    IdentityTestEnvironmentProfileAdaptor::
-        SetIdentityTestEnvironmentFactoriesOnBrowserContext(context);
-    ChromeSigninClientFactory::GetInstance()->SetTestingFactory(
-        context, base::BindRepeating(&BuildChromeSigninClientWithURLLoader,
-                                     &test_url_loader_factory_));
-  }
-
-  std::unique_ptr<net::test_server::HttpResponse> HandleHttpsRequest(
-      const net::test_server::HttpRequest& request) {
-    const GURL req_url = request.GetURL();
-    auto response = std::make_unique<net::test_server::BasicHttpResponse>();
-    response->set_code(net::HTTP_OK);
-    response->set_content_type("text/html");
-
-    if (req_url.path() == "/gemini_picker_host.html") {
-      response->set_content(kGeminiPickerHostHtml);
-      return response;
-    }
-    if (req_url.path() == "/alpha.html") {
-      response->set_content(kAlphaHtml);
-      return response;
-    }
-    if (req_url.path() == "/beta.html") {
-      response->set_content(kBetaHtml);
-      return response;
-    }
-    if (req_url.path() == "/gamma.html") {
-      response->set_content(kGammaHtml);
-      return response;
-    }
-    if (req_url.path() == "/unicode.html") {
-      response->set_content(
-          "<!DOCTYPE html><html><head><meta charset='utf-8'>"
-          "<title>\xC3\x9C"
-          "bersicht Report</title></head><body>Unicode Body</body></html>");
-      return response;
-    }
-    if (req_url.path().find("/test_doc") != std::string::npos) {
-      response->set_content(
-          "<!DOCTYPE html><html><head><title>Blocked Test Doc</title></head>"
-          "<body>Blocked Body</body></html>");
-      return response;
-    }
-    return nullptr;
-  }
-
-  glic::ScopedPageContextEligibilityForTesting scoped_eligibility_;
-  glic::GlicTestEnvironment glic_test_environment_{
-      glic::GlicTestEnvironmentConfig{.force_signin_and_glic_capability =
-                                          false}};
-  base::test::ScopedFeatureList feature_list_;
-  base::CallbackListSubscription create_services_subscription_;
-  network::TestURLLoaderFactory test_url_loader_factory_;
-  net::EmbeddedTestServer https_server_{net::EmbeddedTestServer::TYPE_HTTPS};
-};
 
 class GlicExtensionTabPickerDefaultModalBrowserTest
     : public GlicExtensionTabPickerBaseFixture {
@@ -532,6 +136,13 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerDefaultModalBrowserTest,
       SendExternalMessage(gemini_tab->GetContents(), "glicPrivate.getState")
           .ExtractString(),
       testing::HasSubstr("\"tabPickerMode\":\"modal\""));
+
+  for (const char* msg_type : {"glicPrivate.tabSharing.getPinCandidates",
+                               "glicPrivate.tabSharing.pinTabs"}) {
+    EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(), msg_type, "{}")
+                    .ExtractString(),
+                testing::HasSubstr("Unhandled message"));
+  }
 
   const GURL picker_url(
       base::StringPrintf("chrome-extension://%s/tab_picker.html?cs=1",
@@ -631,6 +242,13 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
           .ExtractString(),
       testing::HasSubstr("local-tab-picker-modal-disabled"));
 
+  for (const char* msg_type : {"glicPrivate.tabSharing.getPinCandidates",
+                               "glicPrivate.tabSharing.pinTabs"}) {
+    EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(), msg_type, "{}")
+                    .ExtractString(),
+                testing::HasSubstr("Unhandled message"));
+  }
+
   const GURL picker_url(
       base::StringPrintf("chrome-extension://%s/tab_picker.html?cs=0",
                          extension_misc::kGlicExtensionId));
@@ -666,6 +284,43 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
       })()
     )") == true;
   }));
+
+  // Opening a new tab in `"iframe"` mode updates the iframe picker via
+  // `onPinCandidatesChanged` WITHOUT forwarding `{type:
+  // 'pinCandidatesChanged'}` over `gemini_tab`'s external port (service worker
+  // must not attach the `onPinCandidatesChanged` listener outside `"web"`
+  // mode).
+  ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(),
+                              "window.__portEvents.length = 0;"));
+  tabs::TabInterface* tab_b = OpenNewTab(BetaUrl());
+  ASSERT_TRUE(tab_b);
+  // Opening `tab_b` activated it and hid `gemini_tab`, which dismisses the
+  // menu via IOv2 and defers candidate refreshes while closed. Re-activating
+  // `gemini_tab` and reopening the menu flushes the dirty snapshot with
+  // `tab_b`.
+  ActivateTabHandle(gemini_tab->GetHandle());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(picker_rfh,
+                           "document.querySelector('glic-tab-picker-app')"
+                           ".isTriggerVisibleForTesting()",
+                           content::EXECUTE_SCRIPT_NO_USER_GESTURE) == true;
+  }));
+  OpenPickerMenuWithTrustedKey(picker_rfh);
+  const std::string tab_b_id =
+      base::NumberToString(tab_b->GetHandle().raw_value());
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               picker_rfh,
+               content::JsReplace(
+                   "!!document.querySelector('glic-tab-picker-app')"
+                   "?.shadowRoot?.querySelector('button[data-tab-id=\"' + "
+                   "$1 + '\"]')",
+                   tab_b_id)) == true;
+  }));
+  EXPECT_EQ(false,
+            content::EvalJs(gemini_tab->GetContents(),
+                            "window.__portEvents.some((e) => e && e.type === "
+                            "'pinCandidatesChanged')"));
 }
 
 // Verifies multi-window grouping, URL exclusions (`chrome://newtab/`,

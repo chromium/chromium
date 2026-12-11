@@ -78,6 +78,14 @@ class GlicWebDocumentSession
       tabs::TabHandle tab_handle,
       mojo::PendingRemote<mojom::TabFaviconHandler> remote);
   void UnpinAllTabs(GlicUnpinTrigger trigger);
+  // Delegates directly to the attached instance's
+  // `GlicPinCandidateProvider::GetPinCandidates()`. Note that the provider
+  // scores queries against URL-fallback tab titles, hostnames, and tab-group
+  // titles, and retains non-matching tabs in MRU order; callers exposing
+  // results to web surfaces should account for ranking-order URL/domain
+  // signals in addition to stripping URL/domain fields from responses.
+  std::vector<raw_ptr<tabs::TabInterface>> GetPinCandidates(
+      const mojom::GetPinCandidatesOptions& options) const;
   void GetContextFromTab(
       tabs::TabHandle tab_handle,
       const mojom::TabContextOptions& options,

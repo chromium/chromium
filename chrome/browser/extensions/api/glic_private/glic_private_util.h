@@ -5,9 +5,11 @@
 #ifndef CHROME_BROWSER_EXTENSIONS_API_GLIC_PRIVATE_GLIC_PRIVATE_UTIL_H_
 #define CHROME_BROWSER_EXTENSIONS_API_GLIC_PRIVATE_GLIC_PRIVATE_UTIL_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/types/expected.h"
@@ -58,6 +60,11 @@ GetExistingValidatedGeminiWebSession(Profile* profile,
 // the outermost primary main frame.
 bool IsValidGlicTabPickerSubframe(Profile* profile,
                                   content::RenderFrameHost* rfh);
+// Returns strictly the trimmed explicit page/WebUI title for `tab` (never
+// `WebContents::GetTitle()` or `TabInterface::GetTitle()`, which fall back to
+// formatted full URLs + query strings when `<title>` is absent).
+std::string GetExplicitTabTitle(tabs::TabInterface* tab);
+
 // Builds a privacy-minimized `TabData` (`tabId` + optional `title`, omitting
 // URL, domain, and favicon URL) for `tab`.
 api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab);
@@ -69,6 +76,18 @@ std::optional<tabs::TabHandle> ParseTabHandleFromString(
 // Encodes `tab`'s current favicon (if valid) as PNG bytes.
 std::optional<std::vector<uint8_t>> EncodeTabFaviconAsPng(
     tabs::TabInterface* tab);
+
+// Normalizes a raw UTF-8 `getPinCandidates` search query by capping the raw
+// UTF-8 byte length before UTF-16 conversion, trimming whitespace, and
+// truncating to at most `max_utf16_length` UTF-16 code units without splitting
+// a surrogate pair.
+std::u16string NormalizePinCandidatesQuery(std::string_view raw_utf8_query,
+                                           size_t max_utf16_length);
+
+// Clamps an optional caller-supplied `maxCandidates` value to the hard
+// browser-enforced cap for the active tab picker mode (`50` for `kIframe`,
+// `5` for `kWeb`).
+size_t ClampPinCandidateLimit(std::optional<int> requested, bool is_web_mode);
 
 // Maps an IDL `UnpinTrigger` to `glic::GlicUnpinTrigger`.
 glic::GlicUnpinTrigger ConvertUnpinTrigger(

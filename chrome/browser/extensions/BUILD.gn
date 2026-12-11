@@ -2428,6 +2428,9 @@ source_set("browser_tests") {
     "api/favicon/favicon_apitest.cc",
     "api/font_settings/font_settings_apitest.cc",
     "api/gcm/gcm_apitest.cc",
+    "api/glic_private/glic_extension_tab_picker_browsertest_base.cc",
+    "api/glic_private/glic_extension_tab_picker_browsertest_base.h",
+    "api/glic_private/glic_extension_tab_picker_web_mode_browsertest.cc",
     "api/glic_private/glic_messaging_browsertest.cc",
     "api/glic_private/glic_private_api_test_base.cc",
     "api/glic_private/glic_private_api_test_base.h",
@@ -3406,6 +3409,8 @@ source_set("interactive_ui_tests") {
       # light-dismisses on OS window activation loss under parallel
       # browser_tests.
       "api/glic_private/glic_extension_tab_picker_browsertest.cc",
+      "api/glic_private/glic_extension_tab_picker_browsertest_base.cc",
+      "api/glic_private/glic_extension_tab_picker_browsertest_base.h",
       "api/glic_private/glic_private_api_test_base.cc",
       "api/glic_private/glic_private_api_test_base.h",
       "api/messaging/incognito_connectability_interactive_uitest.cc",

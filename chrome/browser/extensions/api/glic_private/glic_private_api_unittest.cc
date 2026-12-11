@@ -20,6 +20,7 @@
 #include "base/test/values_test_util.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 #include "chrome/browser/extensions/extension_api_unittest.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
@@ -58,6 +59,23 @@ namespace extensions {
 namespace {
 
 class GlicPrivateApiGeminiEnterpriseTest : public ExtensionApiUnittest {
+ public:
+  explicit GlicPrivateApiGeminiEnterpriseTest(
+      std::optional<std::string> tab_picker_mode = std::nullopt) {
+    base::FieldTrialParams tab_sharing_params;
+    if (tab_picker_mode.has_value()) {
+      tab_sharing_params["tab_picker_mode"] = *tab_picker_mode;
+    }
+    feature_list_.InitWithFeaturesAndParameters(
+        {{extensions_features::kApiGlicPrivate, {}},
+         {extensions_features::kApiGlicPrivateTabSharing,
+          std::move(tab_sharing_params)},
+         {extensions_features::kApiGlicAccessFromGoogleWebpage, {}},
+         {extensions_features::kApiGlicAccessFromPromotionPage, {}},
+         {extensions_features::kApiGlicAccessFromWebContinuity, {}}},
+        {});
+  }
+
  protected:
   // Commits a navigation in a new tab and returns its main frame's document
   // ID.
@@ -80,12 +98,14 @@ class GlicPrivateApiGeminiEnterpriseTest : public ExtensionApiUnittest {
   std::unique_ptr<content::WebContents> web_contents_;
   glic::ScopedGlicProviderOverride provider_override_{
       glic::GlicProvider::kGeminiEnterprise};
-  base::test::ScopedFeatureList feature_list_{
-      {extensions_features::kApiGlicPrivate,
-       extensions_features::kApiGlicPrivateTabSharing,
-       extensions_features::kApiGlicAccessFromGoogleWebpage,
-       extensions_features::kApiGlicAccessFromPromotionPage,
-       extensions_features::kApiGlicAccessFromWebContinuity}};
+  base::test::ScopedFeatureList feature_list_;
+};
+
+class GlicPrivateApiGeminiEnterpriseWebModeTest
+    : public GlicPrivateApiGeminiEnterpriseTest {
+ public:
+  GlicPrivateApiGeminiEnterpriseWebModeTest()
+      : GlicPrivateApiGeminiEnterpriseTest("web") {}
 };
 
 // Gemini Enterprise doesn't support Google pages invoking Glic, even when the
@@ -293,6 +313,21 @@ TEST_F(GlicPrivateGetContextUploadConfigUnitTest,
   EXPECT_EQ(response_error, "http-error");
 }
 
+// Gemini Enterprise forces tabPickerMode = "modal" even when
+// tab_picker_mode = "web" is configured.
+TEST_F(GlicPrivateApiGeminiEnterpriseWebModeTest,
+       GetStateForcesModalWhenWebModeConfigured) {
+  glic::GlicEnabling::ScopedBypassEnablementChecksForTesting
+      bypass_enablement_checks;
+  const std::string document_id =
+      NavigateAndGetDocumentId(GURL("https://gemini.google.com/app"));
+  std::optional<base::DictValue> state = RunFunctionAndReturnDictionary(
+      base::MakeRefCounted<GlicPrivateGetStateFunction>(),
+      base::StringPrintf(R"(["%s"])", document_id.c_str()));
+  ASSERT_TRUE(state);
+  EXPECT_EQ(state->FindBool("tabSharingAllowed"), false);
+  EXPECT_EQ(state->FindStr("tabPickerMode"), "modal");
+}
 struct TabPickerModeTestCase {
   std::string test_name;
   bool enable_tab_sharing;
@@ -381,12 +416,17 @@ INSTANTIATE_TEST_SUITE_P(
                               true, "modal"},
         TabPickerModeTestCase{"IframeMode", true, true, "iframe", true, true,
                               "iframe"},
+        TabPickerModeTestCase{"WebMode", true, true, "web", true, true, "web"},
+        TabPickerModeTestCase{"WebModeWithoutUnboundedRemainsWeb", true, false,
+                              "web", true, true, "web"},
         TabPickerModeTestCase{"IframeWithoutUnboundedDisablesTabSharing", true,
                               false, "iframe", true, false, "modal"},
         TabPickerModeTestCase{"TabSharingFeatureDisabledFallsBackToModal",
                               false, true, std::nullopt, true, false, "modal"},
         TabPickerModeTestCase{"NotEnabledAndConsentedFallsBackToModal", true,
                               true, "iframe", false, false, "modal"},
+        TabPickerModeTestCase{"WebModeNotConsentedFallsBackToModal", true, true,
+                              "web", false, false, "modal"},
         TabPickerModeTestCase{"InvalidModeFallsBackToModal", true, true,
                               "unknown-mode", true, true, "modal"}),
     [](const testing::TestParamInfo<TabPickerModeTestCase>& info) {
@@ -478,6 +518,62 @@ TEST_F(GlicPrivateTabSharingEventRouterTest,
   remote.FlushForTesting();
 
   EXPECT_FALSE(router->sessions_.contains("doc_evict"));
+}
+
+TEST(GlicPrivateTabSharingUtilTest,
+     NormalizePinCandidatesQueryCapsRawUtf8AndPreservesSurrogatePairs) {
+  EXPECT_EQ(NormalizePinCandidatesQuery("", 256), u"");
+  EXPECT_EQ(NormalizePinCandidatesQuery("   \t\n  ", 256), u"");
+  EXPECT_EQ(NormalizePinCandidatesQuery("  Alpha Spec  ", 256), u"Alpha Spec");
+
+  // A 4-byte UTF-8 emoji (2 UTF-16 code units, surrogate pair) straddling the
+  // 256-code-unit boundary must back off to 255 rather than leaving an unpaired
+  // high surrogate.
+  const std::string surrogate_boundary =
+      std::string(255, 'a') + "\xF0\x9F\x98\x80" + "tail";
+  const std::u16string truncated_surrogate =
+      NormalizePinCandidatesQuery(surrogate_boundary, 256);
+  EXPECT_EQ(truncated_surrogate.size(), 255u);
+  EXPECT_EQ(truncated_surrogate, std::u16string(255, u'a'));
+
+  // A surrogate pair fitting cleanly at indices [254, 255] is preserved intact.
+  const std::string surrogate_fits =
+      std::string(254, 'b') + "\xF0\x9F\x98\x80" + "tail";
+  const std::u16string kept_surrogate =
+      NormalizePinCandidatesQuery(surrogate_fits, 256);
+  EXPECT_EQ(kept_surrogate.size(), 256u);
+  EXPECT_EQ(kept_surrogate.substr(0, 254), std::u16string(254, u'b'));
+  EXPECT_EQ(kept_surrogate[254], 0xD83D);
+  EXPECT_EQ(kept_surrogate[255], 0xDE00);
+
+  // Oversized multi-byte UTF-8 payloads (well beyond raw byte cap) are safely
+  // bounded before UTF-16 conversion and trimmed of trailing whitespace.
+  std::string huge_query(10000, 'x');
+  huge_query[250] = ' ';
+  huge_query[251] = ' ';
+  huge_query[252] = ' ';
+  huge_query[253] = ' ';
+  huge_query[254] = ' ';
+  huge_query[255] = ' ';
+  const std::u16string truncated_huge =
+      NormalizePinCandidatesQuery("   " + huge_query, 256);
+  EXPECT_EQ(truncated_huge, std::u16string(250, u'x'));
+}
+
+TEST(GlicPrivateTabSharingUtilTest, ClampPinCandidateLimitEnforcesModeCaps) {
+  // Iframe mode caps at 50 (default and requested > 50).
+  EXPECT_EQ(ClampPinCandidateLimit(std::nullopt, /*is_web_mode=*/false), 50u);
+  EXPECT_EQ(ClampPinCandidateLimit(256, /*is_web_mode=*/false), 50u);
+  EXPECT_EQ(ClampPinCandidateLimit(100, /*is_web_mode=*/false), 50u);
+  EXPECT_EQ(ClampPinCandidateLimit(0, /*is_web_mode=*/false), 1u);
+  EXPECT_EQ(ClampPinCandidateLimit(25, /*is_web_mode=*/false), 25u);
+
+  // Web mode caps uniformly at 5 for both empty and search queries.
+  EXPECT_EQ(ClampPinCandidateLimit(std::nullopt, /*is_web_mode=*/true), 5u);
+  EXPECT_EQ(ClampPinCandidateLimit(100, /*is_web_mode=*/true), 5u);
+  EXPECT_EQ(ClampPinCandidateLimit(999, /*is_web_mode=*/true), 5u);
+  EXPECT_EQ(ClampPinCandidateLimit(3, /*is_web_mode=*/true), 3u);
+  EXPECT_EQ(ClampPinCandidateLimit(-5, /*is_web_mode=*/true), 1u);
 }
 
 }  // namespace extensions

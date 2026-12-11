@@ -211,7 +211,9 @@ GlicPrivateApiStatusCodeHistogramValue ConvertStatusCodeToHistogramValue(
         kLocalTabPickerIframeDisabled:
     case extensions::api::glic_private::ErrorCode::
         kLocalInvalidTabPickerSubframe:
+    case extensions::api::glic_private::ErrorCode::kLocalInvalidTabPickerCaller:
     case extensions::api::glic_private::ErrorCode::kLocalServiceWorkerRequired:
+    case extensions::api::glic_private::ErrorCode::kLocalRateLimited:
       NOTREACHED();
   }
 }
@@ -242,6 +244,8 @@ api::glic_private::TabPickerMode ConvertTabPickerMode(GlicTabPickerMode mode) {
       return api::glic_private::TabPickerMode::kModal;
     case GlicTabPickerMode::kIframe:
       return api::glic_private::TabPickerMode::kIframe;
+    case GlicTabPickerMode::kWeb:
+      return api::glic_private::TabPickerMode::kWeb;
   }
 }
 

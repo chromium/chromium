@@ -5,6 +5,7 @@
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 
 #include <algorithm>
+#include <ranges>
 #include <utility>
 
 #include "base/containers/flat_set.h"
@@ -155,6 +156,12 @@ class GlicPrivateTabSharingEventRouter::AndroidTabWebContentsInitObserver
 
 namespace {
 
+constexpr base::TimeDelta kWebPickerInactivityTimeout = base::Seconds(60);
+constexpr double kWebPickerRateLimitBurst = 10.0;
+constexpr base::TimeDelta kWebPickerRateLimitRefillInterval =
+    base::Milliseconds(250);
+constexpr size_t kMaxSurfacedWebCandidateHandles = 20;
+
 void DetachEvictedSession(base::WeakPtr<glic::GlicWebDocumentSession> session) {
   if (!session) {
     return;
@@ -204,9 +211,42 @@ GlicPrivateTabSharingEventRouter::TabEligibilityTracker::
 GlicPrivateTabSharingEventRouter::ObservedSession::ObservedSession() = default;
 GlicPrivateTabSharingEventRouter::ObservedSession::~ObservedSession() = default;
 
+bool GlicPrivateTabSharingEventRouter::ObservedSession::
+    ClearWebPickerObserverState() {
+  const bool had_web_observer =
+      web_picker_active || web_picker_expiry_timer.IsRunning();
+  web_picker_active = false;
+  last_web_query.clear();
+  web_picker_expiry_timer.Stop();
+  return had_web_observer;
+}
+
+bool GlicPrivateTabSharingEventRouter::ObservedSession::ClearWebPickerState() {
+  const bool had_web_observer = ClearWebPickerObserverState();
+  const bool had_web_picker =
+      had_web_observer || !surfaced_web_candidate_handles.empty();
+  surfaced_web_candidate_handles.clear();
+  return had_web_picker;
+}
+
+bool GlicPrivateTabSharingEventRouter::ObservedSession::ClearPickerState() {
+  const bool had_web_picker = ClearWebPickerState();
+  const bool had_picker = had_web_picker || iframe_picker_active ||
+                          static_cast<bool>(pin_candidates_subscription);
+  iframe_picker_active = false;
+  pin_candidates_subscription = {};
+  web_picker_rate_tokens.reset();
+  last_web_picker_rate_refill = base::TimeTicks();
+  return had_picker;
+}
+
 GlicPrivateTabSharingEventRouter::GlicPrivateTabSharingEventRouter(
     content::BrowserContext* context)
-    : browser_context_(context) {
+    : browser_context_(context),
+      web_picker_inactivity_timeout_(kWebPickerInactivityTimeout),
+      web_picker_rate_limit_burst_(kWebPickerRateLimitBurst),
+      web_picker_rate_limit_refill_interval_(
+          kWebPickerRateLimitRefillInterval) {
   if (browser_context_) {
     if (EventRouter* router = EventRouter::Get(browser_context_)) {
       router->RegisterObserver(
@@ -246,9 +286,9 @@ void GlicPrivateTabSharingEventRouter::Shutdown() {
 void GlicPrivateTabSharingEventRouter::OnListenerAdded(
     const EventListenerInfo& /*details*/) {
   // Active picker sessions opt in explicitly via
-  // `MarkSessionIframePickerActive` when `getPinCandidates()` is called for an
-  // open menu, so mounting a collapsed picker or opening one tab's menu never
-  // spins up candidate observers for other collapsed tabs.
+  // `MarkSessionIframePickerActive` / `MarkSessionWebPickerActive` when
+  // `getPinCandidates()` is called, so mounting a collapsed picker or
+  // connecting a port never spins up candidate observers eagerly.
 }
 
 void GlicPrivateTabSharingEventRouter::OnListenerRemoved(
@@ -268,12 +308,13 @@ void GlicPrivateTabSharingEventRouter::OnListenerRemoved(
   Profile* profile = Profile::FromBrowserContext(browser_context_);
   bool changed = false;
   for (const auto& [doc_id, observed] : sessions_) {
-    if (!observed->iframe_picker_active) {
-      continue;
-    }
-    if (!has_candidates_listener ||
-        !HasLiveTabPickerSubframe(profile, doc_id)) {
+    if (observed->iframe_picker_active &&
+        (!has_candidates_listener ||
+         !HasLiveTabPickerSubframe(profile, doc_id))) {
       observed->iframe_picker_active = false;
+      changed = true;
+    }
+    if (!has_candidates_listener && observed->ClearWebPickerObserverState()) {
       changed = true;
     }
   }
@@ -294,7 +335,7 @@ void GlicPrivateTabSharingEventRouter::ObserveDocumentSession(
   base::EraseIf(sessions_, [&](const auto& kv) {
     if (!kv.second->session) {
       needs_candidate_sync =
-          needs_candidate_sync || kv.second->iframe_picker_active;
+          needs_candidate_sync || kv.second->is_picker_active();
       return true;
     }
     return false;
@@ -305,7 +346,7 @@ void GlicPrivateTabSharingEventRouter::ObserveDocumentSession(
     if (!it->second->pinned_tabs_subscription) {
       RebindSharingManagerSubscriptions(document_id, *it->second);
       needs_candidate_sync =
-          needs_candidate_sync || it->second->iframe_picker_active;
+          needs_candidate_sync || it->second->is_picker_active();
     }
     SyncPinnedTabEligibilityTrackers();
     if (needs_candidate_sync) {
@@ -314,7 +355,7 @@ void GlicPrivateTabSharingEventRouter::ObserveDocumentSession(
     return;
   }
 
-  if (it != sessions_.end() && it->second->iframe_picker_active) {
+  if (it != sessions_.end() && it->second->is_picker_active()) {
     needs_candidate_sync = true;
   }
   auto entry = std::make_unique<ObservedSession>();
@@ -359,6 +400,208 @@ void GlicPrivateTabSharingEventRouter::MarkSessionIframePickerActive(
   SyncCandidateObservers();
 }
 
+void GlicPrivateTabSharingEventRouter::MarkSessionWebPickerActive(
+    const std::string& document_id,
+    std::u16string_view trimmed_query) {
+  if (is_shut_down_ || !browser_context_ ||
+      browser_context_->ShutdownStarted() || !IsGlicTabPickerWebModeEnabled()) {
+    return;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() || !it->second->session ||
+      !it->second->session->IsAttached()) {
+    return;
+  }
+  const bool timer_was_running =
+      it->second->web_picker_expiry_timer.IsRunning();
+  const bool should_arm_timer = !it->second->web_picker_active ||
+                                !timer_was_running ||
+                                it->second->last_web_query != trimmed_query;
+  it->second->last_web_query.assign(trimmed_query);
+  EventRouter* router = EventRouter::Get(browser_context_);
+  const bool has_candidates_listener =
+      router && router->ExtensionHasEventListener(
+                    extension_misc::kGlicExtensionId,
+                    api::glic_private::OnPinCandidatesChanged::kEventName);
+  if (has_candidates_listener) {
+    it->second->web_picker_active = true;
+    // Arm/reset the live-observer inactivity timer when activating or when the
+    // query changes so passive refreshes do not keep background observers alive
+    // indefinitely.
+    if (should_arm_timer) {
+      it->second->web_picker_expiry_timer.Start(
+          FROM_HERE, web_picker_inactivity_timeout_,
+          base::BindOnce(&GlicPrivateTabSharingEventRouter::OnWebPickerExpired,
+                         weak_ptr_factory_.GetWeakPtr(), document_id));
+    }
+    SyncCandidateObservers();
+  }
+}
+
+bool GlicPrivateTabSharingEventRouter::DoesWebPickerQueryRequireUserActivation(
+    const std::string& document_id,
+    std::u16string_view trimmed_query) const {
+  if (is_shut_down_) {
+    return true;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() || !it->second->web_picker_active) {
+    return true;
+  }
+  return it->second->last_web_query != trimmed_query;
+}
+
+bool GlicPrivateTabSharingEventRouter::ConsumeWebPickerRateLimitToken(
+    const std::string& document_id) {
+  if (is_shut_down_) {
+    return false;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() || !it->second->session ||
+      !it->second->session->IsAttached()) {
+    return false;
+  }
+  const base::TimeTicks now = base::TimeTicks::Now();
+  if (!it->second->web_picker_rate_tokens.has_value()) {
+    it->second->web_picker_rate_tokens = web_picker_rate_limit_burst_;
+    it->second->last_web_picker_rate_refill = now;
+  } else if (web_picker_rate_limit_refill_interval_.is_positive() &&
+             now > it->second->last_web_picker_rate_refill) {
+    const double elapsed_tokens =
+        (now - it->second->last_web_picker_rate_refill) /
+        web_picker_rate_limit_refill_interval_;
+    it->second->web_picker_rate_tokens =
+        std::min(web_picker_rate_limit_burst_,
+                 *it->second->web_picker_rate_tokens + elapsed_tokens);
+    it->second->last_web_picker_rate_refill = now;
+  }
+  if (*it->second->web_picker_rate_tokens < 1.0) {
+    return false;
+  }
+  *it->second->web_picker_rate_tokens -= 1.0;
+  return true;
+}
+
+void GlicPrivateTabSharingEventRouter::RecordSurfacedWebCandidates(
+    const std::string& document_id,
+    const std::vector<tabs::TabHandle>& handles) {
+  if (is_shut_down_ || !browser_context_ ||
+      browser_context_->ShutdownStarted() || !IsGlicTabPickerWebModeEnabled()) {
+    return;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() || !it->second->session ||
+      !it->second->session->IsAttached()) {
+    return;
+  }
+  auto& surfaced = it->second->surfaced_web_candidate_handles;
+  // Insert in reverse ranked order so top-ranked candidates (`handles[0]`) end
+  // up at the back of the LRU deque and are evicted last.
+  for (tabs::TabHandle handle : std::views::reverse(handles)) {
+    tabs::TabInterface* tab = handle.Get();
+    content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+    content::RenderFrameHost* main_rfh =
+        contents ? contents->GetPrimaryMainFrame() : nullptr;
+    if (!main_rfh) {
+      continue;
+    }
+    auto existing =
+        std::ranges::find(surfaced, handle, &SurfacedWebCandidate::handle);
+    if (existing != surfaced.end()) {
+      surfaced.erase(existing);
+    }
+    surfaced.push_back(SurfacedWebCandidate{
+        .handle = handle,
+        .document = main_rfh->GetWeakDocumentPtr(),
+    });
+    if (surfaced.size() > kMaxSurfacedWebCandidateHandles) {
+      surfaced.pop_front();
+    }
+  }
+}
+
+bool GlicPrivateTabSharingEventRouter::IsWebCandidateSurfaced(
+    const std::string& document_id,
+    tabs::TabHandle handle) const {
+  if (is_shut_down_) {
+    return false;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() || !it->second->session ||
+      !it->second->session->IsAttached()) {
+    return false;
+  }
+  auto entry = std::ranges::find(it->second->surfaced_web_candidate_handles,
+                                 handle, &SurfacedWebCandidate::handle);
+  if (entry == it->second->surfaced_web_candidate_handles.end()) {
+    return false;
+  }
+  tabs::TabInterface* tab = handle.Get();
+  content::WebContents* contents = tab ? tab->GetContents() : nullptr;
+  content::RenderFrameHost* primary_rfh =
+      contents ? contents->GetPrimaryMainFrame() : nullptr;
+  return primary_rfh != nullptr &&
+         entry->document.AsRenderFrameHostIfValid() == primary_rfh;
+}
+
+void GlicPrivateTabSharingEventRouter::SetWebPickerInactivityTimeoutForTesting(
+    base::TimeDelta timeout) {
+  web_picker_inactivity_timeout_ = timeout;
+}
+
+void GlicPrivateTabSharingEventRouter::SetWebPickerRateLimitForTesting(
+    double burst,
+    base::TimeDelta refill_interval) {
+  web_picker_rate_limit_burst_ = burst;
+  web_picker_rate_limit_refill_interval_ = refill_interval;
+  for (auto& [doc_id, observed] : sessions_) {
+    observed->web_picker_rate_tokens.reset();
+    observed->last_web_picker_rate_refill = base::TimeTicks();
+  }
+}
+
+std::optional<base::TimeTicks>
+GlicPrivateTabSharingEventRouter::GetWebPickerExpiryTimeForTesting(
+    const std::string& document_id) const {
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end() ||
+      !it->second->web_picker_expiry_timer.IsRunning()) {
+    return std::nullopt;
+  }
+  return it->second->web_picker_expiry_timer.desired_run_time();
+}
+
+void GlicPrivateTabSharingEventRouter::FireWebPickerExpiryForTesting(
+    const std::string& document_id) {
+  auto it = sessions_.find(document_id);
+  if (it != sessions_.end() &&
+      it->second->web_picker_expiry_timer.IsRunning()) {
+    it->second->web_picker_expiry_timer.FireNow();
+  }
+}
+
+bool GlicPrivateTabSharingEventRouter::IsWebPickerActiveForTesting(
+    const std::string& document_id) const {
+  auto it = sessions_.find(document_id);
+  return it != sessions_.end() && it->second->web_picker_active;
+}
+
+void GlicPrivateTabSharingEventRouter::OnWebPickerExpired(
+    const std::string& document_id) {
+  if (is_shut_down_) {
+    return;
+  }
+  auto it = sessions_.find(document_id);
+  if (it == sessions_.end()) {
+    return;
+  }
+  // Stop background candidate observation after inactivity, while preserving
+  // `surfaced_web_candidate_handles` so clicking an already-visible picker row
+  // after pausing >60s still works (subject to fresh user activation, live
+  // eligibility, and same-document checks).
+  it->second->ClearWebPickerObserverState();
+  SyncCandidateObservers();
+}
 // static
 BrowserContextKeyedAPIFactory<GlicPrivateTabSharingEventRouter>*
 GlicPrivateTabSharingEventRouter::GetFactoryInstance() {
@@ -376,23 +619,21 @@ bool GlicPrivateTabSharingEventRouter::ValidateOrEvictObservedSession(
     return false;
   }
   if (!it->second->session) {
-    const bool was_picker_active = it->second->iframe_picker_active;
+    const bool had_picker = it->second->ClearPickerState();
     sessions_.erase(it);
     SyncPinnedTabEligibilityTrackers();
-    if (was_picker_active) {
+    if (had_picker) {
       SyncCandidateObservers();
     }
     return false;
   }
   if (!it->second->session->IsAttached()) {
-    const bool was_picker_active = it->second->iframe_picker_active;
-    it->second->iframe_picker_active = false;
-    it->second->pin_candidates_subscription = {};
+    const bool had_picker = it->second->ClearPickerState();
     it->second->pinned_tabs_subscription = {};
     it->second->pinned_tab_data_subscription = {};
     it->second->favicon_subscribers.clear();
     SyncPinnedTabEligibilityTrackers();
-    if (was_picker_active) {
+    if (had_picker) {
       SyncCandidateObservers();
     }
     return false;
@@ -400,11 +641,11 @@ bool GlicPrivateTabSharingEventRouter::ValidateOrEvictObservedSession(
 
   Profile* profile = Profile::FromBrowserContext(browser_context_);
   if (!ValidateGeminiWebRenderFrameHost(profile, document_id).has_value()) {
-    const bool was_picker_active = it->second->iframe_picker_active;
     base::WeakPtr<glic::GlicWebDocumentSession> session = it->second->session;
+    const bool had_picker = it->second->ClearPickerState();
     sessions_.erase(it);
     SyncPinnedTabEligibilityTrackers();
-    if (was_picker_active) {
+    if (had_picker) {
       SyncCandidateObservers();
     }
     if (session) {
@@ -601,7 +842,7 @@ void GlicPrivateTabSharingEventRouter::BroadcastPinnedTabsRefreshForTab(
     }
   }
   if (std::ranges::any_of(sessions_, [](const auto& kv) {
-        return kv.second->iframe_picker_active;
+        return kv.second->is_picker_active();
       })) {
     PostPinCandidatesBroadcast();
   }
@@ -727,23 +968,21 @@ void GlicPrivateTabSharingEventRouter::OnSessionInstanceChanged(
     return;
   }
   if (!it->second->session) {
-    const bool was_iframe_picker_active = it->second->iframe_picker_active;
+    const bool had_picker = it->second->ClearPickerState();
     sessions_.erase(it);
     SyncPinnedTabEligibilityTrackers();
-    if (was_iframe_picker_active) {
+    if (had_picker) {
       SyncCandidateObservers();
     }
     return;
   }
   if (!is_attached || !it->second->session->IsAttached()) {
-    const bool was_iframe_picker_active = it->second->iframe_picker_active;
-    it->second->iframe_picker_active = false;
-    it->second->pin_candidates_subscription = {};
+    const bool had_picker = it->second->ClearPickerState();
     it->second->pinned_tabs_subscription = {};
     it->second->pinned_tab_data_subscription = {};
     it->second->favicon_subscribers.clear();
     SyncPinnedTabEligibilityTrackers();
-    if (was_iframe_picker_active) {
+    if (had_picker) {
       SyncCandidateObservers();
     }
     return;
@@ -756,11 +995,16 @@ void GlicPrivateTabSharingEventRouter::OnSessionInstanceChanged(
     return;
   }
 
+  // Conversation changed: clear `kWeb` picker state & surfaced handles and
+  // rebind sharing/candidate subscriptions for the new instance.
+  const bool had_web_picker = it->second->ClearWebPickerState();
   RebindSharingManagerSubscriptions(document_id, *it->second);
   SyncPinnedTabEligibilityTrackers();
-  if (it->second->iframe_picker_active) {
+  if (it->second->iframe_picker_active || had_web_picker) {
     SyncCandidateObservers();
-    PostPinCandidatesBroadcast();
+    if (it->second->iframe_picker_active) {
+      PostPinCandidatesBroadcast();
+    }
   }
   if (glic::GlicSharingManager* sharing_manager =
           it->second->session->sharing_manager()) {
@@ -780,7 +1024,7 @@ void GlicPrivateTabSharingEventRouter::OnPinnedTabsChanged(
   SyncPinnedTabEligibilityTrackers();
   DispatchPinnedTabsChanged(document_id, pinned_tabs);
   auto it = sessions_.find(document_id);
-  if (it != sessions_.end() && it->second->iframe_picker_active) {
+  if (it != sessions_.end() && it->second->is_picker_active()) {
     PostPinCandidatesBroadcast();
   }
 }
@@ -896,25 +1140,27 @@ void GlicPrivateTabSharingEventRouter::DispatchPinCandidatesChanged(
 }
 
 void GlicPrivateTabSharingEventRouter::SyncCandidateObservers() {
+  const bool iframe_mode_enabled =
+      base::FeatureList::IsEnabled(blink::features::kUnboundedElement) &&
+      IsGlicTabPickerIframeModeEnabled();
+  const bool web_mode_enabled = IsGlicTabPickerWebModeEnabled();
   if (is_shut_down_ || !browser_context_ ||
       browser_context_->ShutdownStarted() ||
-      !base::FeatureList::IsEnabled(blink::features::kUnboundedElement) ||
-      !IsGlicTabPickerIframeModeEnabled()) {
+      (!iframe_mode_enabled && !web_mode_enabled)) {
     for (const auto& [doc_id, observed] : sessions_) {
-      observed->iframe_picker_active = false;
-      observed->pin_candidates_subscription = {};
+      observed->ClearPickerState();
     }
     candidate_tab_trackers_.clear();
     return;
   }
 
-  bool has_active_iframe_session = false;
+  bool has_active_picker_session = false;
   for (const auto& [doc_id, observed] : sessions_) {
-    const bool should_observe = observed->iframe_picker_active &&
+    const bool should_observe = observed->is_picker_active() &&
                                 observed->session &&
                                 observed->session->IsAttached();
     if (should_observe) {
-      has_active_iframe_session = true;
+      has_active_picker_session = true;
       if (!observed->pin_candidates_subscription) {
         observed->pin_candidates_subscription =
             observed->session->AddPinCandidatesChangedCallback(
@@ -926,7 +1172,7 @@ void GlicPrivateTabSharingEventRouter::SyncCandidateObservers() {
       observed->pin_candidates_subscription = {};
     }
   }
-  if (!has_active_iframe_session) {
+  if (!has_active_picker_session) {
     candidate_tab_trackers_.clear();
     return;
   }
@@ -1042,7 +1288,7 @@ void GlicPrivateTabSharingEventRouter::OnSessionPinCandidatesChanged(
     return;
   }
   auto it = sessions_.find(document_id);
-  if (it == sessions_.end() || !it->second->iframe_picker_active) {
+  if (it == sessions_.end() || !it->second->is_picker_active()) {
     return;
   }
   EventRouter* router = EventRouter::Get(browser_context_);
@@ -1051,15 +1297,37 @@ void GlicPrivateTabSharingEventRouter::OnSessionPinCandidatesChanged(
                     extension_misc::kGlicExtensionId,
                     api::glic_private::OnPinCandidatesChanged::kEventName);
   Profile* profile = Profile::FromBrowserContext(browser_context_);
-  if (!has_candidates_listener ||
-      !HasLiveTabPickerSubframe(profile, document_id)) {
-    it->second->iframe_picker_active = false;
+  const bool is_web_mode = IsGlicTabPickerWebModeEnabled();
+
+  it->second->iframe_picker_active =
+      it->second->iframe_picker_active && has_candidates_listener &&
+      HasLiveTabPickerSubframe(profile, document_id);
+  if (!is_web_mode) {
+    it->second->ClearWebPickerState();
+  } else if (!has_candidates_listener) {
+    it->second->ClearWebPickerObserverState();
+  }
+
+  if (!it->second->is_picker_active()) {
     SyncCandidateObservers();
     return;
   }
 
+  bool should_dispatch = it->second->iframe_picker_active;
+  if (!should_dispatch && it->second->web_picker_active) {
+    tabs::TabInterface* host_tab =
+        it->second->session ? it->second->session->tab() : nullptr;
+    content::WebContents* host_contents =
+        host_tab ? host_tab->GetContents() : nullptr;
+    should_dispatch =
+        host_tab && host_tab->IsActivated() && host_contents &&
+        host_contents->GetVisibility() != content::Visibility::HIDDEN;
+  }
+
   SyncCandidateObservers();
-  DispatchPinCandidatesChanged(document_id);
+  if (should_dispatch) {
+    DispatchPinCandidatesChanged(document_id);
+  }
 }
 
 bool GlicPrivateTabSharingEventRouter::HasCandidateObserverForTesting() const {
@@ -1089,6 +1357,10 @@ void GlicPrivateTabSharingEventRouter::FlushPinCandidatesBroadcast() {
     return;
   }
 
+  // Sweep dead sessions whose `GlicWebDocumentSession` was destroyed (e.g.
+  // BFCache eviction without a detach notification).
+  base::EraseIf(sessions_, [](const auto& kv) { return !kv.second->session; });
+
   EventRouter* router = EventRouter::Get(browser_context_);
   const bool has_candidates_listener =
       router && router->ExtensionHasEventListener(
@@ -1096,15 +1368,17 @@ void GlicPrivateTabSharingEventRouter::FlushPinCandidatesBroadcast() {
                     api::glic_private::OnPinCandidatesChanged::kEventName);
   Profile* profile = Profile::FromBrowserContext(browser_context_);
 
-  std::vector<std::string> iframe_docs;
+  std::vector<std::string> active_picker_docs;
   for (const auto& [doc_id, observed] : sessions_) {
-    if (observed->iframe_picker_active) {
-      iframe_docs.push_back(doc_id);
+    if (observed->is_picker_active()) {
+      active_picker_docs.push_back(doc_id);
     }
   }
 
+  const bool is_web_mode = IsGlicTabPickerWebModeEnabled();
+
   std::vector<std::string> active_docs;
-  for (const std::string& doc_id : iframe_docs) {
+  for (const std::string& doc_id : active_picker_docs) {
     if (!ValidateOrEvictObservedSession(doc_id)) {
       continue;
     }
@@ -1113,9 +1387,24 @@ void GlicPrivateTabSharingEventRouter::FlushPinCandidatesBroadcast() {
       continue;
     }
     it->second->iframe_picker_active =
-        has_candidates_listener && HasLiveTabPickerSubframe(profile, doc_id);
+        it->second->iframe_picker_active && has_candidates_listener &&
+        HasLiveTabPickerSubframe(profile, doc_id);
+    if (!is_web_mode) {
+      it->second->ClearWebPickerState();
+    } else if (!has_candidates_listener) {
+      it->second->ClearWebPickerObserverState();
+    }
     if (it->second->iframe_picker_active) {
       active_docs.push_back(doc_id);
+    } else if (it->second->web_picker_active) {
+      tabs::TabInterface* host_tab =
+          it->second->session ? it->second->session->tab() : nullptr;
+      content::WebContents* host_contents =
+          host_tab ? host_tab->GetContents() : nullptr;
+      if (host_tab && host_tab->IsActivated() && host_contents &&
+          host_contents->GetVisibility() != content::Visibility::HIDDEN) {
+        active_docs.push_back(doc_id);
+      }
     }
   }
 
