@@ -114,6 +114,33 @@ void FrameDeadlineDecider::NotifyMinSupportedVsyncInterval(
   min_supported_vsync_interval_ = min_vsync_interval;
 }
 
+// static
+size_t FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+    const PossibleDeadlines& possible_deadlines,
+    base::TimeDelta vsync_interval,
+    int vsync_subsampling_factor) {
+  CHECK(!possible_deadlines.empty());
+  if (vsync_subsampling_factor > 1) {
+    // Frame timelines are spaced by the pacesetter VSync period P, while
+    // `vsync_interval` is the subsampled interval N * P. If the OS-preferred
+    // timeline latches sooner than `vsync_interval` (e.g. 6.5ms or 8.33ms for
+    // a 120Hz pacesetter), shift by N - 1 entries so the app gets the extra
+    // (N - 1) * P of work budget without overshooting when SF's app work
+    // duration is < 1 * P. If the OS-preferred timeline already covers
+    // `vsync_interval` (e.g. devices with 16.6ms app work duration at 120Hz),
+    // keep it to avoid adding unnecessary latency.
+    constexpr base::TimeDelta kLatchTolerance = base::Microseconds(500);
+    if (possible_deadlines.GetOSPreferredDeadline().latch_delta +
+            kLatchTolerance <
+        vsync_interval) {
+      const size_t target_index = possible_deadlines.os_preferred_index() +
+                                  vsync_subsampling_factor - 1;
+      return std::min(target_index, possible_deadlines.size() - 1);
+    }
+  }
+  return possible_deadlines.os_preferred_index();
+}
+
 FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadline(
     const PossibleDeadlines& possible_deadlines,
     base::TimeDelta vsync_interval,
@@ -122,13 +149,14 @@ FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadline(
     std::optional<base::TimeTicks> earliest_input_time,
     bool is_handling_interaction,
     bool prefers_low_latency,
-    bool has_active_low_latency_surface) const {
+    bool has_active_low_latency_surface,
+    int vsync_subsampling_factor) const {
   CHECK(!possible_deadlines.empty());
 
   QueryResult result = QueryDeadlineInternal(
       possible_deadlines, vsync_interval, max_allowed_buffers, frame_time,
       earliest_input_time, is_handling_interaction, prefers_low_latency,
-      has_active_low_latency_surface);
+      has_active_low_latency_surface, vsync_subsampling_factor);
 
   // Checked dynamically rather than cached because tests enable this feature
   // after constructing DisplayScheduler.
@@ -251,7 +279,13 @@ FrameDeadlineDecider::QueryResult FrameDeadlineDecider::QueryDeadlineInternal(
     std::optional<base::TimeTicks> earliest_input_time,
     bool is_handling_interaction,
     bool prefers_low_latency,
-    bool has_active_low_latency_surface) const {
+    bool has_active_low_latency_surface,
+    int vsync_subsampling_factor) const {
+  if (vsync_subsampling_factor > 1) {
+    return {.deadline_index = GetPlatformPreferredDeadlineIndex(
+                possible_deadlines, vsync_interval, vsync_subsampling_factor),
+            .reason = SelectionReason::kPlatformPreferred};
+  }
   if (use_platform_preferred_deadlines_) {
     return {.deadline_index = possible_deadlines.os_preferred_index(),
             .reason = SelectionReason::kPlatformPreferred};

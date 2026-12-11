@@ -9746,6 +9746,8 @@ from previous Chrome versions.
   <int value="-1564423193" label="SystemShortcutBehavior:enabled"/>
   <int value="-1564232131"
       label="OmniboxOnDeviceHeadProviderNonIncognito:enabled"/>
+  <int value="-1563903115"
+      label="AndroidSubsampleVsyncForDisplayRefreshRate:disabled"/>
   <int value="-1563280385" label="Floss:enabled"/>
   <int value="-1563257536" label="VisualSearchSuggestions:enabled"/>
   <int value="-1562526090" label="GlicZOrderChanges:disabled"/>
@@ -16319,6 +16321,8 @@ from previous Chrome versions.
       label="OnDeviceNotificationContentDetectionModel:disabled"/>
   <int value="364359720" label="ReaderModeSupportNewFonts:enabled"/>
   <int value="364481315" label="CCTAuthTabDisableAllExternalIntents:enabled"/>
+  <int value="364880085"
+      label="AndroidSubsampleVsyncForDisplayRefreshRate:enabled"/>
   <int value="364899966"
       label="AutofillUpstreamUseAlternateSecureDataType:disabled"/>
   <int value="365068212" label="PiexWasm:disabled"/>

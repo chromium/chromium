@@ -5544,6 +5544,13 @@ inline constexpr char kAndroidStartupImprovementsDescription[] =
     "recording) out of the Chrome Android startup path to reduce startup "
     "latency.";
 
+inline constexpr char kAndroidSubsampleVsyncForDisplayRefreshRateName[] =
+    "Subsample VSync for display refresh rate";
+inline constexpr char kAndroidSubsampleVsyncForDisplayRefreshRateDescription[] =
+    "Subsamples AChoreographer VSync callbacks when the window's display has a "
+    "lower refresh rate that evenly divides the pacesetter VSync rate (e.g., a "
+    "60Hz external display connected to a 120Hz device).";
+
 inline constexpr char kAndroidTabSearchCloseTabButtonName[] =
     "Android Tab Search Close Tab Button";
 inline constexpr char kAndroidTabSearchCloseTabButtonDescription[] =

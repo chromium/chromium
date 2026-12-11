@@ -461,6 +461,12 @@ class VIZ_COMMON_EXPORT ExternalBeginFrameSource : public BeginFrameSource {
   virtual void UpdateRefreshRate(float refresh_rate) {}
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+  // Notifies whether the display supports adaptive refresh rate (ARR). See
+  // https://developer.android.com/reference/android/view/Display#hasArrSupport().
+  virtual void SetDisplaySupportsAdaptiveRefreshRate(bool supported) {}
+#endif
+
   // Notifies the begin frame source of the desired frame interval for the
   // observers.
   virtual void SetPreferredInterval(base::TimeDelta interval) {}

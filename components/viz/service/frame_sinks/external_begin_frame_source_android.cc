@@ -17,6 +17,7 @@
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/rand_util.h"
 #include "base/time/time.h"
 #include "base/trace_event/trace_event.h"
@@ -34,6 +35,10 @@
 namespace {
 
 constexpr base::TimeDelta kMinDerivedVsyncInterval = base::Milliseconds(1);
+// Maximum acceptable rounding/jitter epsilon for two VSync periods to be
+// considered equal (used for both refresh-rate divisibility and timeline
+// spacing checks).
+constexpr base::TimeDelta kMaxVsyncPeriodDiff = base::Microseconds(500);
 
 base::TimeTicks ToTimeTicks(int64_t time_nanos) {
   // Warning: It is generally unsafe to manufacture TimeTicks values. The
@@ -100,8 +105,10 @@ class ExternalBeginFrameSourceAndroid::AChoreographerImpl {
   ~AChoreographerImpl();
 
   void SetEnabled(bool enabled);
+  void UpdateRefreshRate(float refresh_rate);
   void SetSupportedRefreshRates(
       const base::flat_map<base::TimeDelta, float>& supported_rates);
+  void SetDisplaySupportsAdaptiveRefreshRate(bool supported);
 
  private:
   static void FrameCallback64(int64_t frame_time_nanos, void* data);
@@ -114,6 +121,10 @@ class ExternalBeginFrameSourceAndroid::AChoreographerImpl {
                PossibleDeadlines possible_deadlines,
                base::WeakPtr<AChoreographerImpl>* self);
   void SetVsyncPeriod(int64_t vsync_period_nanos);
+  int GetVsyncSubsamplingFactor(
+      const PossibleDeadlines& possible_deadlines) const;
+  bool ShouldDeliverVSync(base::TimeTicks frame_time,
+                          int subsampling_factor) const;
   void RequestVsyncIfNeeded();
 
   // Output of `CalculateDeadlineDerivedIntervalImpl()`, bundling the actual
@@ -157,23 +168,53 @@ class ExternalBeginFrameSourceAndroid::AChoreographerImpl {
   };
 
   std::optional<base::TimeDelta> CalculateDeadlineDerivedInterval(
-      const PossibleDeadlines& possible_deadlines) const;
+      const PossibleDeadlines& possible_deadlines,
+      int subsampling_factor) const;
   DeadlineDerivedIntervalCalculation CalculateDeadlineDerivedIntervalImpl(
-      const PossibleDeadlines& possible_deadlines) const;
+      const PossibleDeadlines& possible_deadlines,
+      int subsampling_factor) const;
   std::optional<base::TimeDelta> FindClosestSupportedVsyncInterval(
       base::TimeDelta interval) const;
   SnapDeadlineDerivedIntervalResult SnapDeadlineDerivedInterval(
       base::TimeDelta present_deltas_difference,
       double snap_tolerance,
-      std::optional<base::TimeDelta> closest_supported_interval) const;
+      std::optional<base::TimeDelta> closest_supported_interval,
+      base::TimeDelta os_provided_interval) const;
   void RecordDeadlineDerivedIntervalCalculation(
-      const DeadlineDerivedIntervalCalculation& calculation) const;
+      const DeadlineDerivedIntervalCalculation& calculation,
+      base::TimeDelta os_provided_interval) const;
 
   const raw_ptr<ExternalBeginFrameSourceAndroid> client_;
   const raw_ptr<AChoreographer> achoreographer_;
 
+  // Three distinct refresh periods are involved in Android VSync handling:
+  //
+  // 1. Default display refresh period (`vsync_period_`):
+  //    Delivered asynchronously via AChoreographer's RefreshRateCallback.
+  //    Android's DisplayManagerGlobal dispatches this only for
+  //    Display.DEFAULT_DISPLAY, so it is neither guaranteed to match the
+  //    current window's display nor SurfaceFlinger's pacesetter display.
+  //
+  // 2. Current display refresh interval (`display_refresh_interval_`):
+  //    Delivered asynchronously via WindowAndroid / Display.getRefreshRate()
+  //    (`UpdateRefreshRate()`). Reflects the display hosting this window
+  //    (e.g. a 60Hz external monitor). Non-positive or infinite values disable
+  //    subsampling.
+  //
+  // 3. Pacesetter frame interval (timeline spacing in `possible_deadlines`):
+  //    The actual cadence at which AChoreographer fires VsyncCallback and
+  //    spaces `possible_deadlines` (SurfaceFlinger's EventThread
+  //    `frameInterval` for the active pacesetter display, which is typically
+  //    the highest-refresh-rate connected display). Android does not expose
+  //    this via a public NDK/SDK getter, so on Baklava+ it can be observed
+  //    synchronously via `possible_deadlines[1].present_delta -
+  //    possible_deadlines[0].present_delta`. See the implementation of
+  //    `CalculateDeadlineDerivedInterval()`.
   base::TimeDelta vsync_period_;
+  base::TimeDelta display_refresh_interval_;
+  base::TimeTicks last_delivered_frame_time_;
   std::vector<base::TimeDelta> supported_intervals_;
+  bool display_supports_arr_ = false;
   bool vsync_notification_enabled_ = false;
 
   // This is a heap-allocated WeakPtr to this object. The WeakPtr is either
@@ -334,6 +375,11 @@ void ExternalBeginFrameSourceAndroid::AChoreographerImpl::RefreshRateCallback(
   static_cast<AChoreographerImpl*>(data)->SetVsyncPeriod(vsync_period_nanos);
 }
 
+void ExternalBeginFrameSourceAndroid::AChoreographerImpl::UpdateRefreshRate(
+    float refresh_rate) {
+  display_refresh_interval_ = base::Hertz(refresh_rate);
+}
+
 void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
     SetSupportedRefreshRates(
         const base::flat_map<base::TimeDelta, float>& supported_rates) {
@@ -344,12 +390,99 @@ void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
   }
 }
 
+void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
+    SetDisplaySupportsAdaptiveRefreshRate(bool supported) {
+  display_supports_arr_ = supported;
+}
+
+int ExternalBeginFrameSourceAndroid::AChoreographerImpl::
+    GetVsyncSubsamplingFactor(
+        const PossibleDeadlines& possible_deadlines) const {
+  // Require Android 16 (Baklava):
+  // 1. Subsampling verifies `possible_deadlines` spacing (and shifts the
+  //    selected timeline in `FrameDeadlineDecider` when needed). Prior to
+  //    Baklava, timeline deltas did not reliably reflect the actual VSync
+  //    interval when the refresh rate differed from the hardware VSync rate
+  //    (fixed in
+  //    https://android.googlesource.com/platform/frameworks/native/+/af854add23).
+  // 2. Detecting ARR displays via `Display.hasArrSupport()` requires Baklava.
+  if (base::android::android_info::sdk_int() <
+          base::android::android_info::SDK_VERSION_BAKLAVA ||
+      !vsync_period_.is_positive() ||
+      !display_refresh_interval_.is_positive() ||
+      display_refresh_interval_.is_max() || possible_deadlines.size() < 2u) {
+    return 1;
+  }
+  // `AChoreographerImpl` runs for all windows, including those on the internal
+  // display. On an ARR display, `Display.getRefreshRate()` and the frame
+  // timeline spacing can reflect adaptive pacing managed by SurfaceFlinger or
+  // diverge transiently during refresh-rate ramps, so be conservative and do
+  // not subsample.
+  //
+  // Note: the display's supported refresh rates are intentionally not
+  // consulted: a non-ARR display that is capable of the pacesetter rate but
+  // currently runs at a lower one (e.g. a 120Hz-capable panel set to 60Hz while
+  // another display is the 120Hz pacesetter) should be subsampled.
+  if (display_supports_arr_) {
+    return 1;
+  }
+
+  // Subsample when `display_refresh_interval_` is an integer multiple of
+  // `vsync_period_`, e.g. 120Hz internal pacesetter with a 60Hz external
+  // display. Non-divisible rates (e.g. 120Hz and 90Hz) cannot be matched by
+  // dropping whole VSync callbacks without uneven cadence/judder, so they are
+  // left as a no-op.
+  //
+  // Note: because `vsync_period_` only tracks `Display.DEFAULT_DISPLAY`, this
+  // currently only subsamples when `DEFAULT_DISPLAY` is the pacesetter (not
+  // when a faster external display is the pacesetter, which also has a
+  // pre-existing `vsync_period_` mismatch when `factor == 1`). Fixing both
+  // together is left as a follow-up.
+  const int factor =
+      base::ClampRound(display_refresh_interval_ / vsync_period_);
+  if (factor <= 1 ||
+      (display_refresh_interval_ - factor * vsync_period_).magnitude() >
+          kMaxVsyncPeriodDiff) {
+    return 1;
+  }
+
+  // Verify that `possible_deadlines` is paced at `vsync_period_` before
+  // subsampling (`FrameDeadlineDecider` clamps the shifted timeline index if
+  // fewer than `os_preferred_index + factor` timelines are provided).
+  // `possible_deadlines` may disagree with `vsync_period_` if:
+  // - `RefreshRateCallback` (`vsync_period_`) and `VsyncCallback`
+  //   (`possible_deadlines`) are briefly out of sync across a mode change,
+  //   since `RefreshRateCallback` is delivered asynchronously;
+  // - a non-default display is the pacesetter; or
+  // - the OS is already pacing `AChoreographer` timelines at a lower rate than
+  //   `vsync_period_`.
+  // In any of these cases, do not subsample.
+  const base::TimeDelta raw_timeline_interval =
+      possible_deadlines.GetDeadlineByIndex(1).present_delta -
+      possible_deadlines.GetDeadlineByIndex(0).present_delta;
+  if ((raw_timeline_interval - vsync_period_).magnitude() >
+      kMaxVsyncPeriodDiff) {
+    return 1;
+  }
+
+  // The feature is queried last so that only devices which would actually be
+  // subsampled are enrolled in the experiment.
+  if (!base::FeatureList::IsEnabled(
+          features::kAndroidSubsampleVsyncForDisplayRefreshRate)) {
+    return 1;
+  }
+  return factor;
+}
+
 std::optional<base::TimeDelta> ExternalBeginFrameSourceAndroid::
     AChoreographerImpl::CalculateDeadlineDerivedInterval(
-        const PossibleDeadlines& possible_deadlines) const {
+        const PossibleDeadlines& possible_deadlines,
+        int subsampling_factor) const {
   const DeadlineDerivedIntervalCalculation calculation =
-      CalculateDeadlineDerivedIntervalImpl(possible_deadlines);
-  RecordDeadlineDerivedIntervalCalculation(calculation);
+      CalculateDeadlineDerivedIntervalImpl(possible_deadlines,
+                                           subsampling_factor);
+  RecordDeadlineDerivedIntervalCalculation(calculation,
+                                           vsync_period_ * subsampling_factor);
   return calculation.deadline_derived_interval;
 }
 
@@ -357,7 +490,8 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
     DeadlineDerivedIntervalCalculation
     ExternalBeginFrameSourceAndroid::AChoreographerImpl::
         CalculateDeadlineDerivedIntervalImpl(
-            const PossibleDeadlines& possible_deadlines) const {
+            const PossibleDeadlines& possible_deadlines,
+            int subsampling_factor) const {
   using enum DeadlineDerivedIntervalResult;
 
   // Order matters: check Android version and deadline count BEFORE querying
@@ -379,8 +513,9 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
   }
 
   const base::TimeDelta present_deltas_difference =
-      possible_deadlines.GetDeadlineByIndex(1).present_delta -
-      possible_deadlines.GetDeadlineByIndex(0).present_delta;
+      (possible_deadlines.GetDeadlineByIndex(1).present_delta -
+       possible_deadlines.GetDeadlineByIndex(0).present_delta) *
+      subsampling_factor;
   if (present_deltas_difference < kMinDerivedVsyncInterval) {
     return {
         .result = kNotCalculatedIntervalTooShort,
@@ -402,7 +537,8 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
       FindClosestSupportedVsyncInterval(present_deltas_difference);
   const SnapDeadlineDerivedIntervalResult snap_result =
       SnapDeadlineDerivedInterval(present_deltas_difference, snap_tolerance,
-                                  closest_supported_interval);
+                                  closest_supported_interval,
+                                  vsync_period_ * subsampling_factor);
   return {
       .deadline_derived_interval = snap_result.deadline_derived_interval,
       .result = snap_result.result,
@@ -437,7 +573,8 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
         SnapDeadlineDerivedInterval(
             base::TimeDelta present_deltas_difference,
             double snap_tolerance,
-            std::optional<base::TimeDelta> closest_supported_interval) const {
+            std::optional<base::TimeDelta> closest_supported_interval,
+            base::TimeDelta os_provided_interval) const {
   DCHECK_GT(snap_tolerance, 0.0);
   using enum DeadlineDerivedIntervalResult;
 
@@ -461,18 +598,18 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
       closest_supported_interval_distance.has_value() &&
       *closest_supported_interval_distance <= max_snap_distance;
 
-  const std::optional<base::TimeDelta> vsync_period_distance =
+  const std::optional<base::TimeDelta> os_provided_interval_distance =
       snap_to_os_provided
           ? std::make_optional(
-                (present_deltas_difference - vsync_period_).magnitude())
+                (present_deltas_difference - os_provided_interval).magnitude())
           : std::nullopt;
-  const bool vsync_period_within_tolerance =
-      vsync_period_distance.has_value() &&
-      *vsync_period_distance <= max_snap_distance;
+  const bool os_provided_interval_within_tolerance =
+      os_provided_interval_distance.has_value() &&
+      *os_provided_interval_distance <= max_snap_distance;
 
   // Neither candidate is within `snap_tolerance`.
   if (!closest_supported_interval_within_tolerance &&
-      !vsync_period_within_tolerance) {
+      !os_provided_interval_within_tolerance) {
     return {
         .deadline_derived_interval = present_deltas_difference,
         .result = kCalculatedUnsnappedOutsideSnapTolerance,
@@ -481,7 +618,7 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
 
   // Only `closest_supported_interval` is within `snap_tolerance`.
   if (closest_supported_interval_within_tolerance &&
-      !vsync_period_within_tolerance) {
+      !os_provided_interval_within_tolerance) {
     return {
         .deadline_derived_interval = *closest_supported_interval,
         .result =
@@ -489,11 +626,11 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
     };
   }
 
-  // Only `vsync_period_` is within `snap_tolerance`.
+  // Only `os_provided_interval` is within `snap_tolerance`.
   if (!closest_supported_interval_within_tolerance &&
-      vsync_period_within_tolerance) {
+      os_provided_interval_within_tolerance) {
     return {
-        .deadline_derived_interval = vsync_period_,
+        .deadline_derived_interval = os_provided_interval,
         .result =
             closest_supported_interval.has_value()
                 ? kCalculatedSnappedToOsProvidedSupportedOutsideSnapTolerance
@@ -501,36 +638,38 @@ ExternalBeginFrameSourceAndroid::AChoreographerImpl::
     };
   }
 
-  // Both `closest_supported_interval` and `vsync_period_` are within
+  // Both `closest_supported_interval` and `os_provided_interval` are within
   // `snap_tolerance`.
 
-  if (*closest_supported_interval == vsync_period_) {
+  if (*closest_supported_interval == os_provided_interval) {
     return {
-        .deadline_derived_interval = vsync_period_,
+        .deadline_derived_interval = os_provided_interval,
         .result = kCalculatedSnappedToEqualSupportedAndOsProvided,
     };
   }
 
-  if (*closest_supported_interval_distance < *vsync_period_distance) {
+  if (*closest_supported_interval_distance < *os_provided_interval_distance) {
     return {
         .deadline_derived_interval = *closest_supported_interval,
         .result = kCalculatedSnappedToSupportedCloserThanOsProvided,
     };
   }
 
-  // If `*closest_supported_interval_distance == *vsync_period_distance`, i.e.
-  // there's a tie between `closest_supported_interval` and `vsync_period_` and
-  // they sit on different sides of `present_deltas_difference`, prefer
-  // `vsync_period_`.
+  // If `*closest_supported_interval_distance ==
+  // *os_provided_interval_distance`, i.e. there's a tie between
+  // `closest_supported_interval` and `os_provided_interval` and they sit on
+  // different sides of `present_deltas_difference`, prefer
+  // `os_provided_interval`.
   return {
-      .deadline_derived_interval = vsync_period_,
+      .deadline_derived_interval = os_provided_interval,
       .result = kCalculatedSnappedToOsProvidedCloserOrTiedWithSupported,
   };
 }
 
 void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
     RecordDeadlineDerivedIntervalCalculation(
-        const DeadlineDerivedIntervalCalculation& calculation) const {
+        const DeadlineDerivedIntervalCalculation& calculation,
+        base::TimeDelta os_provided_interval) const {
   TRACE_EVENT_INSTANT(
       "viz,input.scrolling",
       "AChoreographerImpl::CalculateDeadlineDerivedInterval",
@@ -538,7 +677,7 @@ void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
         auto* out = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>()
                         ->set_android_deadline_derived_interval_calculation();
         out->set_result(ToProtoResult(calculation.result));
-        out->set_os_provided_interval_us(vsync_period_.InMicroseconds());
+        out->set_os_provided_interval_us(os_provided_interval.InMicroseconds());
         if (calculation.present_deltas_difference.has_value()) {
           out->set_present_deltas_difference_us(
               calculation.present_deltas_difference->InMicroseconds());
@@ -559,6 +698,20 @@ void ExternalBeginFrameSourceAndroid::AChoreographerImpl::
   }
 }
 
+bool ExternalBeginFrameSourceAndroid::AChoreographerImpl::ShouldDeliverVSync(
+    base::TimeTicks frame_time,
+    int subsampling_factor) const {
+  if (subsampling_factor <= 1 || last_delivered_frame_time_.is_null() ||
+      frame_time < last_delivered_frame_time_) {
+    return true;
+  }
+  // Allow half a pacesetter period of slack for VSync jitter. Comparing to the
+  // last delivered frame rather than counting callbacks means that a missed
+  // intermediate VSync does not delay the next delivered one.
+  return frame_time - last_delivered_frame_time_ >=
+         vsync_period_ * subsampling_factor - vsync_period_ / 2;
+}
+
 void ExternalBeginFrameSourceAndroid::AChoreographerImpl::OnVSync(
     int64_t frame_time_nanos,
     PossibleDeadlines possible_deadlines,
@@ -567,11 +720,20 @@ void ExternalBeginFrameSourceAndroid::AChoreographerImpl::OnVSync(
   DCHECK(self);
   self_for_frame_callback_.reset(self);
   if (vsync_notification_enabled_) {
-    const std::optional<base::TimeDelta> deadline_derived_interval =
-        CalculateDeadlineDerivedInterval(possible_deadlines);
-    client_->OnVSyncImpl(frame_time_nanos, vsync_period_,
-                         std::move(possible_deadlines),
-                         deadline_derived_interval);
+    const int subsampling_factor =
+        GetVsyncSubsamplingFactor(possible_deadlines);
+    const base::TimeDelta subsampled_interval =
+        vsync_period_ * subsampling_factor;
+    const base::TimeTicks frame_time = ToTimeTicks(frame_time_nanos);
+    if (ShouldDeliverVSync(frame_time, subsampling_factor)) {
+      last_delivered_frame_time_ = frame_time;
+      const std::optional<base::TimeDelta> deadline_derived_interval =
+          CalculateDeadlineDerivedInterval(possible_deadlines,
+                                           subsampling_factor);
+      client_->OnVSyncImpl(frame_time_nanos, subsampled_interval,
+                           std::move(possible_deadlines),
+                           deadline_derived_interval, subsampling_factor);
+    }
     RequestVsyncIfNeeded();
   }
 }
@@ -616,6 +778,9 @@ ExternalBeginFrameSourceAndroid::ExternalBeginFrameSourceAndroid(
     achoreographer_ = nullptr;
   } else {
     achoreographer_ = AChoreographerImpl::Create(this);
+    if (achoreographer_) {
+      achoreographer_->UpdateRefreshRate(refresh_rate);
+    }
   }
   if (!achoreographer_) {
     j_object_ = Java_ExternalBeginFrameSourceAndroid_Constructor(
@@ -640,7 +805,8 @@ void ExternalBeginFrameSourceAndroid::OnVSyncImpl(
     int64_t time_nanos,
     base::TimeDelta vsync_period,
     PossibleDeadlines possible_deadlines,
-    std::optional<base::TimeDelta> deadline_derived_interval) {
+    std::optional<base::TimeDelta> deadline_derived_interval,
+    int vsync_subsampling_factor) {
   DCHECK_EQ(base::TimeTicks::GetClock(),
             base::TimeTicks::Clock::LINUX_CLOCK_MONOTONIC);
   base::TimeTicks frame_time = ToTimeTicks(time_nanos);
@@ -654,11 +820,15 @@ void ExternalBeginFrameSourceAndroid::OnVSyncImpl(
   begin_frame_args.deadline_derived_interval = deadline_derived_interval;
   if (features::IsAndroidFrameDeadlineEnabled()) {
     begin_frame_args.possible_deadlines = std::move(possible_deadlines);
+    begin_frame_args.vsync_subsampling_factor = vsync_subsampling_factor;
   }
   OnBeginFrame(begin_frame_args);
 }
 
 void ExternalBeginFrameSourceAndroid::UpdateRefreshRate(float refresh_rate) {
+  if (achoreographer_) {
+    achoreographer_->UpdateRefreshRate(refresh_rate);
+  }
   if (j_object_) {
     Java_ExternalBeginFrameSourceAndroid_updateRefreshRate(
         base::android::AttachCurrentThread(), j_object_, refresh_rate);
@@ -669,6 +839,13 @@ void ExternalBeginFrameSourceAndroid::SetSupportedRefreshRates(
     const base::flat_map<base::TimeDelta, float>& supported_rates) {
   if (achoreographer_) {
     achoreographer_->SetSupportedRefreshRates(supported_rates);
+  }
+}
+
+void ExternalBeginFrameSourceAndroid::SetDisplaySupportsAdaptiveRefreshRate(
+    bool supported) {
+  if (achoreographer_) {
+    achoreographer_->SetDisplaySupportsAdaptiveRefreshRate(supported);
   }
 }
 

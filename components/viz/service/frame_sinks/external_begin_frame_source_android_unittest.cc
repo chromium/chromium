@@ -31,6 +31,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/gfx/android/fake_achoreographer_compat.h"
+#include "ui/gl/gl_features.h"
 
 namespace viz {
 
@@ -154,7 +155,7 @@ std::vector<FrameTimeline> CreateTimelines(
   for (size_t i = 0; i < expected_presentation_time_nanos.size(); ++i) {
     result.push_back(FrameTimeline{
         .vsync_id = static_cast<int64_t>(100 + i),
-        .deadline_nanos = 9'000'000,
+        .deadline_nanos = expected_presentation_time_nanos[i] - 8'333'333,
         .expected_presentation_time_nanos = expected_presentation_time_nanos[i],
     });
   }
@@ -1101,5 +1102,339 @@ INSTANTIATE_TEST_SUITE_P(
             }),
         }),
     [](const auto& info) { return info.param.test_name; });
+
+// Tests VSync subsampling with a 120Hz OS pacesetter display.
+class AChoreographerDisplayRefreshRateTest : public testing::Test {
+ protected:
+  AChoreographerDisplayRefreshRateTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAndroidSubsampleVsyncForDisplayRefreshRate,
+         features::kCalculateDeadlineDerivedInterval},
+        {});
+  }
+
+  void SetUp() override {
+    if (base::android::android_info::sdk_int() <
+        base::android::android_info::SDK_VERSION_BAKLAVA) {
+      GTEST_SKIP() << "VSync subsampling requires at least Android Baklava";
+    }
+  }
+
+  void TearDown() override {
+    if (begin_frame_source_) {
+      begin_frame_source_->RemoveObserver(&observer_);
+    }
+  }
+
+  // Creates the begin frame source for a display running at `refresh_rate`,
+  // with a 120Hz (8.333ms) OS pacesetter VSync.
+  ExternalBeginFrameSourceAndroid& CreateBeginFrameSource(float refresh_rate) {
+    begin_frame_source_ = std::make_unique<ExternalBeginFrameSourceAndroid>(
+        BeginFrameSource::kNotRestartableId, refresh_rate,
+        /*requires_align_with_java=*/false);
+    begin_frame_source_->AddObserver(&observer_);
+    fake_compat_.TriggerRefreshRateCallback(8'333'333);
+    return *begin_frame_source_;
+  }
+
+  void TriggerVsync(int64_t frame_time_nanos,
+                    const std::vector<int64_t>& presentation_times_nanos) {
+    fake_compat_.TriggerVsync(FrameCallbackData{
+        .frame_time_nanos = frame_time_nanos,
+        .timelines = CreateTimelines(presentation_times_nanos),
+        .preferred_index = 0,
+    });
+  }
+
+  static auto IntervalIs(int64_t nanos) {
+    return testing::Field(&BeginFrameArgs::interval, base::Nanoseconds(nanos));
+  }
+
+  static auto IntervalsAre(int64_t interval_nanos,
+                           int64_t deadline_derived_interval_nanos) {
+    return testing::AllOf(
+        IntervalIs(interval_nanos),
+        testing::Field(&BeginFrameArgs::deadline_derived_interval,
+                       std::optional<base::TimeDelta>(base::Nanoseconds(
+                           deadline_derived_interval_nanos))));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  gfx::FakeAChoreographerCompat fake_compat_{/*compat_supported=*/true,
+                                             /*compat33_supported=*/true};
+  MockBeginFrameObserver observer_;
+  std::unique_ptr<ExternalBeginFrameSourceAndroid> begin_frame_source_;
+};
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       SubsamplesWhenDisplayRefreshRateIsDivisible) {
+  CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // First VSync at t=10ms should be delivered with 2x vsync_period_ (~60Hz)
+  // and 2x the 8.333ms timeline delta for deadline_derived_interval.
+  BeginFrameArgs received_args;
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalsAre(16'666'666, 16'666'666)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  if (features::IsAndroidFrameDeadlineEnabled()) {
+    ASSERT_FALSE(received_args.possible_deadlines.empty());
+    EXPECT_EQ(received_args.possible_deadlines.os_preferred_index(), 0u);
+    EXPECT_EQ(received_args.vsync_subsampling_factor, 2);
+  }
+
+  // Next 120Hz VSync 8.333ms later (t=18.333ms) should be skipped.
+  EXPECT_CALL(observer_, OnBeginFrame(testing::_)).Times(0);
+  TriggerVsync(18'333'333, {34'999'999, 43'333'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // Next 120Hz VSync at t=26.666ms (16.666ms after first) should be delivered.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalsAre(16'666'666, 16'666'666)))
+      .Times(1);
+  TriggerVsync(26'666'666, {43'333'332, 51'666'665});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // If the intermediate 120Hz VSync at t=35.0ms is missed because the thread
+  // took >8.333ms, the next 120Hz VSync at t=43.333ms (16.666ms after the last
+  // delivered frame) must still be delivered on schedule rather than skipped.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalsAre(16'666'666, 16'666'666)))
+      .Times(1);
+  TriggerVsync(43'333'332, {59'999'998, 68'333'331});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       ReportsSubsamplingFactorWhenApplicable) {
+  if (!features::IsAndroidFrameDeadlineEnabled()) {
+    GTEST_SKIP() << "Android frame deadlines not supported on this device";
+  }
+
+  // 120Hz pacesetter (8.333ms) with 40Hz display (25ms -> 3x subsampling).
+  CreateBeginFrameSource(/*refresh_rate=*/40.f);
+
+  // Case 1: 3x subsampling with 8.333ms-spaced timelines leaves
+  // os_preferred_index unchanged at 0 and reports vsync_subsampling_factor = 3.
+  BeginFrameArgs received_args;
+  EXPECT_CALL(observer_, OnBeginFrame(testing::_))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999, 43'333'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  ASSERT_FALSE(received_args.possible_deadlines.empty());
+  EXPECT_EQ(received_args.possible_deadlines.os_preferred_index(), 0u);
+  EXPECT_EQ(received_args.vsync_subsampling_factor, 3);
+
+  // Skip the 2 intermediate 120Hz VSyncs (8.333ms and 16.666ms after t=10ms).
+  EXPECT_CALL(observer_, OnBeginFrame(testing::_)).Times(0);
+  TriggerVsync(18'333'333, {34'999'999, 43'333'332, 51'666'665});
+  TriggerVsync(26'666'666, {43'333'332, 51'666'665, 59'999'998});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // Case 2: If timelines are already paced at 25ms or there are fewer than 2
+  // timelines (so spacing cannot be verified), do not subsample and report
+  // vsync_subsampling_factor = 1.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(35'000'000, {60'000'000, 85'000'000, 110'000'000});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  ASSERT_FALSE(received_args.possible_deadlines.empty());
+  EXPECT_EQ(received_args.possible_deadlines.os_preferred_index(), 0u);
+  EXPECT_EQ(received_args.vsync_subsampling_factor, 1);
+
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(43'333'333, {60'000'000});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  ASSERT_FALSE(received_args.possible_deadlines.empty());
+  EXPECT_EQ(received_args.possible_deadlines.os_preferred_index(), 0u);
+  EXPECT_EQ(received_args.vsync_subsampling_factor, 1);
+
+  // Case 3: With 2 timelines spaced by 8.333ms (fewer than factor = 3),
+  // subsampling still engages at factor = 3 (FrameDeadlineDecider clamps the
+  // target deadline index to the last available timeline).
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(24'999'999)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(68'333'333, {85'000'000, 93'333'333});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  ASSERT_FALSE(received_args.possible_deadlines.empty());
+  EXPECT_EQ(received_args.possible_deadlines.os_preferred_index(), 0u);
+  EXPECT_EQ(received_args.vsync_subsampling_factor, 3);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest, NoOpWhenFeatureDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      features::kAndroidSubsampleVsyncForDisplayRefreshRate);
+  CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // With kAndroidSubsampleVsyncForDisplayRefreshRate disabled, both 120Hz
+  // VSyncs are delivered at 8.333ms even on a 60Hz display.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333))).Times(2);
+  TriggerVsync(10'000'000, {10'000'000, 18'333'333});
+  TriggerVsync(18'333'333, {18'333'333, 26'666'666});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       NoOpWhenDisplayRefreshRateIsNotDivisible) {
+  ExternalBeginFrameSourceAndroid& begin_frame_source =
+      CreateBeginFrameSource(/*refresh_rate=*/90.f);
+
+  // OS pacesetter is 120Hz (8.333ms) and display is 90Hz (not divisible):
+  // should be a no-op and deliver every VSync at the 120Hz pacesetter interval.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333))).Times(2);
+  TriggerVsync(10'000'000, {10'000'000, 18'333'333});
+  TriggerVsync(18'333'333, {18'333'333, 26'666'666});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // OS pacesetter is 90Hz (11.111ms) and display is 60Hz (ratio 1.5, not
+  // divisible): should also be a no-op and deliver every VSync at 90Hz.
+  fake_compat_.TriggerRefreshRateCallback(11'111'111);
+  begin_frame_source.UpdateRefreshRate(60.f);
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(11'111'111))).Times(2);
+  TriggerVsync(29'444'444, {29'444'444, 40'555'555});
+  TriggerVsync(40'555'555, {40'555'555, 51'666'666});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       UpdateRefreshRateSwitchesBetweenFullRateAndSubsampled) {
+  ExternalBeginFrameSourceAndroid& begin_frame_source =
+      CreateBeginFrameSource(/*refresh_rate=*/120.f);
+
+  // On 120Hz display, VSync is delivered at 8.333ms.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333))).Times(1);
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // Move window to a 60Hz display while OS pacesetter remains at 120Hz.
+  begin_frame_source.UpdateRefreshRate(60.f);
+
+  // The next 120Hz VSync 8.333ms later is skipped.
+  EXPECT_CALL(observer_, OnBeginFrame(testing::_)).Times(0);
+  TriggerVsync(18'333'333, {34'999'999, 43'333'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // The VSync 16.666ms after the last delivered frame is delivered with 2x
+  // vsync_period_.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(16'666'666))).Times(1);
+  TriggerVsync(26'666'666, {43'333'332, 51'666'665});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       SubsamplesWhenDisplaySupportsPacesetterRateButRunsLower) {
+  ExternalBeginFrameSourceAndroid& begin_frame_source =
+      CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // The display is capable of 120Hz but currently runs at 60Hz, while another
+  // display is the 120Hz pacesetter. Supported refresh rates must not prevent
+  // subsampling: only one of the two 120Hz VSyncs is delivered, at 60Hz.
+  begin_frame_source.SetSupportedRefreshRates(
+      {{base::Nanoseconds(8'333'333), 120.f},
+       {base::Nanoseconds(16'666'666), 60.f}});
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(16'666'666))).Times(1);
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999});
+  TriggerVsync(18'333'333, {34'999'999, 43'333'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       NoOpWhenDisplaySupportsAdaptiveRefreshRate) {
+  ExternalBeginFrameSourceAndroid& begin_frame_source =
+      CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // On ARR displays, the reported refresh rate may not reflect the hardware
+  // VSync rate. Both 120Hz VSyncs should be delivered without subsampling.
+  begin_frame_source.SetDisplaySupportsAdaptiveRefreshRate(true);
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(8'333'333))).Times(2);
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999});
+  TriggerVsync(18'333'333, {34'999'999, 43'333'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+
+  // Once ARR support is cleared, subsampling resumes: only one of the next two
+  // 120Hz VSyncs is delivered, at 60Hz.
+  begin_frame_source.SetDisplaySupportsAdaptiveRefreshRate(false);
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(16'666'666))).Times(1);
+  TriggerVsync(26'666'666, {43'333'332, 51'666'665});
+  TriggerVsync(34'999'999, {51'666'665, 59'999'998});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest, NoOpWhenTimelinesAlreadyPaced) {
+  CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // Frame timelines already spaced by 16.666ms (e.g. the OS pacing
+  // AChoreographer at 60Hz while RefreshRateCallback still reports 120Hz).
+  // Subsampling should not double the 16.666ms timeline-derived interval.
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalsAre(8'333'333, 16'666'000)))
+      .Times(1);
+  TriggerVsync(26'666'666, {43'333'332, 59'999'332});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       NoOpWhenExternalDisplayIsPacesetter) {
+  CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // When DEFAULT_DISPLAY is 60Hz (vsync_period_ = 16.666ms) and an external
+  // display is a 120Hz pacesetter (timelines spaced by 8.333ms), subsampling
+  // is currently a no-op because vsync_period_ only tracks DEFAULT_DISPLAY.
+  fake_compat_.TriggerRefreshRateCallback(16'666'666);
+  BeginFrameArgs received_args;
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalIs(16'666'666)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  TriggerVsync(10'000'000, {26'666'666, 34'999'999});
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  if (features::IsAndroidFrameDeadlineEnabled()) {
+    EXPECT_EQ(received_args.vsync_subsampling_factor, 1);
+  }
+}
+
+TEST_F(AChoreographerDisplayRefreshRateTest,
+       SubsamplesWhenPreferredLatchDeltaAlreadyCoversSubsampledInterval) {
+  CreateBeginFrameSource(/*refresh_rate=*/60.f);
+
+  // Some desktop Android devices configure a 16.6ms app work duration even at
+  // 120Hz (so preferred latch_delta is ~16.6ms >= subsampled_interval).
+  // Subsampling must still engage; FrameDeadlineDecider avoids shifting the
+  // already-sufficient deadline.
+  BeginFrameArgs received_args;
+  EXPECT_CALL(observer_, OnBeginFrame(IntervalsAre(16'666'666, 16'666'666)))
+      .WillOnce(testing::SaveArg<0>(&received_args));
+  fake_compat_.TriggerVsync(FrameCallbackData{
+      .frame_time_nanos = 10'000'000,
+      .timelines =
+          {
+              {.vsync_id = 100,
+               .deadline_nanos = 26'600'000,
+               .expected_presentation_time_nanos = 42'900'000},
+              {.vsync_id = 101,
+               .deadline_nanos = 34'933'333,
+               .expected_presentation_time_nanos = 51'233'333},
+          },
+      .preferred_index = 0,
+  });
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+  if (features::IsAndroidFrameDeadlineEnabled()) {
+    EXPECT_EQ(received_args.vsync_subsampling_factor, 2);
+  }
+
+  // Next 120Hz VSync 8.333ms later should be skipped.
+  EXPECT_CALL(observer_, OnBeginFrame(testing::_)).Times(0);
+  fake_compat_.TriggerVsync(FrameCallbackData{
+      .frame_time_nanos = 18'333'333,
+      .timelines =
+          {
+              {.vsync_id = 102,
+               .deadline_nanos = 34'933'333,
+               .expected_presentation_time_nanos = 51'233'333},
+              {.vsync_id = 103,
+               .deadline_nanos = 43'266'666,
+               .expected_presentation_time_nanos = 59'566'666},
+          },
+      .preferred_index = 0,
+  });
+  testing::Mock::VerifyAndClearExpectations(&observer_);
+}
 
 }  // namespace viz

@@ -82,6 +82,8 @@ VIZ_COMMON_EXPORT extern const base::FeatureParam<double>
     kCalculateDeadlineDerivedIntervalSnapToleranceParam;
 VIZ_COMMON_EXPORT extern const base::FeatureParam<bool>
     kCalculateDeadlineDerivedIntervalSnapToOsProvidedParam;
+VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(
+    kAndroidSubsampleVsyncForDisplayRefreshRate);
 #endif
 VIZ_COMMON_EXPORT BASE_DECLARE_FEATURE(kUseMultipleOverlays);
 VIZ_COMMON_EXPORT extern const char kMaxOverlaysParam[];

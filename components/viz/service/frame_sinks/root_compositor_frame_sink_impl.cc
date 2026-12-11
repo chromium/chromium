@@ -541,6 +541,13 @@ void RootCompositorFrameSinkImpl::UpdateRefreshRate(float refresh_rate) {
 #if BUILDFLAG(IS_ANDROID)
 void RootCompositorFrameSinkImpl::SetAdaptiveRefreshRateInfo(
     mojom::AdaptiveRefreshRateInfoPtr info) {
+  if (external_begin_frame_source_) {
+    // Unlike `supports_adaptive_refresh_rate_`, this reflects the display
+    // capability regardless of whether ARR frame interval decisions are
+    // enabled.
+    external_begin_frame_source_->SetDisplaySupportsAdaptiveRefreshRate(
+        info->has_support);
+  }
   supports_adaptive_refresh_rate_ =
       info->has_support &&
       base::FeatureList::IsEnabled(

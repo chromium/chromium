@@ -268,6 +268,13 @@ struct VIZ_COMMON_EXPORT BeginFrameArgs {
   // `frame_time`.
   PossibleDeadlines possible_deadlines;
 
+  // Factor by which AChoreographer VSync callbacks were subsampled for a
+  // lower-refresh-rate display (1 when not subsampled). Not serialized over
+  // mojo; used internal to viz (e.g. `FrameDeadlineDecider` and
+  // `DisplayScheduler`) to select a frame timeline matching the subsampled
+  // `interval` without mutating `possible_deadlines`.
+  int vsync_subsampling_factor = 1;
+
   // VSync interval derived from `possible_deadlines` (aka frame timelines)
   // provided by the OS. Populated on recent Android versions when
   // `features::kCalculateDeadlineDerivedInterval` is enabled. See

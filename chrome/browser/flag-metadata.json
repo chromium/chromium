@@ -617,6 +617,11 @@
     "expiry_milestone": 168
   },
   {
+    "name": "android-subsample-vsync-for-display-refresh-rate",
+    "owners": [ "lizeb@chromium.org", "clank-performance-team@google.com" ],
+    "expiry_milestone": 165
+  },
+  {
     "name": "android-switcher-default-browser-promo-in-fre",
     "owners": [ "fernandex@google.com", "bling-squid-squad@google.com" ],
     "expiry_milestone": 168

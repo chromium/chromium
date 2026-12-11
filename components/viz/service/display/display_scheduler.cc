@@ -31,7 +31,12 @@ namespace {
 
 base::TimeDelta ComputeAdpfTarget(const BeginFrameArgs& args) {
   if (!args.possible_deadlines.empty()) {
-    const auto& deadline = args.possible_deadlines.GetOSPreferredDeadline();
+    const size_t deadline_index =
+        FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+            args.possible_deadlines, args.interval,
+            args.vsync_subsampling_factor);
+    const auto& deadline =
+        args.possible_deadlines.GetDeadlineByIndex(deadline_index);
     // Arbitrarily use 75% of the deadline for CPU work.
     return deadline.latch_delta * 3 / 4;
   }
@@ -519,8 +524,13 @@ int DisplayScheduler::MaxPendingSwaps(
   if (use_platform_preferred_deadlines_) {
     // Estimate the max pending swap based on the frame rate and presentation
     // time.
+    const size_t deadline_index =
+        FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+            args.possible_deadlines, args.interval,
+            args.vsync_subsampling_factor);
     int deadline_max_pending_swaps = MaxPendingSwapsForDeadline(
-        args.possible_deadlines.GetOSPreferredDeadline(), args.interval);
+        args.possible_deadlines.GetDeadlineByIndex(deadline_index),
+        args.interval);
     return std::clamp(deadline_max_pending_swaps, 1,
                       max_pending_swaps_for_refresh_rate);
   }
@@ -618,7 +628,8 @@ DisplayScheduler::PendingDeadlineCommit DisplayScheduler::QueryDeadlineForFrame(
       begin_frame_args.possible_deadlines, begin_frame_args.interval,
       max_allowed_buffers, begin_frame_args.frame_time, earliest_input_time,
       is_handling_interaction, prefers_low_latency,
-      has_active_low_latency_surface);
+      has_active_low_latency_surface,
+      begin_frame_args.vsync_subsampling_factor);
   return PendingDeadlineCommit{
       .query = query,
       .max_allowed_buffers = max_allowed_buffers,

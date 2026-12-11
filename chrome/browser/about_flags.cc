@@ -13553,6 +13553,12 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kSeccompFilterGpuSandboxName,
      flag_descriptions::kSeccompFilterGpuSandboxDescription, kOsAndroid,
      FEATURE_VALUE_TYPE(sandbox::policy::features::kSeccompFilterGpuSandbox)},
+
+    {"android-subsample-vsync-for-display-refresh-rate",
+     flag_descriptions::kAndroidSubsampleVsyncForDisplayRefreshRateName,
+     flag_descriptions::kAndroidSubsampleVsyncForDisplayRefreshRateDescription,
+     kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kAndroidSubsampleVsyncForDisplayRefreshRate)},
 #endif  // BUILDFLAG(IS_ANDROID)
 
     {"persistent-widget-api", flag_descriptions::kPersistentWidgetAPIName,

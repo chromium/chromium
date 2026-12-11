@@ -132,6 +132,13 @@ const base::FeatureParam<bool>
         "snap_to_os_provided",
         false,
 };
+
+// If enabled, `ExternalBeginFrameSourceAndroid::AChoreographerImpl` subsamples
+// pacesetter VSync callbacks when the display's refresh rate is an integer
+// divisor of the pacesetter refresh rate (e.g. a 60Hz external display
+// connected to a device with a 120Hz internal pacesetter display).
+BASE_FEATURE(kAndroidSubsampleVsyncForDisplayRefreshRate,
+             base::FEATURE_DISABLED_BY_DEFAULT);
 #endif
 
 BASE_FEATURE(kUseMultipleOverlays,

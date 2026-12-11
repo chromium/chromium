@@ -1943,5 +1943,60 @@ TEST_F(AndroidLowLatencyFrameDeadlineDeciderTest,
 
 #endif  // BUILDFLAG(IS_ANDROID)
 
+TEST_F(FrameDeadlineDeciderTest,
+       VsyncSubsamplingShiftsPlatformPreferredDeadline) {
+  auto deadlines = CreatePossibleDeadlines(
+      0, {PossibleDeadline(1, base::Milliseconds(8), base::Milliseconds(16)),
+          PossibleDeadline(2, base::Milliseconds(16), base::Milliseconds(24)),
+          PossibleDeadline(3, base::Milliseconds(24), base::Milliseconds(32))});
+
+  // Shifts by (subsampling_factor - 1) when preferred latch_delta (8ms) is
+  // shorter than `vsync_interval`.
+  EXPECT_EQ(0u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    deadlines, base::Milliseconds(8), 1));
+  EXPECT_EQ(1u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    deadlines, base::Milliseconds(16), 2));
+  EXPECT_EQ(2u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    deadlines, base::Milliseconds(24), 3));
+  // Out-of-bounds factor clamps to the last available timeline.
+  EXPECT_EQ(2u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    deadlines, base::Milliseconds(32), 4));
+
+  // When SF's app work duration is < 1 * P (e.g. 6.5ms at 120Hz), shifts by
+  // (factor - 1) = 1 to 14.83ms without overshooting to 23.17ms.
+  auto short_latch_deadlines = CreatePossibleDeadlines(
+      0, {PossibleDeadline(1, base::Milliseconds(6.5), base::Milliseconds(16)),
+          PossibleDeadline(2, base::Milliseconds(14.83),
+                           base::Milliseconds(24.33)),
+          PossibleDeadline(3, base::Milliseconds(23.17),
+                           base::Milliseconds(32.67))});
+  EXPECT_EQ(1u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    short_latch_deadlines, base::Milliseconds(16.666), 2));
+
+  // If the OS-preferred latch_delta already covers `vsync_interval` (e.g.
+  // 16.6ms app work duration at 120Hz), do not shift.
+  auto long_latch_deadlines = CreatePossibleDeadlines(
+      0, {PossibleDeadline(1, base::Milliseconds(16.6), base::Milliseconds(33)),
+          PossibleDeadline(2, base::Milliseconds(24.9),
+                           base::Milliseconds(41.3))});
+  EXPECT_EQ(0u, FrameDeadlineDecider::GetPlatformPreferredDeadlineIndex(
+                    long_latch_deadlines, base::Milliseconds(16.666), 2));
+
+  // QueryDeadline early-outs to the shifted index regardless of
+  // `use_platform_preferred_deadlines`.
+  for (bool use_platform_preferred : {true, false}) {
+    FrameDeadlineDecider decider(use_platform_preferred);
+    const FrameDeadlineDecider::QueryResult result = decider.QueryDeadline(
+        deadlines, base::Milliseconds(16), /*max_allowed_buffers=*/3,
+        base::TimeTicks(), std::nullopt, /*is_handling_interaction=*/false,
+        /*prefers_low_latency=*/false,
+        /*has_active_low_latency_surface=*/false,
+        /*vsync_subsampling_factor=*/2);
+    EXPECT_EQ(result.deadline_index, 1u);
+    EXPECT_EQ(result.reason,
+              FrameDeadlineDecider::SelectionReason::kPlatformPreferred);
+  }
+}
+
 }  // namespace
 }  // namespace viz

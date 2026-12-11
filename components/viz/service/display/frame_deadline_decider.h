@@ -87,6 +87,15 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
   FrameDeadlineDecider(const FrameDeadlineDecider&) = delete;
   FrameDeadlineDecider& operator=(const FrameDeadlineDecider&) = delete;
 
+  // Returns the platform-preferred deadline index, shifted by
+  // `vsync_subsampling_factor - 1` when VSync subsampling is active
+  // (`vsync_subsampling_factor > 1`) and the OS-preferred latch deadline is
+  // shorter than `vsync_interval`.
+  static size_t GetPlatformPreferredDeadlineIndex(
+      const PossibleDeadlines& possible_deadlines,
+      base::TimeDelta vsync_interval,
+      int vsync_subsampling_factor);
+
   // Queries the best deadline index without modifying internal state. This is
   // safe to call multiple times or from const methods. `prefers_low_latency`
   // is true when a root or low-latency child surface damaged the frame, and
@@ -99,7 +108,8 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
                             std::optional<base::TimeTicks> earliest_input_time,
                             bool is_handling_interaction,
                             bool prefers_low_latency,
-                            bool has_active_low_latency_surface) const;
+                            bool has_active_low_latency_surface,
+                            int vsync_subsampling_factor = 1) const;
 
   // Commits a deadline previously evaluated by QueryDeadline after the frame
   // swaps, updating sequence state, UMA, and trace events.
@@ -140,7 +150,8 @@ class VIZ_SERVICE_EXPORT FrameDeadlineDecider {
       std::optional<base::TimeTicks> earliest_input_time,
       bool is_handling_interaction,
       bool prefers_low_latency,
-      bool has_active_low_latency_surface) const;
+      bool has_active_low_latency_surface,
+      int vsync_subsampling_factor) const;
   size_t SelectEarliestAchievableDeadline(
       const PossibleDeadlines& possible_deadlines,
       base::TimeDelta vsync_interval,

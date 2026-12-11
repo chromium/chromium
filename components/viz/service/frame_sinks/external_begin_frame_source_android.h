@@ -157,6 +157,7 @@ class VIZ_SERVICE_EXPORT ExternalBeginFrameSourceAndroid
   void UpdateRefreshRate(float refresh_rate) override;
   void SetSupportedRefreshRates(
       const base::flat_map<base::TimeDelta, float>& supported_rates) override;
+  void SetDisplaySupportsAdaptiveRefreshRate(bool supported) override;
 
  private:
   class AChoreographerImpl;
@@ -168,7 +169,8 @@ class VIZ_SERVICE_EXPORT ExternalBeginFrameSourceAndroid
   void OnVSyncImpl(int64_t time_nanos,
                    base::TimeDelta vsync_period,
                    PossibleDeadlines possible_deadlines,
-                   std::optional<base::TimeDelta> deadline_derived_interval);
+                   std::optional<base::TimeDelta> deadline_derived_interval,
+                   int vsync_subsampling_factor = 1);
 
   std::unique_ptr<AChoreographerImpl> achoreographer_;
   base::android::ScopedJavaGlobalRef<jobject> j_object_;
