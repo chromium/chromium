@@ -6,6 +6,15 @@ import("//extensions/buildflags/buildflags.gni")
 
 assert(enable_extensions_core)
 
+source_set("prefs") {
+  sources = [
+    "agent_prefs.cc",
+    "agent_prefs.h",
+  ]
+
+  deps = [ "//components/pref_registry" ]
+}
+
 source_set("agents") {
   public = [
     "agent.h",
@@ -38,11 +47,13 @@ source_set("impl") {
 
   deps = [
     ":agents",
+    ":prefs",
     "//base",
     "//chrome/browser/profiles:profile",
     "//chrome/common:chrome_features",
     "//chrome/common/extensions",
     "//components/keyed_service/core",
+    "//components/prefs",
     "//components/vector_icons",
     "//extensions/browser",
     "//extensions/common",
@@ -100,11 +111,13 @@ source_set("unit_tests") {
   deps = [
     ":agents",
     ":impl",
+    ":prefs",
     ":tab_controller",
     "//base",
     "//base/test:test_support",
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
+    "//components/prefs",
     "//components/tabs:public",
     "//components/tabs:test_support",
     "//content/test:test_support",

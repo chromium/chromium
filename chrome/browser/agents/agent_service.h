@@ -87,9 +87,6 @@ class AgentService : public KeyedService,
     // `extension_id`.
     virtual void OnFlyoutAction(const extensions::ExtensionId& extension_id,
                                 const FlyoutAction& action) {}
-
-    // Called when the profile-wide auto-approve permissions setting changes.
-    virtual void OnAutoApprovePermissionsChanged(bool auto_approve);
   };
 
   explicit AgentService(content::BrowserContext* context);
@@ -173,11 +170,10 @@ class AgentService : public KeyedService,
                           const FlyoutAction& action);
 
   // Returns whether agent permission requests are auto-approved without
-  // prompting the user (in-memory only for the current session).
-  bool auto_approve_permissions() const { return auto_approve_permissions_; }
+  // prompting the user.
+  bool auto_approve_permissions() const;
 
-  // Updates the in-memory auto-approve permissions setting and notifies
-  // observers if the value changed.
+  // Updates the persisted auto-approve permissions preference.
   void SetAutoApprovePermissions(bool auto_approve);
 
   // Replaces the agents and notifies observers. Extensions loaded or unloaded
@@ -223,7 +219,6 @@ class AgentService : public KeyedService,
                            extensions::UnloadedExtensionReason reason) override;
 
   const raw_ptr<content::BrowserContext> context_;
-  bool auto_approve_permissions_ = false;
   // Sorted by extension ID.
   std::vector<Agent> agents_;
   // One permissions manager per agent in `agents_`, keyed by extension ID.

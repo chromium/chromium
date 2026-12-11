@@ -229,6 +229,7 @@ source_set("impl") {
 
   if (enable_extensions_core) {
     deps += [
+      "//chrome/browser/agents:prefs",
       "//chrome/browser/ui/webui/extensions",
       "//extensions/common",
     ]

@@ -32,10 +32,12 @@
 #include "base/version_info/channel.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "extensions/browser/extension_registry.h"
@@ -1060,43 +1062,6 @@ TEST_F(AgentServiceTest, NotifyFlyoutAction) {
           std::make_tuple(id, FlyoutAction::Type::kOpenShortcut, "s")));
 }
 
-TEST_F(AgentServiceTest, AutoApprovePermissions) {
-  class AutoApproveObserver : public AgentService::Observer {
-   public:
-    void OnAgentsChanged() override {}
-    void OnAutoApprovePermissionsChanged(bool auto_approve) override {
-      values.push_back(auto_approve);
-    }
-    std::vector<bool> values;
-  };
-
-  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
-  ASSERT_NE(nullptr, service);
-  EXPECT_FALSE(service->auto_approve_permissions());
-
-  AutoApproveObserver observer;
-  base::ScopedObservation<AgentService, AgentService::Observer> observation(
-      &observer);
-  observation.Observe(service);
-
-  // Setting to the current value does not notify.
-  service->SetAutoApprovePermissions(false);
-  EXPECT_FALSE(service->auto_approve_permissions());
-  EXPECT_TRUE(observer.values.empty());
-
-  service->SetAutoApprovePermissions(true);
-  EXPECT_TRUE(service->auto_approve_permissions());
-  EXPECT_THAT(observer.values, testing::ElementsAre(true));
-
-  // Redundant true does not notify again.
-  service->SetAutoApprovePermissions(true);
-  EXPECT_THAT(observer.values, testing::ElementsAre(true));
-
-  service->SetAutoApprovePermissions(false);
-  EXPECT_FALSE(service->auto_approve_permissions());
-  EXPECT_THAT(observer.values, testing::ElementsAre(true, false));
-}
-
 TEST_F(AgentServiceTest, LoadsExtensionIcon) {
   AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
   ASSERT_NE(nullptr, service);
@@ -1407,6 +1372,23 @@ TEST_F(AgentServiceTest, UpdateConversationTracksUnseenState) {
   ongoing_update.status = Agent::Conversation::Status::kOngoing;
   ASSERT_TRUE(service->UpdateConversation(id, "c1", ongoing_update));
   EXPECT_FALSE(service->GetAgent(id)->conversations[0].unseen);
+}
+
+TEST_F(AgentServiceTest, AutoApprovePermissions) {
+  PrefService* pref_service = profile_.GetPrefs();
+  ASSERT_NE(nullptr, pref_service);
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+
+  EXPECT_FALSE(service->auto_approve_permissions());
+  EXPECT_FALSE(pref_service->GetBoolean(prefs::kAgentsAutoApprovePermissions));
+
+  service->SetAutoApprovePermissions(true);
+  EXPECT_TRUE(service->auto_approve_permissions());
+  EXPECT_TRUE(pref_service->GetBoolean(prefs::kAgentsAutoApprovePermissions));
+
+  pref_service->SetBoolean(prefs::kAgentsAutoApprovePermissions, false);
+  EXPECT_FALSE(service->auto_approve_permissions());
 }
 
 }  // namespace

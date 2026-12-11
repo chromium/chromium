@@ -18,7 +18,10 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent_permissions_manager.h"
+#include "chrome/browser/agents/agent_prefs.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/common/extensions/api/agent/agent_info.h"
+#include "components/prefs/pref_service.h"
 #include "extensions/browser/image_loader.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
@@ -64,9 +67,6 @@ AgentService::ConversationUpdate::ConversationUpdate(ConversationUpdate&&) =
 AgentService::ConversationUpdate& AgentService::ConversationUpdate::operator=(
     ConversationUpdate&&) = default;
 AgentService::ConversationUpdate::~ConversationUpdate() = default;
-
-void AgentService::Observer::OnAutoApprovePermissionsChanged(
-    bool auto_approve) {}
 
 AgentService::AgentService(content::BrowserContext* context)
     : context_(context) {
@@ -295,12 +295,19 @@ bool AgentService::NotifyFlyoutAction(
   return true;
 }
 
+bool AgentService::auto_approve_permissions() const {
+  const Profile* profile = Profile::FromBrowserContext(context_);
+  const PrefService* pref_service = profile ? profile->GetPrefs() : nullptr;
+  return pref_service &&
+         pref_service->GetBoolean(prefs::kAgentsAutoApprovePermissions);
+}
+
 void AgentService::SetAutoApprovePermissions(bool auto_approve) {
-  if (auto_approve_permissions_ == auto_approve) {
-    return;
+  Profile* profile = Profile::FromBrowserContext(context_);
+  if (PrefService* pref_service = profile ? profile->GetPrefs() : nullptr) {
+    pref_service->SetBoolean(prefs::kAgentsAutoApprovePermissions,
+                             auto_approve);
   }
-  auto_approve_permissions_ = auto_approve;
-  observers_.Notify(&Observer::OnAutoApprovePermissionsChanged, auto_approve);
 }
 
 void AgentService::SetAgentsForTesting(std::vector<Agent> agents) {
