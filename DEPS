@@ -1245,10 +1245,10 @@ deps = {
     'condition': 'checkout_gpu_meet_effects and non_git_source',
     'objects': [
       {
-        'object_name': 'meet-gpu-tests/1039316781.tar.gz',
-        'sha256sum': '0b0f01b0fc7e0131230c44b22130d2e137f0463aa13c3d221959ae3d341e1c60',
-        'size_bytes': 92437369,
-        'generation': 1796806686859257,
+        'object_name': 'meet-gpu-tests/1041409329.tar.gz',
+        'sha256sum': 'b5b0ec5f094d75c1134bd6065c351d77fc2414dc1bec36b5c65263111922d741',
+        'size_bytes': 92468322,
+        'generation': 1796979377240955,
       },
     ],
   },
