@@ -18,6 +18,10 @@ enum class WarningCode {
   // The default audio output's volume is so low that the user might not hear
   // the model's replies.
   kSpeakerVolumeLow,
+
+  // The tab that the session acts on now shows a page that TTC can't read or
+  // act on. Not reported for crashed renderers or about:blank.
+  kPageRestricted,
 };
 
 std::ostream& operator<<(std::ostream& os, WarningCode warning);

@@ -68,6 +68,8 @@ ToastId GetToastIdForWarning(WarningCode warning) {
       return ToastId::kTtcSpeakerMuted;
     case WarningCode::kSpeakerVolumeLow:
       return ToastId::kTtcSpeakerVolumeLow;
+    case WarningCode::kPageRestricted:
+      return ToastId::kTtcPageRestricted;
   }
   NOTREACHED();
 }
@@ -129,10 +131,6 @@ void SessionViewImpl::OnPointerLocationsReported(
           delegate().GetVoiceFocusedWebContents()) {
     overlay_controller_->ShowPointerMarks(*contents, points);
   }
-}
-
-void SessionViewImpl::OnPageRestricted(PageRestrictionReason reason) {
-  ShowToast(ToastId::kTtcPageRestricted);
 }
 
 void SessionViewImpl::OnHotlConfirmationRequested(

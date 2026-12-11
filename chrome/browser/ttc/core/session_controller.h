@@ -13,7 +13,6 @@
 #include "chrome/browser/ttc/core/states.h"
 #include "chrome/browser/ttc/core/warning_codes.h"
 #include "components/ttc/app/public/error_codes.h"
-#include "components/ttc/app/public/page_context_types.h"
 #include "components/ttc/app/public/tool_types.h"
 
 class Profile;
@@ -76,9 +75,6 @@ class SessionController {
     // it: a view that marks the points keeps the marks that it is showing.
     virtual void OnPointerLocationsReported(
         base::span<const gfx::Point> points) {}
-    // The active tab transitioned to a restricted page that TTC cannot read or
-    // act on (excluding crashed renderers and about:blank).
-    virtual void OnPageRestricted(PageRestrictionReason reason) {}
   };
 
   virtual ~SessionController() = default;

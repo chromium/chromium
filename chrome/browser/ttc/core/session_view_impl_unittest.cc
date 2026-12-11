@@ -46,6 +46,7 @@ TEST(SessionViewImplTest, WarningsMapToToasts) {
   } kTestCases[] = {
       {WarningCode::kSpeakerMuted, ToastId::kTtcSpeakerMuted},
       {WarningCode::kSpeakerVolumeLow, ToastId::kTtcSpeakerVolumeLow},
+      {WarningCode::kPageRestricted, ToastId::kTtcPageRestricted},
   };
 
   for (const auto& test_case : kTestCases) {

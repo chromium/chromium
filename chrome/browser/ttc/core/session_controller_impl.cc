@@ -659,12 +659,9 @@ void SessionControllerImpl::OnPageContextFetched(content::Page& page,
       const PageRestrictionReason reason = *result.error().restriction;
       conversation_->SendContextUpdate(RestrictedPageContext{reason});
       const GURL& url = contents->GetLastCommittedURL();
-      if (session_lifecycle_ != SessionLifecycle::kFinished &&
-          reason != PageRestrictionReason::kRendererUnavailable &&
+      if (reason != PageRestrictionReason::kRendererUnavailable &&
           url.is_valid() && !url.IsAboutBlank()) {
-        for (SessionController::Observer& observer : observers_) {
-          observer.OnPageRestricted(reason);
-        }
+        NotifyWarning(WarningCode::kPageRestricted);
       }
       return;
     }
