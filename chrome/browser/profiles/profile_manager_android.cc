@@ -26,6 +26,7 @@
 #include "chrome/common/chrome_constants.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
+#include "content/public/browser/browser_thread.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "chrome/browser/profiles/android/jni_headers/ProfileManager_jni.h"
@@ -70,6 +71,15 @@ static ScopedJavaLocalRef<jobject> JNI_ProfileManager_GetLastUsedRegularProfile(
 // static
 static std::vector<Profile*> JNI_ProfileManager_GetLoadedProfiles(JNIEnv* env) {
   return g_browser_process->profile_manager()->GetLoadedProfiles();
+}
+
+static Profile* JNI_ProfileManager_GetProfileByPath(const std::string& path) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  ProfileManager* profile_manager =
+      g_browser_process ? g_browser_process->profile_manager() : nullptr;
+  return profile_manager
+             ? profile_manager->GetProfileByPath(base::FilePath(path))
+             : nullptr;
 }
 
 // static
