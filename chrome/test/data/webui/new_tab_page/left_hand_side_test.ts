@@ -184,16 +184,19 @@ suite('NewTabPageLeftHandSideTest', () => {
     const iframe = getExpandedIframe();
     assertTrue(!!iframe);
     assertEquals('light', getComputedStyle(iframe).colorScheme);
+    assertFalse(leftHandSide.$.folded.isDark);
 
     leftHandSide.isDark = true;
     await microtasksFinished();
     assertTrue(leftHandSide.hasAttribute('is-dark'));
     assertEquals('dark', getComputedStyle(iframe).colorScheme);
+    assertTrue(leftHandSide.$.folded.isDark);
 
     leftHandSide.isDark = false;
     await microtasksFinished();
     assertFalse(leftHandSide.hasAttribute('is-dark'));
     assertEquals('light', getComputedStyle(iframe).colorScheme);
+    assertFalse(leftHandSide.$.folded.isDark);
   });
 
   test('renders folded rail', async () => {

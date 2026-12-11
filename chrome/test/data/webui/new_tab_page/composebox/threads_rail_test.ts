@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {LhsRailConfig, ThreadsRailElement} from 'chrome://new-tab-page/lazy_load.js';
-import {ComposeboxWindowProxy, LhsClientAction, ThreadsRailAction} from 'chrome://new-tab-page/lazy_load.js';
+import {ComposeboxWindowProxy, LhsClientAction, LhsIconRenderMode, ThreadsRailAction} from 'chrome://new-tab-page/lazy_load.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
@@ -472,5 +472,160 @@ suite('NewTabPageThreadsRailTest', () => {
         } finally {
           document.documentElement.dir = '';
         }
+      });
+
+  test(
+      'renders multicolor and dark icons and falls back for unknown modes',
+      async () => {
+        const lightGradientSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">' +
+            '<defs><linearGradient id="a"><stop stop-color="#d8eafe"/>' +
+            '<stop offset="1" stop-color="#6ea2ff"/></linearGradient></defs>' +
+            '<rect width="140" height="114" fill="url(#a)"/></svg>';
+        const darkGradientSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140">' +
+            '<defs><linearGradient id="a"><stop stop-color="#001432"/>' +
+            '<stop offset="1" stop-color="#aeabee"/></linearGradient></defs>' +
+            '<rect width="140" height="114" fill="url(#a)"/></svg>';
+        const lightOnlyMulticolorSvg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' +
+            '<circle cx="12" cy="12" r="10" fill="#1a95ff"/></svg>';
+        const monoLightSvg = '<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>';
+        const monoDarkSvg = '<svg viewBox="0 0 24 24"><path d="M2 2"/></svg>';
+        const unknownModeSvg =
+            '<svg viewBox="0 0 24 24"><path d="M3 3"/></svg>';
+
+        await createThreadsRail({
+          items: [
+            {
+              iconSvg: lightGradientSvg,
+              darkIconSvg: darkGradientSvg,
+              iconRenderMode: LhsIconRenderMode.MULTICOLOR,
+              name: 'Agent Mode',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: 'https://www.google.com/search?nem=359&nfep=1',
+            },
+            {
+              iconSvg: lightOnlyMulticolorSvg,
+              iconRenderMode: LhsIconRenderMode.MULTICOLOR,
+              name: 'Light-only Multicolor',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: 'https://www.google.com/search?udm=50',
+            },
+            {
+              iconSvg: monoLightSvg,
+              darkIconSvg: monoDarkSvg,
+              iconRenderMode: LhsIconRenderMode.MONOCHROME,
+              name: 'Library',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: 'https://www.google.com/search?udm=50&aah=1',
+            },
+            {
+              iconSvg: unknownModeSvg,
+              iconRenderMode: 99,
+              name: 'Future Mode',
+              clientAction: LhsClientAction.NAVIGATE,
+              targetUrl: 'https://www.google.com/search?udm=50&future=1',
+            },
+            {
+              iconSvg: '',
+              iconRenderMode: LhsIconRenderMode.MULTICOLOR,
+              name: 'Empty Multicolor',
+              clientAction: LhsClientAction.NAVIGATE,
+            },
+          ],
+        });
+
+        const agentButton =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '[data-index="0"]')!;
+        const lightOnlyButton =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '[data-index="1"]')!;
+        const libraryButton =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '[data-index="2"]')!;
+        const futureModeButton =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '[data-index="3"]')!;
+        const emptyMulticolorButton =
+            threadsRailElement.shadowRoot.querySelector<HTMLElement>(
+                '[data-index="4"]')!;
+
+        // Light mode: multicolor items use background-image and suppress RTL
+        // flip; monochrome and unrecognized modes use --cr-icon-image masks.
+        assertTrue(agentButton.hasAttribute('data-multicolor'));
+        assertTrue(agentButton.hasAttribute('suppress-rtl-flip'));
+        assertEquals(
+            `background-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(lightGradientSvg)}");`,
+            agentButton.getAttribute('style'));
+        const agentStyle = getComputedStyle(agentButton);
+        assertTrue(
+            agentStyle.backgroundImage.startsWith('url("data:image/svg+xml;'));
+        assertEquals('20px 20px', agentStyle.backgroundSize);
+        assertEquals('auto', agentStyle.forcedColorAdjust);
+        const agentMask =
+            agentButton.shadowRoot!.querySelector<HTMLElement>('#maskedImage')!;
+        assertEquals(
+            'rgba(0, 0, 0, 0)', getComputedStyle(agentMask).backgroundColor);
+
+        assertTrue(lightOnlyButton.hasAttribute('data-multicolor'));
+        assertTrue(lightOnlyButton.hasAttribute('suppress-rtl-flip'));
+        assertEquals(
+            `background-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(lightOnlyMulticolorSvg)}");`,
+            lightOnlyButton.getAttribute('style'));
+
+        assertFalse(libraryButton.hasAttribute('data-multicolor'));
+        assertFalse(libraryButton.hasAttribute('suppress-rtl-flip'));
+        assertEquals(
+            `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(monoLightSvg)}");`,
+            libraryButton.getAttribute('style'));
+
+        assertFalse(futureModeButton.hasAttribute('data-multicolor'));
+        assertFalse(futureModeButton.hasAttribute('suppress-rtl-flip'));
+        assertEquals(
+            `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(unknownModeSvg)}");`,
+            futureModeButton.getAttribute('style'));
+
+        assertTrue(emptyMulticolorButton.hasAttribute('data-multicolor'));
+        assertFalse(emptyMulticolorButton.hasAttribute('style'));
+
+        // Dark mode: items with darkIconSvg swap to the dark asset; items
+        // without darkIconSvg fall back to iconSvg.
+        threadsRailElement.isDark = true;
+        await microtasksFinished();
+
+        assertEquals(
+            `background-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(darkGradientSvg)}");`,
+            agentButton.getAttribute('style'));
+        assertEquals(
+            `background-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(lightOnlyMulticolorSvg)}");`,
+            lightOnlyButton.getAttribute('style'));
+        assertEquals(
+            `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(monoDarkSvg)}");`,
+            libraryButton.getAttribute('style'));
+        assertEquals(
+            `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(unknownModeSvg)}");`,
+            futureModeButton.getAttribute('style'));
+
+        // Returning to light mode restores light assets.
+        threadsRailElement.isDark = false;
+        await microtasksFinished();
+        assertEquals(
+            `background-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(lightGradientSvg)}");`,
+            agentButton.getAttribute('style'));
+        assertEquals(
+            `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
+                encodeURIComponent(monoLightSvg)}");`,
+            libraryButton.getAttribute('style'));
       });
 });

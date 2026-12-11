@@ -788,11 +788,16 @@ base::DictValue BuildLoadTimeData(Profile* profile,
     const url::Origin google_base_origin = url::Origin::Create(google_base_url);
     for (const auto& item : lhs_rail_config->lhs_items()) {
       base::DictValue item_dict;
-      // `icon_svg` is untrusted server-supplied markup; WebUI consumers must
-      // render it in a non-script-executing context (e.g., CSS `mask-image`
-      // `data:image/svg+xml` URI) rather than injecting raw markup into the
-      // DOM.
+      // `icon_svg` and `dark_icon_svg` are untrusted server-supplied markup;
+      // WebUI consumers must render them in a non-script-executing context
+      // (e.g., CSS `mask-image` or `background-image` `data:image/svg+xml` URI)
+      // rather than injecting raw markup into the DOM.
       item_dict.Set("iconSvg", item.icon_svg());
+      if (!item.dark_icon_svg().empty()) {
+        item_dict.Set("darkIconSvg", item.dark_icon_svg());
+      }
+      item_dict.Set("iconRenderMode",
+                    static_cast<int>(item.icon_render_mode()));
       item_dict.Set("name", item.name());
       item_dict.Set("clientAction",
                     static_cast<int>(item.click_action().client_action()));

@@ -17,6 +17,8 @@ export function getHtml(this: ThreadsRailElement) {
   <div id="iconsContainer">
     ${this.getItems_().map((item, index) => html`
       <cr-icon-button data-index="${index}"
+          ?data-multicolor="${this.isMulticolorItem_(item)}"
+          ?suppress-rtl-flip="${this.isMulticolorItem_(item)}"
           style="${this.getIconStyle_(item) || nothing}"
           @click="${this.onItemClick_}" title="${item.name || nothing}">
       </cr-icon-button>

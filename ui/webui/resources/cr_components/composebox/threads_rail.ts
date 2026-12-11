@@ -49,6 +49,16 @@ export enum LhsClientAction {
 }
 
 /**
+ * Enum matching `omnibox::LhsRailConfig::LhsItem::IconRenderMode` in
+ * `third_party/omnibox_proto/lhs_rail_config.proto`.
+ */
+export enum LhsIconRenderMode {
+  UNSPECIFIED = 0,
+  MONOCHROME = 1,
+  MULTICOLOR = 2,
+}
+
+/**
  * Enum matching `omnibox::LhsRailConfig::LhsItem::Placement` in
  * `third_party/omnibox_proto/lhs_rail_config.proto`.
  */
@@ -60,6 +70,11 @@ export enum LhsItemPlacement {
 
 export interface LhsRailItem {
   iconSvg: string;
+  darkIconSvg?: string;
+  // May hold an unrecognized future server proto value beyond
+  // `LhsIconRenderMode`. Omitted or unrecognized values default to
+  // `MONOCHROME`.
+  iconRenderMode?: LhsIconRenderMode|number;
   name: string;
   // May hold an unrecognized future server proto value beyond
   // `LhsClientAction`.
@@ -74,12 +89,27 @@ export interface LhsRailConfig {
   items?: LhsRailItem[];
 }
 
-export function getLhsRailItemIconStyle(item: LhsRailItem): string {
-  if (!item.iconSvg) {
+export function isMulticolorLhsRailItem(item: LhsRailItem): boolean {
+  return item.iconRenderMode === LhsIconRenderMode.MULTICOLOR;
+}
+
+/**
+ * Returns the inline CSS declaration for `item`'s icon:
+ * - `background-image: ...;` when `isMulticolorLhsRailItem(item)` is true
+ *   (caller must size/center the background and suppress monochrome masking),
+ * - `--cr-icon-image: ...;` otherwise (for mask-based monochrome rendering).
+ * Selects `darkIconSvg` when `isDark` is true and falls back to `iconSvg`.
+ */
+export function getLhsRailItemIconStyle(
+    item: LhsRailItem, isDark: boolean = false): string {
+  const svg = (isDark && item.darkIconSvg) ? item.darkIconSvg : item.iconSvg;
+  if (!svg) {
     return '';
   }
-  return `--cr-icon-image: url("data:image/svg+xml;charset=utf-8,${
-      encodeURIComponent(item.iconSvg)}");`;
+  const url =
+      `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
+  return isMulticolorLhsRailItem(item) ? `background-image: ${url};` :
+                                         `--cr-icon-image: ${url};`;
 }
 
 export function dispatchLhsRailItemClick(
@@ -143,10 +173,12 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
     return {
       config_: {type: Object},
       hideLogo: {type: Boolean},
+      isDark: {type: Boolean},
     };
   }
 
   accessor hideLogo: boolean = false;
+  accessor isDark: boolean = false;
   private accessor config_: LhsRailConfig =
       loadTimeData.getValue('lhsRailConfig');
 
@@ -167,8 +199,12 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
     return this.config_.items ?? [];
   }
 
+  protected isMulticolorItem_(item: LhsRailItem): boolean {
+    return isMulticolorLhsRailItem(item);
+  }
+
   protected getIconStyle_(item: LhsRailItem): string {
-    return getLhsRailItemIconStyle(item);
+    return getLhsRailItemIconStyle(item, this.isDark);
   }
 
   protected onRailClick_(e: Event): void {

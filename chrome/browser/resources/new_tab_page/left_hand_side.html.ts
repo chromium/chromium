@@ -23,6 +23,7 @@ ${this.enableThreadsRailBrandmarkOverlay_ ? html`
 ` : ''}
 <cr-threads-rail id="folded"
     ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
+    ?is-dark="${!!this.isDark}"
     ?inert="${this.view_ !== LhsView.FOLDED}"
     @expand-rail="${this.onExpandRail_}" @click="${this.onFoldedClick_}"
     @pointerenter="${this.onFoldedPointerenter_}"

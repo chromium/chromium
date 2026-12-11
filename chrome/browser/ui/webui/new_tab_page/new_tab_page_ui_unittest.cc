@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/webui/new_tab_page/new_tab_page_ui.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
@@ -292,6 +294,9 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
 
   auto* valid_item = lhs_config.add_lhs_items();
   valid_item->set_icon_svg("<svg id='1'></svg>");
+  valid_item->set_dark_icon_svg("<svg id='1-dark'></svg>");
+  valid_item->set_icon_render_mode(
+      omnibox::LhsRailConfig::LhsItem::ICON_RENDER_MODE_MULTICOLOR);
   valid_item->set_name("Tasks");
   valid_item->mutable_click_action()->set_client_action(
       omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_NAVIGATE);
@@ -301,6 +306,8 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
 
   auto* missing_slash_item = lhs_config.add_lhs_items();
   missing_slash_item->set_icon_svg("<svg id='2'></svg>");
+  missing_slash_item->set_icon_render_mode(
+      omnibox::LhsRailConfig::LhsItem::ICON_RENDER_MODE_MONOCHROME);
   missing_slash_item->set_name("Missing Leading Slash");
   missing_slash_item->mutable_click_action()->set_client_action(
       omnibox::LhsRailConfig::ClickAction::CLIENT_ACTION_NAVIGATE);
@@ -351,6 +358,10 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
 
   const base::DictValue& item0 = (*items)[0].GetDict();
   EXPECT_EQ(*item0.FindString("iconSvg"), "<svg id='0'></svg>");
+  EXPECT_EQ(item0.FindStr("darkIconSvg"), std::nullopt);
+  EXPECT_EQ(item0.FindInt("iconRenderMode"),
+            static_cast<int>(
+                omnibox::LhsRailConfig::LhsItem::ICON_RENDER_MODE_UNSPECIFIED));
   EXPECT_EQ(*item0.FindString("name"), "AI Mode history");
   EXPECT_EQ(
       item0.FindInt("clientAction"),
@@ -363,6 +374,10 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
 
   const base::DictValue& item1 = (*items)[1].GetDict();
   EXPECT_EQ(*item1.FindString("iconSvg"), "<svg id='1'></svg>");
+  EXPECT_EQ(item1.FindStr("darkIconSvg"), "<svg id='1-dark'></svg>");
+  EXPECT_EQ(item1.FindInt("iconRenderMode"),
+            static_cast<int>(
+                omnibox::LhsRailConfig::LhsItem::ICON_RENDER_MODE_MULTICOLOR));
   EXPECT_EQ(*item1.FindString("name"), "Tasks");
   EXPECT_EQ(item1.FindInt("clientAction"),
             static_cast<int>(
@@ -372,6 +387,12 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
   ASSERT_NE(item1.FindString("targetUrl"), nullptr);
   EXPECT_EQ(*item1.FindString("targetUrl"),
             "https://www.google.com/search?udm=50&atvm=3");
+
+  const base::DictValue& item2 = (*items)[2].GetDict();
+  EXPECT_EQ(item2.FindStr("darkIconSvg"), std::nullopt);
+  EXPECT_EQ(item2.FindInt("iconRenderMode"),
+            static_cast<int>(
+                omnibox::LhsRailConfig::LhsItem::ICON_RENDER_MODE_MONOCHROME));
 
   for (size_t i = 2; i < items->size(); ++i) {
     EXPECT_EQ((*items)[i].GetDict().FindInt("placement"),
