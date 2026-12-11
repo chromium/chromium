@@ -640,6 +640,37 @@ void CheckGridTableWithCaption(
   CheckGridTableRows(table, expected_cells, /*first_row_child_index=*/1u);
 }
 
+// Checks that `cell` holds one static text node per entry in `expected`, with
+// matching text and text position, and links consecutive nodes on the same
+// line.
+void CheckSameLineCellRuns(
+    const ui::AXNode* cell,
+    const std::vector<std::pair<std::string_view, ax::mojom::TextPosition>>&
+        expected) {
+  ASSERT_NE(nullptr, cell);
+  EXPECT_EQ(ax::mojom::Role::kCell, cell->GetRole());
+  ASSERT_EQ(expected.size(), cell->GetChildCount());
+  for (size_t i = 0; i < expected.size(); ++i) {
+    const ui::AXNode* text = cell->GetChildAtIndex(i);
+    ASSERT_NE(nullptr, text);
+    EXPECT_EQ(ax::mojom::Role::kStaticText, text->GetRole());
+    EXPECT_EQ(expected[i].first,
+              text->GetStringAttribute(ax::mojom::StringAttribute::kName));
+    EXPECT_EQ(expected[i].second, text->data().GetTextPosition());
+    ASSERT_EQ(1u, text->GetChildCount());
+    if (i > 0) {
+      const ui::AXNode* prev_box =
+          cell->GetChildAtIndex(i - 1)->GetChildAtIndex(0u);
+      const ui::AXNode* box = text->GetChildAtIndex(0u);
+      EXPECT_EQ(box->id(), prev_box->GetIntAttribute(
+                               ax::mojom::IntAttribute::kNextOnLineId));
+      EXPECT_EQ(
+          prev_box->id(),
+          box->GetIntAttribute(ax::mojom::IntAttribute::kPreviousOnLineId));
+    }
+  }
+}
+
 class FakeRenderAccessibilityHost final
     : public blink::mojom::RenderAccessibilityHost {
  public:
@@ -12857,6 +12888,76 @@ TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableBandSortReordersBlocks) {
   CheckParagraph(page->GetChildAtIndex(0u), "Intro");
   CheckGridTable(page->GetChildAtIndex(1u), {{"A1", "B1"}, {"A2", "B2"}});
   CheckParagraph(page->GetChildAtIndex(2u), "Closing");
+}
+
+TEST_F(PdfAccessibilityTreeTest, HeuristicGridTableSuperscriptScopedToCell) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {::features::kPdfAccessibilityHeuristicEnhancements},
+      {chrome_pdf::features::kPdfTags});
+
+  // 2 rows x 3 cols so swapped row and column logic fails.
+  constexpr auto kColumnBoundaries =
+      std::to_array<float>({50.0f, 100.0f, 150.0f, 200.0f});
+  page_objects_.line_segments =
+      CreateGridLineSegments(kColumnBoundaries, kGridTableRowBoundaries);
+
+  // Row 0 checks `previous_run`: "1" in (0, 0) is emitted after (0, 1) and
+  // (0, 2) and must match "Foot" in its own cell, while "2" in (0, 2) sits
+  // right across the x=150 border from "Near" in (0, 1) and must not match.
+  // Row 1 checks `next_run`: "3" in (1, 0) precedes "Note" in its own cell
+  // with (1, 1) and (1, 2) emitted in between, while "4" in (1, 1) sits right
+  // across the x=150 border from "C2" in (1, 2) and must not match.
+  const std::vector<std::string> words = {"Foot", "Near", "2",  "1",
+                                          "3",    "4",    "C2", "Note"};
+  const std::vector<float> font_sizes = {12.0f, 12.0f, 8.0f,  8.0f,
+                                         8.0f,  8.0f,  12.0f, 12.0f};
+  const std::vector<chrome_pdf::AccessibilityTextStyleInfo> styles(
+      words.size(), CreateNormalStyle());
+  SetUpHeuristicAccessibilityTreeDetailed(
+      font_sizes, styles, MakeCharVector(words),
+      {
+          gfx::RectF(55.0f, 55.0f, 30.0f, 12.0f),   // "Foot" in (0, 0)
+          gfx::RectF(120.0f, 55.0f, 28.0f, 12.0f),  // "Near" in (0, 1)
+          gfx::RectF(152.0f, 53.0f, 5.0f, 6.0f),    // "2" in (0, 2)
+          gfx::RectF(85.0f, 53.0f, 5.0f, 6.0f),     // "1" in (0, 0)
+          gfx::RectF(55.0f, 83.0f, 5.0f, 6.0f),     // "3" in (1, 0)
+          gfx::RectF(143.0f, 83.0f, 5.0f, 6.0f),    // "4" in (1, 1)
+          gfx::RectF(152.0f, 85.0f, 30.0f, 12.0f),  // "C2" in (1, 2)
+          gfx::RectF(62.0f, 85.0f, 30.0f, 12.0f),   // "Note" in (1, 0)
+      });
+
+  const ui::AXNode* pdf_root = pdf_accessibility_tree_->GetRoot();
+  ASSERT_NE(nullptr, pdf_root);
+  ASSERT_EQ(2u, pdf_root->GetChildCount());
+  const ui::AXNode* page = pdf_root->GetChildAtIndex(1u);
+  ASSERT_NE(nullptr, page);
+  ASSERT_EQ(1u, page->GetChildCount());
+
+  const ui::AXNode* table = page->GetChildAtIndex(0u);
+  EXPECT_EQ(2, table->GetTableDomRowCount());
+  EXPECT_EQ(3, table->GetTableDomColCount());
+  ASSERT_EQ(2u, table->GetChildCount());
+  const ui::AXNode* first_row = table->GetChildAtIndex(0u);
+  const ui::AXNode* second_row = table->GetChildAtIndex(1u);
+  ASSERT_EQ(3u, first_row->GetChildCount());
+  ASSERT_EQ(3u, second_row->GetChildCount());
+
+  CheckSameLineCellRuns(first_row->GetChildAtIndex(0u),
+                        {{"Foot", ax::mojom::TextPosition::kNone},
+                         {"1", ax::mojom::TextPosition::kSuperscript}});
+  CheckSameLineCellRuns(first_row->GetChildAtIndex(1u),
+                        {{"Near", ax::mojom::TextPosition::kNone}});
+  CheckSameLineCellRuns(first_row->GetChildAtIndex(2u),
+                        {{"2", ax::mojom::TextPosition::kNone}});
+
+  CheckSameLineCellRuns(second_row->GetChildAtIndex(0u),
+                        {{"3", ax::mojom::TextPosition::kSuperscript},
+                         {"Note", ax::mojom::TextPosition::kNone}});
+  CheckSameLineCellRuns(second_row->GetChildAtIndex(1u),
+                        {{"4", ax::mojom::TextPosition::kNone}});
+  CheckSameLineCellRuns(second_row->GetChildAtIndex(2u),
+                        {{"C2", ax::mojom::TextPosition::kNone}});
 }
 
 class PdfAccessibilityTreeSplitTextRunsTest

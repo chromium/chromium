@@ -19,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/containers/extend.h"
@@ -392,6 +393,14 @@ struct OrderedListCheck {
   // confirmed the list, or the overflow bucket when it hit the limit. Unset
   // otherwise.
   std::optional<size_t> lookahead_lines;
+};
+
+// Indices of the runs just before and after a text run, if any. For a run in a
+// table cell, these can be non-sequential page indices rather than `index +- 1`
+// because PDFs often emit table rows across columns.
+struct NeighborRunIndices {
+  std::optional<size_t> previous;
+  std::optional<size_t> next;
 };
 
 float PointsToPixels(float points) {
@@ -1098,26 +1107,54 @@ std::string GetTrimmedText(
   return std::string(base::TrimWhitespaceASCII(result, base::TRIM_ALL));
 }
 
+// Returns the indices of the runs just before and after `text_run_index`.
+NeighborRunIndices GetNeighborRunIndices(const PageLayoutData& layout,
+                                         size_t text_run_index) {
+  NeighborRunIndices neighbors;
+  if (!layout.active_cell_text_run_indices.empty()) {
+    // A cell's runs may not be sequential on the page, so look up its
+    // neighbors within the cell.
+    const base::span<const size_t> cell_runs =
+        layout.active_cell_text_run_indices;
+    const auto it = std::ranges::lower_bound(cell_runs, text_run_index);
+    CHECK(it != cell_runs.end() && *it == text_run_index);
+    if (it != cell_runs.begin()) {
+      neighbors.previous = *std::prev(it);
+    }
+    if (std::next(it) != cell_runs.end()) {
+      neighbors.next = *std::next(it);
+    }
+    return neighbors;
+  }
+  // A table ends the current block, so a run just outside a table isn't a
+  // neighbor of a run just inside it.
+  const base::flat_set<size_t>& table_runs = *layout.table_text_run_indices;
+  CHECK(!table_runs.contains(text_run_index));
+  if (text_run_index > 0 && !table_runs.contains(text_run_index - 1)) {
+    neighbors.previous = text_run_index - 1;
+  }
+  if (text_run_index + 1 < layout.text_runs.size() &&
+      !table_runs.contains(text_run_index + 1)) {
+    neighbors.next = text_run_index + 1;
+  }
+  return neighbors;
+}
+
 TextRunContext GetTextRunContext(const PageLayoutData& layout,
                                  size_t text_run_index) {
-  // A table ends the current block, so a run just inside a table isn't a
-  // neighbor of a run just outside it.
-  const base::flat_set<size_t>& table_runs = *layout.table_text_run_indices;
-  const bool is_table_run = table_runs.contains(text_run_index);
-  const bool has_previous =
-      text_run_index > 0 &&
-      table_runs.contains(text_run_index - 1) == is_table_run;
-  const size_t next_index = text_run_index + 1;
-  const bool has_next = next_index < layout.text_runs.size() &&
-                        table_runs.contains(next_index) == is_table_run;
+  const NeighborRunIndices neighbors =
+      GetNeighborRunIndices(layout, text_run_index);
   return {
       .run = raw_ref(layout.text_runs[text_run_index]),
-      .previous_run =
-          has_previous ? &layout.text_runs[text_run_index - 1] : nullptr,
-      .next_run = has_next ? &layout.text_runs[next_index] : nullptr,
+      .previous_run = neighbors.previous.has_value()
+                          ? &layout.text_runs[*neighbors.previous]
+                          : nullptr,
+      .next_run = neighbors.next.has_value()
+                      ? &layout.text_runs[*neighbors.next]
+                      : nullptr,
       .chars = GetTextRunChars(layout, text_run_index),
-      .next_chars = has_next
-                        ? GetTextRunChars(layout, next_index)
+      .next_chars = neighbors.next.has_value()
+                        ? GetTextRunChars(layout, *neighbors.next)
                         : base::span<const chrome_pdf::AccessibilityCharInfo>(),
       .is_above_table =
           layout.above_table_text_run_indices->contains(text_run_index),
@@ -4317,6 +4354,9 @@ ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::BuildTableNode(
       ui::AXNodeData* cell_node = CreateTableStructureNode(
           *builder_, ax::mojom::Role::kCell, "td", cell.bounds);
       row_node->child_ids.push_back(cell_node->id);
+
+      base::AutoReset<base::raw_span<const size_t>> scoped_cell(
+          &page_layout_.active_cell_text_run_indices, cell.text_run_indices);
 
       // Add the cell's text runs in order. Like in a paragraph, runs on the
       // same line are linked as previous and next on line.

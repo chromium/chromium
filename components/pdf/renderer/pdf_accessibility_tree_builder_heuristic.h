@@ -131,34 +131,41 @@ struct PageTables {
 // the heuristic tree builder.
 struct PageLayoutData {
   // All the accessibility text runs on the page.
-  base::raw_span<const chrome_pdf::AccessibilityTextRunInfo> text_runs;
+  const base::raw_span<const chrome_pdf::AccessibilityTextRunInfo> text_runs;
 
   // All of the character info for the page.
-  base::raw_span<const chrome_pdf::AccessibilityCharInfo> chars;
+  const base::raw_span<const chrome_pdf::AccessibilityCharInfo> chars;
 
   // The starting character index for each text run on the page.
-  base::raw_span<const uint32_t> text_run_start_indices;
+  const base::raw_span<const uint32_t> text_run_start_indices;
 
   // Indices of the text runs in detected tables. See
   // `PageTables::table_text_run_indices`.
-  raw_ref<const base::flat_set<size_t>> table_text_run_indices;
+  const raw_ref<const base::flat_set<size_t>> table_text_run_indices;
 
   // See `PageTables::above_table_text_run_indices`.
-  raw_ref<const base::flat_set<size_t>> above_table_text_run_indices;
+  const raw_ref<const base::flat_set<size_t>> above_table_text_run_indices;
+
+  // Indices of the text runs in the table cell currently being built, in
+  // ascending order, or empty outside a table cell.
+  base::raw_span<const size_t> active_cell_text_run_indices;
 };
 
 // Bundles a text run with its characters and the runs just before and after
-// it on the page.
+// it. For a run in a table cell, those are the runs before and after it in the
+// same cell.
 struct TextRunContext {
   // The text run being evaluated.
   const raw_ref<const chrome_pdf::AccessibilityTextRunInfo> run;
 
-  // The immediately preceding text run on the page, or nullptr if `run` is the
-  // first run or only one of the two runs belongs to a table.
+  // The text run just before `run`, or nullptr if `run` is the first run on
+  // the page or in its cell, or the run before it is on the other side of a
+  // table boundary.
   raw_ptr<const chrome_pdf::AccessibilityTextRunInfo> previous_run = nullptr;
 
-  // The immediately following text run on the page, or nullptr if `run` is the
-  // last run or only one of the two runs belongs to a table.
+  // The text run just after `run`, or nullptr if `run` is the last run on the
+  // page or in its cell, or the run after it is on the other side of a table
+  // boundary.
   raw_ptr<const chrome_pdf::AccessibilityTextRunInfo> next_run = nullptr;
 
   // The characters belonging to `run`.
@@ -404,11 +411,14 @@ class PdfAccessibilityTreeBuilderHeuristic {
   const std::vector<chrome_pdf::AccessibilityFormGraphicInfo>
       filtered_graphics_;
 
-  // The page's tables. Backs `page_layout_.table_text_run_indices`.
+  // The page's tables. Backs `page_layout_.table_text_run_indices` and
+  // `page_layout_.above_table_text_run_indices`.
   const PageTables page_tables_;
 
   // The page's text runs and characters from `builder_`.
-  const PageLayoutData page_layout_;
+  // `active_cell_text_run_indices` is scoped to the active cell during
+  // `BuildTableNode()`.
+  PageLayoutData page_layout_;
 
   // Sequential index tracking for page objects.
   uint32_t current_link_index_ = 0;
