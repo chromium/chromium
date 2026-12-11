@@ -540,7 +540,8 @@ chromium-metrics-reviews@google.com.
   <summary>
     Records the SnackbarIdentifier of a tab-closure-related undo snackbar when
     it is dismissed without the user performing the Undo action (e.g. timeout,
-    swipe, dismissed by caller, etc.).
+    swipe, dismissed by caller, etc.). As of M161, this also includes undo
+    snackbars shown by TabGridDialog.
   </summary>
 </histogram>
 
@@ -551,7 +552,8 @@ chromium-metrics-reviews@google.com.
   <owner>clank-tab-dev@chromium.org</owner>
   <summary>
     Records the SnackbarIdentifier of a tab-closure-related undo snackbar when
-    the user actively clicks the Undo action.
+    the user actively clicks the Undo action. As of M161, this also includes
+    undo snackbars shown by TabGridDialog.
   </summary>
 </histogram>
 
@@ -565,7 +567,8 @@ chromium-metrics-reviews@google.com.
     its tabs were undone or committed outside of the snackbar (e.g. from the tab
     group row or Recent Tabs) and at least one of them was undone. The value is
     the snackbar's UMA type (Snackbar.UMA_*). Complements
-    Tab.CloseUndoBar.Undone and Tab.CloseUndoBar.Dismissed.
+    Tab.CloseUndoBar.Undone and Tab.CloseUndoBar.Dismissed. As of M161, this
+    also includes undo snackbars shown by TabGridDialog.
   </summary>
 </histogram>
 
@@ -1221,6 +1224,18 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="TabStripMode" variants="TabStripMode"/>
   <token key="TabGroupFocusAnimation" variants="TabGroupFocusAnimation"/>
+</histogram>
+
+<histogram name="TabGroups.ManualCreationUndoBar.Undone" enum="Boolean"
+    expires_after="2027-12-10">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-tab-dev@google.com</owner>
+  <summary>
+    Records true when the user clicks Undo on the manual tab group creation undo
+    snackbar, and false when the snackbar is dismissed without clicking Undo
+    (e.g., timeout, eviction, teardown, or programmatic dismissal when tab state
+    changes). Android only.
+  </summary>
 </histogram>
 
 <histogram name="TabGroups.OnSignin.{GroupsOrTabs}" units="count"

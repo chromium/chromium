@@ -40522,6 +40522,12 @@ should be able to be added at any place in this file.
   </description>
   <token key="ActionType">
     <variant name="" summary="aggregated"/>
+    <variant name=".CollaborationActivityCard.Clicked"
+        summary="Users clicked the action button on the collaboration
+                 activity message card in the tab grid dialog."/>
+    <variant name=".CollaborationActivityCard.Dismissed"
+        summary="Users dismissed the collaboration activity message card in
+                 the tab grid dialog."/>
     <variant name=".Exit"
         summary="Users clicked the back button or the scrim to exit the tab
                  group dialog."/>
@@ -40535,6 +40541,9 @@ should be able to be added at any place in this file.
     <variant name=".ResetTabGroupName"
         summary="User reset the tab group name by using an empty or default
                  title."/>
+    <variant name=".SendFeedback"
+        summary="Users clicked the send feedback button in the shared tab
+                 group dialog."/>
     <variant name=".SharedGroupAsTextList"
         summary="Users shared a tab group as a text list of links by clicking
                  the share option in the top toolbar menu in tab grid dialog."/>

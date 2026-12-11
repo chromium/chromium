@@ -8,6 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -30,6 +31,7 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabCreationState;
@@ -179,14 +181,38 @@ public class UndoGroupSnackbarControllerUnitTest {
 
     @Test
     public void testOnAction_CallsPerformUndoGroupOperation() {
-        mController.onAction(mUndoGroupMetadata);
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "TabGroups.ManualCreationUndoBar.Undone", true)) {
+            doAnswer(
+                            _ -> {
+                                watcher.assertExpected();
+                                return null;
+                            })
+                    .when(mTabModel)
+                    .performUndoGroupOperation(mUndoGroupMetadata);
+
+            mController.onAction(mUndoGroupMetadata);
+        }
 
         verify(mTabModel).performUndoGroupOperation(mUndoGroupMetadata);
     }
 
     @Test
     public void testOnDismissNoAction_CallsUndoGroupOperationExpired() {
-        mController.onDismissNoAction(mUndoGroupMetadata);
+        try (HistogramWatcher watcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "TabGroups.ManualCreationUndoBar.Undone", false)) {
+            doAnswer(
+                            _ -> {
+                                watcher.assertExpected();
+                                return null;
+                            })
+                    .when(mTabModel)
+                    .undoGroupOperationExpired(mUndoGroupMetadata);
+
+            mController.onDismissNoAction(mUndoGroupMetadata);
+        }
 
         verify(mTabModel).undoGroupOperationExpired(mUndoGroupMetadata);
     }

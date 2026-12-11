@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Context;
 
 import org.chromium.base.Callback;
+import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.tab.Tab;
@@ -145,6 +146,8 @@ public class UndoGroupSnackbarController
     @Override
     public void onAction(@Nullable Object actionData) {
         assumeNonNull(actionData);
+        RecordHistogram.recordBooleanHistogram(
+                "TabGroups.ManualCreationUndoBar.Undone", /* sample= */ true);
         UndoGroupMetadata undoGroupMetadata = (UndoGroupMetadata) actionData;
         TabModel tabModel = getTabModel(undoGroupMetadata.isIncognito());
         tabModel.performUndoGroupOperation(undoGroupMetadata);
@@ -153,6 +156,8 @@ public class UndoGroupSnackbarController
     @Override
     public void onDismissNoAction(@Nullable Object actionData) {
         assumeNonNull(actionData);
+        RecordHistogram.recordBooleanHistogram(
+                "TabGroups.ManualCreationUndoBar.Undone", /* sample= */ false);
         UndoGroupMetadata undoGroupMetadata = (UndoGroupMetadata) actionData;
         TabModel tabModel = getTabModel(undoGroupMetadata.isIncognito());
         tabModel.undoGroupOperationExpired(undoGroupMetadata);
