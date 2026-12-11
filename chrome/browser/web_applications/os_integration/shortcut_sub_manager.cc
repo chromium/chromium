@@ -13,6 +13,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_manager.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_test_override.h"
@@ -96,6 +97,13 @@ void ShortcutSubManager::Execute(
   bool force_create_shortcuts =
       synchronize_options.has_value() &&
       synchronize_options.value().force_create_shortcuts;
+#if BUILDFLAG(IS_LINUX)
+  // A portal token means the user just approved the launcher in the portal
+  // dialog, so recreate the shortcut through the portal even if it already
+  // exists and nothing else changed.
+  force_create_shortcuts |= synchronize_options.has_value() &&
+                            !synchronize_options->portal_token.empty();
+#endif  // BUILDFLAG(IS_LINUX)
 
   // First, handle the case where both current & desired state don't have
   // shortcuts, which should be a no-op.

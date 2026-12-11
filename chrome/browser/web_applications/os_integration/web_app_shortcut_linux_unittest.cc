@@ -22,6 +22,7 @@
 #include "base/logging.h"
 #include "base/nix/xdg_util.h"
 #include "base/scoped_environment_variable_override.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
@@ -29,6 +30,7 @@
 #include "base/test/scoped_path_override.h"
 #include "base/test/test_future.h"
 #include "base/test/with_feature_override.h"
+#include "base/version_info/nix/version_extra_utils.h"
 #include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/shell_integration_linux.h"
 #include "chrome/browser/web_applications/os_integration/os_integration_test_override.h"
@@ -1157,6 +1159,49 @@ TEST_P(WebAppShortcutLinuxTest, GetPortalDesktopFileIdAvoidsDoublePrefixing) {
   std::string double_portal_id =
       internals::GetPortalDesktopFileId(env.get(), base::FilePath(portal_id));
   EXPECT_EQ(portal_id, double_portal_id);
+}
+
+TEST(WebAppShortcutLinuxPortalIdTest, GetPortalDesktopFileIdPrefersFlatpakId) {
+  const base::FilePath kShortcutFilename("chrome-app_id-Default.desktop");
+  FakeEnvironment env;
+  const std::string fallback_app_name = version_info::nix::GetAppName(env);
+  ASSERT_FALSE(fallback_app_name.empty());
+  const std::string expected_fallback =
+      base::StrCat({fallback_app_name, ".", kShortcutFilename.value()});
+
+  // Unset or empty $FLATPAK_ID falls back to GetAppName().
+  EXPECT_EQ(internals::GetPortalDesktopFileId(&env, kShortcutFilename),
+            expected_fallback);
+  env.Set("FLATPAK_ID", "");
+  EXPECT_EQ(internals::GetPortalDesktopFileId(&env, kShortcutFilename),
+            expected_fallback);
+
+  // Valid $FLATPAK_ID is preferred and avoids double-prefixing.
+  env.Set("FLATPAK_ID", "com.google.ChromeDev");
+  const std::string prefixed =
+      internals::GetPortalDesktopFileId(&env, kShortcutFilename);
+  EXPECT_EQ(prefixed, "com.google.ChromeDev.chrome-app_id-Default.desktop");
+  EXPECT_EQ(internals::GetPortalDesktopFileId(&env, base::FilePath(prefixed)),
+            prefixed);
+
+  // Valid characters including underscores, hyphens, and digits are accepted.
+  env.Set("FLATPAK_ID", "org.app_1.my-app");
+  EXPECT_EQ(internals::GetPortalDesktopFileId(&env, kShortcutFilename),
+            "org.app_1.my-app.chrome-app_id-Default.desktop");
+
+  // Malformed $FLATPAK_ID values fall back to GetAppName().
+  const std::string too_long = base::StrCat({"a.", std::string(254, 'b')});
+  for (const std::string& invalid_id :
+       {std::string("/etc/passwd"), std::string("../escape"),
+        std::string("-flag.app"), std::string("com.-bad"),
+        std::string("com..bad"), std::string(".com.bad"),
+        std::string("com.bad."), std::string("single"),
+        std::string("com.bad\xFF"), std::string("com.bad app"), too_long}) {
+    env.Set("FLATPAK_ID", invalid_id);
+    EXPECT_EQ(internals::GetPortalDesktopFileId(&env, kShortcutFilename),
+              expected_fallback)
+        << "FLATPAK_ID=" << invalid_id;
+  }
 }
 
 // Without a portal token (e.g. for silent manifest updates), an existing

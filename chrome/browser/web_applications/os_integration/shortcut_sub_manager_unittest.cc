@@ -40,6 +40,18 @@
 #include "third_party/skia/include/core/SkColor.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(IS_LINUX)
+#include <string>
+#include <vector>
+
+#include "base/files/file_path.h"
+#include "base/files/file_util.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/test/bind.h"
+#include "chrome/browser/web_applications/os_integration/web_app_shortcut_linux.h"
+#endif  // BUILDFLAG(IS_LINUX)
+
 namespace web_app {
 
 using ::testing::Eq;
@@ -706,6 +718,51 @@ TEST_F(ShortcutSubManagerExecuteTest,
               testing::IsEmpty());
 #endif
 }
+
+#if BUILDFLAG(IS_LINUX)
+TEST_F(ShortcutSubManagerExecuteTest,
+       ReinstallWithPortalTokenRecreatesVisibleShortcut) {
+  OrderedSizeToBitmap icon_map;
+  icon_map[icon_size::k128] =
+      CreateSolidColorIcon(icon_size::k128, SK_ColorGREEN);
+  const webapps::AppId app_id = InstallWebAppWithShortcuts(std::move(icon_map));
+
+  auto state =
+      fake_provider().registrar_unsafe().GetAppCurrentOsIntegrationState(
+          app_id);
+  ASSERT_TRUE(state.has_value());
+  ASSERT_TRUE(state->has_shortcut());
+
+  std::string installed_desktop_contents;
+  base::ScopedClosureRunner reset_xdg_hook(base::BindOnce(
+      &SetLaunchXdgUtilityForTesting, LaunchXdgUtilityForTesting()));
+  SetLaunchXdgUtilityForTesting(base::BindLambdaForTesting(
+      [&](const std::vector<std::string>& argv, int* exit_code) -> bool {
+        if (argv.size() >= 2 && argv[0] == "xdg-desktop-menu" &&
+            argv[1] == "install") {
+          EXPECT_TRUE(base::ReadFileToString(base::FilePath(argv.back()),
+                                             &installed_desktop_contents));
+        }
+        *exit_code = 0;
+        return true;
+      }));
+
+  base::HistogramTester histogram_tester;
+  SynchronizeOsOptions options;
+  options.add_shortcut_to_desktop = true;
+  options.portal_token = "portal-token-123";
+  test::SynchronizeOsIntegration(profile(), app_id, options);
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples("WebApp.Shortcuts.Creation.Result"),
+      testing::ElementsAre(base::Bucket(0 /* kSuccess */, 1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples("WebApp.Shortcuts.Update.Result"),
+              testing::IsEmpty());
+  EXPECT_FALSE(installed_desktop_contents.empty());
+  EXPECT_EQ(installed_desktop_contents.find("NoDisplay=true"),
+            std::string::npos);
+}
+#endif  // BUILDFLAG(IS_LINUX)
 
 }  // namespace
 }  // namespace web_app

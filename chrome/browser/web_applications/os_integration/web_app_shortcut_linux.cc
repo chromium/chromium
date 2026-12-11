@@ -137,6 +137,31 @@ base::FilePath GetAutostartPath(base::Environment* env) {
 
 constexpr int kMaxPortalIconSize = 512;
 
+// Returns whether `id` is a valid Flatpak/D-Bus application ID (dot-separated
+// ASCII [A-Za-z0-9_-] segments, at least 2 segments, no empty segments or
+// leading '-', and at most 255 bytes).
+bool IsValidFlatpakId(std::string_view id) {
+  if (id.empty() || id.size() > 255) {
+    return false;
+  }
+  std::vector<std::string_view> segments = base::SplitStringPiece(
+      id, ".", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  if (segments.size() < 2) {
+    return false;
+  }
+  for (std::string_view segment : segments) {
+    if (segment.empty() || segment[0] == '-') {
+      return false;
+    }
+    for (char c : segment) {
+      if (!base::IsAsciiAlphaNumeric(c) && c != '_' && c != '-') {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 std::vector<uint8_t> GetShortcutIconBytes(const gfx::ImageFamily& icon_images) {
@@ -196,7 +221,13 @@ std::string GetPortalDesktopFileId(base::Environment* env,
     local_env = base::Environment::Create();
     env = local_env.get();
   }
-  std::string app_name = env ? version_info::nix::GetAppName(*env) : "";
+  // The portal requires the ID to start with the sandbox's app ID, which
+  // differs from GetAppName() for e.g. com.google.ChromeDev and other
+  // Chromium-based Flatpaks.
+  std::string app_name = env->GetVar("FLATPAK_ID").value_or("");
+  if (!IsValidFlatpakId(app_name)) {
+    app_name = version_info::nix::GetAppName(*env);
+  }
   if (app_name.empty()) {
     return name;
   }
