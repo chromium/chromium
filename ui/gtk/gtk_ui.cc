@@ -294,10 +294,11 @@ bool GtkUi::Initialize() {
           &GtkUi::OnPrimaryPasteChanged);
   connect(settings, "notify::gtk-font-name", &GtkUi::OnFontNameChanged);
 
-  // Listen for DPI changes, if supported.  GdkScreen was removed in GTK4, so
-  // `gtk-xft-dpi` is the only DPI source there, even if it's currently unset
-  // (eg. on Wayland without the xdg-desktop-portal Settings interface).
-  if (GtkCheckVersion(4) || GetXftDpi() > 0) {
+  // Listen for DPI changes.  GdkScreen was removed in GTK4, so `gtk-xft-dpi`
+  // is the only DPI source there, even if it's currently unset (eg. on Wayland
+  // without the xdg-desktop-portal Settings interface).  On GTK3, the screen
+  // resolution tracks `gtk-xft-dpi` and also honors GDK_DPI_SCALE.
+  if (GtkCheckVersion(4)) {
     connect(settings, "notify::gtk-xft-dpi", &GtkUi::OnGtkXftDpiChanged);
   } else {
     GdkScreen* screen = gdk_screen_get_default();

@@ -882,14 +882,16 @@ GtkSettings* GetDefaultGtkSettings() {
 
 double GetFontScale() {
   double resolution = 0;
-  if (const int dpi = GetXftDpi()) {
-    resolution = dpi / 1024.0;
-  } else if (!GtkCheckVersion(4)) {
+  if (GtkCheckVersion(4)) {
     // GdkScreen was removed in GTK4.  On GTK4, `gtk-xft-dpi` may be unset
     // (eg. on Wayland without the xdg-desktop-portal Settings interface), in
     // which case the default font scale is used.
-    GdkScreen* screen = gdk_screen_get_default();
-    resolution = gdk_screen_get_resolution(screen);
+    resolution = GetXftDpi() / 1024.0;
+  } else {
+    // On GTK3, the screen resolution is derived from `gtk-xft-dpi` and
+    // additionally scaled by GDK_DPI_SCALE, so it must be preferred over the
+    // raw setting.
+    resolution = gdk_screen_get_resolution(gdk_screen_get_default());
   }
   const double font_scale = resolution > 0 ? resolution / kDefaultDPI : 1.0;
   // Round to the nearest 1/64th so that UI can losslessly multiply and divide
