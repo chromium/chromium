@@ -19,8 +19,11 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
 /**
  * Bridge between android.webview.WebStorage and native QuotaManager. This object is owned by Java
@@ -152,6 +155,67 @@ public class AwQuotaManagerBridge {
     }
 
     /**
+     * Delete browsing data stored by WebView with optional site and time-range filtering.
+     *
+     * @param sites Sites (domains or URLs, normalized to eTLD+1) to delete or preserve depending on
+     *     {@code isPreserveMode}. An empty set forces preserve mode (deleting all sites).
+     * @param isPreserveMode If {@code true}, preserves {@code sites} and deletes everything else;
+     *     if {@code false}, deletes only {@code sites}. Ignored (forced {@code true}) when {@code
+     *     sites} is empty.
+     * @param startTimeMillis Start of the deletion range in UTC Unix epoch milliseconds ({@code 0}
+     *     for beginning of time).
+     * @param endTimeMillis End of the deletion range in UTC Unix epoch milliseconds ({@link
+     *     Long#MAX_VALUE} for end of time).
+     * @param resultCallback Callback executed on the UI thread when the deletion completes.
+     * @throws IllegalArgumentException if {@code startTimeMillis < 0}, {@code endTimeMillis <=
+     *     startTimeMillis}, or any site cannot be parsed as a valid domain name or URL.
+     */
+    public void deleteBrowsingDataWithOptions(
+            @NonNull Set<String> sites,
+            boolean isPreserveMode,
+            long startTimeMillis,
+            long endTimeMillis,
+            @NonNull Callback<Boolean> resultCallback) {
+        ThreadUtils.assertOnUiThread();
+        Objects.requireNonNull(sites);
+
+        if (startTimeMillis < 0) {
+            throw new IllegalArgumentException(
+                    "startTimeMillis must be non-negative: " + startTimeMillis);
+        }
+        if (endTimeMillis <= startTimeMillis) {
+            throw new IllegalArgumentException(
+                    "endTimeMillis ("
+                            + endTimeMillis
+                            + ") must be greater than startTimeMillis ("
+                            + startTimeMillis
+                            + ")");
+        }
+
+        if (sites.isEmpty()) {
+            isPreserveMode = true;
+        }
+
+        Set<String> domains = new HashSet<>(sites.size());
+        for (String urlOrDomain : sites) {
+            String domain = urlOrDomain != null ? getDomainName(urlOrDomain) : null;
+            if (domain == null) {
+                throw new IllegalArgumentException("Invalid domain name: " + urlOrDomain);
+            }
+            domains.add(domain);
+        }
+
+        AwQuotaManagerBridgeJni.get()
+                .deleteBrowsingDataWithOptions(
+                        mNativeAwQuotaManagerBridge,
+                        domains,
+                        isPreserveMode,
+                        startTimeMillis,
+                        endTimeMillis,
+                        resultCallback);
+    }
+
+    /**
      * Enumerates all sites that have stored site browsing data (such as cookies, local storage, and
      * IndexedDB), excluding non-site storage such as the HTTP cache.
      *
@@ -244,6 +308,14 @@ public class AwQuotaManagerBridge {
         String deleteBrowsingDataForSite(
                 long nativeAwQuotaManagerBridge,
                 @JniType("std::string") String domain,
+                @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
+
+        void deleteBrowsingDataWithOptions(
+                long nativeAwQuotaManagerBridge,
+                @JniType("std::vector<std::string>") Set<String> domains,
+                boolean isPreserveMode,
+                long startTimeMillis,
+                long endTimeMillis,
                 @JniType("base::OnceCallback<void(bool)>") Callback<Boolean> callback);
 
         void getBrowsingDataSites(

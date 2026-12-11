@@ -145,6 +145,20 @@ public class AwQuotaManagerBridgeTest extends AwParameterizedTest {
         return deletedSite;
     }
 
+    private void deleteBrowsingDataWithOptionsSync(
+            Set<String> sites, boolean isPreserveMode, long startTimeMillis, long endTimeMillis)
+            throws Throwable {
+        SettableFuture<Boolean> future = SettableFuture.create();
+        InstrumentationUtils.runOnMainSyncAndGetResult(
+                InstrumentationRegistry.getInstrumentation(),
+                () -> {
+                    mAwQuotaManager.deleteBrowsingDataWithOptions(
+                            sites, isPreserveMode, startTimeMillis, endTimeMillis, future::set);
+                    return null;
+                });
+        Assert.assertTrue(AwActivityTestRule.waitForFuture(future));
+    }
+
     private List<AwQuotaManagerBridge.BrowsingDataSite> getBrowsingDataSitesSync() {
         SettableFuture<List<AwQuotaManagerBridge.BrowsingDataSite>> future =
                 SettableFuture.create();
@@ -307,6 +321,183 @@ public class AwQuotaManagerBridgeTest extends AwParameterizedTest {
 
         Assert.assertThrows(
                 IllegalArgumentException.class, () -> deleteBrowsingDataForSiteSync(""));
+    }
+
+    @Test
+    @SmallTest
+    public void testDeleteBrowsingDataWithOptionsValidation() {
+        Set<String> empty = Collections.emptySet();
+        // Time range validation.
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> deleteBrowsingDataWithOptionsSync(empty, true, -1L, 100L));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> deleteBrowsingDataWithOptionsSync(empty, true, 100L, 100L));
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> deleteBrowsingDataWithOptionsSync(empty, true, 200L, 100L));
+
+        // Invalid domain validation.
+        Set<String> invalidSite = Set.of("not:a:domain");
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> deleteBrowsingDataWithOptionsSync(invalidSite, false, 0L, Long.MAX_VALUE));
+        Set<String> emptyStringSite = Set.of("");
+        Assert.assertThrows(
+                IllegalArgumentException.class,
+                () -> deleteBrowsingDataWithOptionsSync(emptyStringSite, true, 0L, Long.MAX_VALUE));
+    }
+
+    @Test
+    @MediumTest
+    public void testDeleteBrowsingDataWithOptionsDefaultsDeletesAll() throws Throwable {
+        try (TestWebServer otherServer = TestWebServer.startAdditional()) {
+            otherServer.setServerHost("127.0.0.1");
+            List<Pair<String, String>> cookieHeaders =
+                    List.of(new Pair<>("Set-Cookie", "durable_cookie=durable; max-age=604800;"));
+            String requestUrl = mWebServer.setResponse("/", "hello world", cookieHeaders);
+            String otherRequestUrl = otherServer.setResponse("/", "hello world", cookieHeaders);
+
+            loadUrlSync(requestUrl);
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(2, getBrowsingDataSitesSync().size());
+
+            // Empty sites forces preserve mode (deleting all sites), even when false is passed.
+            deleteBrowsingDataWithOptionsSync(
+                    Collections.emptySet(), /* isPreserveMode= */ false, 0L, Long.MAX_VALUE);
+
+            Assert.assertTrue(getBrowsingDataSitesSync().isEmpty());
+            loadUrlSync(requestUrl);
+            Assert.assertEquals(Collections.emptySet(), getCookies(mWebServer.getLastRequest("/")));
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(
+                    Collections.emptySet(), getCookies(otherServer.getLastRequest("/")));
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testDeleteBrowsingDataWithOptionsIncludedSites() throws Throwable {
+        try (TestWebServer otherServer = TestWebServer.startAdditional()) {
+            otherServer.setServerHost("127.0.0.1");
+            List<Pair<String, String>> headers =
+                    List.of(
+                            new Pair<>("Cache-Control", "max-age=604800"),
+                            new Pair<>("Set-Cookie", "durable_cookie=durable; max-age=604800;"));
+            String requestUrl = mWebServer.setResponse("/", "hello world", headers);
+            String otherRequestUrl = otherServer.setResponse("/", "hello world", headers);
+            String firstSite = new GURL(requestUrl).getHost();
+            String secondSite = new GURL(otherRequestUrl).getHost();
+            Assert.assertNotEquals(firstSite, secondSite);
+
+            loadUrlSync(requestUrl);
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(1, mWebServer.getRequestCount("/"));
+            Assert.assertEquals(1, otherServer.getRequestCount("/"));
+            Assert.assertEquals(
+                    Set.of(firstSite, secondSite),
+                    toSiteSizeMap(getBrowsingDataSitesSync()).keySet());
+
+            // Delete only the first site.
+            deleteBrowsingDataWithOptionsSync(
+                    Set.of(requestUrl), /* isPreserveMode= */ false, 0L, Long.MAX_VALUE);
+
+            Assert.assertEquals(
+                    Set.of(secondSite), toSiteSizeMap(getBrowsingDataSitesSync()).keySet());
+
+            // First site cache and cookie were cleared.
+            loadUrlSync(requestUrl);
+            Assert.assertEquals(2, mWebServer.getRequestCount("/"));
+            Assert.assertEquals(Collections.emptySet(), getCookies(mWebServer.getLastRequest("/")));
+
+            // Second site cache was preserved (still served from cache).
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(1, otherServer.getRequestCount("/"));
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testDeleteBrowsingDataWithOptionsExcludedSites() throws Throwable {
+        try (TestWebServer otherServer = TestWebServer.startAdditional()) {
+            otherServer.setServerHost("127.0.0.1");
+            List<Pair<String, String>> headers =
+                    List.of(
+                            new Pair<>("Cache-Control", "max-age=604800"),
+                            new Pair<>("Set-Cookie", "durable_cookie=durable; max-age=604800;"));
+            String requestUrl = mWebServer.setResponse("/", "hello world", headers);
+            String otherRequestUrl = otherServer.setResponse("/", "hello world", headers);
+            String firstSite = new GURL(requestUrl).getHost();
+            String secondSite = new GURL(otherRequestUrl).getHost();
+            Assert.assertNotEquals(firstSite, secondSite);
+
+            loadUrlSync(requestUrl);
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(1, mWebServer.getRequestCount("/"));
+            Assert.assertEquals(1, otherServer.getRequestCount("/"));
+            Assert.assertEquals(
+                    Set.of(firstSite, secondSite),
+                    toSiteSizeMap(getBrowsingDataSitesSync()).keySet());
+
+            // Exclude the second site, deleting everything else.
+            deleteBrowsingDataWithOptionsSync(
+                    Set.of(otherRequestUrl), /* isPreserveMode= */ true, 0L, Long.MAX_VALUE);
+
+            Assert.assertEquals(
+                    Set.of(secondSite), toSiteSizeMap(getBrowsingDataSitesSync()).keySet());
+
+            // First site cache and cookie were cleared.
+            loadUrlSync(requestUrl);
+            Assert.assertEquals(2, mWebServer.getRequestCount("/"));
+            Assert.assertEquals(Collections.emptySet(), getCookies(mWebServer.getLastRequest("/")));
+
+            // Second site cache was preserved.
+            loadUrlSync(otherRequestUrl);
+            Assert.assertEquals(1, otherServer.getRequestCount("/"));
+        }
+    }
+
+    @Test
+    @MediumTest
+    public void testDeleteBrowsingDataWithOptionsTimeRange() throws Throwable {
+        List<Pair<String, String>> cookieHeaders =
+                List.of(new Pair<>("Set-Cookie", "durable_cookie=durable; max-age=604800;"));
+        String requestUrl = mWebServer.setResponse("/", "hello world", cookieHeaders);
+        Set<String> expectedCookies = Set.of("durable_cookie=durable");
+
+        long beforeLoadMillis = System.currentTimeMillis();
+        loadUrlSync(requestUrl);
+        loadUrlSync(requestUrl);
+        Assert.assertEquals(expectedCookies, getCookies(mWebServer.getLastRequest("/")));
+        long afterLoadMillis = System.currentTimeMillis();
+
+        // Time range strictly in the past should not delete the newly created cookie.
+        deleteBrowsingDataWithOptionsSync(
+                Collections.emptySet(),
+                /* isPreserveMode= */ true,
+                0L,
+                Math.max(1L, beforeLoadMillis - 60_000L));
+        loadUrlSync(requestUrl);
+        Assert.assertEquals(expectedCookies, getCookies(mWebServer.getLastRequest("/")));
+
+        // Time range strictly in the future should not delete the cookie.
+        deleteBrowsingDataWithOptionsSync(
+                Collections.emptySet(),
+                /* isPreserveMode= */ true,
+                afterLoadMillis + 60_000L,
+                Long.MAX_VALUE);
+        loadUrlSync(requestUrl);
+        Assert.assertEquals(expectedCookies, getCookies(mWebServer.getLastRequest("/")));
+
+        // Time range covering the cookie creation time should delete it.
+        deleteBrowsingDataWithOptionsSync(
+                Collections.emptySet(),
+                /* isPreserveMode= */ true,
+                Math.max(0L, beforeLoadMillis - 60_000L),
+                afterLoadMillis + 60_000L);
+        loadUrlSync(requestUrl);
+        Assert.assertEquals(Collections.emptySet(), getCookies(mWebServer.getLastRequest("/")));
     }
 
     @Test

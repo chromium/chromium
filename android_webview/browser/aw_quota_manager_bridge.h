@@ -10,6 +10,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "android_webview/browser_jni_headers/AwQuotaManagerBridge_shared_jni.h"
 #include "base/functional/callback_forward.h"
@@ -61,6 +62,22 @@ class AwQuotaManagerBridge
   std::string DeleteBrowsingDataForSite(
       const std::string& domain,
       base::OnceCallback<void(bool)> callback);
+
+  // Deletes browsing data stored by the profile this bridge is attached to,
+  // filtered by the given options. When `domains` is empty, `is_preserve_mode`
+  // must be true (deleting all sites); otherwise `is_preserve_mode` controls
+  // whether the listed sites are preserved (deleting everything else) or
+  // deleted (preserving everything else). Each entry in `domains` is normalized
+  // to its eTLD+1 (or host when no registrable domain applies).
+  // `start_time_millis` and `end_time_millis` specify the UTC Unix epoch
+  // millisecond range with `0 <= start_time_millis < end_time_millis`, where 0
+  // maps to beginning of time (`base::Time()`) and `INT64_MAX` maps to end of
+  // time (`base::Time::Max()`).
+  void DeleteBrowsingDataWithOptions(const std::vector<std::string>& domains,
+                                     bool is_preserve_mode,
+                                     int64_t start_time_millis,
+                                     int64_t end_time_millis,
+                                     base::OnceCallback<void(bool)> callback);
 
   // Enumerates all sites (normalized to eTLD+1, or host when no registrable
   // domain applies) that have stored site browsing data, along with their

@@ -4,16 +4,21 @@
 
 #include "android_webview/browser/aw_quota_manager_bridge.h"
 
+#include <stdint.h>
+
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
 
 #include "android_webview/browser/aw_browser_context.h"
 #include "base/android/callback_android.h"
 #include "base/android/jni_string.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -25,6 +30,7 @@
 #include "base/numerics/safe_conversions.h"
 #include "base/scoped_observation.h"
 #include "base/task/bind_post_task.h"
+#include "base/time/time.h"
 #include "components/browsing_data/content/browsing_data_model.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -182,6 +188,54 @@ std::string AwQuotaManagerBridge::DeleteBrowsingDataForSite(
       kDataRemovalOriginProtectionTypes, std::move(filter_builder), observer);
 
   return site;
+}
+
+void AwQuotaManagerBridge::DeleteBrowsingDataWithOptions(
+    const std::vector<std::string>& domains,
+    bool is_preserve_mode,
+    int64_t start_time_millis,
+    int64_t end_time_millis,
+    base::OnceCallback<void(bool)> callback) {
+  DCHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK_GE(start_time_millis, 0);
+  CHECK_GT(end_time_millis, start_time_millis);
+
+  // FromMillisecondsSinceUnixEpoch(0) returns UnixEpoch() rather than the null
+  // base::Time() expected by BrowsingDataRemover for "beginning of time".
+  base::Time delete_begin =
+      start_time_millis == 0
+          ? base::Time()
+          : base::Time::FromMillisecondsSinceUnixEpoch(start_time_millis);
+  // INT64_MAX saturates to base::Time::Max() via ClampedNumeric.
+  base::Time delete_end =
+      base::Time::FromMillisecondsSinceUnixEpoch(end_time_millis);
+
+  content::BrowsingDataRemover* data_remover =
+      browser_context_->GetBrowsingDataRemover();
+  // DeleteDataObserver manages its own lifetime.
+  DeleteDataObserver* observer =
+      new DeleteDataObserver(data_remover, std::move(callback));
+
+  if (domains.empty()) {
+    CHECK(is_preserve_mode);
+    data_remover->RemoveAndReply(delete_begin, delete_end, kDataRemovalMask,
+                                 kDataRemovalOriginProtectionTypes, observer);
+    return;
+  }
+
+  std::unique_ptr<content::BrowsingDataFilterBuilder> filter_builder =
+      content::BrowsingDataFilterBuilder::Create(
+          is_preserve_mode ? content::BrowsingDataFilterBuilder::Mode::kPreserve
+                           : content::BrowsingDataFilterBuilder::Mode::kDelete,
+          content::BrowsingDataFilterBuilder::OriginMatchingMode::
+              kOriginAndThirdParty);
+  for (const std::string& domain : domains) {
+    filter_builder->AddRegisterableDomain(GetRegisterableDomain(domain));
+  }
+
+  data_remover->RemoveWithFilterAndReply(
+      delete_begin, delete_end, kDataRemovalMask,
+      kDataRemovalOriginProtectionTypes, std::move(filter_builder), observer);
 }
 
 void AwQuotaManagerBridge::GetBrowsingDataSites(
