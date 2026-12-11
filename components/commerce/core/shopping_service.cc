@@ -1636,16 +1636,27 @@ void ShoppingService::OnGetOnDemandProductInfo(
     return;
   }
 
-  for (auto& callback : it->second) {
+  // Copy `url` and extract/erase the entry before running callbacks so
+  // re-entrant calls cannot invalidate iterators, append to this completed
+  // request, or clobber newly-registered requests, and `url_copy` stays valid
+  // even if `url` aliases `it->first`.
+  const GURL url_copy = url;
+  std::vector<ProductInfoCallback> callbacks = std::move(it->second);
+  on_demand_product_info_callbacks_.erase(it);
+
+  base::WeakPtr<ShoppingService> weak_this = weak_ptr_factory_.GetWeakPtr();
+
+  for (auto& callback : callbacks) {
+    if (!weak_this) {
+      return;
+    }
     // Make a copy based on the cached value.
     std::optional<ProductInfo> clone;
     if (info) {
       clone.emplace(info.value());
     }
-    std::move(callback).Run(url, clone);
+    std::move(callback).Run(url_copy, clone);
   }
-
-  on_demand_product_info_callbacks_.erase(url);
 }
 
 void ShoppingService::OnHistoryDeletions(

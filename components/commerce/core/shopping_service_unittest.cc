@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/values.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -137,6 +138,16 @@ class ShoppingServiceTest : public ShoppingServiceTestBase {
 
     static_cast<bookmarks::TestBookmarkClient*>(bookmark_model_->client())
         ->SetIsSyncFeatureEnabledIncludingBookmarks(false);
+  }
+
+  void HandleOptGuideProductInfoResponse(const GURL& url,
+                                         WebWrapper* web,
+                                         ProductInfoCallback callback,
+                                         bool attempt_on_demand,
+                                         OptimizationGuideDecision decision,
+                                         const OptimizationMetadata& metadata) {
+    shopping_service_->HandleOptGuideProductInfoResponse(
+        url, web, std::move(callback), attempt_on_demand, decision, metadata);
   }
 
  private:
@@ -399,6 +410,137 @@ TEST_F(ShoppingServiceTest, TestProductInfoResponse_MultipleOnDemandRequests) {
 
   GetCache().RemoveRef(GURL(kProductUrl));
 }
+
+// Test that re-entrant HandleOptGuideProductInfoResponse() calls during an
+// on-demand callback do not mutate the callback vector while it is being
+// iterated and do not have newly-queued on-demand requests clobbered when the
+// outer callback loop finishes.
+TEST_F(ShoppingServiceTest, TestProductInfoResponse_OnDemandReentrantRequest) {
+  test_features_.InitWithFeatures({commerce::kShoppingList}, {});
+  opt_guide_->AddOnDemandShoppingResponse(GURL(kProductUrl),
+                                          OptimizationGuideDecision::kFalse,
+                                          OptimizationMetadata());
+  GetCache().AddRef(GURL(kProductUrl));
+
+  OptimizationMetadata meta = opt_guide_->BuildPriceTrackingResponse(
+      kTitle, kImageUrl, kOfferId, kClusterId, kCountryCode, kPrice,
+      kCurrencyCode, kGpcTitle);
+
+  EXPECT_CALL(*GetMockOptGuideDecider(), CanApplyOptimizationOnDemand).Times(2);
+
+  int first_cb_count = 0;
+  int second_cb_count = 0;
+  int reentrant_immediate_cb_count = 0;
+  int reentrant_queued_cb_count = 0;
+
+  base::RunLoop run_loop;
+  shopping_service_->GetProductInfoForUrl(
+      GURL(kProductUrl),
+      base::BindLambdaForTesting([&](const GURL& url,
+                                     const std::optional<const ProductInfo>&
+                                         info) {
+        EXPECT_EQ(kProductUrl, url.spec());
+        EXPECT_FALSE(info.has_value());
+        ++first_cb_count;
+
+        // First, re-enter with run_product_info_on_demand == false: without
+        // erasing the map entry upfront, this would append to the vector
+        // being iterated and invalidate iterators.
+        HandleOptGuideProductInfoResponse(
+            GURL(kProductUrl), /*web=*/nullptr,
+            base::BindLambdaForTesting(
+                [&](const GURL& reentrant_url,
+                    const std::optional<const ProductInfo>& reentrant_info) {
+                  EXPECT_EQ(kProductUrl, reentrant_url.spec());
+                  EXPECT_FALSE(reentrant_info.has_value());
+                  ++reentrant_immediate_cb_count;
+                }),
+            /*attempt_on_demand=*/true, OptimizationGuideDecision::kUnknown,
+            OptimizationMetadata());
+
+        // Next, drop and re-add the cache entry so a second re-entrant call
+        // initiates a brand-new on-demand fetch, verifying the outer loop
+        // does not clobber the newly-queued callback.
+        GetCache().RemoveRef(GURL(kProductUrl));
+        GetCache().AddRef(GURL(kProductUrl));
+        opt_guide_->AddOnDemandShoppingResponse(
+            GURL(kProductUrl), OptimizationGuideDecision::kTrue, meta);
+
+        HandleOptGuideProductInfoResponse(
+            GURL(kProductUrl), /*web=*/nullptr,
+            base::BindLambdaForTesting(
+                [&](const GURL& reentrant_url,
+                    const std::optional<const ProductInfo>& reentrant_info) {
+                  ASSERT_EQ(kProductUrl, reentrant_url.spec());
+                  ASSERT_TRUE(reentrant_info.has_value());
+                  EXPECT_EQ(kTitle, reentrant_info->title);
+                  ++reentrant_queued_cb_count;
+                })
+                .Then(run_loop.QuitClosure()),
+            /*attempt_on_demand=*/true, OptimizationGuideDecision::kUnknown,
+            OptimizationMetadata());
+      }));
+
+  shopping_service_->GetProductInfoForUrl(
+      GURL(kProductUrl),
+      base::BindLambdaForTesting(
+          [&](const GURL& url, const std::optional<const ProductInfo>& info) {
+            EXPECT_EQ(kProductUrl, url.spec());
+            EXPECT_FALSE(info.has_value());
+            ++second_cb_count;
+          }));
+  run_loop.Run();
+
+  EXPECT_EQ(1, first_cb_count);
+  EXPECT_EQ(1, second_cb_count);
+  EXPECT_EQ(1, reentrant_immediate_cb_count);
+  EXPECT_EQ(1, reentrant_queued_cb_count);
+
+  GetCache().RemoveRef(GURL(kProductUrl));
+}
+
+// Test that destroying ShoppingService inside an on-demand callback stops
+// remaining queued callbacks from running.
+TEST_F(ShoppingServiceTest,
+       TestProductInfoResponse_OnDemandReentrantDestruction) {
+  test_features_.InitWithFeatures({commerce::kShoppingList}, {});
+  OptimizationMetadata meta = opt_guide_->BuildPriceTrackingResponse(
+      kTitle, kImageUrl, kOfferId, kClusterId, kCountryCode, kPrice,
+      kCurrencyCode, kGpcTitle);
+  opt_guide_->AddOnDemandShoppingResponse(
+      GURL(kProductUrl), OptimizationGuideDecision::kTrue, meta);
+  GetCache().AddRef(GURL(kProductUrl));
+
+  int first_cb_count = 0;
+  int second_cb_count = 0;
+
+  base::RunLoop run_loop;
+  shopping_service_->GetProductInfoForUrl(
+      GURL(kProductUrl),
+      base::BindLambdaForTesting(
+          [&](const GURL& url, const std::optional<const ProductInfo>& info) {
+            EXPECT_EQ(kProductUrl, url.spec());
+            EXPECT_TRUE(info.has_value());
+            ++first_cb_count;
+
+            discount_infos_storage_ = nullptr;
+            shopping_service_->Shutdown();
+            shopping_service_.reset();
+            run_loop.Quit();
+          }));
+
+  shopping_service_->GetProductInfoForUrl(
+      GURL(kProductUrl),
+      base::BindLambdaForTesting(
+          [&](const GURL& url, const std::optional<const ProductInfo>& info) {
+            ++second_cb_count;
+          }));
+  run_loop.Run();
+
+  EXPECT_EQ(1, first_cb_count);
+  EXPECT_EQ(0, second_cb_count);
+}
+
 // Test that the product info api fails gracefully (callback run with nullopt)
 // if it is disabled.
 TEST_F(ShoppingServiceTest, TestProductInfoResponse_ApiDisabled) {
