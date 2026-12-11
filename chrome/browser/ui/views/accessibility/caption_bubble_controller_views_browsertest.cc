@@ -8,10 +8,14 @@
 #include <string>
 #include <vector>
 
+#include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "build/build_config.h"
@@ -31,7 +35,12 @@
 #include "components/live_caption/live_caption_bubble_settings.h"
 #include "components/live_caption/pref_names.h"
 #include "components/on_device_translation/buildflags/buildflags.h"
+#include "content/public/browser/document_user_data.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/weak_document_ptr.h"
+#include "content/public/browser/web_contents.h"
 #include "ui/views/controls/scroll_view.h"
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
@@ -49,6 +58,7 @@
 #include "ui/accessibility/ax_mode.h"
 #include "ui/base/buildflags.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/font.h"
@@ -66,6 +76,7 @@
 #include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
+#include "url/gurl.h"
 
 #if defined(USE_AURA)
 #include "ui/aura/client/focus_client.h"
@@ -91,6 +102,40 @@ std::unique_ptr<views::Widget> MakeWebViewWidget(Profile* profile,
   widget->SetContentsView(std::move(web_view));
   return widget;
 }
+
+// Document-scoped owner for `CaptionBubbleContextBrowser`, matching how
+// `DocumentService` implementations tie context lifetime to `RenderFrameHost`.
+class DocumentCaptionContext final
+    : public content::DocumentUserData<DocumentCaptionContext> {
+ public:
+  ~DocumentCaptionContext() override {
+    controller_->OnAudioStreamEnd(&render_frame_host(), context_.get());
+  }
+
+  CaptionBubbleContext* context() { return context_.get(); }
+
+  base::WeakPtr<DocumentCaptionContext> GetWeakPtr() {
+    return weak_ptr_factory_.GetWeakPtr();
+  }
+
+ private:
+  friend class content::DocumentUserData<DocumentCaptionContext>;
+
+  DocumentCaptionContext(content::RenderFrameHost* rfh,
+                         CaptionBubbleControllerViews* controller)
+      : content::DocumentUserData<DocumentCaptionContext>(rfh),
+        controller_(controller),
+        context_(CaptionBubbleContextBrowser::Create(
+            content::WebContents::FromRenderFrameHost(rfh))) {}
+
+  raw_ptr<CaptionBubbleControllerViews> controller_;
+  std::unique_ptr<CaptionBubbleContextBrowser> context_;
+  base::WeakPtrFactory<DocumentCaptionContext> weak_ptr_factory_{this};
+
+  DOCUMENT_USER_DATA_KEY_DECL();
+};
+
+DOCUMENT_USER_DATA_KEY_IMPL(DocumentCaptionContext);
 
 }  // namespace
 
@@ -1447,6 +1492,76 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
   EXPECT_EQ(0, browser()->GetTabStripModel()->active_index());
   // TODO(crbug.com/40119836): Test that browser window is active. It works in
   // app but the tests aren't working.
+}
+
+IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
+                       BackToTabButtonReloadsInactiveTab) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  // Open the target tab in the background so its initial renderer never
+  // submits compositor frames before `FastShutdownIfPossible()`, avoiding a
+  // pre-existing Viz/FrameTokenMessageQueue race on reload
+  // (crbug.com/431761865).
+  ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+      browser(), embedded_test_server()->GetURL("/title1.html"),
+      WindowOpenDisposition::kNewBackgroundTab,
+      ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  ASSERT_EQ(0, browser()->GetTabStripModel()->active_index());
+
+  content::WebContents* background_tab =
+      browser()->GetTabStripModel()->GetWebContentsAt(1);
+  ASSERT_TRUE(background_tab);
+  content::RenderFrameHost* background_rfh =
+      background_tab->GetPrimaryMainFrame();
+  ASSERT_TRUE(background_rfh);
+  ASSERT_NE(background_rfh->GetProcess(), browser()
+                                              ->GetTabStripModel()
+                                              ->GetActiveWebContents()
+                                              ->GetPrimaryMainFrame()
+                                              ->GetProcess());
+
+  DocumentCaptionContext::CreateForCurrentDocument(background_rfh,
+                                                   GetController());
+  content::WeakDocumentPtr background_doc =
+      background_rfh->GetWeakDocumentPtr();
+  base::ScopedClosureRunner cleanup_doc_context(base::BindOnce(
+      [](content::WeakDocumentPtr doc) {
+        if (content::RenderFrameHost* rfh = doc.AsRenderFrameHostIfValid()) {
+          DocumentCaptionContext::DeleteForCurrentDocument(rfh);
+        }
+      },
+      background_doc));
+
+  auto* doc_context =
+      DocumentCaptionContext::GetForCurrentDocument(background_rfh);
+  ASSERT_TRUE(doc_context);
+  base::WeakPtr<DocumentCaptionContext> weak_doc_context =
+      doc_context->GetWeakPtr();
+
+  OnPartialTranscription("Sample caption text.", doc_context->context());
+  ASSERT_TRUE(IsWidgetVisible());
+
+  // Shut down the background renderer cleanly (rather than crashing it) so
+  // `SadTabHelper` does not install a `SadTab` overlay that hides the `WebView`
+  // holder and cancels macOS's delayed occlusion visibility update.
+  ASSERT_TRUE(background_rfh->GetProcess()->FastShutdownIfPossible(
+      /*page_count=*/0, /*skip_unload_handlers=*/true));
+  ASSERT_FALSE(background_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
+  background_tab->GetController().SetNeedsReload();
+  ASSERT_TRUE(background_tab->GetController().NeedsReload());
+  ASSERT_TRUE(weak_doc_context);
+  ASSERT_TRUE(IsWidgetVisible());
+
+  content::TestNavigationObserver reload_observer(background_tab);
+  ClickButton(GetBackToTabButton());
+  // On Mac, the reload of the inactive tab may be delayed by
+  // `WebContentsViewCocoa`'s 1s occlusion debounce; wait for its early swap to
+  // destroy the old document.
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_doc_context; }));
+  EXPECT_EQ(1, browser()->GetTabStripModel()->active_index());
+  EXPECT_FALSE(IsWidgetVisible());
+
+  reload_observer.Wait();
+  EXPECT_TRUE(background_tab->GetPrimaryMainFrame()->IsRenderFrameLive());
 }
 
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest, LiveTranslateLabel) {

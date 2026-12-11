@@ -7,6 +7,7 @@
 #include <memory>
 
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
@@ -77,9 +78,17 @@ void CaptionBubbleContextViews::Activate() {
   if (index == TabStripModel::kNoTab) {
     return;
   }
+  base::WeakPtr<content::WebContents> web_contents =
+      web_contents_->GetWeakPtr();
+  // Activating a tab marked for reload can synchronously swap out its
+  // RenderFrameHost and destroy the DocumentService that owns `this`. Do not
+  // access `this` after `ActivateTabAt()`.
   tab_strip_model->ActivateTabAt(index);
+  if (!web_contents) {
+    return;
+  }
   views::Widget* context_widget = views::Widget::GetTopLevelWidgetForNativeView(
-      web_contents_->GetNativeView());
+      web_contents->GetNativeView());
   if (context_widget) {
     context_widget->Activate();
   }
