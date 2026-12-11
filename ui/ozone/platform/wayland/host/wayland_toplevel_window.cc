@@ -356,9 +356,9 @@ void WaylandToplevelWindow::SetFullscreen(bool fullscreen,
     minimize_on_map_ = false;
   }
 
-  if (fullscreen && !applied_state().wm_capabilities.fullscreen) {
-    return;
-  }
+  // Unlike other requests, fullscreen isn't gated on
+  // `wm_capabilities.fullscreen`: views expects the fullscreen state to change
+  // synchronously, and the compositor ignores unsupported requests anyway.
 
   if (base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     if (!xdg_toplevel_) {

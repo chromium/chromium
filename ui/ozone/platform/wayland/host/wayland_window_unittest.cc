@@ -807,7 +807,7 @@ TEST_P(WaylandWindowTest, HandleWmCapabilities) {
   SyncDisplay();
   VerifyAndClearExpectations();
 
-  // Dynamic capability update: empty capabilities disables fullscreen too.
+  // Dynamic capability update to empty capabilities.
   const WindowManagerCapabilities kNone{.window_menu = false,
                                         .maximize = false,
                                         .fullscreen = false,
@@ -818,12 +818,19 @@ TEST_P(WaylandWindowTest, HandleWmCapabilities) {
                      InitializeWlArrayWithActivatedState());
   VerifyAndClearExpectations();
 
+  // Fullscreen requests are still sent even when the capability is missing:
+  // the compositor ignores them, and views requires the fullscreen state to
+  // change synchronously (https://crbug.com/595650868).
+  ASSERT_NE(window_->GetPlatformWindowState(),
+            PlatformWindowState::kFullScreen);
   PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
     auto* toplevel =
         server->GetObject<wl::MockSurface>(id)->xdg_surface()->xdg_toplevel();
-    EXPECT_CALL(*toplevel, SetFullscreen()).Times(0);
+    EXPECT_CALL(*toplevel, SetFullscreen()).Times(1);
   });
   window_->SetFullscreen(true, display::kInvalidDisplayId);
+  EXPECT_EQ(window_->GetPlatformWindowState(),
+            PlatformWindowState::kFullScreen);
   SyncDisplay();
   VerifyAndClearExpectations();
 
