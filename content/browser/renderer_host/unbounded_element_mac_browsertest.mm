@@ -28,6 +28,7 @@
 #include "content/public/test/hit_test_region_observer.h"
 #include "content/public/test/popup_test_utils.h"
 #include "content/shell/browser/shell.h"
+#include "testing/gtest_mac.h"
 #include "third_party/blink/public/common/features.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/cursor/mojom/cursor_type.mojom-shared.h"
@@ -210,6 +211,41 @@ IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedZOrderTest,
 
   // Verify child window level stacks strictly above the parent window level
   EXPECT_GT([child_nswindow level], [parent_nswindow level]);
+}
+
+// The unbounded surface window is purely a compositor/input overlay for DOM
+// content in the parent window's web accessibility tree, so it must not expose
+// itself as an AXWindow to macOS accessibility or VoiceOver.
+IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedZOrderTest,
+                       UnboundedSurfaceWindowExcludedFromAccessibility) {
+  GURL url(embedded_test_server()->GetURL("/title1.html"));
+  EXPECT_TRUE(NavigateToURL(shell(), url));
+
+  std::string script = R"(
+    document.body.innerHTML = `
+      <div id="target" unbounded></div>
+    `;
+    document.getElementById('target').showUnboundedElement();
+  )";
+  ASSERT_TRUE(ExecJs(shell()->web_contents(), script));
+
+  RenderFrameHostImpl* rfhi = static_cast<RenderFrameHostImpl*>(
+      shell()->web_contents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return rfhi->GetUnboundedSurfaceWindow() != nullptr; }));
+
+  NSWindow* child_nswindow =
+      rfhi->GetUnboundedSurfaceWindow()->GetNativeWindow().GetNativeNSWindow();
+  ASSERT_TRUE(child_nswindow);
+
+  EXPECT_FALSE([child_nswindow isAccessibilityElement]);
+  EXPECT_NSEQ(NSAccessibilityUnknownRole, [child_nswindow accessibilityRole]);
+  EXPECT_EQ(0u, [[child_nswindow accessibilityChildren] count]);
+
+  NSView* content_view = [child_nswindow contentView];
+  ASSERT_TRUE(content_view);
+  EXPECT_FALSE([content_view isAccessibilityElement]);
+  EXPECT_EQ(0u, [[content_view accessibilityChildren] count]);
 }
 
 IN_PROC_BROWSER_TEST_F(RenderWidgetHostViewMacUnboundedZOrderTest,
