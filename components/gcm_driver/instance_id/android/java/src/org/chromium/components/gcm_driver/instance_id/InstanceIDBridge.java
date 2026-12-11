@@ -13,6 +13,7 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
+import org.chromium.base.task.ScopedBlockingCall;
 import org.chromium.base.task.SequencedTaskRunner;
 import org.chromium.base.task.TaskTraits;
 import org.chromium.build.annotations.NullMarked;
@@ -232,7 +233,13 @@ public class InstanceIDBridge {
                     new AsyncTask<>() {
                         @Override
                         protected Result doInBackground() {
-                            return doBackgroundWork(InstanceIDWithSubtype.getInstance(mSubtype));
+                            // InstanceID calls may block on IPCs to Google Play services (up
+                            // to 30s if they time out). Let the ThreadPool compensate for the
+                            // blocked worker.
+                            try (ScopedBlockingCall ignored = ScopedBlockingCall.mayBlock()) {
+                                return doBackgroundWork(
+                                        InstanceIDWithSubtype.getInstance(mSubtype));
+                            }
                         }
 
                         @Override
