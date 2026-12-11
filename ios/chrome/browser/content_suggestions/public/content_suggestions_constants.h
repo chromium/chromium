@@ -80,13 +80,6 @@ extern NSString* const kContentSuggestionsAIMModuleAccessibilityIdentifier;
 // Represents the Magic Stack ScrollView.
 extern NSString* const kMagicStackScrollViewAccessibilityIdentifier;
 
-// Represents the Magic Stack UIStackView.
-extern NSString* const kMagicStackViewAccessibilityIdentifier;
-
-// Represents the "Done" button in the Magic Stack edit half sheet.
-extern NSString* const
-    kMagicStackEditHalfSheetDoneButtonAccessibilityIdentifier;
-
 // Represents the "Continue with This Tab" module in the magic stack.
 extern NSString* const
     kMagicStackContentSuggestionsModuleTabResumptionAccessibilityIdentifier;

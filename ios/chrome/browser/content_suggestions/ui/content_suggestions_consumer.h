@@ -5,25 +5,7 @@
 #ifndef IOS_CHROME_BROWSER_CONTENT_SUGGESTIONS_UI_CONTENT_SUGGESTIONS_CONSUMER_H_
 #define IOS_CHROME_BROWSER_CONTENT_SUGGESTIONS_UI_CONTENT_SUGGESTIONS_CONSUMER_H_
 
-enum class ContentSuggestionsModuleType;
 @class MostVisitedTilesConfig;
-
-// MagicStackOrderChange is used in `updateMagicStackOrder:withStatus:` to
-// indicate what module has changed and how it needs to be updated.
-struct MagicStackOrderChange {
-  enum class Type {
-    kInsert = 1,
-    kRemove,
-    kReplace,
-  };
-  Type type;
-  // New Module. Will be set for kReplace and kInsert.
-  ContentSuggestionsModuleType new_module;
-  // Old Module. Will be set for kReplace and kRemove.
-  ContentSuggestionsModuleType old_module;
-  // The index of `newModule`, applies to `oldModule` for kRemove.
-  NSInteger index;
-};
 
 // Supports adding/removing/updating UI elements to the ContentSuggestions
 // UIViewController.
