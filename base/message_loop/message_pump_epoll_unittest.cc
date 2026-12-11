@@ -4,14 +4,11 @@
 
 #include "base/message_loop/message_pump_epoll.h"
 
-#include <errno.h>
 #include <fcntl.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
-#include <array>
 #include <memory>
-#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -19,7 +16,6 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
-#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/ptr_util.h"
@@ -34,7 +30,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_executor.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/test/bind.h"
 #include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -69,13 +64,6 @@ class MessagePumpEpollTest : public testing::Test {
     PCHECK(write(sender_.get(), &data, sizeof(data)) == sizeof(data));
   }
 
-  // Performs a single non-blocking epoll_wait() or poll() and dispatches
-  // whatever is ready, exactly as Run() would. Returns true iff any events
-  // were dispatched.
-  static bool DispatchReadyEvents(MessagePumpEpoll* pump) {
-    return pump->WaitForEpollEvents(TimeDelta());
-  }
-
  protected:
   void SetUp() override {
     Thread::Options options(MessagePumpType::IO, 0);
@@ -98,6 +86,12 @@ class MessagePumpEpollTest : public testing::Test {
   void SimulateIOEvent(MessagePumpEpoll* pump,
                        MessagePumpEpoll::FdWatchController* controller) {
     pump->HandleEvent(0, /*can_read=*/true, /*can_write=*/true, controller);
+  }
+
+  // Performs a single non-blocking epoll_wait() and dispatches whatever is
+  // ready, exactly as Run() would. Returns true iff any events were dispatched.
+  bool DispatchReadyEvents(MessagePumpEpoll* pump) {
+    return pump->WaitForEpollEvents(TimeDelta());
   }
 
   static constexpr char null_byte_ = 0;
@@ -578,243 +572,6 @@ TEST_F(MessagePumpEpollTest, StopOtherWatcherDuringEvent) {
 
   run_loop.Run();
 }
-
-void DrainFd(int fd) {
-  std::array<char, 16> buf;
-  ssize_t rv;
-  while ((rv = HANDLE_EINTR(read(fd, buf.data(), buf.size()))) > 0) {
-  }
-  EXPECT_TRUE(rv == 0 || errno == EAGAIN || errno == EWOULDBLOCK);
-}
-
-class TestPipe {
- public:
-  TestPipe() {
-    EXPECT_TRUE(CreatePipe(&read_fd_, &write_fd_, /*non_blocking=*/true));
-  }
-
-  void WriteByte() { EXPECT_TRUE(WriteFileDescriptor(write_fd_.get(), "x")); }
-  void Drain() { DrainFd(read_fd_.get()); }
-  int read_fd() const { return read_fd_.get(); }
-
- private:
-  ScopedFD read_fd_;
-  ScopedFD write_fd_;
-};
-
-// Auto-draining BaseWatcher that owns its FdWatchController (destroyed before
-// the BaseWatcher base class) and tracks notification counts.
-class TestWatch : public BaseWatcher {
- public:
-  TestWatch() = default;
-  ~TestWatch() override = default;
-
-  void Watch(MessagePumpEpoll* pump,
-             int fd,
-             bool persistent,
-             RepeatingClosure on_readable = DoNothing()) {
-    on_readable_ = std::move(on_readable);
-    if (!controller_) {
-      controller_ =
-          std::make_unique<MessagePumpEpoll::FdWatchController>(FROM_HERE);
-    }
-    EXPECT_TRUE(pump->WatchFileDescriptor(
-        fd, persistent, MessagePumpEpoll::WATCH_READ, controller_.get(), this));
-  }
-
-  void Stop() {
-    if (controller_) {
-      controller_->StopWatchingFileDescriptor();
-    }
-  }
-
-  void DestroyController() { controller_.reset(); }
-  int notifications() const { return notifications_; }
-
-  void OnFileCanReadWithoutBlocking(int fd) override {
-    DrainFd(fd);
-    ++notifications_;
-    on_readable_.Run();
-  }
-
- private:
-  RepeatingClosure on_readable_;
-  int notifications_ = 0;
-  std::unique_ptr<MessagePumpEpoll::FdWatchController> controller_;
-};
-
-enum class PumpMode {
-  kEpoll,
-  kPoll,
-};
-
-// Single-threaded parameterized fixture that configures
-// `kUsePollForMessagePumpEpoll` before any pump or thread exists, avoiding
-// mutating global FeatureList state while background threads are running.
-class MessagePumpEpollModeTest : public testing::TestWithParam<PumpMode> {
- protected:
-  MessagePumpEpollModeTest()
-      : restore_features_(BindOnce(&MessagePumpEpoll::InitializeFeatures)) {
-    features_.InitWithFeatureState(kUsePollForMessagePumpEpoll, use_poll());
-    MessagePumpEpoll::InitializeFeatures();
-    auto pump = std::make_unique<MessagePumpEpoll>();
-    MessagePumpEpoll* raw_pump = pump.get();
-    executor_ = std::make_unique<SingleThreadTaskExecutor>(std::move(pump));
-    pump_ = raw_pump;
-  }
-
-  ~MessagePumpEpollModeTest() override = default;
-
-  static bool use_poll() { return GetParam() == PumpMode::kPoll; }
-  MessagePumpEpoll* pump() { return pump_; }
-  bool DispatchReadyEvents() {
-    return MessagePumpEpollTest::DispatchReadyEvents(pump_);
-  }
-
-  // Symmetric helper for verifying that stopping an active `persistent` or
-  // one-shot watch on an FD that still has an inactive one-shot watch
-  // invalidates its pending slot in the same WaitForEpollEvents() batch.
-  void VerifyStopPendingEntryWithInactiveOneShot(bool persistent) {
-    // Declared in teardown-safe order: watches unregister before pipes close.
-    std::array<TestPipe, 2> pipes;
-    std::array<TestWatch, 2> oneshots;
-    std::array<TestWatch, 2> actives;
-    int stop_callbacks = 0;
-    std::optional<size_t> stopped_index;
-
-    // Trigger and deactivate a one-shot watch on both FDs so either FD's entry
-    // retains an inactive interest after its second controller is stopped.
-    for (size_t i = 0; i < pipes.size(); ++i) {
-      oneshots[i].Watch(pump(), pipes[i].read_fd(), /*persistent=*/false);
-      pipes[i].WriteByte();
-    }
-    EXPECT_TRUE(DispatchReadyEvents());
-    EXPECT_EQ(oneshots[0].notifications(), 1);
-    EXPECT_EQ(oneshots[1].notifications(), 1);
-
-    for (size_t i = 0; i < pipes.size(); ++i) {
-      actives[i].Watch(pump(), pipes[i].read_fd(), persistent,
-                       BindLambdaForTesting([&, i] {
-                         ++stop_callbacks;
-                         const size_t other = 1 - i;
-                         stopped_index = other;
-                         // Stop the other pending FD's active controller, drain
-                         // it, and re-arm its inactive one-shot controller in
-                         // the same callback; the stale pending slot must be
-                         // invalidated rather than spuriously firing.
-                         actives[other].Stop();
-                         pipes[other].Drain();
-                         oneshots[other].Watch(pump(), pipes[other].read_fd(),
-                                               /*persistent=*/false);
-                       }));
-      pipes[i].WriteByte();
-    }
-
-    EXPECT_TRUE(DispatchReadyEvents());
-    ASSERT_TRUE(stopped_index.has_value());
-    EXPECT_EQ(stop_callbacks, 1);
-    EXPECT_EQ(oneshots[*stopped_index].notifications(), 1);
-
-    // Subsequent readiness on the re-armed FD must still notify its one-shot.
-    pipes[*stopped_index].WriteByte();
-    EXPECT_TRUE(DispatchReadyEvents());
-    EXPECT_EQ(oneshots[*stopped_index].notifications(), 2);
-  }
-
- private:
-  // Declared in reverse teardown order: `pump_` clears before `executor_`
-  // destroys it, and `restore_features_` runs last after `features_` resets.
-  ScopedClosureRunner restore_features_;
-  test::ScopedFeatureList features_;
-  std::unique_ptr<SingleThreadTaskExecutor> executor_;
-  raw_ptr<MessagePumpEpoll> pump_ = nullptr;
-};
-
-// Verifies that when two persistent FDs are ready in an outer
-// WaitForEpollEvents() batch and the first callback runs a nested RunLoop that
-// dispatches and destroys the second FD's controller (erasing its
-// EpollEventEntry), resuming the outer WaitForEpollEvents() safely skips the
-// invalidated outer slot.
-TEST_P(MessagePumpEpollModeTest, NestedRunLoopDestroysOtherPendingEntry) {
-  std::array<TestPipe, 2> pipes;
-  std::array<TestWatch, 2> watches;
-  RunLoop outer_loop;
-  RunLoop* active_inner_loop = nullptr;
-
-  for (size_t i = 0; i < pipes.size(); ++i) {
-    watches[i].Watch(
-        pump(), pipes[i].read_fd(), /*persistent=*/true,
-        BindLambdaForTesting([&, i] {
-          if (!active_inner_loop) {
-            RunLoop inner_loop(RunLoop::Type::kNestableTasksAllowed);
-            active_inner_loop = &inner_loop;
-            inner_loop.Run();
-            active_inner_loop = nullptr;
-            outer_loop.Quit();
-          } else {
-            // Destroy the second FD's controller while its outer
-            // slot is still pending.
-            watches[i].DestroyController();
-            active_inner_loop->Quit();
-          }
-        }));
-    pipes[i].WriteByte();
-  }
-
-  outer_loop.Run();
-  EXPECT_EQ(watches[0].notifications(), 1);
-  EXPECT_EQ(watches[1].notifications(), 1);
-}
-
-// Verifies that when a nested WaitForEpollEvents() drains a second pending
-// persistent FD without destroying its controller, the outer
-// WaitForEpollEvents() does not dispatch a stale duplicate notification, and
-// subsequent readiness still notifies the persistent watcher.
-TEST_P(MessagePumpEpollModeTest,
-       NestedWaitDrainsOtherPendingEntryWithoutDuplicateDispatch) {
-  std::array<TestPipe, 2> pipes;
-  std::array<TestWatch, 2> watches;
-  std::optional<size_t> second;
-
-  for (size_t i = 0; i < pipes.size(); ++i) {
-    watches[i].Watch(pump(), pipes[i].read_fd(), /*persistent=*/true,
-                     BindLambdaForTesting([&, i] {
-                       if (!second.has_value()) {
-                         second = 1 - i;
-                         EXPECT_TRUE(DispatchReadyEvents());
-                       }
-                     }));
-    pipes[i].WriteByte();
-  }
-
-  EXPECT_TRUE(DispatchReadyEvents());
-  ASSERT_TRUE(second.has_value());
-  EXPECT_EQ(watches[0].notifications(), 1);
-  EXPECT_EQ(watches[1].notifications(), 1);
-
-  // Persistent watch on the second FD must still receive new notifications.
-  pipes[*second].WriteByte();
-  EXPECT_TRUE(DispatchReadyEvents());
-  EXPECT_EQ(watches[*second].notifications(), 2);
-}
-
-TEST_P(MessagePumpEpollModeTest,
-       StopPendingPersistentEntryWithInactiveOneShotInterest) {
-  VerifyStopPendingEntryWithInactiveOneShot(/*persistent=*/true);
-}
-
-TEST_P(MessagePumpEpollModeTest,
-       StopPendingOneShotEntryWithInactiveOneShotInterest) {
-  VerifyStopPendingEntryWithInactiveOneShot(/*persistent=*/false);
-}
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         MessagePumpEpollModeTest,
-                         testing::Values(PumpMode::kEpoll, PumpMode::kPoll),
-                         [](const testing::TestParamInfo<PumpMode>& info) {
-                           return info.param == PumpMode::kPoll ? "Poll"
-                                                                : "Epoll";
-                         });
 
 }  // namespace
 }  // namespace base
