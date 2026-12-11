@@ -3326,6 +3326,10 @@ TEST_F(ChromeFileSystemAccessPermissionContextTest,
       {base::DIR_LOCAL_APP_DATA, nullptr, true, false},
       {base::DIR_COMMON_APP_DATA, nullptr, true, false},
       {base::DIR_IE_INTERNET_CACHE, nullptr, false, true},
+      {chrome::DIR_USER_DOCUMENTS, FILE_PATH_LITERAL("WindowsPowerShell"), true,
+       false},
+      {chrome::DIR_USER_DOCUMENTS, FILE_PATH_LITERAL("PowerShell"), true,
+       false},
 #endif
 
 #if BUILDFLAG(IS_MAC)

@@ -721,6 +721,15 @@ GenerateBlockPaths(bool should_normalize_file_path) {
       // directory, but not whole directories.
       BlockPath::CreateRelative(base::DIR_IE_INTERNET_CACHE,
                                 BlockType::kBlockNestedDirectories),
+      // Block Windows PowerShell 5.1 and PowerShell 7+ per-user profile,
+      // configuration (`powershell.config.json`), and module directories, see
+      // crbug.com/579272659.
+      BlockPath::CreateRelative(chrome::DIR_USER_DOCUMENTS,
+                                FILE_PATH_LITERAL("WindowsPowerShell"),
+                                BlockType::kBlockAllChildren),
+      BlockPath::CreateRelative(chrome::DIR_USER_DOCUMENTS,
+                                FILE_PATH_LITERAL("PowerShell"),
+                                BlockType::kBlockAllChildren),
 #endif
 #if BUILDFLAG(IS_MAC)
       // Similar Mac specific blocks.
