@@ -264,7 +264,9 @@ void OOPVideoDecoderService::OnVideoFrameDecoded(
     const std::optional<base::UnguessableToken>& release_token) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(video_decoder_client_remote_.is_bound(), base::NotFatalUntil::M163);
-  CHECK(release_token.has_value(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/585458717): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(release_token.has_value());
 
   // The mojo traits have been coded assuming these conditions.
   CHECK(!frame->metadata().end_of_stream);
