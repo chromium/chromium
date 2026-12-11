@@ -113,7 +113,8 @@ void GenerateRs(Context& ctx, const FieldDescriptor& extension,
     }
   } else {
     std::string mini_descriptor =
-        pool.FindExtensionByName(extension.full_name()).MiniDescriptorEncode();
+        pool.FindExtensionByName(std::string(extension.full_name()).c_str())
+            .MiniDescriptorEncode();
 
     std::string extendee = RsTypePath(ctx, *extension.containing_type());
     std::string number = absl::StrCat(extension.number());

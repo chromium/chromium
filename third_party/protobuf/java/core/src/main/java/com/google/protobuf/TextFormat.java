@@ -1816,7 +1816,9 @@ public final class TextFormat {
       throws ParseException {
     Message.Builder builder = Internal.getDefaultInstance(protoClass).newBuilderForType();
     merge(input, builder);
-    return protoClass.cast(builder.build());
+    @SuppressWarnings("unchecked")
+    T output = (T) builder.build();
+    return output;
   }
 
   /**
@@ -1856,7 +1858,9 @@ public final class TextFormat {
       throws ParseException {
     Message.Builder builder = Internal.getDefaultInstance(protoClass).newBuilderForType();
     merge(input, extensionRegistry, builder);
-    return protoClass.cast(builder.build());
+    @SuppressWarnings("unchecked")
+    T output = (T) builder.build();
+    return output;
   }
 
   /**

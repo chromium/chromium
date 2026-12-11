@@ -20,7 +20,6 @@
 #include "upb/mem/arena.h"
 #include "upb/mini_descriptor/decode.h"
 #include "upb/mini_table/file.h"
-#include "upb/port/overflow.h"
 #include "upb/reflection/common.h"
 #include "upb/reflection/def_type.h"
 #include "upb/reflection/descriptor_bootstrap.h"
@@ -111,11 +110,10 @@ UPB_INLINE void* _upb_DefBuilder_Alloc(upb_DefBuilder* ctx, size_t bytes) {
 UPB_INLINE void* _upb_DefBuilder_AllocCounted(upb_DefBuilder* ctx, size_t size,
                                               size_t count) {
   if (count == 0) return NULL;
-  size_t total_bytes;
-  if (upb_MulOverflow(size, count, &total_bytes)) {
+  if (SIZE_MAX / size < count) {
     _upb_DefBuilder_OomErr(ctx);
   }
-  return _upb_DefBuilder_Alloc(ctx, total_bytes);
+  return _upb_DefBuilder_Alloc(ctx, size * count);
 }
 
 #define UPB_DEFBUILDER_ALLOCARRAY(ctx, type, count) \
@@ -155,16 +153,14 @@ UPB_INLINE void _upb_DefBuilder_CheckIdentFull(upb_DefBuilder* ctx,
     const char c = name.data[i];
     const char d = c | 0x20;  // force lowercase
     const bool is_alpha = (('a' <= d) & (d <= 'z')) | (c == '_');
-    // Accept a leading digit even though protoc would reject it because the
-    // C++ DescriptorPool accepts it, and upb should be as relaxed as C++.
-    const bool is_number = ('0' <= c) & (c <= '9');
+    const bool is_numer = ('0' <= c) & (c <= '9') & !start;
     const bool is_dot = (c == '.') & !start;
 
-    good &= is_alpha | is_number | is_dot;
-    start = (c == '.');
+    good &= is_alpha | is_numer | is_dot;
+    start = is_dot;
   }
 
-  if (!good || start) _upb_DefBuilder_CheckIdentSlow(ctx, name, true);
+  if (!good) _upb_DefBuilder_CheckIdentSlow(ctx, name, true);
 }
 
 UPB_INLINE bool _upb_DefBuilder_IsLegacyEdition(google_protobuf_Edition edition) {

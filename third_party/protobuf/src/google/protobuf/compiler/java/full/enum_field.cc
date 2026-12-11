@@ -18,12 +18,10 @@
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/strings/str_cat.h"
-#include "google/protobuf/compiler/code_generator_lite.h"
 #include "google/protobuf/compiler/java/context.h"
 #include "google/protobuf/compiler/java/doc_comment.h"
 #include "google/protobuf/compiler/java/field_common.h"
 #include "google/protobuf/compiler/java/helpers.h"
-#include "google/protobuf/compiler/java/full/field_generator.h"
 #include "google/protobuf/compiler/java/internal_helpers.h"
 #include "google/protobuf/compiler/java/name_resolver.h"
 #include "google/protobuf/io/printer.h"
@@ -41,8 +39,9 @@ namespace {
 using Semantic = ::google::protobuf::io::AnnotationCollector::Semantic;
 
 void SetEnumVariables(
-    const FieldDescriptor* descriptor, int bit_index,
-    const FieldGeneratorInfo* info, ClassNameResolver* name_resolver,
+    const FieldDescriptor* descriptor, int message_bit_index,
+    int builder_bit_index, const FieldGeneratorInfo* info,
+    ClassNameResolver* name_resolver,
     absl::flat_hash_map<absl::string_view, std::string>* variables,
     Context* context) {
   SetCommonFieldVariables(descriptor, info, variables);
@@ -75,26 +74,27 @@ void SetEnumVariables(
     // For singular messages and builders, one bit is used for the hasField bit.
     // Note that these have a trailing ";".
     (*variables)["set_has_field_bit_to_local"] =
-        GenerateSetBitToLocal(bit_index);
-    (*variables)["is_field_present"] = GenerateGetBit(bit_index);
+        GenerateSetBitToLocal(message_bit_index);
+    (*variables)["is_field_present_message"] =
+        GenerateGetBit(message_bit_index);
   } else {
     (*variables)["set_has_field_bit_to_local"] = "";
-    variables->insert({"is_field_present",
+    variables->insert({"is_field_present_message",
                        absl::StrCat((*variables)["name"], "_ != ",
                                     (*variables)["default"], ".getNumber()")});
   }
 
   // Always track the presence of a field explicitly in the builder, regardless
   // of syntax.
-  (*variables)["get_has_field_bit"] = GenerateGetBit(bit_index);
+  (*variables)["get_has_field_bit_builder"] = GenerateGetBit(builder_bit_index);
   (*variables)["get_has_field_bit_from_local"] =
-      GenerateGetBitFromLocal(bit_index);
+      GenerateGetBitFromLocal(builder_bit_index);
 
   // Note that these have a trailing ";".
-  (*variables)["set_has_field_bit"] =
-      absl::StrCat(GenerateSetBit(bit_index), ";");
-  (*variables)["clear_has_field_bit"] =
-      absl::StrCat(GenerateClearBit(bit_index), ";");
+  (*variables)["set_has_field_bit_builder"] =
+      absl::StrCat(GenerateSetBit(builder_bit_index), ";");
+  (*variables)["clear_has_field_bit_builder"] =
+      absl::StrCat(GenerateClearBit(builder_bit_index), ";");
 
   (*variables)["unknown"] =
       SupportUnknownEnumValue(descriptor)
@@ -107,16 +107,35 @@ void SetEnumVariables(
 // ===================================================================
 
 ImmutableEnumFieldGenerator::ImmutableEnumFieldGenerator(
-    const FieldDescriptor* descriptor, int bit_index, Context* context)
-    : ImmutableFieldGenerator(descriptor, bit_index, context) {
-  SetEnumVariables(descriptor, bit_index,
+    const FieldDescriptor* descriptor, int message_bit_index,
+    int builder_bit_index, Context* context)
+    : descriptor_(descriptor),
+      message_bit_index_(message_bit_index),
+      builder_bit_index_(builder_bit_index),
+      context_(context),
+      name_resolver_(context->GetNameResolver()) {
+  SetEnumVariables(descriptor, message_bit_index, builder_bit_index,
                    context->GetFieldGeneratorInfo(descriptor), name_resolver_,
                    &variables_, context);
 }
 
 ImmutableEnumFieldGenerator::~ImmutableEnumFieldGenerator() = default;
 
-void ImmutableEnumFieldGenerator::GenerateInterfaceHasMethod(
+int ImmutableEnumFieldGenerator::GetMessageBitIndex() const {
+  return message_bit_index_;
+}
+
+int ImmutableEnumFieldGenerator::GetBuilderBitIndex() const {
+  return builder_bit_index_;
+}
+
+int ImmutableEnumFieldGenerator::GetNumBitsForMessage() const {
+  return HasHasbit(descriptor_) ? 1 : 0;
+}
+
+int ImmutableEnumFieldGenerator::GetNumBitsForBuilder() const { return 1; }
+
+void ImmutableEnumFieldGenerator::GenerateInterfaceMembers(
     io::Printer* printer) const {
   if (descriptor_->has_presence()) {
     WriteFieldAccessorDocComment(printer, descriptor_, HAZZER,
@@ -124,48 +143,30 @@ void ImmutableEnumFieldGenerator::GenerateInterfaceHasMethod(
     printer->Print(variables_,
                    "$deprecation$boolean has$capitalized_name$();\n");
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateInterfaceGetValueMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, GETTER,
                                           context_->options());
     printer->Print(variables_,
                    "$deprecation$int get$capitalized_name$Value();\n");
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateInterfaceGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, GETTER,
                                context_->options());
   printer->Print(variables_, "$deprecation$$type$ get$capitalized_name$();\n");
 }
 
-void ImmutableEnumFieldGenerator::GenerateInterfaceMembers(
-    io::Printer* printer) const {
-  GenerateInterfaceHasMethod(printer);
-  GenerateInterfaceGetValueMethod(printer);
-  GenerateInterfaceGetMethod(printer);
-}
-
-void ImmutableEnumFieldGenerator::GenerateHasMethod(
-    io::Printer* printer) const {
+void ImmutableEnumFieldGenerator::GenerateMembers(io::Printer* printer) const {
+  printer->Print(variables_, "private int $name$_ = $default_number$;\n");
+  PrintExtraFieldInfo(variables_, printer);
   if (descriptor_->has_presence()) {
     WriteFieldAccessorDocComment(printer, descriptor_, HAZZER,
                                  context_->options());
     printer->Print(variables_,
                    "@java.lang.Override $deprecation$public boolean "
                    "${$has$capitalized_name$$}$() {\n"
-                   "  return $is_field_present$;\n"
+                   "  return $is_field_present_message$;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateGetValueMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, GETTER,
                                           context_->options());
@@ -176,10 +177,6 @@ void ImmutableEnumFieldGenerator::GenerateGetValueMethod(
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, GETTER,
                                context_->options());
   printer->Print(variables_,
@@ -191,30 +188,19 @@ void ImmutableEnumFieldGenerator::GenerateGetMethod(
   printer->Annotate("{", "}", descriptor_);
 }
 
-void ImmutableEnumFieldGenerator::GenerateMembers(io::Printer* printer) const {
-  printer->Print(variables_, "private int $name$_ = $default_number$;\n");
-  PrintExtraFieldInfo(variables_, printer);
-  GenerateHasMethod(printer);
-  GenerateGetValueMethod(printer);
-  GenerateGetMethod(printer);
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderHasMethod(
+void ImmutableEnumFieldGenerator::GenerateBuilderMembers(
     io::Printer* printer) const {
+  printer->Print(variables_, "private int $name$_ = $default_number$;\n");
   if (descriptor_->has_presence()) {
     WriteFieldAccessorDocComment(printer, descriptor_, HAZZER,
                                  context_->options());
     printer->Print(variables_,
                    "@java.lang.Override $deprecation$public boolean "
                    "${$has$capitalized_name$$}$() {\n"
-                   "  return $get_has_field_bit$;\n"
+                   "  return $get_has_field_bit_builder$;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderGetValueMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, GETTER,
                                           context_->options());
@@ -224,12 +210,6 @@ void ImmutableEnumFieldGenerator::GenerateBuilderGetValueMethod(
                    "  return $name$_;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
-  }
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderSetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, SETTER,
                                           context_->options(),
                                           /* builder */ true);
@@ -237,16 +217,12 @@ void ImmutableEnumFieldGenerator::GenerateBuilderSetValueMethod(
                    "$deprecation$public Builder "
                    "${$set$capitalized_name$Value$}$(int value) {\n"
                    "  $name$_ = value;\n"
-                   "  $set_has_field_bit$\n"
+                   "  $set_has_field_bit_builder$\n"
                    "  onChanged();\n"
                    "  return this;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_, Semantic::kSet);
   }
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, GETTER,
                                context_->options());
   printer->Print(variables_,
@@ -256,10 +232,6 @@ void ImmutableEnumFieldGenerator::GenerateBuilderGetMethod(
                  "  return result == null ? $unknown$ : result;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderSetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, SETTER,
                                context_->options(),
                                /* builder */ true);
@@ -267,39 +239,24 @@ void ImmutableEnumFieldGenerator::GenerateBuilderSetMethod(
                  "$deprecation$public Builder "
                  "${$set$capitalized_name$$}$($type$ value) {\n"
                  "  $null_check$\n"
-                 "  $set_has_field_bit$\n"
+                 "  $set_has_field_bit_builder$\n"
                  "  $name$_ = value.getNumber();\n"
                  "  onChanged();\n"
                  "  return this;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderClearMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, CLEARER,
                                context_->options(),
                                /* builder */ true);
   printer->Print(
       variables_,
       "$deprecation$public Builder ${$clear$capitalized_name$$}$() {\n"
-      "  $clear_has_field_bit$\n"
+      "  $clear_has_field_bit_builder$\n"
       "  $name$_ = $default_number$;\n"
       "  onChanged();\n"
       "  return this;\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void ImmutableEnumFieldGenerator::GenerateBuilderMembers(
-    io::Printer* printer) const {
-  printer->Print(variables_, "private int $name$_ = $default_number$;\n");
-  GenerateBuilderHasMethod(printer);
-  GenerateBuilderGetValueMethod(printer);
-  GenerateBuilderSetValueMethod(printer);
-  GenerateBuilderGetMethod(printer);
-  GenerateBuilderSetMethod(printer);
-  GenerateBuilderClearMethod(printer);
 }
 
 void ImmutableEnumFieldGenerator::GenerateFieldBuilderInitializationCode(
@@ -342,7 +299,7 @@ void ImmutableEnumFieldGenerator::GenerateBuildingCode(
   printer->Print(variables_,
                  "if ($get_has_field_bit_from_local$) {\n"
                  "  result.$name$_ = $name$_;\n");
-  if (GetNumBits() > 0) {
+  if (GetNumBitsForMessage() > 0) {
     printer->Print(variables_, "  $set_has_field_bit_to_local$;\n");
   }
   printer->Print("}\n");
@@ -353,7 +310,7 @@ void ImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
   if (SupportUnknownEnumValue(descriptor_)) {
     printer->Print(variables_,
                    "$name$_ = input.readEnum();\n"
-                   "$set_has_field_bit$\n");
+                   "$set_has_field_bit_builder$\n");
   } else {
     printer->Print(variables_,
                    "int tmpRaw = input.readEnum();\n"
@@ -363,7 +320,7 @@ void ImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
                    "  mergeUnknownVarintField($number$, tmpRaw);\n"
                    "} else {\n"
                    "  $name$_ = tmpRaw;\n"
-                   "  $set_has_field_bit$\n"
+                   "  $set_has_field_bit_builder$\n"
                    "}\n");
   }
 }
@@ -371,7 +328,7 @@ void ImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
 void ImmutableEnumFieldGenerator::GenerateSerializationCode(
     io::Printer* printer) const {
   printer->Print(variables_,
-                 "if ($is_field_present$) {\n"
+                 "if ($is_field_present_message$) {\n"
                  "  output.writeEnum($number$, $name$_);\n"
                  "}\n");
 }
@@ -379,7 +336,7 @@ void ImmutableEnumFieldGenerator::GenerateSerializationCode(
 void ImmutableEnumFieldGenerator::GenerateSerializedSizeCode(
     io::Printer* printer) const {
   printer->Print(variables_,
-                 "if ($is_field_present$) {\n"
+                 "if ($is_field_present_message$) {\n"
                  "  size += com.google.protobuf.CodedOutputStream\n"
                  "    .computeEnumSize($number$, $name$_);\n"
                  "}\n");
@@ -403,8 +360,10 @@ std::string ImmutableEnumFieldGenerator::GetBoxedType() const {
 // ===================================================================
 
 ImmutableEnumOneofFieldGenerator::ImmutableEnumOneofFieldGenerator(
-    const FieldDescriptor* descriptor, int bit_index, Context* context)
-    : ImmutableEnumFieldGenerator(descriptor, bit_index, context) {
+    const FieldDescriptor* descriptor, int message_bit_index,
+    int builder_bit_index, Context* context)
+    : ImmutableEnumFieldGenerator(descriptor, message_bit_index,
+                                  builder_bit_index, context) {
   const OneofGeneratorInfo* info =
       context->GetOneofGeneratorInfo(descriptor->containing_oneof());
   SetCommonOneofVariables(descriptor, info, &variables_);
@@ -412,8 +371,9 @@ ImmutableEnumOneofFieldGenerator::ImmutableEnumOneofFieldGenerator(
 
 ImmutableEnumOneofFieldGenerator::~ImmutableEnumOneofFieldGenerator() = default;
 
-void ImmutableEnumOneofFieldGenerator::GenerateHasMethod(
+void ImmutableEnumOneofFieldGenerator::GenerateMembers(
     io::Printer* printer) const {
+  PrintExtraFieldInfo(variables_, printer);
   ABSL_DCHECK(descriptor_->has_presence());
   WriteFieldAccessorDocComment(printer, descriptor_, HAZZER,
                                context_->options());
@@ -422,10 +382,7 @@ void ImmutableEnumOneofFieldGenerator::GenerateHasMethod(
                  "  return $has_oneof_case_message$;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
 
-void ImmutableEnumOneofFieldGenerator::GenerateGetValueMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, GETTER,
                                           context_->options());
@@ -439,10 +396,6 @@ void ImmutableEnumOneofFieldGenerator::GenerateGetValueMethod(
         "}\n");
     printer->Annotate("{", "}", descriptor_);
   }
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, GETTER,
                                context_->options());
   printer->Print(variables_,
@@ -457,15 +410,7 @@ void ImmutableEnumOneofFieldGenerator::GenerateGetMethod(
   printer->Annotate("{", "}", descriptor_);
 }
 
-void ImmutableEnumOneofFieldGenerator::GenerateMembers(
-    io::Printer* printer) const {
-  PrintExtraFieldInfo(variables_, printer);
-  GenerateHasMethod(printer);
-  GenerateGetValueMethod(printer);
-  GenerateGetMethod(printer);
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderHasMethod(
+void ImmutableEnumOneofFieldGenerator::GenerateBuilderMembers(
     io::Printer* printer) const {
   ABSL_DCHECK(descriptor_->has_presence());
   WriteFieldAccessorDocComment(printer, descriptor_, HAZZER,
@@ -476,10 +421,7 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderHasMethod(
                  "  return $has_oneof_case_message$;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
 
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderGetValueMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, GETTER,
                                           context_->options());
@@ -493,38 +435,19 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderGetValueMethod(
         "  return $default_number$;\n"
         "}\n");
     printer->Annotate("{", "}", descriptor_);
-  }
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderSetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, SETTER,
                                           context_->options(),
                                           /* builder */ true);
-    printer->Print(
-        variables_,
-        "$deprecation$public Builder "
-        "${$set$capitalized_name$Value$}$(int value) {\n"
-        "  switch ($oneof_name$Case_) {\n"
-        "  default:\n"
-        "    clear$oneof_capitalized_name$HasBits(); // fallthrough\n"
-        "  case 0:\n"
-        "    $set_oneof_case_message$;\n"
-        "    $set_has_field_bit$ // fallthrough\n"
-        "  case $number$:\n"
-        "    break;\n"
-        "  }\n"
-        "  $oneof_name$_ = value;\n"
-        "  onChanged();\n"
-        "  return this;\n"
-        "}\n");
+    printer->Print(variables_,
+                   "$deprecation$public Builder "
+                   "${$set$capitalized_name$Value$}$(int value) {\n"
+                   "  $set_oneof_case_message$;\n"
+                   "  $oneof_name$_ = value;\n"
+                   "  onChanged();\n"
+                   "  return this;\n"
+                   "}\n");
     printer->Annotate("{", "}", descriptor_, Semantic::kSet);
   }
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, GETTER,
                                context_->options());
   printer->Print(variables_,
@@ -538,10 +461,7 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderGetMethod(
                  "  return $default$;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
 
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderSetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, SETTER,
                                context_->options(),
                                /* builder */ true);
@@ -549,24 +469,13 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderSetMethod(
                  "$deprecation$public Builder "
                  "${$set$capitalized_name$$}$($type$ value) {\n"
                  "  $null_check$\n"
-                 "  switch ($oneof_name$Case_) {\n"
-                 "  default:\n"
-                 "    clear$oneof_capitalized_name$HasBits(); // fallthrough\n"
-                 "  case 0:\n"
-                 "    $set_oneof_case_message$;\n"
-                 "    $set_has_field_bit$ // fallthrough\n"
-                 "  case $number$:\n"
-                 "    break;\n"
-                 "  }\n"
+                 "  $set_oneof_case_message$;\n"
                  "  $oneof_name$_ = value.getNumber();\n"
                  "  onChanged();\n"
                  "  return this;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
 
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderClearMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, CLEARER,
                                context_->options(),
                                /* builder */ true);
@@ -575,24 +484,12 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderClearMethod(
       "$deprecation$public Builder ${$clear$capitalized_name$$}$() {\n"
       "  if ($has_oneof_case_message$) {\n"
       "    $clear_oneof_case_message$;\n"
-      "    $clear_has_field_bit$\n"
       "    $oneof_name$_ = null;\n"
       "    onChanged();\n"
       "  }\n"
       "  return this;\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderMembers(
-    io::Printer* printer) const {
-  GenerateBuilderHasMethod(printer);
-  GenerateBuilderGetValueMethod(printer);
-  GenerateBuilderSetValueMethod(printer);
-  GenerateBuilderGetMethod(printer);
-  GenerateBuilderSetMethod(printer);
-  GenerateBuilderClearMethod(printer);
-  GenerateBuilderParseMethod(printer);
 }
 
 void ImmutableEnumOneofFieldGenerator::GenerateBuilderClearCode(
@@ -602,7 +499,7 @@ void ImmutableEnumOneofFieldGenerator::GenerateBuilderClearCode(
 
 void ImmutableEnumOneofFieldGenerator::GenerateBuildingCode(
     io::Printer* printer) const {
-  // No-Op: Handled by single block statement in GenerateBuildPartialShard.
+  // No-Op: Handled by single statement for the oneof
 }
 
 void ImmutableEnumOneofFieldGenerator::GenerateMergingCode(
@@ -617,54 +514,25 @@ void ImmutableEnumOneofFieldGenerator::GenerateMergingCode(
   }
 }
 
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderParseMethod(
+void ImmutableEnumOneofFieldGenerator::GenerateBuilderParsingCode(
     io::Printer* printer) const {
-  printer->Print(variables_,
-                 "private void parse$capitalized_name$(\n"
-                 "    com.google.protobuf.CodedInputStream input)\n"
-                 "    throws java.io.IOException {\n");
-  printer->Indent();
   if (SupportUnknownEnumValue(descriptor_)) {
     printer->Print(variables_,
                    "int rawValue = input.readEnum();\n"
-                   "switch ($oneof_name$Case_) {\n"
-                   "default:\n"
-                   "  clear$oneof_capitalized_name$HasBits(); // fallthrough\n"
-                   "case 0:\n"
-                   "  $set_oneof_case_message$;\n"
-                   "  $set_has_field_bit$ // fallthrough\n"
-                   "case $number$:\n"
-                   "  break;\n"
-                   "}\n"
+                   "$set_oneof_case_message$;\n"
                    "$oneof_name$_ = rawValue;\n");
   } else {
-    printer->Print(
-        variables_,
-        "int rawValue = input.readEnum();\n"
-        "$type$ value =\n"
-        "    $type$.forNumber(rawValue);\n"
-        "if (value == null) {\n"
-        "  mergeUnknownVarintField($number$, rawValue);\n"
-        "} else {\n"
-        "  switch ($oneof_name$Case_) {\n"
-        "  default:\n"
-        "    clear$oneof_capitalized_name$HasBits(); // fallthrough\n"
-        "  case 0:\n"
-        "    $set_oneof_case_message$;\n"
-        "    $set_has_field_bit$ // fallthrough\n"
-        "  case $number$:\n"
-        "    break;\n"
-        "  }\n"
-        "  $oneof_name$_ = rawValue;\n"
-        "}\n");
+    printer->Print(variables_,
+                   "int rawValue = input.readEnum();\n"
+                   "$type$ value =\n"
+                   "    $type$.forNumber(rawValue);\n"
+                   "if (value == null) {\n"
+                   "  mergeUnknownVarintField($number$, rawValue);\n"
+                   "} else {\n"
+                   "  $set_oneof_case_message$;\n"
+                   "  $oneof_name$_ = rawValue;\n"
+                   "}\n");
   }
-  printer->Outdent();
-  printer->Print("}\n");
-}
-
-void ImmutableEnumOneofFieldGenerator::GenerateBuilderParsingCode(
-    io::Printer* printer) const {
-  printer->Print(variables_, "parse$capitalized_name$(input);\n");
 }
 
 void ImmutableEnumOneofFieldGenerator::GenerateSerializationCode(
@@ -718,134 +586,47 @@ void ImmutableEnumOneofFieldGenerator::GenerateHashCode(
 // ===================================================================
 
 RepeatedImmutableEnumFieldGenerator::RepeatedImmutableEnumFieldGenerator(
-    const FieldDescriptor* descriptor, int bit_index, Context* context)
-    : ImmutableEnumFieldGenerator(descriptor, bit_index, context) {}
+    const FieldDescriptor* descriptor, int message_bit_index,
+    int builder_bit_index, Context* context)
+    : ImmutableEnumFieldGenerator(descriptor, message_bit_index,
+                                  builder_bit_index, context) {}
 
 RepeatedImmutableEnumFieldGenerator::~RepeatedImmutableEnumFieldGenerator() =
     default;
 
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceGetListMethod(
+int RepeatedImmutableEnumFieldGenerator::GetNumBitsForMessage() const {
+  return 0;
+}
+
+int RepeatedImmutableEnumFieldGenerator::GetNumBitsForBuilder() const {
+  return 1;
+}
+
+void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceMembers(
     io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_GETTER,
                                context_->options());
   printer->Print(
       variables_,
       "$deprecation$java.util.List<$type$> get$capitalized_name$List();\n");
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceGetCountMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_COUNT,
                                context_->options());
   printer->Print(variables_,
                  "$deprecation$int get$capitalized_name$Count();\n");
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_INDEXED_GETTER,
                                context_->options());
   printer->Print(variables_,
                  "$deprecation$$type$ get$capitalized_name$(int index);\n");
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceGetValueListMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, LIST_GETTER,
                                           context_->options());
     printer->Print(variables_,
                    "$deprecation$java.util.List<java.lang.Integer>\n"
                    "get$capitalized_name$ValueList();\n");
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceGetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(
         printer, descriptor_, LIST_INDEXED_GETTER, context_->options());
     printer->Print(variables_,
                    "$deprecation$int get$capitalized_name$Value(int index);\n");
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateInterfaceMembers(
-    io::Printer* printer) const {
-  GenerateInterfaceGetListMethod(printer);
-  GenerateInterfaceGetCountMethod(printer);
-  GenerateInterfaceGetMethod(printer);
-  GenerateInterfaceGetValueListMethod(printer);
-  GenerateInterfaceGetValueMethod(printer);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateGetListMethod(
-    io::Printer* printer) const {
-  WriteFieldAccessorDocComment(printer, descriptor_, LIST_GETTER,
-                               context_->options());
-  printer->Print(variables_,
-                 "@java.lang.Override\n"
-                 "$deprecation$public java.util.List<$type$> "
-                 "${$get$capitalized_name$List$}$() {\n"
-                 "  return new com.google.protobuf.Internal.IntListAdapter<\n"
-                 "      $type$>($name$_, $name$_converter_);\n"
-                 "}\n");
-  printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateGetCountMethod(
-    io::Printer* printer) const {
-  WriteFieldAccessorDocComment(printer, descriptor_, LIST_COUNT,
-                               context_->options());
-  printer->Print(
-      variables_,
-      "@java.lang.Override\n"
-      "$deprecation$public int ${$get$capitalized_name$Count$}$() {\n"
-      "  return $name$_.size();\n"
-      "}\n");
-  printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateGetMethod(
-    io::Printer* printer) const {
-  WriteFieldAccessorDocComment(printer, descriptor_, LIST_INDEXED_GETTER,
-                               context_->options());
-  printer->Print(
-      variables_,
-      "@java.lang.Override\n"
-      "$deprecation$public $type$ ${$get$capitalized_name$$}$(int index) {\n"
-      "  return $name$_converter_.convert($name$_.getInt(index));\n"
-      "}\n");
-  printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateGetValueListMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
-    WriteFieldEnumValueAccessorDocComment(printer, descriptor_, LIST_GETTER,
-                                          context_->options());
-    printer->Print(variables_,
-                   "@java.lang.Override\n"
-                   "$deprecation$public java.util.List<java.lang.Integer>\n"
-                   "${$get$capitalized_name$ValueList$}$() {\n"
-                   "  return $name$_;\n"
-                   "}\n");
-    printer->Annotate("{", "}", descriptor_);
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateGetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
-    WriteFieldEnumValueAccessorDocComment(
-        printer, descriptor_, LIST_INDEXED_GETTER, context_->options());
-    printer->Print(variables_,
-                   "@java.lang.Override\n"
-                   "$deprecation$public int "
-                   "${$get$capitalized_name$Value$}$(int index) {\n"
-                   "  return $name$_.getInt(index);\n"
-                   "}\n");
-    printer->Annotate("{", "}", descriptor_);
   }
 }
 
@@ -867,46 +648,85 @@ void RepeatedImmutableEnumFieldGenerator::GenerateMembers(
       "          }\n"
       "        };\n");
   PrintExtraFieldInfo(variables_, printer);
-  GenerateGetListMethod(printer);
-  GenerateGetCountMethod(printer);
-  GenerateGetMethod(printer);
-  GenerateGetValueListMethod(printer);
-  GenerateGetValueMethod(printer);
+  WriteFieldAccessorDocComment(printer, descriptor_, LIST_GETTER,
+                               context_->options());
+  printer->Print(variables_,
+                 "@java.lang.Override\n"
+                 "$deprecation$public java.util.List<$type$> "
+                 "${$get$capitalized_name$List$}$() {\n"
+                 "  return new com.google.protobuf.Internal.IntListAdapter<\n"
+                 "      $type$>($name$_, $name$_converter_);\n"
+                 "}\n");
+  printer->Annotate("{", "}", descriptor_);
+  WriteFieldAccessorDocComment(printer, descriptor_, LIST_COUNT,
+                               context_->options());
+  printer->Print(
+      variables_,
+      "@java.lang.Override\n"
+      "$deprecation$public int ${$get$capitalized_name$Count$}$() {\n"
+      "  return $name$_.size();\n"
+      "}\n");
+  printer->Annotate("{", "}", descriptor_);
+  WriteFieldAccessorDocComment(printer, descriptor_, LIST_INDEXED_GETTER,
+                               context_->options());
+  printer->Print(
+      variables_,
+      "@java.lang.Override\n"
+      "$deprecation$public $type$ ${$get$capitalized_name$$}$(int index) {\n"
+      "  return $name$_converter_.convert($name$_.getInt(index));\n"
+      "}\n");
+  printer->Annotate("{", "}", descriptor_);
+  if (SupportUnknownEnumValue(descriptor_)) {
+    WriteFieldEnumValueAccessorDocComment(printer, descriptor_, LIST_GETTER,
+                                          context_->options());
+    printer->Print(variables_,
+                   "@java.lang.Override\n"
+                   "$deprecation$public java.util.List<java.lang.Integer>\n"
+                   "${$get$capitalized_name$ValueList$}$() {\n"
+                   "  return $name$_;\n"
+                   "}\n");
+    printer->Annotate("{", "}", descriptor_);
+    WriteFieldEnumValueAccessorDocComment(
+        printer, descriptor_, LIST_INDEXED_GETTER, context_->options());
+    printer->Print(variables_,
+                   "@java.lang.Override\n"
+                   "$deprecation$public int "
+                   "${$get$capitalized_name$Value$}$(int index) {\n"
+                   "  return $name$_.getInt(index);\n"
+                   "}\n");
+    printer->Annotate("{", "}", descriptor_);
+  }
 
   if (descriptor_->is_packed()) {
     printer->Print(variables_, "private int $name$MemoizedSerializedSize;\n");
   }
 }
 
-void RepeatedImmutableEnumFieldGenerator::GenerateEnsureIsMutableMethod(
+void RepeatedImmutableEnumFieldGenerator::GenerateBuilderMembers(
     io::Printer* printer) const {
-  printer->Print(
-      variables_,
-      "private $field_list_type$ $name$_ = $empty_list$;\n"
-      "private void ensure$capitalized_name$IsMutable(int capacity) {\n"
-      "  if (!$name$_.isModifiable()) {\n"
-      "    $name$_ = makeMutableCopy($name$_, capacity);\n"
-      "  }\n"
-      "  $set_has_field_bit$\n"
-      "}\n");
-}
+  printer->Print(variables_,
+                 "private $field_list_type$ $name$_ = $empty_list$;\n"
+                 "private void ensure$capitalized_name$IsMutable() {\n"
+                 "  if (!$name$_.isModifiable()) {\n"
+                 "    $name$_ = makeMutableCopy($name$_);\n"
+                 "  }\n"
+                 "  $set_has_field_bit_builder$\n"
+                 "}\n");
 
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetListMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_GETTER,
                                context_->options());
   printer->Print(
       variables_,
+      // Note:  We return an unmodifiable list because otherwise the caller
+      //   could hold on to the returned list and modify it after the message
+      //   has been built, thus mutating the message which is supposed to be
+      //   immutable.
       "$deprecation$public java.util.List<$type$> "
       "${$get$capitalized_name$List$}$() {\n"
       "  return new com.google.protobuf.Internal.IntListAdapter<\n"
       "      $type$>($name$_, $name$_converter_);\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetCountMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_COUNT,
                                context_->options());
   printer->Print(
@@ -915,10 +735,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetCountMethod(
       "  return $name$_.size();\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_INDEXED_GETTER,
                                context_->options());
   printer->Print(
@@ -927,10 +743,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetMethod(
       "  return $name$_converter_.convert($name$_.getInt(index));\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderSetMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_INDEXED_SETTER,
                                context_->options(),
                                /* builder */ true);
@@ -938,16 +750,12 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderSetMethod(
                  "$deprecation$public Builder ${$set$capitalized_name$$}$(\n"
                  "    int index, $type$ value) {\n"
                  "  $null_check$\n"
-                 "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                 "  ensure$capitalized_name$IsMutable();\n"
                  "  $name$_.setInt(index, value.getNumber());\n"
                  "  onChanged();\n"
                  "  return this;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_ADDER,
                                context_->options(),
                                /* builder */ true);
@@ -955,23 +763,19 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddMethod(
                  "$deprecation$public Builder "
                  "${$add$capitalized_name$$}$($type$ value) {\n"
                  "  $null_check$\n"
-                 "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                 "  ensure$capitalized_name$IsMutable();\n"
                  "  $name$_.addInt(value.getNumber());\n"
                  "  onChanged();\n"
                  "  return this;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddAllMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, LIST_MULTI_ADDER,
                                context_->options(),
                                /* builder */ true);
   printer->Print(variables_,
                  "$deprecation$public Builder ${$addAll$capitalized_name$$}$(\n"
                  "    java.lang.Iterable<? extends $type$> values) {\n"
-                 "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                 "  ensure$capitalized_name$IsMutable();\n"
                  "  for ($type$ value : values) {\n"
                  "    $name$_.addInt(value.getNumber());\n"
                  "  }\n"
@@ -979,10 +783,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddAllMethod(
                  "  return this;\n"
                  "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderClearMethod(
-    io::Printer* printer) const {
   WriteFieldAccessorDocComment(printer, descriptor_, CLEARER,
                                context_->options(),
                                /* builder */ true);
@@ -990,15 +790,12 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderClearMethod(
       variables_,
       "$deprecation$public Builder ${$clear$capitalized_name$$}$() {\n"
       "  $name$_ = $empty_list$;\n"
-      "  $clear_has_field_bit$\n"
+      "  $clear_has_field_bit_builder$\n"
       "  $on_changed$\n"
       "  return this;\n"
       "}\n");
   printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-}
 
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetValueListMethod(
-    io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, LIST_GETTER,
                                           context_->options());
@@ -1009,12 +806,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetValueListMethod(
                    "  return $name$_;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(
         printer, descriptor_, LIST_INDEXED_GETTER, context_->options());
     printer->Print(variables_,
@@ -1023,12 +814,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderGetValueMethod(
                    "  return $name$_.getInt(index);\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_);
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderSetValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(
         printer, descriptor_, LIST_INDEXED_SETTER, context_->options(),
         /* builder */ true);
@@ -1036,36 +821,24 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderSetValueMethod(
         variables_,
         "$deprecation$public Builder ${$set$capitalized_name$Value$}$(\n"
         "    int index, int value) {\n"
-        "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+        "  ensure$capitalized_name$IsMutable();\n"
         "  $name$_.setInt(index, value);\n"
         "  onChanged();\n"
         "  return this;\n"
         "}\n");
     printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_, LIST_ADDER,
                                           context_->options(),
                                           /* builder */ true);
     printer->Print(variables_,
                    "$deprecation$public Builder "
                    "${$add$capitalized_name$Value$}$(int value) {\n"
-                   "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                   "  ensure$capitalized_name$IsMutable();\n"
                    "  $name$_.addInt(value);\n"
                    "  onChanged();\n"
                    "  return this;\n"
                    "}\n");
     printer->Annotate("{", "}", descriptor_, Semantic::kSet);
-  }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddAllValueMethod(
-    io::Printer* printer) const {
-  if (SupportUnknownEnumValue(descriptor_)) {
     WriteFieldEnumValueAccessorDocComment(printer, descriptor_,
                                           LIST_MULTI_ADDER, context_->options(),
                                           /* builder */ true);
@@ -1073,7 +846,7 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddAllValueMethod(
         variables_,
         "$deprecation$public Builder ${$addAll$capitalized_name$Value$}$(\n"
         "    java.lang.Iterable<java.lang.Integer> values) {\n"
-        "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+        "  ensure$capitalized_name$IsMutable();\n"
         "  for (int value : values) {\n"
         "    $name$_.addInt(value);\n"
         "  }\n"
@@ -1082,23 +855,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderAddAllValueMethod(
         "}\n");
     printer->Annotate("{", "}", descriptor_);
   }
-}
-
-void RepeatedImmutableEnumFieldGenerator::GenerateBuilderMembers(
-    io::Printer* printer) const {
-  GenerateEnsureIsMutableMethod(printer);
-  GenerateBuilderGetListMethod(printer);
-  GenerateBuilderGetCountMethod(printer);
-  GenerateBuilderGetMethod(printer);
-  GenerateBuilderSetMethod(printer);
-  GenerateBuilderAddMethod(printer);
-  GenerateBuilderAddAllMethod(printer);
-  GenerateBuilderClearMethod(printer);
-  GenerateBuilderGetValueListMethod(printer);
-  GenerateBuilderGetValueMethod(printer);
-  GenerateBuilderSetValueMethod(printer);
-  GenerateBuilderAddValueMethod(printer);
-  GenerateBuilderAddAllValueMethod(printer);
 }
 
 void RepeatedImmutableEnumFieldGenerator::
@@ -1128,9 +884,9 @@ void RepeatedImmutableEnumFieldGenerator::GenerateMergingCode(
                  "  if ($name$_.isEmpty()) {\n"
                  "    $name$_ = other.$name$_;\n"
                  "    $name_make_immutable$;\n"
-                 "    $set_has_field_bit$\n"
+                 "    $set_has_field_bit_builder$\n"
                  "  } else {\n"
-                 "    ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                 "    ensure$capitalized_name$IsMutable();\n"
                  "    $name$_.addAll(other.$name$_);\n"
                  "  }\n"
                  "  $on_changed$\n"
@@ -1154,7 +910,7 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
   if (SupportUnknownEnumValue(descriptor_)) {
     printer->Print(variables_,
                    "int tmpRaw = input.readEnum();\n"
-                   "ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                   "ensure$capitalized_name$IsMutable();\n"
                    "$name$_.addInt(tmpRaw);\n");
   } else {
     printer->Print(variables_,
@@ -1164,7 +920,7 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
                    "if (tmpValue == null) {\n"
                    "  mergeUnknownVarintField($number$, tmpRaw);\n"
                    "} else {\n"
-                   "  ensure$capitalized_name$IsMutable(/* capacity= */ -1);\n"
+                   "  ensure$capitalized_name$IsMutable();\n"
                    "  $name$_.addInt(tmpRaw);\n"
                    "}\n");
   }
@@ -1173,39 +929,19 @@ void RepeatedImmutableEnumFieldGenerator::GenerateBuilderParsingCode(
 void RepeatedImmutableEnumFieldGenerator::GenerateBuilderParsingCodeFromPacked(
     io::Printer* printer) const {
   if (SupportUnknownEnumValue(descriptor_)) {
-    // Bulk packed decoding is not yet released to OSS.
-    if (!google::protobuf::internal::IsOss()) {
-      // Open enums accept any value and decode exactly like int32, so the
-      // runtime decodes the whole payload into a new list. Adopt it if we
-      // have nothing yet, otherwise append.
-      printer->Print(variables_,
-                     "$field_list_type$ packed =\n"
-                     "    super.readPackedInt32(input);\n"
-                     "if ($name$_.isEmpty()) {\n"
-                     "  $name$_ = packed;\n"
-                     "  $set_has_field_bit$\n"
-                     "} else {\n"
-                     "  ensure$capitalized_name$IsMutable(\n"
-                     "      $name$_.size() + packed.size());\n"
-                     "  $name$_.addAll(packed);\n"
-                     "}\n");
-    } else {
-      printer->Print(variables_,
-                     "int length = input.readRawVarint32();\n"
-                     "int limit = input.pushLimit(length);\n"
-                     "int count = input.countPackedVarints(length);\n"
-                     "ensure$capitalized_name$IsMutable(count);\n"
-                     "while (input.getBytesUntilLimit() > 0) {\n"
-                     "  $name$_.addInt(input.readEnum());\n"
-                     "}\n"
-                     "input.popLimit(limit);\n");
-    }
+    printer->Print(variables_,
+                   "int length = input.readRawVarint32();\n"
+                   "int limit = input.pushLimit(length);\n"
+                   "ensure$capitalized_name$IsMutable();\n"
+                   "while (input.getBytesUntilLimit() > 0) {\n"
+                   "  $name$_.addInt(input.readEnum());\n"
+                   "}\n"
+                   "input.popLimit(limit);\n");
   } else {
     printer->Print(variables_,
                    "int length = input.readRawVarint32();\n"
                    "int limit = input.pushLimit(length);\n"
-                   "int count = input.countPackedVarints(length);\n"
-                   "ensure$capitalized_name$IsMutable(count);\n"
+                   "ensure$capitalized_name$IsMutable();\n"
                    "while (input.getBytesUntilLimit() > 0) {\n"
                    "  int tmpRaw = input.readEnum();\n"
                    "  $type$ tmpValue =\n"
@@ -1223,12 +959,12 @@ void RepeatedImmutableEnumFieldGenerator::GenerateSerializationCode(
     io::Printer* printer) const {
   if (descriptor_->is_packed()) {
     printer->Print(variables_,
-                   "if (!$name$_.isEmpty()) {\n"
+                   "if (get$capitalized_name$List().size() > 0) {\n"
                    "  output.writeUInt32NoTag($tag$);\n"
                    "  output.writeUInt32NoTag($name$MemoizedSerializedSize);\n"
-                   "  for (int i = 0; i < $name$_.size(); i++) {\n"
-                   "    output.writeEnumNoTag($name$_.getInt(i));\n"
-                   "  }\n"
+                   "}\n"
+                   "for (int i = 0; i < $name$_.size(); i++) {\n"
+                   "  output.writeEnumNoTag($name$_.getInt(i));\n"
                    "}\n");
   } else {
     printer->Print(variables_,
@@ -1245,11 +981,6 @@ void RepeatedImmutableEnumFieldGenerator::GenerateSerializedSizeCode(
                  "  int dataSize = 0;\n");
   printer->Indent();
 
-  // An empty field contributes nothing to the serialized size, so we
-  // can skip the whole computation (including the tag) when it is empty.
-  printer->Print(variables_, "if (!$name$_.isEmpty()) {\n");
-  printer->Indent();
-
   printer->Print(variables_,
                  "for (int i = 0; i < $name$_.size(); i++) {\n"
                  "  dataSize += com.google.protobuf.CodedOutputStream\n"
@@ -1258,19 +989,17 @@ void RepeatedImmutableEnumFieldGenerator::GenerateSerializedSizeCode(
   printer->Print("size += dataSize;\n");
   if (descriptor_->is_packed()) {
     printer->Print(variables_,
-                   "size += $tag_size$;\n"
-                   "size += com.google.protobuf.CodedOutputStream\n"
-                   "  .computeUInt32SizeNoTag(dataSize);\n");
+                   "if (!get$capitalized_name$List().isEmpty()) {"
+                   "  size += $tag_size$;\n"
+                   "  size += com.google.protobuf.CodedOutputStream\n"
+                   "    .computeUInt32SizeNoTag(dataSize);\n"
+                   "}");
   } else {
     printer->Print(variables_, "size += $tag_size$ * $name$_.size();\n");
   }
 
-  printer->Outdent();
-  printer->Print("}\n");
-
+  // cache the data size for packed fields.
   if (descriptor_->is_packed()) {
-    // Cache the data size for packed fields. This must stay outside the
-    // emptiness check above so that an empty field memoizes 0.
     printer->Print(variables_, "$name$MemoizedSerializedSize = dataSize;\n");
   }
 

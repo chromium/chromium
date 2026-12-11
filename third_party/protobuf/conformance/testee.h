@@ -6,24 +6,26 @@
 
 #include "absl/container/flat_hash_set.h"
 #include "absl/strings/string_view.h"
-#include "conformance/binary_wireformat.h"
+#include "binary_wireformat.h"
 #include "conformance/conformance.pb.h"
-#include "conformance/test_runner.h"
+#include "test_runner.h"
 #include "google/protobuf/descriptor.h"
 
-// The APIs conformance tests use to interact with a testee.  They are
-// deliberately decoupled from the runner/testee protocol that implements
-// them.  That keeps them flexible for tests.
+// This file defines the APIs used by conformance tests to interact with
+// testees.  The structure of these APIs are intentionally decoupled from the
+// runner/testee protocol (which are used to implement them), in order to
+// maximize their flexibility in tests.
 //
-// Tests should never need to name any of these types directly.  A test
-// obtains a Test object for the global testee from Testee() (see
-// test_fixture.h), chains operations on it and passes the final
-// TestResult to Yields() (see matchers.h):
+// Tests should not ever need to name any of these types directly, but will
+// obtain a Test object pointing to the global testee and pass the final
+// TestResult to one of our matchers.
 //
-//   EXPECT_THAT(Testee()
-//                   .ParseBinary(TestAllTypesProto2::descriptor(), input)
-//                   .SerializeBinary(),
-//               Yields(WhenParsed(EqualsBinaryProto(input))));
+// Example:
+//
+// EXPECT_THAT(RequiredTest()
+//                .ParseBinary(Wire(LengthPrefixedField(1, "foo"))
+//                .SerializeText({.print_unknown_fields = true}),
+//             ParsedPayload(EqualsProto("pb(1: "foo")pb")));
 
 // TODO Possible future APIs to expand conformance coverage:
 // - Add ClearUnknownFields() to InMemoryMessage
@@ -38,37 +40,15 @@
 namespace google {
 namespace protobuf {
 namespace conformance {
-
-// How important it is that an implementation passes a test.  kP0 is the
-// baseline every implementation must pass.  Every priority is enforced
-// unless the enforcement level (see below) leaves some out.  A failing kP1
-// test is then counted but not failed, unless it is in the failure list (see
-// matchers.h).  Test names still spell kP0 as "Required" and kP1 as
-// "Recommended" (see PriorityLevelName()).
-//
-// A suite declares its priority with ConformanceTest::DefaultPriority().  A
-// single test overrides it with Testee(priority); see test_fixture.h.
-// TODO: b/564550230 - rename the levels in test names to P0/P1 once every
-// suite has been triaged.
-enum class TestPriority { kP0 = 0, kP1 = 1 };
-
-// The priorities, spelled the way suites write them: Testee(kP1).
-inline constexpr TestPriority kP0 = TestPriority::kP0;
-inline constexpr TestPriority kP1 = TestPriority::kP1;
-
-// The lowest priority there is.  An enforcement level (see TestManager in
-// test_manager.h) is the lowest priority whose unlisted failures fail the run;
-// kLowestPriority, the default, enforces every priority.
-inline constexpr TestPriority kLowestPriority = kP1;
-
-// The name of a priority: "P0" or "P1".
-absl::string_view PriorityName(TestPriority priority);
-
-// The level a priority is named with in test names, until the rename (see
-// TestPriority): "Required" for kP0, "Recommended" for kP1.
-absl::string_view PriorityLevelName(TestPriority priority);
-
 namespace internal {
+
+// The strictness of a test.  Required tests will fail the test suite if they
+// fail.  Recommended tests will not fail the test suite if they fail, but will
+// be reported as a warning.
+enum class TestStrictness {
+  kRequired = 0,
+  kRecommended = 1,
+};
 
 // The final result of a conformance test, to be processed by a matcher.
 class TestResult {
@@ -77,10 +57,8 @@ class TestResult {
   // reporting.
   absl::string_view name() const { return test_name_; }
 
-  // The priority of the test (see TestPriority).  Yields() tolerates a
-  // failing kP1 test only if the enforcement level leaves kP1 out and the
-  // test isn't listed.
-  TestPriority priority() const { return priority_; }
+  // The strictness of the test.
+  TestStrictness strictness() const { return strictness_; }
 
   // The type of the message that was tested, needed for parsing.
   const Descriptor* type() const { return type_; }
@@ -95,18 +73,18 @@ class TestResult {
   }
 
  private:
-  TestResult(absl::string_view test_name, TestPriority priority,
+  TestResult(absl::string_view test_name, TestStrictness strictness,
              const Descriptor* type, ::conformance::WireFormat format,
              ::conformance::ConformanceResponse response)
       : test_name_(test_name),
-        priority_(priority),
+        strictness_(strictness),
         type_(type),
         format_(format),
         response_(std::move(response)) {}
   friend class InMemoryMessage;
 
   std::string test_name_;
-  TestPriority priority_;
+  TestStrictness strictness_;
   const Descriptor* type_;
   ::conformance::WireFormat format_;
   ::conformance::ConformanceResponse response_;
@@ -131,11 +109,11 @@ class InMemoryMessage {
 
  private:
   InMemoryMessage(class Testee* testee, absl::string_view name,
-                  TestPriority priority, const Descriptor* type,
+                  TestStrictness strictness, const Descriptor* type,
                   ::conformance::ConformanceRequest request)
       : testee_(testee),
         name_(name),
-        priority_(priority),
+        strictness_(strictness),
         type_(type),
         request_(std::move(request)) {}
   friend class Test;
@@ -144,7 +122,7 @@ class InMemoryMessage {
 
   class Testee* testee_;
   std::string name_;
-  TestPriority priority_;
+  TestStrictness strictness_;
   const Descriptor* type_;
   ::conformance::ConformanceRequest request_;
 };
@@ -168,13 +146,13 @@ class Test {
                             JsonParseOptions options = {}) &&;
 
  private:
-  Test(class Testee* testee, absl::string_view name, TestPriority priority)
-      : testee_(testee), name_(name), priority_(priority) {}
+  Test(class Testee* testee, absl::string_view name, TestStrictness strictness)
+      : testee_(testee), name_(name), strictness_(strictness) {}
   friend class Testee;
 
   class Testee* testee_;
   std::string name_;
-  TestPriority priority_;
+  TestStrictness strictness_;
 };
 
 // This class represents an abstraction of the testee.  It is used to
@@ -183,8 +161,8 @@ class Testee {
  public:
   explicit Testee(ConformanceTestRunner* runner) : runner_(runner) {}
 
-  Test CreateTest(absl::string_view name, TestPriority priority) {
-    return Test(this, name, priority);
+  Test CreateTest(absl::string_view name, TestStrictness strictness) {
+    return Test(this, name, strictness);
   }
 
  private:

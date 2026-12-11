@@ -22,7 +22,6 @@
 #include "google/protobuf/generated_message_util.h"
 #include "google/protobuf/message_lite.h"
 #include "google/protobuf/parse_context.h"
-#include "google/protobuf/port.h"
 
 
 // clang-format off
@@ -43,14 +42,9 @@ class InlinedStringField::ScopedCheckInvariants {
 #endif  // NDEBUG || !GOOGLE_PROTOBUF_INTERNAL_DONATE_STEAL_INLINE
 
 
-std::string* InlinedStringField::Mutable(const MessageLite& parent) {
+std::string* InlinedStringField::Mutable(Arena* arena) {
   ScopedCheckInvariants invariants(this);
-  Arena* arena = parent.GetArena();
-  if (arena == nullptr) {
-    return UnsafeMutablePointer();
-  }
-  if (!IsDonated()) {
-    MaybeRegisterForDestruction(arena, get_mutable());
+  if (arena == nullptr || !IsDonated()) {
     return UnsafeMutablePointer();
   }
   return MutableSlow(arena);
@@ -109,24 +103,14 @@ void InlinedStringField::DestroyArenaString(void* p) {
 }
 
 std::string* InlinedStringField::MutableSlow(::google::protobuf::Arena* arena) {
-  if (arena != nullptr) {
-    RegisterForDestruction(arena, get_mutable());
-  }
   return UnsafeMutablePointer();
 }
 
 void InlinedStringField::SetAllocated(std::string* value, Arena* arena) {
-  if (arena != nullptr && value != nullptr) {
-    MaybeRegisterForDestruction(arena, get_mutable());
-  }
   SetAllocatedNoArena(value);
 }
 
-void InlinedStringField::Set(std::string&& value, const MessageLite& parent) {
-  Arena* arena = parent.GetArena();
-  if (arena != nullptr) {
-    MaybeRegisterForDestruction(arena, get_mutable());
-  }
+void InlinedStringField::Set(std::string&& value, Arena* arena) {
   SetNoArena(std::move(value));
 }
 
@@ -146,11 +130,8 @@ std::string* InlinedStringField::Release(Arena* arena) {
 }
 
 void InlinedStringField::ClearToDefault(const LazyString& default_value,
-                                        const MessageLite& parent, bool) {
-  Arena* arena = parent.GetArena();
-  if (arena != nullptr) {
-    MaybeRegisterForDestruction(arena, get_mutable());
-  }
+                                        Arena* arena, bool) {
+  (void)arena;
   get_mutable()->assign(default_value.get());
 }
 

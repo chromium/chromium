@@ -51,7 +51,9 @@ bootstrap_cc_library(
     name = "reflection",
     hdrs = [
         "def.h",
+        "def.hpp",
         "message.h",
+        "message.hpp",
     ],
     bootstrap_deps = [
         ":internal",
@@ -71,31 +73,9 @@ bootstrap_cc_library(
     ],
 )
 
-bootstrap_cc_library(
+alias(
     name = "reflection_cc",
-    hdrs = [
-        "def.hpp",
-        "message.hpp",
-    ],
-    bootstrap_deps = [
-        ":descriptor_upb_proto",
-        ":internal",
-        ":internal_cc",
-        ":reflection",
-    ],
-    copts = UPB_DEFAULT_COPTS,
-    features = UPB_DEFAULT_FEATURES,
-    visibility = ["//visibility:public"],
-    deps = [
-        "//upb/base",
-        "//upb/mem",
-        "//upb/message",
-        "//upb/mini_descriptor",
-        "//upb/mini_table",
-        "//upb/port",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/strings:string_view",
-    ],
+    actual = ":reflection",
 )
 
 bootstrap_cc_library(
@@ -124,6 +104,7 @@ bootstrap_cc_library(
     hdrs = [
         "common.h",
         "def.h",
+        "def.hpp",
         "def_pool.h",
         "def_type.h",
         "enum_def.h",
@@ -147,6 +128,7 @@ bootstrap_cc_library(
         "internal/service_def.h",
         "internal/upb_edition_defaults.h",
         "message.h",
+        "message.hpp",
         "message_def.h",
         "message_reserved_range.h",
         "method_def.h",
@@ -177,49 +159,9 @@ bootstrap_cc_library(
     ],
 )
 
-cc_library(
-    name = "def_pool_init",
-    srcs = ["internal/def_pool_init.c"],
-    hdrs = ["internal/def_pool_init.h"],
-    copts = UPB_DEFAULT_COPTS,
-    features = UPB_DEFAULT_FEATURES,
-    visibility = [
-        "//rust/upb:__subpackages__",
-        "//upb:__pkg__",
-    ],
-    deps = [
-        ":internal",
-        "//upb/base",
-        "//upb/mem",
-        "//upb/mini_table",
-        "//upb/mini_table:internal",
-        "//upb/port",
-    ],
-)
-
-bootstrap_cc_library(
+alias(
     name = "internal_cc",
-    hdrs = [
-        "def.hpp",
-        "message.hpp",
-    ],
-    bootstrap_deps = [
-        ":descriptor_upb_proto",
-        ":internal",
-    ],
-    copts = UPB_DEFAULT_COPTS,
-    features = UPB_DEFAULT_FEATURES,
-    visibility = ["//upb:__subpackages__"],
-    deps = [
-        "//upb/base",
-        "//upb/mem",
-        "//upb/message",
-        "//upb/mini_descriptor",
-        "//upb/mini_table",
-        "//upb/port",
-        "@abseil-cpp//absl/log:absl_check",
-        "@abseil-cpp//absl/strings:string_view",
-    ],
+    actual = ":internal",
 )
 
 cc_library(
@@ -259,7 +201,6 @@ cc_test(
         "//upb/mini_descriptor",
         "//upb/mini_table",
         "//upb/port",
-        "@abseil-cpp//absl/cleanup",
         "@abseil-cpp//absl/strings",
         "@googletest//:gtest",
         "@googletest//:gtest_main",
@@ -273,9 +214,7 @@ cc_test(
     ],
     deps = [
         ":internal",
-        ":internal_cc",
         ":reflection",
-        ":reflection_cc",
         "//src/google/protobuf",
         "//src/google/protobuf:descriptor_upb_c_proto",
         "//src/google/protobuf:unittest_upb_reflection_proto",

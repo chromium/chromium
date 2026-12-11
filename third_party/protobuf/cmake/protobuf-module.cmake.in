@@ -184,8 +184,6 @@ foreach(Camel
     Protobuf_LITE_LIBRARY
     Protobuf_LITE_LIBRARY_DEBUG
     )
-    if(DEFINED ${Camel})
-        string(TOUPPER ${Camel} UPPER)
-        set(${UPPER} ${${Camel}})
-    endif()
+    string(TOUPPER ${Camel} UPPER)
+    set(${UPPER} ${${Camel}})
 endforeach()

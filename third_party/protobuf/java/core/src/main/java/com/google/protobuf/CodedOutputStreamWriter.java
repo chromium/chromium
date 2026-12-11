@@ -18,7 +18,7 @@ import java.util.Map;
 /** A writer that performs serialization of protobuf message fields. */
 @CheckReturnValue
 @ExperimentalApi
-@SuppressWarnings("rawtypes")
+@SuppressWarnings({"unchecked", "rawtypes"})
 final class CodedOutputStreamWriter {
   private final CodedOutputStream output;
 

@@ -1611,7 +1611,6 @@ TEST_F(MapFieldReflectionTest, RegularFields) {
   const FieldDescriptor* fd_map_int32_foreign_message_value =
       fd_map_int32_foreign_message->message_type()->map_value();
 
-  PROTOBUF_IGNORE_DEPRECATION_START
   // Get RepeatedPtrField objects for all fields of interest.
   const RepeatedPtrField<Message>& mf_int32_int32 =
       refl->GetRepeatedPtrField<Message>(message, fd_map_int32_int32);
@@ -1632,7 +1631,6 @@ TEST_F(MapFieldReflectionTest, RegularFields) {
   RepeatedPtrField<Message>* mmf_int32_foreign_message =
       refl->MutableRepeatedPtrField<Message>(&message,
                                              fd_map_int32_foreign_message);
-  PROTOBUF_IGNORE_DEPRECATION_STOP
 
   // Make sure we can do gets through the RepeatedPtrField objects.
   for (int i = 0; i < 10; ++i) {
@@ -2241,7 +2239,7 @@ TEST_F(MapFieldReflectionTest, RepeatedFieldRefForRegularFields) {
 
   // TODO: After supporting arena agnostic delete or let map entry
   // handle heap allocation, this could be removed.
-  if (internal::HasArena(message)) {
+  if (message.GetArena() != nullptr) {
     entry_int32_int32.release();
     entry_int32_double.release();
     entry_string_string.release();
@@ -2730,17 +2728,6 @@ TEST(GeneratedMapFieldTest, SerializationToArray) {
   EXPECT_EQ(size, end - start);
   EXPECT_TRUE(message2.ParseFromString(data));
   MapTestUtil::ExpectMapFieldsSet(message2);
-}
-
-TEST(GeneratedMapFieldTest, SerializeLargeString) {
-  if (!internal::RunLargeMemoryTests()) {
-    GTEST_SKIP() << "Not enough memory for this test.";
-  }
-  UNITTEST::TestMap msg;
-  // Overflow 32-bit ints.
-  (*msg.mutable_map_string_string())[""].resize(size_t{1} << 32);
-  std::string str;
-  EXPECT_FALSE(msg.SerializeToString(&str)) << "Actual size=" << str.size();
 }
 
 // Test the generated SerializeWithCachedSizes()
@@ -4190,10 +4177,8 @@ TEST(TextFormatMapTest, NoDisableReflectionIterator) {
   const Reflection* reflection = source.GetReflection();
   const FieldDescriptor* field_desc =
       source.GetDescriptor()->FindFieldByName("map_int32_int32");
-  PROTOBUF_IGNORE_DEPRECATION_START
   RepeatedPtrField<Message>* map_field =
       reflection->MutableRepeatedPtrField<Message>(&source, field_desc);
-  PROTOBUF_IGNORE_DEPRECATION_STOP
   RepeatedPtrField<Message>::iterator iter = map_field->begin();
 
   // Serialize message to text format, which will invalidate the previous
@@ -4221,7 +4206,7 @@ TEST(TextFormatMapTest, NoDisableReflectionIterator) {
 }
 
 // arena support =================================================
-TEST(ArenaMapTest, ParsingAndSerializingNoHeapAllocation) {
+TEST(ArenaTest, ParsingAndSerializingNoHeapAllocation) {
   // Allocate a large initial block to avoid mallocs during hooked test.
   std::vector<char> arena_block(128 * 1024);
   ArenaOptions options;
@@ -4246,7 +4231,7 @@ TEST(ArenaMapTest, ParsingAndSerializingNoHeapAllocation) {
   }
 }
 
-TEST(ArenaMapTest, SubmessageOnSameArena) {
+TEST(ArenaTest, SubmessageOnSameArena) {
   Arena arena;
   for (Arena* arena_to_use : {&arena, static_cast<Arena*>(nullptr)}) {
     ArenaHolder<UNITTEST::TestArenaMap> m(arena_to_use);
@@ -4256,7 +4241,7 @@ TEST(ArenaMapTest, SubmessageOnSameArena) {
 }
 
 // Use text format parsing and serializing to test reflection api.
-TEST(ArenaMapTest, ReflectionInTextFormat) {
+TEST(ArenaTest, ReflectionInTextFormat) {
   Arena arena;
   std::string data;
 
@@ -4274,7 +4259,7 @@ TEST(ArenaMapTest, ReflectionInTextFormat) {
 }
 
 // Make sure the memory allocated for string in map is deallocated.
-TEST(ArenaMapTest, StringMapNoLeak) {
+TEST(ArenaTest, StringMapNoLeak) {
   Arena arena;
   UNITTEST::TestArenaMap* message =
       Arena::Create<UNITTEST::TestArenaMap>(&arena);
@@ -4296,7 +4281,7 @@ TEST(ArenaMapTest, StringMapNoLeak) {
   value.append("a");
 }
 
-TEST(ArenaMapTest, IsInitialized) {
+TEST(ArenaTest, IsInitialized) {
   // Allocate a large initial polluted block.
   std::vector<char> arena_block(128 * 1024);
   std::fill(arena_block.begin(), arena_block.end(), '\xff');
@@ -4311,7 +4296,7 @@ TEST(ArenaMapTest, IsInitialized) {
   EXPECT_EQ(0, (*message->mutable_map_int32_int32())[0]);
 }
 
-TEST(ArenaMapTest, DynamicMapFieldOnArena) {
+TEST(ArenaTest, DynamicMapFieldOnArena) {
   Arena arena;
   UNITTEST::TestMap message2;
 
@@ -4326,7 +4311,7 @@ TEST(ArenaMapTest, DynamicMapFieldOnArena) {
   MapTestUtil::ExpectMapFieldsSet(message2);
 }
 
-TEST(ArenaMapTest, DynamicMapFieldOnArenaMemoryLeak) {
+TEST(ArenaTest, DynamicMapFieldOnArenaMemoryLeak) {
   auto* desc = UNITTEST::TestMap::descriptor();
   auto* field = desc->FindFieldByName("map_int32_int32");
 

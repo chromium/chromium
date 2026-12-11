@@ -228,8 +228,7 @@ bool ClassNameResolver::HasConflictingClassName(const FileDescriptor* file,
 std::string ClassNameResolver::GetDescriptorClassName(
     const FileDescriptor* file) {
   if (google::protobuf::internal::IsOss()) {
-    return absl::StrCat(GetFileImmutableClassName(file),
-                        ".InternalDescriptors");
+    return GetFileImmutableClassName(file);
   } else {
     return absl::StrCat(GetFileImmutableClassName(file), "InternalDescriptors");
   }

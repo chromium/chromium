@@ -22,10 +22,12 @@ def _prebuilt_protoc_repo_impl(rctx):
         RELEASE_VERSION,
         rctx.attr.platform,
     )
-    artifact = RELEASED_BINARY_INTEGRITY[filename]
     rctx.download_and_extract(
-        url = artifact["url"],
-        sha256 = artifact["sha256"],
+        url = "https://github.com/protocolbuffers/protobuf/releases/download/{}/{}".format(
+            RELEASE_VERSION,
+            filename,
+        ),
+        sha256 = RELEASED_BINARY_INTEGRITY[filename],
     )
 
     rctx.file("BUILD.bazel", """\

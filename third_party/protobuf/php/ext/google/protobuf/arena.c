@@ -8,7 +8,6 @@
 #include <Zend/zend_API.h>
 
 #include "php-upb.h"
-#include "protobuf.h"
 
 // -----------------------------------------------------------------------------
 // Arena
@@ -35,25 +34,13 @@ static zend_object* Arena_Create(zend_class_entry* class_type) {
 
 static void Arena_Free(zend_object* obj) {
   Arena* intern = (Arena*)obj;
-  if (intern->arena) {
-    upb_Arena_Free(intern->arena);
-  }
+  upb_Arena_Free(intern->arena);
   zend_object_std_dtor(&intern->std);
 }
 
 // C Functions from arena.h ////////////////////////////////////////////////////
 
-bool Arena_Init(zval* val) {
-  Arena* a = (Arena*)Arena_Create(Arena_class_entry);
-  if (!a->arena) {
-    OBJ_RELEASE(&a->std);
-    ZVAL_NULL(val);
-    OutOfMemory();
-    return false;
-  }
-  ZVAL_OBJ(val, &a->std);
-  return true;
-}
+void Arena_Init(zval* val) { ZVAL_OBJ(val, Arena_Create(Arena_class_entry)); }
 
 upb_Arena* Arena_Get(zval* val) {
   Arena* a = (Arena*)Z_OBJ_P(val);

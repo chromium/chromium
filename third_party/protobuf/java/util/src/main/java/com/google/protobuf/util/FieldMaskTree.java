@@ -185,40 +185,30 @@ final class FieldMaskTree {
   private static void getFieldPaths(Node node, String path, List<String> paths) {
     class PathStackElement {
       final Node node;
-      final String segment;
-      final int prefixLength;
+      final String path;
 
-      PathStackElement(Node node, String segment, int prefixLength) {
+      PathStackElement(Node node, String path) {
         this.node = node;
-        this.segment = segment;
-        this.prefixLength = prefixLength;
+        this.path = path;
       }
     }
 
-    StringBuilder currentPath = new StringBuilder(path);
     Deque<PathStackElement> stack = new ArrayDeque<>();
-    stack.push(new PathStackElement(node, null, currentPath.length()));
+    stack.push(new PathStackElement(node, path));
 
     while (!stack.isEmpty()) {
       PathStackElement element = stack.pop();
-      if (element.segment != null) {
-        // Backtrack to the parent path length and append this segment.
-        currentPath.setLength(element.prefixLength);
-        if (element.prefixLength > 0) {
-          currentPath.append('.');
-        }
-        currentPath.append(element.segment);
-      }
       if (element.node.children.isEmpty()) {
-        paths.add(currentPath.toString());
+        paths.add(element.path);
         continue;
       }
       // Pushing the children in reverse order so that they are processed in ascending order
       // will maintain the behavior that the paths are alphabetically sorted in the final
       // FieldMask.
-      int currentLength = currentPath.length();
       for (Entry<String, Node> entry : element.node.children.descendingMap().entrySet()) {
-        stack.push(new PathStackElement(entry.getValue(), entry.getKey(), currentLength));
+        String childPath =
+            element.path.isEmpty() ? entry.getKey() : element.path + "." + entry.getKey();
+        stack.push(new PathStackElement(entry.getValue(), childPath));
       }
     }
   }

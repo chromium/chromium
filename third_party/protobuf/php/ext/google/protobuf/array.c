@@ -12,6 +12,9 @@
 
 #include <ext/spl/spl_iterators.h>
 
+// This is not self-contained: it must be after other Zend includes.
+#include <Zend/zend_exceptions.h>
+
 #include "arena.h"
 #include "convert.h"
 #include "def.h"
@@ -47,7 +50,7 @@ static zend_object* RepeatedField_create(zend_class_entry* class_type) {
   RepeatedField* intern = emalloc(sizeof(RepeatedField));
   zend_object_std_init(&intern->std, class_type);
   intern->std.handlers = &RepeatedField_object_handlers;
-  ZVAL_NULL(&intern->arena);
+  Arena_Init(&intern->arena);
   intern->array = NULL;
   // Skip object_properties_init(), we don't allow derived classes.
   return &intern->std;
@@ -96,22 +99,17 @@ static zend_object* RepeatedField_clone_obj(zend_object* object) {
   RepeatedField* intern = (RepeatedField*)object;
   upb_Arena* arena = Arena_Get(&intern->arena);
   upb_Array* clone = upb_Array_New(arena, intern->type.type);
-  if (!clone) goto err;
   size_t n = upb_Array_Size(intern->array);
   size_t i;
 
   for (i = 0; i < n; i++) {
     upb_MessageValue msgval = upb_Array_Get(intern->array, i);
-    if (!upb_Array_Append(clone, msgval, arena)) goto err;
+    upb_Array_Append(clone, msgval, arena);
   }
 
   zval ret;
   RepeatedField_GetPhpWrapper(&ret, clone, intern->type, &intern->arena);
   return Z_OBJ_P(&ret);
-
-err:
-  OutOfMemory();
-  return RepeatedField_create(object->ce);
 }
 
 static HashTable* RepeatedField_GetProperties(zend_object* object) {
@@ -157,7 +155,6 @@ upb_Array* RepeatedField_GetUpbArray(zval* val, TypeInfo type,
   if (Z_TYPE_P(val) == IS_ARRAY) {
     // Auto-construct, eg. [1, 2, 3] -> upb_Array([1, 2, 3]).
     upb_Array* arr = upb_Array_New(arena, type.type);
-    if (!arr) return OutOfMemory();
     HashTable* table = HASH_OF(val);
     HashPosition pos;
 
@@ -173,7 +170,7 @@ upb_Array* RepeatedField_GetUpbArray(zval* val, TypeInfo type,
         return NULL;
       }
 
-      if (!upb_Array_Append(arr, val, arena)) return OutOfMemory();
+      upb_Array_Append(arr, val, arena);
       zend_hash_move_forward_ex(table, &pos);
     }
   } else if (Z_TYPE_P(val) == IS_OBJECT &&
@@ -224,6 +221,7 @@ bool ArrayEq(const upb_Array* a1, const upb_Array* a2, TypeInfo type) {
  */
 PHP_METHOD(RepeatedField, __construct) {
   RepeatedField* intern = (RepeatedField*)Z_OBJ_P(getThis());
+  upb_Arena* arena = Arena_Get(&intern->arena);
   zend_long type;
   zend_class_entry* klass = NULL;
 
@@ -240,18 +238,7 @@ PHP_METHOD(RepeatedField, __construct) {
     return;
   }
 
-  if (!Arena_Init(&intern->arena)) {
-    return;
-  }
-
-  upb_Arena* arena = Arena_Get(&intern->arena);
   intern->array = upb_Array_New(arena, intern->type.type);
-  if (!intern->array) {
-    zval_ptr_dtor(&intern->arena);
-    ZVAL_NULL(&intern->arena);
-    OutOfMemory();
-    return;
-  }
   ObjCache_Add(intern->array, &intern->std);
 }
 
@@ -272,9 +259,7 @@ PHP_METHOD(RepeatedField, append) {
     return;
   }
 
-  if (!upb_Array_Append(intern->array, msgval, arena)) {
-    OutOfMemory();
-  }
+  upb_Array_Append(intern->array, msgval, arena);
 }
 
 /**
@@ -370,9 +355,7 @@ PHP_METHOD(RepeatedField, offsetSet) {
   if (index < 0 || index > size) {
     zend_error(E_USER_ERROR, "Element at index %ld doesn't exist.\n", index);
   } else if (index == size) {
-    if (!upb_Array_Append(intern->array, msgval, Arena_Get(&intern->arena))) {
-      OutOfMemory();
-    }
+    upb_Array_Append(intern->array, msgval, Arena_Get(&intern->arena));
   } else {
     upb_Array_Set(intern->array, index, msgval);
   }

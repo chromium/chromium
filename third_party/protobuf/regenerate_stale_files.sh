@@ -30,8 +30,7 @@ STALENESS_TESTS=(
 
 # Run and fix all staleness tests.
 for test in ${STALENESS_TESTS[@]}; do
-  ${BazelBin} build $test "$@"
-  ./bazel-bin/${test%%:*}/${test#*:} --fix --print-diffs
+  ${BazelBin} test $test "$@" || ./bazel-bin/${test%%:*}/${test#*:} --fix
 done
 
 # Generate C# code.

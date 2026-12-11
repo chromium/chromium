@@ -102,8 +102,9 @@ class SingularMessage : public FieldGeneratorBase {
 
   bool RequiresArena(GeneratorFunction function) const override;
 
+  void GenerateNonInlineAccessorDefinitions(io::Printer* p) const override {}
+
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateClearingCode(io::Printer* p) const override;
   void GenerateMessageClearingCode(io::Printer* p) const override;
@@ -133,7 +134,7 @@ class SingularMessage : public FieldGeneratorBase {
 
   void GenerateOneofCopyConstruct(io::Printer* p) const override {
     p->Emit(R"cc(
-      $field_$ = Super_::CopyConstruct(arena, *$from_field$);
+      $field_$ = Super_::CopyConstruct(arena, *from.$field_$);
     )cc");
   }
 
@@ -165,14 +166,12 @@ void SingularMessage::GenerateAccessorDeclarations(io::Printer* p) const {
     $DEPRECATED$ void $set_allocated_name$($Submsg$* $nullable$ value);
     $DEPRECATED$ void $unsafe_arena_set_allocated_name$($Submsg$* $nullable$ value);
     $DEPRECATED$ $Submsg$* $nullable$ $unsafe_arena_release_name$();
-  )cc");
-}
 
-void SingularMessage::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  p->Emit(R"cc(
+    private:
     const $Submsg$& _internal_$name$() const;
     $Submsg$* $nonnull$ _internal_mutable_$name$();
+
+    public:
   )cc");
 }
 
@@ -213,7 +212,7 @@ void SingularMessage::GenerateInlineAccessorDefinitions(io::Printer* p) const {
       $PrepareSplitMessageForWrite$;
       //~ If we're not on an arena, free whatever we were holding before.
       //~ (If we are on arena, we can just forget the earlier pointer.)
-      if (!$pbi$::HasArena(*this)) {
+      if (GetArena() == nullptr) {
         delete reinterpret_cast<$pb$::MessageLite*>($field_$);
       }
       $field_$ = reinterpret_cast<$MemberType$*>(value);
@@ -234,11 +233,11 @@ void SingularMessage::GenerateInlineAccessorDefinitions(io::Printer* p) const {
       if ($pbi$::DebugHardenForceCopyInRelease()) {
         auto* old = reinterpret_cast<$pb$::MessageLite*>(released);
         released = $pbi$::DuplicateIfNonNull(released);
-        if (!$pbi$::HasArena(*this)) {
+        if (GetArena() == nullptr) {
           delete old;
         }
       } else {
-        if ($pbi$::HasArena(*this)) {
+        if (GetArena() != nullptr) {
           released = $pbi$::DuplicateIfNonNull(released);
         }
       }
@@ -319,8 +318,8 @@ void SingularMessage::GenerateMessageClearingCode(io::Printer* p) const {
   ABSL_CHECK(has_hasbit_);
   p->Emit(
       R"cc(
-        $DCHK$($this_field$ != nullptr);
-        $this_mutable_field$->Clear();
+        $DCHK$(this_.$field_$ != nullptr);
+        this_.$field_$->Clear();
       )cc");
 }
 
@@ -336,16 +335,15 @@ void SingularMessage::GenerateMergingCode(io::Printer* p) const {
   if (is_weak()) {
     p->Emit(
         R"cc(
-          {
-            auto*& sub = $this_mutable_field$;
-            if (sub == nullptr) sub = $from_field$->New(arena);
-            sub->CheckTypeAndMergeFrom(*$from_field$);
+          if (_this->$field_$ == nullptr) {
+            _this->$field_$ = from.$field_$->New(arena);
           }
+          _this->$field_$->CheckTypeAndMergeFrom(*from.$field_$);
         )cc");
   } else if (should_split()) {
     p->Emit(
         R"cc(
-          this_._internal_mutable_$name$()->$Submsg$::MergeFrom(
+          _this->_internal_mutable_$name$()->$Submsg$::MergeFrom(
               from._internal_$name$());
         )cc");
   } else {
@@ -355,14 +353,11 @@ void SingularMessage::GenerateMergingCode(io::Printer* p) const {
     // until after we copied the message.
     // TODO enforces this as undefined behavior in debug builds.
     p->Emit(R"cc(
-      $DCHK$($from_field$ != nullptr);
-      {
-        auto*& sub = $this_mutable_field$;
-        if (sub == nullptr) {
-          sub = Super_::CopyConstruct(arena, *$from_field$);
-        } else {
-          sub->MergeFrom(*$from_field$);
-        }
+      $DCHK$(from.$field_$ != nullptr);
+      if (_this->$field_$ == nullptr) {
+        _this->$field_$ = Super_::CopyConstruct(arena, *from.$field_$);
+      } else {
+        _this->$field_$->MergeFrom(*from.$field_$);
       }
     )cc");
   }
@@ -379,7 +374,7 @@ void SingularMessage::GenerateDestructorCode(io::Printer* p) const {
     )cc");
   } else {
     p->Emit(R"cc(
-      delete $this_mutable_field$;
+      delete this_.$field_$;
     )cc");
   }
 }
@@ -388,7 +383,7 @@ void SingularMessage::GenerateCopyConstructorCode(io::Printer* p) const {
   ABSL_CHECK(has_hasbit_);
   p->Emit(R"cc(
     if (CheckHasBit(from.$has_bits_array$, $has_mask$)) {
-      $this_mutable_field$ = Super_::CopyConstruct(arena, *$from_field$);
+      _this->$field_$ = Super_::CopyConstruct(arena, *from.$field_$);
     }
   )cc");
 }
@@ -397,25 +392,23 @@ void SingularMessage::GenerateSerializeWithCachedSizesToArray(
     io::Printer* p) const {
   if (!is_group()) {
     p->Emit(R"cc(
-      {
-        auto* sub = $this_field$;
-        target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
-            $number$, *sub, sub->GetCachedSize(), target, stream);
-      }
+      target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
+          $number$, *this_.$field_$, this_.$field_$->GetCachedSize(), target,
+          stream);
     )cc");
   } else {
     p->Emit(R"cc(
       target = stream->EnsureSpace(target);
       target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
-          $number$, *$this_field$, target, stream);
+          $number$, *this_.$field_$, target, stream);
     )cc");
   }
 }
 
 void SingularMessage::GenerateByteSize(io::Printer* p) const {
   p->Emit(R"cc(
-    total_size +=
-        $kTagBytes$ + $pbi$::WireFormatLite::$DeclaredType$Size(*$this_field$);
+    total_size += $kTagBytes$ +
+                  $pbi$::WireFormatLite::$DeclaredType$Size(*this_.$field_$);
   )cc");
 }
 
@@ -425,13 +418,13 @@ void SingularMessage::GenerateIsInitialized(io::Printer* p) const {
   if (HasHasbit(field_, *opts_)) {
     p->Emit(R"cc(
       if (CheckHasBit(this_.$has_bits_array$, $has_mask$)) {
-        if (!$this_field$->IsInitialized()) return false;
+        if (!this_.$field_$->IsInitialized()) return false;
       }
     )cc");
   } else {
     p->Emit(R"cc(
       if (this_._internal_has_$name$()) {
-        if (!$this_field$->IsInitialized()) return false;
+        if (!this_.$field_$->IsInitialized()) return false;
       }
     )cc");
   }
@@ -508,6 +501,7 @@ class OneofMessage : public SingularMessage {
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateNonInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateClearingCode(io::Printer* p) const override;
+  void GenerateMessageClearingCode(io::Printer* p) const override;
   void GenerateSwappingCode(io::Printer* p) const override;
   void GenerateDestructorCode(io::Printer* p) const override;
   void GenerateCopyConstructorCode(io::Printer* p) const override;
@@ -553,7 +547,7 @@ void OneofMessage::GenerateInlineAccessorDefinitions(io::Printer* p) const {
       if ($has_field$) {
         clear_has_$oneof_name$();
         auto* temp = $cast_field_$;
-        if ($pbi$::HasArena(*this)) {
+        if (GetArena() != nullptr) {
           temp = $pbi$::DuplicateIfNonNull(temp);
         }
         $field_$ = nullptr;
@@ -649,12 +643,16 @@ void OneofMessage::GenerateClearingCode(io::Printer* p) const {
               }
             }}},
           R"cc(
-            if (!$pbi$::HasArena(*this)) {
+            if (GetArena() == nullptr) {
               delete $field_$;
             } else if ($pbi$::DebugHardenClearOneofMessageOnArena()) {
               $poison_or_clear$;
             }
           )cc");
+}
+
+void OneofMessage::GenerateMessageClearingCode(io::Printer* p) const {
+  GenerateClearingCode(p);
 }
 
 void OneofMessage::GenerateSwappingCode(io::Printer* p) const {
@@ -670,7 +668,7 @@ void OneofMessage::GenerateCopyConstructorCode(io::Printer* p) const {
   ABSL_CHECK(!has_hasbit_);
   p->Emit(R"cc(
     if (from._internal_has_$name$()) {
-      $this_mutable_field$ = Super_::CopyConstruct(arena, *$from_field$);
+      _this->$field_$ = Super_::CopyConstruct(arena, *from.$field_$);
     }
   )cc");
 }
@@ -679,7 +677,7 @@ void OneofMessage::GenerateIsInitialized(io::Printer* p) const {
   if (!NeedsIsInitialized()) return;
 
   p->Emit(R"cc(
-    if (this_.$has_field$ && !$this_field$->IsInitialized())
+    if (this_.$has_field$ && !this_.$field_$->IsInitialized())
       return false;
   )cc");
 }
@@ -693,9 +691,9 @@ void OneofMessage::GenerateMergingCode(io::Printer* p) const {
                 : "MergeFrom"}},
           R"cc(
             if (oneof_needs_init) {
-              $this_mutable_field$ = Super_::CopyConstruct(arena, *$from_field$);
+              _this->$field_$ = Super_::CopyConstruct(arena, *from.$field_$);
             } else {
-              $this_mutable_field$->$merge$(*$from_field$);
+              _this->$field_$->$merge$(*from.$field_$);
             }
           )cc");
 }
@@ -725,7 +723,6 @@ class RepeatedMessage : public FieldGeneratorBase {
 
   void GeneratePrivateMembers(io::Printer* p) const override;
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateClearingCode(io::Printer* p) const override;
   void GenerateMessageClearingCode(io::Printer* p) const override;
@@ -757,7 +754,8 @@ void RepeatedMessage::GeneratePrivateMembers(io::Printer* p) const {
 }
 
 void RepeatedMessage::GenerateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v = p->WithVars(
+      AnnotatedAccessors(field_, {"", "_internal_", "_internal_mutable_"}));
   auto vs = p->WithVars(
       AnnotatedAccessors(field_, {"add_"}, io::AnnotationCollector::kSet));
   auto vm = p->WithVars(AnnotatedAccessors(field_, {"mutable_"},
@@ -767,35 +765,21 @@ void RepeatedMessage::GenerateAccessorDeclarations(io::Printer* p) const {
     switch (cpp_repeated_type_) {
       case FieldDescriptor::CppRepeatedType::kRepeated:
         p->Emit(R"cc(
-          $DEPRECATED$ const $pb$::RepeatedPtrField<$Submsg$>&
+          [[nodiscard]] $DEPRECATED$ const $pb$::RepeatedPtrField<$Submsg$>&
           $name$() const;
-          $DEPRECATED$ $pb$::RepeatedPtrField<$Submsg$>* $nonnull$
+          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedPtrField<$Submsg$>* $nonnull$
           $mutable_name$();
         )cc");
         break;
       case FieldDescriptor::CppRepeatedType::kProxy:
         p->Emit(R"cc(
-          $DEPRECATED$ $pb$::RepeatedFieldProxy<const $Submsg$>
+          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedFieldProxy<const $Submsg$>
           $name$() const;
-          $DEPRECATED$ $pb$::RepeatedFieldProxy<$Submsg$> $mutable_name$();
+          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedFieldProxy<$Submsg$> $mutable_name$();
         )cc");
         break;
     }
   };
-
-  p->Emit({{"decl_field_accessors", decl_field_accessors}},
-          R"cc(
-            $DEPRECATED$ const $Submsg$& $name$(int index) const;
-            $DEPRECATED$ $Submsg$* $nonnull$ $mutable_name$(int index);
-            $DEPRECATED$ $Submsg$* $nonnull$ $add_name$();
-            $decl_field_accessors$;
-          )cc");
-}
-
-void RepeatedMessage::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  auto v = p->WithVars(
-      AnnotatedAccessors(field_, {"_internal_", "_internal_mutable_"}));
   auto maybe_weak_internal_accessors = [&] {
     if (is_weak()) {
       p->Emit(R"cc(
@@ -806,11 +790,20 @@ void RepeatedMessage::GeneratePrivateAccessorDeclarations(
     }
   };
 
-  p->Emit({{"maybe_weak_internal_accessors", maybe_weak_internal_accessors}},
+  p->Emit({{"decl_field_accessors", decl_field_accessors},
+           {"maybe_weak_internal_accessors", maybe_weak_internal_accessors}},
           R"cc(
+            $DEPRECATED$ const $Submsg$& $name$(int index) const;
+            $DEPRECATED$ $Submsg$* $nonnull$ $mutable_name$(int index);
+            $DEPRECATED$ $Submsg$* $nonnull$ $add_name$();
+            $decl_field_accessors$;
+
+            private:
             const $pb$::RepeatedPtrField<$Submsg$>& $_internal_name$() const;
             $pb$::RepeatedPtrField<$Submsg$>* $nonnull$ $_internal_mutable_name$();
             $maybe_weak_internal_accessors$;
+
+            public:
           )cc");
 }
 
@@ -959,9 +952,9 @@ void RepeatedMessage::GenerateInlineAccessorDefinitions(io::Printer* p) const {
 
 void RepeatedMessage::GenerateMessageClearingCode(io::Printer* p) const {
   if (should_split()) {
-    p->Emit("$this_mutable_field$.ClearIfNotDefault();\n");
+    p->Emit("this_.$field_$.ClearIfNotDefault();\n");
   } else {
-    p->Emit("$this_mutable_field$.Clear();\n");
+    p->Emit("$field_$.Clear();\n");
   }
 }
 
@@ -978,7 +971,7 @@ void RepeatedMessage::GenerateMergingCode(io::Printer* p) const {
   // `if (!from.empty()) { body(); }` for both split and non-split cases.
   auto body = [&] {
     p->Emit(R"cc(
-      this_._internal_mutable$_weak$_$name$()->InternalMergeFromWithArena(
+      _this->_internal_mutable$_weak$_$name$()->InternalMergeFromWithArena(
           $pb$::MessageLite::internal_visibility(), arena,
           from._internal$_weak$_$name$());
     )cc");
@@ -987,7 +980,7 @@ void RepeatedMessage::GenerateMergingCode(io::Printer* p) const {
     body();
   } else {
     p->Emit({{"body", body}}, R"cc(
-      if (!$from_field$.IsDefault()) {
+      if (!from.$field_$.IsDefault()) {
         $body$;
       }
     )cc");
@@ -1018,36 +1011,69 @@ void RepeatedMessage::GenerateCopyConstructorCode(io::Printer* p) const {
 void RepeatedMessage::GenerateDestructorCode(io::Printer* p) const {
   if (should_split()) {
     p->Emit(R"cc(
-      $this_mutable_field$.DeleteIfNotDefault();
+      this_.$field_$.DeleteIfNotDefault();
     )cc");
   }
 }
 
 void RepeatedMessage::GenerateSerializeWithCachedSizesToArray(
     io::Printer* p) const {
-  p->Emit(
-      {{"serialize_field",
-        [&] {
-          if (field_->type() == FieldDescriptor::TYPE_MESSAGE) {
-            p->Emit(
-                R"cc(
-                  target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
-                      $number$, sub, sub.GetCachedSize(), target, stream);
-                )cc");
-          } else {
-            p->Emit(
-                R"cc(
-                  target = stream->EnsureSpace(target);
-                  target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
-                      $number$, sub, target, stream);
-                )cc");
+  if (is_weak()) {
+    p->Emit(
+        {{"serialize_field",
+          [&] {
+            if (field_->type() == FieldDescriptor::TYPE_MESSAGE) {
+              p->Emit(
+                  R"cc(
+                    target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
+                        $number$, **it, (**it).GetCachedSize(), target, stream);
+                  )cc");
+            } else {
+              p->Emit(
+                  R"cc(
+                    target = stream->EnsureSpace(target);
+                    target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
+                        $number$, **it, target, stream);
+                  )cc");
+            }
+          }}},
+        R"cc(
+          for (auto it = this_.$field_$.pointer_begin(),
+                    end = this_.$field_$.pointer_end();
+               it < end; ++it) {
+            $serialize_field$;
           }
-        }}},
-      R"cc(
-        for (const auto& sub : $this_field$) {
-          $serialize_field$;
-        }
-      )cc");
+        )cc");
+  } else {
+    p->Emit(
+        {{"serialize_field",
+          [&] {
+            if (field_->type() == FieldDescriptor::TYPE_MESSAGE) {
+              p->Emit(
+                  R"cc(
+                    const auto& repfield = this_._internal_$name$().Get(i);
+                    target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
+                        $number$, repfield, repfield.GetCachedSize(), target,
+                        stream);
+                  )cc");
+            } else {
+              p->Emit(
+                  R"cc(
+                    target = stream->EnsureSpace(target);
+                    target = $pbi$::WireFormatLite::InternalWrite$DeclaredType$(
+                        $number$, this_._internal_$name$().Get(i), target,
+                        stream);
+                  )cc");
+            }
+          }}},
+        R"cc(
+          for (unsigned i = 0, n = static_cast<unsigned>(
+                                   this_._internal_$name$_size());
+               i < n; i++) {
+            $serialize_field$;
+          }
+        )cc");
+  }
 }
 
 void RepeatedMessage::GenerateByteSize(io::Printer* p) const {
@@ -1066,7 +1092,8 @@ void RepeatedMessage::GenerateIsInitialized(io::Printer* p) const {
   if (is_weak()) {
     p->Emit(
         R"cc(
-          if (!$pbi$::AllAreInitializedWeak($this_field$.weak)) return false;
+          if (!$pbi$::AllAreInitializedWeak(this_.$field_$.weak))
+            return false;
         )cc");
   } else {
     p->Emit(

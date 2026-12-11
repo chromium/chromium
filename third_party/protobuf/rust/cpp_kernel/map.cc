@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
-#include <new>
 #include <string>
 #include <type_traits>
 #include <utility>
@@ -199,11 +198,9 @@ size_t proto2_rust_map_size(google::protobuf::internal::UntypedMapBase* m) {
   return m->size();
 }
 
-// Uses an out-param rather than returning by value. An `sret` return from Rust
-// leaves `__msan_param_tls` stale, which MSAN misreports inside `begin()`. See
-// b/563626875.
-void proto2_rust_map_iter(google::protobuf::internal::UntypedMapBase* m, void* iter_mem) {
-  ::new (iter_mem) google::protobuf::internal::UntypedMapIterator(m->begin());
+google::protobuf::internal::UntypedMapIterator proto2_rust_map_iter(
+    google::protobuf::internal::UntypedMapBase* m) {
+  return m->begin();
 }
 
 void proto2_rust_map_free(google::protobuf::internal::UntypedMapBase* m) {

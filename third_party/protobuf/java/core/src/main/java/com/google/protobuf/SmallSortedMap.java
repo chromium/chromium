@@ -76,20 +76,20 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
   // time it is requested and reused henceforth.
   private volatile EntrySet lazyEntrySet;
 
-  private volatile boolean isSortedAndDeduped;
+  private volatile boolean isSortedAndDedupped;
 
   SmallSortedMap() {
     isImmutable = false;
     entries = null;
     size = 0;
-    isSortedAndDeduped = true;
+    isSortedAndDedupped = true;
   }
 
   SmallSortedMap(int initialCapacity) {
     isImmutable = false;
     entries = new Object[initialCapacity];
     size = 0;
-    isSortedAndDeduped = true;
+    isSortedAndDedupped = true;
   }
 
   /**
@@ -202,7 +202,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
 
     // ensureCapacity relies on the original putSorted to work correctly, so defer updating it until
     // after the call to ensureCapacity().
-    boolean putSorted = isSortedAndDeduped;
+    boolean putSorted = isSortedAndDedupped;
 
     if (size > 0) {
       int comp = key.compareTo(((Entry) entries[size - 1]).getKey());
@@ -218,7 +218,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
     }
     ensureCapacity(size + 1);
     entries[size++] = new Entry(key, value);
-    isSortedAndDeduped = putSorted;
+    isSortedAndDedupped = putSorted;
     return null; // Note: doesn't return previous value to optimize for insertion speed
   }
 
@@ -228,7 +228,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
     if (size != 0) {
       entries = null;
       size = 0;
-      isSortedAndDeduped = true;
+      isSortedAndDedupped = true;
     }
   }
 
@@ -262,7 +262,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
     if (minCapacity > entries.length) {
       // Catch before growing: if we are out of order, we might be full due to duplicates.
       // Sorting and deduplicating in-place will collapse duplicates and free up capacity.
-      if (!isSortedAndDeduped) {
+      if (!isSortedAndDedupped) {
         ensureSortedAndDeduplicated();
         // If deduplication collapsed the size enough to satisfy minCapacity, return without
         // growing.
@@ -290,55 +290,41 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
    * <p>Immutable maps are guaranteed to be already sorted and deduplicated.
    */
   private void ensureSortedAndDeduplicated() {
-    if (!isImmutable && !isSortedAndDeduped) {
+    if (isImmutable) {
+      return;
+    }
+    if (!isSortedAndDedupped) {
       // Synchronize on the map to support concurrent read-only access. When multiple threads
       // concurrently invoke read operations on a mutable map that has unsorted entries, they must
       // safely coordinate the lazy sorting and deduplication without data corruption.
-      sortAndDeduplicate();
-    }
-  }
-
-  private synchronized void sortAndDeduplicate() {
-    if (isSortedAndDeduped) {
-      return;
-    }
-    if (size <= 1) {
-      // No need to sort or deduplicate if the map has 0 or 1 elements.
-      // However, this is effectively unreached, since isSortedAndDeduped is true only for size > 1.
-      return;
-    }
-
-    Arrays.sort(entries, 0, size);
-    deduplicateInPlace();
-    this.isSortedAndDeduped = true;
-  }
-
-  private void deduplicateInPlace() {
-    // Deduplicate the entries in-place.
-    final Object[] entries = this.entries;
-    final int size = this.size;
-    int newSize = 1;
-    K lastKey = ((Entry) entries[0]).key;
-    for (int i = 1; i < size; i++) {
-      Entry entry = (Entry) entries[i];
-      K key = entry.key;
-      if (lastKey.equals(key)) {
-        entries[newSize - 1] = entry;
-      } else {
-        if (newSize != i) {
-          entries[newSize] = entry;
+      synchronized (this) {
+        if (isSortedAndDedupped) {
+          return;
         }
-        newSize++;
-        lastKey = key;
+        if (size <= 1) {
+          return;
+        }
+        Arrays.sort(entries, 0, size);
+
+        // Resolve duplicates in-place (stable, preserving last write)
+        int newSize = 0;
+        for (int i = 0; i < size; i++) {
+          Entry entry = (Entry) entries[i];
+          if (newSize > 0 && ((Entry) entries[newSize - 1]).getKey().equals(entry.getKey())) {
+            entries[newSize - 1] = entry;
+          } else {
+            entries[newSize] = entry;
+            newSize++;
+          }
+        }
+        if (newSize < this.size) {
+          this.size = newSize;
+          // Clear out the unused entries to allow garbage collection.
+          Arrays.fill(entries, newSize, entries.length, null);
+        }
+        this.isSortedAndDedupped = true;
       }
     }
-
-    // Clear out the unused entries to allow garbage collection.
-    for (int i = newSize; i < size; i++) {
-      entries[i] = null;
-    }
-
-    this.size = newSize;
   }
 
   /**
@@ -347,18 +333,11 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
    *     {@link java.util.Arrays#binarySearch()}.
    */
   private int binarySearch(K key) {
-    int high = size - 1;
-    if (high < 0) {
-      return -1; // empty map, key not found.
-    }
-    final Object[] currentEntries = entries;
     int low = 0;
-    do {
+    int high = size - 1;
+    while (low <= high) {
       int mid = (low + high) >>> 1;
-      K midKey = ((Entry) currentEntries[mid]).key;
-      if (midKey == key) {
-        return mid;
-      }
+      K midKey = ((Entry) entries[mid]).getKey();
       int cmp = midKey.compareTo(key);
       if (cmp < 0) {
         low = mid + 1;
@@ -367,7 +346,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
       } else {
         return mid; // key found
       }
-    } while (low <= high);
+    }
     return -(low + 1); // key not found.
   }
 
@@ -381,11 +360,10 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
   @Override
   public Set<Map.Entry<K, Object>> entrySet() {
     ensureSortedAndDeduplicated();
-    EntrySet result = lazyEntrySet;
-    if (result == null) {
-      lazyEntrySet = result = new EntrySet();
+    if (lazyEntrySet == null) {
+      lazyEntrySet = new EntrySet();
     }
-    return result;
+    return lazyEntrySet;
   }
 
   /**
@@ -471,6 +449,7 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
 
     @Override
     public Iterator<Map.Entry<K, Object>> iterator() {
+      ensureSortedAndDeduplicated();
       return new EntryIterator();
     }
 
@@ -512,12 +491,10 @@ class SmallSortedMap<K extends FieldSet.FieldDescriptorLite<K>> extends Abstract
     @SuppressWarnings("unchecked") // entries is known to contain Entry objects.
     public Map.Entry<K, Object> next() {
       ensureSortedAndDeduplicated();
-      int nextPos = pos + 1;
-      if (nextPos >= size) {
+      if (!hasNext()) {
         throw new NoSuchElementException();
       }
-      pos = nextPos;
-      return (Entry) entries[nextPos];
+      return (Entry) entries[++pos];
     }
   }
 

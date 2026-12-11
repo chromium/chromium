@@ -33,7 +33,6 @@
 #include "absl/strings/string_view.h"
 #include "google/protobuf/compiler/parser.h"
 #include "google/protobuf/descriptor.pb.h"
-#include "google/protobuf/descriptor_database.h"
 #include "google/protobuf/io/tokenizer.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
 #include "google/protobuf/text_format.h"
@@ -136,10 +135,9 @@ bool SourceTreeDescriptorDatabase::FindFileByName(absl::string_view filename,
   if (input == nullptr) {
     if (fallback_database_ != nullptr &&
         fallback_database_->FindFileByName(filename, output)) {
-      return ReadExtensionDeclarations(filename, output);
+      return true;
     }
-    if (error_collector_ != nullptr &&
-        !internal::ScopedFallbackDatabaseErrorSuppressor::IsSuppressed()) {
+    if (error_collector_ != nullptr) {
       error_collector_->RecordError(filename, -1, 0,
                                     source_tree_->GetLastErrorMessage());
     }

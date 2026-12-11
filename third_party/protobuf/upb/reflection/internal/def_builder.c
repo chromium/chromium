@@ -21,7 +21,6 @@
 #include "upb/mem/alloc.h"
 #include "upb/mem/arena.h"
 #include "upb/message/copy.h"
-#include "upb/port/overflow.h"
 #include "upb/reflection/def.h"
 #include "upb/reflection/def_type.h"
 #include "upb/reflection/descriptor_bootstrap.h"
@@ -82,9 +81,9 @@ static void _upb_DefBuilder_CheckIdentNotFull(upb_DefBuilder* ctx,
     const char c = name.data[i];
     const char d = c | 0x20;  // force lowercase
     const bool is_alpha = (('a' <= d) & (d <= 'z')) | (c == '_');
-    const bool is_number = ('0' <= c) & (c <= '9');
+    const bool is_numer = ('0' <= c) & (c <= '9') & (i != 0);
 
-    good &= is_alpha | is_number;
+    good &= is_alpha | is_numer;
   }
 
   if (!good) _upb_DefBuilder_CheckIdentSlow(ctx, name, false);
@@ -139,12 +138,7 @@ const void* _upb_DefBuilder_ResolveAny(upb_DefBuilder* ctx,
   } else {
     // Remove components from base until we find an entry or run out.
     size_t baselen = base ? strlen(base) : 0;
-    size_t alloc_size;
-    if (upb_AddOverflow(sym.size, baselen + 1, &alloc_size)) {
-      _upb_DefBuilder_OomErr(ctx);
-    }
-    char* tmp = upb_gmalloc(alloc_size);
-    if (!tmp) _upb_DefBuilder_OomErr(ctx);
+    char* tmp = upb_gmalloc(sym.size + baselen + 1);
     while (1) {
       char* p = tmp;
       if (baselen) {
@@ -336,10 +330,10 @@ void _upb_DefBuilder_CheckIdentSlow(upb_DefBuilder* ctx, upb_StringView name,
       }
       start = true;
     } else if (start) {
-      if (!upb_isalphanum(c)) {
+      if (!upb_isletter(c)) {
         _upb_DefBuilder_Errf(ctx,
                              "invalid name: path components must start with a "
-                             "letter or digit (" UPB_STRINGVIEW_FORMAT ")",
+                             "letter (" UPB_STRINGVIEW_FORMAT ")",
                              UPB_STRINGVIEW_ARGS(name));
       }
       start = false;

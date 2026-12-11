@@ -363,7 +363,7 @@ py_wheel(
         "//:LICENSE": "LICENSE",
     },
     homepage = "https://developers.google.com/protocol-buffers/",
-    license = "BSD-3-Clause",
+    license = "3-Clause BSD License",
     platform = select({
         ":linux_x86_64_local": "linux_x86_64",
         ":linux_x86_64_release": "manylinux2014_x86_64",
@@ -423,7 +423,7 @@ py_wheel(
         "//:LICENSE": "LICENSE",
     },
     homepage = "https://developers.google.com/protocol-buffers/",
-    license = "BSD-3-Clause",
+    license = "3-Clause BSD License",
     platform = "any",
     python_requires = ">=3.10",
     python_tag = "py3",

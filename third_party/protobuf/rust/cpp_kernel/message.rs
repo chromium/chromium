@@ -10,7 +10,6 @@ unsafe extern "C" {
     pub fn proto2_rust_Message_serialized_len(m: RawMessage) -> usize;
     pub fn proto2_rust_Message_copy_from(dst: RawMessage, src: RawMessage);
     pub fn proto2_rust_Message_merge_from(dst: RawMessage, src: RawMessage);
-    pub fn proto2_rust_Message_take_from(dst: RawMessage, src: RawMessage);
     pub fn proto2_rust_Message_get_descriptor(m: RawMessage) -> *const std::ffi::c_void;
 }
 
@@ -21,13 +20,6 @@ unsafe extern "C" {
     /// - `raw1` and `raw2` legally dereferenceable MessageLite* pointers.
     #[link_name = "proto2_rust_messagelite_equals"]
     pub fn raw_message_equals(raw1: RawMessage, raw2: RawMessage) -> bool;
-
-    /// From compare.h
-    ///
-    /// # Safety
-    /// - `actual` and `expected` legally dereferenceable MessageLite* pointers.
-    #[link_name = "proto2_rust_messagelite_partially_equals"]
-    pub fn raw_message_partially_equals(actual: RawMessage, expected: RawMessage) -> bool;
 }
 
 #[derive(Debug)]
@@ -57,11 +49,12 @@ impl<T: Message> OwnedMessageInner<T> {
 ///
 /// The following invariants must be upheld:
 ///
-/// - No concurrent mutation for any two fields in a message: this means mutators cannot be `Send`
-///   but are `Sync`.
-/// - If there are multiple accessible `Mut` to a single message at a time, they must be different
-///   fields, and not be in the same oneof. As such, a `Mut` cannot be `Clone` but *can* reborrow
-///   itself with `.as_mut()`, which converts `&'b mut Mut<'a, T>` to `Mut<'b, T>`.
+/// - No concurrent mutation for any two fields in a message: this means
+///   mutators cannot be `Send` but are `Sync`.
+/// - If there are multiple accessible `Mut` to a single message at a time, they
+///   must be different fields, and not be in the same oneof. As such, a `Mut`
+///   cannot be `Clone` but *can* reborrow itself with `.as_mut()`, which
+///   converts `&'b mut Mut<'a, T>` to `Mut<'b, T>`.
 #[derive(Debug)]
 #[doc(hidden)]
 #[repr(transparent)]
@@ -254,24 +247,6 @@ where
     }
 }
 
-/// Message equality definition for checking partial equality of two messages. Fields that are not
-/// set in the expected message are ignored when comparing against the actual message.
-///
-/// This should only be used for testing purposes.
-pub fn message_partially_eq<T>(actual: &T, expected: &T) -> bool
-where
-    T: AsView + Debug,
-    for<'a> View<'a, <T as AsView>::Proxied>: CppGetRawMessage,
-{
-    // Safety: we provide valid pointers and the C++ code does not retain them.
-    unsafe {
-        raw_message_partially_equals(
-            actual.as_view().get_raw_message(Private),
-            expected.as_view().get_raw_message(Private),
-        )
-    }
-}
-
 impl<T> MatcherEq for T
 where
     Self: AsView + Debug,
@@ -279,10 +254,6 @@ where
 {
     fn matches(&self, o: &Self) -> bool {
         message_eq(self, o)
-    }
-
-    fn matches_partially(&self, expected: &Self) -> bool {
-        message_partially_eq(self, expected)
     }
 }
 
@@ -294,27 +265,20 @@ impl<T: CppGetRawMessageMut> Clear for T {
 
 impl<T: CppGetRawMessageMut> ClearAndParse for T {
     fn clear_and_parse(&mut self, data: &[u8]) -> Result<(), ParseError> {
-        let success =
-            unsafe { proto2_rust_Message_parse(self.get_raw_message_mut(Private), data.into()) };
-        if !success {
-            Clear::clear(self);
-            return Err(ParseError);
-        }
-        Ok(())
+        unsafe { proto2_rust_Message_parse(self.get_raw_message_mut(Private), data.into()) }
+            .then_some(())
+            .ok_or(ParseError)
     }
 
     fn clear_and_parse_dont_enforce_required(&mut self, data: &[u8]) -> Result<(), ParseError> {
-        let success = unsafe {
+        unsafe {
             proto2_rust_Message_parse_dont_enforce_required(
                 self.get_raw_message_mut(Private),
                 data.into(),
             )
-        };
-        if !success {
-            Clear::clear(self);
-            return Err(ParseError);
         }
-        Ok(())
+        .then_some(())
+        .ok_or(ParseError)
     }
 }
 
@@ -338,16 +302,14 @@ impl<T: CppGetRawMessage> Serialize for T {
 
 impl<T> TakeFrom for T
 where
-    Self: AsMut,
-    for<'a> Mut<'a, Self::Proxied>: CppGetRawMessageMut,
+    Self: CopyFrom + AsMut,
+    for<'a> Mut<'a, <Self as AsMut>::MutProxied>: Clear,
 {
     fn take_from(&mut self, mut src: impl AsMut<MutProxied = Self::Proxied>) {
-        unsafe {
-            proto2_rust_Message_take_from(
-                self.as_mut().get_raw_message_mut(Private),
-                src.as_mut().get_raw_message_mut(Private),
-            );
-        }
+        let mut src = src.as_mut();
+        // TODO: b/393559271 - Optimize this copy out.
+        CopyFrom::copy_from(self, AsView::as_view(&src));
+        Clear::clear(&mut src);
     }
 }
 

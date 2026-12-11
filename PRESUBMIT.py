@@ -2594,7 +2594,6 @@ _BANNED_CPP_FUNCTIONS: Sequence[BanRule] = (
         ),
         treat_as_error=True,
         excluded_paths=(
-            _THIRD_PARTY_EXCEPT_BLINK,
             # Various tests or test helpers that embed NUL in strings or
             # string_views.
             r'^base/strings/string_util_unittest\.cc',

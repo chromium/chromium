@@ -902,15 +902,10 @@ def MessageSetItemDecoder(descriptor):
     while 1:
       tag_bytes, pos = local_ReadTag(buffer, pos)
       if tag_bytes == type_id_tag_bytes:
-        temp_type_id, pos = local_DecodeVarint(buffer, pos)
-        if type_id == -1:
-          type_id = temp_type_id
+        type_id, pos = local_DecodeVarint(buffer, pos)
       elif tag_bytes == message_tag_bytes:
-        size, start = local_DecodeVarint(buffer, pos)
-        if message_start == -1:
-          message_start = start
-          message_end = start + size
-        pos = start + size
+        size, message_start = local_DecodeVarint(buffer, pos)
+        pos = message_end = message_start + size
       elif tag_bytes == item_end_tag_bytes:
         break
       else:
@@ -972,21 +967,15 @@ def UnknownMessageSetItemDecoder():
   def DecodeUnknownItem(buffer):
     pos = 0
     end = len(buffer)
-    type_id = -1
     message_start = -1
     message_end = -1
     while 1:
       tag_bytes, pos = ReadTag(buffer, pos)
       if tag_bytes == type_id_tag_bytes:
-        temp_type_id, pos = _DecodeVarint(buffer, pos)
-        if type_id == -1:
-          type_id = temp_type_id
+        type_id, pos = _DecodeVarint(buffer, pos)
       elif tag_bytes == message_tag_bytes:
-        size, start = _DecodeVarint(buffer, pos)
-        if message_start == -1:
-          message_start = start
-          message_end = start + size
-        pos = start + size
+        size, message_start = _DecodeVarint(buffer, pos)
+        pos = message_end = message_start + size
       elif tag_bytes == item_end_tag_bytes:
         break
       else:
@@ -1046,10 +1035,7 @@ def MapDecoder(field_descriptor, new_default, is_message_map):
       current_depth -= 1
 
       if is_message_map:
-        submsg_value = submsg.value
-        submsg_value._SetListener(value._message_listener)
-        value._values[submsg.key] = submsg_value
-        value._message_listener.Modified()
+        value[submsg.key].CopyFrom(submsg.value)
       else:
         value[submsg.key] = submsg.value
 

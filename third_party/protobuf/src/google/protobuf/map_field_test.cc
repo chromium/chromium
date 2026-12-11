@@ -5,8 +5,6 @@
 // license that can be found in the LICENSE file or at
 // https://developers.google.com/open-source/licenses/bsd
 
-#include "google/protobuf/map_field.h"
-
 #include <cstdint>
 #include <memory>
 
@@ -28,7 +26,6 @@
 #include "google/protobuf/unittest.pb.h"
 #include "google/protobuf/wire_format_lite.h"
 
-
 // Must be included last.
 #include "google/protobuf/port_def.inc"
 
@@ -47,15 +44,13 @@ struct MapFieldTestPeer {
   }
 };
 
-constexpr const auto* kEntryGlobals =
-    &proto2_unittest::TestMap_MapInt32Int32Entry_DoNotUse_globals_;
-
-using TestMapField =
-    ::google::protobuf::internal::MapField<kEntryGlobals, ::int32_t, ::int32_t>;
+using TestMapField = ::google::protobuf::internal::MapField<
+    proto2_unittest::TestMap_MapInt32Int32Entry_DoNotUse, ::int32_t, ::int32_t>;
 
 class MapFieldBasePrimitiveTest : public testing::TestWithParam<bool> {
  protected:
-  typedef MapField<kEntryGlobals, int32_t, int32_t> MapFieldType;
+  typedef proto2_unittest::TestMap_MapInt32Int32Entry_DoNotUse EntryType;
+  typedef MapField<EntryType, int32_t, int32_t> MapFieldType;
 
   MapFieldBasePrimitiveTest()
       : arena_(GetParam() ? new Arena() : nullptr),
@@ -171,7 +166,8 @@ enum State { CLEAN, MAP_DIRTY, REPEATED_DIRTY };
 class MapFieldStateTest
     : public testing::TestWithParam<std::tuple<State, bool>> {
  protected:
-  typedef MapField<kEntryGlobals, int32_t, int32_t> MapFieldType;
+  typedef proto2_unittest::TestMap_MapInt32Int32Entry_DoNotUse EntryType;
+  typedef MapField<EntryType, int32_t, int32_t> MapFieldType;
   MapFieldStateTest()
       : arena_(std::get<1>(GetParam()) ? new Arena() : nullptr),
         map_field_(arena_.get()),
@@ -440,7 +436,9 @@ TEST_P(MapFieldStateTest, MutableMapField) {
   }
 }
 
-using MyMapField = MapField<kEntryGlobals, int32_t, int32_t>;
+using MyMapField =
+    MapField<proto2_unittest::TestMap_MapInt32Int32Entry_DoNotUse, int32_t,
+             int32_t>;
 
 TEST(MapFieldTest, ConstInit) {
   // This tests that `MapField` and all its base classes can be constant

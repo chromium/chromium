@@ -53,7 +53,7 @@ namespace protobuf {
 MessageLite* MessageLite::CopyConstruct(Arena* arena, const MessageLite& from) {
   auto* data = from.GetClassData();
   auto* res = data->New(arena);
-  data->MergeToFrom(*res, from);
+  data->merge_to_from(*res, from);
   return res;
 }
 
@@ -85,7 +85,7 @@ void MessageLite::CheckTypeAndMergeFrom(const MessageLite& other) {
   ABSL_CHECK_EQ(data, other_data)
       << "Invalid call to CheckTypeAndMergeFrom between types " << GetTypeName()
       << " and " << other.GetTypeName();
-  data->MergeToFrom(*this, other);
+  data->merge_to_from(*this, other);
 }
 
 MessageLite* MessageLite::New(Arena* arena) const {
@@ -119,7 +119,8 @@ std::string MessageLite::InitializationErrorString() const {
 
   if (!data->is_lite) {
     // For !LITE messages, we use the descriptor method function.
-    return data->descriptor_methods()->initialization_error_string(*this);
+    return data->full().descriptor_methods()->initialization_error_string(
+        *this);
   }
 
   return "(cannot determine missing fields for lite message)";
@@ -129,7 +130,7 @@ std::string MessageLite::DebugString() const {
   auto* data = GetClassData();
   ABSL_DCHECK(data != nullptr);
   if (!data->is_lite) {
-    return data->descriptor_methods()->debug_string(*this);
+    return data->full().descriptor_methods()->debug_string(*this);
   }
 
   return absl::StrCat("MessageLite at 0x", absl::Hex(this));
@@ -200,16 +201,6 @@ void MessageLite::LogInitializationErrorMessage() const {
 
 namespace internal {
 
-std::string ClassData::DebugName() const {
-  absl::string_view type_name = TypeIdFromClassData(this).name();
-  if (is_dynamic) {
-    return absl::StrCat(type_name, " (dynamic, class_data = 0x",
-                        absl::Hex(this), ")");
-  } else {
-    return std::string(type_name);
-  }
-}
-
 void FailDynamicCast(
     const MessageLite& from,
     std::variant<const char*, const MessageLite*> to_type_name) {
@@ -269,9 +260,11 @@ bool MergeFromImpl(BoundedZCIS input, MessageLite* msg,
                              aliasing, &ptr, input.zcis, input.limit);
   ptr = internal::TcParser::ParseLoop(msg, ptr, &ctx, tc_table);
   if (ABSL_PREDICT_FALSE(!ptr)) return false;
-  if (ABSL_PREDICT_FALSE(!ctx.EndedAtLimit())) return false;
   ctx.BackUp(ptr);
-  return CheckFieldPresenceImpl(ctx, *msg, parse_flags);
+  if (ABSL_PREDICT_TRUE(ctx.EndedAtLimit())) {
+    return CheckFieldPresenceImpl(ctx, *msg, parse_flags);
+  }
+  return false;
 }
 
 template bool MergeFromImpl<false>(absl::string_view input, MessageLite* msg,
@@ -811,7 +804,7 @@ void OnShutdown(void (*func)()) {
 
 void OnShutdownRun(void (*f)(const void*), const void* arg) {
   auto shutdown_data = ShutdownData::get();
-  absl::MutexLock lock(shutdown_data->mutex);
+  absl::MutexLock lock(&shutdown_data->mutex);
   shutdown_data->functions.push_back(std::make_pair(f, arg));
 }
 

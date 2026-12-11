@@ -10,14 +10,12 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
-#include <string>
 #include <utility>
 
 #include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
 #include "google/protobuf/arena.h"
 #include "google/protobuf/arena_align.h"
-#include "google/protobuf/message_lite.h"
 #include "google/protobuf/port.h"
 
 // must be last:
@@ -99,16 +97,15 @@ void MicroString::ClearSlow() {
   }
 }
 
-void MicroString::SetFromOtherSlow(const MicroString& other,
-                                   const MessageLite& parent,
+void MicroString::SetFromOtherSlow(const MicroString& other, Arena* arena,
                                    size_t inline_capacity) {
   // Unowned property gets propagated, even if we have a rep already.
   if (other.is_large_rep() && other.large_rep_kind() == kUnowned) {
-    if (parent.GetArena() == nullptr) Destroy();
+    if (arena == nullptr) Destroy();
     rep_ = other.rep_;
     return;
   }
-  SetImpl(other.Get(), parent, inline_capacity);
+  SetImpl(other.Get(), arena, inline_capacity);
 }
 
 MicroString::MicroRep* MicroString::AllocateMicroRep(size_t size,
@@ -260,13 +257,7 @@ void MicroString::SetImpl(absl::string_view data, Arena* arena,
   PROTOBUF_DEBUG_COUNTER("MicroString_Set.LargeRep").IncLog(data.size());
 }
 
-void MicroString::SetImpl(absl::string_view data, const MessageLite& parent,
-                          size_t inline_capacity) {
-  Arena* arena = parent.GetArena();
-  PROTOBUF_ALWAYS_INLINE_CALL SetImpl(data, arena, inline_capacity);
-}
-
-void MicroString::SetAlias(absl::string_view data, const MessageLite& parent,
+void MicroString::SetAlias(absl::string_view data, Arena* arena,
                            size_t inline_capacity) {
   // If we already have an alias, reuse the block.
   if (is_large_rep() && large_rep_kind() == kAlias) {
@@ -276,12 +267,11 @@ void MicroString::SetAlias(absl::string_view data, const MessageLite& parent,
   }
   // If we can fit in the inline rep, avoid allocating memory.
   if (data.size() <= inline_capacity) {
-    return Set(data, parent, inline_capacity);
+    return Set(data, arena, inline_capacity);
   }
 
   LargeRep* h;
   if (!is_large_rep() || large_rep_kind() != kAlias) {
-    Arena* arena = parent.GetArena();
     if (arena == nullptr) {
       Destroy();
     }
@@ -297,16 +287,15 @@ void MicroString::SetAlias(absl::string_view data, const MessageLite& parent,
   ABSL_DCHECK_EQ(+large_rep_kind(), +kAlias);
 }
 
-void MicroString::SetString(std::string&& data, const MessageLite& parent,
+void MicroString::SetString(std::string&& data, Arena* arena,
                             size_t inline_capacity) {
   if (data.size() <= std::max(inline_capacity, size_t{32})) {
     // Just copy the data. The overhead of the string is not worth it.
-    return Set(data, parent, inline_capacity);
+    return Set(data, arena, inline_capacity);
   }
 
   StringRep* h;
   if (!is_large_rep() || large_rep_kind() != kString) {
-    Arena* arena = parent.GetArena();
     if (arena == nullptr) Destroy();
     h = AllocateStringRep(arena);
   } else {
@@ -318,8 +307,7 @@ void MicroString::SetString(std::string&& data, const MessageLite& parent,
 }
 
 void MicroString::SetUnowned(const UnownedPayload& unowned_input,
-                             const MessageLite& parent) {
-  Arena* arena = parent.GetArena();
+                             Arena* arena) {
   if (arena == nullptr) Destroy();
   rep_ = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(&unowned_input) |
                                  kIsLargeRepTag);
@@ -327,25 +315,23 @@ void MicroString::SetUnowned(const UnownedPayload& unowned_input,
 }
 
 void MicroString::ClearToDefault(const UnownedPayload& unowned_input,
-                                 const MessageLite& parent) {
+                                 Arena* arena) {
   auto input = unowned_input.get();
-  if (parent.GetArena() != nullptr && Capacity() >= input.size()) {
-    // If we are in an arena and the input fits in the existing capacity, use
-    // that instead.
-    Set(input, parent);
-  } else {
-    SetUnowned(unowned_input, parent);
-  }
-}
-
-void MicroString::ClearToDefault(const MicroString& other,
-                                 const MessageLite& parent) {
-  auto input = other.Get();
-  Arena* arena = parent.GetArena();
   if (arena != nullptr && Capacity() >= input.size()) {
     // If we are in an arena and the input fits in the existing capacity, use
     // that instead.
-    Set(input, parent);
+    Set(input, arena);
+  } else {
+    SetUnowned(unowned_input, arena);
+  }
+}
+
+void MicroString::ClearToDefault(const MicroString& other, Arena* arena) {
+  auto input = other.Get();
+  if (arena != nullptr && Capacity() >= input.size()) {
+    // If we are in an arena and the input fits in the existing capacity, use
+    // that instead.
+    Set(input, arena);
   } else {
     // Otherwise, set to the unowned instance.
     ABSL_DCHECK_EQ(+other.large_rep_kind(), +kUnowned);

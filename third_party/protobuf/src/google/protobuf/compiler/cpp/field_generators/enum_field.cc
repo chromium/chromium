@@ -74,7 +74,7 @@ class SingularEnum : public FieldGeneratorBase {
 
   void GenerateMessageClearingCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $kDefault$;
+      this_.$field_$ = $kDefault$;
     )cc");
   }
 
@@ -86,7 +86,7 @@ class SingularEnum : public FieldGeneratorBase {
 
   void GenerateMergingCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $from_field$;
+      _this->$field_$ = from.$field_$;
     )cc");
   }
 
@@ -100,7 +100,7 @@ class SingularEnum : public FieldGeneratorBase {
 
   void GenerateCopyConstructorCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $from_field$;
+      _this->$field_$ = from.$field_$;
     )cc");
   }
 
@@ -144,7 +144,6 @@ class SingularEnum : public FieldGeneratorBase {
   }
 
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
 
  private:
@@ -152,20 +151,18 @@ class SingularEnum : public FieldGeneratorBase {
 };
 
 void SingularEnum::GenerateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v = p->WithVars(
+      AnnotatedAccessors(field_, {"", "_internal_", "_internal_set_"}));
   auto vs = p->WithVars(AnnotatedAccessors(field_, {"set_"}, Semantic::kSet));
   p->Emit(R"cc(
     $DEPRECATED$ $Enum$ $name$() const;
     $DEPRECATED$ void $set_name$($Enum$ value);
-  )cc");
-}
 
-void SingularEnum::GeneratePrivateAccessorDeclarations(io::Printer* p) const {
-  auto v =
-      p->WithVars(AnnotatedAccessors(field_, {"_internal_", "_internal_set_"}));
-  p->Emit(R"cc(
+    private:
     $Enum$ $_internal_name$() const;
     void $_internal_set_name$($Enum$ value);
+
+    public:
   )cc");
 }
 
@@ -268,9 +265,9 @@ class RepeatedEnum : public FieldGeneratorBase {
 
   void GenerateMessageClearingCode(io::Printer* p) const override {
     if (should_split()) {
-      p->Emit("$this_mutable_field$.ClearIfNotDefault();\n");
+      p->Emit("this_.$field_$.ClearIfNotDefault();\n");
     } else {
-      p->Emit("$this_mutable_field$.Clear();\n");
+      p->Emit("$field_$.Clear();\n");
     }
   }
 
@@ -287,14 +284,14 @@ class RepeatedEnum : public FieldGeneratorBase {
     // `if (!from.empty()) { body(); }` for both split and non-split cases.
     auto body = [&] {
       p->Emit(R"cc(
-        this_._internal_mutable_$name$()->MergeFrom(from._internal_$name$());
+        _this->_internal_mutable_$name$()->MergeFrom(from._internal_$name$());
       )cc");
     };
     if (!should_split()) {
       body();
     } else {
       p->Emit({{"body", body}}, R"cc(
-        if (!$from_field$.IsDefault()) {
+        if (!from.$field_$.IsDefault()) {
           $body$;
         }
       )cc");
@@ -311,7 +308,7 @@ class RepeatedEnum : public FieldGeneratorBase {
   void GenerateDestructorCode(io::Printer* p) const override {
     if (should_split()) {
       p->Emit(R"cc(
-        $this_mutable_field$.DeleteIfNotDefault();
+        this_.$field_$.DeleteIfNotDefault();
       )cc");
     }
   }
@@ -373,7 +370,6 @@ class RepeatedEnum : public FieldGeneratorBase {
   }
 
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateSerializeWithCachedSizesToArray(io::Printer* p) const override;
   void GenerateByteSize(io::Printer* p) const override;
@@ -385,7 +381,8 @@ class RepeatedEnum : public FieldGeneratorBase {
 };
 
 void RepeatedEnum::GenerateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v = p->WithVars(
+      AnnotatedAccessors(field_, {"", "_internal_", "_internal_mutable_"}));
   auto vs =
       p->WithVars(AnnotatedAccessors(field_, {"set_", "add_"}, Semantic::kSet));
   auto vm =
@@ -411,19 +408,17 @@ void RepeatedEnum::GenerateAccessorDeclarations(io::Printer* p) const {
   };
 
   p->Emit({{"decl_field_accessors", decl_field_accessors}}, R"cc(
+    public:
     $DEPRECATED$ $Enum$ $name$(int index) const;
     $DEPRECATED$ void $set_name$(int index, $Enum$ value);
     $DEPRECATED$ void $add_name$($Enum$ value);
     $decl_field_accessors$;
-  )cc");
-}
 
-void RepeatedEnum::GeneratePrivateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(
-      AnnotatedAccessors(field_, {"_internal_", "_internal_mutable_"}));
-  p->Emit(R"cc(
+    private:
     const $pb$::RepeatedField<int>& $_internal_name$() const;
     $pb$::RepeatedField<int>* $nonnull$ $_internal_mutable_name$();
+
+    public:
   )cc");
 }
 
@@ -557,8 +552,11 @@ void RepeatedEnum::GenerateSerializeWithCachedSizesToArray(
                } else {
                  p->Emit(R"cc(
                    ::size_t byte_size = 0;
-                   for (int v : this_._internal_$name$()) {
-                     byte_size += ::_pbi::WireFormatLite::EnumSize(v);
+                   auto count = static_cast<::size_t>(this_._internal_$name$_size());
+
+                   for (::size_t i = 0; i < count; ++i) {
+                     byte_size += ::_pbi::WireFormatLite::EnumSize(
+                         this_._internal_$name$().Get(static_cast<int>(i)));
                    }
                  )cc");
                }
@@ -576,9 +574,11 @@ void RepeatedEnum::GenerateSerializeWithCachedSizesToArray(
     return;
   }
   p->Emit(R"cc(
-    for (int v : this_._internal_$name$()) {
+    for (int i = 0, n = this_._internal_$name$_size(); i < n; ++i) {
       target = stream->EnsureSpace(target);
-      target = ::_pbi::WireFormatLite::WriteEnumToArray($number$, v, target);
+      target = ::_pbi::WireFormatLite::WriteEnumToArray(
+          $number$, static_cast<$Enum$>(this_._internal_$name$().Get(i)),
+          target);
     }
   )cc");
 }

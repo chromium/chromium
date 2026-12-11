@@ -1,4 +1,4 @@
-#include "conformance/testee.h"
+#include "testee.h"
 
 #include <string>
 
@@ -6,9 +6,8 @@
 #include <gtest/gtest.h>
 #include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
-#include "conformance/binary_wireformat.h"
-#include "conformance/conformance.pb.h"
-#include "conformance/mock_test_runner.h"
+#include "binary_wireformat.h"
+#include "test_runner.h"
 #include "google/protobuf/test_messages_proto2.pb.h"
 #include "google/protobuf/test_messages_proto3.pb.h"
 #include "google/protobuf/test_textproto.h"
@@ -43,6 +42,13 @@ auto RespondWith(absl::string_view textproto) {
   return Return(response.SerializeAsString());
 }
 
+class MockTestRunner : public ConformanceTestRunner {
+ public:
+  MOCK_METHOD(std::string, RunTest,
+              (absl::string_view test_name, absl::string_view input),
+              (override));
+};
+
 TEST(TesteeTest, BinaryToBinary) {
   MockTestRunner mock;
   Testee testee(&mock);
@@ -58,12 +64,12 @@ TEST(TesteeTest, BinaryToBinary) {
       .WillOnce(RespondWith(R"pb(runtime_error: "error")pb"));
 
   TestResult result =
-      testee.CreateTest("foo", TestPriority::kP0)
+      testee.CreateTest("foo", TestStrictness::kRequired)
           .ParseBinary(TestAllTypesProto2::descriptor(), Wire("wire"))
           .SerializeBinary();
 
   EXPECT_EQ(result.name(), "Required.Proto2.ProtobufInput.foo.ProtobufOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP0);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRequired);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::PROTOBUF);
   EXPECT_THAT(result.response(), EqualsProto(R"pb(runtime_error: "error")pb"));
@@ -83,13 +89,13 @@ TEST(TesteeTest, TextToText) {
               )pb")))
       .WillOnce(RespondWith(R"pb(runtime_error: "error")pb"));
 
-  TestResult result = testee.CreateTest("foo", TestPriority::kP1)
+  TestResult result = testee.CreateTest("foo", TestStrictness::kRecommended)
                           .ParseText(TestAllTypesProto2::descriptor(), "text")
                           .SerializeText();
 
   EXPECT_EQ(result.name(),
             "Recommended.Proto2.TextFormatInput.foo.TextFormatOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP1);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRecommended);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::TEXT_FORMAT);
   EXPECT_THAT(result.response(), EqualsProto(R"pb(runtime_error: "error")pb"));
@@ -111,13 +117,13 @@ TEST(TesteeTest, TextPrintUnknownFields) {
       .WillOnce(RespondWith(R"pb(runtime_error: "error")pb"));
 
   TestResult result =
-      testee.CreateTest("foo", TestPriority::kP0)
+      testee.CreateTest("foo", TestStrictness::kRequired)
           .ParseBinary(TestAllTypesProto2::descriptor(), Wire("wire"))
-          .SerializeText({/*print_unknown_fields=*/true});
+          .SerializeText({.print_unknown_fields = true});
 
   EXPECT_EQ(result.name(),
             "Required.Proto2.ProtobufInput.foo.TextFormatOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP0);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRequired);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::TEXT_FORMAT);
   EXPECT_THAT(result.response(), EqualsProto(R"pb(runtime_error: "error")pb"));
@@ -136,12 +142,12 @@ TEST(TesteeTest, JsonToJson) {
               )pb")))
       .WillOnce(RespondWith(R"pb(runtime_error: "error")pb"));
 
-  TestResult result = testee.CreateTest("foo", TestPriority::kP0)
+  TestResult result = testee.CreateTest("foo", TestStrictness::kRequired)
                           .ParseJson(TestAllTypesProto2::descriptor(), "json")
                           .SerializeJson();
 
   EXPECT_EQ(result.name(), "Required.Proto2.JsonInput.foo.JsonOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP0);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRequired);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::JSON);
   EXPECT_THAT(result.response(), EqualsProto(R"pb(runtime_error: "error")pb"));
@@ -161,13 +167,13 @@ TEST(TesteeTest, JsonIgnoreUnknownParsing) {
               )pb")))
       .WillOnce(RespondWith(R"pb(runtime_error: "error")pb"));
 
-  TestResult result = testee.CreateTest("foo", TestPriority::kP0)
+  TestResult result = testee.CreateTest("foo", TestStrictness::kRequired)
                           .ParseJson(TestAllTypesProto2::descriptor(), "json",
-                                     {/*ignore_unknown_fields=*/true})
+                                     {.ignore_unknown_fields = true})
                           .SerializeBinary();
 
   EXPECT_EQ(result.name(), "Required.Proto2.JsonInput.foo.ProtobufOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP0);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRequired);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::PROTOBUF);
   EXPECT_THAT(result.response(), EqualsProto(R"pb(runtime_error: "error")pb"));
@@ -188,12 +194,12 @@ TEST(TesteeTest, InvalidResponse) {
       .WillOnce(Return(std::string("\004")));
 
   TestResult result =
-      testee.CreateTest("foo", TestPriority::kP0)
+      testee.CreateTest("foo", TestStrictness::kRequired)
           .ParseBinary(TestAllTypesProto2::descriptor(), Wire("wire"))
           .SerializeBinary();
 
   EXPECT_EQ(result.name(), "Required.Proto2.ProtobufInput.foo.ProtobufOutput");
-  EXPECT_EQ(result.priority(), TestPriority::kP0);
+  EXPECT_EQ(result.strictness(), TestStrictness::kRequired);
   EXPECT_EQ(result.type(), TestAllTypesProto2::descriptor());
   EXPECT_THAT(result.format(), ::conformance::PROTOBUF);
   EXPECT_THAT(
@@ -217,25 +223,15 @@ TEST(TesteeTest, DuplicateTestName) {
       .WillRepeatedly(Return(std::string("\004")));
 
   TestResult result =
-      testee.CreateTest("foo", TestPriority::kP0)
+      testee.CreateTest("foo", TestStrictness::kRequired)
           .ParseBinary(TestAllTypesProto2::descriptor(), Wire("wire"))
           .SerializeBinary();
 
   EXPECT_DEATH(
-      testee.CreateTest("foo", TestPriority::kP0)
+      testee.CreateTest("foo", TestStrictness::kRequired)
           .ParseBinary(TestAllTypesProto2::descriptor(), Wire("wire"))
           .SerializeBinary(),
       "Duplicated test name: Required.Proto2.ProtobufInput.foo.ProtobufOutput");
-}
-
-TEST(TestPriorityTest, PriorityName) {
-  EXPECT_EQ(PriorityName(kP0), "P0");
-  EXPECT_EQ(PriorityName(kP1), "P1");
-}
-
-TEST(TestPriorityTest, PriorityLevelName) {
-  EXPECT_EQ(PriorityLevelName(kP0), "Required");
-  EXPECT_EQ(PriorityLevelName(kP1), "Recommended");
 }
 
 }  // namespace

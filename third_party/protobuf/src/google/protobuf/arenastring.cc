@@ -20,7 +20,6 @@
 #include "absl/log/absl_check.h"
 #include "absl/strings/string_view.h"
 #include "absl/synchronization/mutex.h"
-#include "google/protobuf/arena.h"
 #include "google/protobuf/io/coded_stream.h"
 #include "google/protobuf/message_lite.h"
 #include "google/protobuf/parse_context.h"
@@ -58,7 +57,7 @@ static_assert(alignof(GlobalEmptyString) >= 4, "");
 
 const std::string& LazyString::Init() const {
   static absl::Mutex mu{absl::kConstInit};
-  mu.lock();
+  mu.Lock();
   const std::string* res = inited_.load(std::memory_order_acquire);
   if (res == nullptr) {
     auto init_value = init_value_;
@@ -66,7 +65,7 @@ const std::string& LazyString::Init() const {
         std::string(init_value.ptr, init_value.size);
     inited_.store(res, std::memory_order_release);
   }
-  mu.unlock();
+  mu.Unlock();
   return *res;
 }
 
@@ -103,19 +102,13 @@ TaggedStringPtr TaggedStringPtr::ForceCopy(Arena* arena) const {
                           : CreateString(*Get());
 }
 
-void ArenaStringPtr::SetFromDefault(absl::string_view value, Arena* arena) {
-  ABSL_DCHECK(IsDefault());
-  // If we're not on an arena, skip straight to a true string to avoid
-  // possible copy cost later.
-  tagged_ptr_ =
-      arena != nullptr ? CreateArenaString(*arena, value) : CreateString(value);
-}
-
-void ArenaStringPtr::Set(absl::string_view value, const MessageLite& parent) {
+void ArenaStringPtr::Set(absl::string_view value, Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
-  Arena* arena = parent.GetArena();
   if (IsDefault()) {
-    SetFromDefault(value, arena);
+    // If we're not on an arena, skip straight to a true string to avoid
+    // possible copy cost later.
+    tagged_ptr_ = arena != nullptr ? CreateArenaString(*arena, value)
+                                   : CreateString(value);
   } else {
     if (internal::DebugHardenForceCopyDefaultString()) {
       if (arena == nullptr) {
@@ -133,10 +126,14 @@ void ArenaStringPtr::Set(absl::string_view value, const MessageLite& parent) {
   }
 }
 
-void ArenaStringPtr::Set(absl::string_view value, Arena* arena) {
+template <>
+void ArenaStringPtr::Set(const std::string& value, Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
   if (IsDefault()) {
-    SetFromDefault(value, arena);
+    // If we're not on an arena, skip straight to a true string to avoid
+    // possible copy cost later.
+    tagged_ptr_ = arena != nullptr ? CreateArenaString(*arena, value)
+                                   : CreateString(value);
   } else {
     if (internal::DebugHardenForceCopyDefaultString()) {
       if (arena == nullptr) {
@@ -154,14 +151,8 @@ void ArenaStringPtr::Set(absl::string_view value, Arena* arena) {
   }
 }
 
-template <>
-void ArenaStringPtr::Set(const std::string& value, const MessageLite& parent) {
-  PROTOBUF_ALWAYS_INLINE_CALL Set(value, parent.GetArena());
-}
-
-void ArenaStringPtr::Set(std::string&& value, const MessageLite& parent) {
+void ArenaStringPtr::Set(std::string&& value, Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
-  Arena* arena = parent.GetArena();
   if (IsDefault()) {
     NewString(arena, std::move(value));
   } else if (IsFixedSizeArena()) {
@@ -175,28 +166,27 @@ void ArenaStringPtr::Set(std::string&& value, const MessageLite& parent) {
   }
 }
 
-std::string* ArenaStringPtr::Mutable(const MessageLite& parent) {
+std::string* ArenaStringPtr::Mutable(Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
   if (tagged_ptr_.IsMutable()) {
     return tagged_ptr_.Get();
   } else {
-    return MutableSlow(parent);
+    return MutableSlow(arena);
   }
 }
 
 std::string* ArenaStringPtr::Mutable(const LazyString& default_value,
-                                     const MessageLite& parent) {
+                                     Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
   if (tagged_ptr_.IsMutable()) {
     return tagged_ptr_.Get();
   } else {
-    return MutableSlow(parent, default_value);
+    return MutableSlow(arena, default_value);
   }
 }
 
-std::string* ArenaStringPtr::MutableNoCopy(const MessageLite& parent) {
+std::string* ArenaStringPtr::MutableNoCopy(Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
-  Arena* arena = parent.GetArena();
   if (tagged_ptr_.IsMutable()) {
     return tagged_ptr_.Get();
   } else {
@@ -207,9 +197,8 @@ std::string* ArenaStringPtr::MutableNoCopy(const MessageLite& parent) {
 }
 
 template <typename... Lazy>
-std::string* ArenaStringPtr::MutableSlow(const MessageLite& parent,
+std::string* ArenaStringPtr::MutableSlow(::google::protobuf::Arena* arena,
                                          const Lazy&... lazy_default) {
-  Arena* arena = parent.GetArena();
   ABSL_DCHECK(IsDefault());
 
   // For empty defaults, this ends up calling the default constructor which is
@@ -268,9 +257,9 @@ void ArenaStringPtr::ClearToEmpty() {
 }
 
 void ArenaStringPtr::ClearToDefault(const LazyString& default_value,
-                                    const MessageLite& parent) {
+                                    ::google::protobuf::Arena* arena) {
   ScopedCheckPtrInvariants check(&tagged_ptr_);
-  (void)parent;
+  (void)arena;
   if (IsDefault()) {
     // Already set to default -- do nothing.
   } else {

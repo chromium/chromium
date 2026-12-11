@@ -110,13 +110,13 @@ class SingularStringView : public FieldGeneratorBase {
     if (is_oneof()) {
       p->Emit(R"cc(
         if (oneof_needs_init) {
-          $this_mutable_field$.InitDefault();
+          _this->$field_$.InitDefault();
         }
-        $this_mutable_field$.Set(from._internal_$name$(), arena);
+        _this->$field_$.Set(from._internal_$name$(), arena);
       )cc");
     } else {
       p->Emit(R"cc(
-        this_._internal_set_$name$(from._internal_$name$());
+        _this->_internal_set_$name$(from._internal_$name$());
       )cc");
     }
   }
@@ -183,17 +183,16 @@ class SingularStringView : public FieldGeneratorBase {
 
   void GenerateOneofCopyConstruct(io::Printer* p) const override {
     if (is_inlined() || EmptyDefault() || use_micro_string()) {
-      p->Emit("new (&$field_$) decltype($field_$){arena, $from_field$};\n");
+      p->Emit("new (&$field_$) decltype($field_$){arena, from.$field_$};\n");
     } else {
       p->Emit(
-          "new (&$field_$) decltype($field_$){arena, $from_field$,"
+          "new (&$field_$) decltype($field_$){arena, from.$field_$,"
           " $default_variable_field$};\n");
     }
   }
 
   void GenerateStaticMembers(io::Printer* p) const override;
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateClearingCode(io::Printer* p) const override;
   void GenerateMessageClearingCode(io::Printer* p) const override;
@@ -238,14 +237,12 @@ void SingularStringView::GenerateAccessorDeclarations(io::Printer* p) const {
     $DEPRECATED$ ::absl::string_view $name$() const;
     template <typename Arg_ = ::std::string&&>
     $DEPRECATED$ void $set_name$(Arg_&& arg);
-  )cc");
-}
 
-void SingularStringView::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  p->Emit(R"cc(
+    private:
     ::absl::string_view _internal_$name$() const;
     PROTOBUF_ALWAYS_INLINE void _internal_set_$name$(::absl::string_view value);
+
+    public:
   )cc");
 }
 
@@ -306,7 +303,7 @@ void SingularStringView::GenerateInlineAccessorDefinitions(
           $TsanDetectConcurrentMutation$;
           $PrepareSplitMessageForWrite$;
           $update_hasbit$;
-          $field_$.Set(static_cast<Arg_&&>(arg), *this);
+          $field_$.Set(static_cast<Arg_&&>(arg), GetArena());
           $annotate_set$;
           // @@protoc_insertion_point(field_set:$pkg.Msg.field$)
         }
@@ -317,7 +314,8 @@ void SingularStringView::GenerateInlineAccessorDefinitions(
         }
         inline void $Msg$::_internal_set_$name_internal$(::absl::string_view value) {
           $TsanDetectConcurrentMutation$;
-          $field_$.Set(value, *this);
+          $update_hasbit$;
+          $field_$.Set(value, GetArena());
         }
       )cc");
 }
@@ -326,7 +324,7 @@ void SingularStringView::GenerateClearingCode(io::Printer* p) const {
   if (is_oneof()) {
     if (use_micro_string()) {
       p->Emit(R"cc(
-        if (!$pbi$::HasArena(*this)) $field_$.Destroy();
+        if (GetArena() == nullptr) $field_$.Destroy();
       )cc");
       return;
     }
@@ -351,14 +349,14 @@ void SingularStringView::GenerateClearingCode(io::Printer* p) const {
 
   ABSL_DCHECK(!is_inlined());
   p->Emit(R"cc(
-    $field_$.ClearToDefault($lazy_var$, *this);
+    $field_$.ClearToDefault($lazy_var$, GetArena());
   )cc");
 }
 
 void SingularStringView::GenerateMessageClearingCode(io::Printer* p) const {
   if (is_oneof()) {
     p->Emit(R"cc(
-      $this_mutable_field$.Destroy();
+      $field_$.Destroy();
     )cc");
     return;
   }
@@ -374,7 +372,7 @@ void SingularStringView::GenerateMessageClearingCode(io::Printer* p) const {
 
   if (is_inlined() && HasHasbit(field_, options_)) {
     p->Emit(R"cc(
-      $DCHK$(!$this_field$.IsDefault());
+      $DCHK$(!$field_$.IsDefault());
     )cc");
   }
 
@@ -382,14 +380,14 @@ void SingularStringView::GenerateMessageClearingCode(io::Printer* p) const {
     // Clear to a non-empty default is more involved, as we try to use the
     // Arena if one is present and may need to reallocate the string.
     p->Emit(R"cc(
-      $this_mutable_field$.ClearToDefault($lazy_var$, this_);
+      this_.$field_$.ClearToDefault($lazy_var$, this_.GetArena());
     )cc");
     return;
   }
 
   if (use_micro_string()) {
     p->Emit(R"cc(
-      $this_mutable_field$.Clear();
+      this_.$field_$.Clear();
     )cc");
     return;
   }
@@ -397,7 +395,7 @@ void SingularStringView::GenerateMessageClearingCode(io::Printer* p) const {
   p->Emit({{"Clear", HasHasbit(field_, options_) ? "ClearNonDefaultToEmpty"
                                                  : "ClearToEmpty"}},
           R"cc(
-            $this_mutable_field$.$Clear$();
+            this_.$field_$.$Clear$();
           )cc");
 }
 
@@ -438,7 +436,7 @@ void SingularStringView::GenerateCopyConstructorCode(io::Printer* p) const {
     if (EmptyDefault()) {
       p->Emit(R"cc(
         if ($pbi$::DebugHardenForceCopyDefaultString()) {
-          $field_$.Set("", *this);
+          $field_$.Set("", GetArena());
         }
       )cc");
     }
@@ -446,7 +444,7 @@ void SingularStringView::GenerateCopyConstructorCode(io::Printer* p) const {
 
   if (is_inlined()) {
     p->Emit(R"cc(
-      new (&$this_mutable_field$)::_pbi::InlinedStringField;
+      new (&_this->$field_$)::_pbi::InlinedStringField;
     )cc");
   }
 
@@ -461,7 +459,7 @@ void SingularStringView::GenerateCopyConstructorCode(io::Printer* p) const {
         }}},
       R"cc(
         if ($hazzer$) {
-          $this_mutable_field$.Set(from._internal_$name$(), this_);
+          _this->$field_$.Set(from._internal_$name$(), _this->GetArena());
         }
       )cc");
 }
@@ -480,7 +478,7 @@ void SingularStringView::GenerateDestructorCode(io::Printer* p) const {
   }
 
   p->Emit(R"cc(
-    $this_mutable_field$.Destroy();
+    this_.$field_$.Destroy();
   )cc");
 }
 
@@ -566,9 +564,9 @@ class RepeatedStringView : public FieldGeneratorBase {
 
   void GenerateMessageClearingCode(io::Printer* p) const override {
     if (should_split()) {
-      p->Emit("$this_mutable_field$.ClearIfNotDefault();\n");
+      p->Emit("this_.$field_$.ClearIfNotDefault();\n");
     } else {
-      p->Emit("$this_mutable_field$.Clear();\n");
+      p->Emit("$field_$.Clear();\n");
     }
   }
 
@@ -593,7 +591,7 @@ class RepeatedStringView : public FieldGeneratorBase {
     // `if (!from.empty()) { body(); }` for both split and non-split cases.
     auto body = [&] {
       p->Emit(R"cc(
-        this_._internal_mutable_$name$()->InternalMergeFromWithArena(
+        _this->_internal_mutable_$name$()->InternalMergeFromWithArena(
             $pb$::MessageLite::internal_visibility(), arena,
             from._internal_$name$());
       )cc");
@@ -602,7 +600,7 @@ class RepeatedStringView : public FieldGeneratorBase {
       body();
     } else {
       p->Emit({{"body", body}}, R"cc(
-        if (!$from_field$.IsDefault()) {
+        if (!from.$field_$.IsDefault()) {
           $body$;
         }
       )cc");
@@ -619,7 +617,7 @@ class RepeatedStringView : public FieldGeneratorBase {
   void GenerateDestructorCode(io::Printer* p) const override {
     if (should_split()) {
       p->Emit(R"cc(
-        $this_mutable_field$.DeleteIfNotDefault();
+        this_.$field_$.DeleteIfNotDefault();
       )cc");
     }
   }
@@ -638,18 +636,16 @@ class RepeatedStringView : public FieldGeneratorBase {
 
   void GenerateByteSize(io::Printer* p) const override {
     p->Emit(R"cc(
-      if (const $pb$::RepeatedPtrField<::std::string>& f = $this_field$;
-          !f.empty()) {
-        total_size += $kTagBytes$ * $pbi$::FromIntSize(f.size());
-        for (const auto& v : f) {
-          total_size += $pbi$::WireFormatLite::$DeclaredType$Size(v);
-        }
+      total_size +=
+          $kTagBytes$ * $pbi$::FromIntSize(this_._internal_$name$().size());
+      for (int i = 0, n = this_._internal_$name$().size(); i < n; ++i) {
+        total_size += $pbi$::WireFormatLite::$DeclaredType$Size(
+            this_._internal_$name$().Get(i));
       }
     )cc");
   }
 
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateSerializeWithCachedSizesToArray(io::Printer* p) const override;
 
@@ -661,7 +657,7 @@ class RepeatedStringView : public FieldGeneratorBase {
 void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
   ABSL_DCHECK(GetDeclaredStringType() == pb::CppFeatures::VIEW);
 
-  auto v1 = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v1 = p->WithVars(AnnotatedAccessors(field_, {"", "_internal_"}));
   auto v2 = p->WithVars(
       AnnotatedAccessors(field_, {"set_", "add_"}, AnnotationCollector::kSet));
   auto v3 = p->WithVars(
@@ -699,17 +695,12 @@ void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
     template <typename Arg_ = ::std::string&&>
     $DEPRECATED$ void add_$name$(Arg_&& value);
     $decl_field_accessors$;
-  )cc");
-}
 
-void RepeatedStringView::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  ABSL_DCHECK(GetDeclaredStringType() == pb::CppFeatures::VIEW);
-
-  auto v1 = p->WithVars(AnnotatedAccessors(field_, {"_internal_"}));
-  p->Emit(R"cc(
+    private:
     const $pb$::RepeatedPtrField<::std::string>& _internal_$name$() const;
     $pb$::RepeatedPtrField<::std::string>* $nonnull$ _internal_mutable_$name$();
+
+    public:
   )cc");
 }
 
@@ -850,7 +841,8 @@ void RepeatedStringView::GenerateSerializeWithCachedSizesToArray(
                   "s.data(), static_cast<int>(s.length()),");
             }}},
           R"cc(
-            for (const auto& s : $this_field$) {
+            for (int i = 0, n = this_._internal_$name$_size(); i < n; ++i) {
+              const auto& s = this_._internal_$name$().Get(i);
               $utf8_check$;
               target = stream->Write$DeclaredType$($number$, s, target);
             }

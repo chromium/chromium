@@ -47,6 +47,7 @@
 #include "google/protobuf/descriptor.pb.h"
 #include "google/protobuf/descriptor_lite.h"
 #include "google/protobuf/extension_set.h"
+#include "google/protobuf/generated_enum_util.h"
 #include "google/protobuf/generated_message_tctable_decl.h"
 #include "google/protobuf/generated_message_tctable_gen.h"
 #include "google/protobuf/generated_message_tctable_impl.h"
@@ -57,7 +58,6 @@
 #include "google/protobuf/map_field.h"
 #include "google/protobuf/message.h"
 #include "google/protobuf/message_lite.h"
-#include "google/protobuf/message_traits.h"
 #include "google/protobuf/micro_string.h"
 #include "google/protobuf/port.h"
 #include "google/protobuf/raw_ptr.h"
@@ -119,7 +119,8 @@ ReflectionSchema::ReflectionSchema(const Message* default_instance,
                                    const uint32_t* has_bit_indices,
                                    int has_bits_offset, int extensions_offset,
                                    int oneof_case_offset, int object_size,
-                                   int split_offset, int sizeof_split)
+                                   int weak_field_map_offset, int split_offset,
+                                   int sizeof_split)
     : default_instance_(default_instance),
       offsets_(offsets),
       has_bit_indices_(has_bit_indices),
@@ -127,6 +128,7 @@ ReflectionSchema::ReflectionSchema(const Message* default_instance,
       extensions_offset_(extensions_offset),
       oneof_case_offset_(oneof_case_offset),
       object_size_(object_size),
+      weak_field_map_offset_(weak_field_map_offset),
       split_offset_(split_offset),
       sizeof_split_(sizeof_split) {}
 
@@ -160,7 +162,7 @@ ReflectionSchema ReflectionSchema::MigrationToReflectionSchema(
   result.has_bits_offset_ = next();
   result.extensions_offset_ = next();
   result.oneof_case_offset_ = next();
-  next();  // Skip weak_field_map_offset.
+  result.weak_field_map_offset_ = next();
   // Old result.inlined_string_donated_offset_
   ABSL_CHECK_EQ(next(), ~uint32_t{});
   result.split_offset_ = next();
@@ -231,15 +233,22 @@ PROTOBUF_NOINLINE const std::string& NameOfDenseEnumSlow(
   if (v < deci->min_val || v > deci->max_val)
     return GetEmptyStringAlreadyInited();
 
-  // Use run_once to avoid a race condition in initializing the cache.
-  absl::call_once(deci->loaded, [deci]() {
-    const std::string** new_cache =
-        MakeDenseEnumCache(deci->descriptor_fn(), deci->min_val, deci->max_val);
-    // Atomically publish the cache. Doing this inside the call_once ensures
-    // that no thread sees the uninitialized or partially initialized cache.
-    deci->cache.store(new_cache, std::memory_order_release);
-  });
-  return *deci->cache.load(std::memory_order_acquire)[v - deci->min_val];
+  const std::string** new_cache =
+      MakeDenseEnumCache(deci->descriptor_fn(), deci->min_val, deci->max_val);
+  const std::string** old_cache = nullptr;
+
+  if (deci->cache.compare_exchange_strong(old_cache, new_cache,
+                                          std::memory_order_release,
+                                          std::memory_order_acquire)) {
+    // We successfully stored our new cache, and the old value was nullptr.
+    return *new_cache[v - deci->min_val];
+  } else {
+    // In the time it took to create our enum cache, another thread also
+    //  created one, and put it into deci->cache.  So delete ours, and
+    // use theirs instead.
+    delete[] new_cache;
+    return *old_cache[v - deci->min_val];
+  }
 }
 
 bool IsMatchingCType(const FieldDescriptor* field, int ctype) {
@@ -474,11 +483,14 @@ static void ReportReflectionUsageEnumTypeError(
 Reflection::Reflection(const Descriptor* descriptor,
                        const internal::ReflectionSchema& schema,
                        const DescriptorPool* pool, MessageFactory* factory)
-    : descriptor_(descriptor),
+    : last_non_weak_field_index_(-1),
+      descriptor_(descriptor),
       message_factory_(factory),
       descriptor_pool_(
           (pool == nullptr) ? DescriptorPool::internal_generated_pool() : pool),
-      schema_(schema) {}
+      schema_(schema) {
+  last_non_weak_field_index_ = descriptor_->field_count() - 1;
+}
 
 Reflection::~Reflection() {
   // No need to use sized delete. This code path is uncommon and it would not be
@@ -538,7 +550,8 @@ size_t Reflection::SpaceUsedLong(const Message& message) const {
   if (schema_.HasExtensionSet()) {
     total_size += GetExtensionSet(message).SpaceUsedExcludingSelfLong();
   }
-  for (const FieldDescriptor* field : internal::FieldRange(descriptor_)) {
+  for (int i = 0; i <= last_non_weak_field_index_; i++) {
+    const FieldDescriptor* field = descriptor_->field(i);
     if (field->is_repeated()) {
       switch (field->cpp_type()) {
 #define HANDLE_TYPE(UPPERCASE, LOWERCASE)                          \
@@ -590,7 +603,6 @@ size_t Reflection::SpaceUsedLong(const Message& message) const {
       if (schema_.InRealOneof(field) && !HasOneofField(message, field)) {
         continue;
       }
-
       switch (field->cpp_type()) {
         case FieldDescriptor::CPPTYPE_INT32:
         case FieldDescriptor::CPPTYPE_INT64:
@@ -658,7 +670,6 @@ size_t Reflection::SpaceUsedLong(const Message& message) const {
       }
     }
   }
-
   if (internal::DebugHardenFuzzMessageSpaceUsedLong()) {
     // Use both `this` and `dummy` to generate the seed so that the scale factor
     // is both per-object and non-predictable, but consistent across multiple
@@ -700,7 +711,7 @@ void Reflection::InternalMoveOneofField(const FieldDescriptor* field,
       to->SetBool(from->GetBool());
       break;
     case FieldDescriptor::CPPTYPE_ENUM:
-      to->SetEnumValue(from->GetEnumValue());
+      to->SetEnum(from->GetEnum());
       break;
     case FieldDescriptor::CPPTYPE_MESSAGE:
       if (!unsafe_shallow_swap) {
@@ -760,10 +771,8 @@ class SwapFieldHelper {
   static void SwapStringField(const Reflection* r, Message* lhs, Message* rhs,
                               const FieldDescriptor* field);
 
-  static void SwapArenaStringPtr(ArenaStringPtr* lhs,
-                                 const MessageLite& lhs_parent,
-                                 ArenaStringPtr* rhs,
-                                 const MessageLite& rhs_parent);
+  static void SwapArenaStringPtr(ArenaStringPtr* lhs, Arena* lhs_arena,
+                                 ArenaStringPtr* rhs, Arena* rhs_arena);
 
   template <bool unsafe_shallow_swap>
   static void SwapRepeatedMessageField(const Reflection* r, Message* lhs,
@@ -820,17 +829,17 @@ void SwapFieldHelper::SwapInlinedStrings(const Reflection* r, Message* lhs,
                                          Message* rhs,
                                          const FieldDescriptor* field) {
   // Inlined string field.
+  Arena* lhs_arena = lhs->GetArena();
+  Arena* rhs_arena = rhs->GetArena();
   auto* lhs_string = r->MutableRaw<InlinedStringField>(lhs, field);
   auto* rhs_string = r->MutableRaw<InlinedStringField>(rhs, field);
   if (unsafe_shallow_swap) {
-    Arena* lhs_arena = lhs->GetArena();
-    Arena* rhs_arena = rhs->GetArena();
     ABSL_DCHECK_EQ(lhs_arena, rhs_arena);
     InlinedStringField::InternalSwap(lhs_string, rhs_string, lhs_arena);
   } else {
     const std::string temp = lhs_string->Get();
-    lhs_string->Set(rhs_string->Get(), *lhs);
-    rhs_string->Set(temp, *rhs);
+    lhs_string->Set(rhs_string->Get(), lhs_arena);
+    rhs_string->Set(temp, rhs_arena);
   }
 }
 
@@ -843,7 +852,8 @@ void SwapFieldHelper::SwapNonInlinedStrings(const Reflection* r, Message* lhs,
   if (unsafe_shallow_swap) {
     ArenaStringPtr::UnsafeShallowSwap(lhs_string, rhs_string);
   } else {
-    SwapFieldHelper::SwapArenaStringPtr(lhs_string, *lhs, rhs_string, *rhs);
+    SwapFieldHelper::SwapArenaStringPtr(lhs_string, lhs->GetArena(),  //
+                                        rhs_string, rhs->GetArena());
   }
 }
 
@@ -871,8 +881,8 @@ void SwapFieldHelper::SwapStringField(const Reflection* r, Message* lhs,
           lhs_string->InternalSwap(rhs_string);
         } else {
           MicroString tmp;
-          tmp.Set(*lhs_string, *rhs);
-          lhs_string->Set(*rhs_string, *lhs);
+          tmp.Set(*lhs_string, rhs_arena);
+          lhs_string->Set(*rhs_string, lhs_arena);
           if (rhs_arena == nullptr) rhs_string->Destroy();
           *rhs_string = tmp;
         }
@@ -885,30 +895,27 @@ void SwapFieldHelper::SwapStringField(const Reflection* r, Message* lhs,
   }
 }
 
-void SwapFieldHelper::SwapArenaStringPtr(ArenaStringPtr* lhs,
-                                         const MessageLite& lhs_parent,
+void SwapFieldHelper::SwapArenaStringPtr(ArenaStringPtr* lhs, Arena* lhs_arena,
                                          ArenaStringPtr* rhs,
-                                         const MessageLite& rhs_parent) {
-  Arena* lhs_arena = lhs_parent.GetArena();
-  Arena* rhs_arena = rhs_parent.GetArena();
+                                         Arena* rhs_arena) {
   if (lhs_arena == rhs_arena) {
     ArenaStringPtr::InternalSwap(lhs, rhs, lhs_arena);
   } else if (lhs->IsDefault() && rhs->IsDefault()) {
     // Nothing to do.
   } else if (lhs->IsDefault()) {
-    lhs->Set(rhs->Get(), lhs_parent);
+    lhs->Set(rhs->Get(), lhs_arena);
     // rhs needs to be destroyed before overwritten.
     rhs->Destroy();
     rhs->InitDefault();
   } else if (rhs->IsDefault()) {
-    rhs->Set(lhs->Get(), rhs_parent);
+    rhs->Set(lhs->Get(), rhs_arena);
     // lhs needs to be destroyed before overwritten.
     lhs->Destroy();
     lhs->InitDefault();
   } else {
     std::string temp = lhs->Get();
-    lhs->Set(rhs->Get(), lhs_parent);
-    rhs->Set(std::move(temp), rhs_parent);
+    lhs->Set(rhs->Get(), lhs_arena);
+    rhs->Set(std::move(temp), rhs_arena);
   }
 }
 
@@ -1131,7 +1138,7 @@ void Reflection::SwapOneofField(Message* lhs, Message* rhs,
     LOCAL_VAR_ACCESSOR(float, Float);
     LOCAL_VAR_ACCESSOR(double, Double);
     LOCAL_VAR_ACCESSOR(bool, Bool);
-    LOCAL_VAR_ACCESSOR(int, EnumValue);
+    LOCAL_VAR_ACCESSOR(int, Enum);
     LOCAL_VAR_ACCESSOR(Message*, Message);
     LOCAL_VAR_ACCESSOR(ArenaStringPtr, ArenaStringPtr);
     LOCAL_VAR_ACCESSOR(MicroString, MicroString);
@@ -1158,7 +1165,7 @@ void Reflection::SwapOneofField(Message* lhs, Message* rhs,
     MESSAGE_FIELD_ACCESSOR(float, Float);
     MESSAGE_FIELD_ACCESSOR(double, Double);
     MESSAGE_FIELD_ACCESSOR(bool, Bool);
-    MESSAGE_FIELD_ACCESSOR(int, EnumValue);
+    MESSAGE_FIELD_ACCESSOR(int, Enum);
     MESSAGE_FIELD_ACCESSOR(ArenaStringPtr, ArenaStringPtr);
     MESSAGE_FIELD_ACCESSOR(MicroString, MicroString);
     MESSAGE_FIELD_ACCESSOR(absl::Cord*, Cord);
@@ -1302,7 +1309,6 @@ void Reflection::SwapFieldsImpl(
   absl::flat_hash_set<int> swapped_oneof;
 
   for (const auto* field : fields) {
-    USAGE_CHECK_MESSAGE_TYPE(SwapFields);
     if (field->is_extension()) {
       if constexpr (unsafe_shallow_swap) {
         MutableExtensionSet(message1)->UnsafeShallowSwapExtension(
@@ -1398,9 +1404,9 @@ void Reflection::InternalSwap(Message* lhs, Message* rhs) const {
 
   MutableInternalMetadata(lhs)->InternalSwap(MutableInternalMetadata(rhs));
 
-  for (const FieldDescriptor* field : internal::FieldRange(descriptor_)) {
+  for (int i = 0; i <= last_non_weak_field_index_; i++) {
+    const FieldDescriptor* field = descriptor_->field(i);
     if (schema_.InRealOneof(field)) continue;
-
     if (schema_.IsSplit(field)) {
       continue;
     }
@@ -1409,7 +1415,6 @@ void Reflection::InternalSwap(Message* lhs, Message* rhs) const {
   if (schema_.IsSplit()) {
     std::swap(*MutableSplitField(lhs), *MutableSplitField(rhs));
   }
-
   const int oneof_decl_count = descriptor_->real_oneof_decl_count();
   for (int i = 0; i < oneof_decl_count; i++) {
     const OneofDescriptor* oneof = descriptor_->real_oneof_decl(i);
@@ -1456,7 +1461,7 @@ void Reflection::MaybePoisonAfterClear(Message& root) const {
     uint32_t size;
   };
 
-  bool heap_alloc = !internal::HasArena(root);
+  bool heap_alloc = root.GetArena() == nullptr;
   std::vector<MemBlock> nodes;
 
   nodes.emplace_back(root);
@@ -1468,7 +1473,7 @@ void Reflection::MaybePoisonAfterClear(Message& root) const {
     Message* curr = queue.front();
     queue.pop();
     internal::VisitMutableMessageFields(*curr, [&](Message& msg) {
-      if (!internal::HasArena(msg)) {
+      if (msg.GetArena() == nullptr) {
         heap_alloc = true;
         return;
       }
@@ -1519,7 +1524,7 @@ int Reflection::FieldSize(const Message& message,
         if (field->cpp_string_type() == FieldDescriptor::CppStringType::kCord) {
           return GetRaw<RepeatedField<absl::Cord>>(message, field).size();
         }
-        [[fallthrough]];
+        ABSL_FALLTHROUGH_INTENDED;
       case FieldDescriptor::CPPTYPE_MESSAGE:
         if (IsMapFieldInApi(field)) {
           const internal::MapFieldBase& map =
@@ -1552,7 +1557,6 @@ void Reflection::ClearField(Message* message,
   } else if (schema_.InRealOneof(field)) {
     ClearOneofField(message, field);
     return;
-
   } else if (!HasFieldWithHasbits(*message, field)) {
     // Clear the has bit even if the field is not present. If this is an empty
     // repeated field with a set has bit, we want to clear the has bit.
@@ -1646,7 +1650,7 @@ void Reflection::ClearField(Message* message,
                 MutableRaw<MicroString>(message, field)
                     ->ClearToDefault(
                         GetRaw<MicroString>(*schema_.default_instance(), field),
-                        *message);
+                        message->GetArena());
               } else {
                 MutableRaw<MicroString>(message, field)->Clear();
               }
@@ -1797,7 +1801,7 @@ void Reflection::SwapElements(Message* message, const FieldDescriptor* field,
               ->SwapElements(index1, index2);
           break;
         }
-        [[fallthrough]];
+        ABSL_FALLTHROUGH_INTENDED;
       case FieldDescriptor::CPPTYPE_MESSAGE:
         if (IsMapFieldInApi(field)) {
           MutableRaw<MapFieldBase>(message, field)
@@ -1874,10 +1878,10 @@ inline int32_t Reflection::IsEmptyOrCollectSetFields(
   uint32_t last = 0;  // UINT32_MAX if out-of-order
   // Stifle unused variable compilation error when kForIsEmpty is true.
   [[maybe_unused]] const auto append_to_output =
-      [&last, output](const FieldDescriptor* field [[maybe_unused]]) {
+      [&last, output](const FieldDescriptor& field) {
         if constexpr (!kForIsEmpty) {
-          CheckInOrder(field, &last);
-          output->push_back(field);
+          CheckInOrder(&field, &last);
+          output->push_back(&field);
         }
       };
   // Core functionality difference depending on the value of kForIsEmpty. If we
@@ -1892,25 +1896,25 @@ inline int32_t Reflection::IsEmptyOrCollectSetFields(
   } while (false)
 
   int i = -1;
-  for (const FieldDescriptor* field : internal::FieldRange(&descriptor)) {
+  for (const FieldDescriptor& field :
+       absl::MakeSpan(descriptor.fields_, last_non_weak_field_index_ + 1)) {
     ++i;
-    const OneofDescriptor* containing_oneof = field->containing_oneof();
-    if (schema_.InRealOneof(field)) {
+    const OneofDescriptor* containing_oneof = field.containing_oneof();
+    if (schema_.InRealOneof(&field)) {
       uint32_t oneof_case = GetConstRefAtOffset<uint32_t>(
           message, schema_.GetOneofCaseOffset(containing_oneof));
       // Equivalent to: HasOneofField(message, field)
-      if (static_cast<int64_t>(oneof_case) == field->number()) {
+      if (static_cast<int64_t>(oneof_case) == field.number()) {
         PROTO_REFLECTION_APPEND_OR_RETURN();
       }
-
     } else if (uint32_t hasbit_index =
-                   schema_.HasBitIndex(field, /*field_index=*/i);
+                   schema_.HasBitIndex(&field, /*field_index=*/i);
                hasbit_index != static_cast<uint32_t>(kNoHasbit)) {
       // Equivalent to: HasFieldSingular(message, field)
-      if (IsFieldPresentGivenHasbits(message, field, has_bits, hasbit_index)) {
+      if (IsFieldPresentGivenHasbits(message, &field, has_bits, hasbit_index)) {
         PROTO_REFLECTION_APPEND_OR_RETURN();
       }
-    } else if (HasFieldWithHasbits(message, field)) {
+    } else if (HasFieldWithHasbits(message, &field)) {
       PROTO_REFLECTION_APPEND_OR_RETURN();
     }
   }
@@ -1938,7 +1942,6 @@ void Reflection::ListFields(const Message& message,
     last = output->back()->number();
   }
   size_t last_size = output->size();
-
   if (schema_.HasExtensionSet()) {
     // Descriptors of ExtensionSet are appended in their increasing order.
     GetExtensionSet(message).AppendToList(descriptor, descriptor_pool_, output);
@@ -1964,7 +1967,6 @@ bool Reflection::IsEmptyIgnoringUnknownFieldsImpl(
     return false;
   }
   return
-
       !(schema_.HasExtensionSet() && !GetExtensionSet(message).IsEmpty());
 }
 
@@ -2003,7 +2005,7 @@ bool Reflection::IsEmpty(const Message& message) const {
     USAGE_MUTABLE_CHECK_ALL(Set##TYPENAME, SINGULAR, CPPTYPE);                 \
     if (field->is_extension()) {                                               \
       return MutableExtensionSet(message)->Set<TYPE>(                          \
-          *message, field->number(), field->type(), value, field);             \
+          message->GetArena(), field->number(), field->type(), value, field);  \
     } else {                                                                   \
       SetField<TYPE>(message, field, value);                                   \
     }                                                                          \
@@ -2037,8 +2039,8 @@ bool Reflection::IsEmpty(const Message& message) const {
     USAGE_MUTABLE_CHECK_ALL(Add##TYPENAME, REPEATED, CPPTYPE);                 \
     if (field->is_extension()) {                                               \
       MutableExtensionSet(message)->Add<TYPE>(                                 \
-          *message, field->number(), field->type(), field->is_packed(), value, \
-          field);                                                              \
+          message->GetArena(), field->number(), field->type(),                 \
+          field->is_packed(), value, field);                                   \
     } else {                                                                   \
       AddField<TYPE>(message, field, value);                                   \
     }                                                                          \
@@ -2196,9 +2198,10 @@ absl::string_view Reflection::GetStringView(const Message& message,
 template <typename String>
 void Reflection::SetStringImpl(Message* message, const FieldDescriptor* field,
                                String&& value) const {
+  Arena* arena = message->GetArena();
   if (field->is_extension()) {
     Assign(*MutableExtensionSet(message)->MutableString(
-               *message, field->number(),
+               arena, field->number(),
                field->requires_utf8_validation() ? FieldDescriptor::TYPE_STRING
                                                  : FieldDescriptor::TYPE_BYTES,
                field),
@@ -2206,8 +2209,7 @@ void Reflection::SetStringImpl(Message* message, const FieldDescriptor* field,
     return;
   } else {
     switch (field->cpp_string_type()) {
-      case FieldDescriptor::CppStringType::kCord: {
-        Arena* arena = message->GetArena();
+      case FieldDescriptor::CppStringType::kCord:
         if (schema_.InRealOneof(field)) {
           if (!HasOneofField(*message, field)) {
             ClearOneof(message, field->containing_oneof());
@@ -2220,12 +2222,11 @@ void Reflection::SetStringImpl(Message* message, const FieldDescriptor* field,
         }
         *MutableField<absl::Cord>(message, field) = std::forward<String>(value);
         break;
-      }
       case FieldDescriptor::CppStringType::kView:
       case FieldDescriptor::CppStringType::kString: {
         if (IsInlined(field)) {
           MutableField<InlinedStringField>(message, field)
-              ->Set(std::forward<String>(value), *message);
+              ->Set(std::forward<String>(value), arena);
           break;
         } else if (IsMicroString(field)) {
           if (schema_.InRealOneof(field) && !HasOneofField(*message, field)) {
@@ -2233,7 +2234,7 @@ void Reflection::SetStringImpl(Message* message, const FieldDescriptor* field,
             MutableField<MicroString>(message, field)->InitDefault();
           }
           MutableField<MicroString>(message, field)
-              ->Set(std::forward<String>(value), *message);
+              ->Set(std::forward<String>(value), arena);
           break;
         }
 
@@ -2246,7 +2247,7 @@ void Reflection::SetStringImpl(Message* message, const FieldDescriptor* field,
           MutableField<ArenaStringPtr>(message, field)->InitDefault();
         }
         MutableField<ArenaStringPtr>(message, field)
-            ->Set(std::forward<String>(value), *message);
+            ->Set(std::forward<String>(value), arena);
         break;
       }
     }
@@ -2383,9 +2384,10 @@ void Reflection::SetRepeatedStringView(Message* message,
 template <typename String>
 void Reflection::AddStringImpl(Message* message, const FieldDescriptor* field,
                                String&& value) const {
+  Arena* arena = message->GetArena();
   if (field->is_extension()) {
     Assign(*MutableExtensionSet(message)->AddString(
-               *message, field->number(),
+               arena, field->number(),
                field->requires_utf8_validation() ? FieldDescriptor::TYPE_STRING
                                                  : FieldDescriptor::TYPE_BYTES,
                field),
@@ -2470,7 +2472,7 @@ void Reflection::SetEnumValueInternal(Message* message,
                                       const FieldDescriptor* field,
                                       int value) const {
   if (field->is_extension()) {
-    MutableExtensionSet(message)->Set<int>(*message, field->number(),
+    MutableExtensionSet(message)->Set<int>(message->GetArena(), field->number(),
                                            field->type(), value, field);
   } else {
     SetField<int>(message, field, value);
@@ -2561,7 +2563,7 @@ void Reflection::AddEnumValueInternal(Message* message,
                                       const FieldDescriptor* field,
                                       int value) const {
   if (field->is_extension()) {
-    MutableExtensionSet(message)->Add<int>(*message, field->number(),
+    MutableExtensionSet(message)->Add<int>(message->GetArena(), field->number(),
                                            field->type(), field->is_packed(),
                                            value, field);
   } else {
@@ -2571,7 +2573,7 @@ void Reflection::AddEnumValueInternal(Message* message,
 
 // -------------------------------------------------------------------
 
-const internal::ClassData* Reflection::GetMessageClassData(
+const Message* Reflection::GetDefaultMessageInstance(
     const FieldDescriptor* field) const {
   // If we are using the generated factory, we cache the prototype in the field
   // descriptor for faster access.
@@ -2579,13 +2581,11 @@ const internal::ClassData* Reflection::GetMessageClassData(
   // means they contain null pointers on their message fields and can't be used
   // to get the default of submessages.
   if (message_factory_ == MessageFactory::generated_factory()) {
-    auto& ptr = field->generated_class_data_;
+    auto& ptr = field->default_generated_instance_;
     auto* res = ptr.load(std::memory_order_acquire);
     if (res == nullptr) {
       // First time asking for this field's default. Load it and cache it.
-      const MessageLite* prototype =
-          message_factory_->GetPrototype(field->message_type());
-      res = internal::GetClassData(*prototype);
+      res = message_factory_->GetPrototype(field->message_type());
       ptr.store(res, std::memory_order_release);
     }
     return res;
@@ -2601,13 +2601,12 @@ const internal::ClassData* Reflection::GetMessageClassData(
   PROTOBUF_IGNORE_DEPRECATION_STOP
   if (!field->is_extension() && !field->is_repeated() && !field_is_weak &&
       !IsLazyField(field) && !schema_.InRealOneof(field)) {
-    const Message* prototype = DefaultRaw<const Message*>(field);
-    ABSL_DCHECK_NE(prototype, nullptr);
-    return internal::GetClassData(*prototype);
+    auto* res = DefaultRaw<const Message*>(field);
+    ABSL_DCHECK_NE(res, nullptr);
+    return res;
   }
   // Otherwise, just go to the factory.
-  return internal::GetClassData(
-      *message_factory_->GetPrototype(field->message_type()));
+  return message_factory_->GetPrototype(field->message_type());
 }
 
 const Message& Reflection::GetMessage(const Message& message,
@@ -2622,13 +2621,11 @@ const Message& Reflection::GetMessage(const Message& message,
         message.GetArena(), field->number(), field->message_type(), factory));
   } else {
     if (schema_.InRealOneof(field) && !HasOneofField(message, field)) {
-      return *DownCastMessage<Message>(
-          GetMessageClassData(field)->default_instance());
+      return *GetDefaultMessageInstance(field);
     }
     const Message* result = GetRaw<const Message*>(message, field);
     if (result == nullptr) {
-      result = DownCastMessage<Message>(
-          GetMessageClassData(field)->default_instance());
+      result = GetDefaultMessageInstance(field);
     }
     return *result;
   }
@@ -2654,16 +2651,16 @@ Message* Reflection::MutableMessage(Message* message,
       if (!HasOneofField(*message, field)) {
         ClearOneof(message, field->containing_oneof());
         result_holder = MutableField<Message*>(message, field);
-        *result_holder =
-            DownCastMessage<Message>(GetMessageClassData(field)->New(arena));
+        const Message* default_message = GetDefaultMessageInstance(field);
+        *result_holder = default_message->New(arena);
       }
     } else {
       SetHasBit(message, field);
     }
 
     if (*result_holder == nullptr) {
-      *result_holder =
-          DownCastMessage<Message>(GetMessageClassData(field)->New(arena));
+      const Message* default_message = GetDefaultMessageInstance(field);
+      *result_holder = default_message->New(arena);
     }
     result = *result_holder;
     return result;
@@ -2675,11 +2672,12 @@ void Reflection::UnsafeArenaSetAllocatedMessage(
     const FieldDescriptor* field) const {
   USAGE_MUTABLE_CHECK_ALL(SetAllocatedMessage, SINGULAR, MESSAGE);
 
+
+  Arena* arena = message->GetArena();
   if (field->is_extension()) {
     MutableExtensionSet(message)->UnsafeArenaSetAllocatedMessage(
-        *message, field->number(), field->type(), field, sub_message);
+        arena, field->number(), field->type(), field, sub_message);
   } else {
-    Arena* arena = message->GetArena();
     if (schema_.InRealOneof(field)) {
       if (sub_message == nullptr) {
         ClearOneof(message, field->containing_oneof());
@@ -2706,7 +2704,7 @@ void Reflection::UnsafeArenaSetAllocatedMessage(
 
 void Reflection::SetAllocatedMessage(Message* message, Message* sub_message,
                                      const FieldDescriptor* field) const {
-  ABSL_DCHECK(sub_message == nullptr || !internal::HasArena(*sub_message) ||
+  ABSL_DCHECK(sub_message == nullptr || sub_message->GetArena() == nullptr ||
               sub_message->GetArena() == message->GetArena());
 
   if (sub_message == nullptr) {
@@ -2777,7 +2775,7 @@ Message* Reflection::ReleaseMessage(Message* message,
   if (internal::DebugHardenForceCopyInRelease()) {
     released = MaybeForceCopy(message->GetArena(), released);
   }
-  if (internal::HasArena(*message) && released != nullptr) {
+  if (message->GetArena() != nullptr && released != nullptr) {
     Message* copy_from_arena = released->New();
     copy_from_arena->CopyFrom(*released);
     released = copy_from_arena;
@@ -2984,7 +2982,8 @@ void* Reflection::MutableRawRepeatedField(Message* message,
     ABSL_CHECK_EQ(field->message_type(), desc) << "wrong submessage type";
   if (field->is_extension()) {
     return MutableExtensionSet(message)->MutableRawRepeatedField(
-        *message, field->number(), field->type(), field->is_packed(), field);
+        message->GetArena(), field->number(), field->type(), field->is_packed(),
+        field);
   } else {
     // Trigger transform for MapField
     if (IsMapFieldInApi(field)) {
@@ -3310,6 +3309,9 @@ bool Reflection::IsFieldPresentGivenHasbits(const Message& message,
 
 bool Reflection::HasFieldWithHasbits(const Message& message,
                                      const FieldDescriptor* field) const {
+  PROTOBUF_IGNORE_DEPRECATION_START
+  ABSL_DCHECK(!field->options().weak());
+  PROTOBUF_IGNORE_DEPRECATION_STOP
   ABSL_DCHECK(!field->is_extension());
   if (schema_.HasBitIndex(field) != static_cast<uint32_t>(kNoHasbit)) {
     return IsFieldPresentGivenHasbits(message, field, GetHasBits(message),
@@ -3342,6 +3344,9 @@ bool Reflection::HasFieldWithHasbits(const Message& message,
 
 void Reflection::SetHasBit(Message* message,
                            const FieldDescriptor* field) const {
+  PROTOBUF_IGNORE_DEPRECATION_START
+  ABSL_DCHECK(!field->options().weak());
+  PROTOBUF_IGNORE_DEPRECATION_STOP
   const uint32_t index = schema_.HasBitIndex(field);
   if (index == static_cast<uint32_t>(kNoHasbit)) return;
   MutableHasBits(message)[index / 32] |=
@@ -3350,6 +3355,9 @@ void Reflection::SetHasBit(Message* message,
 
 void Reflection::ClearHasBit(Message* message,
                              const FieldDescriptor* field) const {
+  PROTOBUF_IGNORE_DEPRECATION_START
+  ABSL_DCHECK(!field->options().weak());
+  PROTOBUF_IGNORE_DEPRECATION_STOP
   const uint32_t index = schema_.HasBitIndex(field);
   if (index == static_cast<uint32_t>(kNoHasbit)) return;
   MutableHasBits(message)[index / 32] &=
@@ -3358,6 +3366,9 @@ void Reflection::ClearHasBit(Message* message,
 
 void Reflection::NaiveSwapHasBit(Message* message1, Message* message2,
                                  const FieldDescriptor* field) const {
+  PROTOBUF_IGNORE_DEPRECATION_START
+  ABSL_DCHECK(!field->options().weak());
+  PROTOBUF_IGNORE_DEPRECATION_STOP
   if (!schema_.HasHasbits() ||
       schema_.HasBitIndex(field) == static_cast<uint32_t>(kNoHasbit)) {
     return;
@@ -3415,7 +3426,7 @@ void Reflection::ClearOneof(Message* message,
   uint32_t oneof_case = GetOneofCase(*message, oneof_descriptor);
   if (oneof_case > 0) {
     const FieldDescriptor* field = descriptor_->FindFieldByNumber(oneof_case);
-    if (!internal::HasArena(*message)) {
+    if (message->GetArena() == nullptr) {
       switch (field->cpp_type()) {
         case FieldDescriptor::CPPTYPE_STRING: {
           switch (field->cpp_string_type()) {
@@ -3559,7 +3570,8 @@ Type* Reflection::MutableRepeatedField(Message* message,
 template <typename Type>
 void Reflection::AddField(Message* message, const FieldDescriptor* field,
                           const Type& value) const {
-  MutableRaw<RepeatedField<Type>>(message, field)->AddWithArena(message, value);
+  MutableRaw<RepeatedField<Type>>(message, field)
+      ->AddWithArena(message->GetArena(), value);
   SetHasBit(message, field);
 }
 
@@ -3613,7 +3625,8 @@ void* Reflection::RepeatedFieldData(Message* message,
   }
   if (field->is_extension()) {
     return MutableExtensionSet(message)->MutableRawRepeatedField(
-        *message, field->number(), field->type(), field->is_packed(), field);
+        message->GetArena(), field->number(), field->type(), field->is_packed(),
+        field);
   } else {
     return MutableRaw<char>(message, field);
   }
@@ -3708,6 +3721,18 @@ static void PopulateTcParseLookupTable(
   *lookup_table++ = 0xFFFF;
 }
 
+static std::vector<uint32_t> MakeEnumValidatorData(const EnumDescriptor* desc) {
+  std::vector<int> numbers;
+  numbers.reserve(desc->value_count());
+  for (int i = 0; i < desc->value_count(); ++i) {
+    numbers.push_back(desc->value(i)->number());
+  }
+
+  absl::c_sort(numbers);
+  numbers.erase(std::unique(numbers.begin(), numbers.end()), numbers.end());
+  return internal::GenerateEnumData(numbers);
+}
+
 void Reflection::PopulateTcParseEntries(
     internal::TailCallTableInfo& table_info,
     TcParseTableBase::FieldEntry* entries) const {
@@ -3745,10 +3770,8 @@ void Reflection::PopulateTcParseFieldAux(
       case internal::TailCallTableInfo::kSplitSizeof:
         field_aux++->offset = schema_.SizeofSplit();
         break;
-      case internal::TailCallTableInfo::kClassData:
-        field_aux++->class_data_p = GetMessageClassData(aux_entry.field);
-        break;
-      case internal::TailCallTableInfo::kClassDataWeak:
+      case internal::TailCallTableInfo::kSubTable:
+      case internal::TailCallTableInfo::kSubMessageGlobalsWeak:
       case internal::TailCallTableInfo::kMessageVerifyFunc:
       case internal::TailCallTableInfo::kSelfVerifyFunc:
         ABSL_LOG(FATAL) << "Not supported";
@@ -3761,13 +3784,21 @@ void Reflection::PopulateTcParseFieldAux(
         // unsupported to fallback to reflection.
         field_aux++->map_info = internal::MapAuxInfo{};
         break;
+      case internal::TailCallTableInfo::kSubMessageGlobals:
+        field_aux++->message_globals_p =
+            MessageGlobalsBase::FromDefaultInstance(
+                GetDefaultMessageInstance(aux_entry.field));
+        break;
       case internal::TailCallTableInfo::kEnumRange:
         field_aux++->enum_range = {aux_entry.enum_range.first,
                                    aux_entry.enum_range.last};
         break;
       case internal::TailCallTableInfo::kEnumValidator:
         field_aux++->enum_data =
-            aux_entry.field->enum_type()->GetEnumValidationData();
+            DescriptorPool::MemoizeProjection(
+                aux_entry.field->enum_type(),
+                [](auto* e) { return MakeEnumValidatorData(e); })
+                .data();
         break;
       case internal::TailCallTableInfo::kNumericOffset:
         field_aux++->offset = aux_entry.offset;
@@ -3845,8 +3876,7 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
           schema_.HasHasbits()
               ? schema_.HasBitsOffset()
               // Just put something safe here. _cached_size_ is fine.
-              : internal::GetClassData(*schema_.default_instance())
-                    ->cached_size_offset),
+              : schema_.default_instance()->GetClassData()->cached_size_offset),
       schema_.HasExtensionSet()
           ? static_cast<uint16_t>(schema_.GetExtensionSetOffset())
           : uint16_t{0},
@@ -3858,9 +3888,20 @@ const internal::TcParseTableBase* Reflection::CreateTcParseTable() const {
       static_cast<uint16_t>(fields.size()),
       static_cast<uint16_t>(table_info.aux_entries.size()),
       aux_offset,
-      internal::GetClassData(*schema_.default_instance()),
+      schema_.default_instance()->GetClassData(),
       nullptr,
-      GetFastParseFunction(table_info.fallback_function)};
+      GetFastParseFunction(table_info.fallback_function)
+#ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+          ,
+      nullptr
+#endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  };
+#ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+  // We'll prefetch `to_prefetch->to_prefetch` unconditionally to avoid
+  // branches. Here we don't know which field is the hottest, so set the pointer
+  // to itself to avoid nullptr.
+  res->to_prefetch = res;
+#endif  // PROTOBUF_PREFETCH_PARSE_TABLE
 
   // Now copy the rest of the payloads
   PopulateTcParseFastEntries(table_info, res);
@@ -3908,7 +3949,7 @@ class AssignDescriptorsHelper {
     if (message_globals_data_[0] != nullptr) {
       auto* default_instance =
           MessageGlobalsBase::ToDefaultInstance(message_globals_data_[0]);
-      auto& class_data = *internal::GetClassData(*default_instance);
+      auto& class_data = default_instance->GetClassData()->full();
       // If there is no descriptor_table in the class data, then it is not
       // interested in receiving reflection information either.
       if (class_data.descriptor_table() != nullptr) {
@@ -3949,9 +3990,9 @@ void AssignDescriptorsImpl(const DescriptorTable* table, bool eager) {
     // This only happens once per proto file. So a global mutex to serialize
     // calls to AddDescriptors.
     static absl::Mutex mu{absl::kConstInit};
-    mu.lock();
+    mu.Lock();
     internal::AddDescriptors(table);
-    mu.unlock();
+    mu.Unlock();
   }
   if (eager) {
     // Normally we do not want to eagerly build descriptors of our deps.
@@ -4037,23 +4078,21 @@ void AddDescriptorsImpl(const DescriptorTable* table) {
   // we hit data races and would need to add locks.
   [[maybe_unused]] static std::true_type lazy_register =
       (internal::ExtensionSet::RegisterMessageExtension(
-           internal::MessageTraits<FeatureSet>::class_data(), pb::cpp.number(),
+           &FeatureSet::default_instance(), pb::cpp.number(),
            FieldDescriptor::TYPE_MESSAGE, false, false,
-           internal::MessageTraits<pb::CppFeatures>::class_data(),
+           &pb::CppFeatures::default_instance(),
            nullptr,
            internal::LazyAnnotation::kUndefined),
        internal::ExtensionSet::RegisterMessageExtension(
-           internal::MessageTraits<FileOptions>::class_data(),
-           pb::file::cpp.number(), FieldDescriptor::TYPE_MESSAGE, false, false,
-           internal::MessageTraits<pb::file::CppFileOptions>::class_data(),
+           &FileOptions::default_instance(), pb::file::cpp.number(),
+           FieldDescriptor::TYPE_MESSAGE, false, false,
+           &pb::file::CppFileOptions::default_instance(),
            nullptr,
            internal::LazyAnnotation::kUndefined),
        internal::ExtensionSet::RegisterMessageExtension(
-           internal::MessageTraits<EnumValueOptions>::class_data(),
-           pb::enumvalue::json.number(), FieldDescriptor::TYPE_MESSAGE, false,
-           false,
-           internal::MessageTraits<
-               pb::enumvalue::JsonEnumValueOptions>::class_data(),
+           &EnumValueOptions::default_instance(), pb::enumvalue::json.number(),
+           FieldDescriptor::TYPE_MESSAGE, false, false,
+           &pb::enumvalue::JsonEnumValueOptions::default_instance(),
            nullptr,
            internal::LazyAnnotation::kUndefined),
        std::true_type{});
@@ -4178,14 +4217,14 @@ bool SplitFieldHasExtraIndirection(const FieldDescriptor* field) {
 }
 
 #if defined(PROTOBUF_DESCRIPTOR_WEAK_MESSAGES_ALLOWED)
-const ClassData* GetClassDataForWeakDescriptor(const DescriptorTable* table,
-                                               int index, bool force_build) {
+const Message* GetPrototypeForWeakDescriptor(const DescriptorTable* table,
+                                             int index, bool force_build) {
   // First, make sure we inject the surviving default instances.
   InitProtobufDefaults();
 
   // Now check if the table has it. If so, return it.
   if (const auto* globals = table->message_globals[index]) {
-    return MessageGlobalsBase::GetClassData(globals);
+    return MessageGlobalsBase::ToDefaultInstance<Message>(globals);
   }
 
   if (!force_build) {
@@ -4207,8 +4246,7 @@ const ClassData* GetClassDataForWeakDescriptor(const DescriptorTable* table,
         return nullptr;
       });
 
-  return internal::GetClassData(
-      *MessageFactory::generated_factory()->GetPrototype(descriptor));
+  return MessageFactory::generated_factory()->GetPrototype(descriptor);
 }
 #endif  // PROTOBUF_DESCRIPTOR_WEAK_MESSAGES_ALLOWED
 

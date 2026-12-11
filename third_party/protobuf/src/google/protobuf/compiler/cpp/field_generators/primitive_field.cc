@@ -106,7 +106,7 @@ class SingularPrimitive final : public FieldGeneratorBase {
 
   void GenerateMessageClearingCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $kDefault$;
+      this_.$field_$ = $kDefault$;
     )cc");
   }
 
@@ -118,7 +118,7 @@ class SingularPrimitive final : public FieldGeneratorBase {
 
   void GenerateMergingCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $from_field$;
+      _this->$field_$ = from.$field_$;
     )cc");
   }
 
@@ -136,7 +136,7 @@ class SingularPrimitive final : public FieldGeneratorBase {
 
   void GenerateCopyConstructorCode(io::Printer* p) const override {
     p->Emit(R"cc(
-      $this_mutable_field$ = $from_field$;
+      _this->$field_$ = from.$field_$;
     )cc");
   }
 
@@ -159,7 +159,6 @@ class SingularPrimitive final : public FieldGeneratorBase {
   }
 
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateSerializeWithCachedSizesToArray(io::Printer* p) const override;
   void GenerateByteSize(io::Printer* p) const override;
@@ -169,21 +168,18 @@ class SingularPrimitive final : public FieldGeneratorBase {
 };
 
 void SingularPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v = p->WithVars(
+      AnnotatedAccessors(field_, {"", "_internal_", "_internal_set_"}));
   auto vs = p->WithVars(AnnotatedAccessors(field_, {"set_"}, Semantic::kSet));
   p->Emit(R"cc(
     $DEPRECATED$ $Type$ $name$() const;
     $DEPRECATED$ void $set_name$($Type$ value);
-  )cc");
-}
 
-void SingularPrimitive::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  auto v =
-      p->WithVars(AnnotatedAccessors(field_, {"_internal_", "_internal_set_"}));
-  p->Emit(R"cc(
+    private:
     $Type$ $_internal_name$() const;
     void $_internal_set_name$($Type$ value);
+
+    public:
   )cc");
 }
 
@@ -302,9 +298,9 @@ class RepeatedPrimitive final : public FieldGeneratorBase {
 
   void GenerateMessageClearingCode(io::Printer* p) const override {
     if (should_split()) {
-      p->Emit("$this_mutable_field$.ClearIfNotDefault();\n");
+      p->Emit("this_.$field_$.ClearIfNotDefault();\n");
     } else {
-      p->Emit("$this_mutable_field$.Clear();\n");
+      p->Emit("$field_$.Clear();\n");
     }
   }
 
@@ -321,14 +317,14 @@ class RepeatedPrimitive final : public FieldGeneratorBase {
     // `if (!from.empty()) { body(); }` for both split and non-split cases.
     auto body = [&] {
       p->Emit(R"cc(
-        this_._internal_mutable_$name$()->MergeFrom(from._internal_$name$());
+        _this->_internal_mutable_$name$()->MergeFrom(from._internal_$name$());
       )cc");
     };
     if (!should_split()) {
       body();
     } else {
       p->Emit({{"body", body}}, R"cc(
-        if (!$from_field$.IsDefault()) {
+        if (!from.$field_$.IsDefault()) {
           $body$;
         }
       )cc");
@@ -345,7 +341,7 @@ class RepeatedPrimitive final : public FieldGeneratorBase {
   void GenerateDestructorCode(io::Printer* p) const override {
     if (should_split()) {
       p->Emit(R"cc(
-        $this_mutable_field$.DeleteIfNotDefault();
+        this_.$field_$.DeleteIfNotDefault();
       )cc");
     }
   }
@@ -377,7 +373,7 @@ class RepeatedPrimitive final : public FieldGeneratorBase {
   void GenerateCopyAggregateInitializer(io::Printer* p) const override {
     ABSL_CHECK(!should_split());
     p->Emit(R"cc(
-      decltype($field_$){$from_field$},
+      decltype($field_$){from.$field_$},
     )cc");
   }
 
@@ -411,7 +407,6 @@ class RepeatedPrimitive final : public FieldGeneratorBase {
   void GeneratePrivateMembers(io::Printer* p) const override;
   void GenerateSecondaryPrivateMembers(io::Printer* p) const override;
   void GenerateAccessorDeclarations(io::Printer* p) const override;
-  void GeneratePrivateAccessorDeclarations(io::Printer* p) const override;
   void GenerateInlineAccessorDefinitions(io::Printer* p) const override;
   void GenerateSerializeWithCachedSizesToArray(io::Printer* p) const override;
   void GenerateByteSize(io::Printer* p) const override;
@@ -460,7 +455,8 @@ void RepeatedPrimitive::GenerateSecondaryPrivateMembers(io::Printer* p) const {
 }
 
 void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
-  auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
+  auto v = p->WithVars(
+      AnnotatedAccessors(field_, {"", "_internal_", "_internal_mutable_"}));
   auto vs =
       p->WithVars(AnnotatedAccessors(field_, {"set_", "add_"}, Semantic::kSet));
   auto va =
@@ -491,17 +487,13 @@ void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
             $DEPRECATED$ void $set_name$(int index, $Type$ value);
             $DEPRECATED$ void $add_name$($Type$ value);
             $decl_field_accessors$;
-          )cc");
-}
 
-void RepeatedPrimitive::GeneratePrivateAccessorDeclarations(
-    io::Printer* p) const {
-  auto v = p->WithVars(
-      AnnotatedAccessors(field_, {"_internal_", "_internal_mutable_"}));
-  p->Emit(R"cc(
-    const $pb$::RepeatedField<$Type$>& $_internal_name$() const;
-    $pb$::RepeatedField<$Type$>* $nonnull$ $_internal_mutable_name$();
-  )cc");
+            private:
+            const $pb$::RepeatedField<$Type$>& $_internal_name$() const;
+            $pb$::RepeatedField<$Type$>* $nonnull$ $_internal_mutable_name$();
+
+            public:
+          )cc");
 }
 
 void RepeatedPrimitive::GenerateInlineAccessorDefinitions(
@@ -624,10 +616,10 @@ void RepeatedPrimitive::GenerateSerializeWithCachedSizesToArray(
     io::Printer* p) const {
   if (!field_->is_packed()) {
     p->Emit(R"cc(
-      for ($Type$ v : $this_field$) {
+      for (int i = 0, n = this_._internal_$name$_size(); i < n; ++i) {
         target = stream->EnsureSpace(target);
-        target = ::_pbi::WireFormatLite::Write$DeclaredType$ToArray($number$, v,
-                                                                    target);
+        target = ::_pbi::WireFormatLite::Write$DeclaredType$ToArray(
+            $number$, this_._internal_$name$().Get(i), target);
       }
     )cc");
     return;

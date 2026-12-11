@@ -49,9 +49,11 @@ struct MockZeroFieldsBase : public MockMessageBase {
 ABSL_CHECK_MESSAGE_SIZE(MockZeroFieldsBase, 24);
 
 struct MockExtensionSet {
+  int16_t capacity;  // 4 bytes
+  int16_t size;      // 4 bytes
   void* data;        // 8 bytes
 };
-ABSL_CHECK_MESSAGE_SIZE(MockExtensionSet, 8);
+ABSL_CHECK_MESSAGE_SIZE(MockExtensionSet, 16);
 
 struct MockRepeatedPtrField {
   int current_size;  // 4 bytes
@@ -93,12 +95,12 @@ TEST(GeneratedMessageTest, ReservedSize) {
 
 TEST(GeneratedMessageTest, EmptyMessageWithExtensionsSize) {
   struct MockGenerated : public MockMessageBase {  // 16 bytes
-    MockExtensionSet extensions;                   // 8 bytes
+    MockExtensionSet extensions;                   // 24 bytes
     int cached_size;                               // 4 bytes
     PROTOBUF_TSAN_DECLARE_MEMBER;                  // 0-4 bytes
     // + 0-4 bytes of padding
   };
-  ABSL_CHECK_MESSAGE_SIZE(MockGenerated, 32);
+  ABSL_CHECK_MESSAGE_SIZE(MockGenerated, 40);
   EXPECT_EQ(sizeof(proto2_unittest::TestEmptyMessageWithExtensions),
             sizeof(MockGenerated));
 }
@@ -286,7 +288,7 @@ TEST(GeneratedMessageTest, FieldOrderingsSize) {
   struct MockGenerated : public MockMessageBase {  // 16 bytes
     int has_bits[1];                               // 4 bytes
     int cached_size;                               // 4 bytes
-    MockExtensionSet extensions;                   // 8 bytes
+    MockExtensionSet extensions;                   // 24 bytes
     void* my_string;                               // 8 bytes
     void* optional_nested_message;                 // 8 bytes
     int64_t my_int;                                // 8 bytes
@@ -294,12 +296,12 @@ TEST(GeneratedMessageTest, FieldOrderingsSize) {
     PROTOBUF_TSAN_DECLARE_MEMBER;                  // 0-4 bytes
     // + 0-4 bytes padding
   };
-  ABSL_CHECK_MESSAGE_SIZE(MockGenerated, 64);
+  ABSL_CHECK_MESSAGE_SIZE(MockGenerated, 72);
 
   struct MockGeneratedExperiments : public MockMessageBase {  // 16 bytes
     int has_bits[1];                                          // 4 bytes
     int cached_size;                                          // 4 bytes
-    MockExtensionSet extensions;                              // 8 bytes
+    MockExtensionSet extensions;                              // 24 bytes
     std::string my_string;             // sizeof(std::string)
     MockLazy optional_nested_message;  // lazy, see above.
     int64_t my_int;                    // 8 bytes
@@ -307,17 +309,17 @@ TEST(GeneratedMessageTest, FieldOrderingsSize) {
     PROTOBUF_TSAN_DECLARE_MEMBER;      // 0-4 bytes
     // + 0-4 bytes padding
   };
-  ABSL_CHECK_MESSAGE_SIZE(MockGeneratedExperiments, 72 + sizeof(MockLazy));
+  ABSL_CHECK_MESSAGE_SIZE(MockGeneratedExperiments, 80 + sizeof(MockLazy));
 
   struct MockGeneratedSplit : public MockMessageBase {  // 16 bytes
     int has_bits[1];                                    // 4 bytes
     int cached_size;                                    // 4 bytes
-    MockExtensionSet extensions;                        // 8 bytes
+    MockExtensionSet extensions;                        // 24 bytes
     void* split;                                        // 8 bytes
     PROTOBUF_TSAN_DECLARE_MEMBER;                       // 0-4 bytes
     // + 0-4 bytes padding
   };
-  ABSL_CHECK_MESSAGE_SIZE(MockGeneratedSplit, 40);
+  ABSL_CHECK_MESSAGE_SIZE(MockGeneratedSplit, 48);
 
 #ifndef PROTOBUF_FORCE_SPLIT
   // Make sure both or none are on for this test.

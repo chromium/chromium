@@ -86,8 +86,7 @@ class MapFieldLite {
   void InternalSwap(MapFieldLite* other) { map_.InternalSwap(&other->map_); }
 
  private:
-  using InternalArenaConstructable_ = void;
-  using DestructorSkippable_ = void;
+  typedef void DestructorSkippable_;
 
   // map_ is inside an anonymous union so we can explicitly control its
   // destruction

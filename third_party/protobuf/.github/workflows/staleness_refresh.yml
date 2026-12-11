@@ -13,7 +13,7 @@ jobs:
       contents: write  #  for git push
 
     if: github.repository == 'protocolbuffers/protobuf'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     name: Refresh stale files
 
     strategy:

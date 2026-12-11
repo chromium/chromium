@@ -240,7 +240,7 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
                   (::_pbi::ExtensionSet::ShouldRegisterAtThisTime(
                        {{&$extendee_table$, $extendee_index$}}, $preregister$)
                        ? ::_pbi::ExtensionSet::RegisterEnumExtension(
-                             ::_pbi::GetClassDataForWeakDescriptor(
+                             ::_pbi::GetPrototypeForWeakDescriptor(
                                  &$extendee_table$, $extendee_index$, true),
                              $number$, $field_type$, $repeated$, $packed$,
                              $enum_name$_internal_data_)
@@ -250,9 +250,8 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
         p->Emit({{"enum_name", ClassName(descriptor_->enum_type(), true)}},
                 R"cc(
                   ::_pbi::ExtensionSet::RegisterEnumExtension(
-                      ::_pbi::MessageTraits<$extendee$>::class_data(), $number$,
-                      $field_type$, $repeated$, $packed$,
-                      $enum_name$_internal_data_),
+                      &$extendee$::default_instance(), $number$, $field_type$,
+                      $repeated$, $packed$, $enum_name$_internal_data_),
                 )cc");
       }
 
@@ -283,10 +282,10 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
                         {&$extension_table$, $extension_index$}},
                        $preregister$)
                        ? ::_pbi::ExtensionSet::RegisterMessageExtension(
-                             ::_pbi::GetClassDataForWeakDescriptor(
+                             ::_pbi::GetPrototypeForWeakDescriptor(
                                  &$extendee_table$, $extendee_index$, true),
                              $number$, $field_type$, $repeated$, $packed$,
-                             ::_pbi::GetClassDataForWeakDescriptor(
+                             ::_pbi::GetPrototypeForWeakDescriptor(
                                  &$extension_table$, $extension_index$, true),
                              $verify_funcs$, ::_pbi::LazyAnnotation::$lazy$)
                        : (void)0),
@@ -295,9 +294,8 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
         p->Emit({{"verify_funcs", [&] { EmitVerifyFuncArgs(p, options_); }}},
                 R"cc(
                   ::_pbi::ExtensionSet::RegisterMessageExtension(
-                      ::_pbi::MessageTraits<$extendee$>::class_data(), $number$,
-                      $field_type$, $repeated$, $packed$,
-                      ::_pbi::MessageTraits<$message_type$>::class_data(),
+                      &$extendee$::default_instance(), $number$, $field_type$,
+                      $repeated$, $packed$, &$message_type$::default_instance(),
                       $verify_funcs$, ::_pbi::LazyAnnotation::$lazy$),
                 )cc");
       }
@@ -310,7 +308,7 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
           (::_pbi::ExtensionSet::ShouldRegisterAtThisTime(
                {{&$extendee_table$, $extendee_index$}}, $preregister$)
                ? ::_pbi::ExtensionSet::RegisterExtension(
-                     ::_pbi::GetClassDataForWeakDescriptor(
+                     ::_pbi::GetPrototypeForWeakDescriptor(
                          &$extendee_table$, $extendee_index$, true),
                      $number$, $field_type$, $repeated$, $packed$)
                : (void)0),
@@ -319,8 +317,8 @@ void ExtensionGenerator::GenerateRegistration(io::Printer* p,
         p->Emit(
             R"cc(
               ::_pbi::ExtensionSet::RegisterExtension(
-                  ::_pbi::MessageTraits<$extendee$>::class_data(), $number$,
-                  $field_type$, $repeated$, $packed$, $is_utf8$),
+                  &$extendee$::default_instance(), $number$, $field_type$,
+                  $repeated$, $packed$, $is_utf8$),
             )cc");
       }
 

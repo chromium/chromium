@@ -57,20 +57,11 @@ inline size_t AllocationSize(size_t last_size, size_t start_size,
   return std::min(2 * last_size, max_size);
 }
 
-[[noreturn]]
-PROTOBUF_PRESERVE_ALL PROTOBUF_NOINLINE void
-MemoryAllocationFailure() noexcept {
-  ABSL_LOG(FATAL) << "Failed to allocate memory.";
-}
-
 SizedPtr AllocateMemory(const AllocationPolicy& policy, size_t size) {
-  auto result = policy.block_alloc == nullptr
-                    ? AllocateAtLeast(size)
-                    : SizedPtr{policy.block_alloc(size), size};
-  if (ABSL_PREDICT_FALSE(result.p == nullptr)) {
-    MemoryAllocationFailure();
+  if (policy.block_alloc == nullptr) {
+    return AllocateAtLeast(size);
   }
-  return result;
+  return {policy.block_alloc(size), size};
 }
 
 SizedPtr AllocateBlock(const AllocationPolicy* policy_ptr, size_t last_size,
@@ -709,7 +700,7 @@ void ThreadSafeArena::AddSerialArena(void* id, SerialArena* serial) {
   }
 
   // Slow path with acquiring mutex.
-  absl::MutexLock lock(mutex_);
+  absl::MutexLock lock(&mutex_);
 
   // Refetch and if someone else installed a new head, try allocating on that!
   SerialArenaChunk* new_head = head_.load(std::memory_order_acquire);

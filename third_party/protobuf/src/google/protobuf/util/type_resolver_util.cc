@@ -133,11 +133,12 @@ void ConvertOptionField(const Reflection* reflection, const Message& options,
       return;
     }
     case FieldDescriptor::CPPTYPE_ENUM: {
-      int val = field->is_repeated()
-                    ? reflection->GetRepeatedEnumValue(options, field, index)
-                    : reflection->GetEnumValue(options, field);
+      const EnumValueDescriptor* val =
+          field->is_repeated()
+              ? reflection->GetRepeatedEnum(options, field, index)
+              : reflection->GetEnum(options, field);
       // TODO: Remove this suppression.
-      (void)value->PackFrom(WrapValue<Int32Value>(val));
+      (void)value->PackFrom(WrapValue<Int32Value>(val->number()));
       return;
     }
   }

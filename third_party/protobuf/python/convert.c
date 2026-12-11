@@ -7,21 +7,9 @@
 
 #include "python/convert.h"
 
-#include <assert.h>
-#include <stddef.h>
-#include <stdint.h>
-#include <string.h>
-
-#include "python/descriptor.h"
-#include "python/descriptor_pool.h"
 #include "python/message.h"
 #include "python/protobuf.h"
-#include "upb/base/descriptor_constants.h"
-#include "upb/mem/arena.h"
-#include "upb/message/array.h"
 #include "upb/message/compare.h"
-#include "upb/message/message.h"
-#include "upb/mini_table/message.h"
 #include "upb/reflection/def.h"
 #include "utf8_range.h"
 
@@ -62,8 +50,7 @@ PyObject* PyUpb_UpbToPy(upb_MessageValue val, const upb_FieldDef* f,
       return ret;
     }
     case kUpb_CType_Message:
-      return PyUpb_Message_Get(PyUpb_Arena_GetPool(arena),
-                               (upb_Message*)val.msg_val,
+      return PyUpb_Message_Get((upb_Message*)val.msg_val,
                                upb_FieldDef_MessageSubDef(f), arena);
     default:
       PyErr_Format(PyExc_SystemError,
@@ -147,26 +134,18 @@ static bool PyUpb_GetUint32(PyObject* obj, const upb_FieldDef* f,
 
 // If `arena` is specified, copies the string data into the given arena.
 // Otherwise aliases the given data.
-static bool PyUpb_MaybeCopyString(const char* ptr, size_t size,
-                                  upb_MessageValue* val, upb_Arena* arena) {
+static upb_MessageValue PyUpb_MaybeCopyString(const char* ptr, size_t size,
+                                              upb_Arena* arena) {
   upb_MessageValue ret;
   ret.str_val.size = size;
   if (arena) {
-    if (size == 0) {
-      ret.str_val.data = "";
-    } else {
-      char* buf = upb_Arena_Malloc(arena, size);
-      if (!buf) {
-        PyErr_SetNone(PyExc_MemoryError);
-        return false;
-      }
-      ret.str_val.data = memcpy(buf, ptr, size);
-    }
+    char* buf = upb_Arena_Malloc(arena, size);
+    memcpy(buf, ptr, size);
+    ret.str_val.data = buf;
   } else {
     ret.str_val.data = ptr;
   }
-  *val = ret;
-  return true;
+  return ret;
 }
 
 const char* upb_FieldDef_TypeString(const upb_FieldDef* f) {
@@ -316,7 +295,8 @@ bool PyUpb_PyToUpb(PyObject* obj, const upb_FieldDef* f, upb_MessageValue* val,
       char* ptr;
       Py_ssize_t size;
       if (PyBytes_AsStringAndSize(obj, &ptr, &size) < 0) return false;
-      return PyUpb_MaybeCopyString(ptr, size, val, arena);
+      *val = PyUpb_MaybeCopyString(ptr, size, arena);
+      return true;
     }
     case kUpb_CType_String: {
       Py_ssize_t size;
@@ -332,11 +312,13 @@ bool PyUpb_PyToUpb(PyObject* obj, const upb_FieldDef* f, upb_MessageValue* val,
           assert(!obj);
           return false;
         }
-        return PyUpb_MaybeCopyString(ptr, size, val, arena);
+        *val = PyUpb_MaybeCopyString(ptr, size, arena);
+        return true;
       }
       const char* ptr = PyUnicode_AsUTF8AndSize(obj, &size);
       if (PyErr_Occurred()) return false;
-      return PyUpb_MaybeCopyString(ptr, size, val, arena);
+      *val = PyUpb_MaybeCopyString(ptr, size, arena);
+      return true;
     }
     case kUpb_CType_Message:
       PyErr_Format(PyExc_ValueError, "Message objects may not be assigned");

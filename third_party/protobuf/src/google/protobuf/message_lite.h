@@ -61,6 +61,9 @@
 namespace google {
 namespace protobuf {
 
+template <typename T>
+class RepeatedPtrField;
+
 class FastReflectionMessageMutator;
 class FastReflectionStringSetter;
 class Reflection;
@@ -94,6 +97,10 @@ inline constexpr bool is_concrete_proto_message_v =
     is_concrete_proto_message<T>::value;
 
 namespace internal {
+
+// TODO: Remove this once we have a better way to do this.
+PROTOBUF_EXPORT void GenericSwap(MessageLite* lhs, MessageLite* rhs);
+PROTOBUF_EXPORT void GenericSwap(Message* lhs, Message* rhs);
 
 struct PrivateAccess;
 
@@ -210,6 +217,7 @@ class RepeatedPtrFieldBase;
 class TcParser;
 struct TcParseTableBase;
 class WireFormatLite;
+class WeakFieldMap;
 class RustMapHelper;
 
 // We compute sizes as size_t but cache them as int.  This function converts a
@@ -247,7 +255,27 @@ PROTOBUF_EXPORT inline const std::string& GetEmptyStringAlreadyInited() {
   return fixed_address_empty_string.get();
 }
 
-// TODO: Remove unnecessary members, or move into ClassData.
+#ifndef PROTOBUF_MESSAGE_GLOBALS
+struct MessageGlobalsBase {
+  template <typename T = MessageLite>
+  static const T* ToDefaultInstance(const void* globals) {
+    return reinterpret_cast<const T*>(globals);
+  }
+
+  static const MessageGlobalsBase* FromDefaultInstance(
+      const void* default_instance) {
+    return reinterpret_cast<const MessageGlobalsBase*>(default_instance);
+  }
+};
+
+template <const auto* kDefault, const auto* kClassData>
+struct GeneratedMessageTraitsT {
+  static constexpr const void* default_instance() { return kDefault; }
+  static constexpr const auto* class_data() { return kClassData->base(); }
+  static constexpr const auto* tc_table() { return class_data()->tc_table; }
+  static constexpr auto StrongPointer() { return default_instance(); }
+};
+#else
 struct MessageGlobalsBase {
   template <size_t R, size_t KnownAlignment = 0>
   static constexpr size_t RoundUpTo(size_t n) {
@@ -278,15 +306,11 @@ struct MessageGlobalsBase {
   }
 
   static constexpr const ClassData* GetClassData(const void* globals) {
-    return &(static_cast<const MessageGlobalsBase*>(globals)->class_data);
+    return static_cast<const MessageGlobalsBase*>(globals)->class_data.base();
   }
-  constexpr const ClassData* GetClassData() const { return &class_data; }
+  constexpr const ClassData* GetClassData() const { return class_data.base(); }
 
-  static const MessageGlobalsBase* FromClassData(const void* class_data) {
-    return reinterpret_cast<const MessageGlobalsBase*>(class_data);
-  }
-
-  explicit constexpr MessageGlobalsBase(ClassData class_data)
+  explicit constexpr MessageGlobalsBase(ClassDataFull class_data)
       : class_data(class_data) {}
 
   static const TcParseTableBase* ToParseTableBase(const void* g) {
@@ -298,14 +322,22 @@ struct MessageGlobalsBase {
         RoundUpTo<8, alignof(void*)>(globals->class_data.allocation_size()));
   }
 
-  ClassData class_data;
+  // It also aliases to ClassDataLite.
+  ClassDataFull class_data;
 };
 
 template <const auto* kGlobals>
 struct GeneratedMessageTraitsT {
+  static const void* default_instance() {
+    return MessageGlobalsBase::ToDefaultInstance(kGlobals);
+  }
   static const auto* class_data() {
     return MessageGlobalsBase::GetClassData(kGlobals);
   }
+  static const auto* tc_table() {
+    return MessageGlobalsBase::ToParseTableBase(kGlobals);
+  }
+  static constexpr const auto* globals() { return kGlobals; }
   static constexpr auto StrongPointer() { return kGlobals; }
 };
 
@@ -314,12 +346,22 @@ inline const MessageLite* ClassData::default_instance() const {
   return MessageGlobalsBase::ToDefaultInstance(this);
 }
 
+#endif  // PROTOBUF_MESSAGE_GLOBALS
+
 inline const TcParseTableBase* ClassData::GetTcParseTable() const {
+#ifdef PROTOBUF_MESSAGE_GLOBALS
   if (ABSL_PREDICT_FALSE(is_dynamic)) {
+#else
+  if (ABSL_PREDICT_FALSE(tc_table == nullptr)) {
+#endif
     ABSL_DCHECK(!is_lite);
-    return descriptor_methods()->get_tc_table(this);
+    return full().descriptor_methods()->get_tc_table(this);
   }
+#ifdef PROTOBUF_MESSAGE_GLOBALS
   return MessageGlobalsBase::ToParseTableBase(this);
+#else
+  return tc_table;
+#endif
 }
 
 }  // namespace internal
@@ -354,9 +396,7 @@ class PROTOBUF_EXPORT MessageLite {
  public:
   MessageLite(const MessageLite&) = delete;
   MessageLite& operator=(const MessageLite&) = delete;
-#if !defined(PROTOBUF_PROTECTED_MESSAGE_BASE_DESTRUCTOR)
   PROTOBUF_VIRTUAL ~MessageLite() = default;
-#endif  // !PROTOBUF_PROTECTED_MESSAGE_BASE_DESTRUCTOR
 
   // Basic Operations ------------------------------------------------
 
@@ -365,7 +405,7 @@ class PROTOBUF_EXPORT MessageLite {
 
   // Construct a new instance of the same type.  Ownership is passed to the
   // caller.
-  [[nodiscard]] MessageLite* New() const { return New(/*arena=*/nullptr); }
+  [[nodiscard]] MessageLite* New() const { return New(nullptr); }
 
   // Construct a new instance on the arena. Ownership is passed to the caller
   // if arena is a nullptr.
@@ -383,7 +423,7 @@ class PROTOBUF_EXPORT MessageLite {
   // will likely be needed again, so the memory used may not be freed.
   // To ensure that all memory used by a Message is freed, you must delete it.
 #if defined(PROTOBUF_CUSTOM_VTABLE)
-  void Clear() { this->class_data()->clear(*this); }
+  void Clear() { (this->*class_data()->clear)(); }
 #else
   virtual void Clear() = 0;
 #endif  // PROTOBUF_CUSTOM_VTABLE
@@ -744,10 +784,6 @@ class PROTOBUF_EXPORT MessageLite {
       const char* ptr, internal::ParseContext* ctx);
 
  protected:
-#if defined(PROTOBUF_PROTECTED_MESSAGE_BASE_DESTRUCTOR)
-  ~MessageLite() = default;
-#endif  // PROTOBUF_PROTECTED_MESSAGE_BASE_DESTRUCTOR
-
   // Message implementations require access to internally visible API.
   static constexpr internal::InternalVisibility internal_visibility() {
     return internal::InternalVisibility{};
@@ -765,12 +801,23 @@ class PROTOBUF_EXPORT MessageLite {
   template <typename T>
   static constexpr internal::MessageCreator GetNewImpl() {
     if constexpr (internal::EnableCustomNewFor<T>()) {
-      return T::_Internal::NewImpl();
+      return T::InternalNewImpl_();
     } else {
-      return internal::MessageCreator(&T::_Internal::PlacementNew, sizeof(T),
-                                      alignof(T));
+      return internal::MessageCreator(&T::PlacementNew_, sizeof(T), alignof(T));
     }
   }
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  template <typename T>
+  static constexpr auto GetClearImpl() {
+    return static_cast<void (MessageLite::*)()>(&T::Clear);
+  }
+#else   // PROTOBUF_CUSTOM_VTABLE
+  // When custom vtables are off we avoid instantiating the functions because we
+  // will not use them anyway. Less work for the compiler.
+  template <typename T>
+  using GetClearImpl = std::nullptr_t;
+#endif  // PROTOBUF_CUSTOM_VTABLE
 
   template <typename T>
   PROTOBUF_ALWAYS_INLINE static T* CopyConstruct(Arena* arena, const T& from) {
@@ -785,6 +832,8 @@ class PROTOBUF_EXPORT MessageLite {
     return reinterpret_cast<Message*>(
         CopyConstruct(arena, reinterpret_cast<const MessageLite&>(from)));
   }
+
+
 
   const internal::TcParseTableBase* GetTcParseTable() const {
     auto* data = GetClassData();
@@ -915,7 +964,6 @@ class PROTOBUF_EXPORT MessageLite {
 #endif
 
  private:
-  friend internal::ClassData;
   friend class internal::MessageCreator;
   friend class FastReflectionMessageMutator;
   friend class AssignDescriptorsHelper;
@@ -937,13 +985,18 @@ class PROTOBUF_EXPORT MessageLite {
   friend struct internal::PrivateAccess;
   friend struct internal::TcParseTableBase;
   friend class internal::UntypedMapBase;
+  friend class internal::WeakFieldMap;
   friend class internal::WireFormatLite;
   friend class internal::RustMapHelper;
+
+
   template <typename Type>
   friend class Arena::InternalHelper;
 
   template <typename MessageT>
   friend const internal::ClassData* internal::GetClassData(const MessageT& msg);
+  friend void internal::GenericSwap(MessageLite* lhs, MessageLite* rhs);
+  friend void internal::GenericSwap(Message* lhs, Message* rhs);
 
   static bool CheckFieldPresence(const internal::ParseContext& ctx,
                                  const MessageLite& msg,
@@ -1222,15 +1275,6 @@ PROTOBUF_FUTURE_ADD_EARLY_NODISCARD T* DynamicCastMessage(MessageLite* from) {
 }
 
 namespace internal {
-
-inline bool HasArena(const MessageLite& message) {
-  return message.GetArena() != nullptr;
-}
-
-inline Arena* GetArena(const MessageLite& message) {
-  return message.GetArena();
-}
-
 // Takes either a `const char*` string literal as the `To` type name, or a
 // pointer to a message prototype that we can call `GetTypeName()` on. This is
 // done to minimize code bloat in the caller, since dynamic casts are inlined.

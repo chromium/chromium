@@ -16,7 +16,7 @@
 void Arena_ModuleInit();
 
 // Creates and returns a new arena object that wraps a new upb_Arena*.
-bool Arena_Init(zval* val);
+void Arena_Init(zval* val);
 
 // Gets the underlying upb_Arena from this arena object.
 upb_Arena* Arena_Get(zval* arena);

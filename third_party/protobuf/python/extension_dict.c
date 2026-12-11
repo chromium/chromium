@@ -45,8 +45,7 @@ static PyObject* PyUpb_ExtensionDict_FindExtensionByName(PyObject* _self,
   const upb_DefPool* symtab = upb_FileDef_Pool(file);
   const upb_FieldDef* ext = upb_DefPool_FindExtensionByName(symtab, name);
   if (ext) {
-    PyObject* pool = PyUpb_Message_GetPool(self->msg);
-    return PyUpb_FieldDescriptor_Get(pool, ext);
+    return PyUpb_FieldDescriptor_Get(ext);
   } else {
     Py_RETURN_NONE;
   }
@@ -66,8 +65,7 @@ static PyObject* PyUpb_ExtensionDict_FindExtensionByNumber(PyObject* _self,
       (upb_MiniTableExtension*)upb_ExtensionRegistry_Lookup(reg, l, number);
   if (ext) {
     const upb_FieldDef* f = upb_DefPool_FindExtensionByMiniTable(symtab, ext);
-    PyObject* pool = PyUpb_Message_GetPool(self->msg);
-    return PyUpb_FieldDescriptor_Get(pool, f);
+    return PyUpb_FieldDescriptor_Get(f);
   } else {
     Py_RETURN_NONE;
   }
@@ -210,12 +208,11 @@ PyObject* PyUpb_ExtensionIterator_IterNext(PyObject* _self) {
   if (!msg) return NULL;
   const upb_MessageDef* m = PyUpb_Message_GetMsgdef(self->msg);
   const upb_DefPool* symtab = upb_FileDef_Pool(upb_MessageDef_File(m));
-  PyObject* pool = PyUpb_Message_GetPool(self->msg);
   while (true) {
     const upb_FieldDef* f;
     upb_MessageValue val;
     if (!upb_Message_Next(msg, m, symtab, &f, &val, &self->iter)) return NULL;
-    if (upb_FieldDef_IsExtension(f)) return PyUpb_FieldDescriptor_Get(pool, f);
+    if (upb_FieldDef_IsExtension(f)) return PyUpb_FieldDescriptor_Get(f);
   }
 }
 

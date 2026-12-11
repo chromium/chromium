@@ -46,11 +46,6 @@ final class CodedInputStreamReader {
     this.input.wrapper = this;
   }
 
-  /** Returns the remaining recursion budget for this CodedInputStream. */
-  int getRemainingRecursionDepth() {
-    return input.getRemainingRecursionDepth();
-  }
-
   public boolean shouldDiscardUnknownFields() {
     return input.shouldDiscardUnknownFields();
   }
@@ -143,6 +138,7 @@ final class CodedInputStreamReader {
         (Schema<T>) Protobuf.getInstance().schemaFor((Class) clazz), extensionRegistry);
   }
 
+  @SuppressWarnings("unchecked")
   public <T> T readMessageBySchemaWithCheck(
       Schema<T> schema, ExtensionRegistryLite extensionRegistry) throws IOException {
     requireWireType(WIRETYPE_LENGTH_DELIMITED);
@@ -173,9 +169,17 @@ final class CodedInputStreamReader {
 
   private <T> void mergeMessageFieldInternal(
       T target, Schema<T> schema, ExtensionRegistryLite extensionRegistry) throws IOException {
-    final int prevLimit = input.pushLimitBeforeMessage();
+    int size = input.readUInt32();
+    input.checkRecursionLimit();
+
+    // Push the new limit.
+    final int prevLimit = input.pushLimit(size);
+    ++input.messageDepth;
     schema.mergeFrom(target, this, extensionRegistry);
-    input.popLimitAfterMessage(prevLimit);
+    input.checkLastTagWas(0);
+    --input.messageDepth;
+    // Restore the previous limit.
+    input.popLimit(prevLimit);
   }
 
   // Should have the same semantics of CodedInputStream#readMessage()
@@ -263,10 +267,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addDouble(input.readDouble());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -290,10 +293,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readDouble());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -322,10 +324,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addFloat(input.readFloat());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -349,10 +350,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readFloat());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -380,9 +380,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addLong(input.readUInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -406,9 +406,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readUInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -437,9 +437,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addLong(input.readInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -463,9 +463,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -494,9 +494,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -520,9 +520,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -552,10 +552,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addLong(input.readFixed64());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -579,10 +578,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readFixed64());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -611,10 +609,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readFixed32());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -638,10 +635,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readFixed32());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -669,9 +665,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addBoolean(input.readBool());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -695,9 +691,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readBool());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -848,9 +844,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readUInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -874,9 +870,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readUInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -905,9 +901,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readEnum());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -931,9 +927,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readEnum());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -963,10 +959,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readSFixed32());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -990,10 +985,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed32Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readSFixed32());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED32:
           while (true) {
@@ -1022,10 +1016,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addLong(input.readSFixed64());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -1049,10 +1042,9 @@ final class CodedInputStreamReader {
           final int bytes = input.readUInt32();
           verifyPackedFixed64Length(bytes);
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readSFixed64());
-          }
-          requirePosition(endPos);
+          } while (input.getTotalBytesRead() < endPos);
           break;
         case WIRETYPE_FIXED64:
           while (true) {
@@ -1080,9 +1072,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addInt(input.readSInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -1106,9 +1098,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readSInt32());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -1137,9 +1129,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             plist.addLong(input.readSInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -1163,9 +1155,9 @@ final class CodedInputStreamReader {
         case WIRETYPE_LENGTH_DELIMITED:
           final int bytes = input.readUInt32();
           int endPos = input.getTotalBytesRead() + bytes;
-          while (input.getTotalBytesRead() < endPos) {
+          do {
             target.add(input.readSInt64());
-          }
+          } while (input.getTotalBytesRead() < endPos);
           requirePosition(endPos);
           break;
         case WIRETYPE_VARINT:
@@ -1236,9 +1228,6 @@ final class CodedInputStreamReader {
         }
       }
       target.put(key, value);
-      if (input.getBytesUntilLimit() != 0) {
-        throw InvalidProtocolBufferException.truncatedMessage();
-      }
     } finally {
       // Restore the previous limit.
       input.popLimit(prevLimit);
