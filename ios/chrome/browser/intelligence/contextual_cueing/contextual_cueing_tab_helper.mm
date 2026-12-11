@@ -390,6 +390,11 @@ bool ContextualCueingTabHelper::ShowContextualCueChip(
   if (!handler) {
     return false;
   }
+  // The chip is only shown once the Feature Engagement Tracker has accepted
+  // the presentation.
+  if (!BeginCuePresentation()) {
+    return false;
+  }
 
   // The server proto separates the cue into different fields depending on the
   // presentation format (e.g. `anchored_message_cue.action_text` for short
@@ -408,14 +413,13 @@ bool ContextualCueingTabHelper::ShowContextualCueChip(
   UIImage* icon = SymbolWithPointSize(SymbolSparkles, kBadgeSymbolPointSize);
 
   LocationBarBadgeConfiguration* config = [[LocationBarBadgeConfiguration alloc]
-       initWithBadgeType:LocationBarBadgeType::kGeminiContextualCueChip
+       initWithBadgeType:LocationBarBadgeType::kGeminiServerContextualCueChip
       accessibilityLabel:action_text
               badgeImage:icon];
   config.badgeText = action_text;
   config.shouldHideBadgeAfterChipCollapse = YES;
 
   [handler updateBadgeConfig:config];
-  BeginCuePresentation();
   return true;
 }
 
@@ -464,9 +468,7 @@ void ContextualCueingTabHelper::DidFinishNavigation(
 
   // A navigation to a new page invalidates the cue: `CancelClassification()`
   // below tears down its infobar or chip, so no click can follow for it. Drop
-  // its snapshot so that a later `RecordCueClicked()` (e.g. from a tap on the
-  // legacy "Ask Gemini" chip, which shares the badge type) is not attributed
-  // to it.
+  // its snapshot so that a later `RecordCueClicked()` is not attributed to it.
   shown_cue_snapshot_.reset();
   shown_cue_metrics_state_.reset();
   settings_sheet_metrics_state_.reset();
@@ -1024,7 +1026,7 @@ void ContextualCueingTabHelper::InvalidateCue() {
   }
   if (location_bar_badge_handler_) {
     [location_bar_badge_handler_
-        hideBadgeForType:LocationBarBadgeType::kGeminiContextualCueChip];
+        hideBadgeForType:LocationBarBadgeType::kGeminiServerContextualCueChip];
   }
   for (Observer& observer : observers_) {
     observer.OnContextualCueInvalidated(this);
@@ -1210,10 +1212,7 @@ void ContextualCueingTabHelper::DismissFeatureEngagementPromo() {
 }
 
 // TODO(crbug.com/563212558): Until the omnibox chip renders the cue itself,
-// SHOWN is logged when the infobar or chip is requested rather than rendered,
-// and taps on the legacy "Ask Gemini" chip, which also call
-// `RecordCueClicked()`, can be logged as CLICKED of a cue shown on the same
-// page.
+// SHOWN is logged when the infobar or chip is requested rather than rendered.
 void ContextualCueingTabHelper::LogCueShownToPrivateInsights() {
   if (!web_state_ || !cue_.has_value()) {
     return;

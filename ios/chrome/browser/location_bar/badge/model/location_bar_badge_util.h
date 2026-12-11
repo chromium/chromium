@@ -29,4 +29,8 @@ bool IsContextualPanelEntryPointBadgeType(LocationBarBadgeType badge_type);
 // (infobars, incognito, and overflow badges).
 bool IsBadgeFromFactory(LocationBarBadgeType badge_type);
 
+// Returns whether `badge_type` is one of the Gemini chips: the "Ask Gemini"
+// chip or the chip of a server-driven contextual cue.
+bool IsGeminiChipBadgeType(LocationBarBadgeType badge_type);
+
 #endif  // IOS_CHROME_BROWSER_LOCATION_BAR_BADGE_MODEL_LOCATION_BAR_BADGE_UTIL_H_

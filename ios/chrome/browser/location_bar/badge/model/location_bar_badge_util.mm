@@ -52,6 +52,7 @@ bool IsContextualPanelEntryPointBadgeType(LocationBarBadgeType badge_type) {
     case LocationBarBadgeType::kPermissionsCamera:
     case LocationBarBadgeType::kPermissionsMicrophone:
     case LocationBarBadgeType::kGeminiContextualCueChip:
+    case LocationBarBadgeType::kGeminiServerContextualCueChip:
       return false;
   }
   NOTREACHED();
@@ -73,7 +74,13 @@ bool IsBadgeFromFactory(LocationBarBadgeType badge_type) {
     case LocationBarBadgeType::kContextualPanelEntryPointSample:
     case LocationBarBadgeType::kReaderMode:
     case LocationBarBadgeType::kGeminiContextualCueChip:
+    case LocationBarBadgeType::kGeminiServerContextualCueChip:
       return false;
   }
   NOTREACHED();
+}
+
+bool IsGeminiChipBadgeType(LocationBarBadgeType badge_type) {
+  return badge_type == LocationBarBadgeType::kGeminiContextualCueChip ||
+         badge_type == LocationBarBadgeType::kGeminiServerContextualCueChip;
 }

@@ -19,6 +19,7 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/location_bar/badge/model/badge_type.h"
 #import "ios/chrome/browser/location_bar/badge/model/location_bar_badge_configuration.h"
+#import "ios/chrome/browser/location_bar/badge/model/location_bar_badge_util.h"
 #import "ios/chrome/browser/location_bar/badge/ui/location_bar_badge_constants.h"
 #import "ios/chrome/browser/location_bar/badge/ui/location_bar_badge_item.h"
 #import "ios/chrome/browser/location_bar/badge/ui/location_bar_badge_mutator.h"
@@ -634,8 +635,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 // Returns the default badge tint color. Ignores applying a tint color in favor
 // of using an image gradient layer.
 - (UIColor*)defaultBadgeTintColor {
-  BOOL useImageGradient = [self displayedBadgeType] ==
-                          LocationBarBadgeType::kGeminiContextualCueChip;
+  BOOL useImageGradient = IsGeminiChipBadgeType([self displayedBadgeType]);
   return useImageGradient ? nil : [UIColor colorNamed:kBlue600Color];
 }
 
@@ -692,8 +692,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
 }
 
 - (BOOL)useMultiBadge {
-  return [self displayedBadgeType] !=
-             LocationBarBadgeType::kGeminiContextualCueChip &&
+  return !IsGeminiChipBadgeType([self displayedBadgeType]) &&
          IsPageActionMenuEnabled();
 }
 
@@ -819,7 +818,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
   }
 
   const LocationBarBadgeType badgeType = [self displayedBadgeType];
-  if (badgeType == LocationBarBadgeType::kGeminiContextualCueChip) {
+  if (IsGeminiChipBadgeType(badgeType)) {
     if ([self.visibilityDelegate
             respondsToSelector:@selector(disableProactiveSuggestionOverlay:)]) {
       [self.visibilityDelegate disableProactiveSuggestionOverlay:YES];
@@ -879,7 +878,7 @@ const CGFloat kLeadingSeparatorSpace = 5.0;
     [self.layoutGuideCenter referenceView:nil
                                 underName:kReaderModeOptionsEntrypointGuide];
   }
-  if (badgeType == LocationBarBadgeType::kGeminiContextualCueChip) {
+  if (IsGeminiChipBadgeType(badgeType)) {
     if ([self.visibilityDelegate
             respondsToSelector:@selector(disableProactiveSuggestionOverlay:)]) {
       [self.visibilityDelegate disableProactiveSuggestionOverlay:NO];

@@ -49,10 +49,16 @@ enum class LocationBarBadgeType {
   // kPriceInsights = 11,  // Obsolete.
   // Badge type for Reader mode from Contextual Panel entrypoint.
   kReaderMode = 12,
-  // Chip type for Gemini contextual cue chip.
+  // Chip type for the "Ask Gemini" chip.
+  // TODO(crbug.com/517561797): Rename to `kAskGeminiChip`; the "Ask Gemini"
+  // chip is not a contextual cue.
   kGeminiContextualCueChip = 13,
+  // Chip type for the chip of a server-driven Gemini contextual cue.
+  // TODO(crbug.com/517561797): Rename to `kGeminiContextualCueChip` once the
+  // "Ask Gemini" chip is renamed.
+  kGeminiServerContextualCueChip = 14,
 
-  kMaxValue = kGeminiContextualCueChip,
+  kMaxValue = kGeminiServerContextualCueChip,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSLocationBarBadgeType)
 

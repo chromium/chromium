@@ -79,3 +79,13 @@ TEST_F(LocationBarBadgeUtilTest,
     EXPECT_FALSE(IsBadgeFromFactory(type));
   }
 }
+
+// Tests that `IsGeminiChipBadgeType` returns true only for the Gemini chips.
+TEST_F(LocationBarBadgeUtilTest, ReturnsExpectedResultForGeminiChipBadgeTypes) {
+  EXPECT_TRUE(
+      IsGeminiChipBadgeType(LocationBarBadgeType::kGeminiContextualCueChip));
+  EXPECT_TRUE(IsGeminiChipBadgeType(
+      LocationBarBadgeType::kGeminiServerContextualCueChip));
+  EXPECT_FALSE(IsGeminiChipBadgeType(LocationBarBadgeType::kNone));
+  EXPECT_FALSE(IsGeminiChipBadgeType(LocationBarBadgeType::kReaderMode));
+}

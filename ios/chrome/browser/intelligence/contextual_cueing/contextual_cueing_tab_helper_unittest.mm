@@ -2569,13 +2569,42 @@ TEST_F(ContextualCueingTabHelperTest, TestShowContextualCueChip_Success) {
       updateBadgeConfig:[OCMArg checkWithBlock:^BOOL(
                                     LocationBarBadgeConfiguration* config) {
         return config.badgeType ==
-                   LocationBarBadgeType::kGeminiContextualCueChip &&
+                   LocationBarBadgeType::kGeminiServerContextualCueChip &&
                [config.badgeText isEqualToString:@"Summarize"] &&
                config.shouldHideBadgeAfterChipCollapse;
       }]]);
 
   EXPECT_TRUE(tab_helper->ShowContextualCueChip(mock_badge_handler));
   EXPECT_NSEQ(tab_helper->GetContextualCuePrompt(), @"Summarize this article");
+  EXPECT_OCMOCK_VERIFY(mock_badge_handler);
+}
+
+// Tests that `ShowContextualCueChip()` fails and does not show the badge if the
+// Feature Engagement Tracker rejects the cue.
+TEST_F(ContextualCueingTabHelperTest,
+       TestShowContextualCueChip_RejectedByFeatureEngagement) {
+  web_state_->SetCurrentURL(GURL("https://example.com/article"));
+
+  ContextualCueingTabHelper::CreateForWebState(web_state_.get());
+  auto* tab_helper = ContextualCueingTabHelper::FromWebState(web_state_.get());
+
+  optimization_guide::proto::ContextualCue cue;
+  cue.mutable_gemini_in_chrome_surface()->set_prompt("Summarize this article");
+  cue.mutable_anchored_message_cue()->set_action_text("Summarize");
+  NotifyContextualCueReceived(tab_helper, cue);
+  ASSERT_TRUE(tab_helper->GetContextualCue().has_value());
+
+  EXPECT_CALL(*mock_tracker_,
+              ShouldTriggerHelpUI(testing::Ref(
+                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
+      .WillOnce(testing::Return(false));
+  id mock_badge_handler =
+      OCMStrictProtocolMock(@protocol(LocationBarBadgeCommands));
+  OCMReject([mock_badge_handler updateBadgeConfig:[OCMArg any]]);
+
+  EXPECT_FALSE(tab_helper->ShowContextualCueChip(mock_badge_handler));
+
+  EXPECT_FALSE(tab_helper->GetContextualCue().has_value());
   EXPECT_OCMOCK_VERIFY(mock_badge_handler);
 }
 
@@ -3071,7 +3100,7 @@ TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
 }
 
 // Tests that a navigation to a new page ends the presentation, as it tears the
-// cue down, so that a later click (e.g. on the legacy chip) logs nothing.
+// cue down, so that a later click logs nothing.
 TEST_F(ContextualCueingTabHelperPrivateInsightsTest,
        ClickAfterNavigationLogsNothing) {
   tab_helper_->SetContextualCueForTesting(CreatePresentableCue());
