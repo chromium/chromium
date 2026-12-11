@@ -4,12 +4,14 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsDoNotTrackToggleElement} from './do_not_track_toggle.js';
 
 export function getHtml(this: SettingsDoNotTrackToggleElement) {
   return html`<!--_html_template_start_-->
 <settings-toggle-button id="toggle" class="toggle" label="$i18n{doNotTrack}"
-    pref-key="enable_do_not_track"
+    data-setting-id="${SettingId.kDoNotTrack}" pref-key="enable_do_not_track"
     @settings-boolean-control-change="${this.onSettingsBooleanControlChange_}"
     sub-label="${this.doNotTrackSublabel_}" icon="settings:forward" no-set-pref>
 </settings-toggle-button>

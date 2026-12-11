@@ -35,6 +35,10 @@ IN_PROC_BROWSER_TEST_F(SettingsFocusTest, PaymentsPageFocus) {
   RunTest("settings/payments_page_focus_test.js", "mocha.run()");
 }
 
+IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsMain) {
+  RunTest("settings/settings_main_focus_test.js", "mocha.run()");
+}
+
 IN_PROC_BROWSER_TEST_F(SettingsFocusTest, SettingsViewMixinLit) {
   RunTest("settings/settings_view_mixin_lit_test.js", "mocha.run()");
 }

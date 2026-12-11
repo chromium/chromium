@@ -11,10 +11,11 @@
 import 'chrome://settings/lazy_load.js';
 
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {CrCollapseElement, SecureDnsInputElement, SettingsSecureDnsElement, SettingsToggleButtonElement} from 'chrome://settings/lazy_load.js';
 import {SecureDnsResolverType} from 'chrome://settings/lazy_load.js';
-import type {ResolverOption} from 'chrome://settings/settings.js';
-import {loadTimeData, PrefService, PrefsBrowserProxy, SecureDnsMode, SecureDnsUiManagementMode, SecurityPageBrowserProxyImpl} from 'chrome://settings/settings.js';
+import type {ResolverOption, SecureDnsSetting} from 'chrome://settings/settings.js';
+import {loadTimeData, PrefService, PrefsBrowserProxy, resetRouterForTesting, Router, routes, SecureDnsMode, SecureDnsUiManagementMode, SecurityPageBrowserProxyImpl, SettingId} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
 
@@ -112,6 +113,9 @@ suite('SettingsSecureDnsInteractive', function() {
 
   setup(async function() {
     assertTrue(document.hasFocus());
+    loadTimeData.overrideValues({enableSettingsSearch2026: true});
+    resetRouterForTesting();
+
     testBrowserProxy = new TestSecurityPageBrowserProxy();
     testBrowserProxy.setResolverList(resolverList);
     SecurityPageBrowserProxyImpl.setInstance(testBrowserProxy);
@@ -534,5 +538,28 @@ suite('SettingsSecureDnsInteractive', function() {
     assertEquals(
         doubleValidEntry,
         prefService.getPref('dns_over_https.templates').value);
+  });
+
+  test('DeepLinkSecureDnsProviderBeforeSettingLoads', async function() {
+    // Deep link first, then create the element with its setting still loading.
+    testElement.remove();
+    Router.getInstance().navigateTo(
+        routes.SECURITY,
+        new URLSearchParams({settingId: `${SettingId.kSecureDnsProvider}`}));
+    const setting = new PromiseResolver<SecureDnsSetting>();
+    testBrowserProxy.reset();
+    testBrowserProxy.setSecureDnsSettingPromise(setting.promise);
+    testElement = document.createElement('settings-secure-dns');
+    document.body.appendChild(testElement);
+    await testBrowserProxy.whenCalled('getSecureDnsSetting');
+    await microtasksFinished();
+    assertEquals(null, testElement.shadowRoot.activeElement);
+
+    // The provider dropdown is shown once the setting loads.
+    setting.resolve(testBrowserProxy.secureDnsSetting);
+    await microtasksFinished();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    assertEquals(
+        testElement.$.resolverSelect, testElement.shadowRoot.activeElement);
   });
 });

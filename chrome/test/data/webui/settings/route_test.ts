@@ -255,7 +255,7 @@ suite('Basic', function() {
     assertEquals(routes.BASIC, Router.getInstance().getCurrentRoute());
   });
 
-  test('popstate flag works', function() {
+  test('popstate flag works', async function() {
     const router = Router.getInstance();
     router.navigateTo(routes.BASIC);
     assertFalse(router.lastRouteChangeWasPopstate());
@@ -263,16 +263,20 @@ suite('Basic', function() {
     router.navigateTo(routes.PEOPLE);
     assertFalse(router.lastRouteChangeWasPopstate());
 
-    return whenPopState(function() {
-             window.history.back();
-           })
-        .then(function() {
-          assertEquals(routes.BASIC, router.getCurrentRoute());
-          assertTrue(router.lastRouteChangeWasPopstate());
+    await whenPopState(() => window.history.back());
+    assertEquals(routes.BASIC, router.getCurrentRoute());
+    assertTrue(router.lastRouteChangeWasPopstate());
 
-          router.navigateTo(routes.ADVANCED);
-          assertFalse(router.lastRouteChangeWasPopstate());
-        });
+    router.navigateTo(routes.ADVANCED);
+    assertFalse(router.lastRouteChangeWasPopstate());
+
+    router.navigateTo(routes.PEOPLE);
+    await whenPopState(() => window.history.back());
+    assertEquals(routes.BASIC, router.getCurrentRoute());
+    assertTrue(router.lastRouteChangeWasPopstate());
+
+    router.updateRouteParams(new URLSearchParams({settingId: '100'}));
+    assertFalse(router.lastRouteChangeWasPopstate());
   });
 
   test('getRouteForPath trailing slashes', function() {

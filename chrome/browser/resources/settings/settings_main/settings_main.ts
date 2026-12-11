@@ -40,6 +40,7 @@ import type {AppearancePageVisibility, PageVisibility, PrivacyPageVisibility} fr
 import {getTopLevelRoute, routes} from '../route.js';
 import {RouteObserverMixinLit} from '../router.js';
 import type {Route, SettingsRoutes} from '../router.js';
+import {getDeepLinkSettingId, showDeepLinkedSetting} from '../search/deep_link.js';
 import {combineSearchResults} from '../search_settings.js';
 
 import {getCss} from './settings_main.css.js';
@@ -172,8 +173,10 @@ export class SettingsMainElement extends SettingsMainElementBase {
         route === routes.BASIC ? this.topLevelEquivalentRoute_ : route;
 
     if (this.lastRoute_ === effectiveRoute) {
-      // Nothing to do.
+      // Nothing to do for view switching, though a query parameter like
+      // `settingId` may have changed.
       this.pendingViewSwitching_.resolve();
+      this.focusDeepLinkedSetting_(effectiveRoute);
       return;
     }
 
@@ -193,6 +196,29 @@ export class SettingsMainElement extends SettingsMainElementBase {
     await this.$.switcher.switchView(
         sectionElement.id, 'no-animation', 'no-animation');
     this.pendingViewSwitching_.resolve();
+    this.focusDeepLinkedSetting_(effectiveRoute);
+  }
+
+  private async focusDeepLinkedSetting_(effectiveRoute: Route) {
+    const settingId = getDeepLinkSettingId();
+    if (settingId === null) {
+      return;
+    }
+
+    // Many settings pages are defined in lazy_load.js; wait for them before
+    // searching the active section.
+    await ensureLazyLoaded();
+    if (!this.isConnected || this.lastRoute_ !== effectiveRoute ||
+        getDeepLinkSettingId() !== settingId) {
+      return;
+    }
+
+    const sectionElement =
+        this.$.switcher.querySelector(`#${effectiveRoute.section}`);
+    assert(sectionElement);
+    const plugin = sectionElement.firstElementChild;
+    assert(plugin instanceof CrLitElement);
+    showDeepLinkedSetting(plugin);
   }
 
   // Exposed for tests, to allow making visibility assertions about

@@ -6,10 +6,11 @@
  * @fileoverview Scrolls to and focuses the setting deep linked by the
  * `settingId` URL query parameter. The element with the matching
  * data-setting-id must be focusable or forward focus() to an inner control. It
- * must also be visible a frame after its view has rendered, otherwise the deep
- * link is ignored.
+ * must also be visible a frame after the element being searched has rendered,
+ * otherwise the deep link is ignored.
  */
 
+import {assert} from '//resources/js/assert.js';
 import {focusWithoutInk} from '//resources/js/focus_without_ink.js';
 import type {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
@@ -17,43 +18,76 @@ import {loadTimeData} from '../i18n_setup.js';
 import {Router} from '../router.js';
 
 /**
- * Scrolls to and focuses the element in `view`'s shadow root matching the
- * `settingId` query parameter. No-op on back/forward navigation, or when
- * kSettingsSearch2026 is disabled.
+ * Returns the validated `settingId` query parameter when a deep link should
+ * run (feature enabled, not a popstate navigation, and numeric), or null.
  */
-export async function showDeepLinkedSetting(view: CrLitElement): Promise<void> {
+export function getDeepLinkSettingId(): number|null {
   if (!loadTimeData.getBoolean('enableSettingsSearch2026')) {
-    return;
+    return null;
   }
 
   const router = Router.getInstance();
   if (router.lastRouteChangeWasPopstate()) {
-    return;
+    return null;
   }
 
   // Only accept integers; also makes the value safe in a selector.
   const settingId = router.getQueryParameters().get('settingId');
-  if (settingId === null || !/^\d+$/.test(settingId)) {
-    return;
+  return settingId !== null && /^\d+$/.test(settingId) ? Number(settingId) :
+                                                         null;
+}
+
+/**
+ * Returns the first visible element in `root` with the given setting ID, also
+ * searching the shadow roots of visible nested components.
+ */
+function findSetting(root: ShadowRoot, settingId: number): HTMLElement|null {
+  for (const target of root.querySelectorAll<HTMLElement>(
+           `[data-setting-id="${settingId}"]`)) {
+    if (target.checkVisibility()) {
+      return target;
+    }
   }
 
-  // The view's containers (settings-main, cr-view-manager) show it shortly
-  // after the route change, so wait for a frame before looking for the target.
-  // Bail if another navigation happened during the wait.
+  for (const element of root.querySelectorAll('*')) {
+    if (element.shadowRoot && element.checkVisibility()) {
+      const nestedTarget = findSetting(element.shadowRoot, settingId);
+      if (nestedTarget) {
+        return nestedTarget;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Scrolls to and focuses the element matching the `settingId` query parameter
+ * in `element`'s shadow root, or in a component nested in it. Callers must
+ * ensure `getDeepLinkSettingId()` is non-null.
+ */
+export async function showDeepLinkedSetting(element: CrLitElement):
+    Promise<void> {
+  const settingId = getDeepLinkSettingId();
+  assert(settingId !== null);
+
+  // Nested cr-view-manager views switch in a microtask after the route change,
+  // so wait for a frame before looking for the target. Bail if another
+  // navigation happened during the wait.
+  const router = Router.getInstance();
   const route = router.getCurrentRoute();
-  await view.updateComplete;
+  await element.updateComplete;
   await new Promise(resolve => requestAnimationFrame(resolve));
-  if (!view.isConnected || router.getCurrentRoute() !== route ||
-      router.lastRouteChangeWasPopstate() ||
-      router.getQueryParameters().get('settingId') !== settingId) {
+  if (!element.isConnected || router.getCurrentRoute() !== route ||
+      getDeepLinkSettingId() !== settingId) {
     return;
   }
 
-  // Settings inside nested components can't be targeted. The target may be
-  // absent or hidden (e.g. due to a flag or policy).
-  const target = view.shadowRoot.querySelector<HTMLElement>(
-      `[data-setting-id="${settingId}"]`);
-  if (!target || !target.checkVisibility()) {
+  // The target may be absent or hidden (e.g. due to a flag or policy).
+  if (!element.checkVisibility()) {
+    return;
+  }
+  const target = findSetting(element.shadowRoot, settingId);
+  if (!target) {
     return;
   }
 

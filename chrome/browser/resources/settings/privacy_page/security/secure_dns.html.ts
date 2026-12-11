@@ -4,12 +4,15 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../../setting_id.mojom-webui.js';
+
 import {SecureDnsResolverType} from './secure_dns.js';
 import type {SettingsSecureDnsElement} from './secure_dns.js';
 
 export function getHtml(this: SettingsSecureDnsElement) {
   return html`<!--_html_template_start_-->
 <settings-toggle-button id="secureDnsToggle" class="hr"
+    data-setting-id="${SettingId.kSecureDns}"
     pref-key="synthetic.settings.dns_over_https.secure_dns_toggle"
     label="$i18n{secureDns}" sub-label="${this.secureDnsDescription_}"
     @change="${this.onToggleChange_}">
@@ -22,6 +25,7 @@ export function getHtml(this: SettingsSecureDnsElement) {
     </div>
 
     <select id="resolverSelect" class="md-select"
+        data-setting-id="${SettingId.kSecureDnsProvider}"
         aria-labelledby="resolverLabel"
         @change="${this.onDropdownSelectionChange_}">
       <option value="${SecureDnsResolverType.AUTOMATIC}">

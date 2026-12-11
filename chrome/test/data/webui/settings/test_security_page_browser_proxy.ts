@@ -13,6 +13,7 @@ import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 export class TestSecurityPageBrowserProxy extends TestBrowserProxy implements
     SecurityPageBrowserProxy {
   secureDnsSetting: SecureDnsSetting;
+  private secureDnsSettingPromise_: Promise<SecureDnsSetting>|null = null;
   private resolverList_: ResolverOption[];
   private isValidConfigResults_: {[config: string]: boolean} = {};
   private probeConfigResults_: {[config: string]: boolean} = {};
@@ -57,9 +58,18 @@ export class TestSecurityPageBrowserProxy extends TestBrowserProxy implements
     return Promise.resolve(this.resolverList_);
   }
 
+  /**
+   * Makes getSecureDnsSetting() return `promise`, so that a test can control
+   * when the setting arrives.
+   */
+  setSecureDnsSettingPromise(promise: Promise<SecureDnsSetting>) {
+    this.secureDnsSettingPromise_ = promise;
+  }
+
   getSecureDnsSetting(): Promise<SecureDnsSetting> {
     this.methodCalled('getSecureDnsSetting');
-    return Promise.resolve(this.secureDnsSetting);
+    return this.secureDnsSettingPromise_ ??
+        Promise.resolve(this.secureDnsSetting);
   }
 
   /** Sets the return value for the next isValidConfig call. */
