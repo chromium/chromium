@@ -4,6 +4,7 @@
 
 #include "components/enterprise/browser/reporting/prefs.h"
 
+#include <cstdint>
 #include <string>
 
 #include "base/time/time.h"
@@ -39,11 +40,16 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(kCloudProfileReportingEnabled, false);
   registry->RegisterTimePref(kLastUploadTimestamp, base::Time());
   registry->RegisterTimePref(kLastUploadSucceededTimestamp, base::Time());
-  registry->RegisterTimePref(kLastSignalsUploadAttemptTimestamp, base::Time());
-  registry->RegisterTimePref(kLastSignalsUploadSucceededTimestamp,
-                             base::Time());
-  registry->RegisterStringPref(kLastSignalsUploadSucceededConfig,
-                               std::string());
+  // The records of the last security signals upload belong to the signed-in
+  // account, so they're cleared when the account signs out.
+  constexpr uint32_t kClearOnSignout =
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT;
+  registry->RegisterTimePref(kLastSignalsUploadAttemptTimestamp, base::Time(),
+                             kClearOnSignout);
+  registry->RegisterTimePref(kLastSignalsUploadSucceededTimestamp, base::Time(),
+                             kClearOnSignout);
+  registry->RegisterStringPref(kLastSignalsUploadSucceededConfig, std::string(),
+                               kClearOnSignout);
 #if !BUILDFLAG(IS_IOS)
   registry->RegisterStringPref(kLastUploadVersion, std::string());
 #endif  // !BUILDFLAG(IS_IOS)
