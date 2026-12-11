@@ -283,5 +283,53 @@ TEST_F(ActuationTaskUiModelTest, ObserverSeesEachServerCommand) {
                               Lifecycle::kRunning, Lifecycle::kCancelled}));
 }
 
+TEST_F(ActuationTaskUiModelTest, SessionDisconnectStopsActiveTask) {
+  const TaskId task_id = StartTask();
+
+  // Simulating a transport session disconnect destroys the handler, which must
+  // stop active tasks and clear controls in the UI model.
+  handler_.reset();
+
+  EXPECT_TRUE(actor_keyed_service_->GetActiveTasks().empty());
+  const TaskView task = GetOnlyTask();
+  EXPECT_EQ(task.actor_task_id, task_id);
+  // TODO(b/581401494): Expect `Lifecycle::kCancelled` once crrev.com/c/8904524
+  // lands and `~ActuationTransportHandler()` stops active tasks with
+  // `USER_CANCELLED` instead of `REASON_UNSPECIFIED`.
+  EXPECT_EQ(task.lifecycle, Lifecycle::kSucceeded);
+  EXPECT_TRUE(task.allowed_controls.empty());
+}
+
+TEST_F(ActuationTaskUiModelTest, MalformedAndUnknownFramesIgnored) {
+  StartTask();
+  const size_t sent_before = session_.sent_messages().size();
+
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      "not-a-valid-proto");
+
+  proto::ServerToBrowserPayload empty_command;
+  empty_command.set_task_id("server-task-1");
+  empty_command.set_request_id("req_unknown_cmd");
+  handler_->OnMessage(stream_transport::PayloadType::kActuation,
+                      empty_command.SerializeAsString());
+
+  EXPECT_EQ(session_.sent_messages().size(), sent_before);
+  EXPECT_EQ(GetOnlyTask().lifecycle, Lifecycle::kStarting);
+}
+
+TEST_F(ActuationTaskUiModelTest,
+       DuplicateStartTaskRejectedWithoutDuplicateUiTask) {
+  StartTask();
+
+  proto::ServerToBrowserPayload duplicate_start;
+  duplicate_start.mutable_start_task()->set_task_title("Duplicate checkout");
+  const proto::BrowserToServerPayload& reply =
+      SendFromServer(std::move(duplicate_start));
+  ASSERT_TRUE(reply.has_start_task());
+  EXPECT_EQ(reply.start_task().status(),
+            proto::StartTaskResponse::STATUS_DUPLICATE_TASK_ID);
+  EXPECT_EQ(model_->GetTasks().size(), 1u);
+}
+
 }  // namespace
 }  // namespace actor

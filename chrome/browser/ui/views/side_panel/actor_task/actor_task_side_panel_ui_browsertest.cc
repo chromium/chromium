@@ -106,6 +106,12 @@ class ActorTaskSidePanelUiTest : public UiBrowserTest {
     } else if (name == "TaskCompleted") {
       ASSERT_NO_FATAL_FAILURE(
           StopServerTask(actor::proto::StopTaskRequest::TASK_COMPLETED));
+    } else if (name == "TaskCancelled") {
+      ASSERT_NO_FATAL_FAILURE(
+          StopServerTask(actor::proto::StopTaskRequest::USER_CANCELLED));
+    } else if (name == "PolicyAborted") {
+      ASSERT_NO_FATAL_FAILURE(
+          StopServerTask(actor::proto::StopTaskRequest::POLICY_ABORT));
     } else if (name == "FullJourney" && !IsInteractiveUi()) {
       // On CQ, execute all transitions synchronously with no timer.
       ASSERT_NO_FATAL_FAILURE(
@@ -164,6 +170,14 @@ class ActorTaskSidePanelUiTest : public UiBrowserTest {
     } else if (current_scenario_ == "TaskCompleted" ||
                (current_scenario_ == "FullJourney" && !IsInteractiveUi())) {
       EXPECT_EQ(task.lifecycle, Lifecycle::kSucceeded);
+      EXPECT_FALSE(task.user_request.has_value());
+      EXPECT_TRUE(task.allowed_controls.empty());
+    } else if (current_scenario_ == "TaskCancelled") {
+      EXPECT_EQ(task.lifecycle, Lifecycle::kCancelled);
+      EXPECT_FALSE(task.user_request.has_value());
+      EXPECT_TRUE(task.allowed_controls.empty());
+    } else if (current_scenario_ == "PolicyAborted") {
+      EXPECT_EQ(task.lifecycle, Lifecycle::kFailed);
       EXPECT_FALSE(task.user_request.has_value());
       EXPECT_TRUE(task.allowed_controls.empty());
     } else if (current_scenario_ == "FullJourney" && IsInteractiveUi()) {
@@ -310,6 +324,14 @@ IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelUiTest, InvokeUi_TaskCompleted) {
 }
 
 IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelUiTest, InvokeUi_FullJourney) {
+  ShowAndVerifyUi();
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelUiTest, InvokeUi_TaskCancelled) {
+  ShowAndVerifyUi();
+}
+
+IN_PROC_BROWSER_TEST_F(ActorTaskSidePanelUiTest, InvokeUi_PolicyAborted) {
   ShowAndVerifyUi();
 }
 
