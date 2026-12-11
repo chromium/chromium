@@ -180,12 +180,13 @@ TEST_F(ActorKeyedServiceTest, StopActiveTask) {
   const tabs::TabHandle tab_handle = mock_tab->GetHandle();
   base::WeakPtr<ActorTask> task = actor_service->GetTask(id)->GetWeakPtr();
   base::RunLoop loop;
-  task->AddTab(tab_handle,
-               /*stop_task_on_detach=*/true,
-               base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
-                 EXPECT_TRUE(IsOk(*result));
-                 loop.Quit();
-               }));
+  task->AddActorSurface(
+      ActorSurfaceHandle::From(tab_handle),
+      /*stop_task_on_detach=*/true,
+      base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
+        EXPECT_TRUE(IsOk(*result));
+        loop.Quit();
+      }));
   loop.Run();
 
   EXPECT_TRUE(
@@ -237,13 +238,13 @@ TEST_F(ActorKeyedServiceTest, AddTabToPausedOrStoppedTask) {
 
   {
     base::RunLoop loop;
-    task->AddTab(tab_handle,
-                 /*stop_task_on_detach=*/true,
-                 base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
-                   EXPECT_EQ(result->code,
-                             mojom::ActionResultCode::kTaskPaused);
-                   loop.Quit();
-                 }));
+    task->AddActorSurface(
+        ActorSurfaceHandle::From(tab_handle),
+        /*stop_task_on_detach=*/true,
+        base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
+          EXPECT_EQ(result->code, mojom::ActionResultCode::kTaskPaused);
+          loop.Quit();
+        }));
     loop.Run();
   }
   EXPECT_FALSE(
@@ -269,8 +270,8 @@ TEST_F(ActorKeyedServiceTest, PausedTaskTabs) {
 
   {
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    task->AddTab(tab_handle, /*stop_task_on_detach=*/true,
-                 future.GetCallback());
+    task->AddActorSurface(ActorSurfaceHandle::From(tab_handle),
+                          /*stop_task_on_detach=*/true, future.GetCallback());
     ASSERT_TRUE(future.Wait());
   }
 
@@ -1066,8 +1067,8 @@ TEST_F(ActorKeyedServiceTest, FlowDelegateNotifiedWhenTabAddedOnce) {
   const tabs::TabHandle tab_handle = mock_tab->GetHandle();
 
   base::test::TestFuture<mojom::ActionResultPtr> first_add;
-  task->AddTab(tab_handle, /*stop_task_on_detach=*/true,
-               first_add.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(tab_handle),
+                        /*stop_task_on_detach=*/true, first_add.GetCallback());
   EXPECT_TRUE(IsOk(*first_add.Get()));
   RunTasksUntilIdle();
 
@@ -1075,8 +1076,9 @@ TEST_F(ActorKeyedServiceTest, FlowDelegateNotifiedWhenTabAddedOnce) {
               testing::ElementsAre(std::pair(task_id, tab_handle)));
 
   base::test::TestFuture<mojom::ActionResultPtr> duplicate_add;
-  task->AddTab(tab_handle, /*stop_task_on_detach=*/true,
-               duplicate_add.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(tab_handle),
+                        /*stop_task_on_detach=*/true,
+                        duplicate_add.GetCallback());
   EXPECT_TRUE(IsOk(*duplicate_add.Get()));
   RunTasksUntilIdle();
 
@@ -1124,8 +1126,8 @@ TEST_F(ActorKeyedServiceTest,
 
   std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
   base::test::TestFuture<mojom::ActionResultPtr> added;
-  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
-               added.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle()),
+                        /*stop_task_on_detach=*/true, added.GetCallback());
   flow_delegate.reset();
 
   EXPECT_TRUE(IsOk(*added.Get()));
@@ -1177,8 +1179,8 @@ TEST_F(ActorKeyedServiceTest,
   ASSERT_TRUE(task);
 
   std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
-  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
-               base::DoNothing());
+  task->AddActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle()),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
   actor_service->StopTask(task_id, ActorTask::StoppedReason::kStoppedByUser);
 
   RunTasksUntilIdle();
@@ -1201,7 +1203,8 @@ TEST_F(ActorKeyedServiceTest,
 
   std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
   const tabs::TabHandle tab_handle = mock_tab->GetHandle();
-  task->AddTab(tab_handle, /*stop_task_on_detach=*/true, base::DoNothing());
+  task->AddActorSurface(ActorSurfaceHandle::From(tab_handle),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
   task->RemoveActorSurface(ActorSurfaceHandle::From(tab_handle));
 
   RunTasksUntilIdle();
@@ -1223,8 +1226,8 @@ TEST_F(ActorKeyedServiceTest,
   ASSERT_TRUE(task);
 
   std::unique_ptr<tabs::MockTabInterface> mock_tab = CreateMockTab();
-  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle()),
+                        /*stop_task_on_detach=*/false, base::DoNothing());
   mock_tab.reset();
 
   RunTasksUntilIdle();
@@ -1252,8 +1255,8 @@ TEST_F(ActorKeyedServiceTest,
   ASSERT_TRUE(surface);
   std::unique_ptr<tabs::MockTabInterface> mock_tab =
       CreateMockTab(surface->GetWebContents());
-  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle()),
+                        /*stop_task_on_detach=*/false, base::DoNothing());
   actor_service->GetSurfaceRegistry().OnSurfaceWillBeDemoted(
       headless.actor_surface_handle());
 

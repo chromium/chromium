@@ -483,8 +483,8 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineBrowserTest, PrerenderBlockedSite) {
       web_contents(), content::JsReplace("setBlockedSite($1);", blocked_url)));
 
   base::RunLoop loop;
-  actor_task().AddTab(
-      active_tab()->GetHandle(),
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
       /*stop_task_on_detach=*/true,
       base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
         EXPECT_TRUE(IsOk(*result));
@@ -554,8 +554,9 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineBrowserTest, HistoryBackIsChecked) {
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), first_url));
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), second_url));
 
-  actor_task().AddTab(active_tab()->GetHandle(),
-                      /*stop_task_on_detach=*/true, base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   ASSERT_TRUE(actor_task().IsActingOnActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -641,8 +642,8 @@ IN_PROC_BROWSER_TEST_F(ExecutionEnginePixelBrowserTest,
   content::SimulateEndOfPaintHoldingOnPrimaryMainFrame(web_contents());
 
   base::RunLoop loop;
-  actor_task().AddTab(
-      active_tab()->GetHandle(),
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
       /*stop_task_on_detach=*/true,
       base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
         EXPECT_TRUE(IsOk(*result));
@@ -770,8 +771,8 @@ class ExecutionEngineDropdownCaptureOopifBrowserTest
 
   void DoStateTransitions() {
     base::RunLoop loop;
-    actor_task().AddTab(
-        active_tab()->GetHandle(),
+    actor_task().AddActorSurface(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()),
         /*stop_task_on_detach=*/true,
         base::BindLambdaForTesting([&](mojom::ActionResultPtr result) {
           EXPECT_TRUE(IsOk(*result));
@@ -1025,8 +1026,9 @@ IN_PROC_BROWSER_TEST_P(ExecutionEngineSkipBeforeUnloadBrowserTest,
                        SkipBeforeUnloadDialogAndNavigate) {
   if (IsActorActive()) {
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                        future.GetCallback());
+    actor_task().AddActorSurface(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()),
+        /*stop_task_on_detach=*/true, future.GetCallback());
     mojom::ActionResultPtr result = future.Take();
     ASSERT_TRUE(IsOk(*result));
   } else {

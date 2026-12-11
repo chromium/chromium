@@ -18,6 +18,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/actor.mojom.h"
 #include "chrome/common/actor/action_result.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/aggregated_journal.h"
 #include "components/actor/core/journal_details_builder.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
@@ -300,35 +301,37 @@ void TabManagementTool::UpdateTaskAfterInvoke(
   if (action_ == kCreate && target_tab_) {
     // On Android, background new-tab creation provisions a headless offscreen
     // tab owned by the per-task `BackgroundSession` (not in any foreground
-    // `TabModel`). Once `ActorTask::AddTab()` attaches it to the task, the
-    // task's lifecycle owns its restoration or cleanup. Hand off ownership here
-    // so `~TabManagementTool()` won't discard it, and only discard it if
-    // `AddTab()` fails to attach it.
+    // `TabModel`). Once `ActorTask::AddActorSurface()` attaches it to the task,
+    // the task's lifecycle owns its restoration or cleanup. Hand off ownership
+    // here so `~TabManagementTool()` won't discard it, and only discard it if
+    // `AddActorSurface()` fails to attach it.
     std::optional<TabHandle> offscreen_tab_to_discard =
         std::exchange(unattached_offscreen_tab_, std::nullopt);
     // TODO(crbug.com/591518862): This is brittle. ToolController shouldn't
     // require clients to propagate the ToolResult back.
     // Preserve `result` on success so callers (e.g. composite dispatchers) keep
     // the `CreateTabToolResult` payload attached during `Invoke`.
-    task.AddTab(*target_tab_, /*stop_task_on_detach=*/true,
-                base::BindOnce(
-                    [](TaskId task_id, ToolResult invoke_result,
-                       std::optional<TabHandle> offscreen_tab_to_discard,
-                       mojom::ActionResultPtr add_tab_result) {
-                      if (!IsOk(*add_tab_result)) {
+    task.AddActorSurface(
+        ActorSurfaceHandle::From(*target_tab_),
+        /*stop_task_on_detach=*/true,
+        base::BindOnce(
+            [](TaskId task_id, ToolResult invoke_result,
+               std::optional<TabHandle> offscreen_tab_to_discard,
+               mojom::ActionResultPtr add_tab_result) {
+              if (!IsOk(*add_tab_result)) {
 #if BUILDFLAG(IS_ANDROID)
-                        if (offscreen_tab_to_discard) {
-                          PostDiscardOffscreenTab(
-                              task_id, offscreen_tab_to_discard->Get());
-                        }
+                if (offscreen_tab_to_discard) {
+                  PostDiscardOffscreenTab(task_id,
+                                          offscreen_tab_to_discard->Get());
+                }
 #endif
-                        return ToolResult::FromDeprecatedActionResult(
-                            std::move(add_tab_result));
-                      }
-                      return invoke_result;
-                    },
-                    task_id(), std::move(result), offscreen_tab_to_discard)
-                    .Then(std::move(callback)));
+                return ToolResult::FromDeprecatedActionResult(
+                    std::move(add_tab_result));
+              }
+              return invoke_result;
+            },
+            task_id(), std::move(result), offscreen_tab_to_discard)
+            .Then(std::move(callback)));
   } else {
     std::move(callback).Run(std::move(result));
   }

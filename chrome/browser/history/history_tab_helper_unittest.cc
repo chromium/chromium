@@ -31,6 +31,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/history/core/browser/history_constants.h"
 #include "components/history/core/browser/history_service.h"
 #include "components/history/core/browser/history_types.h"
@@ -223,8 +224,9 @@ class HistoryTabHelperTest : public ChromeRenderViewHostTestHarness {
     options.skip_history_recording = true;
     actor::TaskId task_id = actor_service->CreateTaskForTesting(
         actor::TestTaskSourceInfo(), std::move(options));
-    actor_service->GetTask(task_id)->AddTab(
-        mock_tab.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    actor_service->GetTask(task_id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab.GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
     return task_id;
   }
 
@@ -751,8 +753,9 @@ TEST_F(HistoryTabHelperTest,
       actor::ActorKeyedService::Get(profile()));
   actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab);
   actor::TaskId task_id = actor_service->CreateTaskForTesting();
-  actor_service->GetTask(task_id)->AddTab(
-      mock_tab.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+  actor_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab.GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   // Mock navigation with no NavigationUIData (e.g. same-document navigation).
   NiceMock<content::MockNavigationHandle> navigation_handle(web_contents());
@@ -793,8 +796,9 @@ TEST_F(HistoryTabHelperTest,
   options.skip_history_recording = true;
   actor::TaskId task_id = actor_service->CreateTaskForTesting(
       actor::TestTaskSourceInfo(), std::move(options));
-  actor_service->GetTask(task_id)->AddTab(
-      mock_tab.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+  actor_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab.GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   testing::NiceMock<MockObserver> mock_observer;
   base::CallbackListSubscription subscription =
@@ -861,8 +865,9 @@ TEST_F(HistoryTabHelperTest,
   options.skip_history_recording = true;
   actor::TaskId task_id = actor_service->CreateTaskForTesting(
       actor::TestTaskSourceInfo(), std::move(options));
-  actor_service->GetTask(task_id)->AddTab(
-      mock_tab.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+  actor_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab.GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   testing::NiceMock<MockObserver> mock_observer;
   base::CallbackListSubscription subscription =
@@ -895,8 +900,8 @@ TEST_F(HistoryTabHelperTest,
 
   actor::TaskId normal_task_id = actor_service->CreateTaskForTesting();
   actor_service->GetTask(normal_task_id)
-      ->AddTab(mock_tab.GetHandle(), /*stop_task_on_detach=*/true,
-               base::DoNothing());
+      ->AddActorSurface(actor::ActorSurfaceHandle::From(mock_tab.GetHandle()),
+                        /*stop_task_on_detach=*/true, base::DoNothing());
 
   const GURL recorded_url("https://recorded.example.com");
   web_contents()->GetController().GetLastCommittedEntry()->SetVirtualURL(

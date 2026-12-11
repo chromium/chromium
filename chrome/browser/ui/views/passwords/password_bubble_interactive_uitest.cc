@@ -66,6 +66,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/interactive_test_utils.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/affiliations/core/browser/match_type.h"
 #include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/form_data_test_api.h"
@@ -258,8 +259,9 @@ class PasswordBubbleInteractiveUiTestBase : public ManagePasswordsTest {
     actor::TaskId task_id = actor_keyed_service->CreateTaskForTesting();
     actor::ActorTask* task = actor_keyed_service->GetTask(task_id);
     base::RunLoop loop;
-    task->AddTab(
-        browser()->GetTabStripModel()->GetActiveTab()->GetHandle(),
+    task->AddActorSurface(
+        actor::ActorSurfaceHandle::From(
+            browser()->GetTabStripModel()->GetActiveTab()->GetHandle()),
         /*stop_task_on_detach=*/true,
         base::BindLambdaForTesting(
             [&](actor::mojom::ActionResultPtr result) { loop.Quit(); }));

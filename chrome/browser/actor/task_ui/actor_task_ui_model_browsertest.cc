@@ -114,8 +114,9 @@ class ActorTaskUiModelBrowserTest : public InProcessBrowserTest {
     CHECK(task);
 
     base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-    task->AddTab(tab.GetHandle(), /*stop_task_on_detach=*/false,
-                 add_tab_future.GetCallback());
+    task->AddActorSurface(ActorSurfaceHandle::From(tab.GetHandle()),
+                          /*stop_task_on_detach=*/false,
+                          add_tab_future.GetCallback());
     ExpectOkResult(add_tab_future);
 
     task->SetState(ActorTask::State::kActing);

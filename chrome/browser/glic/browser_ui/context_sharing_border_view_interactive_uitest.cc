@@ -34,6 +34,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "chrome/test/interaction/webcontents_interaction_test_util.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
@@ -971,8 +972,9 @@ IN_PROC_BROWSER_TEST_F(ContextSharingBorderViewUiTest,
   // Create a new task.
   const actor::TaskId task_id = actor_keyed_service->CreateTask(
       MockGlicTaskSourceInfo(), actor::NoEnterprisePolicyChecker());
-  actor_keyed_service->GetTask(task_id)->AddTab(
-      browser()->GetActiveTabInterface()->GetHandle(),
+  actor_keyed_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(
+          browser()->GetActiveTabInterface()->GetHandle()),
       /*stop_task_on_detach=*/true, base::DoNothing());
 
   // Perform an action to trigger the glow.

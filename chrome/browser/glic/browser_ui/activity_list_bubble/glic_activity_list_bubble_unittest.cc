@@ -38,6 +38,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/vector_icons/vector_icons.h"
@@ -198,8 +199,8 @@ class GlicActivityListBubbleTest : public ChromeViewsTestBase {
   actor::TaskId CreatePausedTask() {
     actor::TaskId id = actor_service_->CreateTaskForTesting();
     base::RunLoop loop;
-    actor_service_->GetTask(id)->AddTab(
-        CreateMockTab().GetHandle(),
+    actor_service_->GetTask(id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(CreateMockTab().GetHandle()),
         /*stop_task_on_detach=*/true,
         base::BindLambdaForTesting([&](actor::mojom::ActionResultPtr result) {
           EXPECT_TRUE(actor::IsOk(*result));
@@ -331,8 +332,8 @@ TEST_F(GlicActivityListBubbleTest, CreateAndShowBubbleWithTasksInOrder) {
       id_3, actor::ActorTask::StoppedReason::kTaskComplete);
 
   base::RunLoop loop;
-  actor_service_->GetTask(id_4)->AddTab(
-      mock_tab().GetHandle(),
+  actor_service_->GetTask(id_4)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab().GetHandle()),
       /*stop_task_on_detach=*/true,
       base::BindLambdaForTesting([&](actor::mojom::ActionResultPtr result) {
         EXPECT_TRUE(actor::IsOk(*result));
@@ -450,8 +451,8 @@ TEST_F(GlicActivityListBubbleTest, ShowBubbleSkipsDisabledRowsForInitialFocus) {
   actor::TaskId acting_task = actor_service_->CreateTaskForTesting();
   base::RunLoop loop;
   actor_service_->GetTask(acting_task)
-      ->AddTab(
-          mock_tab().GetHandle(),
+      ->AddActorSurface(
+          actor::ActorSurfaceHandle::From(mock_tab().GetHandle()),
           /*stop_task_on_detach=*/true,
           base::BindLambdaForTesting([&](actor::mojom::ActionResultPtr result) {
             EXPECT_TRUE(actor::IsOk(*result));

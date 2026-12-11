@@ -1337,8 +1337,8 @@ TEST_F(ActorKeyedServiceAdapterTest,
       GetFlowDelegate(*ephemeral_adapter);
   EXPECT_TRUE(flow_delegate);
   base::test::TestFuture<mojom::ActionResultPtr> add_future;
-  task->AddTab(mock_tab->GetHandle(), /*stop_task_on_detach=*/true,
-               add_future.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(mock_tab->GetHandle()),
+                        /*stop_task_on_detach=*/true, add_future.GetCallback());
   ephemeral_adapter.reset();
   EXPECT_FALSE(flow_delegate);
 

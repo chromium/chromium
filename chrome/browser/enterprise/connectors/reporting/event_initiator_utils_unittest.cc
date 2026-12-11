@@ -34,6 +34,7 @@
 #include "chrome/common/actor_webui.mojom.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/download/public/common/download_source.h"
@@ -1155,8 +1156,9 @@ class EventInitiatorUtilsGlicActorTest : public testing::Test {
 
   // Makes the task `task_id` act on `web_contents_`.
   void AddTabToTask(actor::TaskId task_id) {
-    actor_service()->GetTask(task_id)->AddTab(
-        mock_tab_.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    actor_service()->GetTask(task_id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
   }
 
  protected:

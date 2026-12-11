@@ -53,6 +53,7 @@
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/affiliations/core/browser/match_type.h"
@@ -3505,8 +3506,9 @@ class ChromePasswordManagerClientEnterpriseLoginTest
         actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
                               kConversationId),
         &policy_checker_);
-    actor_service->GetTask(task_id)->AddTab(
-        mock_tab_.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    actor_service->GetTask(task_id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
     return task_id;
   }
 
@@ -3593,8 +3595,9 @@ class ChromePasswordManagerClientActorTaskTest
         actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic,
                               /*id=*/std::nullopt),
         &policy_checker_);
-    actor_service->GetTask(task_id)->AddTab(
-        mock_tab_.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    actor_service->GetTask(task_id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
     return task_id;
   }
 

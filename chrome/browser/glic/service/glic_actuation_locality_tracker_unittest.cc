@@ -142,8 +142,9 @@ class FindActiveGeminiActuationTabTest
                     actor::ActorTask& task,
                     bool stop_task_on_detach = false) {
     base::test::TestFuture<actor::mojom::ActionResultPtr> future;
-    task.AddTab(tab_state.tab.GetHandle(), stop_task_on_detach,
-                future.GetCallback());
+    task.AddActorSurface(
+        actor::ActorSurfaceHandle::From(tab_state.tab.GetHandle()),
+        stop_task_on_detach, future.GetCallback());
     actor::ExpectOkResult(future);
   }
 
@@ -415,8 +416,9 @@ class GlicActuationLocalityTrackerTest : public testing::Test {
 
   void AddTabToTask(TrackerTestTab& tab, actor::ActorTask& task) {
     base::test::TestFuture<actor::mojom::ActionResultPtr> future;
-    task.AddTab(tab.tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-                future.GetCallback());
+    task.AddActorSurface(
+        actor::ActorSurfaceHandle::From(tab.tab_state.tab.GetHandle()),
+        /*stop_task_on_detach=*/false, future.GetCallback());
     actor::ExpectOkResult(future);
   }
 
@@ -852,8 +854,9 @@ TEST_F(GlicActuationLocalityTrackerTest,
   // `GlicActorClientSession` delegate posts
   // `GlicInstanceImpl::OnTabAddedToTask`, which expects a full tab helper
   // (`GlicInstanceHelper`) not attached to `MockTabInterface`.
-  task->AddTab(tab_a->tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(tab_a->tab_state.tab.GetHandle()),
+      /*stop_task_on_detach=*/false, base::DoNothing());
   ASSERT_TRUE(task->HasActorSurface(
       actor::ActorSurfaceHandle::From(tab_a->tab_state.tab.GetHandle())));
   EXPECT_TRUE(updates.empty());

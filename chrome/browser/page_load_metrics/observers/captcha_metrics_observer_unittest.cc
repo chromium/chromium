@@ -9,6 +9,7 @@
 #include "chrome/browser/page_load_metrics/observers/captcha_provider_manager.h"
 #include "chrome/browser/page_load_metrics/observers/page_load_metrics_observer_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/page_load_metrics/browser/metrics_web_contents_observer.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "components/page_load_metrics/common/test/page_load_metrics_test_util.h"
@@ -259,8 +260,9 @@ TEST_F(CaptchaMetricsObserverTest, CaptchaLoadWithGlicAgent) {
   // Force the task into an "acting" state, and add the tab to the task.
   auto* task = actor_service->GetTask(task_id);
   task->SetState(actor::ActorTask::State::kActing);
-  task->AddTab(tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(tab_state.tab.GetHandle()),
+      /*stop_task_on_detach=*/false, base::DoNothing());
 
   AppendChildFrameAndNavigateAndCommit(
       web_contents()->GetPrimaryMainFrame(), "captcha-frame",
@@ -328,8 +330,9 @@ TEST_F(CaptchaMetricsObserverTest, CaptchaLoadWithMultipleAgents) {
   // Force the task into an "acting" state, and add the tab to the task.
   auto* task = actor_service->GetTask(task_id);
   task->SetState(actor::ActorTask::State::kActing);
-  task->AddTab(tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(tab_state.tab.GetHandle()),
+      /*stop_task_on_detach=*/false, base::DoNothing());
 
   AppendChildFrameAndNavigateAndCommit(
       web_contents()->GetPrimaryMainFrame(), "captcha-frame",

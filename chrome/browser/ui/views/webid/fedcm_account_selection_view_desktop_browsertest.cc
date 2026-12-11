@@ -29,6 +29,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
 #include "components/permissions/permission_request_manager.h"
 #include "components/tabs/public/tab_interface.h"
@@ -492,8 +493,9 @@ class FedCmActorBrowserTest : public FedCmBrowserTest {
     actor::ActorTask* task = actor_keyed_service->GetTask(task_id);
 
     base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_result;
-    task->AddTab(task_tab->GetHandle(), /*stop_task_on_detach=*/false,
-                 add_tab_result.GetCallback());
+    task->AddActorSurface(
+        actor::ActorSurfaceHandle::From(task_tab->GetHandle()),
+        /*stop_task_on_detach=*/false, add_tab_result.GetCallback());
     actor::ExpectOkResult(*add_tab_result.Get());
   }
 

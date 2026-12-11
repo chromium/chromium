@@ -86,9 +86,9 @@ class ActorHistoryToolBrowserTest : public ActorToolsTest {
   // Adds the active tab to the task.
   void AddActiveTabToTask() {
     TestFuture<mojom::ActionResultPtr> add_tab_result;
-    actor_task().AddTab(active_tab()->GetHandle(),
-                        /*stop_task_on_detach=*/true,
-                        add_tab_result.GetCallback());
+    actor_task().AddActorSurface(
+        ActorSurfaceHandle::From(active_tab()->GetHandle()),
+        /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
     ExpectOkResult(add_tab_result);
   }
 

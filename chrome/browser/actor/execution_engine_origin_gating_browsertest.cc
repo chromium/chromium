@@ -723,9 +723,9 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineOriginGatingBrowserTest,
   OpenGlicAndCreateTask();
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-  actor_task().AddTab(active_tab()->GetHandle(),
-                      /*stop_task_on_detach=*/false,
-                      add_tab_future.GetCallback());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/false, add_tab_future.GetCallback());
   ExpectOkResult(add_tab_future);
   EXPECT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
@@ -901,8 +901,9 @@ IN_PROC_BROWSER_TEST_F(
             content::RenderFrameHost::LifecycleState::kInBackForwardCache);
 
   CreateTaskForActiveTab();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -954,8 +955,9 @@ IN_PROC_BROWSER_TEST_F(
             content::RenderFrameHost::LifecycleState::kInBackForwardCache);
 
   CreateTaskForActiveTab();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -1917,8 +1919,9 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineOriginGatingBrowserTest,
 
   // No need to wait for the callback, since the tab is added to the controlled
   // set synchronously.
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   RunTestSequence(CreateMockWebClientRequest(
       content::JsReplace(kHandleUserConfirmationDialogTempl, false)));
@@ -2996,8 +2999,9 @@ IN_PROC_BROWSER_TEST_P(OutOfTurnNavigationBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   OpenGlicAndCreateTask();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   CHECK(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -3034,8 +3038,9 @@ IN_PROC_BROWSER_TEST_P(OutOfTurnNavigationBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   OpenGlicAndCreateTask();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   CHECK(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -3080,8 +3085,9 @@ IN_PROC_BROWSER_TEST_P(OutOfTurnNavigationBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   OpenGlicAndCreateTask();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   CHECK(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -3203,8 +3209,9 @@ IN_PROC_BROWSER_TEST_P(OutOfTurnTaskStoppedBrowserTest,
 
   ASSERT_TRUE(content::NavigateToURL(web_contents(), start_url));
   OpenGlicAndCreateTask();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   CHECK(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 
@@ -3470,8 +3477,9 @@ IN_PROC_BROWSER_TEST_F(ExecutionEngineOriginGatingBrowserTest,
   ASSERT_EQ(web_contents(), acted_contents);
 
   OpenGlicAndCreateTask();
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      base::DoNothing());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   ASSERT_TRUE(actor_task().HasActorSurface(
       ActorSurfaceHandle::From(active_tab()->GetHandle())));
 

@@ -1093,8 +1093,9 @@ const TaskSourceInfo& TestTaskSourceInfo() {
 
 void AddTabToTask(tabs::TabInterface& tab, ActorTask& actor_task) {
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-  actor_task.AddTab(tab.GetHandle(), /*stop_task_on_detach=*/true,
-                    add_tab_future.GetCallback());
+  actor_task.AddActorSurface(ActorSurfaceHandle::From(tab.GetHandle()),
+                             /*stop_task_on_detach=*/true,
+                             add_tab_future.GetCallback());
   ExpectOkResult(add_tab_future);
 }
 

@@ -8,6 +8,7 @@
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/common/chrome_switches.h"
+#include "components/actor/core/actor_surface_handle.h"
 
 using actor::ExpectOkResult;
 using actor::TaskId;
@@ -35,8 +36,9 @@ void ActorUiInteractiveBrowserTest::StartActingOnTab(
       actor::ui::ActorUiStateManager::Get(browser()->GetProfile()),
       std::move(options));
   TestFuture<actor::mojom::ActionResultPtr> future;
-  actor_keyed_service()->GetTask(task_id_)->AddTab(
-      browser()->GetActiveTabInterface()->GetHandle(),
+  actor_keyed_service()->GetTask(task_id_)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(
+          browser()->GetActiveTabInterface()->GetHandle()),
       /*stop_task_on_detach=*/true, future.GetCallback());
   ASSERT_TRUE(future.Wait());
   ExpectOkResult(future);

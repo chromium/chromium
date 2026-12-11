@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/common/actor/action_result.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/autofill/core/common/autofill_test_util.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
@@ -138,8 +139,9 @@ IN_PROC_BROWSER_TEST_F(PasswordChangeFromCheckupDelegateBrowserTest,
   actor::ActorTask* task = actor_service->GetTask(task_id);
 
   base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
-  task->AddTab(actuation_tab->GetHandle(), /*stop_task_on_detach=*/true,
-               add_tab_future.GetCallback());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(actuation_tab->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   EXPECT_TRUE(add_tab_future.Wait());
 
   EXPECT_TRUE(base::test::RunUntil([&]() {
@@ -264,8 +266,9 @@ IN_PROC_BROWSER_TEST_F(PasswordChangeFromCheckupDelegateBrowserTest,
   actor::ActorTask* task = actor_service->GetTask(task_id);
 
   base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
-  task->AddTab(actuation_tab->GetHandle(), /*stop_task_on_detach=*/true,
-               add_tab_future.GetCallback());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(actuation_tab->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   EXPECT_TRUE(add_tab_future.Wait());
 
   actor_service->NotifyTaskStateChanged(*task);

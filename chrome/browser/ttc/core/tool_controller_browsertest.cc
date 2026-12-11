@@ -92,6 +92,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/search_test_utils.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/safety_list_manager.h"
 #include "components/actor/core/task_id.h"
 #include "components/actor/core/tool_declaration.h"
@@ -142,7 +143,6 @@
 #include "chrome/browser/actor/tab_observation_strategy.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/actor/ui/actor_ui_tab_controller_interface.h"
-#include "components/actor/core/actor_surface_handle.h"
 // TODO(crbug.com/588553212): Depend on the glic targets and remove nogncheck.
 #include "chrome/browser/glic/public/glic_keyed_service.h"  // nogncheck
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"  // nogncheck
@@ -3007,8 +3007,9 @@ IN_PROC_BROWSER_TEST_F(ToolControllerGetScreenshotBrowserTest,
   // starting the navigation below.
   actor::ActorTask& actor_task = session_actor_task();
   base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_result;
-  actor_task.AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                    add_tab_result.GetCallback());
+  actor_task.AddActorSurface(
+      actor::ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
   ASSERT_TRUE(actor::IsOk(*add_tab_result.Get()));
 
   const GURL target_url =

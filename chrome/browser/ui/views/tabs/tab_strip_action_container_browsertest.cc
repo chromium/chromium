@@ -38,6 +38,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/optimization_guide/core/feature_registry/feature_registration.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
@@ -181,8 +182,10 @@ class TabStripActionContainerBrowserTest : public InProcessBrowserTest {
 
     // Add tab to task.
     base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
-    task->AddTab(browser()->GetActiveTabInterface()->GetHandle(),
-                 /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
+    task->AddActorSurface(actor::ActorSurfaceHandle::From(
+                              browser()->GetActiveTabInterface()->GetHandle()),
+                          /*stop_task_on_detach=*/true,
+                          add_tab_future.GetCallback());
     return task_id;
   }
 

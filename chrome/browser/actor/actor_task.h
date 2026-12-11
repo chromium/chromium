@@ -319,11 +319,6 @@ class ActorTask : public base::SupportsUserData {
                        AddTabCallback callback);
   void RemoveActorSurface(ActorSurfaceHandle actor_surface_handle);
 
-  // Tab version of AddActorSurface.
-  void AddTab(tabs::TabHandle tab,
-              bool stop_task_on_detach,
-              AddTabCallback callback);
-
   // Transient version of the above. The page will enter the same
   // simulated-visible state but only until the next call to Act. Until then it
   // will always be be included in the LastActedTabs set.

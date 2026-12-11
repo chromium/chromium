@@ -823,8 +823,9 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
 
   // Associate the active tab with the task.
   actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
-  task->AddTab(mock_tab_interface().GetHandle(),
-               /*stop_task_on_detach=*/true, base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab_interface().GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   EXPECT_FALSE(client()->IsTabInActorMode());
 
@@ -868,8 +869,9 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
 
   // Associate the active tab with the task.
   actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
-  task->AddTab(mock_tab_interface().GetHandle(),
-               /*stop_task_on_detach=*/true, base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab_interface().GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
 
   actor_service->NotifyTaskStateChanged(*task);
   ASSERT_TRUE(client()->GetActorAutofillManager()->active_actor_task());
@@ -911,8 +913,9 @@ class ChromeAutofillClientActorCriticalActionLoggingTest
     actor::ActorTask* task = actor_service->GetTask(task_id);
     ASSERT_TRUE(task);
     actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
-    task->AddTab(mock_tab_interface().GetHandle(),
-                 /*stop_task_on_detach=*/true, base::DoNothing());
+    task->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab_interface().GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
 
     actor_service->NotifyTaskStateChanged(*task);
   }
@@ -985,8 +988,9 @@ TEST_F(ChromeAutofillClientTestWithMockWindow,
   actor::ActorTask* tab_task = actor_service->GetTask(tab_task_id);
   ASSERT_TRUE(tab_task);
   actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_interface());
-  tab_task->AddTab(mock_tab_interface().GetHandle(),
-                   /*stop_task_on_detach=*/true, base::DoNothing());
+  tab_task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(mock_tab_interface().GetHandle()),
+      /*stop_task_on_detach=*/true, base::DoNothing());
   actor_service->NotifyTaskStateChanged(*tab_task);
 
   EXPECT_TRUE(client()->IsTabInActorMode());

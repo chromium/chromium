@@ -46,6 +46,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/tabs/public/mock_tab_interface.h"
@@ -943,9 +944,9 @@ TEST_F(GlicActivityListBubbleControllerTest,
 
   task_id = fake_actor_service->CreateTaskForTesting();
   base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
-  fake_actor_service->GetTask(task_id)->AddTab(other_tab.GetHandle(),
-                                               /*stop_task_on_detach=*/true,
-                                               add_tab_future.GetCallback());
+  fake_actor_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(other_tab.GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   ASSERT_TRUE(actor::IsOk(*add_tab_future.Get()));
 
   fake_actor_service->PauseTaskForTesting(task_id, /*from_actor=*/true);
@@ -1005,9 +1006,9 @@ TEST_F(GlicActivityListBubbleControllerActivityHubTest,
 
   task_id = fake_actor_service->CreateTaskForTesting();
   base::test::TestFuture<actor::mojom::ActionResultPtr> add_tab_future;
-  fake_actor_service->GetTask(task_id)->AddTab(detached_tab.GetHandle(),
-                                               /*stop_task_on_detach=*/true,
-                                               add_tab_future.GetCallback());
+  fake_actor_service->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(detached_tab.GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   ASSERT_TRUE(actor::IsOk(*add_tab_future.Get()));
 
   fake_actor_service->PauseTaskForTesting(task_id, /*from_actor=*/true);

@@ -136,8 +136,9 @@ IN_PROC_BROWSER_TEST_F(ActorGetScreenshotToolBrowserTest,
   content::WaitForCopyableViewInWebContents(web_contents());
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      add_tab_result.GetCallback());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
   ASSERT_TRUE(IsOk(*add_tab_result.Get()));
 
   content::TestNavigationManager nav_manager(web_contents(), url2);

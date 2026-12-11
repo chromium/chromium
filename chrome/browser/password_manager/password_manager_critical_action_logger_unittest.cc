@@ -24,6 +24,7 @@
 #include "chrome/browser/password_manager/chrome_password_manager_client.h"
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_source_info.h"
 #include "components/critical_actions/core/browser/critical_action_service.h"
 #include "components/critical_actions/core/browser/critical_action_types.h"
@@ -156,8 +157,9 @@ class PasswordManagerCriticalActionLoggerTest
     actor_service->GetSurfaceRegistry().OnTabCreated(mock_tab_);
     actor::TaskId task_id =
         actor_service->CreateTaskForTesting(source_info, std::move(options));
-    actor_service->GetTask(task_id)->AddTab(
-        mock_tab_.GetHandle(), /*stop_task_on_detach=*/true, base::DoNothing());
+    actor_service->GetTask(task_id)->AddActorSurface(
+        actor::ActorSurfaceHandle::From(mock_tab_.GetHandle()),
+        /*stop_task_on_detach=*/true, base::DoNothing());
     return task_id;
   }
 

@@ -273,7 +273,8 @@ class ActorTaskTest : public testing::Test {
                                            tabs::TabHandle tab_handle,
                                            bool stop_task_on_detach = true) {
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    task.AddTab(tab_handle, stop_task_on_detach, future.GetCallback());
+    task.AddActorSurface(ActorSurfaceHandle::From(tab_handle),
+                         stop_task_on_detach, future.GetCallback());
     return future.Take()->code;
   }
 
@@ -443,8 +444,8 @@ TEST_F(ActorTaskTest,
   // Re-adding the same last-actuated tab does not fire a redundant update.
   {
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    task_->AddTab(tab1.tab.GetHandle(), /*stop_task_on_detach=*/false,
-                  future.GetCallback());
+    task_->AddActorSurface(ActorSurfaceHandle::From(tab1.tab.GetHandle()),
+                           /*stop_task_on_detach=*/false, future.GetCallback());
     ExpectOkResult(future);
   }
   EXPECT_EQ(update_count, 1);
@@ -455,8 +456,8 @@ TEST_F(ActorTaskTest,
   EXPECT_EQ(update_count, 2);
   {
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    task_->AddTab(tab1.tab.GetHandle(), /*stop_task_on_detach=*/false,
-                  future.GetCallback());
+    task_->AddActorSurface(ActorSurfaceHandle::From(tab1.tab.GetHandle()),
+                           /*stop_task_on_detach=*/false, future.GetCallback());
     ExpectOkResult(future);
   }
   EXPECT_EQ(update_count, 3);
@@ -500,8 +501,8 @@ TEST_F(ActorTaskTest, OnActorSurfaceWillDetachRemovesSurfaceWithoutStopping) {
   {
     ExpectTabAddedNotification(tab_state.tab.GetHandle());
     base::test::TestFuture<mojom::ActionResultPtr> future;
-    task_->AddTab(tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-                  future.GetCallback());
+    task_->AddActorSurface(surface, /*stop_task_on_detach=*/false,
+                           future.GetCallback());
     ExpectOkResult(future);
   }
   EXPECT_TRUE(task_->HasActorSurface(surface));
@@ -1381,8 +1382,9 @@ TEST_F(ActorTaskCompletionMetricsTest,
 TEST_F(ActorTaskTest, AddTab_RejectsNonExistentTab) {
   tabs::TabHandle non_existent_handle(99999);
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-  task_->AddTab(non_existent_handle, /*stop_task_on_detach=*/true,
-                add_tab_future.GetCallback());
+  task_->AddActorSurface(ActorSurfaceHandle::From(non_existent_handle),
+                         /*stop_task_on_detach=*/true,
+                         add_tab_future.GetCallback());
   auto result = add_tab_future.Take();
   ASSERT_TRUE(result);
   EXPECT_EQ(result->code, mojom::ActionResultCode::kTabWentAway);
@@ -1397,8 +1399,9 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTab) {
       CreateCrossProfileMockTab();
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-  task_->AddTab(cross_profile_tab->GetHandle(), /*stop_task_on_detach=*/true,
-                add_tab_future.GetCallback());
+  task_->AddActorSurface(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   auto result = add_tab_future.Take();
   ASSERT_TRUE(result);
   // The tab has no surface in this task's profile, so it can't be added and is
@@ -1417,8 +1420,9 @@ TEST_F(ActorTaskTest, AddTab_RejectsCrossProfileTabEvenWithNullContents) {
       .WillByDefault(::testing::Return(nullptr));
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_future;
-  task_->AddTab(cross_profile_tab->GetHandle(), /*stop_task_on_detach=*/true,
-                add_tab_future.GetCallback());
+  task_->AddActorSurface(
+      ActorSurfaceHandle::From(cross_profile_tab->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_future.GetCallback());
   auto result = add_tab_future.Take();
   ASSERT_TRUE(result);
   // The tab has no surface in this task's profile, so it can't be added and is

@@ -186,8 +186,8 @@ IN_PROC_BROWSER_TEST_F(ActorUiTabControllerTest,
                                      ::ui::PAGE_TRANSITION_LINK));
   auto* tab_one = browser()->GetTabStripModel()->GetTabAtIndex(0);
   base::RunLoop loop;
-  task->AddTab(
-      tab_one->GetHandle(),
+  task->AddActorSurface(
+      ActorSurfaceHandle::From(tab_one->GetHandle()),
       /*stop_task_on_detach=*/true,
       base::BindLambdaForTesting([&](actor::mojom::ActionResultPtr result) {
         EXPECT_TRUE(actor::IsOk(*result));
@@ -247,8 +247,8 @@ IN_PROC_BROWSER_TEST_F(ActorUiTabControllerTest,
 
   // Start acting on the tab.
   base::RunLoop loop;
-  actor_keyed_service()->GetTask(task_id)->AddTab(
-      actuating_tab->GetHandle(),
+  actor_keyed_service()->GetTask(task_id)->AddActorSurface(
+      ActorSurfaceHandle::From(actuating_tab->GetHandle()),
       /*stop_task_on_detach=*/true,
       base::BindLambdaForTesting([&](ActionResultPtr result) {
         EXPECT_TRUE(IsOk(*result));
@@ -392,8 +392,8 @@ class ActorUiTabControllerNavigationConfirmTest
     }
     for (tabs::TabInterface* tab : tabs) {
       TestFuture<ActionResultPtr> add_tab_future;
-      task->AddTab(tab->GetHandle(), stop_task_on_detach,
-                   add_tab_future.GetCallback());
+      task->AddActorSurface(ActorSurfaceHandle::From(tab->GetHandle()),
+                            stop_task_on_detach, add_tab_future.GetCallback());
       EXPECT_TRUE(add_tab_future.Wait());
       actor::ExpectOkResult(add_tab_future);
     }

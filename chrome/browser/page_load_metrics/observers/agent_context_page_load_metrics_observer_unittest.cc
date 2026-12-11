@@ -14,6 +14,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/page_load_metrics/observers/page_load_metrics_observer_test_harness.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/page_load_metrics/browser/page_load_tracker.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
@@ -65,8 +66,9 @@ class AgentContextPageLoadMetricsObserverTest
     ASSERT_TRUE(actor_service);
     actor::ActorTask* task = actor_service->GetTask(actor_service->CreateTask(
         actor::TestTaskSourceInfo(), actor::NoEnterprisePolicyChecker()));
-    task->AddTab(tab_state_->tab.GetHandle(), /*stop_task_on_detach=*/false,
-                 base::DoNothing());
+    task->AddActorSurface(
+        actor::ActorSurfaceHandle::From(tab_state_->tab.GetHandle()),
+        /*stop_task_on_detach=*/false, base::DoNothing());
   }
 
   std::vector<Bucket> Samples() {

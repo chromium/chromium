@@ -23,6 +23,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -154,8 +155,8 @@ class ActorUiStateManagerTest : public testing::Test {
 
   void AddTabToTask(TaskId task_id, TabInterface& tab) {
     base::RunLoop loop;
-    actor_keyed_service()->GetTask(task_id)->AddTab(
-        tab.GetHandle(),
+    actor_keyed_service()->GetTask(task_id)->AddActorSurface(
+        ActorSurfaceHandle::From(tab.GetHandle()),
         /*stop_task_on_detach=*/true,
         base::BindLambdaForTesting([&](ActionResultPtr result) {
           EXPECT_TRUE(IsOk(*result));

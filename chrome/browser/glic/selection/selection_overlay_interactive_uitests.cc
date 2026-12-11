@@ -65,6 +65,7 @@
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/no_response_ai_page_content_agent.h"
 #include "components/optimization_guide/core/feature_registry/feature_keys.h"
@@ -1818,8 +1819,9 @@ IN_PROC_BROWSER_TEST_F(SelectionOverlayInteractiveTest,
         tabs::TabInterface* tab =
             tabs::TabInterface::GetFromContents(web_contents);
         ASSERT_TRUE(tab);
-        task->AddTab(
-            tab->GetHandle(), /*stop_task_on_detach=*/true,
+        task->AddActorSurface(
+            actor::ActorSurfaceHandle::From(tab->GetHandle()),
+            /*stop_task_on_detach=*/true,
             base::BindLambdaForTesting(
                 [&add_tab_result](actor::mojom::ActionResultPtr result) {
                   add_tab_result = result->code;

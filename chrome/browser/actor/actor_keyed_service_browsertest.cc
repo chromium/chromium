@@ -662,8 +662,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
   ActorTask* task = actor_keyed_service()->GetTask(task_id);
 
   base::test::TestFuture<mojom::ActionResultPtr> future;
-  task->AddTab(tab2->GetHandle(), /*stop_task_on_detach=*/true,
-               future.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(tab2->GetHandle()),
+                        /*stop_task_on_detach=*/true, future.GetCallback());
 
   auto result = future.Take();
   ASSERT_TRUE(result);
@@ -707,8 +707,8 @@ IN_PROC_BROWSER_TEST_F(ActorKeyedServiceBrowserTest,
 
   tabs::TabHandle unissued_handle(99999);
   base::test::TestFuture<mojom::ActionResultPtr> future;
-  task->AddTab(unissued_handle, /*stop_task_on_detach=*/true,
-               future.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(unissued_handle),
+                        /*stop_task_on_detach=*/true, future.GetCallback());
 
   auto result = future.Take();
   ASSERT_TRUE(result);
@@ -882,8 +882,9 @@ ActorTask* StartTaskOnActiveTab(ActorKeyedService* service,
   ActorTask* task = service->GetTask(
       service->CreateTask(TestTaskSourceInfo(), NoEnterprisePolicyChecker()));
   TestFuture<mojom::ActionResultPtr> add_tab_result;
-  task->AddTab(tab->GetHandle(), /*stop_task_on_detach=*/true,
-               add_tab_result.GetCallback());
+  task->AddActorSurface(ActorSurfaceHandle::From(tab->GetHandle()),
+                        /*stop_task_on_detach=*/true,
+                        add_tab_result.GetCallback());
   ExpectOkResult(add_tab_result);
   return task;
 }

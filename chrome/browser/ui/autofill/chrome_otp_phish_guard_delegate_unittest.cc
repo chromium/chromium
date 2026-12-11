@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/autofill/chrome_autofill_client.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_browser_process.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
 #include "components/safe_browsing/core/browser/db/test_database_manager.h"
@@ -179,8 +180,9 @@ TEST_F(ChromeOtpPhishGuardDelegateTest, SafeBrowsingDisabled_ActorTaskOngoing) {
 
   auto* task = actor_service->GetTask(task_id);
   task->SetState(actor::ActorTask::State::kActing);
-  task->AddTab(tab_state.tab.GetHandle(), /*stop_task_on_detach=*/false,
-               base::DoNothing());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(tab_state.tab.GetHandle()),
+      /*stop_task_on_detach=*/false, base::DoNothing());
 
   ChromeAutofillClient::CreateForWebContents(web_contents());
   ChromePasswordManagerClient::CreateForWebContents(web_contents());

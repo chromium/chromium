@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/test/test_browser_dialog.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "content/public/test/browser_test.h"
 
 namespace actor::ui {
@@ -44,8 +45,9 @@ class ActorUiHandoffButtonControllerPixelTest : public DialogBrowserTest {
     task_id_ = GetActorKeyedService()->CreateTask(
         actor::TestTaskSourceInfo(), actor::NoEnterprisePolicyChecker());
     TestFuture<actor::mojom::ActionResultPtr> future;
-    GetActorKeyedService()->GetTask(task_id_)->AddTab(
-        browser()->GetActiveTabInterface()->GetHandle(),
+    GetActorKeyedService()->GetTask(task_id_)->AddActorSurface(
+        ActorSurfaceHandle::From(
+            browser()->GetActiveTabInterface()->GetHandle()),
         /*stop_task_on_detach=*/true, future.GetCallback());
     ExpectOkResult(future);
     actor::PerformActionsFuture result_future;

@@ -43,6 +43,7 @@
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/actor_util.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -842,8 +843,9 @@ IN_PROC_BROWSER_TEST_F(GlicActorPolicyCheckerBrowserTestManagedBrowser,
   ASSERT_TRUE(task);
 
   base::test::TestFuture<actor::mojom::ActionResultPtr> future;
-  task->AddTab(active_tab().GetHandle(), /*stop_task_on_detach=*/true,
-               future.GetCallback());
+  task->AddActorSurface(
+      actor::ActorSurfaceHandle::From(active_tab().GetHandle()),
+      /*stop_task_on_detach=*/true, future.GetCallback());
   ASSERT_THAT(future.Get(), testing::Pointee(testing::Field(
                                 &actor::mojom::ActionResult::code,
                                 actor::mojom::ActionResultCode::kOk)));

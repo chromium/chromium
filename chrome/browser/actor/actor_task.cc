@@ -764,13 +764,6 @@ base::Time ActorTask::GetEndTime() const {
   return end_time_;
 }
 
-void ActorTask::AddTab(tabs::TabHandle tab_handle,
-                       bool stop_task_on_detach,
-                       AddTabCallback callback) {
-  AddActorSurface(ActorSurfaceHandle::From(tab_handle), stop_task_on_detach,
-                  std::move(callback));
-}
-
 void ActorTask::AddActorSurface(ActorSurfaceHandle actor_surface_handle,
                                 bool stop_task_on_detach,
                                 AddTabCallback callback) {

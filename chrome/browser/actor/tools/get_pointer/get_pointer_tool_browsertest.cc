@@ -290,8 +290,9 @@ IN_PROC_BROWSER_TEST_F(ActorGetPointerToolBrowserTest,
                        PageChangedDuringCapture) {
   NavigateToPageWithButton();
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      add_tab_result.GetCallback());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
   ASSERT_TRUE(IsOk(*add_tab_result.Get()));
 
   // A navigation that is ready to commit when the tool is invoked.

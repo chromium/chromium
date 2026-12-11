@@ -33,6 +33,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interaction_test_util_browser.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -356,8 +357,9 @@ class ActorUiHandoffButtonSplitViewTest
     task_id = actor_keyed_service()->CreateTask(actor::TestTaskSourceInfo(),
                                                 NoEnterprisePolicyChecker());
     TestFuture<actor::mojom::ActionResultPtr> future;
-    actor_keyed_service()->GetTask(task_id)->AddTab(
-        tab->GetHandle(), /*stop_task_on_detach=*/true, future.GetCallback());
+    actor_keyed_service()->GetTask(task_id)->AddActorSurface(
+        ActorSurfaceHandle::From(tab->GetHandle()),
+        /*stop_task_on_detach=*/true, future.GetCallback());
     ExpectOkResult(future);
 
     actor::PerformActionsFuture result_future;

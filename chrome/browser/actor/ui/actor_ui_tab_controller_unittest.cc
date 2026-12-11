@@ -31,6 +31,7 @@
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/test/test_web_contents.h"
@@ -151,8 +152,8 @@ class ActorUiTabControllerTest : public ChromeRenderViewHostTestHarness {
     actor_keyed_service()->GetSurfaceRegistry().OnTabCreated(mock_tab_);
     task_id_ = actor_keyed_service()->CreateTaskForTesting();
     base::RunLoop loop;
-    actor_keyed_service()->GetTask(task_id_)->AddTab(
-        mock_tab_.GetHandle(),
+    actor_keyed_service()->GetTask(task_id_)->AddActorSurface(
+        ActorSurfaceHandle::From(mock_tab_.GetHandle()),
         /*stop_task_on_detach=*/true,
         base::BindLambdaForTesting([&](::actor::mojom::ActionResultPtr result) {
           EXPECT_TRUE(IsOk(*result));

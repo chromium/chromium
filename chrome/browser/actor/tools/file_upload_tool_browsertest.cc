@@ -704,8 +704,9 @@ IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerBrowserTest,
       embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      add_tab_result.GetCallback());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
   ASSERT_TRUE(IsOk(*add_tab_result.Get()));
 
   blink::mojom::FileChooserParams params;
@@ -815,8 +816,9 @@ IN_PROC_BROWSER_TEST_F(ActorBlockFilePickerDisabledBrowserTest,
       embedded_https_test_server().GetURL("example.com", kPageWithFileInput)));
 
   base::test::TestFuture<mojom::ActionResultPtr> add_tab_result;
-  actor_task().AddTab(active_tab()->GetHandle(), /*stop_task_on_detach=*/true,
-                      add_tab_result.GetCallback());
+  actor_task().AddActorSurface(
+      ActorSurfaceHandle::From(active_tab()->GetHandle()),
+      /*stop_task_on_detach=*/true, add_tab_result.GetCallback());
   ASSERT_TRUE(IsOk(*add_tab_result.Get()));
 
   scoped_refptr<content::FileSelectListener> listener =

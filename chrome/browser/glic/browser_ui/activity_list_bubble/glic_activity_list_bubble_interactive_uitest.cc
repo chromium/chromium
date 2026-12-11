@@ -31,6 +31,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/interaction/interaction_test_util_browser.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
+#include "components/actor/core/actor_surface_handle.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/interaction/interactive_test.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -165,8 +166,9 @@ IN_PROC_BROWSER_TEST_F(GlicActivityListBubbleInteractiveUiTest,
       actor::ui::ActorUiStateManager::Get(browser()->GetProfile()),
       std::move(options));
   base::test::TestFuture<actor::mojom::ActionResultPtr> future;
-  actor_keyed_service()->GetTask(task_id)->AddTab(
-      browser()->GetActiveTabInterface()->GetHandle(),
+  actor_keyed_service()->GetTask(task_id)->AddActorSurface(
+      actor::ActorSurfaceHandle::From(
+          browser()->GetActiveTabInterface()->GetHandle()),
       /*stop_task_on_detach=*/true, future.GetCallback());
   ASSERT_TRUE(future.Wait());
   actor::ExpectOkResult(future);
