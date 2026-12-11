@@ -3148,6 +3148,10 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
     {"gemini-actor-fre", flag_descriptions::kGeminiActorFREName,
      flag_descriptions::kGeminiActorFREDescription, flags_ui::kOsIos,
      FEATURE_VALUE_TYPE(kGeminiActorFRE)},
+    {"voice-search-server-side-endpointing",
+     flag_descriptions::kVoiceSearchServerSideEndpointingName,
+     flag_descriptions::kVoiceSearchServerSideEndpointingDescription,
+     flags_ui::kOsIos, FEATURE_VALUE_TYPE(kVoiceSearchServerSideEndpointing)},
 });
 
 bool SkipConditionalFeatureEntry(const flags_ui::FeatureEntry& entry) {

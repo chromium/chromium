@@ -2025,6 +2025,12 @@ inline constexpr char kVoiceSearchRemoveTextToSpeechDescription[] =
     "When enabled, removes the voice search spoken answers (Text-To-Speech) "
     "setting and playback.";
 
+inline constexpr char kVoiceSearchServerSideEndpointingName[] =
+    "Voice Search Server-Side Endpointing";
+inline constexpr char kVoiceSearchServerSideEndpointingDescription[] =
+    "Enables server-side shortform endpointing for auto-submit Voice Search "
+    "sessions when Voice Search Evolution Phase 1 is enabled.";
+
 inline constexpr char kWaitThresholdMillisecondsForCapabilitiesApiName[] =
     "Maximum wait time (in seconds) for a response from the Account "
     "Capabilities API";

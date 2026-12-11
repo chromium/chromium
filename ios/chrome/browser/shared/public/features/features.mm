@@ -14,6 +14,7 @@
 #import "base/strings/string_split.h"
 #import "base/strings/string_util.h"
 #import "base/system/sys_info.h"
+#import "base/time/time.h"
 #import "components/segmentation_platform/public/features.h"
 #import "components/sync/base/features.h"
 #import "components/sync_preferences/features.h"
@@ -1107,6 +1108,27 @@ BASE_FEATURE(kVoiceSearchRemoveTextToSpeech, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsVoiceSearchTextToSpeechRemoved() {
   return base::FeatureList::IsEnabled(kVoiceSearchRemoveTextToSpeech);
+}
+
+const base::FeatureParam<base::TimeDelta>
+    kVoiceSearchAutoSubmitEndpointingGracePeriod{
+        &kVoiceSearchEvolutionPhase1, "auto_submit_endpointing_grace_period",
+        base::Milliseconds(750)};
+
+base::TimeDelta GetVoiceSearchAutoSubmitEndpointingGracePeriod() {
+  base::TimeDelta grace = kVoiceSearchAutoSubmitEndpointingGracePeriod.Get();
+  if (grace.is_negative() || grace.is_inf() || grace > base::Seconds(30)) {
+    return kVoiceSearchAutoSubmitEndpointingGracePeriod.default_value;
+  }
+  return grace;
+}
+
+BASE_FEATURE(kVoiceSearchServerSideEndpointing,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
+bool IsVoiceSearchServerSideEndpointingEnabled() {
+  return IsVoiceSearchEvolutionPhase1Enabled() &&
+         base::FeatureList::IsEnabled(kVoiceSearchServerSideEndpointing);
 }
 
 BASE_FEATURE(kFiveButtonAppBarLayout, base::FEATURE_ENABLED_BY_DEFAULT);

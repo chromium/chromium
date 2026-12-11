@@ -898,6 +898,27 @@ BASE_DECLARE_FEATURE(kVoiceSearchRemoveTextToSpeech);
 // Returns true if the `kVoiceSearchRemoveTextToSpeech` feature is enabled.
 bool IsVoiceSearchTextToSpeechRemoved();
 
+// Client-side endpointing grace period added on top of the speech recognizer's
+// acoustic endpointer window in auto-submit mode when server-side endpointing
+// is not active. A zero duration disables the extra grace buffer.
+extern const base::FeatureParam<base::TimeDelta>
+    kVoiceSearchAutoSubmitEndpointingGracePeriod;
+
+// Returns the finite non-negative auto-submit endpointing grace period (falling
+// back to the 750ms default if negative, infinite, or exceeding 30 seconds).
+base::TimeDelta GetVoiceSearchAutoSubmitEndpointingGracePeriod();
+
+// Enables server-side shortform endpointing for auto-submit Voice Search
+// sessions. Separate feature from `kVoiceSearchEvolutionPhase1` so the
+// follow-up server endpointing Finch study does not `#feature-overlap`
+// VoiceSearchEvolutionPhase1; only effective when `kVoiceSearchEvolutionPhase1`
+// is enabled.
+BASE_DECLARE_FEATURE(kVoiceSearchServerSideEndpointing);
+
+// Returns true if `kVoiceSearchEvolutionPhase1` and
+// `kVoiceSearchServerSideEndpointing` are both enabled.
+bool IsVoiceSearchServerSideEndpointingEnabled();
+
 // Enables the FiveButtonAppBarLayout feature.
 BASE_DECLARE_FEATURE(kFiveButtonAppBarLayout);
 
