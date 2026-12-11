@@ -39,8 +39,10 @@ source_set("browser_tests") {
     "//base/test:test_support",
     "//chrome/browser",
     "//chrome/browser/ash/policy/remote_commands/crd/public:interface",
+    "//chrome/browser/ash/system_web_apps",
     "//chrome/browser/ui/ash/system_web_apps",
-    "//chrome/test:test_support",
+    "//chrome/test/base:in_process_browser_test",
+    "//net:test_support",
     "//testing/gmock",
     "//testing/gtest",
   ]
