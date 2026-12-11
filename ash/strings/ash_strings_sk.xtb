@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">Hľadajte <ph name="CATEGORY" />, súbory, aplikácie a ďalší obsah.</translation>
 <translation id="2003130567827682533">Ak chcete aktivovať dáta v sieti <ph name="NAME" />, najprv sa pripojte k sieti Wi-Fi</translation>
 <translation id="2011174342667534258">Verzia súpravy SDK:</translation>
-<translation id="2017334798163366053">Zakázať zhromažďovanie údajov o výkonnosti</translation>
 <translation id="2017770349934140286">Z tohto Chromebooku bude odstránená aplikácia Google Play a aplikácie, ktoré ste stiahli zo služby Google Play.
     <ph name="LINE_BREAKS1" />
     Okrem toho môže byť odstránený obsah, ktorý ste zakúpili prostredníctvom služby Google Play, napríklad filmy, televízne relácie, hudba, knihy a nákupy z iných aplikácií.
@@ -1156,7 +1155,6 @@ Pripojte svoje zariadenie k napájaniu.</translation>
 <translation id="3796648294839530037">Obľúbené siete:</translation>
 <translation id="3798670284305777884">Reproduktor (vnútorný)</translation>
 <translation id="3799080171973636491">Stlačili ste klávesovú skratku lupy na celú obrazovku. Chcete ju zapnúť?</translation>
-<translation id="380408572480438692">Povolením zhromažďovania údajov o výkonnosti pomôžete spoločnosti Google postupom času zlepšovať systém. Kým neodošlete správu so spätnou väzbou (Alt-Shift-I) a nezahrniete údaje o výkonnosti, neodošlú sa žiadne údaje. Zhromažďovanie údajov môžete po prejdení späť na túto stránku kedykoľvek zakázať.</translation>
 <translation id="3804737937830804242">Zbaliť kameru</translation>
 <translation id="3807249107536149332">Rozšírenie <ph name="EXTENSION_NAME" /> (ID rozšírenia – <ph name="EXTENSION_ID" />) nie je povolené na prihlasovacej obrazovke.</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 emodži. Žiadne ďalšie výsledky.}few{# emodži. Žiadne ďalšie výsledky.}many{# emojis. No other results.}other{# emodži. Žiadne ďalšie výsledky.}}</translation>
@@ -2307,7 +2305,6 @@ Nie sú pripojené žiadne zariadenia.</translation>
 <translation id="6537924328260219877">Sila signálu <ph name="SIGNAL_STRENGTH" />, batéria telefónu <ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">Pri rozpoznávaní kódu sa vyskytla chyba</translation>
 <translation id="6539852571005954999">Kontroluje sa stiahnutý súbor <ph name="FILENAME" /></translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />Poznámka:<ph name="END_BOLD" /> Túto možnosť povoľte iba v prípade, ak viete, čo robíte, alebo ak vás o to niekto požiadal, pretože zhromažďovanie údajov môže znížiť výkonnosť.</translation>
 <translation id="6542521951477560771">Prebieha prenášanie do zariadenia <ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emodži, gify a iné</translation>
 <translation id="6543942526104794893">Naozaj chcete vypnúť gestá tvárou?</translation>
@@ -2403,7 +2400,6 @@ Nová inštalácia</translation>
 <translation id="6745592621698551453">Aktualizovať</translation>
 <translation id="6747985245839783873">Úroveň stavu batérie je <ph name="PERCENTAGE" /> %. Šetrič batérie je zapnutý.</translation>
 <translation id="6751052314767925245">Presadzuje váš správca</translation>
-<translation id="6751826523481687655">Trasovanie výkonnosti je zapnuté</translation>
 <translation id="6752912906630585008">Plocha <ph name="REMOVED_DESK" /> bola odstránená a zlúčená s plochou <ph name="RECEIVE_DESK" /></translation>
 <translation id="6753390234084146956">karty</translation>
 <translation id="6754918760968695779">Rýchlo vložiť</translation>
@@ -2930,7 +2926,6 @@ Ak chcete zariadenie vypnúť, znova pridržte jeho vypínač.</translation>
 <translation id="7963689218131240420">Režim bez vyrušení je vypnutý.</translation>
 <translation id="7963992254934562106">Zdroj: <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">Vybrať priečinok…</translation>
-<translation id="7968833647796919681">Povoliť zhromažďovanie údajov o výkonnosti</translation>
 <translation id="7973756967040444713">Zavrieť panel s nástrojmi</translation>
 <translation id="797512352675305461">Zapnutie alebo vypnutie zväčšenia celej obrazovky</translation>
 <translation id="7977927628060636163">Hľadajú sa mobilné siete...</translation>
@@ -3214,7 +3209,6 @@ Ak chcete zariadenie vypnúť, znova pridržte jeho vypínač.</translation>
 <translation id="8679054765393461130">Zoznam výberov pre vykresľovanie siete aktivuje časté vyhľadávanie siete Wi‐Fi, čo môže ovplyvniť jej výkon.</translation>
 <translation id="8679158879996532670">Zobraziť nastavenia sústredenia. Režim sústredenia bude zapnutý ešte <ph name="REMAINING_TIME" />.</translation>
 <translation id="8682730193597992579">Tlačiareň <ph name="PRINTER_NAME" /> je pripojená a k dispozícii</translation>
-<translation id="8683506306463609433">Trasovanie výkonnosti je aktívne</translation>
 <translation id="8698432579173128320">Zálohujte na Disk Google. Jednoducho kedykoľvek obnovte svoje údaje alebo prejdite na iné zariadenie. Záloha obsahuje dáta aplikácií. Zálohy nahrané do Googlu sú šifrované heslom vášho účtu Google. <ph name="BEGIN_LINK1" />Ďalšie informácie o zálohe<ph name="BEGIN_LINK1_END" />Ďalšie informácie<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">Používajte polohu. Povoľte aplikáciám a službám s povoleným prístupom k polohe používať polohu vášho zariadenia. Google môže pravidelne zhromažďovať údaje o polohe a anonymne pomocou nich zlepšovať presnosť určovania polohy a služby podmienené polohou. <ph name="BEGIN_LINK1" />Ďalšie informácie o polohe<ph name="BEGIN_LINK1_END" />Ďalšie informácie<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">Vaše zariadenie <ph name="DEVICE_TYPE" /> bolo uzamknuté.</translation>

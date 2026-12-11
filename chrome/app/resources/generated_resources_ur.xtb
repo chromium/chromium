@@ -182,12 +182,14 @@
 <translation id="1176471985365269981">آپ کے آلے پر موجود فائلز یا فولڈرز میں ترمیم کرنے کی اجازت نہیں ہے</translation>
 <translation id="1177548198167638471">دوبارہ نہ پوچھیں</translation>
 <translation id="1177863135347784049">حسب ضرورت</translation>
+<translation id="1177936198506050342">کنکشن ناکام ہو گیا (<ph name="ERROR_CODE" />)۔</translation>
 <translation id="1178093605842850860">اس سائٹ کو پڑھنے اور تبدیل کرنے کی اجازت ہے</translation>
 <translation id="1178581264944972037">موقوف کریں</translation>
 <translation id="117916940443676133">‏آپ کی سیکیورٹی کلید PIN کے ذریعے محفوظ نہیں ہے۔ سائن ان ڈیٹا کا نظم کرنے کے لیے پہلے ایک PIN تخلیق کریں۔</translation>
 <translation id="1179400851034021914">‏‫IBAN غلط ہے</translation>
 <translation id="118057123461613219">بڑی بچتیں</translation>
 <translation id="1181037720776840403">ہٹائیں</translation>
+<translation id="1182836053331840193">‏پوشیدہ۔ حسب ضرورت Chrome میں ویجیٹس تلاش کریں</translation>
 <translation id="1184037892196730210">اسکرین کاسٹ کرنے سے قاصر</translation>
 <translation id="1187214683155615962">کارکردگی سے متعلق مسئلے کا الرٹ</translation>
 <translation id="1187722533808055681">معطل ویک اپس</translation>
@@ -967,6 +969,7 @@
 <translation id="2051669996101374349">‏جب بھی ممکن ہو HTTPS کا استعمال کریں اور ان سائٹس کو لوڈ کرنے سے پہلے وارننگ حاصل کریں جو اس کی حمایت نہیں کرتی ہیں۔ آپ اس ترتیب کو تبدیل نہیں کر سکتے کیونکہ آپ نے اعلی تحفظ فعال کیا ہوا ہے۔</translation>
 <translation id="2052353138844549871">‏غیر منظم پروفائل کے ساتھ Gemini Enterprise استعمال کرنے کی تجویز نہیں کی جا سکتی ہے</translation>
 <translation id="2052723746739622752">‏‫Gemini کا پن ہٹائیں</translation>
+<translation id="2054657007637467767">سروس دستیاب نہیں ہے؛ بعد میں دوبارہ کوشش کریں۔</translation>
 <translation id="2061366302742593739">دکھانے کے لئے کچھ نہیں ہے</translation>
 <translation id="2061589908388230480">‏اگر Chromium کو عوامی ڈیٹا کی خلاف ورزی میں آپ کے پاس ورڈز میں سے کوئی ایک مل جاتا ہے تو آپ کے سائن ان ہونے پر Google پاس ورڈ مینیجر آپ کے لیے آپ کا پاس ورڈ تبدیل کرنے کی پیشکش کر سکتا ہے۔ <ph name="BEGIN_LINK" />پاس ورڈ کی خودکار تبدیلی کے بارے میں مزید<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">سبھی ونڈوز بند کرنے پر ڈیٹا حذف کریں۔ ڈیٹا کے ساتھ اس سائٹ کی طرح سلوک کیا جاتا ہے جسے آپ دیکھ رہے ہیں</translation>
@@ -1933,6 +1936,7 @@
 <translation id="3109161228145689140">نجی، گمنام، اسٹیلتھ، خفیہ، حفاظت، ٹریکنگ سے تحفظ، کوکیز، صاف، کیش، پوشیدگی ونڈو کھولیں</translation>
 <translation id="3109206895301430738">محفوظ کردہ ٹیب گروپس</translation>
 <translation id="3109724472072898302">سکیڑا گیا</translation>
+<translation id="3111160012329776038">اس صفحے کو اپنا بنائیں</translation>
 <translation id="3112378005171663295">سکیڑیں</translation>
 <translation id="3112532142993641404">‏اپنے دیگر آلات سے اپنے ٹیبز حاصل کرنے کیلئے، سائن ان کریں اور سرگزشت کو سنک کریں۔ آپ کو اپنے تمام آلات پر اپنے بُک مارکس اور مزید چیزیں بھی مل جائیں گی۔ آپ ترتیبات میں کسی بھی وقت سنکنگ کو روک سکتے ہیں۔ ‫Google آپ کی سرگزشت کی بنیاد پر تلاش اور دیگر سروسز کو ذاتی نوعیت کا بنا سکتا ہے۔</translation>
 <translation id="311347022006935575">اس ٹیب کو شامل کیا</translation>
@@ -2471,6 +2475,7 @@
 <translation id="3666196264870170605">‏Intel WiFi NICs ڈیبگ ڈمپ</translation>
 <translation id="3666971425390608309">ڈاؤن لوڈ موقوف ہے: <ph name="FILE_NAME" />۔</translation>
 <translation id="3667189852455120515">اپنے <ph name="DEVICE_TYPE" /> پر اپنے ٹیب گروپس کا استعمال کریں</translation>
+<translation id="3668645023570871543">اپنی تحقیق، منصوبوں اور نوٹس کو ہمیشہ ایک نظر کی دوری پر رکھیں۔</translation>
 <translation id="3668703890943804691">ٹاسک رک گیا</translation>
 <translation id="3670113805793654926">کسی بھی وینڈر کے آلات</translation>
 <translation id="3670159164851218963">‏‫AI وضع کی سرگزشت</translation>
@@ -2890,6 +2895,7 @@
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">ترتیبات محفوظ ہو گئیں۔ مطابقت پذیری شروع ہو گئی۔</translation>
+<translation id="4091346685368677743">سسٹم آڈیو کے ساتھ اشتراک کریں۔ تاثرات کو روکنے کے لیے اس آلہ کو خاموش کر دیا جائے گا۔</translation>
 <translation id="4092709865241032354">‏Google پاس ورڈ مینیجر کو اپنے سائن ان کی معلومات محفوظ کرنے میں مدد کرنے کی خاطر، اس سائٹ کے لیے اپنا صارف نام شامل کریں</translation>
 <translation id="4093955363990068916">مقامی فائل:</translation>
 <translation id="4095425503313512126">براؤز کرنا اور تلاش کرنا تیز تر ہے</translation>
@@ -4185,6 +4191,7 @@
 <translation id="5541091577812545428">پاس ورڈ تبدیل نہیں ہوا</translation>
 <translation id="5542132724887566711">پروفائل</translation>
 <translation id="5543983818738093899">اسٹیٹس چیک کیا جا رہا ہے…</translation>
+<translation id="5544910982070988770">کارڈز میں آپ کے دن کی جھلک</translation>
 <translation id="554517701842997186">رینڈرر</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{گروپ میں ٹیب شامل کریں}other{گروپ میں ٹیبز شامل کریں}}</translation>
 <translation id="554535686826424776">کوپنز تلاش کریں</translation>
@@ -5126,6 +5133,7 @@
 <translation id="6602937173026466876">اپنے پرنٹرز تک رسائی حاصل کریں</translation>
 <translation id="6603185457265641428">منتخب کریں کہ آیا سرگزشت کو سِنک کیا جائے</translation>
 <translation id="6605847144724004692">ابھی تک کسی صارف نے درجہ بندی نہیں کی۔</translation>
+<translation id="6607616419565585433">غلط اسناد (اسناد کو سرور نے مسترد کر دیا)۔</translation>
 <translation id="6607831829715835317">مزید &amp;ٹولز</translation>
 <translation id="6608725880745776452">‫<ph name="DEVICE" /> سے اپنے پاس ورڈز وغیرہ حاصل کریں</translation>
 <translation id="6609478180749378879">آپ کے پوشیدگی وضع سے باہر نکلنے کے بعد، سائن ان ڈیٹا اس آلے پر اسٹور کیا جائے گا۔ بعد میں، آپ اپنے آلے کی مدد سے اس ویب سائٹ پر دوبارہ سائن ان کر سکیں گے۔</translation>
@@ -5482,6 +5490,7 @@
 <translation id="697312151395002334">ری ڈائریکٹس استعمال کرنے اور پاپ اپس بھیجنے کی اجازت ہے</translation>
 <translation id="69739764870135975">‏اگر Google بھی آپ کا ڈیفالٹ سرچ انجن ہے تو آپ کو بہتر، سیاق و سباق کے لحاظ سے متعلقہ تجاویز دکھائی دیں گی</translation>
 <translation id="6975703659587052829">اہم سیکیورٹی اپ ڈیٹ</translation>
+<translation id="6977072448896632778">درخواست منسوخ ہو گئی۔</translation>
 <translation id="6978121630131642226">سرچ انجن</translation>
 <translation id="6979041727349121225">انرجی سیور</translation>
 <translation id="6979044105893951891">شروع کریں اور نظم کردہ مہمان سیشنز سے باہر نکلیں</translation>
@@ -5982,6 +5991,7 @@
 <translation id="749028671485790643">شخص <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">باقی ماندہ پاس ورڈز چیک کریں</translation>
 <translation id="7493355200491857618">تحفظ یافتہ مواد کے شناخت کنندگان کو مسترد کر دیا گیا</translation>
+<translation id="7496914811650928195">تلاش اور شارٹ کٹس</translation>
 <translation id="7497981768003291373">‏آپ کے پاس حالیہ کیپچر کردہ کوئی WebRTC ٹیکسٹ لاگ نہیں ہے۔</translation>
 <translation id="7502220299952823578">"ان سائٹس کو ہمیشہ فعال رکھیں" کی فہرست میں شامل کریں</translation>
 <translation id="7502528909759062987"><ph name="DEVICE_NAME" /> پر ٹیب کو کاسٹ کرنا روکیں</translation>
@@ -6943,6 +6953,7 @@
 <translation id="8564894539416715395">نئے ٹیب کا صفحہ</translation>
 <translation id="8565021320663436446">‫<ph name="MEMBER_FULL_NAME" /> ہٹائیں؟</translation>
 <translation id="8566916288687510520">نیا پاس ورڈ موصول ہوا</translation>
+<translation id="8567071953506976243">ویجیٹس براؤز کریں</translation>
 <translation id="8569682776816196752">کوئی منزلیں نہیں ملیں</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" /> پالیسیاں۔</translation>
 <translation id="8571213806525832805">گزشتہ 4 ہفتے</translation>

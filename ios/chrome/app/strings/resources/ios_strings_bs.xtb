@@ -647,7 +647,7 @@
 <translation id="2965594942405840553">Ova radnja se ne može opozvati</translation>
 <translation id="2969979262385602596">Prijava nije uspjela. Pokušajte ponovo kasnije.</translation>
 <translation id="2975761176769946178">URL je obavezan</translation>
-<translation id="2976021065742004496">Kupujte, planirajte i postavite pitanje o bilo čemu na svojoj stranici</translation>
+<translation id="2976021065742004496">Kupujte, planirajte i pitajte o bilo čemu na stranici</translation>
 <translation id="297667759942911166">Sarađujte u grupama kartica</translation>
 <translation id="2986080119218811913">Nazad u aplikaciju <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Da koristite Gemini u Chromeu, prijavite se u Chrome putem Google računa</translation>
@@ -1023,7 +1023,7 @@
 <translation id="422477017457571619">Zaštita od opasnih web lokacija, preuzimanja i ekstenzija u stvarnom vremenu s primjenom AI-ja koja se zasniva na vašim podacima o pregledanju koji se šalju Googleu</translation>
 <translation id="4231395118547300571">Obavještenja o sigurnosnoj provjeri su uključena</translation>
 <translation id="4232817129213135694">Postavite pristupne ključeve za uređaj</translation>
-<translation id="4235373062340853035">Postavite pitanje o bilo čemu na svojoj stranici</translation>
+<translation id="4235373062340853035">Pitajte o bilo čemu na stranici</translation>
 <translation id="4237377247299956313">Dodirnite <ph name="BEGIN_BOLD" />Zadana aplikacija preglednika<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Sačuvajte broj poznatog putnika</translation>
 <translation id="4241893428331130998">Nema sačuvanih lozinki ni pristupnih ključeva</translation>
@@ -1472,7 +1472,7 @@ Također, Handoff mora biti omogućen u odjeljku Opće u Postavkama, a vaši ure
 <translation id="5613297089029360427">Poredaj po najnovijem</translation>
 <translation id="561349411957324076">Dovršeno</translation>
 <translation id="5614553682702429503">Sačuvati lozinku?</translation>
-<translation id="5614666236296939157">Automatsko pretraživanje</translation>
+<translation id="5614666236296939157">Automatski pretražuj</translation>
 <translation id="5617769621178348890">Otvori u aplikaciji Fajlovi</translation>
 <translation id="5619871095170816857">Ova kartica prikazuje posljednju korištenu otvorenu karticu na sinhroniziranim uređajima unutar posljednjih 24 sata.</translation>
 <translation id="5624120631404540903">Upravljajte lozinkama</translation>
@@ -1983,7 +1983,7 @@ Da nastavite s računara, prebacite se na <ph name="OTHER_EMAIL" />. Dobijat će
 <translation id="7154417656353909837">Ukloni adrese</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sinhronizirajte oznake, historiju i drugo na svim uređajima</translation>
-<translation id="7164359352230417740">Usporedite i sažmite na više kartica</translation>
+<translation id="7164359352230417740">Uporedite i sažmite na više kartica</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">Domeni <ph name="SITE_DOMAIN" /> je dozvoljeno da koristi kameru kada god posjetite ovu web lokaciju</translation>
 <translation id="7173114856073700355">Otvori postavke</translation>
@@ -2340,7 +2340,7 @@ Možete ponovo pokrenuti bilo kada.</translation>
 <translation id="8233237502828137700">Zatvaranje banera promocije</translation>
 <translation id="823339794112333264">Uključivanje mikrofona</translation>
 <translation id="8244387390464017490">Prilagodi stranicu nove kartice</translation>
-<translation id="824542549449245880">Zatvori Gemini</translation>
+<translation id="824542549449245880">Zatvaranje Geminija</translation>
 <translation id="8250920743982581267">Dokumenti</translation>
 <translation id="8258734532103758067">Izvezao/la sam podatke</translation>
 <translation id="8258999165172757081">Dodano</translation>

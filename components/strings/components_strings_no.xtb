@@ -858,6 +858,7 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
 <translation id="2413528052993050574">Denne tjeneren kunne ikke bevise at den er <ph name="DOMAIN" />. Tjenerens sikkerhetssertifikat kan være trukket tilbake. Dette kan være forårsaket av en feilkonfigurering eller en angriper som avskjærer tilkoblingen din.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Mørk</translation>
+<translation id="2425492359998362660">Usignert</translation>
 <translation id="2429702686644080813">Logg på for å lagre videoen</translation>
 <translation id="2429716554270894715">Stoff (vannfast)</translation>
 <translation id="2436186046335138073">Vil du la <ph name="HANDLER_HOSTNAME" /> åpne alle <ph name="PROTOCOL" />-linker?</translation>
@@ -1021,6 +1022,7 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
 <translation id="2679659833697380">Informasjonen din lagres på enheten din</translation>
 <translation id="2683195745483370038">Fant andre resultater</translation>
 <translation id="2686919536310834199">Send tilbakemelding om Hjelp meg å skrive.</translation>
+<translation id="2687416458665007743">Finn ut mer og administrer i innstillinger</translation>
 <translation id="2687555958734450033">Beste tilpassing</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Ja, fortsett</translation>
@@ -1171,6 +1173,7 @@ I motsatt fall blir dette blokkert av personverninnstillingene. Dette gjør at i
 <translation id="2962073860865348475">12 x 18 tommer</translation>
 <translation id="2965779286557330949">Bare noen sekunder til …</translation>
 <translation id="2967098518029543669">lagre det i Google-kontoen din</translation>
+<translation id="2970246374182665350">Når du er logget på, kan <ph name="DOMAIN" /> bekrefte <ph name="EMAIL" /> på støttede nettsteder, slik at du slipper å sjekke innboksen. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">Gjø&amp;r om</translation>
 <translation id="2974468223369775963">Kunne ikke lagre dette IBAN-nummeret i Google-kontoen din. Det ble lagret i Chrome på denne enheten i stedet. Chrome spør deg på nytt neste gang du bruker dette IBAN-nummeret.</translation>
 <translation id="297667759942911166">Samarbeid i fanegrupper</translation>

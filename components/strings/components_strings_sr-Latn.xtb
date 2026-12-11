@@ -858,6 +858,7 @@ To inače blokiraju podešavanja privatnosti. To omogućava da sadržaj sa koji
 <translation id="2413528052993050574">Ovaj server ne može da dokaže da je <ph name="DOMAIN" />; njegov bezbednosni sertifikat će možda biti opozvan. Uzrok tome je možda pogrešna konfiguracija ili napadač koji je prekinuo vezu.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Tamna</translation>
+<translation id="2425492359998362660">Nepotpisano</translation>
 <translation id="2429702686644080813">Prijavite se da biste sačuvali video</translation>
 <translation id="2429716554270894715">Tkanina (vodootporna)</translation>
 <translation id="2436186046335138073">Želite li da dozvolite da <ph name="HANDLER_HOSTNAME" /> otvara sve <ph name="PROTOCOL" /> linkove?</translation>
@@ -1021,6 +1022,7 @@ To inače blokiraju podešavanja privatnosti. To omogućava da sadržaj sa koji
 <translation id="2679659833697380">Informacije se čuvaju na uređaju</translation>
 <translation id="2683195745483370038">Pronađeni su drugi rezultati</translation>
 <translation id="2686919536310834199">Šaljite povratne informacije za Pomoć pri pisanju.</translation>
+<translation id="2687416458665007743">Saznajte više i upravljajte u podešavanjima</translation>
 <translation id="2687555958734450033">Najbolja veličina</translation>
 <translation id="2688186765492306706">500×760 mm</translation>
 <translation id="2688969097326701645">Da, nastavi</translation>
@@ -1171,6 +1173,7 @@ To inače blokiraju podešavanja privatnosti. To omogućava da sadržaj sa koji
 <translation id="2962073860865348475">12×18 in</translation>
 <translation id="2965779286557330949">Još samo par sekundi…</translation>
 <translation id="2967098518029543669">sačuvajte je na Google nalogu</translation>
+<translation id="2970246374182665350">Dok ste prijavljeni, <ph name="DOMAIN" /> može da potvrdi imejl adresu <ph name="EMAIL" /> na podržanim sajtovima, pa ne morate da proveravate prijemno sanduče. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Ponovi radnju</translation>
 <translation id="2974468223369775963">Ovaj IBAN nije sačuvan na Google nalogu. Umesto toga, sačuvan je u Chrome-u na ovom uređaju. Chrome će vas ponovo pitati sledeći put kada koristite ovaj IBAN.</translation>
 <translation id="297667759942911166">Sarađujte u grupama kartica</translation>

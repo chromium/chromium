@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Цю дію неможливо відмінити</translation>
 <translation id="2969979262385602596">Не вдалося ввійти. Спробуйте пізніше.</translation>
 <translation id="2975761176769946178">Потрібно вказати URL-адресу</translation>
+<translation id="2976021065742004496">Купуйте, плануйте й запитуйте про будь-що на сторінці</translation>
 <translation id="297667759942911166">Працюйте разом у групах вкладок</translation>
 <translation id="2986080119218811913">Назад до <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Щоб використовувати Gemini у Chrome, увійдіть у Chrome за допомогою облікового запису Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Розумний захист за допомогою штучного інтелекту в реальному часі від небезпечних сайтів, завантажень і розширень на основі ваших даних вебперегляду, що надсилаються в Google</translation>
 <translation id="4231395118547300571">Сповіщення про перевірку безпеки ввімкнено</translation>
 <translation id="4232817129213135694">Налаштуйте ключі доступу для цього пристрою</translation>
+<translation id="4235373062340853035">Запитуйте про будь-що на сторінці</translation>
 <translation id="4237377247299956313">Натисніть <ph name="BEGIN_BOLD" />Веб-переглядач за умовчанням<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Збережіть номер надійного мандрівника</translation>
 <translation id="4241893428331130998">Немає збережених паролів або ключів доступу</translation>
@@ -1470,6 +1472,7 @@
 <translation id="5613297089029360427">Сортувати за категорією "Останні"</translation>
 <translation id="561349411957324076">Завершено</translation>
 <translation id="5614553682702429503">Зберегти пароль?</translation>
+<translation id="5614666236296939157">Автоматичний пошук</translation>
 <translation id="5617769621178348890">Відкрити в додатку Файли</translation>
 <translation id="5619871095170816857">На цій картці показано вкладку, яку ви востаннє відкривали на всіх синхронізованих пристроях протягом останніх 24 годин.</translation>
 <translation id="5624120631404540903">Керувати паролями</translation>
@@ -1980,6 +1983,7 @@
 <translation id="7154417656353909837">Видалити адреси</translation>
 <translation id="715826717368497238">Разом зручніше</translation>
 <translation id="7161230316646448869">Синхронізуйте свої закладки, історію тощо на всіх пристроях</translation>
+<translation id="7164359352230417740">Порівнюйте й підсумовуйте інформацію з кількох вкладок</translation>
 <translation id="7165323152084385463">Номер VIN</translation>
 <translation id="7171738306460065883">Сайт <ph name="SITE_DOMAIN" /> може використовувати вашу камеру, коли ви відвідуєте його</translation>
 <translation id="7173114856073700355">Відкрити налаштування</translation>
@@ -2336,6 +2340,7 @@
 <translation id="8233237502828137700">Закрити рекламний банер</translation>
 <translation id="823339794112333264">Увімкнути мікрофон</translation>
 <translation id="8244387390464017490">Налаштувати нову вкладку</translation>
+<translation id="824542549449245880">Закрити Gemini</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8258734532103758067">Дані експортовано</translation>
 <translation id="8258999165172757081">Додано</translation>

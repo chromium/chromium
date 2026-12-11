@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Hierdie handeling kan nie ontdoen word nie</translation>
 <translation id="2969979262385602596">Kon nie aanmeld nie. Probeer asseblief later weer.</translation>
 <translation id="2975761176769946178">’n URL word vereis</translation>
+<translation id="2976021065742004496">Koop, beplan en vra oor enigiets op jou bladsy</translation>
 <translation id="297667759942911166">Werk saam in oortjiegroepe</translation>
 <translation id="2986080119218811913">Terug na <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Meld aan by Chrome met jou Google-rekening om Gemini in Chrome te gebruik</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Intydse, KI-aangedrewe beskerming teen gevaarlike werwe, aflaaie en uitbreidings wat gegrond is op blaaierdata wat na Google toe gestuur word</translation>
 <translation id="4231395118547300571">Kennisgewings vir veiligheidskontrole is aangeskakel</translation>
 <translation id="4232817129213135694">Stel toegangsleutels vir hierdie toestel op</translation>
+<translation id="4235373062340853035">Vra oor enigiets op jou bladsy</translation>
 <translation id="4237377247299956313">Tik op <ph name="BEGIN_BOLD" />Verstekblaaierprogram<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Stoor bekendereisigernommer</translation>
 <translation id="4241893428331130998">Geen gestoorde wagwoorde of toegangsleutels nie</translation>
@@ -1470,6 +1472,7 @@ Oorgee moet ook in die Algemene afdeling van Instellings geaktiveer word, en jou
 <translation id="5613297089029360427">Rangskik volgens jongste</translation>
 <translation id="561349411957324076">Afgehandel</translation>
 <translation id="5614553682702429503">Stoor wagwoord?</translation>
+<translation id="5614666236296939157">Outosoektog</translation>
 <translation id="5617769621178348890">Maak in Lêers-app oop</translation>
 <translation id="5619871095170816857">Hierdie kaart wys jou laaste gebruikte oop oortjie oor al jou gesinkroniseerde toestelle binne die afgelope 24 uur.</translation>
 <translation id="5624120631404540903">Bestuur wagwoorde</translation>
@@ -1980,6 +1983,7 @@ Skakel oor na <ph name="OTHER_EMAIL" /> om van jou rekenaar af voort te gaan. Jy
 <translation id="7154417656353909837">Verwyder adresse</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sinkroniseer jou boekmerke, geskiedenis en meer op alle toestelle</translation>
+<translation id="7164359352230417740">Vergelyk en som op in veelvuldige oortjies</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> word toegelaat om jou kamera te gebruik wanneer jy ook al hierdie werf besoek</translation>
 <translation id="7173114856073700355">Maak Instellings oop</translation>
@@ -2336,6 +2340,7 @@ Jy kan enige tyd herbegin.</translation>
 <translation id="8233237502828137700">Maak banierpromosie toe</translation>
 <translation id="823339794112333264">Skakel mikrofoon aan</translation>
 <translation id="8244387390464017490">Pasmaak Nuwe Oortjie-bladsy</translation>
+<translation id="824542549449245880">Maak Gemini toe</translation>
 <translation id="8250920743982581267">Dokumente</translation>
 <translation id="8258734532103758067">Ek het my data uitgevoer</translation>
 <translation id="8258999165172757081">Bygevoeg</translation>

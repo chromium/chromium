@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">ଏହି କାର୍ଯ୍ୟକୁ ଅନଡୁ କରାଯାଇପାରିବ ନାହିଁ</translation>
 <translation id="2969979262385602596">ସାଇନ୍‌ ଇନ୍‌ କରିବାରେ ବିଫଳ ହେଲା ଦୟାକରି ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</translation>
 <translation id="2975761176769946178">ଏକ URL ଆବଶ୍ୟକ</translation>
+<translation id="2976021065742004496">ଆପଣଙ୍କ ପୃଷ୍ଠାରେ ଥିବା ଯେକୌଣସି ବିଷୟରେ ସପିଂ କରନ୍ତୁ, ପ୍ଲାନ ପ୍ରସ୍ତୁତ କରନ୍ତୁ ଏବଂ ପଚାରନ୍ତୁ</translation>
 <translation id="297667759942911166">ଟାବ ଗ୍ରୁପଗୁଡ଼ିକରେ ସହଯୋଗ କରନ୍ତୁ</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" />କୁ ଫେରନ୍ତୁ</translation>
 <translation id="298696743524648170">Chromeରେ Geminiକୁ ବ୍ୟବହାର କରିବା ପାଇଁ, ଆପଣଙ୍କ Google ଆକାଉଣ୍ଟ ମାଧ୍ୟମରେ Chromeରେ ସାଇନ ଇନ କରନ୍ତୁ</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Googleକୁ ପଠାଯାଉଥିବା ଆପଣଙ୍କ ବ୍ରାଉଜିଂ ଡାଟା ଉପରେ ଆଧାରିତ ବିପଦଜନକ ସାଇଟ, ଡାଉନଲୋଡ ଏବଂ ଏକ୍ସଟେନସନଗୁଡ଼ିକଠାରୁ ରିଅଲ-ଟାଇମ, AI-ପରିଚାଳିତ ସୁରକ୍ଷା</translation>
 <translation id="4231395118547300571">ସୁରକ୍ଷା ଯାଞ୍ଚ ବିଜ୍ଞପ୍ତି ଚାଲୁ ଅଛି</translation>
 <translation id="4232817129213135694">ଏହି ଡିଭାଇସ ପାଇଁ ପାସକୀଗୁଡ଼ିକ ସେଟ ଅପ କରନ୍ତୁ</translation>
+<translation id="4235373062340853035">ଆପଣଙ୍କ ପୃଷ୍ଠାରେ ଥିବା ଯେ କୌଣସି ବିଷୟରେ ପଚାରନ୍ତୁ</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />ଡିଫଲ୍ଟ ବ୍ରାଉଜର୍ ଆପ<ph name="END_BOLD" />ରେ ଟାପ୍ କରନ୍ତୁ</translation>
 <translation id="424063167283213501">ଜଣାଶୁଣା ଟ୍ରାଭେଲରଙ୍କ ନମ୍ବର ସେଭ କରନ୍ତୁ</translation>
 <translation id="4241893428331130998">କୌଣସି ସେଭ ହୋଇଥିବ ପାସୱାର୍ଡ କିମ୍ବା ପାସକୀ ନାହିଁ</translation>
@@ -1470,6 +1472,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="5613297089029360427">ନବୀନତମ ଅନୁସାରେ ସର୍ଟ କରନ୍ତୁ</translation>
 <translation id="561349411957324076">ସମାପ୍ତ ହୋଇଛି</translation>
 <translation id="5614553682702429503">ପାସ୍‌ୱର୍ଡ ସେଭ୍‍ କରିବେ?</translation>
+<translation id="5614666236296939157">ସ୍ୱତଃ ସର୍ଚ୍ଚ</translation>
 <translation id="5617769621178348890">Files ଆପ ଖୋଲନ୍ତୁ</translation>
 <translation id="5619871095170816857">ଏହି କାର୍ଡ ଗତ 24 ଘଣ୍ଟା ମଧ୍ୟରେ ଆପଣଙ୍କର ସମଗ୍ର ସିଙ୍କ ହୋଇଥିବା ଡିଭାଇସରୁ ଆପଣଙ୍କ ଗତ ଥର ବ୍ୟବହୃତ ଖୋଲା ଟାବକୁ ଦେଖାଏ।</translation>
 <translation id="5624120631404540903">ପାସ୍‌ୱର୍ଡଗୁଡ଼ିକୁ ପରିଚାଳନା କରନ୍ତୁ</translation>
@@ -1980,6 +1983,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="7154417656353909837">ଠିକଣାଗୁଡ଼ିକୁ କାଢ଼ି ଦିଅନ୍ତୁ</translation>
 <translation id="715826717368497238">ଏକାଠି ଆହୁରି ଭଲ</translation>
 <translation id="7161230316646448869">ସମସ୍ତ ଡିଭାଇସରେ ଆପଣଙ୍କ ବୁକମାର୍କ, ଇତିହାସ ଏବଂ ଆହୁରି ଅନେକ କିଛି ସିଙ୍କ କରନ୍ତୁ</translation>
+<translation id="7164359352230417740">ଏକାଧିକ ଟାବରେ ତୁଳନା କରନ୍ତୁ ଏବଂ ସାରାଂଶ ପ୍ରସ୍ତୁତ କରନ୍ତୁ</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">ଆପଣ ଏହି ସାଇଟକୁ ଭିଜିଟ କରିବା ସମୟରେ <ph name="SITE_DOMAIN" />କୁ ଆପଣଙ୍କ କେମେରା ବ୍ୟବହାର କରିବାକୁ ଅନୁମତି ଦିଆଯାଇଛି</translation>
 <translation id="7173114856073700355">ସେଟିଂସ୍ ଖୋଲନ୍ତୁ</translation>
@@ -2336,6 +2340,7 @@ Handoff, ନିଶ୍ଚିତ ରୂପେ ସେଟିଂସ୍‍ର ସା�
 <translation id="8233237502828137700">ବେନର ପ୍ରୋମୋ ବନ୍ଦ କରନ୍ତୁ</translation>
 <translation id="823339794112333264">ମାଇକ୍ରୋଫୋନ ଚାଲୁ କରନ୍ତୁ</translation>
 <translation id="8244387390464017490">ନୂଆ ଟାବ ପୃଷ୍ଠା କଷ୍ଟମାଇଜ କର</translation>
+<translation id="824542549449245880">Geminiକୁ ବନ୍ଦ କରନ୍ତୁ</translation>
 <translation id="8250920743982581267">ଡକୁମେଣ୍ଟ</translation>
 <translation id="8258734532103758067">ମୁଁ ମୋ ଡାଟାକୁ ଏକ୍ସପୋର୍ଟ କରିଛି</translation>
 <translation id="8258999165172757081">ଯୋଗ କରାଯାଇଛି</translation>

@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">هذا الخادم لم يتمكن من إثبات أن ذلك <ph name="DOMAIN" />؛ بل إنه شهادة أمان ربما تم إلغاء صلاحيتها. وربما يكون السبب في ذلك خطأ في التكوين أو مهاجمًا يعترض اتصالك.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">داكن</translation>
+<translation id="2425492359998362660">بلا توقيع</translation>
 <translation id="2429702686644080813">يجب تسجيل الدخول لحفظ الفيديو</translation>
 <translation id="2429716554270894715">نسيج (ضد الماء)</translation>
 <translation id="2436186046335138073">هل تريد السماح لـ <ph name="HANDLER_HOSTNAME" /> بفتح كل روابط <ph name="PROTOCOL" />؟</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">يتم حفظ معلوماتك على جهازك</translation>
 <translation id="2683195745483370038">النتائج الأخرى التي تم العثور عليها</translation>
 <translation id="2686919536310834199">يمكنك إرسال ملاحظات حول ميزة "مساعدة في الكتابة".</translation>
+<translation id="2687416458665007743">مزيد من المعلومات والإدارة في الإعدادات</translation>
 <translation id="2687555958734450033">أفضل حجم</translation>
 <translation id="2688186765492306706">500 × 760 ملم</translation>
 <translation id="2688969097326701645">نعم، متابعة</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 × 18 بوصة</translation>
 <translation id="2965779286557330949">يُرجى الانتظار بضع ثوانٍ إضافية…</translation>
 <translation id="2967098518029543669">‏حفظ كلمة المرور في حسابك على Google</translation>
+<translation id="2970246374182665350">بعد تسجيل دخولك، يمكن لـ <ph name="DOMAIN" /> تأكيد <ph name="EMAIL" /> على المواقع الإلكترونية المتوافقة، ما يغنيك عن التحقّق من بريدك الوارد. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">إعا&amp;دة</translation>
 <translation id="2974468223369775963">‏تعذَّر حفظ رقم الحساب بصيغة IBAN هذا في حسابك على Google. بدلاً من ذلك، تم حفظه في Chrome على هذا الجهاز. سيطلب منك Chrome الإذن مجددًا في المرة التالية التي تستخدم فيها رقم الحساب بصيغة IBAN هذا.</translation>
 <translation id="297667759942911166">التعاون في مجموعات علامات التبويب</translation>

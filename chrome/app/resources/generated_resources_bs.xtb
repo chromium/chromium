@@ -189,7 +189,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="1179400851034021914">IBAN nije važeći</translation>
 <translation id="118057123461613219">Ogromne uštede</translation>
 <translation id="1181037720776840403">Ukloni</translation>
-<translation id="1182836053331840193">Skriveno. Pronađite widgete u odjeljku Prilagodba Chromea</translation>
+<translation id="1182836053331840193">Sakriveno. Pronađite vidžete u odjeljku Prilagodite Chrome</translation>
 <translation id="1184037892196730210">Nije moguće emitirati ekran</translation>
 <translation id="1187214683155615962">Obavještenje o problemu s performansama</translation>
 <translation id="1187722533808055681">Podizanje iz neaktivnosti</translation>
@@ -976,7 +976,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="2051669996101374349">Koristite HTTPS kad god je moguće i dobijte upozorenje prije učitavanja web lokacija koje ga ne podržavaju. Ne možete promijeniti ovu postavku jer vam je omogućena Napredna zaštita.</translation>
 <translation id="2052353138844549871">Korištenje Gemini Enterprisea s neupravljanim profilom možda se ne preporučuje</translation>
 <translation id="2052723746739622752">Otkači Gemini</translation>
-<translation id="2054657007637467767">Usluga nije dostupna; pokušajte ponovno kasnije.</translation>
+<translation id="2054657007637467767">Usluga nije dostupna; pokušajte ponovo kasnije.</translation>
 <translation id="2061366302742593739">Nema ništa za prikazati</translation>
 <translation id="2061589908388230480">Ako Chromium pronađe jednu od vaših lozinki u javnom narušavanju podataka, Google upravitelj lozinki vam može ponuditi da promijeni lozinku za vas ako ste prijavljeni. <ph name="BEGIN_LINK" />Više o automatiziranoj promjeni lozinke<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Izbrišite podatke kada zatvorite sve prozore. Podaci se tretiraju isto kao i web lokacija koju pregledate</translation>
@@ -1946,7 +1946,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3109161228145689140">privatno, anonimno, prikriveno, tajno, sigurnost, zaštita od praćenja, kolačići, brisanje, keš memorija, otvaranje anonimnog prozora</translation>
 <translation id="3109206895301430738">Sačuvane grupe kartica</translation>
 <translation id="3109724472072898302">Skupljeno</translation>
-<translation id="3111160012329776038">Prilagodite ovu stranicu sebi</translation>
+<translation id="3111160012329776038">Prilagodite ovu stranicu</translation>
 <translation id="3112378005171663295">Sažmi</translation>
 <translation id="3112532142993641404">Da dobijete kartice s drugih uređaja, prijavite se i sinhronizirajte historiju. Također ćete dobiti svoje oznake i druge stavke na svim svojim uređajima. Sinhronizaciju možete zaustaviti bilo kada u postavkama. Google može personalizirati Pretraživanje i druge usluge na osnovu vaše historije.</translation>
 <translation id="311347022006935575">Dodao/la je ovu karticu</translation>
@@ -2487,7 +2487,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="3666196264870170605">Izbacivanje podataka o greškama za Intel WiFi NIC</translation>
 <translation id="3666971425390608309">Pauzirano je preuzimanje fajla <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Koristite grupe kartica na uređaju <ph name="DEVICE_TYPE" /></translation>
-<translation id="3668645023570871543">Istraživanja, planovi i bilješke uvijek su vam nadohvat ruke.</translation>
+<translation id="3668645023570871543">Istraživanja, planovi i bilješke su vam nadohvat ruke.</translation>
 <translation id="3668703890943804691">Zadatak je zaustavljen</translation>
 <translation id="3670113805793654926">Uređaji bilo kojeg dobavljača</translation>
 <translation id="3670159164851218963">Historija AI načina rada</translation>
@@ -2907,7 +2907,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Postavke su sačuvane. Sinhronizacija je započela.</translation>
-<translation id="4091346685368677743">Podijeli sa zvukom sustava. Na tom će se uređaju isključiti zvuk da bi se spriječile zvučne obavijesti.</translation>
+<translation id="4091346685368677743">Dijeli sa zvukom sistema. Zvuk ovog uređaja će se isključiti da se spriječe povratne informacije.</translation>
 <translation id="4092709865241032354">Da pomognete Google upravitelju lozinki da sačuva podatke za prijavu, dodajte korisničko ime za ovu web lokaciju</translation>
 <translation id="4093955363990068916">Lokalni fajl:</translation>
 <translation id="4095425503313512126">Pregledanje i pretraživanje je brže</translation>
@@ -4205,7 +4205,7 @@ Otvorite <ph name="GOOGLE_PASSWORD_MANAGER" /> da bilo kada provjerite lozinke.<
 <translation id="5541091577812545428">Lozinka nije promijenjena</translation>
 <translation id="5542132724887566711">Profil</translation>
 <translation id="5543983818738093899">Provjera statusa...</translation>
-<translation id="5544910982070988770">Vaš dan u karticama</translation>
+<translation id="5544910982070988770">Vaš dan na karticama</translation>
 <translation id="554517701842997186">Renderer</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Dodaj karticu u grupu}one{Dodaj kartice u grupu}few{Dodaj kartice u grupu}other{Dodaj kartice u grupu}}</translation>
 <translation id="554535686826424776">Pronađite kupone</translation>
@@ -5151,7 +5151,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="6602937173026466876">Pristup štampačima</translation>
 <translation id="6603185457265641428">Odaberite želite li sinhronizirati historiju</translation>
 <translation id="6605847144724004692">Nijedan korisnik još nije ocijenio.</translation>
-<translation id="6607616419565585433">Nevažeće vjerodajnice (poslužitelj je odbio vjerodajnice).</translation>
+<translation id="6607616419565585433">Nevažeći akreditiv (server je odbio akreditiv).</translation>
 <translation id="6607831829715835317">Više ala&amp;ta</translation>
 <translation id="6608725880745776452">Dobijte lozinke i druge stavke koje sadržava <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Podaci za prijavu će se pohraniti na ovom uređaju nakon što izađete iz anonimnog načina rada. Moći ćete se ponovo prijaviti na ovu web lokaciju svojim uređajem kasnije.</translation>
@@ -6010,7 +6010,7 @@ Imate još # ugroženih lozinki. Googleov Upravitelj lozinki preporučuje da odm
 <translation id="749028671485790643">Osoba <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Provjerite preostale lozinke</translation>
 <translation id="7493355200491857618">Identifikatori zaštićenog sadržaja su odbijeni</translation>
-<translation id="7496914811650928195">Pretraživanje i prečaci</translation>
+<translation id="7496914811650928195">Pretraživanje i prečice</translation>
 <translation id="7497981768003291373">Nemate nedavno snimljenih tekstualnih zapisnika WebRTC.</translation>
 <translation id="7502220299952823578">Dodavanje na listu "Ove web lokacije uvijek održavaj aktivnima"</translation>
 <translation id="7502528909759062987">Pauziranje emitiranja kartice na uređaju <ph name="DEVICE_NAME" /></translation>
@@ -6972,7 +6972,7 @@ Fajl ključa: <ph name="KEY_FILE" />
 <translation id="8564894539416715395">Stranica nove kartice</translation>
 <translation id="8565021320663436446">Ukloniti osobu <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Primljena je nova lozinka</translation>
-<translation id="8567071953506976243">Pregledajte widgete</translation>
+<translation id="8567071953506976243">Pregledajte vidžete</translation>
 <translation id="8569682776816196752">Nije pronađeno nijedno odredište</translation>
 <translation id="857026972772582291">Pravila aplikacije <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">Posljednje 4 sedmice</translation>

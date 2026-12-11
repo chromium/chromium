@@ -5915,15 +5915,6 @@ Per i dispositivi non gestiti, questa policy non si applica e gli utenti possono
 <translation id="4593391169954484940">L'hash SHA-256 del file.</translation>
 <translation id="4594027034164195984">Consenti la visualizzazione di immagini di terze parti in un prompt di autenticazione</translation>
 <translation id="4594087525776615883">Consenti il monitoraggio delle spedizioni dei pacchi su Chrome</translation>
-<translation id="4594467366027975448">Consente di configurare la directory che <ph name="PRODUCT_NAME" /> utilizza per memorizzare la copia di roaming dei profili.
-
-      Se la policy viene configurata, <ph name="PRODUCT_NAME" /> utilizza la directory indicata per memorizzare la copia di roaming dei profili se è stata attivata la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" />. Se la policy <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> viene disattivata o se non viene configurata, il valore memorizzato in questa policy non viene utilizzato.
-
-      Visita il sito https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables per consultare un elenco di variabili utilizzabili.
-
-      Sulle piattaforme non Windows, la policy deve essere configurata affinché i profili di roaming funzionino.
-
-      Se non viene configurata su Windows, viene utilizzato il percorso di profilo di roaming predefinito.</translation>
 <translation id="4596517047440640833">Sblocco con PIN</translation>
 <translation id="4596742680861734343">Consente acquisizioni di pacchetti di rete sul dispositivo per il debug.
 
@@ -12150,9 +12141,6 @@ Se la policy non viene impostata o viene impostata su 0 e si passa a un URL defi
 
       Questa policy verrà rimossa nelle versioni successive alla versione 115 di Chrome.</translation>
 <translation id="841395160262233331">L'Avvio app/il tasto Ricerca non sarà in grado di modificare il comportamento dei tasti funzione e questa impostazione non sarà modificabile dagli utenti.</translation>
-<translation id="8415953438346821074">Se attivi questa impostazione, le impostazioni memorizzate nei profili <ph name="PRODUCT_NAME" />, come i preferiti, i dati della compilazione automatica, le password e così via, saranno scritte anche in un file memorizzato nella cartella del profilo utente Roaming o in una posizione specificata dall'amministratore tramite la policy <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. Se attivi la policy, viene disattivata la sincronizzazione nel cloud.
-
-      Se la policy viene disattivata o non viene impostata, saranno utilizzati solo i normali profili locali.</translation>
 <translation id="841729187602695836">Consente di impostare un elenco di pattern URL che specificano i siti autorizzati a utilizzare l'API Idle Detection senza chiedere all'utente. Le voci della lista bloccata hanno una priorità maggiore rispetto alle voci della lista consentita, che a loro volta hanno la priorità sul valore predefinito configurato.
 
 Per informazioni dettagliate sui pattern URL di siti validi, visita la pagina https://chromeenterprise.google/policies/url-patterns. I caratteri jolly (<ph name="WILDCARD_VALUE" />) sono consentiti. Questa policy ha corrispondenze basate soltanto sull'origine, pertanto qualsiasi percorso nel pattern URL viene ignorato.

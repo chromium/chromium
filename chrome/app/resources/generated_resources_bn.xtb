@@ -891,6 +891,7 @@
 <translation id="1947136734041527201">কোনও পরিচিতি পরিষেবার সাথে যুক্ত আপনারই কোনও অ্যাকাউন্ট ব্যবহার করে আপনাকে ওয়েবসাইটগুলিতে সাইন-ইন করতে দেয়</translation>
 <translation id="1949054568937504107">আপনার অঞ্চলে জনপ্রিয়</translation>
 <translation id="1949332606889020901">ক্র্যাশ আইডি</translation>
+<translation id="1949393936404125385"><ph name="MEMORY" /> (<ph name="MEMORY_LIVE" /> লাইভ)</translation>
 <translation id="1949980990364952348">অ্যাপের নাম</translation>
 <translation id="1951823516285577843">বিকল্প খুঁজুন</translation>
 <translation id="1953626242273481999">রিমোট ডিবাগিংয়ের অনুমতি দিতে চান?</translation>
@@ -2119,6 +2120,7 @@
 <translation id="3275464924531706548"><ph name="HEADER" /> আড়াল করুন</translation>
 <translation id="3275778913554317645">উইন্ডো হিসাবে খুলুন</translation>
 <translation id="3277325180914877290">টেক্সটটি আরও বড় করুন</translation>
+<translation id="3278775704893809168">ভার্টিক্যাল ট্যাবে পরিবর্তন করে পৃষ্ঠার টাইটেল দৃশ্যমান রাখুন এবং ট্যাব গ্রুপ সহজে ম্যানেজ করুন</translation>
 <translation id="3280237271814976245">এই &amp;রূপে সেভ করুন...</translation>
 <translation id="3280243678470289153">Chrome থেকে যান</translation>
 <translation id="3282210178675490297"><ph name="APP_NAME" />-এর সাথে একটি ট্যাব শেয়ার করা হচ্ছে</translation>
@@ -2863,6 +2865,7 @@
 <translation id="4029556917477724407"><ph name="PAGE_TITLE" /> পৃষ্ঠা থেকে ফিরে আসুন</translation>
 <translation id="4031179711345676612">মাইক্রোফোন ব্যবহারের অনুমতি দেওয়া হয়েছে</translation>
 <translation id="4031527940632463547">সেন্সরগুলি ব্লক করা হয়েছে</translation>
+<translation id="4032175885665689035">অনেক ট্যাব খোলা আছে কি?</translation>
 <translation id="4033471457476425443">নতুন ফোল্ডার যোগ করুন</translation>
 <translation id="4033963223187371752">নিরাপদ সাইট ছবি বা ওয়েব ফ্রেমের মতো এমন কন্টেন্ট এম্বেড করতে পারে যা নিরাপদ নয়</translation>
 <translation id="4034824040120875894">প্রিন্টার</translation>
@@ -6467,6 +6470,7 @@
 <translation id="8018298733481692628">এই প্রোফাইল মুছতে চান?</translation>
 <translation id="8018313076035239964">ওয়েবসাইটগুলি কোন তথ্য ব্যবহার করতে পারবে এবং আপনাকে কোন কোন কন্টেন্ট দেখাতে পারবে তা নিয়ন্ত্রণ করে</translation>
 <translation id="801927266093816478">সাইট কীভাবে কুকি ও আপনার ডেটা ব্যবহার করে তা ম্যানেজ করুন</translation>
+<translation id="8019287756929464919">এইসব ফিচারের মধ্যে কিছু ফিচার Google-কে ডেটা পাঠায়। বিবরণের জন্য সংশ্লিষ্ট সেটিংস পর্যালোচনা করুন</translation>
 <translation id="802154636333426148">ডাউনলোড করা যায়নি</translation>
 <translation id="8023133589013344428">ChromeOS Flex সেটিংসে ভাষা ম্যানেজ করুন</translation>
 <translation id="8023801379949507775">এক্সটেনশগুলি এখনই আপডেট করুন</translation>
@@ -6607,6 +6611,7 @@
 <translation id="8163152278172770963">'ছবির-মধ্যে-ছবি' মোডে অটোমেটিক প্রবেশ করার জন্য সাইটকে অনুমতি দেবেন না</translation>
 <translation id="8163708146810922598">সবচেয়ে পুরনো</translation>
 <translation id="8164842729077473463">সুরক্ষিত কন্টেন্ট চালানোর জন্য এই সাইটকে শনাক্তকারী ব্যবহার করা থেকে ব্লক করা চালিয়ে যান</translation>
+<translation id="8165789580595874008">এটি এখনই ব্যবহার করে দেখুন</translation>
 <translation id="8168423969194642240">আপনি এখন Gemini-এর সাহায্যে ব্রাউজ করতে পারবেন যা কাজের জন্য তৈরি করা হয়েছে। এটি তথ্য খুঁজে পেতে এবং আপনার প্রতিষ্ঠানের ফাইল ও পরিষেবার ভিত্তিতে উত্তর দিতে পারবে।</translation>
 <translation id="8168435359814927499">কন্টেন্ট</translation>
 <translation id="8169165065843881617">{NUM_TABS,plural, =1{রিডিং তালিকাতে ট্যাব যোগ করুন}one{রিডিং তালিকাতে ট্যাব যোগ করুন}other{রিডিং তালিকাতে ট্যাব যোগ করুন}}</translation>
@@ -6698,6 +6703,7 @@
 <translation id="8260177673299865994">ডাউনলোড করার সময় সুরক্ষা উন্নত করুন</translation>
 <translation id="8261378640211443080">এই এক্সটেনশনটি <ph name="IDS_EXTENSION_WEB_STORE_TITLE" />-এ তালিকাভুক্ত নেই এবং হয়ত আপনাকে না জানিয়ে যোগ করা হয়েছে৷</translation>
 <translation id="8261506727792406068">মুছুন</translation>
+<translation id="8262511836401011407">আপনার পৃষ্ঠার টাইটেলের আরও বেশি অংশ দেখুন</translation>
 <translation id="8263149565724023141">সম্পর্কিত অ্যাপ্লিকেশন</translation>
 <translation id="8263228331881858381">পাসকী সেভ করা হয়েছে</translation>
 <translation id="8264024885325823677">এই সেটিং আপনার অ্যাডমিনিস্ট্রেটর ম্যানেজ করে থাকে।</translation>
@@ -6821,6 +6827,7 @@
 <translation id="8398877366907290961">যাইহোক এগিয়ে যান</translation>
 <translation id="8399282673057829204">পাসওয়ার্ড দেখুন</translation>
 <translation id="8399889560226245071">{SELECTED_ITEMS,plural, =0{বুকমার্ক}=1{বুকমার্ক ({SELECTED_ITEMS}টি)}one{বুকমার্ক ({SELECTED_ITEMS}টি)}other{বুকমার্ক ({SELECTED_ITEMS}টি)}}</translation>
+<translation id="8401381774125364040">আপনার ট্যাব পাশে সরানোর চেষ্টা করুন</translation>
 <translation id="8403807918453631441">আপনি পাসওয়ার্ড সেভ করলে <ph name="BRAND" /> সেটি চেক করতে পারবে</translation>
 <translation id="8405118833120731611">{0,plural, =1{এই প্রোফাইল বন্ধ করুন}one{এই প্রোফাইল বন্ধ করুন (#টি উইন্ডো)}other{এই প্রোফাইল বন্ধ করুন (#টি উইন্ডো)}}</translation>
 <translation id="8407199357649073301">লগ লেভেল:</translation>

@@ -182,12 +182,14 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="1176471985365269981">Nettsteder som ikke har lov til å redigere filer eller mapper på enheten</translation>
 <translation id="1177548198167638471">Ikke spør igjen</translation>
 <translation id="1177863135347784049">Tilpasset</translation>
+<translation id="1177936198506050342">Tilkoblingen mislyktes (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Har tillatelse til å lese og endre dette nettstedet</translation>
 <translation id="1178581264944972037">Stans midlertidig</translation>
 <translation id="117916940443676133">Sikkerhetsnøkkelen din er ikke beskyttet med PIN-kode. For å administrere påloggingsinformasjon må du opprette en PIN-kode først.</translation>
 <translation id="1179400851034021914">IBAN-nummeret er ugyldig</translation>
 <translation id="118057123461613219">Enorme besparelser</translation>
 <translation id="1181037720776840403">Fjern</translation>
+<translation id="1182836053331840193">Skjult. Finn moduler i Tilpass Chrome</translation>
 <translation id="1184037892196730210">Kan ikke caste skjermen</translation>
 <translation id="1187214683155615962">Varsel om ytelsesproblemer</translation>
 <translation id="1187722533808055681">Inaktive oppvåkninger</translation>
@@ -974,6 +976,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="2051669996101374349">Bruk HTTPS når det er mulig, og bli advart før innlasting av nettsteder som ikke støtter dette. Du kan ikke endre denne innstillingen siden Avansert beskyttelse er slått på.</translation>
 <translation id="2052353138844549871">Det anbefales ikke å bruke Gemini Enterprise med en profil som ikke administreres</translation>
 <translation id="2052723746739622752">Løsne Gemini</translation>
+<translation id="2054657007637467767">Tjenesten er utilgjengelig. Prøv på nytt senere.</translation>
 <translation id="2061366302742593739">Ingenting å vise</translation>
 <translation id="2061589908388230480">Hvis Chromium finner et av passordene dine i et offentlig databrudd, kan Google Passordlagring tilby å endre passordet for deg hvis du er logget på. <ph name="BEGIN_LINK" />Mer om automatisk passordendring<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Slett data når du lukker alle vinduer. Dataene behandles på samme måte som nettstedet du besøker</translation>
@@ -1943,6 +1946,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3109161228145689140">privat, anonym, snike, hemmelig, sikkerhet, sporingsbeskyttelse, informasjonskapsler, tøm, buffer, åpne inkognitovindu</translation>
 <translation id="3109206895301430738">Lagrede fanegrupper</translation>
 <translation id="3109724472072898302">Skjult</translation>
+<translation id="3111160012329776038">Gjør denne siden til din egen</translation>
 <translation id="3112378005171663295">Skjul</translation>
 <translation id="3112532142993641404">Logg på og synkroniser loggen for å få fanene fra de andre enhetene. Du får også bokmerkene med mer på alle enheter. Du kan når som helst stoppe synkroniseringen i innstillingene. Google kan gi Søk og andre tjenester personlig preg basert på loggen.</translation>
 <translation id="311347022006935575">La til denne fanen</translation>
@@ -2483,6 +2487,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="3666196264870170605">Dump for feilsøking av Intel wifi-nettverkskort</translation>
 <translation id="3666971425390608309">Nedlastingen er satt på pause: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Bruk fanegruppene dine på <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Ha undersøkelsene, planene og notatene dine lett tilgjengelig.</translation>
 <translation id="3668703890943804691">Oppgaven er stoppet</translation>
 <translation id="3670113805793654926">Enheter fra alle leverandører</translation>
 <translation id="3670159164851218963">Logg for AI-modus</translation>
@@ -2900,6 +2905,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Innstillingene er lagret. Synkronisering er startet.</translation>
+<translation id="4091346685368677743">Del med systemlyd. Lyden fra denne enheten kuttes for å unngå feedback.</translation>
 <translation id="4092709865241032354">For å hjelpe Google Passordlagring med å lagre påloggingsinformasjonen din, legg til brukernavnet ditt for dette nettstedet</translation>
 <translation id="4093955363990068916">Lokal fil:</translation>
 <translation id="4095425503313512126">Surfing og søk er raskere</translation>
@@ -4195,6 +4201,7 @@ Du kan når som helst sjekke passordene dine i <ph name="GOOGLE_PASSWORD_MANAGER
 <translation id="5541091577812545428">Passordet ble ikke endret</translation>
 <translation id="5542132724887566711">Profil</translation>
 <translation id="5543983818738093899">Sjekker statusen …</translation>
+<translation id="5544910982070988770">Dagen din i korte trekk</translation>
 <translation id="554517701842997186">Gjengivelse</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Legg fanen til i en gruppe}other{Legg fanene til i en gruppe}}</translation>
 <translation id="554535686826424776">Finn kuponger</translation>
@@ -5136,6 +5143,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="6602937173026466876">Tilgang til skriverne dine</translation>
 <translation id="6603185457265641428">Velg om loggen skal synkroniseres</translation>
 <translation id="6605847144724004692">Ikke vurdert av noen brukere ennå.</translation>
+<translation id="6607616419565585433">Ugyldig påloggingsinformasjon (påloggingsinformasjonen ble avvist av tjeneren).</translation>
 <translation id="6607831829715835317">Flere verktøy</translation>
 <translation id="6608725880745776452">Få passordene dine med mer fra <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Påloggingsdata blir lagret på denne enheten når du går ut av Inkognitomodus. Du kan logge på dette nettstedet med enheten din igjen senere.</translation>
@@ -5492,6 +5500,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="697312151395002334">Nettsteder som har lov til å sende forgrunnsvinduer og bruke viderekoblinger</translation>
 <translation id="69739764870135975">Hvis Google også er standardsøkemotoren din, ser du bedre og mer kontekstuelt relevante forslag</translation>
 <translation id="6975703659587052829">viktig sikkerhetsoppdatering</translation>
+<translation id="6977072448896632778">Forespørselen ble avbrutt.</translation>
 <translation id="6978121630131642226">Søkemotorer</translation>
 <translation id="6979041727349121225">Strømsparing</translation>
 <translation id="6979044105893951891">starte og avslutte administrerte gjesteøkter</translation>
@@ -5993,6 +6002,7 @@ Du har # passord til som er utsatt for sikkerhetsbrudd. Google Passordlagring an
 <translation id="749028671485790643">Person <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Sjekk resten av passordene</translation>
 <translation id="7493355200491857618">Identifikatorer for beskyttet innhold ble avvist</translation>
+<translation id="7496914811650928195">Søk og snarveier</translation>
 <translation id="7497981768003291373">Du har ingen nylig lagrede WebRTC-tekstlogger.</translation>
 <translation id="7502220299952823578">Legg til på «La disse nettstedene alltid være aktive»-listen</translation>
 <translation id="7502528909759062987">Sett casting av fanen til <ph name="DEVICE_NAME" /> på pause</translation>
@@ -6954,6 +6964,7 @@ Oppbevar nøkkelfilen på et trygt sted. Du får bruk for den når du skal oppre
 <translation id="8564894539416715395">Ny fane-siden</translation>
 <translation id="8565021320663436446">Vil du fjerne <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Et nytt passord er mottatt</translation>
+<translation id="8567071953506976243">Bla gjennom moduler</translation>
 <translation id="8569682776816196752">Ingen destinasjoner ble funnet</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" />-regler</translation>
 <translation id="8571213806525832805">Siste 4 uker</translation>

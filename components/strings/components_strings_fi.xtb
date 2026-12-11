@@ -858,6 +858,7 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="2413528052993050574">Palvelin ei voinut todistaa olevansa <ph name="DOMAIN" />; sen suojausvarmenne ei välttämättä ole voimassa. Tämä voi johtua määritysvirheestä tai verkkoyhteytesi siepanneesta hyökkääjästä.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Tumma</translation>
+<translation id="2425492359998362660">Allekirjoittamaton</translation>
 <translation id="2429702686644080813">Kirjaudu sisään, niin voit tallentaa videon</translation>
 <translation id="2429716554270894715">Kangas (vedenpitävä)</translation>
 <translation id="2436186046335138073">Haluatko tahon <ph name="HANDLER_HOSTNAME" /> avaavan kaikki <ph name="PROTOCOL" />-linkit?</translation>
@@ -1021,6 +1022,7 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="2679659833697380">Tiedot tallennetaan laitteelle</translation>
 <translation id="2683195745483370038">Muita tuloksia löytyi</translation>
 <translation id="2686919536310834199">Lähetä palautetta Auta minua kirjoittamaan ‐ominaisuudesta.</translation>
+<translation id="2687416458665007743">Lue lisää ja muuta valintoja asetuksista</translation>
 <translation id="2687555958734450033">Sopivin koko</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Kyllä, jatka</translation>
@@ -1171,6 +1173,7 @@ Muussa tapauksessa tämä estetään tietosuoja-asetuksilla. Jos sallit tämän,
 <translation id="2962073860865348475">12 x 18 tuumaa</translation>
 <translation id="2965779286557330949">Vielä muutama sekunti…</translation>
 <translation id="2967098518029543669">tallenna se Google-tilillesi</translation>
+<translation id="2970246374182665350">Kun olet kirjautuneena sisään, <ph name="DOMAIN" /> voi vahvistaa osoitteen (<ph name="EMAIL" />) tuetuilla sivustoilla, jotta sinun ei tarvitse tarkistaa sähköpostiasi. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Tee uudelleen</translation>
 <translation id="2974468223369775963">Tätä IBAN-numeroa ei voitu tallentaa Google-tilillesi. Se on sen sijaan tallennettu Chromeen tällä laitteella. Chrome kysyy tätä seuraavan kerran, kun käytät tätä IBAN-numeroa.</translation>
 <translation id="297667759942911166">Tee yhteistyötä välilehtiryhmissä</translation>

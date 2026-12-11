@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Ова радња не може да се опозове</translation>
 <translation id="2969979262385602596">Пријављивање није успело. Пробајте поново касније.</translation>
 <translation id="2975761176769946178">URL је обавезан</translation>
+<translation id="2976021065742004496">Купујте, планирајте и поставите питање о било чему на страници</translation>
 <translation id="297667759942911166">Сарађујте у групама картица</translation>
 <translation id="2986080119218811913">Назад на <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Да бисте користили Gemini у Chrome-у, пријавите се у Chrome помоћу Google налога</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Заштита у реалном времену коју омогућава вештачка интелигенција од опасних сајтова, преузимања и додатака која се заснива на подацима прегледања који се шаљу Google-у</translation>
 <translation id="4231395118547300571">Обавештења Провере безбедности су укључена</translation>
 <translation id="4232817129213135694">Подешавајте приступне кључеве за овај уређај</translation>
+<translation id="4235373062340853035">Поставите питање о било чему на страници</translation>
 <translation id="4237377247299956313">Додирните <ph name="BEGIN_BOLD" />Подразумевана апликација за прегледање<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Сачувајте број регистрованог путника</translation>
 <translation id="4241893428331130998">Нема сачуваних лозинки ни приступних кључева</translation>
@@ -1470,6 +1472,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="5613297089029360427">Сортирај према најновијем</translation>
 <translation id="561349411957324076">Довршено</translation>
 <translation id="5614553682702429503">Желите ли да сачувате лозинку?</translation>
+<translation id="5614666236296939157">Аутоматска претрага</translation>
 <translation id="5617769621178348890">Отвори у апликацији Фајлови</translation>
 <translation id="5619871095170816857">Ова картица приказује последњу коришћену отворену картицу на свим синхронизованим уређајима у последња 24 сата.</translation>
 <translation id="5624120631404540903">Управљај лозинкама</translation>
@@ -1980,6 +1983,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="7154417656353909837">Уклони адресе</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Синхронизујте обележиваче, историју и други садржај на свим уређајима</translation>
+<translation id="7164359352230417740">Упоредите и резимирајте на више картица</translation>
 <translation id="7165323152084385463">Идентификациони број возила</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> може да користи камеру кад год посетите овај сајт</translation>
 <translation id="7173114856073700355">Отвори Подешавања</translation>
@@ -2336,6 +2340,7 @@ Handoff треба да се омогући у одељку General (Опште)
 <translation id="8233237502828137700">Затворите промотивни банер</translation>
 <translation id="823339794112333264">Укључи микрофон</translation>
 <translation id="8244387390464017490">Прилагоди стран. нове карт.</translation>
+<translation id="824542549449245880">Затвори Gemini</translation>
 <translation id="8250920743982581267">Документи</translation>
 <translation id="8258734532103758067">I've exported my data (Извезао/ла сам податке)</translation>
 <translation id="8258999165172757081">Додато</translation>

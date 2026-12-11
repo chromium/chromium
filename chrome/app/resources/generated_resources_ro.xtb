@@ -182,12 +182,14 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="1176471985365269981">Nu au permisiunea de a modifica fișiere sau dosare de pe dispozitiv</translation>
 <translation id="1177548198167638471">Nu mai întreba</translation>
 <translation id="1177863135347784049">Personalizează</translation>
+<translation id="1177936198506050342">Conexiunea nu a reușit (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Are permisiunea să citească și să modifice acest site</translation>
 <translation id="1178581264944972037">Întrerupe</translation>
 <translation id="117916940443676133">Cheia de securitate nu este protejată printr-un cod PIN. Pentru a gestiona datele de conectare, creează mai întâi un cod PIN.</translation>
 <translation id="1179400851034021914">Codul IBAN este nevalid</translation>
 <translation id="118057123461613219">Economii uriașe de memorie</translation>
 <translation id="1181037720776840403">Elimină</translation>
+<translation id="1182836053331840193">Ascuns. Găsește widgeturi în Personalizează Chrome</translation>
 <translation id="1184037892196730210">Ecranul nu poate fi proiectat</translation>
 <translation id="1187214683155615962">Alertă privind o problemă de performanță</translation>
 <translation id="1187722533808055681">Ieșiri din modul inactiv</translation>
@@ -967,6 +969,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="2051669996101374349">Folosește HTTPS ori de câte ori este posibil și primește un avertisment înainte de a încărca site-urile care nu acceptă acest protocol. Nu poți schimba această setare deoarece ai activată Protecția avansată.</translation>
 <translation id="2052353138844549871">Este posibil ca folosirea Gemini Enterprise cu un profil negestionat să nu fie recomandată</translation>
 <translation id="2052723746739622752">Anulează fixarea serviciului Gemini</translation>
+<translation id="2054657007637467767">Serviciul nu este disponibil. Încearcă din nou mai târziu.</translation>
 <translation id="2061366302742593739">Nimic de afișat</translation>
 <translation id="2061589908388230480">Dacă Chromium găsește una dintre parolele tale într-o încălcare a securității datelor publice, Managerul de parole Google se poate oferi să-ți schimbe parola dacă te-ai conectat. <ph name="BEGIN_LINK" />Mai multe despre schimbarea automată a parolei<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Șterge datele când închizi toate ferestrele. Datele sunt tratate la fel ca site-ul pe care îl accesezi</translation>
@@ -1933,6 +1936,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3109161228145689140">privat, anonim, invizibil, secret, siguranță, protecție împotriva urmăririi, cookie-uri, șterge, cache, deschide o fereastră incognito</translation>
 <translation id="3109206895301430738">Grupuri de file salvate</translation>
 <translation id="3109724472072898302">Restrâns</translation>
+<translation id="3111160012329776038">Personalizează această pagină</translation>
 <translation id="3112378005171663295">Restrânge</translation>
 <translation id="3112532142993641404">Pentru a accesa filele de pe alte dispozitive, conectează-te și sincronizează istoricul. În plus, vei putea accesa marcajele și alte date pe toate dispozitivele. Poți opri sincronizarea oricând din setări. Google poate personaliza Căutarea și alte servicii pe baza istoricului.</translation>
 <translation id="311347022006935575">A adăugat această filă</translation>
@@ -2472,6 +2476,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="3666196264870170605">Date pentru remedierea erorilor cardurilor de interfață cu rețeaua Intel Wi-Fi</translation>
 <translation id="3666971425390608309">Descărcare întreruptă: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Folosește grupurile de file pe <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Păstrează-ți cercetările, planurile și notele la îndemână.</translation>
 <translation id="3668703890943804691">Activitatea s-a oprit</translation>
 <translation id="3670113805793654926">Dispozitive de la orice furnizor</translation>
 <translation id="3670159164851218963">Istoricul Modului AI</translation>
@@ -2891,6 +2896,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Setările au fost salvate. Sincronizarea a început.</translation>
+<translation id="4091346685368677743">Permite accesul la conținutul audio din sistem. Sunetul dispozitivului va fi dezactivat pentru a evita feedbackul audio.</translation>
 <translation id="4092709865241032354">Pentru a ajuta Managerul de parole Google să-ți salveze informațiile de conectare, adaugă numele de utilizator pentru acest site</translation>
 <translation id="4093955363990068916">Fișier local:</translation>
 <translation id="4095425503313512126">Navigarea și căutarea sunt mai rapide</translation>
@@ -4186,6 +4192,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="5541091577812545428">Parola nu s-a schimbat</translation>
 <translation id="5542132724887566711">Profil</translation>
 <translation id="5543983818738093899">Se verifică starea...</translation>
+<translation id="5544910982070988770">Ziua ta în carduri</translation>
 <translation id="554517701842997186">Program de redare</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Adaugă fila într-un grup}few{Adaugă filele într-un grup}other{Adaugă filele într-un grup}}</translation>
 <translation id="554535686826424776">Găsește cupoane</translation>
@@ -5129,6 +5136,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="6602937173026466876">Accesează imprimantele</translation>
 <translation id="6603185457265641428">Alege dacă sincronizezi istoricul</translation>
 <translation id="6605847144724004692">Nu a fost încă evaluat de utilizatori.</translation>
+<translation id="6607616419565585433">Date de conectare nevalide (datele de conectare au fost respinse de server).</translation>
 <translation id="6607831829715835317">Mai multe instru&amp;mente</translation>
 <translation id="6608725880745776452">Accesează-ți parolele și alte date de pe <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Datele de conectare vor fi stocate pe acest dispozitiv după ce ieși din modul incognito. Vei putea să te reconectezi la site folosind dispozitivul.</translation>
@@ -5485,6 +5493,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="697312151395002334">Au permisiunea de a afișa ferestre pop-up și de a folosi redirecționări</translation>
 <translation id="69739764870135975">Dacă Google este și motorul tău de căutare prestabilit, vei vedea sugestii mai bune și mai relevante din punct de vedere contextual</translation>
 <translation id="6975703659587052829">actualizare de securitate importantă</translation>
+<translation id="6977072448896632778">Solicitarea a fost anulată.</translation>
 <translation id="6978121630131642226">Motoarele de căutare</translation>
 <translation id="6979041727349121225">Economisirea energiei</translation>
 <translation id="6979044105893951891">Lansează și închide sesiunile pentru invitați gestionate</translation>
@@ -5986,6 +5995,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="749028671485790643">Persoana <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Verifică parolele rămase</translation>
 <translation id="7493355200491857618">Identificatorii de conținut protejat au fost refuzați</translation>
+<translation id="7496914811650928195">Căutare și comenzi rapide</translation>
 <translation id="7497981768003291373">Nu ai jurnale text WebRTC înregistrate recent.</translation>
 <translation id="7502220299952823578">Adaugă în lista Menține întotdeauna active aceste site-uri</translation>
 <translation id="7502528909759062987">Întrerupe proiectarea filei pe <ph name="DEVICE_NAME" /></translation>
@@ -6947,6 +6957,7 @@ Păstrează fișierul cu cheia într-un loc sigur. Acesta va fi necesar la crear
 <translation id="8564894539416715395">Pagina Filă nouă</translation>
 <translation id="8565021320663436446">Excluzi pe <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">A fost primită o parolă nouă</translation>
+<translation id="8567071953506976243">Răsfoiește widgeturile</translation>
 <translation id="8569682776816196752">Nu au fost găsite destinații</translation>
 <translation id="857026972772582291">Politici <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">Ultimele 4 săptămâni</translation>

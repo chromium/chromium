@@ -5685,14 +5685,6 @@ https://chromeenterprise.google/policies/url-patterns。系統支援萬用字元
 <translation id="4593391169954484940">檔案的 SHA-256 雜湊值。</translation>
 <translation id="4594027034164195984">允許第三方映像檔顯示驗證提示</translation>
 <translation id="4594087525776615883">允許在 Chrome 中執行包裹追蹤功能</translation>
-<translation id="4594467366027975448">這項政策可設定 <ph name="PRODUCT_NAME" /> 用來儲存設定檔漫遊副本的目錄。
-
-      設定這項政策後，如果啟用了 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 政策，<ph name="PRODUCT_NAME" /> 將使用你提供的目錄來儲存設定檔漫遊副本。如果 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 政策已停用或未設定，系統就不會使用這項政策中儲存的值。
-
-      如需可使用的變數清單，請參閱 https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables。
-
-      在非 Windows 平台上，必須設定這項政策，漫遊設定檔才能運作。
-      在 Windows 上，如未設定這項政策，系統會使用預設的漫遊設定檔路徑。</translation>
 <translation id="4596517047440640833">PIN 碼解鎖</translation>
 <translation id="4596742680861734343">允許基於偵錯目的在裝置上執行網路封包擷取作業。
 
@@ -11664,9 +11656,6 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 
       這項政策將在 Chrome 第 115 版後移除。</translation>
 <translation id="841395160262233331">啟動器/搜尋鍵將無法變更功能鍵的行為，使用者也無法變更這項設定。</translation>
-<translation id="8415953438346821074">如果啟用這項設定，儲存在 <ph name="PRODUCT_NAME" /> 設定檔中的設定 (例如書籤、自動填入資料、密碼等) 將會一併寫入漫遊使用者設定檔資料夾中儲存的檔案，系統管理員也可以透過 <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> 政策指定這個檔案儲存的位置。啟用這項政策會停用雲端同步處理功能。
-
-      如果停用或不設定這項政策，系統只會使用一般本機設定檔。</translation>
 <translation id="841729187602695836">你可以設定網址模式清單，指定哪些網站能使用 Idle Detection API，不必徵求使用者同意。封鎖清單項目的優先順序高於許可清單項目，而許可清單項目的優先順序高於預設值。
 
 如要進一步瞭解有效的網站網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。這項政策只會根據來源進行比對，因此會忽略網址模式中的路徑。

@@ -453,7 +453,7 @@
 <translation id="5719854774000914513">网站可以请求连接到 HID 设备</translation>
 <translation id="5740126560802162366">网站可将数据保存在您的设备上</translation>
 <translation id="5743425052258407233">在您的所有设备上同步历史记录，以便您轻松继续未完成的操作</translation>
-<translation id="5749158352074143502">继续使用此标签页</translation>
+<translation id="5749158352074143502">继续浏览此标签页</translation>
 <translation id="5750869797196646528">手部追踪</translation>
 <translation id="5753570386948603678">从下载记录中删除</translation>
 <translation id="5771720122942595109">已禁用“<ph name="PERMISSION_1" />”权限</translation>
@@ -652,7 +652,7 @@
 <translation id="783819812427904514">将视频取消静音</translation>
 <translation id="7846076177841592234">取消选择</translation>
 <translation id="7882806643839505685">允许特定网站播放声音。</translation>
-<translation id="7891547341794213004">隐藏“继续使用此标签页”卡片</translation>
+<translation id="7891547341794213004">隐藏“继续浏览此标签页”卡片</translation>
 <translation id="789722939441020330">不允许网站自动下载多个文件</translation>
 <translation id="7940722705963108451">提醒我</translation>
 <translation id="7948081750384205628">详细了解“<ph name="SETTING_TITLE" />”</translation>

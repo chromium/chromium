@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Nie można tego cofnąć</translation>
 <translation id="2969979262385602596">Nie udało się zalogować. Spróbuj ponownie później.</translation>
 <translation id="2975761176769946178">Podanie URL-a jest wymagane</translation>
+<translation id="2976021065742004496">Kupuj, planuj i pytaj o dowolne treści na stronie</translation>
 <translation id="297667759942911166">Współpraca w grupach kart</translation>
 <translation id="2986080119218811913">Wróć do aplikacji <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Aby korzystać z Gemini w Chrome, zaloguj się w Chrome za pomocą konta Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Oparta na AI ochrona przed niebezpiecznymi stronami, pobieranymi plikami i rozszerzeniami, realizowana w czasie rzeczywistym dzięki wysyłaniu Twoich danych przeglądania do Google</translation>
 <translation id="4231395118547300571">Powiadomienia o kontroli zabezpieczeń są włączone</translation>
 <translation id="4232817129213135694">Skonfiguruj klucze dostępu dla tego urządzenia</translation>
+<translation id="4235373062340853035">Zapytaj o dowolne treści na stronie</translation>
 <translation id="4237377247299956313">Kliknij <ph name="BEGIN_BOLD" />Domyślna przeglądarka<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Zapisz numer KTN</translation>
 <translation id="4241893428331130998">Brak zapisanych haseł lub kluczy dostępu</translation>
@@ -1470,6 +1472,7 @@ Funkcja Handoff musi być też włączona w sekcji Ogólne w Ustawieniach, a urz
 <translation id="5613297089029360427">Sortuj od najnowszego</translation>
 <translation id="561349411957324076">Ukończono</translation>
 <translation id="5614553682702429503">Zapisać hasło?</translation>
+<translation id="5614666236296939157">Automatyczne wyszukiwanie</translation>
 <translation id="5617769621178348890">Otwórz w aplikacji Pliki</translation>
 <translation id="5619871095170816857">Ta karta pokazuje ostatnio używaną otwartą kartę z minionych 24 godzin ze wszystkich zsynchronizowanych urządzeń.</translation>
 <translation id="5624120631404540903">Zarządzaj hasłami</translation>
@@ -1980,6 +1983,7 @@ Aby kontynuować na komputerze, przełącz się na <ph name="OTHER_EMAIL" />. B�
 <translation id="7154417656353909837">Usuń adresy</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Synchronizuj zakładki, historię i inne dane na wszystkich swoich urządzeniach</translation>
+<translation id="7164359352230417740">Porównuj i podsumowuj treści na wielu kartach</translation>
 <translation id="7165323152084385463">Numer VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> może używać aparatu, gdy odwiedzasz tę witrynę</translation>
 <translation id="7173114856073700355">Otwórz Ustawienia</translation>
@@ -2336,6 +2340,7 @@ Możesz to wznowić w dowolnym momencie.</translation>
 <translation id="8233237502828137700">Zamknij baner promocyjny</translation>
 <translation id="823339794112333264">Włącz mikrofon</translation>
 <translation id="8244387390464017490">Dostosuj stronę nowej karty</translation>
+<translation id="824542549449245880">Zamknij Gemini</translation>
 <translation id="8250920743982581267">Dokumenty</translation>
 <translation id="8258734532103758067">Dane zostały wyeksportowane</translation>
 <translation id="8258999165172757081">Dodano</translation>

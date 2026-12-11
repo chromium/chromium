@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Esta acción no se puede deshacer</translation>
 <translation id="2969979262385602596">Error al iniciar sesión. Inténtalo más tarde.</translation>
 <translation id="2975761176769946178">Debes introducir una URL</translation>
+<translation id="2976021065742004496">Compra, planifica y pregunta sobre cualquier cosa que aparezca en la página que estás viendo</translation>
 <translation id="297667759942911166">Colabora en grupos de pestañas</translation>
 <translation id="2986080119218811913">Volver a <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Para usar Gemini en Chrome, inicia sesión en Chrome con tu cuenta de Google</translation>
@@ -1021,6 +1022,7 @@
 <translation id="422477017457571619">Protección basada en IA en tiempo real contra descargas, extensiones y sitios peligrosos, que se basa en el envío de tus datos de navegación a Google.</translation>
 <translation id="4231395118547300571">Notificaciones de Comprobación de tu estado activadas</translation>
 <translation id="4232817129213135694">Configurar llaves de acceso para este dispositivo</translation>
+<translation id="4235373062340853035">Pregunta sobre cualquier cosa que aparezca en tu página</translation>
 <translation id="4237377247299956313">Toca <ph name="BEGIN_BOLD" />Navegador predeterminado<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Guardar número de viajero conocido</translation>
 <translation id="4241893428331130998">No hay contraseñas ni llaves de acceso guardadas</translation>
@@ -1469,6 +1471,7 @@ Handoff también debe estar habilitado en la sección General de Ajustes del sis
 <translation id="5613297089029360427">Ordenar por más recientes</translation>
 <translation id="561349411957324076">Finalizado</translation>
 <translation id="5614553682702429503">¿Guardar la contraseña?</translation>
+<translation id="5614666236296939157">Búsqueda automática</translation>
 <translation id="5617769621178348890">Abrir en la app Archivos</translation>
 <translation id="5619871095170816857">Esta tarjeta muestra la última pestaña abierta que has usado en todos los dispositivos sincronizados en las últimas 24 horas.</translation>
 <translation id="5624120631404540903">Gestionar contraseñas</translation>
@@ -1979,6 +1982,7 @@ Para continuar desde tu ordenador, cambia a <ph name="OTHER_EMAIL" />. Podrás a
 <translation id="7154417656353909837">Quitar direcciones</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Sincroniza tus marcadores, tu historial y otras opciones en todos tus dispositivos</translation>
+<translation id="7164359352230417740">Compara y resume en varias pestañas</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> puede usar tu cámara siempre que visites este sitio</translation>
 <translation id="7173114856073700355">Abrir Configuración</translation>
@@ -2334,6 +2338,7 @@ Puedes reiniciar Level Up en cualquier momento.</translation>
 <translation id="8233237502828137700">Cerrar banner de promoción</translation>
 <translation id="823339794112333264">Activar micrófono</translation>
 <translation id="8244387390464017490">Personalizar Nueva pestaña</translation>
+<translation id="824542549449245880">Cerrar Gemini</translation>
 <translation id="8250920743982581267">Documentos</translation>
 <translation id="8258734532103758067">He exportado mis datos</translation>
 <translation id="8258999165172757081">Añadido</translation>

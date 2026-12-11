@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Hindi maa-undo ang aksyong ito</translation>
 <translation id="2969979262385602596">Hindi nakapag-sign in. Pakisubukang muli mamaya.</translation>
 <translation id="2975761176769946178">Kinakailangan ng URL</translation>
+<translation id="2976021065742004496">Mamili, magplano, at magtanong tungkol sa anumang nasa page mo</translation>
 <translation id="297667759942911166">Makipag-collaborate sa mga grupo ng tab</translation>
 <translation id="2986080119218811913">Bumalik sa <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Para magamit ang Gemini sa Chrome, mag-sign in sa Chrome gamit ang iyong Google Account</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Real-time at AI-powered na proteksyon laban sa mga mapanganib na site, download, at extension na nakabatay sa iyong data mula sa pag-browse na ipinapadala sa Google</translation>
 <translation id="4231395118547300571">Naka-on ang mga notification sa Pag-check sa Kaligtasan</translation>
 <translation id="4232817129213135694">Mag-set up ng mga passkey para sa device na ito</translation>
+<translation id="4235373062340853035">Magtanong tungkol sa anumang nasa page mo</translation>
 <translation id="4237377247299956313">I-tap ang <ph name="BEGIN_BOLD" />Default na Browser App<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">I-save ang Known Traveler Number</translation>
 <translation id="4241893428331130998">Walang naka-save na password o passkey</translation>
@@ -1470,6 +1472,7 @@ Dapat ding naka-enable ang handoff sa Pangkalahatang seksyon ng Mga Setting, at 
 <translation id="5613297089029360427">Pagbukud-bukurin ayon sa pinakabago</translation>
 <translation id="561349411957324076">Nakumpleto</translation>
 <translation id="5614553682702429503">I-save ang password?</translation>
+<translation id="5614666236296939157">Awtomatikong paghahanap</translation>
 <translation id="5617769621178348890">Buksan sa App na Mga File</translation>
 <translation id="5619871095170816857">Ipinapakita ng card na ito ang iyong huling ginamit na bukas na tab sa lahat ng naka-sync na device mo sa loob ng nakalipas na 24 na oras.</translation>
 <translation id="5624120631404540903">Pamahalaan ang mga password</translation>
@@ -1980,6 +1983,7 @@ Para magpatuloy mula sa iyong computer, lumipat sa <ph name="OTHER_EMAIL" />. Ma
 <translation id="7154417656353909837">Alisin ang mga address</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">I-sync ang iyong mga bookmark, history, at higit pa sa lahat ng device</translation>
+<translation id="7164359352230417740">Maghambing at magbuod sa maraming tab</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">Pinapayagan ang <ph name="SITE_DOMAIN" /> na gamitin ang iyong camera sa tuwing bibisita ka sa site na ito</translation>
 <translation id="7173114856073700355">Buksan ang Mga Setting</translation>
@@ -2336,6 +2340,7 @@ Puwede kang mag-restart anumang oras.</translation>
 <translation id="8233237502828137700">Isara ang banner ng promo</translation>
 <translation id="823339794112333264">I-on ang mikropono</translation>
 <translation id="8244387390464017490">I-customize ang bagong tab</translation>
+<translation id="824542549449245880">Isara ang Gemini</translation>
 <translation id="8250920743982581267">Mga Dokumento</translation>
 <translation id="8258734532103758067">Na-export ko na ang aking data</translation>
 <translation id="8258999165172757081">Naidagdag</translation>

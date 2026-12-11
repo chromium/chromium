@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">Iščite po <ph name="CATEGORY" />, datotekah, aplikacijah in drugem.</translation>
 <translation id="2003130567827682533">Če želite aktivirati podatke omrežja »<ph name="NAME" />«, se najprej povežite z omrežjem Wi-Fi.</translation>
 <translation id="2011174342667534258">Različica kompleta za razvoj programske opreme:</translation>
-<translation id="2017334798163366053">Onemogoči zbiranje podatkov o učinkovitosti delovanja</translation>
 <translation id="2017770349934140286">Google Play in aplikacije, ki ste jih prenesli iz Googla Play, bodo izbrisani iz tega Chromebooka.
     <ph name="LINE_BREAKS1" />
     Prav tako bo morda izbrisana vsebina, ki ste jo kupili v Googlu Play, denimo filmi, TV-oddaje, glasba in knjige, ter tudi nakupi v drugih aplikacijah.
@@ -1156,7 +1155,6 @@ Priklopite napravo v vir napajanja.</translation>
 <translation id="3796648294839530037">Priljubljena omrežja:</translation>
 <translation id="3798670284305777884">Zvočnik (vgrajeni)</translation>
 <translation id="3799080171973636491">Pritisnili ste bližnjično tipko za celozaslonsko lupo. Ali jo želite vklopiti?</translation>
-<translation id="380408572480438692">Če omogočite zbiranje podatkov o učinkovitosti delovanja, boste Googlu pomagali sčasoma izboljšati sistem. Nobeni podatki se ne pošljejo, dokler ne pošljete poročila (Alt–Shift–I), v katerega vključite podatke o učinkovitosti delovanja. Na to stran se lahko kadar koli vrnete in onemogočite zbiranje podatkov.</translation>
 <translation id="3804737937830804242">Strni fotoaparat</translation>
 <translation id="3807249107536149332">Razširitev <ph name="EXTENSION_NAME" /> (ID razširitve »<ph name="EXTENSION_ID" />«) ni dovoljena na zaslonu za prijavo.</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 emodži. Ni drugih rezultatov.}one{# emodži. Ni drugih rezultatov.}two{# emodžija. Ni drugih rezultatov.}few{# emodžiji. Ni drugih rezultatov.}other{# emodžijev. Ni drugih rezultatov.}}</translation>
@@ -2309,7 +2307,6 @@ Nobena naprava ni povezana.</translation>
 <translation id="6537924328260219877">Moč signala je <ph name="SIGNAL_STRENGTH" />, stanje baterije telefona je <ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">Napaka pri zaznavanju kode</translation>
 <translation id="6539852571005954999">Pregledovanje prenosa: <ph name="FILENAME" /></translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />Opomba:<ph name="END_BOLD" /> Omogočite samo, če veste, kaj delate, ali če je bilo to zahtevano od vas, ker lahko zbiranje podatkov zmanjša učinkovitost delovanja.</translation>
 <translation id="6542521951477560771">Predvajanje v napravi <ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emodžiji, GIF-i in drugo</translation>
 <translation id="6543942526104794893">Ali ste prepričani, da želite izklopiti obrazne poteze?</translation>
@@ -2405,7 +2402,6 @@ Nova namestitev</translation>
 <translation id="6745592621698551453">Posodobi</translation>
 <translation id="6747985245839783873">Baterija je <ph name="PERCENTAGE" />-odstotno napolnjena. Varčevanje z energijo baterije je vklopljeno.</translation>
 <translation id="6751052314767925245">Uveljavil vaš skrbnik</translation>
-<translation id="6751826523481687655">Sledenje učinkovitosti delovanja je vklopljeno</translation>
 <translation id="6752912906630585008">Namizje <ph name="REMOVED_DESK" /> je bilo odstranjeno in združeno z namizjem <ph name="RECEIVE_DESK" /></translation>
 <translation id="6753390234084146956">zavihkih</translation>
 <translation id="6754918760968695779">Hitro vstavljanje</translation>
@@ -2932,7 +2928,6 @@ Nova namestitev</translation>
 <translation id="7963689218131240420">Način »Ne moti« je izklopljen.</translation>
 <translation id="7963992254934562106">Iz: <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">Izberite mapo …</translation>
-<translation id="7968833647796919681">Omogoči zbiranje podatkov o učinkovitosti delovanja</translation>
 <translation id="7973756967040444713">Zapri orodno vrstico</translation>
 <translation id="797512352675305461">Vklop ali izklop celozaslonske lupe</translation>
 <translation id="7977927628060636163">Iskanje mobilnih omrežij ...</translation>
@@ -3216,7 +3211,6 @@ Nova namestitev</translation>
 <translation id="8679054765393461130">Seznam za izbiro omrežja za upodabljanje bo pogosto sprožil iskanje Wi-Fi-ja; to lahko vpliva na delovanje omrežja Wi-Fi.</translation>
 <translation id="8679158879996532670">Prikaz nastavitev Osredotočenosti. Osredotočenost je vklopljena, še <ph name="REMAINING_TIME" />.</translation>
 <translation id="8682730193597992579">Tiskalnik <ph name="PRINTER_NAME" /> je povezan in pripravljen</translation>
-<translation id="8683506306463609433">Sledenje učinkovitosti delovanja je aktivno</translation>
 <translation id="8698432579173128320">Varnostno kopiranje v Google Drive. Kadar koli lahko preprosto obnovite podatke v napravi ali zamenjate napravo z drugo. Varnostne kopije vključujejo podatke aplikacij. Varnostne kopije so naložene v Google in šifrirane z geslom za račun Google. <ph name="BEGIN_LINK1" />Preberite več o varnostnem kopiranju<ph name="BEGIN_LINK1_END" />Več o tem<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">Uporaba lokacije. Aplikacijam in storitvam z dovoljenjem za lokacijo dovolite uporabo lokacije vaše naprave. Google morda redno pridobiva podatke o lokaciji in te podatke anonimno uporablja za izboljšanje natančnosti zaznavanja lokacije in storitev na podlagi lokacije. <ph name="BEGIN_LINK1" />Več o lokaciji<ph name="BEGIN_LINK1_END" />Več o tem<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">Vaša naprava <ph name="DEVICE_TYPE" /> je bila zaklenjena.</translation>

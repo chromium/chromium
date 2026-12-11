@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">Busca <ph name="CATEGORY" />, archivos, apps y más.</translation>
 <translation id="2003130567827682533">Para activar los datos de "<ph name="NAME" />", debes conectarte a una red Wi-Fi</translation>
 <translation id="2011174342667534258">Versión del SDK:</translation>
-<translation id="2017334798163366053">Inhabilitar recopilación de datos de rendimiento</translation>
 <translation id="2017770349934140286">Se borrarán de esta Chromebook Google Play y las apps que hayas descargado de Google Play.
     <ph name="LINE_BREAKS1" />
     Es posible que también se borre el contenido que compraste en Google Play, como películas, programas de TV, música y libros, así como compras de otras apps.
@@ -1157,7 +1156,6 @@ Todos los usuarios deben salir de sus cuentas para continuar.</translation>
 <translation id="3796648294839530037">Redes favoritas:</translation>
 <translation id="3798670284305777884">Bocina (interna)</translation>
 <translation id="3799080171973636491">Presionaste la combinación de teclas para activar la lupa de pantalla completa. ¿Quieres activarla?</translation>
-<translation id="380408572480438692">Si habilitas la recopilación de datos de rendimiento, ayudarás a Google a mejorar el sistema con el tiempo. Para que se envíen los datos, debes presentar un informe de comentarios (Alt+Mayúscula+I) e incluir datos de rendimiento. Puedes volver a esta pantalla para inhabilitar la recopilación en cualquier momento.</translation>
 <translation id="3804737937830804242">Contraer la cámara</translation>
 <translation id="3807249107536149332">No se permite <ph name="EXTENSION_NAME" /> (ID de la extensión "<ph name="EXTENSION_ID" />") en una pantalla de acceso.</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 emoji. No hay más resultados.}other{# emojis. No hay más resultados.}}</translation>
@@ -2304,7 +2302,6 @@ No hay dispositivos conectados.</translation>
 <translation id="6537924328260219877">Intensidad de la señal: <ph name="SIGNAL_STRENGTH" />, nivel de batería del teléfono: <ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">No se pudo detectar el código</translation>
 <translation id="6539852571005954999">Análisis de descargas: <ph name="FILENAME" /></translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />Nota:<ph name="END_BOLD" /> Solo debes habilitar esta opción si sabes lo que estás haciendo o si alguien te lo solicitó, ya que la recopilación de datos puede reducir el rendimiento.</translation>
 <translation id="6542521951477560771">Transmitiendo a <ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emojis, GIFs y mucho más</translation>
 <translation id="6543942526104794893">¿Confirmas que quieres desactivar los gestos faciales?</translation>
@@ -2400,7 +2397,6 @@ Nueva instalación</translation>
 <translation id="6745592621698551453">Actualizar ahora</translation>
 <translation id="6747985245839783873">Batería al <ph name="PERCENTAGE" />% Se activó el Ahorro de batería.</translation>
 <translation id="6751052314767925245">El administrador controla la función</translation>
-<translation id="6751826523481687655">Se activó el registro del rendimiento</translation>
 <translation id="6752912906630585008">Se quitó el escritorio <ph name="REMOVED_DESK" /> y se combinó con el <ph name="RECEIVE_DESK" /></translation>
 <translation id="6753390234084146956">pestañas</translation>
 <translation id="6754918760968695779">Insertar rápido</translation>
@@ -2927,7 +2923,6 @@ Para apagarlo, vuelve a mantener presionado el botón de encendido.</translation
 <translation id="7963689218131240420">La función No interrumpir está desactivada.</translation>
 <translation id="7963992254934562106">De <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">Seleccionar carpeta…</translation>
-<translation id="7968833647796919681">Habilitar recopilación de datos de rendimiento</translation>
 <translation id="7973756967040444713">Cerrar barra de herramientas</translation>
 <translation id="797512352675305461">Activar o desactivar la lupa de pantalla completa</translation>
 <translation id="7977927628060636163">Buscando redes móviles…</translation>
@@ -3211,7 +3206,6 @@ Para apagarlo, vuelve a mantener presionado el botón de encendido.</translation
 <translation id="8679054765393461130">La lista de renderización de la selección de red activará el Wi-Fi para realizar análisis con frecuencia. Esto puede afectar el rendimiento de tu red Wi-Fi.</translation>
 <translation id="8679158879996532670">Mostrar la configuración del Modo sin distracciones. El Modo sin distracciones está activado. Tiempo restante: <ph name="REMAINING_TIME" />.</translation>
 <translation id="8682730193597992579"><ph name="PRINTER_NAME" /> está conectada y lista para usarse</translation>
-<translation id="8683506306463609433">Registro del rendimiento activado</translation>
 <translation id="8698432579173128320">Crear una copia de seguridad en Google Drive. Restablece tus datos o cambia de dispositivo en cualquier momento con facilidad. Se incluyen datos de apps. Las copias de seguridad se suben a Google y se encriptan con la contraseña de tu Cuenta de Google. <ph name="BEGIN_LINK1" />Más información sobre las copias de seguridad<ph name="BEGIN_LINK1_END" />Más información<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">Usar la ubicación. Permite que las apps y los servicios con permiso de ubicación usen la ubicación de tu dispositivo. Es posible que Google recopile datos de ubicación periódicamente y los use de forma anónima para mejorar la precisión de la ubicación y los servicios basados en ella. <ph name="BEGIN_LINK1" />Más información sobre la ubicación<ph name="BEGIN_LINK1_END" />Más información<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">Se bloqueó tu <ph name="DEVICE_TYPE" />.</translation>

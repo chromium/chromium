@@ -414,6 +414,7 @@
 <translation id="1683083957814090281">ធ្វើបច្ចុប្បន្នភាពយានជំនិះដោយសុវត្ថិភាព</translation>
 <translation id="168693727862418163">តម្លៃគោលការណ៍នេះមិនត្រូវនឹងគំនូស​តាងរបស់វាទេ ហើយនឹងមិនត្រូវបានអើពើទេ។</translation>
 <translation id="168841957122794586">វិញ្ញាបនប័ត្រម៉ាស៊ីនមេផ្ទុកសោគ្រីបខ្សោយ។</translation>
+<translation id="1688473540025662423">ដក <ph name="ATTACHMENT_TITLE" /> ចេញ</translation>
 <translation id="1688718429648938412">រក្សាទុក​កាតសមាជិក​ទៅក្នុង Wallet</translation>
 <translation id="1689333818294560261">ឈ្មោះ​ហៅក្រៅ</translation>
 <translation id="1699651774646344471">ឥឡូវនេះ អ្នកអាចប្រើ​អាសយដ្ឋាន​ពីគណនី Google របស់អ្នក​បានហើយ</translation>
@@ -861,6 +862,7 @@
 អាចត្រូវបានបញ្ឈប់សុពលភាព។ នេះអាចបណ្តាលមកពីការកំណត់មិនត្រឹមត្រូវ ឬមានការស្ទាក់ការភ្ជាប់របស់អ្នកពីអ្នកវាយប្រហារ។</translation>
 <translation id="2414676293664737497">គំនូស​ទម្រង់</translation>
 <translation id="2414886740292270097">ងងឹត</translation>
+<translation id="2425492359998362660">មិនបានចុះហត្ថលេខា</translation>
 <translation id="2429702686644080813">ចូលគណនី ដើម្បី​រក្សាទុក​វីដេអូ​របស់អ្នក</translation>
 <translation id="2429716554270894715">ក្រណាត់ (មិន​ជ្រាប​ទឹក)</translation>
 <translation id="2436186046335138073">អនុញ្ញាត <ph name="HANDLER_HOSTNAME" /> ឲ្យបើក <ph name="PROTOCOL" /> តំណទាំងអស់?</translation>
@@ -903,6 +905,7 @@
 <translation id="2482878487686419369">ការជូនដំណឹង</translation>
 <translation id="248348093745724435">គោលការណ៍ម៉ាស៊ីន</translation>
 <translation id="248395913932153421">ថ្ងៃ</translation>
+<translation id="2484466472376869486">ប្រវត្តិ​របស់អ្នក​នឹងបង្ហាញ​នៅទីនេះ</translation>
 <translation id="2491120439723279231">វិញ្ញាបនប័ត្រម៉ាស៊ីនមេផ្ទុកកំហុសឆ្គង។</translation>
 <translation id="2491414235131909199">ទំព័រ​នេះ​ត្រូវបាន​ទប់ស្កាត់ដោយកម្មវិធីបន្ថែម​</translation>
 <translation id="2493122313108999546">បានប្ដូរទំហំ</translation>
@@ -1024,6 +1027,7 @@
 <translation id="2679659833697380">ព័ត៌មាន​របស់អ្នក​ត្រូវបាន​រក្សាទុក​ទៅក្នុង​ឧបករណ៍​របស់អ្នក</translation>
 <translation id="2683195745483370038">បាន​រក​ឃើញ​លទ្ធផលផ្សេងទៀត</translation>
 <translation id="2686919536310834199">ផ្ញើមតិកែលម្អសម្រាប់ "ជួយខ្ញុំក្នុងការសរសេរ"។</translation>
+<translation id="2687416458665007743">ស្វែងយល់បន្ថែម និងគ្រប់គ្រងនៅក្នុងការកំណត់</translation>
 <translation id="2687555958734450033">ស័ក្តិសម​បំផុត</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">បាទ/ចាស បន្ត</translation>
@@ -1174,6 +1178,7 @@
 <translation id="2962073860865348475">12 x 18 in</translation>
 <translation id="2965779286557330949">សូម​រង់ចាំ​បន្តិច...</translation>
 <translation id="2967098518029543669">រក្សាទុកវា​នៅក្នុង​គណនី Google របស់អ្នក</translation>
+<translation id="2970246374182665350">នៅពេលអ្នក​ចូលគណនី <ph name="DOMAIN" /> អាច​បញ្ជាក់ <ph name="EMAIL" /> នៅលើ​គេហទំព័រ​ដែលអាច​ប្រើបាន ដូច្នេះ​អ្នកមិន​ចាំបាច់​ពិនិត្យមើល​ប្រអប់សារ​របស់អ្នក​ទេ។ <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">ធ្វើវិញ</translation>
 <translation id="2974468223369775963">មិនអាច​រក្សាទុក IBAN នេះ​នៅក្នុង​គណនី Google របស់អ្នក​បានទេ។ វា​ត្រូវបាន​រក្សាទុក​ទៅក្នុង Chrome នៅលើ​ឧបករណ៍នេះ​ជំនួសវិញ។ Chrome នឹងសួរអ្នកម្តងទៀតនៅពេលអ្នកប្រើ IBAN នេះលើកក្រោយ។</translation>
 <translation id="297667759942911166">សហការនៅក្នុងក្រុមផ្ទាំង</translation>

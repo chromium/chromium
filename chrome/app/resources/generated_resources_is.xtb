@@ -2964,6 +2964,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4172051516777682613">Sýna alltaf</translation>
 <translation id="4172944993779635350">Aðgangsorðið þitt að „<ph name="URL" />“ er aðeins vistað í þessu tæki. Vistaðu það á reikningnum þínum til að geta nálgast það í hinum tækjunum þínum.</translation>
 <translation id="4173129130568053653">Gemini getur hjálpað þér að bóka fundi, setja vörur í innkaupakörfu eða lokið öðrum verkefnum sem þú gefur því.</translation>
+<translation id="4174920474171386888">Viltu nota Gemini í Chrome aftur? Smelltu bara á Gemini-hnappinn efst í glugganum.</translation>
 <translation id="4175137578744761569">Ljósfjólublár og hvítur</translation>
 <translation id="4176463684765177261">Óvirkt</translation>
 <translation id="4176864026061939326">Þessu tæki er stýrt. Stjórnandi tækisins krefst nýs prófíls fyrir reikninginn <ph name="USER_EMAIL_ADDRESS" /></translation>
@@ -3944,6 +3945,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5235050375939235066">Á að fjarlægja forrit?</translation>
 <translation id="5235750401727657667">Skipta út síðunni sem þú sérð þegar nýr flipi er opnaður</translation>
 <translation id="5235961530490811036">Stingur upp á leiðréttingum á stafsetningu, málfræði og greinarmerkjasetningu á meðan þú skrifar</translation>
+<translation id="5237529163603674330">Næst þegar þú vilt spyrja um síðu skaltu smella hér</translation>
 <translation id="5238301240406177137">Vista á reikningi</translation>
 <translation id="523862956770478816">Heimildir vefsvæðis</translation>
 <translation id="5240247138804326767">Loka skjáskiptingu</translation>
@@ -3969,6 +3971,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="526622169288322445">Fleiri aðgerðir fyrir <ph name="ADDRESS_SUMMARY" /></translation>
 <translation id="5267544731219369573">Til að nota færni skaltu skrá þig inn í Chrome með Google-reikningi þar sem kveikt er á Gemini í Chrome</translation>
 <translation id="5267572070504076962">Kveiktu á öruggri vefskoðun til að verjast hættulegum vefsvæðum</translation>
+<translation id="5269594127152097328">Engu lokað nýlega</translation>
 <translation id="5269659747698455324">Taktu aðgangslyklana þína úr lás</translation>
 <translation id="5269977353971873915">Prentun mistókst</translation>
 <translation id="5271124474068841290">Deilir opnum flipa með Gemini, jafnvel þegar þú skiptir á milli flipa. Gögnin þín eru ekki notuð til að bæta skapandi gervigreindarlíkön.</translation>
@@ -4358,6 +4361,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="5723508132121499792">Engin bakgrunnsforrit í gangi</translation>
 <translation id="5724723163580775373">Mikill fókus</translation>
 <translation id="5725112283692663422">Senda ábendingu um þemagerð með gervigreind</translation>
+<translation id="5726517098373055214">Næst þegar þú vilt spyrja um síðu skaltu smella hér eða ýta á <ph name="HOTKEY" /></translation>
 <translation id="5727728807527375859">Viðbætur, forrit og þemu geta skaðað tölvuna þína. Ertu viss um að þú viljir halda áfram?</translation>
 <translation id="5728072125198221967">Tengdar Google-þjónustur</translation>
 <translation id="5729712731028706266">Skoða</translation>
@@ -4847,6 +4851,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="6273677812470008672">Gæði</translation>
 <translation id="6276246115230302286">Skráðu þig inn með <ph name="EMAIL" /> til að komast fljótt á uppáhaldsvefsvæðin þín með því að nota bókamerki í öllum tækjunum þínum</translation>
 <translation id="6277105963844135994">Tímamörk nets útrunnin</translation>
+<translation id="6278129681073705328">Næst þegar þú vilt spyrja út í síðu skaltu velja Gemini-hnappinn efst í glugganum</translation>
 <translation id="6278428485366576908">Þema</translation>
 <translation id="6280912520669706465">ARC</translation>
 <translation id="6281218688313242284">Stjórnaðu &amp;Google-reikningnum þínum</translation>
@@ -5655,6 +5660,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7137771508221868414">Þetta eyðir <ph name="TOTAL_USAGE" /> af gögnum sem vefsvæði og uppsett forrit geyma</translation>
 <translation id="7138678301420049075">Annað</translation>
 <translation id="7141844554192012199">Yfirferð</translation>
+<translation id="7142647359534494366">Viltu nota Gemini í Chrome aftur? Smelltu einfaldlega á hnappinn.</translation>
 <translation id="714301620504747562">Það er fljótlegra að fletta og leita en að forhlaða á hefðbundinn máta</translation>
 <translation id="7144856456372460176">Setja upp <ph name="APP" />...</translation>
 <translation id="7144878232160441200">Reyna aftur</translation>
@@ -6480,6 +6486,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="803771048473350947">Skrá</translation>
 <translation id="8037801708772278989">Athugað rétt í þessu</translation>
 <translation id="8038111231936746805">(sjálfgefið)</translation>
+<translation id="8040059848165158050">Flipar og gluggar sem þú lokar birtast hér í klukkustund.</translation>
 <translation id="804060420274176929">Minna mig á þetta í iOS</translation>
 <translation id="8041089156583427627">Senda ábendingu</translation>
 <translation id="8041093619605951337">Hamingja</translation>
@@ -7409,6 +7416,7 @@ Geymdu lykilskrána á öruggum stað. Þú þarft hana til að búa til nýjar 
 <translation id="9042893549633094279">Persónuvernd og öryggi</translation>
 <translation id="9043264199499366189">Gerast áskrifandi að ChromeOS Flex-kerfisatvikum</translation>
 <translation id="9046240419485318563">Skoða minni</translation>
+<translation id="9047064072195978514">Næst þegar þú vilt spyrja um síðu skaltu velja Gemini-hnappinn efst í glugganum eða ýta á <ph name="HOTKEY" /></translation>
 <translation id="9050666287014529139">Aðgangsorð</translation>
 <translation id="905137631551495997">Viðbót/-bætur</translation>
 <translation id="905145695813415387">„<ph name="LOCAL_FOLDER" />“ er eingöngu vistuð í þessu tæki. Ef þú flytur möppuna yfir í „<ph name="LOCAL_FOLDER" />“ geturðu ekki nálgast hana lengur í hinum tækjunum þínum.</translation>

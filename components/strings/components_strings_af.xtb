@@ -858,6 +858,7 @@ Dit sal andersins deur jou privaatheidinstellings geblokkeer word. Dit sal die i
 <translation id="2413528052993050574">Hierdie bediener kon nie bewys dat dit <ph name="DOMAIN" /> is nie; sy sekuriteitsertifikaat is dalk herroep. Dit kan veroorsaak word deur 'n wanopstelling of 'n aanvaller wat jou verbinding onderskep.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Donker</translation>
+<translation id="2425492359998362660">Ongeteken</translation>
 <translation id="2429702686644080813">Meld aan om jou video te stoor</translation>
 <translation id="2429716554270894715">Tekstiel (waterdig)</translation>
 <translation id="2436186046335138073">Laat <ph name="HANDLER_HOSTNAME" /> toe om alle <ph name="PROTOCOL" />-skakels oop te maak?</translation>
@@ -1021,6 +1022,7 @@ Dit sal andersins deur jou privaatheidinstellings geblokkeer word. Dit sal die i
 <translation id="2679659833697380">Jou inligting is op jou toestel gestoor</translation>
 <translation id="2683195745483370038">Ander resultate gevind</translation>
 <translation id="2686919536310834199">Stuur terugvoer vir Help my skryf.</translation>
+<translation id="2687416458665007743">Kry meer inligting en bestuur in instellings</translation>
 <translation id="2687555958734450033">Beste passing</translation>
 <translation id="2688186765492306706">500x760 mm</translation>
 <translation id="2688969097326701645">Ja, gaan voort</translation>
@@ -1171,6 +1173,7 @@ Dit sal andersins deur jou privaatheidinstellings geblokkeer word. Dit sal die i
 <translation id="2962073860865348475">12x18 dm.</translation>
 <translation id="2965779286557330949">Net nog ’n paar sekondes …</translation>
 <translation id="2967098518029543669">Stoor dit in jou Google-rekening</translation>
+<translation id="2970246374182665350">Terwyl jy aangemeld is, kan <ph name="DOMAIN" /> op gesteunde <ph name="EMAIL" /> bevestig sodat jy nie in jou inkassie hoef te gaan kyk nie. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">Herdoen</translation>
 <translation id="2974468223369775963">Hierdie IBAN kon nie in jou Google-rekening gestoor word nie. Dit word in plaas daarvan in Chrome op hierdie toestel gestoor. Chrome sal jou weer vra die volgende keer as jy hierdie IBAN gebruik.</translation>
 <translation id="297667759942911166">Werk saam in oortjiegroepe</translation>

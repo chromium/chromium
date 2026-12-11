@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">Sök efter <ph name="CATEGORY" />, filer, appar med mera.</translation>
 <translation id="2003130567827682533">Om du vill aktivera data från <ph name="NAME" /> ansluter du först till ett wifi-nätverk</translation>
 <translation id="2011174342667534258">SDK-version:</translation>
-<translation id="2017334798163366053">Inaktivera insamling av resultatdata</translation>
 <translation id="2017770349934140286">Google Play och appar som du har laddat ned från Google Play raderas från denna Chromebook.
     <ph name="LINE_BREAKS1" />
     Innehåll som du har köpt via Google Play, till exempel filmer, tv-program, musik, böcker och köp från andra appar, kan också raderas.
@@ -1156,7 +1155,6 @@ Anslut enheten till en strömkälla.</translation>
 <translation id="3796648294839530037">Favoritnätverk:</translation>
 <translation id="3798670284305777884">Högtalare (inbyggd)</translation>
 <translation id="3799080171973636491">Du tryckte på kortkommandot för helskärmsförstoring. Vill du aktivera funktionen?</translation>
-<translation id="380408572480438692">Aktivering av insamling av resultatdata hjälper Google att förbättra systemet med tiden. Inga data skickas förrän du skickar en feedbackrapport (Alt-Skift-I) och inkluderar resultatdata. Du kan när som helst återgå till den här skärmen för att inaktivera insamlingen.</translation>
 <translation id="3804737937830804242">Komprimera kameran</translation>
 <translation id="3807249107536149332"><ph name="EXTENSION_NAME" /> (tilläggs-id <ph name="EXTENSION_ID" />) får inte användas på en inloggningsskärm.</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 emoji. Inga andra resultat.}other{# emojis. Inga andra resultat.}}</translation>
@@ -2303,7 +2301,6 @@ Inga enheter är anslutna.</translation>
 <translation id="6537924328260219877">Signalstyrka <ph name="SIGNAL_STRENGTH" />, telefonens batteri<ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">Det gick inte att läsa av koden</translation>
 <translation id="6539852571005954999">Genomsökning av filen <ph name="FILENAME" /> som laddas ned</translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />Obs!<ph name="END_BOLD" /> Aktivera endast om du vet vad du gör eller om du har blivit ombedd att göra det eftersom insamling av data kan försämra resultatet.</translation>
 <translation id="6542521951477560771">Castar till <ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emojis, giffar med mera</translation>
 <translation id="6543942526104794893">Vill du inaktivera ansiktsrörelser?</translation>
@@ -2399,7 +2396,6 @@ Nyligen installerad</translation>
 <translation id="6745592621698551453">Uppdatera nu</translation>
 <translation id="6747985245839783873">Batterinivån är på <ph name="PERCENTAGE" /> procent. Batterisparläget är aktiverat.</translation>
 <translation id="6751052314767925245">Har ställts in som obligatorisk av administratören</translation>
-<translation id="6751826523481687655">Prestandaspårning har aktiverats</translation>
 <translation id="6752912906630585008">Skrivbordet <ph name="REMOVED_DESK" /> har tagits bort och slagits samman med skrivbordet <ph name="RECEIVE_DESK" /></translation>
 <translation id="6753390234084146956">flikar</translation>
 <translation id="6754918760968695779">Snabbinfogning</translation>
@@ -2926,7 +2922,6 @@ Stäng av enheten genom att hålla av/på-knappen nedtryckt igen.</translation>
 <translation id="7963689218131240420">Stör ej är inaktiverat.</translation>
 <translation id="7963992254934562106">Från <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">Välj mapp …</translation>
-<translation id="7968833647796919681">Aktivera insamling av resultatdata</translation>
 <translation id="7973756967040444713">Stäng verktygsfältet</translation>
 <translation id="797512352675305461">Aktivera och inaktivera helskärmsförstoring</translation>
 <translation id="7977927628060636163">Söker efter mobilnätverk …</translation>
@@ -3210,7 +3205,6 @@ Stäng av enheten genom att hålla av/på-knappen nedtryckt igen.</translation>
 <translation id="8679054765393461130">Om listan för nätverksval renderas utlöses wifi-sökning ofta. Detta kan påverka wifi-nätverkets prestanda.</translation>
 <translation id="8679158879996532670">Visa fokusinställningar. Fokus är på, <ph name="REMAINING_TIME" /> kvar.</translation>
 <translation id="8682730193597992579"><ph name="PRINTER_NAME" /> är ansluten och klar</translation>
-<translation id="8683506306463609433">Prestandaspårning är aktiv</translation>
 <translation id="8698432579173128320">Säkerhetskopiera på Google Drive. Det gör det enkelt att återställa data eller byta enhet när som helst. Säkerhetskopian innehåller appdata. Säkerhetskopiorna krypteras med hjälp av Google-kontots lösenord och laddas upp på Google. <ph name="BEGIN_LINK1" />Läs mer om säkerhetskopiering<ph name="BEGIN_LINK1_END" />Läs mer<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">Använd plats. Tillåt att appar och tjänster med platsbehörighet använder enhetens plats. Google kan med jämna mellanrum samla in platsdata som används anonymt i syfte att förbättra platsangivelsens exakthet och platsbaserade tjänster. <ph name="BEGIN_LINK1" />Läs mer om plats<ph name="BEGIN_LINK1_END" />Läs mer<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">Din <ph name="DEVICE_TYPE" /> har låsts.</translation>

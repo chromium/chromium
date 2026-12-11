@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">یہ سرور یہ ثابت نہیں کر سکا کہ یہ <ph name="DOMAIN" /> ہے؛ ممکن ہے کہ اس کا سیکیورٹی سرٹیفکیٹ کالعدم قرار دے دیا گیا ہو۔ یہ غلط کنفیگریشن یا آپ کے کنکشن کو قطع کرنے والے کسی حملہ آور کی وجہ سے ہو سکتا ہے۔</translation>
 <translation id="2414676293664737497">مارک ڈاؤن</translation>
 <translation id="2414886740292270097">گہری</translation>
+<translation id="2425492359998362660">غیر دستخط شدہ</translation>
 <translation id="2429702686644080813">اپنی ویڈیو محفوظ کرنے کیلئے سائن ان کریں</translation>
 <translation id="2429716554270894715">فیبرک (واٹر پروف)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> کو سبھی <ph name="PROTOCOL" /> لنکس کھولنے کی اجازت دیں؟</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">آپ کی معلومات آپ کے آلے میں محفوظ ہے</translation>
 <translation id="2683195745483370038">دوسرے نتائج ملے</translation>
 <translation id="2686919536310834199">لکھنے میں میری مدد کریں کے لیے تاثرات بھیجیں۔</translation>
+<translation id="2687416458665007743">ترتیبات میں مزید جانیں اور نظم کریں</translation>
 <translation id="2687555958734450033">بہترین فٹ</translation>
 <translation id="2688186765492306706">‏‎500 x 760 ملی میٹر</translation>
 <translation id="2688969097326701645">ہاں، جاری رکھیں</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">‏‎12 x 18 انچ</translation>
 <translation id="2965779286557330949">بس چند سیکنڈز اور...</translation>
 <translation id="2967098518029543669">‏اسے اپنے Google اکاؤنٹ میں محفوظ کریں</translation>
+<translation id="2970246374182665350">آپ کے سائن ان ہونے کے دوران، <ph name="DOMAIN" /> تعاون یافتہ سائٹس پر <ph name="EMAIL" /> کی تصدیق کر سکتا ہے تاکہ آپ کو اپنا ان باکس چیک کرنے کی ضرورت نہ پڑے۔ <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;واپس لائیں</translation>
 <translation id="2974468223369775963">‏یہ IBAN آپ کے Google اکاؤنٹ میں محفوظ نہیں ہو سکا۔ اس کی بجائے اسے اس آلہ پر Chrome میں محفوظ کر دیا گیا ہے۔ اگلی بار آپ کے اس IBAN کو استعمال کرنے پر Chrome آپ سے دوبارہ پوچھے گا۔</translation>
 <translation id="297667759942911166">ٹیب گروپس میں تعاون کریں</translation>

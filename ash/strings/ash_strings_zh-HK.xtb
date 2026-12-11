@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">搜尋<ph name="CATEGORY" />、檔案、應用程式和其他內容。</translation>
 <translation id="2003130567827682533">如要啟用「<ph name="NAME" />」的流動網絡，請先連接 Wi-Fi 網絡</translation>
 <translation id="2011174342667534258">SDK 版本：</translation>
-<translation id="2017334798163366053">停用效能數據收集</translation>
 <translation id="2017770349934140286">系統會從此 Chromebook 中刪除 Google Play 和你透過 Google Play 下載的應用程式。
     <ph name="LINE_BREAKS1" />
     系統亦會刪除你透過 Google Play 購買的內容，例如電影、電視節目、音樂、書籍，以及從其他應用程式中購買的內容。
@@ -1156,7 +1155,6 @@
 <translation id="3796648294839530037">常用的網絡：</translation>
 <translation id="3798670284305777884">喇叭 (內置)</translation>
 <translation id="3799080171973636491">您已按下全螢幕放大鏡的鍵盤快速鍵。確定要旋轉螢幕嗎？</translation>
-<translation id="380408572480438692">啟用效能數據收集功能可協助 Google 持續改善系統。除非您提交意見反映報告 (Alt-Shift-I) 並在其中包含效能數據，否則 Google 不會收到任何相關數據。您可以隨時返回這個螢幕停用收集功能。</translation>
 <translation id="3804737937830804242">收合相機調整大小的按鈕</translation>
 <translation id="3807249107536149332"><ph name="EXTENSION_NAME" /> (擴充程式 ID：「<ph name="EXTENSION_ID" />」) 無法在登入畫面使用。</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 個 Emoji，冇其他結果。}other{# 個 Emoji。冇其他結果。}}</translation>
@@ -2302,7 +2300,6 @@
 <translation id="6537924328260219877">訊號強度係 <ph name="SIGNAL_STRENGTH" />，手機電量係 <ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">偵測代碼時發生錯誤</translation>
 <translation id="6539852571005954999">掃瞄緊下載項目 <ph name="FILENAME" /></translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />注意：<ph name="END_BOLD" />除非您瞭解這項功能的用途或是收到相關指示，否則請不要啟用這項功能，因為收集數據可能會導致系統效能降低。</translation>
 <translation id="6542521951477560771">正在投放至<ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emoji、GIF 等</translation>
 <translation id="6543942526104794893">確定要停止使用面部表情操作嗎？</translation>
@@ -2397,7 +2394,6 @@
 <translation id="6745592621698551453">立即更新</translation>
 <translation id="6747985245839783873">電量淨番 <ph name="PERCENTAGE" />%。開咗「慳電模式」。</translation>
 <translation id="6751052314767925245">由管理員強制執行</translation>
-<translation id="6751826523481687655">效能追蹤已啟用</translation>
 <translation id="6752912906630585008">已移除桌面 <ph name="REMOVED_DESK" />，並與桌面 <ph name="RECEIVE_DESK" /> 合併</translation>
 <translation id="6753390234084146956">分頁</translation>
 <translation id="6754918760968695779">快速插入</translation>
@@ -2924,7 +2920,6 @@
 <translation id="7963689218131240420">「請勿騷擾」模式已關閉。</translation>
 <translation id="7963992254934562106">來自 <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">選取資料夾…</translation>
-<translation id="7968833647796919681">啟用效能數據收集</translation>
 <translation id="7973756967040444713">關閉工具列</translation>
 <translation id="797512352675305461">開啟或關閉全螢幕放大鏡</translation>
 <translation id="7977927628060636163">正在搜尋流動網絡…</translation>
@@ -3208,7 +3203,6 @@
 <translation id="8679054765393461130">輸出網絡選項清單會導致系統頻繁掃瞄 Wi-Fi，Wi-Fi 網絡效能可能會因此受到影響。</translation>
 <translation id="8679158879996532670">顯示「專注模式」設定。開咗「專注模式」，淨返 <ph name="REMAINING_TIME" />。</translation>
 <translation id="8682730193597992579">已連接 <ph name="PRINTER_NAME" /> 並準備就緒</translation>
-<translation id="8683506306463609433">效能追蹤使用中</translation>
 <translation id="8698432579173128320">備份至「Google 雲端硬碟」。你可隨時輕鬆還原資料或轉用其他裝置。備份包含應用程式資料。你的備份會上載至 Google，並透過你的 Google 帳戶密碼加密。<ph name="BEGIN_LINK1" />進一步瞭解備份<ph name="BEGIN_LINK1_END" />瞭解詳情<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">使用位置資料。允許擁有位置資訊存取權的應用程式和服務使用裝置位置。Google 可能會定期收集並以匿名方式使用位置資料，以提高定位精確度及改善適地性服務。<ph name="BEGIN_LINK1" />進一步瞭解位置<ph name="BEGIN_LINK1_END" />瞭解詳情<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">系統已鎖定您的 <ph name="DEVICE_TYPE" />。</translation>

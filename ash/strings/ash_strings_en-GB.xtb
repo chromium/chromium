@@ -420,7 +420,6 @@
 <translation id="2001444736072756133">Search your <ph name="CATEGORY" />, files, apps and more.</translation>
 <translation id="2003130567827682533">To activate '<ph name="NAME" />' data, first connect to a Wi-Fi network</translation>
 <translation id="2011174342667534258">SDK version:</translation>
-<translation id="2017334798163366053">Disable performance data collection</translation>
 <translation id="2017770349934140286">Google Play and apps you've downloaded from Google Play will be deleted from this Chromebook.
     <ph name="LINE_BREAKS1" />
     Content you've purchased through Google Play such as movies, TV shows, music, books, as well as purchases from other apps may also be deleted.
@@ -1156,7 +1155,6 @@ Connect your device to power.</translation>
 <translation id="3796648294839530037">Favourite Networks:</translation>
 <translation id="3798670284305777884">Speaker (internal)</translation>
 <translation id="3799080171973636491">You pressed the keyboard shortcut for the full-screen magnifier. Do you want to turn it on?</translation>
-<translation id="380408572480438692">Enabling collection of performance data will help Google improve the system over time. No data is sent until you file a feedback report (Alt-Shift-I) and include performance data. You can return to this screen to disable collection at any time.</translation>
 <translation id="3804737937830804242">Collapse camera</translation>
 <translation id="3807249107536149332"><ph name="EXTENSION_NAME" /> (extension ID "<ph name="EXTENSION_ID" />") is not allowed on a login screen.</translation>
 <translation id="3808558065322073119">{NUM_RESULTS,plural, =1{1 emoji. No other results.}other{# emojis. No other results.}}</translation>
@@ -2303,7 +2301,6 @@ No devices connected.</translation>
 <translation id="6537924328260219877">Signal strength <ph name="SIGNAL_STRENGTH" />, phone battery <ph name="BATTERY_STATUS" /></translation>
 <translation id="6538098297809675636">Error detecting code</translation>
 <translation id="6539852571005954999">Download scanning <ph name="FILENAME" /></translation>
-<translation id="654039047105555694"><ph name="BEGIN_BOLD" />Note:<ph name="END_BOLD" /> Only enable if you know what you are doing or if you have been asked to do so, as collection of data may reduce performance.</translation>
 <translation id="6542521951477560771">Casting to <ph name="RECEIVER_NAME" /></translation>
 <translation id="6542891623636520977">Emojis, GIFs and more</translation>
 <translation id="6543942526104794893">Are you sure that you want to turn off facial gestures?</translation>
@@ -2399,7 +2396,6 @@ New install</translation>
 <translation id="6745592621698551453">Update now</translation>
 <translation id="6747985245839783873">Battery at <ph name="PERCENTAGE" /> per cent. Battery Saver is on.</translation>
 <translation id="6751052314767925245">Enforced by your administrator</translation>
-<translation id="6751826523481687655">Performance tracing is turned on</translation>
 <translation id="6752912906630585008">Desk <ph name="REMOVED_DESK" /> removed and merged with Desk <ph name="RECEIVE_DESK" /></translation>
 <translation id="6753390234084146956">tabs</translation>
 <translation id="6754918760968695779">Quick Insert</translation>
@@ -2926,7 +2922,6 @@ To shut down the device, press and hold the power button on the device again.</t
 <translation id="7963689218131240420">Do Not Disturb is off.</translation>
 <translation id="7963992254934562106">From <ph name="PHONE_NAME" /></translation>
 <translation id="7968693143708939792">Select folder…</translation>
-<translation id="7968833647796919681">Enable performance data collection</translation>
 <translation id="7973756967040444713">Close toolbar</translation>
 <translation id="797512352675305461">Turn fullscreen magnifier on or off</translation>
 <translation id="7977927628060636163">Searching for mobile networks...</translation>
@@ -3210,7 +3205,6 @@ To shut down the device, press and hold the power button on the device again.</t
 <translation id="8679054765393461130">Render network select list will trigger Wi-Fi to scan frequently; this may affect your Wi-Fi network performance.</translation>
 <translation id="8679158879996532670">Show Focus settings. Focus is on, <ph name="REMAINING_TIME" /> left.</translation>
 <translation id="8682730193597992579"><ph name="PRINTER_NAME" /> is connected and ready</translation>
-<translation id="8683506306463609433">Performance tracing active</translation>
 <translation id="8698432579173128320">Back up to Google Drive. Easily restore your data or switch devices at any time. Your backup includes app data. Your backups are uploaded to Google and encrypted using your Google Account password. <ph name="BEGIN_LINK1" />Learn more about backup<ph name="BEGIN_LINK1_END" />Learn more<ph name="END_LINK1" /></translation>
 <translation id="8700087567921985940">Use location. Allow apps and services with location permission to use your device's location. Google may collect location data periodically and use this data in an anonymous way to improve location accuracy and location-based services. <ph name="BEGIN_LINK1" />Learn more about location<ph name="BEGIN_LINK1_END" />Learn more<ph name="END_LINK1" /></translation>
 <translation id="8702825062053163569">Your <ph name="DEVICE_TYPE" /> was locked.</translation>

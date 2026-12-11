@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Impossible de vérifier sur le serveur qu'il s'agit bien du domaine <ph name="DOMAIN" />. Il se peut que son certificat de sécurité ait été révoqué. Cela peut être dû à une mauvaise configuration ou bien à l'interception de votre connexion par un pirate informatique.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Foncé</translation>
+<translation id="2425492359998362660">Aucune signature</translation>
 <translation id="2429702686644080813">Connectez-vous pour enregistrer votre vidéo</translation>
 <translation id="2429716554270894715">Tissu (imperméable)</translation>
 <translation id="2436186046335138073">Autoriser <ph name="HANDLER_HOSTNAME" /> à ouvrir tous les liens <ph name="PROTOCOL" />?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Vos informations sont enregistrées sur votre appareil</translation>
 <translation id="2683195745483370038">Autres résultats trouvés</translation>
 <translation id="2686919536310834199">Envoyez des commentaires pour l'Aide à la rédaction.</translation>
+<translation id="2687416458665007743">En savoir plus et gérer dans les paramètres</translation>
 <translation id="2687555958734450033">Ajustement optimal</translation>
 <translation id="2688186765492306706">500 mm x 760 mm</translation>
 <translation id="2688969097326701645">Oui, continuer</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 po x 18 po</translation>
 <translation id="2965779286557330949">Encore quelques secondes…</translation>
 <translation id="2967098518029543669">enregistrez-le dans votre compte Google</translation>
+<translation id="2970246374182665350">Lorsque vous êtes connecté, <ph name="DOMAIN" /> peut confirmer <ph name="EMAIL" /> sur les sites pris en charge afin que vous n'ayez pas à consulter votre boîte de réception. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Rétablir</translation>
 <translation id="2974468223369775963">Cet IBAN n'a pas pu être enregistré dans votre compte Google. Il est plutôt enregistré dans Chrome sur cet appareil. Chrome vous le demandera à nouveau la prochaine fois que vous utiliserez cet IBAN.</translation>
 <translation id="297667759942911166">Collaborer dans des groupes d'onglets</translation>

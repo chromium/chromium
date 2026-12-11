@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Овај сервер не може да докаже да је <ph name="DOMAIN" />; његов безбедносни сертификат ће можда бити опозван. Узрок томе је можда погрешна конфигурација или нападач који је прекинуо везу.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Тамнa</translation>
+<translation id="2425492359998362660">Непотписано</translation>
 <translation id="2429702686644080813">Пријавите се да бисте сачували видео</translation>
 <translation id="2429716554270894715">Тканина (водоотпорна)</translation>
 <translation id="2436186046335138073">Желите ли да дозволите да <ph name="HANDLER_HOSTNAME" /> отвара све <ph name="PROTOCOL" /> линкове?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Информације се чувају на уређају</translation>
 <translation id="2683195745483370038">Пронађени су други резултати</translation>
 <translation id="2686919536310834199">Шаљите повратне информације за Помоћ при писању.</translation>
+<translation id="2687416458665007743">Сазнајте више и управљајте у подешавањима</translation>
 <translation id="2687555958734450033">Најбоља величина</translation>
 <translation id="2688186765492306706">500×760 mm</translation>
 <translation id="2688969097326701645">Да, настави</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12×18 in</translation>
 <translation id="2965779286557330949">Још само пар секунди…</translation>
 <translation id="2967098518029543669">сачувајте је на Google налогу</translation>
+<translation id="2970246374182665350">Док сте пријављени, <ph name="DOMAIN" /> може да потврди имејл адресу <ph name="EMAIL" /> на подржаним сајтовима, па не морате да проверавате пријемно сандуче. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Понови радњу</translation>
 <translation id="2974468223369775963">Овај IBAN није сачуван на Google налогу. Уместо тога, сачуван је у Chrome-у на овом уређају. Chrome ће вас поново питати следећи пут када користите овај IBAN.</translation>
 <translation id="297667759942911166">Сарађујте у групама картица</translation>

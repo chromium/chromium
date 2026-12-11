@@ -942,7 +942,7 @@ Vaš Google račun može imati druge oblike historije pregledanja kao što su pr
 <translation id="4628972300801601502">Stereoskopski od 360°</translation>
 <translation id="4634124774493850572">Koristi lozinku</translation>
 <translation id="463471994228293091">{PASSWORDS_COUNT,plural, =1{1 lozinka i druge stavke su sačuvane samo na ovom uređaju. Da ih koristite na drugim uređajima, sačuvajte ih na Google računu.}one{# lozinka i druge stavke su sačuvane samo na ovom uređaju. Da ih koristite na drugim uređajima, sačuvajte ih na Google računu.}few{# lozinke i druge stavke su sačuvane samo na ovom uređaju. Da ih koristite na drugim uređajima, sačuvajte ih na Google računu.}other{# lozinki i druge stavke su sačuvane samo na ovom uređaju. Da ih koristite na drugim uređajima, sačuvajte ih na Google računu.}}</translation>
-<translation id="4634967805680719927">Gemini i Chrome trebaju dopuštenje za upotrebu vaše kamere</translation>
+<translation id="4634967805680719927">Gemini i Chrome trebaju odobrenje za korištenje kamere</translation>
 <translation id="4640331037679501949">{NUM_PASSWORDS,plural, =1{1 ugrožena lozinka}one{# ugrožena lozinka}few{# ugrožene lozinke}other{# ugroženih lozinki}}</translation>
 <translation id="4641919525231168205">Odlazak na sljedeću stranicu</translation>
 <translation id="4642472735733036929">Praćenje cijene se zaustavilo</translation>
@@ -1045,7 +1045,7 @@ Vaš Google račun može imati druge oblike historije pregledanja kao što su pr
 <translation id="4996042648402406470">Preuzmi</translation>
 <translation id="4996095658297597226">Koristiti predloženu lozinku?</translation>
 <translation id="4996275162531289114">Googleovo najsigurnije iskustvo pregledanja</translation>
-<translation id="4999530514893182271">Promijenite profilnu sliku</translation>
+<translation id="4999530514893182271">Promjena slike profila</translation>
 <translation id="5007392906805964215">Pregled</translation>
 <translation id="5010886807652684893">Vizuelni prikaz</translation>
 <translation id="5011311129201317034"><ph name="SITE" /> se želi povezati</translation>

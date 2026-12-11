@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Această acțiune nu se poate anula</translation>
 <translation id="2969979262385602596">Nu te-ai conectat. Încearcă din nou mai târziu.</translation>
 <translation id="2975761176769946178">Este necesară o adresă URL</translation>
+<translation id="2976021065742004496">Fă cumpărături, planifică și întreabă despre orice element din pagină</translation>
 <translation id="297667759942911166">Colaborează la grupuri de file</translation>
 <translation id="2986080119218811913">Înapoi la <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Pentru a folosi Gemini în Chrome, conectează-te la Chrome cu Contul Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Protecție în timp real, bazată pe inteligență artificială, împotriva site-urilor, descărcărilor și extensiilor periculoase, pe baza datelor de navigare trimise la Google</translation>
 <translation id="4231395118547300571">Notificările privind Verificarea de siguranță sunt activate</translation>
 <translation id="4232817129213135694">Configurează chei de acces pentru acest dispozitiv</translation>
+<translation id="4235373062340853035">Întreabă despre orice element din pagină</translation>
 <translation id="4237377247299956313">Atinge <ph name="BEGIN_BOLD" />Aplicația browser prestabilită<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Salvează numărul de călător cunoscut</translation>
 <translation id="4241893428331130998">Nu există parole sau chei de acces salvate</translation>
@@ -1470,6 +1472,7 @@ Trebuie să activezi Handoff în secțiunea General din Setări, iar dispozitive
 <translation id="5613297089029360427">Sortează după cele mai recente</translation>
 <translation id="561349411957324076">Finalizat</translation>
 <translation id="5614553682702429503">Salvezi parola?</translation>
+<translation id="5614666236296939157">Căutare automată</translation>
 <translation id="5617769621178348890">Deschide în aplicația Fișiere</translation>
 <translation id="5619871095170816857">Acest card afișează ultima filă deschisă folosită pe toate dispozitivele sincronizate din ultimele 24 de ore.</translation>
 <translation id="5624120631404540903">Gestionați parolele</translation>
@@ -1980,6 +1983,7 @@ Pentru a continua de pe computer, treci la <ph name="OTHER_EMAIL" />. Vei accesa
 <translation id="7154417656353909837">Elimină adrese</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">Sincronizează marcajele, istoricul și alte date, pe toate dispozitivele</translation>
+<translation id="7164359352230417740">Compară și rezumă mai multe file</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> are permisiunea de a-ți folosi camera de fiecare dată când accesezi acest site</translation>
 <translation id="7173114856073700355">Deschide Setările</translation>
@@ -2336,6 +2340,7 @@ Poți reporni oricând.</translation>
 <translation id="8233237502828137700">Închide promoția din banner</translation>
 <translation id="823339794112333264">Activează microfonul</translation>
 <translation id="8244387390464017490">Personalizează Fila nouă</translation>
+<translation id="824542549449245880">Închide Gemini</translation>
 <translation id="8250920743982581267">Documente</translation>
 <translation id="8258734532103758067">Am exportat datele</translation>
 <translation id="8258999165172757081">Adăugat</translation>

@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">ఈ చర్యను రద్దు చేయలేరు</translation>
 <translation id="2969979262385602596">సైన్ ఇన్ చేయడం విఫలమైంది. దయచేసి తర్వాత మళ్లీ ట్రై చేయండి.</translation>
 <translation id="2975761176769946178">URL అవసరం.</translation>
+<translation id="2976021065742004496">మీ పేజీలో షాపింగ్ చేయండి, ప్లాన్ చేయండి, దేని గురించి అయినా అడగండి</translation>
 <translation id="297667759942911166">ట్యాబ్ గ్రూప్‌లలో సహకరించండి</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" />‌కు తిరిగి వెళ్లండి</translation>
 <translation id="298696743524648170">Chromeలో Geminiని ఉపయోగించడానికి, మీ Google ఖాతాతో Chromeకు సైన్ ఇన్ చేయండి</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Googleకు పంపబడే మీ బ్రౌజింగ్ డేటా ఆధారంగా ప్రమాదకరమైన సైట్‌లు, డౌన్‌లోడ్‌లు, ఇంకా ఎక్స్‌టెన్షన్‌ల నుండి రియల్-టైమ్, AI-అందించే రక్షణ</translation>
 <translation id="4231395118547300571">సేఫ్టీ చెక్ నోటిఫికేషన్‌లు ఆన్ చేయబడ్డాయి</translation>
 <translation id="4232817129213135694">ఈ పరికరం కోసం పాస్-కీలను సెటప్ చేయండి</translation>
+<translation id="4235373062340853035">మీ పేజీలో దేని గురించి అయినా అడగండి</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />ఆటోమేటిక్ బ్రౌజర్ యాప్<ph name="END_BOLD" />‌ను ట్యాప్ చేయండి</translation>
 <translation id="424063167283213501">తెలిసిన ప్రయాణీకుల నంబర్‌ను సేవ్ చేయండి</translation>
 <translation id="4241893428331130998">సేవ్ చేసిన పాస్‌వర్డ్‌లు లేదా పాస్-కీలు ఏవీ లేవు</translation>
@@ -1470,6 +1472,7 @@
 <translation id="5613297089029360427">ఇటీవలి లేబుల్ టెక్స్ట్ ఆధారంగా క్రమపద్ధతిలో అమర్చండి</translation>
 <translation id="561349411957324076">పూర్తయింది</translation>
 <translation id="5614553682702429503">పాస్‌వర్డ్‌ను సేవ్ చేయాలా?</translation>
+<translation id="5614666236296939157">ఆటోమేటిక్ సెర్చ్</translation>
 <translation id="5617769621178348890">Files యాప్‌లో తెరవండి</translation>
 <translation id="5619871095170816857">ఈ కార్డ్ గత 24 గంటల్లో మీ సింక్ చేయబడిన అన్ని పరికరాలలో మీరు చివరిగా ఉపయోగించిన ఓపెన్ ట్యాబ్‌ను చూపుతుంది.</translation>
 <translation id="5624120631404540903">పాస్‌వర్డ్‌లను నిర్వహించండి</translation>
@@ -1980,6 +1983,7 @@
 <translation id="7154417656353909837">అడ్రస్‌ను తీసివేయండి</translation>
 <translation id="715826717368497238">Better together</translation>
 <translation id="7161230316646448869">పరికరాలన్నింటిలో మీ బుక్‌మార్క్‌లను, హిస్టరీని, ఇంకా మరిన్నింటిని సింక్ చేయండి</translation>
+<translation id="7164359352230417740">మల్టిపుల్ ట్యాబ్‌లలో కంపేర్ చేసి, సారాంశాన్ని పొందండి</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">మీరు ఈ సైట్‌ను సందర్శించినప్పుడల్లా మీ కెమెరాను ఉపయోగించడానికి <ph name="SITE_DOMAIN" />‌కు అనుమతి ఉంటుంది</translation>
 <translation id="7173114856073700355">సెట్టింగ్‌లను తెరువు</translation>
@@ -2336,6 +2340,7 @@
 <translation id="8233237502828137700">బ్యానర్ ప్రోమోను మూసివేయండి</translation>
 <translation id="823339794112333264">మైక్రోఫోన్‌ను ఆన్ చేయండి</translation>
 <translation id="8244387390464017490">ట్యాబ్ పేజీ అనుకూలీకరించండి</translation>
+<translation id="824542549449245880">Geminiని మూసివేయండి</translation>
 <translation id="8250920743982581267">డాక్యుమెంట్లు</translation>
 <translation id="8258734532103758067">నేను నా డేటాను ఎగుమతి చేశాను</translation>
 <translation id="8258999165172757081">జోడించబడింది</translation>

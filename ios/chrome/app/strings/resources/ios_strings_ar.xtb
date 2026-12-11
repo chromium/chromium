@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">لا يمكن التراجع عن هذا الإجراء</translation>
 <translation id="2969979262385602596">تعذّر تسجيل الدخول. يُرجى إعادة المحاولة لاحقًا.</translation>
 <translation id="2975761176769946178">‏عنوان URL مطلوب.</translation>
+<translation id="2976021065742004496">يمكنك التسوّق والتخطيط وطرح أسئلة حول أي محتوى في صفحتك</translation>
 <translation id="297667759942911166">التعاون في مجموعات علامات التبويب</translation>
 <translation id="2986080119218811913">الرجوع إلى "<ph name="ACTOR_NAME" />"</translation>
 <translation id="298696743524648170">‏لاستخدام "Gemini في Chrome"، يُرجى تسجيل الدخول إلى Chrome باستخدام حسابك على Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">‏يوفِّر هذا الوضع حمايةً فورية مستندة إلى الذكاء الاصطناعي (AI) من المواقع الإلكترونية وعمليات التنزيل والإضافات الخطيرة استنادًا إلى بيانات تصفُّحك التي يتم إرسالها إلى Google</translation>
 <translation id="4231395118547300571">تم تفعيل إشعارات ميزة "التحقّق من الأمان"</translation>
 <translation id="4232817129213135694">إعداد مفاتيح مرور لهذا الجهاز</translation>
+<translation id="4235373062340853035">يمكنك طرح أسئلة حول أي محتوى في صفحتك</translation>
 <translation id="4237377247299956313">‏انقر على <ph name="BEGIN_BOLD" />تطبيق المتصفِّح التلقائي (Default Browser App) <ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">حفظ رقم المسافر المعروف</translation>
 <translation id="4241893428331130998">ما مِن كلمات مرور أو مفاتيح مرور محفوظة</translation>
@@ -1468,6 +1470,7 @@
 <translation id="5613297089029360427">الترتيب حسب الأحدث</translation>
 <translation id="561349411957324076">تمّ حفظ الصفحة</translation>
 <translation id="5614553682702429503">هل تريد حفظ كلمة المرور؟</translation>
+<translation id="5614666236296939157">البحث التلقائي</translation>
 <translation id="5617769621178348890">‏الفتح في تطبيق Files</translation>
 <translation id="5619871095170816857">تعرض هذه البطاقة آخر علامة تبويب مفتوحة تم استخدامها على جميع الأجهزة التي تمت مزامنتها خلال آخر 24 ساعة.</translation>
 <translation id="5624120631404540903">إدارة كلمات المرور</translation>
@@ -1978,6 +1981,7 @@
 <translation id="7154417656353909837">إزالة العناوين</translation>
 <translation id="715826717368497238">الربط بالهاتف</translation>
 <translation id="7161230316646448869">مزامنة الإشارات المرجعية والسجلّ وغير ذلك على جميع الأجهزة</translation>
+<translation id="7164359352230417740">يمكنك مقارنة وتلخيص المحتوى في علامات تبويب متعددة</translation>
 <translation id="7165323152084385463">رقم تعريف المركبة</translation>
 <translation id="7171738306460065883">يُسمح لـ <ph name="SITE_DOMAIN" /> باستخدام الكاميرا أثناء زياراتك لهذا الموقع الإلكتروني</translation>
 <translation id="7173114856073700355">فتح الإعدادات</translation>
@@ -2335,6 +2339,7 @@
 <translation id="8233237502828137700">إغلاق البانر الترويجي</translation>
 <translation id="823339794112333264">تفعيل الميكروفون</translation>
 <translation id="8244387390464017490">تخصيص علامة تبويب جديدة</translation>
+<translation id="824542549449245880">‏إغلاق Gemini</translation>
 <translation id="8250920743982581267">المستندات</translation>
 <translation id="8258734532103758067">صدّرت بياناتي</translation>
 <translation id="8258999165172757081">تمت الإضافة</translation>

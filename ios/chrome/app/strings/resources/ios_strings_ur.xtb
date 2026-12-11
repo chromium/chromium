@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">اس کاروائی کو کالعدم نہیں کیا جا سکتا</translation>
 <translation id="2969979262385602596">سائن ان کرنے میں ناکام ہوگیا۔ براہ کرم بعد میں دوبارہ کوشش کریں۔</translation>
 <translation id="2975761176769946178">‏ایک URL درکار ہے</translation>
+<translation id="2976021065742004496">خریداری کریں، منصوبہ بنائیں اور اپنے صفحہ پر موجود کسی بھی چیز کے بارے میں پوچھیں</translation>
 <translation id="297667759942911166">ٹیب گروپس میں تعاون کریں</translation>
 <translation id="2986080119218811913">‫<ph name="ACTOR_NAME" /> پر واپس جائیں</translation>
 <translation id="298696743524648170">‏‫Chrome میں Gemini استعمال کرنے کے لیے، اپنے Google اکاؤنٹ سے Chrome میں سائن ان کریں</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">‏‫Google کو بھیجے جا رہے آپ کے براؤزنگ ڈیٹا کی بنیاد پر خطرناک سائٹس، ڈاؤن لوڈز اور ایکسٹینشنز کے خلاف ریئل ٹائم میں AI تقویت یافتہ حفاظت ملتی ہے</translation>
 <translation id="4231395118547300571">سیفٹی چیک کی اطلاعات آن ہیں</translation>
 <translation id="4232817129213135694">اس آلہ کے لیے پاس کیز سیٹ اپ کریں</translation>
+<translation id="4235373062340853035">اپنے صفحے پر موجود کسی بھی چیز کے بارے میں پوچھیں</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />ڈیفالٹ براؤزر ایپ<ph name="END_BOLD" /> پر تھپتھپائیں</translation>
 <translation id="424063167283213501">معلوم مسافر نمبر محفوظ کریں</translation>
 <translation id="4241893428331130998">کوئی محفوظ کردہ پاس ورڈ یا پاس کی نہیں ہے</translation>
@@ -1470,6 +1472,7 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="5613297089029360427">تازہ ترین کے لحاظ سے ترتیب دیں</translation>
 <translation id="561349411957324076">مکمل</translation>
 <translation id="5614553682702429503">پاس ورڈ کو محفوظ کریں؟</translation>
+<translation id="5614666236296939157">خودکار تلاش</translation>
 <translation id="5617769621178348890">‏‫Files ایپ میں کھولیں</translation>
 <translation id="5619871095170816857">یہ کارڈ پچھلے 24 گھنٹوں کے اندر آپ کے تمام مطابقت پذیر آلات پر آپ کا آخری استعمال شدہ کھلا ہوا ٹیب دکھاتا ہے۔</translation>
 <translation id="5624120631404540903">پاس ورڈز کا نظم کریں</translation>
@@ -1980,6 +1983,7 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="7154417656353909837">پتے ہٹا دیں</translation>
 <translation id="715826717368497238">ساتھ مل کر اور بھی بہتر</translation>
 <translation id="7161230316646448869">سبھی آلات پر اپنے بُک مارکس اور سرگزشت وغیرہ سنک کریں</translation>
+<translation id="7164359352230417740">متعدد ٹیبز میں موازنہ کریں اور خلاصہ کریں</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">جب بھی آپ یہ سائٹ ملاحظہ کریں گے <ph name="SITE_DOMAIN" /> کو آپ کا کیمرا استعمال کرنے کی اجازت ہے</translation>
 <translation id="7173114856073700355">ترتیبات کھولیں</translation>
@@ -2336,6 +2340,7 @@ Handoff ترتیبات کے عام سیکشن میں بھی فعال ہونی ض
 <translation id="8233237502828137700">بینر پرومو بند کریں</translation>
 <translation id="823339794112333264">مائیکروفون آن کریں</translation>
 <translation id="8244387390464017490">نئے ٹیب کا صفحہ حسب ضرورت بنائیں</translation>
+<translation id="824542549449245880">‏‫Gemini بند کریں</translation>
 <translation id="8250920743982581267">دستاویزات</translation>
 <translation id="8258734532103758067">میں نے اپنا ڈیٹا ایکسپورٹ کر لیا ہے</translation>
 <translation id="8258999165172757081">شامل کر دیا گیا</translation>

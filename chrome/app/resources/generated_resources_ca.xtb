@@ -182,12 +182,14 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="1176471985365269981">Sense permís per editar els fitxers o les carpetes del dispositiu</translation>
 <translation id="1177548198167638471">No m'ho tornis a preguntar</translation>
 <translation id="1177863135347784049">Personalitzat</translation>
+<translation id="1177936198506050342">Ha fallat la connexió (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Amb permís per llegir i canviar aquest lloc web</translation>
 <translation id="1178581264944972037">Posa en pausa</translation>
 <translation id="117916940443676133">La clau de seguretat no està protegida amb un PIN. Per gestionar les dades d'inici de sessió, primer crea un PIN.</translation>
 <translation id="1179400851034021914">L'IBAN no és vàlid</translation>
 <translation id="118057123461613219">Estalvi enorme</translation>
 <translation id="1181037720776840403">Suprimeix</translation>
+<translation id="1182836053331840193">S'ha amagat. Trobaràs els widgets a Personalitza Chrome.</translation>
 <translation id="1184037892196730210">No es pot emetre la pantalla</translation>
 <translation id="1187214683155615962">Alerta de problema de rendiment</translation>
 <translation id="1187722533808055681">Activacions en estat de repòs</translation>
@@ -967,6 +969,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="2051669996101374349">Utilitza HTTPS sempre que puguis i rep un advertiment abans de carregar llocs web que no admeten aquest protocol. No pots canviar aquesta opció de configuració perquè tens activada la Protecció avançada.</translation>
 <translation id="2052353138844549871">És possible que no es recomani utilitzar Gemini Enterprise amb un perfil no gestionat</translation>
 <translation id="2052723746739622752">Deixa de fixar Gemini</translation>
+<translation id="2054657007637467767">El servei no està disponible; torna-ho a provar més tard.</translation>
 <translation id="2061366302742593739">No hi ha res per mostrar</translation>
 <translation id="2061589908388230480">Si Chromium troba que una de les teves contrasenyes s'ha fet pública a causa d'una violació de les dades, el gestor de contrasenyes de Google et pot oferir canviar-la si tens la sessió iniciada. <ph name="BEGIN_LINK" />Més informació sobre el canvi automàtic de contrasenyes<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Suprimeix les dades en tancar totes les finestres. Les dades es tracten de la mateixa manera que el lloc web que estàs veient.</translation>
@@ -1933,6 +1936,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3109161228145689140">privat, anònim, ocult, secret, seguretat, protecció antiseguiment, galetes, esborrar, memòria cau, obrir una finestra d'incògnit</translation>
 <translation id="3109206895301430738">Grups de pestanyes desats</translation>
 <translation id="3109724472072898302">Reduït</translation>
+<translation id="3111160012329776038">Personalitza aquesta pàgina</translation>
 <translation id="3112378005171663295">Redueix</translation>
 <translation id="3112532142993641404">Per accedir a les pestanyes dels teus altres dispositius, inicia la sessió i sincronitza l'historial. També obtindràs les adreces d'interès i altres dades en tots els teus dispositius. Pots aturar la sincronització en qualsevol moment a la configuració. És possible que Google personalitzi la Cerca i altres serveis en funció del teu historial.</translation>
 <translation id="311347022006935575">Ha afegit aquesta pestanya</translation>
@@ -2471,6 +2475,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="3666196264870170605">Buidatge de depuració de NIC de Wi-Fi d'Intel</translation>
 <translation id="3666971425390608309">La baixada del fitxer <ph name="FILE_NAME" /> s'ha posat en pausa.</translation>
 <translation id="3667189852455120515">Utilitza els grups de pestanyes al teu <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Tingues a l'abast les teves cerques, els teus plans i les teves notes.</translation>
 <translation id="3668703890943804691">S'ha aturat la tasca</translation>
 <translation id="3670113805793654926">Dispositius de qualsevol proveïdor</translation>
 <translation id="3670159164851218963">Historial del mode IA</translation>
@@ -2889,6 +2894,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">La configuració s'ha desat i ha començat la sincronització.</translation>
+<translation id="4091346685368677743">Comparteix amb l'àudio del sistema. Aquest dispositiu se silenciarà per evitar l'acoblament acústic.</translation>
 <translation id="4092709865241032354">Per ajudar el gestor de contrasenyes de Google a desar la teva informació d'inici de sessió, afegeix el teu nom d'usuari per a aquest lloc web</translation>
 <translation id="4093955363990068916">Fitxer local:</translation>
 <translation id="4095425503313512126">Navegar i fer cerques és més ràpid</translation>
@@ -4185,6 +4191,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="5541091577812545428">La contrasenya no s'ha canviat</translation>
 <translation id="5542132724887566711">Perfil</translation>
 <translation id="5543983818738093899">S'està comprovant l'estat...</translation>
+<translation id="5544910982070988770">El teu dia en targetes</translation>
 <translation id="554517701842997186">Renderitzador</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Afegeix una pestanya al grup}other{Afegeix pestanyes al grup}}</translation>
 <translation id="554535686826424776">Cerca cupons</translation>
@@ -5124,6 +5131,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="6602937173026466876">Accedir a les teves impressores</translation>
 <translation id="6603185457265641428">Tria si vols sincronitzar l'historial</translation>
 <translation id="6605847144724004692">Encara no l'ha puntuat cap usuari.</translation>
+<translation id="6607616419565585433">Les credencials no són vàlides (el servidor les ha rebutjat).</translation>
 <translation id="6607831829715835317">Més eine&amp;s</translation>
 <translation id="6608725880745776452">Obtén les teves contrasenyes i altres dades de <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Les dades d'inici de sessió s'emmagatzemaran en aquest dispositiu quan surtis del mode d'incògnit. Podràs tornar a iniciar la sessió en aquest lloc web amb el teu dispositiu més endavant.</translation>
@@ -5480,6 +5488,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="697312151395002334">Amb permís per enviar finestres emergents i utilitzar redireccions</translation>
 <translation id="69739764870135975">Si Google també és el teu motor de cerca predeterminat, veuràs suggeriments millors i més rellevants per al context</translation>
 <translation id="6975703659587052829">actualització de seguretat important</translation>
+<translation id="6977072448896632778">La sol·licitud s'ha cancel·lat.</translation>
 <translation id="6978121630131642226">Motors de cerca</translation>
 <translation id="6979041727349121225">Estalvi d'energia</translation>
 <translation id="6979044105893951891">Llança sessions de convidat administrades i surt-ne</translation>
@@ -5981,6 +5990,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="749028671485790643">Persona <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Comprova les altres contrasenyes</translation>
 <translation id="7493355200491857618">S'han denegat els identificadors de contingut protegit</translation>
+<translation id="7496914811650928195">Cerca i dreceres</translation>
 <translation id="7497981768003291373">No s'ha capturat cap registre de text de WebRTC recentment.</translation>
 <translation id="7502220299952823578">Afegeix a la llista Mantén aquests llocs web sempre actius</translation>
 <translation id="7502528909759062987">Posa en pausa l'emissió de la pestanya a <ph name="DEVICE_NAME" /></translation>
@@ -6215,7 +6225,7 @@ que pot incloure dades del programari instal·lat, de fitxers, del navegador, de
 <translation id="777637629667389858">Quan tens la sessió iniciada, et protegeix en tots els serveis de Google.</translation>
 <translation id="7777624210360383048">Drecera <ph name="SHORTCUT" /> per a <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Obre el gestor d'adreces d'interès</translation>
-<translation id="7780992949171378848">Envia una sol·licitud de desactivació als llocs web pel que fa a l'ús de les teves dades</translation>
+<translation id="7780992949171378848">Envia una sol·licitud de desactivació als llocs web pel que fa a l'ús de les meves dades</translation>
 <translation id="7782102568078991263">Cap suggeriment més de Google</translation>
 <translation id="7782717250816686129">Emmagatzema les dades permanents a la pàgina d'inici de sessió i insereix les credencials per iniciar la sessió.</translation>
 <translation id="7782885970382585765">Inicia la sessió per obtenir la llista de lectura i altres dades en tots els teus dispositius</translation>
@@ -6942,6 +6952,7 @@ Deseu el fitxer de clau en una ubicació segura. El necessitareu per crear versi
 <translation id="8564894539416715395">Pàgina Pestanya nova</translation>
 <translation id="8565021320663436446">Vols suprimir <ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">S'ha rebut una contrasenya nova</translation>
+<translation id="8567071953506976243">Explora widgets</translation>
 <translation id="8569682776816196752">No s'ha trobat cap destinació</translation>
 <translation id="857026972772582291">Polítiques de <ph name="APP_NAME" /></translation>
 <translation id="8571213806525832805">4 darreres setmanes</translation>

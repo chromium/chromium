@@ -5923,15 +5923,6 @@ URL 패턴은 <ph name="CONTROLLED_FRAME_BLOCKED_FOR_URLS_POLICY_NAME" /> 정책
 <translation id="4593391169954484940">파일의 SHA-256 해시입니다.</translation>
 <translation id="4594027034164195984">타사 이미지가 인증 프롬프트를 표시하도록 허용</translation>
 <translation id="4594087525776615883">Chrome에서 배송 추적 허용</translation>
-<translation id="4594467366027975448"><ph name="PRODUCT_NAME" />에서 프로필의 로밍 사본을 저장하는 데 사용할 디렉터리를 구성합니다.
-
-      이 정책을 설정하면 <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 정책이 사용 설정된 경우 <ph name="PRODUCT_NAME" />에서 제공된 디렉터리를 사용하여 프로필의 로밍 사본을 저장합니다. <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> 정책이 사용 중지되었거나 설정되지 않은 경우 이 정책에 저장된 값은 사용되지 않습니다.
-
-      https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables에서 사용 가능한 변수 목록을 확인하세요.
-
-      Windows 이외의 플랫폼에서는 이 정책이 설정되어 있어야만 로밍 프로필이 작동합니다.
-
-      Windows에서는 이 정책을 설정하지 않으면 기본 로밍 프로필 경로가 사용됩니다.</translation>
 <translation id="4596517047440640833">핀 잠금 해제</translation>
 <translation id="4596742680861734343">기기에서 네트워크 패킷 캡처 디버깅 허용
 
@@ -12187,9 +12178,6 @@ M159 이전까지 이 기능은 앱, 웹페이지 등 볼 만한 신규 콘텐�
 
       이 정책은 Chrome 115 이후 삭제됩니다.</translation>
 <translation id="841395160262233331">런처/검색 키로 기능 키의 동작을 변경할 수 없으며 사용자는 이 설정을 변경할 수 없습니다.</translation>
-<translation id="8415953438346821074">이 설정을 사용으로 설정하면 북마크, 자동 완성 데이터, 비밀번호 등 <ph name="PRODUCT_NAME" /> 프로필에 저장된 설정이 로밍 사용자 프로필 폴더에 저장된 파일 또는 <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" /> 정책을 통해 관리자가 지정한 위치에도 작성됩니다. 정책을 사용으로 설정하면 클라우드 동기화는 사용 중지됩니다.
-
-      사용 안함으로 설정하거나 설정하지 않으면 일반 로컬 프로필만 사용됩니다.</translation>
 <translation id="841729187602695836">사용자에게 요청하지 않고 Idle Detection API를 사용할 수 있는 사이트를 지정하는 URL 패턴 목록을 설정할 수 있습니다. 차단 목록 항목은 허용 목록 항목보다 우선순위가 높으며, 허용 목록 항목은 구성된 기본값보다 우선순위가 높습니다.
 
 유효한 사이트 URL 패턴에 관한 자세한 내용은 https://chromeenterprise.google/policies/url-patterns 페이지를 참고하세요. 와일드 카드(<ph name="WILDCARD_VALUE" />)를 사용할 수 있습니다. 이 정책은 출처만 기준으로 일치 여부를 판단하므로 URL 패턴의 경로는 무시됩니다.

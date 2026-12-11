@@ -5988,15 +5988,6 @@ Para dispositivos não gerenciados, esta política não se aplica, e os usuário
 <translation id="4593391169954484940">Hash SHA-256 do arquivo.</translation>
 <translation id="4594027034164195984">Permitir que imagens de terceiros enviem um prompt de autenticação</translation>
 <translation id="4594087525776615883">Permitir rastreamento de encomendas no Chrome</translation>
-<translation id="4594467366027975448">Configura o diretório que o <ph name="PRODUCT_NAME" /> usará para armazenar a cópia em roaming dos perfis.
-
-      Se você definir esta política, o <ph name="PRODUCT_NAME" /> usará o diretório fornecido para armazenar a cópia em roaming dos perfis quando a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estiver ativada. Se a política <ph name="ROAMING_PROFILE_SUPPORT_ENABLED_POLICY_NAME" /> estiver desativada ou não for definida, o valor armazenado nesta política não será usado.
-
-      Consulte https://www.chromium.org/administrators/policy-list-3/user-data-directory-variables (link em inglês) para ver uma lista de variáveis que podem ser usadas.
-
-      Em plataformas que não são o Windows, para que esta política funcione, ela precisa ser definida para perfis de roaming.
-
-      No Windows, se esta política for deixada sem definição, o caminho do perfil de roaming padrão será usado.</translation>
 <translation id="4596517047440640833">Desbloqueio com PIN</translation>
 <translation id="4596742680861734343">Permitir capturas de pacotes de rede no dispositivo para depuração.
 
@@ -12396,9 +12387,6 @@ Se ela não for definida ou for definida como "0", a navegação para um URL des
 
       Esta política será removida após o Chrome 115.</translation>
 <translation id="841395160262233331">A tecla de acesso rápido/pesquisa não pode mudar o comportamento das teclas de função, e essa configuração não pode ser modificada pelos usuários.</translation>
-<translation id="8415953438346821074">Se você ativar esta configuração, as definições armazenadas nos perfis do <ph name="PRODUCT_NAME" />, como favoritos, dados de preenchimento automático, senhas, entre outras, serão gravadas em um arquivo armazenado na pasta "Perfil de usuário de roaming" ou em um local especificado pelo administrador por meio da política <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME" />. A ativação dessa política desativa a sincronização em nuvem.
-
-      Se a política for desativada ou não for configurada, apenas os perfis locais normais serão usados.</translation>
 <translation id="841729187602695836">Permite definir uma lista de padrões de URL que especificam os sites que podem usar a API Idle Detection sem pedir permissão ao usuário. As entradas da lista de bloqueio têm mais prioridade do que as entradas da lista de permissões, que têm menos prioridade do que o valor padrão configurado.
 
 Para saber mais sobre padrões de URL válidos, consulte https://chromeenterprise.google/policies/url-patterns. Caracteres curinga (<ph name="WILDCARD_VALUE" />) são permitidos. A política só faz a correspondência de origens, então os caminhos no padrão do URL serão ignorados.

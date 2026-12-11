@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Tätä toimintoa ei voi kumota</translation>
 <translation id="2969979262385602596">Kirjautuminen epäonnistui. Yritä myöhemmin uudelleen.</translation>
 <translation id="2975761176769946178">URL-osoite vaaditaan</translation>
+<translation id="2976021065742004496">Tee ostoksia, suunnittele ja kysy mitä tahansa sivun sisällöstä</translation>
 <translation id="297667759942911166">Tee yhteistyötä välilehtiryhmissä</translation>
 <translation id="2986080119218811913">Avaa <ph name="ACTOR_NAME" /> uudelleen</translation>
 <translation id="298696743524648170">Jos haluat käyttää Gemini in Chromea, kirjaudu Chromeen Google-tilillä</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Googlelle lähetettävään selausdataan perustuva reaaliaikainen, tekoälyä hyödyntävä suojaus vaarallisia sivustoja, latauksia ja laajennuksia vastaan</translation>
 <translation id="4231395118547300571">Turvatarkistusilmoitukset on laitettu päälle</translation>
 <translation id="4232817129213135694">Ota avainkoodit käyttöön tällä laitteella</translation>
+<translation id="4235373062340853035">Kysy mitä tahansa sivun sisällöstä</translation>
 <translation id="4237377247299956313">Valitse <ph name="BEGIN_BOLD" />Oletusselainsovellus<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Tallenna tunnetun matkustajan numero</translation>
 <translation id="4241893428331130998">Ei tallennettuja salasanoja tai avainkoodeja</translation>
@@ -1470,6 +1472,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="5613297089029360427">Lajittele viimeisimmät ensimmäisiksi</translation>
 <translation id="561349411957324076">Valmis</translation>
 <translation id="5614553682702429503">Tallennetaanko salasana?</translation>
+<translation id="5614666236296939157">Automaattinen haku</translation>
 <translation id="5617769621178348890">Avaa Tiedostot-sovelluksessa</translation>
 <translation id="5619871095170816857">Tästä kortista näet viimeksi käyttämäsi avoimen välilehden kaikilla synkronoiduilla laitteillasi viimeisten 24 tunnin ajalta.</translation>
 <translation id="5624120631404540903">Hallitse salasanoja</translation>
@@ -1980,6 +1983,7 @@ Jos haluat jatkaa tietokoneella, vaihda tiliksi <ph name="OTHER_EMAIL" />. Saat 
 <translation id="7154417656353909837">Poista osoitteet</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Synkronoi kirjanmerkkisi, historiasi ja paljon muuta kaikilla laitteilla</translation>
+<translation id="7164359352230417740">Vertaile ja tee yhteenvetoja useilta välilehdiltä</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> saa käyttää kameraa aina, kun käyt tällä sivustolla</translation>
 <translation id="7173114856073700355">Avaa asetukset</translation>
@@ -2336,6 +2340,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8233237502828137700">Sulje banneripromo</translation>
 <translation id="823339794112333264">Käynnistä mikrofoni</translation>
 <translation id="8244387390464017490">Muuta Uusi välilehti ‑sivua</translation>
+<translation id="824542549449245880">Sulje Gemini</translation>
 <translation id="8250920743982581267">Dokumentit</translation>
 <translation id="8258734532103758067">Olen vienyt datani</translation>
 <translation id="8258999165172757081">Lisätty</translation>
