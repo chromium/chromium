@@ -35,6 +35,7 @@ struct MigratedPref {
   const char* pref_name;
   shared_preferences::SharedPreferenceType type;
   bool copy_default_value = false;
+  bool overwrite_existing = false;
 };
 
 // Returns the simple migrations done by

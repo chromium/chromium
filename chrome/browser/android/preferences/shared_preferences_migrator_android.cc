@@ -98,7 +98,8 @@ void SharedPreferencesMigrator::Migrate(
     const std::string& shared_preference_key,
     const std::string& pref_name,
     SharedPreferenceType type,
-    bool copy_default_value) {
+    bool copy_default_value,
+    bool overwrite_existing) {
   if (!is_initial_profile_) {
     return;
   }
@@ -107,7 +108,7 @@ void SharedPreferencesMigrator::Migrate(
     return;
   }
   keys_to_clear_.push_back(shared_preference_key);
-  if (profile_prefs_->GetUserPrefValue(pref_name)) {
+  if (!overwrite_existing && profile_prefs_->GetUserPrefValue(pref_name)) {
     // Copied on a previous launch (or set since). Only a user value counts: a
     // managed or recommended value doesn't mean the SharedPreferences value was
     // copied.
@@ -116,6 +117,9 @@ void SharedPreferencesMigrator::Migrate(
   const base::Value* default_value =
       profile_prefs_->GetDefaultPrefValue(pref_name);
   CHECK(default_value) << "Unregistered pref: " << pref_name;
+  if (overwrite_existing) {
+    profile_prefs_->ClearPref(pref_name);
+  }
   switch (type) {
     case SharedPreferenceType::kBoolean: {
       bool value = shared_prefs.ReadBoolean(shared_preference_key,

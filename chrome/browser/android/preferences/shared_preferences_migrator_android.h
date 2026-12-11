@@ -71,11 +71,15 @@ class SharedPreferencesMigrator {
   // `pref_name`. A value equal to the pref's default is not copied, since
   // reading the pref already returns it, unless `copy_default_value` is true.
   // Set it when readers use PrefService::HasPrefPath() to tell an explicit
-  // choice from no choice.
+  // choice from no choice. An existing user value of `pref_name` is kept,
+  // unless `overwrite_existing` is true, in which case it is replaced (or
+  // cleared, for a default value that isn't copied). Set it when the pref may
+  // hold a stale copy of the value.
   void Migrate(const std::string& shared_preference_key,
                const std::string& pref_name,
                SharedPreferenceType type,
-               bool copy_default_value = false);
+               bool copy_default_value = false,
+               bool overwrite_existing = false);
 
  private:
   const raw_ptr<PrefService> profile_prefs_;

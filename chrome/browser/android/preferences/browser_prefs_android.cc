@@ -276,7 +276,7 @@ void MigrateSharedPreferencesToProfilePrefs(
                                                          profile_path);
   for (const MigratedPref& pref : GetMigratedPrefs()) {
     migrator.Migrate(pref.shared_preference_key, pref.pref_name, pref.type,
-                     pref.copy_default_value);
+                     pref.copy_default_value, pref.overwrite_existing);
   }
 }
 

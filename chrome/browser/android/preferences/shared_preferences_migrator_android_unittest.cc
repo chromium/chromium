@@ -150,7 +150,7 @@ TEST_F(SharedPreferencesMigratorAndroidTest, DoesNotCopyDefaultValue) {
                      SharedPreferenceType::kInt);
   }
   RunPostedTasks();
-  EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
+  EXPECT_FALSE(prefs_.HasPrefPath(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
 
@@ -161,12 +161,12 @@ TEST_F(SharedPreferencesMigratorAndroidTest, CopiesDefaultValueIfRequested) {
     SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
     migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt,
                      /*copy_default_value=*/true);
-    ASSERT_TRUE(prefs_.GetUserPrefValue(kIntPref));
-    EXPECT_EQ(0, prefs_.GetUserPrefValue(kIntPref)->GetInt());
+    EXPECT_TRUE(prefs_.HasPrefPath(kIntPref));
+    EXPECT_EQ(0, prefs_.GetInteger(kIntPref));
     EXPECT_TRUE(ContainsSharedPreference());
   }
   RunPostedTasks();
-  EXPECT_TRUE(prefs_.GetUserPrefValue(kIntPref));
+  EXPECT_TRUE(prefs_.HasPrefPath(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
 
@@ -179,14 +179,14 @@ TEST_F(SharedPreferencesMigratorAndroidTest, IgnoresOtherProfiles) {
                      SharedPreferenceType::kInt);
   }
   RunPostedTasks();
-  EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
+  EXPECT_FALSE(prefs_.HasPrefPath(kIntPref));
   EXPECT_TRUE(ContainsSharedPreference());
 }
 
 TEST_F(SharedPreferencesMigratorAndroidTest, DoesNothingWithoutKey) {
   SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
   migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
-  EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
+  EXPECT_FALSE(prefs_.HasPrefPath(kIntPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
 
@@ -201,6 +201,50 @@ TEST_F(SharedPreferencesMigratorAndroidTest, ClearsKeyIfUserValueExists) {
   }
   RunPostedTasks();
   EXPECT_EQ(7, prefs_.GetInteger(kIntPref));
+  EXPECT_FALSE(ContainsSharedPreference());
+}
+
+TEST_F(SharedPreferencesMigratorAndroidTest, OverwritesUserValueIfRequested) {
+  prefs_.SetBoolean(kBooleanPref, false);
+  shared_prefs_.WriteBoolean(kSharedPreferenceKey, true);
+
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kBooleanPref,
+                     SharedPreferenceType::kBoolean,
+                     /*copy_default_value=*/false,
+                     /*overwrite_existing=*/true);
+  }
+  RunPostedTasks();
+  EXPECT_TRUE(prefs_.GetBoolean(kBooleanPref));
+  EXPECT_FALSE(ContainsSharedPreference());
+
+  // A value equal to the default clears the user value.
+  shared_prefs_.WriteBoolean(kSharedPreferenceKey, false);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kBooleanPref,
+                     SharedPreferenceType::kBoolean,
+                     /*copy_default_value=*/false,
+                     /*overwrite_existing=*/true);
+  }
+  RunPostedTasks();
+  EXPECT_FALSE(prefs_.HasPrefPath(kBooleanPref));
+  EXPECT_FALSE(ContainsSharedPreference());
+
+  // Or copies it, if requested.
+  prefs_.SetBoolean(kBooleanPref, true);
+  shared_prefs_.WriteBoolean(kSharedPreferenceKey, false);
+  {
+    SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
+    migrator.Migrate(kSharedPreferenceKey, kBooleanPref,
+                     SharedPreferenceType::kBoolean,
+                     /*copy_default_value=*/true,
+                     /*overwrite_existing=*/true);
+  }
+  RunPostedTasks();
+  EXPECT_TRUE(prefs_.HasPrefPath(kBooleanPref));
+  EXPECT_FALSE(prefs_.GetBoolean(kBooleanPref));
   EXPECT_FALSE(ContainsSharedPreference());
 }
 
@@ -263,7 +307,7 @@ TEST_F(SharedPreferencesMigratorAndroidTest, ClearPrefAfterWriteIsNotUndone) {
   prefs_.ClearPref(kIntPref);
   SharedPreferencesMigrator migrator(&prefs_, initial_profile_path_);
   migrator.Migrate(kSharedPreferenceKey, kIntPref, SharedPreferenceType::kInt);
-  EXPECT_FALSE(prefs_.GetUserPrefValue(kIntPref));
+  EXPECT_FALSE(prefs_.HasPrefPath(kIntPref));
 }
 
 TEST_F(SharedPreferencesMigratorAndroidTest, CopiesAgainIfNotWritten) {
