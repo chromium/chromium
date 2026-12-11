@@ -25,7 +25,7 @@ CategoriesList CreateAllCategories() {
   return res;
 }
 
-bool IsControlCategoryEnabled(const Profile* profile,
+bool IsControlCategoryEnabled(const PrefService& user_profile_prefs,
                               const ControlCategory control_category) {
   const std::string pref_name =
       ash::GetAppListControlCategoryName(control_category);
@@ -34,8 +34,8 @@ bool IsControlCategoryEnabled(const Profile* profile,
     return true;
   }
 
-  return profile->GetPrefs()
-      ->GetDict(ash::prefs::kLauncherSearchCategoryControlStatus)
+  return user_profile_prefs
+      .GetDict(ash::prefs::kLauncherSearchCategoryControlStatus)
       .FindBool(pref_name)
       .value_or(true);
 }

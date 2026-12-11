@@ -161,7 +161,7 @@ void SearchController::StartSearch(const std::u16string& query) {
   search_options.search_categories = std::vector<SearchCategory>();
   base::flat_set<ControlCategory> disabled_categories;
   for (const auto category : toggleable_categories_) {
-    if (!IsControlCategoryEnabled(profile_, category)) {
+    if (!IsControlCategoryEnabled(*profile_->GetPrefs(), category)) {
       disabled_categories.insert(category);
     }
   }

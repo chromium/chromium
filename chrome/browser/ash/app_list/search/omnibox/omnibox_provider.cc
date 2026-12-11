@@ -123,7 +123,8 @@ void OmniboxProvider::PopulateFromACResult(const AutocompleteResult& result) {
     if (match.type == omnibox::AutocompleteMatchType::kOpenTab) {
       // Filters out open tab results if web is disabled in launcher search
       // controls.
-      if (!IsControlCategoryEnabled(profile_, ControlCategory::kWeb)) {
+      if (!IsControlCategoryEnabled(*profile_->GetPrefs(),
+                                    ControlCategory::kWeb)) {
         continue;
       }
       CHECK(last_tokenized_query_.has_value(), base::NotFatalUntil::M160);
@@ -134,7 +135,8 @@ void OmniboxProvider::PopulateFromACResult(const AutocompleteResult& result) {
     } else if (!IsCalculator(match)) {
       // Filters out omnibox results if web is disabled in launcher search
       // controls.
-      if (!IsControlCategoryEnabled(profile_, ControlCategory::kWeb)) {
+      if (!IsControlCategoryEnabled(*profile_->GetPrefs(),
+                                    ControlCategory::kWeb)) {
         continue;
       }
       list_results.emplace_back(std::make_unique<OmniboxResult>(

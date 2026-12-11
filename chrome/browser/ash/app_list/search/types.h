@@ -7,9 +7,9 @@
 
 #include "ash/public/cpp/app_list/app_list_types.h"
 #include "base/containers/flat_map.h"
-#include "chrome/browser/profiles/profile.h"
 
 class ChromeSearchResult;
+class PrefService;
 
 namespace app_list {
 
@@ -52,7 +52,7 @@ CategoriesList CreateAllCategories();
 using ControlCategory = ash::AppListSearchControlCategory;
 
 // The help function to check if the control category is enabled.
-bool IsControlCategoryEnabled(const Profile* profile,
+bool IsControlCategoryEnabled(const PrefService& user_profile_prefs,
                               const ControlCategory control_category);
 
 }  // namespace app_list
