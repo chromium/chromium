@@ -15,7 +15,6 @@
 #include "base/memory/raw_ref.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
-#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "components/autofill/content/renderer/custom_form_control_util.h"
 #include "components/autofill/core/common/form_field_data.h"
@@ -108,6 +107,8 @@ class CustomFormControlScriptExecutorTest : public content::RenderViewTest {
     // The result converted to a string, or `std::nullopt` if the call or the
     // conversion failed.
     std::optional<std::string> value;
+    // Signaled when the call finishes.
+    base::test::TestFuture<void> finished;
   };
 
   // Starts a call. `result` is updated when the call finishes.
@@ -124,18 +125,18 @@ class CustomFormControlScriptExecutorTest : public content::RenderViewTest {
                   result.done = true;
                   result.had_isolate = isolate;
                   // The call failed if the frame is gone.
-                  if (!isolate) {
-                    return;
+                  if (isolate) {
+                    // Converting the value may run script (e.g. `toString()`),
+                    // which may throw.
+                    v8::TryCatch try_catch(isolate);
+                    v8::Local<v8::Value> local;
+                    v8::Local<v8::String> string;
+                    if (value.ToLocal(&local) &&
+                        local->ToString(context).ToLocal(&string)) {
+                      result.value = ToUtf8(isolate, string);
+                    }
                   }
-                  // Converting the value may run script (e.g. `toString()`),
-                  // which may throw.
-                  v8::TryCatch try_catch(isolate);
-                  v8::Local<v8::Value> local;
-                  v8::Local<v8::String> string;
-                  if (value.ToLocal(&local) &&
-                      local->ToString(context).ToLocal(&string)) {
-                    result.value = ToUtf8(isolate, string);
-                  }
+                  result.finished.SetValue();
                 }));
   }
 
@@ -920,12 +921,12 @@ TEST_F(CustomFormControlScriptExecutorTest, CallsWaitForPromises) {
   CallResult later;
   StartCall(MayReturnPromise(true), "later", later);
   EXPECT_FALSE(later.done);
-  ASSERT_TRUE(base::test::RunUntil([&] { return later.done; }));
+  ASSERT_TRUE(later.finished.Wait());
   EXPECT_EQ(later.value, "later");
 
   CallResult rejected;
   StartCall(MayReturnPromise(true), "rejectLater", rejected);
-  ASSERT_TRUE(base::test::RunUntil([&] { return rejected.done; }));
+  ASSERT_TRUE(rejected.finished.Wait());
   EXPECT_TRUE(rejected.had_isolate);
   EXPECT_EQ(rejected.value, std::nullopt);
 }
@@ -949,7 +950,7 @@ TEST_F(CustomFormControlScriptExecutorTest, CallsFailWhileWaiting) {
   StartCall(MayReturnPromise(false), "sync", sync);
   EXPECT_TRUE(sync.done);
   EXPECT_EQ(sync.value, std::nullopt);
-  ASSERT_TRUE(base::test::RunUntil([&] { return later.done; }));
+  ASSERT_TRUE(later.finished.Wait());
   EXPECT_EQ(later.value, "later");
   EXPECT_EQ(Call("sync"), "sync");
 }
@@ -986,18 +987,25 @@ TEST_F(CustomFormControlScriptExecutorTest, LoadScriptFailsPendingCall) {
   CallResult later;
   StartCall(MayReturnPromise(true), "later", later);
   EXPECT_FALSE(later.done);
-  EXPECT_TRUE(executor_->LoadScript(kValidScript));
+  EXPECT_TRUE(executor_->LoadScript(R"(
+    function createCustomFormControlManager() {
+      return {
+        afterLater() {
+          return new Promise(r => setTimeout(() => r(`${window.resolved}`), 0));
+        },
+      };
+    }
+  )"));
   EXPECT_TRUE(later.done);
   EXPECT_TRUE(later.had_isolate);
   EXPECT_EQ(later.value, std::nullopt);
   EXPECT_TRUE(executor_->has_manager());
-  // The promise's reaction finds no waiting call.
-  ASSERT_TRUE(base::test::RunUntil([&] {
-    int resolved = 0;
-    return ExecuteJavaScriptAndReturnIntValue(u"window.resolved ? 1 : 0",
-                                              &resolved) &&
-           resolved == 1;
-  }));
+  // Timers with the same delay run in order, so `later`'s promise settles
+  // first. Its reaction must not finish the new call.
+  CallResult after_later;
+  StartCall(MayReturnPromise(true), "afterLater", after_later);
+  ASSERT_TRUE(after_later.finished.Wait());
+  EXPECT_EQ(after_later.value, "true");
 }
 
 // Tests that calls finish right away if their promise is already fulfilled
@@ -1029,7 +1037,7 @@ TEST_F(CustomFormControlScriptExecutorTest, FailsOnRejectedPromise) {
 TEST_F(CustomFormControlScriptExecutorTest, CallbackMayMakeAnotherCall) {
   ASSERT_TRUE(executor_->LoadScript(kAsyncScript));
   std::optional<std::string> nested;
-  bool done = false;
+  base::test::TestFuture<void> done;
   CustomFormControlScriptExecutorTestApi(executor_.get())
       .CallFunction(
           MayReturnPromise(true), "later", {},
@@ -1037,9 +1045,9 @@ TEST_F(CustomFormControlScriptExecutorTest, CallbackMayMakeAnotherCall) {
               [this, &nested, &done](v8::Isolate*, v8::Local<v8::Context>,
                                      v8::MaybeLocal<v8::Value>) {
                 nested = Call("sync");
-                done = true;
+                done.SetValue();
               }));
-  ASSERT_TRUE(base::test::RunUntil([&] { return done; }));
+  ASSERT_TRUE(done.Wait());
   EXPECT_EQ(nested, "sync");
 }
 
