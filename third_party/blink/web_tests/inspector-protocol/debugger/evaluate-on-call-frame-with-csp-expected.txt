@@ -1,0 +1,7 @@
+Test that evaluation in the context of top frame will not be blocked by Content-Security-Policy.
+Set timer for test function.
+Script execution paused.
+Evaluated in top frame context: foo = 2012
+Nested eval() via Debugger.evaluateOnCallFrame: EvalError: Evaluating a string as JavaScript violates the following Content Security Policy directive because neither 'unsafe-eval' nor the string's hash are an allowed source of script: script-src 'self' 'unsafe-inline'".
+Script execution resumed.
+
