@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">Det går inte att ångra åtgärden</translation>
 <translation id="2969979262385602596">Det gick inte att logga in. Försök igen senare.</translation>
 <translation id="2975761176769946178">En webbadress krävs</translation>
+<translation id="2976021065742004496">Shoppa, planera och fråga om vad som helst på sidan</translation>
 <translation id="297667759942911166">Samarbeta i flikgrupper</translation>
 <translation id="2986080119218811913">Tillbaka till <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">Logga in i Chrome med ditt Google-konto om du vill använda Gemini i Chrome</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">AI-baserat skydd i realtid mot farliga webbplatser, nedladdningar och tillägg baserat på webbinformation som skickas till Google</translation>
 <translation id="4231395118547300571">Aviseringar från säkerhetskontroll har aktiverats</translation>
 <translation id="4232817129213135694">Ställ in nycklar för den här enheten</translation>
+<translation id="4235373062340853035">Fråga om vad som helst på sidan</translation>
 <translation id="4237377247299956313">Tryck på <ph name="BEGIN_BOLD" />Standardwebbläsarapp<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">Spara ditt Known Traveler Number</translation>
 <translation id="4241893428331130998">Inga sparade lösenord eller nycklar</translation>
@@ -1472,6 +1474,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="5613297089029360427">Sortera efter senaste</translation>
 <translation id="561349411957324076">Klart</translation>
 <translation id="5614553682702429503">Vill du spara lösenordet?</translation>
+<translation id="5614666236296939157">Automatisk sökning</translation>
 <translation id="5617769621178348890">Öppna i appen Filer</translation>
 <translation id="5619871095170816857">På kortet visas din senast använda flik på alla dina synkroniserade enheter under de senaste 24 timmarna.</translation>
 <translation id="5624120631404540903">Hantera lösenord</translation>
@@ -1984,6 +1987,7 @@ Byt till <ph name="OTHER_EMAIL" /> om du vill fortsätta på datorn. Du får lö
 <translation id="7154417656353909837">Ta bort adresser</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">Synkronisera bokmärken, historik med mera på alla dina enheter</translation>
+<translation id="7164359352230417740">Jämför och sammanfatta flera flikar</translation>
 <translation id="7165323152084385463">VIN-kod</translation>
 <translation id="7171738306460065883"><ph name="SITE_DOMAIN" /> får använda kameran när du besöker den här webbplatsen</translation>
 <translation id="7173114856073700355">Inställningar</translation>
@@ -2340,6 +2344,7 @@ Du kan starta om när som helst.</translation>
 <translation id="8233237502828137700">Stäng bannerkampanj</translation>
 <translation id="823339794112333264">Slå på mikrofonen</translation>
 <translation id="8244387390464017490">Anpassa sidan Ny flik</translation>
+<translation id="824542549449245880">Stäng Gemini</translation>
 <translation id="8250920743982581267">Dokument</translation>
 <translation id="8258734532103758067">Jag har exporterat min data</translation>
 <translation id="8258999165172757081">Tillagt</translation>

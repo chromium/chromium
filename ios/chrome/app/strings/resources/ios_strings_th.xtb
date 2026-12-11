@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">การดำเนินการนี้จะยกเลิกไม่ได้</translation>
 <translation id="2969979262385602596">ไม่สามารถลงชื่อเข้าใช้ได้ โปรดลองอีกครั้งในภายหลัง</translation>
 <translation id="2975761176769946178">ต้องระบุ URL</translation>
+<translation id="2976021065742004496">เลือกซื้อ วางแผน และถามเกี่ยวกับสิ่งต่างๆ ในหน้าเว็บ</translation>
 <translation id="297667759942911166">ทำงานร่วมกันในกลุ่มแท็บ</translation>
 <translation id="2986080119218811913">กลับไปที่ <ph name="ACTOR_NAME" /></translation>
 <translation id="298696743524648170">หากต้องการใช้ Gemini ใน Chrome ให้ลงชื่อเข้าใช้ Chrome ด้วยบัญชี Google</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">การปกป้องที่ทำงานด้วยระบบ AI แบบเรียลไทม์ช่วยปกป้องคุณจากเว็บไซต์ การดาวน์โหลด และส่วนขยายที่เป็นอันตราย ซึ่งอิงตามข้อมูลการท่องเว็บของคุณที่ส่งไปยัง Google</translation>
 <translation id="4231395118547300571">เปิดการแจ้งเตือนการตรวจสอบความปลอดภัยแล้ว</translation>
 <translation id="4232817129213135694">ตั้งค่าพาสคีย์สำหรับอุปกรณ์นี้</translation>
+<translation id="4235373062340853035">ถามเกี่ยวกับสิ่งต่างๆ ในหน้าเว็บ</translation>
 <translation id="4237377247299956313">แตะ<ph name="BEGIN_BOLD" />แอปเบราว์เซอร์เริ่มต้น<ph name="END_BOLD" /></translation>
 <translation id="424063167283213501">บันทึกหมายเลขประจำตัวผู้เดินทางที่ตรวจสอบแล้ว</translation>
 <translation id="4241893428331130998">ไม่มีรหัสผ่านหรือพาสคีย์ที่บันทึกไว้</translation>
@@ -1472,6 +1474,7 @@
 <translation id="5613297089029360427">จัดเรียงตามล่าสุด</translation>
 <translation id="561349411957324076">เสร็จสมบูรณ์</translation>
 <translation id="5614553682702429503">บันทึกรหัสผ่านไหม</translation>
+<translation id="5614666236296939157">ค้นหาอัตโนมัติ</translation>
 <translation id="5617769621178348890">เปิดในแอป Files</translation>
 <translation id="5619871095170816857">การ์ดนี้จะแสดงแท็บที่เปิดไว้ล่าสุดในอุปกรณ์ทุกเครื่องที่ซิงค์ในช่วง 24 ชั่วโมงที่ผ่านมา</translation>
 <translation id="5624120631404540903">จัดการรหัสผ่าน</translation>
@@ -1984,6 +1987,7 @@
 <translation id="7154417656353909837">นำที่อยู่ออก</translation>
 <translation id="715826717368497238">Better Together</translation>
 <translation id="7161230316646448869">ซิงค์บุ๊กมาร์ก ประวัติการเข้าชม และอื่นๆ ในอุปกรณ์ทุกเครื่อง</translation>
+<translation id="7164359352230417740">เปรียบเทียบและสรุปข้อมูลในหลายแท็บ</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">อนุญาตให้ <ph name="SITE_DOMAIN" /> ใช้กล้องทุกครั้งที่คุณเข้าชมเว็บไซต์นี้</translation>
 <translation id="7173114856073700355">เปิดการตั้งค่า</translation>
@@ -2340,6 +2344,7 @@
 <translation id="8233237502828137700">ปิดการโปรโมตแบนเนอร์</translation>
 <translation id="823339794112333264">เปิดไมโครโฟน</translation>
 <translation id="8244387390464017490">ปรับแต่งหน้าแท็บใหม่</translation>
+<translation id="824542549449245880">ปิด Gemini</translation>
 <translation id="8250920743982581267">เอกสาร</translation>
 <translation id="8258734532103758067">ส่งออกข้อมูลแล้ว</translation>
 <translation id="8258999165172757081">มีแล้ว</translation>

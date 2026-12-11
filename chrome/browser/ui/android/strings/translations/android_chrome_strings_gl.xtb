@@ -176,6 +176,7 @@ Só poderán ler os teus datos encriptados as persoas que coñezan a túa frase 
 <translation id="164269334534774161">Estás vendo unha copia sen conexión desta páxina creada o <ph name="CREATION_TIME" /></translation>
 <translation id="1644574205037202324">Historial</translation>
 <translation id="1645262572857218659">Inicia sesión con <ph name="IDENTITY_PROVIDER_ETLD_PLUS_ONE" /></translation>
+<translation id="1649481188309591322">Chrome necesita permiso para usar a cámara, de modo que poidas facer fotos e compartilas con Gemini. Tamén podes xestionar esta opción na <ph name="BEGIN_LINK" />configuración<ph name="END_LINK" />.</translation>
 <translation id="1650979352027263879">Quitáronse as túas preferencias de aparencia</translation>
 <translation id="1671236975893690980">Descarga pendente…</translation>
 <translation id="1672586136351118594">Non mostrar outra vez</translation>
@@ -1130,6 +1131,7 @@ Só poderán ler os teus datos encriptados as persoas que coñezan a túa frase 
 <translation id="5342314432463739672">Solicitudes de permisos</translation>
 <translation id="534580735623577507">Non hai sitios para o seguinte período de tempo: <ph name="TIME_PERIOD" /></translation>
 <translation id="5355191726083956201">A protección mellorada está activada</translation>
+<translation id="536615642738399091">Gemini quere usar a túa cámara</translation>
 <translation id="5370504953185181057"><ph name="TAB_TITLE" />, pestana do modo de incógnito de uso compartido fixada</translation>
 <translation id="5375374982898812658">Perderás inmediatamente o acceso ao grupo de pestanas "<ph name="GROUP_NAME" />", que se eliminará de todos os dispositivos</translation>
 <translation id="537865165090710757">Gardar e compartir</translation>

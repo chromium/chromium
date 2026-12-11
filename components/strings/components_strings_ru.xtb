@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">Не удалось подтвердить, что это сервер <ph name="DOMAIN" />. Его сертификат безопасности может быть отозван. Возможно, сервер настроен неправильно или кто-то пытается перехватить ваши данные.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Тёмная</translation>
+<translation id="2425492359998362660">Без подписи</translation>
 <translation id="2429702686644080813">Чтобы сохранить видео, войдите в аккаунт</translation>
 <translation id="2429716554270894715">Ткань (водонепроницаемая)</translation>
 <translation id="2436186046335138073">Использовать <ph name="HANDLER_HOSTNAME" /> для обработки ссылок типа "<ph name="PROTOCOL" />"?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">Ваша информация сохранена на устройстве.</translation>
 <translation id="2683195745483370038">Другие результаты</translation>
 <translation id="2686919536310834199">Оставить отзыв о генераторе текстов</translation>
+<translation id="2687416458665007743">Для подробной информации и управления перейдите к настройкам</translation>
 <translation id="2687555958734450033">Оптимальный вариант</translation>
 <translation id="2688186765492306706">500 x 760 мм</translation>
 <translation id="2688969097326701645">Да, продолжить</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">12 x 18 дюймов</translation>
 <translation id="2965779286557330949">Ещё несколько секунд…</translation>
 <translation id="2967098518029543669">сохраните его в аккаунте Google</translation>
+<translation id="2970246374182665350">Когда выполнен вход в аккаунт, домен <ph name="DOMAIN" /> может подтверждать адрес <ph name="EMAIL" /> на поддерживаемых сайтах, чтобы вам не приходилось проверять почту. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Повторить</translation>
 <translation id="2974468223369775963">Не удалось сохранить код IBAN в аккаунте Google. Вместо этого код был сохранен в Chrome на устройстве. Браузер предложит повторить попытку, когда вы снова воспользуетесь кодом IBAN.</translation>
 <translation id="297667759942911166">Совместная работа в группах вкладок</translation>

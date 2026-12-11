@@ -858,6 +858,7 @@
 <translation id="2413528052993050574">এই ছার্ভাৰে নিজকে <ph name="DOMAIN" /> বুলি প্ৰমাণ কৰিব নোৱাৰিলে আৰু ইয়াৰ সুৰক্ষা প্ৰমাণপত্ৰ হয়তো প্ৰত্যাহাৰ কৰা হৈছে। এয়া কোনো ভুল কনফিগাৰেশ্বনৰ বাবে বা কোনো আক্ৰমণকাৰীয়ে আপোনাৰ সংযোগ প্ৰতিৰোধ কৰাৰ বাবে হ‘ব পাৰে।</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">গাঢ়</translation>
+<translation id="2425492359998362660">স্বাক্ষৰ নকৰা</translation>
 <translation id="2429702686644080813">আপোনাৰ ভিডিঅ’ ছেভ কৰিবলৈ ছাইন ইন কৰক</translation>
 <translation id="2429716554270894715">ফেব্ৰিক (ৱাটাৰপ্ৰুফ)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" />ক সকলো <ph name="PROTOCOL" />ৰ লিংক খুলিবলৈ অনুমতি দিবনে?</translation>
@@ -1021,6 +1022,7 @@
 <translation id="2679659833697380">আপোনাৰ তথ্য আপোনাৰ ডিভাইচত ছেভ কৰা হয়</translation>
 <translation id="2683195745483370038">অন্য ফলাফল পোৱা গৈছে</translation>
 <translation id="2686919536310834199">হেল্প মী ৰাইটৰ বাবে মতামত পঠিয়াওক</translation>
+<translation id="2687416458665007743">অধিক জানক আৰু ছেটিঙত পৰিচালনা কৰক</translation>
 <translation id="2687555958734450033">উত্তম মিল</translation>
 <translation id="2688186765492306706">৫০০ x ৭৬০ মি.মি.</translation>
 <translation id="2688969097326701645">হয়, অব্যাহত ৰাখক</translation>
@@ -1171,6 +1173,7 @@
 <translation id="2962073860865348475">১২ x ১৮ ইঞ্চি</translation>
 <translation id="2965779286557330949">আৰু মাত্ৰ কেইছেকেণ্ডমান...</translation>
 <translation id="2967098518029543669">এইটো আপোনাৰ Google একাউণ্টত ছেভ কৰক</translation>
+<translation id="2970246374182665350">আপুনি ছাইন ইন হৈ থাকিলে, <ph name="DOMAIN" />এ সমৰ্থিত ছাইটসমূহত <ph name="EMAIL" /> নিশ্চিত কৰিব পাৰে যাতে আপুনি আপোনাৰ ইনবক্স পৰীক্ষা কৰিব নালাগে। <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;ৰিডু কৰক</translation>
 <translation id="2974468223369775963">এই IBAN আপোনাৰ Google একাউণ্টত ছেভ কৰিব পৰা নগ’ল। তাৰ পৰিৱৰ্তে সেইখন এই ডিভাইচটোৰ Chromeত ছেভ কৰা হৈছে। পৰৱৰ্তী বাৰ আপুনি এই IBAN ব্যৱহাৰ কৰাৰ সময়ত Chromeএ আপোনাক পুনৰ সুধিব।</translation>
 <translation id="297667759942911166">টেবৰ গোটসমূহত সহযোগিতা কৰক</translation>

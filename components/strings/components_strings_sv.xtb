@@ -858,6 +858,7 @@ Annars blockeras detta av integritetsinställningarna. Om du tillåter detta kan
 <translation id="2413528052993050574">Servern kunde inte bevisa att den är <ph name="DOMAIN" /> eftersom dess säkerhetscertifikat kan ha återkallats. Detta kan orsakas av en felaktig konfigurering eller att någon spärrar anslutningen.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Mörk</translation>
+<translation id="2425492359998362660">Osignerad</translation>
 <translation id="2429702686644080813">Logga in för att spara videon</translation>
 <translation id="2429716554270894715">Tyg (vattentätt)</translation>
 <translation id="2436186046335138073">Vill du tillåta att <ph name="HANDLER_HOSTNAME" /> öppnar alla <ph name="PROTOCOL" />-länkar?</translation>
@@ -1021,6 +1022,7 @@ Annars blockeras detta av integritetsinställningarna. Om du tillåter detta kan
 <translation id="2679659833697380">Din information sparas på enheten</translation>
 <translation id="2683195745483370038">Andra resultat hittades</translation>
 <translation id="2686919536310834199">Skicka feedback för Hjälp mig skriva.</translation>
+<translation id="2687416458665007743">Läs mer och hantera i inställningarna</translation>
 <translation id="2687555958734450033">Bästa passning</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Ja, fortsätt</translation>
@@ -1171,6 +1173,7 @@ Annars blockeras detta av integritetsinställningarna. Om du tillåter detta kan
 <translation id="2962073860865348475">12 x 18 tum</translation>
 <translation id="2965779286557330949">Bara några sekunder till …</translation>
 <translation id="2967098518029543669">Spara det i Google-kontot</translation>
+<translation id="2970246374182665350">När du är inloggad kan <ph name="DOMAIN" /> bekräfta <ph name="EMAIL" /> på webbplatser som stöds så att du inte behöver kolla inkorgen. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Upprepa</translation>
 <translation id="2974468223369775963">Detta IBAN gick inte att spara i ditt Google-konto. Det har sparats i Chrome på den här enheten i stället. Chrome frågar dig igen nästa gång du använder detta IBAN.</translation>
 <translation id="297667759942911166">Samarbeta i flikgrupper</translation>

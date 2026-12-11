@@ -182,12 +182,14 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="1176471985365269981">Geen toestemming om bestanden of mappen op je apparaat te bewerken</translation>
 <translation id="1177548198167638471">Niet meer vragen</translation>
 <translation id="1177863135347784049">Aangepast</translation>
+<translation id="1177936198506050342">Verbinding mislukt (<ph name="ERROR_CODE" />).</translation>
 <translation id="1178093605842850860">Toestemming om deze site te lezen en te wijzigen</translation>
 <translation id="1178581264944972037">Onderbreken</translation>
 <translation id="117916940443676133">Je beveiligingssleutel is niet beveiligd met een pincode. Maak eerst een pincode als je de inloggegevens wilt beheren.</translation>
 <translation id="1179400851034021914">IBAN is ongeldig</translation>
 <translation id="118057123461613219">Enorme besparingen</translation>
 <translation id="1181037720776840403">Verwijderen</translation>
+<translation id="1182836053331840193">Verborgen. Vind widgets in Chrome aanpassen</translation>
 <translation id="1184037892196730210">Kan scherm niet casten</translation>
 <translation id="1187214683155615962">Melding over prestatieprobleem</translation>
 <translation id="1187722533808055681">Activeringen vanuit inactief</translation>
@@ -967,6 +969,7 @@ Je kunt je wachtwoorden altijd checken in <ph name="GOOGLE_PASSWORD_MANAGER" />.
 <translation id="2051669996101374349">Gebruik waar mogelijk HTTPS en krijg een waarschuwing voordat er sites worden geladen die dit niet ondersteunen. Je kunt deze instelling niet wijzigen, omdat je Geavanceerde beveiliging hebt aangezet.</translation>
 <translation id="2052353138844549871">Het wordt misschien niet aanbevolen om Gemini Enterprise te gebruiken met een onbeheerd profiel</translation>
 <translation id="2052723746739622752">Gemini losmaken</translation>
+<translation id="2054657007637467767">Service niet beschikbaar. Probeer het later opnieuw.</translation>
 <translation id="2061366302742593739">Niets om te laten zien</translation>
 <translation id="2061589908388230480">Als Chromium een van je wachtwoorden vindt bij een openbaar gegevenslek, kan Google Wachtwoordmanager aanbieden om je wachtwoord te wijzigen als je bent ingelogd. <ph name="BEGIN_LINK" />Meer informatie over geautomatiseerde wachtwoordwijziging<ph name="END_LINK" /></translation>
 <translation id="206308717637808771">Verwijder gegevens als je alle vensters sluit. Gegevens worden op dezelfde manier behandeld als de site die je bekijkt.</translation>
@@ -1933,6 +1936,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="3109161228145689140">privé, anoniem, stealth, geheim, veiligheid, trackingbeveiliging, cookies, wissen, cachegeheugen, incognitovenster openen</translation>
 <translation id="3109206895301430738">Opgeslagen tabbladgroepen</translation>
 <translation id="3109724472072898302">Samengevouwen</translation>
+<translation id="3111160012329776038">Maak deze pagina uniek</translation>
 <translation id="3112378005171663295">Samenvouwen</translation>
 <translation id="3112532142993641404">Log in en synchroniseer je geschiedenis om de tabbladen van je andere apparaten te krijgen. Je kunt ook onder andere je bookmarks op al je apparaten gebruiken. Je kunt de synchronisatie op elk moment stopzetten via de instellingen. Google kan Zoeken en andere services personaliseren op basis van je geschiedenis.</translation>
 <translation id="311347022006935575">heeft dit tabblad toegevoegd</translation>
@@ -2471,6 +2475,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="3666196264870170605">Dump van foutopsporing voor Intel wifi-NIC's</translation>
 <translation id="3666971425390608309">Download onderbroken: <ph name="FILE_NAME" />.</translation>
 <translation id="3667189852455120515">Je tabbladgroepen gebruiken op je <ph name="DEVICE_TYPE" /></translation>
+<translation id="3668645023570871543">Houd je onderzoek, plannen en notities binnen handbereik.</translation>
 <translation id="3668703890943804691">Taak gestopt</translation>
 <translation id="3670113805793654926">Apparaten van elke leverancier</translation>
 <translation id="3670159164851218963">Geschiedenis van AI-modus</translation>
@@ -2890,6 +2895,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 
 <ph name="EXTENSION_FILE" /></translation>
 <translation id="4089235344645910861">Instellingen opgeslagen. Synchronisatie gestart.</translation>
+<translation id="4091346685368677743">Delen met systeemaudio. Dit apparaat wordt uitgezet om audiofeedback te voorkomen.</translation>
 <translation id="4092709865241032354">Voeg je gebruikersnaam voor deze site toe, zodat Google Wachtwoordmanager je inloggegevens kan opslaan</translation>
 <translation id="4093955363990068916">Lokaal bestand:</translation>
 <translation id="4095425503313512126">Browsen en zoeken gaan sneller</translation>
@@ -4184,6 +4190,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="5541091577812545428">Wachtwoord is niet gewijzigd</translation>
 <translation id="5542132724887566711">Profiel</translation>
 <translation id="5543983818738093899">Status controleren…</translation>
+<translation id="5544910982070988770">Je dag in kaarten</translation>
 <translation id="554517701842997186">Weergaveprogramma</translation>
 <translation id="5545335608717746497">{NUM_TABS,plural, =1{Tabblad toevoegen aan groep}other{Tabbladen toevoegen aan groep}}</translation>
 <translation id="554535686826424776">Kortingsbonnen vinden</translation>
@@ -5122,6 +5129,7 @@ Je hebt nog # gehackte wachtwoorden. Google Wachtwoordmanager raadt je aan deze 
 <translation id="6602937173026466876">Toegang tot je printers</translation>
 <translation id="6603185457265641428">Kies of je je geschiedenis wilt synchroniseren</translation>
 <translation id="6605847144724004692">Nog niet beoordeeld door gebruikers.</translation>
+<translation id="6607616419565585433">Ongeldige inloggegevens (inloggegevens afgewezen door server).</translation>
 <translation id="6607831829715835317">Meer hu&amp;lpprogramma's</translation>
 <translation id="6608725880745776452">Gebruik onder andere je wachtwoorden van <ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Nadat je de incognitomodus hebt afgesloten, worden de inloggegevens opgeslagen op dit apparaat. Je kunt later weer inloggen bij deze website met je apparaat.</translation>
@@ -5478,6 +5486,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="697312151395002334">Toestemming om pop-ups te sturen en omleidingen te gebruiken</translation>
 <translation id="69739764870135975">Als Google ook je standaard zoekmachine is, krijg je betere, contextueel relevante suggesties te zien</translation>
 <translation id="6975703659587052829">belangrijke beveiligingsupdate</translation>
+<translation id="6977072448896632778">Verzoek geannuleerd.</translation>
 <translation id="6978121630131642226">Zoekmachines</translation>
 <translation id="6979041727349121225">Energiebesparing</translation>
 <translation id="6979044105893951891">Beheerde gastsessies starten en beëindigen</translation>
@@ -5979,6 +5988,7 @@ Je kunt instellingen beheren via het kaartmenu of meer opties bekijken in het ge
 <translation id="749028671485790643">Persoon <ph name="VALUE" /></translation>
 <translation id="7490683549040131791">Resterende wachtwoorden checken</translation>
 <translation id="7493355200491857618">ID's voor beveiligde content geweigerd</translation>
+<translation id="7496914811650928195">Zoeken en sneltoetsen</translation>
 <translation id="7497981768003291373">Je hebt geen onlangs vastgelegde WebRTC-tekstlogboeken.</translation>
 <translation id="7502220299952823578">Toevoegen aan de lijst Deze sites altijd actief houden</translation>
 <translation id="7502528909759062987">Tabblad casten naar <ph name="DEVICE_NAME" /> onderbreken</translation>
@@ -6940,6 +6950,7 @@ Bewaar je sleutelbestand op een veilige plaats. Je hebt het bestand nodig om nie
 <translation id="8564894539416715395">Pagina Nieuw tabblad</translation>
 <translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" /> verwijderen?</translation>
 <translation id="8566916288687510520">Nieuw wachtwoord gekregen</translation>
+<translation id="8567071953506976243">Browsen door widgets</translation>
 <translation id="8569682776816196752">Geen bestemmingen gevonden</translation>
 <translation id="857026972772582291"><ph name="APP_NAME" />-beleid</translation>
 <translation id="8571213806525832805">Afgelopen 4 weken</translation>

@@ -528,6 +528,13 @@ Opmerking: Dit beleid voorkomt alleen handmatige verwijdering via de UI van de s
 <translation id="1392703142209771447">Reguliere expressie die moet overeenkomen met de printer-ID.</translation>
 <translation id="1393485621820363363">Zakelijke apparaatprinters aangezet</translation>
 <translation id="1395505489889158859">Gebruikersnaam en bestandsnaam naar systeemeigen printers sturen aanzetten</translation>
+<translation id="1395535539622745621">De waarde van de koptekst, die tijdelijke aanduidingen kan bevatten die de browser dynamisch uitbreidt:
+
+* ${profile_id}: wordt uitgebreid naar een stabiele, unieke ID die het specifieke browserprofiel op het apparaat vertegenwoordigt (zoals gegenereerd door de Profile ID Service van de browser).
+
+* '${accept_language}': wordt uitgebreid naar de huidige voorkeurstalen van de browser.
+
+* ${is_isolated_mode}: wordt uitgebreid naar true als het verzoek afkomstig is van een zakelijk profiel in de geïsoleerde modus, of anders naar false. Beschikbaar vanaf versie 161.</translation>
 <translation id="1395988776118675626">Functie Wachtwoord onthouden aanzetten voor Kerberos</translation>
 <translation id="1396119629372155901">De functie ThrottleDisplayNoneAndVisibilityHiddenCrossOriginIframes staat uit</translation>
 <translation id="1397855852561539316">Voorgestelde URL voor standaardzoekprovider</translation>
@@ -2923,6 +2930,17 @@ Dit beleid vereist aanvullende instellingen om van kracht te worden. Ga naar htt
       Als dit beleid niet is ingesteld of is ingesteld op true, kunnen met de pdf-viewer annotaties in pdf's worden gemaakt.
 
       Als dit beleid is ingesteld op false, kunnen met de pdf-viewer geen annotaties in pdf's worden gemaakt.</translation>
+<translation id="2768760584140302840">Met dit beleid bepaal je of gebruikers bestaande browsegegevens mogen overzetten naar een beheerd profiel dat is gemaakt nadat een beheerd account is ingelogd in het contentgedeelte.
+
+Als je dit beleid niet instelt of instelt op <ph name="USER_OPTIN_DATA_ENUM_NAME" /> (waarde 1), kan de gebruiker kiezen of bestaande browsegegevens moeten worden overgezet naar het beheerde profiel. Het selectievakje in het dialoogvenster voor profielen maken is standaard zichtbaar en uitgevinkt.
+
+Als je dit beleid instelt op <ph name="USER_OPTOUT_DATA_ENUM_NAME" /> (waarde 2), kan de gebruiker kiezen of bestaande browsegegevens worden overgezet naar het beheerde profiel. Het selectievakje in het dialoogvenster voor profielen maken is zichtbaar en standaard aangevinkt. Deze optie is alleen toegestaan op beheerde apparaten en wordt alleen toegepast als deze is ingesteld op apparaatniveau. Deze optie instellen op gebruikersniveau voor het inlogaccount heeft geen effect.
+
+Als je dit beleid instelt op <ph name="USER_ALWAYS_SEPARATE_DATA_ENUM_NAME" /> (waarde 3), kan de gebruiker geen bestaande browsegegevens overzetten naar het beheerde profiel. Het selectievakje in het dialoogvenster voor profielen maken is niet zichtbaar.
+
+Als de gebruiker bestaande browsegegevens toevoegt aan het beheerde profiel, wordt het huidige profiel een beheerd profiel. Er wordt geen nieuw profiel gemaakt.
+
+Als de gebruiker bestaande browsegegevens niet overzet naar het beheerde profiel, wordt er een helemaal nieuw profiel gemaakt. De bestaande browsegegevens blijven in een onbeheerd profiel staan dat via de profielkiezer nog steeds toegankelijk is voor de gebruiker.</translation>
 <translation id="2769952903507981510">De vereiste domeinnaam configureren voor hosts voor externe toegang</translation>
 <translation id="2770376586681635746">Bepaalt of gebruikers Kerberos-accounts mogen toevoegen.
 
@@ -5201,6 +5219,13 @@ Ga naar https://chromeenterprise.google/policies/url-patterns voor gedetailleerd
 
 Als je dit beleid niet instelt, wordt de algemene standaardwaarde gebruikt voor alle sites. Deze wordt ingesteld door het beleid <ph name="DEFAULT_IDLE_DETECTION_SETTING_POLICY_NAME" /> (standaardinstelling voor inactiviteitsdetectie) als dit is ingesteld, of anders door de persoonlijke configuratie van de gebruiker.</translation>
 <translation id="4248277954659222481">Automatisch afspelen van media toestaan op een toelatingslijst met URL-patronen</translation>
+<translation id="4248722430554973477">Als je het beleid instelt op 'True', controleert <ph name="PRODUCT_NAME" /> altijd of het de standaardbrowser is bij opstarten en, indien mogelijk, registreert het zichzelf automatisch. Als je het beleid instelt op 'False', controleert <ph name="PRODUCT_NAME" /> niet of het de standaardbrowser is en worden de gebruikersmogelijkheden voor deze optie uitgeschakeld.
+
+      Als je het beleid niet instelt, geeft <ph name="PRODUCT_NAME" /> gebruikers de controle over of het de standaardbrowser is en als dit niet zo is, of er gebruikersmeldingen moeten worden weergegeven.
+
+      Opmerking: Als <ph name="MS_WIN_NAME" />-beheerders deze instelling inschakelen, werkt dit alleen op systemen met Windows 7. Voor latere versies moet je een bestand voor standaard app-koppelingen implementeren, waarmee <ph name="PRODUCT_NAME" /> de verwerker wordt voor het <ph name="HTTPS_PROTOCOL" />- en <ph name="HTTP_PROTOCOL" />-protocol (en eventueel het <ph name="FTP_PROTOCOL" />-protocol en andere bestandsindelingen). Zie de Help van Chrome (https://support.google.com/chrome?p=make_chrome_default_win).
+
+      Op <ph name="ANDROID_NAME" /> kan <ph name="PRODUCT_NAME" /> zichzelf niet automatisch registreren als de standaardbrowser. Als je het beleid instelt op True, toont <ph name="PRODUCT_NAME" /> na de eerste uitvoering niet automatisch prompts om het in te stellen als de standaardbrowser. Als je het beleid instelt op False, worden alle prompts om van <ph name="PRODUCT_NAME" /> de standaardbrowser te maken uitgezet, ook tijdens de eerste uitvoering, en worden de gebruikersmogelijkheden voor deze optie verborgen in de instellingen en het app-menu. Als je de standaardbrowser wilt instellen op beheerde apparaten, gebruik je het standaard app-beleid van je <ph name="ANDROID_NAME" />-beheeroplossing.</translation>
 <translation id="4250680216510889253">Nee</translation>
 <translation id="4251370222792468420">Chrome probeert bepaalde typen subresources met gemengde content (HTTP op een HTTPS-site) te upgraden op iOS.
 Zie https://chromium.googlesource.com/chromium/src/+/main/docs/security/autoupgrade-mixed.md voor meer informatie.
@@ -5476,6 +5501,23 @@ Als je het beleid instelt, kunnen gebruikers dit niet wijzigen in <ph name="PROD
 <translation id="4447668084338250480">Gedrag voor intranetomleidingen</translation>
 <translation id="4449469846627734399">Dagelijkse configuratie voor stroompiekverschuiving instellen</translation>
 <translation id="4449545651113180484">Scherm 270 graden met de klok mee draaien</translation>
+<translation id="4451614606665615389">Hiermee wordt een lijst met inrichtingsdomeinen (PvD's) ingesteld die <ph name="PRODUCT_NAME" /> gebruikt om proxyconfiguraties dynamisch op te halen.
+
+Met dit beleid kun je een lijst met domeinnamen instellen (optioneel met een poort, bijvoorbeeld api.prod.securegateway.goog:443) die inrichtingsdomeinen vertegenwoordigen, zoals gedefinieerd in RFC 8801 ('Discovering Provisioning Domain Names and Data'). Voor elke PvD lost de browser de bijbehorende json-configuratie op door een HTTPS-verzoek te doen naar het bekende eindpuntpad: https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.
+
+Elk item in de lijst geeft het volgende aan:
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />: De ID van het inrichtingsdomein als domeinnaam (optioneel met een achtervoegsel :port), zonder URL-schema (zoals https://) of pad.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_AUTH_CONFIG" />: De optionele verificatieconfiguratie. Als je dit beleid niet instelt of instelt op none, wordt er geen verificatie uitgevoerd. Als het is ingesteld op profile_bearer_token, haalt de browser een OAuth2-toegangstoken op met het ingevoerde bereik voor het ingelogde primaire account en voegt deze toe aan de kop Autorisatie als een Bearer-token.
+
+* <ph name="PROXY_PROVISIONING_DOMAINS_EXTRA_HEADERS" />: Een optionele lijst met aangepaste HTTP-headers die moeten worden opgenomen bij het uitvoeren van query's voor het PvD-eindpunt. Er kunnen dynamische waarden worden ingevoegd, zoals profile_id (een stabiele, unieke ID van het browserprofiel op het apparaat, waarmee targeting per profiel mogelijk is), accept_language (de voorkeurstalen van de browser) of is_isolated_mode (beschikbaar vanaf versie 161; wordt uitgebreid naar true of false, afhankelijk van of het verzoek afkomstig is van een zakelijk profiel in de geïsoleerde modus).
+
+De opgehaalde configuraties worden geparseerd volgens het RFC 8801-schema. Alleen routeringsregels en proxy's die zijn gerelateerd aan de proxyconfiguratie uit de JSON-payload van de PvD worden toegepast. Als je dit beleid niet instelt, worden er geen inrichtingsdomeinen opgevraagd of gebruikt om proxyconfiguraties op te halen.
+
+Dit beleid kan alleen op gebruikersniveau worden ingesteld als de gebruiker is aangesloten bij de browser, als de browser niet wordt beheerd of als het beleid <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> is ingesteld op 1 op apparaatniveau. Op door het platform beheerde Android-apparaten (werkprofiel of volledig beheerde apparaten die worden beheerd via EMM) en iOS-apparaten (beheerd via MDM) vereist <ph name="PROXY_PROVISIONING_DOMAINS_POLICY_NAME" /> op gebruikersniveau ofwel gebruikersaffiliatie met Cloudbeheer voor de Chrome-browser of dat <ph name="ENABLE_PROXY_OVERRIDE_RULES_FOR_ALL_USERS_POLICY_NAME" /> op 1 wordt ingesteld op apparaatniveau.
+
+Dit beleid is van toepassing op gewone profielen en profielen in de geïsoleerde modus voor bedrijven. Het is niet van toepassing op de incognitomodus, gastprofielen of kortstondige aangepaste tabbladen op Android, waaronder configuraties die verificatie met profile_bearer_token gebruiken. Als je wilt voorkomen dat gebruikers ingestelde inrichtingsdomeinen omzeilen, kun je <ph name="INCOGNITO_MODE_AVAILABILITY_POLICY_NAME" /> instellen om de incognitomodus uit te zetten (hiermee worden kortstondige aangepaste tabbladen op Android niet geblokkeerd) en <ph name="BROWSER_GUEST_MODE_ENABLED_POLICY_NAME" /> om gastprofielen uit te zetten.</translation>
 <translation id="4452653762766030431">Beheert netwerk-fileshares voor Chrome OS-beschikbaarheid</translation>
 <translation id="445270821089253489">Beheert welke gebruikers- en apparaatgegevens worden gerapporteerd.</translation>
 <translation id="4453913621209182880">Alleen afdrukken met achtergrondbeelden toestaan</translation>
@@ -8131,6 +8173,7 @@ Als je het beleid instelt op Onwaar, hebben ze geen toegang tot de functie.</tra
 <translation id="6075316301208933536">Als <ph name="DEVICE_BATTERY_CHARGE_MODE_POLICY_NAME" /> is ingesteld op <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_MODE_NAME" />, stel je met <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" /> in wanneer de batterij stopt met opladen, op basis van het percentage van de batterijlading. <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_START_CHARGING_POLICY_NAME" /> moet ten minste 5 procentpunten lager zijn dan <ph name="DEVICE_BATTERY_CHARGE_CUSTOM_STOP_CHARGING_POLICY_NAME" />.
 
       Als je het beleid niet instelt, is de <ph name="DEVICE_BATTERY_CHARGE_STANDARD_MODE_NAME" /> batterijoplaadmodus van toepassing.</translation>
+<translation id="6075775203983932320">De PvD-ID van het inrichtingsdomein als domeinnaam (optioneel met :port), zonder URL-schema of pad. De volledige URL van de PvD is https://<ph name="PROXY_PROVISIONING_DOMAINS_PVD_ID" />/.well-known/pvd.</translation>
 <translation id="6077759101739558312">Als je dit beleid toepast, vertrouwt Safe Browsing de domeinen die je aangeeft. De functie checkt deze niet op gevaarlijke bronnen zoals phishing, malware of ongewenste software. De service voor downloadbeveiliging van Safe Browsing (niet ondersteund op iOS) checkt downloads die worden gehost op deze domeinen niet. De service voor wachtwoordbeveiliging checkt niet of wachtwoorden opnieuw worden gebruikt.
 
 Als je het beleid niet instelt, wordt de standaardbescherming van Safe Browsing toegepast op alle bronnen.
@@ -8422,6 +8465,13 @@ Zie https://developer.chrome.com/blog/immutable-document-domain/ voor meer infor
 <translation id="626942726350419209">Sites toestaan automatisch meerdere bestanden te downloaden</translation>
 <translation id="6270615143812355589">Audio-invoer aanzetten</translation>
 <translation id="6270791075656665237">QUIC niet toestaan</translation>
+<translation id="627113547395002135">Hiermee configureer je de hoeveelheid geheugen die één instantie van <ph name="PRODUCT_NAME" /> kan gebruiken voordat tabbladen worden verwijderd om geheugen te besparen (dit houdt in dat het geheugen dat voor het tabblad wordt gebruikt, wordt vrijgemaakt en dat het tabblad opnieuw moet worden geladen als de gebruiker naar dit tabblad schakelt).
+
+      Als het beleid is ingesteld, worden tabbladen in de browser verwijderd om geheugen te besparen als de limiet wordt bereikt. Er is geen garantie dat de browser altijd onder de limiet wordt uitgevoerd. Elke waarde lager dan 1024 wordt afgerond naar 1024.
+
+      Als dit beleid niet is ingesteld, begint de browser pas met het besparen van geheugen nadat is gedetecteerd dat er nog maar een kleine hoeveelheid fysiek geheugen op de machine beschikbaar is.
+
+      Op <ph name="LINUX_OS_NAME" /> wordt het geheugengebruik gemeten als het totale privé geheugenverbruik voor alle processen (overeenkomend met Taakbeheer van <ph name="PRODUCT_NAME" />). Op <ph name="MS_WIN_NAME" /> en <ph name="MAC_OS_NAME" /> wordt dit gemeten als de som van de Resident Set Sizes per proces.</translation>
 <translation id="6273015149273504999">
       Specificeert een lijst met apps en extensies die op de achtergrond worden geïnstalleerd zonder interactie van de gebruiker en die niet kunnen worden verwijderd of uitgezet door de gebruiker.
 

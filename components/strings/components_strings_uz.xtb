@@ -857,6 +857,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2413528052993050574">Bu <ph name="DOMAIN" /> serveri ekanligi tasdiqlanmadi. Uning havfsizlik sertifikati eskirgan. Server sozlamalari noto‘g‘ri moslangan yoki kimdir sizning shaxsiy ma’lumotlaringizni o‘g‘irlashga harakat qilmoqda.</translation>
 <translation id="2414676293664737497">Markdown</translation>
 <translation id="2414886740292270097">Qorong‘i</translation>
+<translation id="2425492359998362660">Imzolanmagan</translation>
 <translation id="2429702686644080813">Videoni saqlash uchun hisobingizga kiring</translation>
 <translation id="2429716554270894715">Mato (suv oʻtkazmaydigan)</translation>
 <translation id="2436186046335138073"><ph name="HANDLER_HOSTNAME" /> saytiga “<ph name="PROTOCOL" />” kabi havolalarga ishlov berishga ruxsat berilsinmi?</translation>
@@ -1020,6 +1021,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2679659833697380">Maʼlumotlaringiz qurilmangizga saqlandi</translation>
 <translation id="2683195745483370038">Boshqa natijalar topildi</translation>
 <translation id="2686919536310834199">Yozishda yordam yuzasidan fikr-mulohaza yuborish.</translation>
+<translation id="2687416458665007743">Batafsil axborot oling va sozlamalar orqali boshqaring</translation>
 <translation id="2687555958734450033">Eng mos</translation>
 <translation id="2688186765492306706">500 x 760 mm</translation>
 <translation id="2688969097326701645">Ha, davom etilsin</translation>
@@ -1170,6 +1172,7 @@ Aks holda bu maxfiylik sozlamalaringiz tomonidan bloklanadi. Bunda siz ochgan sa
 <translation id="2962073860865348475">12 x 18 in</translation>
 <translation id="2965779286557330949">Yana bir-ikki soniya kuting...</translation>
 <translation id="2967098518029543669">uni Google hisobingizda saqlang</translation>
+<translation id="2970246374182665350">Hisobingizga kirganingizda <ph name="DOMAIN" /> muvofiq saytlarda <ph name="EMAIL" /> manzilini tasdiqlashi mumkin, shunda kiruvchi xatlarni tekshirishingiz shart emas. <ph name="SETTINGS_LINK" /></translation>
 <translation id="2972581237482394796">&amp;Qaytarish</translation>
 <translation id="2974468223369775963">Bu IBAN raqamini Google hisobingizga saqlash imkonsiz. Ammo u bu qurilmadagi Chrome xotirasiga saqlandi. Chrome keyingi safar bu IBAN raqamini ishlatish uchun qayta ruxsat soʻraydi.</translation>
 <translation id="297667759942911166">Varaqlar guruhida birga ishlash</translation>

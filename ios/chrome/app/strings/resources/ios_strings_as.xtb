@@ -647,6 +647,7 @@
 <translation id="2965594942405840553">এই কাৰ্যটো আনডু কৰিব নোৱাৰি</translation>
 <translation id="2969979262385602596">ছাইন ইন কৰিব পৰা নগ’ল। অনুগ্ৰহ কৰি কিছু সময়ৰ পাছত পুনৰ চেষ্টা কৰক।</translation>
 <translation id="2975761176769946178">এটা URLৰ প্ৰয়োজন</translation>
+<translation id="2976021065742004496">বজাৰ কৰক, পৰিকল্পনা কৰক আৰু আপোনাৰ পৃষ্ঠাত থকা যিকোনো বস্তুৰ বিষয়ে সোধক</translation>
 <translation id="297667759942911166">টেবৰ গোটসমূহত সহযোগিতা কৰক</translation>
 <translation id="2986080119218811913"><ph name="ACTOR_NAME" />লৈ উভতি যাওক</translation>
 <translation id="298696743524648170">Chromeত Gemini ব্যৱহাৰ কৰিবলৈ, আপোনাৰ Google একাউণ্টৰ জৰিয়তে Chromeত ছাইন ইন কৰক</translation>
@@ -1022,6 +1023,7 @@
 <translation id="422477017457571619">Googleলৈ পঠিয়াই থকা আপোনাৰ ব্ৰাউজিঙৰ ডেটাৰ ভিত্তিত বিপজ্জনক ছাইট, ডাউনল’ড আৰু এক্সটেনশ্বনসমূহৰ পৰা ৰিয়েল টাইমত এআইৰ দ্বাৰা পৰিচালিত সুৰক্ষা</translation>
 <translation id="4231395118547300571">সুৰক্ষা পৰীক্ষা সম্পৰ্কীয় জাননী অন কৰা হৈছে</translation>
 <translation id="4232817129213135694">এই ডিভাইচটোৰ বাবে পাছকী ছেট আপ কৰক</translation>
+<translation id="4235373062340853035">আপোনাৰ পৃষ্ঠাত থকা যিকোনো বস্তুৰ বিষয়ে সোধক</translation>
 <translation id="4237377247299956313"><ph name="BEGIN_BOLD" />ডিফ’ল্ট ব্ৰাউজাৰ এপ<ph name="END_BOLD" />ত টিপক</translation>
 <translation id="424063167283213501">জ্ঞাত ভ্ৰমণকাৰীৰ নম্বৰ ছেভ কৰক</translation>
 <translation id="4241893428331130998">ছেভ কৰি থোৱা কোনো পাছৱৰ্ড বা পাছকী নাই</translation>
@@ -1472,6 +1474,7 @@
 <translation id="5613297089029360427">শেহতীয়া অনুসৰি সজাওক</translation>
 <translation id="561349411957324076">সম্পূৰ্ণ হৈছে</translation>
 <translation id="5614553682702429503">পাছৱৰ্ড ছেভ কৰিবনে?</translation>
+<translation id="5614666236296939157">স্বয়ংক্ৰিয় সন্ধান</translation>
 <translation id="5617769621178348890">Files এপত খোলক</translation>
 <translation id="5619871095170816857">এই কাৰ্ডখনে যোৱা ২৪ ঘণ্টাৰ ভিতৰত আপোনাৰ সমগ্ৰ ছিংক কৰা ডিভাইচসমূহত আপুনি অন্তিমবাৰ ব্যৱহাৰ কৰা খোল খাই থকা টেবটো দেখুৱায়।</translation>
 <translation id="5624120631404540903">পাছৱৰ্ড সলনি কৰক</translation>
@@ -1984,6 +1987,7 @@
 <translation id="7154417656353909837">ঠিকনা আঁতৰাওক</translation>
 <translation id="715826717368497238">উন্নত সমাযোজন</translation>
 <translation id="7161230316646448869">আটাইবোৰ ডিভাইচত আপোনাৰ বুকমাৰ্ক, ইতিহাস আৰু অধিক ছিংক কৰক</translation>
+<translation id="7164359352230417740">একাধিক টেবত তুলনা আৰু সাৰাংশ প্ৰস্তুত কৰক</translation>
 <translation id="7165323152084385463">VIN</translation>
 <translation id="7171738306460065883">আপুনি যেতিয়াই এই ছাইটটোলৈ যায়, <ph name="SITE_DOMAIN" />ক আপোনাৰ কেমেৰা ব্যৱহাৰ কৰিবলৈ অনুমতি দিয়া হয়</translation>
 <translation id="7173114856073700355">ছেটিংসমূহ খোলক</translation>
@@ -2346,6 +2350,7 @@
 <translation id="8233237502828137700">বেনাৰৰ প্ৰ’ম’ বন্ধ কৰক</translation>
 <translation id="823339794112333264">মাইক্ৰ’ফ’ন অন কৰক</translation>
 <translation id="8244387390464017490">নতুন টেবৰ পৃষ্ঠা কাষ্টমাইজ কৰক</translation>
+<translation id="824542549449245880">Gemini বন্ধ কৰক</translation>
 <translation id="8250920743982581267">নথিপত্রসমূহ</translation>
 <translation id="8258734532103758067">মই মোৰ ডেটা ৰপ্তানি কৰিছোঁ</translation>
 <translation id="8258999165172757081">যোগ কৰা হ’ল</translation>
