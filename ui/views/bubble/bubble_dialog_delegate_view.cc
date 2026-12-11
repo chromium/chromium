@@ -1352,23 +1352,7 @@ BubbleDialogDelegate* BubbleDialogDelegate::GetAnchoredDialog(
 }
 
 bool BubbleDialogDelegate::IsSameAnchor(BubbleAnchor anchor) const {
-  // Normalize `anchor` similar to how SetAnchor would.
-  if (ui::TrackedElement* tracked_element = anchor.GetIfElement()) {
-    if (auto* element_views = tracked_element->AsA<TrackedElementViews>()) {
-      anchor = BubbleAnchor(element_views->view());
-    }
-  }
-
-  BubbleAnchor lhs = GetAnchor();
-
-  if (ui::TrackedElement* rhs_element = anchor.GetIfElement()) {
-    return rhs_element == lhs.GetIfElement();
-  } else if (views::View* rhs_view = anchor.GetIfView()) {
-    return rhs_view == lhs.GetIfView();
-  } else {
-    CHECK(anchor.IsNull(), base::NotFatalUntil::M163);
-    return lhs.IsNull();
-  }
+  return GetAnchor().IsSameAnchor(anchor);
 }
 
 void BubbleDialogDelegate::SetUseAnchorWindowBounds(bool use_anchor_bounds) {

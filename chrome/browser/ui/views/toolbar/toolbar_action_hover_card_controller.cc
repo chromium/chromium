@@ -26,7 +26,6 @@
 #include "ui/events/event_observer.h"
 #include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/event_monitor.h"
-#include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #if defined(USE_AURA)
@@ -37,31 +36,6 @@ namespace {
 
 constexpr base::TimeDelta kTriggerDelay = base::Milliseconds(300);
 constexpr base::TimeDelta kHoverCardSlideDuration = base::Milliseconds(200);
-
-views::BubbleAnchor NormalizeAnchor(views::BubbleAnchor anchor) {
-  if (ui::TrackedElement* element = anchor.GetIfElement()) {
-    if (auto* element_views = element->AsA<views::TrackedElementViews>()) {
-      return views::BubbleAnchor(element_views->view());
-    }
-  }
-  return anchor;
-}
-
-bool AreSameAnchors(const views::BubbleAnchor& a,
-                    const views::BubbleAnchor& b) {
-  views::BubbleAnchor norm_a = NormalizeAnchor(a);
-  views::BubbleAnchor norm_b = NormalizeAnchor(b);
-  if (norm_a.IsNull() || norm_b.IsNull()) {
-    return norm_a.IsNull() && norm_b.IsNull();
-  }
-  if (const views::View* a_view = norm_a.GetIfView()) {
-    return a_view == norm_b.GetIfView();
-  }
-  if (const ui::TrackedElement* a_element = norm_a.GetIfElement()) {
-    return a_element == norm_b.GetIfElement();
-  }
-  return false;
-}
 
 }  // namespace
 
@@ -147,7 +121,7 @@ bool ToolbarActionHoverCardController::IsHoverCardShowingForAction(
          delegate_->GetHoverCardActionViewModel(action_id) &&
          delegate_->GetHoverCardWebContents() && IsHoverCardVisible() &&
          !fade_animator_->IsFadingOut() &&
-         AreSameAnchors(GetTargetAnchor(), anchor);
+         GetTargetAnchor().IsSameAnchor(anchor);
 }
 
 void ToolbarActionHoverCardController::UpdateHoverCard(
@@ -187,7 +161,7 @@ void ToolbarActionHoverCardController::UpdateHoverCard(
   // then when the fade timer elapses we won't incorrectly try to fade in on the
   // wrong action.
   if (target_action_id_ != action_id ||
-      !AreSameAnchors(observed_anchor, new_anchor)) {
+      !observed_anchor.IsSameAnchor(new_anchor)) {
     delayed_show_timer_.Stop();
     target_action_view_observation_.Reset();
     target_element_hidden_subscription_ = {};
@@ -480,7 +454,7 @@ void ToolbarActionHoverCardController::OnTargetElementHidden(
       delegate_->GetHoverCardAnchor(*target_action_id_);
   if (!element || element == target_element_ || anchor.IsNull() ||
       anchor.GetIfElement() == element ||
-      AreSameAnchors(GetTargetAnchor(), views::BubbleAnchor(element))) {
+      GetTargetAnchor().IsSameAnchor(views::BubbleAnchor(element))) {
     UpdateHoverCard(std::nullopt,
                     ToolbarActionHoverCardUpdateType::kToolbarActionRemoved);
   }

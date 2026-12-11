@@ -89,6 +89,10 @@ class VIEWS_EXPORT BubbleAnchor {
   // Returns the anchor bounds in screen coordinates.
   gfx::Rect GetAnchorRect() const;
 
+  // Returns true if `this` and `other` represent the same anchor (treating a
+  // TrackedElementViews and its underlying View as equivalent).
+  bool IsSameAnchor(const BubbleAnchor& other) const;
+
  private:
   std::variant<std::nullptr_t, raw_ptr<View>, raw_ptr<ui::TrackedElement>>
       anchor_;
