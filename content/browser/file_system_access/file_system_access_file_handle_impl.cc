@@ -5,6 +5,7 @@
 #include "content/browser/file_system_access/file_system_access_file_handle_impl.h"
 
 #include "base/byte_size.h"
+#include "base/files/file.h"
 #include "base/files/file_error_or.h"
 #include "base/files/file_util.h"
 #include "base/files/safe_base_name.h"
@@ -35,6 +36,7 @@
 #include "storage/browser/blob/blob_storage_context.h"
 #include "storage/browser/file_system/copy_or_move_hook_delegate.h"
 #include "storage/browser/file_system/file_system_operation_runner.h"
+#include "storage/browser/file_system/local_file_util.h"
 #include "storage/common/file_system/file_system_types.h"
 #include "third_party/blink/public/mojom/blob/blob.mojom.h"
 #include "third_party/blink/public/mojom/blob/serialized_blob.mojom.h"
@@ -58,8 +60,6 @@
 
 #if BUILDFLAG(IS_MAC)
 #include <sys/clonefile.h>
-
-#include "base/files/file.h"
 #endif
 
 using blink::mojom::FileSystemAccessStatus;
@@ -124,31 +124,35 @@ void EnsureSwapDirExists(base::FilePath swap_dir) {
 }
 #endif
 
-bool HasWritePermission(const base::FilePath& path) {
+base::File::Error HasWritePermission(const storage::FileSystemURL& url) {
+  if (!storage::LocalFileUtil::IsValidLocalPath(url)) {
+    return base::File::FILE_ERROR_NOT_FOUND;
+  }
+  const base::FilePath& path = url.path();
   if (!base::PathExists(path)) {
-    return true;
+    return base::File::FILE_OK;
   }
 
 #if BUILDFLAG(IS_POSIX)
   int mode;
   if (!base::GetPosixFilePermissions(path, &mode)) {
-    return true;
+    return base::File::FILE_OK;
   }
 
   if (!(mode & base::FILE_PERMISSION_WRITE_BY_USER)) {
-    return false;
+    return base::File::FILE_ERROR_ACCESS_DENIED;
   }
 #elif BUILDFLAG(IS_WIN)
   DWORD attrs = ::GetFileAttributes(path.value().c_str());
   if (attrs == INVALID_FILE_ATTRIBUTES) {
-    return true;
+    return base::File::FILE_OK;
   }
   if (attrs & FILE_ATTRIBUTE_READONLY) {
-    return false;
+    return base::File::FILE_ERROR_ACCESS_DENIED;
   }
 #endif  // BUILDFLAG(IS_POSIX)
 
-  return true;
+  return base::File::FILE_OK;
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -156,21 +160,21 @@ bool HasWritePermission(const base::FilePath& path) {
 // already exists. Must be called on a sequence which allows blocking.
 base::File::Error CreateCowSwapFile(const storage::FileSystemURL& source_url,
                                     const storage::FileSystemURL& swap_url) {
-  // `clonefile()` operates directly on raw paths and follows symlinks when
-  // `flags` is 0, whereas `LocalFileUtil` hides symlinks by mapping them to
-  // `FILE_ERROR_NOT_FOUND`. Reject symlinks on `source_url` as not found, and
-  // treat a symlink (including a dangling symlink) at `swap_url` as an
-  // existing file so swap creation advances to the next candidate swap name
-  // instead of creating the clone at the symlink's target.
-  if (base::IsLink(source_url.path())) {
+  // `clonefile()` operates directly on raw paths and only checks
+  // `CLONE_NOFOLLOW` on the leaf component, whereas `LocalFileUtil` rejects
+  // symlinks anywhere within `local_root_scope()`. Reject invalid source paths
+  // as not found, and treat a symlink (including a dangling symlink) at
+  // `swap_url` as an existing file so swap creation advances to the next
+  // candidate swap name instead of creating the clone at the symlink's target.
+  if (!storage::LocalFileUtil::IsValidLocalPath(source_url) ||
+      base::IsLink(source_url.path())) {
     return base::File::Error::FILE_ERROR_NOT_FOUND;
   }
   if (base::IsLink(swap_url.path())) {
     return base::File::Error::FILE_ERROR_EXISTS;
   }
   return clonefile(source_url.path().value().c_str(),
-                   swap_url.path().value().c_str(),
-                   /*flags=*/0) == 0
+                   swap_url.path().value().c_str(), CLONE_NOFOLLOW) == 0
              ? base::File::Error::FILE_OK
              : base::File::GetLastFileError();
 }
@@ -707,7 +711,7 @@ void FileSystemAccessFileHandleImpl::DidVerifySensitiveEntryAccess(
 
   // TODO(crbug.com/40194651): Expand this check to all backends.
   if (url().type() == storage::kFileSystemTypeLocal) {
-    auto checks = base::BindOnce(&HasWritePermission, url().path());
+    auto checks = base::BindOnce(&HasWritePermission, url());
 #if BUILDFLAG(IS_ANDROID)
     if (url().path().IsContentUri()) {
       swap_dir_ =
@@ -726,7 +730,7 @@ void FileSystemAccessFileHandleImpl::DidVerifySensitiveEntryAccess(
   }
 
   DidVerifyHasWritePermissions(keep_existing_data, auto_close, mode,
-                               std::move(callback), /*can_write=*/true);
+                               std::move(callback), base::File::FILE_OK);
 }
 
 void FileSystemAccessFileHandleImpl::DidVerifyHasWritePermissions(
@@ -734,13 +738,19 @@ void FileSystemAccessFileHandleImpl::DidVerifyHasWritePermissions(
     bool auto_close,
     blink::mojom::FileSystemAccessWritableFileStreamLockMode mode,
     CreateFileWriterCallback callback,
-    bool can_write) {
+    base::File::Error permission_error) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!can_write) {
+  if (permission_error == base::File::FILE_ERROR_ACCESS_DENIED) {
     std::move(callback).Run(
         file_system_access_error::FromStatus(
             FileSystemAccessStatus::kNoModificationAllowedError,
             "Cannot write to a read-only file."),
+        mojo::NullRemote());
+    return;
+  }
+  if (permission_error != base::File::FILE_OK) {
+    std::move(callback).Run(
+        file_system_access_error::FromFileError(permission_error),
         mojo::NullRemote());
     return;
   }

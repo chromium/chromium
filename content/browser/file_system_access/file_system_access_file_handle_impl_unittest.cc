@@ -82,6 +82,10 @@
 #include "crypto/obsolete/sha1.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "storage/browser/file_system/file_system_features.h"
+#endif
+
 #if BUILDFLAG(IS_WIN)
 #include "base/test/test_reg_util_win.h"
 #include "base/win/registry.h"
@@ -829,6 +833,34 @@ TEST_F(FileSystemAccessFileHandleImplCreateFileWriterTest,
 
 // TODO(crbug.com/40276567): Add test to cover that swap file is truncated when
 // `keep_existing_data` is false.
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileSystemAccessFileHandleImplCreateFileWriterTest,
+       CreateFileWriter_SymlinkSourceRejectedWithoutSwapFile) {
+  const base::FilePath target_path = dir_.GetPath().AppendASCII("target.txt");
+  ASSERT_TRUE(base::WriteFile(target_path, "secret"));
+  const base::FilePath link_path = dir_.GetPath().AppendASCII("link.txt");
+  ASSERT_TRUE(base::CreateSymbolicLink(target_path, link_path));
+
+  std::unique_ptr<FileSystemAccessFileHandleImpl> handle =
+      GetHandleWithPermissions(link_path, allow_grant_, allow_grant_);
+
+  base::test::TestFuture<
+      blink::mojom::FileSystemAccessErrorPtr,
+      mojo::PendingRemote<blink::mojom::FileSystemAccessFileWriter>>
+      future;
+  handle->CreateFileWriter(
+      /*keep_existing_data=*/false,
+      /*auto_close=*/false,
+      blink::mojom::FileSystemAccessWritableFileStreamLockMode::kSiloed,
+      future.GetCallback());
+  auto [result, writer_remote] = future.Take();
+  EXPECT_EQ(result->status, FileSystemAccessStatus::kFileError);
+  EXPECT_EQ(result->file_error, base::File::FILE_ERROR_NOT_FOUND);
+  EXPECT_FALSE(writer_remote.is_valid());
+  EXPECT_FALSE(base::PathExists(dir_.GetPath().AppendASCII("link.txt.crswap")));
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 #if BUILDFLAG(IS_ANDROID)
 TEST_F(FileSystemAccessAccessHandleContentUriTest, CreateFileWriter) {
@@ -1781,6 +1813,36 @@ TEST_F(FileSystemAccessFileHandleSwapFileCloningTest, SymlinkSourceFileFails) {
   blink::mojom::FileSystemAccessErrorPtr result;
   mojo::PendingRemote<blink::mojom::FileSystemAccessFileWriter> writer_remote;
   std::tie(result, writer_remote) = future.Take();
+  EXPECT_EQ(result->status, FileSystemAccessStatus::kFileError);
+  EXPECT_EQ(result->file_error, base::File::FILE_ERROR_NOT_FOUND);
+  EXPECT_FALSE(writer_remote.is_valid());
+  // `HasWritePermission()` rejects invalid root scopes before swap cloning
+  // runs.
+  EXPECT_EQ(handle_->get_swap_file_clone_result_for_testing(), std::nullopt);
+  EXPECT_FALSE(base::PathExists(dir_.GetPath().AppendASCII("test.crswap")));
+}
+
+TEST_F(FileSystemAccessFileHandleSwapFileCloningTest,
+       SymlinkSourceFileFails_RootSymlinkCheckDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(
+      storage::features::kFileSystemAccessLocalRootSymlinkCheck);
+
+  const base::FilePath other_path = dir_.GetPath().AppendASCII("other");
+  ASSERT_TRUE(base::WriteFile(other_path, "secret"));
+  ASSERT_TRUE(base::DeleteFile(test_file_url_.path()));
+  ASSERT_TRUE(base::CreateSymbolicLink(other_path, test_file_url_.path()));
+
+  base::test::TestFuture<
+      blink::mojom::FileSystemAccessErrorPtr,
+      mojo::PendingRemote<blink::mojom::FileSystemAccessFileWriter>>
+      future;
+  handle_->CreateFileWriter(
+      /*keep_existing_data=*/true,
+      /*auto_close=*/false,
+      blink::mojom::FileSystemAccessWritableFileStreamLockMode::kSiloed,
+      future.GetCallback());
+  auto [result, writer_remote] = future.Take();
   EXPECT_EQ(result->status, FileSystemAccessStatus::kFileError);
   EXPECT_EQ(result->file_error, base::File::FILE_ERROR_NOT_FOUND);
   EXPECT_FALSE(writer_remote.is_valid());

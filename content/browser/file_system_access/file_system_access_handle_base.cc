@@ -26,6 +26,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
+#include "build/build_config.h"
 #include "content/browser/file_system_access/features.h"
 #include "content/browser/file_system_access/file_system_access_directory_handle_impl.h"
 #include "content/browser/file_system_access/file_system_access_error.h"
@@ -38,6 +39,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "storage/browser/file_system/file_system_features.h"
 #include "storage/browser/file_system/file_system_operation.h"
 #include "storage/browser/file_system/file_system_operation_runner.h"
 #include "storage/browser/file_system/file_system_url.h"
@@ -233,6 +235,17 @@ FileSystemAccessHandleBase::FileSystemAccessHandleBase(
          url_.mount_type() == storage::kFileSystemTypeExternal ||
          url_.type() == storage::kFileSystemTypeTest)
       << url_.type();
+
+  if (url_.is_valid() && url_.mount_type() == storage::kFileSystemTypeLocal &&
+      url_.type() == storage::kFileSystemTypeLocal &&
+      !url_.local_root_scope().has_value() && url_.path().IsAbsolute()
+#if BUILDFLAG(IS_ANDROID)
+      && !url_.path().IsContentUri() && !url_.path().IsVirtualDocumentPath()
+#endif
+      && base::FeatureList::IsEnabled(
+             storage::features::kFileSystemAccessLocalRootSymlinkCheck)) {
+    url_.SetLocalRootScope(storage::LocalRootScope(url_.path()));
+  }
 
   if (auto* rfh = RenderFrameHost::FromID(context_.frame_id)) {
     outermost_main_frame_id_ = rfh->GetOutermostMainFrame()->GetGlobalId();

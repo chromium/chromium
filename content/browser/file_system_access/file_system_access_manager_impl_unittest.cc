@@ -61,6 +61,8 @@
 #include "storage/browser/blob/blob_storage_context.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "storage/browser/file_system/file_system_backend.h"
+#include "storage/browser/file_system/file_system_url.h"
+#include "storage/browser/file_system/local_file_util.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/test/async_file_test_helper.h"
 #include "storage/browser/test/mock_quota_manager.h"
@@ -4529,6 +4531,169 @@ TEST_F(
             GetPermissionStatusSync(
                 blink::mojom::FileSystemAccessPermissionMode::kReadWrite,
                 saa_worker_file.get()));
+}
+
+TEST_F(FileSystemAccessManagerImplTest,
+       DeserializeHandleAttachesLocalRootScope) {
+  const base::FilePath target_file = dir_.GetPath().AppendASCII("doc.txt");
+  const PathInfo test_path_info(target_file);
+  auto grant = base::MakeRefCounted<FixedFileSystemAccessPermissionGrant>(
+      FixedFileSystemAccessPermissionGrant::PermissionStatus::GRANTED,
+      test_path_info);
+  EXPECT_CALL(permission_context_,
+              GetReadPermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                     HandleType::kFile, testing::_))
+      .WillOnce(testing::Return(grant));
+  EXPECT_CALL(permission_context_,
+              GetWritePermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                      HandleType::kFile, testing::_))
+      .WillOnce(testing::Return(grant));
+
+  FileSystemAccessTransferTokenImpl* token = DeserializeAndResolveToken(
+      MakeHandleData(FileSystemAccessHandleData::kFile, target_file));
+  ASSERT_TRUE(token);
+  ASSERT_TRUE(token->url().local_root_scope().has_value());
+  EXPECT_EQ(token->url().local_root_scope()->root_path(),
+            target_file.NormalizePathSeparators().StripTrailingSeparators());
+  EXPECT_TRUE(token->url().local_root_scope()->canonical_root_parent().empty());
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileSystemAccessManagerImplTest,
+       DeserializeHandleRetainsInMemoryCanonicalRootParent) {
+  const base::FilePath parent_dir = dir_.GetPath().AppendASCII("parent");
+  const base::FilePath evil_dir = dir_.GetPath().AppendASCII("evil");
+  ASSERT_TRUE(base::CreateDirectory(parent_dir));
+  ASSERT_TRUE(base::CreateDirectory(evil_dir));
+  const base::FilePath target_file = parent_dir.AppendASCII("doc.txt");
+  ASSERT_TRUE(base::WriteFile(target_file, "safe"));
+  ASSERT_TRUE(base::WriteFile(evil_dir.AppendASCII("doc.txt"), "evil"));
+
+  base::FilePath expected_canonical_parent;
+  ASSERT_TRUE(base::NormalizeFilePath(parent_dir, &expected_canonical_parent));
+
+  const PathInfo test_path_info(target_file);
+  mojo::PendingRemote<blink::mojom::FileSystemAccessDataTransferToken>
+      dnd_token;
+  manager_->CreateFileSystemAccessDataTransferToken(
+      test_path_info, binding_context_.process_id(),
+      dnd_token.InitWithNewPipeAndPassReceiver());
+
+  EXPECT_CALL(permission_context_,
+              GetReadPermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                     HandleType::kFile, testing::_))
+      .WillRepeatedly(testing::Return(allow_grant_));
+  EXPECT_CALL(permission_context_,
+              GetWritePermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                      HandleType::kFile, testing::_))
+      .WillRepeatedly(testing::Return(allow_grant_));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
+                         blink::mojom::FileSystemAccessEntryPtr>
+      entry_future;
+  manager_remote_->GetEntryFromDataTransferToken(std::move(dnd_token),
+                                                 entry_future.GetCallback());
+  ASSERT_EQ(entry_future.Get<0>()->status,
+            blink::mojom::FileSystemAccessStatus::kOk);
+  mojo::Remote<blink::mojom::FileSystemAccessFileHandle> file_handle(
+      std::move(std::get<1>(entry_future.Take())->entry_handle->get_file()));
+
+  mojo::PendingRemote<blink::mojom::FileSystemAccessTransferToken>
+      transfer_token;
+  file_handle->Transfer(transfer_token.InitWithNewPipeAndPassReceiver());
+  FileSystemAccessTransferTokenImpl* token =
+      SerializeAndDeserializeToken(std::move(transfer_token));
+  ASSERT_TRUE(token);
+  ASSERT_TRUE(token->url().local_root_scope().has_value());
+  EXPECT_EQ(token->url().local_root_scope()->canonical_root_parent(),
+            expected_canonical_parent);
+  EXPECT_TRUE(storage::LocalFileUtil::IsValidLocalPath(token->url()));
+
+  ASSERT_TRUE(base::DeletePathRecursively(parent_dir));
+  ASSERT_TRUE(base::CreateSymbolicLink(evil_dir, parent_dir));
+  EXPECT_FALSE(storage::LocalFileUtil::IsValidLocalPath(token->url()));
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
+TEST_F(FileSystemAccessManagerImplTest,
+       BlockedDataTransferDirectoryDoesNotCacheCanonicalRootParent) {
+  const base::FilePath blocked_dir = dir_.GetPath().AppendASCII("blocked_dir");
+  ASSERT_TRUE(base::CreateDirectory(blocked_dir));
+  const PathInfo test_path_info(blocked_dir);
+
+  mojo::PendingRemote<blink::mojom::FileSystemAccessDataTransferToken>
+      dnd_token;
+  manager_->CreateFileSystemAccessDataTransferToken(
+      test_path_info, binding_context_.process_id(),
+      dnd_token.InitWithNewPipeAndPassReceiver());
+
+  EXPECT_CALL(
+      permission_context_,
+      ConfirmSensitiveEntryAccess_(
+          kTestStorageKey.origin(), test_path_info, HandleType::kDirectory,
+          FileSystemAccessPermissionContext::AccessTrigger::kDragAndDrop,
+          frame_id_, testing::_))
+      .WillOnce(RunOnceCallback<5>(
+          FileSystemAccessPermissionContext::SensitiveEntryResult::kAbort));
+
+  base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr,
+                         blink::mojom::FileSystemAccessEntryPtr>
+      entry_future;
+  manager_remote_->GetEntryFromDataTransferToken(std::move(dnd_token),
+                                                 entry_future.GetCallback());
+  EXPECT_EQ(entry_future.Get<0>()->status,
+            blink::mojom::FileSystemAccessStatus::kOperationAborted);
+
+  EXPECT_CALL(permission_context_,
+              GetReadPermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                     HandleType::kDirectory, testing::_))
+      .WillOnce(testing::Return(allow_grant_));
+  EXPECT_CALL(permission_context_,
+              GetWritePermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                      HandleType::kDirectory, testing::_))
+      .WillOnce(testing::Return(allow_grant_));
+
+  FileSystemAccessTransferTokenImpl* token = DeserializeAndResolveToken(
+      MakeHandleData(FileSystemAccessHandleData::kDirectory, blocked_dir));
+  ASSERT_TRUE(token);
+  ASSERT_TRUE(token->url().local_root_scope().has_value());
+  EXPECT_TRUE(token->url().local_root_scope()->canonical_root_parent().empty());
+}
+
+TEST_F(FileSystemAccessManagerImplTest,
+       CreateDirectoryEntryFromPathAttachesLocalRootScope) {
+  const base::FilePath launched_dir = dir_.GetPath().AppendASCII("launched");
+  ASSERT_TRUE(base::CreateDirectory(launched_dir));
+  const PathInfo test_path_info(launched_dir);
+
+  EXPECT_CALL(permission_context_,
+              GetReadPermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                     HandleType::kDirectory, testing::_))
+      .WillOnce(testing::Return(allow_grant_));
+  EXPECT_CALL(permission_context_,
+              GetWritePermissionGrant(kTestStorageKey.origin(), test_path_info,
+                                      HandleType::kDirectory, testing::_))
+      .WillOnce(testing::Return(allow_grant_));
+
+  blink::mojom::FileSystemAccessEntryPtr entry =
+      manager_->CreateDirectoryEntryFromPath(
+          binding_context_, test_path_info,
+          FileSystemAccessEntryFactory::AccessTrigger::kOpen);
+  ASSERT_TRUE(entry);
+  ASSERT_TRUE(entry->entry_handle->is_directory());
+  mojo::Remote<blink::mojom::FileSystemAccessDirectoryHandle> dir_handle(
+      std::move(entry->entry_handle->get_directory()));
+
+  mojo::PendingRemote<blink::mojom::FileSystemAccessTransferToken>
+      transfer_token;
+  dir_handle->Transfer(transfer_token.InitWithNewPipeAndPassReceiver());
+  base::test::TestFuture<std::optional<storage::FileSystemURL>> url_future;
+  manager_->ResolveTransferToken(std::move(transfer_token),
+                                 url_future.GetCallback());
+  ASSERT_TRUE(url_future.Get().has_value());
+  ASSERT_TRUE(url_future.Get()->local_root_scope().has_value());
+  EXPECT_EQ(url_future.Get()->local_root_scope()->root_path(),
+            launched_dir.NormalizePathSeparators().StripTrailingSeparators());
 }
 
 }  // namespace content

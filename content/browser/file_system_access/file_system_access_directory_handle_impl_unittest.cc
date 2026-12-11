@@ -2421,4 +2421,71 @@ TEST_F(FileSystemAccessDirectoryHandleImplRequestPermissionTest,
       IsOkAndPermissionStatus(PermissionStatus::DENIED));
 }
 
+#if BUILDFLAG(IS_POSIX)
+TEST_F(FileSystemAccessDirectoryHandleImplTest,
+       KeptSubdirectoryHandleBlockedAfterRootSymlinkReplacement) {
+  const base::FilePath root_path = dir_.GetPath().AppendASCII("root");
+  const base::FilePath sub_dir_path = root_path.AppendASCII("sub");
+  const base::FilePath outside_dir = dir_.GetPath().AppendASCII("outside");
+  const base::FilePath outside_sub_dir = outside_dir.AppendASCII("sub");
+  ASSERT_TRUE(base::CreateDirectory(sub_dir_path));
+  ASSERT_TRUE(base::CreateDirectory(outside_sub_dir));
+  ASSERT_TRUE(base::WriteFile(outside_dir.AppendASCII("secret.txt"), "secret"));
+  ASSERT_TRUE(
+      base::WriteFile(outside_sub_dir.AppendASCII("secret.txt"), "secret"));
+
+  EXPECT_CALL(permission_context_, ConfirmSensitiveEntryAccess_)
+      .WillRepeatedly(base::test::RunOnceCallbackRepeatedly<5>(
+          SensitiveEntryResult::kAllowed));
+
+  std::unique_ptr<FileSystemAccessDirectoryHandleImpl> root_handle =
+      GetHandleWithPermissions(root_path, /*read=*/true, /*write=*/true);
+
+  base::test::TestFuture<
+      blink::mojom::FileSystemAccessErrorPtr,
+      mojo::PendingRemote<blink::mojom::FileSystemAccessDirectoryHandle>>
+      get_dir_future;
+  root_handle->GetDirectory("sub", /*create=*/false,
+                            get_dir_future.GetCallback());
+  auto [get_dir_err, sub_remote] = get_dir_future.Take();
+  ASSERT_EQ(get_dir_err->status, blink::mojom::FileSystemAccessStatus::kOk);
+  mojo::Remote<blink::mojom::FileSystemAccessDirectoryHandle> sub_handle(
+      std::move(sub_remote));
+
+  auto expect_blocked = [&sub_handle](const base::FilePath& intact_file) {
+    base::test::TestFuture<
+        blink::mojom::FileSystemAccessErrorPtr,
+        mojo::PendingRemote<blink::mojom::FileSystemAccessFileHandle>>
+        get_file_future;
+    sub_handle->GetFile("secret.txt", /*create=*/false,
+                        get_file_future.GetCallback());
+    EXPECT_EQ(get_file_future.Get<0>()->status,
+              blink::mojom::FileSystemAccessStatus::kFileError);
+    EXPECT_EQ(get_file_future.Get<0>()->file_error,
+              base::File::FILE_ERROR_NOT_FOUND);
+
+    base::test::TestFuture<blink::mojom::FileSystemAccessErrorPtr>
+        remove_future;
+    sub_handle->RemoveEntry("secret.txt", /*recurse=*/false,
+                            remove_future.GetCallback());
+    EXPECT_EQ(remove_future.Get()->status,
+              blink::mojom::FileSystemAccessStatus::kFileError);
+    EXPECT_EQ(remove_future.Get()->file_error,
+              base::File::FILE_ERROR_NOT_FOUND);
+    EXPECT_TRUE(base::PathExists(intact_file));
+  };
+
+  // Replace `root/sub` with a symlink pointing outside `root` while
+  // `sub_handle` is kept open.
+  ASSERT_TRUE(base::DeletePathRecursively(sub_dir_path));
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, sub_dir_path));
+  expect_blocked(outside_dir.AppendASCII("secret.txt"));
+
+  // Also replace `root` itself with a symlink pointing outside `root`.
+  ASSERT_TRUE(base::DeletePathRecursively(root_path));
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, root_path));
+  expect_blocked(outside_sub_dir.AppendASCII("secret.txt"));
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
 }  // namespace content

@@ -117,7 +117,7 @@ class CONTENT_EXPORT FileSystemAccessFileHandleImpl
       bool auto_close,
       blink::mojom::FileSystemAccessWritableFileStreamLockMode mode,
       CreateFileWriterCallback callback,
-      bool can_write);
+      base::File::Error permission_error);
   // Find an unused swap file. We cannot use a swap file which is locked or
   // which already exists on disk.
   void StartCreateSwapFile(

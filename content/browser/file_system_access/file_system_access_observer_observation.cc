@@ -152,8 +152,10 @@ blink::mojom::FileSystemAccessChangePtr CreateChange(
   // TODO(crbug.com/377903461): Don't send a changedHandle for `kDisappeared`
   // or `kUnknown` events. Renderer side, changedHandle() getter returns null
   // for these cases.
+  storage::FileSystemURL changed_url = change.url;
+  changed_url.SetLocalRootScope(handle_url.local_root_scope());
   blink::mojom::FileSystemAccessEntryPtr changed_entry =
-      CreateEntryForUrl(manager, binding_context, handle_state, change.url,
+      CreateEntryForUrl(manager, binding_context, handle_state, changed_url,
                         changed_entry_handle_type);
 
   const auto& change_info = change.change_info;

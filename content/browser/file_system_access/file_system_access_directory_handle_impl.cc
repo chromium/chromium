@@ -1010,15 +1010,7 @@ FileSystemAccessDirectoryHandleImpl::GetChildURL(
 
 storage::FileSystemURL FileSystemAccessDirectoryHandleImpl::CreateChildURL(
     const base::FilePath& child_path) {
-  const storage::FileSystemURL& parent = url();
-  storage::FileSystemURL child_url =
-      file_system_context()->CreateCrackedFileSystemURL(
-          parent.storage_key(), parent.mount_type(), child_path);
-  // Child URLs inherit their parent's storage bucket.
-  if (parent.bucket()) {
-    child_url.SetBucket(parent.bucket().value());
-  }
-  return child_url;
+  return file_system_context()->CreateCrackedFileSystemURL(url(), child_path);
 }
 
 FileSystemAccessEntryPtr FileSystemAccessDirectoryHandleImpl::CreateEntry(

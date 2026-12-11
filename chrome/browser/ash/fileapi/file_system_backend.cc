@@ -464,7 +464,7 @@ FileSystemBackend::CreateFileStreamReader(
               {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
               .get(),
           url.path(), offset, expected_modification_time,
-          std::move(file_access));
+          std::move(file_access), url.local_root_scope());
     case storage::kFileSystemTypeDriveFs:
     case storage::kFileSystemTypeSmbFs:
     case storage::kFileSystemTypeFuseBox:
@@ -511,7 +511,8 @@ FileSystemBackend::CreateFileStreamWriter(
           base::ThreadPool::CreateTaskRunner(
               {base::MayBlock(), base::TaskPriority::USER_VISIBLE})
               .get(),
-          url.path(), offset, storage::FileStreamWriter::OPEN_EXISTING_FILE);
+          url.path(), offset, storage::FileStreamWriter::OPEN_EXISTING_FILE,
+          url.local_root_scope());
     case storage::kFileSystemTypeDeviceMediaAsFileStorage:
       return mtp_delegate_->CreateFileStreamWriter(url, offset, context);
     case storage::kFileSystemTypeArcDocumentsProvider:

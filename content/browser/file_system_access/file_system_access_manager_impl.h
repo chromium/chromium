@@ -6,7 +6,9 @@
 #define CONTENT_BROWSER_FILE_SYSTEM_ACCESS_FILE_SYSTEM_ACCESS_MANAGER_IMPL_H_
 
 #include <optional>
+#include <vector>
 
+#include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
 #include "base/containers/unique_ptr_adapters.h"
 #include "base/files/file_path.h"
@@ -551,6 +553,28 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       const storage::FileSystemURL& url,
       base::File::Error result);
 
+  // Attaches a `LocalRootScope` to `url` when local root-scope symlink checks
+  // apply. When `canonical_root_parent` is `std::nullopt` or empty, falls back
+  // to any previously recorded in-session canonical parent for the root, or an
+  // empty canonical parent otherwise (still enforcing symlink checks from the
+  // granted root downward). Does not mutate `canonical_root_parents_`.
+  void ApplyLocalRootScope(
+      storage::FileSystemURL& url,
+      const std::optional<base::FilePath>& canonical_root_parent);
+
+  // Records `url.local_root_scope()`'s canonical parent directory in
+  // `canonical_root_parents_` once a handle is actually granted.
+  void RecordCanonicalRootParent(const storage::FileSystemURL& url);
+
+  // Creates a file entry from `file_path_info` and attaches a local root scope
+  // using `canonical_root_parent` when available.
+  blink::mojom::FileSystemAccessEntryPtr CreateFileEntryFromPathWithScope(
+      const BindingContext& binding_context,
+      const PathInfo& file_path_info,
+      AccessTrigger access_trigger,
+      SensitiveEntryReadCheck read_check,
+      std::optional<base::FilePath> canonical_root_parent);
+
   // `picker_accepted_by_devtools` tells whether the file dialog was answered by
   // a DevTools client (`Page.handleFileChooser` with `action: "accept"`) rather
   // than by the user. It is passed along to the permission requests that follow
@@ -563,6 +587,17 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
                         bool picker_accepted_by_devtools,
                         blink::mojom::FileSystemAccessErrorPtr result,
                         std::vector<PathInfo> entries);
+  // Continues picker entry handling after resolving initial canonical parent
+  // directories for local entries.
+  void DidResolveCanonicalRootParentsForPicker(
+      const BindingContext& binding_context,
+      const FileSystemChooser::Options& options,
+      const std::string& starting_directory_id,
+      bool request_directory_write_access,
+      bool picker_accepted_by_devtools,
+      ChooseEntriesCallback callback,
+      std::vector<PathInfo> entries,
+      base::flat_map<base::FilePath, base::FilePath> canonical_root_parents);
   void DidVerifySensitiveDirectoryAccess(
       const BindingContext& binding_context,
       const FileSystemChooser::Options& options,
@@ -571,6 +606,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
+      base::flat_map<base::FilePath, base::FilePath> canonical_root_parents,
       FileSystemAccessPermissionContext::SensitiveEntryResult result);
   void OnCheckPathsAgainstEnterprisePolicy(
       const BindingContext& binding_context,
@@ -579,6 +615,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       bool request_directory_write_access,
       bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
+      base::flat_map<base::FilePath, base::FilePath> canonical_root_parents,
       std::vector<PathInfo> entries);
 
   void DidCreateAndTruncateSaveFile(const BindingContext& binding_context,
@@ -589,6 +626,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
   void DidChooseDirectory(
       const BindingContext& binding_context,
       const PathInfo& entry,
+      std::optional<base::FilePath> canonical_root_parent,
       ChooseEntriesCallback callback,
       const SharedHandleState& shared_handle_state,
       FileSystemAccessPermissionGrant::PermissionRequestOutcome outcome);
@@ -676,6 +714,17 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       GetEntryFromDataTransferTokenCallback token_resolved_callback,
       FileSystemAccessPermissionContext::HandleType file_type);
 
+  // Continues drag-and-drop token resolution after
+  // `ResolveDataTransferTokenWithFileType()` resolves the initial canonical
+  // parent directory.
+  void DidResolveCanonicalRootParentForDataTransfer(
+      const BindingContext& binding_context,
+      const PathInfo& path_info,
+      storage::FileSystemURL url,
+      FileSystemAccessPermissionContext::HandleType file_type,
+      GetEntryFromDataTransferTokenCallback token_resolved_callback,
+      std::optional<base::FilePath> canonical_root_parent);
+
   // Calls `token_resolved_callback` with a FileSystemAccessEntry representing
   // the file/directory at `file_path`. Called by
   // ResolveDataTransferTokenWithFileType after it verifies the token does not
@@ -683,8 +732,9 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
   void DidVerifySensitiveDirectoryAccessForDataTransfer(
       const BindingContext& binding_context,
       const PathInfo& path_info,
-      const storage::FileSystemURL& url,
+      storage::FileSystemURL url,
       FileSystemAccessPermissionContext::HandleType file_type,
+      std::optional<base::FilePath> canonical_root_parent,
       GetEntryFromDataTransferTokenCallback token_resolved_callback,
       FileSystemAccessPermissionContext::SensitiveEntryResult result);
 
@@ -709,6 +759,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
+      base::flat_map<base::FilePath, base::FilePath> canonical_root_parents,
       size_t current_entry_index);
   // Helper function for `ConfirmSensitiveEntryAccessForEntries`.
   void DidVerifySensitiveDirectoryAccessForIndex(
@@ -719,6 +770,7 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       bool picker_accepted_by_devtools,
       ChooseEntriesCallback callback,
       std::vector<PathInfo> entries,
+      base::flat_map<base::FilePath, base::FilePath> canonical_root_parents,
       size_t current_entry_index,
       FileSystemAccessPermissionContext::SensitiveEntryResult result);
 
@@ -772,6 +824,15 @@ class CONTENT_EXPORT FileSystemAccessManagerImpl
       file_receivers_ GUARDED_BY_CONTEXT(sequence_checker_);
   mojo::UniqueReceiverSet<blink::mojom::FileSystemAccessDirectoryHandle>
       directory_receivers_ GUARDED_BY_CONTEXT(sequence_checker_);
+
+  bool is_shut_down_ GUARDED_BY_CONTEXT(sequence_checker_) = false;
+
+  // Maps normalized granted local root paths to their initial canonical
+  // parent directory resolved at grant time, so handles deserialized
+  // within the same session retain ancestor-replacement checks without
+  // trusting serialized handle bytes.
+  base::flat_map<base::FilePath, base::FilePath> canonical_root_parents_
+      GUARDED_BY_CONTEXT(sequence_checker_);
 
   const bool off_the_record_;
 
