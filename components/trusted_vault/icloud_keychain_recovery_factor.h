@@ -49,6 +49,7 @@ class ICloudKeychainRecoveryFactor : public LocalRecoveryFactor {
   TrustedVaultRecoveryFactorRegistrationStateForUMA MaybeRegister(
       SecurityDomainId security_domain_id,
       RegisterCallback cb) override;
+  void CancelOngoingRegistrations(SecurityDomainId security_domain_id) override;
 
  private:
   // Holds all in-flight state for an ongoing AttemptRecovery() request for a

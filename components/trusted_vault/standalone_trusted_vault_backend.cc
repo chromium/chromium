@@ -744,9 +744,28 @@ void StandaloneTrustedVaultBackend::ClearLocalDataForAccount(
   // account as it can succeed in these cases.
   if (primary_account_.has_value() &&
       primary_account_->gaia == account_info.gaia) {
+    if (base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)) {
+      CancelOngoingRegistrations(security_domain);
+      ResetDegradedRecoverabilityHandler(security_domain);
+    }
     MaybeRegisterLocalRecoveryFactors(security_domain);
   }
   NotifyIdleForTestingIfNecessary();
+}
+
+void StandaloneTrustedVaultBackend::CancelOngoingRegistrations(
+    SecurityDomainId security_domain) {
+  for (auto& factor : local_recovery_factors_) {
+    factor->CancelOngoingRegistrations(security_domain);
+  }
+}
+
+void StandaloneTrustedVaultBackend::ResetDegradedRecoverabilityHandler(
+    SecurityDomainId security_domain) {
+  auto handler_it = degraded_recoverability_handlers_.find(security_domain);
+  if (handler_it != degraded_recoverability_handlers_.end()) {
+    handler_it->second->Reset();
+  }
 }
 
 std::optional<CoreAccountInfo>

@@ -239,12 +239,8 @@ PhysicalDeviceRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
         });
   }
 
-  if (ongoing_registrations_.contains(security_domain_id)) {
-    // Cancel ongoing request before starting a new one.
-    FulfillOngoingRegistrationWithFailure(
-        security_domain_id,
-        TrustedVaultRegistrationStatus::kRegistrationCancelled);
-  }
+  // Cancel ongoing request before starting a new one.
+  CancelOngoingRegistrations(security_domain_id);
 
   std::vector<std::vector<uint8_t>> vault_keys =
       key_storage_->GetVaultKeys(primary_account_.gaia, security_domain_id);
@@ -278,6 +274,15 @@ PhysicalDeviceRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
                    kAttemptingRegistrationWithExistingKeyPair
              : TrustedVaultRecoveryFactorRegistrationStateForUMA::
                    kAttemptingRegistrationWithNewKeyPair;
+}
+
+void PhysicalDeviceRecoveryFactor::CancelOngoingRegistrations(
+    SecurityDomainId security_domain_id) {
+  if (ongoing_registrations_.contains(security_domain_id)) {
+    FulfillOngoingRegistrationWithFailure(
+        security_domain_id,
+        TrustedVaultRegistrationStatus::kRegistrationCancelled);
+  }
 }
 
 void PhysicalDeviceRecoveryFactor::OnKeysDownloaded(

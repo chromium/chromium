@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
@@ -1163,6 +1164,96 @@ TEST_F(ICloudKeychainRecoveryFactorTest,
           DownloadAuthenticationFactorsRegistrationStateResult::State::kError,
           std::vector<VaultMember>()));
   second_recovery_run_loop.Run();
+}
+
+TEST_F(ICloudKeychainRecoveryFactorTest, ShouldCancelOngoingRegistrations) {
+  // Cancelling when no registration is in flight should be a no-op.
+  recovery_factor()->CancelOngoingRegistrations(SecurityDomainId::kChromeSync);
+
+  StoreKeys(account_info(), kVaultKeys, kLastKeyVersion,
+            SecurityDomainId::kChromeSync);
+  StoreKeys(account_info(), kVaultKeys, kLastKeyVersion,
+            SecurityDomainId::kPasskeys);
+
+  TrustedVaultConnection::RegisterAuthenticationFactorCallback
+      sync_registration_callback;
+  base::RunLoop sync_factor_run_loop;
+  EXPECT_CALL(
+      *connection(),
+      RegisterAuthenticationFactor(
+          Eq(account_info()), Eq(SecurityDomainId::kChromeSync), _, _,
+          Eq(AuthenticationFactorTypeAndRegistrationParams(ICloudKeychain())),
+          _))
+      .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
+                    const MemberKeysSource&, const SecureBoxPublicKey&,
+                    AuthenticationFactorTypeAndRegistrationParams,
+                    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+                        callback) {
+        sync_registration_callback = std::move(callback);
+        sync_factor_run_loop.Quit();
+        return std::make_unique<TrustedVaultConnection::Request>();
+      });
+
+  TrustedVaultConnection::RegisterAuthenticationFactorCallback
+      passkeys_registration_callback;
+  base::RunLoop passkeys_factor_run_loop;
+  EXPECT_CALL(
+      *connection(),
+      RegisterAuthenticationFactor(
+          Eq(account_info()), Eq(SecurityDomainId::kPasskeys), _, _,
+          Eq(AuthenticationFactorTypeAndRegistrationParams(ICloudKeychain())),
+          _))
+      .WillOnce([&](const CoreAccountInfo&, SecurityDomainId,
+                    const MemberKeysSource&, const SecureBoxPublicKey&,
+                    AuthenticationFactorTypeAndRegistrationParams,
+                    TrustedVaultConnection::RegisterAuthenticationFactorCallback
+                        callback) {
+        passkeys_registration_callback = std::move(callback);
+        passkeys_factor_run_loop.Quit();
+        return std::make_unique<TrustedVaultConnection::Request>();
+      });
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback>
+      sync_register_callback;
+  base::RunLoop sync_cancelled_run_loop;
+  recovery_factor()->MaybeRegister(
+      SecurityDomainId::kChromeSync,
+      sync_register_callback.Get().Then(sync_cancelled_run_loop.QuitClosure()));
+
+  base::MockCallback<LocalRecoveryFactor::RegisterCallback>
+      passkeys_register_callback;
+  base::RunLoop passkeys_register_run_loop;
+  recovery_factor()->MaybeRegister(
+      SecurityDomainId::kPasskeys,
+      passkeys_register_callback.Get().Then(
+          passkeys_register_run_loop.QuitClosure()));
+
+  sync_factor_run_loop.Run();
+  passkeys_factor_run_loop.Run();
+  ASSERT_FALSE(sync_registration_callback.is_null());
+  ASSERT_FALSE(passkeys_registration_callback.is_null());
+
+  // Cancelling `kChromeSync` invokes its callback with `kRegistrationCancelled`
+  // and leaves `kPasskeys` registration active.
+  EXPECT_CALL(
+      sync_register_callback,
+      Run(SecurityDomainId::kChromeSync,
+          TrustedVaultRegistrationStatus::kRegistrationCancelled, _, _));
+  EXPECT_CALL(passkeys_register_callback, Run).Times(0);
+  recovery_factor()->CancelOngoingRegistrations(SecurityDomainId::kChromeSync);
+  sync_cancelled_run_loop.Run();
+  EXPECT_FALSE(recovery_factor()->IsRegistered(SecurityDomainId::kChromeSync));
+
+  // `kPasskeys` registration can still complete normally.
+  testing::Mock::VerifyAndClearExpectations(&passkeys_register_callback);
+  EXPECT_CALL(
+      passkeys_register_callback,
+      Run(SecurityDomainId::kPasskeys, TrustedVaultRegistrationStatus::kSuccess,
+          kLastKeyVersion, _));
+  std::move(passkeys_registration_callback)
+      .Run(TrustedVaultRegistrationStatus::kSuccess, kLastKeyVersion);
+  passkeys_register_run_loop.Run();
+  EXPECT_TRUE(recovery_factor()->IsRegistered(SecurityDomainId::kPasskeys));
 }
 
 TEST_F(

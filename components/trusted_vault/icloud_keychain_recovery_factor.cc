@@ -345,12 +345,8 @@ ICloudKeychainRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
         kRegistrationWithConstantKeyNotSupported;
   }
 
-  if (ongoing_registrations_.contains(security_domain_id)) {
-    // Cancel ongoing requests before starting a new one.
-    FulfillOngoingRegistrationWithFailure(
-        security_domain_id,
-        TrustedVaultRegistrationStatus::kRegistrationCancelled);
-  }
+  // Cancel ongoing requests before starting a new one.
+  CancelOngoingRegistrations(security_domain_id);
 
   auto [ongoing_registration, _] = ongoing_registrations_.insert_or_assign(
       security_domain_id, OngoingRegistration(this, std::move(cb)));
@@ -371,6 +367,15 @@ ICloudKeychainRecoveryFactor::MaybeRegister(SecurityDomainId security_domain_id,
   // here.
   return TrustedVaultRecoveryFactorRegistrationStateForUMA::
       kAttemptingRegistrationWithNewKeyPair;
+}
+
+void ICloudKeychainRecoveryFactor::CancelOngoingRegistrations(
+    SecurityDomainId security_domain_id) {
+  if (ongoing_registrations_.contains(security_domain_id)) {
+    FulfillOngoingRegistrationWithFailure(
+        security_domain_id,
+        TrustedVaultRegistrationStatus::kRegistrationCancelled);
+  }
 }
 
 void ICloudKeychainRecoveryFactor::OnICloudKeysRetrievedForRegistration(

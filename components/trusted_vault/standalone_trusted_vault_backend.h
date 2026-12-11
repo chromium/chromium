@@ -231,6 +231,14 @@ class StandaloneTrustedVaultBackend
   GetDownloadKeysStatusForUMAFromResponse(
       TrustedVaultDownloadKeysStatus response_status);
 
+  // Cancels any ongoing registration attempts for `security_domain` across all
+  // local recovery factors for the current primary account.
+  void CancelOngoingRegistrations(SecurityDomainId security_domain);
+
+  // Resets the degraded recoverability handler for `security_domain` on the
+  // current primary account, if one exists.
+  void ResetDegradedRecoverabilityHandler(SecurityDomainId security_domain);
+
   // Attempts to register local recovery factors in case they're not yet
   // registered and currently available local data is sufficient to do it. Also
   // records registration related metrics.

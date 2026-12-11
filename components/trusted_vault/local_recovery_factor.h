@@ -81,6 +81,12 @@ class LocalRecoveryFactor {
   virtual TrustedVaultRecoveryFactorRegistrationStateForUMA MaybeRegister(
       SecurityDomainId security_domain_id,
       RegisterCallback cb) = 0;
+
+  // Cancels any ongoing registration attempt for `security_domain_id`. If a
+  // registration attempt was in progress, its callback is invoked with
+  // `TrustedVaultRegistrationStatus::kRegistrationCancelled`.
+  virtual void CancelOngoingRegistrations(
+      SecurityDomainId security_domain_id) = 0;
 };
 
 }  // namespace trusted_vault

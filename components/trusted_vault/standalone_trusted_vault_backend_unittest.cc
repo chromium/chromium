@@ -170,15 +170,6 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
     CHECK(connection_);
     maybe_register_called_domains_.insert(security_domain_id);
 
-    auto it = register_callbacks_.find(security_domain_id);
-    if (it != register_callbacks_.end()) {
-      RegisterCallback old_cb = std::move(it->second);
-      register_callbacks_.erase(it);
-      std::move(old_cb).Run(
-          security_domain_id,
-          TrustedVaultRegistrationStatus::kRegistrationCancelled, 0, false);
-    }
-
     if (is_registered_[security_domain_id]) {
       std::move(callback).Run(
           security_domain_id,
@@ -201,6 +192,8 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
       return TrustedVaultRecoveryFactorRegistrationStateForUMA::
           kThrottledClientSide;
     }
+
+    CancelOngoingRegistrations(security_domain_id);
 
     register_callbacks_[security_domain_id] = base::BindOnce(
         base::BindLambdaForTesting([this](RegisterCallback cb,
@@ -228,6 +221,23 @@ class FakeLocalRecoveryFactor : public LocalRecoveryFactor {
       return TrustedVaultRecoveryFactorRegistrationStateForUMA::
           kAttemptingRegistrationWithNewKeyPair;
     }
+  }
+
+  void CancelOngoingRegistrations(
+      SecurityDomainId security_domain_id) override {
+    auto it = register_callbacks_.find(security_domain_id);
+    if (it != register_callbacks_.end()) {
+      RegisterCallback old_cb = std::move(it->second);
+      register_callbacks_.erase(it);
+      std::move(old_cb).Run(
+          security_domain_id,
+          TrustedVaultRegistrationStatus::kRegistrationCancelled,
+          /*key_version=*/0, /*had_local_keys=*/false);
+    }
+  }
+
+  bool HasOngoingRegistration(SecurityDomainId security_domain_id) const {
+    return register_callbacks_.contains(security_domain_id);
   }
 
   bool AttemptRecoveryWasCalled() const { return attempt_recovery_was_called_; }
@@ -327,6 +337,10 @@ class ForwardingLocalRecoveryFactor : public LocalRecoveryFactor {
       SecurityDomainId security_domain_id,
       RegisterCallback callback) override {
     return delegate_->MaybeRegister(security_domain_id, std::move(callback));
+  }
+  void CancelOngoingRegistrations(
+      SecurityDomainId security_domain_id) override {
+    delegate_->CancelOngoingRegistrations(security_domain_id);
   }
 
  private:
@@ -1272,6 +1286,46 @@ TEST_F(StandaloneTrustedVaultBackendTest,
   EXPECT_THAT(storage()->GetVaultKeys(kPrimaryAccount.gaia,
                                       SecurityDomainId::kPasskeys),
               ElementsAre(kPasskeysKey));
+}
+
+TEST_F(StandaloneTrustedVaultBackendTest,
+       ShouldCancelRegistrationsAndResetRecoverabilityOnClear) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      kTrustedVaultClearLocalStateOnReset};
+  base::test::SingleThreadTaskEnvironment environment{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  const CoreAccountInfo kAccountInfo = MakeAccountInfoWithGaiaId("user");
+  const std::vector<uint8_t> kVaultKey = {1, 2, 3};
+
+  backend()->StoreKeys(kAccountInfo.gaia, security_domain_id(), {kVaultKey},
+                       /*last_key_version=*/1);
+  SetPrimaryAccountWithUnknownAuthError(kAccountInfo);
+  FakeLocalRecoveryFactor* recovery_factor =
+      GetOrCreateRecoveryFactor(kAccountInfo);
+  ASSERT_TRUE(recovery_factor->HasOngoingRegistration(security_domain_id()));
+
+  EXPECT_CALL(*connection(), DownloadIsRecoverabilityDegraded(
+                                 Eq(kAccountInfo), Eq(security_domain_id()), _))
+      .WillOnce(
+          [](const CoreAccountInfo&, SecurityDomainId,
+             TrustedVaultConnection::IsRecoverabilityDegradedCallback cb) {
+            std::move(cb).Run(TrustedVaultRecoverabilityStatus::kDegraded);
+            return std::make_unique<TrustedVaultConnection::Request>();
+          });
+  backend()->GetIsRecoverabilityDegraded(kAccountInfo, security_domain_id(),
+                                         base::DoNothing());
+  environment.FastForwardBy(base::Milliseconds(1));
+
+  // Throttle subsequent registration attempts so `MaybeRegister()` returns
+  // early after clearing, proving `ClearLocalDataForAccount()` cancels the
+  // in-flight registration directly.
+  ON_CALL(*connection(),
+          AreRequestsThrottled(Eq(kAccountInfo), Eq(security_domain_id())))
+      .WillByDefault(Return(true));
+  EXPECT_CALL(*delegate(),
+              NotifyRecoverabilityDegradedChanged(Eq(security_domain_id())));
+  backend()->ClearLocalDataForAccount(kAccountInfo, security_domain_id());
+  EXPECT_FALSE(recovery_factor->HasOngoingRegistration(security_domain_id()));
 }
 
 TEST_F(StandaloneTrustedVaultBackendTest,
