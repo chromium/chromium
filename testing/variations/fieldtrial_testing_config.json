@@ -13326,6 +13326,28 @@
             ]
         }
     ],
+    "Launchpad": [
+        {
+            "platforms": [
+                "chromeos",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "LaunchpadEnabled_20261210",
+                    "params": {
+                        "BugReportUrl": "https://docs.google.com/document/d/1wY5rZKHyqKDAJKMCsXm2JlfF4m-GSEZscmDuR9k-dlI/edit?usp=drivesdk",
+                        "DebuggingDocUrl": "https://docs.google.com/document/d/1wY5rZKHyqKDAJKMCsXm2JlfF4m-GSEZscmDuR9k-dlI/edit?usp=drivesdk&tab=t.oe5kth95qbw8"
+                    },
+                    "enable_features": [
+                        "Launchpad"
+                    ]
+                }
+            ]
+        }
+    ],
     "LazilySetCustomActionCaption": [
         {
             "platforms": [
