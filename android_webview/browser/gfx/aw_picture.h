@@ -5,7 +5,9 @@
 #ifndef ANDROID_WEBVIEW_BROWSER_GFX_AW_PICTURE_H_
 #define ANDROID_WEBVIEW_BROWSER_GFX_AW_PICTURE_H_
 
-#include "base/android/jni_weak_ref.h"
+#include <cstdint>
+
+#include "base/android/scoped_java_ref.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
 class SkPicture;
@@ -25,10 +27,9 @@ class AwPicture {
   ~AwPicture();
 
   // Methods called from Java.
-  void Destroy(JNIEnv* env);
-  int32_t GetWidth(JNIEnv* env);
-  int32_t GetHeight(JNIEnv* env);
-  void Draw(JNIEnv* env, const base::android::JavaRef<jobject>& canvas);
+  int32_t GetWidth() const;
+  int32_t GetHeight() const;
+  void Draw(const base::android::JavaRef<jobject>& canvas);
 
  private:
   sk_sp<SkPicture> picture_;

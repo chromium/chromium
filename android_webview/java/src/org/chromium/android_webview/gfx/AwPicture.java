@@ -8,6 +8,10 @@ import android.graphics.Canvas;
 import android.graphics.Picture;
 
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniPtr;
+import org.jni_zero.JniType;
+import org.jni_zero.JniTypeToken;
+import org.jni_zero.JniUniquePtr;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.android_webview.CleanupReference;
@@ -22,16 +26,19 @@ import java.io.OutputStream;
 @JNINamespace("android_webview")
 @NullMarked
 public class AwPicture extends Picture {
-    private final long mNativeAwPicture;
+    @JniType("::android_webview::AwPicture")
+    public interface NativeAwPicture extends JniTypeToken {}
+
+    private final JniUniquePtr<NativeAwPicture> mNativeAwPicture;
 
     /**
      * @param nativeAwPicture is an instance of the AwPicture native class. Ownership is taken by
      *     this java instance.
      */
-    public AwPicture(long nativeAwPicture) {
+    public AwPicture(JniUniquePtr<NativeAwPicture> nativeAwPicture) {
         mNativeAwPicture = nativeAwPicture;
         // Constructor has side-effects, so no need to store this in a field.
-        new CleanupReference(this, (e) -> AwPictureJni.get().destroy(nativeAwPicture));
+        new CleanupReference(this, (e) -> nativeAwPicture.destroy());
     }
 
     @Override
@@ -66,12 +73,10 @@ public class AwPicture extends Picture {
 
     @NativeMethods
     interface Natives {
-        void destroy(long nativeAwPicture);
+        int getWidth(JniPtr<NativeAwPicture> self);
 
-        int getWidth(long nativeAwPicture);
+        int getHeight(JniPtr<NativeAwPicture> self);
 
-        int getHeight(long nativeAwPicture);
-
-        void draw(long nativeAwPicture, Canvas canvas);
+        void draw(JniPtr<NativeAwPicture> self, Canvas canvas);
     }
 }

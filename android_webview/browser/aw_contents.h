@@ -58,6 +58,7 @@ namespace android_webview {
 
 class AwContentsClientBridge;
 class AwPdfExporter;
+class AwPicture;
 class AwWebDownload;
 class AwWebContentsDelegate;
 class PermissionRequestHandler;
@@ -199,7 +200,7 @@ class AwContents : public FindHelper::Listener,
               bool force_auxiliary_bitmap_rendering);
   float GetVelocityInPixelsPerSecond(JNIEnv* env);
   bool NeedToDrawBackgroundColor(JNIEnv* env);
-  int64_t CapturePicture(JNIEnv* env, int width, int height);
+  jni_zero::JniUniquePtr<AwPicture> CapturePicture(int width, int height);
   void EnableOnNewPicture(JNIEnv* env, bool enabled);
   void InsertVisualStateCallback(
       JNIEnv* env,

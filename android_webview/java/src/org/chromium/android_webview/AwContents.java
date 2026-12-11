@@ -94,6 +94,7 @@ import org.chromium.base.RequiredCallback;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.TraceEvent;
+import org.chromium.base.lifetime.LifetimeAssert;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.task.AsyncTask;
 import org.chromium.base.task.PostTask;
@@ -2405,12 +2406,19 @@ public class AwContents implements SmartClipProvider {
     public Picture capturePicture() {
         if (TRACE) Log.i(TAG, "%s capturePicture", this);
         if (isDestroyed(WARN)) return null;
-        return new AwPicture(
-                AwContentsJni.get()
-                        .capturePicture(
-                                mNativeAwContents,
-                                mScrollOffsetManager.computeHorizontalScrollRange(),
-                                mScrollOffsetManager.computeVerticalScrollRange()));
+        JniUniquePtr<AwPicture.NativeAwPicture> nativeAwPicture;
+        try (var ignored =
+                LifetimeAssert.scopedDisable(
+                        "AwPicture extends android.graphics.Picture which has no explicit"
+                                + " destroy() API and relies on CleanupReference/GC.")) {
+            nativeAwPicture =
+                    AwContentsJni.get()
+                            .capturePicture(
+                                    mNativeAwContents,
+                                    mScrollOffsetManager.computeHorizontalScrollRange(),
+                                    mScrollOffsetManager.computeVerticalScrollRange());
+        }
+        return new AwPicture(nativeAwPicture);
     }
 
     public void clearView() {
@@ -5659,7 +5667,8 @@ public class AwContents implements SmartClipProvider {
 
         void setBackgroundColor(JniPtr<NativeAwContents> self, int color);
 
-        long capturePicture(JniPtr<NativeAwContents> self, int width, int height);
+        JniUniquePtr<AwPicture.NativeAwPicture> capturePicture(
+                JniPtr<NativeAwContents> self, int width, int height);
 
         void enableOnNewPicture(JniPtr<NativeAwContents> self, boolean enabled);
 

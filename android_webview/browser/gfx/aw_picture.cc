@@ -22,19 +22,15 @@ AwPicture::AwPicture(sk_sp<SkPicture> picture) : picture_(std::move(picture)) {
 
 AwPicture::~AwPicture() {}
 
-void AwPicture::Destroy(JNIEnv* env) {
-  delete this;
-}
-
-int32_t AwPicture::GetWidth(JNIEnv* env) {
+int32_t AwPicture::GetWidth() const {
   return picture_->cullRect().roundOut().width();
 }
 
-int32_t AwPicture::GetHeight(JNIEnv* env) {
+int32_t AwPicture::GetHeight() const {
   return picture_->cullRect().roundOut().height();
 }
 
-void AwPicture::Draw(JNIEnv* env, const JavaRef<jobject>& canvas) {
+void AwPicture::Draw(const JavaRef<jobject>& canvas) {
   const SkIRect bounds = picture_->cullRect().roundOut();
   if (bounds.isEmpty()) {
     return;

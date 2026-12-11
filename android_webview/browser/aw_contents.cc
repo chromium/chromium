@@ -1478,10 +1478,11 @@ void AwContents::OnWebLayoutContentsSizeChanged(
       env, obj, contents_size_css.width(), contents_size_css.height());
 }
 
-int64_t AwContents::CapturePicture(JNIEnv* env, int width, int height) {
+jni_zero::JniUniquePtr<AwPicture> AwContents::CapturePicture(int width,
+                                                             int height) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
-  return reinterpret_cast<intptr_t>(
-      new AwPicture(browser_view_renderer_.CapturePicture(width, height)));
+  return jni_zero::MakeUnique<AwPicture>(
+      browser_view_renderer_.CapturePicture(width, height));
 }
 
 void AwContents::EnableOnNewPicture(JNIEnv* env, bool enabled) {
