@@ -5,6 +5,8 @@
 #ifndef BASE_METRICS_RUNTIME_FIELD_TRIAL_OVERRIDES_H_
 #define BASE_METRICS_RUNTIME_FIELD_TRIAL_OVERRIDES_H_
 
+#include <stdint.h>
+
 #include <optional>
 #include <string>
 #include <string_view>
@@ -42,6 +44,8 @@ class BASE_EXPORT RuntimeFieldTrialInfo {
   const std::string& group_name() const { return group_name_; }
   const base::FieldTrialParams& params() const { return params_; }
   const FieldTrial* overridden_trial() const { return overridden_trial_; }
+  uint64_t applied_generation_id() const { return applied_generation_id_; }
+  void set_applied_generation_id(uint64_t generation_id);
   bool is_active() const { return is_active_; }
 
   // Marks this runtime override as active and notifies
@@ -66,6 +70,10 @@ class BASE_EXPORT RuntimeFieldTrialInfo {
   // ENABLED_BY_DEFAULT feature). Weak pointer (owned by the FieldTrialList
   // singleton).
   raw_ptr<const FieldTrial> overridden_trial_;
+  // Generation ID at which this override instance was published (0 before
+  // publication or when child-process sync is disabled). Write-once via
+  // `set_applied_generation_id()`.
+  uint64_t applied_generation_id_ = 0;
   // Whether this runtime override has been activated (e.g. due to an associated
   // feature being queried).
   bool is_active_ = false;
@@ -160,6 +168,10 @@ class BASE_EXPORT RuntimeFieldTrialOverrides {
   // Returns true if the given `trial` is currently being overridden by a
   // runtime FieldTrial override.
   bool IsFieldTrialOverridden(const FieldTrial& trial) const;
+
+  // Returns true if `trial_name` matches the startup trial overridden by any
+  // registered runtime override, whether active or not.
+  bool IsTrialNameOverridden(std::string_view trial_name) const;
 
   // Adds/removes an observer to be notified when a runtime override is
   // applied. Observers are not notified of existing overrides when they are

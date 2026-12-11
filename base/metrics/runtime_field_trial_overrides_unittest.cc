@@ -716,4 +716,49 @@ TEST_F(RuntimeFieldTrialOverridesTest, ReentrantObserverActivation) {
   overrides->RemoveObserver(&observer1);
 }
 
+TEST_F(RuntimeFieldTrialOverridesTest, IsTrialNameOverridden) {
+  auto* overrides = RuntimeFieldTrialOverrides::GetInstance();
+  auto pass_key = variations::VariationsService::CreatePassKeyForTesting();
+
+  FieldTrial* startup_trial =
+      FieldTrialList::CreateFieldTrial("StartupTrial", "Control");
+  ASSERT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<RuntimeFieldTrialInfo>(
+          "KillTrial", "Disabled", FieldTrialParams(), startup_trial),
+      ""));
+  EXPECT_TRUE(overrides->IsFieldTrialOverridden(*startup_trial));
+  EXPECT_TRUE(overrides->IsTrialNameOverridden("StartupTrial"));
+  EXPECT_FALSE(overrides->IsTrialNameOverridden("KillTrial"));
+  EXPECT_FALSE(overrides->IsTrialNameOverridden("UnrelatedTrial"));
+
+  FieldTrial* same_name_trial =
+      FieldTrialList::CreateFieldTrial("SameNameTrial", "Control");
+  ASSERT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<RuntimeFieldTrialInfo>(
+          "SameNameTrial", "Disabled", FieldTrialParams(), same_name_trial),
+      ""));
+  EXPECT_TRUE(overrides->IsTrialNameOverridden("SameNameTrial"));
+
+  // Standalone overrides have no overridden startup trial and must not match
+  // their own name or an empty query.
+  ASSERT_TRUE(overrides->ApplyRuntimeOverride(
+      pass_key,
+      std::make_unique<RuntimeFieldTrialInfo>("StandaloneKill", "Disabled",
+                                              FieldTrialParams(), nullptr),
+      ""));
+  EXPECT_FALSE(overrides->IsTrialNameOverridden("StandaloneKill"));
+  EXPECT_FALSE(overrides->IsTrialNameOverridden(""));
+}
+
+TEST_F(RuntimeFieldTrialOverridesTest, AppliedGenerationIdWriteOnce) {
+  RuntimeFieldTrialInfo info("GenTrial", "GroupA", FieldTrialParams(), nullptr);
+  EXPECT_EQ(info.applied_generation_id(), 0u);
+  EXPECT_CHECK_DEATH(info.set_applied_generation_id(0u));
+  info.set_applied_generation_id(3u);
+  EXPECT_EQ(info.applied_generation_id(), 3u);
+  EXPECT_CHECK_DEATH(info.set_applied_generation_id(4u));
+}
+
 }  // namespace base

@@ -8,6 +8,7 @@
 
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/no_destructor.h"
 
 namespace base {
@@ -127,9 +128,15 @@ RuntimeFieldTrialInfo* RuntimeFieldTrialOverrides::GetRuntimeOverride(
 
 bool RuntimeFieldTrialOverrides::IsFieldTrialOverridden(
     const FieldTrial& trial) const {
+  return IsTrialNameOverridden(trial.trial_name());
+}
+
+bool RuntimeFieldTrialOverrides::IsTrialNameOverridden(
+    std::string_view trial_name) const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (const auto& [trial_name, override_info] : overrides_) {
-    if (override_info->overridden_trial() == &trial) {
+  for (const auto& [name, override_info] : overrides_) {
+    if (override_info->overridden_trial() &&
+        override_info->overridden_trial()->trial_name() == trial_name) {
       return true;
     }
   }
@@ -178,6 +185,12 @@ RuntimeFieldTrialInfo::RuntimeFieldTrialInfo(std::string trial_name,
 }
 
 RuntimeFieldTrialInfo::~RuntimeFieldTrialInfo() = default;
+
+void RuntimeFieldTrialInfo::set_applied_generation_id(uint64_t generation_id) {
+  CHECK_EQ(applied_generation_id_, 0u);
+  CHECK_GT(generation_id, 0u);
+  applied_generation_id_ = generation_id;
+}
 
 void RuntimeFieldTrialInfo::Activate() {
   if (is_active_) {
