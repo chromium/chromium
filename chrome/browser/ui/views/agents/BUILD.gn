@@ -45,6 +45,7 @@ source_set("agents") {
 
   public_deps = [
     "//base",
+    "//chrome/browser/agents",
     "//chrome/browser/ui/views/bubble",
     "//chrome/browser/ui/views/toolbar:toolbar_button",
     "//extensions/browser",
@@ -56,12 +57,13 @@ source_set("agents") {
   ]
 
   deps = [
+    "//cc/paint",
     "//chrome/app:branded_strings",
     "//chrome/app:generated_resources",
     "//chrome/app/theme:theme_resources",
-    "//chrome/browser/agents",
     "//chrome/browser/agents:window_controller",
     "//chrome/browser/ui:layout_constants",
+    "//chrome/browser/ui/color:color_headers",
     "//chrome/browser/ui/side_panel",
     "//chrome/browser/ui/webui/agents_flyout",
     "//chrome/common",
@@ -71,7 +73,10 @@ source_set("agents") {
     "//content/public/common",
     "//net",
     "//skia",
+    "//ui/color",
     "//ui/color:color_headers",
+    "//ui/compositor",
+    "//ui/gfx",
     "//url",
   ]
 }
@@ -104,6 +109,8 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//ui/base",
     "//ui/base/mojom",
+    "//ui/color",
+    "//ui/compositor",
     "//ui/events",
     "//ui/events:test_support",
     "//ui/gfx",

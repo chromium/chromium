@@ -8974,6 +8974,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_TASK_PERMISSION_DENY" desc="Placeholder label of the button that stops the agent from starting the task in the agent task permission dialog." translateable="false">
           Don't allow
         </message>
+        <message name="IDS_AGENTS_TOOLBAR_BUTTON_WORKING" desc="Placeholder tooltip and accessible name for an agent toolbar button while the agent is actively working." translateable="false">
+          <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Working
+        </message>
+        <message name="IDS_AGENTS_TOOLBAR_BUTTON_COMPLETED" desc="Placeholder tooltip and accessible name for an agent toolbar button when the agent has unseen completed requests." translateable="false">
+          <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Completed
+        </message>
+        <message name="IDS_AGENTS_TOOLBAR_BUTTON_NEEDS_INPUT" desc="Placeholder tooltip and accessible name for an agent toolbar button when the agent needs the user's input." translateable="false">
+          <ph name="AGENT_NAME">$1<ex>Claude</ex></ph> - Needs your input
+        </message>
       </if>
 
       <!-- Bookmarks strings -->

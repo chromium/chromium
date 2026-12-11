@@ -4,6 +4,7 @@
 
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -20,15 +21,25 @@
 #include "content/public/browser/page_navigator.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
 #include "ui/base/models/image_model.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
+#include "ui/compositor/layer.h"
 #include "ui/events/event_utils.h"
+#include "ui/gfx/animation/animation.h"
+#include "ui/gfx/animation/animation_test_api.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/test/button_test_api.h"
+#include "ui/views/test/views_drawing_test_utils.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -307,6 +318,198 @@ TEST_F(AgentToolbarButtonsContainerTest,
             service_->GetAgent(kExtensionIdA)->GetStatus());
   EXPECT_EQ(Agent::Status::kUnseenCompleted,
             service_->GetAgent(kExtensionIdB)->GetStatus());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       ReflectsAgentStatusInTooltipAndSpinnerLifecycle) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button_a = GetButton(container, 0);
+
+  EXPECT_EQ(Agent::Status::kIdle, button_a->status());
+  EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_FALSE(button_a->StatusOverlayForTesting()->GetVisible());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+
+  // Ongoing work shows the working ring and starts the spinner animation.
+  Agent::Conversation ongoing;
+  ongoing.id = "c1";
+  ongoing.title = u"Research";
+  ongoing.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+
+  EXPECT_EQ(Agent::Status::kOngoing, button_a->status());
+  EXPECT_EQ(u"Agent A - Working", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A - Working",
+            button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
+  EXPECT_TRUE(button_a->IsSpinnerRunningForTesting());
+
+  // Hiding the container stops the spinner timer; showing resumes it.
+  container->SetVisible(false);
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+  container->SetVisible(true);
+  EXPECT_TRUE(button_a->IsSpinnerRunningForTesting());
+
+  // Needs-human-input takes priority over ongoing and stops the spinner.
+  Agent::Conversation approval;
+  approval.id = "c2";
+  approval.title = u"Approve";
+  approval.status = Agent::Conversation::Status::kNeedsHumanInput;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing, approval}));
+
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_a->status());
+  EXPECT_EQ(u"Agent A - Needs your input", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A - Needs your input",
+            button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+
+  // Completing all conversations transitions to unseen completed.
+  Agent::Conversation finished;
+  finished.id = "c1";
+  finished.title = u"Research";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+
+  EXPECT_EQ(Agent::Status::kUnseenCompleted, button_a->status());
+  EXPECT_EQ(u"Agent A - Completed", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A - Completed",
+            button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_TRUE(button_a->StatusOverlayForTesting()->GetVisible());
+  EXPECT_FALSE(button_a->IsSpinnerRunningForTesting());
+
+  // Clicking the button clears unseen completed notifications back to idle.
+  views::test::ButtonTestApi(button_a).NotifyClick(
+      ui::MouseEvent(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                     ui::EventTimeForNow(), 0, 0));
+  EXPECT_EQ(Agent::Status::kIdle, button_a->status());
+  EXPECT_EQ(u"Agent A", button_a->GetTooltipText());
+  EXPECT_EQ(u"Agent A", button_a->GetViewAccessibility().GetCachedName());
+  EXPECT_FALSE(button_a->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
+  auto disable_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button = GetButton(container, 0);
+  views::View* overlay = button->StatusOverlayForTesting();
+  ASSERT_TRUE(overlay);
+  ASSERT_FALSE(overlay->bounds().IsEmpty());
+  const gfx::Rect overlay_bounds = overlay->GetLocalBounds();
+  const gfx::Rect bottom_right_quadrant(
+      overlay_bounds.width() / 2, overlay_bounds.height() / 2,
+      overlay_bounds.width() - overlay_bounds.width() / 2,
+      overlay_bounds.height() - overlay_bounds.height() / 2);
+
+  auto count_matching_pixels = [](const SkBitmap& bitmap, const gfx::Rect& rect,
+                                  SkColor target) {
+    int count = 0;
+    for (int y = rect.y(); y < rect.bottom(); ++y) {
+      for (int x = rect.x(); x < rect.right(); ++x) {
+        if (bitmap.getColor(x, y) == target) {
+          ++count;
+        }
+      }
+    }
+    return count;
+  };
+
+  const ui::ColorProvider* color_provider = button->GetColorProvider();
+  ASSERT_TRUE(color_provider);
+  const SkColor primary_color = color_provider->GetColor(ui::kColorSysPrimary);
+  const SkColor completed_color =
+      color_provider->GetColor(ui::kColorAlertLowSeverity);
+
+  // Idle paints neither the working ring nor corner badges.
+  const SkBitmap idle_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_EQ(0,
+            count_matching_pixels(idle_bitmap, overlay_bounds, primary_color));
+  EXPECT_EQ(
+      0, count_matching_pixels(idle_bitmap, overlay_bounds, completed_color));
+
+  // Ongoing paints the primary-colored rotating arc and leading dot.
+  Agent::Conversation ongoing;
+  ongoing.id = "c1";
+  ongoing.status = Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {ongoing}));
+  const SkBitmap ongoing_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(ongoing_bitmap, overlay_bounds, primary_color), 10);
+
+  // Unseen completed paints the green corner badge over the bottom-right
+  // corner of the overlay.
+  Agent::Conversation finished;
+  finished.id = "c1";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+  const SkBitmap finished_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(count_matching_pixels(finished_bitmap, bottom_right_quadrant,
+                                  completed_color),
+            10);
+
+  // Needs human input paints the blue corner badge over the bottom-right
+  // corner of the overlay.
+  Agent::Conversation needs_input;
+  needs_input.id = "c1";
+  needs_input.status = Agent::Conversation::Status::kNeedsHumanInput;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {needs_input}));
+  const SkBitmap input_bitmap = views::test::PaintViewToBitmap(overlay);
+  EXPECT_GT(
+      count_matching_pixels(input_bitmap, bottom_right_quadrant, primary_color),
+      10);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       StatusOverlayLayerStaysAboveImageAndInkDropWhenHighlighted) {
+  Agent::Conversation finished;
+  finished.id = "c1";
+  finished.status = Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {finished}));
+
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentToolbarButton* button = GetButton(container, 0);
+  views::View* overlay = button->StatusOverlayForTesting();
+  ASSERT_TRUE(overlay);
+  ASSERT_TRUE(overlay->layer());
+  EXPECT_FALSE(overlay->layer()->fills_bounds_opaquely());
+
+  // Activating an anchor highlight (as occurs on hover, press, or open flyout /
+  // side panel) triggers LabelButton::AddLayerToRegion(), which creates a
+  // ui::Layer on image_container_view() and ink_drop_container(). The overlay
+  // must stay stacked above every sibling layer in the shared parent layer.
+  button->SetSidePanelActive(true);
+
+  ui::Layer* overlay_layer = overlay->layer();
+  ui::Layer* parent_layer = overlay_layer->parent();
+  ASSERT_TRUE(parent_layer);
+  const auto& layer_children = parent_layer->children();
+  const auto overlay_it = std::ranges::find(layer_children, overlay_layer);
+  ASSERT_NE(overlay_it, layer_children.end());
+  const size_t overlay_index =
+      static_cast<size_t>(std::distance(layer_children.begin(), overlay_it));
+
+  int sibling_layer_count = 0;
+  for (views::View* child : button->children()) {
+    if (child == overlay) {
+      continue;
+    }
+    for (ui::Layer* sibling_layer : child->GetLayersInOrder()) {
+      if (sibling_layer->parent() != parent_layer) {
+        continue;
+      }
+      ++sibling_layer_count;
+      const auto sibling_it = std::ranges::find(layer_children, sibling_layer);
+      ASSERT_NE(sibling_it, layer_children.end());
+      const size_t sibling_index = static_cast<size_t>(
+          std::distance(layer_children.begin(), sibling_it));
+      EXPECT_LT(sibling_index, overlay_index);
+    }
+  }
+  EXPECT_GT(sibling_layer_count, 0);
 }
 
 }  // namespace

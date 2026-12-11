@@ -12,6 +12,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/agents/agent.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_header_macros.h"
@@ -21,12 +22,13 @@ class BrowserWindowInterface;
 
 namespace agents {
 
-struct Agent;
 class AgentToolbarButtonsContainer;
 
 // Toolbar entry point for a single agent. Clicking opens the agent's website
 // in a new tab (or closes the agent's side panel when it is open); hovering
-// shows the agent's flyout.
+// shows the agent's flyout. Renders a spinning ring while the agent is working
+// and a corner badge for unseen completed requests or requests needing user
+// input.
 class AgentToolbarButton : public ToolbarButton {
   METADATA_HEADER(AgentToolbarButton, ToolbarButton)
 
@@ -43,12 +45,13 @@ class AgentToolbarButton : public ToolbarButton {
   ~AgentToolbarButton() override;
 
   const extensions::ExtensionId& extension_id() const { return extension_id_; }
+  Agent::Status status() const { return status_; }
 
   // Stops a pending hover from showing the flyout.
   void CancelPendingFlyout();
 
-  // Updates the icon, tooltip and accessible name from `agent`, which must be
-  // backed by the same extension.
+  // Updates the icon, tooltip, accessible name, and status indicator from
+  // `agent`, which must be backed by the same extension.
   void UpdateFromAgent(const Agent& agent);
 
   // Reflects whether this agent's side panel is currently open in the browser
@@ -61,14 +64,20 @@ class AgentToolbarButton : public ToolbarButton {
 
   // ToolbarButton:
   void UpdateIcon() override;
+  void Layout(PassKey) override;
+  void OnThemeChanged() override;
   void OnMouseEntered(const ui::MouseEvent& event) override;
   void OnMouseExited(const ui::MouseEvent& event) override;
 
   bool IsShowFlyoutTimerRunningForTesting() const {
     return show_flyout_timer_.IsRunning();
   }
+  bool IsSpinnerRunningForTesting() const;
+  views::View* StatusOverlayForTesting();
 
  private:
+  class StatusOverlayView;
+
   void ButtonPressed();
   void ShowFlyout();
 
@@ -76,7 +85,9 @@ class AgentToolbarButton : public ToolbarButton {
   const extensions::ExtensionId extension_id_;
   std::u16string title_;
   ui::ImageModel icon_;
+  Agent::Status status_ = Agent::Status::kIdle;
   const raw_ref<AgentToolbarButtonsContainer> container_;
+  raw_ptr<StatusOverlayView> status_overlay_ = nullptr;
   base::OneShotTimer show_flyout_timer_;
   std::optional<views::Button::ScopedAnchorHighlight>
       side_panel_anchor_highlight_;

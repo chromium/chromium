@@ -941,6 +941,48 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
             service->GetAgent(kAgentIdA)->GetStatus());
 }
 
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       AgentToolbarButtonReflectsStatusTransitions) {
+  SetTwoAgents();
+  agents::AgentService* service = agent_service();
+  ASSERT_TRUE(service);
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  ASSERT_TRUE(container);
+  ASSERT_EQ(2u, container->children().size());
+
+  auto* button =
+      views::AsViewClass<agents::AgentToolbarButton>(container->children()[0]);
+  ASSERT_TRUE(button);
+  EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
+  EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
+
+  agents::Agent::Conversation conv;
+  conv.id = "task-1";
+  conv.title = u"Draft proposal";
+  conv.status = agents::Agent::Conversation::Status::kOngoing;
+  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  EXPECT_EQ(agents::Agent::Status::kOngoing, button->status());
+  EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
+  EXPECT_EQ(u"Agent A - Working", button->GetTooltipText());
+
+  conv.status = agents::Agent::Conversation::Status::kNeedsHumanInput;
+  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  EXPECT_EQ(agents::Agent::Status::kNeedsHumanInput, button->status());
+  EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
+  EXPECT_EQ(u"Agent A - Needs your input", button->GetTooltipText());
+
+  conv.status = agents::Agent::Conversation::Status::kFinished;
+  ASSERT_TRUE(service->SetConversations(kAgentIdA, {conv}));
+  EXPECT_EQ(agents::Agent::Status::kUnseenCompleted, button->status());
+  EXPECT_TRUE(button->StatusOverlayForTesting()->GetVisible());
+  EXPECT_EQ(u"Agent A - Completed", button->GetTooltipText());
+
+  container->ShowFlyout(button);
+  EXPECT_EQ(agents::Agent::Status::kIdle, button->status());
+  EXPECT_FALSE(button->StatusOverlayForTesting()->GetVisible());
+  EXPECT_EQ(u"Agent A", button->GetTooltipText());
+}
+
 class ToolbarViewAgentsDisabledTest : public InProcessBrowserTest {
  public:
   ToolbarViewAgentsDisabledTest() {
