@@ -258,6 +258,9 @@
   <message name="IDS_HISTORY_CRITICAL_ACTION_LINKOUT_A11Y_LABEL" desc="Accessibility label for a critical action linkout icon in history item indicating the destination.">
     <ph name="DESTINATION">$1<ex>Go to contact info</ex></ph>, opens in a new tab
   </message>
+  <message name="IDS_HISTORY_CRITICAL_ACTION_NO_ACTIONS_LOGGED" desc="Shown in an expanded history item next to the time of the latest visit to the page that day, when Gemini took no key browsing actions during that visit. The earlier visits' actions are listed below it.">
+    No actions logged
+  </message>
   <message name="IDS_HISTORY_CRITICAL_ACTION_PASSWORD_FILLED" desc="Label for password filled critical action in history item.">
     Signed in using a Google service like Password Manager
   </message>

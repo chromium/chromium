@@ -118,6 +118,13 @@ export function getHtml(this: HistoryItemElement) {
                           aria-hidden="true">
                         ${this.getVisitTimeText_(group.visitTime)}
                       </span>
+                      ${group.actions.length === 0 ? html`
+                        <div class="critical-action-no-actions" role="listitem"
+                            aria-describedby="critical-action-time-${
+                                groupIndex}">
+                          $i18n{criticalActionNoActionsLogged}
+                        </div>
+                      ` : ''}
                       ${group.actions.map(({action, flatIndex}) => html`
                         <div
                             class="critical-action-row ${

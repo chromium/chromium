@@ -86,6 +86,10 @@ content::WebUIDataSource* HistoryUtil::PopulateCommonSourceForHistory(
        IDS_HISTORY_GEMINI_KEY_BROWSING_ACTIONS_TITLE},
       {"criticalActionLinkoutA11yLabel",
        IDS_HISTORY_CRITICAL_ACTION_LINKOUT_A11Y_LABEL},
+      // TODO(crbug.com/595528329): Remove once separate visits are no longer
+      // merged into one entry.
+      {"criticalActionNoActionsLogged",
+       IDS_HISTORY_CRITICAL_ACTION_NO_ACTIONS_LOGGED},
       {"searchPrompt", IDS_HISTORY_SEARCH_PROMPT},
       {"searchResult", IDS_HISTORY_SEARCH_RESULT},
       {"searchResults", IDS_HISTORY_SEARCH_RESULTS},

@@ -37,7 +37,8 @@
       var(--title-domain-padding-start) +
       var(--favicon-size) +
       var(--website-title-margin-start));
-  /* Minimum width of the visit times next to the critical actions. */
+  /* The row's time keeps its start margin when it shrinks away, so the visit
+   * time column only takes the rest of the row's time column. */
   --critical-action-time-width: calc(
       var(--time-column-width) -
       var(--critical-action-row-padding-start));
@@ -279,6 +280,40 @@
 </if>
 }
 
+/* TODO(crbug.com/595528329): Remove the rules that hide the row's time and the
+ * "No actions logged" row once separate visits are no longer merged into one
+ * entry. */
+
+/* When expanded in browse view, visit times are shown next to each critical
+ * action group instead of on the main row. The row's time shrinks and fades
+ * out, so the favicon and title slide into its place. Keep #timeAccessed in
+ * search view because it displays the entry's date (dateShort), not a time of
+ * day. Only these properties are animated, and only in browse view, so
+ * changing the direction or switching to search results doesn't animate. */
+:host([is-critical-actions-enabled_]:not([is-search])) #timeAccessed {
+  /* Lets width animate to and from auto. */
+  interpolate-size: allow-keywords;
+  /* Clips the text while the width shrinks. */
+  overflow: hidden;
+  white-space: nowrap;
+  /* Same duration and easing as cr-collapse's default, so the time slides
+   * away while the critical actions expand. */
+  transition: min-width 300ms ease-out, opacity 300ms ease-out,
+      width 300ms ease-out;
+}
+
+:host([is-expanded_]:not([is-search])) #timeAccessed {
+  min-width: 0;
+  opacity: 0;
+  width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host([is-critical-actions-enabled_]:not([is-search])) #timeAccessed {
+    transition: none;
+  }
+}
+
 #domain {
   font-size: 12px;
   overflow: hidden;
@@ -494,6 +529,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Shown for the latest visit when it has no critical actions. Not
+ * interactive, so it isn't a .critical-action-row.
+ * TODO(crbug.com/595528329): Remove once separate visits are no longer merged
+ * into one entry. */
+.critical-action-no-actions {
+  align-items: center;
+  box-sizing: border-box;
+  color: var(--cr-secondary-text-color);
+  display: flex;
+  font-size: 12px;
+  grid-column: 2;
+  height: 32px;
+  line-height: 20px;
+  padding-inline-start: var(--critical-action-row-padding-start);
 }
 
 .critical-action-button {

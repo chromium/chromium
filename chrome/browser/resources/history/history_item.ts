@@ -349,6 +349,9 @@ export class HistoryItemElement extends HistoryItemElementBase {
   /**
    * Groups `item.criticalActions` by visit boundaries (`isFirstInVisit`) while
    * preserving each action's flat index for click handlers and element IDs.
+   * In browse view, if the entry's latest visit had no critical actions, it's
+   * listed first, with no actions, since the row's time is hidden while
+   * expanded.
    */
   protected getCriticalActionGroups_(): CriticalActionVisitGroup[] {
     const actions = this.getCriticalActions_();
@@ -362,6 +365,15 @@ export class HistoryItemElement extends HistoryItemElementBase {
         });
       }
       groups[groups.length - 1]!.actions.push({action, flatIndex: i});
+    }
+    // Search results keep their date on the row, so they don't need it. The
+    // entry's `time` is its latest visit's exact time, so visits in the same
+    // minute aren't mistaken for one.
+    if (this.item && !this.searchTerm && groups.length > 0) {
+      const latestVisitTime = new Date(this.item.time);
+      if (groups[0]!.visitTime.getTime() !== latestVisitTime.getTime()) {
+        groups.unshift({visitTime: latestVisitTime, actions: []});
+      }
     }
     return groups;
   }

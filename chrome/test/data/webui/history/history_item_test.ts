@@ -511,7 +511,7 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
-        visitTime: new Date('2016-03-16T09:00:00'),
+        visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: true,
       },
       {
@@ -521,7 +521,7 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/addresses',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
-        visitTime: new Date('2016-03-16T09:00:00'),
+        visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: false,
       },
       {
@@ -531,7 +531,7 @@ suite('<history-item> integration test', function() {
         linkoutUrl: 'chrome://settings/payments',
         actionType: CriticalActionType.kFormFill,
         canOpenChat: false,
-        visitTime: new Date('2016-03-16T09:00:00'),
+        visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
         isFirstInVisit: false,
       },
     ];
@@ -676,7 +676,7 @@ suite('<history-item> integration test', function() {
             linkoutUrl: 'chrome://settings/addresses',
             actionType: CriticalActionType.kFormFill,
             canOpenChat: false,
-            visitTime: new Date('2016-03-16T09:00:00'),
+            visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
             isFirstInVisit: true,
           },
           {
@@ -686,7 +686,7 @@ suite('<history-item> integration test', function() {
             linkoutUrl: null,
             actionType: CriticalActionType.kWebMcpTool,
             canOpenChat: false,
-            visitTime: new Date('2016-03-16T09:00:00'),
+            visitTime: new Date(TEST_HISTORY_RESULTS[1]!.time),
             isFirstInVisit: false,
           },
         ];
@@ -847,10 +847,12 @@ suite('<history-item> integration test', function() {
 
   // Shows browse or search results whose first entry has `criticalActions`,
   // with `readableTimestamp` set as history-list does, and returns that
-  // entry's <history-item>.
+  // entry's <history-item>. In browse results, the entry's latest visit is at
+  // `latestVisitTime`: by default, the first action's visit time.
   async function showCriticalActions(
-      isSearch: boolean,
-      criticalActions: CriticalAction[]): Promise<HistoryItemElement> {
+      isSearch: boolean, criticalActions: CriticalAction[],
+      latestVisitTime: Date =
+          criticalActions[0]!.visitTime): Promise<HistoryItemElement> {
     loadTimeData.overrideValues({isCriticalActionsEnabled: true});
     const results =
         (isSearch ? SEARCH_HISTORY_RESULTS : TEST_HISTORY_RESULTS)
@@ -862,16 +864,22 @@ suite('<history-item> integration test', function() {
     results[0] = {...results[0]!, isActorVisit: true, criticalActions};
     if (isSearch) {
       element.searchedTerm = 'google';
+    } else {
+      results[0].time = latestVisitTime.getTime();
+      results[0].dateTimeOfDay = visitTimeText(latestVisitTime);
+      results[0].readableTimestamp = visitTimeText(latestVisitTime);
     }
     element.addNewResults(results, false, true);
     await microtasksFinished();
     return element.shadowRoot.querySelector('history-item')!;
   }
 
-  // Clicks the expand button.
+  // Clicks the expand button and skips the row time's transition.
   async function clickExpandButton(item: HistoryItemElement) {
     item.shadowRoot.querySelector<HTMLElement>('#expand-button')!.click();
     await microtasksFinished();
+    item.$.timeAccessed.getAnimations().forEach(
+        animation => animation.finish());
   }
 
   [false, true].forEach(isSearch => {
@@ -894,9 +902,17 @@ suite('<history-item> integration test', function() {
           const iconLeft = item.$.icon.getBoundingClientRect().left;
           await clickExpandButton(item);
 
-          // The entry keeps its time (or date, in search results).
-          assertTrue(isVisible(item.$.timeAccessed));
-          assertEquals(iconLeft, item.$.icon.getBoundingClientRect().left);
+          // Browse results hide the entry's time and move the favicon into its
+          // place. Search results keep it, since it shows the date.
+          if (isSearch) {
+            assertEquals(
+                SEARCH_HISTORY_RESULTS[0]!.dateShort,
+                item.$.timeAccessed.textContent.trim());
+            assertEquals(iconLeft, item.$.icon.getBoundingClientRect().left);
+          } else {
+            assertFalse(isVisible(item.$.timeAccessed));
+            assertTrue(item.$.icon.getBoundingClientRect().left < iconLeft);
+          }
 
           // Each visit's time is shown once and describes each of its actions.
           const times =
@@ -944,6 +960,54 @@ suite('<history-item> integration test', function() {
           } finally {
             window.open = originalOpen;
           }
+
+          // Collapsing shows the row's time again.
+          await clickExpandButton(item);
+          assertTrue(isVisible(item.$.timeAccessed));
+          assertEquals(iconLeft, item.$.icon.getBoundingClientRect().left);
+        });
+  });
+
+  // The action's visit is at 2:05 PM, and the latest visit has no actions.
+  const latestVisitsWithoutActions = [
+    {name: 'an hour later', latestVisitTime: new Date('2016-03-16T15:10:00')},
+    {name: 'same minute', latestVisitTime: new Date('2016-03-16T14:05:20')},
+  ];
+  latestVisitsWithoutActions.forEach(({name, latestVisitTime}) => {
+    test(
+        `expanded critical actions list a latest visit without actions ` +
+            `(${name})`,
+        async function() {
+          const actionVisitTime = new Date('2016-03-16T14:05:00');
+          const item = await showCriticalActions(
+              /*isSearch=*/ false,
+              [createCriticalAction({visitTime: actionVisitTime})],
+              latestVisitTime);
+          await clickExpandButton(item);
+
+          // The row's time is hidden, so the latest visit is listed first.
+          assertDeepEquals(
+              [
+                ['critical-action-time-0', visitTimeText(latestVisitTime)],
+                ['critical-action-time-1', visitTimeText(actionVisitTime)],
+              ],
+              Array.from(
+                  item.shadowRoot.querySelectorAll<HTMLElement>(
+                      '.critical-action-time'),
+                  time => [time.id, time.textContent.trim()]));
+          const noActions = item.shadowRoot.querySelector<HTMLElement>(
+              '.critical-action-no-actions')!;
+          assertEquals(
+              loadTimeData.getString('criticalActionNoActionsLogged'),
+              noActions.textContent.trim());
+          assertFalse(noActions.hasAttribute('focus-row-control'));
+          assertEquals(
+              'critical-action-time-0',
+              noActions.getAttribute('aria-describedby'));
+          assertEquals(
+              'critical-action-time-1 critical-action-icon-0',
+              item.shadowRoot.querySelector('.with-linkout')!.getAttribute(
+                  'aria-describedby'));
         });
   });
 
