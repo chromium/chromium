@@ -4,6 +4,7 @@
 
 #include "chrome/browser/actor/tools/file_picker_interceptor.h"
 
+#include <string_view>
 #include <utility>
 
 #include "base/containers/extend.h"
@@ -12,6 +13,8 @@
 #include "base/memory/ptr_util.h"
 #include "base/strings/escape.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/aggregated_journal.h"
+#include "components/actor/core/journal_details_builder.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/file_select_listener.h"
@@ -94,11 +97,15 @@ FilePickerInterceptor::FilePickerInterceptor(
     content::WeakDocumentPtr target_document,
     std::vector<StagedFile> files,
     base::TimeDelta timeout,
-    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate)
+    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate,
+    TaskId task_id,
+    base::WeakPtr<AggregatedJournal> journal)
     : content::WebContentsUserData<FilePickerInterceptor>(*web_contents),
       content::WebContentsObserver(web_contents),
       target_document_(std::move(target_document)),
-      files_(std::move(files)) {
+      files_(std::move(files)),
+      task_id_(task_id),
+      journal_(std::move(journal)) {
   // `base::Unretained(this)` is safe because both `staging_timer_` and
   // `sequence_ended_subscription_` are owned by `this` and cancel callbacks on
   // destruction.
@@ -120,7 +127,9 @@ void FilePickerInterceptor::Install(
     content::RenderFrameHost& target_frame,
     std::vector<StagedFile> files,
     base::TimeDelta timeout,
-    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate) {
+    base::WeakPtr<actor_login::ActionSequenceDelegate> sequence_delegate,
+    TaskId task_id,
+    base::WeakPtr<AggregatedJournal> journal) {
   content::WebContents* web_contents =
       content::WebContents::FromRenderFrameHost(&target_frame);
   // Only one staging can be active at a time; drop any previous one.
@@ -129,7 +138,7 @@ void FilePickerInterceptor::Install(
       UserDataKey(),
       base::WrapUnique(new FilePickerInterceptor(
           web_contents, target_frame.GetWeakDocumentPtr(), std::move(files),
-          timeout, std::move(sequence_delegate))));
+          timeout, std::move(sequence_delegate), task_id, std::move(journal))));
 }
 
 // static
@@ -146,13 +155,31 @@ bool FilePickerInterceptor::HandleFileChooser(
     content::RenderFrameHost& render_frame_host,
     scoped_refptr<content::FileSelectListener>& listener,
     const FileChooserParams& params) {
+  auto log_result = [&](bool handled, std::string_view reason,
+                        JournalDetailsBuilder details = {}) {
+    if (!journal_) {
+      return;
+    }
+    // Log the tab's URL rather than `render_frame_host.GetLastCommittedURL()`
+    // so an unrelated cross-origin subframe triggering
+    // `target_document_mismatch` does not record its URL into the journal.
+    journal_->Log(GetWebContents().GetLastCommittedURL(), task_id_,
+                  "FilePickerInterceptor::HandleFileChooser",
+                  std::move(details)
+                      .Add("handled", handled)
+                      .Add("reason", reason)
+                      .Build());
+  };
+
   // The files were staged for one document only. Any other document in the
   // tab, e.g. a cross-origin subframe, must not receive them.
   if (target_document_.AsRenderFrameHostIfValid() != &render_frame_host) {
+    log_result(false, "target_document_mismatch");
     return false;
   }
 
   if (files_.empty()) {
+    log_result(false, "no_staged_files");
     return false;
   }
 
@@ -160,6 +187,8 @@ bool FilePickerInterceptor::HandleFileChooser(
   // uploads are left to the regular path.
   if (params.mode != FileChooserParams::Mode::kOpen &&
       params.mode != FileChooserParams::Mode::kOpenMultiple) {
+    log_result(false, "unsupported_mode",
+               JournalDetailsBuilder().Add("mode", params.mode));
     return false;
   }
 
@@ -167,6 +196,7 @@ bool FilePickerInterceptor::HandleFileChooser(
   // caller that needs one (e.g. `<input type=file webkitdirectory>`) has to go
   // through the regular file picker.
   if (params.need_local_path) {
+    log_result(false, "need_local_path");
     return false;
   }
 
@@ -193,9 +223,12 @@ bool FilePickerInterceptor::HandleFileChooser(
   }
 
   if (chooser_files.empty()) {
+    log_result(false, "no_valid_file_urls",
+               JournalDetailsBuilder().Add("staged_file_count", files_.size()));
     return false;
   }
 
+  const size_t handed_out_count = chooser_files.size();
   // The renderer reads the files lazily, e.g. when the form is submitted, so
   // they must stay alive for as long as the document they are handed to.
   HandedOutFiles::GetOrCreateForCurrentDocument(&render_frame_host)
@@ -203,6 +236,11 @@ bool FilePickerInterceptor::HandleFileChooser(
   listener->FileSelected(std::move(chooser_files), base::FilePath(),
                          params.mode);
   listener.reset();
+
+  log_result(true, "handled",
+             JournalDetailsBuilder()
+                 .Add("mode", params.mode)
+                 .Add("file_count", handed_out_count));
 
   // The staging is used up. Staged files that were not handed out are
   // discarded; `this` is deleted.

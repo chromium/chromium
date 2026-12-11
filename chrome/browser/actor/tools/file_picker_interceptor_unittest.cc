@@ -15,8 +15,11 @@
 #include "base/memory/weak_ptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
+#include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/actor/core/actor_features.h"
+#include "components/actor/core/aggregated_journal.h"
+#include "components/actor/core/task_id.h"
 #include "components/password_manager/core/browser/actor_login/actor_login_types.h"
 #include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/file_select_listener.h"
@@ -479,6 +482,116 @@ TEST_F(FilePickerInterceptorTest, DiscardsStagedFilesWhenSubframeDeleted) {
 
   EXPECT_FALSE(FilePickerInterceptor::FromWebContents(web_contents()));
   EXPECT_FALSE(IsRegistered(filesystem_id));
+}
+
+TEST_F(FilePickerInterceptorTest, LogsJournalOnHandledAndUnhandledReasons) {
+  AggregatedJournal journal;
+  ActorJournalRecorder recorder(journal);
+  class UrlRecorder : public AggregatedJournal::Observer {
+   public:
+    explicit UrlRecorder(AggregatedJournal& journal) : journal_(journal) {
+      journal_->AddObserver(this);
+    }
+    ~UrlRecorder() override { journal_->RemoveObserver(this); }
+    void WillAddJournalEntry(const AggregatedJournal::Entry& entry) override {
+      if (entry.data->event == "FilePickerInterceptor::HandleFileChooser") {
+        urls.push_back(entry.url);
+      }
+    }
+    std::vector<std::string> urls;
+
+   private:
+    raw_ref<AggregatedJournal> journal_;
+  } url_recorder(journal);
+  constexpr TaskId kTaskId(42);
+
+  content::RenderFrameHost* subframe = AddCrossOriginSubframe();
+  ASSERT_TRUE(subframe);
+  ASSERT_NE(web_contents()->GetLastCommittedURL().spec(),
+            subframe->GetLastCommittedURL().spec());
+
+  // 1. Empty staged files.
+  FilePickerInterceptor::Install(*main_rfh(), {}, kStagingTimeout,
+                                 /*sequence_delegate=*/nullptr, kTaskId,
+                                 journal.GetWeakPtr());
+  auto fake_listener = base::MakeRefCounted<FakeFileSelectListener>();
+  scoped_refptr<content::FileSelectListener> listener = fake_listener;
+  EXPECT_FALSE(HandleFileChooser(listener));
+
+  // 2. Stage two valid files and exercise mismatch, mode, need_local_path, then
+  //    single-file (`kOpen`) handling to distinguish `handed_out_count` (1)
+  //    from `files_.size()` (2).
+  std::vector<FilePickerInterceptor::StagedFile> files;
+  files.push_back(Stage("report1.txt"));
+  files.push_back(Stage("report2.txt"));
+  FilePickerInterceptor::Install(*main_rfh(), std::move(files), kStagingTimeout,
+                                 /*sequence_delegate=*/nullptr, kTaskId,
+                                 journal.GetWeakPtr());
+
+  // Target document mismatch.
+  EXPECT_FALSE(HandleFileChooser(
+      listener, FileChooserParams::Mode::kOpenMultiple, subframe));
+
+  // Unsupported mode (kSave).
+  EXPECT_FALSE(HandleFileChooser(listener, FileChooserParams::Mode::kSave));
+
+  // need_local_path = true.
+  {
+    FileChooserParams params;
+    params.mode = FileChooserParams::Mode::kOpenMultiple;
+    params.need_local_path = true;
+    EXPECT_FALSE(MaybeInterceptFileChooser(*main_rfh(), listener, params));
+  }
+
+  // Handled successfully with kOpen (hands out 1 of the 2 staged files).
+  EXPECT_TRUE(HandleFileChooser(listener, FileChooserParams::Mode::kOpen));
+
+  // 3. No valid file URLs (revoked file).
+  FilePickerInterceptor::StagedFile revoked = Stage("revoked.txt");
+  storage::IsolatedContext::GetInstance()->RevokeFileSystem(
+      revoked.filesystem_id());
+  std::vector<FilePickerInterceptor::StagedFile> revoked_files;
+  revoked_files.push_back(std::move(revoked));
+  FilePickerInterceptor::Install(
+      *main_rfh(), std::move(revoked_files), kStagingTimeout,
+      /*sequence_delegate=*/nullptr, kTaskId, journal.GetWeakPtr());
+  listener = fake_listener;
+  EXPECT_FALSE(HandleFileChooser(listener));
+
+  const std::vector<ActorJournalRecorder::Entry> entries =
+      recorder.GetEntries("FilePickerInterceptor::HandleFileChooser");
+  ASSERT_EQ(6u, entries.size());
+  ASSERT_EQ(6u, url_recorder.urls.size());
+
+  for (const auto& entry : entries) {
+    EXPECT_EQ(kTaskId, entry.task_id);
+  }
+  for (const std::string& url : url_recorder.urls) {
+    EXPECT_EQ(web_contents()->GetLastCommittedURL().spec(), url);
+    EXPECT_NE(subframe->GetLastCommittedURL().spec(), url);
+  }
+
+  EXPECT_EQ("false", entries[0].details.at("handled"));
+  EXPECT_EQ("no_staged_files", entries[0].details.at("reason"));
+
+  EXPECT_EQ("false", entries[1].details.at("handled"));
+  EXPECT_EQ("target_document_mismatch", entries[1].details.at("reason"));
+
+  EXPECT_EQ("false", entries[2].details.at("handled"));
+  EXPECT_EQ("unsupported_mode", entries[2].details.at("reason"));
+  EXPECT_EQ("kSave", entries[2].details.at("mode"));
+
+  EXPECT_EQ("false", entries[3].details.at("handled"));
+  EXPECT_EQ("need_local_path", entries[3].details.at("reason"));
+
+  EXPECT_EQ("true", entries[4].details.at("handled"));
+  EXPECT_EQ("handled", entries[4].details.at("reason"));
+  EXPECT_EQ("1", entries[4].details.at("file_count"));
+  EXPECT_EQ("kOpen", entries[4].details.at("mode"));
+
+  EXPECT_EQ("false", entries[5].details.at("handled"));
+  EXPECT_EQ("no_valid_file_urls", entries[5].details.at("reason"));
+  EXPECT_EQ("1", entries[5].details.at("staged_file_count"));
 }
 
 }  // namespace
