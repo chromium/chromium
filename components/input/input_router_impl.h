@@ -243,6 +243,12 @@ class COMPONENT_EXPORT(INPUT) InputRouterImpl
       blink::mojom::DidOverscrollParamsPtr overscroll,
       blink::mojom::TouchActionOptionalPtr touch_action);
 
+  // Decrements the in-flight event count on `client_` when `source` is not
+  // `kBrowser`. Returns false if `this` was synchronously destroyed during the
+  // call.
+  [[nodiscard]] bool DecrementInFlightEventCountIfNeeded(
+      blink::mojom::InputEventResultSource source);
+
   // Called when a touch timeout-affecting bit has changed, in turn toggling the
   // touch ack timeout feature of the |touch_event_queue_| as appropriate. Input
   // to that determination includes current view properties and the allowed

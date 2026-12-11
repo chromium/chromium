@@ -155,9 +155,13 @@ RenderInputRouter::RenderInputRouter(
 void RenderInputRouter::SetupInputRouter(float device_scale_factor) {
   TRACE_EVENT("input", "RenderInputRouter::SetupInputRouter");
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   in_flight_event_count_ = 0;
   hang_monitor_timer_state_ = HangMonitorTimerState::kStopped;
   StopInputEventAckTimeout();
+  if (!weak_this) {
+    return;
+  }
 
   bool was_active = input_router_ && input_router_->IsActive();
 
@@ -363,7 +367,11 @@ blink::mojom::InputEventResultState RenderInputRouter::FilterInputEvent(
     return blink::mojom::InputEventResultState::kUnknown;
   }
 
+  auto weak_this = weak_factory_.GetWeakPtr();
   delegate_->OnInputEventPreDispatch(event);
+  if (!weak_this) {
+    return blink::mojom::InputEventResultState::kUnknown;
+  }
 
   return view_input_ ? view_input_->FilterInputEvent(event)
                      : blink::mojom::InputEventResultState::kNotConsumed;
@@ -448,6 +456,8 @@ void RenderInputRouter::DecrementInFlightEventCount(
     // Cancel pending hung renderer checks since the renderer is
     // responsive.
     StopInputEventAckTimeout();
+    // Do not add code after this since StopInputEventAckTimeout() may delete
+    // this RenderInputRouter in RendererIsResponsive.
   } else {
     // Only restart the hang monitor timer if we got a response from the
     // main thread.
