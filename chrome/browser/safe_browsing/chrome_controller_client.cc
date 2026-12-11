@@ -44,8 +44,16 @@ void ChromeControllerClient::Proceed() {
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(
           web_contents());
-  if (web_app::AppBrowserController::IsWebApp(browser))
-    chrome::OpenInChrome(browser);
+  if (web_app::AppBrowserController::IsWebApp(browser)) {
+    base::WeakPtr<ChromeControllerClient> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
+    // `OpenInChrome()` reparents the tab and shows/activates the target window,
+    // during which re-entrant event handlers or observers may synchronously
+    // close the window or tab and destroy `this`.
+    if (!chrome::OpenInChrome(browser) || !weak_this) {
+      return;
+    }
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
   safe_browsing::SafeBrowsingControllerClient::Proceed();
 }
