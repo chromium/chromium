@@ -6,6 +6,7 @@
 #define COMPONENTS_VIZ_TEST_TEST_FRAME_SINK_MANAGER_H_
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,7 +38,9 @@ class TestFrameSinkManagerImpl : public mojom::FrameSinkManager {
  private:
   // mojom::FrameSinkManager:
   void RegisterFrameSinkId(const FrameSinkId& frame_sink_id,
-                           bool report_activation) override {}
+                           bool report_activation,
+                           const std::optional<FrameSinkId>&
+                               unbounded_owner_frame_sink_id) override {}
   void InvalidateFrameSinkId(const FrameSinkId& frame_sink_id,
                              InvalidateFrameSinkIdCallback callback) override;
   void RequestNonEmptyFrameNotification(

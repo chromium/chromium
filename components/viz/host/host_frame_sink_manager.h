@@ -101,9 +101,15 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
   // When the `client` is done submitting CompositorFrames to `frame_sink_id`
   // InvalidateFrameSink() should be called. It is invalid to register this
   // `frame_sink_id` with another client after invalidation.
-  void RegisterFrameSinkId(const FrameSinkId& frame_sink_id,
-                           HostFrameSinkClient* client,
-                           ReportFirstSurfaceActivation report_activation);
+  //
+  // If `unbounded_owner_frame_sink_id` is set, the LayerContext of the
+  // CompositorFrameSink for it, and no other, may use `frame_sink_id` for its
+  // unbounded element.
+  void RegisterFrameSinkId(
+      const FrameSinkId& frame_sink_id,
+      HostFrameSinkClient* client,
+      ReportFirstSurfaceActivation report_activation,
+      std::optional<FrameSinkId> unbounded_owner_frame_sink_id = std::nullopt);
 
   // Returns true if RegisterFrameSinkId() was called with |frame_sink_id| and
   // InvalidateFrameSinkId() has not been called.
@@ -398,6 +404,10 @@ class VIZ_HOST_EXPORT HostFrameSinkManager
 
     // The name of the HostFrameSinkClient used for debug purposes.
     std::string debug_label;
+
+    // The FrameSinkId of the CompositorFrameSink whose LayerContext may use
+    // this frame sink for its unbounded element, if any.
+    std::optional<FrameSinkId> unbounded_owner_frame_sink_id;
 
     // If the frame sink is a root that corresponds to a Display.
     bool is_root = false;

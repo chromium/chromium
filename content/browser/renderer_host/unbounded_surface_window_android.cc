@@ -314,7 +314,8 @@ bool UnboundedSurfaceWindowAndroid::InitWindow(
   // destructor guarantees both need to be cleaned up.
   client_frame_sink_id_ = AllocateFrameSinkId();
   GetHostFrameSinkManager()->RegisterFrameSinkId(
-      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes);
+      client_frame_sink_id_, this, viz::ReportFirstSurfaceActivation::kYes,
+      GetTargetViewFrameSinkId());
   GetHostFrameSinkManager()->SetFrameSinkDebugLabel(
       client_frame_sink_id_, "UnboundedSurfaceWindowClient");
   GetHostFrameSinkManager()->SetFrameSinkDebugLabel(

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -84,8 +85,11 @@ FrameSinkManagerImpl::FrameSinkSourceMapping&
 FrameSinkManagerImpl::FrameSinkSourceMapping::operator=(
     FrameSinkSourceMapping&& other) = default;
 
-FrameSinkManagerImpl::FrameSinkData::FrameSinkData(bool report_activation)
-    : report_activation(report_activation) {}
+FrameSinkManagerImpl::FrameSinkData::FrameSinkData(
+    bool report_activation,
+    std::optional<FrameSinkId> unbounded_owner_frame_sink_id)
+    : report_activation(report_activation),
+      unbounded_owner_frame_sink_id(unbounded_owner_frame_sink_id) {}
 
 FrameSinkManagerImpl::FrameSinkData::FrameSinkData(FrameSinkData&& other) =
     default;
@@ -244,10 +248,20 @@ void FrameSinkManagerImpl::SetInputManagerForTesting(
 
 void FrameSinkManagerImpl::RegisterFrameSinkId(const FrameSinkId& frame_sink_id,
                                                bool report_activation) {
+  RegisterFrameSinkId(frame_sink_id, report_activation,
+                      /*unbounded_owner_frame_sink_id=*/std::nullopt);
+}
+
+void FrameSinkManagerImpl::RegisterFrameSinkId(
+    const FrameSinkId& frame_sink_id,
+    bool report_activation,
+    const std::optional<FrameSinkId>& unbounded_owner_frame_sink_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!frame_sink_data_.contains(frame_sink_id));
 
-  frame_sink_data_.emplace(std::make_pair(frame_sink_id, report_activation));
+  frame_sink_data_.emplace(
+      frame_sink_id,
+      FrameSinkData(report_activation, unbounded_owner_frame_sink_id));
 
   if (video_detector_)
     video_detector_->OnFrameSinkIdRegistered(frame_sink_id);
@@ -439,10 +453,11 @@ void FrameSinkManagerImpl::CreateCompositorFrameSink(
         frame_sink_manager_receiver_);
     return;
   }
-  // A CompositorFrameSinkSupport can also be created elsewhere, e.g. by a
-  // LayerContextImpl for an unbounded element, whose FrameSinkId a renderer
-  // chooses. A FrameSinkId can only have one support, so drop the request
-  // rather than crash. This isn't a bad message, since a renderer can cause it.
+  // A CompositorFrameSinkSupport can also be created elsewhere, e.g. by the
+  // LayerContextImpl of the client that owns an unbounded surface, which can
+  // also ask the browser for a CompositorFrameSink for it. A FrameSinkId can
+  // only have one support, so drop the request rather than crash. This isn't a
+  // bad message, since a renderer can cause it.
   if (support_map_.contains(frame_sink_id)) {
     VLOG(1) << "Terminating sink for " << frame_sink_id
             << ", which already has a CompositorFrameSinkSupport";
@@ -999,31 +1014,20 @@ void FrameSinkManagerImpl::OnCapturerConnectionLost(
 }
 
 bool FrameSinkManagerImpl::IsValidUnboundedFrameSinkId(
-    const FrameSinkId& parent_frame_sink_id,
+    const FrameSinkId& owner_frame_sink_id,
     const FrameSinkId& unbounded_frame_sink_id) const {
-  // Unbounded surface FrameSinkIds are allocated by the browser process, so
-  // they must use the browser's client_id. Otherwise a renderer could name
-  // another client's frame sink in its hierarchy, e.g. an embedded iframe's.
-  if (unbounded_frame_sink_id.client_id() != kBrowserClientId) {
+  // The browser process allocates the FrameSinkId for each unbounded surface,
+  // and reports which CompositorFrameSink it's for when registering it. The
+  // frame sink hierarchy isn't enough: it doesn't record which client asked for
+  // the surface, so any client under the same display root, e.g. an embedded
+  // iframe, could bind it first.
+  if (!owner_frame_sink_id.is_valid()) {
     return false;
   }
-  // Check the hierarchy tree to verify unbounded_frame_sink_id belongs to the
-  // frame sink hierarchy.
-  if (ChildContains(parent_frame_sink_id, unbounded_frame_sink_id)) {
-    return true;
-  }
-  FrameSinkId root_id = parent_frame_sink_id;
-  while (!root_sink_map_.contains(root_id)) {
-    FrameSinkId oldest_parent = GetOldestParentByChildFrameId(root_id);
-    if (!oldest_parent.is_valid()) {
-      break;
-    }
-    root_id = oldest_parent;
-  }
-  if (root_id != parent_frame_sink_id && root_id.is_valid()) {
-    return ChildContains(root_id, unbounded_frame_sink_id);
-  }
-  return false;
+  const FrameSinkData* frame_sink_data =
+      base::FindOrNull(frame_sink_data_, unbounded_frame_sink_id);
+  return frame_sink_data &&
+         frame_sink_data->unbounded_owner_frame_sink_id == owner_frame_sink_id;
 }
 
 bool FrameSinkManagerImpl::ChildContains(

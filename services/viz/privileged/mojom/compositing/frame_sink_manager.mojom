@@ -90,8 +90,12 @@ interface FrameSinkManager {
   // InvalidateFrameSinkId.This must be called before Create(Root)
   // CompositorFrameSink() is called. |report_activation| indicates whether
   // the Viz host is interested in FirstSurfaceActivation notifications of
-  // surfaces from this |frame_sink_id|.
-  RegisterFrameSinkId(FrameSinkId frame_sink_id, bool report_activation);
+  // surfaces from this |frame_sink_id|. If |unbounded_owner_frame_sink_id| is
+  // set, the LayerContext of the CompositorFrameSink for it, and no other, may
+  // use |frame_sink_id| for its unbounded element.
+  RegisterFrameSinkId(FrameSinkId frame_sink_id,
+                      bool report_activation,
+                      FrameSinkId? unbounded_owner_frame_sink_id);
 
   // Invalidates |frame_sink_id| which cleans up any unsatisified surface
   // sequences or dangling temporary references assigned to it. If there is a

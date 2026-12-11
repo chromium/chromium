@@ -146,9 +146,16 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
       mojom::FrameSinkManagerClient* client,
       scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner = nullptr);
 
-  // mojom::FrameSinkManager implementation:
+  // Same as the mojom::FrameSinkManager method below, without an unbounded
+  // owner.
   void RegisterFrameSinkId(const FrameSinkId& frame_sink_id,
-                           bool report_activation) override;
+                           bool report_activation);
+
+  // mojom::FrameSinkManager implementation:
+  void RegisterFrameSinkId(
+      const FrameSinkId& frame_sink_id,
+      bool report_activation,
+      const std::optional<FrameSinkId>& unbounded_owner_frame_sink_id) override;
   void InvalidateFrameSinkId(const FrameSinkId& frame_sink_id,
                              InvalidateFrameSinkIdCallback callback) override;
   void RequestNonEmptyFrameNotification(
@@ -185,12 +192,12 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
   void UnregisterFrameSinkHierarchy(
       const FrameSinkId& parent_frame_sink_id,
       const FrameSinkId& child_frame_sink_id) override;
-  // Returns true if `unbounded_frame_sink_id` is a valid target for an
-  // unbounded surface under `parent_frame_sink_id`. The ID must be one the
-  // browser process allocated, and be a registered descendant of
-  // `parent_frame_sink_id` or of its display root in the frame sink hierarchy.
+  // Returns true if the LayerContext of the CompositorFrameSink for
+  // `owner_frame_sink_id` may use `unbounded_frame_sink_id` for an unbounded
+  // surface, i.e. if the browser process reported `owner_frame_sink_id` as its
+  // owner when registering it.
   bool IsValidUnboundedFrameSinkId(
-      const FrameSinkId& parent_frame_sink_id,
+      const FrameSinkId& owner_frame_sink_id,
       const FrameSinkId& unbounded_frame_sink_id) const;
   void AddVideoDetectorObserver(
       mojo::PendingRemote<mojom::VideoDetectorObserver> observer) override;
@@ -485,7 +492,8 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
 
   // Metadata for a CompositorFrameSink.
   struct FrameSinkData {
-    explicit FrameSinkData(bool report_activation);
+    FrameSinkData(bool report_activation,
+                  std::optional<FrameSinkId> unbounded_owner_frame_sink_id);
 
     FrameSinkData(const FrameSinkData&) = delete;
     FrameSinkData& operator=(const FrameSinkData&) = delete;
@@ -501,6 +509,10 @@ class VIZ_SERVICE_EXPORT FrameSinkManagerImpl
     // Indicates whether the client wishes to receive FirstSurfaceActivation
     // notification.
     bool report_activation;
+
+    // The FrameSinkId of the CompositorFrameSink whose LayerContext may use
+    // this frame sink for its unbounded element, if any.
+    std::optional<FrameSinkId> unbounded_owner_frame_sink_id;
   };
 
   // BeginFrameSource routing information for a FrameSinkId.

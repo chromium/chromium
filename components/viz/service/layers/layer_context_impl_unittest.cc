@@ -4991,8 +4991,8 @@ TEST_F(LayerContextImplTest, SetUnboundedFrameSinkIdRequiresBrowserClientId) {
                                       *context,
                                       mojom::LayerContextSettings::New());
 
-  // A browser-allocated FrameSinkId that isn't in this client's frame sink
-  // hierarchy isn't bound, but the client stays connected.
+  // A browser-allocated FrameSinkId that isn't owned by this client isn't
+  // bound, but the client stays connected.
   layer_context->SetUnboundedFrameSinkId(FrameSinkId(kBrowserClientId, 2),
                                          kDefaultLocalSurfaceId);
   layer_context.FlushForTesting();
@@ -5016,8 +5016,9 @@ TEST_F(LayerContextImplTest, SetUnboundedFrameSinkIdDoesNotBindLiveSupport) {
   RecreateLayerContextImplWithSettings(std::move(settings));
 
   const FrameSinkId kUnboundedFrameSinkId(kBrowserClientId, 2);
-  frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
-                                                 kUnboundedFrameSinkId);
+  frame_sink_manager_.RegisterFrameSinkId(
+      kUnboundedFrameSinkId, /*report_activation=*/false,
+      /*unbounded_owner_frame_sink_id=*/kDefaultFrameSinkId);
   auto other_support = std::make_unique<CompositorFrameSinkSupport>(
       /*client=*/nullptr, &frame_sink_manager_, kUnboundedFrameSinkId,
       /*is_root=*/false);
@@ -5039,8 +5040,63 @@ TEST_F(LayerContextImplTest, SetUnboundedFrameSinkIdDoesNotBindLiveSupport) {
   ASSERT_TRUE(support);
   EXPECT_EQ(support->resource_return_delegate(), layer_context_impl_.get());
 
+  frame_sink_manager_.InvalidateFrameSinkId(kUnboundedFrameSinkId, {});
+}
+
+// Verifies that a client can't bind the FrameSinkId that the browser process
+// allocated for another client's unbounded surface, even if it's in that
+// client's frame sink hierarchy and asks first, before the FrameSinkId has a
+// CompositorFrameSinkSupport.
+TEST_F(LayerContextImplTest, SetUnboundedFrameSinkIdRequiresOwner) {
+  base::test::ScopedFeatureList feature_list(features::kTreesInViz);
+  auto settings = mojom::LayerContextSettings::New();
+  settings->draw_mode_is_gpu = true;
+  settings->enable_unbounded_element = true;
+  RecreateLayerContextImplWithSettings(settings.Clone());
+
+  // Another client with its own CompositorFrameSink and LayerContext, e.g. a
+  // cross-origin iframe that this client embeds.
+  constexpr FrameSinkId kOtherFrameSinkId(2, 1);
+  FakeCompositorFrameSinkClient other_client;
+  CompositorFrameSinkSupport other_compositor_frame_sink_support(
+      &other_client, &frame_sink_manager_, kOtherFrameSinkId,
+      /*is_root=*/false);
+  std::unique_ptr<LayerContextImpl> other_layer_context_impl =
+      LayerContextImpl::CreateForTesting(&other_compositor_frame_sink_support,
+                                         std::move(settings));
+  frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                 kOtherFrameSinkId);
+
+  // The browser process allocates a FrameSinkId for this client's unbounded
+  // surface, without creating a CompositorFrameSink for it.
+  const FrameSinkId kUnboundedFrameSinkId(kBrowserClientId, 2);
+  frame_sink_manager_.RegisterFrameSinkId(
+      kUnboundedFrameSinkId, /*report_activation=*/false,
+      /*unbounded_owner_frame_sink_id=*/kDefaultFrameSinkId);
+  frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                 kUnboundedFrameSinkId);
+
+  // The other client asks for the FrameSinkId first, but nothing is bound.
+  mojom::LayerContext& other_layer_context = *other_layer_context_impl;
+  other_layer_context.SetUnboundedFrameSinkId(kUnboundedFrameSinkId,
+                                              kDefaultLocalSurfaceId);
+  EXPECT_FALSE(frame_sink_manager_.GetFrameSinkForId(kUnboundedFrameSinkId));
+
+  // The owner can still bind it.
+  mojom::LayerContext& layer_context = *layer_context_impl_;
+  layer_context.SetUnboundedFrameSinkId(kUnboundedFrameSinkId,
+                                        kDefaultLocalSurfaceId);
+  CompositorFrameSinkSupport* support =
+      frame_sink_manager_.GetFrameSinkForId(kUnboundedFrameSinkId);
+  ASSERT_TRUE(support);
+  EXPECT_EQ(support->resource_return_delegate(), layer_context_impl_.get());
+
+  other_layer_context_impl.reset();
   frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
                                                    kUnboundedFrameSinkId);
+  frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
+                                                   kOtherFrameSinkId);
+  frame_sink_manager_.InvalidateFrameSinkId(kUnboundedFrameSinkId, {});
 }
 
 TEST_F(LayerContextImplTest,
@@ -5054,6 +5110,9 @@ TEST_F(LayerContextImplTest,
   RecreateLayerContextImplWithSettings(std::move(settings));
 
   const FrameSinkId kUnboundedFrameSinkId(kBrowserClientId, 2);
+  frame_sink_manager_.RegisterFrameSinkId(
+      kUnboundedFrameSinkId, /*report_activation=*/false,
+      /*unbounded_owner_frame_sink_id=*/kDefaultFrameSinkId);
   frame_sink_manager_.RegisterFrameSinkHierarchy(kDefaultFrameSinkId,
                                                  kUnboundedFrameSinkId);
   mojom::LayerContext& layer_context = *layer_context_impl_;
@@ -5169,6 +5228,7 @@ TEST_F(LayerContextImplTest,
 
   frame_sink_manager_.UnregisterFrameSinkHierarchy(kDefaultFrameSinkId,
                                                    kUnboundedFrameSinkId);
+  frame_sink_manager_.InvalidateFrameSinkId(kUnboundedFrameSinkId, {});
 }
 
 }  // namespace

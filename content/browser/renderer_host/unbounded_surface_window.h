@@ -163,6 +163,12 @@ class CONTENT_EXPORT UnboundedSurfaceWindow {
   // Helper to schedule DestroyInternal() on the current thread.
   void ScheduleDeferredDestroy();
 
+  // Returns the FrameSinkId of the target view's widget, if any. Its renderer
+  // draws the element, through the LayerContext of the widget's
+  // CompositorFrameSink when TreesInViz is enabled, so it owns the frame sink
+  // that the element is drawn into.
+  std::optional<viz::FrameSinkId> GetTargetViewFrameSinkId() const;
+
   // Tells the delegate, at most once, that the window is gone. Called on
   // destruction, and by subclasses when the platform window is destroyed
   // under them.

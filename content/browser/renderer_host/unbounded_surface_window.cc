@@ -4,6 +4,7 @@
 
 #include "content/browser/renderer_host/unbounded_surface_window.h"
 
+#include <optional>
 #include <type_traits>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "cc/base/features.h"
 #include "components/input/cursor_manager.h"
+#include "components/viz/common/surfaces/frame_sink_id.h"
 #include "components/viz/common/surfaces/local_surface_id.h"
 #include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
@@ -170,6 +172,15 @@ bool UnboundedSurfaceWindow::ContainsRootPoint(const gfx::PointF& root_point,
       root_point +
       gfx::Vector2dF(parent_view_->GetViewBounds().OffsetFromOrigin());
   return bounds.Contains(bounds_point);
+}
+
+std::optional<viz::FrameSinkId>
+UnboundedSurfaceWindow::GetTargetViewFrameSinkId() const {
+  RenderWidgetHostViewBase* target_view = GetTargetView();
+  if (!target_view || !target_view->host()) {
+    return std::nullopt;
+  }
+  return target_view->host()->GetFrameSinkId();
 }
 
 template <typename EventType>
