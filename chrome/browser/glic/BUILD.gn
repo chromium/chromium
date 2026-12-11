@@ -971,10 +971,10 @@ source_set("impl") {
     ]
 
     deps += [
-      "//chrome/browser/actor/android",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
       "//chrome/browser/glic/android",
       "//chrome/browser/glic/browser_ui:impl",
+      "//chrome/browser/offscreen_rendering/android",
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel/android",

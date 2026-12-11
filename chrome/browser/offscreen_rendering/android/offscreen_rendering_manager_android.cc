@@ -2,23 +2,19 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/android/background_tabs/offscreen_rendering_manager_android.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 
 #include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/memory/scoped_refptr.h"
-#include "chrome/browser/actor/android/jni_headers/OffscreenRenderingManager_jni.h"
-#include "chrome/browser/android/tab_android.h"
+#include "chrome/browser/offscreen_rendering/android/jni_headers/OffscreenRenderingManager_jni.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
-using base::android::JavaRef;
-using base::android::ScopedJavaLocalRef;
-
-namespace actor {
+namespace offscreen_rendering {
 
 void StartOffscreenRenderingForWebContents(content::WebContents* web_contents) {
   if (web_contents && base::android::IsJavaAvailable() &&
@@ -94,16 +90,18 @@ void OffscreenRenderingManagerAndroid::StopOffscreenRendering(
   }
 }
 
-}  // namespace actor
+}  // namespace offscreen_rendering
 
 // JNI Bridge Functions
-static jni_zero::JniUniquePtr<actor::OffscreenRenderingManagerAndroid>
+static jni_zero::JniUniquePtr<
+    offscreen_rendering::OffscreenRenderingManagerAndroid>
 JNI_OffscreenRenderingManager_Init(JNIEnv* env,
                                    ui::WindowAndroid* window,
                                    int32_t width,
                                    int32_t height) {
-  return jni_zero::MakeUnique<actor::OffscreenRenderingManagerAndroid>(
-      window, width, height);
+  return jni_zero::MakeUnique<
+      offscreen_rendering::OffscreenRenderingManagerAndroid>(window, width,
+                                                             height);
 }
 
 DEFINE_JNI(OffscreenRenderingManager)

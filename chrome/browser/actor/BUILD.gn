@@ -724,7 +724,7 @@ source_set("unit_tests") {
     "//url",
   ]
   if (is_android) {
-    deps += [ "//chrome/browser/actor/android:unit_tests" ]
+    deps += [ "//chrome/browser/offscreen_rendering/android:unit_tests" ]
   } else {
     deps += [
       "//chrome/browser/ui/browser_window",
@@ -882,7 +882,7 @@ source_set("browser_tests") {
   if (is_android) {
     deps += [
       "//chrome/browser/actor/android",
-      "//chrome/browser/actor/android:browser_tests",
+      "//chrome/browser/offscreen_rendering/android:browser_tests",
       "//chrome/test:test_support_ui_android",
     ]
   } else {

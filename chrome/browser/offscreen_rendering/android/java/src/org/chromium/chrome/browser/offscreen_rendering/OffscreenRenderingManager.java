@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-package org.chromium.chrome.browser.actor.background_tabs;
+package org.chromium.chrome.browser.offscreen_rendering;
 
 import android.content.pm.PackageManager;
 import android.os.Process;
@@ -40,10 +40,10 @@ import java.util.Set;
  * Singleton manager for offscreen rendering. Responsible for managing the offscreen window and
  * compositor.
  */
-@JNINamespace("actor")
+@JNINamespace("offscreen_rendering")
 @NullMarked
 public class OffscreenRenderingManager {
-    @JniType("::actor::OffscreenRenderingManagerAndroid")
+    @JniType("::offscreen_rendering::OffscreenRenderingManagerAndroid")
     interface NativeOffscreenRenderingManagerAndroid extends JniTypeToken {}
 
     private static @Nullable OffscreenRenderingManager sInstance;

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/android/background_tabs/offscreen_rendering_manager_android.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -22,7 +22,7 @@
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 
-namespace actor {
+namespace offscreen_rendering {
 
 namespace {
 
@@ -88,8 +88,8 @@ class OffscreenRenderingManagerAndroidBrowserTest : public PlatformBrowserTest {
  public:
   OffscreenRenderingManagerAndroidBrowserTest() {
     scoped_feature_list_.InitAndEnableFeatureWithParameters(
-        kActorThrottleOffscreenFrameRate,
-        {{kActorOffscreenFrameInterval.name, "200ms"}});
+        actor::kActorThrottleOffscreenFrameRate,
+        {{actor::kActorOffscreenFrameInterval.name, "200ms"}});
   }
 
   void SetUpOnMainThread() override {
@@ -165,4 +165,4 @@ IN_PROC_BROWSER_TEST_F(OffscreenRenderingManagerAndroidBrowserTest,
       80.0);
 }
 
-}  // namespace actor
+}  // namespace offscreen_rendering

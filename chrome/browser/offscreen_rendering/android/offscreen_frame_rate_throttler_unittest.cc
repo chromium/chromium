@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/android/background_tabs/offscreen_frame_rate_throttler.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"
 
 #include <memory>
 #include <optional>
@@ -29,7 +29,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
 
-namespace actor {
+namespace offscreen_rendering {
 
 namespace {
 
@@ -54,11 +54,11 @@ struct ScopedTestConfig {
     }
     if (interval_param.has_value()) {
       scoped_feature_list.InitAndEnableFeatureWithParameters(
-          kActorThrottleOffscreenFrameRate,
-          {{kActorOffscreenFrameInterval.name, *interval_param}});
+          actor::kActorThrottleOffscreenFrameRate,
+          {{actor::kActorOffscreenFrameInterval.name, *interval_param}});
     } else {
       scoped_feature_list.InitAndEnableFeature(
-          kActorThrottleOffscreenFrameRate);
+          actor::kActorThrottleOffscreenFrameRate);
     }
   }
 
@@ -125,7 +125,8 @@ class OffscreenFrameRateThrottlerTest
 };
 
 TEST_F(OffscreenFrameRateThrottlerTestBase, DisabledByDefault) {
-  EXPECT_FALSE(base::FeatureList::IsEnabled(kActorThrottleOffscreenFrameRate));
+  EXPECT_FALSE(
+      base::FeatureList::IsEnabled(actor::kActorThrottleOffscreenFrameRate));
 
   auto web_contents = CreateTestWebContents();
   throttler()->SetThrottled(web_contents.get(), /*should_throttle=*/true);
@@ -157,7 +158,8 @@ TEST_F(OffscreenFrameRateThrottlerTest, StartIdempotentDuplicateAndStop) {
               ElementsAre(frame_id));
   ASSERT_EQ(updates().size(), 1u);
   EXPECT_THAT(updates().back().frames, ElementsAre(frame_id));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   throttler()->SetThrottled(web_contents.get(), /*should_throttle=*/false);
   throttler()->SetThrottled(web_contents.get(), /*should_throttle=*/false);
@@ -188,7 +190,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
   ASSERT_EQ(updates().size(), 2u);
   EXPECT_THAT(updates().back().frames,
               UnorderedElementsAre(frame_id_a, frame_id_b));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   // Unthrottling A leaves B throttled.
   throttler()->SetThrottled(web_contents_a.get(), /*should_throttle=*/false);
@@ -198,7 +201,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
               ElementsAre(frame_id_b));
   ASSERT_EQ(updates().size(), 3u);
   EXPECT_THAT(updates().back().frames, ElementsAre(frame_id_b));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   // Destroying the throttler clears throttling and stops observing remaining
   // tracked WebContents so subsequent navigations and teardown are safe.
@@ -231,7 +235,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
               ElementsAre(new_rfh_id));
   ASSERT_FALSE(updates().empty());
   EXPECT_THAT(updates().back().frames, ElementsAre(new_rfh_id));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 }
 
 TEST_F(OffscreenFrameRateThrottlerTest,
@@ -244,7 +249,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
   throttler()->SetThrottled(web_contents.get(), /*should_throttle=*/true);
   ASSERT_EQ(updates().size(), 1u);
   EXPECT_THAT(updates().back().frames, ElementsAre(frame_id));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   // Initializing the render frame fires RenderFrameCreated for the same
   // GlobalRenderFrameHostId and must force re-application.
@@ -253,7 +259,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
   ASSERT_EQ(web_contents->GetPrimaryMainFrame()->GetGlobalId(), frame_id);
   ASSERT_EQ(updates().size(), 2u);
   EXPECT_THAT(updates().back().frames, ElementsAre(frame_id));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   // Creating a subframe should not trigger a redundant update.
   content::RenderFrameHost* subframe =
@@ -279,7 +286,8 @@ TEST_F(OffscreenFrameRateThrottlerTest,
               ElementsAre(frame_id_b));
   ASSERT_EQ(updates().size(), updates_before_destroy + 1);
   EXPECT_THAT(updates().back().frames, ElementsAre(frame_id_b));
-  EXPECT_EQ(updates().back().interval, kActorOffscreenFrameInterval.Get());
+  EXPECT_EQ(updates().back().interval,
+            actor::kActorOffscreenFrameInterval.Get());
 
   web_contents_b.reset();
   EXPECT_THAT(throttler()->throttled_frames_for_testing(), IsEmpty());
@@ -290,4 +298,4 @@ TEST_F(OffscreenFrameRateThrottlerTest,
 
 }  // namespace
 
-}  // namespace actor
+}  // namespace offscreen_rendering

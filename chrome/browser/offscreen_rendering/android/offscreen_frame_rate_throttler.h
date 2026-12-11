@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_FRAME_RATE_THROTTLER_H_
-#define CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_FRAME_RATE_THROTTLER_H_
+#ifndef CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_FRAME_RATE_THROTTLER_H_
+#define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_FRAME_RATE_THROTTLER_H_
 
 #include <memory>
 #include <set>
@@ -19,7 +19,7 @@ namespace content {
 class WebContents;
 }  // namespace content
 
-namespace actor {
+namespace offscreen_rendering {
 
 // Throttles `BeginFrame` delivery for offscreen-rendered `WebContents` to
 // `kActorOffscreenFrameInterval` (default 60ms, ~15-17 FPS) via
@@ -83,6 +83,6 @@ class OffscreenFrameRateThrottler {
   base::flat_set<content::GlobalRenderFrameHostId> throttled_frames_;
 };
 
-}  // namespace actor
+}  // namespace offscreen_rendering
 
-#endif  // CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_FRAME_RATE_THROTTLER_H_
+#endif  // CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_FRAME_RATE_THROTTLER_H_

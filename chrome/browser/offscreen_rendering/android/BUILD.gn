@@ -1,0 +1,100 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+import("//third_party/jni_zero/jni_zero.gni")
+
+android_library("java") {
+  sources = [ "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManager.java" ]
+
+  deps = [
+    "//base:base_java",
+    "//build/android:build_java",
+    "//chrome/browser/tab:java",
+    "//content/public/android:content_java",
+    "//third_party/jni_zero:jni_zero_java",
+    "//ui/android:ui_java",
+  ]
+
+  srcjar_deps = [ ":jni_headers" ]
+}
+
+generate_jni("jni_headers") {
+  visibility = [ ":*" ]
+  sources = [ "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManager.java" ]
+}
+
+source_set("android") {
+  sources = [
+    "offscreen_frame_rate_throttler.cc",
+    "offscreen_frame_rate_throttler.h",
+    "offscreen_rendering_manager_android.cc",
+    "offscreen_rendering_manager_android.h",
+  ]
+
+  deps = [
+    ":jni_headers",
+    "//base",
+    "//cc/slim",
+    "//components/actor/core:features",
+    "//content/public/browser",
+    "//ui/android",
+    "//ui/gfx/geometry",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "offscreen_frame_rate_throttler_unittest.cc" ]
+  deps = [
+    ":android",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/test:test_support",
+    "//components/actor/core:features",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//url",
+  ]
+}
+
+source_set("browser_tests") {
+  testonly = true
+  defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
+  sources = [ "offscreen_rendering_manager_android_browsertest.cc" ]
+  deps = [
+    ":android",
+    "//base",
+    "//base/test:test_support",
+    "//cc/slim",
+    "//chrome/test:test_support_ui_android",
+    "//chrome/test/base:chrome_test_utils",
+    "//components/actor/core:features",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//net:test_support",
+    "//testing/gtest",
+    "//ui/android",
+  ]
+}
+
+robolectric_library("junit") {
+  sources = [ "java/src/org/chromium/chrome/browser/offscreen_rendering/OffscreenRenderingManagerTest.java" ]
+
+  deps = [
+    ":java",
+    "//base:base_java",
+    "//base:base_java_test_support",
+    "//base:base_junit_test_support",
+    "//chrome/browser/tab:java",
+    "//content/public/android:content_full_java",
+    "//content/public/android:content_main_dex_java",
+    "//third_party/jni_zero:jni_zero_java",
+    "//third_party/junit",
+    "//third_party/mockito:mockito_java",
+    "//ui/android:ui_java",
+  ]
+}

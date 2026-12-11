@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/actor/android/background_tabs/offscreen_frame_rate_throttler.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"
 
 #include <memory>
 #include <set>
@@ -23,13 +23,14 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 
-namespace actor {
+namespace offscreen_rendering {
 
 namespace {
 
 bool IsFrameRateThrottlingEnabled() {
-  return base::FeatureList::IsEnabled(kActorThrottleOffscreenFrameRate) &&
-         kActorOffscreenFrameInterval.Get().is_positive();
+  return base::FeatureList::IsEnabled(
+             actor::kActorThrottleOffscreenFrameRate) &&
+         actor::kActorOffscreenFrameInterval.Get().is_positive();
 }
 
 }  // namespace
@@ -153,13 +154,13 @@ void OffscreenFrameRateThrottler::UpdateThrottledFrames(bool force) {
   }
 
   throttled_frames_ = std::move(new_throttled_frames);
-  const base::TimeDelta interval = throttled_frames_.empty()
-                                       ? base::TimeDelta()
-                                       : kActorOffscreenFrameInterval.Get();
+  const base::TimeDelta interval =
+      throttled_frames_.empty() ? base::TimeDelta()
+                                : actor::kActorOffscreenFrameInterval.Get();
   update_throttling_callback_.Run(
       std::set<content::GlobalRenderFrameHostId>(throttled_frames_.begin(),
                                                  throttled_frames_.end()),
       interval);
 }
 
-}  // namespace actor
+}  // namespace offscreen_rendering

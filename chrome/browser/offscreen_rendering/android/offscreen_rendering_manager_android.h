@@ -2,29 +2,28 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
-#define CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
+#ifndef CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
+#define CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
 
 #include <memory>
 
 #include "base/android/scoped_java_ref.h"
-#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "cc/slim/layer.h"
-#include "chrome/browser/actor/android/background_tabs/offscreen_frame_rate_throttler.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_frame_rate_throttler.h"
 #include "content/public/browser/android/compositor.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
 class WebContents;
-class Compositor;
 }  // namespace content
 
 namespace ui {
 class WindowAndroid;
 }
-namespace actor {
+
+namespace offscreen_rendering {
 
 // Starts offscreen rendering for a standalone WebContents (e.g. Glic).
 void StartOffscreenRenderingForWebContents(content::WebContents* web_contents);
@@ -68,6 +67,6 @@ class OffscreenRenderingManagerAndroid : public content::CompositorClient {
   OffscreenFrameRateThrottler frame_rate_throttler_;
 };
 
-}  // namespace actor
+}  // namespace offscreen_rendering
 
-#endif  // CHROME_BROWSER_ACTOR_ANDROID_BACKGROUND_TABS_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_
+#endif  // CHROME_BROWSER_OFFSCREEN_RENDERING_ANDROID_OFFSCREEN_RENDERING_MANAGER_ANDROID_H_

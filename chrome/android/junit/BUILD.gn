@@ -154,6 +154,7 @@ if (is_android) {
       "//chrome/browser/magic_stack/android:java",
       "//chrome/browser/notifications:java",
       "//chrome/browser/ntp_customization:java",
+      "//chrome/browser/offscreen_rendering/android:java",
       "//chrome/browser/omaha/android:java",
       "//chrome/browser/omaha/android:ui_java",
       "//chrome/browser/open_in_app/android:java",
@@ -613,6 +614,7 @@ if (is_android) {
 
     deps = [
       ":chrome_junit_tests_helper",
+      "//chrome/browser/offscreen_rendering/android:java",
       "//chrome/browser/page_content_annotations:factory_java",
       "//chrome/browser/page_content_annotations:java",
       "//chrome/browser/ui/android/native_page:java",
@@ -1702,6 +1704,7 @@ if (is_android) {
       ":chrome_junit_tests_helper",
       "//chrome/android:chrome_app_java_resources",
       "//chrome/browser/actor/android:java",
+      "//chrome/browser/offscreen_rendering/android:java",
       "//chrome/browser/preferences:java",
       "//chrome/browser/prefetch/android:java",
       "//chrome/browser/safe_browsing/android:java",

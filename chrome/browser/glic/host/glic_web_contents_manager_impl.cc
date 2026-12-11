@@ -52,7 +52,7 @@
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/actor/android/background_tabs/offscreen_rendering_manager_android.h"
+#include "chrome/browser/offscreen_rendering/android/offscreen_rendering_manager_android.h"
 #include "ui/android/view_android.h"
 #include "ui/gfx/geometry/size_conversions.h"
 #endif
@@ -395,7 +395,7 @@ GlicWebContentsManagerImpl::~GlicWebContentsManagerImpl() {
 #if BUILDFLAG(IS_ANDROID)
   if (guest_contents() &&
       base::FeatureList::IsEnabled(features::kGlicAndroidOffscreenRendering)) {
-    actor::StopOffscreenRenderingForWebContents(guest_contents());
+    offscreen_rendering::StopOffscreenRenderingForWebContents(guest_contents());
   }
 #endif
 }
