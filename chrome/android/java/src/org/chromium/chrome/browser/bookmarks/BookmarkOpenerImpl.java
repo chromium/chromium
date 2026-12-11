@@ -21,8 +21,6 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.IntentHandler;
-import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
@@ -115,7 +113,7 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         if (intent == null) return false;
 
         if (tabLaunchType != null) {
-            IntentHandler.setTabLaunchType(intent, tabLaunchType);
+            intent.putExtra(BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE, tabLaunchType.intValue());
             if (tabLaunchType == TabLaunchType.FROM_LONGPRESS_BACKGROUND_IN_GROUP) {
                 intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
             }
@@ -288,14 +286,17 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
             // If no parent component name is available (e.g. BookmarkActivity launched without a
             // parent activity), send the intent through ChromeLauncherActivity instead to avoid
             // crashing. See crbug.com/40470797.
-            intent.setClass(mContext.getApplicationContext(), ChromeLauncherActivity.class);
+            intent.setClassName(
+                    mContext.getApplicationContext(),
+                    BrowserIntentUtils.CHROME_LAUNCHER_ACTIVITY_CLASS_NAME);
         }
 
         // Reading list has special back button behavior which brings the reading list back up
         // as the first back action when viewing an item. This is driven by the FROM_READING_LIST
         // TabLaunchType.
         if (item.getId().getType() == BookmarkType.READING_LIST) {
-            IntentHandler.setTabLaunchType(intent, TabLaunchType.FROM_READING_LIST);
+            intent.putExtra(
+                    BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE, TabLaunchType.FROM_READING_LIST);
             intent.putExtra(Browser.EXTRA_CREATE_NEW_TAB, true);
             intent.putExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, incognito);
         } else if (opensNewTabByDefault) {

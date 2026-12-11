@@ -32,8 +32,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
+import org.chromium.base.IntentUtils;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
 import org.chromium.chrome.browser.profiles.Profile;
@@ -211,7 +211,8 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(
                 (Integer) TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND,
-                IntentHandler.getTabLaunchType(startedIntent));
+                IntentUtils.safeGetSerializableExtra(
+                        startedIntent, BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE));
         assertTrue(
                 startedIntent.getBooleanExtra(
                         BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
@@ -231,7 +232,8 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertEquals(
                 (Integer) TabLaunchType.FROM_BOOKMARK_BAR_BACKGROUND,
-                IntentHandler.getTabLaunchType(startedIntent));
+                IntentUtils.safeGetSerializableExtra(
+                        startedIntent, BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE));
         assertTrue(
                 startedIntent.getBooleanExtra(
                         BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
@@ -253,7 +255,9 @@ public class BookmarkOpenerImplUnitTest {
         Intent startedIntent = shadowOf(mActivity).getNextStartedActivity();
         assertNotNull(startedIntent);
         assertEquals(
-                (Integer) TabLaunchType.FROM_LINK, IntentHandler.getTabLaunchType(startedIntent));
+                (Integer) TabLaunchType.FROM_LINK,
+                IntentUtils.safeGetSerializableExtra(
+                        startedIntent, BrowserIntentUtils.EXTRA_TAB_LAUNCH_TYPE));
         assertFalse(
                 startedIntent.getBooleanExtra(
                         BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, false));
@@ -304,7 +308,7 @@ public class BookmarkOpenerImplUnitTest {
         assertNotNull(startedIntent);
         assertTrue(
                 startedIntent.getBooleanExtra(
-                        IntentHandler.EXTRA_DISABLE_INITIALIZE_RENDERER, false));
+                        BrowserIntentUtils.EXTRA_DISABLE_INITIALIZE_RENDERER, false));
 
         // Folder has [A, B, C]. Forward launch -> [A, B, C].
         assertEquals(mBookmarkItem1.getUrl().getSpec(), startedIntent.getDataString());
@@ -475,5 +479,25 @@ public class BookmarkOpenerImplUnitTest {
         verify(mBookmarkBridgeNatives).nativeGetForProfile(mProfile);
         verify(mBookmarkBridgeNatives, never()).nativeGetForProfile(mOtrProfile);
         assertNotNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOpenBookmarkInCurrentTab_nullComponentName_targetsLauncherAlias() {
+        BookmarkOpenerImpl opener =
+                new BookmarkOpenerImpl(
+                        () -> mProfile,
+                        mActivity,
+                        /* componentName= */ null,
+                        mMultiInstanceManager,
+                        () -> mCurrentTab);
+
+        assertTrue(opener.openBookmarkInCurrentTab(mBookmarkId1, /* incognito= */ false));
+
+        Intent startedIntent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(startedIntent);
+        assertNotNull(startedIntent.getComponent());
+        assertEquals(
+                BrowserIntentUtils.CHROME_LAUNCHER_ACTIVITY_CLASS_NAME,
+                startedIntent.getComponent().getClassName());
     }
 }
