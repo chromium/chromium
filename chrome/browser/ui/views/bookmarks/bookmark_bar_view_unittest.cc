@@ -242,6 +242,7 @@ class BookmarkBarViewTest : public BookmarkBarViewBaseTest {
   }
 
   void TearDown() override {
+    test_helper_.reset();
     bookmark_bar_view_.reset();
     BookmarkBarViewBaseTest::TearDown();
   }
@@ -274,6 +275,7 @@ class BookmarkBarViewInWidgetTest : public BookmarkBarViewBaseTest {
   }
 
   void TearDown() override {
+    test_helper_.reset();
     bookmark_bar_view_ = nullptr;
     widget_.reset();
 

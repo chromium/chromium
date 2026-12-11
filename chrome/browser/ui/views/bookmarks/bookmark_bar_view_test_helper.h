@@ -46,7 +46,7 @@ class BookmarkBarViewTestHelper {
   }
 
  private:
-  raw_ptr<BookmarkBarView, AcrossTasksDanglingUntriaged> bbv_;
+  raw_ptr<BookmarkBarView> bbv_;
 };
 
 #endif  // CHROME_BROWSER_UI_VIEWS_BOOKMARKS_BOOKMARK_BAR_VIEW_TEST_HELPER_H_
