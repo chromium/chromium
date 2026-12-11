@@ -318,7 +318,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
             ensureFineLocationPermissionGranted();
         }
 
-        if (ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_VOICE)) {
+        if (GlicEnabling.isVoiceEnabled()) {
             ChromeSwitchPreference microphonePref =
                     setupSwitchPreference(
                             PERMISSION_MICROPHONE,
@@ -1035,7 +1035,7 @@ public class GlicSettings extends ChromeBaseSettingsFragment {
                             ChromeFeatureList.ACTOR_LOGIN_PERMISSIONS_UI)) {
                         indexData.removeEntryForKey(prefFrag, PERMISSION_ACTOR_LOGIN);
                     }
-                    if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_VOICE)) {
+                    if (!GlicEnabling.isVoiceEnabled()) {
                         indexData.removeEntryForKey(prefFrag, PERMISSION_MICROPHONE);
                     }
                     if (!ChromeFeatureList.isEnabled(ChromeFeatureList.GLIC_CAMERA_SETTING)) {

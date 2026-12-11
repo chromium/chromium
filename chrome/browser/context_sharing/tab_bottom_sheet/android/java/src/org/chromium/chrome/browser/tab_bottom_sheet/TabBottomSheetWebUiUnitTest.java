@@ -53,13 +53,11 @@ import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinatorSupplier;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.glic.GlicEnabling;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestrator;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceOrchestratorFactory;
@@ -100,7 +98,6 @@ import java.util.function.BiConsumer;
 
 /** Unit tests for {@link TabBottomSheetWebUi}. */
 @RunWith(BaseRobolectricTestRunner.class)
-@DisableFeatures(ChromeFeatureList.GLIC_VOICE)
 public class TabBottomSheetWebUiUnitTest {
     @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
 
@@ -140,6 +137,7 @@ public class TabBottomSheetWebUiUnitTest {
         when(mMockWindow.getDecorView()).thenReturn(decorView);
 
         Mockito.lenient().doReturn(mEventForwarder).when(mWebContents).getEventForwarder();
+        GlicEnabling.setVoiceEnabledForTesting(false);
         mWebUi = createWebUi(TabBottomSheetClientType.GLIC);
         TabBottomSheetWebUi.setInTestModeForTesting();
     }
@@ -397,8 +395,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testDestroy() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         mWebUi.setWebContents(mWebContents, true);
         mWebUi.destroy();
         verify(mThinWebView).destroy();
@@ -408,8 +406,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testActivityStopAndResume_updatesWebContentsVisibility() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         Mockito.clearInvocations(mWindowAndroid);
         mWebUi.setWebContents(mWebContents, false);
         ArgumentCaptor<ActivityStateObserver> observerCaptor =
@@ -425,7 +423,6 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testGlicVoiceDisabled_doesNotObserveActivityState() {
         Mockito.clearInvocations(mWindowAndroid);
         when(mWindowAndroid.getActivityState()).thenReturn(ActivityState.STOPPED);
@@ -439,7 +436,6 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testGlicVoiceDisabled_destroyRemovesOnlyResizingObserver() {
         mWebUi.setWebContents(mWebContents, true);
         mWebUi.destroy();
@@ -447,8 +443,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testNonGlicClient_doesNotObserveActivityState() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         TabBottomSheetWebUi webUi = createWebUi(TabBottomSheetClientType.CONTEXTUAL_TASKS);
         Mockito.clearInvocations(mWindowAndroid);
         when(mWindowAndroid.getActivityState()).thenReturn(ActivityState.STOPPED);
@@ -460,8 +456,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testSetWebContents_Null_StopsObservingActivityState() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         Mockito.clearInvocations(mWindowAndroid);
         mWebUi.setWebContents(mWebContents, false);
         ArgumentCaptor<ActivityStateObserver> observerCaptor =
@@ -474,8 +470,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testSetWebContents_SwapWebContents_KeepsSingleObserver() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         Mockito.clearInvocations(mWindowAndroid);
         mWebUi.setWebContents(mWebContents, false);
 
@@ -488,8 +484,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testSetWebContents_WhileActivityStopped_HidesWebContents() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         when(mWindowAndroid.getActivityState()).thenReturn(ActivityState.STOPPED);
 
         mWebUi.setWebContents(mWebContents, false);
@@ -498,8 +494,8 @@ public class TabBottomSheetWebUiUnitTest {
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testSetWebContents_WhileActivityResumed_DoesNotHideWebContents() {
+        GlicEnabling.setVoiceEnabledForTesting(true);
         when(mWindowAndroid.getActivityState()).thenReturn(ActivityState.RESUMED);
 
         mWebUi.setWebContents(mWebContents, false);

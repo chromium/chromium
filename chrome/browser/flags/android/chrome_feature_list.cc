@@ -219,7 +219,6 @@ const base::Feature* const kFeaturesExposedToJava[] = {
     &features::kGlicBackgroundTriggering,
     &features::kGlicCameraSetting,
     &features::kGlicNativeFreAndroid,
-    &features::kGlicVoice,
     &features::kHttpsFirstBalancedMode,
     &features::kHttpsUpgradesExplicitHttpOptOut,
     &features::kLoadingPredictorLimitPreconnectSocketCount,

@@ -8366,7 +8366,7 @@ inline constexpr char kGlicAndroidTabletDescription[] =
 
 inline constexpr char kGlicVoiceName[] = "Glic Voice";
 inline constexpr char kGlicVoiceDescription[] =
-    "Enables voice input for Gemini in Chrome";
+    "Enables voice input for Gemini in Chrome on phones and tablets";
 
 inline constexpr char kGlicAndroidOffscreenRenderingName[] =
     "Glic Android Offscreen Rendering";

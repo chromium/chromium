@@ -15,7 +15,9 @@
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/string_split.h"
 #include "base/strings/stringprintf.h"
@@ -5426,6 +5428,63 @@ TEST(GlicAndroidSidePanelFormFactorTest, FoldableUsesBottomSheet) {
       ui::DEVICE_FORM_FACTOR_PHONE, /*is_foldable=*/true));
   EXPECT_FALSE(GlicGlobalEnabling::IsAndroidSidePanelFormFactor(
       ui::DEVICE_FORM_FACTOR_FOLDABLE, /*is_foldable=*/false));
+}
+
+constexpr ui::DeviceFormFactor kGlicVoiceAllowedFormFactors[] = {
+    ui::DEVICE_FORM_FACTOR_PHONE, ui::DEVICE_FORM_FACTOR_FOLDABLE,
+    ui::DEVICE_FORM_FACTOR_TABLET};
+constexpr ui::DeviceFormFactor kGlicVoiceBlockedFormFactors[] = {
+    ui::DEVICE_FORM_FACTOR_DESKTOP, ui::DEVICE_FORM_FACTOR_TV,
+    ui::DEVICE_FORM_FACTOR_AUTOMOTIVE, ui::DEVICE_FORM_FACTOR_XR};
+
+// Phones and tablets, including foldables in either posture, are allowed.
+TEST(GlicVoiceFormFactorTest, EnabledOnPhoneOrTablet) {
+  base::test::ScopedFeatureList feature_list{features::kGlicVoice};
+  for (auto form_factor : kGlicVoiceAllowedFormFactors) {
+    SCOPED_TRACE(form_factor);
+    EXPECT_TRUE(
+        GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(form_factor));
+  }
+}
+
+TEST(GlicVoiceFormFactorTest, DisabledWithoutFeature) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(features::kGlicVoice);
+  for (auto form_factor : kGlicVoiceAllowedFormFactors) {
+    SCOPED_TRACE(form_factor);
+    EXPECT_FALSE(
+        GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(form_factor));
+  }
+}
+
+TEST(GlicVoiceFormFactorTest, DisabledOnOtherFormFactors) {
+  base::test::ScopedFeatureList feature_list{features::kGlicVoice};
+  for (auto form_factor : kGlicVoiceBlockedFormFactors) {
+    SCOPED_TRACE(form_factor);
+    EXPECT_FALSE(
+        GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(form_factor));
+  }
+}
+
+// Other form factors never activate a GlicVoice study.
+TEST(GlicVoiceFormFactorTest, StudyActivatesOnlyOnPhoneOrTablet) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters({{features::kGlicVoice, {}}}, {});
+  base::FieldTrial* trial =
+      base::FeatureList::GetFieldTrial(features::kGlicVoice);
+  ASSERT_TRUE(trial);
+  ASSERT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+
+  for (auto form_factor : kGlicVoiceBlockedFormFactors) {
+    SCOPED_TRACE(form_factor);
+    EXPECT_FALSE(
+        GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(form_factor));
+    EXPECT_FALSE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
+  }
+
+  EXPECT_TRUE(GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(
+      ui::DEVICE_FORM_FACTOR_PHONE));
+  EXPECT_TRUE(base::FieldTrialList::IsTrialActive(trial->trial_name()));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

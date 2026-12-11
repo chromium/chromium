@@ -75,6 +75,10 @@ bool JNI_GlicEnabling_ShouldUseWebActuationDisclosureCountryVariant(
   return GlicEnabling::ShouldUseWebActuationDisclosureCountryVariant();
 }
 
+bool JNI_GlicEnabling_IsVoiceEnabled(JNIEnv* env) {
+  return GlicGlobalEnabling::IsGlicVoiceEnabled();
+}
+
 bool JNI_GlicEnabling_IsProfileManaged(JNIEnv* env, Profile* profile) {
   policy::ManagementService* management_service =
       policy::ManagementServiceFactory::GetForProfile(profile);

@@ -20,6 +20,7 @@ public class GlicEnabling {
 
     private static @Nullable Boolean sIsEnabledForTesting;
     private static @Nullable Boolean sShareImageEnabledForTesting;
+    private static @Nullable Boolean sVoiceEnabledForTesting;
 
     /**
      * Returns whether the global Glic feature is enabled for Chrome. This status will not change at
@@ -85,6 +86,18 @@ public class GlicEnabling {
      */
     public static boolean shouldUseWebActuationDisclosureCountryVariant() {
         return GlicEnablingJni.get().shouldUseWebActuationDisclosureCountryVariant();
+    }
+
+    /** Returns true if GlicVoice is enabled and this device is a phone or tablet. */
+    public static boolean isVoiceEnabled() {
+        if (sVoiceEnabledForTesting != null) return sVoiceEnabledForTesting;
+        return GlicEnablingJni.get().isVoiceEnabled();
+    }
+
+    /** Overrides {@link #isVoiceEnabled} for testing. */
+    public static void setVoiceEnabledForTesting(boolean isEnabled) {
+        sVoiceEnabledForTesting = isEnabled;
+        ResettersForTesting.register(() -> sVoiceEnabledForTesting = null);
     }
 
     /** Returns true if Glic is ready to be used for the given profile. */
@@ -197,6 +210,8 @@ public class GlicEnabling {
         boolean isDisabledByPolicy(@JniType("Profile*") Profile profile);
 
         boolean shouldUseWebActuationDisclosureCountryVariant();
+
+        boolean isVoiceEnabled();
 
         boolean isProfileManaged(@JniType("Profile*") Profile profile);
 

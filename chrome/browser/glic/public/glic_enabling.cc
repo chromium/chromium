@@ -20,6 +20,7 @@
 #include "base/memory/ptr_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/user_metrics.h"
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -953,6 +954,30 @@ bool GlicGlobalEnabling::IsAndroidSidePanelFormFactor(
   return form_factor == ui::DEVICE_FORM_FACTOR_DESKTOP ||
          (form_factor == ui::DEVICE_FORM_FACTOR_TABLET &&
           base::FeatureList::IsEnabled(features::kGlicAndroidTablet));
+}
+
+// static
+bool GlicGlobalEnabling::IsGlicVoiceEnabledForFormFactor(
+    ui::DeviceFormFactor form_factor) {
+  switch (form_factor) {
+    case ui::DEVICE_FORM_FACTOR_PHONE:
+    case ui::DEVICE_FORM_FACTOR_FOLDABLE:
+    case ui::DEVICE_FORM_FACTOR_TABLET:
+      // Check the feature only here, so other form factors never activate a
+      // GlicVoice study.
+      return base::FeatureList::IsEnabled(features::kGlicVoice);
+    case ui::DEVICE_FORM_FACTOR_DESKTOP:
+    case ui::DEVICE_FORM_FACTOR_TV:
+    case ui::DEVICE_FORM_FACTOR_AUTOMOTIVE:
+    case ui::DEVICE_FORM_FACTOR_XR:
+      return false;
+  }
+  NOTREACHED();
+}
+
+// static
+bool GlicGlobalEnabling::IsGlicVoiceEnabled() {
+  return IsGlicVoiceEnabledForFormFactor(ui::GetDeviceFormFactor());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

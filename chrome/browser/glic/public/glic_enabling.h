@@ -188,6 +188,14 @@ class GlicGlobalEnabling {
   // switch containers when the device folds or unfolds.
   static bool IsAndroidSidePanelFormFactor(ui::DeviceFormFactor form_factor,
                                            bool is_foldable);
+  // Returns whether kGlicVoice is enabled and `form_factor` is a phone or
+  // tablet, which covers foldables in either posture. Voice stays off on
+  // desktop, TV, automotive, and XR, and checks kGlicVoice only for allowed
+  // form factors so other devices never activate a GlicVoice study.
+  static bool IsGlicVoiceEnabledForFormFactor(ui::DeviceFormFactor form_factor);
+  // Same as above for ui::GetDeviceFormFactor(). Backs
+  // GlicEnabling.isVoiceEnabled() in Java.
+  static bool IsGlicVoiceEnabled();
 #endif  // BUILDFLAG(IS_ANDROID)
   bool IsLocaleEnabled() const { return locale_enablement_.value_or(true); }
   // Note that country checks are executed along profile-level checks because

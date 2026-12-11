@@ -126,8 +126,8 @@ class GlicMediaPermissionHelper {
   // if there is no service.
   MicPermissionUi* GetMicPermissionUi();
 
-  // Returns true when GlicVoice is disabled or the Glic microphone setting is
-  // on.
+  // Returns true when GlicVoice is not enabled on this device or the Glic
+  // microphone setting is on.
   bool IsMicSettingEnabled() const;
 
   // Forwards `request` to MediaCaptureDevicesDispatcher. For the mic, the OS

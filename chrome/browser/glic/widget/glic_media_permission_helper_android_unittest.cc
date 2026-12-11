@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/android/device_info.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -228,6 +229,19 @@ content::MediaStreamRequest MakeAudioRequest() {
 
 class GlicMediaPermissionHelperAndroidTest : public testing::Test {
  public:
+  GlicMediaPermissionHelperAndroidTest() {
+    // GlicVoice is off on desktop and automotive form factors. Pin both off so
+    // the GlicVoice tests behave the same on desktop and automotive bots.
+    base::android::device_info::set_is_desktop_for_testing(false);
+    base::android::device_info::set_is_automotive_for_testing(false);
+  }
+  ~GlicMediaPermissionHelperAndroidTest() override {
+    // set_is_desktop_for_testing(true) also pins automotive and XR to false.
+    base::android::device_info::reset_is_desktop_for_testing();
+    base::android::device_info::reset_is_automotive_for_testing();
+    base::android::device_info::reset_is_xr_for_testing();
+  }
+
   TestingProfile* profile() { return &profile_; }
 
  protected:
@@ -531,6 +545,27 @@ TEST_F(GlicMediaPermissionHelperAndroidTest,
             recorder.result());
   EXPECT_FALSE(
       profile()->GetPrefs()->GetBoolean(prefs::kGlicMicrophoneEnabled));
+}
+
+// GlicVoice stays off on desktop form factors even with kGlicVoice enabled, so
+// a microphone request skips Chrome's dialog when the Glic setting is off.
+TEST_F(GlicMediaPermissionHelperAndroidTest,
+       DesktopFormFactorIgnoresMicSetting) {
+  base::test::ScopedFeatureList feature_list{features::kGlicVoice};
+  base::android::device_info::set_is_desktop_for_testing(true);
+  profile()->GetPrefs()->SetBoolean(prefs::kGlicMicrophoneEnabled, false);
+
+  FakeMicPermissionUi mic_permission_ui;
+  GlicMediaPermissionHelper helper(profile(), base::DoNothing());
+  helper.SetMicPermissionUiForTesting(&mic_permission_ui);
+
+  auto web_contents = CreateWebContentsWithWindow();
+  MediaResponseRecorder recorder;
+  helper.RequestMediaAccessPermission(web_contents.get(), MakeAudioRequest(),
+                                      recorder.GetCallback());
+
+  EXPECT_EQ(0, mic_permission_ui.dialog_count());
+  EXPECT_EQ(0, mic_permission_ui.os_prompt_count());
 }
 
 // CheckMediaAccessPermission returns false for audio capture when the Glic

@@ -306,7 +306,7 @@ void GlicSidePanelUi::OnBrowserDeactivated(BrowserWindowInterface* browser) {
     // app or system UI (e.g. an incoming call screen) takes over, the web
     // client does not get a reliable signal to stop listening, so ask it
     // explicitly.
-    if (base::FeatureList::IsEnabled(features::kGlicVoice)) {
+    if (GlicGlobalEnabling::IsGlicVoiceEnabled()) {
       delegate_->host().StopMicrophone(base::DoNothing());
     }
   }
@@ -345,7 +345,7 @@ void GlicSidePanelUi::SidePanelStateChanged(
   if (state != GlicSidePanelCoordinator::State::kShown && tab_) {
     // The panel is no longer in front of the user, so it must not keep
     // listening.
-    if (base::FeatureList::IsEnabled(features::kGlicVoice)) {
+    if (GlicGlobalEnabling::IsGlicVoiceEnabled()) {
       delegate_->host().StopMicrophone(base::DoNothing());
     }
 

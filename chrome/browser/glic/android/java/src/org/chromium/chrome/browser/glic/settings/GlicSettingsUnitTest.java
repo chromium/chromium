@@ -87,7 +87,6 @@ import org.chromium.ui.base.TestActivity;
 })
 @EnableFeatures({
     ChromeFeatureList.ACTOR_LOGIN_PERMISSIONS_UI,
-    ChromeFeatureList.GLIC_VOICE,
     ChromeFeatureList.GLIC_CAMERA_SETTING
 })
 public class GlicSettingsUnitTest {
@@ -122,6 +121,7 @@ public class GlicSettingsUnitTest {
         GlicKeyedServiceFactory.setForTesting(mGlicKeyedServiceMock);
         SettingsNavigationFactory.setInstanceForTesting(mSettingsNavigation);
         GlicEnablingJni.setInstanceForTesting(mGlicEnablingJniMock);
+        GlicEnabling.setVoiceEnabledForTesting(true);
 
         when(mProfileMock.getOriginalProfile()).thenReturn(mProfileMock);
         when(mUserPrefsJniMock.get(mProfileMock)).thenReturn(mPrefServiceMock);
@@ -458,8 +458,8 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testMicrophonePermissionHidden_VoiceDisabled() {
+        GlicEnabling.setVoiceEnabledForTesting(false);
         GlicSettings fragment = launchFragment();
         Preference microphonePref = fragment.findPreference(GlicSettings.PERMISSION_MICROPHONE);
         assertFalse(
@@ -467,8 +467,8 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testMicrophonePermissionNotSetUp_VoiceDisabled() {
+        GlicEnabling.setVoiceEnabledForTesting(false);
         // With the pref already enabled, the setup path would request RECORD_AUDIO on load. It
         // must be skipped entirely so the user is not prompted for a hidden toggle.
         when(mPrefServiceMock.getBoolean(GlicPrefNames.GLIC_MICROPHONE_ENABLED)).thenReturn(true);
@@ -488,8 +488,8 @@ public class GlicSettingsUnitTest {
     }
 
     @Test
-    @DisableFeatures(ChromeFeatureList.GLIC_VOICE)
     public void testSearchIndex_MicrophoneToggleHidden_RemovesEntry() {
+        GlicEnabling.setVoiceEnabledForTesting(false);
         GlicSettings.SEARCH_INDEX_DATA_PROVIDER.updateDynamicPreferences(
                 RuntimeEnvironment.getApplication(), mSearchIndexDataMock, mProfileMock);
         verify(mSearchIndexDataMock)

@@ -19,6 +19,7 @@
 #include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
@@ -236,7 +237,7 @@ MicPermissionUi* GlicMediaPermissionHelper::GetMicPermissionUi() {
 }
 
 bool GlicMediaPermissionHelper::IsMicSettingEnabled() const {
-  return !base::FeatureList::IsEnabled(features::kGlicVoice) ||
+  return !GlicGlobalEnabling::IsGlicVoiceEnabled() ||
          (profile_ &&
           profile_->GetPrefs()->GetBoolean(prefs::kGlicMicrophoneEnabled));
 }

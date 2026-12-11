@@ -10,6 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/scoped_feature_list.h"
+#include "build/android_buildflags.h"
 #include "chrome/browser/glic/android/glic_helper_android.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
@@ -157,6 +158,9 @@ IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
   EXPECT_EQ(1, mic_permission_ui().snackbar_count());
 }
 
+// The Glic microphone setting only gates the mic while GlicVoice is on, and
+// GlicVoice is off on desktop Android form factors.
+#if !BUILDFLAG(IS_DESKTOP_ANDROID)
 // Glic microphone setting off, Android permission granted: Chrome's dialog is
 // shown, the Android prompt is skipped, and the setting is turned on.
 IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
@@ -186,6 +190,7 @@ IN_PROC_BROWSER_TEST_F(GlicMicPermissionAndroidBrowserTest,
   EXPECT_FALSE(
       GetProfile()->GetPrefs()->GetBoolean(prefs::kGlicMicrophoneEnabled));
 }
+#endif  // !BUILDFLAG(IS_DESKTOP_ANDROID)
 
 }  // namespace
 

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/android/device_info.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -309,8 +310,17 @@ class GlicSidePanelUiAndroidTest : public testing::Test {
     ON_CALL(browser_window_, GetWindow())
         .WillByDefault(testing::Return(&window_));
     ON_CALL(mock_tab_, GetProfile()).WillByDefault(testing::Return(&profile_));
+    // GlicVoice is off on desktop and automotive form factors. Pin both off so
+    // the GlicVoice tests behave the same on desktop and automotive bots.
+    base::android::device_info::set_is_desktop_for_testing(false);
+    base::android::device_info::set_is_automotive_for_testing(false);
   }
-  ~GlicSidePanelUiAndroidTest() override = default;
+  ~GlicSidePanelUiAndroidTest() override {
+    // set_is_desktop_for_testing(true) also pins automotive and XR to false.
+    base::android::device_info::reset_is_desktop_for_testing();
+    base::android::device_info::reset_is_automotive_for_testing();
+    base::android::device_info::reset_is_xr_for_testing();
+  }
 
   TestingProfile* profile() { return &profile_; }
 
@@ -749,6 +759,28 @@ TEST_F(GlicSidePanelUiAndroidTest, GlicVoiceDisabledDoesNotStopMicrophone) {
                                   instance_metrics());
     side_panel_ui.OnBrowserDeactivated(&browser_window());
     EXPECT_THAT(delegate().activation_changes(), testing::Contains(false));
+  }
+  for (auto state : {GlicSidePanelCoordinator::State::kClosed,
+                     GlicSidePanelCoordinator::State::kPeek,
+                     GlicSidePanelCoordinator::State::kBackgrounded}) {
+    GlicSidePanelUi side_panel_ui(profile(), tab(), delegate(),
+                                  instance_metrics());
+    side_panel_ui.SidePanelStateChanged(state);
+  }
+
+  EXPECT_EQ(0, host().stop_microphone_count());
+}
+
+// GlicVoice stays off on desktop form factors even with kGlicVoice enabled, so
+// neither leaving Chrome nor hiding the sheet stops the microphone.
+TEST_F(GlicSidePanelUiAndroidTest, DesktopFormFactorKeepsGlicVoiceOff) {
+  base::test::ScopedFeatureList feature_list{features::kGlicVoice};
+  base::android::device_info::set_is_desktop_for_testing(true);
+  AttachBrowserWindowToTab();
+  {
+    GlicSidePanelUi side_panel_ui(profile(), tab(), delegate(),
+                                  instance_metrics());
+    side_panel_ui.OnBrowserDeactivated(&browser_window());
   }
   for (auto state : {GlicSidePanelCoordinator::State::kClosed,
                      GlicSidePanelCoordinator::State::kPeek,

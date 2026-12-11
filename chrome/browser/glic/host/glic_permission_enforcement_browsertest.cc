@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include "base/test/scoped_feature_list.h"
+#include "build/android_buildflags.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/features.h"
@@ -73,8 +74,9 @@ class GlicPermissionEnforcementBrowserTest : public GlicApiBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-#if !BUILDFLAG(IS_ANDROID)
-// TODO(b/568819844): Enable once the microphone setting gates mic access.
+#if !BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_DESKTOP_ANDROID)
+// TODO(b/568819844): Enable once the microphone setting gates mic access. On
+// desktop Android, GlicVoice is off, so the setting does not gate the mic.
 #define MAYBE_testMicrophonePermissionTestDeny \
   DISABLED_testMicrophonePermissionTestDeny
 #else
