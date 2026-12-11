@@ -21,6 +21,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/multiwindow/MultiInstanceOrchestratorFactory.java",
     "java/src/org/chromium/chrome/browser/multiwindow/MultiInstancePersistentStore.java",
     "java/src/org/chromium/chrome/browser/multiwindow/MultiInstanceState.java",
+    "java/src/org/chromium/chrome/browser/multiwindow/MultiWindowIntentDelegate.java",
     "java/src/org/chromium/chrome/browser/multiwindow/MultiWindowMetricsUtils.java",
     "java/src/org/chromium/chrome/browser/multiwindow/MultiWindowModeStateDispatcher.java",
     "java/src/org/chromium/chrome/browser/multiwindow/RenameWindowDialogView.java",

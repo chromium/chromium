@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -33,9 +34,11 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
+import org.chromium.chrome.browser.multiwindow.MultiWindowIntentDelegate;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -58,6 +61,7 @@ public class BookmarkOpenerImplUnitTest {
     @Mock private BookmarkBridge.Natives mBookmarkBridgeNatives;
     @Mock private BookmarkModel mBookmarkModel;
     @Mock private MultiInstanceManager mMultiInstanceManager;
+    @Mock private MultiWindowIntentDelegate mMultiWindowIntentDelegate;
     @Mock private Profile mProfile;
     @Mock private Profile mOtrProfile;
     @Mock private Tab mTab;
@@ -171,13 +175,16 @@ public class BookmarkOpenerImplUnitTest {
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
         BookmarkModel.setInstanceForTesting(mBookmarkModel);
         mCurrentTab = mTab;
-        mOpener =
-                new BookmarkOpenerImpl(
-                        () -> mProfile,
-                        mActivity,
-                        new ComponentName(mActivity, "TestActivity"),
-                        mMultiInstanceManager,
-                        () -> mCurrentTab);
+        mOpener = createOpener();
+    }
+
+    private BookmarkOpenerImpl createOpener() {
+        return new BookmarkOpenerImpl(
+                () -> mProfile,
+                mActivity,
+                new ComponentName(mActivity, "TestActivity"),
+                mMultiInstanceManager,
+                () -> mCurrentTab);
     }
 
     @Test
@@ -499,5 +506,59 @@ public class BookmarkOpenerImplUnitTest {
         assertEquals(
                 BrowserIntentUtils.CHROME_LAUNCHER_ACTIVITY_CLASS_NAME,
                 startedIntent.getComponent().getClassName());
+    }
+
+    @Test
+    public void testOpenBookmarkInCurrentTab_delegatesToMultiWindowIntentDelegate() {
+        ServiceLoaderUtil.setInstanceForTesting(
+                MultiWindowIntentDelegate.class, mMultiWindowIntentDelegate);
+        when(mMultiInstanceManager.getCurrentInstanceId()).thenReturn(2);
+        when(mMultiWindowIntentDelegate.launchIntentInInstance(any(), eq(2))).thenReturn(true);
+
+        assertTrue(mOpener.openBookmarkInCurrentTab(mBookmarkId1, /* incognito= */ false));
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mMultiWindowIntentDelegate).launchIntentInInstance(intentCaptor.capture(), eq(2));
+        assertEquals(
+                2,
+                intentCaptor
+                        .getValue()
+                        .getIntExtra(
+                                BrowserIntentUtils.EXTRA_WINDOW_ID,
+                                MultiInstanceManager.INVALID_WINDOW_ID));
+        assertNull(shadowOf(mActivity).getNextStartedActivity());
+
+        when(mMultiWindowIntentDelegate.launchIntentInInstance(any(), eq(2))).thenReturn(false);
+        assertTrue(mOpener.openBookmarkInCurrentTab(mBookmarkId1, /* incognito= */ false));
+        assertNotNull(shadowOf(mActivity).getNextStartedActivity());
+    }
+
+    @Test
+    public void testOpenBookmarksInNewWindow_delegatesPrepareNewWindowIntent() {
+        ServiceLoaderUtil.setInstanceForTesting(
+                MultiWindowIntentDelegate.class, mMultiWindowIntentDelegate);
+
+        assertTrue(
+                mOpener.openBookmarksInNewWindow(
+                        Collections.singletonList(mBookmarkId1), /* incognito= */ false));
+
+        ArgumentCaptor<Intent> intentCaptor = ArgumentCaptor.forClass(Intent.class);
+        verify(mMultiWindowIntentDelegate)
+                .prepareNewWindowIntent(intentCaptor.capture(), eq(mActivity));
+        Intent startedIntent = shadowOf(mActivity).getNextStartedActivity();
+        assertNotNull(startedIntent);
+        assertTrue(intentCaptor.getValue().filterEquals(startedIntent));
+    }
+
+    @Test
+    public void testIsOpenInNewWindowSupported_delegatesToMultiWindowIntentDelegate() {
+        ServiceLoaderUtil.setInstanceForTesting(
+                MultiWindowIntentDelegate.class, mMultiWindowIntentDelegate);
+
+        when(mMultiWindowIntentDelegate.isOpenInNewWindowSupported(mActivity)).thenReturn(true);
+        assertTrue(mOpener.isOpenInNewWindowSupported());
+
+        when(mMultiWindowIntentDelegate.isOpenInNewWindowSupported(mActivity)).thenReturn(false);
+        assertFalse(mOpener.isOpenInNewWindowSupported());
     }
 }

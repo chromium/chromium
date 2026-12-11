@@ -23,7 +23,9 @@ import org.chromium.chrome.browser.IntentRecordingActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
+import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
 import org.chromium.content_public.browser.LoadUrlParams;
 import org.chromium.url.JUnitTestGURLs;
 
@@ -60,6 +62,28 @@ public class ChromeAsyncTabLauncherUnitTest {
     }
 
     @Test
+    public void testLaunchNewTab_withAsyncParams_setsComponentAndParentTabId() {
+        ChromeAsyncTabLauncher launcher =
+                new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity);
+        AsyncTabCreationParams params =
+                new AsyncTabCreationParams(
+                        new LoadUrlParams(JUnitTestGURLs.URL_1.getSpec()),
+                        mActivity.getComponentName());
+
+        launcher.launchNewTab(params, TabLaunchType.FROM_CHROME_UI, /* parentId= */ 7);
+
+        Intent intent = getActivityStartedIntent();
+        assertEquals(mActivity.getComponentName(), intent.getComponent());
+        assertEquals(JUnitTestGURLs.URL_1.getSpec(), intent.getDataString());
+        assertEquals(
+                7, intent.getIntExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, Tab.INVALID_TAB_ID));
+        assertTrue(
+                intent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB,
+                        /* defaultValue= */ false));
+    }
+
+    @Test
     public void testLaunchUrl_withActivity_startsIntentFromActivity() {
         ChromeAsyncTabLauncher launcher =
                 new ChromeAsyncTabLauncher(/* incognito= */ true, mActivity);
@@ -67,7 +91,10 @@ public class ChromeAsyncTabLauncherUnitTest {
         launcher.launchUrl(JUnitTestGURLs.URL_1.getSpec(), TabLaunchType.FROM_CHROME_UI);
 
         Intent intent = getActivityStartedIntent();
-        assertTrue(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        assertTrue(
+                intent.getBooleanExtra(
+                        BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB,
+                        /* defaultValue= */ false));
     }
 
     @Test

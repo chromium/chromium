@@ -61,13 +61,7 @@ public class ChromeAsyncTabLauncher implements AsyncTabLauncher {
         launchNewTab(asyncParams, type, parent == null ? Tab.INVALID_TAB_ID : parent.getId());
     }
 
-    /**
-     * Launches a Tab asynchronously.
-     *
-     * @param asyncParams Parameters to create the Tab with, including the URL.
-     * @param type Information about how the tab was launched.
-     * @param parentId ID of the parent tab, if it exists.
-     */
+    @Override
     public void launchNewTab(
             AsyncTabCreationParams asyncParams, @TabLaunchType int type, @TabId int parentId) {
         assert asyncParams != null;

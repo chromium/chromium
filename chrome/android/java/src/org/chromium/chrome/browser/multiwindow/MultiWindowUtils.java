@@ -50,6 +50,7 @@ import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.ChromeTabbedActivity2;
@@ -103,6 +104,40 @@ import java.util.function.Supplier;
  */
 @NullMarked
 public class MultiWindowUtils implements ActivityStateListener {
+    /** {@link ServiceImpl} implementation of {@link MultiWindowIntentDelegate}. */
+    @ServiceImpl(MultiWindowIntentDelegate.class)
+    public static final class MultiWindowIntentDelegateImpl implements MultiWindowIntentDelegate {
+        @Override
+        public boolean launchIntentInInstance(Intent intent, int instanceId) {
+            return MultiWindowUtils.launchIntentInInstance(intent, instanceId);
+        }
+
+        @Override
+        public void prepareNewWindowIntent(Intent intent, Activity sourceActivity) {
+            Class<? extends Activity> targetActivity =
+                    MultiWindowUtils.getInstance().getOpenInOtherWindowActivity(sourceActivity);
+            if (targetActivity != null) {
+                MultiWindowUtils.setOpenInOtherWindowIntentExtras(
+                        intent, sourceActivity, targetActivity);
+            }
+
+            if (MultiWindowUtils.isMultiInstanceApi31Enabled()) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+                intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
+            }
+        }
+
+        @Override
+        public boolean isOpenInNewWindowSupported(@Nullable Activity activity) {
+            boolean supportedPreApi31 =
+                    activity != null
+                            && !MultiWindowUtils.isMultiInstanceApi31Enabled()
+                            && MultiWindowUtils.getInstance()
+                                    .isLinkNavigationToOtherWindowSupported(activity);
+            return MultiWindowUtils.isLinkNavigationToNewWindowSupported() || supportedPreApi31;
+        }
+    }
+
     public static final int INVALID_TASK_ID = MultiInstanceManager.INVALID_TASK_ID;
 
     public static final String PERSISTENT_STATE_ID = "persistent_state_id";

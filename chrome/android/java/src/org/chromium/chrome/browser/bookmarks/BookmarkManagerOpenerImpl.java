@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.text.TextUtils;
 
 import org.chromium.base.ContextUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
@@ -29,7 +30,8 @@ import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabId;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tabmodel.AsyncTabCreationParams;
-import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncher;
+import org.chromium.chrome.browser.tabmodel.AsyncTabLauncherFactory;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.bookmarks.BookmarkId;
@@ -171,7 +173,10 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
                 parentComponent != null
                         ? new AsyncTabCreationParams(loadUrlParams, parentComponent)
                         : new AsyncTabCreationParams(loadUrlParams);
-        ChromeAsyncTabLauncher delegate = new ChromeAsyncTabLauncher(incognito, activity);
+        AsyncTabLauncherFactory factory =
+                ServiceLoaderUtil.maybeCreate(AsyncTabLauncherFactory.class);
+        assert factory != null;
+        AsyncTabLauncher delegate = factory.create(incognito, activity);
         delegate.launchNewTab(params, TabLaunchType.FROM_CHROME_UI, parentTabId);
     }
 

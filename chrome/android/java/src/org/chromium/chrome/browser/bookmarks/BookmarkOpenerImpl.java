@@ -4,6 +4,8 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.chromium.build.NullUtil.assertNonNull;
+
 import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
@@ -17,13 +19,14 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.multiwindow.MultiInstanceManager;
-import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
+import org.chromium.chrome.browser.multiwindow.MultiWindowIntentDelegate;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabLaunchType;
@@ -127,12 +130,16 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
         return true;
     }
 
+    private static MultiWindowIntentDelegate getMultiWindowIntentDelegate() {
+        return assertNonNull(ServiceLoaderUtil.maybeCreate(MultiWindowIntentDelegate.class));
+    }
+
     private void launchIntent(Intent intent) {
         if (mMultiInstanceManager != null) {
             int windowId = mMultiInstanceManager.getCurrentInstanceId();
             if (windowId != MultiInstanceManager.INVALID_WINDOW_ID) {
                 intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
-                if (MultiWindowUtils.launchIntentInInstance(intent, windowId)) {
+                if (getMultiWindowIntentDelegate().launchIntentInInstance(intent, windowId)) {
                     return;
                 }
             }
@@ -150,16 +157,7 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
 
         Activity activity = ContextUtils.activityFromContext(mContext);
         if (activity != null) {
-            Class<? extends Activity> targetActivity =
-                    MultiWindowUtils.getInstance().getOpenInOtherWindowActivity(activity);
-            if (targetActivity != null) {
-                MultiWindowUtils.setOpenInOtherWindowIntentExtras(intent, activity, targetActivity);
-            }
-
-            if (MultiWindowUtils.isMultiInstanceApi31Enabled()) {
-                intent.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
-                intent.putExtra(BrowserIntentUtils.EXTRA_PREFER_NEW, true);
-            }
+            getMultiWindowIntentDelegate().prepareNewWindowIntent(intent, activity);
         }
 
         if (extras != null) intent.putExtras(extras);
@@ -204,13 +202,8 @@ public class BookmarkOpenerImpl implements BookmarkOpener {
 
     @Override
     public boolean isOpenInNewWindowSupported() {
-        Activity activity = ContextUtils.activityFromContext(mContext);
-        boolean supportedPreApi31 =
-                activity != null
-                        && !MultiWindowUtils.isMultiInstanceApi31Enabled()
-                        && MultiWindowUtils.getInstance()
-                                .isLinkNavigationToOtherWindowSupported(activity);
-        return MultiWindowUtils.isLinkNavigationToNewWindowSupported() || supportedPreApi31;
+        return getMultiWindowIntentDelegate()
+                .isOpenInNewWindowSupported(ContextUtils.activityFromContext(mContext));
     }
 
     @Override
