@@ -717,4 +717,57 @@ TEST(H264ParserTest, SpsOverwritesInvalidatesPps) {
   EXPECT_EQ(parser.GetPPS(pps_id), nullptr);
 }
 
+// Slice groups add fields after `num_slice_groups_minus1` that the parser
+// doesn't read, so a PPS that uses them must be rejected, not misparsed.
+TEST(H264ParserTest, PPSWithSliceGroupsIsUnsupported) {
+  H264SPS sps;
+  sps.profile_idc = 66;  // Baseline
+  sps.level_idc = 10;
+  sps.log2_max_frame_num_minus4 = 0;
+  sps.pic_order_cnt_type = 0;
+  sps.log2_max_pic_order_cnt_lsb_minus4 = 0;
+  sps.max_num_ref_frames = 4;
+  sps.pic_width_in_mbs_minus1 = 1;
+  sps.pic_height_in_map_units_minus1 = 1;
+  sps.frame_mbs_only_flag = true;
+
+  H26xAnnexBBitstreamBuilder builder(
+      /*insert_emulation_prevention_bytes=*/true);
+  BuildPackedH264SPS(builder, sps);
+
+  // `BuildPackedH264PPS()` doesn't write slice groups, so build the PPS here.
+  builder.BeginNALU(H264NALU::kPPS, 3);
+  builder.AppendUE(0);        // pic_parameter_set_id
+  builder.AppendUE(0);        // seq_parameter_set_id
+  builder.AppendBool(false);  // entropy_coding_mode_flag
+  builder.AppendBool(false);  // bottom_field_pic_order_in_frame_present_flag
+  builder.AppendUE(1);        // num_slice_groups_minus1 (two slice groups)
+  builder.AppendUE(1);        // slice_group_map_type (adds no more fields)
+  builder.AppendUE(0);        // num_ref_idx_l0_default_active_minus1
+  builder.AppendUE(0);        // num_ref_idx_l1_default_active_minus1
+  builder.AppendBool(false);  // weighted_pred_flag
+  builder.AppendBits(2, 0);   // weighted_bipred_idc
+  builder.AppendSE(0);        // pic_init_qp_minus26
+  builder.AppendSE(0);        // pic_init_qs_minus26
+  builder.AppendSE(0);        // chroma_qp_index_offset
+  builder.AppendBool(true);   // deblocking_filter_control_present_flag
+  builder.AppendBool(false);  // constrained_intra_pred_flag
+  builder.AppendBool(false);  // redundant_pic_cnt_present_flag
+  builder.FinishNALU();
+
+  H264Parser parser;
+  parser.SetStream(builder.data());
+  H264NALU nalu;
+  int id;
+
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  ASSERT_EQ(H264NALU::kSPS, nalu.nal_unit_type);
+  ASSERT_EQ(H264Parser::kOk, parser.ParseSPS(&id));
+
+  ASSERT_EQ(H264Parser::kOk, parser.AdvanceToNextNALU(&nalu));
+  ASSERT_EQ(H264NALU::kPPS, nalu.nal_unit_type);
+  EXPECT_EQ(H264Parser::kUnsupportedStream, parser.ParsePPS(&id));
+  EXPECT_EQ(nullptr, parser.GetPPS(0));
+}
+
 }  // namespace media

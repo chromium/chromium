@@ -1087,7 +1087,7 @@ H264Parser::Result H264Parser::ParsePPS(int* pps_id) {
   READ_BOOL_OR_RETURN(&pps->bottom_field_pic_order_in_frame_present_flag);
 
   READ_UE_OR_RETURN(&pps->num_slice_groups_minus1);
-  if (pps->num_slice_groups_minus1 > 1) {
+  if (pps->num_slice_groups_minus1 > 0) {
     DVLOG(1) << "Slice groups not supported";
     return kUnsupportedStream;
   }
