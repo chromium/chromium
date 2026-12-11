@@ -46,6 +46,7 @@ source_set("unit_tests") {
     "//base/test:test_support",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/whats_new/coordinator:util",
+    "//ios/chrome/browser/whats_new/ui/strings",
     "//testing/gtest",
     "//ui/base",
   ]

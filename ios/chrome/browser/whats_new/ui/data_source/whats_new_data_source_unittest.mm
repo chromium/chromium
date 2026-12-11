@@ -13,8 +13,10 @@
 #import "ios/chrome/browser/whats_new/ui/data_source/whats_new_item.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/grit/ios_whats_new_strings.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
+#import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
 namespace {
@@ -161,4 +163,28 @@ TEST_F(WhatsNewDataSourceTest, TestConstructionOfWhatsNewItemM116) {
                   IDS_IOS_WHATS_NEW_INCOGNITO_TABS_FROM_OTHER_APPS_STEP_3));
   EXPECT_NSEQ(item.primaryActionTitle,
               l10n_util::GetNSString(IDS_IOS_OPEN_IOS_SETTINGS));
+}
+
+// Tests that `ConstructWhatsNewItem` swaps the Docking tip subtitle to the iPad
+// variant on tablets and keeps the default subtitle on non-tablet devices.
+TEST_F(WhatsNewDataSourceTest, TestDockingTipIPadSubtitle) {
+  base::FilePath test_path = GetTestDataPath();
+  NSString* path = base::SysUTF8ToNSString(test_path.value());
+
+  NSDictionary* entries = [NSDictionary dictionaryWithContentsOfFile:path];
+  NSArray<NSDictionary*>* keys = entries[@"WhatsNewItemTestKey"];
+  ASSERT_GT(keys.count, 0u);
+  NSMutableDictionary* entry = [keys[0] mutableCopy];
+  entry[@"Type"] = @(static_cast<int>(WhatsNewType::kDockingBling));
+  entry[@"Subtitle"] = @(IDS_IOS_WHATS_NEW_DOCKINGBLING_SUBTITLE);
+
+  WhatsNewItem* item = ConstructWhatsNewItem(entry);
+  ASSERT_TRUE(item);
+  EXPECT_EQ(item.type, WhatsNewType::kDockingBling);
+
+  int expected_subtitle_id =
+      ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET
+          ? IDS_IOS_WHATS_NEW_DOCKINGBLING_SUBTITLE_IPAD
+          : IDS_IOS_WHATS_NEW_DOCKINGBLING_SUBTITLE;
+  EXPECT_NSEQ(item.subtitle, l10n_util::GetNSString(expected_subtitle_id));
 }

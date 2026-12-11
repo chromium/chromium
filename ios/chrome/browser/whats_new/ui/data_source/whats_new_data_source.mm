@@ -20,6 +20,7 @@
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/grit/ios_whats_new_strings.h"
+#import "ui/base/device_form_factor.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 #import "url/gurl.h"
 
@@ -226,7 +227,12 @@ WhatsNewItem* ConstructWhatsNewItem(NSDictionary* entry) {
   if (!subtitle) {
     return nil;
   }
-  whats_new_item.subtitle = l10n_util::GetNSString([subtitle intValue]);
+  int subtitle_id = [subtitle intValue];
+  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_TABLET &&
+      subtitle_id == IDS_IOS_WHATS_NEW_DOCKINGBLING_SUBTITLE) {
+    subtitle_id = IDS_IOS_WHATS_NEW_DOCKINGBLING_SUBTITLE_IPAD;
+  }
+  whats_new_item.subtitle = l10n_util::GetNSString(subtitle_id);
 
   // Load the entry icon.
   BOOL is_symbol = [entry[kDictionaryIsSymbolKey] boolValue];
