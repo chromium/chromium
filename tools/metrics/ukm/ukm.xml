@@ -26265,6 +26265,38 @@ be describing additional metrics about the same event.
   </metric>
 </event>
 
+<event name="WebAuthn.MakeCredential.RelyingPartySetsSupportedAlgorithms">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Recorded when a WebAuthn make credential request is initiated on a top-level
+    page, indicating whether the relying party explicitly specified
+    pubKeyCredParams or relied on the default algorithms.
+  </summary>
+  <metric name="SetsSupportedAlgorithms" enum="Boolean">
+    <summary>
+      True if the relying party specified a non-empty pubKeyCredParams list,
+      false if it passed an empty sequence to use the default algorithms.
+    </summary>
+  </metric>
+</event>
+
+<event name="WebAuthn.MakeCredential.RelyingPartySupportedAlgorithm">
+  <owner>nsatragno@chromium.org</owner>
+  <owner>chrome-webauthn@google.com</owner>
+  <summary>
+    Recorded when a WebAuthn make credential request is initiated on a top-level
+    page with explicit pubKeyCredParams. Emitted once per unique COSE algorithm
+    identifier specified by the relying party.
+  </summary>
+  <metric name="Algorithm">
+    <summary>
+      A COSE algorithm identifier (e.g. -7 for ES256, -48 for ML-DSA-44)
+      supported by the relying party.
+    </summary>
+  </metric>
+</event>
+
 <event name="WebAuthn.NonCanonicalRpId">
   <owner>nsatragno@chromium.org</owner>
   <owner>chrome-webauthn@google.com</owner>

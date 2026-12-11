@@ -4,9 +4,11 @@
 
 #include "third_party/blink/renderer/modules/credentialmanagement/authentication_credentials_container.h"
 
+#include <cstdint>
 #include <memory>
 #include <utility>
 
+#include "base/numerics/safe_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/types/expected.h"
@@ -16,7 +18,9 @@
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/mojom/credentialmanagement/credential_manager.mojom-blink.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom-blink.h"
@@ -50,6 +54,7 @@
 #include "third_party/blink/renderer/core/frame/frame_test_helpers.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/permissions_policy/permissions_policy_parser.h"
 #include "third_party/blink/renderer/core/testing/gc_object_liveness_observer.h"
 #include "third_party/blink/renderer/core/typed_arrays/dom_array_buffer.h"
@@ -1359,11 +1364,15 @@ TEST(AuthenticationCredentialsContainerTest,
   struct TestCase {
     std::vector<ParamSpec> params;
     int32_t expected_bitfield;
+    bool expected_sets_algorithms;
+    Vector<int64_t> expected_ukm_algs;
   };
   const TestCase kCases[] = {
       {
           .params = {},
           .expected_bitfield = 0,
+          .expected_sets_algorithms = false,
+          .expected_ukm_algs = {},
       },
       {
           .params =
@@ -1377,6 +1386,8 @@ TEST(AuthenticationCredentialsContainerTest,
           .expected_bitfield = device::kCoseAlgorithmBitEs256 |
                                device::kCoseAlgorithmBitMlDsa44 |
                                device::kCoseAlgorithmBitUnknown,
+          .expected_sets_algorithms = true,
+          .expected_ukm_algs = {kEs256, kMlDsa44, kUnknownAlg},
       },
   };
 
@@ -1404,6 +1415,8 @@ TEST(AuthenticationCredentialsContainerTest,
 
   for (const auto& test_case : kCases) {
     base::HistogramTester histogram_tester;
+    ukm::TestAutoSetUkmRecorder recorder;
+    context.DomWindow().document()->View()->ResetMetricsAggregatorForTesting();
     mock_authenticator.Reset();
 
     HeapVector<Member<PublicKeyCredentialParameters>> params;
@@ -1426,6 +1439,28 @@ TEST(AuthenticationCredentialsContainerTest,
         "WebAuthentication.MakeCredential."
         "RelyingPartySupportedAlgorithmsBitfield",
         test_case.expected_bitfield, 1);
+
+    auto sets_entries = recorder.GetEntriesByName(
+        ukm::builders::
+            WebAuthn_MakeCredential_RelyingPartySetsSupportedAlgorithms::
+                kEntryName);
+    ASSERT_EQ(sets_entries.size(), 1u);
+    recorder.ExpectEntryMetric(sets_entries[0], "SetsSupportedAlgorithms",
+                               test_case.expected_sets_algorithms);
+
+    auto alg_entries = recorder.GetEntriesByName(
+        ukm::builders::WebAuthn_MakeCredential_RelyingPartySupportedAlgorithm::
+            kEntryName);
+    Vector<int64_t> recorded_algs;
+    recorded_algs.ReserveInitialCapacity(
+        base::checked_cast<wtf_size_t>(alg_entries.size()));
+    for (const auto& entry : alg_entries) {
+      const int64_t* value = recorder.GetEntryMetric(entry, "Algorithm");
+      ASSERT_NE(value, nullptr);
+      recorded_algs.push_back(*value);
+    }
+    EXPECT_THAT(recorded_algs, testing::UnorderedElementsAreArray(
+                                   test_case.expected_ukm_algs));
   }
 }
 

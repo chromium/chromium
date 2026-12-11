@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_MODULES_CREDENTIALMANAGEMENT_CREDENTIAL_METRICS_H_
 #define THIRD_PARTY_BLINK_RENDERER_MODULES_CREDENTIALMANAGEMENT_CREDENTIAL_METRICS_H_
 
+#include <cstdint>
+
+#include "base/containers/span.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
 
@@ -28,6 +31,10 @@ class CredentialMetrics : public GarbageCollected<CredentialMetrics>,
   CredentialMetrics& operator=(const CredentialMetrics&) = delete;
 
   void RecordWebAuthnConditionalUiCall();
+  // Records UKMs for the COSE algorithm identifiers specified by the relying
+  // party in `algorithms` (only for outermost main frames).
+  void RecordRelyingPartySupportedAlgorithms(
+      base::span<const int32_t> algorithms);
 
  private:
   bool conditional_ui_timing_reported_ = false;

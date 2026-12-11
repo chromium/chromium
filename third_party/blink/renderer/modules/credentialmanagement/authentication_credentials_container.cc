@@ -1148,6 +1148,7 @@ void LogResidentKeyRequirement(PublicKeyCredentialCreationOptions* public_key) {
 }
 
 void LogRelyingPartySupportedAlgorithms(
+    ScriptState* script_state,
     const PublicKeyCredentialCreationOptions& public_key) {
   std::vector<int32_t> algorithms;
   for (const auto& param : public_key.pubKeyCredParams()) {
@@ -1159,6 +1160,8 @@ void LogRelyingPartySupportedAlgorithms(
       "WebAuthentication.MakeCredential."
       "RelyingPartySupportedAlgorithmsBitfield",
       device::CoseAlgorithmsToBitfield(algorithms));
+  CredentialMetrics::From(script_state)
+      .RecordRelyingPartySupportedAlgorithms(algorithms);
 }
 
 bool HasCredentialTypeInRequest(const CredentialRequestOptions* options) {
@@ -2120,7 +2123,7 @@ AuthenticationCredentialsContainer::create(
   RecordWebAuthnCspMetric(context, mojo_options->relying_party->id, "Create");
 
   LogResidentKeyRequirement(options->publicKey());
-  LogRelyingPartySupportedAlgorithms(*options->publicKey());
+  LogRelyingPartySupportedAlgorithms(script_state, *options->publicKey());
 
   auto* authenticator =
       CredentialManagerProxy::From(script_state)->Authenticator();
