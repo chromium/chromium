@@ -10405,6 +10405,9 @@ public class TabListMediatorUnitTest {
      */
     private void setUpProviderMediator(
             @TabListLayoutType int layoutType, boolean supportsModifierMultiSelect) {
+        if (supportsModifierMultiSelect) {
+            when(mTabListDataProvider.supportsReorder()).thenReturn(true);
+        }
         setUpMediatorWithProvider(layoutType, supportsModifierMultiSelect, mTabListDataProvider);
         when(mTabListDataProvider.getTabById(anyInt()))
                 .thenAnswer(invocation -> mTabModel.getTabById(invocation.getArgument(0)));

@@ -902,7 +902,7 @@ public class StripLayoutHelper
 
         mIsFirstLayoutPass = true;
 
-        mMultiSelectHelper = new TabMultiSelectHelper(() -> mModel, this::selectTabById);
+        mMultiSelectHelper = new TabMultiSelectHelper(this::selectTabById);
         mTabDelegate = new StripLayoutTabDelegate(mUpdateHost);
     }
 
@@ -3647,7 +3647,7 @@ public class StripLayoutHelper
         // If multi-selection is active, any click on the tab strip that is not a tab should clear
         // the selection.
         mMultiSelectHelper.clearMultiSelection(
-                /* clearAnchor= */ true, /* notifyObservers= */ true);
+                mModel, /* clearAnchor= */ true, /* notifyObservers= */ true);
     }
 
     @Override
@@ -3793,7 +3793,7 @@ public class StripLayoutHelper
     private void handleTabClick(StripLayoutTab tab, int modifiers) {
         if (tab == null || tab.isDying() || mModel == null) return;
 
-        if (!mMultiSelectHelper.handleTabClick(tab.getTabId(), modifiers)) {
+        if (!mMultiSelectHelper.handleTabClick(mModel, tab.getTabId(), modifiers)) {
             selectTab(tab);
         }
 
@@ -3833,7 +3833,7 @@ public class StripLayoutHelper
         @Nullable StripLayoutView focusedView = getKeyboardFocusedView();
         if (focusedView instanceof StripLayoutTab tab) {
             if (tab.isDying()) return false;
-            mMultiSelectHelper.multiselectKeyboardFocusedItem(tab.getTabId());
+            mMultiSelectHelper.multiselectKeyboardFocusedItem(mModel, tab.getTabId());
             return true;
         }
         return false;

@@ -464,7 +464,8 @@ public class TabListMediator implements TabListNotificationHandler {
                     mTabListLayoutDelegate.recordTabSelection(tabId);
                     if (mMultiSelectHelper != null) {
                         int modifiers = triggeringMotion != null ? triggeringMotion.metaState : 0;
-                        if (mMultiSelectHelper.handleTabClick(tabId, modifiers)) {
+                        if (mMultiSelectHelper.handleTabClick(
+                                getTabModelForTabId(tabId), tabId, modifiers)) {
                             return;
                         }
                     }
@@ -627,11 +628,12 @@ public class TabListMediator implements TabListNotificationHandler {
         mUndoBarExplicitTrigger = undoBarExplicitTrigger;
         mSnackbarManager = snackbarManager;
         mAllowedSelectionCount = allowedSelectionCount;
-        mMultiSelectHelper =
-                tabListConfig.supportsModifierMultiSelect
-                        ? new TabMultiSelectHelper(
-                                this::getCurrentTabModelChecked, this::handleTabSelection)
-                        : null;
+        if (tabListConfig.supportsModifierMultiSelect) {
+            assert supportsReorder();
+            mMultiSelectHelper = new TabMultiSelectHelper(this::handleTabSelection);
+        } else {
+            mMultiSelectHelper = null;
+        }
 
         switch (mLayoutType) {
             case TabListLayoutType.FLAT:
