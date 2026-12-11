@@ -28,9 +28,8 @@ create {
   source {
     url {
       download_url: "https://download.swift.org/swift-6.4.0-release/debian12/swift-6.4.0-RELEASE/swift-6.4.0-RELEASE-debian12.tar.gz"
-      version: "6.4.0-release"
+      version: "6.4.0-release.debian12"
     }
-    patch_version: "debian12"
   }
   build {
     install: "install-linux.sh"
