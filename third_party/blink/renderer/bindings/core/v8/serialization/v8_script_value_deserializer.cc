@@ -76,6 +76,7 @@
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_per_isolate_data.h"
 #include "third_party/blink/renderer/platform/file_metadata.h"
+#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/text/layout_locale.h"
@@ -807,8 +808,14 @@ ScriptWrappable* V8ScriptValueDeserializer::ReadDOMObject(
           !ReadUint32(&sink_id)) {
         return nullptr;
       }
-      OffscreenCanvas* canvas = OffscreenCanvas::Create(
-          GetScriptState(), width, height, client_id, sink_id, canvas_id);
+      DOMNodeId placeholder_canvas_id = kInvalidDOMNodeId;
+      if (!base::CheckedNumeric<uint32_t>(canvas_id).AssignIfValid(
+              &placeholder_canvas_id)) {
+        return nullptr;
+      }
+      OffscreenCanvas* canvas =
+          OffscreenCanvas::Create(GetScriptState(), width, height, client_id,
+                                  sink_id, placeholder_canvas_id);
       canvas->SetLocale(LayoutLocale::Get(AtomicString(locale_string)));
       SerializedTextDirectionSettings direction_setting(serialized_direction);
       canvas->SetTextDirection(direction_setting.GetTextDirection());

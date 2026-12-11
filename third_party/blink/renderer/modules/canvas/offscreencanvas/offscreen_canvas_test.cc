@@ -4,9 +4,12 @@
 
 #include "third_party/blink/renderer/core/offscreencanvas/offscreen_canvas.h"
 
+#include <limits>
+
 #include "base/functional/function_ref.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "components/viz/test/test_context_provider.h"
 #include "components/viz/test/test_raster_interface.h"
@@ -18,6 +21,7 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
@@ -34,6 +38,7 @@
 #include "third_party/blink/renderer/modules/canvas/htmlcanvas/html_canvas_element_module.h"
 #include "third_party/blink/renderer/modules/canvas/imagebitmap/image_bitmap_rendering_context.h"
 #include "third_party/blink/renderer/modules/canvas/offscreencanvas2d/offscreen_canvas_rendering_context_2d.h"
+#include "third_party/blink/renderer/platform/graphics/dom_node_id.h"
 #include "third_party/blink/renderer/platform/graphics/exported_canvas_resource.h"
 #include "third_party/blink/renderer/platform/graphics/gpu/shared_gpu_context.h"
 #include "third_party/blink/renderer/platform/graphics/test/gpu_test_utils.h"
@@ -53,6 +58,10 @@ using ::testing::ValuesIn;
 namespace blink {
 
 namespace {
+
+using ::testing::TestWithParam;
+using ::testing::Values;
+
 constexpr uint32_t kClientId = 2;
 constexpr uint32_t kSinkId = 1;
 
@@ -520,6 +529,62 @@ TEST_F(OffscreenCanvasTest, OnBeginFrameWithInvalidSizeDiscardsDispatcher) {
   EXPECT_TRUE(Context()->isContextLost());
   EXPECT_FALSE(HasResourceDispatcher());
   EXPECT_FALSE(offscreen_canvas().IsPendingFrame());
+}
+
+using OffscreenCanvasValidIdTest = TestWithParam<DOMNodeId>;
+INSTANTIATE_TEST_SUITE_P(,
+                         OffscreenCanvasValidIdTest,
+                         Values(1, std::numeric_limits<DOMNodeId>::max()));
+TEST_P(OffscreenCanvasValidIdTest, FromPlaceholderIdReturnsRegisteredCanvas) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  OffscreenCanvas* canvas =
+      OffscreenCanvas::Create(scope.GetScriptState(), 10, 7, 0, 0, GetParam());
+  EXPECT_EQ(OffscreenCanvas::FromPlaceholderId(scope.GetExecutionContext(),
+                                               GetParam()),
+            canvas);
+}
+
+TEST(OffscreenCanvasPlaceholderIdTest, StandaloneCanvasNotRegistered) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  OffscreenCanvas::Create(scope.GetScriptState(), 10, 7, 0, 0,
+                          kInvalidDOMNodeId);
+  EXPECT_EQ(OffscreenCanvas::FromPlaceholderId(scope.GetExecutionContext(),
+                                               kInvalidDOMNodeId),
+            nullptr);
+}
+
+TEST(OffscreenCanvasInvalidIdDeathTest, Create) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  EXPECT_CHECK_DEATH(OffscreenCanvas::Create(scope.GetScriptState(), 10, 7, 0,
+                                             0, /*canvas_id=*/-1));
+}
+
+TEST(OffscreenCanvasInvalidIdDeathTest, FromPlaceholderId) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  EXPECT_CHECK_DEATH(
+      OffscreenCanvas::FromPlaceholderId(scope.GetExecutionContext(),
+                                         /*canvas_id=*/-1));
+}
+
+using OffscreenCanvasUnregisteredIdTest = TestWithParam<DOMNodeId>;
+INSTANTIATE_TEST_SUITE_P(,
+                         OffscreenCanvasUnregisteredIdTest,
+                         Values(2,
+                                std::numeric_limits<DOMNodeId>::max(),
+                                -2,
+                                std::numeric_limits<DOMNodeId>::min()));
+TEST_P(OffscreenCanvasUnregisteredIdTest, FromPlaceholderIdReturnsNull) {
+  test::TaskEnvironment task_environment;
+  V8TestingScope scope;
+  OffscreenCanvas::Create(scope.GetScriptState(), 10, 7, 0, 0,
+                          /*canvas_id=*/1);
+  EXPECT_EQ(OffscreenCanvas::FromPlaceholderId(scope.GetExecutionContext(),
+                                               GetParam()),
+            nullptr);
 }
 
 }  // namespace

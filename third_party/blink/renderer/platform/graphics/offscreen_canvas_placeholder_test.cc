@@ -4,7 +4,12 @@
 
 #include "third_party/blink/renderer/platform/graphics/offscreen_canvas_placeholder.h"
 
+#include <limits>
+
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/test/gtest_util.h"
+#include "base/test/null_task_runner.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -49,6 +54,10 @@ class MockPlaceholderClient : public OffscreenCanvasPlaceholder::Client {
 };
 
 namespace {
+
+using ::testing::TestWithParam;
+using ::testing::Values;
+
 DOMNodeId GenPlaceholderId() {
   static DOMNodeId s_id = 0;
   return ++s_id;
@@ -284,6 +293,65 @@ TEST_F(OffscreenCanvasPlaceholderTest, PlaceholderBeingBlocked) {
             GetNumPendingPlaceholderResources());
   Mock::VerifyAndClearExpectations(client());
 }
+
+using OffscreenCanvasPlaceholderValidIdTest = TestWithParam<DOMNodeId>;
+INSTANTIATE_TEST_SUITE_P(,
+                         OffscreenCanvasPlaceholderValidIdTest,
+                         Values(1, std::numeric_limits<DOMNodeId>::max()));
+
+TEST_P(OffscreenCanvasPlaceholderValidIdTest,
+       GetPlaceholderCanvasByIdReturnsRegisteredPlaceholder) {
+  OffscreenCanvasPlaceholder placeholder;
+  placeholder.RegisterPlaceholderCanvas(GetParam());
+  EXPECT_EQ(OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(GetParam()),
+            &placeholder);
+}
+
+TEST_P(OffscreenCanvasPlaceholderValidIdTest, CreateClient) {
+  auto task_runner = base::MakeRefCounted<base::NullTaskRunner>();
+  OffscreenCanvasPlaceholder::Client client(GetParam(), task_runner,
+                                            task_runner, base::DoNothing());
+  EXPECT_EQ(client.GetAnimationState(),
+            OffscreenCanvasPlaceholder::AnimationState::kActive);
+}
+
+using OffscreenCanvasPlaceholderInvalidIdDeathTest = TestWithParam<DOMNodeId>;
+INSTANTIATE_TEST_SUITE_P(,
+                         OffscreenCanvasPlaceholderInvalidIdDeathTest,
+                         Values(kInvalidDOMNodeId, -1));
+
+TEST_P(OffscreenCanvasPlaceholderInvalidIdDeathTest, GetPlaceholderCanvasById) {
+  EXPECT_CHECK_DEATH(
+      OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(GetParam()));
+}
+
+TEST_P(OffscreenCanvasPlaceholderInvalidIdDeathTest,
+       RegisterPlaceholderCanvas) {
+  OffscreenCanvasPlaceholder placeholder;
+  EXPECT_CHECK_DEATH(placeholder.RegisterPlaceholderCanvas(GetParam()));
+}
+
+TEST_P(OffscreenCanvasPlaceholderInvalidIdDeathTest, CreateClient) {
+  auto task_runner = base::MakeRefCounted<base::NullTaskRunner>();
+  EXPECT_CHECK_DEATH(OffscreenCanvasPlaceholder::Client(
+      GetParam(), task_runner, task_runner, base::DoNothing()));
+}
+
+using OffscreenCanvasPlaceholderUnregisteredIdTest = TestWithParam<DOMNodeId>;
+INSTANTIATE_TEST_SUITE_P(,
+                         OffscreenCanvasPlaceholderUnregisteredIdTest,
+                         Values(2,
+                                std::numeric_limits<DOMNodeId>::max(),
+                                -2,
+                                std::numeric_limits<DOMNodeId>::min()));
+TEST_P(OffscreenCanvasPlaceholderUnregisteredIdTest,
+       GetPlaceholderCanvasByIdReturnsNull) {
+  OffscreenCanvasPlaceholder placeholder;
+  placeholder.RegisterPlaceholderCanvas(/*placeholder_id=*/1);
+  EXPECT_EQ(OffscreenCanvasPlaceholder::GetPlaceholderCanvasById(GetParam()),
+            nullptr);
+}
+
 }  // namespace
 
 }  // namespace blink
