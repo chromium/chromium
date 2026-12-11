@@ -8,6 +8,7 @@
 #include <string_view>
 
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/json/values_util.h"
 #include "base/strings/strcat.h"
@@ -51,6 +52,7 @@
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/sync/base/command_line_switches.h"
 #include "components/sync/base/data_type.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/base/user_selectable_type.h"
 #include "components/sync/test/mock_sync_service.h"
@@ -645,12 +647,26 @@ TEST_F(ShowPromoTest, DoNotShowPromoWithOffTheRecordProfile) {
 }
 
 TEST_F(ShowPromoTest, DoNotShowPromoWithLocalSyncEnabled) {
+  base::test::ScopedFeatureList disable_local_sync_kill_switch;
+  disable_local_sync_kill_switch.InitAndDisableFeature(
+      syncer::kSyncDisableLocalSyncBackend);
   ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 
   profile()->GetTestingPrefService()->SetManagedPref(
       syncer::prefs::kEnableLocalSyncBackend, base::Value(true));
 
   EXPECT_FALSE(ShouldShowPasswordSignInPromo(*profile()));
+}
+
+TEST_F(ShowPromoTest, ShouldShowPromoWhenLocalSyncDisabledByFeature) {
+  ASSERT_TRUE(
+      base::FeatureList::IsEnabled(syncer::kSyncDisableLocalSyncBackend));
+  ASSERT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
+
+  profile()->GetTestingPrefService()->SetManagedPref(
+      syncer::prefs::kEnableLocalSyncBackend, base::Value(true));
+
+  EXPECT_TRUE(ShouldShowPasswordSignInPromo(*profile()));
 }
 
 TEST_F(ShowPromoTest, DoNotShowPromoWithTypeManagedByPolicy) {

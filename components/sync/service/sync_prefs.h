@@ -303,8 +303,9 @@ class SyncPrefs {
 
   bool batch_updating_selected_types_ = false;
 
-  // Caches the value of the kEnableLocalSyncBackend pref to avoid it flipping
-  // during the lifetime of the service.
+  // Caches the value of the `kEnableLocalSyncBackend` pref (gated by
+  // `kSyncDisableLocalSyncBackend`) to avoid it flipping during the lifetime
+  // of the service.
   const bool local_sync_enabled_;
 
   SEQUENCE_CHECKER(sequence_checker_);

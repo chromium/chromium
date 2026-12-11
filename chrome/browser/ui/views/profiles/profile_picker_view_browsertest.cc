@@ -161,6 +161,7 @@
 #include "components/supervised_user/core/common/pref_names.h"
 #include "components/supervised_user/core/common/supervised_user_constants.h"
 #include "components/sync/base/command_line_switches.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 #include "components/sync/service/sync_service.h"
 #include "components/sync/service/sync_user_settings.h"
@@ -4623,6 +4624,11 @@ INSTANTIATE_TEST_SUITE_P(,
 class ProfilePickerCreationFlowRoamingProfileBrowserTest
     : public ProfilePickerCreationFlowBrowserTest {
  public:
+  ProfilePickerCreationFlowRoamingProfileBrowserTest() {
+    scoped_feature_list_.InitAndDisableFeature(
+        syncer::kSyncDisableLocalSyncBackend);
+  }
+
   void SetUpCommandLine(base::CommandLine* command_line) override {
     ProfilePickerCreationFlowBrowserTest::SetUpCommandLine(command_line);
 
@@ -4640,6 +4646,7 @@ class ProfilePickerCreationFlowRoamingProfileBrowserTest
   }
 
  private:
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::ScopedTempDir local_sync_backend_dir_;
 };
 

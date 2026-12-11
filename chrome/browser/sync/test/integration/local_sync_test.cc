@@ -9,6 +9,7 @@
 #include "base/files/file_util.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -19,6 +20,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/send_tab_to_self/send_tab_to_self_util.h"
 #include "chrome/browser/sync/sync_service_factory.h"
+#include "chrome/browser/sync/test/integration/committed_all_nudged_changes_checker.h"
 #include "chrome/browser/sync/test/integration/encryption_helper.h"
 #include "chrome/browser/sync/test/integration/single_client_status_change_checker.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -29,6 +31,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
+#include "components/bookmarks/test/bookmark_test_helpers.h"
 #include "components/bookmarks/test/test_matchers.h"
 #include "components/browser_sync/browser_sync_switches.h"
 #include "components/commerce/core/commerce_feature_list.h"
@@ -51,6 +54,7 @@
 namespace {
 
 using bookmarks::test::IsFolderWithUuid;
+using bookmarks::test::IsUrlBookmark;
 using bookmarks::test::IsUrlBookmarkWithUuid;
 using syncer::SyncServiceImpl;
 using testing::ElementsAre;
@@ -86,16 +90,16 @@ class UpdatedBirthdayChecker : public SingleClientStatusChangeChecker {
   const std::string old_birthday_;
 };
 
-// This test verifies some basic functionality of local sync, used for roaming
-// profiles (enterprise use-case).
-class LocalSyncTest : public InProcessBrowserTest {
+// Base fixture that passes the local sync command-line flags without altering
+// feature flags.
+class LocalSyncTestBase : public InProcessBrowserTest {
  public:
-  LocalSyncTest(const LocalSyncTest&) = delete;
-  LocalSyncTest& operator=(const LocalSyncTest&) = delete;
+  LocalSyncTestBase(const LocalSyncTestBase&) = delete;
+  LocalSyncTestBase& operator=(const LocalSyncTestBase&) = delete;
 
  protected:
-  LocalSyncTest() = default;
-  ~LocalSyncTest() override = default;
+  LocalSyncTestBase() = default;
+  ~LocalSyncTestBase() override = default;
 
   static base::FilePath GetLocalSyncBackendDir(
       const base::CommandLine* command_line) {
@@ -128,6 +132,24 @@ class LocalSyncTest : public InProcessBrowserTest {
     command_line->AppendSwitchASCII(syncer::kSyncDeferredStartupTimeoutSeconds,
                                     "0");
   }
+};
+
+// This test verifies some basic functionality of local sync, used for roaming
+// profiles (enterprise use-case), with the turndown kill switch disabled.
+class LocalSyncTest : public LocalSyncTestBase {
+ public:
+  LocalSyncTest(const LocalSyncTest&) = delete;
+  LocalSyncTest& operator=(const LocalSyncTest&) = delete;
+
+ protected:
+  LocalSyncTest() {
+    local_sync_feature_list_.InitAndDisableFeature(
+        syncer::kSyncDisableLocalSyncBackend);
+  }
+  ~LocalSyncTest() override = default;
+
+ private:
+  base::test::ScopedFeatureList local_sync_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(LocalSyncTest, ShouldStart) {
@@ -486,6 +508,115 @@ IN_PROC_BROWSER_TEST_F(LocalSyncBookmarkMigrationTest,
   EXPECT_TRUE(base::PathExists(
       GetLocalSyncBackendFilePath(base::CommandLine::ForCurrentProcess())
           .AddExtension(FILE_PATH_LITERAL("bak"))));
+}
+
+class LocalSyncDisabledTest : public LocalSyncTestBase {
+ protected:
+  LocalSyncDisabledTest() = default;
+  ~LocalSyncDisabledTest() override = default;
+
+  base::HistogramTester histogram_tester_;
+};
+
+IN_PROC_BROWSER_TEST_F(LocalSyncDisabledTest,
+                       ShouldNotStartLocalSyncByDefault) {
+  ASSERT_TRUE(
+      base::FeatureList::IsEnabled(syncer::kSyncDisableLocalSyncBackend));
+
+  SyncServiceImpl* service =
+      SyncServiceFactory::GetAsSyncServiceImplForProfileForTesting(
+          browser()->GetProfile());
+  ASSERT_TRUE(service);
+
+  EXPECT_FALSE(service->IsLocalSyncEnabled());
+  EXPECT_EQ(service->GetTransportState(),
+            syncer::SyncService::TransportState::DISABLED);
+  EXPECT_EQ(service->GetDisableReasons(),
+            syncer::SyncService::DisableReasonSet(
+                {syncer::SyncService::DISABLE_REASON_NOT_SIGNED_IN}));
+
+  histogram_tester_.ExpectUniqueSample("Sync.Local.Enabled2", false, 1);
+
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  EXPECT_FALSE(base::PathExists(
+      GetLocalSyncBackendFilePath(base::CommandLine::ForCurrentProcess())));
+}
+
+class LocalSyncTurndownTest : public LocalSyncTestBase {
+ protected:
+  LocalSyncTurndownTest() {
+    if (content::IsPreTest()) {
+      feature_list_.InitAndDisableFeature(syncer::kSyncDisableLocalSyncBackend);
+    }
+  }
+  ~LocalSyncTurndownTest() override = default;
+
+  base::test::ScopedFeatureList feature_list_;
+  base::HistogramTester histogram_tester_;
+};
+
+IN_PROC_BROWSER_TEST_F(LocalSyncTurndownTest,
+                       PRE_ShouldPreserveLocalDataAndStopUpdatingBackendFile) {
+  SyncServiceImpl* service =
+      SyncServiceFactory::GetAsSyncServiceImplForProfileForTesting(
+          browser()->GetProfile());
+  ASSERT_TRUE(SyncTransportActiveChecker(service).Wait());
+  ASSERT_TRUE(service->IsLocalSyncEnabled());
+
+  bookmarks::BookmarkModel* model =
+      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  ASSERT_TRUE(model);
+  bookmarks::test::WaitForBookmarkModelToLoad(model);
+
+  model->AddURL(model->bookmark_bar_node(), 0, u"My Bookmark",
+                GURL("https://www.example.com/"));
+  ASSERT_TRUE(CommittedAllNudgedChangesChecker(service).Wait());
+}
+
+IN_PROC_BROWSER_TEST_F(LocalSyncTurndownTest,
+                       ShouldPreserveLocalDataAndStopUpdatingBackendFile) {
+  ASSERT_TRUE(
+      base::FeatureList::IsEnabled(syncer::kSyncDisableLocalSyncBackend));
+
+  SyncServiceImpl* service =
+      SyncServiceFactory::GetAsSyncServiceImplForProfileForTesting(
+          browser()->GetProfile());
+  ASSERT_TRUE(service);
+
+  EXPECT_FALSE(service->IsLocalSyncEnabled());
+  EXPECT_EQ(service->GetTransportState(),
+            syncer::SyncService::TransportState::DISABLED);
+  EXPECT_EQ(service->GetDisableReasons(),
+            syncer::SyncService::DisableReasonSet(
+                {syncer::SyncService::DISABLE_REASON_NOT_SIGNED_IN}));
+  histogram_tester_.ExpectUniqueSample("Sync.Local.Enabled2", false, 1);
+
+  bookmarks::BookmarkModel* model =
+      BookmarkModelFactory::GetForBrowserContext(browser()->GetProfile());
+  ASSERT_TRUE(model);
+  bookmarks::test::WaitForBookmarkModelToLoad(model);
+
+  EXPECT_THAT(model->bookmark_bar_node()->children(),
+              ElementsAre(IsUrlBookmark(u"My Bookmark",
+                                        GURL("https://www.example.com/"))));
+
+  const base::FilePath profile_pb_path =
+      GetLocalSyncBackendFilePath(base::CommandLine::ForCurrentProcess());
+  base::ScopedAllowBlockingForTesting allow_blocking;
+  ASSERT_TRUE(base::PathExists(profile_pb_path));
+  std::string before_contents;
+  ASSERT_TRUE(base::ReadFileToString(profile_pb_path, &before_contents));
+  sync_pb::LoopbackServerProto proto;
+  ASSERT_TRUE(proto.ParseFromString(before_contents));
+
+  // Subsequent local changes must not be written to the roaming profile file.
+  model->AddURL(model->bookmark_bar_node(), 1, u"Post Turndown Bookmark",
+                GURL("https://www.chromium.org/"));
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+
+  std::string after_contents;
+  ASSERT_TRUE(base::ReadFileToString(profile_pb_path, &after_contents));
+  EXPECT_EQ(after_contents, before_contents);
 }
 
 }  // namespace

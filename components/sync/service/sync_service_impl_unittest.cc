@@ -224,7 +224,8 @@ class SyncServiceImplTest : public ::testing::Test {
   void InitializeServiceWithLocalSyncBackend(
       std::vector<FakeControllerInitParams>
           registered_types_controller_params) {
-    DCHECK(!service_);
+    ASSERT_FALSE(service_);
+    ASSERT_FALSE(base::FeatureList::IsEnabled(kSyncDisableLocalSyncBackend));
 
     std::unique_ptr<SyncClientMock> sync_client =
         sync_service_impl_bundle_.CreateSyncClientMock();
@@ -374,6 +375,8 @@ TEST_F(SyncServiceImplTest, SuccessfulInitialization) {
 }
 
 TEST_F(SyncServiceImplTest, SuccessfulLocalBackendInitialization) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   InitializeServiceWithLocalSyncBackend();
   base::RunLoop().RunUntilIdle();
 
@@ -382,6 +385,21 @@ TEST_F(SyncServiceImplTest, SuccessfulLocalBackendInitialization) {
             service()->GetTransportState());
   EXPECT_FALSE(service()->HasSyncConsent());
   EXPECT_FALSE(service()->IsSyncFeatureEnabled());
+}
+
+TEST_F(SyncServiceImplTest, ShouldIgnoreLocalSyncBackendPrefByDefault) {
+  ASSERT_TRUE(base::FeatureList::IsEnabled(kSyncDisableLocalSyncBackend));
+  prefs()->SetManagedPref(prefs::kEnableLocalSyncBackend, base::Value(true));
+
+  InitializeService();
+
+  EXPECT_FALSE(service()->IsLocalSyncEnabled());
+  EXPECT_EQ(nullptr, engine());
+  EXPECT_EQ(SyncService::DisableReasonSet(
+                {SyncService::DISABLE_REASON_NOT_SIGNED_IN}),
+            service()->GetDisableReasons());
+  EXPECT_EQ(SyncService::TransportState::DISABLED,
+            service()->GetTransportState());
 }
 
 // ChromeOS Ash sets FirstSetupComplete automatically.
@@ -1772,6 +1790,8 @@ TEST_F(SyncServiceImplTest, EncryptionObsoleteClearsPassphrasePrefForAccount) {
 
 // Verify a that local sync mode isn't impacted by sync being disabled.
 TEST_F(SyncServiceImplTest, LocalBackendUnimpactedByPolicy) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   prefs()->SetManagedPref(prefs::internal::kSyncManaged, base::Value(false));
   InitializeServiceWithLocalSyncBackend();
   base::RunLoop().RunUntilIdle();
@@ -2131,6 +2151,8 @@ TEST_F(SyncServiceImplTest,
 
 TEST_F(SyncServiceImplTest,
        ShouldNotStartListeningInvalidationsWhenLocalSyncEnabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   InitializeServiceWithLocalSyncBackend();
   EXPECT_CALL(*sync_invalidations_service(), StartListening()).Times(0);
   base::RunLoop().RunUntilIdle();
@@ -2519,6 +2541,8 @@ TEST_F(SyncServiceImplTest, EarlyCallToGetTypesWithUnsyncedDataShouldNotCrash) {
 
 TEST_F(SyncServiceImplTest,
        GetTypesWithUnsyncedDataWithLocalSyncShouldReturnEmpty) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   InitializeServiceWithLocalSyncBackend();
   base::RunLoop().RunUntilIdle();
   base::MockCallback<
@@ -2586,6 +2610,8 @@ TEST_F(SyncServiceImplTest,
 
 TEST_F(SyncServiceImplTest,
        ShouldReturnEmptyUponGetLocalDataDescriptionsForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   // DEVICE_INFO will be passed to GetLocalDataDescription(), but local sync is
   // enabled. So the uploader should not be queried.
   auto device_info_uploader =
@@ -2659,6 +2685,8 @@ TEST_F(SyncServiceImplTest,
 
 TEST_F(SyncServiceImplTest,
        ShouldDoNothingUponTriggerLocalDataMigrationForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   // DEVICE_INFO will be passed to TriggerLocalDataMigration(), but local sync
   // is enabled. So data should not be uploaded.
   auto device_info_uploader =
@@ -2736,6 +2764,8 @@ TEST_F(SyncServiceImplTest,
 
 TEST_F(SyncServiceImplTest,
        ShouldDoNothingUponTriggerLocalDataMigrationForItemsForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   // DEVICE_INFO will be passed to TriggerLocalDataMigrationForItems(), but the
   // user is syncing. So data should not be uploaded.
   auto device_info_uploader =
@@ -2898,6 +2928,8 @@ TEST_F(
 
 TEST_F(SyncServiceImplTest,
        ShouldNotForwardUponSelectTypeAndMigrateLocalDataItemsForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   std::vector<LocalDataItemModel::DataId> items{{"d1"}};
 
   // BOOKMARKS will be passed to
@@ -3371,6 +3403,8 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultPassphraseAllowedFalseForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   InitializeServiceWithLocalSyncBackend();
   service()->GetEncryptionObserverForTest()->OnPassphraseTypeChanged(
       PassphraseType::kKeystorePassphrase, base::Time());
@@ -3546,6 +3580,8 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        IsTrustedVaultEnrollmentPossibleFalseForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   base::HistogramTester histogram_tester;
   InitializeServiceWithLocalSyncBackend();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);
@@ -3731,6 +3767,8 @@ TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
 
 TEST_F(SyncServiceImplTrustedVaultEnrollmentTest,
        EnrollInTrustedVaultFailsForLocalSync) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
   base::HistogramTester histogram_tester;
   InitializeServiceWithLocalSyncBackend();
   RunUntilSyncTransportState(SyncService::TransportState::ACTIVE);

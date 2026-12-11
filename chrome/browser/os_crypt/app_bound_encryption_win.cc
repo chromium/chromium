@@ -29,6 +29,7 @@
 #include "chrome/elevation_service/elevator.h"
 #include "chrome/install_static/install_util.h"
 #include "components/prefs/pref_service.h"
+#include "components/sync/base/features.h"
 #include "components/sync/base/pref_names.h"
 
 namespace os_crypt {
@@ -95,9 +96,12 @@ SupportLevel GetAppBoundEncryptionSupportLevel(PrefService* local_state) {
 
   // Note: this must be pulled from pref rather than calling
   // `IsLocalSyncEnabled` to ensure that it's managed.
+  // Check the pref before the feature flag so that field trial activation only
+  // triggers when the policy is actually set.
   if (local_state->IsManagedPreference(
           syncer::prefs::kEnableLocalSyncBackend) &&
-      local_state->GetBoolean(syncer::prefs::kEnableLocalSyncBackend)) {
+      local_state->GetBoolean(syncer::prefs::kEnableLocalSyncBackend) &&
+      !base::FeatureList::IsEnabled(syncer::kSyncDisableLocalSyncBackend)) {
     return SupportLevel::kDisabledByRoamingChromeProfile;
   }
 

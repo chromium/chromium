@@ -103,10 +103,14 @@ SyncPrefObserver::~SyncPrefObserver() = default;
 
 SyncPrefs::SyncPrefs(PrefService* pref_service)
     : pref_service_(pref_service),
+      // Check the pref before the feature flag so that field trial activation
+      // only triggers for the subset of clients that actually have the policy
+      // or command-line switch configured.
       local_sync_enabled_(
           !pref_service_->IsUserModifiablePreference(
               prefs::kEnableLocalSyncBackend) &&
-          pref_service_->GetBoolean(prefs::kEnableLocalSyncBackend)) {
+          pref_service_->GetBoolean(prefs::kEnableLocalSyncBackend) &&
+          !base::FeatureList::IsEnabled(kSyncDisableLocalSyncBackend)) {
   DCHECK(pref_service);
   // Watch the preference that indicates sync is managed so we can take
   // appropriate action.

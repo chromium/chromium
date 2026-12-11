@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "base/base64.h"
+#include "base/feature_list.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -1597,6 +1598,28 @@ TEST_F(SyncPrefsTest, IsTypeDisabledByUserForAccount) {
   // Check for a type with default value.
   EXPECT_FALSE(sync_prefs_->IsTypeDisabledByUserForAccount(
       UserSelectableType::kPreferences, gaia_id_));
+}
+
+TEST_F(SyncPrefsTest, ShouldDisableLocalSyncByDefault) {
+  EXPECT_TRUE(base::FeatureList::IsEnabled(kSyncDisableLocalSyncBackend));
+
+  pref_service_.SetManagedPref(prefs::kEnableLocalSyncBackend,
+                               base::Value(true));
+  SyncPrefs prefs(&pref_service_);
+  EXPECT_FALSE(prefs.IsLocalSyncEnabled());
+}
+
+TEST_F(SyncPrefsTest, ShouldAllowLocalSyncWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kSyncDisableLocalSyncBackend);
+
+  SyncPrefs disabled_prefs(&pref_service_);
+  EXPECT_FALSE(disabled_prefs.IsLocalSyncEnabled());
+
+  pref_service_.SetManagedPref(prefs::kEnableLocalSyncBackend,
+                               base::Value(true));
+  SyncPrefs enabled_prefs(&pref_service_);
+  EXPECT_TRUE(enabled_prefs.IsLocalSyncEnabled());
 }
 
 }  // namespace

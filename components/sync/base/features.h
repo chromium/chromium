@@ -199,6 +199,11 @@ BASE_DECLARE_FEATURE(kSyncRecordDeviceStatisticsMetricsJitter);
 // 28 days so foreign session filtering stays client-local and non-destructive.
 BASE_DECLARE_FEATURE(kSyncCrossDevice14DayExpiry);
 
+// If enabled, disables the local sync backend (a.k.a. roaming profiles),
+// causing the RoamingProfileSupportEnabled enterprise policy and the
+// --enable-local-sync-backend command-line switch to be ignored.
+BASE_DECLARE_FEATURE(kSyncDisableLocalSyncBackend);
+
 }  // namespace syncer
 
 #endif  // COMPONENTS_SYNC_BASE_FEATURES_H_

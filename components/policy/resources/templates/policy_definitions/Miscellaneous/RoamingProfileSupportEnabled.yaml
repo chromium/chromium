@@ -1,9 +1,11 @@
 caption: Enable the creation of roaming copies for <ph name="PRODUCT_NAME">$1<ex>Google
   Chrome</ex></ph> profile data
 desc: |-
-  If you enable this setting, the settings stored in <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> profiles like bookmarks, autofill data, passwords, etc. will also be written to a file stored in the Roaming user profile folder or a location specified by the Administrator through the <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME">RoamingProfileLocation</ph> policy. Enabling this policy disables cloud sync.
+  This policy was deprecated in M150 and has no effect starting with M161, as roaming profile support has been removed. Admins should migrate away from this configuration; <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> will no longer read or update roaming profile data.
 
-        If this policy is disabled or left not set only the regular local profiles will be used.
+        Before M161, enabling this setting caused the settings stored in <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> profiles like bookmarks, autofill data, passwords, etc. to also be written to a file stored in the Roaming user profile folder or a location specified by the Administrator through the <ph name="ROAMING_PROFILE_LOCATION_POLICY_NAME">RoamingProfileLocation</ph> policy. Enabling this policy disabled cloud sync.
+
+        If this policy was disabled or left not set, only the regular local profiles were used.
 default: false
 example_value: true
 features:
@@ -23,6 +25,8 @@ owners:
 - pastarmovj@chromium.org
 schema:
   type: boolean
+# TODO(crbug.com/521893558): Cap `supported_on` at M160 (and remove `future_on`)
+# once M161 rolls out and `kSyncDisableLocalSyncBackend` is removed.
 supported_on:
 - chrome.win:57-
 - chrome.mac:88-
