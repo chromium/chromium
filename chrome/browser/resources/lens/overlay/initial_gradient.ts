@@ -2,53 +2,46 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '/strings.m.js';
+import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
-
-import {getTemplate} from './initial_gradient.html.js';
-
-export interface InitialGradientElement {
-  $: {
-    initialGradientScrim: HTMLElement,
-  };
-}
+import {getCss} from './initial_gradient.css.js';
+import {getHtml} from './initial_gradient.html.js';
 
 /*
  * Element responsible for showing an initial gradient.
  */
-export class InitialGradientElement extends PolymerElement {
+export class InitialGradientElement extends CrLitElement {
   static get is() {
     return 'initial-gradient';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
       scrimVisible: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
-
       shouldHideScrim: {
         type: Boolean,
-        value: false,
-        reflectToAttribute: true,
+        reflect: true,
       },
     };
   }
 
   // Whether or not the gradient scrim is visible.
-  declare private scrimVisible: boolean;
-
+  protected accessor scrimVisible: boolean = false;
   // Whether or not to prevent rendering the scrim. This uses CSS to
   // set the visibility to 0 which is required because transitioning the
   // opacity to 0 does not always completely fade out the gradient.
-  declare private shouldHideScrim: boolean;
+  protected accessor shouldHideScrim: boolean = false;
 
   setScrimVisible() {
     this.scrimVisible = true;

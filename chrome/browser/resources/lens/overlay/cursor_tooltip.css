@@ -1,0 +1,32 @@
+/* Copyright 2026 The Chromium Authors
+ * Use of this source code is governed by a BSD-style license that can be
+ * found in the LICENSE file. */
+
+/* #css_wrapper_metadata_start
+ * #type=style-lit
+ * #scheme=relative
+ * #css_wrapper_metadata_end */
+
+#cursorTooltip {
+  background-color: rgba(var(--color-scrim-rgb), 0.8);
+  border-radius: 8px;
+  left: var(--offset-left);
+  padding: 6px 12px;
+  pointer-events: none;
+  position: absolute;
+  transform: translateX(-50%);
+  transition: opacity 200ms ease-out;
+  top: var(--offset-top);
+  white-space: nowrap;
+}
+
+#cursorTooltipContainer.hidden {
+  visibility: hidden;
+}
+
+.tooltip-text {
+  color: var(--color-overlay-button-label);
+  font-size: 12px;
+  line-height: 20px;
+  vertical-align: middle;
+}

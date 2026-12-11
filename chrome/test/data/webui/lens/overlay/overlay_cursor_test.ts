@@ -151,7 +151,7 @@ suite('OverlayCursor', () => {
 
     // Hover over a object element.
     const objectLayer = selectionOverlayElement.$.objectSelectionLayer;
-    const objectElement = objectLayer.shadowRoot!.querySelector('.object')!;
+    const objectElement = objectLayer.shadowRoot.querySelector('.object')!;
 
     await simulateHover(objectElement);
 

@@ -45,10 +45,7 @@ build_webui("build_overlay") {
   }
 
   web_component_files = [
-    "cursor_tooltip.ts",
-    "initial_gradient.ts",
     "lens_overlay_app.ts",
-    "object_layer.ts",
     "overlay_shimmer_canvas.ts",
     "post_selection_renderer.ts",
     "region_selection.ts",
@@ -61,11 +58,17 @@ build_webui("build_overlay") {
     "browser_proxy.ts",
     "color_utils.ts",
     "cubic_bezier.ts",
+    "cursor_tooltip.html.ts",
+    "cursor_tooltip.ts",
     "find_words_in_region.ts",
     "help_bubble_mixin.ts",
     "hit.ts",
     "i18n_mixin.ts",
+    "initial_gradient.html.ts",
+    "initial_gradient.ts",
     "metrics_utils.ts",
+    "object_layer.html.ts",
+    "object_layer.ts",
     "overlay_border_glow.html.ts",
     "overlay_border_glow.ts",
     "performance_tracker.ts",
@@ -94,6 +97,9 @@ build_webui("build_overlay") {
   ]
 
   css_files = [
+    "cursor_tooltip.css",
+    "initial_gradient.css",
+    "object_layer.css",
     "overlay_border_glow.css",
     "side_panel/feedback_toast.css",
     "side_panel/side_panel_app.css",

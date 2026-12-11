@@ -4,11 +4,12 @@
 
 import '/strings.m.js';
 
+import {I18nMixinLit} from '//resources/cr_elements/i18n_mixin_lit.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
-import {PolymerElement} from '//resources/polymer/v3_0/polymer/polymer_bundled.min.js';
+import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import {getTemplate} from './cursor_tooltip.html.js';
-import {I18nMixin} from './i18n_mixin.js';
+import {getCss} from './cursor_tooltip.css.js';
+import {getHtml} from './cursor_tooltip.html.js';
 import {toPixels} from './values_converter.js';
 
 export interface CursorTooltipData {
@@ -32,7 +33,7 @@ export interface CursorTooltipElement {
 // Minimum distance in pixels between the cursor tooltip and the viewport edge.
 const VIEWPORT_MARGIN_PX = 8;
 
-const CursorTooltipElementBase = I18nMixin(PolymerElement);
+const CursorTooltipElementBase = I18nMixinLit(CrLitElement);
 
 /*
  * Element responsible for showing the cursor tooltip.
@@ -42,63 +43,48 @@ export class CursorTooltipElement extends CursorTooltipElementBase {
     return 'cursor-tooltip';
   }
 
-  static get template() {
-    return getTemplate();
+  static override get styles() {
+    return getCss();
   }
 
-  static get properties() {
+  override render() {
+    return getHtml.bind(this)();
+  }
+
+  static override get properties() {
     return {
-      canShowTooltipFromPrefs: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('canShowTooltipFromPrefs'),
-      },
-      currentTooltip: {
-        type: Number,
-        value: CursorTooltipType.NONE,
-      },
-      forceTooltipHidden: {
-        type: Boolean,
-        value: false,
-      },
-      isPointerInsideViewport: Boolean,
-      tooltipMessage: String,
+      currentTooltip: {type: Number},
+      forceTooltipHidden: {type: Boolean},
+      isPointerInsideViewport: {type: Boolean},
+      tooltipMessage: {type: String},
     };
   }
 
-  // Whether the users has used the feature enough to not need the helping
-  // tooltip anymore.
-  declare private canShowTooltipFromPrefs: boolean;
-
   // The current tooltip showing to the user.
-  declare private currentTooltip: CursorTooltipType;
-
+  private accessor currentTooltip: CursorTooltipType = CursorTooltipType.NONE;
   // Whether or not to force the tooltip as hidden.
-  declare private forceTooltipHidden: boolean;
-
+  private accessor forceTooltipHidden: boolean = false;
   // Whether or not the pointer is inside the web contents.
-  declare private isPointerInsideViewport: boolean;
-
+  private accessor isPointerInsideViewport: boolean = false;
   // The tooltip message string.
-  declare private tooltipMessage: string;
+  protected accessor tooltipMessage: string = '';
 
+  // Whether the user has used the feature enough to not need the helping
+  // tooltip anymore.
+  private readonly canShowTooltipFromPrefs: boolean =
+      loadTimeData.getBoolean('canShowTooltipFromPrefs');
   // The queued tooltip type.
   private queuedTooltipType?: CursorTooltipType;
-
-  // The queued tooltip message string.
-  private queuedTooltipMessage: string;
-
   // The current tooltip horizontal offset pixels.
-  private offsetLeftPx = 0;
-
+  private offsetLeftPx: number = 0;
   // The current tooltip vertical offset pixels.
-  private offsetTopPx = 0;
-
+  private offsetTopPx: number = 0;
   // Whether or not to pause tooltip changes. If true, the tooltip changes
   // will be queued and applied when this becomes unset. This allows the
   // tooltip to know what to display as soon as the pointer is released
   // if the user is selecting something, without changing the tooltip
   // during the selection.
-  private shouldPauseTooltipChanges = false;
+  private shouldPauseTooltipChanges: boolean = false;
 
   markPointerEnteredContentArea() {
     this.isPointerInsideViewport = true;
@@ -212,7 +198,7 @@ export class CursorTooltipElement extends CursorTooltipElementBase {
     this.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
   }
 
-  private getHiddenCursorClass(): string {
+  protected getHiddenCursorClass(): string {
     return this.isTooltipVisible() ? '' : 'hidden';
   }
 }
