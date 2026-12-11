@@ -125,9 +125,15 @@ public class SearchEngineAssets implements Destroyable {
         default void destroy() {}
     }
 
+    private static final SearchEngineIcon DEFAULT_FAVICON =
+            SearchEngineIcon.fromDrawableRes(R.drawable.ic_search_24dp, /* isMonochrome= */ true);
+    private static final SearchEngineIcon SETTINGS_DEFAULT_FAVICON =
+            SearchEngineIcon.fromDrawableRes(R.drawable.ic_globe_48dp, /* isMonochrome= */ true);
+
     private static @Nullable Boolean sIsChromeBrandedForTesting;
 
     private final FaviconFetcher mFaviconFetcher;
+    private final boolean mUseStarterPackVectorIcons;
     private final Map<String, SearchEngineIcon> mBuiltInIconCache = new HashMap<>();
     private boolean mIsDestroyed;
 
@@ -135,8 +141,17 @@ public class SearchEngineAssets implements Destroyable {
         this(new LargeIconBridge(browserContext));
     }
 
-    public SearchEngineAssets(FaviconFetcher faviconFetcher) {
+    /**
+     * Creates a {@link SearchEngineAssets} instance with a custom {@link FaviconFetcher}.
+     *
+     * @param faviconFetcher Strategy for fetching local page favicons.
+     * @param useStarterPackVectorIcons Whether starter pack engines resolve to monochrome vector
+     *     drawables (e.g. in the omnibox) instead of falling through to default/page favicons (e.g.
+     *     in settings to match desktop).
+     */
+    public SearchEngineAssets(FaviconFetcher faviconFetcher, boolean useStarterPackVectorIcons) {
         mFaviconFetcher = faviconFetcher;
+        mUseStarterPackVectorIcons = useStarterPackVectorIcons;
     }
 
     @VisibleForTesting
@@ -160,7 +175,8 @@ public class SearchEngineAssets implements Destroyable {
                     public void destroy() {
                         bridge.destroy();
                     }
-                });
+                },
+                /* useStarterPackVectorIcons= */ true);
     }
 
     @Override
@@ -252,14 +268,17 @@ public class SearchEngineAssets implements Destroyable {
             TemplateUrl templateUrl,
             @Px int desiredSizePx,
             Callback<@Nullable SearchEngineIcon> callback) {
-        @StarterPackId int starterPackId = templateUrl.getStarterPackId();
-        if (starterPackId != StarterPackId.NONE) {
-            // TODO(crbug.com/522176230): Apply desiredSizePx to regenerate starter pack icons.
-            @DrawableRes int drawableRes = getStarterPackDrawableRes(starterPackId);
-            if (drawableRes != Resources.ID_NULL) {
-                callback.onResult(
-                        SearchEngineIcon.fromDrawableRes(drawableRes, /* isMonochrome= */ true));
-                return;
+        if (mUseStarterPackVectorIcons) {
+            @StarterPackId int starterPackId = templateUrl.getStarterPackId();
+            if (starterPackId != StarterPackId.NONE) {
+                // TODO(crbug.com/522176230): Apply desiredSizePx to regenerate starter pack icons.
+                @DrawableRes int drawableRes = getStarterPackDrawableRes(starterPackId);
+                if (drawableRes != Resources.ID_NULL) {
+                    callback.onResult(
+                            SearchEngineIcon.fromDrawableRes(
+                                    drawableRes, /* isMonochrome= */ true));
+                    return;
+                }
             }
         }
         retrieveFaviconFromDefaultResources(
@@ -318,8 +337,12 @@ public class SearchEngineAssets implements Destroyable {
 
     /** Returns the monochrome default fallback search engine {@link SearchEngineIcon}. */
     public static SearchEngineIcon getDefaultFavicon() {
-        return SearchEngineIcon.fromDrawableRes(
-                R.drawable.ic_search_24dp, /* isMonochrome= */ true);
+        return DEFAULT_FAVICON;
+    }
+
+    /** Returns the monochrome default fallback {@link SearchEngineIcon} for settings. */
+    public static SearchEngineIcon getSettingsDefaultFavicon() {
+        return SETTINGS_DEFAULT_FAVICON;
     }
 
     /** Overrides {@link BuildConfig#IS_CHROME_BRANDED} for testing. */

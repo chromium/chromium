@@ -33,6 +33,8 @@ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.extensions.ExtensionSearchEngineCoordinator;
 import org.chromium.chrome.browser.ui.extensions.ExtensionUi;
 import org.chromium.chrome.browser.ui.extensions.ExtensionUiBackend;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
@@ -48,6 +50,7 @@ public class SiteSearchSettingsUnitTest {
     private @Mock Profile mProfile;
     private @Mock TemplateUrlService mTemplateUrlService;
     private @Mock LargeIconBridge.Natives mLargeIconBridgeJni;
+    private @Mock FaviconHelper.Natives mFaviconHelperJni;
     private @Mock ExtensionUiBackend mExtensionUiBackend;
     private @Mock ExtensionSearchEngineCoordinator mExtensionSearchEngineCoordinator;
     private @Mock SearchEngineSettingsDataProvider mSettingsDataProvider;
@@ -57,6 +60,8 @@ public class SiteSearchSettingsUnitTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         when(mTemplateUrlService.createSettingsDataProvider()).thenReturn(mSettingsDataProvider);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
         ExtensionUi.setBackendForTesting(mExtensionUiBackend);
         ServiceLoaderUtil.setInstanceForTesting(
                 ExtensionSearchEngineCoordinator.class, mExtensionSearchEngineCoordinator);

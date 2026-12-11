@@ -36,9 +36,12 @@ import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactoryJn
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.common.SiteSearchProperties;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.prefs.PrefService;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.components.search_engines.StarterPackId;
 import org.chromium.components.search_engines.TemplateUrl;
@@ -67,6 +70,7 @@ public class InactiveShortcutMediatorUnitTest {
     @Mock private Profile mProfile;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private Callback<String> mOnRemoveSearchEngine;
     @Mock private AimEligibilityServiceFactory.Natives mAimEligibilityNativesMock;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
@@ -84,6 +88,8 @@ public class InactiveShortcutMediatorUnitTest {
         doReturn(mPrefServiceMock).when(mUserPrefsJniMock).get(any(Profile.class));
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
         AimEligibilityServiceFactoryJni.setInstanceForTesting(mAimEligibilityNativesMock);
 
         mModelList = new ModelList();
@@ -241,6 +247,10 @@ public class InactiveShortcutMediatorUnitTest {
         initMediator();
 
         PropertyModel model = mModelList.get(0).model;
+        assertEquals(
+                SearchEngineIcon.fromDrawableRes(
+                        R.drawable.ic_globe_48dp, /* isMonochrome= */ true),
+                model.get(SiteSearchProperties.ICON));
         ListMenuDelegate delegate = model.get(SiteSearchProperties.MENU_DELEGATE);
         assertNotNull(delegate);
 

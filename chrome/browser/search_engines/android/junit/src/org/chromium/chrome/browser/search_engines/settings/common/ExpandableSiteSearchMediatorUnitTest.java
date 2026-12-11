@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import android.content.Context;
@@ -32,6 +33,8 @@ import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactory;
 import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactoryJni;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.search_engines.FakeTemplateUrl;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
@@ -53,6 +56,7 @@ public class ExpandableSiteSearchMediatorUnitTest {
     @Mock private Profile mProfile;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private AimEligibilityServiceFactory.Natives mAimEligibilityNativesMock;
     @Mock private SearchEngineSettingsDataProvider mSettingsDataProvider;
 
@@ -71,6 +75,8 @@ public class ExpandableSiteSearchMediatorUnitTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         AimEligibilityServiceFactoryJni.setInstanceForTesting(mAimEligibilityNativesMock);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
         mModelList = new ModelList();
 
         mMediator =

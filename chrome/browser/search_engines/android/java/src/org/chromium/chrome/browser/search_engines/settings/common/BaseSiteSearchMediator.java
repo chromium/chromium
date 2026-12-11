@@ -17,9 +17,10 @@ import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactory;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.SearchEngineIconUtils;
-import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
 import org.chromium.components.favicon.LargeIconBridge;
 import org.chromium.components.omnibox.OmniboxFeatures;
+import org.chromium.components.search_engines.SearchEngineAssets;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.components.search_engines.StarterPackId;
 import org.chromium.components.search_engines.TemplateUrl;
@@ -47,10 +48,12 @@ public abstract class BaseSiteSearchMediator
     protected final ModelList mModelList;
     protected final Profile mProfile;
     protected final TemplateUrlService mTemplateUrlService;
+    protected final SearchEngineAssets mSearchEngineAssets;
     protected final LargeIconBridge mLargeIconBridge;
     protected final int mFaviconSize;
     protected final Map<GURL, Bitmap> mIconCache = new HashMap<>();
     protected final SearchEngineSettingsDataProvider mSettingsDataProvider;
+    private boolean mIsDestroyed;
 
     /**
      * Constructs the base mediator and initializes core dependencies.
@@ -71,8 +74,13 @@ public abstract class BaseSiteSearchMediator
         mProfile = profile;
         mTemplateUrlService = TemplateUrlServiceFactory.getForProfile(profile);
         mSettingsDataProvider = settingsDataProvider;
+        mSearchEngineAssets =
+                new SearchEngineAssets(
+                        SearchEngineIconUtils.createFaviconFetcher(profile),
+                        /* useStarterPackVectorIcons= */ false);
         mLargeIconBridge = new LargeIconBridge(profile);
-        mFaviconSize = context.getResources().getDimensionPixelSize(R.dimen.default_favicon_size);
+        mFaviconSize =
+                context.getResources().getDimensionPixelSize(R.dimen.search_engine_favicon_size);
     }
 
     /**
@@ -91,7 +99,9 @@ public abstract class BaseSiteSearchMediator
 
     /** Cleans up native resources and observers. Must be called when the UI is destroyed. */
     public void destroy() {
+        mIsDestroyed = true;
         mTemplateUrlService.removeObserver(this);
+        mSearchEngineAssets.destroy();
         mLargeIconBridge.destroy();
         // mSettingsDataProvider is owned and closed by the settings fragment.
     }
@@ -118,8 +128,7 @@ public abstract class BaseSiteSearchMediator
                         .with(SiteSearchProperties.MENU_DELEGATE, createMenuDelegate(url))
                         .with(
                                 SiteSearchProperties.ICON,
-                                FaviconUtils.createGenericFaviconBitmap(
-                                        mContext, mFaviconSize, null))
+                                SearchEngineAssets.getSettingsDefaultFavicon())
                         .build();
 
         fetchFavicon(url, model);
@@ -133,37 +142,39 @@ public abstract class BaseSiteSearchMediator
      * @param model The PropertyModel to update once the favicon is fetched.
      */
     protected void fetchFavicon(TemplateUrl templateUrl, PropertyModel model) {
-        // Since we're fetching the favicon from Google server, we're using the origin as the page
-        // URL rather than using {@link TemplateUrl#getFaviconURL()}
+        // Read the origin synchronously so the deferred callback never touches TemplateUrl.
         GURL pageUrl = new GURL(templateUrl.getURL()).getOrigin();
-        executeIconUpdate(
-                mContext,
-                model,
-                SiteSearchProperties.ICON,
+        mSearchEngineAssets.retrieveFavicon(
+                mTemplateUrlService,
                 templateUrl,
-                pageUrl,
-                mLargeIconBridge,
-                mIconCache);
+                mFaviconSize,
+                icon -> {
+                    if (mIsDestroyed) return;
+                    if (icon != null) {
+                        model.set(SiteSearchProperties.ICON, icon);
+                        return;
+                    }
+                    fetchFallbackIconFromGoogleServer(pageUrl, model);
+                });
     }
 
-    /** Wrapper for the static SearchEngineIconUtils.updateIcon to allow mocking in tests. */
-    @VisibleForTesting
-    void executeIconUpdate(
-            Context context,
-            PropertyModel model,
-            PropertyModel.WritableObjectPropertyKey<Bitmap> propertyKey,
-            TemplateUrl templateUrl,
-            GURL pageUrl,
-            LargeIconBridge largeIconBridge,
-            Map<GURL, Bitmap> iconCache) {
-        SearchEngineIconUtils.updateIcon(
-                context,
-                model,
-                propertyKey,
-                templateUrl.getBuiltInSearchEngineIcon(),
+    private void fetchFallbackIconFromGoogleServer(GURL pageUrl, PropertyModel model) {
+        if (GURL.isEmptyOrInvalid(pageUrl)) return;
+        Bitmap cachedBitmap = mIconCache.get(pageUrl);
+        if (cachedBitmap != null) {
+            model.set(SiteSearchProperties.ICON, SearchEngineIcon.fromBitmap(cachedBitmap));
+            return;
+        }
+        SearchEngineIconUtils.fetchIconFromGoogleServer(
+                mContext,
                 pageUrl,
-                largeIconBridge,
-                iconCache);
+                mLargeIconBridge,
+                mIconCache,
+                bitmap -> {
+                    if (!mIsDestroyed) {
+                        model.set(SiteSearchProperties.ICON, SearchEngineIcon.fromBitmap(bitmap));
+                    }
+                });
     }
 
     /**

@@ -221,6 +221,19 @@ public class SearchEngineAssetsUnitTest {
     }
 
     @Test
+    public void testGetSettingsDefaultFavicon() {
+        SearchEngineIcon settingsDefaultIcon = SearchEngineAssets.getSettingsDefaultFavicon();
+        assertEquals(
+                SearchEngineIcon.fromDrawableRes(
+                        R.drawable.ic_globe_48dp, /* isMonochrome= */ true),
+                settingsDefaultIcon);
+        assertTrue(settingsDefaultIcon.isMonochrome());
+        assertEquals(
+                R.drawable.ic_globe_48dp,
+                Shadows.shadowOf(settingsDefaultIcon.toDrawable(mContext)).getCreatedFromResId());
+    }
+
+    @Test
     public void testIconEquality() {
         SearchEngineIcon resIcon1 =
                 SearchEngineIcon.fromDrawableRes(R.drawable.ic_star_24dp, /* isMonochrome= */ true);
@@ -298,7 +311,7 @@ public class SearchEngineAssetsUnitTest {
 
     @Test
     public void testRetrieveFavicon_CustomFaviconFetcherSuccess() {
-        var assets = new SearchEngineAssets(mFaviconFetcher);
+        var assets = new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ true);
         doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
                 .when(mTemplateUrlService)
                 .getSearchEngineTypeFromTemplateUrl("example.com");
@@ -317,7 +330,7 @@ public class SearchEngineAssetsUnitTest {
 
     @Test
     public void testRetrieveFavicon_CustomFaviconFetcherReturnsNull() {
-        var assets = new SearchEngineAssets(mFaviconFetcher);
+        var assets = new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ true);
         doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
                 .when(mTemplateUrlService)
                 .getSearchEngineTypeFromTemplateUrl("example.com");
@@ -336,7 +349,7 @@ public class SearchEngineAssetsUnitTest {
 
     @Test
     public void testRetrieveFavicon_CustomFaviconFetcherWillNotCall() {
-        var assets = new SearchEngineAssets(mFaviconFetcher);
+        var assets = new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ true);
         doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
                 .when(mTemplateUrlService)
                 .getSearchEngineTypeFromTemplateUrl("example.com");
@@ -351,7 +364,7 @@ public class SearchEngineAssetsUnitTest {
 
     @Test
     public void testRetrieveFavicon_CustomFaviconFetcherIgnoredAfterDestroy() {
-        var assets = new SearchEngineAssets(mFaviconFetcher);
+        var assets = new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ true);
         doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
                 .when(mTemplateUrlService)
                 .getSearchEngineTypeFromTemplateUrl("example.com");
@@ -368,6 +381,48 @@ public class SearchEngineAssetsUnitTest {
 
         verify(mFaviconFetcher).destroy();
         verify(mCallback, never()).onResult(any());
+    }
+
+    @Test
+    public void testRetrieveFavicon_StarterPackVectorIconsDisabled_UsesPageFavicon() {
+        var assets =
+                new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ false);
+        doReturn(StarterPackId.BOOKMARKS).when(mTemplateUrl).getStarterPackId();
+        doReturn("chrome://bookmarks/?q={searchTerms}").when(mTemplateUrl).getURL();
+        doReturn("@bookmarks").when(mTemplateUrl).getKeyword();
+        doReturn(SearchEngineType.SEARCH_ENGINE_OTHER)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("@bookmarks");
+        doReturn(true)
+                .when(mFaviconFetcher)
+                .fetch(
+                        eq(new GURL("chrome://bookmarks/")),
+                        eq(DESIRED_SIZE_PX),
+                        mBitmapCallbackCaptor.capture());
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+
+        mBitmapCallbackCaptor.getValue().onResult(mBitmap);
+        verify(mCallback).onResult(SearchEngineIcon.fromBitmap(mBitmap));
+    }
+
+    @Test
+    public void testRetrieveFavicon_StarterPackVectorIconsDisabled_GoogleUsesGoogleLogo() {
+        var assets =
+                new SearchEngineAssets(mFaviconFetcher, /* useStarterPackVectorIcons= */ false);
+        doReturn(StarterPackId.AI_MODE).when(mTemplateUrl).getStarterPackId();
+        doReturn("@aimode").when(mTemplateUrl).getKeyword();
+        doReturn(SearchEngineType.SEARCH_ENGINE_GOOGLE)
+                .when(mTemplateUrlService)
+                .getSearchEngineTypeFromTemplateUrl("@aimode");
+
+        assets.retrieveFavicon(mTemplateUrlService, mTemplateUrl, DESIRED_SIZE_PX, mCallback);
+
+        verify(mFaviconFetcher, never()).fetch(any(), anyInt(), any());
+        verify(mCallback)
+                .onResult(
+                        SearchEngineIcon.fromDrawableRes(
+                                R.drawable.ic_logo_googleg_20dp, /* isMonochrome= */ false));
     }
 
     private void verifyStarterPackFavicon(

@@ -30,6 +30,8 @@ import org.chromium.chrome.browser.search_engines.ExtensionControlHandler;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.common.SiteSearchProperties;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
@@ -57,6 +59,7 @@ public class ExtensionSearchEngineMediatorUnitTest {
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private SearchEngineSettingsDataProvider mSettingsDataProvider;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private TemplateUrl mTemplateUrl;
     @Mock private ModelList mModelList;
     @Mock private CustomTabLauncher mCustomTabLauncher;
@@ -70,6 +73,8 @@ public class ExtensionSearchEngineMediatorUnitTest {
         mContext = RuntimeEnvironment.getApplication();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
         ExtensionControlHandler.setFactoryForTesting(() -> mMockExtensionControlHandler);
 
         when(mSettingsDataProvider.getTemplateUrlsByCategory(TemplateUrlCategory.EXTENSION))

@@ -31,6 +31,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.common.SiteSearchProperties;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
 import org.chromium.components.search_engines.TemplateUrl;
@@ -43,6 +45,7 @@ import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
 import org.chromium.ui.modelutil.ModelListAdapter;
 import org.chromium.ui.modelutil.PropertyModel;
+import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,6 +63,7 @@ public class CustomSearchEngineMediatorUnitTest {
     @Mock private SearchEngineSettingsDataProvider mSettingsDataProvider;
     @Mock private TemplateUrl mTemplateUrl;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private Callback<String> mOnEditSearchEngine;
     @Mock private Callback<String> mOnRemoveSearchEngine;
 
@@ -71,6 +75,8 @@ public class CustomSearchEngineMediatorUnitTest {
         mResources = mContext.getResources();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
 
         List<TemplateUrl> urls = new ArrayList<>();
         urls.add(mTemplateUrl);
@@ -78,6 +84,7 @@ public class CustomSearchEngineMediatorUnitTest {
                 .thenReturn(urls);
         when(mTemplateUrl.getKeyword()).thenReturn("keyword");
         when(mTemplateUrl.getShortName()).thenReturn("My Search Engine");
+        when(mTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
 
         doAnswer(
                         invocation -> {

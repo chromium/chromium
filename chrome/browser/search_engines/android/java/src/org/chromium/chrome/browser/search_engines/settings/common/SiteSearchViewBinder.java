@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.search_engines.settings.common;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ImageView;
@@ -14,6 +15,7 @@ import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+import androidx.core.widget.ImageViewCompat;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -21,6 +23,7 @@ import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
 import org.chromium.components.browser_ui.widget.containment.ContainmentItemController;
 import org.chromium.components.browser_ui.widget.containment.ContainmentViewStyler;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.ui.listmenu.ListMenuButton;
 import org.chromium.ui.listmenu.ListMenuDelegate;
 import org.chromium.ui.modelutil.PropertyKey;
@@ -51,7 +54,19 @@ public class SiteSearchViewBinder {
         } else if (SiteSearchProperties.SITE_SHORTCUT == propertyKey) {
             holder.mShortcut.setText(model.get(SiteSearchProperties.SITE_SHORTCUT));
         } else if (SiteSearchProperties.ICON == propertyKey) {
-            holder.mIcon.setImageBitmap(model.get(SiteSearchProperties.ICON));
+            SearchEngineIcon icon = model.get(SiteSearchProperties.ICON);
+            if (icon == null) {
+                holder.mIcon.setImageDrawable(null);
+                ImageViewCompat.setImageTintList(holder.mIcon, null);
+            } else {
+                Context context = view.getContext();
+                holder.mIcon.setImageDrawable(icon.toDrawable(context));
+                ImageViewCompat.setImageTintList(
+                        holder.mIcon,
+                        icon.isMonochrome()
+                                ? context.getColorStateList(R.color.default_icon_color_tint_list)
+                                : null);
+            }
         } else if (SiteSearchProperties.ON_CLICK == propertyKey) {
             view.setOnClickListener(model.get(SiteSearchProperties.ON_CLICK));
         } else if (SiteSearchProperties.TEXT == propertyKey) {

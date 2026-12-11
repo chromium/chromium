@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.search_engines.settings.common;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.robolectric.Shadows.shadowOf;
@@ -24,6 +25,7 @@ import androidx.core.view.AccessibilityDelegateCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
+import androidx.core.widget.ImageViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ApplicationProvider;
 
@@ -39,6 +41,7 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.search_engines.R;
 import org.chromium.components.browser_ui.widget.containment.ContainerStyle;
 import org.chromium.components.browser_ui.widget.containment.ContainmentItemController;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.ui.listmenu.ListMenuButton;
 import org.chromium.ui.listmenu.ListMenuDelegate;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -114,12 +117,44 @@ public class SiteSearchViewBinderUnitTest {
     }
 
     @Test
-    public void testBindIcon() {
+    public void testBindIcon_Bitmap() {
         Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
-        mModel.set(SiteSearchProperties.ICON, bitmap);
+        mModel.set(SiteSearchProperties.ICON, SearchEngineIcon.fromBitmap(bitmap));
         SiteSearchViewBinder.bind(mModel, mView, SiteSearchProperties.ICON);
 
         assertEquals(bitmap, ((BitmapDrawable) mIconView.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(mIconView));
+    }
+
+    @Test
+    public void testBindIcon_MonochromeTintedAndClearedOnRebind() {
+        SearchEngineIcon monochromeIcon =
+                SearchEngineIcon.fromDrawableRes(R.drawable.ic_star_24dp, /* isMonochrome= */ true);
+        mModel.set(SiteSearchProperties.ICON, monochromeIcon);
+        SiteSearchViewBinder.bind(mModel, mView, SiteSearchProperties.ICON);
+
+        assertEquals(
+                R.drawable.ic_star_24dp, shadowOf(mIconView.getDrawable()).getCreatedFromResId());
+        assertEquals(
+                mContext.getColorStateList(R.color.default_icon_color_tint_list),
+                ImageViewCompat.getImageTintList(mIconView));
+
+        // Rebinding a full-color icon on the same recycled view clears the tint.
+        Bitmap bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+        mModel.set(SiteSearchProperties.ICON, SearchEngineIcon.fromBitmap(bitmap));
+        SiteSearchViewBinder.bind(mModel, mView, SiteSearchProperties.ICON);
+
+        assertEquals(bitmap, ((BitmapDrawable) mIconView.getDrawable()).getBitmap());
+        assertNull(ImageViewCompat.getImageTintList(mIconView));
+    }
+
+    @Test
+    public void testBindIcon_Null() {
+        mModel.set(SiteSearchProperties.ICON, null);
+        SiteSearchViewBinder.bind(mModel, mView, SiteSearchProperties.ICON);
+
+        assertNull(mIconView.getDrawable());
+        assertNull(ImageViewCompat.getImageTintList(mIconView));
     }
 
     @Test

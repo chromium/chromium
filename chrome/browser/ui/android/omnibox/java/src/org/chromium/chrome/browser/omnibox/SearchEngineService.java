@@ -248,7 +248,9 @@ public class SearchEngineService implements Destroyable, TemplateUrlServiceObser
     private static SearchEngineService buildForProfile(Profile profile) {
         return new SearchEngineService(
                 profile,
-                new SearchEngineAssets(SearchEngineIconUtils.createFaviconFetcher(profile)),
+                new SearchEngineAssets(
+                        SearchEngineIconUtils.createFaviconFetcher(profile),
+                        /* useStarterPackVectorIcons= */ true),
                 ImageFetcherFactory.createImageFetcher(
                         ImageFetcherConfig.IN_MEMORY_WITH_DISK_CACHE,
                         profile.getProfileKey(),

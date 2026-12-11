@@ -36,6 +36,8 @@ import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactory;
 import org.chromium.chrome.browser.search_engines.AimEligibilityServiceFactoryJni;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.common.SearchEngineListPreference;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.omnibox.OmniboxFeatureList;
 import org.chromium.components.prefs.PrefService;
@@ -47,6 +49,7 @@ import org.chromium.components.search_engines.TemplateUrlService.TemplateUrlServ
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.components.user_prefs.UserPrefsJni;
 import org.chromium.ui.modaldialog.ModalDialogManager;
+import org.chromium.url.GURL;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +67,7 @@ public class InactiveShortcutCoordinatorUnitTest {
     @Mock private ModalDialogManager mModalDialogManager;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private AimEligibilityServiceFactory.Natives mAimEligibilityNativesMock;
     @Mock private UserPrefs.Natives mUserPrefsJniMock;
     @Mock private PrefService mPrefServiceMock;
@@ -82,6 +86,8 @@ public class InactiveShortcutCoordinatorUnitTest {
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         AimEligibilityServiceFactoryJni.setInstanceForTesting(mAimEligibilityNativesMock);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
 
         doAnswer(
                         invocation -> {
@@ -93,6 +99,7 @@ public class InactiveShortcutCoordinatorUnitTest {
                 .runWhenLoaded(any());
 
         mTemplateUrl = buildMockTemplateUrl("test1", /* prepopulatedId= */ 0);
+        when(mTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
 
         List<TemplateUrl> urls = new ArrayList<>();
         urls.add(mTemplateUrl);
@@ -127,6 +134,7 @@ public class InactiveShortcutCoordinatorUnitTest {
         TemplateUrlServiceObserver observer = mObserverCaptor.getValue();
 
         TemplateUrl secondTemplateUrl = buildMockTemplateUrl("test2", /* prepopulatedId= */ 0);
+        when(secondTemplateUrl.getFaviconURL()).thenReturn(GURL.emptyGURL());
 
         List<TemplateUrl> newUrls = new ArrayList<>();
         newUrls.add(mTemplateUrl);

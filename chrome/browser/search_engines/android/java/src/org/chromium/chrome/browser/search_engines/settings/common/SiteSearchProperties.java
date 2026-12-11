@@ -4,13 +4,13 @@
 
 package org.chromium.chrome.browser.search_engines.settings.common;
 
-import android.graphics.Bitmap;
 import android.view.View.OnClickListener;
 
 import androidx.annotation.IntDef;
 import androidx.recyclerview.widget.RecyclerView.Adapter;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.components.search_engines.SearchEngineAssets.SearchEngineIcon;
 import org.chromium.ui.listmenu.ListMenuDelegate;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel.WritableIntDefPropertyKey;
@@ -46,7 +46,8 @@ public class SiteSearchProperties {
             new WritableObjectPropertyKey<>();
     public static final WritableObjectPropertyKey<String> SITE_SHORTCUT =
             new WritableObjectPropertyKey<>();
-    public static final WritableObjectPropertyKey<Bitmap> ICON = new WritableObjectPropertyKey<>();
+    public static final WritableObjectPropertyKey<SearchEngineIcon> ICON =
+            new WritableObjectPropertyKey<>();
     public static final WritableObjectPropertyKey<OnClickListener> ON_CLICK =
             new WritableObjectPropertyKey<>();
     public static final WritableObjectPropertyKey<String> TEXT = new WritableObjectPropertyKey<>();

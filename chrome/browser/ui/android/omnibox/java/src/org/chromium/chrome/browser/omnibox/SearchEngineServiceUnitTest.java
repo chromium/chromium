@@ -106,7 +106,8 @@ public class SearchEngineServiceUnitTest {
         shadowOf(mBitmap).appendDescription("test");
         mSearchEngineAssets =
                 new SearchEngineAssets(
-                        SearchEngineIconUtils.createFaviconFetcher(mProfile, mFaviconHelper));
+                        SearchEngineIconUtils.createFaviconFetcher(mProfile, mFaviconHelper),
+                        /* useStarterPackVectorIcons= */ true);
 
         lenient().doReturn(true).when(mProfile).isNativeInitialized();
         SearchEngineServiceJni.setInstanceForTesting(mSearchEngineServiceNatives);

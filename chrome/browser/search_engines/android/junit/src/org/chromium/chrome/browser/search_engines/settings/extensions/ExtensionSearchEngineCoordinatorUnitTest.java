@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import android.content.Context;
 
@@ -26,6 +27,8 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.search_engines.ExtensionControlHandler;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.settings.common.SearchEngineListPreference;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+import org.chromium.chrome.browser.ui.favicon.FaviconHelperJni;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
 import org.chromium.components.favicon.LargeIconBridgeJni;
 import org.chromium.components.search_engines.SearchEngineSettingsDataProvider;
@@ -42,6 +45,7 @@ public class ExtensionSearchEngineCoordinatorUnitTest {
     @Mock private CustomTabLauncher mCustomTabLauncher;
     @Mock private TemplateUrlService mTemplateUrlService;
     @Mock private LargeIconBridgeJni mLargeIconBridgeJni;
+    @Mock private FaviconHelper.Natives mFaviconHelperJni;
     @Mock private ExtensionControlHandler mMockExtensionControlHandler;
     @Mock private SearchEngineSettingsDataProvider mSettingsDataProvider;
 
@@ -52,6 +56,8 @@ public class ExtensionSearchEngineCoordinatorUnitTest {
         mContext = ApplicationProvider.getApplicationContext();
         TemplateUrlServiceFactory.setInstanceForTesting(mTemplateUrlService);
         LargeIconBridgeJni.setInstanceForTesting(mLargeIconBridgeJni);
+        FaviconHelperJni.setInstanceForTesting(mFaviconHelperJni);
+        when(mFaviconHelperJni.init()).thenReturn(1L);
         ExtensionControlHandler.setFactoryForTesting(() -> mMockExtensionControlHandler);
 
         doAnswer(
