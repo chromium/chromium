@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/tabs/tab_menu_model.h"
 #include "chrome/browser/ui/tabs/tab_menu_model_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "components/tabs/public/tab_interface.h"
 #include "mojo/public/mojom/base/error.mojom.h"
 #include "ui/base/base_window.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
@@ -33,8 +34,7 @@ TabContextMenuAdapterImpl::ShowTabContextMenu(tabs::TabHandle handle,
         mojo_base::mojom::Code::kNotFound, "TabStripModel not found"));
   }
 
-  int tab_index = tab_strip_model_->GetIndexOfTab(handle.Get());
-  if (tab_index == TabStripModel::kNoTab) {
+  if (!tab_strip_model_->ContainsTab(handle)) {
     return base::unexpected(mojo_base::mojom::Error::New(
         mojo_base::mojom::Code::kNotFound, "Tab not found"));
   }
@@ -44,7 +44,7 @@ TabContextMenuAdapterImpl::ShowTabContextMenu(tabs::TabHandle handle,
 
   auto menu_model = std::make_unique<TabMenuModel>(
       context_menu_controller_.get(), TabMenuModelDelegate::From(browser_),
-      tab_strip_model_, tab_index);
+      tab_strip_model_, handle);
 
   TabMenuModel* menu_model_ptr = menu_model.get();
   context_menu_controller_->LoadModel(std::move(menu_model), menu_model_ptr);
@@ -65,7 +65,7 @@ bool TabContextMenuAdapterImpl::IsContextMenuCommandEnabled(
     tabs::TabInterface* tab,
     TabStripModel::ContextMenuCommand command_id) {
   return tab_strip_model_->IsContextMenuCommandEnabled(
-      tab_strip_model_->GetIndexOfTab(tab), command_id);
+      tab ? tab->GetHandle() : tabs::TabHandle::Null(), command_id);
 }
 
 bool TabContextMenuAdapterImpl::IsContextMenuCommandAlerted(
@@ -78,7 +78,7 @@ void TabContextMenuAdapterImpl::ExecuteContextMenuCommand(
     TabStripModel::ContextMenuCommand command_id,
     int event_flags) {
   tab_strip_model_->ExecuteContextMenuCommand(
-      tab_strip_model_->GetIndexOfTab(tab), command_id);
+      tab ? tab->GetHandle() : tabs::TabHandle::Null(), command_id);
 }
 
 bool TabContextMenuAdapterImpl::GetContextMenuAccelerator(

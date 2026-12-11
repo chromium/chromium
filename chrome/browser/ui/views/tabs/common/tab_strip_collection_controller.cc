@@ -516,19 +516,17 @@ void TabStripCollectionController::ShowTabContextMenu(
     const gfx::Point& point,
     ui::mojom::MenuSourceType source_type) {
   const tabs::TabInterface* tab = collection_node->GetTabInterface();
-
-  std::optional<int> tab_index = model_->GetIndexOfTab(tab);
-  if (!tab_index.has_value()) {
+  if (!model_->ContainsTab(tab)) {
     return;
   }
 
+  const tabs::TabHandle handle = tab->GetHandle();
   context_menu_controller_ =
-      std::make_unique<TabContextMenuController>(tab->GetHandle(), this);
+      std::make_unique<TabContextMenuController>(handle, this);
 
   auto model = std::make_unique<TabMenuModel>(
       context_menu_controller_.get(),
-      TabMenuModelDelegate::From(browser_view_->browser()), model_,
-      tab_index.value());
+      TabMenuModelDelegate::From(browser_view_->browser()), model_, handle);
 
   CHECK(browser_view_->tab_strip_view());
   expand_on_hover_lock_ = browser_view_->tab_strip_view()->GetExpandOnHoverLock(
@@ -594,8 +592,8 @@ bool TabStripCollectionController::IsContextMenuCommandChecked(
 bool TabStripCollectionController::IsContextMenuCommandEnabled(
     tabs::TabInterface* tab,
     TabStripModel::ContextMenuCommand command_id) {
-  return model_->IsContextMenuCommandEnabled(model_->GetIndexOfTab(tab),
-                                             command_id);
+  return model_->IsContextMenuCommandEnabled(
+      tab ? tab->GetHandle() : tabs::TabHandle::Null(), command_id);
 }
 
 bool TabStripCollectionController::IsContextMenuCommandAlerted(
@@ -607,7 +605,8 @@ void TabStripCollectionController::ExecuteContextMenuCommand(
     tabs::TabInterface* tab,
     TabStripModel::ContextMenuCommand command_id,
     int event_flags) {
-  model_->ExecuteContextMenuCommand(model_->GetIndexOfTab(tab), command_id);
+  model_->ExecuteContextMenuCommand(
+      tab ? tab->GetHandle() : tabs::TabHandle::Null(), command_id);
 }
 
 bool TabStripCollectionController::GetContextMenuAccelerator(
