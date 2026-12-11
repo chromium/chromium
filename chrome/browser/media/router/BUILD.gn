@@ -57,6 +57,7 @@ static_library("media_router_feature") {
     "//content/public/common",
     "//crypto",
     "//media",
+    "//net",
   ]
 
   if (is_chromeos) {

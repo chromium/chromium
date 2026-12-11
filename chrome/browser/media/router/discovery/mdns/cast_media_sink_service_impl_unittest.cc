@@ -5,6 +5,7 @@
 #include "chrome/browser/media/router/discovery/mdns/cast_media_sink_service_impl.h"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "base/test/gmock_callback_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
+#include "base/test/scoped_command_line.h"
 #include "base/test/simple_test_clock.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/timer/mock_timer.h"
@@ -1578,10 +1580,20 @@ TEST_P(CastMediaSinkServiceImplTest, TestAccessCodeSinkNotAddedToNetworkCache) {
 }
 
 TEST_P(CastMediaSinkServiceImplTest, TestOpenChannelFailsForInvalidIP) {
-  std::vector<std::string> invalid_ips = {kPubliclyRoutableIPv4Address,
-                                          "127.0.0.1"};
+  std::vector<std::string> invalid_ips = {
+      kPubliclyRoutableIPv4Address,
+      "127.0.0.1",
+      // Unspecified and "this network" addresses connect to the local host.
+      "0.0.0.0",
+      "0.1.2.3",
+      "::",
+      // IPv4-mapped IPv6 forms of loopback and unspecified addresses.
+      "::ffff:127.0.0.1",
+      "::ffff:0.0.0.0",
+  };
 
   for (const auto& ip_str : invalid_ips) {
+    SCOPED_TRACE(ip_str);
     MediaSinkInternal cast_sink = CreateCastSink(1);
 
     net::IPAddress address;
@@ -1603,6 +1615,63 @@ TEST_P(CastMediaSinkServiceImplTest, TestOpenChannelFailsForInvalidIP) {
     media_sink_service_impl_.OpenChannel(
         cast_sink, nullptr, CastMediaSinkServiceImpl::SinkSource::kMdns,
         mock_callback.Get(),
+        media_sink_service_impl_.CreateCastSocketOpenParams(cast_sink));
+  }
+}
+
+TEST_P(CastMediaSinkServiceImplTest,
+       TestOpenChannelFailsForLocalHostIPWhenAllIPsAllowed) {
+  // The CastAllowAllIPs policy allows publicly routable addresses, but not
+  // loopback or unspecified addresses.
+  media_sink_service_impl_.SetCastAllowAllIPs(true);
+  for (const char* ip_str : {"127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0",
+                             "::", "::ffff:0.0.0.0"}) {
+    SCOPED_TRACE(ip_str);
+    MediaSinkInternal cast_sink = CreateCastSink(1);
+
+    std::optional<net::IPAddress> address =
+        net::IPAddress::FromIPLiteral(ip_str);
+    ASSERT_TRUE(address);
+    auto ip_endpoint = net::IPEndPoint(*address, 8009);
+
+    CastSinkExtraData extra_data = cast_sink.cast_data();
+    extra_data.ip_endpoint = ip_endpoint;
+    cast_sink.set_cast_data(extra_data);
+
+    MockBoolCallback mock_callback;
+    EXPECT_CALL(mock_callback, Run(false)).Times(1);
+    EXPECT_CALL(*mock_cast_socket_service_, OpenSocket_(ip_endpoint, _))
+        .Times(0);
+    media_sink_service_impl_.OpenChannel(
+        cast_sink, nullptr, CastMediaSinkServiceImpl::SinkSource::kMdns,
+        mock_callback.Get(),
+        media_sink_service_impl_.CreateCastSocketOpenParams(cast_sink));
+  }
+}
+
+TEST_P(CastMediaSinkServiceImplTest,
+       TestOpenChannelForLocalHostIPWithLoopbackSwitch) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      kCastAllowLoopbackDevices);
+  for (const char* ip_str : {"127.0.0.1", "::1", "0.0.0.0", "::"}) {
+    SCOPED_TRACE(ip_str);
+    MediaSinkInternal cast_sink = CreateCastSink(1);
+
+    std::optional<net::IPAddress> address =
+        net::IPAddress::FromIPLiteral(ip_str);
+    ASSERT_TRUE(address);
+    auto ip_endpoint = net::IPEndPoint(*address, 8009);
+
+    CastSinkExtraData extra_data = cast_sink.cast_data();
+    extra_data.ip_endpoint = ip_endpoint;
+    cast_sink.set_cast_data(extra_data);
+
+    EXPECT_CALL(*mock_cast_socket_service_, OpenSocket_(ip_endpoint, _))
+        .Times(1);
+    media_sink_service_impl_.OpenChannel(
+        cast_sink, nullptr, CastMediaSinkServiceImpl::SinkSource::kMdns,
+        base::DoNothing(),
         media_sink_service_impl_.CreateCastSocketOpenParams(cast_sink));
   }
 }

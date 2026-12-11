@@ -67,8 +67,9 @@ class CastMediaSinkServiceImpl : public MediaSinkServiceBase,
   // changes.
   // |dial_media_sink_service|: Optional pointer to DialMediaSinkServiceImpl for
   // |dual discovery.
-  // |allow_all_ips|: If |true|, |this| will try to open channel to
-  //     sinks on all IPs, and not just private IPs.
+  // |allow_all_ips|: If |true|, |this| will also try to open channels to sinks
+  //     on publicly routable IPs, not just private IPs. Loopback and
+  //     unspecified IPs are still rejected; see IsCastDeviceIPAddressAllowed().
   CastMediaSinkServiceImpl(const OnSinksDiscoveredCallback& callback,
                            cast_channel::CastSocketService* cast_socket_service,
                            DiscoveryNetworkMonitor* network_monitor,
@@ -368,8 +369,9 @@ class CastMediaSinkServiceImpl : public MediaSinkServiceBase,
 
   net::BackoffEntry::Policy backoff_policy_;
 
-  // If |true|, |this| will try to open channel to sinks on all IPs, and not
-  // just private IPs.
+  // If |true|, |this| will also try to open channels to sinks on publicly
+  // routable IPs, not just private IPs. Loopback and unspecified IPs are still
+  // rejected; see IsCastDeviceIPAddressAllowed().
   bool allow_all_ips_ = false;
 
   // Map of consecutive cast channel failure count keyed by sink ID. Used to

@@ -478,16 +478,13 @@ void CastMediaSinkServiceImpl::OpenChannel(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   const net::IPEndPoint& ip_endpoint = cast_sink.cast_data().ip_endpoint;
-  if (!allow_all_ips_ && (ip_endpoint.address().IsPubliclyRoutable() ||
-                          ip_endpoint.address().IsLoopback())) {
+  if (!IsCastDeviceIPAddressAllowed(ip_endpoint.address(), allow_all_ips_)) {
     LoggerList::GetInstance()->Log(
         LoggerImpl::Severity::kWarning, mojom::LogCategory::kDiscovery,
         kLoggerComponent,
         base::StrCat({"Did not open a channel to the IP endpoint: ",
-                      ip_endpoint.ToString(), " because it is ",
-                      ip_endpoint.address().IsPubliclyRoutable()
-                          ? "publicly routable."
-                          : "a loopback address."}),
+                      ip_endpoint.ToString(),
+                      " because it is not an allowed Cast device address."}),
         cast_sink.sink().id(), "", "");
     if (callback) {
       std::move(callback).Run(false);
