@@ -36,7 +36,6 @@ import org.chromium.base.test.util.ImportantFormFactors;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.signin.services.SubscriptionTierBrandingDelegate;
 import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNames;
 import org.chromium.chrome.browser.subscription_eligibility.AiSubscriptionTierNamesJni;
@@ -101,13 +100,16 @@ public class AccountMenuRenderTest {
 
     @After
     public void tearDown() {
-        if (ProfileManager.isInitialized()) {
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var activity = mActivityTestRule.getActivity();
+                    if (activity != null
+                            && !activity.isDestroyed()
+                            && activity.getProfileProviderSupplier().get() != null) {
+                        UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                                 .clearPref(Pref.SIGNIN_ALLOWED);
-                    });
-        }
+                    }
+                });
         DeviceInfo.resetIsDesktopForTesting();
     }
 
@@ -130,7 +132,7 @@ public class AccountMenuRenderTest {
             throws IOException {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setBoolean(Pref.SIGNIN_ALLOWED, false);
                 });
 

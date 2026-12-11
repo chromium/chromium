@@ -28,7 +28,6 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.preferences.Pref;
-import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.sync.FakeSyncServiceImpl;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
@@ -96,14 +95,17 @@ public class SigninButtonRenderTest {
 
     @After
     public void tearDown() {
-        if (ProfileManager.isInitialized()) {
-            ThreadUtils.runOnUiThreadBlocking(
-                    () -> {
-                        UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    var activity = mActivityTestRule.getActivity();
+                    if (activity != null
+                            && !activity.isDestroyed()
+                            && activity.getProfileProviderSupplier().get() != null) {
+                        UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                                 .clearPref("sync.ai_subscription_tier");
-                    });
-            setSigninAllowed(true);
-        }
+                        setSigninAllowed(true);
+                    }
+                });
     }
 
     @AfterClass
@@ -216,7 +218,7 @@ public class SigninButtonRenderTest {
         // Set the pref natively to trigger the AI tier ring.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger("sync.ai_subscription_tier", 1);
                 });
 
@@ -241,7 +243,7 @@ public class SigninButtonRenderTest {
         // Set the pref natively to trigger the AI tier ring.
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setInteger("sync.ai_subscription_tier", 1);
                 });
 
@@ -257,7 +259,7 @@ public class SigninButtonRenderTest {
     private void setSigninAllowed(boolean allowed) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    UserPrefs.get(ProfileManager.getLastUsedRegularProfile())
+                    UserPrefs.get(mActivityTestRule.getProfile(/* incognito= */ false))
                             .setBoolean(Pref.SIGNIN_ALLOWED, allowed);
                 });
     }
