@@ -14,15 +14,19 @@
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
+#include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_compositor.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/exception_state_matchers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -716,6 +720,342 @@ TEST_F(AnimationSimTest, TransitionRetargetOrRemoveAfterFinishOnDemand) {
         "cancel=0\n"
         "playState=finished";
     EXPECT_EQ(expected, GetElementById("result")->textContent());
+  }
+}
+
+// Regression test for crbug.com/595872189.
+TEST_F(AnimationSimTest, SVGUseAnimationAndTransitionEventsSanitizeTarget) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <style>
+      @keyframes pulse {
+        from { opacity: 0.5; }
+        to { opacity: 1; }
+      }
+      #r {
+        transition: fill 1s linear;
+        animation: pulse 1s linear;
+      }
+      #light {
+        color: rgb(255, 0, 0);
+        transition: color 1s linear;
+        animation: pulse 1s linear;
+      }
+    </style>
+    <svg width="200" height="200">
+      <defs>
+        <rect id="r" width="50" height="50"></rect>
+        <rect id="r2" width="50" height="50"></rect>
+        <g id="g">
+          <use id="inner-use" href="#r"></use>
+        </g>
+      </defs>
+      <use id="u" href="#r" style="fill: red"></use>
+      <use id="outer-use" href="#g" style="fill: red"></use>
+    </svg>
+    <div id="light"></div>
+    <div id="result"></div>
+    <script>
+      const r = document.getElementById('r');
+      const innerUse = document.getElementById('inner-use');
+      const u = document.getElementById('u');
+      const outerUse = document.getElementById('outer-use');
+      const light = document.getElementById('light');
+
+      window.state = {
+        directUseEvents: [],
+        nestedUseEvents: [],
+        leakedUseTargets: 0,
+        commitStylesRejected: true,
+        lightRectAnimationEvents: 0,
+        savedUseEvents: [],
+        lightTransitionAnimOk: false,
+        lightAnimationAnimOk: false,
+        savedLightTransitionEvent: null,
+        savedLightAnimationEvent: null,
+      };
+
+      const checkCommitStylesRejected = (anim) => {
+        try {
+          anim.commitStyles();
+          return false;
+        } catch (err) {
+          return err.name === 'NoModificationAllowedError';
+        }
+      };
+
+      const recordUseEvent = (e) => {
+        const expectedCtor = e.type === 'animationstart'
+            ? CSSAnimation : CSSTransition;
+        const target = e.animation && e.animation.effect
+            ? e.animation.effect.target : null;
+        if (!(e.animation instanceof expectedCtor) || !target ||
+            (target.getRootNode() instanceof ShadowRoot)) {
+          window.state.leakedUseTargets++;
+          return;
+        }
+        if (target === u) {
+          window.state.directUseEvents.push(e.type);
+          window.state.savedUseEvents.push({ event: e, expected: u });
+          if (!checkCommitStylesRejected(e.animation)) {
+            window.state.commitStylesRejected = false;
+          }
+        } else if (target === outerUse) {
+          window.state.nestedUseEvents.push(e.type);
+          window.state.savedUseEvents.push({ event: e, expected: outerUse });
+          if (!checkCommitStylesRejected(e.animation)) {
+            window.state.commitStylesRejected = false;
+          }
+        } else if (target === innerUse && e.type === 'animationstart') {
+          window.state.savedUseEvents.push({ event: e, expected: innerUse });
+        } else if (target === r && e.type === 'animationstart') {
+          window.state.lightRectAnimationEvents++;
+        } else {
+          window.state.leakedUseTargets++;
+        }
+      };
+      for (const type of ['transitionrun', 'transitionstart',
+                          'transitioncancel', 'animationstart']) {
+        r.addEventListener(type, recordUseEvent);
+      }
+
+      light.addEventListener('transitionrun', (e) => {
+        window.state.lightTransitionAnimOk =
+            e.animation instanceof CSSTransition &&
+            e.animation.effect.target === light;
+        window.state.savedLightTransitionEvent = e;
+      });
+      light.addEventListener('animationstart', (e) => {
+        window.state.lightAnimationAnimOk =
+            e.animation instanceof CSSAnimation &&
+            e.animation.effect.target === light;
+        window.state.savedLightAnimationEvent = e;
+      });
+
+      window.triggerChanges = () => {
+        u.style.fill = 'blue';
+        outerUse.style.fill = 'green';
+        light.style.color = 'rgb(0, 0, 255)';
+      };
+
+      window.cancelUseTransitions = () => {
+        u.setAttribute('href', '#r2');
+        outerUse.setAttribute('href', '#r2');
+        getComputedStyle(u).fill;
+        getComputedStyle(outerUse).fill;
+      };
+
+      window.report = () => {
+        const s = window.state;
+        const postDispatchUseLeaks = s.savedUseEvents.filter(({ event, expected }) => {
+          const target = event.animation && event.animation.effect
+              ? event.animation.effect.target : null;
+          return target !== expected ||
+              (target.getRootNode() instanceof ShadowRoot);
+        }).length;
+        const postDispatchLightOk =
+            s.savedLightTransitionEvent &&
+            s.savedLightTransitionEvent.animation instanceof CSSTransition &&
+            s.savedLightTransitionEvent.animation.effect.target === light &&
+            s.savedLightAnimationEvent &&
+            s.savedLightAnimationEvent.animation instanceof CSSAnimation &&
+            s.savedLightAnimationEvent.animation.effect.target === light;
+        const allTypes = ['transitionrun', 'transitionstart',
+                          'transitioncancel', 'animationstart'];
+        document.getElementById('result').textContent = [
+          'directUseAllTypes=' +
+              allTypes.every(t => s.directUseEvents.includes(t)),
+          'nestedUseAllTypes=' +
+              allTypes.every(t => s.nestedUseEvents.includes(t)),
+          'leakedUseTargets=' + s.leakedUseTargets,
+          'postDispatchUseLeaks=' + postDispatchUseLeaks,
+          'commitStylesRejected=' + s.commitStylesRejected,
+          'lightRectAnimationEvents=' + s.lightRectAnimationEvents,
+          'lightTransitionAnimOk=' + s.lightTransitionAnimOk,
+          'lightAnimationAnimOk=' + s.lightAnimationAnimOk,
+          'postDispatchLightOk=' + Boolean(postDispatchLightOk),
+          'docAnimationsCount=' + document.getAnimations().length,
+        ].join('\n');
+      };
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource("window.triggerChanges();"));
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource("window.cancelUseTransitions();"));
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  MainFrame().ExecuteScript(WebScriptSource("window.report();"));
+  const String expected =
+      "directUseAllTypes=true\n"
+      "nestedUseAllTypes=true\n"
+      "leakedUseTargets=0\n"
+      "postDispatchUseLeaks=0\n"
+      "commitStylesRejected=true\n"
+      "lightRectAnimationEvents=1\n"
+      "lightTransitionAnimOk=true\n"
+      "lightAnimationAnimOk=true\n"
+      "postDispatchLightOk=true\n"
+      "docAnimationsCount=3";
+  EXPECT_EQ(expected, GetElementById("result")->textContent());
+}
+
+// Regression test for crbug.com/595872189.
+TEST_F(AnimationSimTest, KeyframeEffectSanitizesUAShadowTargetAcrossOrphaning) {
+  SimRequest main_resource("https://example.com/", "text/html");
+  LoadURL("https://example.com/");
+  main_resource.Complete(R"HTML(
+    <style>
+      @keyframes pulse {
+        from { opacity: 0.4; }
+        to { opacity: 1; }
+      }
+      #input::placeholder {
+        animation: pulse 10s linear infinite;
+      }
+      #rect {
+        animation: pulse 10s linear infinite;
+      }
+    </style>
+    <input id="input" placeholder="hint">
+    <input id="waapi-input" placeholder="hint2">
+    <marquee id="marquee">hello</marquee>
+    <svg width="100" height="100">
+      <defs style="display: none">
+        <rect id="rect" width="20" height="20"></rect>
+        <rect id="rect2" width="20" height="20"></rect>
+        <g id="group"><use id="inner-use" href="#rect"></use></g>
+      </defs>
+      <use id="use" href="#rect"></use>
+      <use id="outer-use" href="#group"></use>
+    </svg>
+    <div id="result"></div>
+    <script>
+      const waapiInput = document.getElementById('waapi-input');
+      const anim = waapiInput.animate(
+          { opacity: [0.2, 0.8] },
+          { duration: 1000, pseudoElement: '::placeholder' });
+      // Orphan the UA shadow placeholder element synchronously, then verify
+      // target and copy-construction remain sanitized and do not fail checks.
+      waapiInput.type = 'checkbox';
+      const copy = new KeyframeEffect(anim.effect);
+      document.getElementById('result').textContent =
+          (anim.effect.target === waapiInput) + ',' +
+          (copy.target === waapiInput);
+    </script>
+  )HTML");
+
+  Compositor().BeginFrame();
+  Compositor().BeginFrame();
+
+  EXPECT_EQ("true,true", GetElementById("result")->textContent());
+
+  // Only the script-created WAAPI animation on #waapi-input::placeholder
+  // should appear in document.getAnimations(); internal UA shadow animations
+  // (<input>::placeholder CSS animation, <marquee>, and <use> clones) must
+  // remain excluded.
+  EXPECT_EQ(1u, GetDocument().getAnimations().size());
+
+  // Locate the UA shadow placeholder element animating via CSS.
+  Element* input = GetElementById("input");
+  ASSERT_TRUE(input);
+  ShadowRoot* input_ua_root = input->UserAgentShadowRoot();
+  ASSERT_TRUE(input_ua_root);
+  Element* placeholder_el = nullptr;
+  ElementAnimations* placeholder_animations = nullptr;
+  for (Element& descendant : ElementTraversal::DescendantsOf(*input_ua_root)) {
+    ElementAnimations* animations = descendant.GetElementAnimations();
+    if (animations && !animations->Animations().empty()) {
+      placeholder_el = &descendant;
+      placeholder_animations = animations;
+      break;
+    }
+  }
+  ASSERT_TRUE(placeholder_el);
+  Animation* placeholder_anim =
+      placeholder_animations->Animations().begin()->key;
+  auto* placeholder_effect = To<KeyframeEffect>(placeholder_anim->effect());
+  EXPECT_EQ(placeholder_el, placeholder_effect->EffectTarget());
+  EXPECT_EQ(input, placeholder_effect->target());
+
+  // Orphan the UA shadow placeholder element by switching input type.
+  input->setAttribute(html_names::kTypeAttr, AtomicString("checkbox"));
+  EXPECT_FALSE(placeholder_el->isConnected());
+  EXPECT_EQ(nullptr, placeholder_el->ContainingShadowRoot());
+
+  // Even after orphaning, target() remains the host <input>,
+  // document.getAnimations() still excludes it, and commitStyles() rejects
+  // cleanly without crashing.
+  EXPECT_EQ(input, placeholder_effect->target());
+  EXPECT_EQ(1u, GetDocument().getAnimations().size());
+  {
+    DummyExceptionStateForTesting exception_state;
+    placeholder_anim->commitStyles(exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(ToExceptionCode(DOMExceptionCode::kNoModificationAllowedError),
+              exception_state.Code());
+  }
+
+  // Verify direct and nested <use> clones retain the outermost <use> as
+  // target() (including after detachment), remain discoverable via
+  // clone->getAnimations(), and reject commitStyles() cleanly.
+  Element* use = GetElementById("use");
+  Element* outer_use = GetElementById("outer-use");
+  ASSERT_TRUE(use);
+  ASSERT_TRUE(outer_use);
+  ShadowRoot* use_ua_root = use->UserAgentShadowRoot();
+  ASSERT_TRUE(use_ua_root);
+  auto* direct_clone = DynamicTo<Element>(use_ua_root->firstChild());
+  ASSERT_TRUE(direct_clone);
+  HeapVector<Member<Animation>> direct_animations =
+      direct_clone->getAnimations();
+  ASSERT_EQ(1u, direct_animations.size());
+  Animation* use_anim = direct_animations[0];
+  auto* use_effect = To<KeyframeEffect>(use_anim->effect());
+  EXPECT_EQ(direct_clone, use_effect->EffectTarget());
+  EXPECT_EQ(use, use_effect->target());
+
+  ShadowRoot* outer_use_ua_root = outer_use->UserAgentShadowRoot();
+  ASSERT_TRUE(outer_use_ua_root);
+  auto* outer_group_clone = DynamicTo<Element>(outer_use_ua_root->firstChild());
+  ASSERT_TRUE(outer_group_clone);
+  auto* nested_use = DynamicTo<Element>(outer_group_clone->firstChild());
+  ASSERT_TRUE(nested_use);
+  ShadowRoot* nested_use_ua_root = nested_use->UserAgentShadowRoot();
+  ASSERT_TRUE(nested_use_ua_root);
+  auto* nested_clone = DynamicTo<Element>(nested_use_ua_root->firstChild());
+  ASSERT_TRUE(nested_clone);
+  HeapVector<Member<Animation>> nested_animations =
+      nested_clone->getAnimations();
+  ASSERT_EQ(1u, nested_animations.size());
+  Animation* nested_anim = nested_animations[0];
+  auto* nested_effect = To<KeyframeEffect>(nested_anim->effect());
+  EXPECT_EQ(nested_clone, nested_effect->EffectTarget());
+  EXPECT_EQ(outer_use, nested_effect->target());
+
+  // Orphan the <use> clones and re-verify target() and
+  // document.getAnimations().
+  use->setAttribute(svg_names::kHrefAttr, AtomicString("#rect2"));
+  outer_use->setAttribute(svg_names::kHrefAttr, AtomicString("#rect2"));
+  GetDocument().UpdateStyleAndLayoutTree();
+  EXPECT_FALSE(direct_clone->isConnected());
+  EXPECT_FALSE(nested_clone->isConnected());
+  EXPECT_EQ(use, use_effect->target());
+  EXPECT_EQ(outer_use, nested_effect->target());
+  EXPECT_EQ(1u, GetDocument().getAnimations().size());
+  {
+    DummyExceptionStateForTesting exception_state;
+    use_anim->commitStyles(exception_state);
+    EXPECT_TRUE(exception_state.HadException());
+    EXPECT_EQ(ToExceptionCode(DOMExceptionCode::kNoModificationAllowedError),
+              exception_state.Code());
   }
 }
 

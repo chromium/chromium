@@ -3899,16 +3899,15 @@ V8ReplaceState Animation::replaceState() {
 
 // https://www.w3.org/TR/web-animations-1/#dom-animation-commitstyles
 void Animation::commitStyles(ExceptionState& exception_state) {
-  Element* target = content_ && content_->IsKeyframeEffect()
-                        ? To<KeyframeEffect>(effect())->target()
-                        : nullptr;
+  auto* keyframe_effect = DynamicTo<KeyframeEffect>(content_.Get());
+  Element* target = keyframe_effect ? keyframe_effect->target() : nullptr;
 
   // 1. If target is not an element capable of having a style attribute
   //    (for example, it is a pseudo-element or is an element in a document
   //    format for which style attributes are not defined) throw a
   //    "NoModificationAllowedError" DOMException and abort these steps.
   if (!target || !target->IsStyledElement() ||
-      !To<KeyframeEffect>(effect())->pseudoElement().empty()) {
+      target != keyframe_effect->EffectTarget()) {
     exception_state.ThrowDOMException(
         DOMExceptionCode::kNoModificationAllowedError,
         "Animation not associated with a styled element");
