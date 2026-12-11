@@ -811,20 +811,28 @@ class CrosSender(LinuxSender):
         pass
 
     def start_monitoring(self, csv_remote_path):
-        """Logs battery power draw once a second instead of using glances."""
+        """Logs SoC package power once a second instead of using glances.
+
+        Lab DUTs stay on AC with a full battery, so battery current reads 0.
+        The Intel RAPL package energy counter measures SoC power on AC
+        instead. Each line is the average power in microwatts over the last
+        interval. Without RAPL nothing is logged, rather than a false 0.
+        """
         self.run("rm -f /tmp/cros_power.txt")
+        rapl = '/sys/class/powercap/intel-rapl:0'
         # The PID goes to /tmp/cros_power.pid so stop_monitoring can kill it.
         cros_cmd = (
             "sh -c 'echo $$ > /tmp/cros_power.pid; "
-            "while true; do "
-            "if [ -f /sys/class/power_supply/battery/power_now ]; then "
-            "cat /sys/class/power_supply/battery/power_now; "
-            "elif [ -f /sys/class/power_supply/sbat0/power_now ]; then "
-            "cat /sys/class/power_supply/sbat0/power_now; "
-            "else echo 0; fi >> /tmp/cros_power.txt; "
-            "sleep 1; done'"
+            f"E={rapl}/energy_uj; [ -r $E ] || exit 0; "
+            f"M=$(cat {rapl}/max_energy_range_uj); "
+            "pe=$(cat $E); pt=$(date +%s%N); "
+            "while sleep 1; do "
+            "e=$(cat $E); t=$(date +%s%N); d=$((e - pe)); "
+            "[ $d -lt 0 ] && d=$((d + M)); "
+            "echo $((d * 1000000000 / (t - pt))) >> /tmp/cros_power.txt; "
+            "pe=$e; pt=$t; done'"
         )
-        logging.info("Starting ChromeOS power monitoring in background...")
+        logging.info("Starting ChromeOS SoC power monitoring in background...")
         return self.transport.spawn(cros_cmd)
 
     def stop_monitoring(self, monitor_proc, csv_remote_path, csv_local_path):

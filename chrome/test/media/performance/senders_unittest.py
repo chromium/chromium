@@ -954,7 +954,10 @@ class MonitoringTest(fakes.SenderTestCase):
         sender = _mac(sender_os='cros')
         sender.start_monitoring('/tmp/g.csv')
         self.assertIn('rm -f /tmp/cros_power.txt', self.ssh.remote_commands)
-        self.assertIn('power_now', self.popen.call_args[0][0][-1])
+        spawned = self.popen.call_args[0][0][-1]
+        # Battery current is 0 on AC, so the log uses the RAPL energy counter.
+        self.assertIn('/sys/class/powercap/intel-rapl:0/energy_uj', spawned)
+        self.assertNotIn('power_supply', spawned)
 
         self.ssh.remote_commands.clear()
         sender.stop_monitoring(None, '/tmp/g.csv', '/out/g.csv')

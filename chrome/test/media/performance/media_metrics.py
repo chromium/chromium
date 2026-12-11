@@ -80,7 +80,12 @@ def _parse_float(val):
 
 
 def _record_cros_power(video_file, csv_local_path):
-    """Records the average of a ChromeOS power log (one value per line)."""
+    """Records the average of a ChromeOS SoC power log.
+
+    The log has one value per line, in microwatts, from the RAPL package
+    energy counter (see senders.CrosSender.start_monitoring). It measures
+    the SoC package, not the whole device, so it gets its own metric.
+    """
     power_draws = []
     with open(csv_local_path, mode='r', encoding='utf-8') as f:
         for line in f:
@@ -89,20 +94,13 @@ def _record_cros_power(video_file, csv_local_path):
                 power_draws.append(float(val))
 
     if not power_draws:
+        logging.warning("No ChromeOS SoC power samples were logged.")
         return
-    avg_raw = sum(power_draws) / len(power_draws)
-    # Auto-scale: if the raw value is very large, it is in microwatts.
-    if avg_raw > 10000:
-        avg_power = avg_raw / 1000000.0
-    elif avg_raw > 10:
-        avg_power = avg_raw / 1000.0
-    else:
-        avg_power = avg_raw
-
-    measures.average(
-        video_file, 'video_perf', 'power_consumption_watts'
-    ).record(avg_power)
-    logging.info("ChromeOS Average Power Draw: %.2f W", avg_power)
+    avg_power = sum(power_draws) / len(power_draws) / 1e6
+    measures.average(video_file, 'video_perf', 'soc_power_watts').record(
+        avg_power
+    )
+    logging.info("ChromeOS average SoC package power: %.2f W", avg_power)
 
 
 def _first_float(row, *keys):

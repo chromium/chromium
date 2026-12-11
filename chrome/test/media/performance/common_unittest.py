@@ -524,6 +524,36 @@ class MediaMetricsTest(unittest.TestCase):
             [25.0, 15.0],
         )
 
+    def test_cros_power_log_is_microwatts_of_soc_power(self):
+        with (
+            mock.patch('os.path.exists', return_value=True),
+            mock.patch(
+                'builtins.open',
+                mock.mock_open(read_data='1000000\n3000000\n\n'),
+            ),
+            mock.patch('media_metrics.measures') as mock_measures,
+        ):
+            with self.assertLogs(level='INFO'):
+                media_metrics.parse_glances_csv_and_record(
+                    'v', '/out/p.txt', 'cros'
+                )
+        mock_measures.average.assert_called_once_with(
+            'v', 'video_perf', 'soc_power_watts'
+        )
+        mock_measures.average.return_value.record.assert_called_once_with(2.0)
+
+    def test_empty_cros_power_log_records_nothing(self):
+        with (
+            mock.patch('os.path.exists', return_value=True),
+            mock.patch('builtins.open', mock.mock_open(read_data='')),
+            mock.patch('media_metrics.measures') as mock_measures,
+        ):
+            with self.assertLogs(level='WARNING'):
+                media_metrics.parse_glances_csv_and_record(
+                    'v', '/out/p.txt', 'cros'
+                )
+        mock_measures.average.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()
