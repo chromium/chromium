@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import androidx.annotation.ColorInt;
 
 import org.chromium.base.IntentUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -29,27 +30,27 @@ import org.chromium.chrome.browser.bookmarks.BookmarkOpenerImpl;
 import org.chromium.chrome.browser.bookmarks.BookmarkPage;
 import org.chromium.chrome.browser.bookmarks.BookmarkUiPrefs;
 import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
-import org.chromium.chrome.browser.device_lock.DeviceLockActivityLauncherImpl;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
-import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManagerFactory;
+import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
-import org.chromium.chrome.browser.signin.SigninAndHistorySyncActivityLauncherImpl;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
-import org.chromium.chrome.browser.ui.system.StatusBarColorController;
+import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncActivityLauncher;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolver;
 import org.chromium.chrome.browser.url_constants.UrlConstantResolverFactory;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
+import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.components.browser_ui.modaldialog.AppModalPresenter;
 import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager;
 import org.chromium.components.browser_ui.widget.scrim.ScrimManager.ScrimClient;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
+import org.chromium.ui.edge_to_edge.StatusBarColorUtils;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogType;
 import org.chromium.ui.util.ColorUtils;
@@ -120,6 +121,16 @@ public class BookmarkActivity extends SnackbarActivity {
                                 .sBottomSheetOnDesktopWindowing
                                 .isEnabled());
 
+        PriceDropNotificationManager.Factory priceDropNotificationManagerFactory =
+                ServiceLoaderUtil.maybeCreate(PriceDropNotificationManager.Factory.class);
+        assert priceDropNotificationManagerFactory != null;
+        SigninAndHistorySyncActivityLauncher signinAndHistorySyncActivityLauncher =
+                ServiceLoaderUtil.maybeCreate(SigninAndHistorySyncActivityLauncher.class);
+        assert signinAndHistorySyncActivityLauncher != null;
+        DeviceLockActivityLauncher deviceLockActivityLauncher =
+                ServiceLoaderUtil.maybeCreate(DeviceLockActivityLauncher.class);
+        assert deviceLockActivityLauncher != null;
+
         mBookmarkUiPrefs = new BookmarkUiPrefs(UserPrefs.get(originalProfile));
         mBookmarkManagerCoordinator =
                 new BookmarkManagerCoordinator(
@@ -133,13 +144,13 @@ public class BookmarkActivity extends SnackbarActivity {
                         mBookmarkUiPrefs,
                         mBookmarkOpener,
                         new BookmarkManagerOpenerImpl(),
-                        PriceDropNotificationManagerFactory.create(originalProfile),
+                        priceDropNotificationManagerFactory.create(originalProfile),
                         /* edgeToEdgePadAdjusterGenerator= */ view ->
                                 EdgeToEdgeControllerFactory.createForViewAndObserveSupplier(
                                         view, getEdgeToEdgeSupplier()),
                         /* backPressManager= */ null,
-                        SigninAndHistorySyncActivityLauncherImpl.get(),
-                        DeviceLockActivityLauncherImpl.get());
+                        signinAndHistorySyncActivityLauncher,
+                        deviceLockActivityLauncher);
         String url = getIntent().getDataString();
         UrlConstantResolver resolver = UrlConstantResolverFactory.getForProfile(profile);
         if (TextUtils.isEmpty(url)) url = resolver.getBookmarksPageUrl();
@@ -259,8 +270,7 @@ public class BookmarkActivity extends SnackbarActivity {
                 (getEdgeToEdgeManager() != null)
                         ? getEdgeToEdgeManager().getEdgeToEdgeSystemBarColorHelper()
                         : null;
-        StatusBarColorController.setStatusBarColor(
-                edgeToEdgeSystemBarColorHelper, this, finalColor);
+        StatusBarColorUtils.setStatusBarColor(edgeToEdgeSystemBarColorHelper, this, finalColor);
     }
 
     private int getEdgeToEdgeInset() {

@@ -11,10 +11,12 @@ import android.content.Intent;
 import androidx.annotation.MainThread;
 
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.browser.customtabs.CustomTabLauncherImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
@@ -37,6 +39,7 @@ import java.util.function.Supplier;
  * SigninAndHistorySyncActivity} in different scenarios.
  */
 @NullMarked
+@ServiceImpl(SigninAndHistorySyncActivityLauncher.class)
 public final class SigninAndHistorySyncActivityLauncherImpl
         implements SigninAndHistorySyncActivityLauncher {
     private static final String MY_ACCOUNT_URL = "https://myaccount.google.com/smartlink/home";
@@ -53,13 +56,15 @@ public final class SigninAndHistorySyncActivityLauncherImpl
         return sLauncher;
     }
 
-    public static void setLauncherForTest(@Nullable SigninAndHistorySyncActivityLauncher launcher) {
-        var oldValue = sLauncher;
+    public static void setLauncherForTest(SigninAndHistorySyncActivityLauncher launcher) {
+        @Nullable SigninAndHistorySyncActivityLauncher oldValue = sLauncher;
         sLauncher = launcher;
+        ServiceLoaderUtil.setInstanceForTesting(
+                SigninAndHistorySyncActivityLauncher.class, launcher);
         ResettersForTesting.register(() -> sLauncher = oldValue);
     }
 
-    private SigninAndHistorySyncActivityLauncherImpl() {}
+    public SigninAndHistorySyncActivityLauncherImpl() {}
 
     @Override
     public @Nullable Intent createBottomSheetSigninIntentOrShowError(

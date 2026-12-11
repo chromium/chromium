@@ -6,11 +6,21 @@ package org.chromium.chrome.browser.price_tracking;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.chrome.browser.profiles.Profile;
 
 /** A factory class to create a {@link PriceDropNotificationManager}. */
 @NullMarked
 public class PriceDropNotificationManagerFactory {
+    /** {@link ServiceImpl} implementation of {@link PriceDropNotificationManager.Factory}. */
+    @ServiceImpl(PriceDropNotificationManager.Factory.class)
+    public static final class FactoryImpl implements PriceDropNotificationManager.Factory {
+        @Override
+        public PriceDropNotificationManager create(Profile profile) {
+            return PriceDropNotificationManagerFactory.create(profile);
+        }
+    }
+
     private static @Nullable PriceDropNotificationManager sTestingInstance;
 
     public static void setInstanceForTesting(PriceDropNotificationManager testInstance) {

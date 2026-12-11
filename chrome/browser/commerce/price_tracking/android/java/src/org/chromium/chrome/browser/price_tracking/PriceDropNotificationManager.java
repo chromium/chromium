@@ -15,10 +15,21 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker;
 import org.chromium.chrome.browser.notifications.NotificationUmaTracker.SystemNotificationType;
+import org.chromium.chrome.browser.profiles.Profile;
 
 /** Manage price drop notifications. */
 @NullMarked
 public interface PriceDropNotificationManager {
+    /** Factory interface for creating a {@link PriceDropNotificationManager}. */
+    interface Factory {
+        /**
+         * Builds a {@link PriceDropNotificationManager} instance.
+         *
+         * @param profile The {@link Profile} associated with the price drops.
+         */
+        PriceDropNotificationManager create(Profile profile);
+    }
+
     /**
      * @return Whether the price drop notification type is enabled. For now it is used in downstream
      *     which could influence the Chime registration.

@@ -8,8 +8,10 @@ import android.content.Context;
 import android.content.Intent;
 
 import org.chromium.base.ResettersForTesting;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.build.annotations.ServiceImpl;
 import org.chromium.components.browser_ui.device_lock.DeviceLockActivityLauncher;
 import org.chromium.google_apis.gaia.CoreAccountId;
 import org.chromium.ui.base.WindowAndroid;
@@ -19,6 +21,7 @@ import org.chromium.ui.base.WindowAndroid;
  * DeviceLockActivity} in different scenarios.
  */
 @NullMarked
+@ServiceImpl(DeviceLockActivityLauncher.class)
 public class DeviceLockActivityLauncherImpl implements DeviceLockActivityLauncher {
     private static @Nullable DeviceLockActivityLauncher sLauncher;
 
@@ -30,7 +33,7 @@ public class DeviceLockActivityLauncherImpl implements DeviceLockActivityLaunche
         return sLauncher;
     }
 
-    private DeviceLockActivityLauncherImpl() {}
+    public DeviceLockActivityLauncherImpl() {}
 
     @Override
     public void launchDeviceLockActivity(
@@ -46,9 +49,10 @@ public class DeviceLockActivityLauncherImpl implements DeviceLockActivityLaunche
         windowAndroid.showIntent(intent, callback, null);
     }
 
-    public static void setInstanceForTesting(@Nullable DeviceLockActivityLauncher launcher) {
-        var oldValue = sLauncher;
+    public static void setInstanceForTesting(DeviceLockActivityLauncher launcher) {
+        @Nullable DeviceLockActivityLauncher oldValue = sLauncher;
         sLauncher = launcher;
+        ServiceLoaderUtil.setInstanceForTesting(DeviceLockActivityLauncher.class, launcher);
         ResettersForTesting.register(() -> sLauncher = oldValue);
     }
 }
