@@ -249,7 +249,8 @@ class ASH_EXPORT OverviewWindowDragController {
     gfx::RectF shrink_bounds;
     gfx::Vector2dF shrink_region_distance;
   };
-  base::flat_map<OverviewGrid*, GridDesksBarData> per_grid_desks_bar_data_;
+  base::flat_map<raw_ptr<OverviewGrid, DanglingUntriaged>, GridDesksBarData>
+      per_grid_desks_bar_data_;
 
   const size_t display_count_;
 

@@ -122,7 +122,7 @@ class ASH_EXPORT TabletModeWindowManager : public aura::WindowObserver,
 
  private:
   using WindowToState =
-      base::flat_map<aura::Window*,
+      base::flat_map<raw_ptr<aura::Window>,
                      raw_ptr<TabletModeWindowState, DanglingUntriaged>>;
   using WindowAndStateTypeList =
       std::vector<std::pair<aura::Window*, chromeos::WindowStateType>>;

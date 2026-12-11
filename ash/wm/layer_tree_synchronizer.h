@@ -78,7 +78,7 @@ class LayerTreeSynchronizerBase {
 
   // Keeps track of the original information of layers.
   base::flat_map<
-      const ui::Layer*,
+      raw_ptr<const ui::Layer>,
       std::pair<gfx::RoundedCornersF, /*is_fast_rounded_corner=*/bool>>
       original_layers_info_;
 };

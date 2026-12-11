@@ -378,7 +378,7 @@ void PerformRemoveDeskMiniViewAnimation(DeskMiniView* removed_mini_view) {
 
 void PerformDeskBarChildViewShiftAnimation(
     DeskBarViewBase* bar_view,
-    const base::flat_map<views::View*, int>& views_previous_x_map) {
+    const base::flat_map<raw_ptr<views::View>, int>& views_previous_x_map) {
   // Use the previous x location for each view to animate separately.
   for (auto& [view, old_x] : views_previous_x_map) {
     if (const int shift = old_x - view->GetBoundsInScreen().x()) {

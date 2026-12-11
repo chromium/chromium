@@ -331,7 +331,8 @@ class ASH_EXPORT DeskBarViewBase : public views::View,
 
   // Returns the descendant views of the desk bar which animate on desk addition
   // or removal, mapped to their current X screen coordinates.
-  base::flat_map<views::View*, int> GetAnimatableViewsCurrentXMap() const;
+  base::flat_map<raw_ptr<views::View>, int> GetAnimatableViewsCurrentXMap()
+      const;
 
   // Determine the new index of the dragged desk at the position of
   // `location_in_screen`.

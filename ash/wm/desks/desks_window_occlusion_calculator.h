@@ -11,6 +11,7 @@
 #include "ash/wm/desks/desk.h"
 #include "ash/wm/desks/desks_controller.h"
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
@@ -62,8 +63,9 @@ class ASH_EXPORT DesksWindowOcclusionCalculator
 
   // Caches computed occlusion states from the last snapshot, grouped by
   // container window.
-  base::flat_map<aura::Window*,
-                 base::flat_map<aura::Window*, aura::Window::OcclusionState>>
+  base::flat_map<raw_ptr<aura::Window, DanglingUntriaged>,
+                 base::flat_map<raw_ptr<aura::Window, DanglingUntriaged>,
+                                aura::Window::OcclusionState>>
       cached_states_;
 
   base::ScopedObservation<DesksController, DesksController::Observer>

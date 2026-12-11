@@ -207,7 +207,8 @@ class ASH_EXPORT ScopedOverviewTransformWindow
     bool adjust_if_offscreen = true;
     aura::ScopedWindowEventTargetingBlocker event_targeting_blocker;
   };
-  base::flat_map<aura::Window*, std::unique_ptr<TransientInfo>>
+  base::flat_map<raw_ptr<aura::Window, DanglingUntriaged>,
+                 std::unique_ptr<TransientInfo>>
       transient_windows_info_map_;
 
   // The original clipping on the layer of the window before entering overview

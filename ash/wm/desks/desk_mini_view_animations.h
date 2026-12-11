@@ -51,7 +51,7 @@ void PerformAddDeskMiniViewAnimation(
 // each view to calculate the individual transform.
 void PerformDeskBarChildViewShiftAnimation(
     DeskBarViewBase* bar_view,
-    const base::flat_map<views::View*, int>& views_previous_x_map);
+    const base::flat_map<raw_ptr<views::View>, int>& views_previous_x_map);
 
 // Performs the animation of switching from zero state desk bar to expanded
 // state desk bar. It scales up and fades in the current mini views and the

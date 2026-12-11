@@ -9,6 +9,7 @@
 
 #include "ash/ash_export.h"
 #include "base/containers/flat_map.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
@@ -97,7 +98,7 @@ class ASH_EXPORT ResizeShadowController : public aura::WindowObserver {
   void UpdateShadowVisibility(aura::Window* window, bool visible) const;
   bool ShouldShowShadowForWindow(aura::Window* window) const;
 
-  base::flat_map<aura::Window*, std::unique_ptr<WindowResizeShadow>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<WindowResizeShadow>>
       window_shadows_;
 
   base::ScopedMultiSourceObservation<aura::Window, aura::WindowObserver>

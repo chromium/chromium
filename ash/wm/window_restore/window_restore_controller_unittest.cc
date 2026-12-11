@@ -131,7 +131,7 @@ class WindowRestoreControllerTest : public AshTestBase,
   }
 
   // Returns the restore property clear callbacks.
-  const std::map<aura::Window*, base::CancelableOnceClosure>&
+  const std::map<raw_ptr<aura::Window>, base::CancelableOnceClosure>&
   GetRestorePropertyClearCallbacks() {
     return WindowRestoreController::Get()->restore_property_clear_callbacks_;
   }

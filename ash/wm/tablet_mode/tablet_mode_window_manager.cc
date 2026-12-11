@@ -67,7 +67,7 @@ bool IsCarryOverCandidateForSplitView(
 // is not tracked are tracked temporarily, and the occlusion states computed for
 // the snapshot are not notified to the windows.
 base::flat_set<aura::Window*> GetOccludedOrHiddenWindows(
-    const base::flat_map<aura::Window*,
+    const base::flat_map<raw_ptr<aura::Window>,
                          raw_ptr<TabletModeWindowState, DanglingUntriaged>>&
         window_state_map) {
   auto* tracker = aura::Env::GetInstance()->GetWindowOcclusionTracker();

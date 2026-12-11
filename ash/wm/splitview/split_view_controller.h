@@ -628,7 +628,7 @@ class ASH_EXPORT SplitViewController : public aura::WindowObserver,
   base::Time splitview_start_time_;
 
   // The map from a to-be-snapped window to its transformed bounds.
-  base::flat_map<aura::Window*, gfx::Rect>
+  base::flat_map<raw_ptr<aura::Window>, gfx::Rect>
       snapping_window_transformed_bounds_map_;
 
   // TODO(crbug.com/484371187): Investigate if reentrancy can be removed.

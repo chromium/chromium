@@ -165,7 +165,7 @@ class ASH_EXPORT WindowRestoreController
   // `app_restore::kLaunchedFromAppRestoreKey` property. However, a window can
   // be closed before this task occurs, deleting the window. This map keeps
   // track of these posted tasks so we can cancel them upon window deletion.
-  std::map<aura::Window*, base::CancelableOnceClosure>
+  std::map<raw_ptr<aura::Window>, base::CancelableOnceClosure>
       restore_property_clear_callbacks_;
 
   display::ScopedDisplayObserver display_observer_{this};

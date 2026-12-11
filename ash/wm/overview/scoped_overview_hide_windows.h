@@ -47,7 +47,7 @@ class ASH_EXPORT ScopedOverviewHideWindows : public aura::WindowObserver {
   void OnWindowVisibilityChanged(aura::Window* window, bool visible) override;
 
  private:
-  std::map<aura::Window*, bool> window_visibility_;
+  std::map<raw_ptr<aura::Window>, bool> window_visibility_;
   const bool force_hidden_;
 
   base::WeakPtrFactory<ScopedOverviewHideWindows> weak_ptr_factory_{this};

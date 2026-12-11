@@ -9,6 +9,7 @@
 #include <memory>
 #include <utility>
 
+#include "base/memory/raw_ptr.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_observer.h"
 
@@ -64,8 +65,9 @@ class WindowUserData : public aura::WindowObserver {
   // Returns the set of windows with data associated with them.
   std::set<aura::Window*> GetWindows() {
     std::set<aura::Window*> windows;
-    for (auto& pair : window_to_data_)
-      windows.insert(pair.first);
+    for (const auto& [window, _] : window_to_data_) {
+      windows.insert(window.get());
+    }
     return windows;
   }
 
@@ -76,7 +78,7 @@ class WindowUserData : public aura::WindowObserver {
     window_to_data_.erase(window);
   }
 
-  std::map<aura::Window*, std::unique_ptr<UserData>> window_to_data_;
+  std::map<raw_ptr<aura::Window>, std::unique_ptr<UserData>> window_to_data_;
 };
 
 }  // namespace ash

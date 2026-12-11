@@ -11,6 +11,7 @@
 #include "ash/public/cpp/session/session_observer.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/callback.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/aura/window_observer.h"
 #include "ui/display/display_observer.h"
@@ -44,8 +45,8 @@ class ASH_EXPORT PersistentWindowController
 
     ~WindowTracker() override;
 
-    const base::flat_map<aura::Window*, gfx::Rect>& window_restore_bounds_map()
-        const {
+    const base::flat_map<raw_ptr<aura::Window>, gfx::Rect>&
+    window_restore_bounds_map() const {
       return window_restore_bounds_map_;
     }
 
@@ -62,7 +63,7 @@ class ASH_EXPORT PersistentWindowController
     void OnWindowDestroying(aura::Window* window) override;
 
    private:
-    base::flat_map<aura::Window*, gfx::Rect> window_restore_bounds_map_;
+    base::flat_map<raw_ptr<aura::Window>, gfx::Rect> window_restore_bounds_map_;
   };
 
   PersistentWindowController();

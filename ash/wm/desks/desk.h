@@ -149,7 +149,8 @@ class ASH_EXPORT Desk {
     interacted_with_this_week_ = interacted_with_this_week;
   }
 
-  const base::flat_map<aura::Window*, std::vector<AllDeskWindowStackingData>>&
+  const base::flat_map<raw_ptr<aura::Window>,
+                       std::vector<AllDeskWindowStackingData>>&
   all_desk_window_stacking() const {
     return all_desk_window_stacking_;
   }
@@ -341,7 +342,7 @@ class ASH_EXPORT Desk {
 
   // Maps all root windows to observer objects observing the containers
   // associated with this desk on those root windows.
-  base::flat_map<aura::Window*, std::unique_ptr<DeskContainerObserver>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<DeskContainerObserver>>
       roots_to_containers_observers_;
 
   base::ObserverList<Observer> observers_;
@@ -381,7 +382,7 @@ class ASH_EXPORT Desk {
 
   // Stacking data for all all-desk windows. Ordered from topmost and
   // down. Keyed by root window.
-  base::flat_map<aura::Window*, std::vector<AllDeskWindowStackingData>>
+  base::flat_map<raw_ptr<aura::Window>, std::vector<AllDeskWindowStackingData>>
       all_desk_window_stacking_;
 
   // Used to track the last active root when the desk is being deactivated.

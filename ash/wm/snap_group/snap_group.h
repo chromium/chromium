@@ -185,7 +185,7 @@ class SnapGroup : public aura::WindowObserver,
 
   // Queues asynchronous snap events until the target position is reached.
   // Ensures post-processing happens only after the snap is complete.
-  base::flat_map<aura::Window*, SnapPosition>
+  base::flat_map<raw_ptr<aura::Window>, SnapPosition>
       window_to_target_snap_position_map_;
 
   // Tracks the timestamp of the original Snap Group's creation time, preserved

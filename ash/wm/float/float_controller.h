@@ -11,6 +11,7 @@
 #include "ash/rotator/screen_rotation_animator_observer.h"
 #include "ash/shell_observer.h"
 #include "ash/wm/desks/desks_controller.h"
+#include "base/memory/raw_ptr.h"
 #include "base/scoped_multi_source_observation.h"
 #include "base/scoped_observation.h"
 #include "chromeos/ui/base/window_state_type.h"
@@ -190,13 +191,13 @@ class ASH_EXPORT FloatController : public display::DisplayObserver,
   // Used to map floated window to to its FloatedWindowInfo.
   // Contains extra info for a floated window such as its pre-float auto managed
   // state and tablet mode magnetism.
-  base::flat_map<aura::Window*, std::unique_ptr<FloatedWindowInfo>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<FloatedWindowInfo>>
       floated_window_info_map_;
 
   // Workspace event handler which handles double click events to change to
   // maximized state as well as horizontally and vertically maximize. We create
   // one per root window.
-  base::flat_map<aura::Window*, std::unique_ptr<WorkspaceEventHandler>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<WorkspaceEventHandler>>
       workspace_event_handlers_;
 
   // Float window counter within a session, used for

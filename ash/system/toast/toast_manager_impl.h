@@ -16,6 +16,7 @@
 #include "ash/shell_observer.h"
 #include "ash/system/toast/toast_overlay.h"
 #include "base/containers/circular_deque.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 
 namespace aura {
@@ -100,7 +101,7 @@ class ASH_EXPORT ToastManagerImpl : public ToastManager,
   base::circular_deque<ToastData> queue_;
 
   // Tracks active toast overlays and their corresponding root windows.
-  base::flat_map<aura::Window*, std::unique_ptr<ToastOverlay>>
+  base::flat_map<raw_ptr<aura::Window>, std::unique_ptr<ToastOverlay>>
       root_window_to_overlay_;
 
   // Keeps track of the number of `ScopedToastPause`.
