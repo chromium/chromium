@@ -161,7 +161,11 @@ void CommerceUiTabHelper::DidFinishNavigation(
   icon_use_recorded_for_page_.clear();
   price_insights_label_type_ = PriceInsightsIconLabelType::kNone;
 
+  base::WeakPtr<CommerceUiTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
   MakeShoppingInsightsSidePanelUnavailable();
+  if (!weak_this) {
+    return;
+  }
 
   if (!shopping_service_) {
     return;
@@ -178,6 +182,9 @@ void CommerceUiTabHelper::DidFinishNavigation(
       commerce::IsPriceInsightsEligible(shopping_service_->GetAccountChecker());
   if (is_price_insights_eligible) {
     UpdatePriceInsightsIconView();
+    if (!weak_this) {
+      return;
+    }
   }
 
   if (is_price_insights_eligible) {
@@ -374,11 +381,18 @@ void CommerceUiTabHelper::OnPriceInsightsIconClicked() {
       SidePanelEntryKey(SidePanelEntry::Id::kShoppingInsights));
   DCHECK(entry);
 
+  base::WeakPtr<CommerceUiTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
   if (side_panel_ui->IsSidePanelEntryShowing(
           SidePanelEntryKey(SidePanelEntryId::kShoppingInsights))) {
     side_panel_ui->Close();
+    if (!weak_this) {
+      return;
+    }
   } else {
     side_panel_ui->Show(SidePanelEntryId::kShoppingInsights);
+    if (!weak_this) {
+      return;
+    }
     if (price_insights_info_.has_value()) {
       base::UmaHistogramEnumeration("Commerce.PriceInsights.OmniboxIconClicked",
                                     price_insights_label_type_);
@@ -414,11 +428,15 @@ void CommerceUiTabHelper::MakeShoppingInsightsSidePanelUnavailable() {
     return;
   }
 
+  base::WeakPtr<CommerceUiTabHelper> weak_this = weak_ptr_factory_.GetWeakPtr();
   auto* side_panel_ui = GetSidePanelUI();
   if (side_panel_ui && side_panel_ui->IsSidePanelEntryShowing(entry->key())) {
     side_panel_ui->Close();
     base::RecordAction(base::UserMetricsAction(
         "Commerce.PriceInsights.NavigationClosedSidePanel"));
+    if (!weak_this) {
+      return;
+    }
   }
 
   side_panel_registry_->Deregister(entry->key());
