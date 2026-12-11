@@ -71,6 +71,8 @@
 #include "chrome/browser/payments/browser_binding/mock_browser_bound_key_deleter_service.h"
 #include "chrome/browser/permissions/permission_actions_history_factory.h"
 #include "chrome/browser/permissions/permission_decision_auto_blocker_factory.h"
+#include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_manager_factory.h"
+#include "chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_unit_test_utils.h"
 #include "chrome/browser/privacy_sandbox/privacy_sandbox_settings_factory.h"
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service.h"
 #include "chrome/browser/private_verification_tokens/private_verification_tokens_service_factory.h"
@@ -153,6 +155,9 @@
 #include "components/history/core/common/pref_names.h"
 #include "components/language/core/browser/url_language_histogram.h"
 #include "components/media_device_salt/media_device_salt_service.h"
+#include "components/no_state_prefetch/browser/no_state_prefetch_handle.h"
+#include "components/no_state_prefetch/common/no_state_prefetch_final_status.h"
+#include "components/no_state_prefetch/common/no_state_prefetch_origin.h"
 #include "components/omnibox/browser/omnibox_prefs.h"
 #include "components/omnibox/browser/zero_suggest_cache_service.h"
 #include "components/omnibox/common/omnibox_features.h"
@@ -2358,6 +2363,72 @@ TEST_F(ChromeBrowsingDataRemoverDelegateTest,
                                 content::BrowsingDataRemover::DATA_TYPE_CACHE,
                                 false);
   EXPECT_FALSE(favicon_service->WasUnableToDownloadFavicon(icon_url));
+}
+
+class ChromeBrowsingDataRemoverDelegateNoStatePrefetchTest
+    : public ChromeBrowsingDataRemoverDelegateTest {
+ public:
+  TestingProfile::TestingFactories GetTestingFactories() override {
+    TestingProfile::TestingFactories factories =
+        ChromeBrowsingDataRemoverDelegateTest::GetTestingFactories();
+    factories.emplace_back(
+        prerender::NoStatePrefetchManagerFactory::GetInstance(),
+        base::BindRepeating([](content::BrowserContext* context)
+                                -> std::unique_ptr<KeyedService> {
+          return std::make_unique<prerender::UnitTestNoStatePrefetchManager>(
+              Profile::FromBrowserContext(context));
+        }));
+    return factories;
+  }
+
+  prerender::UnitTestNoStatePrefetchManager* no_state_prefetch_manager() {
+    return static_cast<prerender::UnitTestNoStatePrefetchManager*>(
+        prerender::NoStatePrefetchManagerFactory::GetForBrowserContext(
+            GetProfile()));
+  }
+};
+
+// Test that clearing the cache also clears the records of recent prefetches,
+// so that a URL prefetched before the deletion can be prefetched again.
+TEST_F(ChromeBrowsingDataRemoverDelegateNoStatePrefetchTest,
+       ClearCacheClearsNoStatePrefetchRecords) {
+  prerender::UnitTestNoStatePrefetchManager* manager =
+      no_state_prefetch_manager();
+  ASSERT_TRUE(manager);
+  manager->SetIsLowEndDevice(false);
+
+  const GURL url("https://example.com/");
+  const url::Origin initiator_origin =
+      url::Origin::Create(GURL("https://initiator.example/"));
+  manager->CreateNextNoStatePrefetchContents(
+      url, prerender::FINAL_STATUS_CACHE_OR_HISTORY_CLEARED);
+  std::unique_ptr<prerender::NoStatePrefetchHandle> first_handle =
+      manager->StartPrefetchingWithPreconnectFallbackForTesting(
+          prerender::ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN, url,
+          initiator_origin);
+  ASSERT_TRUE(first_handle);
+  ASSERT_TRUE(manager->GetPrefetchInformation(url, nullptr, nullptr, nullptr));
+
+  BlockUntilBrowsingDataRemoved(base::Time(), base::Time::Max(),
+                                content::BrowsingDataRemover::DATA_TYPE_CACHE,
+                                false);
+  EXPECT_FALSE(manager->GetPrefetchInformation(url, nullptr, nullptr, nullptr));
+
+  // Advance the mock clock so that if `prefetches_` were not cleared, the
+  // repeat prefetch would have a non-zero `prefetch_age` and be suppressed
+  // as a duplicate.
+  task_environment()->AdvanceClock(base::Seconds(1));
+
+  // A repeat prefetch of the same URL must start.
+  prerender::FakeNoStatePrefetchContents* second_contents =
+      manager->CreateNextNoStatePrefetchContents(
+          url, prerender::FINAL_STATUS_PROFILE_DESTROYED);
+  std::unique_ptr<prerender::NoStatePrefetchHandle> second_handle =
+      manager->StartPrefetchingWithPreconnectFallbackForTesting(
+          prerender::ORIGIN_LINK_REL_PRERENDER_CROSSDOMAIN, url,
+          initiator_origin);
+  EXPECT_TRUE(second_handle);
+  EXPECT_TRUE(second_contents->prefetching_has_started());
 }
 
 // Test that clearing history forgets favicons that failed to download.

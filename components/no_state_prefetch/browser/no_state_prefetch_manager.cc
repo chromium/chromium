@@ -381,6 +381,10 @@ void NoStatePrefetchManager::ClearData(int clear_flags) {
   DCHECK_LT(clear_flags, CLEAR_MAX);
   if (clear_flags & CLEAR_PRERENDER_CONTENTS) {
     DestroyAllContents(FINAL_STATUS_CACHE_OR_HISTORY_CLEARED);
+    // `prefetches_` records recently prefetched URLs whose responses are
+    // assumed to still be in the HTTP cache, so clear it along with cached
+    // contents while leaving `prefetch_history_` intact.
+    prefetches_.clear();
   }
   // This has to be second, since destroying prerenders can add to the history.
   if (clear_flags & CLEAR_PRERENDER_HISTORY) {

@@ -186,6 +186,7 @@ include_rules = [
 
 specific_include_rules = {
   ".*_(unit|browser|api)test\\.cc": [
+    "+chrome/browser/preloading/prefetch/no_state_prefetch/no_state_prefetch_unit_test_utils.h",
     "+components/private_verification_tokens/common/private_verification_tokens_database.h",
     "+components/private_verification_tokens/common/private_verification_tokens_token.h"
   ],

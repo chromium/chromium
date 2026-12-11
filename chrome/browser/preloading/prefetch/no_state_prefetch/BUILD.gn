@@ -93,15 +93,32 @@ if (!is_android) {
   }
 }
 
-source_set("unit_tests") {
+source_set("unit_test_support") {
   testonly = true
   sources = [
     "no_state_prefetch_unit_test_utils.cc",
     "no_state_prefetch_unit_test_utils.h",
-    "no_state_prefetch_unittest.cc",
+  ]
+  public_deps = [
+    ":no_state_prefetch",
+    "//base",
+    "//components/no_state_prefetch/browser",
+    "//components/no_state_prefetch/common",
+    "//content/public/browser",
+    "//url",
   ]
   deps = [
+    "//chrome/browser/profiles:profile",
+    "//testing/gtest",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "no_state_prefetch_unittest.cc" ]
+  deps = [
     ":no_state_prefetch",
+    ":unit_test_support",
     "//base",
     "//base/test:test_support",
     "//chrome/browser/predictors",

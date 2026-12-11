@@ -277,6 +277,8 @@ source_set("unit_tests") {
     "//chrome/browser/payments/browser_binding:browser_bound_key_deleter",
     "//chrome/browser/payments/browser_binding:test_support",
     "//chrome/browser/permissions",
+    "//chrome/browser/preloading/prefetch/no_state_prefetch",
+    "//chrome/browser/preloading/prefetch/no_state_prefetch:unit_test_support",
     "//chrome/browser/private_verification_tokens",
     "//chrome/browser/reading_list",
     "//chrome/browser/safe_browsing:verdict_cache_manager_factory",
