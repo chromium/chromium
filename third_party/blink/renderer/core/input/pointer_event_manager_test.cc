@@ -1404,4 +1404,54 @@ TEST_F(PointerEventManagerTest,
             0u);
 }
 
+TEST_F(PointerEventManagerTest,
+       SubframeShadowNodeRemovalUpdatesLocalFrameRoot) {
+  WebView().MainFrameViewWidget()->Resize(gfx::Size(400, 400));
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  SimRequest child_resource("https://example.com/child.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(R"HTML(
+    <body style='margin:0'>
+      <iframe id='child' src='https://example.com/child.html'
+              style='width:200px;height:200px;border:none'></iframe>
+    </body>
+  )HTML");
+  child_resource.Complete(R"HTML(
+    <style>
+      body { margin: 0; }
+      div { width: 100px; height: 100px; touch-action: none; }
+    </style>
+    <div id='host'></div><div id='other'></div>
+    <script>
+      const inner = document.createElement('div');
+      inner.id = 'inner';
+      inner.style.cssText = 'width:100px;height:100px;touch-action:none';
+      host.attachShadow({mode: 'closed'}).append(inner);
+      inner.onpointerdown = e => {
+        inner.releasePointerCapture(e.pointerId);
+        inner.remove();
+      };
+      other.onpointerover = e => {
+        document.title = e.relatedTarget ? e.relatedTarget.id : 'null';
+      };
+    </script>
+  )HTML");
+  Compositor().BeginFrame();
+
+  GetEventHandler().HandlePointerEvent(
+      *CreateTestPointerEvent(WebInputEvent::Type::kPointerDown,
+                              WebPointerProperties::PointerType::kTouch,
+                              gfx::PointF(50, 50), gfx::PointF(50, 50), 0, 0),
+      {}, {});
+  GetEventHandler().HandlePointerEvent(
+      *CreateTestPointerEvent(WebInputEvent::Type::kPointerMove,
+                              WebPointerProperties::PointerType::kTouch,
+                              gfx::PointF(50, 150), gfx::PointF(50, 150), 0,
+                              100),
+      {}, {});
+
+  auto* iframe = To<HTMLIFrameElement>(GetElementById("child"));
+  EXPECT_EQ(iframe->contentDocument()->title(), "host");
+}
+
 }  // namespace blink

@@ -88,19 +88,9 @@ class CORE_EXPORT EventHandler final : public GarbageCollected<EventHandler> {
 
   void Clear();
 
-  void NodeChildrenWillBeRemoved(ContainerNode& container) {
-    mouse_event_manager_->NodeChildrenWillBeRemoved(container);
-    pointer_event_manager_->NodeChildrenWillBeRemoved(container);
-  }
-
-  void NodeWillBeRemoved(Node& node) {
-    mouse_event_manager_->NodeWillBeRemoved(node);
-    pointer_event_manager_->NodeWillBeRemoved(node);
-  }
-  void HandlePseudoElementRemoval(PseudoElement& pseudo) {
-    mouse_event_manager_->HandlePseudoElementRemoval(pseudo);
-    pointer_event_manager_->HandlePseudoElementRemoval(pseudo);
-  }
+  void NodeChildrenWillBeRemoved(ContainerNode& container);
+  void NodeWillBeRemoved(Node& node);
+  void HandlePseudoElementRemoval(PseudoElement& pseudo);
 
   void UpdateSelectionForMouseDrag();
   void StartMiddleClickAutoscroll(LayoutObject*);

@@ -6159,6 +6159,14 @@
       status: "stable",
     },
     {
+      // Retarget boundary event targets/relatedTargets removed from shadow
+      // trees or moved across documents, including subframe removals tracked
+      // by LocalFrameRoot.
+      // crbug.com/593423268
+      name: "RetargetBoundaryEventTargets",
+      status: "stable",
+    },
+    {
       // Retarget coalesced and predicted events in PointerEvent across shadow
       // boundaries.
       // crbug.com/515272369

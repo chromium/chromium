@@ -346,6 +346,50 @@ void EventHandler::Clear() {
   touch_adjustment_result_.unique_event_id = 0;
 }
 
+void EventHandler::NodeChildrenWillBeRemoved(ContainerNode& container) {
+  mouse_event_manager_->NodeChildrenWillBeRemoved(container);
+  pointer_event_manager_->NodeChildrenWillBeRemoved(container);
+
+  // Touch pointer streams are owned by the local-root frame's
+  // PointerEventManager even when targeting elements in same-process subframes,
+  // so node/pseudo removals in a child frame must also notify the local-root
+  // PointerEventManager to avoid retaining detached (e.g. shadow-DOM) elements
+  // in `element_under_pointer_`. This is related to the bigger problem in
+  // https://crbug.com/41152547.
+  if (RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled() && frame_ &&
+      &frame_->LocalFrameRoot() != frame_) {
+    frame_->LocalFrameRoot()
+        .GetEventHandler()
+        .pointer_event_manager_->NodeChildrenWillBeRemoved(container);
+  }
+}
+
+void EventHandler::NodeWillBeRemoved(Node& node) {
+  mouse_event_manager_->NodeWillBeRemoved(node);
+  pointer_event_manager_->NodeWillBeRemoved(node);
+
+  // See NodeChildrenWillBeRemoved for why we need to update LocalFrameRoot.
+  if (RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled() && frame_ &&
+      &frame_->LocalFrameRoot() != frame_) {
+    frame_->LocalFrameRoot()
+        .GetEventHandler()
+        .pointer_event_manager_->NodeWillBeRemoved(node);
+  }
+}
+
+void EventHandler::HandlePseudoElementRemoval(PseudoElement& pseudo) {
+  mouse_event_manager_->HandlePseudoElementRemoval(pseudo);
+  pointer_event_manager_->HandlePseudoElementRemoval(pseudo);
+
+  // See NodeChildrenWillBeRemoved for why we need to update LocalFrameRoot.
+  if (RuntimeEnabledFeatures::RetargetBoundaryEventTargetsEnabled() && frame_ &&
+      &frame_->LocalFrameRoot() != frame_) {
+    frame_->LocalFrameRoot()
+        .GetEventHandler()
+        .pointer_event_manager_->HandlePseudoElementRemoval(pseudo);
+  }
+}
+
 void EventHandler::UpdateSelectionForMouseDrag() {
   mouse_event_manager_->UpdateSelectionForMouseDrag();
 }

@@ -397,7 +397,8 @@ void PointerEventManager::HandlePseudoElementRemoval(PseudoElement& pseudo) {
 
 void PointerEventManager::HandleRemoveSubtree(Node& node, bool include_root) {
   if (!RuntimeEnabledFeatures::
-          BoundaryEventDispatchTracksNodeRemovalEnabled()) {
+          BoundaryEventDispatchTracksNodeRemovalEnabled() ||
+      element_under_pointer_.empty()) {
     return;
   }
   Node* remaining_node = include_root ? node.parentNode() : &node;
