@@ -3,10 +3,13 @@
 // found in the LICENSE file.
 
 #include "base/containers/fixed_flat_map.h"
+#include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "chrome/browser/glic/host/context/glic_pinned_tab_manager_impl.h"
+#include "chrome/browser/glic/host/context/glic_tab_data.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/service/metrics/metrics_types.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
@@ -297,6 +300,52 @@ IN_PROC_BROWSER_TEST_F(GlicPinnedTabManagerBrowserTest,
       "Glic.Sharing.TabPinnedForSharing",
       GlicTabPinnedForSharingResult::kPinTabForSharingFailedNotValidForSharing,
       1);
+}
+
+IN_PROC_BROWSER_TEST_F(GlicPinnedTabManagerBrowserTest,
+                       TabVisibilityChangeUpdatesPinnedTabData) {
+  tabs::TabInterface* tab1 = CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/why-cats-are-liquid"));
+  ASSERT_TRUE(tab1);
+  const tabs::TabHandle tab1_handle = tab1->GetHandle();
+
+  EXPECT_TRUE(
+      pinned_tab_manager_->PinTabs({tab1_handle}, GlicPinTrigger::kUnknown));
+  EXPECT_TRUE(pinned_tab_manager_->IsTabPinned(tab1_handle));
+
+  base::test::TestFuture<mojom::TabDataPtr> tab_data_future;
+  auto subscription = pinned_tab_manager_->AddPinnedTabDataChangedCallback(
+      base::BindLambdaForTesting([&](const TabDataChange& change) {
+        if (change.causes.Has(TabDataChangeCause::kVisibility) &&
+            change.tab_data) {
+          tab_data_future.SetValue(change.tab_data.Clone());
+        }
+      }));
+
+  // Switch to another tab to hide the pinned tab.
+  tabs::TabInterface* tab2 = CreateAndActivateTab(
+      embedded_https_test_server().GetURL("/sentient-toaster-manual"));
+  ASSERT_TRUE(tab2);
+  EXPECT_NE(GetTabListInterface()->GetActiveTab(), tab1);
+
+  {
+    mojom::TabDataPtr tab_data = tab_data_future.Take();
+    ASSERT_TRUE(tab_data);
+    EXPECT_EQ(tab_data->is_observable, false);
+    EXPECT_EQ(tab_data->is_active_in_window, false);
+  }
+
+  // Re-activate the pinned tab and verify the posted visibility update reads
+  // finalized tab state.
+  GetTabListInterface()->ActivateTab(tab1_handle);
+  EXPECT_EQ(GetTabListInterface()->GetActiveTab(), tab1);
+
+  {
+    mojom::TabDataPtr tab_data = tab_data_future.Take();
+    ASSERT_TRUE(tab_data);
+    EXPECT_EQ(tab_data->is_observable, true);
+    EXPECT_EQ(tab_data->is_active_in_window, true);
+  }
 }
 
 }  // namespace glic

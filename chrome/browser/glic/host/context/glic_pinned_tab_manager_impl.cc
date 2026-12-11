@@ -81,6 +81,9 @@ class GlicPinnedTabManagerImpl::PinnedTabObserver
       last_origin_ =
           web_contents->GetPrimaryMainFrame()->GetLastCommittedOrigin();
     }
+    // TODO(crbug.com/596012363): Also observe tab activation changes
+    // (RegisterDidActivate / RegisterWillDeactivate) so `is_active_in_window`
+    // stays up to date when switching focus between visible Split View panes.
     did_become_visible_subscription_ =
         tab_->RegisterDidBecomeVisible(base::BindRepeating(
             &PinnedTabObserver::OnDidBecomeVisible, base::Unretained(this)));
@@ -107,28 +110,18 @@ class GlicPinnedTabManagerImpl::PinnedTabObserver
     if (is_foreground_) {
       return;
     }
+
     is_foreground_ = true;
-    UpdateTabDataAndSend(
-        {{TabDataChangeCause::kVisibility}, CreateTabData(tab_)});
+    PostTabVisibilityUpdate();
   }
 
   void OnWillBecomeHidden(tabs::TabInterface* tab) {
     if (!is_foreground_) {
       return;
     }
+
     is_foreground_ = false;
-    // Post a task so that the update call happens after the tab is hidden. This
-    // ensures that TabInterface::IsActivated() returns the right value.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(
-            [](base::WeakPtr<PinnedTabObserver> self) {
-              if (self) {
-                self->UpdateTabDataAndSend({{TabDataChangeCause::kVisibility},
-                                            CreateTabData(self->tab_)});
-              }
-            },
-            weak_ptr_factory_.GetWeakPtr()));
+    PostTabVisibilityUpdate();
   }
 
   void DidFinishNavigation(
@@ -193,6 +186,26 @@ class GlicPinnedTabManagerImpl::PinnedTabObserver
     base::RecordAction(base::UserMetricsAction("Glic.PinnedTab.OriginChanged"));
     // May delete this.
     pinned_tab_manager_->OnTabChangedOrigin(tab_->GetHandle());
+  }
+
+  // Posts `UpdateTabDataAndSend()` in response to a tab visibility change so it
+  // reads finalized tab state (e.g., `TabInterface::IsActivated()`).
+  //
+  // `TabInterface` does not guarantee a cross-platform order among:
+  // - `TabInterface::WillBecomeHiddenCallback`
+  // - `TabInterface::DidBecomeVisibleCallback`
+  // - `TabInterface::IsActivated()` updates
+  void PostTabVisibilityUpdate() {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE,
+        base::BindOnce(
+            [](base::WeakPtr<PinnedTabObserver> self) {
+              if (self) {
+                self->UpdateTabDataAndSend({{TabDataChangeCause::kVisibility},
+                                            CreateTabData(self->tab_)});
+              }
+            },
+            weak_ptr_factory_.GetWeakPtr()));
   }
 
   void UpdateTabDataAndSend(TabDataChange change) {
