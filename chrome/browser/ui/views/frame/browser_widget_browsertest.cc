@@ -63,6 +63,10 @@
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/views_delegate.h"
 
+#if BUILDFLAG(IS_CHROMEOS)
+#include "chrome/browser/ash/system_web_apps/test_support/test_system_web_app_installation.h"
+#endif
+
 namespace {
 
 constexpr SkColor kToolbarImageColor = SK_ColorGREEN;
@@ -847,3 +851,57 @@ IN_PROC_BROWSER_TEST_F(BrowserWidgetColorProviderTest,
   EXPECT_EQ(kToolbarImageColor, interior);
   EXPECT_EQ(kToolbarImageColor, bottom_row);
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+class BrowserWidgetSystemWebAppColorProviderTest
+    : public BrowserWidgetColorProviderTest {
+ public:
+  BrowserWidgetSystemWebAppColorProviderTest()
+      : system_web_app_installation_(ash::TestSystemWebAppInstallation::
+                                         SetUpStandaloneSingleWindowApp()) {}
+
+ protected:
+  BrowserWindowInterface* InstallAndLaunchSystemWebApp() {
+    system_web_app_installation_->WaitForAppInstall();
+    return web_app::LaunchWebAppBrowser(
+        profile(), system_web_app_installation_->GetAppId());
+  }
+
+ private:
+  std::unique_ptr<ash::TestSystemWebAppInstallation>
+      system_web_app_installation_;
+};
+
+// Verifies that ChromeOS SystemWebApps always use the OS theme rather than
+// profile-scoped ThemeService settings.
+IN_PROC_BROWSER_TEST_F(BrowserWidgetSystemWebAppColorProviderTest,
+                       SystemWebAppAlwaysUsesOsTheme) {
+  BrowserWindowInterface* swa_browser = InstallAndLaunchSystemWebApp();
+  ASSERT_NE(nullptr, swa_browser);
+
+  static constexpr SkColor kNativeThemeColor = SK_ColorMAGENTA;
+  os_settings_provider().SetAccentColor(kNativeThemeColor);
+  os_settings_provider().SetPreferredColorScheme(
+      ui::NativeTheme::PreferredColorScheme::kLight);
+  os_settings_provider().SetPreferredColorSource(
+      ui::ColorProviderKey::UserColorSource::kAccent);
+
+  // Configure ThemeService to use a non-device dark grayscale theme.
+  SetFollowDevice(profile(), false);
+  SetBrowserColorScheme(profile(), ThemeService::BrowserColorScheme::kDark);
+  SetIsGrayscale(profile(), true);
+
+  // Regular browser honors ThemeService settings.
+  EXPECT_EQ(ui::ColorProviderKey::ColorMode::kDark,
+            GetColorProviderKey(browser()).color_mode);
+  EXPECT_EQ(ui::ColorProviderKey::UserColorSource::kGrayscale,
+            GetColorProviderKey(browser()).user_color_source);
+
+  // SystemWebApp ignores ThemeService and uses the OS theme.
+  const ui::ColorProviderKey swa_key = GetColorProviderKey(swa_browser);
+  EXPECT_EQ(ui::ColorProviderKey::ColorMode::kLight, swa_key.color_mode);
+  EXPECT_EQ(kNativeThemeColor, swa_key.user_color);
+  EXPECT_EQ(ui::ColorProviderKey::UserColorSource::kAccent,
+            swa_key.user_color_source);
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)

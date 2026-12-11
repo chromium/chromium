@@ -567,6 +567,31 @@ ui::ColorProviderKey BrowserWidget::GetColorProviderKey(
   ui::ColorProviderKey key = GetNativeTheme()->GetColorProviderKey(nullptr);
 
   BrowserWindowInterface* const browser = browser_view_->browser();
+  auto* app_controller = web_app::AppBrowserController::From(browser);
+  if (app_controller) {
+    key.app_controller = app_controller;
+    key.app_background_color = app_controller->GetBackgroundColor();
+  }
+
+  auto apply_widget_overrides = [&]() {
+    if (color_mode_override().has_value()) {
+      key.color_mode = color_mode_override().value();
+    }
+    if (include_user_color_override && user_color_override().has_value()) {
+      key.user_color = user_color_override().value();
+      key.user_color_source = ui::ColorProviderKey::UserColorSource::kAccent;
+    }
+  };
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // ChromeOS SystemWebApps use the OS theme all the time.
+  if (app_controller && app_controller->system_app()) {
+    key.custom_theme = GetCustomTheme(include_user_color_override);
+    apply_widget_overrides();
+    return key;
+  }
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   Profile* const profile = browser->GetProfile();
   const auto* theme_service = ThemeServiceFactory::GetForProfile(profile);
   CHECK(theme_service);
@@ -574,29 +599,9 @@ ui::ColorProviderKey BrowserWidget::GetColorProviderKey(
   key = theme_service->GetColorProviderKey(key, profile);
   key.custom_theme = GetCustomTheme(include_user_color_override);
 
-  // Re-apply Widget overrides because GetColorProviderKey might have
-  // overwritten them.
-  if (color_mode_override().has_value()) {
-    key.color_mode = color_mode_override().value();
-  }
-  if (include_user_color_override && user_color_override().has_value()) {
-    key.user_color = user_color_override().value();
-    key.user_color_source = ui::ColorProviderKey::UserColorSource::kAccent;
-  }
-
-  // Apply BrowserWidget overrides:
-  auto* app_controller = web_app::AppBrowserController::From(browser);
-  if (app_controller) {
-    key.app_controller = app_controller;
-    key.app_background_color = app_controller->GetBackgroundColor();
-  }
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // ChromeOS SystemWebApps use the OS theme all the time.
-  if (app_controller && app_controller->system_app()) {
-    return key;
-  }
-#endif  // BUILDFLAG(IS_CHROMEOS)
+  // Apply Widget overrides after `ThemeService::GetColorProviderKey()` so
+  // per-widget overrides take precedence.
+  apply_widget_overrides();
 
   // frame_type.
   const bool use_custom_frame =
