@@ -87,6 +87,7 @@
 #include "components/services/storage/public/cpp/quota_error_or.h"
 #include "components/services/storage/public/mojom/cache_storage_control.mojom.h"
 #include "components/tracing/common/tracing_switches.h"
+#include "components/viz/common/features.h"
 #include "components/viz/common/switches.h"
 #include "components/viz/host/gpu_client.h"
 #include "components/viz/host/host_frame_sink_manager.h"
@@ -3905,9 +3906,9 @@ static void AppendCompositorCommandLineFlags(base::CommandLine* command_line) {
   if (!IsPartialRasterEnabled())
     command_line->AppendSwitch(blink::switches::kDisablePartialRaster);
 
-  if (IsGpuMemoryBufferCompositorResourcesEnabled()) {
+  if (features::ShouldEnableGpuMemoryBufferCompositorResources()) {
     command_line->AppendSwitch(
-        blink::switches::kEnableGpuMemoryBufferCompositorResources);
+        switches::kEnableGpuMemoryBufferCompositorResources);
   }
 
   if (IsMainFrameBeforeActivationEnabled())

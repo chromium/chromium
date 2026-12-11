@@ -65,10 +65,6 @@ const char kDumpRuntimeCallStats[] = "dump-blink-runtime-call-stats";
 const char kEnableDesktopAndroidScrollbars[] =
     "enable-desktop-android-scrollbars";
 
-// Specify that all compositor resources should be backed by GPU memory buffers.
-const char kEnableGpuMemoryBufferCompositorResources[] =
-    "enable-gpu-memory-buffer-compositor-resources";
-
 // Enables taking a heap snapshot and dumping it to file when using leak
 // detection.
 const char kEnableLeakDetectionHeapSnapshot[] =

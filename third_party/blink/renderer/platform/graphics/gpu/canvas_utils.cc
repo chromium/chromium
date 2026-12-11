@@ -7,6 +7,7 @@
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "build/build_config.h"
+#include "components/viz/common/switches.h"
 #include "gpu/command_buffer/client/shared_image_interface.h"
 #include "gpu/command_buffer/common/shared_image_capabilities.h"
 #include "gpu/config/gpu_driver_bug_workaround_type.h"
@@ -43,7 +44,7 @@ std::optional<bool> g_low_latency_usage_supported_for_webgl_for_testing;
 bool IsDelegatedCompositingEnabled() {
   static const bool backed_by_io_surface =
       base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kEnableGpuMemoryBufferCompositorResources);
+          ::switches::kEnableGpuMemoryBufferCompositorResources);
   return backed_by_io_surface;
 }
 #endif

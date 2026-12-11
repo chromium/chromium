@@ -35,8 +35,16 @@ const char kDisableAdpf[] = "disable-adpf";
 // Windows and other platforms potentially.
 const char kDisableFrameRateLimit[] = "disable-frame-rate-limit";
 
+// Do not force that all compositor resources be backed by GPU memory buffers.
+const char kDisableGpuMemoryBufferCompositorResources[] =
+    "disable-gpu-memory-buffer-compositor-resources";
+
 // Sets the number of max pending frames in the GL buffer queue to 1.
 const char kDoubleBufferCompositing[] = "double-buffer-compositing";
+
+// Specify that all compositor resources should be backed by GPU memory buffers.
+const char kEnableGpuMemoryBufferCompositorResources[] =
+    "enable-gpu-memory-buffer-compositor-resources";
 
 // Enable compositing individual elements via hardware overlays when
 // permitted by device.

@@ -534,6 +534,29 @@ bool IsDelegatedCompositingEnabled() {
   return base::FeatureList::IsEnabled(kDelegatedCompositing);
 }
 
+bool ShouldEnableGpuMemoryBufferCompositorResources() {
+  const base::CommandLine& command_line =
+      *base::CommandLine::ForCurrentProcess();
+  if (command_line.HasSwitch(
+          switches::kEnableGpuMemoryBufferCompositorResources)) {
+    return true;
+  }
+  if (command_line.HasSwitch(
+          switches::kDisableGpuMemoryBufferCompositorResources)) {
+    return false;
+  }
+
+#if BUILDFLAG(IS_APPLE)
+  return true;
+#elif BUILDFLAG(IS_WIN)
+  return IsDelegatedCompositingEnabled() &&
+         kDelegatedCompositingModeParam.Get() ==
+             DelegatedCompositingMode::kFull;
+#else
+  return false;
+#endif
+}
+
 bool IsVizDirectCompositorThreadIpcNonRootEnabled() {
   return base::FeatureList::IsEnabled(kVizDirectCompositorThreadIpcNonRoot);
 }

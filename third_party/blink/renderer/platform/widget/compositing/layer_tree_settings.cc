@@ -337,7 +337,7 @@ cc::LayerTreeSettings GenerateLayerTreeSettings(
       platform->IsElasticOverscrollSupported();
 
   settings.use_gpu_memory_buffer_resources =
-      cmd.HasSwitch(switches::kEnableGpuMemoryBufferCompositorResources);
+      cmd.HasSwitch(::switches::kEnableGpuMemoryBufferCompositorResources);
   settings.use_painted_device_scale_factor = true;
 
   // Build LayerTreeSettings from command line args.

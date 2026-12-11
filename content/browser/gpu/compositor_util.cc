@@ -449,29 +449,6 @@ bool IsPartialRasterEnabled() {
   return !command_line.HasSwitch(blink::switches::kDisablePartialRaster);
 }
 
-bool IsGpuMemoryBufferCompositorResourcesEnabled() {
-  const base::CommandLine& command_line =
-      *base::CommandLine::ForCurrentProcess();
-  if (command_line.HasSwitch(
-          blink::switches::kEnableGpuMemoryBufferCompositorResources)) {
-    return true;
-  }
-  if (command_line.HasSwitch(
-          switches::kDisableGpuMemoryBufferCompositorResources)) {
-    return false;
-  }
-
-#if BUILDFLAG(IS_APPLE)
-  return true;
-#elif BUILDFLAG(IS_WIN)
-  return features::IsDelegatedCompositingEnabled() &&
-         features::kDelegatedCompositingModeParam.Get() ==
-             features::DelegatedCompositingMode::kFull;
-#else
-  return false;
-#endif
-}
-
 int GpuRasterizationMSAASampleCount() {
   const base::CommandLine& command_line =
       *base::CommandLine::ForCurrentProcess();

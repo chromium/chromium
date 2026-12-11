@@ -23,9 +23,6 @@ bool IsZeroCopyUploadEnabled();
 // Returns true if a partial raster is on (via flags).
 bool IsPartialRasterEnabled();
 
-// Returns true if all compositor resources should use GPU memory buffers.
-bool IsGpuMemoryBufferCompositorResourcesEnabled();
-
 // Returns the number of multisample antialiasing samples (via flags) for
 // GPU rasterization.
 int GpuRasterizationMSAASampleCount();
