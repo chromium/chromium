@@ -266,10 +266,15 @@ void SafetyHubMenuNotificationService::OnSafeBrowsingPrefUpdate() {
 }
 
 void SafetyHubMenuNotificationService::DismissActiveNotification() {
+  bool dismissed = false;
   for (auto const& item : module_info_map_) {
     if (item.second->notification->IsCurrentlyActive()) {
       item.second->notification->Dismiss();
+      dismissed = true;
     }
+  }
+  if (dismissed) {
+    SaveNotificationsToPrefs();
   }
 }
 
@@ -284,6 +289,7 @@ void SafetyHubMenuNotificationService::DismissActiveNotificationOfModule(
       module_info_map_.at(module)->notification.get();
   if (notification->IsCurrentlyActive()) {
     notification->Dismiss();
+    SaveNotificationsToPrefs();
   }
 }
 

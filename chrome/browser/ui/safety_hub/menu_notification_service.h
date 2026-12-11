@@ -102,8 +102,7 @@ class SafetyHubMenuNotificationService : public KeyedService {
   // std::nullopt when there is no result from one of the services.
   std::optional<ResultMap> GetResultsFromAllModules();
 
-  // Stores the notifications (which should have their results updated) as a
-  // dict in the prefs.
+  // Stores the notifications as a dict in the prefs.
   void SaveNotificationsToPrefs() const;
 
   // Creates a notification from the provided dictionary, for the specified

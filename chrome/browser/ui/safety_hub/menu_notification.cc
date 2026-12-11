@@ -76,6 +76,9 @@ base::DictValue SafetyHubMenuNotification::ToDictValue() const {
   if (current_result_ != nullptr) {
     result.Set(safety_hub::kSafetyHubMenuNotificationResultKey,
                current_result_->ToDictValue());
+  } else if (!prev_stored_result_.empty()) {
+    result.Set(safety_hub::kSafetyHubMenuNotificationResultKey,
+               prev_stored_result_.Clone());
   }
   return result;
 }

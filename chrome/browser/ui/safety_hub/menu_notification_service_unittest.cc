@@ -11,6 +11,7 @@
 
 #include "base/time/time.h"
 #include "base/values.h"
+#include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/password_manager/password_manager_test_util.h"
@@ -105,6 +106,17 @@ class SafetyHubMenuNotificationServiceTest
   }
   SafetyHubMenuNotificationService* menu_notification_service() {
     return SafetyHubMenuNotificationServiceFactory::GetForProfile(profile());
+  }
+  std::unique_ptr<SafetyHubMenuNotificationService>
+  CreateMenuNotificationService() {
+#if BUILDFLAG(IS_ANDROID)
+    return std::make_unique<SafetyHubMenuNotificationService>(
+        prefs(), revoked_permissions_service(), profile());
+#else
+    return std::make_unique<SafetyHubMenuNotificationService>(
+        prefs(), revoked_permissions_service(),
+        PasswordStatusCheckServiceFactory::GetForProfile(profile()), profile());
+#endif  // BUILDFLAG(IS_ANDROID)
   }
   sync_preferences::TestingPrefServiceSyncable* prefs() {
     return profile()->GetTestingPrefService();
@@ -324,4 +336,99 @@ TEST_F(SafetyHubMenuNotificationServiceTest, DismissNotifications) {
   menu_notification_service()->DismissActiveNotification();
   EXPECT_FALSE(
       menu_notification_service()->GetNotificationToShow().has_value());
+}
+
+TEST_F(SafetyHubMenuNotificationServiceTest,
+       DismissActiveNotificationPersistsAcrossRestart) {
+  CreateMockUnusedSitePermissionsEntry("https://example1.com:443");
+  auto service = CreateMenuNotificationService();
+  std::optional<MenuNotificationEntry> notification =
+      service->GetNotificationToShow();
+  ASSERT_TRUE(notification.has_value());
+  EXPECT_EQ(safety_hub::SafetyHubModuleType::UNUSED_SITE_PERMISSIONS,
+            notification->module);
+
+  service->DismissActiveNotification();
+
+  // Recreate the service to simulate a browser restart before another
+  // GetNotificationToShow() call runs.
+  service.reset();
+  service = CreateMenuNotificationService();
+  EXPECT_FALSE(service->GetNotificationToShow().has_value());
+}
+
+TEST_F(SafetyHubMenuNotificationServiceTest,
+       DismissActiveNotificationOfModulePersistsAcrossRestart) {
+  CreateMockUnusedSitePermissionsEntry("https://example1.com:443");
+  auto service = CreateMenuNotificationService();
+  std::optional<MenuNotificationEntry> notification =
+      service->GetNotificationToShow();
+  ASSERT_TRUE(notification.has_value());
+  EXPECT_EQ(safety_hub::SafetyHubModuleType::UNUSED_SITE_PERMISSIONS,
+            notification->module);
+
+  service->DismissActiveNotificationOfModule(
+      safety_hub::SafetyHubModuleType::UNUSED_SITE_PERMISSIONS);
+
+  // Recreate the service to simulate a browser restart.
+  service.reset();
+  service = CreateMenuNotificationService();
+  EXPECT_FALSE(service->GetNotificationToShow().has_value());
+}
+
+TEST_F(SafetyHubMenuNotificationServiceTest,
+       DismissBeforeGetNotificationPreservesStoredResults) {
+  // Show and dismiss an unused site permissions notification so its result is
+  // persisted to prefs.
+  CreateMockUnusedSitePermissionsEntry("https://example1.com:443");
+  auto service = CreateMenuNotificationService();
+  std::optional<MenuNotificationEntry> notification =
+      service->GetNotificationToShow();
+  ASSERT_TRUE(notification.has_value());
+  EXPECT_EQ(safety_hub::SafetyHubModuleType::UNUSED_SITE_PERMISSIONS,
+            notification->module);
+  service->DismissActiveNotification();
+
+  // Trigger an active Safe Browsing notification in the same session.
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  AdvanceClockBy(base::Days(1));
+  notification = service->GetNotificationToShow();
+  ASSERT_TRUE(notification.has_value());
+  EXPECT_EQ(safety_hub::SafetyHubModuleType::SAFE_BROWSING,
+            notification->module);
+
+  // Simulate a browser restart where the user dismisses the active Safe
+  // Browsing notification before GetNotificationToShow() populates
+  // current_result_ on any module.
+  service.reset();
+  service = CreateMenuNotificationService();
+  service->DismissActiveNotificationOfModule(
+      safety_hub::SafetyHubModuleType::SAFE_BROWSING);
+
+  const base::DictValue& stored =
+      prefs()->GetDict(safety_hub_prefs::kMenuNotificationsPrefsKey);
+  const base::DictValue* sb_dict = stored.FindDict("safe-browsing");
+  ASSERT_NE(nullptr, sb_dict);
+  EXPECT_FALSE(
+      sb_dict->FindBool(safety_hub::kSafetyHubMenuNotificationActiveKey)
+          .value_or(true));
+  EXPECT_TRUE(
+      sb_dict->contains(safety_hub::kSafetyHubMenuNotificationResultKey));
+  const base::DictValue* usp_dict = stored.FindDict("unused-site-permissions");
+  ASSERT_NE(nullptr, usp_dict);
+  EXPECT_TRUE(
+      usp_dict->contains(safety_hub::kSafetyHubMenuNotificationResultKey));
+
+  // Simulate another restart, advance past the unused site permissions
+  // interval, and add a newly revoked site. Because the previous stored result
+  // was preserved across the earlier dismissal, an incremental notification
+  // must still be warranted.
+  service.reset();
+  service = CreateMenuNotificationService();
+  AdvanceClockBy(base::Days(10));
+  CreateMockUnusedSitePermissionsEntry("https://example2.com:443");
+  notification = service->GetNotificationToShow();
+  ASSERT_TRUE(notification.has_value());
+  EXPECT_EQ(safety_hub::SafetyHubModuleType::UNUSED_SITE_PERMISSIONS,
+            notification->module);
 }
