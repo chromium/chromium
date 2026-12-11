@@ -528,15 +528,21 @@ SurfaceControl::TransactionStats ToTransactionStats(
   size_t size = 0u;
   SurfaceControlMethods::Get().ASurfaceTransactionStats_getASurfaceControlsFn(
       stats, &surface_controls, &size);
-  transaction_stats.surface_stats.resize(size);
+
+  transaction_stats.surface_stats.reserve(size);
   for (size_t i = 0u; i < size; ++i) {
-    transaction_stats.surface_stats[i].surface =
-        UNSAFE_TODO(surface_controls[i]);
+    ASurfaceControl* surface = UNSAFE_TODO(surface_controls[i]);
+    if (!surface) {
+      continue;
+    }
+    SurfaceControl::SurfaceStats& surface_stat =
+        transaction_stats.surface_stats.emplace_back();
+    surface_stat.surface = surface;
     int fence_fd = SurfaceControlMethods::Get()
                        .ASurfaceTransactionStats_getPreviousReleaseFenceFdFn(
-                           stats, UNSAFE_TODO(surface_controls[i]));
+                           stats, surface);
     if (fence_fd != -1) {
-      transaction_stats.surface_stats[i].fence = base::ScopedFD(fence_fd);
+      surface_stat.fence = base::ScopedFD(fence_fd);
     }
   }
   SurfaceControlMethods::Get()
