@@ -92,6 +92,9 @@ wgpu::Texture DawnEGLImageRepresentation::BeginAccess(
   externalImageDesc.isInitialized = IsCleared();
   texture_ = wgpu::Texture::Acquire(dawn::native::opengl::WrapExternalEGLImage(
       device_.Get(), &externalImageDesc));
+  if (!texture_) {
+    gl_representation_->EndAccess();
+  }
   return texture_;
 }
 

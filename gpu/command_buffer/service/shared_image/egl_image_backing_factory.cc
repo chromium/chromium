@@ -11,8 +11,10 @@
 #include "gpu/command_buffer/service/service_utils.h"
 #include "gpu/command_buffer/service/shared_image/egl_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_factory.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/config/gpu_preferences.h"
 #include "ui/gfx/geometry/size.h"
+#include "ui/gl/buildflags.h"
 #include "ui/gl/gl_bindings.h"
 #include "ui/gl/gl_gl_api_implementation.h"
 #include "ui/gl/gl_implementation.h"
@@ -21,14 +23,17 @@
 namespace gpu {
 namespace {
 
+constexpr SharedImageUsageSet kWebGPUUsages =
+    SHARED_IMAGE_USAGE_WEBGPU_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE |
+    SHARED_IMAGE_USAGE_WEBGPU_SWAP_CHAIN_TEXTURE |
+    SHARED_IMAGE_USAGE_WEBGPU_STORAGE_TEXTURE;
+
 constexpr SharedImageUsageSet kSupportedUsage =
     SHARED_IMAGE_USAGE_GLES2_READ | SHARED_IMAGE_USAGE_GLES2_WRITE |
     SHARED_IMAGE_USAGE_DISPLAY_WRITE | SHARED_IMAGE_USAGE_DISPLAY_READ |
     SHARED_IMAGE_USAGE_RASTER_READ | SHARED_IMAGE_USAGE_RASTER_WRITE |
-    SHARED_IMAGE_USAGE_WEBGPU_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE |
-    SHARED_IMAGE_USAGE_WEBGPU_SWAP_CHAIN_TEXTURE |
-    SHARED_IMAGE_USAGE_HIGH_PERFORMANCE_GPU |
-    SHARED_IMAGE_USAGE_WEBGPU_STORAGE_TEXTURE | SHARED_IMAGE_USAGE_CPU_UPLOAD;
+    SHARED_IMAGE_USAGE_HIGH_PERFORMANCE_GPU | SHARED_IMAGE_USAGE_CPU_UPLOAD |
+    kWebGPUUsages;
 
 }  // namespace
 
@@ -98,10 +103,15 @@ bool EGLImageBackingFactory::IsSupported(SharedImageUsageSet usage,
     }
   }
 
-  if ((usage.HasAny(SHARED_IMAGE_USAGE_WEBGPU_READ |
-                    SHARED_IMAGE_USAGE_WEBGPU_WRITE)) &&
-      (use_webgpu_adapter_ != WebGPUAdapterName::kOpenGLES)) {
+  if (usage.HasAny(kWebGPUUsages)) {
+#if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
+    if (use_webgpu_adapter_ != WebGPUAdapterName::kOpenGLES ||
+        !IsFormatSupportedForDawnGL(format)) {
+      return false;
+    }
+#else
     return false;
+#endif
   }
 
   if (gl::GetGLImplementation() == gl::kGLImplementationEGLANGLE &&
@@ -109,8 +119,7 @@ bool EGLImageBackingFactory::IsSupported(SharedImageUsageSet usage,
     constexpr SharedImageUsageSet kMetalInvalidUsages =
         SHARED_IMAGE_USAGE_DISPLAY_READ | SHARED_IMAGE_USAGE_SCANOUT |
         SHARED_IMAGE_USAGE_VIDEO_DECODE | SHARED_IMAGE_USAGE_GLES2_READ |
-        SHARED_IMAGE_USAGE_GLES2_WRITE | SHARED_IMAGE_USAGE_WEBGPU_READ |
-        SHARED_IMAGE_USAGE_WEBGPU_WRITE;
+        SHARED_IMAGE_USAGE_GLES2_WRITE | kWebGPUUsages;
     if (usage.HasAny(kMetalInvalidUsages)) {
       return false;
     }

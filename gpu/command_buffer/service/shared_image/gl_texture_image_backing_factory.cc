@@ -13,8 +13,10 @@
 #include "gpu/command_buffer/common/mailbox.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/service/shared_image/gl_texture_image_backing.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "gpu/config/gpu_preferences.h"
+#include "ui/gl/buildflags.h"
 #include "ui/gl/gl_gl_api_implementation.h"
 #include "ui/gl/gl_implementation.h"
 #include "ui/gl/progress_reporter.h"
@@ -168,7 +170,8 @@ bool GLTextureImageBackingFactory::IsSupported(
 #endif
     if (gr_context_type != GrContextType::kGL ||
         gl::GetGLImplementation() != gl::kGLImplementationEGLANGLE ||
-        gl::GetANGLEImplementation() != gl::ANGLEImplementation::kOpenGL) {
+        gl::GetANGLEImplementation() != gl::ANGLEImplementation::kOpenGL ||
+        !IsFormatSupportedForDawnGL(format)) {
       return false;
     }
 #else

@@ -619,6 +619,29 @@ DXGI_FORMAT ToDXGIFormat(viz::SharedImageFormat format) {
 }
 #endif  // BUILDFLAG(IS_WIN)
 
+bool IsFormatSupportedForDawnGL(viz::SharedImageFormat format) {
+  // Only single-plane formats whose GL texture storage format (from
+  // GLFormatCaps) matches what Dawn expects for ToDawnFormat(format) are
+  // supported:
+  // - kRGBX_8888 / kBGRX_8888 allocate 3-channel GL_RGB8 / GL_RGBX8_ANGLE
+  //   storage, whereas ToDawnFormat() maps them to 4-channel RGBA8Unorm /
+  //   BGRA8Unorm, causing GL_INVALID_OPERATION on glTexSubImage2D.
+  // - Formats without a ToDawnFormat() mapping (e.g. kRGBA_4444, kBGR_565,
+  //   kBGRA_1010102) have no equivalent Dawn texture format.
+  // - kETC1 maps to ETC2RGB8Unorm which does not match GL_ETC1_RGB8_OES.
+  // - Multi-planar formats are not yet implemented for Dawn GL representations
+  //   (see crbug.com/40278761).
+  return format == viz::SinglePlaneFormat::kRGBA_8888 ||
+         format == viz::SinglePlaneFormat::kBGRA_8888 ||
+         format == viz::SinglePlaneFormat::kRGBA_F16 ||
+         format == viz::SinglePlaneFormat::kR_8 ||
+         format == viz::SinglePlaneFormat::kRG_88 ||
+         format == viz::SinglePlaneFormat::kR_16 ||
+         format == viz::SinglePlaneFormat::kRG_1616 ||
+         format == viz::SinglePlaneFormat::kR_F16 ||
+         format == viz::SinglePlaneFormat::kRGBA_1010102;
+}
+
 wgpu::TextureFormat ToDawnFormat(viz::SharedImageFormat format) {
   if (format == viz::SinglePlaneFormat::kRGBA_8888 ||
       format == viz::SinglePlaneFormat::kRGBX_8888) {

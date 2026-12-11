@@ -49,7 +49,10 @@ wgpu::Texture DawnGLTextureRepresentation::BeginAccess(
     wgpu::TextureUsage internal_usage) {
   auto usage_to_check = usage;
   usage_to_check |= internal_usage;
-  gl_representation_->BeginAccess(ToSharedImageAccessGLMode(usage_to_check));
+  if (!gl_representation_->BeginAccess(
+          ToSharedImageAccessGLMode(usage_to_check))) {
+    return nullptr;
+  }
   wgpu::TextureDescriptor texture_descriptor = {};
   texture_descriptor.nextInChain = nullptr;
 
@@ -82,6 +85,9 @@ wgpu::Texture DawnGLTextureRepresentation::BeginAccess(
   externalImageDesc.isInitialized = IsCleared();
   texture_ = wgpu::Texture::Acquire(dawn::native::opengl::WrapExternalGLTexture(
       device_.Get(), &externalImageDesc));
+  if (!texture_) {
+    gl_representation_->EndAccess();
+  }
   return texture_;
 }
 

@@ -182,6 +182,10 @@ SupportedVkImageUsage(viz::SharedImageFormat format, bool is_yuv_plane);
 GPU_GLES2_EXPORT DXGI_FORMAT ToDXGIFormat(viz::SharedImageFormat format);
 #endif  // BUILDFLAG(IS_WIN)
 
+// Returns true if `format`'s GL texture storage (from GLFormatCaps) is
+// compatible with Dawn's OpenGL/OpenGLES backend via ToDawnFormat().
+GPU_GLES2_EXPORT bool IsFormatSupportedForDawnGL(viz::SharedImageFormat format);
+
 // Following functions return the appropriate Dawn format for a
 // SharedImageFormat. Returns wgpu::TextureFormat format for given `format`.
 // Note that this will return a multi-planar Dawn format for multi-planar

@@ -770,7 +770,15 @@ std::unique_ptr<DawnImageRepresentation> ExternalVkImageBacking::ProduceDawn(
 
 #if BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
   if (backend_type == wgpu::BackendType::OpenGLES) {
+    if (!IsFormatSupportedForDawnGL(format())) {
+      DLOG(ERROR) << "Format not supported for Dawn OpenGLES: "
+                  << format().ToString();
+      return nullptr;
+    }
     auto image = ProduceGLTexturePassthrough(manager, tracker);
+    if (!image) {
+      return nullptr;
+    }
     return std::make_unique<DawnGLTextureRepresentation>(
         std::move(image), manager, this, tracker, wgpuDevice,
         std::move(view_formats));

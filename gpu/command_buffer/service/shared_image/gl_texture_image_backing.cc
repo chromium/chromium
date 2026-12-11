@@ -403,6 +403,11 @@ std::unique_ptr<DawnImageRepresentation> GLTextureImageBacking::ProduceDawn(
     scoped_refptr<SharedContextState> context_state) {
 #if BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
   if (backend_type == wgpu::BackendType::OpenGLES) {
+    if (!IsFormatSupportedForDawnGL(format())) {
+      DLOG(ERROR) << "Format not supported for Dawn OpenGLES: "
+                  << format().ToString();
+      return nullptr;
+    }
     std::unique_ptr<GLTextureImageRepresentationBase> image;
     if (IsPassthrough()) {
       image = ProduceGLTexturePassthrough(manager, tracker);

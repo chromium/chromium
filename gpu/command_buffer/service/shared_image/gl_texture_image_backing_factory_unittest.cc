@@ -872,6 +872,52 @@ TEST_F(GLTextureImageBackingFactoryDawnTest,
   EXPECT_FALSE(shared_image->IsCleared());
   ExpectSkiaReadRejected(shared_image->mailbox());
 }
+
+// Regression test for crbug.com/593855095: GLTextureImageBacking::ProduceDawn()
+// must reject formats whose GL storage does not match Dawn's OpenGL format
+// mapping (e.g. kRGBX_8888 / kBGRX_8888 allocate 3-channel GL_RGB8 /
+// GL_RGBX8_ANGLE storage while ToDawnFormat() maps them to 4-channel
+// RGBA8Unorm / BGRA8Unorm).
+TEST_F(GLTextureImageBackingFactoryDawnTest, DawnRejectsUnsupportedFormats) {
+  wgpu::Device device = CreateDawnOpenGLESDevice();
+  if (!device) {
+    GTEST_SKIP() << "Failed to create Dawn OpenGLES device";
+  }
+
+  const gfx::Size size(4, 4);
+  const SharedImageUsageSet usage =
+      SHARED_IMAGE_USAGE_WEBGPU_READ | SHARED_IMAGE_USAGE_WEBGPU_WRITE;
+
+  // Supported format succeeds as a positive control.
+  std::unique_ptr<SharedImageRepresentationFactoryRef> rgba_image =
+      CreateSharedImage(usage, viz::SinglePlaneFormat::kRGBA_8888, size);
+  ASSERT_TRUE(rgba_image);
+  EXPECT_TRUE(shared_image_representation_factory_.ProduceDawn(
+      rgba_image->mailbox(), device, wgpu::BackendType::OpenGLES, {},
+      context_state_));
+
+  // Unsupported formats that GL can allocate must still be rejected by
+  // GLTextureImageBacking::ProduceDawn().
+  bool tested_rgbx = false;
+  for (auto format :
+       {viz::SinglePlaneFormat::kRGBX_8888, viz::SinglePlaneFormat::kBGRX_8888,
+        viz::SinglePlaneFormat::kRGBA_4444}) {
+    if (!CanCreateSharedImage(SHARED_IMAGE_USAGE_GLES2_READ, format, size)) {
+      continue;
+    }
+    if (format == viz::SinglePlaneFormat::kRGBX_8888) {
+      tested_rgbx = true;
+    }
+    std::unique_ptr<SharedImageRepresentationFactoryRef> shared_image =
+        CreateSharedImage(usage, format, size);
+    ASSERT_TRUE(shared_image) << format.ToString();
+    EXPECT_FALSE(shared_image_representation_factory_.ProduceDawn(
+        shared_image->mailbox(), device, wgpu::BackendType::OpenGLES, {},
+        context_state_))
+        << format.ToString();
+  }
+  EXPECT_TRUE(tested_rgbx);
+}
 #endif  // BUILDFLAG(USE_DAWN) && BUILDFLAG(DAWN_ENABLE_BACKEND_OPENGLES)
 
 }  // anonymous namespace
