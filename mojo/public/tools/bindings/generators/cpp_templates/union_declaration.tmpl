@@ -36,7 +36,7 @@ class {{export_attribute}} {{class_name}} {
   // generation once codebase is transitioned to kNullValue, kBoolValue, kIntValue, etc.
   enum class {{enum_name}} : uint32_t {
 {%  for field in union.fields %}
-    {{ kythe_annotation("%s.%s"|format(union|get_full_mojom_name_for_kind(), field.name)) }}
+    {{- kythe_annotation("%s.%s"|format(union|get_full_mojom_name_for_kind(), field.name)) }}
     k{{field.name|under_to_camel}},
 {%- endfor %}
   };

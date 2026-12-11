@@ -154,9 +154,7 @@ class  StructInUnion {
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
-  
   bool flag;
-  
   std::string value;
 
   // Serialise this struct into a trace.

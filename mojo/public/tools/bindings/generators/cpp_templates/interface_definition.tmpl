@@ -8,9 +8,9 @@
 {%- set namespace_as_string_with_variant = namespace_as_string ~ ("::" ~ variant if variant) %}
 {%- set qualified_class_name = ("::" ~ namespace_as_string_with_variant if namespace_as_string_with_variant) ~ "::" ~ class_name %}
 
-{%- macro alloc_params(struct, message, method_number, is_response) %}
-{#   Allow people to search for deserialization error strings #}
-  // Validation for {{class_name}}.{{method_number}}
+{%- macro alloc_params(struct, message, method_number, is_response) -%}
+{#-  Allow people to search for deserialization error strings -#}
+// Validation for {{class_name}}.{{method_number}}
 {%-   for param in struct.packed.packed_fields_in_ordinal_order %}
 {%-     if param|is_nullable_value_kind_packed_field %}
 {%-       if param|is_primary_nullable_value_kind_packed_field %}
@@ -34,17 +34,18 @@ return false;
 {%-   endif %}
 {%- endmacro %}
 
-{%- macro pass_params(parameters, wrap_unverified=False) %}
-{%-   for param in parameters %}
-{%- if wrap_unverified and param.unverified %}
+{%- macro pass_params(parameters, wrap_unverified=False) -%}
+{%-   for param in parameters -%}
+{%-     if wrap_unverified and param.unverified -%}
 ::mojo::Unverified<{{param.kind|cpp_wrapper_type}}>(std::move(p_{{param.name}}))
-{%- elif param.kind|is_non_const_ref_kind %}
+{%-     elif param.kind|is_non_const_ref_kind -%}
 p_{{param.name}}
-{%- else %}
+{%-     else -%}
 std::move(p_{{param.name}})
-{%- endif %}
-{%-     if not loop.last %}, {% endif %}
-{%-   endfor %}
+{%-     endif -%}
+{%-     if not loop.last %},
+{% endif -%}
+{%-   endfor -%}
 {%- endmacro %}
 
 {%- macro feature_enabled_helper(iface) %}
@@ -291,7 +292,7 @@ bool {{proxy_name}}::{{method.name}}(
 {%-     set short_event_name = "%s::%s" % (class_name, method.name) %}
   {{interface_macros.trace_event(method_name=short_event_name)}}
 #endif
-  {{check_feature_for_method(method)|indent(2)}}
+{{- check_feature_for_method(method)|indent(2)}}
   const bool kExpectsResponse = true;
   const bool kIsSync = true;
   const bool kAllowInterrupt =
@@ -343,7 +344,7 @@ void {{proxy_name}}::{{method.name}}(
                                  method_name=event_name,
                                  parameter_group="input_parameters")}}
 #endif
-{{check_feature_for_method(method)|indent(2)}}
+{{- check_feature_for_method(method)|indent(2)}}
 {%- if method.response_parameters != None %}
   const bool kExpectsResponse = true;
 {%- else %}
@@ -537,7 +538,10 @@ bool {{class_name}}StubDispatch::Accept(
           indent(4)}}
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->{{method.name}}({{pass_params(method.parameters, wrap_unverified=True)|indent(8, True)}});
+      impl->{{method.name}}(
+{%-     if method.parameters %}
+{{pass_params(method.parameters, wrap_unverified=True)|indent(8, True)}}
+{%-     endif %});
       return true;
 {%-     else %}
       break;
@@ -570,7 +574,8 @@ bool {{class_name}}StubDispatch::AcceptWithResponder(
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
       impl->{{method.name}}(
-{%- if method.parameters -%}{{pass_params(method.parameters, wrap_unverified=True)|indent(8,True)}}, {% endif -%}std::move(callback));
+{%-     if method.parameters %}
+{{pass_params(method.parameters, wrap_unverified=True)|indent(8, True)}}, {% endif -%}std::move(callback));
       return true;
 {%-     else %}
       break;

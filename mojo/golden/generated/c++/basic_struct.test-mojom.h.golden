@@ -153,7 +153,6 @@ class  BasicStruct {
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
-  
   bool my_bool;
 
   // Serialise this struct into a trace.

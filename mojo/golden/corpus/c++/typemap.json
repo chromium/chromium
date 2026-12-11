@@ -1,0 +1,17 @@
+{
+  "c++": {
+    "golden.NonConstRefStruct": {
+      "typename": "::golden::NonConstRefType",
+      "forward_declaration": null,
+      "public_headers": ["non_const_ref.h"],
+      "traits_headers": [],
+      "copyable_pass_by_value": false,
+      "default_constructible": true,
+      "hashable": false,
+      "move_only": false,
+      "non_const_ref": true,
+      "nullable_is_same_type": false,
+      "non_copyable_non_movable": false
+    }
+  }
+}

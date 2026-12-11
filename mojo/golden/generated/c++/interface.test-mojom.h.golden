@@ -92,7 +92,6 @@ class  IFaceProxy
   using InterfaceType = IFace;
 
   explicit IFaceProxy(mojo::MessageReceiverWithResponder* receiver);
-  
   void Method(bool param, MethodCallback callback) final;
 
  private:

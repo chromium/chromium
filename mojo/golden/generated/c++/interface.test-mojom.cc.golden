@@ -122,7 +122,6 @@ void IFaceProxy::Method(
                         "<value of type bool>");
    });
 #endif
-
   const bool kExpectsResponse = true;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -184,8 +183,6 @@ class IFace_Method_ProxyToResponder {
 bool IFace_Method_ForwardToCallback::Accept(
     mojo::Message* message) {
   DCHECK(message->is_serialized());
-  
-
   // Validation for IFace.0
   std::string p_result{};
   IFace_Method_ResponseParamsDataView input_data_view(
@@ -199,8 +196,7 @@ bool IFace_Method_ForwardToCallback::Accept(
     return false;
   }
   if (!callback_.is_null()) {
-    std::move(callback_).Run(
-std::move(p_result));
+    std::move(callback_).Run(std::move(p_result));
   }
   return true;
 }
@@ -227,13 +223,11 @@ void IFace_Method_ProxyToResponder::Run(
   mojo::internal::MessageFragment<
       typename decltype(params->result)::BaseType> result_fragment(
           params.message());
-  
   mojo::internal::Serialize<mojo::StringDataView>(
     in_result,
     result_fragment);
   params.SetPointer(8, result_fragment);
 
-  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(params->result.is_null()),
@@ -270,8 +264,6 @@ bool IFaceStubDispatch::AcceptWithResponder(
   [[maybe_unused]] const uint64_t request_id = message->request_id();
   switch (static_cast<messages::IFace>(message->header()->name)) {
     case messages::IFace::kMethod: {
-      
-
       // Validation for IFace.0
       bool p_param{};
       IFace_Method_ParamsDataView input_data_view(
@@ -285,7 +277,7 @@ bool IFaceStubDispatch::AcceptWithResponder(
               *message, std::move(responder));
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->Method(        
+      impl->Method(
         std::move(p_param), std::move(callback));
       return true;
     }
@@ -331,8 +323,7 @@ namespace golden {
 
 void IFaceInterceptorForTesting::Method(bool param, MethodCallback callback) {
   GetForwardingInterface()->Method(
-    std::move(param)
-    , std::move(callback));
+    std::move(param), std::move(callback));
 }
 IFaceAsyncWaiter::IFaceAsyncWaiter(
     IFace* proxy) : proxy_(proxy) {}

@@ -92,7 +92,6 @@ class IFace_Method_ResponseParamsDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadResult(UserType* output) {
-    
     auto* pointer = data_->result.Get();
     return mojo::internal::Deserialize<mojo::StringDataView>(
         pointer, output, message_);

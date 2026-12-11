@@ -94,7 +94,6 @@ class StructWithArraysDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadStructs(UserType* output) {
-    
     auto* pointer = data_->structs.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<::golden::ArrayElementDataView>>(
         pointer, output, message_);
@@ -104,7 +103,6 @@ class StructWithArraysDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadNullableStructs(UserType* output) {
-    
 static_assert(
     mojo::internal::IsValidUserTypeForOptionalValue<
         mojo::ArrayDataView<::golden::ArrayElementDataView>, UserType>(),
@@ -124,7 +122,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadNullableElements(UserType* output) {
-    
     auto* pointer = data_->nullable_elements.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<::golden::ArrayElementDataView>>(
         pointer, output, message_);
@@ -134,7 +131,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadFixedSizeStructs(UserType* output) {
-    
     auto* pointer = data_->fixed_size_structs.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<::golden::ArrayElementDataView>>(
         pointer, output, message_);
@@ -144,7 +140,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadNestedStructs(UserType* output) {
-    
     auto* pointer = data_->nested_structs.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<mojo::ArrayDataView<::golden::ArrayElementDataView>>>(
         pointer, output, message_);
@@ -154,7 +149,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadNullableNestedStructs(UserType* output) {
-    
 static_assert(
     mojo::internal::IsValidUserTypeForOptionalValue<
         mojo::ArrayDataView<mojo::ArrayDataView<::golden::ArrayElementDataView>>, UserType>(),
@@ -174,7 +168,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadStructMap(UserType* output) {
-    
     auto* pointer = data_->struct_map.Get();
     return mojo::internal::Deserialize<mojo::MapDataView<mojo::StringDataView, ::golden::ArrayElementDataView>>(
         pointer, output, message_);
@@ -184,7 +177,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadNullableStructMap(UserType* output) {
-    
 static_assert(
     mojo::internal::IsValidUserTypeForOptionalValue<
         mojo::MapDataView<mojo::StringDataView, ::golden::ArrayElementDataView>, UserType>(),
@@ -204,7 +196,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadStrings(UserType* output) {
-    
     auto* pointer = data_->strings.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<mojo::StringDataView>>(
         pointer, output, message_);
@@ -214,7 +205,6 @@ static_assert(
 
   template <typename UserType>
   [[nodiscard]] bool ReadNullableStrings(UserType* output) {
-    
 static_assert(
     mojo::internal::IsValidUserTypeForOptionalValue<
         mojo::ArrayDataView<mojo::StringDataView>, UserType>(),

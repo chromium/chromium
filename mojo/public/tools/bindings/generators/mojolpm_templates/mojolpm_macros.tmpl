@@ -20,21 +20,21 @@
 {%- endmacro -%}
 
 {%- macro add_instance(kind, name, nested) %}
-{%-   if kind|is_nullable_kind and (not kind|nullable_is_same_kind) -%}
+{%-   if kind|is_nullable_kind and (not kind|nullable_is_same_kind) %}
   if ({{name}}.has_value()) {
-{%-   endif -%}
+{%-   endif %}
 {%-   if kind|is_array_kind %}
 {%-     if not kind.kind|is_bool_kind %}
   for (auto& {{name}}_iter : {{ value(kind, name) }}) {
-{{ add_instance(kind.kind, name ~ '_iter', True)|indent(2, True) }}
+{{- add_instance(kind.kind, name ~ '_iter', True)|indent(2) }}
   }
 {%-     endif %}
 {%-   elif kind|is_map_kind %}
   for (auto& {{name}}_iter : {{ value(kind, name) }}) {
     auto& {{name}}_key = {{name}}_iter.first;
     auto& {{name}}_value = {{name}}_iter.second;
-{{ add_instance(kind.key_kind, name ~ "_key", True)|indent(2, True) }}
-{{ add_instance(kind.value_kind, name ~ "_value", True)|indent(2, True) }}
+{{- add_instance(kind.key_kind, name ~ "_key", True)|indent(2) }}
+{{- add_instance(kind.value_kind, name ~ "_value", True)|indent(2) }}
   }
 {%-   elif kind|is_pending_remote_kind %}
 {%-     set mojom_type = kind.kind|get_qualified_name_for_kind(flatten_nested_kind=True) %}
@@ -75,7 +75,7 @@
   }
 {%-     endif %}
 {%-   endif %}
-{%-   if kind|is_nullable_kind and (not kind|nullable_is_same_kind) -%}
+{%-   if kind|is_nullable_kind and (not kind|nullable_is_same_kind) %}
   }
 {%-   endif -%}
 {%- endmacro %}

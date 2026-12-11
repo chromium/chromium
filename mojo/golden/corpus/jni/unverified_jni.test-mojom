@@ -1,0 +1,17 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module golden;
+
+struct UnverifiedJniStruct {};
+
+[GenerateDirectReturnStub]
+interface UnverifiedJniInterface {
+  // Covers primitive, non-default-constructible, and non_const_ref parameters
+  // across verified and [Unverified] JNI dispatch branches (verified primitive
+  // and default-constructible object branches are covered by jni.test-mojom).
+  Method([Unverified] int32 unverified_int,
+         [Unverified] UnverifiedJniStruct unverified_item,
+         UnverifiedJniStruct verified_item) => result<bool, int32>;
+};

@@ -40,13 +40,11 @@ struct SendValidationSerializer<::golden::StructInUnionDataView, MaybeConstUserT
       mojo::internal::MessageFragment<
           typename decltype(fragment->value)::BaseType> value_fragment(
               fragment.message());
-      
       mojo::internal::Serialize<mojo::StringDataView, send_validation>(
         in_value,
         value_fragment);
       fragment.SetPointer(16, value_fragment);
 
-      
       MOJO_INTERNAL_CHECK_SERIALIZATION(
         send_validation,
         !(fragment->value.is_null()),
@@ -61,7 +59,6 @@ struct SendValidationSerializer<::golden::BasicUnionDataView, MaybeConstUserType
   static void Serialize(MaybeConstUserType& input,
                         MessageFragment<::golden::internal::BasicUnion_Data>& fragment,
                         bool inlined) {
-    
     if (CallIsNullIfExists<Traits>(input)) {
        if (inlined)
         fragment->set_null();
@@ -86,19 +83,17 @@ switch (tag) {
   case ::golden::BasicUnionDataView::Tag::kEnumValue: {
     decltype(Traits::enum_value(input))
     in_enum_value = Traits::enum_value(input);
-        
-mojo::internal::Serialize<::golden::EnumInUnion, send_validation>(
-  in_enum_value,
-  &fragment->data.f_enum_value);
+    mojo::internal::Serialize<::golden::EnumInUnion, send_validation>(
+      in_enum_value,
+      &fragment->data.f_enum_value);
     break;
   }
   case ::golden::BasicUnionDataView::Tag::kExtensibleEnumValue: {
     decltype(Traits::extensible_enum_value(input))
     in_extensible_enum_value = Traits::extensible_enum_value(input);
-        
-mojo::internal::Serialize<::golden::ExtensibleEnumInUnion, send_validation>(
-  in_extensible_enum_value,
-  &fragment->data.f_extensible_enum_value);
+    mojo::internal::Serialize<::golden::ExtensibleEnumInUnion, send_validation>(
+      in_extensible_enum_value,
+      &fragment->data.f_extensible_enum_value);
     break;
   }
   case ::golden::BasicUnionDataView::Tag::kStructValue: {
@@ -107,16 +102,14 @@ mojo::internal::Serialize<::golden::ExtensibleEnumInUnion, send_validation>(
     mojo::internal::MessageFragment<
       typename decltype(fragment->data.f_struct_value)::BaseType>
     value_fragment(fragment.message());
-        
-mojo::internal::Serialize<::golden::StructInUnionDataView, send_validation>(
-  in_struct_value,
-  value_fragment);
-  
-MOJO_INTERNAL_CHECK_SERIALIZATION(
-  send_validation,
-  !(value_fragment.is_null()),
-  mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
-  "null struct_value in BasicUnion union");
+    mojo::internal::Serialize<::golden::StructInUnionDataView, send_validation>(
+      in_struct_value,
+      value_fragment);
+    MOJO_INTERNAL_CHECK_SERIALIZATION(
+      send_validation,
+      !(value_fragment.is_null()),
+      mojo::internal::VALIDATION_ERROR_UNEXPECTED_NULL_POINTER,
+      "null struct_value in BasicUnion union");
     fragment.SetPointer(8, value_fragment);
     break;
   }
@@ -130,7 +123,6 @@ struct SendValidationSerializer<::golden::TrivialUnionDataView, MaybeConstUserTy
   static void Serialize(MaybeConstUserType& input,
                         MessageFragment<::golden::internal::TrivialUnion_Data>& fragment,
                         bool inlined) {
-    
     if (CallIsNullIfExists<Traits>(input)) {
        if (inlined)
         fragment->set_null();
@@ -155,10 +147,9 @@ switch (tag) {
   case ::golden::TrivialUnionDataView::Tag::kEnumValue: {
     decltype(Traits::enum_value(input))
     in_enum_value = Traits::enum_value(input);
-        
-mojo::internal::Serialize<::golden::EnumInUnion, send_validation>(
-  in_enum_value,
-  &fragment->data.f_enum_value);
+    mojo::internal::Serialize<::golden::EnumInUnion, send_validation>(
+      in_enum_value,
+      &fragment->data.f_enum_value);
     break;
   }
 }

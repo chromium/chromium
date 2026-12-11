@@ -123,7 +123,6 @@ class ResultInterface_Method_ResponseParam_ResultDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadFailure(UserType* output) const {
-    
     CHECK(is_failure());
     return mojo::internal::Deserialize<::golden::ResultTestErrorDataView>(
         data_->data.f_failure.Get(), output, message_);
@@ -165,7 +164,6 @@ class ResultInterface_SyncMethod_ResponseParam_ResultDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadFailure(UserType* output) const {
-    
     CHECK(is_failure());
     return mojo::internal::Deserialize<::golden::ResultTestErrorDataView>(
         data_->data.f_failure.Get(), output, message_);
