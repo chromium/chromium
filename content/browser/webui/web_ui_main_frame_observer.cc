@@ -204,7 +204,8 @@ void WebUIMainFrameObserver::ReadyToCommitNavigation(
 
   web_ui_->SetUpMojoInterfaceBroker();
 
-  GetContentClient()->browser()->LogWebUIUsage(web_ui_);
+  GetContentClient()->browser()->LogWebUIUsage(navigation_handle->GetURL(),
+                                               web_ui_);
   MaybeEnableWebUIJavaScriptErrorReporting(navigation_handle);
 }
 

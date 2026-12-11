@@ -379,7 +379,8 @@ class WebUIURLLoaderFactory : public network::SelfDeletingURLLoaderFactory {
       WebContents* web_contents =
           WebContents::FromFrameTreeNodeId(frame_tree_node_id_);
       CHECK(web_contents);
-      GetContentClient()->browser()->LogWebUIUsage(request.url);
+      GetContentClient()->browser()->LogWebUIUsage(request.url,
+                                                   /*web_ui=*/nullptr);
       return;
     }
 

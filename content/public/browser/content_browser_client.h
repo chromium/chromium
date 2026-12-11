@@ -13,7 +13,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <variant>
 #include <vector>
 
 #include "base/byte_size.h"
@@ -660,9 +659,9 @@ class CONTENT_EXPORT ContentBrowserClient {
       const GURL& url);
 
   // Called when WebUI objects are created for collecting WebUI usage data. Only
-  // internal (e.g. chrome://) URLs are logged. The url variant is used for
+  // internal (e.g. chrome://) URLs are logged. `web_ui` may be nullptr for
   // WebUIs that don't have a WebUI object (crbug.com/40089364).
-  virtual void LogWebUIUsage(std::variant<WebUI*, GURL> webui_variant);
+  virtual void LogWebUIUsage(const GURL& web_ui_url, WebUI* web_ui);
 
   // http://crbug.com/829412
   // Renderers with WebUI bindings shouldn't make http(s) requests for security

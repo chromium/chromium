@@ -6,14 +6,9 @@
 
 #include <stdint.h>
 
-#include <variant>
-
 #include "base/hash/hash.h"
 #include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
-#include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/security_principal.h"
-#include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/common/url_constants.h"
 #include "url/gurl.h"
@@ -23,16 +18,6 @@
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace {
-
-const GURL& GetWebUIUrlForLogging(content::WebUI* web_ui) {
-  // This returns the actual WebUI url which can differ from the visible
-  // URL (e.g. chrome://newtab can be rewrote to chrome://new-tab-page or
-  // chrome://new-tab-page-third-party)
-  return web_ui->GetRenderFrameHost()
-      ->GetSiteInstance()
-      ->GetSecurityPrincipal()
-      .GetDeprecatedSiteURL();
-}
 
 bool ShouldLogUrl(const GURL& web_ui_url) {
   return web_ui_url.SchemeIs(content::kChromeUIScheme) ||
@@ -69,19 +54,12 @@ bool LogWebUIShown(const GURL& web_ui_url) {
   return true;
 }
 
-void LogWebUIUsage(std::variant<content::WebUI*, GURL> webui_variant) {
-  const GURL& web_ui_url =
-      std::holds_alternative<GURL>(webui_variant)
-          ? std::get<GURL>(webui_variant)
-          : GetWebUIUrlForLogging(std::get<content::WebUI*>(webui_variant));
+void LogWebUIUsage(const GURL& web_ui_url, content::WebUI* web_ui) {
   LogWebUICreated(web_ui_url);
 
 #if !BUILDFLAG(IS_ANDROID)
   auto* preload_manager = WebUIContentsPreloadManager::GetInstance();
-  auto* web_contents =
-      std::holds_alternative<content::WebUI*>(webui_variant)
-          ? std::get<content::WebUI*>(webui_variant)->GetWebContents()
-          : nullptr;
+  auto* web_contents = web_ui ? web_ui->GetWebContents() : nullptr;
 
   // A preloaded WebUI may be not yet shown.
   // The preload manager will log the URL when the WebUI is requested.

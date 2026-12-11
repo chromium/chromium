@@ -2469,9 +2469,9 @@ ChromeContentBrowserClient::DetermineAddressSpaceFromURL(const GURL& url) {
   return network::mojom::IPAddressSpace::kUnknown;
 }
 
-void ChromeContentBrowserClient::LogWebUIUsage(
-    std::variant<content::WebUI*, GURL> webui_variant) {
-  webui::LogWebUIUsage(webui_variant);
+void ChromeContentBrowserClient::LogWebUIUsage(const GURL& web_ui_url,
+                                               content::WebUI* web_ui) {
+  webui::LogWebUIUsage(web_ui_url, web_ui);
 }
 
 bool ChromeContentBrowserClient::IsWebUIAllowedToMakeNetworkRequests(

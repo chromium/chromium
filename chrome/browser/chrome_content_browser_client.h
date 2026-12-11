@@ -282,8 +282,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       std::vector<std::string>* additional_schemes) override;
   network::mojom::IPAddressSpace DetermineAddressSpaceFromURL(
       const GURL& url) override;
-  void LogWebUIUsage(
-      std::variant<content::WebUI*, GURL> webui_variant) override;
+  void LogWebUIUsage(const GURL& web_ui_url, content::WebUI* web_ui) override;
   bool IsWebUIAllowedToMakeNetworkRequests(const url::Origin& origin) override;
   bool ShouldAllowMojoJsBindingsForFrame(
       content::RenderFrameHost& render_frame_host) override;

@@ -5,8 +5,6 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_LOG_WEB_UI_URL_H_
 #define CHROME_BROWSER_UI_WEBUI_LOG_WEB_UI_URL_H_
 
-#include <variant>
-
 class GURL;
 
 namespace content {
@@ -34,9 +32,9 @@ bool LogWebUIShown(const GURL& web_ui_url);
 
 // Logs when a WebUI is created. Only internal (e.g. chrome://) URLs
 // are logged. This calls LogWebUICreated() and LogWebUIShown() if actually
-// shown. The url variant is used for WebUIs that don't have a WebUI object
+// shown. `web_ui` may be nullptr for WebUIs that don't have a WebUI object
 // (crbug.com/40089364).
-void LogWebUIUsage(std::variant<content::WebUI*, GURL> webui_variant);
+void LogWebUIUsage(const GURL& web_ui_url, content::WebUI* web_ui);
 
 }  // namespace webui
 

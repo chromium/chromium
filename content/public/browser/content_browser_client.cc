@@ -285,8 +285,8 @@ ContentBrowserClient::DetermineAddressSpaceFromURL(const GURL& url) {
   return network::mojom::IPAddressSpace::kUnknown;
 }
 
-void ContentBrowserClient::LogWebUIUsage(
-    std::variant<WebUI*, GURL> webui_variant) {
+void ContentBrowserClient::LogWebUIUsage(const GURL& web_ui_url,
+                                         WebUI* web_ui) {
   return;
 }
 
