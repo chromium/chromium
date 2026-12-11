@@ -24,6 +24,10 @@
 #include "media/media_buildflags.h"
 #include "media/mojo/services/mojo_media_client.h"
 
+namespace gpu {
+class Scheduler;
+}  // namespace gpu
+
 namespace media {
 
 class MediaGpuChannelManager;
@@ -189,6 +193,7 @@ class MEDIA_MOJO_EXPORT GpuMojoMediaClient : public MojoMediaClient {
   const gpu::GpuFeatureInfo gpu_feature_info_;
   const gpu::GPUInfo gpu_info_;
   const scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
+  const raw_ptr<gpu::Scheduler> gpu_scheduler_;
 
  private:
   // Note this should not be passed outside of this class since it must be

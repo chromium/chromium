@@ -5,13 +5,19 @@
 #ifndef MEDIA_GPU_ANDROID_POOLED_SHARED_IMAGE_VIDEO_PROVIDER_H_
 #define MEDIA_GPU_ANDROID_POOLED_SHARED_IMAGE_VIDEO_PROVIDER_H_
 
+#include <list>
+#include <memory>
+
+#include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/threading/sequence_bound.h"
-#include "gpu/ipc/service/command_buffer_stub.h"
+#include "gpu/command_buffer/service/sequence_id.h"
 #include "media/gpu/android/shared_image_video_provider.h"
-#include "media/gpu/command_buffer_helper.h"
+
+namespace gpu {
+class Scheduler;
+}  // namespace gpu
 
 namespace media {
 
@@ -22,7 +28,7 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
     : public SharedImageVideoProvider,
       public gpu::RefCountedLockHelperDrDc {
  public:
-  // Helper class that processes image returns on the gpu thread.
+  // Helper class that schedules image-return cleanup on the gpu thread.
   class GpuHelper {
    public:
     GpuHelper() = default;
@@ -32,7 +38,8 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
 
     virtual ~GpuHelper() = default;
 
-    // Called (on the gpu thread) to handle image return.
+    // Called to schedule image-return cleanup once `shared_image`'s SyncTokens
+    // have been released.
     virtual void OnImageReturned(
         scoped_refptr<gpu::ClientSharedImage> shared_image,
         const gpu::SyncToken& sync_token,
@@ -45,7 +52,7 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
   // create shared images.
   static std::unique_ptr<PooledSharedImageVideoProvider> Create(
       scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
-      GetStubCB get_stub_cb,
+      gpu::Scheduler* gpu_scheduler,
       std::unique_ptr<SharedImageVideoProvider> provider,
       scoped_refptr<gpu::RefCountedLock> drdc_lock);
 
@@ -64,13 +71,14 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
   friend class PooledSharedImageVideoProviderTest;
 
   PooledSharedImageVideoProvider(
-      base::SequenceBound<GpuHelper> gpu_helper,
+      std::unique_ptr<GpuHelper> gpu_helper,
       std::unique_ptr<SharedImageVideoProvider> provider,
       scoped_refptr<gpu::RefCountedLock> drdc_lock);
 
   class GpuHelperImpl : public GpuHelper {
    public:
-    GpuHelperImpl(GetStubCB get_stub_cb);
+    GpuHelperImpl(scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+                  gpu::Scheduler* gpu_scheduler);
     ~GpuHelperImpl() override;
 
     // GpuHelper
@@ -81,12 +89,14 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
                          scoped_refptr<gpu::RefCountedLock> drdc_lock) override;
 
    private:
-    void OnSyncTokenCleared(scoped_refptr<CodecImageHolder> codec_image_holder,
-                            base::OnceClosure cb,
-                            scoped_refptr<gpu::RefCountedLock> drdc_lock);
+    static void OnSyncTokenCleared(
+        scoped_refptr<CodecImageHolder> codec_image_holder,
+        base::OnceClosure cb,
+        scoped_refptr<gpu::RefCountedLock> drdc_lock);
 
-    scoped_refptr<CommandBufferHelper> command_buffer_helper_;
-    base::WeakPtrFactory<GpuHelperImpl> weak_factory_;
+    const scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner_;
+    const raw_ptr<gpu::Scheduler> gpu_scheduler_;
+    gpu::SequenceId wait_sequence_id_;
   };
 
   // Record of on image from |provider|.
@@ -137,7 +147,7 @@ class MEDIA_GPU_EXPORT PooledSharedImageVideoProvider
 
   std::list<PendingRequest> pending_requests_;
 
-  base::SequenceBound<GpuHelper> gpu_helper_;
+  std::unique_ptr<GpuHelper> gpu_helper_;
 
   base::WeakPtrFactory<PooledSharedImageVideoProvider> weak_factory_;
 };

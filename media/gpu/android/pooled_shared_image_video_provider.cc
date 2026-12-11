@@ -4,10 +4,14 @@
 
 #include "media/gpu/android/pooled_shared_image_video_provider.h"
 
+#include <utility>
+
 #include "base/memory/ptr_util.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
+#include "gpu/command_buffer/common/scheduling_priority.h"
 #include "gpu/command_buffer/common/sync_token.h"
+#include "gpu/command_buffer/service/scheduler.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 
 namespace media {
@@ -16,12 +20,12 @@ namespace media {
 std::unique_ptr<PooledSharedImageVideoProvider>
 PooledSharedImageVideoProvider::Create(
     scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
-    GetStubCB get_stub_cb,
+    gpu::Scheduler* gpu_scheduler,
     std::unique_ptr<SharedImageVideoProvider> provider,
     scoped_refptr<gpu::RefCountedLock> drdc_lock) {
   return base::WrapUnique(new PooledSharedImageVideoProvider(
-      base::SequenceBound<GpuHelperImpl>(std::move(gpu_task_runner),
-                                         std::move(get_stub_cb)),
+      std::make_unique<GpuHelperImpl>(std::move(gpu_task_runner),
+                                      gpu_scheduler),
       std::move(provider), std::move(drdc_lock)));
 }
 
@@ -39,7 +43,7 @@ PooledSharedImageVideoProvider::PendingRequest::PendingRequest(
 PooledSharedImageVideoProvider::PendingRequest::~PendingRequest() = default;
 
 PooledSharedImageVideoProvider::PooledSharedImageVideoProvider(
-    base::SequenceBound<GpuHelper> gpu_helper,
+    std::unique_ptr<GpuHelper> gpu_helper,
     std::unique_ptr<SharedImageVideoProvider> provider,
     scoped_refptr<gpu::RefCountedLock> drdc_lock)
     : gpu::RefCountedLockHelperDrDc(std::move(drdc_lock)),
@@ -124,13 +128,13 @@ void PooledSharedImageVideoProvider::OnImageReturned(
     const gpu::SyncToken& sync_token) {
   // An image has been returned to us.  Wait for |sync_token| and then send it
   // to ProcessFreePooledImage to re-use / pool / delete.
-  gpu_helper_.AsyncCall(&GpuHelper::OnImageReturned)
-      .WithArgs(pooled_image->record.shared_image, sync_token,
-                pooled_image->record.codec_image_holder,
-                base::BindPostTaskToCurrentDefault(base::BindOnce(
-                    &PooledSharedImageVideoProvider::ProcessFreePooledImage,
-                    weak_factory_.GetWeakPtr(), pooled_image)),
-                GetDrDcLock());
+  gpu_helper_->OnImageReturned(
+      pooled_image->record.shared_image, sync_token,
+      pooled_image->record.codec_image_holder,
+      base::BindPostTaskToCurrentDefault(base::BindOnce(
+          &PooledSharedImageVideoProvider::ProcessFreePooledImage,
+          weak_factory_.GetWeakPtr(), pooled_image)),
+      GetDrDcLock());
 }
 
 void PooledSharedImageVideoProvider::ProcessFreePooledImage(
@@ -189,15 +193,19 @@ void PooledSharedImageVideoProvider::ProcessFreePooledImage(
 }
 
 PooledSharedImageVideoProvider::GpuHelperImpl::GpuHelperImpl(
-    GetStubCB get_stub_cb)
-    : weak_factory_(this) {
-  gpu::CommandBufferStub* stub = get_stub_cb.Run();
-  if (stub) {
-    command_buffer_helper_ = CommandBufferHelper::Create(stub);
-  }
+    scoped_refptr<base::SingleThreadTaskRunner> gpu_task_runner,
+    gpu::Scheduler* gpu_scheduler)
+    : gpu_task_runner_(std::move(gpu_task_runner)),
+      gpu_scheduler_(gpu_scheduler) {
+  CHECK(gpu_task_runner_);
+  CHECK(gpu_scheduler_);
 }
 
-PooledSharedImageVideoProvider::GpuHelperImpl::~GpuHelperImpl() = default;
+PooledSharedImageVideoProvider::GpuHelperImpl::~GpuHelperImpl() {
+  if (!wait_sequence_id_.is_null()) {
+    gpu_scheduler_->DestroySequence(wait_sequence_id_);
+  }
+}
 
 void PooledSharedImageVideoProvider::GpuHelperImpl::OnImageReturned(
     scoped_refptr<gpu::ClientSharedImage> shared_image,
@@ -205,14 +213,19 @@ void PooledSharedImageVideoProvider::GpuHelperImpl::OnImageReturned(
     scoped_refptr<CodecImageHolder> codec_image_holder,
     base::OnceClosure cb,
     scoped_refptr<gpu::RefCountedLock> drdc_lock) {
+  if (wait_sequence_id_.is_null()) {
+    wait_sequence_id_ = gpu_scheduler_->CreateSequence(
+        gpu::SchedulingPriority::kNormal, gpu_task_runner_);
+  }
   auto on_sync_token_cleared_cb = base::BindOnce(
-      &GpuHelperImpl::OnSyncTokenCleared, weak_factory_.GetWeakPtr(),
-      std::move(codec_image_holder), std::move(cb), std::move(drdc_lock));
-  command_buffer_helper_->WaitForSyncTokens(
-      shared_image->GetSyncTokensForVideoFrame(sync_token),
-      std::move(on_sync_token_cleared_cb));
+      &GpuHelperImpl::OnSyncTokenCleared, std::move(codec_image_holder),
+      std::move(cb), std::move(drdc_lock));
+  gpu_scheduler_->ScheduleTask(gpu::Scheduler::Task(
+      wait_sequence_id_, std::move(on_sync_token_cleared_cb),
+      shared_image->GetSyncTokensForVideoFrame(sync_token)));
 }
 
+// static
 void PooledSharedImageVideoProvider::GpuHelperImpl::OnSyncTokenCleared(
     scoped_refptr<CodecImageHolder> codec_image_holder,
     base::OnceClosure cb,

@@ -75,4 +75,8 @@ MediaGpuChannelManager::GetSharedContextState() {
   return channel_manager_->GetSharedContextState(&result);
 }
 
+gpu::Scheduler* MediaGpuChannelManager::scheduler() const {
+  return channel_manager_ ? channel_manager_->scheduler() : nullptr;
+}
+
 }  // namespace media

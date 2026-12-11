@@ -57,7 +57,7 @@ class GpuMojoMediaClientAndroid final : public GpuMojoMediaClient {
 
     // Wrap |image_provider| in a pool.
     auto image_provider = PooledSharedImageVideoProvider::Create(
-        gpu_task_runner_, traits.get_command_buffer_stub_cb,
+        gpu_task_runner_, gpu_scheduler_,
         std::make_unique<DirectSharedImageVideoProvider>(
             gpu_task_runner_, traits.get_command_buffer_stub_cb,
             ref_counted_lock),

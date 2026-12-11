@@ -5,6 +5,7 @@
 #include "media/gpu/android/pooled_shared_image_video_provider.h"
 
 #include <list>
+#include <memory>
 
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
@@ -49,8 +50,7 @@ class PooledSharedImageVideoProviderTest : public testing::Test {
 
   void SetUp() override {
     task_runner_ = base::SequencedTaskRunner::GetCurrentDefault();
-    base::SequenceBound<MockGpuHelper> mock_gpu_helper(task_runner_,
-                                                       &sync_token_);
+    auto mock_gpu_helper = std::make_unique<MockGpuHelper>(&sync_token_);
 
     std::unique_ptr<MockSharedImageVideoProvider> mock_provider =
         std::make_unique<MockSharedImageVideoProvider>();

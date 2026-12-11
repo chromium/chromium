@@ -124,6 +124,9 @@ GpuMojoMediaClient::GpuMojoMediaClient(GpuMojoMediaClientTraits& traits)
       gpu_feature_info_(std::move(traits.gpu_feature_info)),
       gpu_info_(std::move(traits.gpu_info)),
       gpu_task_runner_(std::move(traits.gpu_task_runner)),
+      gpu_scheduler_(traits.media_gpu_channel_manager
+                         ? traits.media_gpu_channel_manager->scheduler()
+                         : nullptr),
       media_gpu_channel_manager_(std::move(traits.media_gpu_channel_manager)) {}
 
 GpuMojoMediaClient::~GpuMojoMediaClient() = default;

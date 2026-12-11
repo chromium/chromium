@@ -21,6 +21,7 @@
 namespace gpu {
 class GpuChannel;
 class GpuChannelManager;
+class Scheduler;
 class SharedContextState;
 }
 
@@ -47,6 +48,7 @@ class MediaGpuChannelManager final {
   gpu::GpuChannel* LookupChannel(const base::UnguessableToken& channel_token);
 
   scoped_refptr<gpu::SharedContextState> GetSharedContextState();
+  gpu::Scheduler* scheduler() const;
 
   base::WeakPtr<MediaGpuChannelManager> AsWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
