@@ -27,6 +27,7 @@ source_set("sharing_internal") {
   ]
   deps = [
     ":sharing_metrics",
+    ":sharing_utils",
     ":ui_bundled",
     "//base",
     "//components/enterprise/common/proto:connectors_proto_gen",
@@ -38,16 +39,30 @@ source_set("sharing_internal") {
     "//ios/chrome/browser/enterprise/connectors",
     "//ios/chrome/browser/enterprise/connectors/analysis",
     "//ios/chrome/browser/shared/coordinator/chrome_coordinator",
+    "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/browser",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/browser/shared/ui/util",
+    "//ios/chrome/browser/shared/ui/util:url_with_title",
     "//ios/chrome/browser/sharing/model",
     "//ios/chrome/browser/sharing/ui_bundled/activity_services",
     "//ios/chrome/browser/sharing/ui_bundled/qr_generator",
     "//ios/web/public",
     "//ios/web/public/download",
     "//ui/base",
+    "//url",
+  ]
+}
+
+source_set("sharing_utils") {
+  sources = [
+    "sharing_utils.h",
+    "sharing_utils.mm",
+  ]
+  deps = [
+    "//ios/web/public",
+    "//url",
   ]
 }
 

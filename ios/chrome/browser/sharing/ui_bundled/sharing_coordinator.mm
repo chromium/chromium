@@ -7,14 +7,18 @@
 #import <optional>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/files/file_util.h"
 #import "base/ios/block_types.h"
 #import "base/metrics/histogram_macros.h"
+#import "base/scoped_observation.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/thread_pool.h"
 #import "base/threading/scoped_blocking_call.h"
 #import "components/enterprise/connectors/core/cloud_content_scanning/files_request_handler_base.h"
 #import "ios/chrome/browser/enterprise/cloud_content_scanning/model/cloud_content_scanning_helper.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state_observer.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list_observer_bridge.h"
@@ -23,6 +27,7 @@
 #import "ios/chrome/browser/shared/public/commands/qr_generation_commands.h"
 #import "ios/chrome/browser/shared/public/commands/share_download_overlay_commands.h"
 #import "ios/chrome/browser/shared/public/commands/snackbar_commands.h"
+#import "ios/chrome/browser/shared/ui/util/url_with_title.h"
 #import "ios/chrome/browser/sharing/model/share_file_download_tab_helper.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activity_service_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/activity_service_presentation.h"
@@ -30,7 +35,12 @@
 #import "ios/chrome/browser/sharing/ui_bundled/share_download_overlay_coordinator.h"
 #import "ios/chrome/browser/sharing/ui_bundled/share_file_download_metrics.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_utils.h"
 #import "ios/web/public/download/crw_web_view_download.h"
+#import "ios/web/public/navigation/navigation_context.h"
+#import "ios/web/public/web_state.h"
+#import "ios/web/public/web_state_observer_bridge.h"
+#import "url/gurl.h"
 
 // Exposes methods to allow calling the from helper free functions.
 @interface SharingCoordinator (ForHelperFunction)
@@ -100,11 +110,38 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
   [coordinator downloadShouldProceed:should_proceed];
 }
 
+// Returns true if `level` represents a backgrounded or disconnected scene.
+// `SceneActivationLevelForegroundInactive` is excluded because presenting the
+// share sheet or system overlays enters that state and must not cancel or
+// dismiss sharing.
+bool IsSceneBackgrounded(SceneActivationLevel level) {
+  return level < SceneActivationLevelForegroundInactive;
+}
+
+// Returns true if `params` shares the active tab's page or downloaded file,
+// rather than a standalone image or explicit URL list.
+bool IsSharingCurrentPageOrFile(SharingParams* params) {
+  if (params.image) {
+    return false;
+  }
+  if (params.filePath) {
+    return true;
+  }
+  for (URLWithTitle* url_with_title in params.URLs) {
+    if (!url_with_title.URL.is_empty()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 }  // namespace
 
 @interface SharingCoordinator () <ActivityServicePresentation,
+                                  CRWWebStateObserver,
                                   CRWWebViewDownloadDelegate,
                                   QRGenerationCommands,
+                                  SceneStateObserver,
                                   ShareDownloadOverlayCommands,
                                   WebStateListObserving>
 
@@ -146,6 +183,14 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
   scoped_refptr<base::SequencedTaskRunner> _taskRunner;
   // The bridge to observe the WebStateList.
   std::unique_ptr<WebStateListObserverBridge> _webStateListObserverBridge;
+  // Bridge and scoped observation for the originating `WebState`.
+  // `_webStateObserverBridge` must be declared before `_webStateObservation`
+  // so it outlives the scoped observation, which holds a raw pointer to it.
+  std::unique_ptr<web::WebStateObserverBridge> _webStateObserverBridge;
+  std::unique_ptr<base::ScopedObservation<web::WebState, web::WebStateObserver>>
+      _webStateObservation;
+  // Scene state observed for backgrounding transitions.
+  __weak SceneState* _observedSceneState;
   // Whether the coordinator has been stopped.
   BOOL _stopped;
   // The source item for the presentation.
@@ -224,30 +269,52 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
 #pragma mark - ChromeCoordinator
 
 - (void)start {
+  SceneState* sceneState = self.sceneState;
+  if (sceneState && IsSceneBackgrounded(sceneState.activationLevel)) {
+    [self stop];
+    return;
+  }
+
   WebStateList* webStateList = self.browser->GetWebStateList();
+  web::WebState* activeWebState = webStateList->GetActiveWebState();
+  const BOOL sharingCurrentPageOrFile = IsSharingCurrentPageOrFile(self.params);
+  if (sharingCurrentPageOrFile && !HasCommittedVisibleURL(activeWebState)) {
+    [self stop];
+    return;
+  }
+
+  _observedSceneState = sceneState;
+  [_observedSceneState addObserver:self];
+
   _webStateListObserverBridge =
       std::make_unique<WebStateListObserverBridge>(self);
   webStateList->AddObserver(_webStateListObserverBridge.get());
 
-  web::WebState* activeWebState = webStateList->GetActiveWebState();
-  if (activeWebState) {
-    _originatingWebState = activeWebState->GetWeakPtr();
-  } else {
-    _originatingWebState = nullptr;
+  _originatingWebState =
+      activeWebState ? activeWebState->GetWeakPtr() : nullptr;
+
+  if (sharingCurrentPageOrFile) {
+    CHECK(activeWebState);
+    _webStateObserverBridge =
+        std::make_unique<web::WebStateObserverBridge>(self);
+    _webStateObservation = std::make_unique<
+        base::ScopedObservation<web::WebState, web::WebStateObserver>>(
+        _webStateObserverBridge.get());
+    _webStateObservation->Observe(activeWebState);
+
+    if (ShareFileDownloadTabHelper::ShouldDownload(activeWebState)) {
+      // Creating the directory can block the main thread, so perform it on a
+      // background sequence, then on current sequence complete the workflow.
+      __weak SharingCoordinator* weakSelf = self;
+      _taskRunner->PostTaskAndReplyWithResult(
+          FROM_HERE, base::BindOnce(&CreateUniqueDestinationDirectory),
+          base::BindOnce(&StartDownloadForWebState, weakSelf,
+                         _originatingWebState));
+      return;
+    }
   }
 
-  if (activeWebState &&
-      ShareFileDownloadTabHelper::ShouldDownload(activeWebState)) {
-    // Creating the directory can block the main thread, so perform it on a
-    // background sequence, then on current sequence complete the workflow.
-    __weak SharingCoordinator* weakSelf = self;
-    _taskRunner->PostTaskAndReplyWithResult(
-        FROM_HERE, base::BindOnce(&CreateUniqueDestinationDirectory),
-        base::BindOnce(&StartDownloadForWebState, weakSelf,
-                       _originatingWebState));
-  } else {
-    [self startActivityService];
-  }
+  [self startActivityService];
 }
 
 - (void)stop {
@@ -255,6 +322,7 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
     return;
   }
   _stopped = YES;
+  self.shouldRestartCoordinator = NO;
 
   [self.download cancelDownload:nil];
   [self stopDisplayDownloadOverlay];
@@ -277,6 +345,11 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
 #pragma mark - ActivityServicePresentation
 
 - (void)activityServiceDidEndPresenting {
+  [_observedSceneState removeObserver:self];
+  _observedSceneState = nil;
+  _webStateObservation.reset();
+  _webStateObserverBridge.reset();
+
   [self.activityServiceCoordinator stop];
   self.activityServiceCoordinator = nil;
   if (_destinationDirectory) {
@@ -284,6 +357,28 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
                           base::BindOnce(&RemoveUniqueDestinationDirectory,
                                          _destinationDirectory));
     _destinationDirectory = nil;
+  }
+}
+
+#pragma mark - CRWWebStateObserver
+
+- (void)webState:(web::WebState*)webState
+    didFinishNavigation:(web::NavigationContext*)navigationContext {
+  if (navigationContext->HasCommitted()) {
+    [self stop];
+  }
+}
+
+- (void)webStateDestroyed:(web::WebState*)webState {
+  [self stop];
+}
+
+#pragma mark - SceneStateObserver
+
+- (void)sceneState:(SceneState*)sceneState
+    transitionedToActivationLevel:(SceneActivationLevel)level {
+  if (IsSceneBackgrounded(level)) {
+    [self stop];
   }
 }
 
@@ -305,11 +400,15 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
     webStateList->RemoveObserver(_webStateListObserverBridge.get());
     _webStateListObserverBridge.reset();
   }
+  [self stop];
 }
 
 #pragma mark - QRGenerationCommands
 
 - (void)showQRCode:(GenerateQRCodeCommand*)command {
+  if (_stopped) {
+    return;
+  }
   self.qrGeneratorCoordinator = [[QRGeneratorCoordinator alloc]
       initWithBaseViewController:self.baseViewController
                          browser:self.browser
@@ -548,6 +647,9 @@ void DownloadShouldProceed(__weak SharingCoordinator* coordinator,
 - (void)downloadWasCancelledFromView:(UIView*)shareButton {
   self.isDownloadCanceled = YES;
   self.isCancelling = NO;
+  if (_stopped) {
+    return;
+  }
   if (self.shouldRestartCoordinator) {
     // Self will be destroyed after this call so it should not be used
     // anymore.

@@ -16,7 +16,9 @@
 #import "base/files/file_path.h"
 #import "base/files/file_util.h"
 #import "base/files/scoped_temp_dir.h"
+#import "base/functional/callback.h"
 #import "base/run_loop.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/values.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_ios_unit_test_support.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
@@ -49,6 +51,7 @@
 namespace {
 
 constexpr char kPage1URL[] = "https://page1.example/";
+constexpr char kPage2URL[] = "https://page2.example/";
 constexpr char kCanonicalPage1URL[] = "https://canonical.page1.example/";
 constexpr char16_t kPage1Title[] = u"Page 1";
 constexpr char kMimeTypePDF[] = "application/pdf";
@@ -65,6 +68,8 @@ class ActivityServiceCoordinatorTest : public BookmarkIOSUnitTestSupport {
     base_view_controller_ = [[UIViewController alloc] init];
     base_view_controller_mock_ = OCMPartialMock(base_view_controller_);
     source_view_ = [[UIView alloc] init];
+    presentation_provider_mock_ =
+        OCMStrictProtocolMock(@protocol(ActivityServicePresentation));
 
     CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
     id<BrowserCoordinatorCommands> mock_browser_coordinator_handler =
@@ -107,6 +112,8 @@ class ActivityServiceCoordinatorTest : public BookmarkIOSUnitTestSupport {
     base_view_controller_mock_ = nil;
     [coordinator_ stop];
     coordinator_ = nil;
+    EXPECT_OCMOCK_VERIFY(static_cast<id>(presentation_provider_mock_));
+    presentation_provider_mock_ = nil;
     EXPECT_OCMOCK_VERIFY(activity_view_controller_mock_);
     [activity_view_controller_mock_ stopMocking];
     activity_view_controller_mock_ = nil;
@@ -161,7 +168,19 @@ class ActivityServiceCoordinatorTest : public BookmarkIOSUnitTestSupport {
                             params:sharing_params
                         sourceView:source_view_
                         sourceRect:CGRectZero];
+    coordinator_.presentationProvider = presentation_provider_mock_;
     return coordinator_;
+  }
+
+  // Creates a temporary PDF file and populates `out_coordinator` with a
+  // coordinator configured to share it.
+  void CreateFileCoordinator(ActivityServiceCoordinator** out_coordinator) {
+    base::FilePath file_path = temp_dir_.GetPath().Append("document.pdf");
+    ASSERT_TRUE(base::WriteFile(file_path, "%PDF-1.4\n"));
+    SharingParams* params = [[SharingParams alloc]
+        initWithScenario:SharingScenario::TabShareButton];
+    params.filePath = base::apple::FilePathToNSURL(file_path);
+    *out_coordinator = CreateCoordinator(params);
   }
 
   // Expects `UIActivityViewController` creation and presentation, optionally
@@ -188,9 +207,40 @@ class ActivityServiceCoordinatorTest : public BookmarkIOSUnitTestSupport {
         });
   }
 
+  // Rejects any presentation of a view controller on `base_view_controller_`.
+  void RejectPresentation() {
+    OCMReject([base_view_controller_mock_ presentViewController:[OCMArg any]
+                                                       animated:YES
+                                                     completion:[OCMArg any]]);
+  }
+
+  // Expects `activityServiceDidEndPresenting` on `presentation_provider_mock_`,
+  // quitting `run_loop` when non-null.
+  void ExpectEndPresenting(base::RunLoop* run_loop = nullptr) {
+    if (run_loop) {
+      base::RepeatingClosure quit_closure = run_loop->QuitClosure();
+      OCMExpect([presentation_provider_mock_ activityServiceDidEndPresenting])
+          .andDo(^(NSInvocation*) {
+            quit_closure.Run();
+          });
+      return;
+    }
+    OCMExpect([presentation_provider_mock_ activityServiceDidEndPresenting]);
+  }
+
+  // Drains tasks already posted to the current sequence (such as pending fake
+  // JS execution callbacks) before verifying `OCMReject` expectations.
+  void DrainCurrentSequence() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
   UIViewController* base_view_controller_;
   id base_view_controller_mock_;
   UIView* source_view_;
+  id<ActivityServicePresentation> presentation_provider_mock_;
   id activity_view_controller_mock_;
   // Retained because `CommandDispatcher` holds forwarding targets weakly.
   NSArray* command_handler_mocks_;
@@ -239,17 +289,12 @@ TEST_F(ActivityServiceCoordinatorTest,
       GURL(kPage1URL), kPage1Title, kCanonicalPage1URL, page1_activity_item);
   web_state->SetContentsMimeType(kMimeTypePDF);
 
-  base::FilePath file_path = temp_dir_.GetPath().Append("document.pdf");
-  ASSERT_TRUE(base::WriteFile(file_path, "%PDF-1.4\n"));
-  SharingParams* params =
-      [[SharingParams alloc] initWithScenario:SharingScenario::TabShareButton];
-  params.filePath = base::apple::FilePathToNSURL(file_path);
-
   base::RunLoop run_loop;
   NSMutableArray* captured_items = [NSMutableArray array];
   ExpectPresentation(&run_loop, captured_items);
 
-  ActivityServiceCoordinator* coordinator = CreateCoordinator(params);
+  ActivityServiceCoordinator* coordinator = nil;
+  ASSERT_NO_FATAL_FAILURE(CreateFileCoordinator(&coordinator));
   [coordinator start];
 
   run_loop.Run();
@@ -263,35 +308,90 @@ TEST_F(ActivityServiceCoordinatorTest,
   EXPECT_EQ(page1_activity_item, captured_items[1]);
 }
 
-// Tests that entering the background after the Share Sheet has already been
-// presented dismisses the presented view controller.
+// Tests that starting page sharing while an uncommitted navigation is displayed
+// aborts presentation and notifies the presentation provider.
 TEST_F(ActivityServiceCoordinatorTest,
-       ApplicationDidEnterBackground_DismissesPresentedViewController) {
+       ShareCurrentPage_UncommittedNavigationAtStartAbortsPresentation) {
+  web::FakeWebState* web_state =
+      AppendWebState(GURL(kPage2URL), kPage1Title, kCanonicalPage1URL,
+                     [[NSObject alloc] init]);
+  web_state->SetLastCommittedURL(GURL(kPage1URL));
+
+  RejectPresentation();
+  ExpectEndPresenting();
+
+  ActivityServiceCoordinator* coordinator = CreateCoordinator();
+  [coordinator start];
+
+  DrainCurrentSequence();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock_);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(presentation_provider_mock_));
+}
+
+// Tests that a URL change during canonical URL retrieval aborts page sharing
+// instead of presenting a stale share sheet.
+TEST_F(ActivityServiceCoordinatorTest,
+       ShareCurrentPage_URLChangeDuringCanonicalURLRetrievalAborts) {
+  web::FakeWebState* web_state =
+      AppendWebState(GURL(kPage1URL), kPage1Title, kCanonicalPage1URL,
+                     [[NSObject alloc] init]);
+
+  RejectPresentation();
+  base::RunLoop run_loop;
+  ExpectEndPresenting(&run_loop);
+
+  ActivityServiceCoordinator* coordinator = CreateCoordinator();
+  [coordinator start];
+
+  web_state->SetCurrentURL(GURL(kPage2URL));
+  web_state->SetLastCommittedURL(GURL(kPage2URL));
+  run_loop.Run();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock_);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(presentation_provider_mock_));
+}
+
+// Tests that a URL change during canonical URL retrieval aborts file sharing
+// instead of presenting a stale share sheet.
+TEST_F(ActivityServiceCoordinatorTest,
+       ShareFile_URLChangeDuringCanonicalURLRetrievalAborts) {
+  web::FakeWebState* web_state =
+      AppendWebState(GURL(kPage1URL), kPage1Title, kCanonicalPage1URL,
+                     [[NSObject alloc] init]);
+  web_state->SetContentsMimeType(kMimeTypePDF);
+
+  RejectPresentation();
+  base::RunLoop run_loop;
+  ExpectEndPresenting(&run_loop);
+
+  ActivityServiceCoordinator* coordinator = nil;
+  ASSERT_NO_FATAL_FAILURE(CreateFileCoordinator(&coordinator));
+  [coordinator start];
+
+  web_state->SetCurrentURL(GURL(kPage2URL));
+  web_state->SetLastCommittedURL(GURL(kPage2URL));
+  run_loop.Run();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock_);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(presentation_provider_mock_));
+}
+
+// Tests that stopping the coordinator while canonical URL retrieval is in
+// flight cancels presentation.
+TEST_F(ActivityServiceCoordinatorTest,
+       StopDuringCanonicalURLRetrieval_CancelsPresentation) {
   AppendWebState(GURL(kPage1URL), kPage1Title, kCanonicalPage1URL,
                  [[NSObject alloc] init]);
 
-  OCMStub([activity_view_controller_mock_ presentingViewController])
-      .andReturn(base_view_controller_);
-
-  base::RunLoop run_loop;
-  ExpectPresentation(&run_loop);
-  OCMExpect([base_view_controller_mock_ dismissViewControllerAnimated:YES
-                                                           completion:nil]);
-
-  id<ActivityServicePresentation> presentation_provider =
-      OCMStrictProtocolMock(@protocol(ActivityServicePresentation));
+  RejectPresentation();
 
   ActivityServiceCoordinator* coordinator = CreateCoordinator();
-  coordinator.presentationProvider = presentation_provider;
   [coordinator start];
+  [coordinator stop];
 
-  run_loop.Run();
+  DrainCurrentSequence();
 
-  [[NSNotificationCenter defaultCenter]
-      postNotificationName:UIApplicationDidEnterBackgroundNotification
-                    object:nil];
-
-  EXPECT_OCMOCK_VERIFY(activity_view_controller_mock_);
   EXPECT_OCMOCK_VERIFY(base_view_controller_mock_);
-  EXPECT_OCMOCK_VERIFY((id)presentation_provider);
+  EXPECT_OCMOCK_VERIFY(static_cast<id>(presentation_provider_mock_));
 }

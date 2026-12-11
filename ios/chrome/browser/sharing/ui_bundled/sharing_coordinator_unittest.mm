@@ -8,7 +8,9 @@
 
 #import "base/files/scoped_temp_dir.h"
 #import "base/ios/block_types.h"
+#import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/task/thread_pool/thread_pool_instance.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/run_until.h"
@@ -18,6 +20,7 @@
 #import "components/bookmarks/test/bookmark_test_helpers.h"
 #import "ios/chrome/browser/bookmarks/model/bookmark_ios_unit_test_support.h"
 #import "ios/chrome/browser/download/model/download_manager_tab_helper.h"
+#import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
@@ -40,6 +43,7 @@
 #import "ios/chrome/browser/snapshots/model/snapshot_tab_helper.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "ios/web/public/download/crw_web_view_download.h"
+#import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -58,6 +62,14 @@ using base::test::ios::kWaitForActionTimeout;
 using base::test::ios::WaitUntilConditionOrTimeout;
 using bookmarks::BookmarkNode;
 
+namespace {
+
+constexpr char kExampleURL[] = "https://example.com/";
+constexpr char kOtherURL[] = "https://other.example/";
+constexpr char kExamplePDFURL[] = "https://example.com/test.pdf";
+
+}  // namespace
+
 @interface SharingCoordinator (Testing)
 - (void)startDownloadFromWebState:(web::WebState*)webState;
 @end
@@ -74,6 +86,9 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
 
   void SetUp() override {
     BookmarkIOSUnitTestSupport::SetUp();
+    scene_state_ = [[SceneState alloc] init];
+    scene_state_.activationLevel = SceneActivationLevelForegroundActive;
+    browser_ = std::make_unique<TestBrowser>(profile_, scene_state_);
     snackbar_handler_ = OCMStrictProtocolMock(@protocol(SnackbarCommands));
     [browser_->GetCommandDispatcher()
         startDispatchingToTarget:snackbar_handler_
@@ -100,13 +115,21 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
                      forProtocol:@protocol(HelpCommands)];
   }
 
+  void TearDown() override {
+    [presented_partial_mock_ stopMocking];
+    presented_partial_mock_ = nil;
+    BookmarkIOSUnitTestSupport::TearDown();
+  }
+
   void AppendNewWebState(std::unique_ptr<web::FakeWebState> web_state) {
     browser_->GetWebStateList()->InsertWebState(
         std::move(web_state),
         WebStateList::InsertionParams::Automatic().Activate());
   }
 
-  void SetupForFileDownload() {
+  // Appends and activates a `FakeWebState` configured as a downloadable PDF
+  // document, returning a non-owning pointer to the inserted `FakeWebState`.
+  web::FakeWebState* SetupForFileDownload() {
     GURL test_url = GURL(url_value_.GetString());
     auto test_web_state = std::make_unique<web::FakeWebState>();
     test_web_state->SetCurrentURL(test_url);
@@ -130,12 +153,114 @@ class SharingCoordinatorTest : public BookmarkIOSUnitTestSupport {
     main_frame_ptr->AddResultForExecutedJs(
         &url_value_, activity_services::kCanonicalURLScript);
 
+    web::FakeWebState* web_state_ptr = test_web_state.get();
     AppendNewWebState(std::move(test_web_state));
+    return web_state_ptr;
+  }
+
+  // Creates a `SharingCoordinator` using default `SharingParams` when `params`
+  // is `nil`.
+  SharingCoordinator* CreateCoordinator(SharingParams* params = nil) {
+    SharingParams* sharing_params =
+        params ?: [[SharingParams alloc] initWithScenario:test_scenario_];
+    return [[SharingCoordinator alloc]
+        initWithBaseViewController:base_view_controller_
+                           browser:browser_.get()
+                            params:sharing_params
+                        sourceItem:fake_origin_view_];
+  }
+
+  // Appends and activates a `FakeWebState` configured for page sharing.
+  web::FakeWebState* AppendWebStateForPageShare(const GURL& url) {
+    url_value_ = base::Value(url.spec());
+    auto test_web_state = std::make_unique<web::FakeWebState>();
+    test_web_state->SetNavigationManager(
+        std::make_unique<web::FakeNavigationManager>());
+    test_web_state->SetCurrentURL(url);
+    test_web_state->SetBrowserState(browser_->GetProfile());
+    DownloadManagerTabHelper::CreateForWebState(test_web_state.get());
+    SnapshotTabHelper::CreateForWebState(test_web_state.get());
+    SnapshotSourceTabHelper::CreateForWebState(test_web_state.get());
+
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    auto main_frame = web::FakeWebFrame::CreateMainWebFrame(url);
+    main_frame->AddResultForExecutedJs(&url_value_,
+                                       activity_services::kCanonicalURLScript);
+    frames_manager->AddWebFrame(std::move(main_frame));
+    test_web_state->SetWebFramesManager(std::move(frames_manager));
+
+    web::FakeWebState* web_state_ptr = test_web_state.get();
+    AppendNewWebState(std::move(test_web_state));
+    return web_state_ptr;
+  }
+
+  // Simulates finishing a navigation to `url` on `web_state`.
+  void FinishNavigation(web::FakeWebState* web_state,
+                        const GURL& url,
+                        bool committed) {
+    web::FakeNavigationContext navigation_context;
+    navigation_context.SetUrl(url);
+    navigation_context.SetHasCommitted(committed);
+    if (committed) {
+      web_state->SetCurrentURL(url);
+      web_state->SetLastCommittedURL(url);
+    }
+    web_state->OnNavigationFinished(&navigation_context);
+  }
+
+  // Starts `coordinator`, waits until `UIActivityViewController` is presented
+  // on `base_view_controller_mock`, and stubs its `presentingViewController`
+  // to return `base_view_controller_`.
+  void StartAndPresentShareSheet(SharingCoordinator* coordinator,
+                                 id base_view_controller_mock) {
+    __block UIViewController* presented_view_controller = nil;
+    OCMExpect([base_view_controller_mock
+        presentViewController:[OCMArg checkWithBlock:^BOOL(
+                                          UIViewController* view_controller) {
+          if ([view_controller
+                  isKindOfClass:[UIActivityViewController class]]) {
+            presented_view_controller = view_controller;
+            return YES;
+          }
+          return NO;
+        }]
+                     animated:YES
+                   completion:nil]);
+
+    [coordinator start];
+    ASSERT_TRUE(base::test::RunUntil(^bool {
+      return presented_view_controller != nil;
+    }));
+    [presented_partial_mock_ stopMocking];
+    presented_partial_mock_ = OCMPartialMock(presented_view_controller);
+    OCMStub([presented_partial_mock_ presentingViewController])
+        .andReturn(base_view_controller_);
+  }
+
+  // Creates a partial mock of `base_view_controller_` that rejects any
+  // presentation.
+  id CreateRejectingBaseViewControllerMock() {
+    id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+    OCMReject([base_view_controller_mock presentViewController:[OCMArg any]
+                                                      animated:YES
+                                                    completion:[OCMArg any]]);
+    return base_view_controller_mock;
+  }
+
+  // Drains tasks already posted to the current sequence (such as directory
+  // creation replies or fake JS callbacks).
+  void DrainCurrentSequence() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
   }
 
   base::test::ScopedFeatureList scoped_feature_list_;
   ScopedKeyWindow scoped_key_window_;
+  SceneState* scene_state_;
   UIViewController* base_view_controller_;
+  id presented_partial_mock_;
   UIView* fake_origin_view_;
   id snackbar_handler_;
   SharingScenario test_scenario_;
@@ -622,5 +747,172 @@ TEST_F(SharingCoordinatorTest, WebStateListDestroyed) {
   browser_.reset();
 
   // Stopping or deallocating the coordinator should not crash.
+  [coordinator stop];
+}
+
+// Tests that a committed navigation on the shared tab during file download
+// cancels share sheet presentation.
+TEST_F(SharingCoordinatorTest, Start_CommittedNavigationDuringDownloadCancels) {
+  url_value_ = base::Value(kExamplePDFURL);
+  web::FakeWebState* web_state = SetupForFileDownload();
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = CreateRejectingBaseViewControllerMock();
+
+  [coordinator start];
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  DrainCurrentSequence();
+
+  FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/true);
+  [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
+  DrainCurrentSequence();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+}
+
+// Tests that starting page sharing while an uncommitted navigation is displayed
+// cancels share sheet presentation.
+TEST_F(SharingCoordinatorTest, Start_UncommittedNavigationAtStartCancels) {
+  web::FakeWebState* web_state = AppendWebStateForPageShare(GURL(kOtherURL));
+  web_state->SetLastCommittedURL(GURL(kExampleURL));
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = CreateRejectingBaseViewControllerMock();
+
+  [coordinator start];
+  DrainCurrentSequence();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that a committed navigation after presentation dismisses the share
+// sheet, while an uncommitted navigation does not.
+TEST_F(SharingCoordinatorTest,
+       CommittedNavigationAfterPresentation_DismissesShareSheet) {
+  web::FakeWebState* web_state = AppendWebStateForPageShare(GURL(kExampleURL));
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  // An uncommitted navigation must not dismiss the presented share sheet.
+  OCMReject([base_view_controller_mock
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg any]]);
+  FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/false);
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+
+  // Recreate the mock to replace the reject with an expectation for committed
+  // navigation dismissal.
+  [base_view_controller_mock stopMocking];
+  base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  OCMExpect([base_view_controller_mock dismissViewControllerAnimated:YES
+                                                          completion:nil]);
+  FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/true);
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that navigating the active tab does not dismiss a share sheet opened
+// for an explicit URL.
+TEST_F(SharingCoordinatorTest,
+       CommittedNavigation_DoesNotDismissExplicitURLShare) {
+  const GURL initial_url(kExampleURL);
+  web::FakeWebState* web_state = AppendWebStateForPageShare(initial_url);
+
+  SharingParams* params = [[SharingParams alloc] initWithURL:initial_url
+                                                       title:@"Some title"
+                                                    scenario:test_scenario_];
+  SharingCoordinator* coordinator = CreateCoordinator(params);
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  OCMReject([base_view_controller_mock
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg any]]);
+
+  FinishNavigation(web_state, GURL(kOtherURL), /*committed=*/true);
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that starting sharing while the scene is backgrounded cancels
+// presentation.
+TEST_F(SharingCoordinatorTest, Start_WhileBackgroundedCancelsShare) {
+  AppendWebStateForPageShare(GURL(kExampleURL));
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = CreateRejectingBaseViewControllerMock();
+
+  [coordinator start];
+  DrainCurrentSequence();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+}
+
+// Tests that backgrounding the scene during a file download cancels share sheet
+// presentation.
+TEST_F(SharingCoordinatorTest, BackgroundDuringDownload_CancelsShare) {
+  url_value_ = base::Value(kExamplePDFURL);
+  SetupForFileDownload();
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = CreateRejectingBaseViewControllerMock();
+
+  [coordinator start];
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+  DrainCurrentSequence();
+
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+  [(id<CRWWebViewDownloadDelegate>)coordinator downloadDidFinish];
+  DrainCurrentSequence();
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
+  [coordinator stop];
+  base::ThreadPoolInstance::Get()->FlushForTesting();
+}
+
+// Tests that backgrounding the scene after presentation dismisses the share
+// sheet, while transitioning to foreground inactive does not.
+TEST_F(SharingCoordinatorTest,
+       SceneBackgroundedAfterPresentation_DismissesShareSheet) {
+  AppendWebStateForPageShare(GURL(kExampleURL));
+  SharingCoordinator* coordinator = CreateCoordinator();
+
+  id base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  ASSERT_NO_FATAL_FAILURE(
+      StartAndPresentShareSheet(coordinator, base_view_controller_mock));
+
+  // Foreground inactive (e.g. share sheet or system overlay) must not dismiss.
+  OCMReject([base_view_controller_mock
+      dismissViewControllerAnimated:YES
+                         completion:[OCMArg any]]);
+  scene_state_.activationLevel = SceneActivationLevelForegroundInactive;
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+
+  [base_view_controller_mock stopMocking];
+  base_view_controller_mock = OCMPartialMock(base_view_controller_);
+  OCMExpect([base_view_controller_mock dismissViewControllerAnimated:YES
+                                                          completion:nil]);
+  scene_state_.activationLevel = SceneActivationLevelBackground;
+
+  EXPECT_OCMOCK_VERIFY(base_view_controller_mock);
+  [base_view_controller_mock stopMocking];
   [coordinator stop];
 }

@@ -6,6 +6,9 @@
 
 #import <LinkPresentation/LinkPresentation.h>
 
+#import "base/check.h"
+#import "base/functional/bind.h"
+#import "base/memory/weak_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/bookmarks/browser/bookmark_model.h"
 #import "components/signin/public/identity_manager/account_info.h"
@@ -40,9 +43,9 @@
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_to_data.h"
 #import "ios/chrome/browser/sharing/ui_bundled/activity_services/data/share_to_data_builder.h"
 #import "ios/chrome/browser/sharing/ui_bundled/sharing_params.h"
+#import "ios/chrome/browser/sharing/ui_bundled/sharing_utils.h"
 #import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/chrome/browser/sync/model/send_tab_to_self_sync_service_factory.h"
-#import "ios/chrome/browser/tabs/model/tab_title_util.h"
 #import "ios/chrome/browser/web/model/web_navigation_browser_agent.h"
 #import "ios/web/public/web_state.h"
 #import "net/base/apple/url_conversions.h"
@@ -55,6 +58,11 @@ const char kMimeTypePDF[] = "application/pdf";
 
 // Point size to use when getting custom symbol for app icon.
 constexpr CGFloat kAppIconPointSize = 80;
+
+// Completion block invoked with the validated `WebState` and `ShareToData`
+// after canonical URL retrieval succeeds.
+using ShareDataCompletion = void (^)(web::WebState* webState,
+                                     ShareToData* data);
 
 }  // namespace
 
@@ -79,6 +87,8 @@ constexpr CGFloat kAppIconPointSize = 80;
   UIView* _sourceView;
   // The source rect in the _sourceView for the presentation.
   CGRect _sourceRect;
+  // Whether the coordinator has been stopped.
+  BOOL _stopped;
 }
 
 - (instancetype)
@@ -114,11 +124,7 @@ constexpr CGFloat kAppIconPointSize = 80;
 #pragma mark - Public methods
 
 - (void)start {
-  NSNotificationCenter* defaultCenter = [NSNotificationCenter defaultCenter];
-  [defaultCenter addObserver:self
-                    selector:@selector(applicationDidEnterBackground:)
-                        name:UIApplicationDidEnterBackgroundNotification
-                      object:nil];
+  _stopped = NO;
 
   CommandDispatcher* dispatcher = self.browser->GetCommandDispatcher();
   id<BrowserCoordinatorCommands> browserHandler =
@@ -206,6 +212,11 @@ constexpr CGFloat kAppIconPointSize = 80;
 }
 
 - (void)stop {
+  if (_stopped) {
+    return;
+  }
+  _stopped = YES;
+
   [self.viewController.presentingViewController
       dismissViewControllerAnimated:YES
                          completion:nil];
@@ -221,6 +232,10 @@ constexpr CGFloat kAppIconPointSize = 80;
 - (void)shareItems:(NSArray<id<ChromeActivityItemSource>>*)items
         activities:(NSArray*)activities
          extraItem:(id)extraItem {
+  if (_stopped) {
+    return;
+  }
+
   NSArray* itemsToShare = items;
   if (extraItem) {
     NSMutableArray* itemsWithExtra = [items mutableCopy];
@@ -250,24 +265,7 @@ constexpr CGFloat kAppIconPointSize = 80;
   [self.viewController setCompletionWithItemsHandler:^(
                            NSString* activityType, BOOL completed,
                            NSArray* returnedItems, NSError* activityError) {
-    ActivityServiceCoordinator* strongSelf = weakSelf;
-    if (!strongSelf) {
-      return;
-    }
-
-    // Delegate post-activity processing to the mediator.
-    [strongSelf.mediator shareFinishedWithScenario:strongSelf.params.scenario
-                                      activityType:activityType
-                                         completed:completed];
-
-    // If it is completed by finishing a scenario or if the view been closed by
-    // the user without selecting a service.
-    BOOL isActivityViewControllerDismissed =
-        completed || (!activityType && !completed);
-    if (isActivityViewControllerDismissed) {
-      // Signal the presentation provider that our scenario is over.
-      [strongSelf.presentationProvider activityServiceDidEndPresenting];
-    }
+    [weakSelf shareDidFinishWithActivityType:activityType completed:completed];
   }];
 
   [self.baseViewController presentViewController:self.viewController
@@ -275,76 +273,100 @@ constexpr CGFloat kAppIconPointSize = 80;
                                       completion:nil];
 }
 
+// Handles completion of the presented `UIActivityViewController`.
+- (void)shareDidFinishWithActivityType:(NSString*)activityType
+                             completed:(BOOL)completed {
+  if (_stopped) {
+    return;
+  }
+
+  // Delegate post-activity processing to the mediator.
+  [self.mediator shareFinishedWithScenario:self.params.scenario
+                              activityType:activityType
+                                 completed:completed];
+
+  // If it is completed by finishing a scenario or if the view has been closed
+  // by the user without selecting a service.
+  BOOL isActivityViewControllerDismissed =
+      completed || (!activityType && !completed);
+  if (isActivityViewControllerDismissed) {
+    // Signal the presentation provider that our scenario is over.
+    [self.presentationProvider activityServiceDidEndPresenting];
+  }
+}
+
+// Retrieves the active tab's canonical URL and invokes `completion` with the
+// validated `WebState` and `ShareToData`. Aborts presentation if the tab is
+// missing, navigated, or has an uncommitted visible URL.
+- (void)retrieveShareDataForActiveWebStateWithCompletion:
+    (ShareDataCompletion)completion {
+  CHECK(completion);
+  web::WebState* currentWebState =
+      self.browser->GetWebStateList()->GetActiveWebState();
+  if (!HasCommittedVisibleURL(currentWebState)) {
+    [self.presentationProvider activityServiceDidEndPresenting];
+    return;
+  }
+
+  const GURL initialURL = currentWebState->GetVisibleURL();
+  __weak __typeof(self) weakSelf = self;
+  activity_services::RetrieveCanonicalUrl(
+      currentWebState, base::BindOnce(
+                           ^(base::WeakPtr<web::WebState> weakWebState,
+                             const GURL& canonicalURL) {
+                             [weakSelf
+                                 didRetrieveCanonicalURL:canonicalURL
+                                             forWebState:weakWebState.get()
+                                              initialURL:initialURL
+                                              completion:completion];
+                           },
+                           currentWebState->GetWeakPtr()));
+}
+
+// Validates `webState` after canonical URL lookup and invokes `completion` with
+// its `ShareToData`, or aborts presentation if the tab changed or navigated.
+- (void)didRetrieveCanonicalURL:(const GURL&)canonicalURL
+                    forWebState:(web::WebState*)webState
+                     initialURL:(const GURL&)initialURL
+                     completion:(ShareDataCompletion)completion {
+  CHECK(completion);
+  if (_stopped) {
+    return;
+  }
+  if (!webState ||
+      webState != self.browser->GetWebStateList()->GetActiveWebState() ||
+      !HasCommittedVisibleURL(webState) ||
+      webState->GetVisibleURL() != initialURL) {
+    [self.presentationProvider activityServiceDidEndPresenting];
+    return;
+  }
+  ShareToData* data =
+      activity_services::ShareToDataForWebState(webState, canonicalURL);
+  completion(webState, data);
+}
+
 #pragma mark - Private Methods: Current Page
 
 // Fetches the current tab's URL, configures activities and items, and shows
 // an activity view.
 - (void)shareCurrentPage {
-  web::WebState* currentWebState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-
-  // In some cases it seems that the share sheet is triggered while no tab is
-  // present (probably due to a timing issue).
-  if (!currentWebState) {
-    return;
-  }
-
-  const GURL initialURL = currentWebState->GetVisibleURL();
-  NSString* initialTitle = tab_util::GetTabTitle(currentWebState);
-
-  // Retrieve the current page's URL.
   __weak __typeof(self) weakSelf = self;
-  activity_services::RetrieveCanonicalUrl(
-      currentWebState,
-      base::BindOnce(
-          ^(base::WeakPtr<web::WebState> weak_web_state, const GURL& url) {
-            [weakSelf sharePageWithCanonicalURL:url
-                                     initialURL:initialURL
-                                   initialTitle:initialTitle
-                                       webState:weak_web_state.get()];
-          },
-          currentWebState->GetWeakPtr()));
+  [self retrieveShareDataForActiveWebStateWithCompletion:^(
+            web::WebState* webState, ShareToData* data) {
+    [weakSelf sharePageWithWebState:webState data:data];
+  }];
 }
 
-// Shares the current page using its `canonicalURL`.
-- (void)sharePageWithCanonicalURL:(const GURL&)canonicalURL
-                       initialURL:(const GURL&)initialURL
-                     initialTitle:(NSString*)initialTitle
-                         webState:(web::WebState*)webState {
-  if (!webState) {
-    return;
-  }
-
-  if (webState != self.browser->GetWebStateList()->GetActiveWebState()) {
-    return;
-  }
-
-  ShareToData* data = nil;
-  if (webState->GetVisibleURL() == initialURL) {
-    data = activity_services::ShareToDataForWebState(webState, canonicalURL);
-  } else {
-    // If the URL changed while retrieving the canonical URL, the connection
-    // with the current page in the WebState is broken. Fall back to sharing the
-    // URL instead of the WebState. If the canonical URL exists, still use it as
-    // it was the initial intention.
-    ProfileIOS* profile =
-        ProfileIOS::FromBrowserState(webState->GetBrowserState());
-    send_tab_to_self::SendTabToSelfSyncService* sendTabToSelfService =
-        SendTabToSelfSyncServiceFactory::GetForProfile(profile);
-    const GURL& URLToShare =
-        canonicalURL.is_valid() ? canonicalURL : initialURL;
-    data = activity_services::ShareToDataForURL(
-        URLToShare, initialTitle, /*additional_text=*/nil,
-        /*link_metadata=*/nil, sendTabToSelfService);
-  }
-
+// Configures activities and items for `data` on `webState` and presents the
+// share sheet.
+- (void)sharePageWithWebState:(web::WebState*)webState data:(ShareToData*)data {
   NSArray<ChromeActivityURLSource*>* items =
       [self.mediator activityItemsForDataItems:@[ data ]];
   NSArray* activities =
       [self.mediator applicationActivitiesForDataItems:@[ data ]];
-
-  id extraItem = webState->GetActivityItem();
-  [self shareItems:items activities:activities extraItem:extraItem];
+  [self shareItems:items
+        activities:activities
+         extraItem:webState->GetActivityItem()];
 }
 
 #pragma mark - Private Methods: Share Image
@@ -367,64 +389,17 @@ constexpr CGFloat kAppIconPointSize = 80;
 
 // Configures activities and items, and shows an activity view.
 - (void)shareFile {
-  web::WebState* currentWebState =
-      self.browser->GetWebStateList()->GetActiveWebState();
-
-  // In some cases it seems that the share sheet is triggered while no tab is
-  // present (probably due to a timing issue).
-  if (!currentWebState) {
-    return;
-  }
-
-  const GURL initialURL = currentWebState->GetVisibleURL();
-  NSString* initialTitle = tab_util::GetTabTitle(currentWebState);
-
-  // Retrieve the current page's URL.
   __weak __typeof(self) weakSelf = self;
-  activity_services::RetrieveCanonicalUrl(
-      currentWebState,
-      base::BindOnce(
-          ^(base::WeakPtr<web::WebState> weak_web_state, const GURL& url) {
-            [weakSelf shareFileWithCanonicalURL:url
-                                     initialURL:initialURL
-                                   initialTitle:initialTitle
-                                       webState:weak_web_state.get()];
-          },
-          currentWebState->GetWeakPtr()));
+  [self retrieveShareDataForActiveWebStateWithCompletion:^(
+            web::WebState* webState, ShareToData* URLData) {
+    [weakSelf shareFileWithWebState:webState URLData:URLData];
+  }];
 }
 
-// Shares the current PDF using its `canonicalURL`.
-- (void)shareFileWithCanonicalURL:(const GURL&)canonicalURL
-                       initialURL:(const GURL&)initialURL
-                     initialTitle:(NSString*)initialTitle
-                         webState:(web::WebState*)webState {
-  if (!webState) {
-    return;
-  }
-
-  if (webState != self.browser->GetWebStateList()->GetActiveWebState()) {
-    return;
-  }
-
-  ShareToData* URLData = nil;
-  if (webState->GetVisibleURL() == initialURL) {
-    URLData = activity_services::ShareToDataForWebState(webState, canonicalURL);
-  } else {
-    // If the URL changed while retrieving the canonical URL, the connection
-    // with the current page in the WebState is broken. Fall back to sharing the
-    // URL instead of the WebState. If the canonical URL exists, still use it as
-    // it was the initial intention.
-    ProfileIOS* profile =
-        ProfileIOS::FromBrowserState(webState->GetBrowserState());
-    send_tab_to_self::SendTabToSelfSyncService* sendTabToSelfService =
-        SendTabToSelfSyncServiceFactory::GetForProfile(profile);
-    const GURL& URLToShare =
-        canonicalURL.is_valid() ? canonicalURL : initialURL;
-    URLData = activity_services::ShareToDataForURL(
-        URLToShare, initialTitle, /*additional_text=*/nil,
-        /*link_metadata=*/nil, sendTabToSelfService);
-  }
-
+// Configures file sharing activities and items for `URLData` on `webState` and
+// presents the share sheet.
+- (void)shareFileWithWebState:(web::WebState*)webState
+                      URLData:(ShareToData*)URLData {
   // As giving a PDF file to the UIActivityViewController will add the "Print"
   // activity from Apple, Chrome's print activity is disabled to avoid
   // duplicate.
@@ -435,13 +410,13 @@ constexpr CGFloat kAppIconPointSize = 80;
 
   ShareFileData* fileData =
       [[ShareFileData alloc] initWithFilePath:self.params.filePath];
-
   NSArray<ChromeActivityFileSource*>* items =
       [self.mediator activityItemsForFileData:fileData];
   NSArray* activities =
       [self.mediator applicationActivitiesForDataItems:@[ URLData ]];
-  id extraItem = webState->GetActivityItem();
-  [self shareItems:items activities:activities extraItem:extraItem];
+  [self shareItems:items
+        activities:activities
+         extraItem:webState->GetActivityItem()];
 }
 
 #pragma mark - Private Methods: Share URL
@@ -506,14 +481,6 @@ constexpr CGFloat kAppIconPointSize = 80;
       SymbolTemplateWithPointSize(SymbolDefaultBrowser, kAppIconPointSize);
 #endif  // BUILDFLAG(IOS_USE_BRANDED_ASSETS)
   return [[NSItemProvider alloc] initWithObject:image];
-}
-
-#pragma mark - Notification callback
-
-- (void)applicationDidEnterBackground:(NSNotification*)note {
-  [self.viewController.presentingViewController
-      dismissViewControllerAnimated:YES
-                         completion:nil];
 }
 
 @end
