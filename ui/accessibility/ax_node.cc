@@ -204,7 +204,9 @@ AXNode* AXNode::GetParentCrossingTreeBoundary() const {
 }
 
 AXNode* AXNode::GetUnignoredParent() const {
-  CHECK(!tree_->GetTreeUpdateInProgressState(), base::NotFatalUntil::M163);
+  // TODO(crbug.com/595029804): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!tree_->GetTreeUpdateInProgressState());
   AXNode* unignored_parent = GetParent();
   while (unignored_parent && unignored_parent->IsIgnored())
     unignored_parent = unignored_parent->GetParent();
