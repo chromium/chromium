@@ -10,6 +10,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/test_file_util.h"
 #include "base/threading/thread_restrictions.h"
 #include "chrome/browser/bluetooth/web_bluetooth_test_utils.h"
@@ -20,12 +21,15 @@
 #include "chrome/browser/usb/usb_browser_test_utils.h"
 #include "chrome/browser/usb/usb_chooser_context.h"
 #include "chrome/browser/usb/usb_chooser_context_factory.h"
+#include "components/webauthn/features.h"
 #include "content/public/browser/content_browser_client.h"
+#include "content/public/browser/scoped_authenticator_environment_for_testing.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/bluetooth_test_utils.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "device/fido/virtual_fido_device_factory.h"
 #include "services/device/public/cpp/test/fake_serial_port_manager.h"
 #include "services/device/public/cpp/test/fake_usb_device_manager.h"
 #include "services/device/public/mojom/serial.mojom.h"
@@ -480,5 +484,192 @@ INSTANTIATE_TEST_SUITE_P(/*no prefix*/
                              DisabledPermissionTestParam>& info) {
                            return info.param.name;
                          });
+
+class ControlledFrameDisabledPermissionWebAuthnTest
+    : public ControlledFramePermissionRequestTestBase {
+ protected:
+  static constexpr uint8_t kCredentialId[] = {1, 2,  3,  4,  5,  6,  7,  8,
+                                              9, 10, 11, 12, 13, 14, 15, 16};
+
+  static constexpr char kCreateScript[] = R"(
+(async () => {
+  try {
+    await navigator.credentials.create({
+      publicKey: {
+        rp: { id: 'permission-allowed.com', name: 'Test' },
+        user: {
+          id: new Uint8Array([1, 2, 3, 4]),
+          name: 'user@example.com',
+          displayName: 'User',
+        },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        challenge: new Uint8Array([1, 2, 3, 4]),
+        timeout: 10000,
+        userVerification: 'discouraged',
+      },
+    });
+    return 'SUCCESS';
+  } catch (e) {
+    return `${e.name}: ${e.message}`;
+  }
+})();
+)";
+
+  static constexpr char kGetScript[] = R"(
+(async () => {
+  try {
+    const credId = new Uint8Array(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    await navigator.credentials.get({
+      publicKey: {
+        challenge: new Uint8Array([1, 2, 3, 4]),
+        rpId: 'permission-allowed.com',
+        timeout: 10000,
+        userVerification: 'discouraged',
+        allowCredentials: [{ type: 'public-key', id: credId }],
+      },
+    });
+    return 'SUCCESS';
+  } catch (e) {
+    return `${e.name}: ${e.message}`;
+  }
+})();
+)";
+
+  static constexpr char kSignalUnknownCredentialScript[] = R"(
+(async () => {
+  try {
+    await PublicKeyCredential.signalUnknownCredential({
+      rpId: 'permission-allowed.com',
+      credentialId: 'AQIDBAUGBwgJCgsMDQ4PEA',
+    });
+    return 'SUCCESS';
+  } catch (e) {
+    return `${e.name}: ${e.message}`;
+  }
+})();
+)";
+
+  std::pair<content::RenderFrameHost*, content::RenderFrameHost*>
+  SetUpWebAuthnControlledFrame() {
+    DisabledPermissionTestCase test_case;
+    test_case.policy_features.insert(
+        network::mojom::PermissionsPolicyFeature::kPublicKeyCredentialsCreate);
+    test_case.policy_features.insert(
+        network::mojom::PermissionsPolicyFeature::kPublicKeyCredentialsGet);
+
+    DisabledPermissionTestParam test_param{
+        .name = "PolicyEnabled",
+        .policy_features_enabled = true,
+        .iwa_expect_success = false,
+        .controlled_frame_expect_success = false,
+    };
+    return SetUpControlledFrame(test_case, test_param);
+  }
+};
+
+// Calling WebAuthn create, get, signal, and capability APIs inside a Controlled
+// Frame should fail or report unavailable by default.
+IN_PROC_BROWSER_TEST_F(ControlledFrameDisabledPermissionWebAuthnTest,
+                       WebAuthnDisabledByDefault) {
+  auto virtual_device_factory =
+      std::make_unique<device::test::VirtualFidoDeviceFactory>();
+  ASSERT_TRUE(virtual_device_factory->mutable_state()->InjectRegistration(
+      kCredentialId, "permission-allowed.com"));
+  content::ScopedAuthenticatorEnvironmentForTesting auth_env(
+      std::move(virtual_device_factory));
+
+  auto [app_frame, controlled_frame] = SetUpWebAuthnControlledFrame();
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  FocusControlledFrame(app_frame, controlled_frame,
+                       /*must_wait_document_focus=*/false);
+
+  EXPECT_EQ(false,
+            content::EvalJs(controlled_frame,
+                            "PublicKeyCredential."
+                            "isUserVerifyingPlatformAuthenticatorAvailable()"));
+  EXPECT_EQ(
+      false,
+      content::EvalJs(controlled_frame,
+                      "PublicKeyCredential.isConditionalMediationAvailable()"));
+  EXPECT_EQ(true, content::EvalJs(controlled_frame, R"(
+(async () => {
+  const caps = await PublicKeyCredential.getClientCapabilities();
+  const browserCaps = Object.entries(caps)
+      .filter(([key]) => !key.startsWith('extension:'))
+      .map(([, value]) => value);
+  return browserCaps.length > 0 && browserCaps.every((v) => v === false);
+})();
+)"));
+
+  constexpr char kDisallowedError[] =
+      "NotAllowedError: WebAuthn is not allowed in this browsing context.";
+  EXPECT_EQ(kDisallowedError, content::EvalJs(controlled_frame, kCreateScript));
+  EXPECT_EQ(kDisallowedError, content::EvalJs(controlled_frame, kGetScript));
+  EXPECT_EQ(kDisallowedError,
+            content::EvalJs(controlled_frame, kSignalUnknownCredentialScript));
+
+  // Verify that a same-origin iframe inside the Controlled Frame is also
+  // rejected.
+  ASSERT_TRUE(content::ExecJs(controlled_frame, R"(
+new Promise((resolve) => {
+  const iframe = document.createElement('iframe');
+  iframe.src = '/index.html';
+  iframe.onload = () => resolve(true);
+  document.body.appendChild(iframe);
+});
+)"));
+  content::RenderFrameHost* child_frame =
+      content::ChildFrameAt(controlled_frame, 0);
+  ASSERT_TRUE(child_frame);
+  EXPECT_EQ(kDisallowedError, content::EvalJs(child_frame, kCreateScript));
+}
+
+class ControlledFrameWebAuthnKillSwitchDisabledTest
+    : public ControlledFrameDisabledPermissionWebAuthnTest {
+ public:
+  ControlledFrameWebAuthnKillSwitchDisabledTest() {
+    feature_list_.InitAndDisableFeature(
+        webauthn::features::kWebAuthnDisableInControlledFrame);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Disabling the Controlled Frame WebAuthn kill switch should allow WebAuthn
+// requests inside a Controlled Frame to succeed.
+IN_PROC_BROWSER_TEST_F(ControlledFrameWebAuthnKillSwitchDisabledTest,
+                       WebAuthnAllowedWhenKillSwitchDisabled) {
+  auto virtual_device_factory =
+      std::make_unique<device::test::VirtualFidoDeviceFactory>();
+  ASSERT_TRUE(virtual_device_factory->mutable_state()->InjectRegistration(
+      kCredentialId, "permission-allowed.com"));
+  content::ScopedAuthenticatorEnvironmentForTesting auth_env(
+      std::move(virtual_device_factory));
+
+  auto [app_frame, controlled_frame] = SetUpWebAuthnControlledFrame();
+  ASSERT_TRUE(app_frame);
+  ASSERT_TRUE(controlled_frame);
+  FocusControlledFrame(app_frame, controlled_frame,
+                       /*must_wait_document_focus=*/false);
+
+  EXPECT_EQ(true, content::EvalJs(
+                      controlled_frame,
+                      "PublicKeyCredential.isConditionalMediationAvailable()"));
+  EXPECT_EQ(true, content::EvalJs(controlled_frame, R"(
+(async () => {
+  const caps = await PublicKeyCredential.getClientCapabilities();
+  return caps.conditionalGet === true && caps.conditionalCreate === true &&
+      caps.signalUnknownCredential === true;
+})();
+)"));
+
+  EXPECT_EQ("SUCCESS", content::EvalJs(controlled_frame, kCreateScript));
+  EXPECT_EQ("SUCCESS", content::EvalJs(controlled_frame, kGetScript));
+  EXPECT_EQ("SUCCESS",
+            content::EvalJs(controlled_frame, kSignalUnknownCredentialScript));
+}
 
 }  // namespace controlled_frame

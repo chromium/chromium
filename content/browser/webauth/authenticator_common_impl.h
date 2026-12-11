@@ -50,28 +50,6 @@ class WebAuthRequestSecurityCheckerImpl;
 enum class RequestExtension;
 enum class AttestationErasureOption;
 
-// https://w3c.github.io/webauthn/#enumdef-clientcapability
-namespace client_capabilities {
-
-// This is the subset of client capabilities computed by the browser. See also
-// //third_party/blink/renderer/modules/credentialmanagement/public_key_credential.cc.
-inline constexpr char kConditionalCreate[] = "conditionalCreate";
-inline constexpr char kConditionalGet[] = "conditionalGet";
-inline constexpr char kConditionalPassiveGet[] = "conditionalPassiveGet";
-inline constexpr char kHybridTransport[] = "hybridTransport";
-inline constexpr char kPasskeyPlatformAuthenticator[] =
-    "passkeyPlatformAuthenticator";
-inline constexpr char kUserVerifyingPlatformAuthenticator[] =
-    "userVerifyingPlatformAuthenticator";
-inline constexpr char kRelatedOrigins[] = "relatedOrigins";
-inline constexpr char kImmediateGet[] = "immediateGet";
-inline constexpr char kSignalAllAcceptedCredentials[] =
-    "signalAllAcceptedCredentials";
-inline constexpr char kSignalCurrentUserDetails[] = "signalCurrentUserDetails";
-inline constexpr char kSignalUnknownCredential[] = "signalUnknownCredential";
-
-}  // namespace client_capabilities
-
 // Common code for any WebAuthn Authenticator interfaces.
 class CONTENT_EXPORT AuthenticatorCommonImpl : public AuthenticatorCommon {
  public:

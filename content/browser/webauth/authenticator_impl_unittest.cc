@@ -60,6 +60,7 @@
 #include "content/browser/webauth/authenticator_environment.h"
 #include "content/browser/webauth/authenticator_impl_unittest_test_base.h"
 #include "content/browser/webauth/authenticator_test_base.h"
+#include "content/browser/webauth/client_capabilities.h"
 #include "content/browser/webauth/client_data_json.h"
 #include "content/browser/webauth/default_authenticator_request_client_delegate.h"
 #include "content/browser/webauth/virtual_authenticator.h"
@@ -200,6 +201,19 @@ using device::VirtualCtap2Device;
 using device::VirtualFidoDevice;
 
 namespace {
+
+constexpr auto kRequiredCapabilities = std::to_array<std::string_view>({
+    client_capabilities::kConditionalCreate,
+    client_capabilities::kConditionalGet,
+    client_capabilities::kHybridTransport,
+    client_capabilities::kImmediateGet,
+    client_capabilities::kPasskeyPlatformAuthenticator,
+    client_capabilities::kRelatedOrigins,
+    client_capabilities::kSignalAllAcceptedCredentials,
+    client_capabilities::kSignalCurrentUserDetails,
+    client_capabilities::kSignalUnknownCredential,
+    client_capabilities::kUserVerifyingPlatformAuthenticator,
+});
 
 constexpr char kTestRegisterClientDataJsonString[] =
     R"({"challenge":"aHE0loIi7BcgLkJQX47SsWriLxa7BbiMJdueYCZF8UE","origin":)"
@@ -414,24 +428,11 @@ TEST_F(AuthenticatorImplTest, GetClientCapabilities) {
       capabilities, std::back_inserter(capability_names),
       [](const auto& capability) { return capability->name; });
 
-  const std::vector<std::string_view> kRequiredCapabilities = {
-      client_capabilities::kConditionalGet,
-      client_capabilities::kHybridTransport,
-      client_capabilities::kPasskeyPlatformAuthenticator,
-      client_capabilities::kUserVerifyingPlatformAuthenticator,
-      client_capabilities::kRelatedOrigins,
-      client_capabilities::kConditionalCreate,
-      client_capabilities::kSignalAllAcceptedCredentials,
-      client_capabilities::kSignalCurrentUserDetails,
-      client_capabilities::kSignalUnknownCredential,
-      client_capabilities::kImmediateGet,
-  };
-
   // Ensure no extra capabilities
   EXPECT_EQ(kRequiredCapabilities.size(), capabilities.size());
 
   // Check that each required capability is present exactly once.
-  for (const auto& capability : kRequiredCapabilities) {
+  for (std::string_view capability : kRequiredCapabilities) {
     EXPECT_EQ(1u, static_cast<size_t>(
                       std::ranges::count(capability_names, capability)));
   }
@@ -2768,6 +2769,27 @@ TEST_F(AuthenticatorContentBrowserClientTest,
        GPMPasskeys_IsConditionalMediationAvailable) {
   NavigateAndCommit(GURL(kTestOrigin1));
   ASSERT_TRUE(AuthenticatorIsConditionalMediationAvailable());
+}
+
+// Querying WebAuthn capabilities in a disallowed document should report all
+// capabilities as unavailable.
+TEST_F(AuthenticatorContentBrowserClientTest,
+       CapabilityQueriesReturnFalseWhenDocumentDisallowed) {
+  NavigateAndCommit(GURL(kTestOrigin1));
+  test_client_.GetTestWebAuthenticationDelegate()->is_uvpaa_override = true;
+  test_client_.GetTestWebAuthenticationDelegate()
+      ->webauthn_allowed_for_document = false;
+
+  EXPECT_FALSE(AuthenticatorIsUvpaa());
+  EXPECT_FALSE(AuthenticatorIsConditionalMediationAvailable());
+
+  ClientCapabilitiesList capabilities = AuthenticatorGetClientCapabilities();
+  for (std::string_view capability : kRequiredCapabilities) {
+    ExpectCapability(capabilities, capability, false);
+  }
+  for (const auto& capability : capabilities) {
+    EXPECT_FALSE(capability->supported) << capability->name;
+  }
 }
 
 class AuthenticatorImplRemoteDesktopTestBase

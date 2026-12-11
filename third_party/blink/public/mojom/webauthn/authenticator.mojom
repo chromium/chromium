@@ -71,6 +71,10 @@ enum AuthenticatorStatus {
 
   CROSS_DEVICE_FALLBACK,
 
+  // WebAuthn is not allowed in the requesting frame's context (e.g., a
+  // Controlled Frame guest or disallowed StoragePartition).
+  NOT_ALLOWED_IN_FRAME_CONTEXT,
+
   UNKNOWN_ERROR,
 };
 

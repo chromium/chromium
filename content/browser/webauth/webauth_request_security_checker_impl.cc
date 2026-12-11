@@ -143,6 +143,13 @@ WebAuthRequestSecurityCheckerImpl::ValidateAncestorOrigins(
 
   *is_cross_origin = !IsSameOriginWithAncestors(origin);
 
+  if (!GetContentClient()
+           ->browser()
+           ->GetWebAuthenticationDelegate()
+           ->IsWebAuthnAllowedForDocument(*render_frame_host_)) {
+    return blink::mojom::AuthenticatorStatus::NOT_ALLOWED_IN_FRAME_CONTEXT;
+  }
+
   if (uses_remote_client_data_json &&
       !render_frame_host_->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::
@@ -196,6 +203,15 @@ WebAuthRequestSecurityCheckerImpl::ValidateDomainAndRelyingPartyID(
     RequestType request_type,
     const std::optional<RemoteDesktopParams>& remote_desktop_client_override,
     base::OnceCallback<void(blink::mojom::AuthenticatorStatus)> callback) {
+  if (!GetContentClient()
+           ->browser()
+           ->GetWebAuthenticationDelegate()
+           ->IsWebAuthnAllowedForDocument(*render_frame_host_)) {
+    std::move(callback).Run(
+        blink::mojom::AuthenticatorStatus::NOT_ALLOWED_IN_FRAME_CONTEXT);
+    return nullptr;
+  }
+
   if (remote_desktop_client_override.has_value()) {
     // SECURITY: the override origin comes from the renderer process and should
     // not be trusted by default. We only allow its use when the `caller_origin`

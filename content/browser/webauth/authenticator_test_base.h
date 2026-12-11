@@ -221,6 +221,9 @@ class TestWebAuthenticationDelegate : public WebAuthenticationDelegate {
   TestWebAuthenticationDelegate();
   ~TestWebAuthenticationDelegate() override;
 
+  bool IsWebAuthnAllowedForDocument(
+      RenderFrameHost& render_frame_host) override;
+
   void IsUserVerifyingPlatformAuthenticatorAvailableOverride(
       RenderFrameHost*,
       base::OnceCallback<void(std::optional<bool>)> callback) override;
@@ -295,6 +298,9 @@ class TestWebAuthenticationDelegate : public WebAuthenticationDelegate {
 
   // Return value of `BrowserProvidedPasskeysAvailable()`.
   bool browser_provided_passkeys_available = false;
+
+  // Return value of `IsWebAuthnAllowedForDocument()`.
+  bool webauthn_allowed_for_document = true;
 };
 
 // TestAuthenticatorContentBrowserClient is a test fake implementation of the
@@ -353,7 +359,8 @@ class TestAuthenticatorContentBrowserClient : public ContentBrowserClient {
   device::FidoTransportProtocolSet discovered_transports_;
 
  private:
-  base::WeakPtrFactory<TestAuthenticatorContentBrowserClient> weak_factory_{this};
+  base::WeakPtrFactory<TestAuthenticatorContentBrowserClient> weak_factory_{
+      this};
 };
 
 class AuthenticatorTestBase : public RenderViewHostTestHarness {

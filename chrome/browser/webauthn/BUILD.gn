@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/ui.gni")
+import("//components/guest_view/buildflags/buildflags.gni")
 
 source_set("webauthn") {
   public = [
@@ -339,12 +340,17 @@ source_set("chrome_web_authentication_delegate") {
       "//components/content_settings/core/browser",
       "//components/content_settings/core/common",
       "//components/device_event_log",
+      "//components/guest_view/buildflags",
       "//components/permissions",
       "//components/webauthn/core/browser",
       "//components/webauthn/core/browser:signal_api_utils",
       "//services/network/public/mojom:mojom_permissions_policy",
       "//url",
     ]
+
+    if (enable_guest_view) {
+      deps += [ "//components/guest_view/browser" ]
+    }
 
     if (is_chromeos) {
       deps += [

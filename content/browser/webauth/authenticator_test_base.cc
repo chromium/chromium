@@ -243,6 +243,11 @@ bool TestWebAuthenticationRequestProxy::HasPendingRequest() {
 TestWebAuthenticationDelegate::TestWebAuthenticationDelegate() = default;
 TestWebAuthenticationDelegate::~TestWebAuthenticationDelegate() = default;
 
+bool TestWebAuthenticationDelegate::IsWebAuthnAllowedForDocument(
+    RenderFrameHost& render_frame_host) {
+  return webauthn_allowed_for_document;
+}
+
 void TestWebAuthenticationDelegate::
     IsUserVerifyingPlatformAuthenticatorAvailableOverride(
         RenderFrameHost*,

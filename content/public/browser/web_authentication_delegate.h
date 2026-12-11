@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
+#include "build/build_config.h"
 #include "build/buildflag.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/browser_context.h"
@@ -148,6 +149,9 @@ class CONTENT_EXPORT WebAuthenticationDelegate {
   virtual void BrowserProvidedPasskeysAvailable(
       BrowserContext* browser_context,
       base::OnceCallback<void(bool)> callback);
+
+  // Returns true if WebAuthn is allowed in `render_frame_host`.
+  virtual bool IsWebAuthnAllowedForDocument(RenderFrameHost& render_frame_host);
 
 #if BUILDFLAG(IS_MAC)
   using TouchIdAuthenticatorConfig = device::fido::mac::AuthenticatorConfig;

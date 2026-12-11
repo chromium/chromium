@@ -53,6 +53,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/webauth/authenticator_environment.h"
 #include "content/browser/webauth/authenticator_impl.h"
+#include "content/browser/webauth/client_capabilities.h"
 #include "content/browser/webauth/client_data_json.h"
 #include "content/browser/webauth/is_uvpaa.h"
 #include "content/browser/webauth/virtual_authenticator.h"
@@ -2285,18 +2286,37 @@ void AuthenticatorCommonImpl::ContinueGetAssertionAfterIsUvpaaOverrideCheck(
 void AuthenticatorCommonImpl::GetClientCapabilities(
     url::Origin caller_origin,
     blink::mojom::Authenticator::GetClientCapabilitiesCallback callback) {
+  if (!GetWebAuthenticationDelegate()->IsWebAuthnAllowedForDocument(
+          *GetRenderFrameHost())) {
+    // Report each browser capability explicitly as false rather than omitting
+    // them (in WebAuthn L3, missing keys mean "unknown", and Blink still
+    // appends static "extension:*" capabilities in the renderer).
+    std::vector<blink::mojom::WebAuthnClientCapabilityPtr> capabilities;
+    capabilities.reserve(client_capabilities::kAll.size());
+    for (std::string_view name : client_capabilities::kAll) {
+      capabilities.push_back(MakeCapability(std::string(name), false));
+    }
+    if (base::FeatureList::IsEnabled(device::kWebAuthnAmbientSignin)) {
+      capabilities.push_back(
+          MakeCapability(client_capabilities::kConditionalPassiveGet, false));
+    }
+    std::move(callback).Run(std::move(capabilities));
+    return;
+  }
+
   // IsPPAA is computed based on the results of IsUVPAA and HybridTransport.
   auto completion_callback =
       base::BindOnce(&InsertIsPPAACapability).Then(std::move(callback));
 
-  bool ambient_get_enabled =
-      base::FeatureList::IsEnabled(device::kWebAuthnAmbientSignin);
   // IMPORTANT: If you add or remove a capability check below (and expect to
-  // collect the results of the check with the `BarrierCallback`), update this
-  // constant to match the number of `barrier_callback.Run()` calls. Otherwise,
-  // the `GetClientCapabilities()` call will crash or timeout.
+  // collect the results of the check with the `BarrierCallback`), update
+  // `client_capabilities::kAll` (or the feature-gated count) to match the
+  // number of `barrier_callback.Run()` calls. Subtract 1 because
+  // `kPasskeyPlatformAuthenticator` is appended by `InsertIsPPAACapability`.
+  const bool ambient_get_enabled =
+      base::FeatureList::IsEnabled(device::kWebAuthnAmbientSignin);
   const size_t kNumberOfComputedCapabilities =
-      9 + (ambient_get_enabled ? 1 : 0);
+      client_capabilities::kAll.size() - 1 + (ambient_get_enabled ? 1 : 0);
   auto barrier_callback =
       base::BarrierCallback<blink::mojom::WebAuthnClientCapabilityPtr>(
           kNumberOfComputedCapabilities, std::move(completion_callback));
@@ -2353,6 +2373,12 @@ void AuthenticatorCommonImpl::IsUvpaaAvailableInternal(
     blink::mojom::Authenticator::
         IsUserVerifyingPlatformAuthenticatorAvailableCallback callback,
     bool is_get_client_capabilities_call) {
+  if (!GetWebAuthenticationDelegate()->IsWebAuthnAllowedForDocument(
+          *GetRenderFrameHost())) {
+    std::move(callback).Run(false);
+    return;
+  }
+
   WebAuthenticationRequestProxy* proxy =
       GetWebAuthnRequestProxyIfActive(caller_origin);
   if (proxy) {
@@ -2412,6 +2438,12 @@ void AuthenticatorCommonImpl::IsConditionalMediationAvailable(
     url::Origin caller_origin,
     blink::mojom::Authenticator::IsConditionalMediationAvailableCallback
         callback) {
+  if (!GetWebAuthenticationDelegate()->IsWebAuthnAllowedForDocument(
+          *GetRenderFrameHost())) {
+    std::move(callback).Run(false);
+    return;
+  }
+
   // Conditional mediation is always supported if the virtual environment is
   // providing a platform authenticator.
   GetWebAuthenticationDelegate()
@@ -3738,6 +3770,10 @@ bool AuthenticatorCommonImpl::CheckRequestKey(RequestKey request_key) {
 }
 
 bool AuthenticatorCommonImpl::IsGetMatchingCredentialIdsSupported() {
+  if (!GetWebAuthenticationDelegate()->IsWebAuthnAllowedForDocument(
+          *GetRenderFrameHost())) {
+    return false;
+  }
 #if BUILDFLAG(IS_WIN)
   return device::WinWebAuthnApi::GetDefault() &&
          device::WinWebAuthnApi::GetDefault()->IsAvailable() &&

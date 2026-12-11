@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/functional/callback.h"
+#include "build/build_config.h"
 #include "build/buildflag.h"
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/public/browser/browser_context.h"
@@ -126,6 +127,11 @@ void WebAuthenticationDelegate::BrowserProvidedPasskeysAvailable(
     BrowserContext* browser_context,
     base::OnceCallback<void(bool)> callback) {
   std::move(callback).Run(false);
+}
+
+bool WebAuthenticationDelegate::IsWebAuthnAllowedForDocument(
+    RenderFrameHost& render_frame_host) {
+  return true;
 }
 
 #if BUILDFLAG(IS_MAC)

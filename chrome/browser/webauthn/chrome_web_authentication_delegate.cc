@@ -43,6 +43,7 @@
 #include "chrome/common/chrome_version.h"
 #include "chrome/common/pref_names.h"
 #include "components/device_event_log/device_event_log.h"
+#include "components/guest_view/buildflags/buildflags.h"
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
@@ -53,6 +54,7 @@
 #include "components/webauthn/core/browser/passkey_change_quota_tracker.h"
 #include "components/webauthn/core/browser/passkey_model.h"
 #include "components/webauthn/core/browser/signal_api_utils.h"
+#include "components/webauthn/features.h"
 #include "content/public/browser/authenticator_request_client_delegate.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/render_frame_host.h"
@@ -72,6 +74,10 @@
 #include "url/origin.h"
 #include "url/url_constants.h"
 #include "url/url_util.h"
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+#include "components/guest_view/browser/guest_view_base.h"
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 #include "chrome/browser/extensions/api/web_authentication_proxy/web_authentication_proxy_service.h"
@@ -198,6 +204,24 @@ void HideAndRestorePasskeys(
 
 ChromeWebAuthenticationDelegate::ChromeWebAuthenticationDelegate() = default;
 ChromeWebAuthenticationDelegate::~ChromeWebAuthenticationDelegate() = default;
+
+bool ChromeWebAuthenticationDelegate::IsWebAuthnAllowedForDocument(
+    content::RenderFrameHost& render_frame_host) {
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+  if (base::FeatureList::IsEnabled(
+          webauthn::features::kWebAuthnDisableInControlledFrame)) {
+    if (auto* guest = guest_view::GuestViewBase::FromRenderFrameHost(
+            &render_frame_host)) {
+      // Fail closed if the guest has no owner frame (also avoids a null
+      // dereference inside IsOwnedByControlledFrameEmbedder()).
+      if (!guest->owner_rfh() || guest->IsOwnedByControlledFrameEmbedder()) {
+        return false;
+      }
+    }
+  }
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
+  return true;
+}
 
 bool ChromeWebAuthenticationDelegate::
     OverrideCallerOriginAndRelyingPartyIdValidation(

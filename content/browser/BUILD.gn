@@ -3442,6 +3442,7 @@ source_set("browser") {
       "webauth/authenticator_environment.h",
       "webauth/authenticator_impl.cc",
       "webauth/authenticator_impl.h",
+      "webauth/client_capabilities.h",
       "webauth/default_authenticator_request_client_delegate.cc",
       "webauth/default_authenticator_request_client_delegate.h",
       "webauth/is_uvpaa.cc",

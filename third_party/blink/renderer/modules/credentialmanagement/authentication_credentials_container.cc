@@ -1498,6 +1498,10 @@ DOMException* AuthenticatorStatusToDOMException(
           DOMExceptionCode::kOperationError,
           "crossDeviceFallbackUrl: The authenticator processed the fallback "
           "URL.");
+    case AuthenticatorStatus::NOT_ALLOWED_IN_FRAME_CONTEXT:
+      return MakeGarbageCollected<DOMException>(
+          DOMExceptionCode::kNotAllowedError,
+          "WebAuthn is not allowed in this browsing context.");
   }
   return nullptr;
 }

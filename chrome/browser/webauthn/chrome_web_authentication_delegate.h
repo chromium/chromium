@@ -37,6 +37,8 @@ class ChromeWebAuthenticationDelegate final
   ~ChromeWebAuthenticationDelegate() override;
 
   // content::WebAuthenticationDelegate:
+  bool IsWebAuthnAllowedForDocument(
+      content::RenderFrameHost& render_frame_host) override;
   bool OverrideCallerOriginAndRelyingPartyIdValidation(
       content::BrowserContext* browser_context,
       const url::Origin& caller_origin,

@@ -53,12 +53,18 @@ using ::testing::_;
 // (remoteClientDataJSON) RP ID validation path.
 class FakeWebAuthenticationDelegate : public WebAuthenticationDelegate {
  public:
+  bool IsWebAuthnAllowedForDocument(
+      RenderFrameHost& render_frame_host) override {
+    return webauthn_allowed_for_document;
+  }
+
   bool OriginMayUseRemoteDesktopClientOverride(
       BrowserContext* browser_context,
       const url::Origin& caller_origin) override {
     return authorized_origin.has_value() && caller_origin == *authorized_origin;
   }
 
+  bool webauthn_allowed_for_document = true;
   std::optional<url::Origin> authorized_origin;
 };
 
@@ -836,6 +842,75 @@ TEST_F(WebAuthRequestSecurityCheckerNonCanonicalRpIdTest,
       "WebAuthentication.NonCanonicalRpIdOutcome.Other", Outcome::kRejected, 1);
   ExpectSingleUkmEntry(webauthn::RpIdCanonicalForm::kNonCanonical,
                        Outcome::kRejected);
+}
+
+// Validating ancestor origins when the delegate disallows the document should
+// fail with NOT_ALLOWED_IN_FRAME_CONTEXT for create, get, and report requests.
+TEST_F(WebAuthRequestSecurityCheckerSingleFrameTest,
+       ValidateAncestorOriginsRejectsDisallowedDocument) {
+  MockWebAuthnContentBrowserClient mock_client;
+  ContentBrowserClient* old_client = SetBrowserClientForTesting(&mock_client);
+
+  auto navigation = NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com"), web_contents());
+  navigation->Commit();
+  RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+
+  scoped_refptr<WebAuthRequestSecurityCheckerImpl> checker =
+      static_cast<RenderFrameHostImpl*>(frame)
+          ->GetWebAuthRequestSecurityCheckerImpl();
+
+  mock_client.web_authentication_delegate.webauthn_allowed_for_document = false;
+  for (const auto request_type :
+       {WebAuthRequestSecurityChecker::RequestType::kMakeCredential,
+        WebAuthRequestSecurityChecker::RequestType::kGetAssertion,
+        WebAuthRequestSecurityChecker::RequestType::kReport}) {
+    bool is_cross_origin = false;
+    EXPECT_EQ(checker->ValidateAncestorOrigins(
+                  origin, request_type,
+                  /*uses_remote_client_data_json=*/false, &is_cross_origin),
+              blink::mojom::AuthenticatorStatus::NOT_ALLOWED_IN_FRAME_CONTEXT);
+  }
+
+  SetBrowserClientForTesting(old_client);
+}
+
+// Validating domain and RP ID when the delegate disallows the document should
+// fail with NOT_ALLOWED_IN_FRAME_CONTEXT (e.g., for SPC StorePaymentCredential,
+// which skips ValidateAncestorOrigins).
+TEST_F(WebAuthRequestSecurityCheckerSingleFrameTest,
+       ValidateDomainAndRelyingPartyIDRejectsDisallowedDocument) {
+  MockWebAuthnContentBrowserClient mock_client;
+  ContentBrowserClient* old_client = SetBrowserClientForTesting(&mock_client);
+
+  auto navigation = NavigationSimulator::CreateBrowserInitiated(
+      GURL("https://example.com"), web_contents());
+  navigation->Commit();
+  RenderFrameHost* frame = web_contents()->GetPrimaryMainFrame();
+  const url::Origin origin = url::Origin::Create(GURL("https://example.com"));
+
+  scoped_refptr<WebAuthRequestSecurityCheckerImpl> checker =
+      static_cast<RenderFrameHostImpl*>(frame)
+          ->GetWebAuthRequestSecurityCheckerImpl();
+
+  mock_client.web_authentication_delegate.webauthn_allowed_for_document = false;
+  blink::mojom::AuthenticatorStatus status =
+      blink::mojom::AuthenticatorStatus::SUCCESS;
+  EXPECT_EQ(
+      checker->ValidateDomainAndRelyingPartyID(
+          origin, "example.com",
+          WebAuthRequestSecurityChecker::RequestType::kMakePaymentCredential,
+          /*remote_desktop_client_override=*/std::nullopt,
+          base::BindLambdaForTesting(
+              [&status](blink::mojom::AuthenticatorStatus result) {
+                status = result;
+              })),
+      nullptr);
+  EXPECT_EQ(status,
+            blink::mojom::AuthenticatorStatus::NOT_ALLOWED_IN_FRAME_CONTEXT);
+
+  SetBrowserClientForTesting(old_client);
 }
 
 }  // namespace

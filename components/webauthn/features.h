@@ -44,6 +44,10 @@ BASE_DECLARE_FEATURE(kWebAuthnRegisterForCloudMessages);
 // Controls deletion of passkeys that have been hidden for a while.
 BASE_DECLARE_FEATURE(kDeleteOldHiddenPasskeys);
 
+// Disable WebAuthn requests and capability queries inside Controlled Frame
+// guests.
+BASE_DECLARE_FEATURE(kWebAuthnDisableInControlledFrame);
+
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 // Reject RP IDs inside the caller's public suffix.
