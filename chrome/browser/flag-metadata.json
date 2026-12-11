@@ -7246,6 +7246,11 @@
     "expiry_milestone": 150
   },
   {
+    "name": "ntp-ogb-server-side",
+    "owners": [ "giannich@google.com" ],
+    "expiry_milestone": 168
+  },
+  {
     "name": "ntp-outlook-calendar-module",
     "owners": [ "rtatum@google.com", "tiborg@chromium.org", "ftirelo@chromium.org" ],
     "expiry_milestone": 150

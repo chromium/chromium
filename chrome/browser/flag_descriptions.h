@@ -7037,6 +7037,11 @@ inline constexpr char kNtpNextCanvasChipName[] = "NTP Next Canvas Chip";
 inline constexpr char kNtpNextCanvasChipDescription[] =
     "Enables the Canvas tool chip for NTP action chips";
 
+inline constexpr char kNtpOgbServerSideName[] = "NTP Server-Side OneGoogleBar";
+inline constexpr char kNtpOgbServerSideDescription[] =
+    "Loads the OneGoogleBar on the New Tab Page as a document assembled and "
+    "served by the server, instead of one assembled by the browser.";
+
 inline constexpr char kNtpOneGoogleBarAsyncBarPartsName[] =
     "NTP OneGoogleBar Async Bar Parts";
 inline constexpr char kNtpOneGoogleBarAsyncBarPartsDescription[] =

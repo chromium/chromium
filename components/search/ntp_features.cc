@@ -172,6 +172,12 @@ BASE_FEATURE(kNtpModulesLoadedWithOtherModulesMaxInstanceCount,
 // requirement for all modules.
 BASE_FEATURE(kNtpModuleSignInRequirement, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// If enabled, the OneGoogleBar on the New Tab Page is a document assembled and
+// served by the server and loaded directly from the Google base URL, instead of
+// the chrome-untrusted://new-tab-page/one-google-bar document assembled by the
+// browser.
+BASE_FEATURE(kNtpOgbServerSide, base::FEATURE_DISABLED_BY_DEFAULT);
+
 // If enabled, OneGoogleBar will be shown. Disabled on Android to save memory.
 // This is a kill switch. Keep indefinitely.
 BASE_FEATURE(kNtpOneGoogleBar,

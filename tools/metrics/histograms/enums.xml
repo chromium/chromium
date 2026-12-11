@@ -16345,6 +16345,7 @@ from previous Chrome versions.
   <int value="371268743" label="OmniboxUIExperimentVerticalMargin:disabled"/>
   <int value="371281907" label="MenuSimplification:disabled"/>
   <int value="371496127" label="HoldingSpaceWallpaperNudge:enabled"/>
+  <int value="371615854" label="NtpOgbServerSide:enabled"/>
   <int value="372251880" label="BirchWeather:enabled"/>
   <int value="372460068" label="QuickUnlockFingerprint:disabled"/>
   <int value="372577682" label="GlicContextualCueingV2AutoSubmit:enabled"/>
@@ -20216,6 +20217,7 @@ from previous Chrome versions.
   <int value="1502820263" label="IPH_SupervisedUserProfileSignin:disabled"/>
   <int value="1503291145" label="ForceSigninFlowInProfilePicker:enabled"/>
   <int value="1503477578" label="AllowNonFamilyLinkUrlFilterMode:disabled"/>
+  <int value="1504116912" label="NtpOgbServerSide:disabled"/>
   <int value="1504393761" label="AutofillEnableCardProductName:enabled"/>
   <int value="1505028793"
       label="NewTabPageCustomizationToolbarButton:disabled"/>

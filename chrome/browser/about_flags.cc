@@ -13815,6 +13815,10 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(actor::kActorTaskViewerDebugUI)},
 
+    {"ntp-ogb-server-side", flag_descriptions::kNtpOgbServerSideName,
+     flag_descriptions::kNtpOgbServerSideDescription, kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(ntp_features::kNtpOgbServerSide)},
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag
