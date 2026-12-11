@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/browser_actuator/browser_actuator_service_factory.h"
+#include "chrome/browser/browser_actuator/agent_browser_service_factory.h"
 
 #include <memory>
 #include <string>
@@ -16,10 +16,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/stream_transport/transport_service_factory.h"
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
-#include "components/browser_actuator/internal/browser_actuator_service_impl.h"
+#include "components/browser_actuator/internal/agent_browser_service_impl.h"
 #include "components/browser_actuator/internal/browser_actuator_task_client_impl.h"
 #include "components/browser_actuator/internal/task_ingress_transport_handler_factory.h"
-#include "components/browser_actuator/public/browser_actuator_service.h"
+#include "components/browser_actuator/public/agent_browser_service.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/stream_transport/public/transport_channel.h"
@@ -61,8 +61,8 @@ std::string GetDeviceGuid(base::WeakPtr<Profile> profile) {
 
 // Owns the profile's `TaskIngressTransportHandlerFactory` and manages its
 // registration with `TransportChannel` for the lifetime of the task client
-// factory callback held by `BrowserActuatorServiceImpl`. When
-// `BrowserActuatorServiceImpl::Shutdown()` resets the callback, this owner is
+// factory callback held by `AgentBrowserServiceImpl`. When
+// `AgentBrowserServiceImpl::Shutdown()` resets the callback, this owner is
 // destroyed before `TransportService` shuts down.
 class ScopedTaskIngressHandlerFactory {
  public:
@@ -154,7 +154,7 @@ GetFakeTaskClientScenarioFromCommandLine() {
 }
 
 // Tracks active `ScriptedBrowserActuatorTaskClient` instances created for a
-// profile so that when `BrowserActuatorServiceImpl::Shutdown()` resets the
+// profile so that when `AgentBrowserServiceImpl::Shutdown()` resets the
 // task client factory callback, every active fake client detaches silently via
 // `SimulateShutdown()` before the profile (and any observers) are destroyed.
 class ScopedFakeTaskClientFactory {
@@ -229,36 +229,36 @@ ScopedFakeTaskClientFactory::CreateTaskClient() {
 }  // namespace
 
 // static
-BrowserActuatorServiceFactory* BrowserActuatorServiceFactory::GetInstance() {
-  static base::NoDestructor<BrowserActuatorServiceFactory> instance;
+AgentBrowserServiceFactory* AgentBrowserServiceFactory::GetInstance() {
+  static base::NoDestructor<AgentBrowserServiceFactory> instance;
   return instance.get();
 }
 
 // static
-BrowserActuatorService* BrowserActuatorServiceFactory::GetForProfile(
+AgentBrowserService* AgentBrowserServiceFactory::GetForProfile(
     Profile* profile) {
   CHECK(profile);
-  return static_cast<BrowserActuatorService*>(
+  return static_cast<AgentBrowserService*>(
       GetInstance()->GetServiceForBrowserContext(profile, /*create=*/true));
 }
 
-BrowserActuatorServiceFactory::BrowserActuatorServiceFactory()
-    : ProfileKeyedServiceFactory("BrowserActuatorService",
+AgentBrowserServiceFactory::AgentBrowserServiceFactory()
+    : ProfileKeyedServiceFactory("AgentBrowserService",
                                  ProfileSelections::BuildForRegularProfile()) {
   DependsOn(stream_transport::TransportServiceFactory::GetInstance());
   DependsOn(DeviceInfoSyncServiceFactory::GetInstance());
 }
 
-BrowserActuatorServiceFactory::~BrowserActuatorServiceFactory() = default;
+AgentBrowserServiceFactory::~AgentBrowserServiceFactory() = default;
 
 std::unique_ptr<KeyedService>
-BrowserActuatorServiceFactory::BuildServiceInstanceForBrowserContext(
+AgentBrowserServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {
   if (!base::FeatureList::IsEnabled(kBrowserActuator)) {
     return nullptr;
   }
 
-  auto service = std::make_unique<BrowserActuatorServiceImpl>();
+  auto service = std::make_unique<AgentBrowserServiceImpl>();
 #if BUILDFLAG(ENABLE_BROWSER_ACTUATOR_FAKE_TASK_CLIENT)
   // For development: with the switch, every task client is a scripted fake
   // that plays the named scenario, with no server.

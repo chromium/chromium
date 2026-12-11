@@ -20,8 +20,8 @@ group("browser_actuator") {
 
 source_set("factory") {
   sources = [
-    "browser_actuator_service_factory.cc",
-    "browser_actuator_service_factory.h",
+    "agent_browser_service_factory.cc",
+    "agent_browser_service_factory.h",
   ]
 
   deps = [
@@ -49,7 +49,7 @@ source_set("factory") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "browser_actuator_service_factory_unittest.cc" ]
+  sources = [ "agent_browser_service_factory_unittest.cc" ]
 
   deps = [
     ":browser_actuator",

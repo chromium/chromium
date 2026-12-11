@@ -9,8 +9,8 @@ source_set("internal") {
   ]
 
   sources = [
-    "browser_actuator_service_impl.cc",
-    "browser_actuator_service_impl.h",
+    "agent_browser_service_impl.cc",
+    "agent_browser_service_impl.h",
     "browser_actuator_task_client_impl.cc",
     "browser_actuator_task_client_impl.h",
   ]
@@ -55,7 +55,7 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
-    "browser_actuator_service_impl_unittest.cc",
+    "agent_browser_service_impl_unittest.cc",
     "browser_actuator_task_client_impl_unittest.cc",
     "task_ingress_transport_handler_unittest.cc",
   ]

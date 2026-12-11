@@ -8,10 +8,10 @@ user's behalf. The `//chrome` integration (`KeyedService` factory and
 
 ## Directory Structure
 
-- `public/`: Public header interface (`BrowserActuatorService`) and feature
+- `public/`: Public header interface (`AgentBrowserService`) and feature
   flags (`features.h`). Embedders and consumers outside this component should
   only depend on `public/`.
-- `internal/`: Concrete implementation (`BrowserActuatorServiceImpl`) and its
+- `internal/`: Concrete implementation (`AgentBrowserServiceImpl`) and its
   unit tests. Visibility is restricted to this component and the `//chrome`
   service factory.
 - `internal/proto/`: Wire protobufs (`task_ingress.proto`). Intentionally
@@ -20,7 +20,7 @@ user's behalf. The `//chrome` integration (`KeyedService` factory and
   with deployed server endpoints.
 - `colocation/`: Colocation proof generation (`ColocationProofBuilder`,
   `ColocationTimeSource`) for proving device proximity.
-- `test_support/`: Mock implementation (`MockBrowserActuatorService`) for unit
+- `test_support/`: Mock implementation (`MockAgentBrowserService`) for unit
   and integration testing.
 
 ## Stream Transport (`//components/stream_transport`)
@@ -34,4 +34,4 @@ Feature consumers that only need the streaming transport depend on
 `//components/stream_transport/public` (and
 `//components/stream_transport/public:service` plus
 `stream_transport::TransportServiceFactory` in `//chrome/browser`) directly
-without depending on `BrowserActuatorService`.
+without depending on `AgentBrowserService`.

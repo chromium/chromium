@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/browser_actuator/internal/browser_actuator_service_impl.h"
+#include "components/browser_actuator/internal/agent_browser_service_impl.h"
 
 #include <memory>
 #include <utility>
@@ -13,33 +13,33 @@
 
 namespace browser_actuator {
 
-BrowserActuatorServiceImpl::BrowserActuatorServiceImpl() = default;
+AgentBrowserServiceImpl::AgentBrowserServiceImpl() = default;
 
-BrowserActuatorServiceImpl::~BrowserActuatorServiceImpl() {
+AgentBrowserServiceImpl::~AgentBrowserServiceImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Shutdown();
 }
 
-void BrowserActuatorServiceImpl::SetTaskClientFactory(
+void AgentBrowserServiceImpl::SetTaskClientFactory(
     TaskClientFactoryCallback task_client_factory) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_shut_down_);
   task_client_factory_ = std::move(task_client_factory);
 }
 
-void BrowserActuatorServiceImpl::Shutdown() {
+void AgentBrowserServiceImpl::Shutdown() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   is_shut_down_ = true;
   task_client_factory_.Reset();
 }
 
-bool BrowserActuatorServiceImpl::IsInitialized() const {
+bool AgentBrowserServiceImpl::IsInitialized() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return true;
 }
 
 std::unique_ptr<BrowserActuatorTaskClient>
-BrowserActuatorServiceImpl::CreateTaskClient() {
+AgentBrowserServiceImpl::CreateTaskClient() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (!task_client_factory_) {
     return nullptr;

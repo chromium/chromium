@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/browser_actuator/public/browser_actuator_service.h"
+#include "components/browser_actuator/public/agent_browser_service.h"
 
 namespace browser_actuator {
 
-BrowserActuatorService::BrowserActuatorService() = default;
+AgentBrowserService::AgentBrowserService() = default;
 
-BrowserActuatorService::~BrowserActuatorService() = default;
+AgentBrowserService::~AgentBrowserService() = default;
 
 }  // namespace browser_actuator

@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_BROWSER_ACTUATOR_PUBLIC_BROWSER_ACTUATOR_SERVICE_H_
-#define COMPONENTS_BROWSER_ACTUATOR_PUBLIC_BROWSER_ACTUATOR_SERVICE_H_
+#ifndef COMPONENTS_BROWSER_ACTUATOR_PUBLIC_AGENT_BROWSER_SERVICE_H_
+#define COMPONENTS_BROWSER_ACTUATOR_PUBLIC_AGENT_BROWSER_SERVICE_H_
 
 #include <memory>
 
@@ -19,12 +19,12 @@ class BrowserActuatorTaskClient;
 // own: features that only need the transport use
 // `stream_transport::TransportService` (`TransportServiceFactory` in
 // //chrome) directly.
-class BrowserActuatorService : public KeyedService {
+class AgentBrowserService : public KeyedService {
  public:
-  ~BrowserActuatorService() override;
+  ~AgentBrowserService() override;
 
-  BrowserActuatorService(const BrowserActuatorService&) = delete;
-  BrowserActuatorService& operator=(const BrowserActuatorService&) = delete;
+  AgentBrowserService(const AgentBrowserService&) = delete;
+  AgentBrowserService& operator=(const AgentBrowserService&) = delete;
 
   // Whether the service is initialized and ready to execute actions.
   virtual bool IsInitialized() const = 0;
@@ -38,9 +38,9 @@ class BrowserActuatorService : public KeyedService {
   virtual std::unique_ptr<BrowserActuatorTaskClient> CreateTaskClient() = 0;
 
  protected:
-  BrowserActuatorService();
+  AgentBrowserService();
 };
 
 }  // namespace browser_actuator
 
-#endif  // COMPONENTS_BROWSER_ACTUATOR_PUBLIC_BROWSER_ACTUATOR_SERVICE_H_
+#endif  // COMPONENTS_BROWSER_ACTUATOR_PUBLIC_AGENT_BROWSER_SERVICE_H_

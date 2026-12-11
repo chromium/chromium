@@ -23,7 +23,7 @@ class TaskIngressEventDelegate;
 
 // Routes downstream `PayloadType::kTaskIngress` sessions to their corresponding
 // `TaskIngressEventDelegate` (`BrowserActuatorTaskClientImpl`). Owned by the
-// profile's task client factory bound into `BrowserActuatorServiceImpl`.
+// profile's task client factory bound into `AgentBrowserServiceImpl`.
 //
 // All methods must be called on the sequence that created this instance.
 class TaskIngressTransportHandlerFactory

@@ -7,7 +7,7 @@
   `//components/stream_transport/AGENTS.md` and
   `//components/stream_transport/README.md` for transport ownership invariants
   and review checks).
-- `BrowserActuatorServiceImpl` implements `BrowserActuatorService` (`public/`),
+- `AgentBrowserServiceImpl` implements `AgentBrowserService` (`public/`),
   and `colocation/` provides device proximity proof generation
   (`ColocationProofBuilder`, `ColocationTimeSource`).
 
@@ -21,7 +21,7 @@
 
 ## 3. High-Signal Review Checklist
 
-- [Check] Verify that `BrowserActuatorServiceImpl` methods include
+- [Check] Verify that `AgentBrowserServiceImpl` methods include
   `SEQUENCE_CHECKER` validation for the owning UI sequence.
 - [Check] Confirm that PII (credentials, tokens) is never logged in UMA or
   `DLOG` statements.

@@ -6,8 +6,8 @@ source_set("test_support") {
   testonly = true
 
   sources = [
-    "mock_browser_actuator_service.cc",
-    "mock_browser_actuator_service.h",
+    "mock_agent_browser_service.cc",
+    "mock_agent_browser_service.h",
   ]
 
   public_deps = [
@@ -21,7 +21,7 @@ source_set("test_support") {
 }
 
 # Not `testonly`, so that a development switch can return the fake from
-# `BrowserActuatorService::CreateTaskClient()` in a regular build.
+# `AgentBrowserService::CreateTaskClient()` in a regular build.
 source_set("fake_task_client") {
   visibility = [
     ":*",
@@ -43,7 +43,7 @@ source_set("fake_task_client") {
 }
 
 # Not `testonly`, so that a development switch can return a scripted client from
-# `BrowserActuatorService::CreateTaskClient()` in a non-official build.
+# `AgentBrowserService::CreateTaskClient()` in a non-official build.
 source_set("scripted_task_client") {
   visibility = [
     ":*",

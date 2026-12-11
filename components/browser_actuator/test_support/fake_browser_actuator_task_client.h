@@ -43,8 +43,8 @@ namespace browser_actuator {
 // `Cancel()`, or the destructor, and it is safe to destroy the fake inside any
 // observer callback.
 //
-// Code that gets its client from `BrowserActuatorService::CreateTaskClient()`
-// can get the fake in tests through `MockBrowserActuatorService`:
+// Code that gets its client from `AgentBrowserService::CreateTaskClient()`
+// can get the fake in tests through `MockAgentBrowserService`:
 //
 //   auto fake = std::make_unique<FakeBrowserActuatorTaskClient>();
 //   FakeBrowserActuatorTaskClient* fake_ptr = fake.get();

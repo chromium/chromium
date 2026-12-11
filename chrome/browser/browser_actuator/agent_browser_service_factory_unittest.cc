@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/browser_actuator/browser_actuator_service_factory.h"
+#include "chrome/browser/browser_actuator/agent_browser_service_factory.h"
 
 #include <memory>
 #include <string>
@@ -19,7 +19,7 @@
 #include "chrome/browser/sync/device_info_sync_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/browser_actuator/internal/proto/task_ingress.pb.h"
-#include "components/browser_actuator/public/browser_actuator_service.h"
+#include "components/browser_actuator/public/agent_browser_service.h"
 #include "components/browser_actuator/public/browser_actuator_task_client.h"
 #include "components/browser_actuator/public/features.h"
 #include "components/browser_actuator/public/proto/auto_password_change.pb.h"
@@ -127,63 +127,63 @@ class MockObserver : public BrowserActuatorTaskClient::Observer {
 
 }  // namespace
 
-class BrowserActuatorServiceFactoryTest : public testing::Test {
+class AgentBrowserServiceFactoryTest : public testing::Test {
  protected:
-  BrowserActuatorServiceFactoryTest() = default;
-  ~BrowserActuatorServiceFactoryTest() override = default;
+  AgentBrowserServiceFactoryTest() = default;
+  ~AgentBrowserServiceFactoryTest() override = default;
 
   base::test::ScopedFeatureList feature_list_;
   content::BrowserTaskEnvironment task_environment_;
 };
 
-TEST_F(BrowserActuatorServiceFactoryTest, UsesRealService) {
+TEST_F(AgentBrowserServiceFactoryTest, UsesRealService) {
   feature_list_.InitAndEnableFeature(kBrowserActuator);
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   EXPECT_NE(nullptr, service);
   EXPECT_TRUE(service->IsInitialized());
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest, ReturnsNullIfFeatureDisabled) {
+TEST_F(AgentBrowserServiceFactoryTest, ReturnsNullIfFeatureDisabled) {
   feature_list_.InitAndDisableFeature(kBrowserActuator);
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   EXPECT_EQ(nullptr, service);
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest, ReturnsNullInIncognito) {
+TEST_F(AgentBrowserServiceFactoryTest, ReturnsNullInIncognito) {
   feature_list_.InitAndEnableFeature(kBrowserActuator);
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
   Profile* otr_profile = profile->GetOffTheRecordProfile(
       Profile::OTRProfileID::PrimaryID(), /*create_if_needed=*/true);
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(otr_profile);
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(otr_profile);
   EXPECT_EQ(nullptr, service);
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest, ReturnsNullInGuest) {
+TEST_F(AgentBrowserServiceFactoryTest, ReturnsNullInGuest) {
   feature_list_.InitAndEnableFeature(kBrowserActuator);
   std::unique_ptr<TestingProfile> profile =
       TestingProfile::Builder().SetGuestSession().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   EXPECT_EQ(nullptr, service);
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest, CreatesTaskClientWhenIngressEnabled) {
+TEST_F(AgentBrowserServiceFactoryTest, CreatesTaskClientWhenIngressEnabled) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kBrowserActuator, kBrowserActuatorTaskIngress},
       /*disabled_features=*/{});
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   EXPECT_TRUE(service->IsInitialized());
 
@@ -209,7 +209,7 @@ TEST_F(BrowserActuatorServiceFactoryTest, CreatesTaskClientWhenIngressEnabled) {
   EXPECT_EQ(nullptr, service->CreateTaskClient());
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest,
+TEST_F(AgentBrowserServiceFactoryTest,
        TaskClientSurvivesProfileDestructionWithoutDanglingPtr) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kBrowserActuator, kBrowserActuatorTaskIngress},
@@ -221,8 +221,8 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   std::unique_ptr<BrowserActuatorTaskClient> task_client;
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   task_client = service->CreateTaskClient();
   ASSERT_NE(nullptr, task_client);
@@ -232,7 +232,7 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   task_client.reset();
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest,
+TEST_F(AgentBrowserServiceFactoryTest,
        StartTaskPopulatesSyncDeviceGuidAndFailsWhenUnavailable) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kBrowserActuator, kBrowserActuatorTaskIngress},
@@ -253,8 +253,8 @@ TEST_F(BrowserActuatorServiceFactoryTest,
           }));
   std::unique_ptr<TestingProfile> profile = builder.Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
 
   auto* recording_transport = static_cast<RecordingTransportService*>(
@@ -310,14 +310,14 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   run_loop.Run();
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest, NoTaskClientWhenIngressDisabled) {
+TEST_F(AgentBrowserServiceFactoryTest, NoTaskClientWhenIngressDisabled) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kBrowserActuator},
       /*disabled_features=*/{kBrowserActuatorTaskIngress});
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   EXPECT_TRUE(service->IsInitialized());
 
@@ -336,8 +336,7 @@ TEST_F(BrowserActuatorServiceFactoryTest, NoTaskClientWhenIngressDisabled) {
 }
 
 #if BUILDFLAG(ENABLE_BROWSER_ACTUATOR_FAKE_TASK_CLIENT)
-TEST_F(BrowserActuatorServiceFactoryTest,
-       FakeTaskClientSwitchCreatesTaskClient) {
+TEST_F(AgentBrowserServiceFactoryTest, FakeTaskClientSwitchCreatesTaskClient) {
   feature_list_.InitWithFeatures({kBrowserActuator},
                                  {kBrowserActuatorTaskIngress});
   base::test::ScopedCommandLine scoped_command_line;
@@ -345,13 +344,13 @@ TEST_F(BrowserActuatorServiceFactoryTest,
       ScriptedBrowserActuatorTaskClient::kScenarioSwitch, "success");
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   EXPECT_NE(nullptr, service->CreateTaskClient());
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest,
+TEST_F(AgentBrowserServiceFactoryTest,
        FakeTaskClientSwitchOverridesRealTaskClientWhenIngressEnabled) {
   feature_list_.InitWithFeatures(
       /*enabled_features=*/{kBrowserActuator, kBrowserActuatorTaskIngress},
@@ -361,8 +360,8 @@ TEST_F(BrowserActuatorServiceFactoryTest,
       ScriptedBrowserActuatorTaskClient::kScenarioSwitch, "success");
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   EXPECT_NE(nullptr, service->CreateTaskClient());
 
@@ -376,7 +375,7 @@ TEST_F(BrowserActuatorServiceFactoryTest,
                   .empty());
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest,
+TEST_F(AgentBrowserServiceFactoryTest,
        FakeTaskClientDetachesOnProfileShutdown) {
   feature_list_.InitWithFeatures({kBrowserActuator},
                                  {kBrowserActuatorTaskIngress});
@@ -391,8 +390,8 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
   auto observer = std::make_unique<StrictMock<MockObserver>>();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   task_client = service->CreateTaskClient();
   ASSERT_NE(nullptr, task_client);
@@ -415,7 +414,7 @@ TEST_F(BrowserActuatorServiceFactoryTest,
   task_client.reset();
 }
 
-TEST_F(BrowserActuatorServiceFactoryTest,
+TEST_F(AgentBrowserServiceFactoryTest,
        FakeTaskClientSwitchIgnoresUnknownScenario) {
   feature_list_.InitWithFeatures({kBrowserActuator},
                                  {kBrowserActuatorTaskIngress});
@@ -424,8 +423,8 @@ TEST_F(BrowserActuatorServiceFactoryTest,
       ScriptedBrowserActuatorTaskClient::kScenarioSwitch, "no-such-scenario");
   std::unique_ptr<TestingProfile> profile = TestingProfile::Builder().Build();
 
-  BrowserActuatorService* service =
-      BrowserActuatorServiceFactory::GetForProfile(profile.get());
+  AgentBrowserService* service =
+      AgentBrowserServiceFactory::GetForProfile(profile.get());
   ASSERT_NE(nullptr, service);
   EXPECT_EQ(nullptr, service->CreateTaskClient());
 }

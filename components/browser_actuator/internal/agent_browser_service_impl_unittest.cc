@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/browser_actuator/internal/browser_actuator_service_impl.h"
+#include "components/browser_actuator/internal/agent_browser_service_impl.h"
 
 #include <memory>
 
@@ -14,18 +14,18 @@
 namespace browser_actuator {
 namespace {
 
-TEST(BrowserActuatorServiceImplTest, IsInitialized) {
-  BrowserActuatorServiceImpl service;
+TEST(AgentBrowserServiceImplTest, IsInitialized) {
+  AgentBrowserServiceImpl service;
   EXPECT_TRUE(service.IsInitialized());
 }
 
-TEST(BrowserActuatorServiceImplTest, CreateTaskClientReturnsNullByDefault) {
-  BrowserActuatorServiceImpl service;
+TEST(AgentBrowserServiceImplTest, CreateTaskClientReturnsNullByDefault) {
+  AgentBrowserServiceImpl service;
   EXPECT_EQ(service.CreateTaskClient(), nullptr);
 }
 
-TEST(BrowserActuatorServiceImplTest, SetTaskClientFactoryCreatesTaskClient) {
-  BrowserActuatorServiceImpl service;
+TEST(AgentBrowserServiceImplTest, SetTaskClientFactoryCreatesTaskClient) {
+  AgentBrowserServiceImpl service;
   service.SetTaskClientFactory(
       base::BindRepeating([]() -> std::unique_ptr<BrowserActuatorTaskClient> {
         return std::make_unique<FakeBrowserActuatorTaskClient>();
@@ -41,12 +41,12 @@ TEST(BrowserActuatorServiceImplTest, SetTaskClientFactoryCreatesTaskClient) {
   EXPECT_NE(client1.get(), client2.get());
 
   service.SetTaskClientFactory(
-      BrowserActuatorServiceImpl::TaskClientFactoryCallback());
+      AgentBrowserServiceImpl::TaskClientFactoryCallback());
   EXPECT_EQ(service.CreateTaskClient(), nullptr);
 }
 
-TEST(BrowserActuatorServiceImplTest, ShutdownResetsTaskClientFactory) {
-  BrowserActuatorServiceImpl service;
+TEST(AgentBrowserServiceImplTest, ShutdownResetsTaskClientFactory) {
+  AgentBrowserServiceImpl service;
   service.SetTaskClientFactory(
       base::BindRepeating([]() -> std::unique_ptr<BrowserActuatorTaskClient> {
         return std::make_unique<FakeBrowserActuatorTaskClient>();
