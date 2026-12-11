@@ -5,7 +5,9 @@
 #include "chrome/browser/devtools/device/cast_device_provider.h"
 
 #include "base/functional/bind.h"
+#include "base/test/scoped_command_line.h"
 #include "chrome/browser/devtools/device/android_device_manager.h"
+#include "chrome/browser/media/router/media_router_feature.h"
 #include "net/base/host_port_pair.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -199,6 +201,70 @@ TEST_F(CastDeviceProviderTest, PubliclyRoutableAddressAcceptedWhenAllowed) {
   device_provider()->QueryDeviceInfo(public_host,
                                      base::BindOnce(&DummyCallback, &was_run));
   EXPECT_TRUE(was_run);
+}
+
+TEST_F(CastDeviceProviderTest, LocalHostAliasAddressesIgnored) {
+  const std::string cast_service_type = "_googlecast._tcp.local";
+
+  // Unspecified, "this network", and IPv4-mapped loopback addresses all reach
+  // the local host, so they must be rejected like 127.0.0.1.
+  for (const char* host :
+       {"0.0.0.0", "0.1.2.3", "::", "::ffff:127.0.0.1", "::ffff:0.0.0.0"}) {
+    SCOPED_TRACE(host);
+    ServiceDescription cast_service;
+    cast_service.service_name = "abcdefgh." + cast_service_type;
+    cast_service.address = net::HostPortPair(host, 8009);
+    cast_service.metadata.push_back("md=Fake Cast Device");
+    cast_service.metadata.push_back("fn=FakeCast1337");
+    ASSERT_TRUE(cast_service.ip_address.AssignFromIPLiteral(host));
+
+    device_provider()->OnDeviceChanged(cast_service_type, true, cast_service);
+    EXPECT_TRUE(service_hostname_map().empty());
+  }
+}
+
+TEST_F(CastDeviceProviderTest, LocalHostAddressesIgnoredWhenAllIPsAllowed) {
+  const std::string cast_service_type = "_googlecast._tcp.local";
+
+  // The CastAllowAllIPs policy allows publicly routable addresses, but not
+  // loopback or unspecified addresses.
+  for (const char* host : {"127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0",
+                           "::", "::ffff:0.0.0.0"}) {
+    SCOPED_TRACE(host);
+    ServiceDescription cast_service;
+    cast_service.service_name = "abcdefgh." + cast_service_type;
+    cast_service.address = net::HostPortPair(host, 8009);
+    cast_service.metadata.push_back("md=Fake Cast Device");
+    cast_service.metadata.push_back("fn=FakeCast1337");
+    ASSERT_TRUE(cast_service.ip_address.AssignFromIPLiteral(host));
+
+    device_provider()->OnDeviceChangedWithPref(cast_service_type, true,
+                                               cast_service, true);
+    EXPECT_TRUE(service_hostname_map().empty());
+  }
+}
+
+TEST_F(CastDeviceProviderTest, LocalHostAddressesAcceptedWithLoopbackSwitch) {
+  base::test::ScopedCommandLine scoped_command_line;
+  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
+      media_router::kCastAllowLoopbackDevices);
+  const std::string cast_service_type = "_googlecast._tcp.local";
+
+  for (const char* host : {"127.0.0.1", "::1", "0.0.0.0", "::"}) {
+    SCOPED_TRACE(host);
+    ServiceDescription cast_service;
+    cast_service.service_name = "abcdefgh." + cast_service_type;
+    cast_service.address = net::HostPortPair(host, 8009);
+    cast_service.metadata.push_back("md=Fake Cast Device");
+    cast_service.metadata.push_back("fn=FakeCast1337");
+    ASSERT_TRUE(cast_service.ip_address.AssignFromIPLiteral(host));
+
+    device_provider()->OnDeviceChanged(cast_service_type, true, cast_service);
+    bool was_run = false;
+    device_provider()->QueryDeviceInfo(
+        host, base::BindOnce(&DummyCallback, &was_run));
+    EXPECT_TRUE(was_run);
+  }
 }
 
 TEST_F(CastDeviceProviderTest, OnPermissionRejected) {

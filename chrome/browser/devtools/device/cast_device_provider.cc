@@ -216,12 +216,9 @@ void CastDeviceProvider::OnDeviceChangedWithPref(
   if (service_description.service_type() != kCastServiceType)
     return;
   const net::IPAddress& ip_address = service_description.ip_address;
-  if (!ip_address.IsValid() ||
-      (!allow_all_ips &&
-       (ip_address.IsPubliclyRoutable() || ip_address.IsLoopback()))) {
+  if (!media_router::IsCastDeviceIPAddressAllowed(ip_address, allow_all_ips)) {
     // Cast devices are discovered via mDNS and are expected to be on the local
-    // network, so only valid non-publicly-routable addresses are accepted.
-    // Requirements should match CastMediaSinkServiceImpl::OpenChannel.
+    // network. Requirements match CastMediaSinkServiceImpl::OpenChannel.
     return;
   }
   const std::string& name = service_description.service_name;
