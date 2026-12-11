@@ -640,6 +640,7 @@ void Scheduler::OnDrawForLayerTreeFrameSink(bool resourceless_software_draw,
     ProcessScheduledActions();
   }
   state_machine_->SetResourcelessSoftwareDraw(false);
+  state_machine_->SetSkipDraw(false);
 }
 
 // This is separate from BeginImplFrameWithDeadline() because we only want at

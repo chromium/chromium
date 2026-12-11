@@ -423,7 +423,6 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   void DrawForced();
   void ProcessScheduledActions();
   void UpdateCompositorTimingHistoryRecordingEnabled();
-  void AdvanceCommitStateIfPossible();
 
   void BeginImplFrameWithDeadline(const viz::BeginFrameArgs& args);
   void BeginImplFrameSynchronous(const viz::BeginFrameArgs& args);
@@ -433,8 +432,6 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   void SendDidNotProduceFrame(const viz::BeginFrameArgs& args,
                               FrameSkippedReason reason);
   void OnBeginImplFrameDeadline();
-  void PollToAdvanceCommitState();
-  void BeginMainFrameAnimateAndLayoutOnly(const viz::BeginFrameArgs& args);
 
   bool IsInsideAction(SchedulerStateMachine::Action action) {
     return inside_action_ == action;

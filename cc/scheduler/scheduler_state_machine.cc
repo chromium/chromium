@@ -1344,12 +1344,8 @@ SchedulerStateMachine::CurrentBeginImplFrameDeadlineMode() const {
 }
 
 bool SchedulerStateMachine::ShouldWaitForScrollEvent() const {
-  // We only apply this mode during frame production
+  // We only apply this mode during frame production, before the deadline.
   if (begin_impl_frame_state_ != BeginImplFrameState::INSIDE_BEGIN_FRAME) {
-    return false;
-  }
-  // Once the deadline has been triggered, we should stop waiting.
-  if (begin_impl_frame_state_ == BeginImplFrameState::INSIDE_DEADLINE) {
     return false;
   }
   // We are scrolling but have not received a scroll event for this begin frame.
