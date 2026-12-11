@@ -37,7 +37,9 @@ class FieldTrialsHandlerBase {
 
   FieldTrialsHandlerBase(Delegate* delegate,
                          variations::VariationsService* variations_service,
-                         PrefService* local_state);
+                         PrefService* local_state,
+                         bool show_names,
+                         bool can_modify);
 
   FieldTrialsHandlerBase(const FieldTrialsHandlerBase&) = delete;
   FieldTrialsHandlerBase& operator=(const FieldTrialsHandlerBase&) = delete;
@@ -45,8 +47,9 @@ class FieldTrialsHandlerBase {
   ~FieldTrialsHandlerBase();
 
   // fetchTrialState() grabs the state of studies and calls populateState() with
-  // the result.
-  void HandleFetchState(const base::Value& callback_id, bool show_names);
+  // the result. When `can_modify_` is false, field trial overrides are not
+  // refreshed or persisted to `local_state_`, and mutations are rejected.
+  void HandleFetchState(const base::Value& callback_id);
 
   // setTrialEnrollState(callback, trial, group, enabled) overrides the enroll
   // state of a field trial which will be realized after a restart.
@@ -73,8 +76,7 @@ class FieldTrialsHandlerBase {
 
   // One-time initialization for this class.
   void InitializeFieldTrials(
-      base::OnceCallback<void(base::ValueView)> done_callback,
-      bool show_names);
+      base::OnceCallback<void(base::ValueView)> done_callback);
 
   // Refreshes the field trial overrides with the given `studies`.
   void RefreshFieldTrialOverrides(
@@ -90,8 +92,9 @@ class FieldTrialsHandlerBase {
   const raw_ptr<Delegate> delegate_;
   const raw_ptr<variations::VariationsService> variations_service_;
   const raw_ptr<PrefService> local_state_;
+  const bool show_names_;
+  const bool can_modify_;
 
-  bool show_names_ = false;
   bool restart_required_ = false;
 
   // The studies available to force. This is only populated after the first

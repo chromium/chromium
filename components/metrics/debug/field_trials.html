@@ -175,6 +175,17 @@
     z-index: 10;
   }
 
+  #read-only-notice {
+    display: none;
+    color: var(--warning-color);
+    font-weight: bold;
+    margin-bottom: 1rem;
+  }
+
+  :host([data-read-only='true']) #read-only-notice {
+    display: block;
+  }
+
   :host([data-needs-restart='true']) #needs-restart {
     display: block;
   }
@@ -202,6 +213,11 @@
 
     Changes here apply only after restart, and are reverted after 3 restarts. Visit this page again to re-apply.
   </span>
+</div>
+<div id="read-only-notice">
+  Field trial overrides are disabled for this profile. Only regular profiles
+  (and the device owner on ChromeOS) can modify overrides or relaunch the
+  browser.
 </div>
 <div id="waiting-for-trial-list">
   Loading field trials...

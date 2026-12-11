@@ -8,6 +8,8 @@ source_set("metrics_internals") {
   sources = [
     "field_trials_handler.h",
     "field_trials_handler.mm",
+    "metrics_internals_access.h",
+    "metrics_internals_access.mm",
     "metrics_internals_handler.h",
     "metrics_internals_handler.mm",
     "metrics_internals_ui.h",

@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {CustomElement} from 'chrome://resources/js/custom_element.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 
 import type {MetricsInternalsBrowserProxy, RuntimeMutableFeature} from './browser_proxy.js';
 import {MetricsInternalsBrowserProxyImpl} from './browser_proxy.js';
@@ -23,22 +24,40 @@ export class RuntimeMutableFeaturesAppElement extends CustomElement {
   private isPaused_: boolean = false;
   private selectedFile_: File|null = null;
   private intervalId_: number|null = null;
+  private listenersBound_: boolean = false;
 
-  constructor() {
-    super();
+  connectedCallback() {
     this.init_();
   }
 
   private async init_() {
-    this.shadowRoot!.querySelector('#pause-resume-btn')!.addEventListener(
-        'click', () => this.togglePauseResume_());
-    this.shadowRoot!.querySelector('#seed-file-picker')!.addEventListener(
-        'change', (e: Event) => this.onFileSelected_(e));
-    this.shadowRoot!.querySelector('#load-seed-btn')!.addEventListener(
-        'click', () => this.loadSeed_());
+    const canModify = loadTimeData.valueExists('canModifyMetricsInternals') &&
+        loadTimeData.getBoolean('canModifyMetricsInternals');
+    this.dataset['readOnly'] = String(!canModify);
+
+    const pauseBtn =
+        this.shadowRoot!.querySelector<HTMLButtonElement>('#pause-resume-btn')!;
+    const filePicker =
+        this.shadowRoot!.querySelector<HTMLInputElement>('#seed-file-picker')!;
+    const loadBtn =
+        this.shadowRoot!.querySelector<HTMLButtonElement>('#load-seed-btn')!;
+
+    if (!canModify) {
+      pauseBtn.disabled = true;
+      filePicker.disabled = true;
+    } else if (!this.listenersBound_) {
+      this.listenersBound_ = true;
+      pauseBtn.addEventListener('click', () => this.togglePauseResume_());
+      filePicker.addEventListener(
+          'change', (e: Event) => this.onFileSelected_(e));
+      loadBtn.addEventListener('click', () => this.loadSeed_());
+    }
 
     await this.updateUi_();
 
+    if (!this.isConnected || this.intervalId_ !== null) {
+      return;
+    }
     // Periodically refresh the UI every 3 seconds.
     this.intervalId_ = window.setInterval(() => this.updateUi_(), 3000);
   }
@@ -88,8 +107,7 @@ export class RuntimeMutableFeaturesAppElement extends CustomElement {
   private async togglePauseResume_() {
     const nextPaused = !this.isPaused_;
     await this.proxy_.setSeedFetchingPaused(nextPaused);
-    this.isPaused_ = nextPaused;
-    this.updatePauseResumeUi_(this.isPaused_);
+    await this.updateIsSeedFetchingPaused_();
   }
 
   private updatePauseResumeUi_(paused: boolean) {

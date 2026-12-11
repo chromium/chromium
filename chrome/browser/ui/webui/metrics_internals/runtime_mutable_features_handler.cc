@@ -10,11 +10,14 @@
 
 // LINT.IfChange(runtime_mutable_features_handler)
 
-RuntimeMutableFeaturesHandler::RuntimeMutableFeaturesHandler()
+RuntimeMutableFeaturesHandler::RuntimeMutableFeaturesHandler(bool show_names,
+                                                             bool can_modify)
     : base_handler_(
           std::make_unique<metrics::RuntimeMutableFeaturesHandlerBase>(
               this,
-              g_browser_process->variations_service())) {}
+              g_browser_process->variations_service(),
+              show_names,
+              can_modify)) {}
 
 RuntimeMutableFeaturesHandler::~RuntimeMutableFeaturesHandler() = default;
 
@@ -48,35 +51,43 @@ void RuntimeMutableFeaturesHandler::ResolvePageCallback(
 
 void RuntimeMutableFeaturesHandler::HandleFetchRuntimeMutableFeatures(
     const base::ListValue& args) {
+  // args[0]: Callback ID (string).
+  if (args.size() != 1U || !args[0].is_string()) {
+    return;
+  }
   AllowJavascript();
-  // args[0]: Callback ID.
-  CHECK_EQ(args.size(), 1U);
   base_handler_->HandleFetchRuntimeMutableFeatures(args[0]);
 }
 
 void RuntimeMutableFeaturesHandler::HandleIsSeedFetchingPaused(
     const base::ListValue& args) {
+  // args[0]: Callback ID (string).
+  if (args.size() != 1U || !args[0].is_string()) {
+    return;
+  }
   AllowJavascript();
-  // args[0]: Callback ID.
-  CHECK_EQ(args.size(), 1U);
   base_handler_->HandleIsSeedFetchingPaused(args[0]);
 }
 
 void RuntimeMutableFeaturesHandler::HandleSetSeedFetchingPaused(
     const base::ListValue& args) {
-  AllowJavascript();
-  // args[0]: Callback ID.
+  // args[0]: Callback ID (string).
   // args[1]: Whether to pause seed fetching (bool).
-  CHECK_EQ(args.size(), 2U);
+  if (args.size() != 2U || !args[0].is_string() || !args[1].is_bool()) {
+    return;
+  }
+  AllowJavascript();
   base_handler_->HandleSetSeedFetchingPaused(args[0], args[1].GetBool());
 }
 
 void RuntimeMutableFeaturesHandler::HandleUploadSeed(
     const base::ListValue& args) {
-  AllowJavascript();
-  // args[0]: Callback ID.
+  // args[0]: Callback ID (string).
   // args[1]: The seed bytes (binary blob).
-  CHECK_EQ(args.size(), 2U);
+  if (args.size() != 2U || !args[0].is_string()) {
+    return;
+  }
+  AllowJavascript();
   base_handler_->HandleUploadSeed(args[0], args[1]);
 }
 

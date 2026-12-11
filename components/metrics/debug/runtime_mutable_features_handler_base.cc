@@ -15,15 +15,35 @@
 #include "base/metrics/field_trial.h"
 #include "base/metrics/runtime_field_trial_overrides.h"
 #include "base/strings/strcat.h"
+#include "components/variations/hashing.h"
 #include "components/variations/proto/variations_seed.pb.h"
 #include "components/variations/service/variations_service.h"
 
 namespace metrics {
 
+namespace {
+
+std::string FormatNameOrHash(std::string_view name, bool show_names) {
+  if (name.empty()) {
+    return "-";
+  }
+  if (show_names) {
+    return std::string(name);
+  }
+  return base::StrCat({"#", variations::HashNameAsHexString(name)});
+}
+
+}  // namespace
+
 RuntimeMutableFeaturesHandlerBase::RuntimeMutableFeaturesHandlerBase(
     Delegate* delegate,
-    variations::VariationsService* variations_service)
-    : delegate_(delegate), variations_service_(variations_service) {}
+    variations::VariationsService* variations_service,
+    bool show_names,
+    bool can_modify)
+    : delegate_(delegate),
+      variations_service_(variations_service),
+      show_names_(show_names),
+      can_modify_(can_modify) {}
 
 RuntimeMutableFeaturesHandlerBase::~RuntimeMutableFeaturesHandlerBase() =
     default;
@@ -80,10 +100,8 @@ void RuntimeMutableFeaturesHandlerBase::HandleFetchRuntimeMutableFeatures(
         feature_list->IsFeatureOverriddenFromCommandLine(feature.name)
             ? "[command-line] "
             : "";
-    std::string_view final_trial_name =
-        trial_name.empty() ? std::string_view("-") : trial_name;
-    std::string_view final_group_name =
-        group_name.empty() ? std::string_view("-") : group_name;
+    std::string final_trial_name = FormatNameOrHash(trial_name, show_names_);
+    std::string final_group_name = FormatNameOrHash(group_name, show_names_);
 
     // Append the feature attributes to the features_list.
     features_list.Append(
@@ -100,8 +118,8 @@ void RuntimeMutableFeaturesHandlerBase::HandleFetchRuntimeMutableFeatures(
 
 void RuntimeMutableFeaturesHandlerBase::HandleIsSeedFetchingPaused(
     const base::Value& callback_id) {
-  CHECK(variations_service_);
-  bool paused = variations_service_->IsSeedFetchingPaused();
+  bool paused =
+      variations_service_ && variations_service_->IsSeedFetchingPaused();
   delegate_->ResolvePageCallback(callback_id, base::Value(paused));
 }
 
@@ -111,9 +129,10 @@ void RuntimeMutableFeaturesHandlerBase::HandleSetSeedFetchingPaused(
   DVLOG(1) << "RuntimeMutableFeaturesHandler: SetSeedFetchingPaused("
            << (paused ? "true" : "false") << ")";
 
-  CHECK(variations_service_);
-  variations_service_->SetSeedFetchingPaused(
-      base::PassKey<RuntimeMutableFeaturesHandlerBase>(), paused);
+  if (can_modify_ && variations_service_) {
+    variations_service_->SetSeedFetchingPaused(
+        base::PassKey<RuntimeMutableFeaturesHandlerBase>(), paused);
+  }
 
   delegate_->ResolvePageCallback(callback_id, base::Value());
 }
@@ -121,7 +140,10 @@ void RuntimeMutableFeaturesHandlerBase::HandleSetSeedFetchingPaused(
 void RuntimeMutableFeaturesHandlerBase::HandleUploadSeed(
     const base::Value& callback_id,
     const base::Value& seed_value) {
-  CHECK(seed_value.is_blob());
+  if (!can_modify_ || !seed_value.is_blob()) {
+    delegate_->ResolvePageCallback(callback_id, base::Value());
+    return;
+  }
   base::span<const uint8_t> seed_bytes = seed_value.GetBlob();
 
   DVLOG(1) << "RuntimeMutableFeaturesHandler: UploadSeed (size: "

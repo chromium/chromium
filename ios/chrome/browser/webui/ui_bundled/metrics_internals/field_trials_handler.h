@@ -7,11 +7,8 @@
 
 #include <memory>
 
-#include "base/memory/raw_ptr.h"
 #include "components/metrics/debug/field_trials_handler_base.h"
 #include "ios/web/public/webui/web_ui_ios_message_handler.h"
-
-class ProfileIOS;
 
 // LINT.IfChange(field_trials_handler)
 
@@ -19,7 +16,10 @@ class ProfileIOS;
 class FieldTrialsHandler : public web::WebUIIOSMessageHandler,
                            public metrics::FieldTrialsHandlerBase::Delegate {
  public:
-  explicit FieldTrialsHandler(ProfileIOS* profile);
+  // `show_names` controls whether unhashed study and group names are returned
+  // to the page. `can_modify` controls whether the handler allows mutating
+  // Local State overrides.
+  FieldTrialsHandler(bool show_names, bool can_modify);
   ~FieldTrialsHandler() override;
 
   // web::WebUIIOSMessageHandler:
@@ -35,9 +35,6 @@ class FieldTrialsHandler : public web::WebUIIOSMessageHandler,
   void HandleRestart(const base::ListValue& args);
   void HandleLookupTrialOrGroupName(const base::ListValue& args);
 
-  bool GetShowNames();
-
-  raw_ptr<ProfileIOS> profile_;
   std::unique_ptr<metrics::FieldTrialsHandlerBase> base_handler_;
 };
 

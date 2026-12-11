@@ -8,6 +8,8 @@ source_set("metrics_internals") {
   sources = [
     "field_trials_handler.cc",
     "field_trials_handler.h",
+    "metrics_internals_access.cc",
+    "metrics_internals_access.h",
     "metrics_internals_features.cc",
     "metrics_internals_features.h",
     "metrics_internals_handler.cc",
@@ -22,6 +24,7 @@ source_set("metrics_internals") {
     "//base",
     "//chrome/browser:browser_process",
     "//chrome/browser/lifetime",
+    "//chrome/browser/profiles",
     "//chrome/browser/profiles:profile",
     "//chrome/browser/signin",
     "//chrome/common",
@@ -39,11 +42,42 @@ source_set("metrics_internals") {
     "//ui/webui",
   ]
 
+  if (is_chromeos) {
+    deps += [
+      "//chrome/browser/ash/profiles",
+      "//chromeos/ash/components/install_attributes",
+    ]
+  }
+
   if (structured_metrics_debug_enabled) {
     sources += [
       "structured_metrics_internals_handler.cc",
       "structured_metrics_internals_handler.h",
     ]
     deps += [ "//components/metrics/debug/structured:debug" ]
+  }
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "field_trials_handler_unittest.cc" ]
+  deps = [
+    ":metrics_internals",
+    "//base",
+    "//chrome/test:test_support",
+    "//chrome/test/base:testing_browser_process",
+    "//content/test:test_support",
+    "//testing/gtest",
+  ]
+
+  if (is_chromeos) {
+    deps += [
+      "//chrome/browser/ash/login/users:test_support",
+      "//chrome/browser/ash/settings:test_support",
+      "//chromeos/ash/components/install_attributes:test_support",
+      "//components/account_id",
+      "//components/user_manager",
+      "//components/user_manager:test_support",
+    ]
   }
 }

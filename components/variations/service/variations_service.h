@@ -304,12 +304,12 @@ class VariationsService
   // Returns true if variations seed fetching is paused.
   bool IsSeedFetchingPaused() const;
 
-  // Wrapper for SimulateAndApplyRuntimeMutableChanges.
+  // Wrapper for SimulateAndApplyRuntimeMutableChanges for debug-uploaded seeds.
+  // Ignored if runtime mutability is disabled or enterprise policy restricts
+  // variations.
   void SimulateAndApplyUploadedSeed(
       base::PassKey<metrics::RuntimeMutableFeaturesHandlerBase> pass_key,
-      VariationsSeed seed) {
-    SimulateAndApplyRuntimeMutableChanges(std::move(seed));
-  }
+      VariationsSeed seed);
 
   // Cancels the currently pending fetch request.
   void CancelCurrentRequestForTesting();

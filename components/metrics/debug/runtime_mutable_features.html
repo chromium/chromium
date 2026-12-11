@@ -25,8 +25,22 @@
     color: #1a73e8;
     vertical-align: middle;
   }
+  #read-only-notice {
+    display: none;
+    color: rgb(197, 34, 31);
+    font-weight: bold;
+    margin-bottom: 12px;
+  }
+  :host([data-read-only='true']) #read-only-notice {
+    display: block;
+  }
 </style>
 
+<div id="read-only-notice">
+  Runtime-mutable feature controls are disabled for this profile. Only regular
+  profiles (and the device owner on ChromeOS) can pause seed fetching or load a
+  seed.
+</div>
 <div class="actions">
   <button id="pause-resume-btn">Pause Seed Fetching</button>
   <span id="fetch-status">Status: Active</span>

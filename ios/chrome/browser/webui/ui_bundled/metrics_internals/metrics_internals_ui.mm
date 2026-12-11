@@ -4,12 +4,14 @@
 
 #import "ios/chrome/browser/webui/ui_bundled/metrics_internals/metrics_internals_ui.h"
 
+#import "base/check.h"
 #import "components/grit/metrics_internals_resources.h"
 #import "components/grit/metrics_internals_resources_map.h"
 #import "components/metrics/structured/buildflags/buildflags.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/webui/ui_bundled/metrics_internals/field_trials_handler.h"
+#import "ios/chrome/browser/webui/ui_bundled/metrics_internals/metrics_internals_access.h"
 #import "ios/chrome/browser/webui/ui_bundled/metrics_internals/metrics_internals_handler.h"
 #import "ios/chrome/browser/webui/ui_bundled/metrics_internals/runtime_mutable_features_handler.h"
 #import "ios/web/public/webui/web_ui_ios.h"
@@ -35,11 +37,15 @@ MetricsInternalsUI::MetricsInternalsUI(web::WebUIIOS* web_ui,
   source->AddResourcePaths(kMetricsInternalsResources);
   source->SetDefaultResource(IDR_METRICS_INTERNALS_METRICS_INTERNALS_HTML);
 
+  ProfileIOS* profile = ProfileIOS::FromWebUIIOS(web_ui);
+  CHECK(profile);
+  const bool show_names = ShouldShowMetricsInternalsTrialNames(*profile);
+  const bool can_modify = CanModifyMetricsInternals(*profile);
   web_ui->AddMessageHandler(std::make_unique<MetricsInternalsHandler>());
-  web_ui->AddMessageHandler(std::make_unique<RuntimeMutableFeaturesHandler>());
-
   web_ui->AddMessageHandler(
-      std::make_unique<FieldTrialsHandler>(ProfileIOS::FromWebUIIOS(web_ui)));
+      std::make_unique<RuntimeMutableFeaturesHandler>(show_names, can_modify));
+  web_ui->AddMessageHandler(
+      std::make_unique<FieldTrialsHandler>(show_names, can_modify));
 
 #if BUILDFLAG(STRUCTURED_METRICS_DEBUG_ENABLED)
   source->AddResourcePath(
@@ -52,8 +58,9 @@ MetricsInternalsUI::MetricsInternalsUI(web::WebUIIOS* web_ui,
 #endif
 
   source->AddBoolean("enablePrivateMetricsTab", false);
+  source->AddBoolean("canModifyMetricsInternals", can_modify);
 
-  web::WebUIIOSDataSource::Add(ProfileIOS::FromWebUIIOS(web_ui), source);
+  web::WebUIIOSDataSource::Add(profile, source);
 }
 
 MetricsInternalsUI::~MetricsInternalsUI() = default;

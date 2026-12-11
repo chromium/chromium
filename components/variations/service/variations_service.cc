@@ -1841,9 +1841,15 @@ void VariationsService::SetSeedFetchingPaused(
   if (seed_fetching_paused_ == paused) {
     return;
   }
+  if (paused &&
+      (!base::FeatureList::IsEnabled(kVariationsRuntimeMutability) ||
+       local_state_->GetInteger(prefs::kVariationsRestrictionsByPolicy) !=
+           static_cast<int>(RestrictionPolicy::NO_RESTRICTIONS))) {
+    return;
+  }
   seed_fetching_paused_ = paused;
   DVLOG(1) << "Variations seed fetching " << (paused ? "paused" : "resumed");
-  if (!seed_fetching_paused_) {
+  if (!seed_fetching_paused_ && IsFetchingEnabled() && request_scheduler_) {
     FetchVariationsSeed();
   }
 }
@@ -1851,6 +1857,23 @@ void VariationsService::SetSeedFetchingPaused(
 bool VariationsService::IsSeedFetchingPaused() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   return seed_fetching_paused_;
+}
+
+void VariationsService::SimulateAndApplyUploadedSeed(
+    base::PassKey<metrics::RuntimeMutableFeaturesHandlerBase> pass_key,
+    VariationsSeed seed) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!base::FeatureList::IsEnabled(kVariationsRuntimeMutability)) {
+    return;
+  }
+  // Uploaded seeds are unsigned, so reject them whenever enterprise policy
+  // restricts variations (e.g. CRITICAL_ONLY or ALL); otherwise an unsigned
+  // seed could mark arbitrary studies as Study::CRITICAL.
+  if (local_state_->GetInteger(prefs::kVariationsRestrictionsByPolicy) !=
+      static_cast<int>(RestrictionPolicy::NO_RESTRICTIONS)) {
+    return;
+  }
+  SimulateAndApplyRuntimeMutableChanges(std::move(seed));
 }
 
 VariationsSource VariationsService::GetVariationsSource() const {

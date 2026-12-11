@@ -29,7 +29,9 @@ class RuntimeMutableFeaturesHandlerBase {
 
   RuntimeMutableFeaturesHandlerBase(
       Delegate* delegate,
-      variations::VariationsService* variations_service);
+      variations::VariationsService* variations_service,
+      bool show_names,
+      bool can_modify);
 
   RuntimeMutableFeaturesHandlerBase(const RuntimeMutableFeaturesHandlerBase&) =
       delete;
@@ -50,6 +52,8 @@ class RuntimeMutableFeaturesHandlerBase {
  private:
   const raw_ptr<Delegate> delegate_;
   const raw_ptr<variations::VariationsService> variations_service_;
+  const bool show_names_;
+  const bool can_modify_;
 };
 
 }  // namespace metrics

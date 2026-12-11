@@ -106,17 +106,19 @@ std::vector<TrialGroup> ParseGroup(std::string_view name) {
 FieldTrialsHandlerBase::FieldTrialsHandlerBase(
     Delegate* delegate,
     variations::VariationsService* variations_service,
-    PrefService* local_state)
+    PrefService* local_state,
+    bool show_names,
+    bool can_modify)
     : delegate_(delegate),
       variations_service_(variations_service),
-      local_state_(local_state) {}
+      local_state_(local_state),
+      show_names_(show_names),
+      can_modify_(can_modify) {}
 
 FieldTrialsHandlerBase::~FieldTrialsHandlerBase() = default;
 
 void FieldTrialsHandlerBase::InitializeFieldTrials(
-    base::OnceCallback<void(base::ValueView)> done_callback,
-    bool show_names) {
-  show_names_ = show_names;
+    base::OnceCallback<void(base::ValueView)> done_callback) {
   if (studies_.has_value()) {
     std::move(done_callback).Run(GetFieldTrialStateValue());
     return;
@@ -139,7 +141,10 @@ void FieldTrialsHandlerBase::RefreshFieldTrialOverrides(
     base::OnceCallback<void(base::ValueView)> done_callback,
     std::vector<variations::StudyGroupNames> studies) {
   studies_ = std::move(studies);
-  if (local_state_) {
+  // Only refresh overrides when modifications are permitted, since
+  // RefreshAndGetFieldTrialOverrides() mutates Local State prefs (e.g.
+  // extending or clearing forced-trial expiration).
+  if (can_modify_ && local_state_) {
     overrides_ = RefreshAndGetFieldTrialOverrides(
         studies_.value(), *local_state_, restart_required_);
   }
@@ -157,13 +162,12 @@ base::DictValue FieldTrialsHandlerBase::GetFieldTrialStateValue() {
       .Set("restartRequired", restart_required_);
 }
 
-void FieldTrialsHandlerBase::HandleFetchState(const base::Value& callback_id,
-                                              bool show_names) {
+void FieldTrialsHandlerBase::HandleFetchState(const base::Value& callback_id) {
   base::OnceCallback<void(base::ValueView)> resolve_js_callback =
       base::BindOnce(&FieldTrialsHandlerBase::ResolveJsCallbackHelper,
                      weak_ptr_factory_.GetWeakPtr(), callback_id.Clone());
 
-  InitializeFieldTrials(std::move(resolve_js_callback), show_names);
+  InitializeFieldTrials(std::move(resolve_js_callback));
 }
 
 void FieldTrialsHandlerBase::ResolveJsCallbackHelper(base::Value callback_id,
@@ -176,6 +180,10 @@ void FieldTrialsHandlerBase::HandleSetEnrollState(
     std::string_view trial_hash,
     std::string_view group_hash,
     bool enabled) {
+  if (!can_modify_) {
+    delegate_->ResolvePageCallback(callback_id, base::Value(false));
+    return;
+  }
   delegate_->ResolvePageCallback(
       callback_id,
       base::Value(SetOverride(

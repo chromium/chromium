@@ -18,7 +18,10 @@ class RuntimeMutableFeaturesHandler
     : public web::WebUIIOSMessageHandler,
       public metrics::RuntimeMutableFeaturesHandlerBase::Delegate {
  public:
-  RuntimeMutableFeaturesHandler();
+  // `show_names` controls whether unhashed study and group names are returned
+  // to the page. `can_modify` controls whether the handler allows pausing or
+  // resuming seed fetches and uploading variations seeds.
+  RuntimeMutableFeaturesHandler(bool show_names, bool can_modify);
 
   RuntimeMutableFeaturesHandler(const RuntimeMutableFeaturesHandler&) = delete;
   RuntimeMutableFeaturesHandler& operator=(

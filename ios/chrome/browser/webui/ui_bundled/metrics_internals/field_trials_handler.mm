@@ -6,24 +6,22 @@
 
 #import <string_view>
 
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/values.h"
-#import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/variations/service/variations_service.h"
-#import "google_apis/gaia/gaia_auth_util.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
-#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
-#import "ios/chrome/browser/signin/model/identity_manager_factory.h"
 #import "ios/web/public/webui/web_ui_ios.h"
 
 // LINT.IfChange(field_trials_handler)
 
-FieldTrialsHandler::FieldTrialsHandler(ProfileIOS* profile)
-    : profile_(profile),
-      base_handler_(std::make_unique<metrics::FieldTrialsHandlerBase>(
+FieldTrialsHandler::FieldTrialsHandler(bool show_names, bool can_modify)
+    : base_handler_(std::make_unique<metrics::FieldTrialsHandlerBase>(
           this,
           GetApplicationContext()->GetVariationsService(),
-          GetApplicationContext()->GetLocalState())) {}
+          GetApplicationContext()->GetLocalState(),
+          show_names,
+          can_modify)) {}
 
 FieldTrialsHandler::~FieldTrialsHandler() = default;
 
@@ -53,7 +51,7 @@ void FieldTrialsHandler::ResolvePageCallback(const base::ValueView callback_id,
 void FieldTrialsHandler::HandleFetchState(const base::ListValue& args) {
   // args[0]: Callback ID.
   CHECK_EQ(args.size(), 1U);
-  base_handler_->HandleFetchState(args[0], GetShowNames());
+  base_handler_->HandleFetchState(args[0]);
 }
 
 void FieldTrialsHandler::HandleSetEnrollState(const base::ListValue& args) {
@@ -76,21 +74,6 @@ void FieldTrialsHandler::HandleLookupTrialOrGroupName(
   // args[1]: Trial or group name (string).
   CHECK_EQ(args.size(), 2U);
   base_handler_->HandleLookupTrialOrGroupName(args[0], args[1].GetString());
-}
-
-bool FieldTrialsHandler::GetShowNames() {
-  bool always_show_names =
-#if defined(OFFICIAL_BUILD)
-      false;
-#else
-      true;
-#endif
-
-  return always_show_names ||
-         gaia::IsGoogleInternalAccountEmail(
-             IdentityManagerFactory::GetForProfile(profile_)
-                 ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-                 .email);
 }
 
 // LINT.ThenChange(//chrome/browser/ui/webui/metrics_internals/field_trials_handler.cc)

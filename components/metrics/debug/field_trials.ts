@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 import {CustomElement} from 'chrome://resources/js/custom_element.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {getTrustedHTML} from 'chrome://resources/js/static_types.js';
 
 import type {FieldTrialState, Group, HashNamed, HashNameMap, MetricsInternalsBrowserProxy, Trial} from './browser_proxy.js';
@@ -181,8 +182,12 @@ class ExperimentRow {
     if (group.forceEnabled) {
       this.setForceEnabled(true);
     }
+    const checkbox = this.root.querySelector('input')!;
+    if (!this.app.canModify) {
+      checkbox.disabled = true;
+    }
     this.update();
-    this.root.querySelector('input')!.addEventListener(
+    checkbox.addEventListener(
         'click', () => this.app.toggleForceEnable(trial, group));
   }
 
@@ -230,6 +235,8 @@ export class FieldTrialsAppElement extends CustomElement {
 
   // Whether changes require dom updates. Visible for testing.
   dirty = true;
+  // Whether the current profile is permitted to modify field trial overrides.
+  canModify = false;
   // The list of available trials.
   private trials: TrialRow[] = [];
   unhasher = new NameUnhasher();
@@ -329,6 +336,9 @@ export class FieldTrialsAppElement extends CustomElement {
   }
 
   toggleForceEnable(trial: Trial, group: Group) {
+    if (!this.canModify) {
+      return;
+    }
     group.forceEnabled = !group.forceEnabled;
     const trialRow = this.findTrialRow(trial);
     if (trialRow) {
@@ -346,12 +356,16 @@ export class FieldTrialsAppElement extends CustomElement {
     const waitingForTrialList = this.el('waiting-for-trial-list');
     waitingForTrialList.style.display = 'none';
 
+    this.canModify = loadTimeData.valueExists('canModifyMetricsInternals') &&
+        loadTimeData.getBoolean('canModifyMetricsInternals');
+    this.dataset['readOnly'] = String(!this.canModify);
+
     const trialListDiv = this.el('field-trial-list');
     this.trials = state.trials.map(t => new TrialRow(this, t));
     this.trials.sort((a, b) => a.sortKey().localeCompare(b.sortKey()));
     trialListDiv.replaceChildren(...this.trials.map(t => t.root));
     this.dirty = true;
-    if (state.restartRequired) {
+    if (this.canModify && state.restartRequired) {
       this.setRestartRequired_();
     }
     this.initFilter_();
