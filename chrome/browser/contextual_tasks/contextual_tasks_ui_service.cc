@@ -146,9 +146,11 @@ class ForcedEmbeddedPageParamsUserData : public base::SupportsUserData::Data {
   base::flat_map<std::string, std::string> params_;
 };
 
-bool CanUseForcedEmbeddedPageParamsOverride(const Profile* profile) {
+bool CanUseProfileDebugOverride(const Profile* profile) {
   return profile && !profile->IsOffTheRecord() && !profile->IsGuestSession();
 }
+
+const void* const kDebugUiBordersUserDataKey = &kDebugUiBordersUserDataKey;
 
 // Checks whether `url` already contains `key` with `value`, matching either the
 // GURL-canonicalized raw query value (needed for code points that
@@ -1895,7 +1897,7 @@ GURL ContextualTasksUiService::AddRequiredSidePanelUrlChanges(
 base::flat_map<std::string, std::string>
 ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
     const Profile* profile) {
-  if (CanUseForcedEmbeddedPageParamsOverride(profile)) {
+  if (CanUseProfileDebugOverride(profile)) {
     if (auto* user_data = static_cast<ForcedEmbeddedPageParamsUserData*>(
             profile->GetUserData(kForcedEmbeddedPageParamsUserDataKey))) {
       return user_data->params();
@@ -1908,7 +1910,7 @@ ContextualTasksUiService::GetForcedEmbeddedPageParamsForProfile(
 void ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
     Profile* profile,
     std::optional<base::flat_map<std::string, std::string>> params) {
-  if (!CanUseForcedEmbeddedPageParamsOverride(profile)) {
+  if (!CanUseProfileDebugOverride(profile)) {
     return;
   }
   if (!params.has_value()) {
@@ -1924,6 +1926,28 @@ void ContextualTasksUiService::SetForcedEmbeddedPageParamsOverrideForProfile(
   profile->SetUserData(
       kForcedEmbeddedPageParamsUserDataKey,
       std::make_unique<ForcedEmbeddedPageParamsUserData>(std::move(sanitized)));
+}
+
+// static
+bool ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+    const Profile* profile) {
+  return CanUseProfileDebugOverride(profile) &&
+         profile->GetUserData(kDebugUiBordersUserDataKey) != nullptr;
+}
+
+// static
+void ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(
+    Profile* profile,
+    bool enabled) {
+  if (!CanUseProfileDebugOverride(profile)) {
+    return;
+  }
+  if (enabled) {
+    profile->SetUserData(kDebugUiBordersUserDataKey,
+                         std::make_unique<base::SupportsUserData::Data>());
+  } else {
+    profile->RemoveUserData(kDebugUiBordersUserDataKey);
+  }
 }
 
 bool ContextualTasksUiService::IsWebContentsInSidePanel(

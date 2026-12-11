@@ -11,6 +11,7 @@ import {parseQueryParams} from 'chrome://contextual-tasks/internals/app.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 // <if expr="not is_android">
 import type {CrToggleElement} from 'chrome://resources/cr_elements/cr_toggle/cr_toggle.js';
+import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 // </if>
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
@@ -23,6 +24,8 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
   // <if expr="not is_android">
   private isRearchitectureEnabled_: boolean = true;
   // </if>
+  private debugUiBordersEnabled_: boolean = false;
+  private ignoreDebugUiBordersWrites_: boolean = false;
 
   constructor() {
     super([
@@ -32,6 +35,8 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
       'setForcedEmbeddedPageParams',
       'resetForcedEmbeddedPageParams',
       'getForcedEmbeddedPageParams',
+      'setDebugUiBordersEnabled',
+      'getDebugUiBordersEnabled',
       'getEligibilityState',
       'getSessionAndUserDataState',
     ]);
@@ -72,7 +77,27 @@ class TestContextualTasksInternalsPageHandler extends TestBrowserProxy
   setRearchitectureEnabled(enabled: boolean) {
     this.isRearchitectureEnabled_ = enabled;
   }
+
+  setInitialDebugUiBordersEnabled(enabled: boolean) {
+    this.debugUiBordersEnabled_ = enabled;
+  }
+
+  setIgnoreDebugUiBordersWrites(ignore: boolean) {
+    this.ignoreDebugUiBordersWrites_ = ignore;
+  }
   // </if>
+
+  setDebugUiBordersEnabled(enabled: boolean) {
+    this.methodCalled('setDebugUiBordersEnabled', enabled);
+    if (!this.ignoreDebugUiBordersWrites_) {
+      this.debugUiBordersEnabled_ = enabled;
+    }
+  }
+
+  getDebugUiBordersEnabled() {
+    this.methodCalled('getDebugUiBordersEnabled');
+    return Promise.resolve({enabled: this.debugUiBordersEnabled_});
+  }
 
   getEligibilityState() {
     this.methodCalled('getEligibilityState');
@@ -140,6 +165,9 @@ suite('ContextualTasksInternalsAppTest', () => {
     await handler.whenCalled('getForcedEmbeddedPageHost');
     await handler.whenCalled('getForcedEmbeddedPageParams');
     await handler.whenCalled('getEligibilityState');
+    // <if expr="not is_android">
+    await handler.whenCalled('getDebugUiBordersEnabled');
+    // </if>
     await microtasksFinished();
   });
 
@@ -342,11 +370,30 @@ suite('ContextualTasksInternalsAppTest', () => {
     assertEquals(
         'debugUiBordersDescription', toggle.getAttribute('aria-describedby'));
 
+    handler.resetResolver('setDebugUiBordersEnabled');
+    handler.resetResolver('getDebugUiBordersEnabled');
     toggle.click();
+    assertEquals(true, await handler.whenCalled('setDebugUiBordersEnabled'));
+    await handler.whenCalled('getDebugUiBordersEnabled');
     await microtasksFinished();
     assertTrue(toggle.checked);
 
+    handler.resetResolver('setDebugUiBordersEnabled');
+    handler.resetResolver('getDebugUiBordersEnabled');
     toggle.click();
+    assertEquals(false, await handler.whenCalled('setDebugUiBordersEnabled'));
+    await handler.whenCalled('getDebugUiBordersEnabled');
+    await microtasksFinished();
+    assertFalse(toggle.checked);
+
+    // When the browser ignores writes (e.g. off-the-record or Guest profiles),
+    // the toggle reconciles back to unchecked.
+    handler.setIgnoreDebugUiBordersWrites(true);
+    handler.resetResolver('setDebugUiBordersEnabled');
+    handler.resetResolver('getDebugUiBordersEnabled');
+    toggle.click();
+    assertEquals(true, await handler.whenCalled('setDebugUiBordersEnabled'));
+    await handler.whenCalled('getDebugUiBordersEnabled');
     await microtasksFinished();
     assertFalse(toggle.checked);
   });
@@ -367,6 +414,58 @@ suite('ContextualTasksInternalsAppTest', () => {
 
         assertEquals(
             null, app.shadowRoot.querySelector('#debugUiBordersToggle'));
+      });
+
+  test('loads initial Chrome-rendered UI debug borders state', async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    handler = new TestContextualTasksInternalsPageHandler();
+    handler.setInitialDebugUiBordersEnabled(true);
+    const {instance} = browserProxyFactory.createForTest(handler);
+    browserProxyFactory.setInstance(instance);
+
+    app = document.createElement('contextual-tasks-internals-app');
+    document.body.appendChild(app);
+    await handler.whenCalled('getEligibilityState');
+    await handler.whenCalled('getDebugUiBordersEnabled');
+    await microtasksFinished();
+
+    const toggle =
+        app.shadowRoot.querySelector<CrToggleElement>('#debugUiBordersToggle');
+    assertTrue(!!toggle);
+    assertTrue(toggle.checked);
+  });
+
+  test(
+      'ignores stale debug UI borders responses on rapid toggles', async () => {
+        const toggle = app.shadowRoot.querySelector<CrToggleElement>(
+            '#debugUiBordersToggle');
+        assertTrue(!!toggle);
+        const firstRead = new PromiseResolver<{enabled: boolean}>();
+        const secondRead = new PromiseResolver<{enabled: boolean}>();
+        const resolvers = [firstRead, secondRead];
+        let callIndex = 0;
+        const originalGet = handler.getDebugUiBordersEnabled.bind(handler);
+        handler.getDebugUiBordersEnabled = () => {
+          const resolver = resolvers[callIndex++];
+          return resolver ? resolver.promise : originalGet();
+        };
+
+        try {
+          toggle.click();
+          toggle.click();
+
+          // Resolve the newer response (false) before the older one (true); the
+          // stale response must not snap the toggle back to checked.
+          secondRead.resolve({enabled: false});
+          await microtasksFinished();
+          assertFalse(toggle.checked);
+
+          firstRead.resolve({enabled: true});
+          await microtasksFinished();
+          assertFalse(toggle.checked);
+        } finally {
+          handler.getDebugUiBordersEnabled = originalGet;
+        }
       });
   // </if>
 });

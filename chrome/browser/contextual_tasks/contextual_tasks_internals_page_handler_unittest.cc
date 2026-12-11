@@ -729,5 +729,104 @@ TEST_F(ContextualTasksInternalsPageHandlerTest,
             ToParamMap(primary_after_otr_future.Take()));
 }
 
+TEST_F(ContextualTasksInternalsPageHandlerTest,
+       DebugUiBorders_RoundTripsAndIsolatedAcrossProfilesAndOtr) {
+  {
+    base::test::TestFuture<bool> initial_future;
+    handler_->GetDebugUiBordersEnabled(initial_future.GetCallback());
+    EXPECT_FALSE(initial_future.Take());
+  }
+
+  handler_->SetDebugUiBordersEnabled(true);
+  {
+    base::test::TestFuture<bool> enabled_future;
+    handler_->GetDebugUiBordersEnabled(enabled_future.GetCallback());
+    EXPECT_TRUE(enabled_future.Take());
+  }
+
+  // A second regular profile starts disabled and writes stay isolated.
+  TestingProfile other_profile;
+  mojo::PendingRemote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      other_page_remote;
+  mojo::Receiver<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      other_page_receiver(&fake_page_,
+                          other_page_remote.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPageHandler>
+      other_handler_remote;
+  ContextualTasksInternalsPageHandler other_handler(
+      &other_profile, /*context_service=*/nullptr,
+      /*optimization_guide_keyed_service=*/nullptr,
+      other_handler_remote.BindNewPipeAndPassReceiver(),
+      std::move(other_page_remote));
+
+  {
+    base::test::TestFuture<bool> other_future;
+    other_handler.GetDebugUiBordersEnabled(other_future.GetCallback());
+    EXPECT_FALSE(other_future.Take());
+  }
+
+  // Off-the-record profiles read false and ignore writes.
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  mojo::PendingRemote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      otr_page_remote;
+  mojo::Receiver<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      otr_page_receiver(&fake_page_,
+                        otr_page_remote.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPageHandler>
+      otr_handler_remote;
+  ContextualTasksInternalsPageHandler otr_handler(
+      otr_profile, /*context_service=*/nullptr,
+      /*optimization_guide_keyed_service=*/nullptr,
+      otr_handler_remote.BindNewPipeAndPassReceiver(),
+      std::move(otr_page_remote));
+
+  otr_handler.SetDebugUiBordersEnabled(true);
+  {
+    base::test::TestFuture<bool> otr_future;
+    otr_handler.GetDebugUiBordersEnabled(otr_future.GetCallback());
+    EXPECT_FALSE(otr_future.Take());
+  }
+
+  // Guest profiles read false and ignore writes.
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  mojo::PendingRemote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      guest_page_remote;
+  mojo::Receiver<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPage>
+      guest_page_receiver(&fake_page_,
+                          guest_page_remote.InitWithNewPipeAndPassReceiver());
+  mojo::Remote<
+      contextual_tasks_internals::mojom::ContextualTasksInternalsPageHandler>
+      guest_handler_remote;
+  ContextualTasksInternalsPageHandler guest_handler(
+      guest_profile.get(), /*context_service=*/nullptr,
+      /*optimization_guide_keyed_service=*/nullptr,
+      guest_handler_remote.BindNewPipeAndPassReceiver(),
+      std::move(guest_page_remote));
+
+  guest_handler.SetDebugUiBordersEnabled(true);
+  {
+    base::test::TestFuture<bool> guest_future;
+    guest_handler.GetDebugUiBordersEnabled(guest_future.GetCallback());
+    EXPECT_FALSE(guest_future.Take());
+  }
+
+  handler_->SetDebugUiBordersEnabled(false);
+  {
+    base::test::TestFuture<bool> disabled_future;
+    handler_->GetDebugUiBordersEnabled(disabled_future.GetCallback());
+    EXPECT_FALSE(disabled_future.Take());
+  }
+}
+
 }  // namespace
 }  // namespace contextual_tasks

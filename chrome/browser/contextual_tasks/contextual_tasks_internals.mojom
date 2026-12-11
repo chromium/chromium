@@ -369,6 +369,15 @@ interface ContextualTasksInternalsPageHandler {
   // receive the feature param default.
   GetForcedEmbeddedPageParams() => (array<QueryParam> params);
 
+  // Sets whether dashed red debug borders are enabled for Chrome-rendered
+  // Contextual Tasks UI surfaces in the current profile for this browser
+  // session. Ignored for off-the-record and Guest profiles.
+  SetDebugUiBordersEnabled(bool enabled);
+  // Returns whether dashed red debug borders are currently enabled for
+  // Chrome-rendered Contextual Tasks UI surfaces in the current profile.
+  // Always returns false for off-the-record and Guest profiles.
+  GetDebugUiBordersEnabled() => (bool enabled);
+
   // Gets the current eligibility state for entering AI mode / cobrowsing.
   GetEligibilityState() => (EligibilityState state);
 

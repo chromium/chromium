@@ -3371,6 +3371,56 @@ TEST_F(ContextualTasksUiServiceTest,
 }
 
 TEST_F(ContextualTasksUiServiceTest,
+       DebugUiBorders_DefaultsOffAndScopedPerProfileExcludesOtrAndGuest) {
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(nullptr));
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(nullptr, true);
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(nullptr));
+
+  EXPECT_FALSE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      profile_.get()));
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(profile_.get(),
+                                                               true);
+  EXPECT_TRUE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      profile_.get()));
+
+  // A second regular profile does not inherit `profile_`'s debug border state.
+  TestingProfile other_profile;
+  EXPECT_FALSE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      &other_profile));
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(&other_profile,
+                                                               false);
+  EXPECT_TRUE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      profile_.get()));
+
+  // Off-the-record profiles always return false and ignore writes.
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(otr_profile));
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(otr_profile,
+                                                               true);
+  EXPECT_FALSE(
+      ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(otr_profile));
+
+  // Guest profiles always return false and ignore writes.
+  std::unique_ptr<TestingProfile> guest_profile =
+      TestingProfile::Builder().SetGuestSession().Build();
+  EXPECT_FALSE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      guest_profile.get()));
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(
+      guest_profile.get(), true);
+  EXPECT_FALSE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      guest_profile.get()));
+
+  ContextualTasksUiService::SetDebugUiBordersEnabledForProfile(profile_.get(),
+                                                               false);
+  EXPECT_FALSE(ContextualTasksUiService::IsDebugUiBordersEnabledForProfile(
+      profile_.get()));
+}
+
+TEST_F(ContextualTasksUiServiceTest,
        ForcedEmbeddedPageParams_InvalidEntriesFilteredAndNoLoop) {
   auto web_contents = content::WebContentsTester::CreateTestWebContents(
       profile_.get(), content::SiteInstance::Create(profile_.get()));

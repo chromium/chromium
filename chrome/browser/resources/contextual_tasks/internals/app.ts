@@ -15,6 +15,9 @@ import './session_state_tab.js';
 
 import type {CrInputElement} from '//resources/cr_elements/cr_input/cr_input.js';
 import type {CrSliderElement} from '//resources/cr_elements/cr_slider/cr_slider.js';
+// <if expr="not is_android">
+import type {CrToggleElement} from '//resources/cr_elements/cr_toggle/cr_toggle.js';
+// </if>
 import {isMac} from '//resources/js/platform.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {Time} from '//resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -212,6 +215,9 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
   protected accessor eligibilityState_: EligibilityState|null = null;
 
   private proxy_: BrowserProxy = browserProxyFactory.getInstance();
+  // <if expr="not is_android">
+  private debugUiBordersRequestId_: number = 0;
+  // </if>
   private keydownListener_:
       (e: KeyboardEvent) => void = this.onKeydown_.bind(this);
 
@@ -222,18 +228,27 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     document.addEventListener('keydown', this.keydownListener_);
     this.refreshCurrentHost_();
     this.refreshCurrentParams_();
+    // <if expr="not is_android">
+    this.refreshDebugUiBorders_();
+    // </if>
     this.refreshEligibility_();
     this.syncTabsWithUrlHash_();
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    // <if expr="not is_android">
+    ++this.debugUiBordersRequestId_;
+    // </if>
     document.removeEventListener('keydown', this.keydownListener_);
   }
 
   private refreshAll_() {
     this.refreshCurrentHost_();
     this.refreshCurrentParams_();
+    // <if expr="not is_android">
+    this.refreshDebugUiBorders_();
+    // </if>
     this.refreshEligibility_();
     this.$.sessionStateTab.refresh();
   }
@@ -312,6 +327,22 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
     }
     this.currentParams_ = nextParams;
   }
+
+  // <if expr="not is_android">
+  private async refreshDebugUiBorders_() {
+    const requestId = ++this.debugUiBordersRequestId_;
+    const response = await this.proxy_.handler.getDebugUiBordersEnabled();
+    if (!this.isConnected || requestId !== this.debugUiBordersRequestId_) {
+      return;
+    }
+    this.debugUiBordersEnabled_ = response.enabled;
+    const toggle =
+        this.shadowRoot.querySelector<CrToggleElement>('#debugUiBordersToggle');
+    if (toggle) {
+      toggle.checked = response.enabled;
+    }
+  }
+  // </if>
 
   protected getForcedParamEntries_(): Array<[string, string]> {
     return Array.from(this.currentParams_.entries())
@@ -580,8 +611,10 @@ export class ContextualTasksInternalsAppElement extends CrLitElement {
   }
 
   // <if expr="not is_android">
-  protected onDebugUiBordersChange_(e: CustomEvent<boolean>) {
+  protected async onDebugUiBordersChange_(e: CustomEvent<boolean>) {
     this.debugUiBordersEnabled_ = e.detail;
+    this.proxy_.handler.setDebugUiBordersEnabled(e.detail);
+    await this.refreshDebugUiBorders_();
   }
   // </if>
 

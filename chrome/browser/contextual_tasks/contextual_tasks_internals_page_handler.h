@@ -68,6 +68,9 @@ class ContextualTasksInternalsPageHandler
   void ResetForcedEmbeddedPageParams() override;
   void GetForcedEmbeddedPageParams(
       GetForcedEmbeddedPageParamsCallback callback) override;
+  void SetDebugUiBordersEnabled(bool enabled) override;
+  void GetDebugUiBordersEnabled(
+      GetDebugUiBordersEnabledCallback callback) override;
   void GetEligibilityState(GetEligibilityStateCallback callback) override;
   void GetSessionAndUserDataState(
       GetSessionAndUserDataStateCallback callback) override;

@@ -732,6 +732,18 @@ void ContextualTasksInternalsPageHandler::GetForcedEmbeddedPageParams(
   std::move(callback).Run(std::move(result));
 }
 
+void ContextualTasksInternalsPageHandler::SetDebugUiBordersEnabled(
+    bool enabled) {
+  contextual_tasks::ContextualTasksUiService::
+      SetDebugUiBordersEnabledForProfile(profile_, enabled);
+}
+
+void ContextualTasksInternalsPageHandler::GetDebugUiBordersEnabled(
+    GetDebugUiBordersEnabledCallback callback) {
+  std::move(callback).Run(contextual_tasks::ContextualTasksUiService::
+                              IsDebugUiBordersEnabledForProfile(profile_));
+}
+
 void ContextualTasksInternalsPageHandler::GetEligibilityState(
     GetEligibilityStateCallback callback) {
   auto state = contextual_tasks_internals::mojom::EligibilityState::New();

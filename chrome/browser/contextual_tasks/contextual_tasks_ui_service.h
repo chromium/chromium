@@ -533,6 +533,17 @@ class ContextualTasksUiService : public KeyedService {
       Profile* profile,
       std::optional<base::flat_map<std::string, std::string>> params);
 
+  // Returns whether dashed red debug borders are enabled for Chrome-rendered
+  // Contextual Tasks UI surfaces in `profile`. Defaults to false and always
+  // returns false for null, off-the-record, and Guest profiles.
+  static bool IsDebugUiBordersEnabledForProfile(const Profile* profile);
+
+  // Sets whether dashed red debug borders are enabled for Chrome-rendered
+  // Contextual Tasks UI surfaces in `profile` for the current browser session.
+  // Ignored for null, off-the-record, and Guest profiles.
+  static void SetDebugUiBordersEnabledForProfile(Profile* profile,
+                                                 bool enabled);
+
  protected:
   friend class ContextualTasksUiServiceTest;
 
