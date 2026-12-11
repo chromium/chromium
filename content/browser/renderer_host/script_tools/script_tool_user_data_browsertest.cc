@@ -142,21 +142,21 @@ class ScriptToolUserDataBrowserTest : public ContentBrowserTest {
     tool->natural_language_properties =
         blink::mojom::NaturalLanguageProperties::New();
     tool->natural_language_properties->description = std::string(name);
-    tool->exposed_origins = {exposed_origin};
     base::test::TestFuture<void> register_future;
     auto* user_data =
         ScriptToolDocumentUserData::GetOrCreateForCurrentDocument(rfh);
-    user_data->RegisterScriptTool(std::move(tool),
+    user_data->RegisterScriptTool(std::move(tool), {exposed_origin},
                                   register_future.GetCallback());
     if (!register_future.Wait()) {
       return false;
     }
     user_data = ScriptToolDocumentUserData::GetForCurrentDocument(rfh);
     return user_data &&
-           std::ranges::any_of(user_data->script_tools(),
-                               [&](const blink::mojom::ScriptToolPtr& t) {
-                                 return t->name == name;
-                               });
+           std::ranges::any_of(
+               user_data->script_tools(),
+               [&](const ScriptToolDocumentUserData::RegisteredScriptTool& t) {
+                 return t.tool->name == name;
+               });
   }
 
   // Queries `GetScriptTools()` for `rfh` synchronously.

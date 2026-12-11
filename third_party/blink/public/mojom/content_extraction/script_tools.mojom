@@ -65,8 +65,6 @@ struct ScriptTool {
   // These directly map to the corresponding fields in the web API.
   string name;
   NaturalLanguageProperties? natural_language_properties;
-  // See the documentation in `model_context.idl` for more about this member.
-  array<url.mojom.Origin> exposed_origins;
 };
 
 // A `ScriptTool` as exposed to a (possibly cross-document) caller of
@@ -84,8 +82,8 @@ struct ExposedScriptTool {
   // a tool is only ever exposed to documents that are same-origin with it,
   // i.e., ones that share that exact opaque origin (in practice, the
   // registering document itself), since an opaque origin can't be listed in
-  // `ScriptTool::exposed_origins` or matched by `GetScriptTools()`'s
-  // `from_origins`.
+  // the `exposed_origins` of `ModelContextHost.RegisterScriptTool()` or matched
+  // by `GetScriptTools()`'s `from_origins`.
   url.mojom.Origin origin;
 };
 
@@ -129,8 +127,11 @@ interface ModelContextHost {
 
   // Registers a WebMCP script tool hosted in the caller document. The
   // registration goes to the browser process, so it can alert other relevant
-  // frames in the tree about the new tool.
-  RegisterScriptTool(ScriptTool tool) => ();
+  // frames in the tree about the new tool. `exposed_origins` are the origins,
+  // besides the caller's own, that the tool is exposed to; see the
+  // documentation in `model_context.idl` for more about this member.
+  RegisterScriptTool(ScriptTool tool, array<url.mojom.Origin> exposed_origins)
+      => ();
 
   // Unregisters a previously-declared tool. When this is called, `tool_id` is
   // guaranteed to match an existing tool; if this invariant is not upheld, the

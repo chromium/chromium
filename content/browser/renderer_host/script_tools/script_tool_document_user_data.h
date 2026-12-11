@@ -46,6 +46,7 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
       mojo::PendingAssociatedRemote<blink::mojom::ModelContext> model_context)
       override;
   void RegisterScriptTool(blink::mojom::ScriptToolPtr tool,
+                          const std::vector<url::Origin>& exposed_origins,
                           RegisterScriptToolCallback callback) override;
   void UnregisterScriptTool(const blink::ScriptToolToken& tool_id) override;
   void GetScriptTools(const std::vector<url::Origin>& from_origins,
@@ -67,9 +68,20 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
       const blink::ContinuationToken& token,
       RedeemContinuationTokenCallback callback) override;
 
-  std::vector<blink::mojom::ScriptToolPtr>& script_tools() {
-    return script_tools_;
-  }
+  // A tool registered by this document, with the origins (besides this
+  // document's) that it's exposed to.
+  struct RegisteredScriptTool {
+    RegisteredScriptTool(blink::mojom::ScriptToolPtr tool,
+                         std::vector<url::Origin> exposed_origins);
+    RegisteredScriptTool(RegisteredScriptTool&&);
+    RegisteredScriptTool& operator=(RegisteredScriptTool&&);
+    ~RegisteredScriptTool();
+
+    blink::mojom::ScriptToolPtr tool;
+    std::vector<url::Origin> exposed_origins;
+  };
+
+  std::vector<RegisteredScriptTool>& script_tools() { return script_tools_; }
 
   bool script_tools_waiting() const { return script_tools_waiting_; }
 
@@ -89,7 +101,7 @@ class CONTENT_EXPORT ScriptToolDocumentUserData
   mojo::AssociatedReceiver<blink::mojom::ModelContextHost> receiver_{this};
   mojo::AssociatedRemote<blink::mojom::ModelContext> model_context_remote_;
 
-  std::vector<blink::mojom::ScriptToolPtr> script_tools_;
+  std::vector<RegisteredScriptTool> script_tools_;
 
   // Whether the document is waiting for script tools to be ready
   // via unsettled Promises passed to modelContext.waitForToolsUntil().

@@ -118,8 +118,21 @@ void ScriptToolDocumentUserData::BindModelContext(
   model_context_remote_.Bind(std::move(model_context));
 }
 
+ScriptToolDocumentUserData::RegisteredScriptTool::RegisteredScriptTool(
+    blink::mojom::ScriptToolPtr tool,
+    std::vector<url::Origin> exposed_origins)
+    : tool(std::move(tool)), exposed_origins(std::move(exposed_origins)) {}
+ScriptToolDocumentUserData::RegisteredScriptTool::RegisteredScriptTool(
+    RegisteredScriptTool&&) = default;
+ScriptToolDocumentUserData::RegisteredScriptTool&
+ScriptToolDocumentUserData::RegisteredScriptTool::operator=(
+    RegisteredScriptTool&&) = default;
+ScriptToolDocumentUserData::RegisteredScriptTool::~RegisteredScriptTool() =
+    default;
+
 void ScriptToolDocumentUserData::RegisterScriptTool(
     blink::mojom::ScriptToolPtr tool,
+    const std::vector<url::Origin>& exposed_origins,
     RegisterScriptToolCallback callback) {
   if (!IsWebMCPEnabled(render_frame_host())) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
@@ -144,10 +157,9 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
   // renderer mints this ID, but the browser verifies that it is valid and
   // unique.
   if (!tool->tool_id || !blink::IsValidScriptToolToken(*tool->tool_id) ||
-      std::ranges::any_of(script_tools_,
-                          [&](const blink::mojom::ScriptToolPtr& t) {
-                            return t->tool_id == tool->tool_id;
-                          })) {
+      std::ranges::any_of(script_tools_, [&](const RegisteredScriptTool& t) {
+        return t.tool->tool_id == tool->tool_id;
+      })) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(
         render_frame_host().GetProcess(),
@@ -159,10 +171,9 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
   // Kill the renderer if it tries to register a duplicate tool name (*even* if
   // `tool_id` is unique), because the renderer should prevent this. Tools must
   // be unique in both ID and name within `this`.
-  if (std::ranges::any_of(script_tools_,
-                          [&](const blink::mojom::ScriptToolPtr& t) {
-                            return t->name == tool->name;
-                          })) {
+  if (std::ranges::any_of(script_tools_, [&](const RegisteredScriptTool& t) {
+        return t.tool->name == tool->name;
+      })) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
     bad_message::ReceivedBadMessage(
         render_frame_host().GetProcess(),
@@ -171,7 +182,7 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
     return;
   }
 
-  for (const auto& origin : tool->exposed_origins) {
+  for (const auto& origin : exposed_origins) {
     if (!network::IsOriginPotentiallyTrustworthy(origin)) {
       // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
       bad_message::ReceivedBadMessage(
@@ -182,8 +193,7 @@ void ScriptToolDocumentUserData::RegisterScriptTool(
     }
   }
 
-  std::vector<url::Origin> exposed_origins = tool->exposed_origins;
-  script_tools_.push_back(std::move(tool));
+  script_tools_.emplace_back(std::move(tool), exposed_origins);
   LegacyNotifyToolChangeToFrameTree(exposed_origins);
   std::move(callback).Run();
 }
@@ -198,8 +208,8 @@ void ScriptToolDocumentUserData::UnregisterScriptTool(
   }
 
   auto it = std::find_if(script_tools_.begin(), script_tools_.end(),
-                         [&](const blink::mojom::ScriptToolPtr& t) {
-                           return t->tool_id == tool_id;
+                         [&](const RegisteredScriptTool& t) {
+                           return t.tool->tool_id == tool_id;
                          });
   if (it == script_tools_.end()) {
     // TODO(crbug.com/573662751): Migrate to mojo::ReportBadMessage.
@@ -209,7 +219,7 @@ void ScriptToolDocumentUserData::UnregisterScriptTool(
     return;
   }
 
-  std::vector<url::Origin> exposed_origins = (*it)->exposed_origins;
+  std::vector<url::Origin> exposed_origins = std::move(it->exposed_origins);
 
   script_tools_.erase(it);
 
@@ -385,8 +395,8 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
 
   auto& tools = target_data->script_tools();
   auto it = std::find_if(tools.begin(), tools.end(),
-                         [&](const blink::mojom::ScriptToolPtr& t) {
-                           return t->tool_id == tool_id;
+                         [&](const RegisteredScriptTool& t) {
+                           return t.tool->tool_id == tool_id;
                          });
 
   // Don't kill the renderer, since legitimate script can provide the id of a
@@ -404,7 +414,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
   // access.
   if (!script_tools_utils::IsScriptToolExposedToOrigin(
           /*tool_owner_origin=*/target_rfh->GetLastCommittedOrigin(),
-          (*it)->exposed_origins,
+          it->exposed_origins,
           /*accessing_origin=*/render_frame_host().GetLastCommittedOrigin())) {
     std::move(callback).Run(
         std::nullopt,
@@ -421,7 +431,7 @@ void ScriptToolDocumentUserData::ExecuteRemoteScriptTool(
       static_cast<RenderFrameHostImpl&>(render_frame_host()).GetDocumentToken();
   execution.target_token = target_rfh->GetDocumentToken();
   execution.target_document = target_rfh->GetWeakDocumentPtr();
-  execution.tool_name = (*it)->name;
+  execution.tool_name = it->tool->name;
   execution.input_arguments = input_arguments;
   execution.callback = std::move(callback);
   page_data->AddPendingScriptToolExecution(invocation_id, std::move(execution));

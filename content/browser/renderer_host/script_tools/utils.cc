@@ -60,16 +60,12 @@ std::vector<blink::mojom::ExposedScriptToolPtr> GetToolsAccessibleTo(
 
   const auto& local_tools = data->script_tools();
   for (const auto& t : local_tools) {
-    if (!IsScriptToolExposedToOrigin(tool_owner_origin, t->exposed_origins,
+    if (!IsScriptToolExposedToOrigin(tool_owner_origin, t.exposed_origins,
                                      /*accessing_origin=*/caller_origin)) {
       continue;
     }
 
-    blink::mojom::ScriptToolPtr exposed_tool = t.Clone();
-
-    // Clear `exposed_origins` to prevent leaking the full list of
-    // authorized origins to the calling renderer process.
-    exposed_tool->exposed_origins.clear();
+    blink::mojom::ScriptToolPtr exposed_tool = t.tool.Clone();
 
     all_tools.push_back(blink::mojom::ExposedScriptTool::New(
         std::move(exposed_tool), *token, tool_owner_origin));

@@ -519,7 +519,6 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
   auto script_tool = mojom::blink::ScriptTool::New();
   script_tool->tool_id = tool_id;
   script_tool->name = name;
-  script_tool->exposed_origins = std::move(*exposed_origins);
 
   if (natural_language_properties) {
     auto mojo_natural_language_properties =
@@ -560,7 +559,7 @@ ScriptPromise<IDLUndefined> ModelContext::RegisterTool(
 
   tool_map_.insert(tool_id, tool_data);
   model_context_host_remote_->RegisterScriptTool(
-      tool_data->ScriptTool().Clone(),
+      tool_data->ScriptTool().Clone(), std::move(*exposed_origins),
       blink::BindOnce(
           [](ScriptPromiseResolver<IDLUndefined>* resolver) {
             resolver->Resolve();
@@ -1008,7 +1007,9 @@ bool ModelContext::RegisterDeclarativeTool(
 
   tool_map_.insert(tool_id, tool_data);
   model_context_host_remote_->RegisterScriptTool(
-      tool_data->ScriptTool().Clone(), base::DoNothing());
+      tool_data->ScriptTool().Clone(),
+      /*exposed_origins=*/Vector<scoped_refptr<const SecurityOrigin>>(),
+      base::DoNothing());
   probe::WebMCPToolAdded(document_, *tool_data);
   MaybeRecordToolCount();
   return true;

@@ -102,8 +102,10 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
     model_context_.Bind(std::move(model_context));
   }
 
-  void RegisterScriptTool(mojom::blink::ScriptToolPtr tool,
-                          RegisterScriptToolCallback callback) override {
+  void RegisterScriptTool(
+      mojom::blink::ScriptToolPtr tool,
+      const Vector<scoped_refptr<const SecurityOrigin>>& exposed_origins,
+      RegisterScriptToolCallback callback) override {
     tool_names_by_id_.insert(*tool->tool_id, tool->name);
     registered_tools_.push_back(tool->name);
     if (model_context_.is_bound()) {
