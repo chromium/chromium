@@ -15,12 +15,17 @@
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/glic/browser_ui/glic_button_controller.h"
+#include "chrome/browser/glic/glic_pref_names_internal.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/interaction/browser_elements.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/pref_names.h"
+#include "chrome/grit/generated_resources.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/user_education/common/feature_promo/feature_promo_controller.h"
+#include "ui/base/l10n/l10n_util.h"
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 namespace glic {
@@ -55,6 +60,24 @@ bool IsSelfStartedOpen(mojom::InvocationSource source) {
       return false;
   }
 }
+
+#if !BUILDFLAG(IS_ANDROID)
+// Asks User Education to show the Ask Gemini Wayfinding tip in `window`. User
+// Education decides whether the tip shows.
+void MaybeShowWayfindingTip(BrowserWindowInterface& window) {
+  auto* user_education = BrowserUserEducationInterface::From(&window);
+  if (!user_education) {
+    return;
+  }
+  user_education::FeaturePromoParams params(
+      feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
+  params.body_params =
+      l10n_util::GetStringUTF16(IDS_GLIC_WAYFINDING_TIP_CLICK_HERE);
+  params.screen_reader_params = l10n_util::GetStringUTF16(
+      IDS_GLIC_WAYFINDING_TIP_CLICK_HERE_SCREENREADER);
+  user_education->MaybeShowFeaturePromo(std::move(params));
+}
+#endif  // !BUILDFLAG(IS_ANDROID)
 
 }  // namespace
 
@@ -102,7 +125,8 @@ void GlicWayfindingController::OnToggleWhileShowing(
 
 void GlicWayfindingController::OnUserLeftPanel(
     const GlicMetricReporter& reporter,
-    BrowserWindowInterface& window) {
+    BrowserWindowInterface& window,
+    bool closed_by_user) {
   // Wayfinding isn't created on Android.
 #if !BUILDFLAG(IS_ANDROID)
   const SkipState skip = GetSkipState(window);
@@ -116,6 +140,12 @@ void GlicWayfindingController::OnUserLeftPanel(
     return;
   }
   button_controller->PlayWayfindingCue();
+  // The tip is for closing the panel or its tab, once the user has sent a
+  // prompt.
+  if (closed_by_user &&
+      pref_service_->HasPrefPath(prefs::kGlicLastPromptTime)) {
+    MaybeShowWayfindingTip(window);
+  }
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 

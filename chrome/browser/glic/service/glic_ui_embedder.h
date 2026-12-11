@@ -45,8 +45,10 @@ class GlicUiEmbedder {
     // Called before DidCloseFor() when the user closed the panel (close
     // button, Esc) or switched to another tab in `window`. Closes the user
     // didn't cause, e.g. a conversation switch or another side panel replacing
-    // Glic, are not reported.
-    virtual void OnUserLeftPanel(BrowserWindowInterface& window) {}
+    // Glic, are not reported. `closed_by_user` is true for the close button,
+    // Esc or closing the tab, and false for a tab switch.
+    virtual void OnUserLeftPanel(BrowserWindowInterface& window,
+                                 bool closed_by_user) {}
     virtual Host& host() = 0;
     virtual void Show(ShowOptions options) = 0;
     // Closes the side panel UI and opens the floating UI for this instance.

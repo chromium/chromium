@@ -1,0 +1,278 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include <optional>
+
+#include "base/functional/callback_helpers.h"
+#include "base/metrics/field_trial_params.h"
+#include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
+#include "chrome/browser/browser_process.h"
+#include "chrome/browser/glic/glic_pref_names.h"
+#include "chrome/browser/glic/glic_pref_names_internal.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/host/host.h"
+#include "chrome/browser/glic/public/features.h"
+#include "chrome/browser/glic/service/glic_instance_impl.h"
+#include "chrome/browser/glic/service/glic_ui_embedder.h"
+#include "chrome/browser/glic/service/glic_wayfinding_controller.h"
+#include "chrome/browser/glic/test_support/interactive_glic_test.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_commands.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_ui.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/user_education/browser_user_education_interface.h"
+#include "chrome/common/pref_names.h"
+#include "chrome/test/user_education/interactive_feature_promo_test.h"
+#include "components/feature_engagement/public/feature_constants.h"
+#include "components/prefs/pref_service.h"
+#include "components/user_education/views/help_bubble_view.h"
+#include "content/public/test/browser_test.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/accelerators/accelerator.h"
+#include "ui/base/interaction/element_identifier.h"
+#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/focus/focus_manager.h"
+#include "ui/views/view.h"
+#include "url/gurl.h"
+
+namespace glic {
+
+namespace {
+
+DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kSecondTab);
+
+class GlicWayfindingTipInteractiveTest
+    : public test::InteractiveGlicFeaturePromoTest {
+ public:
+  explicit GlicWayfindingTipInteractiveTest(
+      const base::FieldTrialParams& wayfinding_params = {})
+      : test::InteractiveGlicFeaturePromoTest(
+            base::FieldTrialParams(),
+            GlicTestEnvironmentConfig(),
+            UseDefaultTrackerAllowingPromos(
+                {feature_engagement::kIPHGlicAskGeminiWayfindingFeature,
+                 feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature}),
+            ClockMode::kUseDefaultClock) {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        features::kGlicAskGeminiWayfinding, wayfinding_params);
+  }
+
+ protected:
+  // Records that the user has sent Gemini a prompt.
+  auto SetPromptSent() {
+    return Do([this]() {
+      browser()->GetProfile()->GetPrefs()->SetTime(prefs::kGlicLastPromptTime,
+                                                   base::Time::Now());
+    });
+  }
+
+  // Opens Glic the way the right-click menu does.
+  auto OpenFromRightClick() {
+    return Steps(ToggleGlicWindowFromSource(
+                     GlicWindowMode::kDetached, ui::ElementIdentifier(),
+                     mojom::InvocationSource::kWebContentsContextMenuPage),
+                 WaitForGlicOpen());
+  }
+
+  // Closes Glic the way the panel's close button does.
+  auto CloseFromPanel() {
+    return Steps(Do([this]() { GetGlicInstanceImpl()->host().ClosePanel(); }),
+                 WaitForGlicClose());
+  }
+
+  // Checks that the tip isn't showing or waiting to show, after letting the
+  // posted Wayfinding check run.
+  auto CheckNoTip() {
+    return CheckResult(
+        [this]() {
+          base::RunLoop().RunUntilIdle();
+          auto* user_education = BrowserUserEducationInterface::From(browser());
+          return user_education->IsFeaturePromoActive(
+                     feature_engagement::kIPHGlicAskGeminiWayfindingFeature) ||
+                 user_education->IsFeaturePromoQueued(
+                     feature_engagement::kIPHGlicAskGeminiWayfindingFeature);
+        },
+        false, "CheckNoTip");
+  }
+
+  auto CheckCueResult(WayfindingCueResult result) {
+    return CheckResult(
+        [this, result]() {
+          return histograms_.GetBucketCount("Glic.Wayfinding.CueResult",
+                                            result);
+        },
+        1, "CheckCueResult");
+  }
+
+  auto CheckCueCount(int count) {
+    return CheckResult(
+        [this]() {
+          return browser()->GetProfile()->GetPrefs()->GetInteger(
+              prefs::kGlicWayfindingCueCount);
+        },
+        count, "CheckCueCount");
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  base::HistogramTester histograms_;
+};
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, UserCloseShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, TabCloseShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), AddInstrumentedTab(kSecondTab, GURL("about:blank")),
+      SelectTab(kTabStripElementId, 0), OpenFromRightClick(),
+      Do([this]() { chrome::CloseTab(browser()); }),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       NoTipBeforeAPromptIsSent) {
+  RunTestSequence(OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
+                  CheckCueResult(WayfindingCueResult::kWouldCue),
+                  CheckCueCount(1));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, NoTipOnTabSwitch) {
+  RunTestSequence(SetPromptSent(), OpenFromRightClick(),
+                  AddInstrumentedTab(kSecondTab, GURL("about:blank")),
+                  WaitForGlicClose(), CheckNoTip(),
+                  CheckCueResult(WayfindingCueResult::kWouldCue),
+                  CheckCueCount(1));
+}
+
+// User Education doesn't block toasts for this policy, so Wayfinding must.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       NoTipWhenPolicyTurnsOffPromotions) {
+  RunTestSequence(Do([]() {
+                    g_browser_process->local_state()->SetBoolean(
+                        ::prefs::kPromotionsEnabled, false);
+                  }),
+                  SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+                  CheckNoTip(),
+                  CheckCueResult(WayfindingCueResult::kPromotionsDisabled),
+                  CheckCueCount(0));
+}
+
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       NoTipWithinADayOfTheLastCue) {
+  RunTestSequence(
+      Do([this]() {
+        browser()->GetProfile()->GetPrefs()->SetTime(
+            prefs::kGlicWayfindingLastCueTime, base::Time::Now());
+      }),
+      SetPromptSent(), OpenFromRightClick(), CloseFromPanel(), CheckNoTip(),
+      CheckCueResult(WayfindingCueResult::kNotEnoughTimeBetweenCues),
+      CheckCueCount(0));
+}
+
+// Closing a daisy-chained tab while Glic is still open on the first tab does
+// not show the tip or burn a cap; closing the remaining panel then shows it.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       DaisyChainedTabCloseThenPanelCloseShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), Do([this]() {
+        GetGlicInstanceImpl()->CreateTab(
+            embedded_test_server()->GetURL("/empty.html"),
+            /*open_in_background=*/false, std::nullopt, base::DoNothing(),
+            /*show_side_panel=*/true);
+      }),
+      CheckResult([this]() { return browser()->tab_strip_model()->count(); }, 2,
+                  "DaisyChainedTabCreated"),
+      WaitForGlicOpen(), Do([this]() { chrome::CloseTab(browser()); }),
+      WaitForGlicOpen(), CheckNoTip(), CheckCueCount(0), CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Closing the focused Glic panel with Esc counts as a user close and shows the
+// tip.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest, EscKeyCloseShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), Do([this]() {
+        views::View* view =
+            GetGlicInstanceImpl()->GetActiveEmbedder()->GetView().get();
+        ASSERT_TRUE(view);
+        view->RequestFocus();
+        view->GetFocusManager()->ProcessAccelerator(
+            ui::Accelerator(ui::VKEY_ESCAPE, ui::EF_NONE));
+      }),
+      WaitForGlicClose(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Dismissing another IPH while Glic is open still allows the Wayfinding tip to
+// show when Glic closes afterward.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       DismissingOtherIphWithPanelOpenThenCloseShowsTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(),
+      MaybeShowPromo(feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature),
+      PressButton(user_education::HelpBubbleView::kCloseButtonIdForTesting),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      CloseFromPanel(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckCueResult(WayfindingCueResult::kWouldCue), CheckCueCount(1));
+}
+
+// Another IPH showing when Glic closes skips the Wayfinding tip without burning
+// a cap, and does not queue the tip behind the other IPH.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       OtherPromoShowingSkipsWithoutUsingCapAndDoesNotQueue) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(),
+      MaybeShowPromo(feature_engagement::kIPHTabGroupsSaveV2CloseGroupFeature),
+      CloseFromPanel(), CheckNoTip(),
+      CheckCueResult(WayfindingCueResult::kPromoShowing), CheckCueCount(0),
+      PressButton(user_education::HelpBubbleView::kCloseButtonIdForTesting),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      CheckNoTip(), CheckCueCount(0));
+}
+
+// Opening another side panel (replacing Glic) does not show the tip or burn a
+// cap.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipInteractiveTest,
+                       ReplacedByAnotherSidePanelDoesNotShowTip) {
+  RunTestSequence(
+      SetPromptSent(), OpenFromRightClick(), Do([this]() {
+        SidePanelUI::From(browser())->Show(SidePanelEntryId::kBookmarks);
+      }),
+      WaitForGlicClose(), CheckNoTip(), CheckCueCount(0));
+}
+
+class GlicWayfindingTipNoUiInteractiveTest
+    : public GlicWayfindingTipInteractiveTest {
+ public:
+  GlicWayfindingTipNoUiInteractiveTest()
+      : GlicWayfindingTipInteractiveTest({{"show_ui", "false"}}) {}
+};
+
+// In the Control arm (`show_ui=false`), the cue is counted but no tip shows.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipNoUiInteractiveTest,
+                       ControlArmDoesNotShowTip) {
+  RunTestSequence(SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
+                  CheckNoTip(), CheckCueResult(WayfindingCueResult::kWouldCue),
+                  CheckCueCount(1));
+}
+
+}  // namespace
+
+}  // namespace glic

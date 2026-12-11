@@ -1669,6 +1669,7 @@ if (!is_android) {
       "glic_user_status_interactive_uitest.cc",
       "host/glic_annotation_manager_interactive_uitest.cc",
       "host/glic_ui_interactive_uitest.cc",
+      "service/glic_wayfinding_tip_interactive_uitest.cc",
       "service/metrics/glic_instance_metrics_interactive_uitest.cc",
       "widget/glic_instance_coordinator_interactive_uitest.cc",
     ]
