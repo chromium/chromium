@@ -8,6 +8,7 @@
 #include "base/time/time.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
@@ -150,6 +151,36 @@ enum class SaveCardPromptResult {
   kMaxValue = kClosed,
 };
 
+// The user's decision on the save card prompt, split by the submission source
+// of the form that triggered the prompt. Each source owns three consecutive
+// buckets in the order accepted, declined, ignored. Shares the
+// `AutofillProfileImportDecisionPerSubmissionSource` XML enum with
+// `Autofill.ProfileImport.NewProfileUserDecisionPerSubmissionSource`, so that
+// card and address prompts can be compared per source.
+//
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(SaveCardPromptResultPerSubmissionSource)
+enum class SaveCardPromptResultPerSubmissionSource {
+  kSameDocumentNavigationAccepted = 0,
+  kSameDocumentNavigationDeclined = 1,
+  kSameDocumentNavigationIgnored = 2,
+  kXhrSucceededAccepted = 3,
+  kXhrSucceededDeclined = 4,
+  kXhrSucceededIgnored = 5,
+  kFrameDetachedAccepted = 6,
+  kFrameDetachedDeclined = 7,
+  kFrameDetachedIgnored = 8,
+  kProbablyFormSubmittedAccepted = 9,
+  kProbablyFormSubmittedDeclined = 10,
+  kProbablyFormSubmittedIgnored = 11,
+  kFormSubmissionAccepted = 12,
+  kFormSubmissionDeclined = 13,
+  kFormSubmissionIgnored = 14,
+  kMaxValue = kFormSubmissionIgnored,
+};
+// LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:AutofillProfileImportDecisionPerSubmissionSource)
+
 // This is a legacy enum used by card save and cvc save metrics on desktop. The
 // outcomes here are also represented by `enum SaveCardPromptResult` in
 // credit_card_save_metrics_desktop.h to be used for desktop-specific metrics.
@@ -257,6 +288,15 @@ void LogSaveCardPromptOfferMetric(
 // prompt re-shows (e.g., prompt reshown from the omnibox icon on desktop).
 void LogSaveCreditCardPromptResultMetric(SaveCardPromptResult metric,
                                          bool is_upload_save);
+
+// Logs the `user_decision` on the save credit card prompt, split by the
+// `submission_source` of the form that triggered the prompt. Logs nothing for
+// `NONE` and `DOM_MUTATION_AFTER_AUTOFILL`, from which Autofill does not offer
+// to save cards.
+void LogSaveCreditCardPromptResultPerSubmissionSourceMetric(
+    payments::PaymentsAutofillClient::SaveCardOfferUserDecision user_decision,
+    mojom::SubmissionSource submission_source,
+    bool is_upload_save);
 
 // `has_saved_cards` indicates that local or server cards existed before the
 // save prompt was accepted/denied.

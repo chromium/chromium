@@ -9234,6 +9234,29 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram
+    name="Autofill.SaveCreditCardPromptResultPerSubmissionSource.{SaveDestination}"
+    enum="AutofillProfileImportDecisionPerSubmissionSource"
+    expires_after="2027-04-30">
+  <owner>georgebotros@google.com</owner>
+  <owner>payments-autofill-team@google.com</owner>
+  <summary>
+    Logs the user's decision (accepted, declined or ignored) on the save credit
+    card prompt for a card to be saved as a {SaveDestination} card, split by the
+    submission source of the form that triggered the prompt. Used to find
+    submission sources whose prompts are accepted less often, which may indicate
+    that they fire before the user completes checkout. Shares its enum with
+    Autofill.ProfileImport.NewProfileUserDecisionPerSubmissionSource, so that
+    card and address prompts can be compared per source.
+
+    Emitted at most once per prompt, when its decision is reported. Not emitted
+    for CVC-only save, cardholder name update or Save and Fill prompts, nor for
+    prompts that go away without a reported decision. On desktop, this includes
+    decisions made after the user opens the prompt from the omnibox icon.
+  </summary>
+  <token key="SaveDestination" variants="AutofillSaveCardDestination"/>
+</histogram>
+
+<histogram
     name="Autofill.SaveCvcPromptOffer.IOS.{AutofillSaveCreditCardPromptDestination}"
     enum="AutofillSavePaymentMethodPromptOfferEnum" expires_after="2027-04-30">
   <owner>qihuizhao@chromium.org</owner>

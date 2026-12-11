@@ -42,7 +42,9 @@ class TestCreditCardSaveManager : public CreditCardSaveManager {
 
   // Returns whether AttemptToOfferCardLocalSave() was called.
   bool CardLocalSaveStarted();
-  bool AttemptToOfferCardLocalSave(const CreditCard& card) override;
+  bool AttemptToOfferCardLocalSave(
+      const CreditCard& card,
+      mojom::SubmissionSource submission_source) override;
 
   void set_show_save_prompt(bool show_save_prompt);
 

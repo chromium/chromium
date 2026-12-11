@@ -246,7 +246,8 @@ CreditCardSaveManager::CreditCardSaveManager(AutofillClient* client)
 CreditCardSaveManager::~CreditCardSaveManager() = default;
 
 bool CreditCardSaveManager::AttemptToOfferCardLocalSave(
-    const CreditCard& card) {
+    const CreditCard& card,
+    mojom::SubmissionSource submission_source) {
   const base::i18n::LanguageTag& app_locale = client_->GetAppLocale();
   if (!payments_autofill_client().LocalCardSaveIsSupported()) {
     return false;
@@ -294,7 +295,7 @@ bool CreditCardSaveManager::AttemptToOfferCardLocalSave(
     show_save_prompt_ = !GetCreditCardSaveStrikeDatabase()->ShouldBlockFeature(
         base::UTF16ToUTF8(card_save_candidate_.LastFourDigits()));
   }
-  OfferCardLocalSave();
+  OfferCardLocalSave(submission_source);
   return show_save_prompt_.value_or(false);
 }
 
@@ -412,7 +413,8 @@ bool CreditCardSaveManager::ProceedWithSavingIfApplicable(
   // locally.
   if (credit_card_import_type ==
       payments::PaymentsFormDataImporter::CreditCardImportType::kNewCard) {
-    return AttemptToOfferCardLocalSave(card);
+    return AttemptToOfferCardLocalSave(card,
+                                       submitted_form.submission_source());
   }
   return false;
 }
@@ -679,7 +681,7 @@ void CreditCardSaveManager::AttemptToOfferCardUploadSave(
       upload_request_.client_behavior_signals, client_->GetAppLocale(),
       base::BindOnce(&CreditCardSaveManager::OnDidGetUploadDetails,
                      upload_details_weak_ptr_factory_.GetWeakPtr(),
-                     ukm_source_id),
+                     ukm_source_id, submitted_form.submission_source()),
       payments::kUploadPaymentMethodBillableServiceNumber,
       payments::GetBillingCustomerId(payments_data_manager()),
       payments::UploadCardSource::kUpstreamCheckoutFlow);
@@ -963,6 +965,7 @@ bool CreditCardSaveManager::
 
 void CreditCardSaveManager::OnDidGetUploadDetails(
     ukm::SourceId ukm_source_id,
+    mojom::SubmissionSource submission_source,
     PaymentsRpcResult result,
     const std::u16string& context_token,
     std::unique_ptr<base::DictValue> legal_message,
@@ -978,7 +981,7 @@ void CreditCardSaveManager::OnDidGetUploadDetails(
       // Parsing legal messages failed, so upload should not be offered.
       // Offer local card save if card is not already saved locally.
       if (!uploading_local_card_) {
-        AttemptToOfferCardLocalSave(upload_request_.card);
+        AttemptToOfferCardLocalSave(upload_request_.card, submission_source);
       }
       upload_decision_metrics_ |=
           autofill_metrics::UPLOAD_NOT_OFFERED_INVALID_LEGAL_MESSAGE;
@@ -995,7 +998,7 @@ void CreditCardSaveManager::OnDidGetUploadDetails(
                                                supported_card_bin_ranges)) {
       // Attempt local card save if card not already saved.
       if (!uploading_local_card_) {
-        AttemptToOfferCardLocalSave(upload_request_.card);
+        AttemptToOfferCardLocalSave(upload_request_.card, submission_source);
       }
       upload_decision_metrics_ |=
           autofill_metrics::UPLOAD_NOT_OFFERED_UNSUPPORTED_BIN_RANGE;
@@ -1003,7 +1006,7 @@ void CreditCardSaveManager::OnDidGetUploadDetails(
       return;
     }
     upload_request_.context_token = context_token;
-    OfferCardUploadSave(ukm_source_id);
+    OfferCardUploadSave(ukm_source_id, submission_source);
   } else {
     // If the upload details request failed and we *know* we have all possible
     // information (card number, expiration, cvc, name, and address), fall back
@@ -1027,7 +1030,7 @@ void CreditCardSaveManager::OnDidGetUploadDetails(
         upload_request_.detected_values & DetectedValue::POSTAL_CODE &&
         upload_request_.detected_values & DetectedValue::CVC;
     if (found_name_and_postal_code_and_cvc && !uploading_local_card_) {
-      AttemptToOfferCardLocalSave(upload_request_.card);
+      AttemptToOfferCardLocalSave(upload_request_.card, submission_source);
     }
     upload_decision_metrics_ |=
         autofill_metrics::UPLOAD_NOT_OFFERED_GET_UPLOAD_DETAILS_FAILED;
@@ -1073,7 +1076,8 @@ void CreditCardSaveManager::OnDidGetDetailsForUpdateCard(
                      weak_ptr_factory_.GetWeakPtr()));
 }
 
-void CreditCardSaveManager::OfferCardLocalSave() {
+void CreditCardSaveManager::OfferCardLocalSave(
+    mojom::SubmissionSource submission_source) {
   payments::PaymentsAutofillClient::CardSaveType card_save_type =
       payments::PaymentsAutofillClient::CardSaveType::kCardSaveOnly;
   // Show `kCardSaveWithCvc` prompt if flag is on and CVC is not empty.
@@ -1105,7 +1109,7 @@ void CreditCardSaveManager::OfferCardLocalSave() {
     payments_autofill_client().ShowSaveCreditCardLocally(
         card_save_candidate_, options,
         base::BindOnce(&CreditCardSaveManager::OnUserDidDecideOnLocalSave,
-                       weak_ptr_factory_.GetWeakPtr()));
+                       weak_ptr_factory_.GetWeakPtr(), submission_source));
   }
   if (save_card_prompt_offer_decision_.has_value()) {
     LogPromptOfferMetricForCreditCardSave(
@@ -1148,7 +1152,9 @@ void CreditCardSaveManager::OfferCvcLocalSave() {
   }
 }
 
-void CreditCardSaveManager::OfferCardUploadSave(ukm::SourceId ukm_source_id) {
+void CreditCardSaveManager::OfferCardUploadSave(
+    ukm::SourceId ukm_source_id,
+    mojom::SubmissionSource submission_source) {
   payments::PaymentsAutofillClient::CardSaveType card_save_type =
       payments::PaymentsAutofillClient::CardSaveType::kCardSaveOnly;
   // Show `kCardSaveWithCvc` prompt if flag is on and CVC is not empty.
@@ -1197,7 +1203,7 @@ void CreditCardSaveManager::OfferCardUploadSave(ukm::SourceId ukm_source_id) {
     payments_autofill_client().ShowSaveCreditCardToCloud(
         upload_request_.card, legal_message_lines_, options,
         base::BindOnce(&CreditCardSaveManager::OnUserDidDecideOnUploadSave,
-                       weak_ptr_factory_.GetWeakPtr()));
+                       weak_ptr_factory_.GetWeakPtr(), submission_source));
     payments_autofill_client().LoadRiskData(
         base::BindOnce(&CreditCardSaveManager::OnDidGetUploadRiskData,
                        weak_ptr_factory_.GetWeakPtr()));
@@ -1240,7 +1246,10 @@ void CreditCardSaveManager::OfferCardUploadSave(ukm::SourceId ukm_source_id) {
 }
 
 void CreditCardSaveManager::OnUserDidDecideOnLocalSave(
+    mojom::SubmissionSource submission_source,
     SaveCardOfferUserDecision user_decision) {
+  autofill_metrics::LogSaveCreditCardPromptResultPerSubmissionSourceMetric(
+      user_decision, submission_source, /*is_upload_save=*/false);
   switch (user_decision) {
     case SaveCardOfferUserDecision::kAccepted:
       autofill_metrics::LogSaveCreditCardPromptResultMetric(
@@ -1541,9 +1550,12 @@ int CreditCardSaveManager::GetDetectedValues() const {
 }
 
 void CreditCardSaveManager::OnUserDidDecideOnUploadSave(
+    mojom::SubmissionSource submission_source,
     SaveCardOfferUserDecision user_decision,
     const payments::PaymentsAutofillClient::UserProvidedCardDetails&
         user_provided_card_details) {
+  autofill_metrics::LogSaveCreditCardPromptResultPerSubmissionSourceMetric(
+      user_decision, submission_source, /*is_upload_save=*/true);
   switch (user_decision) {
     case SaveCardOfferUserDecision::kAccepted:
       autofill_metrics::LogSaveCreditCardPromptResultMetric(

@@ -25,6 +25,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/gmock_callback_support.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -114,6 +115,8 @@ using ::testing::UnorderedElementsAre;
 
 using UkmCardUploadDecisionType = ukm::builders::Autofill_CardUploadDecision;
 using SaveCardPromptResult = autofill_metrics::SaveCardPromptResult;
+using SaveCardPromptResultPerSubmissionSource =
+    autofill_metrics::SaveCardPromptResultPerSubmissionSource;
 using SaveCreditCardOptions =
     payments::PaymentsAutofillClient::SaveCreditCardOptions;
 using SaveCardOfferUserDecision =
@@ -406,9 +409,25 @@ class CreditCardSaveManagerTest
                                        AutofillManagerTestApi::pass_key());
   }
 
+  // Offers to save `test::GetCreditCard()` as a new card for a form submitted
+  // from `submission_source`. Offers upload save if
+  // `is_credit_card_upstream_enabled` is true, and local save otherwise.
+  void OfferToSaveNewCard(mojom::SubmissionSource submission_source,
+                          bool is_credit_card_upstream_enabled) {
+    FormData form;
+    FormStructure form_structure(form);
+    form_structure.set_submission_source(submission_source);
+    credit_card_save_manager().ProceedWithSavingIfApplicable(
+        form_structure, test::GetCreditCard(),
+        payments::PaymentsFormDataImporter::CreditCardImportType::kNewCard,
+        is_credit_card_upstream_enabled,
+        autofill_driver().GetPageUkmSourceId());
+  }
+
   void UserHasAcceptedCardUpload(
       UserProvidedCardDetails user_provided_card_details) {
     credit_card_save_manager().OnUserDidDecideOnUploadSave(
+        mojom::SubmissionSource::FORM_SUBMISSION,
         SaveCardOfferUserDecision::kAccepted, user_provided_card_details);
   }
 
@@ -7958,11 +7977,254 @@ TEST_P(CreditCardSaveManagerWithSaveCardUserDecisionParameterized,
 
   payments_autofill_client().SetLocalSaveCallbackOfferDecision(
       GetSaveCardOfferUserDecision());
-  credit_card_save_manager().AttemptToOfferCardLocalSave(local_card);
+  credit_card_save_manager().AttemptToOfferCardLocalSave(
+      local_card, mojom::SubmissionSource::FORM_SUBMISSION);
 
   histogram_tester.ExpectUniqueSample(
       "Autofill.SaveCreditCardPromptResult.Local",
       GetExpectedSaveCardPromptResult(), 1);
+}
+
+namespace {
+
+// A decision on a save card prompt triggered by a form submitted from
+// `submission_source`, and the bucket that the decision is logged to.
+struct DecisionPerSubmissionSourceTestCase {
+  mojom::SubmissionSource submission_source;
+  SaveCardOfferUserDecision user_decision;
+  SaveCardPromptResultPerSubmissionSource expected_bucket;
+};
+
+}  // namespace
+
+class CreditCardSaveManagerDecisionPerSubmissionSourceTest
+    : public CreditCardSaveManagerTest,
+      public testing::WithParamInterface<DecisionPerSubmissionSourceTestCase> {
+};
+
+// Tests that the decision on a local save prompt is logged to the bucket of the
+// submission source that triggered the prompt.
+TEST_P(CreditCardSaveManagerDecisionPerSubmissionSourceTest, LocalSave) {
+  base::HistogramTester histogram_tester;
+  payments_autofill_client().SetLocalSaveCallbackOfferDecision(
+      GetParam().user_decision);
+
+  OfferToSaveNewCard(GetParam().submission_source,
+                     /*is_credit_card_upstream_enabled=*/false);
+
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local",
+      GetParam().expected_bucket, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Server", 0);
+}
+
+// Tests that the decision on an upload save prompt is logged to the bucket of
+// the submission source that triggered the prompt.
+TEST_P(CreditCardSaveManagerDecisionPerSubmissionSourceTest, UploadSave) {
+  base::HistogramTester histogram_tester;
+  payments_autofill_client().SetCloudSaveCallbackOfferDecision(
+      GetParam().user_decision);
+
+  OfferToSaveNewCard(GetParam().submission_source,
+                     /*is_credit_card_upstream_enabled=*/true);
+
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Server",
+      GetParam().expected_bucket, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local", 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    CreditCardSaveManagerTest,
+    CreditCardSaveManagerDecisionPerSubmissionSourceTest,
+    testing::Values(
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION,
+            SaveCardOfferUserDecision::kAccepted,
+            SaveCardPromptResultPerSubmissionSource::
+                kSameDocumentNavigationAccepted},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION,
+            SaveCardOfferUserDecision::kDeclined,
+            SaveCardPromptResultPerSubmissionSource::
+                kSameDocumentNavigationDeclined},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION,
+            SaveCardOfferUserDecision::kIgnored,
+            SaveCardPromptResultPerSubmissionSource::
+                kSameDocumentNavigationIgnored},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::XHR_SUCCEEDED,
+            SaveCardOfferUserDecision::kAccepted,
+            SaveCardPromptResultPerSubmissionSource::kXhrSucceededAccepted},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::XHR_SUCCEEDED,
+            SaveCardOfferUserDecision::kDeclined,
+            SaveCardPromptResultPerSubmissionSource::kXhrSucceededDeclined},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::XHR_SUCCEEDED,
+            SaveCardOfferUserDecision::kIgnored,
+            SaveCardPromptResultPerSubmissionSource::kXhrSucceededIgnored},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FRAME_DETACHED,
+            SaveCardOfferUserDecision::kAccepted,
+            SaveCardPromptResultPerSubmissionSource::kFrameDetachedAccepted},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FRAME_DETACHED,
+            SaveCardOfferUserDecision::kDeclined,
+            SaveCardPromptResultPerSubmissionSource::kFrameDetachedDeclined},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FRAME_DETACHED,
+            SaveCardOfferUserDecision::kIgnored,
+            SaveCardPromptResultPerSubmissionSource::kFrameDetachedIgnored},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED,
+            SaveCardOfferUserDecision::kAccepted,
+            SaveCardPromptResultPerSubmissionSource::
+                kProbablyFormSubmittedAccepted},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED,
+            SaveCardOfferUserDecision::kDeclined,
+            SaveCardPromptResultPerSubmissionSource::
+                kProbablyFormSubmittedDeclined},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED,
+            SaveCardOfferUserDecision::kIgnored,
+            SaveCardPromptResultPerSubmissionSource::
+                kProbablyFormSubmittedIgnored},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FORM_SUBMISSION,
+            SaveCardOfferUserDecision::kAccepted,
+            SaveCardPromptResultPerSubmissionSource::kFormSubmissionAccepted},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FORM_SUBMISSION,
+            SaveCardOfferUserDecision::kDeclined,
+            SaveCardPromptResultPerSubmissionSource::kFormSubmissionDeclined},
+        DecisionPerSubmissionSourceTestCase{
+            mojom::SubmissionSource::FORM_SUBMISSION,
+            SaveCardOfferUserDecision::kIgnored,
+            SaveCardPromptResultPerSubmissionSource::kFormSubmissionIgnored}));
+
+class CreditCardSaveManagerUnloggedSubmissionSourceTest
+    : public CreditCardSaveManagerTest,
+      public testing::WithParamInterface<mojom::SubmissionSource> {};
+
+// Tests that the decision on a local save prompt is not logged per submission
+// source if the prompt's submission source has no bucket. Autofill never shows
+// a prompt for these sources in production, so the test forces one by calling
+// `CreditCardSaveManager` directly.
+TEST_P(CreditCardSaveManagerUnloggedSubmissionSourceTest, LocalSave) {
+  base::HistogramTester histogram_tester;
+
+  OfferToSaveNewCard(GetParam(), /*is_credit_card_upstream_enabled=*/false);
+
+  // The prompt was still shown and decided on.
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResult.Local",
+      SaveCardPromptResult::kAccepted, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local", 0);
+}
+
+// Tests that the decision on an upload save prompt is not logged per submission
+// source if the prompt's submission source has no bucket. Autofill never shows
+// a prompt for these sources in production, so the test forces one by calling
+// `CreditCardSaveManager` directly.
+TEST_P(CreditCardSaveManagerUnloggedSubmissionSourceTest, UploadSave) {
+  base::HistogramTester histogram_tester;
+
+  OfferToSaveNewCard(GetParam(), /*is_credit_card_upstream_enabled=*/true);
+
+  // The prompt was still shown and decided on.
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResult.Server",
+      SaveCardPromptResult::kAccepted, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Server", 0);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    CreditCardSaveManagerTest,
+    CreditCardSaveManagerUnloggedSubmissionSourceTest,
+    testing::Values(mojom::SubmissionSource::NONE,
+                    mojom::SubmissionSource::DOM_MUTATION_AFTER_AUTOFILL));
+
+// Tests that each save prompt logs its decision under its own submission
+// source, even if a submission from another source shows a second prompt
+// before the user decides on the first one.
+TEST_F(CreditCardSaveManagerTest,
+       DecisionPerSubmissionSourceUsesSourceOfDecidedPrompt) {
+  base::HistogramTester histogram_tester;
+  payments::PaymentsAutofillClient::LocalSaveCardPromptCallback
+      first_prompt_callback;
+  EXPECT_CALL(payments_autofill_client(), ShowSaveCreditCardLocally)
+      .WillOnce(MoveArg<2>(&first_prompt_callback))
+      .WillOnce(RunOnceCallback<2>(SaveCardOfferUserDecision::kAccepted));
+
+  OfferToSaveNewCard(mojom::SubmissionSource::XHR_SUCCEEDED,
+                     /*is_credit_card_upstream_enabled=*/false);
+  OfferToSaveNewCard(mojom::SubmissionSource::FRAME_DETACHED,
+                     /*is_credit_card_upstream_enabled=*/false);
+  ASSERT_TRUE(first_prompt_callback);
+  std::move(first_prompt_callback).Run(SaveCardOfferUserDecision::kIgnored);
+
+  // Each prompt logs once, under its own source.
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local"),
+      base::BucketsAre(
+          base::Bucket(
+              SaveCardPromptResultPerSubmissionSource::kXhrSucceededIgnored, 1),
+          base::Bucket(
+              SaveCardPromptResultPerSubmissionSource::kFrameDetachedAccepted,
+              1)));
+}
+
+// Tests that the decision on a local save prompt offered as a fallback from
+// upload save is logged to the bucket of the submission source that started the
+// upload attempt.
+TEST_F(CreditCardSaveManagerTest,
+       DecisionPerSubmissionSourceKeepsSourceOnFallbackToLocalSave) {
+  base::HistogramTester histogram_tester;
+  payments_network_interface().SetUseInvalidLegalMessageInGetUploadDetails(
+      true);
+
+  OfferToSaveNewCard(mojom::SubmissionSource::XHR_SUCCEEDED,
+                     /*is_credit_card_upstream_enabled=*/true);
+
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local",
+      SaveCardPromptResultPerSubmissionSource::kXhrSucceededAccepted, 1);
+  histogram_tester.ExpectTotalCount(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Server", 0);
+}
+
+// Tests that an upload save prompt logs its decision under the submission
+// source that requested upload details, even if a local save prompt from
+// another source is shown while the request is in flight.
+TEST_F(CreditCardSaveManagerTest,
+       DecisionPerSubmissionSourceKeepsSourceOfPendingUploadDetailsRequest) {
+  base::HistogramTester histogram_tester;
+  payments_network_interface().ShouldReturnCardUploadDetailsImmediately(false);
+  OfferToSaveNewCard(mojom::SubmissionSource::XHR_SUCCEEDED,
+                     /*is_credit_card_upstream_enabled=*/true);
+  base::OnceClosure upload_details_response =
+      payments_network_interface().GetGetCardUploadDetailsCallback();
+  ASSERT_TRUE(upload_details_response);
+
+  OfferToSaveNewCard(mojom::SubmissionSource::FRAME_DETACHED,
+                     /*is_credit_card_upstream_enabled=*/false);
+  std::move(upload_details_response).Run();
+
+  // Each prompt logs once, under its own source.
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Server",
+      SaveCardPromptResultPerSubmissionSource::kXhrSucceededAccepted, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Autofill.SaveCreditCardPromptResultPerSubmissionSource.Local",
+      SaveCardPromptResultPerSubmissionSource::kFrameDetachedAccepted, 1);
 }
 
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)

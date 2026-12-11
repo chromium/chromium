@@ -4,8 +4,10 @@
 
 #include "components/autofill/core/browser/metrics/payments/credit_card_save_metrics.h"
 
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/check.h"
 #include "base/check_op.h"
@@ -13,16 +15,68 @@
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/user_metrics.h"
 #include "base/metrics/user_metrics_action.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
 #include "components/autofill/core/browser/metrics/autofill_metrics.h"
 #include "components/autofill/core/browser/payments/payments_autofill_client.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-shared.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/gurl.h"
 
 namespace autofill::autofill_metrics {
+
+namespace {
+
+using SaveCardOfferUserDecision =
+    payments::PaymentsAutofillClient::SaveCardOfferUserDecision;
+
+// Returns the accepted bucket of `submission_source`, which is the first of its
+// three buckets, or `std::nullopt` if no card save prompt can result from
+// `submission_source`.
+std::optional<SaveCardPromptResultPerSubmissionSource>
+GetAcceptedBucketForSubmissionSource(
+    mojom::SubmissionSource submission_source) {
+  switch (submission_source) {
+    case mojom::SubmissionSource::NONE:
+    case mojom::SubmissionSource::DOM_MUTATION_AFTER_AUTOFILL:
+      // `NONE` means that the prompt was not triggered by a submitted form.
+      // `BrowserAutofillManager` ignores `DOM_MUTATION_AFTER_AUTOFILL`
+      // submissions, so Autofill never imports a card from them.
+      return std::nullopt;
+    case mojom::SubmissionSource::SAME_DOCUMENT_NAVIGATION:
+      return SaveCardPromptResultPerSubmissionSource::
+          kSameDocumentNavigationAccepted;
+    case mojom::SubmissionSource::XHR_SUCCEEDED:
+      return SaveCardPromptResultPerSubmissionSource::kXhrSucceededAccepted;
+    case mojom::SubmissionSource::FRAME_DETACHED:
+      return SaveCardPromptResultPerSubmissionSource::kFrameDetachedAccepted;
+    case mojom::SubmissionSource::PROBABLY_FORM_SUBMITTED:
+      return SaveCardPromptResultPerSubmissionSource::
+          kProbablyFormSubmittedAccepted;
+    case mojom::SubmissionSource::FORM_SUBMISSION:
+      return SaveCardPromptResultPerSubmissionSource::kFormSubmissionAccepted;
+  }
+  NOTREACHED();
+}
+
+// Returns the offset of the bucket of `user_decision` from the accepted bucket
+// of the same submission source.
+int GetBucketOffsetForUserDecision(SaveCardOfferUserDecision user_decision) {
+  switch (user_decision) {
+    case SaveCardOfferUserDecision::kAccepted:
+      return 0;
+    case SaveCardOfferUserDecision::kDeclined:
+      return 1;
+    case SaveCardOfferUserDecision::kIgnored:
+      return 2;
+  }
+  NOTREACHED();
+}
+
+}  // namespace
 
 void LogCardUploadDecisionMetrics(int upload_decision_metrics) {
   DCHECK(upload_decision_metrics);
@@ -135,6 +189,24 @@ void LogSaveCreditCardPromptResultMetric(SaveCardPromptResult metric,
   base::UmaHistogramEnumeration(
       base::StrCat({"Autofill.SaveCreditCardPromptResult", destination}),
       metric);
+}
+
+void LogSaveCreditCardPromptResultPerSubmissionSourceMetric(
+    SaveCardOfferUserDecision user_decision,
+    mojom::SubmissionSource submission_source,
+    bool is_upload_save) {
+  std::optional<SaveCardPromptResultPerSubmissionSource> accepted_bucket =
+      GetAcceptedBucketForSubmissionSource(submission_source);
+  if (!accepted_bucket) {
+    return;
+  }
+  std::string_view destination = is_upload_save ? ".Server" : ".Local";
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.SaveCreditCardPromptResultPerSubmissionSource",
+                    destination}),
+      static_cast<SaveCardPromptResultPerSubmissionSource>(
+          std::to_underlying(*accepted_bucket) +
+          GetBucketOffsetForUserDecision(user_decision)));
 }
 
 void LogSaveCardPromptResultMetric(

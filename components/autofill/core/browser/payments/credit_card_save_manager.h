@@ -30,6 +30,7 @@
 #include "components/autofill/core/browser/strike_databases/payments/cardholder_name_fix_flow_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/credit_card_save_strike_database.h"
 #include "components/autofill/core/browser/strike_databases/payments/cvc_storage_strike_database.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom-forward.h"
 #include "components/strike_database/strike_database.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "url/origin.h"
@@ -120,9 +121,13 @@ class CreditCardSaveManager {
 
   virtual ~CreditCardSaveManager();
 
-  // Begins the process to offer local credit card save to the user. Returns
+  // Begins the process to offer local credit card save to the user.
+  // `submission_source` is the source of the form submission that triggered the
+  // save attempt, and is logged with the user's decision on the prompt. Returns
   // true if the prompt is shown.
-  virtual bool AttemptToOfferCardLocalSave(const CreditCard& card);
+  virtual bool AttemptToOfferCardLocalSave(
+      const CreditCard& card,
+      mojom::SubmissionSource submission_source);
 
   // Begins the process to offer local CVC save to the user. Returns true if the
   // prompt is shown. `card` is the credit card extracted from the form.
@@ -234,9 +239,11 @@ class CreditCardSaveManager {
   // meeting Payments's conditions for upload, |legal_message| will contain
   // nullptr. |supported_card_bin_ranges| is a list of BIN prefix ranges which
   // are supported, with the first and second number in the pair being the start
-  // and end of the range.
+  // and end of the range. `submission_source` is the source of the form
+  // submission that requested the upload details.
   void OnDidGetUploadDetails(
       ukm::SourceId ukm_source_id,
+      mojom::SubmissionSource submission_source,
       payments::PaymentsAutofillClient::PaymentsRpcResult result,
       const std::u16string& context_token,
       std::unique_ptr<base::DictValue> legal_message,
@@ -274,21 +281,26 @@ class CreditCardSaveManager {
   int GetDetectedValues() const;
 
   // Offers local credit card save once the Autofill StrikeSystem has made its
-  // decision.
-  void OfferCardLocalSave();
+  // decision. `submission_source` is logged with the user's decision on the
+  // prompt.
+  void OfferCardLocalSave(mojom::SubmissionSource submission_source);
 
   // Offers local CVC save once `AttemptToOfferCvcLocalSave()` decides it should
   // be allowed.
   void OfferCvcLocalSave();
 
   // Offers credit card upload if Payments has allowed offering to save and the
-  // Autofill StrikeSystem has made its decision.
-  void OfferCardUploadSave(ukm::SourceId ukm_source_id);
+  // Autofill StrikeSystem has made its decision. `submission_source` is logged
+  // with the user's decision on the prompt.
+  void OfferCardUploadSave(ukm::SourceId ukm_source_id,
+                           mojom::SubmissionSource submission_source);
 
   // Called once the user makes a decision with respect to the local credit card
-  // offer-to-save prompt. If accepted, clears strikes for the to-be-saved card
-  // and has `PaymentsDataManager` save the card.
+  // offer-to-save prompt, which was triggered by a form submission detected
+  // from `submission_source`. If accepted, clears strikes for the to-be-saved
+  // card and has `PaymentsDataManager` save the card.
   void OnUserDidDecideOnLocalSave(
+      mojom::SubmissionSource submission_source,
       payments::PaymentsAutofillClient::SaveCardOfferUserDecision
           user_decision);
 
@@ -299,7 +311,8 @@ class CreditCardSaveManager {
           user_decision);
 
   // Called once the user makes a decision with respect to the credit card
-  // upload offer-to-save prompt.
+  // upload offer-to-save prompt, which was triggered by a form submission
+  // detected from `submission_source`.
   // If accepted:
   //   Sets |user_did_accept_upload_prompt_| and calls SendUploadCardRequest if
   //   the risk data is available. Sets the cardholder name on the upload
@@ -310,6 +323,7 @@ class CreditCardSaveManager {
   // If rejected or ignored:
   //   Logs a strike against the current card to deter future offers to save.
   void OnUserDidDecideOnUploadSave(
+      mojom::SubmissionSource submission_source,
       payments::PaymentsAutofillClient::SaveCardOfferUserDecision user_decision,
       const payments::PaymentsAutofillClient::UserProvidedCardDetails&
           user_provided_card_details);

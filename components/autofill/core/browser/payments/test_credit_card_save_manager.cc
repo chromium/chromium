@@ -53,9 +53,11 @@ bool TestCreditCardSaveManager::CardLocalSaveStarted() {
 }
 
 bool TestCreditCardSaveManager::AttemptToOfferCardLocalSave(
-    const CreditCard& card) {
+    const CreditCard& card,
+    mojom::SubmissionSource submission_source) {
   card_local_save_started_ = true;
-  return CreditCardSaveManager::AttemptToOfferCardLocalSave(card);
+  return CreditCardSaveManager::AttemptToOfferCardLocalSave(card,
+                                                            submission_source);
 }
 
 void TestCreditCardSaveManager::set_show_save_prompt(bool show_save_prompt) {
