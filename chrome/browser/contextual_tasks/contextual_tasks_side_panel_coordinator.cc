@@ -784,6 +784,10 @@ void ContextualTasksSidePanelCoordinator::Show(
     }
   }
   UpdateWebContentsForActiveTab();
+  // `Show()` on a panel that's already visible doesn't make the host report
+  // `kVisible` again, so re-attribute the visible time from here on to the new
+  // entry point.
+  RestartShownDurationSegmentIfEntryPointChanged();
 #if !BUILDFLAG(IS_ANDROID)
   onboarding_controller_->SetEntryPoint(entry_point);
 #endif
@@ -2332,6 +2336,15 @@ bool ContextualTasksSidePanelCoordinator::UpdateWebContentsForActiveTab() {
       next_cache_item->last_active_time_ticks = base::TimeTicks::Now();
     }
     contextual_tasks_panel_host_->SetWebContents(web_contents);
+    // The panel now shows a different task, which may have been opened from a
+    // different entry point, and the host doesn't report `kClosed`/`kVisible`
+    // when the task is swapped in a visible panel. End the visible segment of
+    // the previous task and, if the panel stays visible, start one for the new
+    // task.
+    RecordShownDurationSegment();
+    if (is_active) {
+      StartShownDurationSegment();
+    }
     // Re-apply inactive state after `SetWebContents()` because attaching a
     // `WebContents` to Android `ThinWebView` invokes `AttachTabHelpers()` and
     // re-enables permission requests.
@@ -3453,6 +3466,21 @@ void ContextualTasksSidePanelCoordinator::RecordShownDurationSegment() {
                     shown_duration_segment_variant_}),
       base::TimeTicks::Now() - shown_duration_segment_start_ticks_);
   shown_duration_segment_start_ticks_ = base::TimeTicks();
+}
+
+void ContextualTasksSidePanelCoordinator::
+    RestartShownDurationSegmentIfEntryPointChanged() {
+  if (shown_duration_segment_start_ticks_.is_null()) {
+    return;
+  }
+
+  if (GetActiveTaskEntryPointMetricVariant() ==
+      shown_duration_segment_variant_) {
+    return;
+  }
+
+  RecordShownDurationSegment();
+  StartShownDurationSegment();
 }
 
 void ContextualTasksSidePanelCoordinator::MoveTaskUiToNewTab() {

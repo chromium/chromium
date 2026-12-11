@@ -558,6 +558,10 @@ class ContextualTasksSidePanelCoordinator
   // `ContextualTasks.SidePanel.ShownDuration.{EntryPoint}`.
   void RecordShownDurationSegment();
 
+  // If a visible segment is being timed and the active task's entry point no
+  // longer matches the one it's attributed to, records it and starts a new one.
+  void RestartShownDurationSegmentIfEntryPointChanged();
+
   // When the visible segment being timed started. Null if the panel isn't
   // being timed, e.g. because it's not visible.
   base::TimeTicks shown_duration_segment_start_ticks_;

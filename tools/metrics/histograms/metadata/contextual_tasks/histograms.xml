@@ -1279,11 +1279,14 @@ chromium-metrics-reviews@google.com.
     hour), for panels opened via {EntryPoint}. Timing starts when the side panel
     becomes visible and the sample is recorded when it stops being visible, e.g.
     when it is closed, replaced by another side panel, or hidden by switching to
-    a tab that doesn't show it. Unlike ContextualTasks.Session.Duration, time
-    that the panel spends hidden in the background is not counted. Uses the same
-    bucketing as SidePanel.ContextualTasks.ShownDuration and, like that
-    histogram, is not recorded when the browser window is closed while the side
-    panel is visible.
+    a tab that doesn't show it. A sample is also recorded, and timing restarts,
+    when the visible side panel switches to a different task (e.g. on switching
+    to a tab with another task) or is shown again from a different entry point,
+    so one continuous side panel showing can produce several samples. Unlike
+    ContextualTasks.Session.Duration, time that the panel spends hidden in the
+    background is not counted. Uses the same bucketing as
+    SidePanel.ContextualTasks.ShownDuration and, like that histogram, is not
+    recorded when the browser window is closed while the side panel is visible.
   </summary>
   <token key="EntryPoint">
     <variant name="AbaOnRamp" summary="the ABA search journey contextual cue"/>

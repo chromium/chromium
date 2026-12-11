@@ -8532,6 +8532,160 @@ TEST_F(ContextualTasksSidePanelCoordinatorTest,
       "ContextualTasks.SidePanel.ShownDuration.Omnibox", 0);
 }
 
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationSplitWhenShownAgainFromDifferentEntryPoint) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  // Showing the already visible panel from another entry point ends the
+  // segment attributed to the first entry point.
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_AIO_LINK);
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", base::Seconds(5), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", 0);
+
+  task_environment_.FastForwardBy(base::Seconds(3));
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", base::Seconds(3), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationNotSplitWhenShownAgainFromSameEntryPoint) {
+  base::HistogramTester histogram_tester;
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  coordinator_->Show(
+      /*transition_from_tab=*/false,
+      omnibox::ChromeAimEntryPoint::DESKTOP_CHROME_COBROWSE_OMNIBOX_ACTION);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.Omnibox", base::Seconds(8), 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationSplitWhenSwitchingToTabWithDifferentTask) {
+  base::HistogramTester histogram_tester;
+  ClearCacheForTesting();
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  ContextualTask task_a(base::Uuid::GenerateRandomV4());
+  ContextualTask task_b(base::Uuid::GenerateRandomV4());
+  tabs::TabInterface* tab_a = tab_list_->GetActiveTab();
+  tabs::TabInterface* tab_b = CreateMockTab();
+  SessionID tab_a_id =
+      sessions::SessionTabHelper::IdForTab(tab_a->GetContents());
+  SessionID tab_b_id =
+      sessions::SessionTabHelper::IdForTab(tab_b->GetContents());
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab_a_id))
+      .WillByDefault(Return(task_a));
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(tab_b_id))
+      .WillByDefault(Return(task_b));
+  CreateCachedWebContentsForTesting(task_a.GetTaskId(), /*is_open=*/true);
+  CreateCachedWebContentsForTesting(task_b.GetTaskId(), /*is_open=*/true);
+  SetCacheItemEntrySourceForTesting(
+      task_a.GetTaskId(),
+      ContextualTasksPanelController::EntrySource::kAioToCobr,
+      base::TimeTicks::Now());
+  SetCacheItemEntrySourceForTesting(
+      task_b.GetTaskId(),
+      ContextualTasksPanelController::EntrySource::kAskGoogle,
+      base::TimeTicks::Now());
+
+  // The panel becomes visible on `tab_a`.
+  UpdateWebContentsForActiveTab();
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  // Switching to `tab_b` swaps in its task without closing the panel.
+  SetActiveTab(tab_b);
+  ASSERT_TRUE(UpdateWebContentsForActiveTab());
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", base::Seconds(5), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.AskGoogle", 0);
+
+  task_environment_.FastForwardBy(base::Seconds(3));
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.AskGoogle", base::Seconds(3), 1);
+  histogram_tester.ExpectTotalCount(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", 1);
+}
+
+TEST_F(ContextualTasksSidePanelCoordinatorTest,
+       ShownDurationNotSplitWhenSwitchingToTabWithSameTask) {
+  base::HistogramTester histogram_tester;
+  ClearCacheForTesting();
+  ON_CALL(*mock_panel_host_, IsPanelOpenForContextualTask())
+      .WillByDefault(Return(true));
+
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  tabs::TabInterface* tab_b = CreateMockTab();
+  ON_CALL(*mock_controller_, GetContextualTaskForTab(_))
+      .WillByDefault(Return(task));
+  CreateCachedWebContentsForTesting(task.GetTaskId(), /*is_open=*/true);
+  SetCacheItemEntrySourceForTesting(
+      task.GetTaskId(), ContextualTasksPanelController::EntrySource::kAioToCobr,
+      base::TimeTicks::Now());
+
+  UpdateWebContentsForActiveTab();
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kVisible,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  SetActiveTab(tab_b);
+  ASSERT_FALSE(UpdateWebContentsForActiveTab());
+  task_environment_.FastForwardBy(base::Seconds(3));
+  coordinator_->OnSurfaceStateChanged(
+      ContextualTasksPanelHost::SurfaceState::kClosed,
+      ContextualTasksPanelHost::StateChangeReason::kUserAction);
+
+  histogram_tester.ExpectUniqueTimeSample(
+      "ContextualTasks.SidePanel.ShownDuration.AioToCobr", base::Seconds(8), 1);
+}
+
 TEST(ContextualTasksSidePanelCoordinatorEntryPointMetricVariantTest,
      MapsEntryPointToVariant) {
   using EntrySource = ContextualTasksPanelController::EntrySource;
