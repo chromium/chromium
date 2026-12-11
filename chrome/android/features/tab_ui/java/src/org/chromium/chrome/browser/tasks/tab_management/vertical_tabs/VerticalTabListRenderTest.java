@@ -794,7 +794,11 @@ public class VerticalTabListRenderTest {
 
                     recyclerView.addItemDecoration(
                             new VerticalTabGroupSpineDecoration(
-                                    mActivity, () -> {}, tabListModel, tabModelSelector));
+                                    mActivity,
+                                    () -> {},
+                                    tabListModel,
+                                    tabModelSelector,
+                                    /* dataProvider= */ null));
                     recyclerView.setAdapter(createTabListAdapter(tabListModel));
 
                     // Normal Tab
@@ -1447,7 +1451,11 @@ public class VerticalTabListRenderTest {
 
                     recyclerView.addItemDecoration(
                             new VerticalTabGroupSpineDecoration(
-                                    mActivity, () -> {}, tabListModel, tabModelSelector));
+                                    mActivity,
+                                    () -> {},
+                                    tabListModel,
+                                    tabModelSelector,
+                                    /* dataProvider= */ null));
                     recyclerView.setAdapter(createTabListAdapter(tabListModel));
                     view[0] = recyclerView;
 

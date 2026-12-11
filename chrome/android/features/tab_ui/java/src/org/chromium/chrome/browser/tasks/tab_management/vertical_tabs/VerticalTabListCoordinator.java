@@ -598,16 +598,6 @@ public class VerticalTabListCoordinator {
         // ViewGroup#findFrontmostDroppableChildAt and would take LOCATION and DROP away from here.
         mContainerView.setOnDragListener(this::onRailDrag);
 
-        setupItemTouchHelper(activity, recyclerView, mModelList, tabModelSelector);
-
-        mSpineDecoration =
-                new VerticalTabGroupSpineDecoration(
-                        activity, recyclerView::postInvalidate, mModelList, tabModelSelector);
-        recyclerView.addItemDecoration(mSpineDecoration);
-
-        mDropIndicatorDecoration = new VerticalTabDropIndicatorDecoration(activity);
-        recyclerView.addItemDecoration(mDropIndicatorDecoration);
-
         mDataProvider =
                 TabUiFeatureUtilities.isTabUiDataVirtualizationEnabled(TabListLayoutType.NESTED)
                         ? new GroupedTabListDataProvider(
@@ -615,6 +605,20 @@ public class VerticalTabListCoordinator {
                                         tabModelSelector.getCurrentTabModelSupplier()),
                                 /* supportsGroupExpansion= */ true)
                         : null;
+
+        setupItemTouchHelper(activity, recyclerView, mModelList, tabModelSelector);
+
+        mSpineDecoration =
+                new VerticalTabGroupSpineDecoration(
+                        activity,
+                        recyclerView::postInvalidate,
+                        mModelList,
+                        tabModelSelector,
+                        mDataProvider);
+        recyclerView.addItemDecoration(mSpineDecoration);
+
+        mDropIndicatorDecoration = new VerticalTabDropIndicatorDecoration(activity);
+        recyclerView.addItemDecoration(mDropIndicatorDecoration);
         TabListConfig tabListConfig =
                 new TabListConfig.Builder(TabListLayoutType.NESTED)
                         .setSupportsTabGroups(/* supportsTabGroups= */ true)
@@ -965,6 +969,7 @@ public class VerticalTabListCoordinator {
         mMediator.destroy();
         mRecyclerView.setAdapter(null);
         mModelList.clear();
+        mSpineDecoration.destroy();
         if (mDataProvider != null) mDataProvider.destroy();
         mTabModelSelector.removeObserver(mTabModelSelectorObserver);
         mTabModelSelector.getCurrentTabModelSupplier().removeObserver(mCurrentTabModelObserver);
@@ -994,7 +999,6 @@ public class VerticalTabListCoordinator {
             mTabGroupContextMenuCoordinator = null;
         }
 
-        mSpineDecoration.destroy();
         mTabModelSelectorTabModelObserver.destroy();
         mVerticalTabsActiveSupplier.removeObserver(mActiveObserver);
         // The drag handler is destroyed without ending an in-progress drag through its listener,

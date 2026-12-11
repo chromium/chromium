@@ -13,7 +13,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import android.app.Activity;
+import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -40,7 +43,10 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tasks.tab_management.TabListModel;
 import org.chromium.chrome.browser.tasks.tab_management.TabProperties;
+import org.chromium.chrome.browser.tasks.tab_management.data_provider.TabListDataProvider;
 import org.chromium.chrome.tab_ui.R;
+import org.chromium.components.tab_groups.TabGroupColorId;
+import org.chromium.components.tab_groups.TabGroupColorPickerUtils;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
@@ -90,7 +96,11 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         mModel = new TabListModel();
         mSpineDecoration =
                 new VerticalTabGroupSpineDecoration(
-                        activity, mInvalidationTrigger, mModel, mTabModelSelector);
+                        activity,
+                        mInvalidationTrigger,
+                        mModel,
+                        mTabModelSelector,
+                        /* dataProvider= */ null);
     }
 
     @Test
@@ -427,6 +437,81 @@ public class VerticalTabGroupSpineDecorationUnitTest {
         assertEquals(expectedTop, rectCaptor.getValue().top, 0.01f);
         float expectedBottom = tab1Bottom + transY + (tab2Bottom - tab1Bottom) * 0.5f;
         assertEquals(expectedBottom, rectCaptor.getValue().bottom, 0.01f);
+    }
+
+    @Test
+    public void testOnDraw_IncognitoColorFallback() {
+        Context context = mParent.getContext();
+        Token groupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
+        TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+        when(dataProvider.isIncognitoBranded()).thenReturn(true);
+        when(dataProvider.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.BLUE);
+        when(mTabModel.isIncognitoBranded()).thenReturn(false);
+        when(mTabModel.getTabGroupColorWithFallback(tabGroupId)).thenReturn(TabGroupColorId.RED);
+
+        VerticalTabGroupSpineDecoration spineDecoration =
+                new VerticalTabGroupSpineDecoration(
+                        context, mInvalidationTrigger, mModel, mTabModelSelector, dataProvider);
+
+        addGroupHeaderModel(groupId, /* isCollapsed= */ false);
+        addTabModel(groupId);
+        layOutItems(/* firstPosition= */ 0);
+        setUpChild(/* top= */ 0, /* bottom= */ 100, /* translationY= */ 0, /* childIndex= */ 0);
+        setUpChild(/* top= */ 110, /* bottom= */ 210, /* translationY= */ 0, /* childIndex= */ 1);
+
+        spineDecoration.onDraw(mCanvas, mParent, mState);
+
+        ArgumentCaptor<Paint> paintCaptor = ArgumentCaptor.forClass(Paint.class);
+        verify(mCanvas).drawRoundRect(any(), anyFloat(), anyFloat(), paintCaptor.capture());
+        assertEquals(
+                TabGroupColorPickerUtils.getTabGroupColorPickerItemColor(
+                        context, TabGroupColorId.BLUE, /* isIncognito= */ true),
+                paintCaptor.getValue().getColor());
+        verify(mTabModelSelector, never()).getCurrentModel();
+        verify(mTabModel, never()).isIncognitoBranded();
+        verify(mTabModel, never()).getTabGroupColorWithFallback(any());
+        spineDecoration.destroy();
+    }
+
+    @Test
+    public void testOnDraw_SingleChildDragging_PromotesWithOneTabInGroup() {
+        Token groupId = new Token(1L, 2L);
+        TabGroupId tabGroupId = TabGroupId.fromRawToken(groupId);
+        TabListDataProvider dataProvider = mock(TabListDataProvider.class);
+        when(dataProvider.isIncognitoBranded()).thenReturn(false);
+        when(dataProvider.getTabGroupColor(tabGroupId)).thenReturn(TabGroupColorId.BLUE);
+        when(dataProvider.getTabCountForGroup(tabGroupId)).thenReturn(1);
+        when(mTabModel.getTabCountForGroup(tabGroupId)).thenReturn(2);
+
+        VerticalTabGroupSpineDecoration spineDecoration =
+                new VerticalTabGroupSpineDecoration(
+                        mParent.getContext(),
+                        mInvalidationTrigger,
+                        mModel,
+                        mTabModelSelector,
+                        dataProvider);
+
+        addGroupHeaderModel(groupId, /* isCollapsed= */ false);
+        PropertyModel tabModel = addTabModel(groupId);
+        float draggingY = 50f;
+        when(tabModel.get(TabProperties.DRAGGING_Y)).thenReturn(draggingY);
+
+        int headerBottom = 100;
+        layOutItems(/* firstPosition= */ 0);
+        setUpChild(/* top= */ 0, headerBottom, /* translationY= */ 20f, /* childIndex= */ 0);
+        int tabBottom = 210;
+        setUpChild(/* top= */ 110, tabBottom, /* translationY= */ 20f, /* childIndex= */ 1);
+
+        spineDecoration.onDraw(mCanvas, mParent, mState);
+
+        ArgumentCaptor<RectF> rectCaptor = ArgumentCaptor.forClass(RectF.class);
+        verify(mCanvas).drawRoundRect(rectCaptor.capture(), anyFloat(), anyFloat(), any());
+        assertEquals(headerBottom + draggingY + mMarginBottom, rectCaptor.getValue().top, 0.01f);
+        assertEquals(tabBottom + draggingY, rectCaptor.getValue().bottom, 0.01f);
+        verify(mTabModelSelector, never()).getCurrentModel();
+        verify(mTabModel, never()).getTabCountForGroup(any());
+        spineDecoration.destroy();
     }
 
     private PropertyModel addGroupHeaderModel(Token groupId, boolean isCollapsed) {

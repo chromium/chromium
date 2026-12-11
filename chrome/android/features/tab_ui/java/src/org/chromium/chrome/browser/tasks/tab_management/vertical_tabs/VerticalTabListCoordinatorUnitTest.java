@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 
 import android.app.Activity;
 import android.content.ClipDescription;
+import android.graphics.Canvas;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.os.SystemClock;
@@ -503,6 +504,35 @@ public class VerticalTabListCoordinatorUnitTest {
         assertTrue(
                 "VerticalTabGroupSpineDecoration should be added to RecyclerView.",
                 hasSpineDecoration);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.TAB_UI_DATA_VIRTUALIZATION)
+    public void testConstructor_SpineIgnoresCurrentModel() {
+        Tab tab = prepareMockTab(mMockTab1, TAB_ID_1);
+        when(mTabModel.getRepresentativeTabList()).thenReturn(List.of(tab));
+        when(mTabModel.iterator()).thenReturn(List.of(tab).iterator());
+        when(mTabModel.getCount()).thenReturn(1);
+        when(mTabModel.getTabAt(0)).thenReturn(tab);
+        when(mTabModel.getTabById(TAB_ID_1)).thenReturn(tab);
+        createCoordinator();
+
+        TabListRecyclerView recyclerView =
+                mCoordinator.getView().findViewById(R.id.tab_list_recycler_view);
+        assertEquals(1, recyclerView.getAdapter().getItemCount());
+        VerticalTabGroupSpineDecoration spineDecoration = null;
+        for (int i = 0; i < recyclerView.getItemDecorationCount(); i++) {
+            if (recyclerView.getItemDecorationAt(i)
+                    instanceof VerticalTabGroupSpineDecoration decoration) {
+                spineDecoration = decoration;
+                break;
+            }
+        }
+        assertNotNull(spineDecoration);
+
+        clearInvocations(mTabModelSelector);
+        spineDecoration.onDraw(mock(Canvas.class), recyclerView, new RecyclerView.State());
+        verify(mTabModelSelector, never()).getCurrentModel();
     }
 
     @Test
