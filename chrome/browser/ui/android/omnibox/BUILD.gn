@@ -584,6 +584,7 @@ robolectric_library("junit") {
     "java/src/org/chromium/chrome/browser/omnibox/LocationBarMediatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/LocationBarNavigatorUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/LocationBarPhoneUnitTest.java",
+    "java/src/org/chromium/chrome/browser/omnibox/LocationBarSelectionControllerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/LocationBarTabletUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/OmniboxChipManagerUnitTest.java",
     "java/src/org/chromium/chrome/browser/omnibox/OmniboxChipMediatorUnitTest.java",

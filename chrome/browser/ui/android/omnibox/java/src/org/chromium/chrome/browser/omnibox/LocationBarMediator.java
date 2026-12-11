@@ -2857,13 +2857,18 @@ public class LocationBarMediator
             }
         }
 
+        // Only accept inline autocomplete when forward Tab is moving into the AI Mode activation
+        // chip (which immediately follows the URL bar in selectableViews), not when tabbing into
+        // suggestions or other buttons.
         if (isForwardTab
                 && mSelectionController.getSelectedView() == mUrlBarSelectableView
-                && mUrlCoordinator.hasAutocomplete()) {
+                && mUrlCoordinator.hasAutocomplete()
+                && mActivationChipSelectableView.isVisible()) {
             mUrlCoordinator.maybeAcceptInlineSuggestion(event);
         }
 
-        if (mSelectionController.getSelectedView() == mFuseboxAttachmentsSelectableView) {
+        if (mSelectionController.getSelectedView() == mFuseboxAttachmentsSelectableView
+                && mFuseboxAttachmentsSelectableView.isVisible()) {
             boolean fuseboxHandled = mFuseboxCoordinator.handleKeyEvent(keyCode, event);
             if (fuseboxHandled) return true;
         }
@@ -2899,13 +2904,21 @@ public class LocationBarMediator
         }
 
         if (isActivation) {
+            SelectableView selectedView = mSelectionController.getSelectedView();
+            if (!selectedView.isVisible()) {
+                mSelectionController.reset();
+                selectedView = mSelectionController.getSelectedView();
+                if (!KeyNavigationUtil.isEnter(event)) {
+                    return false;
+                }
+            }
             if (KeyNavigationUtil.isEnter(event)
-                    && mSelectionController.getSelectedView() == mUrlBarSelectableView
+                    && selectedView == mUrlBarSelectableView
                     && OmniboxFeatures.sOmniboxSearchPrefetchOnEnterKeyDown.isEnabled()) {
                 mAutocompleteCoordinator.prefetchDefaultMatch(
                         event.getEventTime(), NavigationPredictor.ENTER_KEY_DOWN);
             }
-            mSelectionController.getSelectedView().handleActivationEvent(event);
+            selectedView.handleActivationEvent(event);
             return true;
         }
 

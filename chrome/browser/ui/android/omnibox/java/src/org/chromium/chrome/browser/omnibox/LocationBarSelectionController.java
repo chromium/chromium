@@ -12,19 +12,18 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.omnibox.suggestions.SelectionController;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * SelectionController that handles selection of the views in the LocationBar. It supports skipping
- * of views that are not visible and allows key handling code to know if the autocomplete list is
- * currently selected.
+ * SelectionController that handles selection of the views in the LocationBar. Indices remain fixed
+ * to the supplied {@code selectableViews} list while invisible views are skipped during traversal,
+ * ensuring visibility changes do not shift selection onto another view. At least one view (the URL
+ * bar at index 0) is expected to remain visible.
  */
 @NullMarked
 public class LocationBarSelectionController extends SelectionController {
 
     private final List<SelectableView> mSelectableViews;
-    private final List<SelectableView> mVisibleViewsHolder = new ArrayList<>();
     private @Nullable Runnable mOnSelectionChanged;
 
     public interface SelectableView {
@@ -40,7 +39,7 @@ public class LocationBarSelectionController extends SelectionController {
     }
 
     /**
-     * @param selectableViews The list of views that this controller addresses/
+     * @param selectableViews The list of views that this controller addresses.
      */
     public LocationBarSelectionController(List<SelectableView> selectableViews) {
         super(TraversalMode.SATURATING);
@@ -65,16 +64,13 @@ public class LocationBarSelectionController extends SelectionController {
     public SelectableView getSelectedView() {
         Integer position = getPosition();
         assertNonNull(position);
-        List<SelectableView> visibleViews = getVisibleViews();
-        position = Math.min(position, visibleViews.size() - 1);
-
-        return visibleViews.get(position);
+        return mSelectableViews.get(position);
     }
 
     public boolean selectAutocompleteList() {
-        List<SelectableView> visibleViews = getVisibleViews();
-        for (int i = 0; i < visibleViews.size(); i++) {
-            if (visibleViews.get(i).isAutocompleteList()) {
+        for (int i = 0; i < mSelectableViews.size(); i++) {
+            SelectableView view = mSelectableViews.get(i);
+            if (view.isAutocompleteList() && view.isVisible()) {
                 return setPosition(i);
             }
         }
@@ -86,16 +82,29 @@ public class LocationBarSelectionController extends SelectionController {
         for (int i = 0; i < mSelectableViews.size(); i++) {
             mSelectableViews.get(i).setSelected(false);
         }
-        super.reset();
+        if (!setPosition(mDefaultPosition) && mDefaultPosition != Integer.MIN_VALUE) {
+            for (int i = 0; i < mSelectableViews.size(); i++) {
+                if (i != mDefaultPosition && isSelectableItem(i)) {
+                    setPosition(i);
+                    return;
+                }
+            }
+        }
     }
 
     boolean isAutocompleteListSelected() {
-        return getSelectedView().isAutocompleteList();
+        SelectableView selectedView = getSelectedView();
+        return selectedView.isAutocompleteList() && selectedView.isVisible();
     }
 
     @Override
     protected int getItemCount() {
-        return getVisibleViews().size();
+        return mSelectableViews.size();
+    }
+
+    @Override
+    protected boolean isSelectableItem(int position) {
+        return mSelectableViews.get(position).isVisible();
     }
 
     @Override
@@ -109,24 +118,11 @@ public class LocationBarSelectionController extends SelectionController {
 
     @Override
     protected void setItemState(int position, boolean isSelected) {
-        List<SelectableView> visibleViews = getVisibleViews();
-        if (position >= visibleViews.size()) return;
-        visibleViews.get(position).setSelected(isSelected);
+        if (position < 0 || position >= mSelectableViews.size()) return;
+        mSelectableViews.get(position).setSelected(isSelected);
     }
 
-    private List<SelectableView> getVisibleViews() {
-        mVisibleViewsHolder.clear();
-        for (int i = 0; i < mSelectableViews.size(); i++) {
-            SelectableView view = mSelectableViews.get(i);
-            if (view.isVisible()) {
-                mVisibleViewsHolder.add(view);
-            }
-        }
-
-        return mVisibleViewsHolder;
-    }
-
-    /* package */ @TraversalMode
+    @TraversalMode
     int getSelectionModeForTesting() {
         return mMode;
     }
