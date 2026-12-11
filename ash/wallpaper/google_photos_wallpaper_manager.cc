@@ -4,14 +4,19 @@
 
 #include "ash/wallpaper/google_photos_wallpaper_manager.h"
 
+#include "ash/public/cpp/wallpaper/google_photos_wallpaper_params.h"
+#include "ash/public/cpp/wallpaper/wallpaper_controller_client.h"
 #include "ash/shell.h"
 #include "ash/wallpaper/wallpaper_constants.h"
+#include "ash/wallpaper/wallpaper_file_manager.h"
 #include "ash/wallpaper/wallpaper_image_downloader.h"
 #include "ash/wallpaper/wallpaper_utils/wallpaper_file_utils.h"
+#include "ash/webui/personalization_app/mojom/personalization_app.mojom.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "components/account_id/account_id.h"
 #include "ui/gfx/image/image.h"
+#include "ui/gfx/image/image_skia.h"
 
 namespace ash {
 

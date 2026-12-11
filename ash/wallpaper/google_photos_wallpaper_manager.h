@@ -5,21 +5,31 @@
 #ifndef ASH_WALLPAPER_GOOGLE_PHOTOS_WALLPAPER_MANAGER_H_
 #define ASH_WALLPAPER_GOOGLE_PHOTOS_WALLPAPER_MANAGER_H_
 
+#include <optional>
+#include <string>
+
 #include "ash/ash_export.h"
-#include "ash/public/cpp/image_downloader.h"
-#include "ash/public/cpp/wallpaper/google_photos_wallpaper_params.h"
-#include "ash/public/cpp/wallpaper/wallpaper_controller_client.h"
 #include "ash/public/cpp/wallpaper/wallpaper_types.h"
-#include "ash/wallpaper/wallpaper_file_manager.h"
-#include "ash/webui/personalization_app/mojom/personalization_app.mojom.h"
-#include "base/files/file_path.h"
+#include "ash/webui/personalization_app/mojom/personalization_app.mojom-forward.h"
 #include "base/functional/callback_forward.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "components/account_id/account_id.h"
-#include "ui/gfx/image/image_skia.h"
+
+class AccountId;
+
+namespace base {
+class FilePath;
+}  // namespace base
+
+namespace gfx {
+class ImageSkia;
+}  // namespace gfx
 
 namespace ash {
 
+struct GooglePhotosWallpaperParams;
+class WallpaperControllerClient;
+class WallpaperFileManager;
 class WallpaperImageDownloader;
 
 // Handles loading and downloading google photos wallpaper images for

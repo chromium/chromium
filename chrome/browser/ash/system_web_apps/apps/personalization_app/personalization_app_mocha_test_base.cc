@@ -24,6 +24,7 @@
 #include "chrome/test/base/test_chrome_web_ui_controller_factory.h"
 #include "chrome/test/base/web_ui_mocha_browser_test.h"
 #include "components/manta/features.h"
+#include "components/prefs/pref_service.h"
 #include "components/variations/pref_names.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/gfx/codec/jpeg_codec.h"
