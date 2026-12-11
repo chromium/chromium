@@ -11,7 +11,9 @@
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "ui/base/metadata/metadata_header_macros.h"
+#include "ui/views/view_observer.h"
 #include "ui/views/widget/root_view.h"
 
 class BrowserView;
@@ -26,7 +28,8 @@ class OSExchangeData;
 // actually it doesn't. The tabstrip is only as high as a tab. To enable
 // dropping above the tabstrip BrowserRootView forwards drop events to the
 // TabStrip.
-class BrowserRootView : public views::internal::RootView {
+class BrowserRootView : public views::internal::RootView,
+                        public views::ViewObserver {
   METADATA_HEADER(BrowserRootView, views::internal::RootView)
 
  public:
@@ -101,11 +104,19 @@ class BrowserRootView : public views::internal::RootView {
                            InitiatorOriginForDroppedLink);
 
   // Used during a drop session of a url. Tracks the position of the drop.
-  struct DropInfo {
+  struct DropInfo : public views::ViewObserver {
     DropInfo();
-    ~DropInfo();
+    ~DropInfo() override;
 
-    raw_ptr<DropTarget, DanglingUntriaged> target = nullptr;
+    void SetTarget(DropTarget* new_target);
+    void ClearTargetWithoutNotifying();
+
+    // views::ViewObserver:
+    void OnViewIsDeleting(views::View* observed_view) override;
+
+    raw_ptr<DropTarget> target = nullptr;
+    base::ScopedObservation<views::View, views::ViewObserver>
+        target_view_observation_{this};
 
     // Where to drop the urls.
     std::optional<DropIndex> index;
@@ -150,8 +161,13 @@ class BrowserRootView : public views::internal::RootView {
       ui::mojom::DragOperation& output_drag_op,
       std::unique_ptr<ui::LayerTreeOwner> drag_image_layer_owner);
 
+  // views::ViewObserver:
+  void OnViewIsDeleting(views::View* observed_view) override;
+
   // The BrowserView.
-  raw_ptr<BrowserView, AcrossTasksDanglingUntriaged> browser_view_ = nullptr;
+  raw_ptr<BrowserView> browser_view_ = nullptr;
+  base::ScopedObservation<views::View, views::ViewObserver>
+      browser_view_observation_{this};
 
   // Used to calculate partial offsets in scrolls that occur for a smooth
   // scroll device.

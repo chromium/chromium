@@ -181,9 +181,35 @@ BrowserRootView::DropInfo::~DropInfo() {
   }
 }
 
+void BrowserRootView::DropInfo::SetTarget(DropTarget* new_target) {
+  if (target == new_target) {
+    return;
+  }
+  target_view_observation_.Reset();
+  target = new_target;
+  if (target) {
+    if (views::View* view = target->GetViewForDrop()) {
+      target_view_observation_.Observe(view);
+    }
+  }
+}
+
+void BrowserRootView::DropInfo::ClearTargetWithoutNotifying() {
+  target_view_observation_.Reset();
+  target = nullptr;
+}
+
+void BrowserRootView::DropInfo::OnViewIsDeleting(views::View* observed_view) {
+  ClearTargetWithoutNotifying();
+}
+
 BrowserRootView::BrowserRootView(BrowserView* browser_view,
                                  views::Widget* widget)
-    : views::internal::RootView(widget), browser_view_(browser_view) {}
+    : views::internal::RootView(widget), browser_view_(browser_view) {
+  if (browser_view_) {
+    browser_view_observation_.Observe(browser_view_);
+  }
+}
 
 BrowserRootView::~BrowserRootView() {
   // It's possible to destroy the browser while a drop is active.  In this case,
@@ -191,8 +217,14 @@ BrowserRootView::~BrowserRootView() {
   // already-deleted child.  Clear the target so ~DropInfo() will not try and
   // notify it of the drag ending. http://crbug.com/40050082
   if (drop_info_) {
-    drop_info_->target = nullptr;
+    drop_info_->ClearTargetWithoutNotifying();
   }
+}
+
+void BrowserRootView::OnViewIsDeleting(views::View* observed_view) {
+  CHECK_EQ(observed_view, browser_view_);
+  browser_view_observation_.Reset();
+  browser_view_ = nullptr;
 }
 
 bool BrowserRootView::GetDropFormats(
@@ -285,7 +317,7 @@ int BrowserRootView::OnDragUpdated(const ui::DropTargetEvent& event) {
     if (drop_info_->target && drop_info_->target != drop_target) {
       drop_info_->target->HandleDragExited();
     }
-    drop_info_->target = drop_target;
+    drop_info_->SetTarget(drop_target);
 
     if (drop_info_->filtering_complete && !drop_info_->urls.empty()) {
       drop_info_->index =
