@@ -222,6 +222,9 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
 
             TabGroupId tabGroupId = tab.getTabGroupId();
             boolean restoredTabGroup = tabGroupId != null && !containsTabGroup(tabGroupId);
+            if (tab.hasParentCollection()) {
+                throw buildAlreadyInParentCollectionException(tab, "insertUndoneTabClosureAt");
+            }
             int finalIndex =
                     TabCollectionTabModelImplJni.get()
                             .addTabRecursive(
@@ -1928,6 +1931,10 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         // reset it to the tab's id.
         tab.setRootId(tab.getId());
 
+        if (tab.hasParentCollection()) {
+            throw buildAlreadyInParentCollectionException(
+                    tab, "addTab(type=" + type + ", creationState=" + creationState + ")");
+        }
         int finalIndex =
                 TabCollectionTabModelImplJni.get()
                         .addTabRecursive(
@@ -1970,6 +1977,47 @@ public class TabCollectionTabModelImpl extends TabModelJniBridge {
         }
 
         if (selectTab) setIndex(finalIndex, TabSelectionType.FROM_NEW);
+    }
+
+    // TODO(crbug.com/585383608): Remove once double-insertion crashes are resolved.
+    private IllegalStateException buildAlreadyInParentCollectionException(Tab tab, String caller) {
+        boolean inSameModel = mTabIdToTabs.indexOfKey(tab.getId()) >= 0;
+        boolean sameInstance = mTabIdToTabs.get(tab.getId()) == tab;
+        TabModel otherModel = mModelDelegate.getModel(!isIncognito());
+        boolean inOtherModel = otherModel.getTabById(tab.getId()) == tab;
+        String isDetached;
+        try {
+            isDetached = String.valueOf(tab.isDetachedFromActivity());
+        } catch (AssertionError e) {
+            isDetached = "assertError";
+        }
+        return new IllegalStateException(
+                "Tab already has a parent collection before addTabRecursive: caller="
+                        + caller
+                        + ", inSameModel="
+                        + inSameModel
+                        + ", sameInstance="
+                        + sameInstance
+                        + ", inOtherModel="
+                        + inOtherModel
+                        + ", hasAsyncTabParams="
+                        + mAsyncTabParamsManager.hasParamsForTabId(tab.getId())
+                        + ", tabLaunchType="
+                        + tab.getLaunchType()
+                        + ", modelType="
+                        + mTabModelType
+                        + ", tabModelType="
+                        + tab.getTabModelType()
+                        + ", isOffTheRecord="
+                        + isOffTheRecord()
+                        + ", isClosing="
+                        + tab.isClosing()
+                        + ", isDetached="
+                        + isDetached
+                        + ", isReparenting="
+                        + mModelDelegate.isReparentingInProgress()
+                        + ", isInitComplete="
+                        + mInitializationComplete);
     }
 
     private void performUndoGroupOperationInternal(UndoGroupMetadataImpl undoGroupMetadata) {

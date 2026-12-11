@@ -19,6 +19,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.inOrder;
@@ -418,6 +419,33 @@ public class TabCollectionTabModelImplUnitTest {
                                 /* index= */ 1,
                                 TabLaunchType.FROM_CHROME_UI,
                                 TabCreationState.LIVE_IN_FOREGROUND));
+        verifyBatchedAndReset();
+    }
+
+    @Test
+    public void testAddTab_alreadyHasParentCollection() {
+        when(mTabModelDelegate.getModel(true)).thenReturn(EmptyTabModel.getInstance(true));
+        @TabId int tabId = 789;
+        MockTab tab = spy(createMockTab(tabId, mProfile));
+        tab.setIsInitialized(true);
+        doReturn(true).when(tab).hasParentCollection();
+
+        IllegalStateException exception =
+                assertThrows(
+                        IllegalStateException.class,
+                        () ->
+                                mTabModel.addTab(
+                                        tab,
+                                        /* index= */ 0,
+                                        TabLaunchType.FROM_CHROME_UI,
+                                        TabCreationState.LIVE_IN_FOREGROUND));
+
+        String message = exception.getMessage();
+        assertNotNull(message);
+        assertTrue(message.contains("caller=addTab("));
+        assertTrue(message.contains("hasAsyncTabParams=false"));
+        verify(mTabCollectionTabModelImplJni, never())
+                .addTabRecursive(any(), eq(tab), anyInt(), any(), anyBoolean(), anyBoolean());
         verifyBatchedAndReset();
     }
 
@@ -881,6 +909,37 @@ public class TabCollectionTabModelImplUnitTest {
 
         assertEquals(tab, undoModel.getTabById(tab.getId()));
         verify(webContents, never()).setAudioMuted(false);
+        undoModel.destroy();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.UNDOABLE_TAB_CLOSURE_REWORK)
+    public void testCancelTabClosure_alreadyHasParentCollection() {
+        TabCollectionTabModelImpl undoModel =
+                createStandardModel(mProfile, /* supportUndo= */ true);
+        when(mTabModelDelegate.getModel(false)).thenReturn(undoModel);
+        when(mTabModelDelegate.getModel(true)).thenReturn(EmptyTabModel.getInstance(true));
+        when(mTabModelDelegate.getCurrentModel()).thenReturn(undoModel);
+
+        MockTab tab = spy(createMockTab(1, mProfile));
+        int tabId = tab.getId();
+        undoModel.addTab(tab, 0, TabLaunchType.FROM_CHROME_UI, TabCreationState.LIVE_IN_BACKGROUND);
+        undoModel.closeTabs(TabClosureParams.closeTab(tab).allowUndo(true).build());
+        assertNull(undoModel.getTabById(tabId));
+        clearInvocations(mTabCollectionTabModelImplJni);
+
+        doReturn(true).when(tab).hasParentCollection();
+        IllegalStateException exception =
+                assertThrows(
+                        IllegalStateException.class, () -> undoModel.cancelTabClosure(tabId));
+
+        String message = exception.getMessage();
+        assertNotNull(message);
+        assertTrue(message.contains("caller=insertUndoneTabClosureAt"));
+        assertTrue(message.contains("hasAsyncTabParams=false"));
+        verify(mTabCollectionTabModelImplJni, never())
+                .addTabRecursive(any(), eq(tab), anyInt(), any(), anyBoolean(), anyBoolean());
+        undoModel.setPendingTabClosureManagerForTesting(mPendingTabClosureManager);
         undoModel.destroy();
     }
 
