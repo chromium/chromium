@@ -2,7 +2,6 @@
 file://storage/OWNERS
 
 # Secondary:
-arichiv@chromium.org
 wanderview@meta.com
 
 per-file *_mojom_traits*.*=set noparent
