@@ -12821,7 +12821,7 @@ const FeatureEntry kFeatureEntries[] = {
 
 #if !BUILDFLAG(IS_ANDROID)
     {kWebUIToolbarFlag, flag_descriptions::kWebUIToolbarName,
-     flag_descriptions::kWebUIToolbarDescription, kOsWin | kOsMac | kOsLinux,
+     flag_descriptions::kWebUIToolbarDescription, kOsDesktop,
      ENABLE_DISABLE_VALUE_TYPE_AND_VALUE(
          switches::kEnableFeatures,
          webui_toolbar::kWebUIToolbarEnableFeatures,
@@ -14004,6 +14004,13 @@ bool ShouldSkipConditionalFeatureEntry(const flags_ui::FlagsStorage* storage,
   // channels.
   if (std::string_view(kUseUnifiedLockedStateControllerInternalName) ==
       entry.internal_name) {
+    return channel != version_info::Channel::DEV &&
+           channel != version_info::Channel::CANARY &&
+           channel != version_info::Channel::UNKNOWN;
+  }
+
+  // Only show the WebUI Toolbar flag on Canary, Dev, and Unknown channels.
+  if (std::string_view(kWebUIToolbarFlag) == entry.internal_name) {
     return channel != version_info::Channel::DEV &&
            channel != version_info::Channel::CANARY &&
            channel != version_info::Channel::UNKNOWN;
