@@ -23,6 +23,7 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_controller.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 #include "chrome/browser/extensions/glic_util.h"
 #include "chrome/browser/glic/actor/glic_actor_policy_checker.h"
@@ -1116,6 +1117,10 @@ ExtensionFunction::ResponseAction GlicPrivateSwitchConversationFunction::Run() {
   const glic::GlicWebDocumentSession* existing_session =
       glic::GlicWebDocumentSession::GetForCurrentDocument(*validated_rfh);
   const bool was_attached = existing_session && existing_session->IsAttached();
+  const std::optional<glic::InstanceId> prev_instance_id =
+      was_attached ? existing_session->instance_id() : std::nullopt;
+  const std::optional<std::string> prev_conversation_id =
+      was_attached ? existing_session->conversation_id() : std::nullopt;
 
   auto session = EnsureValidatedGeminiWebSession(profile, params->document_id,
                                                  conversation_id);
@@ -1134,6 +1139,20 @@ ExtensionFunction::ResponseAction GlicPrivateSwitchConversationFunction::Run() {
                                       std::move(conversation_title),
                                       std::move(turn_id))) {
     return RespondNow(Error("Failed to switch conversation."));
+  }
+
+  // When switching from a blank zero-state instance to a conversation without
+  // an existing `GlicInstance`, `SwitchWebTabConversation` reuses the instance
+  // in-place without firing `OnSessionInstanceChanged`. Rotate opaque tab IDs
+  // and clear `kWeb` picker state here so zero-state tokens/surfaced handles
+  // do not carry over into the named conversation.
+  if (was_attached && (*session)->IsAttached() &&
+      (*session)->instance_id() == prev_instance_id &&
+      (*session)->conversation_id() != prev_conversation_id) {
+    if (GlicPrivateTabSharingEventRouter* event_router =
+            GlicPrivateTabSharingEventRouter::Get(profile)) {
+      event_router->OnConversationSwitchedInPlace(params->document_id);
+    }
   }
 
   return RespondNow(NoArguments());

@@ -96,6 +96,12 @@ class GlicExtensionTabPickerBaseFixture : public GlicPrivateApiTestBase {
                                  const std::string& tab_id);
   void SetupGeminiHostTab(content::WebContents* contents,
                           const std::string& conversation_id);
+  std::string MintOpaqueTabIdForNegativeTest(
+      content::WebContents* gemini_contents,
+      tabs::TabInterface* tab);
+  std::optional<std::string> GetExistingOpaqueTabId(
+      content::WebContents* gemini_contents,
+      tabs::TabInterface* tab);
 
  private:
   void OnWillCreateBrowserContextServices(content::BrowserContext* context);

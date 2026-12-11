@@ -14,6 +14,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "base/time/time.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/api/glic_private/glic_extension_tab_picker_browsertest_base.h"
@@ -31,6 +32,7 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "extensions/browser/background_script_executor.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -96,7 +98,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
           gemini_tab->GetContents()->GetPrimaryMainFrame())
           .ToString();
   const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
+      MintOpaqueTabIdForNegativeTest(gemini_tab->GetContents(), tab_a);
   content::EvalJsResult iframe_blocked =
       content::EvalJs(picker_rfh, content::JsReplace(R"(
         (async () => {
@@ -207,8 +209,6 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     ASSERT_NO_FATAL_FAILURE(activate_in_order(tab));
   }
 
-  const std::string alpha_id =
-      base::NumberToString(alpha_tab->GetHandle().raw_value());
   ASSERT_TRUE(base::test::RunUntil([&]() {
     base::DictValue dict = ParseJsonDict(
         SendExternalMessage(gemini_tab->GetContents(),
@@ -221,11 +221,18 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     }
     const std::optional<std::string_view> id =
         (*tabs)[0].GetDict().FindStr("tabId");
+    const std::optional<std::string_view> title =
+        (*tabs)[0].GetDict().FindStr("title");
     const std::optional<std::string_view> fav =
         (*tabs)[0].GetDict().FindStr("faviconDataUrl");
-    return id && *id == alpha_id && fav &&
+    return id && title && *title == "Alpha Spec" && fav &&
            base::StartsWith(*fav, "data:image/png;base64,");
   }));
+  const std::optional<std::string> alpha_id =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_tab);
+  ASSERT_TRUE(alpha_id.has_value());
+  EXPECT_NE(*alpha_id,
+            base::NumberToString(alpha_tab->GetHandle().raw_value()));
 
   for (const char* empty_args :
        {R"({"query":"","maxCandidates":100})", R"({"query":"   "})",
@@ -258,20 +265,22 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     }
 
     EXPECT_EQ(returned_ids[0],
+              GetExistingOpaqueTabId(gemini_tab->GetContents(), untitled_tab));
+    EXPECT_NE(returned_ids[0],
               base::NumberToString(untitled_tab->GetHandle().raw_value()));
     EXPECT_EQ((*tabs)[0].GetDict().FindStr("title"), "");
     EXPECT_EQ((*tabs)[0].GetDict().Find("faviconDataUrl"), nullptr);
-    EXPECT_EQ(returned_ids[1], alpha_id);
+    EXPECT_EQ(returned_ids[1], *alpha_id);
     EXPECT_EQ((*tabs)[1].GetDict().FindStr("title"), "Alpha Spec");
     EXPECT_THAT(
         (*tabs)[1].GetDict().FindStr("faviconDataUrl"),
         testing::Optional(testing::StartsWith("data:image/png;base64,")));
     EXPECT_EQ(returned_ids[2],
-              base::NumberToString(win2_tab->GetHandle().raw_value()));
-    EXPECT_EQ(returned_ids[3],
-              base::NumberToString(project_tabs[4]->GetHandle().raw_value()));
-    EXPECT_EQ(returned_ids[4],
-              base::NumberToString(project_tabs[0]->GetHandle().raw_value()));
+              GetExistingOpaqueTabId(gemini_tab->GetContents(), win2_tab));
+    EXPECT_EQ(returned_ids[3], GetExistingOpaqueTabId(gemini_tab->GetContents(),
+                                                      project_tabs[4]));
+    EXPECT_EQ(returned_ids[4], GetExistingOpaqueTabId(gemini_tab->GetContents(),
+                                                      project_tabs[0]));
   }
 
   for (const char* clamped_one_args :
@@ -358,12 +367,15 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     ASSERT_TRUE(tabs);
     ASSERT_GE(tabs->size(), 3u);
     EXPECT_LE(tabs->size(), 5u);
-    EXPECT_EQ((*tabs)[0].GetDict().FindStr("tabId"),
-              base::NumberToString(alpha_prefix_tab->GetHandle().raw_value()));
-    EXPECT_EQ((*tabs)[1].GetDict().FindStr("tabId"),
-              base::NumberToString(alpha_word_tab->GetHandle().raw_value()));
-    EXPECT_EQ((*tabs)[2].GetDict().FindStr("tabId"),
-              base::NumberToString(alpha_substr_tab->GetHandle().raw_value()));
+    EXPECT_EQ(
+        (*tabs)[0].GetDict().FindStr("tabId"),
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_prefix_tab));
+    EXPECT_EQ(
+        (*tabs)[1].GetDict().FindStr("tabId"),
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_word_tab));
+    EXPECT_EQ(
+        (*tabs)[2].GetDict().FindStr("tabId"),
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_substr_tab));
   }
 
   // Accent-insensitive matching (`"ubersicht"` -> `"Übersicht Report"`).
@@ -377,8 +389,10 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     ASSERT_TRUE(accent_tabs && !accent_tabs->empty());
     EXPECT_LE(accent_tabs->size(), 5u);
     EXPECT_EQ((*accent_tabs)[0].GetDict().FindStr("tabId"),
-              base::NumberToString(unicode_tab->GetHandle().raw_value()));
+              GetExistingOpaqueTabId(gemini_tab->GetContents(), unicode_tab));
   }
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), first_tab),
+            std::nullopt);
 
   // Domain query delegates to `GlicPinCandidateProvider::GetPinCandidates()`
   // (ranking `beta.example.com` tabs first) while stripping `"domain"`/`"url"`
@@ -397,7 +411,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     const base::ListValue* domain_tabs = domain_dict.FindList("tabs");
     ASSERT_TRUE(domain_tabs);
     EXPECT_EQ(domain_tabs->size(), 5u);
-    std::vector<std::string> top_three_ids;
+    std::vector<std::optional<std::string>> top_three_ids;
     for (size_t i = 0; i < 3; ++i) {
       ASSERT_TRUE((*domain_tabs)[i].GetDict().FindStr("tabId").has_value());
       top_three_ids.emplace_back(*(*domain_tabs)[i].GetDict().FindStr("tabId"));
@@ -405,9 +419,9 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
     EXPECT_THAT(
         top_three_ids,
         testing::UnorderedElementsAre(
-            base::NumberToString(alpha_word_tab->GetHandle().raw_value()),
-            base::NumberToString(unicode_tab->GetHandle().raw_value()),
-            base::NumberToString(untitled_tab->GetHandle().raw_value())));
+            GetExistingOpaqueTabId(gemini_tab->GetContents(), alpha_word_tab),
+            GetExistingOpaqueTabId(gemini_tab->GetContents(), unicode_tab),
+            GetExistingOpaqueTabId(gemini_tab->GetContents(), untitled_tab)));
   }
 
   // Punctuation-only / ICU-ignorable queries remain strictly capped at 5.
@@ -437,8 +451,6 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
   tabs::TabInterface* tab_a = GetActiveTab();
   ASSERT_TRUE(tab_a);
   ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
 
   tabs::TabInterface* gemini_tab = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab);
@@ -472,14 +484,20 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
   EXPECT_FALSE(event_router->HasCandidateObserverForTesting());
   EXPECT_FALSE(
       event_router->IsWebCandidateSurfaced(doc_id, tab_a->GetHandle()));
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a),
+            std::nullopt);
 
   // 2. Initial `getPinCandidates` WITH user activation succeeds and arms
   //    `web_picker_active`.
-  EXPECT_THAT(
+  const std::string candidates_json =
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> tab_a_opaque_id =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_opaque_id.has_value());
+  const std::string tab_a_id = *tab_a_opaque_id;
+  EXPECT_THAT(candidates_json, testing::HasSubstr(tab_a_id));
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id));
   EXPECT_TRUE(event_router->HasCandidateObserverForTesting());
 
@@ -602,22 +620,6 @@ IN_PROC_BROWSER_TEST_F(
   static_cast<glic::GlicSharingManagerInternal*>(session->sharing_manager())
       ->SetMaxPinnedTabs(2);
 
-  const std::string unsurfaced_id =
-      base::NumberToString(unsurfaced_tab->GetHandle().raw_value());
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
-  const std::string tab_b_id =
-      base::NumberToString(tab_b->GetHandle().raw_value());
-  const std::string tab_c_id =
-      base::NumberToString(tab_c->GetHandle().raw_value());
-  const std::string ntp_id =
-      base::NumberToString(ntp_tab->GetHandle().raw_value());
-  const std::string pce_id =
-      base::NumberToString(pce_ineligible_tab->GetHandle().raw_value());
-  const std::string denylist_id =
-      base::NumberToString(denylist_tab->GetHandle().raw_value());
-  const std::string denylist_path_id =
-      base::NumberToString(denylist_path_tab->GetHandle().raw_value());
   const std::string doc_id =
       ExtensionApiFrameIdMap::GetDocumentId(
           gemini_tab->GetContents()->GetPrimaryMainFrame())
@@ -627,16 +629,30 @@ IN_PROC_BROWSER_TEST_F(
       GlicPrivateTabSharingEventRouter::Get(profile());
   ASSERT_TRUE(event_router);
 
-  // Before `getPinCandidates`, pinning an unsurfaced eligible tab fails.
+  // Before `getPinCandidates`, raw decimal handles and unmapped/unsurfaced
+  // opaque tokens are rejected.
+  const std::string tab_a_raw_id =
+      base::NumberToString(tab_a->GetHandle().raw_value());
+  EXPECT_THAT(
+      SendExternalMessage(
+          gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_raw_id.c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
   EXPECT_THAT(SendExternalMessage(
                   gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
-                  base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
+                  base::StringPrintf(
+                      R"({"tabIds":["%s"]})",
+                      base::UnguessableToken::Create().ToString().c_str()))
                   .ExtractString(),
               testing::HasSubstr("\"ok\":false"));
   EXPECT_TRUE(session->sharing_manager()->GetPinnedTabs().empty());
 
-  // Surface top-5 eligible tabs; ineligible tabs are filtered out even though
-  // they were activated more recently.
+  // Surface top-5 eligible tabs; ineligible tabs are filtered out and do not
+  // receive opaque tab IDs even though they were activated more recently.
+  std::string tab_a_id;
+  std::string tab_b_id;
+  std::string tab_c_id;
   {
     base::DictValue dict = ParseJsonDict(
         SendExternalMessage(gemini_tab->GetContents(),
@@ -651,17 +667,46 @@ IN_PROC_BROWSER_TEST_F(
       ids.emplace_back(*entry.GetDict().FindStr("tabId"));
     }
     EXPECT_EQ(ids.size(), 5u);
+    std::optional<std::string> maybe_a =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+    std::optional<std::string> maybe_b =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b);
+    std::optional<std::string> maybe_c =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_c);
+    ASSERT_TRUE(maybe_a.has_value() && maybe_b.has_value() &&
+                maybe_c.has_value());
+    tab_a_id = *maybe_a;
+    tab_b_id = *maybe_b;
+    tab_c_id = *maybe_c;
+    EXPECT_NE(tab_a_id, tab_a_raw_id);
     EXPECT_THAT(ids, testing::Contains(tab_a_id));
     EXPECT_THAT(ids, testing::Contains(tab_b_id));
     EXPECT_THAT(ids, testing::Contains(tab_c_id));
-    EXPECT_THAT(ids, testing::Not(testing::Contains(unsurfaced_id)));
-    EXPECT_THAT(ids, testing::Not(testing::Contains(ntp_id)));
-    EXPECT_THAT(ids, testing::Not(testing::Contains(pce_id)));
-    EXPECT_THAT(ids, testing::Not(testing::Contains(denylist_id)));
-    EXPECT_THAT(ids, testing::Not(testing::Contains(denylist_path_id)));
+    EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), unsurfaced_tab),
+              std::nullopt);
+    EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), ntp_tab),
+              std::nullopt);
+    EXPECT_EQ(
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), pce_ineligible_tab),
+        std::nullopt);
+    EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), denylist_tab),
+              std::nullopt);
+    EXPECT_EQ(
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), denylist_path_tab),
+        std::nullopt);
   }
 
-  // Unsurfaced eligible tab is rejected.
+  // Raw decimal handle is still rejected even after `tab_a` is surfaced.
+  EXPECT_THAT(
+      SendExternalMessage(
+          gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_raw_id.c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
+
+  // Unsurfaced eligible tab is rejected even if an opaque token exists.
+  const std::string unsurfaced_id =
+      MintOpaqueTabIdForNegativeTest(gemini_tab->GetContents(), unsurfaced_tab);
   EXPECT_THAT(
       SendExternalMessage(
           gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
@@ -673,8 +718,10 @@ IN_PROC_BROWSER_TEST_F(
   // surfaced on the SAME document (`IsWebCandidateSurfaced == true`), then
   // same-document `history.pushState` moves its URL onto the denylisted path
   // `/forbidden-context/...` -> `IsEligibleTabPickerCandidate` rejects it!
-  const std::string extra_1_id =
-      base::NumberToString(extra_1->GetHandle().raw_value());
+  const std::optional<std::string> extra_1_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), extra_1);
+  ASSERT_TRUE(extra_1_opaque.has_value());
+  const std::string extra_1_id = *extra_1_opaque;
   ASSERT_TRUE(
       event_router->IsWebCandidateSurfaced(doc_id, extra_1->GetHandle()));
   ASSERT_TRUE(content::ExecJs(
@@ -696,8 +743,10 @@ IN_PROC_BROWSER_TEST_F(
   // `PageContextEligibilityObserver::DidFinishNavigation` on the same primary
   // document, flipping `PageContextEligibilityHelper` to `kNotEligible` ->
   // `IsEligibleTabPickerCandidate` rejects it!
-  const std::string extra_2_id =
-      base::NumberToString(extra_2->GetHandle().raw_value());
+  const std::optional<std::string> extra_2_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), extra_2);
+  ASSERT_TRUE(extra_2_opaque.has_value());
+  const std::string extra_2_id = *extra_2_opaque;
   ASSERT_TRUE(
       event_router->IsWebCandidateSurfaced(doc_id, extra_2->GetHandle()));
   ASSERT_TRUE(content::ExecJs(extra_2->GetContents(), R"(
@@ -797,7 +846,7 @@ IN_PROC_BROWSER_TEST_F(
                   .ExtractString(),
               testing::HasSubstr("\"ok\":false"));
 
-  // Conversation switch clears surfaced handles.
+  // Conversation switch clears surfaced handles and rotates opaque tab IDs.
   EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv-web-pin-2"})")
@@ -805,6 +854,8 @@ IN_PROC_BROWSER_TEST_F(
               testing::HasSubstr("\"ok\":true"));
   EXPECT_FALSE(
       event_router->IsWebCandidateSurfaced(doc_id, tab_a->GetHandle()));
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a),
+            std::nullopt);
   EXPECT_THAT(SendExternalMessage(
                   gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
                   base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
@@ -812,12 +863,16 @@ IN_PROC_BROWSER_TEST_F(
               testing::HasSubstr("\"ok\":false"));
 
   // Re-surface and verify live port push when a new tab opens + background
-  // rejection.
-  EXPECT_THAT(
+  // rejection, and that `tab_a` received a fresh rotated opaque ID.
+  const std::string resurfaced_json =
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> rotated_tab_a_id =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(rotated_tab_a_id.has_value());
+  EXPECT_NE(*rotated_tab_a_id, tab_a_id);
+  EXPECT_THAT(resurfaced_json, testing::HasSubstr(*rotated_tab_a_id));
   tabs::TabInterface* tab_d =
       OpenNewTab(MakeTitledUrl("alpha.example.com", "Delta Initial"));
   ASSERT_TRUE(tab_d);
@@ -826,11 +881,12 @@ IN_PROC_BROWSER_TEST_F(
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
           .ExtractString(),
       testing::HasSubstr("local-no-active-tab"));
-  EXPECT_THAT(SendExternalMessage(
-                  gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
-                  base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
-                  .ExtractString(),
-              testing::HasSubstr("local-no-active-tab"));
+  EXPECT_THAT(
+      SendExternalMessage(
+          gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"]})", rotated_tab_a_id->c_str()))
+          .ExtractString(),
+      testing::HasSubstr("local-no-active-tab"));
 
   // Re-activate `gemini_tab` and ensure it is visible before navigating
   // background `tab_d` so live `pinCandidatesChanged` delivery does not depend
@@ -861,7 +917,7 @@ IN_PROC_BROWSER_TEST_F(
     const base::ListValue* tabs = dict.FindList("tabs");
     ASSERT_TRUE(tabs && !tabs->empty());
     EXPECT_EQ((*tabs)[0].GetDict().FindStr("tabId"),
-              base::NumberToString(tab_d->GetHandle().raw_value()));
+              GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_d));
     EXPECT_EQ((*tabs)[0].GetDict().FindStr("title"), "Delta Live Tab");
   }
 
@@ -990,16 +1046,18 @@ IN_PROC_BROWSER_TEST_F(
                                      lowest_ranked_bucket_a_id.c_str()))
                   .ExtractString(),
               testing::HasSubstr("\"ok\":false"));
-  int top_ranked_raw_id = 0;
-  ASSERT_TRUE(base::StringToInt(top_ranked_bucket_a_id, &top_ranked_raw_id));
-  EXPECT_TRUE(event_router->IsWebCandidateSurfaced(
-      doc_id, tabs::TabHandle(top_ranked_raw_id)));
+  const std::optional<tabs::TabHandle> top_ranked_handle =
+      event_router->ResolveOpaqueTabId(doc_id, top_ranked_bucket_a_id);
+  ASSERT_TRUE(top_ranked_handle.has_value());
+  EXPECT_TRUE(event_router->IsWebCandidateSurfaced(doc_id, *top_ranked_handle));
 
   // Passive repeat of the exact same query does NOT extend expiry; a changed
   // query DOES extend it.
   event_router->SetWebPickerInactivityTimeoutForTesting(base::Seconds(60));
-  const std::string bucket_c_id =
-      base::NumberToString(bucket_c_tab->GetHandle().raw_value());
+  const std::optional<std::string> bucket_c_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), bucket_c_tab);
+  ASSERT_TRUE(bucket_c_opaque.has_value());
+  const std::string bucket_c_id = *bucket_c_opaque;
   EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(),
                                   "glicPrivate.tabSharing.getPinCandidates",
                                   R"({"query":"BucketC Extra"})")
@@ -1060,23 +1118,33 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id));
   EXPECT_TRUE(event_router->HasCandidateObserverForTesting());
 
-  // Cross-tab `OnListenerRemoved` isolation: open a second Gemini tab B WITHOUT
-  // a port, surface `BucketB` in tab B, then close tab A's port (removing the
-  // extension-wide `onPinCandidatesChanged` listener). Tab B's surfaced
-  // handles must remain intact!
+  // Cross-tab `OnListenerRemoved` and opaque token isolation: open a second
+  // Gemini tab B WITHOUT a port, surface `BucketA` in tab B, then close tab A's
+  // port (removing the extension-wide `onPinCandidatesChanged` listener). Tab B
+  // must get its own distinct opaque token for the same tab handle, reject
+  // tab A's token and raw decimal handles, and keep its surfaced handles intact
+  // after tab A disconnects!
   tabs::TabInterface* gemini_tab_b = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab_b);
   const std::string doc_id_b =
       ExtensionApiFrameIdMap::GetDocumentId(
           gemini_tab_b->GetContents()->GetPrimaryMainFrame())
           .ToString();
-  EXPECT_THAT(SendExternalMessage(gemini_tab_b->GetContents(),
-                                  "glicPrivate.tabSharing.getPinCandidates",
-                                  R"({"query":"BucketA"})")
-                  .ExtractString(),
-              testing::HasSubstr(top_ranked_bucket_a_id));
-  EXPECT_TRUE(event_router->IsWebCandidateSurfaced(
-      doc_id_b, tabs::TabHandle(top_ranked_raw_id)));
+  base::DictValue tab_b_candidates = ParseJsonDict(
+      SendExternalMessage(gemini_tab_b->GetContents(),
+                          "glicPrivate.tabSharing.getPinCandidates",
+                          R"({"query":"BucketA"})")
+          .ExtractString());
+  const base::ListValue* tab_b_bucket_a = tab_b_candidates.FindList("tabs");
+  ASSERT_TRUE(tab_b_bucket_a && !tab_b_bucket_a->empty());
+  const std::optional<std::string> top_ranked_bucket_a_id_b =
+      event_router->GetOpaqueTabIdForTesting(doc_id_b, *top_ranked_handle);
+  ASSERT_TRUE(top_ranked_bucket_a_id_b.has_value());
+  EXPECT_NE(*top_ranked_bucket_a_id_b, top_ranked_bucket_a_id);
+  EXPECT_EQ((*tab_b_bucket_a)[0].GetDict().FindStr("tabId"),
+            *top_ranked_bucket_a_id_b);
+  EXPECT_TRUE(
+      event_router->IsWebCandidateSurfaced(doc_id_b, *top_ranked_handle));
 
   ASSERT_TRUE(content::ExecJs(gemini_tab->GetContents(),
                               "window.__tabSharingPort.disconnect();"));
@@ -1084,12 +1152,27 @@ IN_PROC_BROWSER_TEST_F(
     return !event_router->IsWebPickerActiveForTesting(doc_id) &&
            !event_router->HasCandidateObserverForTesting();
   }));
-  EXPECT_TRUE(event_router->IsWebCandidateSurfaced(
-      doc_id_b, tabs::TabHandle(top_ranked_raw_id)));
+  EXPECT_TRUE(
+      event_router->IsWebCandidateSurfaced(doc_id_b, *top_ranked_handle));
+  // Tab B rejects tab A's opaque token and raw decimal handle.
   EXPECT_THAT(SendExternalMessage(
                   gemini_tab_b->GetContents(), "glicPrivate.tabSharing.pinTabs",
                   base::StringPrintf(R"({"tabIds":["%s"]})",
                                      top_ranked_bucket_a_id.c_str()))
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":false"));
+  EXPECT_THAT(
+      SendExternalMessage(
+          gemini_tab_b->GetContents(), "glicPrivate.tabSharing.pinTabs",
+          base::StringPrintf(
+              R"({"tabIds":["%s"]})",
+              base::NumberToString(top_ranked_handle->raw_value()).c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
+  EXPECT_THAT(SendExternalMessage(
+                  gemini_tab_b->GetContents(), "glicPrivate.tabSharing.pinTabs",
+                  base::StringPrintf(R"({"tabIds":["%s"]})",
+                                     top_ranked_bucket_a_id_b->c_str()))
                   .ExtractString(),
               testing::HasSubstr("\"ok\":true"));
 }
@@ -1101,8 +1184,6 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
   tabs::TabInterface* tab_a = GetActiveTab();
   ASSERT_TRUE(tab_a);
   ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
 
   // 1. Cold-SW secondary account (`/u/1/`) returns `local-account-mismatch`
   //    rather than swallowing `getState` errors into `Unhandled message`.
@@ -1117,7 +1198,9 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
   EXPECT_THAT(
       SendExternalMessage(
           secondary_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
-          base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
+          base::StringPrintf(
+              R"({"tabIds":["%s"]})",
+              base::UnguessableToken::Create().ToString().c_str()))
           .ExtractString(),
       testing::HasSubstr("local-account-mismatch"));
 
@@ -1133,11 +1216,15 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
       GlicPrivateTabSharingEventRouter::Get(profile());
   ASSERT_TRUE(event_router);
 
-  EXPECT_THAT(
+  const std::string initial_candidates_json =
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> tab_a_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_opaque.has_value());
+  const std::string tab_a_id = *tab_a_opaque;
+  EXPECT_THAT(initial_candidates_json, testing::HasSubstr(tab_a_id));
   EXPECT_TRUE(event_router->IsWebCandidateSurfaced(doc_id, tab_a->GetHandle()));
   EXPECT_FALSE(event_router->IsWebPickerActiveForTesting(doc_id));
   EXPECT_FALSE(event_router->HasCandidateObserverForTesting());
@@ -1188,13 +1275,35 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
            !event_router->HasCandidateObserverForTesting();
   }));
 
-  // 5. `resetState` tears down candidate observers.
+  // 5. In-place blank-instance reuse on `switchConversation` (with 0 pinned
+  //    tabs, as required by `SwitchWebTabConversation`) rotates zero-state
+  //    opaque tab IDs and clears surfaced handles, and `resetState` tears down
+  //    candidate observers.
+  glic::GlicWebDocumentSession* pre_switch_session =
+      glic::GlicWebDocumentSession::GetForCurrentDocument(
+          gemini_tab->GetContents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(pre_switch_session);
+  const std::optional<glic::InstanceId> pre_switch_instance_id =
+      pre_switch_session->instance_id();
+  ASSERT_TRUE(pre_switch_instance_id.has_value());
+
   SetupGeminiHostTab(gemini_tab->GetContents(), "conv-web-reset");
-  EXPECT_THAT(
+  EXPECT_EQ(pre_switch_session->instance_id(), pre_switch_instance_id);
+  EXPECT_FALSE(
+      event_router->IsWebCandidateSurfaced(doc_id, tab_a->GetHandle()));
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a),
+            std::nullopt);
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(doc_id, tab_a_id), std::nullopt);
+
+  const std::string reset_candidates_json =
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> tab_a_reset_id =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_reset_id.has_value());
+  EXPECT_NE(*tab_a_reset_id, tab_a_id);
+  EXPECT_THAT(reset_candidates_json, testing::HasSubstr(*tab_a_reset_id));
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id));
   EXPECT_TRUE(event_router->HasCandidateObserverForTesting());
 
@@ -1207,8 +1316,9 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
            !event_router->HasCandidateObserverForTesting();
   }));
 
-  // 6. `switchConversation` clears `web_picker_active`, surfaced handles, and
-  //    observers for that tab without affecting a second Gemini tab.
+  // 6. `switchConversation` clears `web_picker_active`, surfaced handles,
+  //    opaque tab IDs, and observers for that tab without affecting a second
+  //    Gemini tab.
   tabs::TabInterface* gemini_tab_2 = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab_2);
   SetupGeminiHostTab(gemini_tab_2->GetContents(), "conv-web-tab2");
@@ -1216,11 +1326,15 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
       ExtensionApiFrameIdMap::GetDocumentId(
           gemini_tab_2->GetContents()->GetPrimaryMainFrame())
           .ToString();
-  EXPECT_THAT(
+  const std::string tab2_candidates_json =
       SendExternalMessage(gemini_tab_2->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> tab_a_id_2 =
+      GetExistingOpaqueTabId(gemini_tab_2->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_id_2.has_value());
+  EXPECT_NE(*tab_a_id_2, *tab_a_reset_id);
+  EXPECT_THAT(tab2_candidates_json, testing::HasSubstr(*tab_a_id_2));
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id_2));
 
   ActivateTabHandle(gemini_tab->GetHandle());
@@ -1228,7 +1342,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
           .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+      testing::HasSubstr(*tab_a_reset_id));
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id));
 
   EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(),
@@ -1239,6 +1353,10 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBrowserTest,
   EXPECT_FALSE(event_router->IsWebPickerActiveForTesting(doc_id));
   EXPECT_FALSE(
       event_router->IsWebCandidateSurfaced(doc_id, tab_a->GetHandle()));
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a),
+            std::nullopt);
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab_2->GetContents(), tab_a),
+            tab_a_id_2);
   EXPECT_TRUE(event_router->IsWebPickerActiveForTesting(doc_id_2));
 
   EXPECT_THAT(SendExternalMessage(gemini_tab_2->GetContents(),
@@ -1261,8 +1379,6 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBfCacheBrowserTest,
   tabs::TabInterface* tab_a = GetActiveTab();
   ASSERT_TRUE(tab_a);
   ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
 
   tabs::TabInterface* gemini_tab = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab);
@@ -1273,11 +1389,15 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBfCacheBrowserTest,
   const std::string old_doc_id =
       ExtensionApiFrameIdMap::GetDocumentId(old_rfh.get()).ToString();
 
-  EXPECT_THAT(
+  const std::string bfcache_candidates_json =
       SendExternalMessage(gemini_tab->GetContents(),
                           "glicPrivate.tabSharing.getPinCandidates", "{}")
-          .ExtractString(),
-      testing::HasSubstr(tab_a_id));
+          .ExtractString();
+  const std::optional<std::string> tab_a_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_opaque.has_value());
+  const std::string tab_a_id = *tab_a_opaque;
+  EXPECT_THAT(bfcache_candidates_json, testing::HasSubstr(tab_a_id));
 
   ASSERT_TRUE(NavigateToURL(gemini_tab->GetContents(), BetaUrl()));
   ASSERT_FALSE(old_rfh.IsDestroyed());
@@ -1296,6 +1416,11 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBfCacheBrowserTest,
   }));
   EXPECT_FALSE(
       event_router->IsWebCandidateSurfaced(old_doc_id, tab_a->GetHandle()));
+  EXPECT_EQ(
+      event_router->GetOpaqueTabIdForTesting(old_doc_id, tab_a->GetHandle()),
+      std::nullopt);
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(old_doc_id, tab_a_id),
+            std::nullopt);
 
   base::Value sw_res = BackgroundScriptExecutor::ExecuteScript(
       profile(), extension_misc::kGlicExtensionId,
@@ -1320,6 +1445,45 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerWebModeBfCacheBrowserTest,
   EXPECT_EQ(sw_res.GetString(),
             "Error: local-invalid-document-id | "
             "Error: local-invalid-document-id");
+
+  // Restore the exact same Gemini document from BFCache via `GoBack()` and
+  // verify the pre-cache opaque `tab_a_id` is still rejected while
+  // `getPinCandidates` mints a fresh token for `tab_a`.
+  ActivateTabHandle(gemini_tab->GetHandle());
+  content::TestNavigationObserver back_observer(gemini_tab->GetContents());
+  gemini_tab->GetContents()->GetController().GoBack();
+  back_observer.Wait();
+  ASSERT_FALSE(old_rfh.IsDestroyed());
+  ASSERT_EQ(gemini_tab->GetContents()->GetPrimaryMainFrame(), old_rfh.get());
+  ASSERT_EQ(ExtensionApiFrameIdMap::GetDocumentId(
+                gemini_tab->GetContents()->GetPrimaryMainFrame())
+                .ToString(),
+            old_doc_id);
+
+  EXPECT_THAT(SendExternalMessage(
+                  gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
+                  base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":false"));
+
+  const std::string restored_candidates_json =
+      SendExternalMessage(gemini_tab->GetContents(),
+                          "glicPrivate.tabSharing.getPinCandidates", "{}")
+          .ExtractString();
+  const std::optional<std::string> restored_tab_a_id =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(restored_tab_a_id.has_value());
+  EXPECT_NE(*restored_tab_a_id, tab_a_id);
+  EXPECT_THAT(restored_candidates_json, testing::HasSubstr(*restored_tab_a_id));
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(old_doc_id, tab_a_id),
+            std::nullopt);
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(old_doc_id, *restored_tab_a_id),
+            tab_a->GetHandle());
+  EXPECT_THAT(SendExternalMessage(
+                  gemini_tab->GetContents(), "glicPrivate.tabSharing.pinTabs",
+                  base::StringPrintf(R"({"tabIds":["%s"]})", tab_a_id.c_str()))
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":false"));
 }
 
 }  // namespace

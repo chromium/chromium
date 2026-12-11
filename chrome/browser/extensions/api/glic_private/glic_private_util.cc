@@ -5,8 +5,10 @@
 #include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 
 #include <algorithm>
+#include <utility>
 
-#include "base/strings/string_number_conversions.h"
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
@@ -229,12 +231,13 @@ std::string GetExplicitTabTitle(tabs::TabInterface* tab) {
   return base::UTF16ToUTF8(title_u16);
 }
 
-api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab) {
+api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab,
+                                                  std::string opaque_tab_id) {
   api::glic_private::TabData data;
   if (!tab) {
     return data;
   }
-  data.tab_id = base::NumberToString(tab->GetHandle().raw_value());
+  data.tab_id = std::move(opaque_tab_id);
   std::string utf8_title = GetExplicitTabTitle(tab);
   if (!utf8_title.empty()) {
     data.title = std::move(utf8_title);
@@ -242,13 +245,145 @@ api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab) {
   return data;
 }
 
-std::optional<tabs::TabHandle> ParseTabHandleFromString(
-    const std::string& tab_id_str) {
-  int raw_id = 0;
-  if (!base::StringToInt(tab_id_str, &raw_id) || raw_id <= 0) {
+OpaqueTabIdMap::OpaqueTabIdMap() : OpaqueTabIdMap(kDefaultMaxEntries) {}
+
+OpaqueTabIdMap::OpaqueTabIdMap(size_t max_entries) : max_entries_(max_entries) {
+  CHECK_GT(max_entries_, 0u);
+}
+
+OpaqueTabIdMap::~OpaqueTabIdMap() = default;
+
+base::UnguessableToken OpaqueTabIdMap::GetOrCreate(
+    tabs::TabHandle handle,
+    base::FunctionRef<base::flat_set<tabs::TabHandle>()> get_protected_handles,
+    base::FunctionRef<bool(tabs::TabHandle)> is_tab_live) {
+  CHECK(handle != tabs::TabHandle::Null());
+  if (auto it = handle_to_entry_.find(handle); it != handle_to_entry_.end()) {
+    it->second.last_used_seq = ++next_seq_;
+    return it->second.token;
+  }
+
+  if (handle_to_entry_.size() >= max_entries_) {
+    Prune(get_protected_handles(), is_tab_live);
+  }
+
+  base::UnguessableToken token;
+  do {
+    token = base::UnguessableToken::Create();
+  } while (token_to_handle_.contains(token));
+
+  handle_to_entry_.emplace(handle,
+                           Entry{.token = token, .last_used_seq = ++next_seq_});
+  token_to_handle_.emplace(token, handle);
+  DCHECK_EQ(handle_to_entry_.size(), token_to_handle_.size());
+  return token;
+}
+
+std::optional<base::UnguessableToken> OpaqueTabIdMap::FindToken(
+    tabs::TabHandle handle) const {
+  auto it = handle_to_entry_.find(handle);
+  if (it == handle_to_entry_.end()) {
     return std::nullopt;
   }
-  return tabs::TabHandle(raw_id);
+  return it->second.token;
+}
+
+std::optional<tabs::TabHandle> OpaqueTabIdMap::Resolve(
+    const base::UnguessableToken& token) const {
+  if (token.is_empty()) {
+    return std::nullopt;
+  }
+  auto it = token_to_handle_.find(token);
+  if (it == token_to_handle_.end()) {
+    return std::nullopt;
+  }
+  return it->second;
+}
+
+std::optional<tabs::TabHandle> OpaqueTabIdMap::Resolve(
+    std::string_view serialized_token) const {
+  std::optional<base::UnguessableToken> token =
+      base::UnguessableToken::DeserializeFromString(serialized_token);
+  if (!token.has_value()) {
+    return std::nullopt;
+  }
+  return Resolve(*token);
+}
+
+void OpaqueTabIdMap::Clear() {
+  handle_to_entry_.clear();
+  token_to_handle_.clear();
+  next_seq_ = 0;
+}
+
+void OpaqueTabIdMap::Prune(
+    const base::flat_set<tabs::TabHandle>& protected_handles,
+    base::FunctionRef<bool(tabs::TabHandle)> is_tab_live) {
+  // Pass 1: drop closed unprotected tabs in a single compaction pass.
+  const size_t erased_closed =
+      base::EraseIf(handle_to_entry_, [&](const auto& kv) {
+        return !protected_handles.contains(kv.first) && !is_tab_live(kv.first);
+      });
+  if (erased_closed > 0) {
+    base::EraseIf(token_to_handle_, [&](const auto& kv) {
+      return !handle_to_entry_.contains(kv.second);
+    });
+  }
+
+  // Pass 2: if still at/over `max_entries_`, evict oldest unprotected entries
+  // by `last_used_seq` until below cap (preserving all protected handles).
+  if (handle_to_entry_.size() == max_entries_) {
+    // Steady-state fast path: evict the single oldest unprotected entry with
+    // zero heap allocations.
+    auto oldest_it = handle_to_entry_.end();
+    for (auto it = handle_to_entry_.begin(); it != handle_to_entry_.end();
+         ++it) {
+      if (protected_handles.contains(it->first)) {
+        continue;
+      }
+      if (oldest_it == handle_to_entry_.end() ||
+          it->second.last_used_seq < oldest_it->second.last_used_seq) {
+        oldest_it = it;
+      }
+    }
+    if (oldest_it != handle_to_entry_.end()) {
+      token_to_handle_.erase(oldest_it->second.token);
+      handle_to_entry_.erase(oldest_it);
+    }
+  } else if (handle_to_entry_.size() > max_entries_) {
+    // Overflow drain path (after a prior insert while all entries were
+    // protected): evict enough oldest unprotected entries to drop below cap.
+    std::vector<std::pair<uint64_t, tabs::TabHandle>> candidates;
+    candidates.reserve(handle_to_entry_.size());
+    for (const auto& [handle, entry] : handle_to_entry_) {
+      if (!protected_handles.contains(handle)) {
+        candidates.emplace_back(entry.last_used_seq, handle);
+      }
+    }
+    const size_t target_size = max_entries_ - 1;
+    const size_t num_to_evict =
+        std::min(candidates.size(), handle_to_entry_.size() - target_size);
+    if (num_to_evict > 0) {
+      if (num_to_evict < candidates.size()) {
+        std::ranges::nth_element(candidates, candidates.begin() + num_to_evict,
+                                 {},
+                                 &std::pair<uint64_t, tabs::TabHandle>::first);
+      }
+      std::vector<tabs::TabHandle> evict_handles;
+      evict_handles.reserve(num_to_evict);
+      for (size_t i = 0; i < num_to_evict; ++i) {
+        evict_handles.push_back(candidates[i].second);
+      }
+      base::flat_set<tabs::TabHandle> evict_set(std::move(evict_handles));
+      base::EraseIf(handle_to_entry_, [&](const auto& kv) {
+        return evict_set.contains(kv.first);
+      });
+      base::EraseIf(token_to_handle_, [&](const auto& kv) {
+        return evict_set.contains(kv.second);
+      });
+    }
+  }
+  DCHECK_EQ(handle_to_entry_.size(), token_to_handle_.size());
 }
 
 std::optional<std::vector<uint8_t>> EncodeTabFaviconAsPng(

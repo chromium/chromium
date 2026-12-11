@@ -139,8 +139,7 @@ enum UnpinTrigger {
 // are intentionally omitted so the extension only surfaces the tab title and
 // opaque handle.
 dictionary TabData {
-  // Opaque decimal string representation of the browser `tabs::TabHandle`
-  // identifying the tab within this session.
+  // Opaque per-document random token identifying the tab within this session.
   required DOMString tabId;
   // Current tab title, omitted when unavailable or empty.
   DOMString title;
@@ -188,7 +187,7 @@ dictionary GetPinCandidatesOptions {
 
 // Display metadata for a candidate tab eligible for pinning in the tab picker.
 dictionary PinCandidateTab {
-  // Opaque decimal string representation of the browser `tabs::TabHandle`.
+  // Opaque per-document random token identifying the tab within this session.
   required DOMString tabId;
   // Current tab title.
   required DOMString title;
@@ -241,7 +240,7 @@ interface OnPinnedTabsChangedEvent : ExtensionEvent {
 // Web document.
 // |documentId|: `ExtensionApiFrameIdMap::DocumentId` string of the bound
 // Gemini Web primary main frame.
-// |tabId|: Opaque decimal `tabs::TabHandle` string of the pinned tab.
+// |tabId|: Opaque per-document random token of the pinned tab.
 // |favicon|: PNG-encoded favicon bytes, or omitted when unavailable or
 // cleared.
 callback OnTabFaviconChangedListener = undefined (
@@ -337,6 +336,8 @@ interface GlicPrivate {
 
   // Switches the bound Gemini Web document to an existing conversation or a
   // fresh zero-state conversation when |info.conversationId| is omitted.
+  // Rotates per-document opaque `tabSharing` tab IDs and clears web-picker
+  // surfaced state for `documentId`.
   // |Returns|: Promise that resolves when the switch completes.
   static Promise<undefined> switchConversation(
       DOMString documentId,
@@ -414,8 +415,9 @@ interface GlicPrivate {
   static Promise<sequence<TabData>> getPinnedTabs(DOMString documentId);
 
   // Retrieves PNG-encoded favicon bytes for `tabId` if it is currently pinned
-  // to `documentId`'s session. Rejects with "tab-not-pinned" when `tabId` is
-  // not pinned to the session.
+  // to `documentId`'s session. Rejects with "Invalid tabId." for malformed
+  // non-token strings, or "tab-not-pinned" when `tabId` is unmapped or not
+  // pinned to the session.
   // |Returns|: Promise that resolves to PNG bytes, or null if the tab has no
   // favicon.
   // |PromiseValue|: favicon: PNG-encoded favicon bytes, or null.
@@ -440,8 +442,9 @@ interface GlicPrivate {
   // Extracts page context (such as serialized `AnnotatedPageContent`) from
   // `tabId`, which must remain pinned to `documentId`'s attached session and
   // eligible for sharing across the asynchronous extraction. Rejects with
-  // "tab-not-pinned", "tab-not-eligible", or "local-no-active-tab" if the tab
-  // or session state changes before extraction completes.
+  // "Invalid tabId." for malformed non-token strings, or "tab-not-pinned",
+  // "tab-not-eligible", or "local-no-active-tab" if the tab, token, or session
+  // state changes before extraction completes.
   // |Returns|: Promise that resolves to the extracted tab context.
   // |PromiseValue|: result: Extracted tab metadata and page content.
   static Promise<TabContextResult> getContextFromTab(

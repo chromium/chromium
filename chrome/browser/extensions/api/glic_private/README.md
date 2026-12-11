@@ -231,9 +231,23 @@ emulator failures tracked in crbug.com/544212552.
   via `CheckPageEligibility()`, and
   `IsExtractedPageContextEligibleForGlicSharing()` (always requesting at least
   `kMinGlicSharingEligibilityMetaTags` = 256 meta tags per frame).
+- **Opaque per-document tab IDs**: Every `tabId` surfaced via
+  `getPinnedTabs`, `getPinCandidates`, `getContextFromTab`,
+  `onPinnedTabsChanged`, and `onTabFaviconChanged` is a per-document random
+  128-bit `base::UnguessableToken` hex string mapped bidirectionally to
+  `tabs::TabHandle` in `GlicPrivateTabSharingEventRouter` (`OpaqueTabIdMap`),
+  never the raw process-wide monotonic `TabHandle` integer. Because the map is
+  keyed by `TabHandle` (not the pinned tab's `DocumentId`), opaque IDs remain
+  stable across pinned-tab navigations and hibernation/discard, while rotating
+  on conversation switch, session detach, or BFCache and staying isolated across
+  Gemini tabs. Raw decimal `TabHandle` strings are rejected with
+  `"Invalid tabId."` (or `false` in batch `pinTabs`/`unpinTabs`); unknown or
+  cross-document tokens fail closed with `"tab-not-pinned"` / `false`. The map
+  is bounded via LRU pruning (`512` entries per session) that drops closed tabs
+  first and always preserves pinned and live `kWeb` surfaced handles.
 - **Minimal metadata & favicon streaming**: `BuildTabSharingTabData()` emits
-  only `tabId` and optional `title` (no URL, domain, or favicon URL). Live
-  favicons come from `GlicTabFaviconObserver` via
+  only the opaque `tabId` and optional `title` (no URL, domain, or favicon URL).
+  Live favicons come from `GlicTabFaviconObserver` via
   `GlicWebDocumentSession::SubscribeToTabFavicon()` and are encoded as PNG
   bytes (`onTabFaviconChanged` / `getTabFaviconById`) rather than using
   deprecated `TabData` favicon fields.
@@ -269,8 +283,8 @@ emulator failures tracked in crbug.com/544212552.
 - Navigating a bound Gemini tab into BackForwardCache detaches the session
   (retaining `last_conversation_id_` for committed conversations, or
   `bfcache_instance_id_` for an uncommitted blank instance for Back-navigation
-  reassociation) and clears all picker state, surfaced handles, and
-  subscriptions in `GlicPrivateTabSharingEventRouter`.
+  reassociation) and clears all picker state, surfaced handles,
+  `opaque_tab_ids`, and subscriptions in `GlicPrivateTabSharingEventRouter`.
 - **Picker-open-only candidate observation**: Rather than maintaining a
   duplicate profile-wide `GlicTabObserver` or timer,
   `GlicPrivateTabSharingEventRouter` subscribes per active-picker session to
@@ -292,5 +306,6 @@ emulator failures tracked in crbug.com/544212552.
     `onPinCandidatesChanged` listener is removed across the service worker, an
     individual tab disconnecting while another Gemini tab is still picking
     relies on session detach or the `60s` inactivity expiry timer; session
-    detach/eviction, BFCache, and conversation switch (`kWeb`) additionally
-    clear `surfaced_web_candidate_handles`.
+    detach/eviction, BFCache, and conversation switch (including in-place
+    blank-instance reuse) additionally clear `opaque_tab_ids` (all modes) and
+    `surfaced_web_candidate_handles` (`kWeb`).

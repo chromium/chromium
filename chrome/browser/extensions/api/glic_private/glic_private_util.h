@@ -12,7 +12,11 @@
 #include <string_view>
 #include <vector>
 
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
+#include "base/functional/function_ref.h"
 #include "base/types/expected.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/common/extensions/api/glic_private.h"
 #include "components/tabs/public/tab_interface.h"
@@ -66,12 +70,63 @@ bool IsValidGlicTabPickerSubframe(Profile* profile,
 std::string GetExplicitTabTitle(tabs::TabInterface* tab);
 
 // Builds a privacy-minimized `TabData` (`tabId` + optional `title`, omitting
-// URL, domain, and favicon URL) for `tab`.
-api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab);
+// URL, domain, and favicon URL) for `tab` using the caller-supplied per-session
+// opaque `opaque_tab_id`.
+api::glic_private::TabData BuildTabSharingTabData(tabs::TabInterface* tab,
+                                                  std::string opaque_tab_id);
 
-// Parses a stringified `TabHandle` ID (`> 0`).
-std::optional<tabs::TabHandle> ParseTabHandleFromString(
-    const std::string& tab_id_str);
+// Per-document bidirectional mapping between browser `tabs::TabHandle`s and
+// random 128-bit `base::UnguessableToken` IDs, preventing raw monotonic
+// `TabHandle` integers from leaking across process/session boundaries.
+// Bounded via soft-cap LRU pruning that preserves protected (pinned and live
+// `kWeb` surfaced) handles: if all existing entries are protected when
+// inserting at `max_entries_`, the map temporarily exceeds `max_entries_`
+// rather than evicting a protected handle, and drains back to `max_entries_`
+// on subsequent inserts once entries are no longer protected.
+class OpaqueTabIdMap {
+ public:
+  static constexpr size_t kDefaultMaxEntries = 512;
+
+  OpaqueTabIdMap();
+  explicit OpaqueTabIdMap(size_t max_entries);
+  OpaqueTabIdMap(const OpaqueTabIdMap&) = delete;
+  OpaqueTabIdMap& operator=(const OpaqueTabIdMap&) = delete;
+  ~OpaqueTabIdMap();
+
+  // Returns the existing opaque token for `handle` (refreshing its LRU
+  // recency), or mints a fresh random token. When inserting at `max_entries_`,
+  // invokes `get_protected_handles` and prunes closed unprotected tabs first,
+  // then the oldest unprotected entries.
+  base::UnguessableToken GetOrCreate(
+      tabs::TabHandle handle,
+      base::FunctionRef<base::flat_set<tabs::TabHandle>()>
+          get_protected_handles,
+      base::FunctionRef<bool(tabs::TabHandle)> is_tab_live);
+
+  std::optional<base::UnguessableToken> FindToken(tabs::TabHandle handle) const;
+  std::optional<tabs::TabHandle> Resolve(
+      const base::UnguessableToken& token) const;
+  std::optional<tabs::TabHandle> Resolve(
+      std::string_view serialized_token) const;
+
+  void Clear();
+  size_t size() const { return handle_to_entry_.size(); }
+  bool empty() const { return handle_to_entry_.empty(); }
+
+ private:
+  struct Entry {
+    base::UnguessableToken token;
+    uint64_t last_used_seq = 0;
+  };
+
+  void Prune(const base::flat_set<tabs::TabHandle>& protected_handles,
+             base::FunctionRef<bool(tabs::TabHandle)> is_tab_live);
+
+  const size_t max_entries_;
+  uint64_t next_seq_ = 0;
+  base::flat_map<tabs::TabHandle, Entry> handle_to_entry_;
+  base::flat_map<base::UnguessableToken, tabs::TabHandle> token_to_handle_;
+};
 
 // Encodes `tab`'s current favicon (if valid) as PNG bytes.
 std::optional<std::vector<uint8_t>> EncodeTabFaviconAsPng(

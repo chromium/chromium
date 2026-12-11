@@ -9,10 +9,13 @@
 #include <optional>
 #include <string>
 
+#include "base/auto_reset.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/types/expected.h"
+#include "base/unguessable_token.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_function_base.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
 #include "chrome/browser/glic/public/glic_instance.h"
@@ -175,6 +178,15 @@ class GlicPrivateGetContextFromTabFunction
   GlicPrivateGetContextFromTabFunction& operator=(
       const GlicPrivateGetContextFromTabFunction&) = delete;
 
+  // Test-only hook invoked when async tab context extraction completes, right
+  // before `ValidatePostAsyncState()`. The callback receives a `resume` closure
+  // that finishes `OnContextFetched()`.
+  using ContextFetchedPauseCallback =
+      base::RepeatingCallback<void(base::OnceClosure resume)>;
+  [[nodiscard]] static base::AutoReset<ContextFetchedPauseCallback>
+  SetOnBeforeContextFetchedValidationForTesting(
+      ContextFetchedPauseCallback callback);
+
  protected:
   ~GlicPrivateGetContextFromTabFunction() override;
   ResponseAction Run() override;
@@ -191,6 +203,7 @@ class GlicPrivateGetContextFromTabFunction
     glic::InstanceId expected_instance_id;
     CoreAccountId expected_account_id;
     tabs::TabHandle tab_handle;
+    base::UnguessableToken tab_token;
     content::WeakDocumentPtr expected_document;
     GURL initial_url;
     bool include_annotated_page_content = true;
@@ -201,6 +214,7 @@ class GlicPrivateGetContextFromTabFunction
   void ClearPendingAsyncState();
 
   void OnContextFetched(glic::GlicGetContextResult result);
+  void ContinueOnContextFetched(glic::GlicGetContextResult result);
   void OnPageContextEligibilityLoaded(
       optimization_guide::PageContextEligibility* eligibility_api);
   void OnPageContextEligibilityCallbackDropped();

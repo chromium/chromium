@@ -16,6 +16,7 @@
 #include "base/strings/stringprintf.h"
 #include "base/test/run_until.h"
 #include "build/build_config.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
@@ -36,6 +37,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/back_forward_cache_util.h"
+#include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
 #include "net/http/http_status_code.h"
@@ -510,6 +512,37 @@ GlicExtensionTabPickerBaseFixture::HandleHttpsRequest(
     return response;
   }
   return nullptr;
+}
+
+std::string GlicExtensionTabPickerBaseFixture::MintOpaqueTabIdForNegativeTest(
+    content::WebContents* gemini_contents,
+    tabs::TabInterface* tab) {
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 gemini_contents->GetPrimaryMainFrame())
+                                 .ToString();
+  auto* event_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  if (!event_router) {
+    ADD_FAILURE() << "GlicPrivateTabSharingEventRouter unavailable";
+    return std::string();
+  }
+  std::optional<std::string> opaque_id =
+      event_router->GetOrCreateOpaqueTabId(doc_id, tab->GetHandle());
+  EXPECT_TRUE(opaque_id.has_value());
+  return opaque_id.value_or(std::string());
+}
+
+std::optional<std::string>
+GlicExtensionTabPickerBaseFixture::GetExistingOpaqueTabId(
+    content::WebContents* gemini_contents,
+    tabs::TabInterface* tab) {
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 gemini_contents->GetPrimaryMainFrame())
+                                 .ToString();
+  const auto* event_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  if (!event_router) {
+    return std::nullopt;
+  }
+  return event_router->GetOpaqueTabIdForTesting(doc_id, tab->GetHandle());
 }
 
 }  // namespace extensions

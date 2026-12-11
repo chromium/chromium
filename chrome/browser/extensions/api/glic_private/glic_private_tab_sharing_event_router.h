@@ -22,7 +22,9 @@
 #include "base/no_destructor.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "base/unguessable_token.h"
 #include "build/build_config.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/service/glic_web_document_session.h"
 #include "components/tabs/public/tab_interface.h"
@@ -112,6 +114,27 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   bool IsWebCandidateSurfaced(const std::string& document_id,
                               tabs::TabHandle handle) const;
 
+  // Rotates per-document opaque tab IDs and clears `kWeb` picker state when
+  // `switchConversation` reuses a blank zero-state `GlicInstance` in-place
+  // without triggering `OnSessionInstanceChanged`.
+  void OnConversationSwitchedInPlace(const std::string& document_id);
+
+  // Returns the per-document opaque 128-bit hex token identifying `handle` for
+  // `document_id`'s attached session (minting one if not yet assigned), or
+  // `std::nullopt` if `document_id` has no active observed session.
+  std::optional<std::string> GetOrCreateOpaqueTabId(
+      const std::string& document_id,
+      tabs::TabHandle handle);
+
+  // Resolves a per-document opaque tab ID previously issued for `document_id`'s
+  // attached session back to its `tabs::TabHandle`.
+  std::optional<tabs::TabHandle> ResolveOpaqueTabId(
+      const std::string& document_id,
+      std::string_view opaque_tab_id) const;
+  std::optional<tabs::TabHandle> ResolveOpaqueTabId(
+      const std::string& document_id,
+      const base::UnguessableToken& token) const;
+
   void SetWebPickerInactivityTimeoutForTesting(base::TimeDelta timeout);
   void SetWebPickerRateLimitForTesting(double burst,
                                        base::TimeDelta refill_interval);
@@ -120,6 +143,9 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   void FireWebPickerExpiryForTesting(const std::string& document_id);
   bool IsWebPickerActiveForTesting(const std::string& document_id) const;
   bool HasCandidateObserverForTesting() const;
+  std::optional<std::string> GetOpaqueTabIdForTesting(
+      const std::string& document_id,
+      tabs::TabHandle handle) const;
 
   // BrowserContextKeyedAPI:
   static BrowserContextKeyedAPIFactory<GlicPrivateTabSharingEventRouter>*
@@ -171,8 +197,10 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
     bool ClearWebPickerObserverState();
     bool ClearWebPickerState();
     bool ClearPickerState();
+    void ClearOpaqueTabIds();
 
     base::WeakPtr<glic::GlicWebDocumentSession> session;
+    OpaqueTabIdMap opaque_tab_ids;
     bool iframe_picker_active = false;
     bool web_picker_active = false;
     std::u16string last_web_query;
@@ -196,7 +224,13 @@ class GlicPrivateTabSharingEventRouter : public BrowserContextKeyedAPI,
   static const bool kServiceHasOwnInstanceInIncognito = false;
   static const bool kServiceRedirectedInIncognito = false;
 
-  bool ValidateOrEvictObservedSession(const std::string& document_id);
+  ObservedSession* FindSession(const std::string& document_id);
+  const ObservedSession* FindSession(const std::string& document_id) const;
+  ObservedSession* FindAttachedSession(const std::string& document_id);
+  const ObservedSession* FindAttachedSession(
+      const std::string& document_id) const;
+  ObservedSession* ValidateOrEvictObservedSession(
+      const std::string& document_id);
   void OnWebPickerExpired(const std::string& document_id);
   void RebindSharingManagerSubscriptions(const std::string& document_id,
                                          ObservedSession& entry);

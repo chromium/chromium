@@ -11,23 +11,28 @@
 #include <utility>
 #include <vector>
 
+#include "base/auto_reset.h"
 #include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
+#include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_api.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_api_test_base.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_api.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_browsertest_helpers.h"
+#include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
 #include "chrome/browser/extensions/component_loader.h"
 #include "chrome/browser/glic/browser_ui/glic_modal.h"
@@ -592,13 +597,32 @@ IN_PROC_BROWSER_TEST_F(
       state_resp->GetDict().FindBoolByDottedPath("state.tabSharingAllowed"),
       true);
 
-  // Read-only `getPinnedTabs` before any session is attached returns empty
-  // without creating a `GlicWebDocumentSession` as a side effect.
+  // Read-only `getPinnedTabs` and `getTabFaviconById` before any session is
+  // attached fail closed without creating a `GlicWebDocumentSession`.
   EXPECT_EQ(SendExternalMessage(
                 GetActiveWebContents(), "glicPrivate.tabSharing.getPinnedTabs",
                 "undefined", content::EXECUTE_SCRIPT_NO_USER_GESTURE)
                 .ExtractString(),
             R"({"tabs":[]})");
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+          base::StringPrintf(
+              R"({"tabId":"%s"})",
+              base::NumberToString(pinned_tab->GetHandle().raw_value())
+                  .c_str()),
+          content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+          .ExtractString(),
+      testing::HasSubstr("Invalid tabId."));
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+          base::StringPrintf(
+              R"({"tabId":"%s"})",
+              base::UnguessableToken::Create().ToString().c_str()),
+          content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+          .ExtractString(),
+      testing::HasSubstr("tab-not-pinned"));
   EXPECT_EQ(glic::GlicWebDocumentSession::GetForCurrentDocument(
                 GetActiveWebContents()->GetPrimaryMainFrame()),
             nullptr);
@@ -652,11 +676,26 @@ IN_PROC_BROWSER_TEST_F(
   const base::ListValue* tabs_list = parsed_pinned->GetDict().FindList("tabs");
   ASSERT_TRUE(tabs_list);
   ASSERT_EQ(tabs_list->size(), 2u);
-  const std::string untitled_id_str =
-      base::NumberToString(untitled_tab->GetHandle().raw_value());
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 GetActiveWebContents()->GetPrimaryMainFrame())
+                                 .ToString();
+  auto* event_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(event_router);
+  const std::optional<std::string> untitled_id_str =
+      event_router->GetOpaqueTabIdForTesting(doc_id, untitled_tab->GetHandle());
+  ASSERT_TRUE(untitled_id_str.has_value());
+  EXPECT_TRUE(base::UnguessableToken::DeserializeFromString(*untitled_id_str)
+                  .has_value());
+  EXPECT_NE(*untitled_id_str,
+            base::NumberToString(untitled_tab->GetHandle().raw_value()));
   bool found_untitled = false;
   for (const base::Value& entry : *tabs_list) {
-    if (entry.GetDict().FindStr("tabId") == untitled_id_str) {
+    std::optional<std::string_view> entry_tab_id =
+        entry.GetDict().FindStr("tabId");
+    ASSERT_TRUE(entry_tab_id.has_value());
+    EXPECT_TRUE(base::UnguessableToken::DeserializeFromString(*entry_tab_id)
+                    .has_value());
+    if (*entry_tab_id == *untitled_id_str) {
       found_untitled = true;
       EXPECT_EQ(entry.GetDict().FindStr("title"), std::nullopt);
     }
@@ -675,9 +714,51 @@ IN_PROC_BROWSER_TEST_F(
         << forbidden_msg;
   }
 
-  // `getTabFaviconById` and `getContextFromTab` MUST reject unpinned tabs!
+  const std::optional<std::string> pinned_id_str =
+      event_router->GetOpaqueTabIdForTesting(doc_id, pinned_tab->GetHandle());
+  ASSERT_TRUE(pinned_id_str.has_value());
+
+  // No-port `getTabFaviconById` succeeds with the opaque token minted by
+  // `getPinnedTabs`.
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+          base::StringPrintf(R"({"tabId":"%s"})", pinned_id_str->c_str()))
+          .ExtractString(),
+      testing::Not(testing::HasSubstr("__error")));
+
+  // Raw decimal `TabHandle` strings (even for an actively pinned tab!) MUST be
+  // rejected as `"Invalid tabId."` by both `getTabFaviconById` and
+  // `getContextFromTab`.
+  const std::string raw_pinned_id =
+      base::NumberToString(pinned_tab->GetHandle().raw_value());
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+          base::StringPrintf(R"({"tabId":"%s"})", raw_pinned_id.c_str()))
+          .ExtractString(),
+      testing::HasSubstr("Invalid tabId."));
+  base::Value sw_raw_ctx = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            try {
+              await chrome.glicPrivate.getContextFromTab(
+                  '%s', '%s', {annotatedPageContent: true});
+              chrome.test.sendScriptResult('unexpected_ok');
+            } catch (e) {
+              chrome.test.sendScriptResult(String(e));
+            }
+          })())",
+          doc_id.c_str(), raw_pinned_id.c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(sw_raw_ctx.GetString(), testing::HasSubstr("Invalid tabId."));
+
+  // `getTabFaviconById` and `getContextFromTab` MUST reject unknown opaque
+  // tokens AND previously-pinned-then-unpinned tokens with the exact same
+  // `"tab-not-pinned"` error (no existence oracle).
   const std::string unpinned_id_str =
-      base::NumberToString(unpinned_tab->GetHandle().raw_value());
+      base::UnguessableToken::Create().ToString();
   EXPECT_THAT(
       SendExternalMessage(
           GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
@@ -685,9 +766,6 @@ IN_PROC_BROWSER_TEST_F(
           .ExtractString(),
       testing::HasSubstr("tab-not-pinned"));
 
-  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
-                                 GetActiveWebContents()->GetPrimaryMainFrame())
-                                 .ToString();
   base::Value sw_unpinned_ctx = BackgroundScriptExecutor::ExecuteScript(
       profile(), extension_misc::kGlicExtensionId,
       base::StringPrintf(
@@ -706,8 +784,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Calling `getContextFromTab` with omitted `options` succeeds and defaults to
   // extracting `annotatedPageContent`.
-  const std::string pinned_id_str =
-      base::NumberToString(pinned_tab->GetHandle().raw_value());
   base::Value sw_default_opts_ctx = BackgroundScriptExecutor::ExecuteScript(
       profile(), extension_misc::kGlicExtensionId,
       base::StringPrintf(
@@ -719,11 +795,103 @@ IN_PROC_BROWSER_TEST_F(
               hasApc: Boolean(apc && apc.byteLength > 0),
             }));
           })())",
-          doc_id.c_str(), pinned_id_str.c_str()),
+          doc_id.c_str(), pinned_id_str->c_str()),
       BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
   ASSERT_TRUE(sw_default_opts_ctx.is_string());
   EXPECT_THAT(sw_default_opts_ctx.GetString(),
               testing::HasSubstr("\"hasApc\":true"));
+
+  // Unpin `untitled_tab` via its opaque token and verify the mapped-but-now-
+  // unpinned token also returns `"tab-not-pinned"` on both read APIs.
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.unpinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"],"unpinTrigger":"chip"})",
+                             untitled_id_str->c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":true"));
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
+          base::StringPrintf(R"({"tabId":"%s"})", untitled_id_str->c_str()))
+          .ExtractString(),
+      testing::HasSubstr("tab-not-pinned"));
+  base::Value sw_was_pinned_ctx = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            try {
+              await chrome.glicPrivate.getContextFromTab(
+                  '%s', '%s', {annotatedPageContent: true});
+              chrome.test.sendScriptResult('unexpected_ok');
+            } catch (e) {
+              chrome.test.sendScriptResult(String(e));
+            }
+          })())",
+          doc_id.c_str(), untitled_id_str->c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(sw_was_pinned_ctx.GetString(),
+              testing::HasSubstr("tab-not-pinned"));
+
+  // Cross-document isolation on the SAME conversation: open a second Gemini
+  // tab bound to `conv_sec`, verify `getPinnedTabs` emits a distinct opaque
+  // token for `pinned_tab`, and verify `doc B` rejects `doc A`'s token on
+  // `getTabFaviconById`, `getContextFromTab`, and `unpinTabs`.
+  tabs::TabInterface* gemini_tab_2 =
+      OpenNewTab(GURL("https://gemini.google.com/gemini_host"));
+  ASSERT_TRUE(gemini_tab_2);
+  EXPECT_THAT(SendExternalMessage(gemini_tab_2->GetContents(),
+                                  "glicPrivate.switchConversation",
+                                  R"({"conversationId":"conv_sec"})")
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":true"));
+  const std::string doc_id_2 =
+      ExtensionApiFrameIdMap::GetDocumentId(
+          gemini_tab_2->GetContents()->GetPrimaryMainFrame())
+          .ToString();
+  const std::string pinned_json_doc2 =
+      SendExternalMessage(gemini_tab_2->GetContents(),
+                          "glicPrivate.tabSharing.getPinnedTabs")
+          .ExtractString();
+  const std::optional<std::string> pinned_id_doc2 =
+      event_router->GetOpaqueTabIdForTesting(doc_id_2, pinned_tab->GetHandle());
+  ASSERT_TRUE(pinned_id_doc2.has_value());
+  EXPECT_NE(*pinned_id_doc2, *pinned_id_str);
+  EXPECT_THAT(pinned_json_doc2, testing::HasSubstr(*pinned_id_doc2));
+  EXPECT_THAT(pinned_json_doc2,
+              testing::Not(testing::HasSubstr(*pinned_id_str)));
+  EXPECT_THAT(SendExternalMessage(gemini_tab_2->GetContents(),
+                                  "glicPrivate.tabSharing.getTabFaviconById",
+                                  base::StringPrintf(R"({"tabId":"%s"})",
+                                                     pinned_id_str->c_str()))
+                  .ExtractString(),
+              testing::HasSubstr("tab-not-pinned"));
+  base::Value sw_cross_doc_ctx = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            try {
+              await chrome.glicPrivate.getContextFromTab(
+                  '%s', '%s', {annotatedPageContent: true});
+              chrome.test.sendScriptResult('unexpected_ok');
+            } catch (e) {
+              chrome.test.sendScriptResult(String(e));
+            }
+          })())",
+          doc_id_2.c_str(), pinned_id_str->c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(sw_cross_doc_ctx.GetString(),
+              testing::HasSubstr("tab-not-pinned"));
+  EXPECT_THAT(
+      SendExternalMessage(
+          gemini_tab_2->GetContents(), "glicPrivate.tabSharing.unpinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"],"unpinTrigger":"chip"})",
+                             pinned_id_str->c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
+  EXPECT_TRUE(
+      instance->GetSharingManager()->IsTabPinned(pinned_tab->GetHandle()));
+  ActivateTabHandle(gemini_tab->GetHandle());
 
   // Subframe on gemini.google.com MUST be rejected (`frameId !== 0` in
   // extension JS AND `IsInPrimaryMainFrame()` in C++). Wait explicitly for the
@@ -1009,15 +1177,29 @@ IN_PROC_BROWSER_TEST_F(
            session->sharing_manager()->IsTabPinned(shared_tab->GetHandle());
   }));
 
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 GetActiveWebContents()->GetPrimaryMainFrame())
+                                 .ToString();
+  auto* event_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(event_router);
+  std::optional<std::string> shared_tab_opaque_before_switch;
   ASSERT_TRUE(base::test::RunUntil([&]() {
+    shared_tab_opaque_before_switch =
+        event_router->GetOpaqueTabIdForTesting(doc_id, shared_tab->GetHandle());
+    if (!shared_tab_opaque_before_switch.has_value()) {
+      return false;
+    }
     return content::EvalJs(
                GetActiveWebContents(),
                content::JsReplace(
                    "window.__portEvents.some(e => e.type === "
                    "'pinnedTabsChanged' && e.tabs.some(t => t.tabId === $1))",
-                   base::NumberToString(shared_tab_id)))
+                   *shared_tab_opaque_before_switch))
         .ExtractBool();
   }));
+  ASSERT_TRUE(shared_tab_opaque_before_switch.has_value());
+  EXPECT_NE(*shared_tab_opaque_before_switch,
+            base::NumberToString(shared_tab_id));
 
 #if !BUILDFLAG(IS_ANDROID)
   // Verify `TabUnderlineView` on `shared_tab` is visible while `browser()` is
@@ -1048,7 +1230,8 @@ IN_PROC_BROWSER_TEST_F(
     const std::string fav_resp =
         SendExternalMessage(
             GetActiveWebContents(), "glicPrivate.tabSharing.getTabFaviconById",
-            base::StringPrintf(R"({"tabId":"%d"})", shared_tab_id))
+            base::StringPrintf(R"({"tabId":"%s"})",
+                               shared_tab_opaque_before_switch->c_str()))
             .ExtractString();
     return fav_resp.find("data:image/png;base64,") != std::string::npos;
   }));
@@ -1058,7 +1241,8 @@ IN_PROC_BROWSER_TEST_F(
   //    bound to `gemini_tab`!
   // 2) `onPinnedTabsChanged` MUST NOT leak `"other-origin.test"` during
   //    navigation commit before `<title>` parses!
-  // 3) `onTabFaviconChanged` streams over the port!
+  // 3) `onTabFaviconChanged` streams over the port with the SAME opaque tabId
+  //    (stable across pinned-tab navigation)!
   ASSERT_TRUE(
       content::ExecJs(GetActiveWebContents(), "window.__portEvents = [];"));
   ASSERT_TRUE(content::NavigateToURLFromRenderer(
@@ -1069,7 +1253,7 @@ IN_PROC_BROWSER_TEST_F(
                GetActiveWebContents(),
                content::JsReplace("window.__portEvents.some(e => e.type === "
                                   "'tabFaviconChanged' && e.tabId === $1)",
-                                  base::NumberToString(shared_tab_id)))
+                                  *shared_tab_opaque_before_switch))
         .ExtractBool();
   }));
   // Re-verify pin retention after async navigation/favicon observers settle.
@@ -1096,7 +1280,8 @@ IN_PROC_BROWSER_TEST_F(
 
   // Switch to a second conversation `conv_second`, pin `second_conv_tab` on it,
   // then switch back and forth to verify `GlicPrivateTabSharingEventRouter`
-  // rebinds `GlicSharingManager` subscriptions and pushes the new pinned tabs!
+  // rebinds `GlicSharingManager` subscriptions, rotates opaque tab tokens, and
+  // pushes the new pinned tabs!
   EXPECT_THAT(SendExternalMessage(GetActiveWebContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv_second"})")
@@ -1105,31 +1290,74 @@ IN_PROC_BROWSER_TEST_F(
   glic::GlicInstance* second_instance =
       coordinator()->GetInstanceForConversationId("conv_second");
   ASSERT_TRUE(second_instance);
-  const int second_tab_id = second_conv_tab->GetHandle().raw_value();
   ASSERT_TRUE(second_instance->GetSharingManager()->PinTabs(
       {second_conv_tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
   ASSERT_TRUE(base::test::RunUntil([&]() {
+    std::optional<std::string> second_opaque_id =
+        event_router->GetOpaqueTabIdForTesting(doc_id,
+                                               second_conv_tab->GetHandle());
+    if (!second_opaque_id.has_value()) {
+      return false;
+    }
     return content::EvalJs(GetActiveWebContents(),
                            content::JsReplace(
                                "window.__portEvents.some(e => e.type === "
                                "'pinnedTabsChanged' && e.tabs.length === 1 && "
                                "e.tabs[0].tabId === $1)",
-                               base::NumberToString(second_tab_id)))
+                               *second_opaque_id))
         .ExtractBool();
   }));
 
-  // Switch back to `conv_registered` (`shared_tab_id` still pinned there) and
-  // verify `unpinTabs` unpins it cleanly.
+  // Switch back to `conv_registered` (`shared_tab` still pinned there):
+  // `OnSessionInstanceChanged` -> `DispatchPinnedTabsChanged` must mint and
+  // push a freshly rotated opaque token; both the pre-switch opaque token and
+  // the raw decimal `TabHandle` MUST be rejected, while the freshly pushed
+  // opaque token unpins `shared_tab` cleanly.
+  ASSERT_TRUE(
+      content::ExecJs(GetActiveWebContents(), "window.__portEvents = [];"));
   EXPECT_THAT(SendExternalMessage(GetActiveWebContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv_registered"})")
                   .ExtractString(),
               testing::HasSubstr("\"ok\":true"));
+  std::optional<std::string> shared_tab_opaque_after_switch;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    shared_tab_opaque_after_switch =
+        event_router->GetOpaqueTabIdForTesting(doc_id, shared_tab->GetHandle());
+    if (!shared_tab_opaque_after_switch.has_value()) {
+      return false;
+    }
+    return content::EvalJs(
+               GetActiveWebContents(),
+               content::JsReplace(
+                   "window.__portEvents.some(e => e.type === "
+                   "'pinnedTabsChanged' && e.tabs.some(t => t.tabId === $1))",
+                   *shared_tab_opaque_after_switch))
+        .ExtractBool();
+  }));
+  ASSERT_TRUE(shared_tab_opaque_after_switch.has_value());
+  EXPECT_NE(*shared_tab_opaque_after_switch, *shared_tab_opaque_before_switch);
   EXPECT_THAT(
       SendExternalMessage(
           GetActiveWebContents(), "glicPrivate.tabSharing.unpinTabs",
-          base::StringPrintf(R"({"tabIds":["%d"],"unpinTrigger":"chip"})",
-                             shared_tab_id))
+          base::StringPrintf(R"({"tabIds":["%s"],"unpinTrigger":"chip"})",
+                             base::NumberToString(shared_tab_id).c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
+  EXPECT_TRUE(session->sharing_manager()->IsTabPinned(shared_tab->GetHandle()));
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.unpinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"],"unpinTrigger":"chip"})",
+                             shared_tab_opaque_before_switch->c_str()))
+          .ExtractString(),
+      testing::HasSubstr("\"ok\":false"));
+  EXPECT_TRUE(session->sharing_manager()->IsTabPinned(shared_tab->GetHandle()));
+  EXPECT_THAT(
+      SendExternalMessage(
+          GetActiveWebContents(), "glicPrivate.tabSharing.unpinTabs",
+          base::StringPrintf(R"({"tabIds":["%s"],"unpinTrigger":"chip"})",
+                             shared_tab_opaque_after_switch->c_str()))
           .ExtractString(),
       testing::HasSubstr("\"ok\":true"));
   EXPECT_FALSE(
@@ -1208,7 +1436,18 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(shared_tabs);
   ASSERT_EQ(shared_tabs->size(), 1u);
   const base::DictValue& tab_entry = (*shared_tabs)[0].GetDict();
-  EXPECT_EQ(tab_entry.FindStr("tabId"),
+  const std::string upload_doc_id =
+      ExtensionApiFrameIdMap::GetDocumentId(
+          GetActiveWebContents()->GetPrimaryMainFrame())
+          .ToString();
+  const auto* upload_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(upload_router);
+  const std::optional<std::string> expected_small_tab_id =
+      upload_router->GetOpaqueTabIdForTesting(upload_doc_id,
+                                              small_tab->GetHandle());
+  ASSERT_TRUE(expected_small_tab_id.has_value());
+  EXPECT_EQ(tab_entry.FindStr("tabId"), *expected_small_tab_id);
+  EXPECT_NE(*expected_small_tab_id,
             base::NumberToString(small_tab->GetHandle().raw_value()));
   EXPECT_EQ(tab_entry.FindStr("title"), "Alpha Spec Document");
   EXPECT_EQ(tab_entry.FindStr("url"), std::nullopt);
@@ -1367,10 +1606,24 @@ IN_PROC_BROWSER_TEST_F(GlicPrivateTabSharingBrowserTest,
   glic::GlicInstance* instance =
       coordinator()->GetInstanceForConversationId("conv_races");
   ASSERT_TRUE(instance);
-  const std::string tab_id_str =
-      base::NumberToString(tab->GetHandle().raw_value());
   ASSERT_TRUE(instance->GetSharingManager()->PinTabs(
       {tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
+  const std::string races_doc_id =
+      ExtensionApiFrameIdMap::GetDocumentId(
+          GetActiveWebContents()->GetPrimaryMainFrame())
+          .ToString();
+  const auto* races_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(races_router);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return SendExternalMessage(GetActiveWebContents(),
+                               "glicPrivate.tabSharing.getPinnedTabs")
+               .ExtractString()
+               .find("Alpha Spec Document") != std::string::npos;
+  }));
+  const std::optional<std::string> tab_id_opt =
+      races_router->GetOpaqueTabIdForTesting(races_doc_id, tab->GetHandle());
+  ASSERT_TRUE(tab_id_opt.has_value());
+  const std::string tab_id_str = *tab_id_opt;
 
   // 1. Timeout fail-open: shorten the fetch timeout in the SW (while keeping a
   //    generous overall deadline so slow ASan/dbg bots reliably reach the test
@@ -1588,16 +1841,21 @@ IN_PROC_BROWSER_TEST_F(
   ActivateTabHandle(gemini_tab->GetHandle());
   ASSERT_TRUE(instance->GetSharingManager()->PinTabs(
       {tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
-  const std::string tab_id_str =
-      base::NumberToString(tab->GetHandle().raw_value());
+  const auto* elig_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(elig_router);
 
-  // Initially eligible: `getPinnedTabs` lists `tab` once eligibility settles.
+  // Initially eligible: `getPinnedTabs` lists `tab` once eligibility settles
+  // and mints its opaque tab ID.
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return SendExternalMessage(GetActiveWebContents(),
                                "glicPrivate.tabSharing.getPinnedTabs")
                .ExtractString()
                .find("Alpha Spec Document") != std::string::npos;
   }));
+  const std::optional<std::string> tab_id_opt =
+      elig_router->GetOpaqueTabIdForTesting(doc_id, tab->GetHandle());
+  ASSERT_TRUE(tab_id_opt.has_value());
+  const std::string tab_id_str = *tab_id_opt;
 
   const GURL main_frame_blocked_urls[] = {
       GURL("https://blocked-denylist.example.com/test_doc"),
@@ -1882,10 +2140,12 @@ IN_PROC_BROWSER_TEST_F(
             const res = await chrome.glicPrivate.getContextFromTab(
                 '%s', '%s', {annotatedPageContent: false});
             chrome.test.sendScriptResult(
-                res && res.tabData && !res.annotatedPageData ? 'ok_no_apc'
-                                                             : 'bad');
+                res && res.tabData && res.tabData.tabId === '%s' &&
+                        !res.annotatedPageData
+                    ? 'ok_no_apc'
+                    : 'bad:' + JSON.stringify(res && res.tabData));
           })())",
-          doc_id.c_str(), tab_id_str.c_str()),
+          doc_id.c_str(), tab_id_str.c_str(), tab_id_str.c_str()),
       BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
   ASSERT_TRUE(
       content::ExecJs(tab->GetContents(), "clearInterval(window.__spaTimer);"));
@@ -1960,10 +2220,8 @@ IN_PROC_BROWSER_TEST_F(
   const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
                                  GetActiveWebContents()->GetPrimaryMainFrame())
                                  .ToString();
-  const std::string eligible_id =
-      base::NumberToString(eligible_tab->GetHandle().raw_value());
-  const std::string ineligible_id =
-      base::NumberToString(ineligible_tab->GetHandle().raw_value());
+  const auto* discard_router = GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(discard_router);
 
   auto* eligible_helper =
       tabs::PageContextEligibilityHelper::From(eligible_tab);
@@ -1978,6 +2236,22 @@ IN_PROC_BROWSER_TEST_F(
                optimization_guide::PageContextEligibilityStatus::kNotEligible;
   }));
 
+  // Call `getPinnedTabs` BEFORE discarding to verify production minting of the
+  // eligible tab's opaque ID and non-minting of the ineligible tab.
+  const std::string pre_discard_pinned_raw =
+      SendExternalMessage(GetActiveWebContents(),
+                          "glicPrivate.tabSharing.getPinnedTabs")
+          .ExtractString();
+  const std::optional<std::string> eligible_id_opt =
+      discard_router->GetOpaqueTabIdForTesting(doc_id,
+                                               eligible_tab->GetHandle());
+  ASSERT_TRUE(eligible_id_opt.has_value());
+  const std::string eligible_id = *eligible_id_opt;
+  EXPECT_THAT(pre_discard_pinned_raw, testing::HasSubstr(eligible_id));
+  EXPECT_EQ(discard_router->GetOpaqueTabIdForTesting(
+                doc_id, ineligible_tab->GetHandle()),
+            std::nullopt);
+
   // Discard both background tabs.
   TabListInterface* tab_list =
       TabListInterface::From(browser_window_interface());
@@ -1988,14 +2262,17 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(eligible_helper->IsPageContextEligible(),
             optimization_guide::PageContextEligibilityStatus::kUnknown);
 
-  // Surfacing keeps `eligible_tab` visible and continues hiding
-  // `ineligible_tab` (via `GetLastKnownPageContextEligibility()`).
+  // Surfacing keeps `eligible_tab` visible with the exact same opaque ID across
+  // discard/hibernation, and continues hiding `ineligible_tab` without minting
+  // an opaque ID for it (via `GetLastKnownPageContextEligibility()`).
   const std::string pinned_raw =
       SendExternalMessage(GetActiveWebContents(),
                           "glicPrivate.tabSharing.getPinnedTabs")
           .ExtractString();
   EXPECT_THAT(pinned_raw, testing::HasSubstr(eligible_id));
-  EXPECT_THAT(pinned_raw, testing::Not(testing::HasSubstr(ineligible_id)));
+  EXPECT_EQ(discard_router->GetOpaqueTabIdForTesting(
+                doc_id, ineligible_tab->GetHandle()),
+            std::nullopt);
 
   // Direct `getContextFromTab` rejects the discarded tab with retryable
   // `"tab-eligibility-unknown"`.
@@ -2034,6 +2311,177 @@ IN_PROC_BROWSER_TEST_F(
             "Alpha Spec Document");
   EXPECT_EQ((*shared_tabs)[0].GetDict().FindDict("content"), nullptr);
   EXPECT_TRUE(GetRecordedProcessFileRequests().empty());
+}
+
+// 11. Verifies `GlicPrivateGetContextFromTabFunction::ValidatePostAsyncState()`
+// re-validates the opaque tab token after async APC extraction completes, even
+// when an in-place token rotation (`OnConversationSwitchedInPlace`) keeps both
+// `expected_instance_id` and `IsTabPinned()` unchanged, and that
+// `OnConversationSwitchedInPlace` pushes a fresh `pinnedTabsChanged` event with
+// rotated tokens for any tabs still pinned to the reused instance.
+IN_PROC_BROWSER_TEST_F(
+    GlicPrivateTabSharingBrowserTest,
+    GetContextFromTab_RejectsRotatedTokenAfterInPlaceConversationSwitch) {
+  tabs::TabInterface* gemini_tab = GetActiveTab();
+  ASSERT_TRUE(gemini_tab);
+  ASSERT_TRUE(NavigateToURL(GetActiveWebContents(),
+                            GURL("https://gemini.google.com/gemini_host")));
+
+  tabs::TabInterface* tab = OpenNewTab(GURL("https://example.com/test_doc"));
+  ASSERT_TRUE(tab);
+  ActivateTabHandle(gemini_tab->GetHandle());
+
+  ASSERT_TRUE(content::ExecJs(GetActiveWebContents(),
+                              content::JsReplace(
+                                  R"js(
+            window.__latestPinnedIds = [];
+            window.__postAsyncPort = chrome.runtime.connect(
+                $1, {name: 'glicPrivate.tabSharing'});
+            window.__postAsyncPort.onMessage.addListener(msg => {
+              if (msg && msg.type === 'pinnedTabsChanged') {
+                window.__latestPinnedIds = (msg.tabs || []).map(t => t.tabId);
+              }
+            });
+          )js",
+                                  extension_misc::kGlicExtensionId)));
+
+  EXPECT_THAT(SendExternalMessage(GetActiveWebContents(),
+                                  "glicPrivate.switchConversation",
+                                  R"({"conversationId":"conv_post_async"})")
+                  .ExtractString(),
+              testing::HasSubstr("\"ok\":true"));
+  glic::GlicWebDocumentSession* session =
+      glic::GlicWebDocumentSession::GetForCurrentDocument(
+          GetActiveWebContents()->GetPrimaryMainFrame());
+  ASSERT_TRUE(session);
+  const std::optional<glic::InstanceId> pre_switch_instance_id =
+      session->instance_id();
+  ASSERT_TRUE(pre_switch_instance_id.has_value());
+  ASSERT_TRUE(session->sharing_manager()->PinTabs(
+      {tab->GetHandle()}, glic::GlicPinTrigger::kTabPicker));
+
+  auto* helper = tabs::PageContextEligibilityHelper::From(tab);
+  ASSERT_TRUE(helper);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return helper->IsPageContextEligible() ==
+           optimization_guide::PageContextEligibilityStatus::kEligible;
+  }));
+
+  const std::string doc_id = ExtensionApiFrameIdMap::GetDocumentId(
+                                 GetActiveWebContents()->GetPrimaryMainFrame())
+                                 .ToString();
+  GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile());
+  ASSERT_TRUE(event_router);
+  ASSERT_THAT(SendExternalMessage(GetActiveWebContents(),
+                                  "glicPrivate.tabSharing.getPinnedTabs")
+                  .ExtractString(),
+              testing::HasSubstr("Alpha Spec Document"));
+  const std::optional<std::string> old_tab_id_opt =
+      event_router->GetOpaqueTabIdForTesting(doc_id, tab->GetHandle());
+  ASSERT_TRUE(old_tab_id_opt.has_value());
+  const std::string old_tab_id = *old_tab_id_opt;
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               GetActiveWebContents(),
+               content::JsReplace("window.__latestPinnedIds.length === 1 && "
+                                  "window.__latestPinnedIds[0] === $1",
+                                  old_tab_id)) == true;
+  }));
+
+  base::OnceClosure resume_extraction;
+  {
+    base::RunLoop paused_loop;
+    base::AutoReset<
+        GlicPrivateGetContextFromTabFunction::ContextFetchedPauseCallback>
+        pause_hook = GlicPrivateGetContextFromTabFunction::
+            SetOnBeforeContextFetchedValidationForTesting(
+                base::BindLambdaForTesting([&](base::OnceClosure resume) {
+                  resume_extraction = std::move(resume);
+                  paused_loop.Quit();
+                }));
+
+    ASSERT_EQ(base::Value("started"),
+              BackgroundScriptExecutor::ExecuteScript(
+                  profile(), extension_misc::kGlicExtensionId,
+                  base::StringPrintf(
+                      R"((() => {
+                globalThis.__postAsyncDone = false;
+                globalThis.__postAsyncResult = '';
+                chrome.glicPrivate.getContextFromTab(
+                    '%s', '%s', {annotatedPageContent: true})
+                    .then(() => {
+                      globalThis.__postAsyncResult = 'unexpected_ok';
+                      globalThis.__postAsyncDone = true;
+                    })
+                    .catch((e) => {
+                      globalThis.__postAsyncResult = String(e);
+                      globalThis.__postAsyncDone = true;
+                    });
+                chrome.test.sendScriptResult('started');
+              })())",
+                      doc_id.c_str(), old_tab_id.c_str()),
+                  BackgroundScriptExecutor::ResultCapture::kSendScriptResult));
+
+    paused_loop.Run();
+  }
+  ASSERT_TRUE(resume_extraction);
+
+  // Trigger in-place token rotation while extraction is paused:
+  // `expected_instance_id` and `IsTabPinned()` still match, while the opaque
+  // tab token rotates and `DispatchPinnedTabsChanged` pushes the fresh token.
+  event_router->OnConversationSwitchedInPlace(doc_id);
+  EXPECT_EQ(session->instance_id(), pre_switch_instance_id);
+  EXPECT_TRUE(session->sharing_manager()->IsTabPinned(tab->GetHandle()));
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(doc_id, old_tab_id), std::nullopt);
+
+  const std::optional<std::string> new_tab_id_opt =
+      event_router->GetOpaqueTabIdForTesting(doc_id, tab->GetHandle());
+  ASSERT_TRUE(new_tab_id_opt.has_value());
+  EXPECT_NE(*new_tab_id_opt, old_tab_id);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(
+               GetActiveWebContents(),
+               content::JsReplace("window.__latestPinnedIds.length === 1 && "
+                                  "window.__latestPinnedIds[0] === $1",
+                                  *new_tab_id_opt)) == true;
+  }));
+
+  // Resume `OnContextFetched()` and verify `ValidatePostAsyncState()` rejects
+  // the stale token with `"tab-not-pinned"`.
+  std::move(resume_extraction).Run();
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return BackgroundScriptExecutor::ExecuteScript(
+               profile(), extension_misc::kGlicExtensionId,
+               "chrome.test.sendScriptResult(!!globalThis.__postAsyncDone);",
+               BackgroundScriptExecutor::ResultCapture::kSendScriptResult) ==
+           base::Value(true);
+  }));
+  base::Value post_async_res = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      "chrome.test.sendScriptResult(globalThis.__postAsyncResult);",
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_THAT(post_async_res.GetString(), testing::HasSubstr("tab-not-pinned"));
+
+  // Calling `getContextFromTab` with the freshly pushed rotated token succeeds.
+  base::Value fresh_ctx_res = BackgroundScriptExecutor::ExecuteScript(
+      profile(), extension_misc::kGlicExtensionId,
+      base::StringPrintf(
+          R"((async () => {
+            const res = await chrome.glicPrivate.getContextFromTab(
+                '%s', '%s', {annotatedPageContent: true});
+            chrome.test.sendScriptResult(
+                res && res.tabData && res.tabData.tabId === '%s' &&
+                        res.annotatedPageData &&
+                        res.annotatedPageData.annotatedPageContent &&
+                        res.annotatedPageData.annotatedPageContent.byteLength > 0
+                    ? 'ok'
+                    : 'bad');
+          })())",
+          doc_id.c_str(), new_tab_id_opt->c_str(), new_tab_id_opt->c_str()),
+      BackgroundScriptExecutor::ResultCapture::kSendScriptResult);
+  EXPECT_EQ(fresh_ctx_res.GetString(), "ok");
 }
 
 }  // namespace

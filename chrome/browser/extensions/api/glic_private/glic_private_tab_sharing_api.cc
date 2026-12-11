@@ -20,10 +20,12 @@
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/case_conversion.h"
 #include "base/memory/raw_ptr.h"
+#include "base/no_destructor.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/unguessable_token.h"
 #include "base/values.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_tab_sharing_event_router.h"
 #include "chrome/browser/extensions/api/glic_private/glic_private_util.h"
@@ -349,8 +351,13 @@ void PopulateWebPinCandidatesSnapshot(
 
   for (tabs::TabInterface* tab : candidates) {
     const tabs::TabHandle handle = tab->GetHandle();
+    std::optional<std::string> opaque_tab_id =
+        event_router->GetOrCreateOpaqueTabId(document_id, handle);
+    if (!opaque_tab_id.has_value()) {
+      continue;
+    }
     api::glic_private::PinCandidateTab item;
-    item.tab_id = base::NumberToString(handle.raw_value());
+    item.tab_id = std::move(*opaque_tab_id);
     item.title = GetExplicitTabTitle(tab);
     // Strip domain in `kWeb` mode so only `tabId`, `title`,
     // `faviconDataUrl`, and `isPinned` leave Chrome.
@@ -359,12 +366,16 @@ void PopulateWebPinCandidatesSnapshot(
     PopulateCandidateFavicon(tab, item);
     flat_group.tabs.push_back(std::move(item));
   }
-  snapshot.windows.push_back(std::move(flat_group));
+  if (!flat_group.tabs.empty()) {
+    snapshot.windows.push_back(std::move(flat_group));
+  }
 }
 
 void PopulateIframePinCandidatesSnapshot(
     Profile* profile,
     glic::GlicSharingManager* sharing_manager,
+    GlicPrivateTabSharingEventRouter* event_router,
+    const std::string& document_id,
     BrowserWindowInterface* current_browser,
     const base::flat_set<tabs::TabHandle>& excluded_tabs,
     const std::u16string& trimmed_query,
@@ -430,8 +441,13 @@ void PopulateIframePinCandidatesSnapshot(
         continue;
       }
 
+      std::optional<std::string> opaque_tab_id =
+          event_router->GetOrCreateOpaqueTabId(document_id, handle);
+      if (!opaque_tab_id.has_value()) {
+        continue;
+      }
       api::glic_private::PinCandidateTab item;
-      item.tab_id = base::NumberToString(handle.raw_value());
+      item.tab_id = std::move(*opaque_tab_id);
       item.title = std::move(title);
       item.domain = std::move(domain);
       item.is_pinned = sharing_manager->IsTabPinned(handle);
@@ -585,6 +601,9 @@ ExtensionFunction::ResponseAction GlicPrivateGetPinCandidatesFunction::Run() {
   }
   GlicPrivateTabSharingEventRouter* event_router =
       GlicPrivateTabSharingEventRouter::Get(profile);
+  if (!event_router) {
+    return RespondNow(Error("Sharing manager unavailable."));
+  }
   if (is_web_mode) {
     if (std::optional<std::string> error = ValidateWebPickerQueryAccess(
             host_tab, event_router, validated->first, trimmed_query)) {
@@ -592,12 +611,10 @@ ExtensionFunction::ResponseAction GlicPrivateGetPinCandidatesFunction::Run() {
     }
   }
 
-  if (event_router) {
-    if (is_web_mode) {
-      event_router->MarkSessionWebPickerActive(validated->first, trimmed_query);
-    } else {
-      event_router->MarkSessionIframePickerActive(validated->first);
-    }
+  if (is_web_mode) {
+    event_router->MarkSessionWebPickerActive(validated->first, trimmed_query);
+  } else {
+    event_router->MarkSessionIframePickerActive(validated->first);
   }
 
   base::flat_set<tabs::TabHandle> excluded_tabs(
@@ -617,9 +634,9 @@ ExtensionFunction::ResponseAction GlicPrivateGetPinCandidatesFunction::Run() {
         profile, session, sharing_manager, event_router, validated->first,
         current_browser, excluded_tabs, trimmed_query, requested_max, snapshot);
   } else {
-    PopulateIframePinCandidatesSnapshot(profile, sharing_manager,
-                                        current_browser, excluded_tabs,
-                                        trimmed_query, requested_max, snapshot);
+    PopulateIframePinCandidatesSnapshot(
+        profile, sharing_manager, event_router, validated->first,
+        current_browser, excluded_tabs, trimmed_query, requested_max, snapshot);
   }
 
   return RespondNow(ArgumentList(
@@ -684,7 +701,7 @@ ExtensionFunction::ResponseAction GlicPrivatePinTabsFunction::Run() {
   const size_t current_pinned = sharing_manager->GetPinnedTabs().size();
 
   const GlicPrivateTabSharingEventRouter* event_router =
-      is_web_mode ? GlicPrivateTabSharingEventRouter::Get(profile) : nullptr;
+      GlicPrivateTabSharingEventRouter::Get(profile);
 
   bool all_valid = true;
   base::flat_set<tabs::TabHandle> seen_handles;
@@ -693,13 +710,15 @@ ExtensionFunction::ResponseAction GlicPrivatePinTabsFunction::Run() {
 
   for (const std::string& tab_id_str : params->tab_ids) {
     std::optional<tabs::TabHandle> parsed =
-        ParseTabHandleFromString(tab_id_str);
+        event_router
+            ? event_router->ResolveOpaqueTabId(validated->first, tab_id_str)
+            : std::nullopt;
     if (!parsed.has_value()) {
       all_valid = false;
       continue;
     }
-    if (is_web_mode && (!event_router || !event_router->IsWebCandidateSurfaced(
-                                             validated->first, *parsed))) {
+    if (is_web_mode &&
+        !event_router->IsWebCandidateSurfaced(validated->first, *parsed)) {
       all_valid = false;
       continue;
     }
@@ -771,10 +790,23 @@ ExtensionFunction::ResponseAction GlicPrivateGetPinnedTabsFunction::Run() {
     return RespondNow(Error("Sharing manager unavailable."));
   }
 
+  GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile);
+  if (!event_router) {
+    return RespondNow(Error("Sharing manager unavailable."));
+  }
+
   for (tabs::TabInterface* tab : sharing_manager->GetPinnedTabs()) {
-    if (tab && glic::IsTabEligibleForGlicContextSharing(tab)) {
-      tabs.push_back(BuildTabSharingTabData(tab));
+    if (!tab || !glic::IsTabEligibleForGlicContextSharing(tab)) {
+      continue;
     }
+    std::optional<std::string> opaque_tab_id =
+        event_router->GetOrCreateOpaqueTabId(params->document_id,
+                                             tab->GetHandle());
+    if (!opaque_tab_id.has_value()) {
+      continue;
+    }
+    tabs.push_back(BuildTabSharingTabData(tab, std::move(*opaque_tab_id)));
   }
 
   return RespondNow(
@@ -798,9 +830,9 @@ ExtensionFunction::ResponseAction GlicPrivateGetTabFaviconByIdFunction::Run() {
     return RespondNow(Error(session.error()));
   }
 
-  std::optional<tabs::TabHandle> tab_handle =
-      ParseTabHandleFromString(params->tab_id);
-  if (!tab_handle.has_value()) {
+  std::optional<base::UnguessableToken> tab_token =
+      base::UnguessableToken::DeserializeFromString(params->tab_id);
+  if (!tab_token.has_value()) {
     return RespondNow(Error("Invalid tabId."));
   }
 
@@ -812,6 +844,16 @@ ExtensionFunction::ResponseAction GlicPrivateGetTabFaviconByIdFunction::Run() {
   glic::GlicSharingManager* sharing_manager = (*session)->sharing_manager();
   if (!sharing_manager) {
     return RespondNow(Error("Sharing manager unavailable."));
+  }
+
+  const GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile);
+  std::optional<tabs::TabHandle> tab_handle =
+      event_router
+          ? event_router->ResolveOpaqueTabId(params->document_id, *tab_token)
+          : std::nullopt;
+  if (!tab_handle.has_value()) {
+    return RespondNow(Error("tab-not-pinned"));
   }
 
   tabs::TabInterface* tab = tab_handle->Get();
@@ -875,12 +917,16 @@ ExtensionFunction::ResponseAction GlicPrivateUnpinTabsFunction::Run() {
     trigger = ConvertUnpinTrigger(params->options->unpin_trigger);
   }
 
+  const GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile);
   bool all_valid = true;
   std::vector<tabs::TabHandle> handles;
   handles.reserve(params->tab_ids.size());
   for (const std::string& tab_id_str : params->tab_ids) {
     std::optional<tabs::TabHandle> parsed =
-        ParseTabHandleFromString(tab_id_str);
+        event_router
+            ? event_router->ResolveOpaqueTabId(params->document_id, tab_id_str)
+            : std::nullopt;
     if (!parsed.has_value()) {
       all_valid = false;
       continue;
@@ -978,8 +1024,13 @@ GlicPrivateGetContextFromTabFunction::ValidatePostAsyncState() const {
   }
 
   glic::GlicSharingManager* sharing_manager = session->sharing_manager();
+  const GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile);
   tabs::TabInterface* tab = snapshot_.tab_handle.Get();
-  if (!sharing_manager || !tab || tab->GetProfile() != profile ||
+  if (!sharing_manager || !event_router ||
+      event_router->ResolveOpaqueTabId(
+          snapshot_.document_id, snapshot_.tab_token) != snapshot_.tab_handle ||
+      !tab || tab->GetProfile() != profile ||
       !sharing_manager->IsTabPinned(snapshot_.tab_handle)) {
     return base::unexpected(
         api::glic_private::ToString(ErrorCode::kTabNotPinned));
@@ -1056,10 +1107,20 @@ ExtensionFunction::ResponseAction GlicPrivateGetContextFromTabFunction::Run() {
         Error(api::glic_private::ToString(ErrorCode::kLocalAccountMismatch)));
   }
 
-  std::optional<tabs::TabHandle> tab_handle =
-      ParseTabHandleFromString(params->tab_id);
-  if (!tab_handle.has_value()) {
+  std::optional<base::UnguessableToken> tab_token =
+      base::UnguessableToken::DeserializeFromString(params->tab_id);
+  if (!tab_token.has_value()) {
     return RespondNow(Error("Invalid tabId."));
+  }
+
+  const GlicPrivateTabSharingEventRouter* event_router =
+      GlicPrivateTabSharingEventRouter::Get(profile);
+  std::optional<tabs::TabHandle> tab_handle =
+      event_router
+          ? event_router->ResolveOpaqueTabId(params->document_id, *tab_token)
+          : std::nullopt;
+  if (!tab_handle.has_value()) {
+    return RespondNow(Error("tab-not-pinned"));
   }
 
   tabs::TabInterface* tab = tab_handle->Get();
@@ -1095,6 +1156,7 @@ ExtensionFunction::ResponseAction GlicPrivateGetContextFromTabFunction::Run() {
   snapshot_.expected_instance_id = *instance_id;
   snapshot_.expected_account_id = primary_account_id;
   snapshot_.tab_handle = *tab_handle;
+  snapshot_.tab_token = *tab_token;
   snapshot_.expected_document = main_rfh->GetWeakDocumentPtr();
   snapshot_.initial_url = contents->GetLastCommittedURL();
   snapshot_.include_annotated_page_content =
@@ -1141,6 +1203,28 @@ ExtensionFunction::ResponseAction GlicPrivateGetContextFromTabFunction::Run() {
   return did_respond() ? AlreadyResponded() : RespondLater();
 }
 
+namespace {
+
+GlicPrivateGetContextFromTabFunction::ContextFetchedPauseCallback&
+GetContextFetchedPauseCallback() {
+  static base::NoDestructor<
+      GlicPrivateGetContextFromTabFunction::ContextFetchedPauseCallback>
+      callback;
+  return *callback;
+}
+
+}  // namespace
+
+// static
+base::AutoReset<
+    GlicPrivateGetContextFromTabFunction::ContextFetchedPauseCallback>
+GlicPrivateGetContextFromTabFunction::
+    SetOnBeforeContextFetchedValidationForTesting(
+        ContextFetchedPauseCallback callback) {
+  return base::AutoReset<ContextFetchedPauseCallback>(
+      &GetContextFetchedPauseCallback(), std::move(callback));
+}
+
 void GlicPrivateGetContextFromTabFunction::OnContextFetched(
     glic::GlicGetContextResult result) {
   scoped_refptr<GlicPrivateGetContextFromTabFunction> keep_alive(this);
@@ -1161,6 +1245,23 @@ void GlicPrivateGetContextFromTabFunction::OnContextFetched(
     ClearPendingAsyncState();
     Respond(Error(result.value() ? result.value()->get_error_reason()
                                  : "Empty context result."));
+    return;
+  }
+
+  if (auto& pause_callback = GetContextFetchedPauseCallback(); pause_callback) {
+    pause_callback.Run(base::BindOnce(
+        &GlicPrivateGetContextFromTabFunction::ContinueOnContextFetched,
+        weak_ptr_factory_.GetWeakPtr(), std::move(result)));
+    return;
+  }
+  ContinueOnContextFetched(std::move(result));
+}
+
+void GlicPrivateGetContextFromTabFunction::ContinueOnContextFetched(
+    glic::GlicGetContextResult result) {
+  scoped_refptr<GlicPrivateGetContextFromTabFunction> keep_alive(this);
+  if (!browser_context() || browser_context()->ShutdownStarted()) {
+    ClearPendingAsyncState();
     return;
   }
 
@@ -1277,7 +1378,7 @@ void GlicPrivateGetContextFromTabFunction::MaybeCompleteRequest() {
   }
 
   api::glic_private::TabContextResult out;
-  out.tab_data = BuildTabSharingTabData(tab);
+  out.tab_data = BuildTabSharingTabData(tab, snapshot_.tab_token.ToString());
   if (snapshot_.include_annotated_page_content &&
       tab_context->annotated_page_data &&
       tab_context->annotated_page_data->annotated_page_content.has_value()) {

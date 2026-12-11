@@ -168,7 +168,7 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerDefaultModalBrowserTest,
           gemini_tab->GetContents()->GetPrimaryMainFrame())
           .ToString();
   const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
+      MintOpaqueTabIdForNegativeTest(gemini_tab->GetContents(), tab_a);
 
   content::EvalJsResult modal_check =
       content::EvalJs(picker_rfh, content::JsReplace(
@@ -306,16 +306,19 @@ IN_PROC_BROWSER_TEST_F(GlicExtensionTabPickerIframeModeBrowserTest,
                            content::EXECUTE_SCRIPT_NO_USER_GESTURE) == true;
   }));
   OpenPickerMenuWithTrustedKey(picker_rfh);
-  const std::string tab_b_id =
-      base::NumberToString(tab_b->GetHandle().raw_value());
+  std::optional<std::string> tab_b_id;
   ASSERT_TRUE(base::test::RunUntil([&]() {
+    tab_b_id = GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b);
+    if (!tab_b_id.has_value()) {
+      return false;
+    }
     return content::EvalJs(
                picker_rfh,
                content::JsReplace(
                    "!!document.querySelector('glic-tab-picker-app')"
                    "?.shadowRoot?.querySelector('button[data-tab-id=\"' + "
                    "$1 + '\"]')",
-                   tab_b_id)) == true;
+                   *tab_b_id)) == true;
   }));
   EXPECT_EQ(false,
             content::EvalJs(gemini_tab->GetContents(),
@@ -364,17 +367,6 @@ IN_PROC_BROWSER_TEST_F(
       SendExternalMessage(gemini_tab->GetContents(), "glicPrivate.getState")
           .ExtractString(),
       testing::HasSubstr("\"tabPickerMode\":\"iframe\""));
-
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
-  const std::string tab_b_id =
-      base::NumberToString(tab_b->GetHandle().raw_value());
-  const std::string tab_c_id =
-      base::NumberToString(tab_c->GetHandle().raw_value());
-  const std::string gemini_tab_id =
-      base::NumberToString(gemini_tab->GetHandle().raw_value());
-  const std::string ntp_tab_id =
-      base::NumberToString(ntp_tab->GetHandle().raw_value());
 
   // Pre-populate "conv-other" with Tab B pinned so conversation rotation later
   // verifies isolated per-conversation state.
@@ -543,10 +535,23 @@ IN_PROC_BROWSER_TEST_F(
   for (const auto& v : *row_ids) {
     rendered_ids.push_back(v.GetString());
   }
+  const std::optional<std::string> tab_a_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  const std::optional<std::string> tab_b_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b);
+  const std::optional<std::string> tab_c_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_c);
+  ASSERT_TRUE(tab_a_opaque.has_value() && tab_b_opaque.has_value() &&
+              tab_c_opaque.has_value());
+  const std::string tab_a_id = *tab_a_opaque;
+  const std::string tab_b_id = *tab_b_opaque;
+  const std::string tab_c_id = *tab_c_opaque;
   EXPECT_THAT(rendered_ids,
               testing::UnorderedElementsAre(tab_a_id, tab_b_id, tab_c_id));
-  EXPECT_THAT(rendered_ids, testing::Not(testing::Contains(gemini_tab_id)));
-  EXPECT_THAT(rendered_ids, testing::Not(testing::Contains(ntp_tab_id)));
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), gemini_tab),
+            std::nullopt);
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), ntp_tab),
+            std::nullopt);
 
   // Capture baseline unbounded flyout & trigger geometry, then filter via real
   // editing commands and verify zero drift.
@@ -734,14 +739,26 @@ IN_PROC_BROWSER_TEST_F(
 #endif
 
   // Switch Gemini web tab in-place to "conv-other" and verify `tab_picker.html`
-  // updates live to reflect `[Tab B]`!
+  // updates live to reflect `[Tab B]` with freshly rotated opaque tab IDs!
   EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv-other"})")
                   .ExtractString(),
               testing::HasSubstr("\"ok\":true"));
+  std::optional<std::string> tab_a_id_other;
+  std::optional<std::string> tab_b_id_other;
+  std::optional<std::string> tab_c_id_other;
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(picker_rfh, content::JsReplace(R"(
+    tab_a_id_other = GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+    tab_b_id_other = GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b);
+    tab_c_id_other = GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_c);
+    if (!tab_a_id_other.has_value() || !tab_b_id_other.has_value() ||
+        !tab_c_id_other.has_value() || *tab_a_id_other == tab_a_id ||
+        *tab_b_id_other == tab_b_id || *tab_c_id_other == tab_c_id) {
+      return false;
+    }
+    return content::EvalJs(picker_rfh,
+                           content::JsReplace(R"(
       (() => {
         const app = document.querySelector('glic-tab-picker-app');
         const pill = app.shadowRoot.querySelector('#pinnedCountPill');
@@ -757,17 +774,29 @@ IN_PROC_BROWSER_TEST_F(
             rowC?.getAttribute('aria-checked') === 'false';
       })()
     )",
-                                                          tab_a_id, tab_b_id,
-                                                          tab_c_id)) == true;
+                                              *tab_a_id_other, *tab_b_id_other,
+                                              *tab_c_id_other)) == true;
   }));
 
-  // Detach the bound session while `tab_picker.html` stays mounted, then
-  // re-attach via `switchConversation` ("conv-picker" has `[Tab C]`, or an
-  // empty `"conv-empty-reattach"` conversation) and verify both
+  // Detach the bound session while `tab_picker.html` stays mounted: opaque tab
+  // IDs must clear immediately on detach, and re-attaching via
+  // `switchConversation` ("conv-empty-reattach") must recover both
   // `onPinnedTabsChanged` (including empty list) and `onPinCandidatesChanged`
-  // recover without remounting the iframe!
+  // with freshly rotated opaque tokens without remounting the iframe!
   ASSERT_TRUE(session->IsAttached());
+  const std::string picker_doc_id =
+      ExtensionApiFrameIdMap::GetDocumentId(
+          gemini_tab->GetContents()->GetPrimaryMainFrame())
+          .ToString();
   session->Detach();
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a),
+            std::nullopt);
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b),
+            std::nullopt);
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_c),
+            std::nullopt);
+  EXPECT_EQ(event_router->ResolveOpaqueTabId(picker_doc_id, *tab_b_id_other),
+            std::nullopt);
   EXPECT_THAT(SendExternalMessage(gemini_tab->GetContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv-empty-reattach"})")
@@ -787,7 +816,8 @@ IN_PROC_BROWSER_TEST_F(
   ASSERT_TRUE(tab_d);
   // Opening `tab_d` activated it and hid `gemini_tab`, which dismisses the
   // menu via IOv2 and defers candidate refreshes while closed. Wait for the
-  // menu to finish closing before re-activating `gemini_tab` and reopening.
+  // menu to finish closing before re-activating `gemini_tab` and reopening to
+  // flush all 4 candidate rows with freshly rotated opaque tokens.
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return content::EvalJs(picker_rfh,
                            "!document.querySelector('glic-tab-picker-app')"
@@ -811,6 +841,10 @@ IN_PROC_BROWSER_TEST_F(
       })()
     )") == true;
   }));
+  const std::optional<std::string> tab_b_id_after_detach =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_b);
+  ASSERT_TRUE(tab_b_id_after_detach.has_value());
+  EXPECT_NE(*tab_b_id_after_detach, *tab_b_id_other);
 
   // Verify keyboard navigation inside the open menu: ArrowDown from
   // `#searchInput` focuses the first `.tab-row`, ArrowUp returns to
@@ -913,27 +947,22 @@ IN_PROC_BROWSER_TEST_F(
 
   OpenPickerMenuWithTrustedKey(picker_rfh);
 
-  const std::string dynamic_tab_id =
-      base::NumberToString(dynamic_tab->GetHandle().raw_value());
-  const std::string unicode_tab_id =
-      base::NumberToString(unicode_tab->GetHandle().raw_value());
-  const std::string denylist_id =
-      base::NumberToString(denylist_host_tab->GetHandle().raw_value());
-  const std::string denylist_path_id =
-      base::NumberToString(denylist_path_tab->GetHandle().raw_value());
-  const std::string pce_ineligible_id =
-      base::NumberToString(pce_ineligible_tab->GetHandle().raw_value());
-  const std::string sibling_gemini_id =
-      base::NumberToString(sibling_gemini_tab->GetHandle().raw_value());
-  const std::string gemini_tab_id =
-      base::NumberToString(gemini_tab->GetHandle().raw_value());
-
   // Only `dynamic_tab` ("Alpha Spec") and `unicode_tab` ("Übersicht Report")
   // are eligible! All blocked tabs (denylist host/path,
   // `PageContextEligibilityHelper::kNotEligible`, `sibling_gemini_tab` bound to
   // the same conversation) + host tab are excluded.
+  std::optional<std::string> dynamic_tab_opaque;
+  std::optional<std::string> unicode_tab_opaque;
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(picker_rfh, content::JsReplace(R"(
+    dynamic_tab_opaque =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), dynamic_tab);
+    unicode_tab_opaque =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), unicode_tab);
+    if (!dynamic_tab_opaque.has_value() || !unicode_tab_opaque.has_value()) {
+      return false;
+    }
+    return content::EvalJs(picker_rfh,
+                           content::JsReplace(R"(
       (() => {
         const ids = Array.from(
             document.querySelector('glic-tab-picker-app')
@@ -942,10 +971,39 @@ IN_PROC_BROWSER_TEST_F(
         return ids.length === 2 && ids.includes($1) && ids.includes($2);
       })()
     )",
-                                                          dynamic_tab_id,
-                                                          unicode_tab_id)) ==
-           true;
+                                              *dynamic_tab_opaque,
+                                              *unicode_tab_opaque)) == true;
   }));
+  const std::string dynamic_tab_id = *dynamic_tab_opaque;
+  const std::string unicode_tab_id = *unicode_tab_opaque;
+
+  // Blocked tabs should not even have had opaque tokens minted by
+  // `getPinCandidates`. Mint tokens for them explicitly to test non-vacuous
+  // eligibility enforcement in `pinTabs`.
+  EXPECT_EQ(
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), denylist_host_tab),
+      std::nullopt);
+  EXPECT_EQ(
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), denylist_path_tab),
+      std::nullopt);
+  EXPECT_EQ(
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), pce_ineligible_tab),
+      std::nullopt);
+  EXPECT_EQ(
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), sibling_gemini_tab),
+      std::nullopt);
+  EXPECT_EQ(GetExistingOpaqueTabId(gemini_tab->GetContents(), gemini_tab),
+            std::nullopt);
+  const std::string denylist_id = MintOpaqueTabIdForNegativeTest(
+      gemini_tab->GetContents(), denylist_host_tab);
+  const std::string denylist_path_id = MintOpaqueTabIdForNegativeTest(
+      gemini_tab->GetContents(), denylist_path_tab);
+  const std::string pce_ineligible_id = MintOpaqueTabIdForNegativeTest(
+      gemini_tab->GetContents(), pce_ineligible_tab);
+  const std::string sibling_gemini_id = MintOpaqueTabIdForNegativeTest(
+      gemini_tab->GetContents(), sibling_gemini_tab);
+  const std::string gemini_tab_id =
+      MintOpaqueTabIdForNegativeTest(gemini_tab->GetContents(), gemini_tab);
 
   // Direct `pinTabs` calls from `tab_picker.html` for ineligible, denylisted,
   // sibling-Gemini, or host tabs return `false` and leave
@@ -1128,15 +1186,27 @@ IN_PROC_BROWSER_TEST_F(
 
   // Switching conversations while the iframe picker is open must rebind the
   // session's `GlicPinCandidateProvider` subscription so live candidate
-  // updates continue flowing.
+  // updates continue flowing with freshly rotated opaque tab IDs.
   ASSERT_THAT(SendExternalMessage(gemini_tab->GetContents(),
                                   "glicPrivate.switchConversation",
                                   R"({"conversationId":"conv-elig-rebound"})")
                   .ExtractString(),
               testing::HasSubstr("\"ok\":true"));
+  // Switching conversations clears the previous opaque tab IDs (the open
+  // iframe picker may immediately re-query `getPinCandidates` and mint a fresh
+  // token, which must differ from `dynamic_tab_id`).
+  EXPECT_NE(GetExistingOpaqueTabId(gemini_tab->GetContents(), dynamic_tab),
+            dynamic_tab_id);
   ASSERT_TRUE(NavigateToURL(dynamic_tab->GetContents(), GammaUrl()));
+  std::optional<std::string> rotated_dynamic_tab_id;
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return content::EvalJs(picker_rfh, content::JsReplace(R"(
+    rotated_dynamic_tab_id =
+        GetExistingOpaqueTabId(gemini_tab->GetContents(), dynamic_tab);
+    if (!rotated_dynamic_tab_id.has_value()) {
+      return false;
+    }
+    return content::EvalJs(picker_rfh,
+                           content::JsReplace(R"(
       (() => {
         const row = document.querySelector('glic-tab-picker-app')
             .shadowRoot.querySelector('.tab-row[data-tab-id="' + $1 + '"]');
@@ -1145,9 +1215,9 @@ IN_PROC_BROWSER_TEST_F(
                 'Gamma Dashboard';
       })()
     )",
-                                                          dynamic_tab_id)) ==
-           true;
+                                              *rotated_dynamic_tab_id)) == true;
   }));
+  EXPECT_NE(*rotated_dynamic_tab_id, dynamic_tab_id);
 }
 
 // Verifies strict capability & sender-frame isolation:
@@ -1163,14 +1233,14 @@ IN_PROC_BROWSER_TEST_F(
   tabs::TabInterface* tab_a = GetActiveTab();
   ASSERT_TRUE(tab_a);
   ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
-
   tabs::TabInterface* gemini_tab_1 = OpenNewTab(GeminiHostUrl());
   tabs::TabInterface* gemini_tab_2 = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab_1 && gemini_tab_2);
   SetupGeminiHostTab(gemini_tab_1->GetContents(), "conv-iso-1");
   SetupGeminiHostTab(gemini_tab_2->GetContents(), "conv-iso-2");
+
+  const std::string tab_a_id =
+      MintOpaqueTabIdForNegativeTest(gemini_tab_1->GetContents(), tab_a);
 
   const std::string doc_id_1 =
       ExtensionApiFrameIdMap::GetDocumentId(
@@ -1743,9 +1813,6 @@ IN_PROC_BROWSER_TEST_F(
   tabs::TabInterface* tab_a = GetActiveTab();
   ASSERT_TRUE(tab_a);
   ASSERT_TRUE(NavigateToURL(tab_a->GetContents(), AlphaUrl()));
-  const std::string tab_a_id =
-      base::NumberToString(tab_a->GetHandle().raw_value());
-
   tabs::TabInterface* gemini_tab = OpenNewTab(GeminiHostUrl());
   ASSERT_TRUE(gemini_tab);
   SetupGeminiHostTab(gemini_tab->GetContents(), "conv-clickjack");
@@ -1825,6 +1892,10 @@ IN_PROC_BROWSER_TEST_F(
       })()
     )") == true;
   }));
+  const std::optional<std::string> tab_a_opaque =
+      GetExistingOpaqueTabId(gemini_tab->GetContents(), tab_a);
+  ASSERT_TRUE(tab_a_opaque.has_value());
+  const std::string tab_a_id = *tab_a_opaque;
 
   // 2b. Verify `.tab-row` rejects both untrusted synthetic `.click()` and
   //     trusted clicks inside the menu settling window.

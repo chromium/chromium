@@ -12,6 +12,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -574,6 +575,152 @@ TEST(GlicPrivateTabSharingUtilTest, ClampPinCandidateLimitEnforcesModeCaps) {
   EXPECT_EQ(ClampPinCandidateLimit(999, /*is_web_mode=*/true), 5u);
   EXPECT_EQ(ClampPinCandidateLimit(3, /*is_web_mode=*/true), 3u);
   EXPECT_EQ(ClampPinCandidateLimit(-5, /*is_web_mode=*/true), 1u);
+}
+
+TEST(GlicPrivateTabSharingUtilTest,
+     OpaqueTabIdMapMintsResolvesRotatesAndPrunes) {
+  OpaqueTabIdMap map(/*max_entries=*/3);
+  const auto no_protected = []() { return base::flat_set<tabs::TabHandle>{}; };
+  const auto all_live = [](tabs::TabHandle) { return true; };
+
+  const tabs::TabHandle handle_a(1);
+  const tabs::TabHandle handle_b(2);
+  const tabs::TabHandle handle_c(3);
+  const tabs::TabHandle handle_d(4);
+
+  // Minting returns a non-empty 32-char hex token (never raw decimal), stays
+  // stable on repeat calls, and resolves cleanly back to the TabHandle.
+  const base::UnguessableToken token_a =
+      map.GetOrCreate(handle_a, no_protected, all_live);
+  EXPECT_FALSE(token_a.is_empty());
+  EXPECT_EQ(token_a.ToString().size(), 32u);
+  EXPECT_NE(token_a.ToString(), "1");
+  EXPECT_EQ(map.GetOrCreate(handle_a, no_protected, all_live), token_a);
+  EXPECT_EQ(map.FindToken(handle_a), token_a);
+  EXPECT_EQ(map.Resolve(token_a), handle_a);
+  EXPECT_EQ(map.Resolve(token_a.ToString()), handle_a);
+
+  // Malformed strings, raw decimal handles, lowercase/zero/wrong-length hex,
+  // null tokens, and unmapped random tokens fail closed.
+  EXPECT_EQ(map.Resolve(""), std::nullopt);
+  EXPECT_EQ(map.Resolve("1"), std::nullopt);
+  EXPECT_EQ(map.Resolve("not-a-token"), std::nullopt);
+  EXPECT_EQ(map.Resolve("0123456789abcdef0123456789abcdef"), std::nullopt);
+  if (const std::string lower_a = base::ToLowerASCII(token_a.ToString());
+      lower_a != token_a.ToString()) {
+    EXPECT_EQ(map.Resolve(lower_a), std::nullopt);
+  }
+  EXPECT_EQ(map.Resolve("00000000000000000000000000000000"), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_a.ToString().substr(0, 31)), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_a.ToString() + "0"), std::nullopt);
+  EXPECT_EQ(map.Resolve(base::UnguessableToken::Null()), std::nullopt);
+  EXPECT_EQ(map.Resolve(base::UnguessableToken::Create()), std::nullopt);
+  EXPECT_EQ(map.FindToken(handle_b), std::nullopt);
+
+  // `get_protected_handles` is invoked lazily (never on cache hits or
+  // under-capacity inserts).
+  int protected_calls = 0;
+  const auto counting_no_protected = [&]() {
+    ++protected_calls;
+    return base::flat_set<tabs::TabHandle>{};
+  };
+  const base::UnguessableToken token_b =
+      map.GetOrCreate(handle_b, counting_no_protected, all_live);
+  const base::UnguessableToken token_c =
+      map.GetOrCreate(handle_c, counting_no_protected, all_live);
+  EXPECT_EQ(map.GetOrCreate(handle_a, counting_no_protected, all_live),
+            token_a);
+  EXPECT_EQ(protected_calls, 0);
+  EXPECT_EQ(map.size(), 3u);
+
+  // Fill to cap (`max_entries = 3`). Pass 1 prunes closed unprotected handles
+  // first before touching live handles, while preserving closed-but-protected
+  // handles.
+  const base::UnguessableToken token_d = map.GetOrCreate(
+      handle_d, [&]() { return base::flat_set<tabs::TabHandle>{handle_a}; },
+      [&](tabs::TabHandle h) { return h != handle_a && h != handle_b; });
+  EXPECT_EQ(map.size(), 3u);
+  EXPECT_EQ(map.FindToken(handle_b), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_b), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_a), handle_a);
+  EXPECT_EQ(map.Resolve(token_c), handle_c);
+  EXPECT_EQ(map.Resolve(token_d), handle_d);
+
+  // Pass 2 LRU pruning (steady-state single eviction): protect `handle_a`
+  // (oldest) and refresh `handle_c` so `handle_d` is the oldest unprotected
+  // entry and gets evicted when inserting `handle_b` again.
+  EXPECT_EQ(map.GetOrCreate(handle_c, no_protected, all_live), token_c);
+  const base::UnguessableToken token_b2 = map.GetOrCreate(
+      handle_b, [&]() { return base::flat_set<tabs::TabHandle>{handle_a}; },
+      all_live);
+  EXPECT_EQ(map.size(), 3u);
+  EXPECT_NE(token_b2, token_b);
+  EXPECT_EQ(map.Resolve(token_a), handle_a);
+  EXPECT_EQ(map.Resolve(token_c), handle_c);
+  EXPECT_EQ(map.Resolve(token_b2), handle_b);
+  EXPECT_EQ(map.Resolve(token_d), std::nullopt);
+
+  // Soft-cap overflow: when all existing entries are protected, `GetOrCreate`
+  // temporarily exceeds `max_entries_` rather than evicting a protected handle,
+  // and drains multiple oldest unprotected entries back down to `max_entries_`
+  // once protection is lifted.
+  const tabs::TabHandle handle_e(5);
+  const tabs::TabHandle handle_f(6);
+  const base::UnguessableToken token_d2 = map.GetOrCreate(
+      handle_d,
+      [&]() {
+        return base::flat_set<tabs::TabHandle>{handle_a, handle_c, handle_b};
+      },
+      all_live);
+  EXPECT_EQ(map.size(), 4u);
+  EXPECT_EQ(map.Resolve(token_a), handle_a);
+  EXPECT_EQ(map.Resolve(token_c), handle_c);
+  EXPECT_EQ(map.Resolve(token_b2), handle_b);
+  EXPECT_EQ(map.Resolve(token_d2), handle_d);
+
+  const base::UnguessableToken token_e = map.GetOrCreate(
+      handle_e,
+      [&]() {
+        return base::flat_set<tabs::TabHandle>{handle_a, handle_c, handle_b,
+                                               handle_d};
+      },
+      all_live);
+  EXPECT_EQ(map.size(), 5u);
+  EXPECT_EQ(map.Resolve(token_e), handle_e);
+
+  // Lift protection on all but `handle_a` and insert `handle_f`: oldest
+  // unprotected entries (`handle_c`, `handle_b`, `handle_d`) are drained so
+  // size returns to `max_entries_` (3: `handle_a`, `handle_e`, `handle_f`).
+  const base::UnguessableToken token_f = map.GetOrCreate(
+      handle_f, [&]() { return base::flat_set<tabs::TabHandle>{handle_a}; },
+      all_live);
+  EXPECT_EQ(map.size(), 3u);
+  EXPECT_EQ(map.Resolve(token_a), handle_a);
+  EXPECT_EQ(map.Resolve(token_e), handle_e);
+  EXPECT_EQ(map.Resolve(token_f), handle_f);
+  EXPECT_EQ(map.Resolve(token_c), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_b2), std::nullopt);
+  EXPECT_EQ(map.Resolve(token_d2), std::nullopt);
+
+  // `Clear()` invalidates all prior tokens and rotates to a fresh token on
+  // re-minting.
+  map.Clear();
+  EXPECT_TRUE(map.empty());
+  EXPECT_EQ(map.Resolve(token_a), std::nullopt);
+  const base::UnguessableToken token_a2 =
+      map.GetOrCreate(handle_a, no_protected, all_live);
+  EXPECT_NE(token_a2, token_a);
+  EXPECT_EQ(map.Resolve(token_a2), handle_a);
+
+  // `max_entries = 1` boundary case.
+  OpaqueTabIdMap single_map(/*max_entries=*/1);
+  const base::UnguessableToken s1 =
+      single_map.GetOrCreate(handle_a, no_protected, all_live);
+  const base::UnguessableToken s2 =
+      single_map.GetOrCreate(handle_b, no_protected, all_live);
+  EXPECT_EQ(single_map.size(), 1u);
+  EXPECT_EQ(single_map.Resolve(s1), std::nullopt);
+  EXPECT_EQ(single_map.Resolve(s2), handle_b);
 }
 
 }  // namespace extensions
