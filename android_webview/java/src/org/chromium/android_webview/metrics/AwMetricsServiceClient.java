@@ -193,7 +193,7 @@ public class AwMetricsServiceClient {
      * enabled. Calls after pre-startup IDs are frozen and flushed are ignored. Can be called from
      * any thread.
      */
-    @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
+    @VisibleForTesting
     public static void addPreStartupVariationsId(int id) {
         boolean consumed;
         synchronized (sLock) {
@@ -212,6 +212,9 @@ public class AwMetricsServiceClient {
     private static void flushPendingSyntheticTrials() {
         boolean syntheticTrialsApiEnabled =
                 AwFeatureMap.isEnabled(AwFeatures.WEBVIEW_SYNTHETIC_TRIALS_API);
+        if (syntheticTrialsApiEnabled) {
+            AndroidXSyntheticTrials.connectToApp(AwMetricsServiceClient::addPreStartupVariationsId);
+        }
 
         int[] preStartupIds;
         synchronized (sLock) {

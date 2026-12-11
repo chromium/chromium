@@ -27,6 +27,7 @@ import org.chromium.android_webview.AwPrefetchCallback;
 import org.chromium.android_webview.AwPrefetchManager;
 import org.chromium.android_webview.AwPrefetchParameters;
 import org.chromium.android_webview.common.PlatformServiceBridge;
+import org.chromium.android_webview.metrics.AndroidXSyntheticTrials;
 import org.chromium.android_webview.metrics.AwMetricsServiceClient;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CallbackHelper;
@@ -45,8 +46,12 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * Integration tests for WebView synthetic trials registration via {@link AwMetricsServiceClient}.
@@ -55,6 +60,57 @@ import java.util.concurrent.atomic.AtomicReference;
 @OnlyRunIn(EITHER_PROCESS)
 @DoNotBatch(reason = "Tests depend on fresh pre-startup and MetricsService initialization state.")
 public class AwSyntheticTrialsTest {
+    public static final class FakeVariationsIdBuffer {
+        private static final Object sLock = new Object();
+
+        // Exactly one of sBufferedIds and sConsumer will be null at a time.
+        // (Besides for the simple switchover which happens under lock.)
+        private static Set<Integer> sBufferedIds = new HashSet<>();
+        private static Consumer<Integer> sConsumer;
+
+        public static void add(int id) {
+            Consumer<Integer> consumer;
+            synchronized (sLock) {
+                if (sBufferedIds != null) {
+                    sBufferedIds.add(id);
+                }
+                consumer = sConsumer;
+            }
+            if (consumer != null) {
+                consumer.accept(id);
+            }
+        }
+
+        @SuppressWarnings("unused") // Invoked reflectively by AndroidXSyntheticTrials.
+        public static void setConsumer(Consumer<Integer> consumer) {
+            Objects.requireNonNull(consumer);
+            Set<Integer> bufferedIds;
+            synchronized (sLock) {
+                sConsumer = consumer;
+                bufferedIds = sBufferedIds;
+                sBufferedIds = null;
+            }
+            if (bufferedIds != null) {
+                for (Integer id : bufferedIds) {
+                    consumer.accept(id);
+                }
+            }
+        }
+
+        static boolean hasConsumer() {
+            synchronized (sLock) {
+                return sConsumer != null;
+            }
+        }
+
+        static void reset() {
+            synchronized (sLock) {
+                sConsumer = null;
+                sBufferedIds = new HashSet<>();
+            }
+        }
+    }
+
     // Long enough for synchronous about:blank loads to finish before the upload timer closes the
     // currently open metrics log, avoiding an extra intermediate log from onPageFinished.
     private static final long UPLOAD_INTERVAL_MS = 100;
@@ -75,6 +131,7 @@ public class AwSyntheticTrialsTest {
 
     @After
     public void tearDown() {
+        FakeVariationsIdBuffer.reset();
         if (mHttpsTestServer != null) {
             mHttpsTestServer.stopAndDestroyServer();
             mHttpsTestServer = null;
@@ -398,5 +455,72 @@ public class AwSyntheticTrialsTest {
         Assert.assertTrue(clientVariations.getVariationIdList().contains(3393823));
         Assert.assertFalse(clientVariations.getVariationIdList().contains(100));
         Assert.assertFalse(clientVariations.getTriggerVariationIdList().contains(100));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        "enable-features=WebViewSyntheticTrialsApi:apply_at_startup/true,"
+                + "ExternalExperimentAllowlist:100/StudyBridgePre%2CGroupBridgePre"
+                + "/200/StudyBridgePost%2CGroupBridgePost"
+    })
+    public void testAndroidXBridgeDrainsPreStartupAndRecordsPostStartup() throws Throwable {
+        prepareDeferredMetricsBridge();
+        FakeVariationsIdBuffer.reset();
+        AndroidXSyntheticTrials.overrideTargetForTesting(FakeVariationsIdBuffer.class.getName());
+        FakeVariationsIdBuffer.add(100);
+
+        HistogramWatcher preStartupWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.WebView.ConsumedVariationsId", true);
+        startBrowserProcessAndMetrics();
+        Assert.assertTrue(FakeVariationsIdBuffer.hasConsumer());
+        preStartupWatcher.assertExpected();
+
+        ChromeUserMetricsExtension firstLog = mPlatformServiceBridge.waitForNextMetricsLog();
+        Assert.assertTrue(hasFieldTrial(firstLog, "StudyBridgePre", "GroupBridgePre"));
+        Assert.assertFalse(hasFieldTrial(firstLog, "StudyBridgePost", "GroupBridgePost"));
+
+        HistogramWatcher postStartupWatcher =
+                HistogramWatcher.newSingleRecordWatcher(
+                        "Android.WebView.ConsumedVariationsId", false);
+        FakeVariationsIdBuffer.add(200);
+        postStartupWatcher.assertExpected();
+        flushUiThread();
+
+        ChromeUserMetricsExtension secondLog = triggerAndWaitForNextMetricsLog();
+        Assert.assertTrue(hasFieldTrial(secondLog, "StudyBridgePre", "GroupBridgePre"));
+        Assert.assertFalse(hasFieldTrial(secondLog, "StudyBridgePost", "GroupBridgePost"));
+    }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    @CommandLineFlags.Add({
+        "disable-features=WebViewSyntheticTrialsApi",
+        "enable-features=ExternalExperimentAllowlist:100/StudyBridgePre%2CGroupBridgePre"
+    })
+    public void testKillSwitchSkipsAndroidXBridge() throws Throwable {
+        prepareDeferredMetricsBridge();
+        FakeVariationsIdBuffer.reset();
+        AndroidXSyntheticTrials.overrideTargetForTesting(FakeVariationsIdBuffer.class.getName());
+
+        HistogramWatcher noConsumedWatcher =
+                HistogramWatcher.newBuilder()
+                        .expectNoRecords("Android.WebView.ConsumedVariationsId")
+                        .build();
+        FakeVariationsIdBuffer.add(100);
+        startBrowserProcessAndMetrics();
+        Assert.assertFalse(FakeVariationsIdBuffer.hasConsumer());
+
+        FakeVariationsIdBuffer.add(200);
+        noConsumedWatcher.assertExpected();
+
+        ChromeUserMetricsExtension firstLog = mPlatformServiceBridge.waitForNextMetricsLog();
+        Assert.assertFalse(hasFieldTrial(firstLog, "StudyBridgePre", "GroupBridgePre"));
+
+        ChromeUserMetricsExtension secondLog = triggerAndWaitForNextMetricsLog();
+        Assert.assertFalse(hasFieldTrial(secondLog, "StudyBridgePre", "GroupBridgePre"));
     }
 }
