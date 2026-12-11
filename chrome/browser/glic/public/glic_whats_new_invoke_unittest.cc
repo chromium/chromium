@@ -196,6 +196,8 @@ TEST_F(GlicWhatsNewInvokeEnabledTest,
       std::holds_alternative<DefaultSurface>(captured_options->target.surface));
   EXPECT_EQ(std::get<DefaultSurface>(captured_options->target.surface).browser,
             &mock_browser_window_);
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      captured_options->target.conversation));
 }
 
 TEST_F(GlicWhatsNewInvokeEnabledTest,
@@ -216,6 +218,8 @@ TEST_F(GlicWhatsNewInvokeEnabledTest,
 
   ASSERT_TRUE(captured_options.has_value());
   EXPECT_TRUE(captured_options->prompts.empty());
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      captured_options->target.conversation));
 }
 
 class GlicWhatsNewInvokeQuizzesTest : public GlicWhatsNewInvokeTest {
@@ -245,6 +249,8 @@ TEST_F(GlicWhatsNewInvokeQuizzesTest,
 
   ASSERT_TRUE(captured_options.has_value());
   EXPECT_TRUE(captured_options->prompts.empty());
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      captured_options->target.conversation));
 }
 
 TEST_F(GlicWhatsNewInvokeQuizzesTest,
@@ -276,6 +282,8 @@ TEST_F(GlicWhatsNewInvokeQuizzesTest,
       std::holds_alternative<DefaultSurface>(captured_options->target.surface));
   EXPECT_EQ(std::get<DefaultSurface>(captured_options->target.surface).browser,
             &mock_browser_window_);
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      captured_options->target.conversation));
 }
 
 TEST_F(GlicWhatsNewInvokeQuizzesTest,
@@ -335,8 +343,12 @@ TEST_F(GlicWhatsNewInvokeQuizzesTest,
 
   ASSERT_TRUE(open_glic_options.has_value());
   EXPECT_TRUE(open_glic_options->prompts.empty());
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      open_glic_options->target.conversation));
   ASSERT_TRUE(quizzes_options.has_value());
   EXPECT_THAT(quizzes_options->prompts, testing::ElementsAre(expected_prompt));
+  EXPECT_TRUE(std::holds_alternative<NewConversation>(
+      quizzes_options->target.conversation));
 }
 
 class GlicWhatsNewAnchoredProfileTest : public GlicWhatsNewInvokeTest {

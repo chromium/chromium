@@ -43,6 +43,7 @@ std::optional<GlicInvokeOptions> PrepareWhatsNewInvokeOrFallback(
 
   GlicInvokeOptions options(mojom::InvocationSource::kWhatsNew);
   options.target.surface = DefaultSurface{browser_window};
+  options.target.conversation = NewConversation{};
   options.fre_override = mojom::FreOverride::kTrustFirstInline;
   return options;
 }

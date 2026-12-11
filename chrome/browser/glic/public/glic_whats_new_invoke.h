@@ -36,7 +36,8 @@ using InvokeFromWhatsNewPasskey =
 // `glic_service.profile()` (fallback URL navigation is handled by
 // `BrowserCommandHandler`).
 // - When `kGlicBrowserCommandInvoke` is enabled and Glic is enabled for the
-//   profile, invokes Glic via `GlicKeyedService::Invoke` without a prompt.
+//   profile, invokes Glic in a new conversation via `GlicKeyedService::Invoke`
+//   without a prompt.
 // - Otherwise (when `kGlicBrowserCommandInvoke` is disabled or the profile is
 //   not enabled, e.g. showing an anchored button on an ineligible account),
 //   falls back to `GlicKeyedService::ToggleUI`.
@@ -53,7 +54,7 @@ void InvokeFromWhatsNew(InvokeFromWhatsNewPasskey,
 // `glic_service.profile()` (fallback URL navigation is handled by
 // `BrowserCommandHandler`).
 // - When `kGlicBrowserCommandInvoke` is enabled and Glic is enabled for the
-//   profile:
+//   profile, invokes Glic in a new conversation:
 //   - If `kGlicWhatsNewQuizzes` is enabled, invokes Glic with
 //     `IDS_GLIC_WHATS_NEW_QUIZZES_PROMPT` and auto-submits via
 //     `GlicKeyedService::InvokeWithAutoSubmit`.
