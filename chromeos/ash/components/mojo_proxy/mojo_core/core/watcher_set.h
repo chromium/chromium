@@ -48,24 +48,8 @@ class WatcherSet {
  private:
   using ContextSet = std::set<uintptr_t>;
 
-  struct Entry {
-    Entry(const scoped_refptr<WatcherDispatcher>& dispatcher);
-
-    Entry(const Entry&) = delete;
-    Entry& operator=(const Entry&) = delete;
-
-    Entry(Entry&& other);
-
-    ~Entry();
-
-    Entry& operator=(Entry&& other);
-
-    scoped_refptr<WatcherDispatcher> dispatcher;
-    ContextSet contexts;
-  };
-
   const raw_ptr<Dispatcher> owner_;
-  base::flat_map<WatcherDispatcher*, Entry> watchers_;
+  base::flat_map<scoped_refptr<WatcherDispatcher>, ContextSet> watchers_;
   std::optional<HandleSignalsState> last_known_state_;
 };
 

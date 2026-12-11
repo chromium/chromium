@@ -34,14 +34,9 @@ void WatcherSet::NotifyClosed() {
 MojoResult WatcherSet::Add(const scoped_refptr<WatcherDispatcher>& watcher,
                            uintptr_t context,
                            const HandleSignalsState& current_state) {
-  auto it = watchers_.find(watcher.get());
-  if (it == watchers_.end()) {
-    auto result =
-        watchers_.insert(std::make_pair(watcher.get(), Entry{watcher}));
-    it = result.first;
-  }
+  auto it = watchers_.try_emplace(watcher).first;
 
-  if (!it->second.contexts.insert(context).second) {
+  if (!it->second.insert(context).second) {
     return MOJO_LEGACY_RESULT_ALREADY_EXISTS;
   }
 
@@ -63,7 +58,7 @@ MojoResult WatcherSet::Remove(WatcherDispatcher* watcher, uintptr_t context) {
     return MOJO_LEGACY_RESULT_NOT_FOUND;
   }
 
-  ContextSet& contexts = it->second.contexts;
+  ContextSet& contexts = it->second;
   auto context_it = contexts.find(context);
   if (context_it == contexts.end()) {
     return MOJO_LEGACY_RESULT_NOT_FOUND;
@@ -76,15 +71,6 @@ MojoResult WatcherSet::Remove(WatcherDispatcher* watcher, uintptr_t context) {
 
   return MOJO_LEGACY_RESULT_OK;
 }
-
-WatcherSet::Entry::Entry(const scoped_refptr<WatcherDispatcher>& dispatcher)
-    : dispatcher(dispatcher) {}
-
-WatcherSet::Entry::Entry(Entry&& other) = default;
-
-WatcherSet::Entry::~Entry() = default;
-
-WatcherSet::Entry& WatcherSet::Entry::operator=(Entry&& other) = default;
 
 }  // namespace core
 }  // namespace mojo_legacy
