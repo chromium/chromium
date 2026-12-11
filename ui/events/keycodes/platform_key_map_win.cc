@@ -38,6 +38,9 @@ constexpr auto kModifierFlags = std::array<EventFlags, 4>{
     // EF_ALTGR_DOWN,
 };
 
+constexpr int kModifierFlagsMask =
+    EF_SHIFT_DOWN | EF_CONTROL_DOWN | EF_ALT_DOWN | EF_CAPS_LOCK_ON;
+
 constexpr int kKeyboardSize = 256;
 
 void SetModifierState(base::span<BYTE, kKeyboardSize> keyboard_state,
@@ -60,9 +63,7 @@ void SetModifierState(base::span<BYTE, kKeyboardSize> keyboard_state,
   if (flags & EF_CAPS_LOCK_ON)
     keyboard_state[VK_CAPITAL] |= 0x01;
 
-  CHECK_EQ(flags & ~(EF_SHIFT_DOWN | EF_CONTROL_DOWN | EF_ALT_DOWN |
-                     EF_CAPS_LOCK_ON),
-           0, base::NotFatalUntil::M163);
+  CHECK_EQ(flags & ~kModifierFlagsMask, 0, base::NotFatalUntil::M163);
 }
 
 constexpr int kControlAndAltFlags = EF_CONTROL_DOWN | EF_ALT_DOWN;
@@ -306,7 +307,10 @@ DomKey PlatformKeyMap::DomKeyFromKeyboardCodeImpl(KeyboardCode key_code,
     return key;
 
   // AltGraph is expressed as Control & Alt modifiers in the lookup below.
-  const int lookup_flags = ReplaceAltGraphWithControlAndAlt(*flags);
+  // Mask to the modifiers indexed in `printable_keycode_to_key_` so unrelated
+  // flags (such as EF_NUM_LOCK_ON or EF_IS_REPEAT) do not cause lookup misses.
+  const int lookup_flags =
+      ReplaceAltGraphWithControlAndAlt(*flags) & kModifierFlagsMask;
   const int flags_to_try[] = {
       // Trying to match Firefox's behavior and UIEvents DomKey guidelines.
       // If the combination doesn't produce a printable character, the key value

@@ -413,6 +413,42 @@ TEST_F(PlatformKeyMapTest, AltGraphDomKey) {
                                        EF_ALTGR_DOWN | EF_IS_EXTENDED_KEY));
 }
 
+TEST_F(PlatformKeyMapTest, IgnoresUnindexedEventFlags) {
+  PlatformKeyMap fr_keymap(GetPlatformKeyboardLayout(KEYBOARD_LAYOUT_FRENCH));
+  constexpr int kExtraFlags = EF_NUM_LOCK_ON | EF_IS_REPEAT;
+
+  // Ctrl+Alt (simulated AltGr) with extra flags must still resolve the AltGr
+  // character and replace Control+Alt with AltGraph while preserving unrelated
+  // flags.
+  DomKeyAndFlags euro_ctrl_alt = DomKeyAndFlagsFromKeyboardCode(
+      fr_keymap, VKEY_E, EF_CONTROL_DOWN | EF_ALT_DOWN | kExtraFlags);
+  EXPECT_EQ("€", KeycodeConverter::DomKeyToKeyString(euro_ctrl_alt.key));
+  EXPECT_EQ(EF_ALTGR_DOWN | kExtraFlags, euro_ctrl_alt.flags);
+
+  // Physical AltGr with extra flags must resolve both printable characters and
+  // AltGr dead keys (FR AltGr+2 is a tilde dead key).
+  DomKeyAndFlags euro_altgr = DomKeyAndFlagsFromKeyboardCode(
+      fr_keymap, VKEY_E, EF_ALTGR_DOWN | kExtraFlags);
+  EXPECT_EQ("€", KeycodeConverter::DomKeyToKeyString(euro_altgr.key));
+  EXPECT_EQ(EF_ALTGR_DOWN | kExtraFlags, euro_altgr.flags);
+
+  DomKeyAndFlags dead_altgr = DomKeyAndFlagsFromKeyboardCode(
+      fr_keymap, VKEY_2, EF_ALTGR_DOWN | kExtraFlags);
+  EXPECT_EQ("Dead", KeycodeConverter::DomKeyToKeyString(dead_altgr.key));
+  EXPECT_EQ(EF_ALTGR_DOWN | kExtraFlags, dead_altgr.flags);
+
+  DomKeyAndFlags dead_ctrl_alt = DomKeyAndFlagsFromKeyboardCode(
+      fr_keymap, VKEY_2, EF_CONTROL_DOWN | EF_ALT_DOWN | kExtraFlags);
+  EXPECT_EQ("Dead", KeycodeConverter::DomKeyToKeyString(dead_ctrl_alt.key));
+  EXPECT_EQ(EF_ALTGR_DOWN | kExtraFlags, dead_ctrl_alt.flags);
+
+  // Non-AltGr keys with Ctrl+Alt and extra flags must retain Control+Alt.
+  DomKeyAndFlags non_altgr = DomKeyAndFlagsFromKeyboardCode(
+      fr_keymap, VKEY_C, EF_CONTROL_DOWN | EF_ALT_DOWN | kExtraFlags);
+  EXPECT_EQ("c", KeycodeConverter::DomKeyToKeyString(non_altgr.key));
+  EXPECT_EQ(EF_CONTROL_DOWN | EF_ALT_DOWN | kExtraFlags, non_altgr.flags);
+}
+
 namespace {
 
 const struct AltGraphModifierTestCase {
