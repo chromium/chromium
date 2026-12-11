@@ -199,6 +199,7 @@ class TabView : public views::View,
 
   void UpdateHoverCard(HoverCardAnchorTarget* target,
                        HoverCardUpdateType hover_card_update_type);
+  void UpdateHoverCardForTabDataChanged();
   void OnHoverStateChanged();
 
   double GetHoverAnimationValue() const;

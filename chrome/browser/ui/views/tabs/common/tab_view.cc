@@ -1039,7 +1039,6 @@ bool TabView::IsApparentlyActive() const {
 }
 
 void TabView::AlertStateChanged() {
-  // TODO(crbug.com/457525548): Update hover card.
   InvalidateLayout();
 }
 
@@ -1246,6 +1245,9 @@ void TabView::UpdateTabData(const tabs::TabData& data) {
   UpdateTitle(tab_data_.title, tab_data_.should_render_loading_title);
   alert_indicator_->TransitionToAlertState(tab_data_.alert_state);
   SetHoverCardDataFrom(tab_data_);
+  if (old_data != tab_data_) {
+    UpdateHoverCardForTabDataChanged();
+  }
 }
 
 void TabView::SetDataForTesting(const tabs::TabData& data) {
@@ -1446,6 +1448,20 @@ void TabView::UpdateHoverCard(HoverCardAnchorTarget* target,
   if (TabHoverCardController* hover_card_controller =
           collection_node_->GetController()->GetHoverCardController()) {
     hover_card_controller->UpdateHoverCard(target, hover_card_update_type);
+  }
+}
+
+void TabView::UpdateHoverCardForTabDataChanged() {
+  if (!collection_node_ || !collection_node_->GetController()) {
+    return;
+  }
+
+  if (TabHoverCardController* hover_card_controller =
+          collection_node_->GetController()->GetHoverCardController();
+      hover_card_controller &&
+      hover_card_controller->IsHoverCardShowingForTab(this)) {
+    hover_card_controller->UpdateHoverCard(
+        this, HoverCardUpdateType::kTabDataChanged);
   }
 }
 

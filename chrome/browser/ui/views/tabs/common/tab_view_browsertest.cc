@@ -6,6 +6,7 @@
 
 #include <string_view>
 
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/run_loop.h"
@@ -45,7 +46,10 @@
 #include "chrome/browser/ui/views/tabs/common/tab_collection_animating_layout_manager.h"
 #include "chrome/browser/ui/views/tabs/common/tab_collection_node.h"
 #include "chrome/browser/ui/views/tabs/common/tab_view_horizontal_layout.h"
+#include "chrome/browser/ui/views/tabs/hovercard/fade_footer_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/fade_label_view.h"
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_bubble_view.h"
+#include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/glow_hover_controller.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_close_button.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_icon.h"
@@ -832,6 +836,190 @@ IN_PROC_BROWSER_TEST_P(TabViewTest,
   hover_card_controller()->UpdateHoverCard(nullptr,
                                            HoverCardUpdateType::kTabRemoved);
   EXPECT_EQ(nullptr, hover_card_controller()->target_tab());
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewTest,
+                       HoverCardRefreshesOnLiveTitleAndAlertStateChanges) {
+  TabHoverCardController::set_disable_animations_for_testing(true);
+  base::ScopedClosureRunner reset_animations(base::BindOnce(
+      &TabHoverCardController::set_disable_animations_for_testing, false));
+  AppendTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kEvent);
+
+  TabView* const tab0 = GetTabView(0);
+  TabView* const tab1 = GetTabView(1);
+  ASSERT_NE(tab0, nullptr);
+  ASSERT_NE(tab1, nullptr);
+
+  tabs::TabData data = tab0->data();
+  data.last_committed_url = GURL("https://example.com");
+  data.title = u"Initial Title";
+  data.alert_state = std::nullopt;
+  tab0->SetDataForTesting(data);
+  EXPECT_FALSE(hover_card_controller()->IsHoverCardVisible());
+
+  hover_card_controller()->UpdateHoverCard(tab0, HoverCardUpdateType::kHover);
+  TabHoverCardBubbleView* const bubble =
+      hover_card_controller()->hover_card_for_testing();
+  ASSERT_NE(bubble, nullptr);
+  auto displayed_alert_state = [&]() {
+    return bubble->GetFooterViewForTesting()
+        ->GetAlertRowForTesting()
+        ->GetPrimaryViewForTesting()
+        ->GetData()
+        .alert_state;
+  };
+  ASSERT_EQ(bubble->GetTitleViewForTesting()->GetText(), u"Initial Title");
+  ASSERT_EQ(bubble->GetDomainViewForTesting()->GetText(), u"example.com");
+  ASSERT_EQ(displayed_alert_state(), std::nullopt);
+
+  data.title = u"Updated Title";
+  data.last_committed_url = GURL("https://updated.example");
+  tab0->SetDataForTesting(data);
+
+  EXPECT_EQ(bubble->GetTitleViewForTesting()->GetText(), u"Updated Title");
+  EXPECT_EQ(bubble->GetDomainViewForTesting()->GetText(), u"updated.example");
+
+  data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab0->SetDataForTesting(data);
+
+  EXPECT_EQ(displayed_alert_state(), tabs::TabAlert::kAudioPlaying);
+
+  data.alert_state = tabs::TabAlert::kAudioMuting;
+  tab0->SetDataForTesting(data);
+
+  EXPECT_EQ(displayed_alert_state(), tabs::TabAlert::kAudioMuting);
+
+  data.alert_state = std::nullopt;
+  tab0->SetDataForTesting(data);
+
+  EXPECT_EQ(displayed_alert_state(), std::nullopt);
+
+  tabs::TabData other_data = tab1->data();
+  other_data.last_committed_url = GURL("https://other.example");
+  other_data.title = u"Other Tab Title";
+  other_data.alert_state = tabs::TabAlert::kAudioPlaying;
+  tab1->SetDataForTesting(other_data);
+
+  EXPECT_EQ(hover_card_controller()->target_tab(), tab0);
+  EXPECT_EQ(bubble->GetTitleViewForTesting()->GetText(), u"Updated Title");
+  EXPECT_EQ(displayed_alert_state(), std::nullopt);
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewTest,
+                       HoverCardRefreshesOnSplitTabAndIsolatesSibling) {
+  TabHoverCardController::set_disable_animations_for_testing(true);
+  base::ScopedClosureRunner reset_animations(base::BindOnce(
+      &TabHoverCardController::set_disable_animations_for_testing, false));
+  AppendSplitTab();
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+
+  TabView* const tab1 = GetTabView(1);
+  TabView* const tab2 = GetTabView(2);
+  ASSERT_NE(tab1, nullptr);
+  ASSERT_NE(tab2, nullptr);
+  tabs::TabData data1 = tab1->data();
+  data1.last_committed_url = GURL("https://first.example");
+  data1.title = u"First Split";
+  tab1->SetDataForTesting(data1);
+
+  hover_card_controller()->UpdateHoverCard(tab1, HoverCardUpdateType::kHover);
+  TabHoverCardBubbleView* const bubble =
+      hover_card_controller()->hover_card_for_testing();
+  ASSERT_NE(bubble, nullptr);
+  ASSERT_EQ(bubble->GetTitleViewForTesting()->GetText(), u"First Split");
+
+  data1.title = u"First Split Updated";
+  tab1->SetDataForTesting(data1);
+  tabs::TabData data2 = tab2->data();
+  data2.last_committed_url = GURL("https://second.example");
+  data2.title = u"Second Split";
+  tab2->SetDataForTesting(data2);
+
+  EXPECT_EQ(hover_card_controller()->target_tab(), tab1);
+  EXPECT_EQ(bubble->GetTitleViewForTesting()->GetText(),
+            u"First Split Updated");
+}
+
+IN_PROC_BROWSER_TEST_P(
+    TabViewTest,
+    TabDataUpdateDoesNotShowOrCrashWhenHoverCardPendingOrFading) {
+  auto rich_animations = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kEvent);
+
+  TabView* const tab0 = GetTabView(0);
+  ASSERT_NE(tab0, nullptr);
+  tabs::TabData data = tab0->data();
+  data.last_committed_url = GURL("https://example.com");
+  data.title = u"Initial";
+  tab0->SetDataForTesting(data);
+
+  // Pending delayed-show timer: `target_tab()` is set but card is not visible.
+  hover_card_controller()->UpdateHoverCard(tab0, HoverCardUpdateType::kHover);
+  ASSERT_EQ(hover_card_controller()->target_tab(), tab0);
+  ASSERT_FALSE(hover_card_controller()->IsHoverCardVisible());
+
+  data.title = u"Updated While Pending";
+  tab0->SetDataForTesting(data);
+
+  EXPECT_FALSE(hover_card_controller()->IsHoverCardVisible());
+  EXPECT_EQ(hover_card_controller()->target_tab(), tab0);
+
+  // Open the hover card immediately, then re-enable hover card animations so
+  // hiding starts a real fade-out animation (card stays visible while fading).
+  {
+    TabHoverCardController::set_disable_animations_for_testing(true);
+    base::ScopedClosureRunner restore_animations(base::BindOnce(
+        &TabHoverCardController::set_disable_animations_for_testing, false));
+    hover_card_controller()->UpdateHoverCard(tab0, HoverCardUpdateType::kHover);
+    ASSERT_TRUE(hover_card_controller()->IsHoverCardVisible());
+  }
+  hover_card_controller()->UpdateHoverCard(nullptr,
+                                           HoverCardUpdateType::kHover);
+  ASSERT_TRUE(hover_card_controller()->IsHoverCardVisible());
+
+  data.title = u"Updated While Fading";
+  tab0->SetDataForTesting(data);
+
+  EXPECT_EQ(hover_card_controller()->target_tab(), nullptr);
+}
+
+IN_PROC_BROWSER_TEST_P(TabViewTest, HoverCardRefreshesOnDocumentTitleUpdate) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  TabHoverCardController::set_disable_animations_for_testing(true);
+  base::ScopedClosureRunner reset_animations(base::BindOnce(
+      &TabHoverCardController::set_disable_animations_for_testing, false));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title1.html")));
+  tab_strip_collection_controller()
+      ->animation_coordinator()
+      .StopAllAnimationsForTesting();
+
+  TabView* const tab0 = GetTabView(0);
+  ASSERT_NE(tab0, nullptr);
+  hover_card_controller()->UpdateHoverCard(tab0, HoverCardUpdateType::kHover);
+  TabHoverCardBubbleView* const bubble =
+      hover_card_controller()->hover_card_for_testing();
+  ASSERT_NE(bubble, nullptr);
+  ASSERT_NE(bubble->GetTitleViewForTesting()->GetText(), u"Dynamic Title");
+
+  content::WebContents* const contents = tab_strip_model()->GetWebContentsAt(0);
+  content::TitleWatcher title_watcher(contents, u"Dynamic Title");
+  ASSERT_TRUE(content::ExecJs(contents, "document.title = 'Dynamic Title';"));
+  ASSERT_EQ(title_watcher.WaitAndGetTitle(), u"Dynamic Title");
+
+  EXPECT_EQ(bubble->GetTitleViewForTesting()->GetText(), u"Dynamic Title");
 }
 
 IN_PROC_BROWSER_TEST_P(TabViewTest, MultiSelectUserActions) {
