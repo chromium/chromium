@@ -5,8 +5,13 @@
 #import "ios/chrome/browser/safe_browsing/model/password_protection_java_script_feature.h"
 
 #import <memory>
+#import <optional>
+#import <string>
+#import <string_view>
 #import <vector>
 
+#import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/values.h"
@@ -19,6 +24,9 @@
 #import "testing/platform_test.h"
 
 namespace {
+
+// Clipboard password text used in tests.
+constexpr std::string_view kTestPassword = "test_password";
 
 class MockInputEventObserver : public InputEventObserver {
  public:
@@ -34,18 +42,12 @@ class MockInputEventObserver : public InputEventObserver {
     pasted_text_ = text;
     paste_count_++;
   }
-  void OnPasteKeyDetected() override {
-    on_paste_key_detected_called_ = true;
-    paste_key_detected_count_++;
-  }
   web::WebState* web_state() const override { return web_state_; }
 
   bool on_key_pressed_called_ = false;
   int key_pressed_count_ = 0;
   bool on_paste_called_ = false;
   int paste_count_ = 0;
-  bool on_paste_key_detected_called_ = false;
-  int paste_key_detected_count_ = 0;
   std::string pasted_text_;
   raw_ptr<web::WebState> web_state_;
 };
@@ -58,19 +60,38 @@ class PasswordProtectionJavaScriptFeatureTest : public PlatformTest {
 
   void SetUp() override {
     PlatformTest::SetUp();
+    clipboard_text_ = std::string(kTestPassword);
+    feature_->SetClipboardReaderForTesting(base::BindRepeating(
+        &PasswordProtectionJavaScriptFeatureTest::ReadClipboard,
+        base::Unretained(this)));
     observer_ = std::make_unique<MockInputEventObserver>(&web_state_);
     feature_->AddObserver(observer_.get());
   }
 
   void TearDown() override {
+    feature_->SetClipboardReaderForTesting(base::NullCallback());
     feature_->RemoveObserver(observer_.get());
     PlatformTest::TearDown();
+  }
+
+  std::optional<std::string> ReadClipboard() const { return clipboard_text_; }
+
+  // Delivers a `PasteKeyDetected` message, as the injected script does when a
+  // paste keyboard shortcut is pressed.
+  void SendPasteKeyDetected() {
+    NSDictionary* body = @{@"eventType" : @"PasteKeyDetected", @"text" : @""};
+    web::ScriptMessage message(web::ScriptMessageValue(body),
+                               /*is_user_interacting=*/true,
+                               /*is_main_frame=*/true,
+                               /*request_url=*/std::nullopt, url::Origin());
+    feature_->ScriptMessageReceived(&web_state_, message);
   }
 
   web::WebTaskEnvironment task_environment_;
   web::FakeWebState web_state_;
   raw_ptr<PasswordProtectionJavaScriptFeature> feature_;
   std::unique_ptr<MockInputEventObserver> observer_;
+  std::optional<std::string> clipboard_text_;
 };
 
 // Tests that a normal paste event is forwarded to the observer.
@@ -166,26 +187,111 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, KeyDownEventLengthCheck) {
   EXPECT_FALSE(observer_->on_key_pressed_called_);
 }
 
-// Tests that a paste key detected event is forwarded to the observer after the
-// coalescing timer.
+// Tests that a PasteKeyDetected event triggers OnPaste with the clipboard
+// contents after the coalescing timer expires.
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedEventForwarded) {
-  NSDictionary* body = @{@"eventType" : @"PasteKeyDetected"};
-
-  web::ScriptMessage message(web::ScriptMessageValue(body),
-                             /*is_user_interacting=*/true,
-                             /*is_main_frame=*/true,
-                             /*request_url=*/std::nullopt, url::Origin());
-
-  feature_->ScriptMessageReceived(&web_state_, message);
+  SendPasteKeyDetected();
 
   // Key event is queued, not yet forwarded.
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 
   // Advance time by 100ms for the coalescing timer.
   task_environment_.FastForwardBy(base::Milliseconds(100));
 
-  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_TRUE(observer_->on_paste_called_);
+  EXPECT_EQ(observer_->pasted_text_, kTestPassword);
+}
+
+// Tests that clipboard text is snapshotted when PasteKeyDetected is received.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedSnapshotsClipboardAtEventTime) {
+  clipboard_text_ = "initial_pasteboard_text";
+
+  SendPasteKeyDetected();
+
+  // Update the clipboard during the coalescing window.
+  clipboard_text_ = "updated_pasteboard_text";
+  // Advance time by 100ms for the coalescing timer.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+
+  EXPECT_TRUE(observer_->on_paste_called_);
+  // Text reflects the snapshot taken at event arrival.
+  EXPECT_EQ(observer_->pasted_text_, "initial_pasteboard_text");
+}
+
+// Tests that clipboard content is truncated to the maximum snapshot length.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedTruncatesLongPasteboard) {
+  const std::string suffix(
+      PasswordProtectionJavaScriptFeature::kMaxClipboardSnapshotLength, 'b');
+  clipboard_text_ = std::string(200, 'a') + suffix;
+
+  SendPasteKeyDetected();
+  // Advance time by 100ms for the coalescing timer.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+
+  EXPECT_TRUE(observer_->on_paste_called_);
+  EXPECT_EQ(observer_->pasted_text_, suffix);
+}
+
+// Tests that truncating mid-surrogate degrades the split character to U+FFFD
+// instead of dropping the entire snapshot.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedTruncatesMidSurrogatePair) {
+  // U+1F600 occupies two UTF-16 code units. Placing it one code unit before the
+  // end of the snapshot window makes truncation start on its low surrogate.
+  const std::string suffix(
+      PasswordProtectionJavaScriptFeature::kMaxClipboardSnapshotLength - 1,
+      'b');
+  clipboard_text_ = std::string(200, 'a') + "\xF0\x9F\x98\x80" + suffix;
+
+  SendPasteKeyDetected();
+  // Advance time by 100ms for the coalescing timer.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+
+  EXPECT_TRUE(observer_->on_paste_called_);
+  // U+FFFD replaces the orphaned surrogate; the remainder is intact.
+  EXPECT_EQ(observer_->pasted_text_, "\xEF\xBF\xBD" + suffix);
+}
+
+// Tests that no paste is reported when the clipboard holds empty text.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedWithEmptyClipboardIsNotForwarded) {
+  clipboard_text_ = "";
+
+  SendPasteKeyDetected();
+  // Advance time by 100ms for the coalescing timer.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+
+  EXPECT_FALSE(observer_->on_paste_called_);
+}
+
+// Tests that a denied clipboard read is ignored on timer expiry, while a
+// follow-up `TextPasted` event is still forwarded.
+TEST_F(PasswordProtectionJavaScriptFeatureTest,
+       PasteKeyDetectedWithDeniedClipboardReadIsNotForwarded) {
+  clipboard_text_ = std::nullopt;
+
+  SendPasteKeyDetected();
+  // Advance time by 100ms for the coalescing timer.
+  task_environment_.FastForwardBy(base::Milliseconds(100));
+  EXPECT_FALSE(observer_->on_paste_called_);
+
+  // Advance past the 200ms paste rate-limit window, then verify a follow-up
+  // `TextPasted` cancels the timer and is forwarded instead of rate-limited.
+  task_environment_.FastForwardBy(base::Milliseconds(150));
+  SendPasteKeyDetected();
+  NSDictionary* paste_body =
+      @{@"eventType" : @"TextPasted", @"text" : @"pasted_password"};
+  web::ScriptMessage paste_message(web::ScriptMessageValue(paste_body),
+                                   /*is_user_interacting=*/true,
+                                   /*is_main_frame=*/true,
+                                   /*request_url=*/std::nullopt, url::Origin());
+  feature_->ScriptMessageReceived(&web_state_, paste_message);
+
+  EXPECT_TRUE(observer_->on_paste_called_);
+  EXPECT_EQ(observer_->pasted_text_, "pasted_password");
 }
 
 // Tests that paste key detected events are rate limited.
@@ -199,12 +305,12 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
                               /*request_url=*/std::nullopt, url::Origin());
   // First paste key event should be allowed and start the timer.
   feature_->ScriptMessageReceived(&web_state_, message1);
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 
   // Fast forward by 100ms. Timer fires.
   task_environment_.FastForwardBy(base::Milliseconds(100));
-  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
-  observer_->on_paste_key_detected_called_ = false;
+  EXPECT_TRUE(observer_->on_paste_called_);
+  observer_->on_paste_called_ = false;
 
   // Second paste key event immediately after (elapsed 100ms since first)
   // should be dropped.
@@ -216,7 +322,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   feature_->ScriptMessageReceived(&web_state_, message2);
   // Fast forward by 100ms. Timer should not fire since the event was dropped.
   task_environment_.FastForwardBy(base::Milliseconds(100));
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 
   // Advance time to 300ms since first event (elapsed > 200ms).
   task_environment_.FastForwardBy(base::Milliseconds(100));
@@ -224,7 +330,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   // Third paste key event should be allowed.
   feature_->ScriptMessageReceived(&web_state_, message2);
   task_environment_.FastForwardBy(base::Milliseconds(100));
-  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_TRUE(observer_->on_paste_called_);
 }
 
 // Tests that paste key detected event is cancelled if a text pasted event
@@ -239,7 +345,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 
   // Paste key event should be allowed and start timer.
   feature_->ScriptMessageReceived(&web_state_, message1);
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 
   // Text pasted event immediately after should cancel the timer and trigger
   // OnPaste immediately.
@@ -252,11 +358,13 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 
   feature_->ScriptMessageReceived(&web_state_, message2);
   EXPECT_TRUE(observer_->on_paste_called_);
+  EXPECT_EQ(observer_->pasted_text_, "password1");
+  observer_->on_paste_called_ = false;
 
-  // Fast forward 200ms to let any timer expire. OnPasteKeyDetected should
-  // NOT be called.
+  // Fast forward 200ms to let any timer expire. OnPaste should NOT be called
+  // again.
   task_environment_.FastForwardBy(base::Milliseconds(200));
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 }
 
 // Tests that key down events are rate limited.
@@ -294,8 +402,8 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, KeyDownEventRateLimited) {
 }
 
 // Tests that if the text pasted event arrives after the coalescing window
-// has expired (and UIPasteboard has already been read), the text pasted event
-// is ignored (rate limited).
+// has expired (and the clipboard snapshot has already been forwarded), the text
+// pasted event is ignored (rate limited).
 TEST_F(PasswordProtectionJavaScriptFeatureTest,
        PasteKeyDetectedAndTextPastedLateArriving) {
   NSDictionary* body1 = @{@"eventType" : @"PasteKeyDetected"};
@@ -308,9 +416,10 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   // Paste key event starts the timer.
   feature_->ScriptMessageReceived(&web_state_, message1);
 
-  // Fast forward 100ms. Timer expires and triggers OnPasteKeyDetected.
+  // Fast forward 100ms. Timer expires and triggers OnPaste.
   task_environment_.FastForwardBy(base::Milliseconds(100));
-  EXPECT_TRUE(observer_->on_paste_key_detected_called_);
+  EXPECT_TRUE(observer_->on_paste_called_);
+  observer_->on_paste_called_ = false;
 
   // Text pasted event arrives 50ms later (total 150ms elapsed, which is < 200ms
   // rate limit).
@@ -341,9 +450,9 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest, PasteKeyDetectedDisabled) {
   feature_->ScriptMessageReceived(&web_state_, message);
 
   // Fast forward by 200ms (twice the timer duration). Timer should NOT fire,
-  // and OnPasteKeyDetected should NOT be called.
+  // and OnPaste should NOT be called.
   task_environment_.FastForwardBy(base::Milliseconds(200));
-  EXPECT_FALSE(observer_->on_paste_key_detected_called_);
+  EXPECT_FALSE(observer_->on_paste_called_);
 }
 
 // Tests that keydown events across multiple WebStates are rate-limited in
@@ -551,7 +660,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
 
   int total_paste_keys = 0;
   for (auto* obs : all_observers) {
-    total_paste_keys += obs->paste_key_detected_count_;
+    total_paste_keys += obs->paste_count_;
   }
   EXPECT_EQ(total_paste_keys, 10);
 
@@ -566,7 +675,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   task_environment_.FastForwardBy(base::Milliseconds(150));
   total_paste_keys = 0;
   for (auto* obs : all_observers) {
-    total_paste_keys += obs->paste_key_detected_count_;
+    total_paste_keys += obs->paste_count_;
   }
   EXPECT_EQ(total_paste_keys, 10);
 
@@ -584,7 +693,7 @@ TEST_F(PasswordProtectionJavaScriptFeatureTest,
   task_environment_.FastForwardBy(base::Milliseconds(150));
   total_paste_keys = 0;
   for (auto* obs : all_observers) {
-    total_paste_keys += obs->paste_key_detected_count_;
+    total_paste_keys += obs->paste_count_;
   }
   EXPECT_EQ(total_paste_keys, 11);
 

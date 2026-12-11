@@ -4,11 +4,17 @@
 
 #import "ios/chrome/browser/safe_browsing/model/password_protection_java_script_feature.h"
 
+#import <UIKit/UIKit.h>
+
+#import <utility>
+
 #import "base/check.h"
+#import "base/functional/bind.h"
 #import "base/ios/ios_util.h"
 #import "base/no_destructor.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversion_utils.h"
+#import "base/strings/utf_string_conversions.h"
 #import "ios/chrome/browser/safe_browsing/model/input_event_observer.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/web/public/js_messaging/script_message.h"
@@ -55,6 +61,23 @@ bool IsAggregateRateLimited(base::TimeTicks now,
   }
   ++events_in_interval;
   return false;
+}
+
+// Truncates `text` to the last `kMaxClipboardSnapshotLength` UTF-16 code units
+// and converts it to UTF-8.
+std::string EncodeClipboardSnapshot(NSString* text) {
+  if (text.length == 0) {
+    return std::string();
+  }
+  if (text.length >
+      PasswordProtectionJavaScriptFeature::kMaxClipboardSnapshotLength) {
+    text = [text substringFromIndex:text.length -
+                                    PasswordProtectionJavaScriptFeature::
+                                        kMaxClipboardSnapshotLength];
+  }
+  // Convert via UTF-16 so orphaned surrogates from truncation are replaced with
+  // U+FFFD instead of causing `SysNSStringToUTF8` to return an empty string.
+  return base::UTF16ToUTF8(base::SysNSStringToUTF16(text));
 }
 
 }  // namespace
@@ -133,20 +156,12 @@ void PasswordProtectionJavaScriptFeature::ScriptMessageReceived(
 
     observer->OnKeyPressed(*text);
   } else if (*event_type == kPasteEventType) {
-    auto timer_it = paste_key_timers_.find(web_state);
-    if (timer_it != paste_key_timers_.end()) {
-      // We received the text pasted event very soon after the key detection.
-      // Stop the timer to prevent duplicate native pasteboard reading.
-      timer_it->second->Stop();
-      paste_key_timers_.erase(timer_it);
-      observer->OnPaste(*text);
-    } else {
-      // Standalone paste (context menu) - must check rate limiting.
-      if (IsPasteRateLimited(web_state)) {
-        return;
-      }
-      observer->OnPaste(*text);
+    // Cancel pending shortcut detection so the paste is not reported twice;
+    // otherwise, check rate limiting for standalone paste (context menu).
+    if (!paste_key_timers_.erase(web_state) && IsPasteRateLimited(web_state)) {
+      return;
     }
+    observer->OnPaste(*text);
   }
 }
 
@@ -194,24 +209,44 @@ bool PasswordProtectionJavaScriptFeature::IsKeyDownRateLimited(
   return false;
 }
 
+std::string PasswordProtectionJavaScriptFeature::SnapshotClipboardText() const {
+  if (clipboard_reader_for_testing_) {
+    std::optional<std::string> text = clipboard_reader_for_testing_.Run();
+    return EncodeClipboardSnapshot(text ? base::SysUTF8ToNSString(*text) : nil);
+  }
+  UIPasteboard* const pasteboard = [UIPasteboard generalPasteboard];
+  return [pasteboard hasStrings] ? EncodeClipboardSnapshot(pasteboard.string)
+                                 : std::string();
+}
+
 void PasswordProtectionJavaScriptFeature::StartPasteKeyTimer(
     web::WebState* web_state) {
+  // Snapshot immediately so the page cannot modify the clipboard before the
+  // timer expires. Still start the timer when empty so a subsequent
+  // `TextPasted` cancels it instead of being dropped by the paste rate limit.
+  std::string clipboard_snapshot = SnapshotClipboardText();
   auto& timer = paste_key_timers_[web_state];
   if (!timer) {
     timer = std::make_unique<base::OneShotTimer>();
   }
-  timer->Start(FROM_HERE, kPasteKeyTimerDuration,
-               base::BindOnce(
-                   &PasswordProtectionJavaScriptFeature::OnPasteKeyTimerExpired,
-                   base::Unretained(this), web_state));
+  timer->Start(
+      FROM_HERE, kPasteKeyTimerDuration,
+      base::BindOnce(
+          &PasswordProtectionJavaScriptFeature::OnPasteKeyTimerExpired,
+          base::Unretained(this), web_state, std::move(clipboard_snapshot)));
 }
 
 void PasswordProtectionJavaScriptFeature::OnPasteKeyTimerExpired(
-    web::WebState* web_state) {
+    web::WebState* web_state,
+    std::string clipboard_snapshot) {
   paste_key_timers_.erase(web_state);
+  if (clipboard_snapshot.empty()) {
+    return;
+  }
   auto observer_it = lookup_by_web_state_.find(web_state);
   if (observer_it != lookup_by_web_state_.end()) {
-    observer_it->second->OnPasteKeyDetected();
+    // Fall back to the clipboard snapshot since no `TextPasted` event arrived.
+    observer_it->second->OnPaste(std::move(clipboard_snapshot));
   }
 }
 
@@ -244,4 +279,9 @@ void PasswordProtectionJavaScriptFeature::RemoveObserver(
     paste_interval_start_ = base::TimeTicks();
     paste_events_in_interval_ = 0;
   }
+}
+
+void PasswordProtectionJavaScriptFeature::SetClipboardReaderForTesting(
+    ClipboardReader reader) {
+  clipboard_reader_for_testing_ = std::move(reader);
 }
