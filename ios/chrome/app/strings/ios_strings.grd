@@ -5432,15 +5432,6 @@ You can restart anytime.
       <message name="IDS_IOS_NEW_IA_PROMO_IPH_BOTTOM_OMNIBOX_TITLE" desc="Title of the in-product help informing the user that they can press and hold to move the address bar to the bottom of the screen [iOS only]">
         Press and hold to move
       </message>
-      <message name="IDS_IOS_NEW_IA_PROMO_IPH_GEMINI_TEXT" desc="Main text for the second in-product help bubble suggesting Gemini built-in. [Length: unlimited] [iOS only]">
-        Get help with your tabs and tasks
-      </message>
-      <message name="IDS_IOS_NEW_IA_PROMO_IPH_TEXT" desc="Main text for the in-product help bubble suggesting a faster way to use the app. [Length: unlimited] [iOS only]">
-        Browse faster with the new toolbar
-      </message>
-      <message name="IDS_IOS_NEW_IA_PROMO_IPH_TITLE" desc="Title for the in-product help bubble suggesting a faster way to use the app. [Length: unlimited] [iOS only]">
-        Your controls, where you need them
-      </message>
       <message name="IDS_IOS_NEW_INCOGNITO_TAB" desc="Label for text saying the tab is a new Incognito tab.">
         New Incognito tab
       </message>

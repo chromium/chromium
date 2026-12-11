@@ -7,33 +7,14 @@
 
 #import <Foundation/Foundation.h>
 
-#import "ios/chrome/browser/scene/ui/scene_mutator.h"
-
-namespace feature_engagement {
-class Tracker;
-}
-
-class GeminiService;
-
-enum class AppBarPosition;
 @protocol FullscreenUIElement;
 class FullscreenController;
-@protocol SceneConsumer;
 
 // Mediator for the Scene coordinate.
-@interface SceneMediator : NSObject <SceneMutator>
+@interface SceneMediator : NSObject
 
 // The consumer of this mediator.
-@property(nonatomic, weak) id<FullscreenUIElement, SceneConsumer> consumer;
-
-// The feature engagement tracker.
-@property(nonatomic, assign) feature_engagement::Tracker* tracker;
-
-// The Gemini service.
-@property(nonatomic, assign) GeminiService* geminiService;
-
-// The position of the App Bar. Only set at startup, not updated after.
-@property(nonatomic, assign) AppBarPosition appBarPositionAtLaunch;
+@property(nonatomic, weak) id<FullscreenUIElement> consumer;
 
 // Initializes the mediator.
 - (instancetype)initWithRegularFullscreenController:

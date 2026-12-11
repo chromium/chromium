@@ -52,14 +52,6 @@
 // Updates the App Bar's subviews for a given rotation angle.
 - (void)updateForAngle:(CGFloat)angle;
 
-// Shows the blue-ish background with a circular gradient.
-// If `centered` is YES, the gradient is centered. Otherwise, it is left-bottom
-// aligned.
-- (void)showIPHBackgroundWithCentering:(BOOL)centered;
-
-// Hides the blue-ish background.
-- (void)hideIPHBackground;
-
 // Returns the current portrait height of the App Bar, taking into account
 // whether the Gemini floaty is currently invoked.
 - (CGFloat)currentAppBarHeightPortrait;

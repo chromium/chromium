@@ -64,8 +64,6 @@
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_web_modal_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/first_run/coordinator/gemini_first_run_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_browser_agent.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_service.h"
-#import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_tab_helper.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_availability.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
@@ -106,7 +104,6 @@
 #import "ios/chrome/browser/shared/model/profile/profile_ios_util.h"
 #import "ios/chrome/browser/shared/model/url/chrome_url_constants.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
-#import "ios/chrome/browser/shared/public/commands/app_bar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/bookmarks_commands.h"
 #import "ios/chrome/browser/shared/public/commands/browser_coordinator_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
@@ -350,17 +347,11 @@ void DisplaySafariDataImportAfterClosingViews(
                                                 _regularBrowser.get())
               incognitoFullscreenController:FullscreenController::FromBrowser(
                                                 _incognitoBrowser.get())];
-    _sceneMediator.tracker =
-        feature_engagement::TrackerFactory::GetForProfile(self.profile);
-    _sceneMediator.geminiService =
-        GeminiServiceFactory::GetForProfile(self.profile);
     if (IsChromeNextIaEnabled()) {
       [_layoutState updateAppBarPositionWithView:_viewController.view
                                      coordinator:nil
                                          passKey:PassKey()];
-      _sceneMediator.appBarPositionAtLaunch = _layoutState.appBarPosition;
     }
-    _viewController.mutator = _sceneMediator;
     _sceneMediator.consumer = _viewController;
   }
 
@@ -376,8 +367,6 @@ void DisplaySafariDataImportAfterClosingViews(
     _appBarCoordinator.baseViewController = _viewController;
     [_appBarCoordinator start];
     [_viewController setAppBar:_appBarCoordinator.viewController];
-    _viewController.appBarHandler = HandlerForProtocol(
-        _regularBrowser->GetCommandDispatcher(), AppBarCommands);
   }
 
   if (IsAssistantContainerEnabled()) {

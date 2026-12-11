@@ -7,28 +7,19 @@
 #import <QuartzCore/QuartzCore.h>
 
 #import "base/check.h"
-#import "base/functional/bind.h"
-#import "base/location.h"
-#import "base/task/sequenced_task_runner.h"
-#import "base/time/time.h"
 #import "base/trace_event/trace_event.h"
-#import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_container_view_controller.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_layout_utils.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_presentation_context.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_view_controller.h"
-#import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller.h"
-#import "ios/chrome/browser/bubble/ui_bundled/bubble_view_controller_presenter.h"
 #import "ios/chrome/browser/scene/ui/app_container_view.h"
-#import "ios/chrome/browser/scene/ui/scene_mutator.h"
 #import "ios/chrome/browser/scene/ui/scene_ui_constants.h"
 #import "ios/chrome/browser/scene/ui/scene_view.h"
 #import "ios/chrome/browser/scene/ui/scene_view_controller_delegate.h"
 #import "ios/chrome/browser/scene/ui/scene_view_delegate.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/layout_state_passkey.h"
 #import "ios/chrome/browser/shared/coordinator/scene/state/scene_layout_state.h"
-#import "ios/chrome/browser/shared/public/commands/app_bar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/chrome_overlay_window/chrome_overlay_container_view.h"
@@ -38,10 +29,6 @@
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
-#import "ios/chrome/grit/ios_branded_strings.h"
-#import "ios/chrome/grit/ios_strings.h"
-#import "ui/base/device_form_factor.h"
-#import "ui/base/l10n/l10n_util.h"
 
 namespace layout_state {
 class SceneViewControllerPassKeyFactory {
@@ -53,9 +40,6 @@ class SceneViewControllerPassKeyFactory {
 }  // namespace layout_state
 
 namespace {
-
-// Transition delay between IPH presentations.
-constexpr NSTimeInterval kIPHTransitionDelay = 0.5;
 
 // Helper function to return the domain passkey used to mutate the layout state.
 inline LayoutStateScenePassKey PassKey() {
@@ -73,9 +57,6 @@ inline LayoutStateScenePassKey PassKey() {
   UIViewController* _tabGridViewController;
   // The assistant container view controller.
   AssistantContainerViewController* _assistantContainerViewController;
-
-  // Presenter for the current IA promo.
-  BubbleViewControllerPresenter* _IAPromoPresenter;
 
   // Container for App Content view to handle shadow for Side Panel floating
   // card effect.
@@ -178,10 +159,6 @@ inline LayoutStateScenePassKey PassKey() {
        withTransitionCoordinator:
            (id<UIViewControllerTransitionCoordinator>)coordinator {
   [super viewWillTransitionToSize:size withTransitionCoordinator:coordinator];
-
-  if (ui::GetDeviceFormFactor() == ui::DEVICE_FORM_FACTOR_PHONE) {
-    [_IAPromoPresenter dismissAnimated:NO];
-  }
 
   __weak __typeof(self) weakSelf = self;
   [coordinator
@@ -839,145 +816,6 @@ inline LayoutStateScenePassKey PassKey() {
     _assistantSheetConstraints = [sheetConstraints
         arrayByAddingObjectsFromArray:_baseAssistantConstraints];
   }
-}
-
-// Dismissal callback method for the first IA promo IPH.
-- (void)newIAPromoDismissedWithReason:(IPHDismissalReasonType)reason
-                    geminiEligibility:(BOOL)geminiEligible {
-  [self.appBarHandler hideIPHBackground];
-  if (reason == IPHDismissalReasonType::kTappedNext && geminiEligible) {
-    __weak __typeof(self) weakSelf = self;
-    base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
-        FROM_HERE, base::BindOnce(^{
-          [weakSelf showSecondIAPromo];
-        }),
-        base::Seconds(kIPHTransitionDelay));
-  } else {
-    [self.mutator newIAPromoIPHDismissed];
-  }
-  _IAPromoPresenter = nil;
-}
-
-// Dismissal callback method for the second IA promo IPH.
-- (void)secondIAPromoDismissedWithReason:(IPHDismissalReasonType)reason {
-  [self.appBarHandler hideIPHBackground];
-  [self.mutator newIAPromoIPHDismissed];
-  _IAPromoPresenter = nil;
-}
-
-#pragma mark - SceneConsumer
-
-- (void)showNewIAPromoWithGeminiEligibility:(BOOL)geminiEligible {
-  [_IAPromoPresenter dismissAnimated:NO];
-  [self.appBarHandler showIPHBackgroundWithCentering:YES];
-  BubbleArrowDirection arrowDirection = BubbleArrowDirectionDown;
-  AppBarPosition position = self.layoutState.appBarPosition;
-  if (position == AppBarPosition::kLeft) {
-    arrowDirection = BubbleArrowDirectionLeading;
-  } else if (position == AppBarPosition::kRight) {
-    arrowDirection = BubbleArrowDirectionTrailing;
-  }
-
-  __weak __typeof(self) weakSelf = self;
-  CallbackWithIPHDismissalReasonType callback =
-      ^(IPHDismissalReasonType reason) {
-        [weakSelf newIAPromoDismissedWithReason:reason
-                              geminiEligibility:geminiEligible];
-      };
-
-  NSString* title = l10n_util::GetNSString(IDS_IOS_NEW_IA_PROMO_IPH_TITLE);
-  NSString* subtitle = l10n_util::GetNSString(IDS_IOS_NEW_IA_PROMO_IPH_TEXT);
-
-  BubbleViewType bubbleType =
-      geminiEligible ? BubbleViewTypeRichWithNext : BubbleViewTypeRich;
-
-  _IAPromoPresenter = [[BubbleViewControllerPresenter alloc]
-               initWithText:subtitle
-                      title:title
-             arrowDirection:arrowDirection
-                  alignment:BubbleAlignmentCenter
-                 bubbleType:bubbleType
-            pageControlPage:BubblePageControlPageNone
-      customNextButtonTitle:l10n_util::GetNSString(IDS_CONTINUE)
-          dismissalCallback:callback];
-  _IAPromoPresenter.dismissalTimerDisabled = geminiEligible;
-
-  UIView* anchorView =
-      [self.layoutGuideCenter referencedViewUnderName:kAppBarGuide];
-  if (!anchorView) {
-    anchorView = self.view;
-  }
-
-  // `convertPoint:toView:` is taking into account the transform. In all cases,
-  // the closest side to the content is the top side.
-  CGPoint anchorPoint = CGPointMake(anchorView.bounds.size.width / 2.0, 0);
-  CGPoint windowAnchorPoint = [anchorView convertPoint:anchorPoint toView:nil];
-
-  [_IAPromoPresenter presentInViewController:self
-                                 anchorPoint:windowAnchorPoint];
-}
-
-// Shows the second step of the IPH promo, promoting Gemini.
-- (void)showSecondIAPromo {
-  [_IAPromoPresenter dismissAnimated:NO];
-  [self.appBarHandler showIPHBackgroundWithCentering:NO];
-  BubbleArrowDirection arrowDirection = BubbleArrowDirectionDown;
-  AppBarPosition position = self.layoutState.appBarPosition;
-  if (position == AppBarPosition::kLeft) {
-    arrowDirection = BubbleArrowDirectionLeading;
-  } else if (position == AppBarPosition::kRight) {
-    arrowDirection = BubbleArrowDirectionTrailing;
-  }
-
-  __weak __typeof(self) weakSelf = self;
-  CallbackWithIPHDismissalReasonType callback =
-      ^(IPHDismissalReasonType reason) {
-        [weakSelf secondIAPromoDismissedWithReason:reason];
-      };
-
-  NSString* title =
-      l10n_util::GetNSString(IDS_IOS_NEW_IA_PROMO_IPH_GEMINI_TITLE);
-  NSString* subtitle =
-      l10n_util::GetNSString(IDS_IOS_NEW_IA_PROMO_IPH_GEMINI_TEXT);
-
-  _IAPromoPresenter = [[BubbleViewControllerPresenter alloc]
-               initWithText:subtitle
-                      title:title
-             arrowDirection:arrowDirection
-                  alignment:BubbleAlignmentTopOrLeading
-                 bubbleType:BubbleViewTypeRichWithNext
-            pageControlPage:BubblePageControlPageNone
-      customNextButtonTitle:l10n_util::GetNSString(IDS_DONE)
-          dismissalCallback:callback];
-  _IAPromoPresenter.dismissalTimerDisabled = YES;
-
-  UIView* anchorView = [self.layoutGuideCenter
-      referencedViewUnderName:kAppBarAssistantButtonGuide];
-  if (!anchorView) {
-    anchorView = self.view;
-  }
-
-  CGPoint anchorPoint = CGPointZero;
-  switch (arrowDirection) {
-    case BubbleArrowDirectionDown:
-      anchorPoint = CGPointMake(anchorView.bounds.size.width / 2.0, 0);
-      break;
-    case BubbleArrowDirectionUp:
-      anchorPoint = CGPointMake(anchorView.bounds.size.width / 2.0,
-                                anchorView.bounds.size.height);
-      break;
-    case BubbleArrowDirectionLeading:
-      anchorPoint = CGPointMake(anchorView.bounds.size.width,
-                                anchorView.bounds.size.height / 2.0);
-      break;
-    case BubbleArrowDirectionTrailing:
-      anchorPoint = CGPointMake(0, anchorView.bounds.size.height / 2.0);
-      break;
-  }
-  CGPoint windowAnchorPoint = [anchorView convertPoint:anchorPoint toView:nil];
-
-  [_IAPromoPresenter presentInViewController:self
-                                 anchorPoint:windowAnchorPoint];
 }
 
 @end

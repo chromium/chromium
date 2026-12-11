@@ -646,7 +646,6 @@ should be able to be added at any place in this file.
       summary="For iOSLensOverlayEscapeHatchTip IPH feature"/>
   <variant name="_iOSLensPromoDesktop"
       summary="For iOSLensPromoDesktop feature"/>
-  <variant name="_iOSNewIAPromoFeature" summary="For New IA promo on startup."/>
   <variant name="_iOSOverflowMenuCustomization"
       summary="For iOSOverflowMenuCustomization feature"/>
   <variant name="_IOSPageActionMenu" summary="For IOSPageActionMenu IPH"/>

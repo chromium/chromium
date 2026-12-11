@@ -32,7 +32,6 @@
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 #import "ios/chrome/browser/shared/public/commands/actor_overlay_commands.h"
-#import "ios/chrome/browser/shared/public/commands/app_bar_commands.h"
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/shared/public/commands/fullscreen_commands.h"
 #import "ios/chrome/browser/shared/public/commands/gemini_commands.h"
@@ -53,7 +52,6 @@
 #import "ui/base/l10n/l10n_util.h"
 
 @interface AppBarCoordinator () <AccountMenuCoordinatorDelegate,
-                                 AppBarCommands,
                                  AppBarMediatorDelegate,
                                  GuidedTourCommands>
 @end
@@ -96,11 +94,6 @@
       HandlerForProtocol(regularDispatcher, GeminiCommands);
 
   SceneState* sceneState = _regularBrowser->GetSceneState();
-
-  [regularDispatcher startDispatchingToTarget:self
-                                  forProtocol:@protocol(AppBarCommands)];
-  [incognitoDispatcher startDispatchingToTarget:self
-                                    forProtocol:@protocol(AppBarCommands)];
 
   _viewController = [[AppBarViewController alloc] init];
   _viewController.sceneHandler = sceneHandler;
@@ -371,11 +364,6 @@
           ? HandlerForProtocol(incognitoDispatcher, TabGroupsCommands)
           : nil;
 
-  if (incognitoDispatcher) {
-    [incognitoDispatcher startDispatchingToTarget:self
-                                      forProtocol:@protocol(AppBarCommands)];
-  }
-
   if (IsFullscreenRefactoringEnabled()) {
     FullscreenBrowserAgent* incognitoAgent =
         incognitoBrowser ? FullscreenBrowserAgent::FromBrowser(incognitoBrowser)
@@ -414,16 +402,6 @@
   [_accountMenuCoordinator stop];
   _accountMenuCoordinator.delegate = nil;
   _accountMenuCoordinator = nil;
-}
-
-#pragma mark - AppBarCommands
-
-- (void)showIPHBackgroundWithCentering:(BOOL)centered {
-  [_viewController showIPHBackgroundWithCentering:centered];
-}
-
-- (void)hideIPHBackground {
-  [_viewController hideIPHBackground];
 }
 
 @end

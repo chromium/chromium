@@ -18,7 +18,6 @@
 #import "ios/chrome/browser/app_bar/ui/app_bar_assistant_button_symbol.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_background_view.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_constants.h"
-#import "ios/chrome/browser/app_bar/ui/app_bar_iph_background_view.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_mutator.h"
 #import "ios/chrome/browser/app_bar/ui/app_bar_view.h"
 #import "ios/chrome/browser/fullscreen/ui_bundled/fullscreen_animator.h"
@@ -90,9 +89,6 @@ constexpr CGFloat kFiveButtonHomeIndicatorBottomInset = 13;
 // The inner padding of the buttons.
 constexpr CGFloat kButtonHorizontalPadding = 4;
 constexpr CGFloat kButtonVerticalPadding = 12;
-
-// Duration of the IPH show/hide animation.
-constexpr CGFloat kIPHAnimationDuration = 0.3;
 
 // Background opacity for circular button backgrounds (open new tab button and
 // assistant button highlight) in light and dark modes.
@@ -316,8 +312,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
   UIView* _tabGridContentView;
   // The fullscreen progress.
   CGFloat _fullscreenProgress;
-  // Background view for the IPH.
-  AppBarIPHBackgroundView* _IPHBackgroundView;
   // Whether the App Bar content is rotated.
   BOOL _isRotated;
   // The current rotation angle.
@@ -514,34 +508,6 @@ UIImage* CircularAvatarImageMatchingSize(UIImage* avatar,
     return;
   }
   _backgroundView.cornerRadius = cornerRadius;
-}
-
-- (void)showIPHBackgroundWithCentering:(BOOL)centered {
-  if (!_IPHBackgroundView) {
-    _IPHBackgroundView = [[AppBarIPHBackgroundView alloc] init];
-    _IPHBackgroundView.translatesAutoresizingMaskIntoConstraints = NO;
-    _IPHBackgroundView.alpha = 0;
-    [_backgroundView insertSubview:_IPHBackgroundView atIndex:0];
-
-    AddSameConstraints(_backgroundView, _IPHBackgroundView);
-  }
-
-  _IPHBackgroundView.centered = centered;
-
-  UIView* background = _IPHBackgroundView;
-
-  [UIView animateWithDuration:kIPHAnimationDuration
-                   animations:^{
-                     background.alpha = 1.0;
-                   }];
-}
-
-- (void)hideIPHBackground {
-  UIView* background = _IPHBackgroundView;
-  [UIView animateWithDuration:kIPHAnimationDuration
-                   animations:^{
-                     background.alpha = 0.0;
-                   }];
 }
 
 #pragma mark - UIViewController
