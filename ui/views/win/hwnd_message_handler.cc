@@ -1211,7 +1211,9 @@ void HWNDMessageHandler::SetFullscreen(bool fullscreen,
 void HWNDMessageHandler::SetAspectRatio(float aspect_ratio,
                                         const gfx::Size& excluded_margin) {
   // If the aspect ratio is not in the valid range, do nothing.
-  CHECK_GT(aspect_ratio, 0.0f, base::NotFatalUntil::M163);
+  // TODO(crbug.com/593751469): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK_GT(aspect_ratio, 0.0f);
 
   aspect_ratio_ = aspect_ratio;
   excluded_margin_dip_ = excluded_margin;
