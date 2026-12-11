@@ -68,6 +68,8 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(ntp_prefs::kContentSuggestionsShown, false);
   registry->RegisterBooleanPref(
       prefs::kContextMenuSearchTabWithGoogleLensClicked, false);
+  registry->RegisterIntegerPref(prefs::kContextualSearchTapTriggeredPromoCount,
+                                0);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedAllSettings,
                                 true);
   registry->RegisterBooleanPref(prefs::kCrossDeviceImportFinishedNonNtpSettings,
@@ -179,6 +181,9 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"content_suggestions_shown", ntp_prefs::kContentSuggestionsShown,
        kBoolean},
+      // Added 12/2026.
+      {"contextual_search_tap_triggered_promo_count",
+       prefs::kContextualSearchTapTriggeredPromoCount, kInt},
       // Added 12/2026.
       {"enhanced_bookmark_last_used_parent_folder",
        bookmarks::prefs::kBookmarksLastUsedParentFolder, kString},

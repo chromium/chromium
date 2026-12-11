@@ -766,6 +766,7 @@ if (is_android) {
       "src/org/chromium/chrome/browser/contextualsearch/ContextualSearchSelectionControllerTest.java",
       "src/org/chromium/chrome/browser/contextualsearch/ContextualSearchTabHelperTest.java",
       "src/org/chromium/chrome/browser/contextualsearch/ContextualSearchTranslationImplTest.java",
+      "src/org/chromium/chrome/browser/contextualsearch/DisableablePromoTapCounterTest.java",
       "src/org/chromium/chrome/browser/contextualsearch/RelatedSearchesListTest.java",
       "src/org/chromium/chrome/browser/contextualsearch/RelatedSearchesStampTest.java",
       "src/org/chromium/chrome/browser/contextualsearch/SelectionClientManagerTest.java",

@@ -4,8 +4,10 @@
 
 package org.chromium.chrome.browser.contextualsearch;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Before;
@@ -29,6 +31,7 @@ public class ContextualSearchPolicyUnitTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
 
     @Mock private Profile mProfile;
+    @Mock private Profile mOtrProfile;
     @Mock private PrefService mPrefService;
 
     @Before
@@ -94,5 +97,20 @@ public class ContextualSearchPolicyUnitTest {
         assertFalse(ContextualSearchPolicy.isContextualSearchEnabled(mProfile));
         assertTrue(ContextualSearchPolicy.isContextualSearchDisabled(mProfile));
         assertFalse(ContextualSearchPolicy.isContextualSearchUninitialized(mProfile));
+    }
+
+    @Test
+    public void testPromoTapCounter_UsesOriginalProfilePrefs() {
+        when(mOtrProfile.getOriginalProfile()).thenReturn(mProfile);
+        PrefService prefService = PrefService.createForTesting();
+        prefService.setInteger(Pref.CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT, 7);
+        UserPrefs.setPrefServiceForTesting(mProfile, prefService);
+        ContextualSearchPolicy policy = new ContextualSearchPolicy(mOtrProfile, null, null);
+
+        DisableablePromoTapCounter counter = policy.getPromoTapCounter();
+
+        verify(mOtrProfile).getOriginalProfile();
+        assertTrue(counter.isEnabled());
+        assertEquals(7, counter.getCount());
     }
 }

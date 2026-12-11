@@ -25,6 +25,13 @@ inline constexpr char kClearBrowsingDataOtherFormsOfHistoryDialogShown[] =
 inline constexpr char kContextMenuSearchTabWithGoogleLensClicked[] =
     "lens.context_menu_search_tab_with_google_lens_clicked";
 
+// Integer counter of taps that triggered the Contextual Search opt-out promo. A
+// negative value means the counter is disabled (the panel was opened) and
+// encodes the count from before it was disabled. Migrated from the Android
+// SharedPreferences key "contextual_search_tap_triggered_promo_count".
+inline constexpr char kContextualSearchTapTriggeredPromoCount[] =
+    "search.contextual_search_tap_triggered_promo_count";
+
 // Boolean that is false while the Synced Set Up cross-device setting import
 // (for all settings, including NTP settings) is still pending after the First
 // Run Experience, and true once it has finished. Migrated from the Android

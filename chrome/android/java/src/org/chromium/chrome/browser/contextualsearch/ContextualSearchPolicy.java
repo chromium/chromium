@@ -15,7 +15,6 @@ import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.Log;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.version_info.VersionInfo;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -23,7 +22,6 @@ import org.chromium.chrome.browser.compositor.overlay_panel.contextualsearch.Con
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchInternalStateController.InternalState;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchSelectionController.SelectionType;
 import org.chromium.chrome.browser.contextualsearch.ContextualSearchUma.ContextualSearchPreference;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsBridge;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesState;
@@ -51,7 +49,6 @@ class ContextualSearchPolicy {
     private static final String CONTEXTUAL_SEARCH_DISABLED = "false";
     private static final String CONTEXTUAL_SEARCH_ENABLED = "true";
 
-    private final SharedPreferencesManager mPreferencesManager;
     private final Profile mProfile;
     private final ContextualSearchSelectionController mSelectionController;
     private final RelatedSearchesStamp mRelatedSearchesStamp;
@@ -70,8 +67,6 @@ class ContextualSearchPolicy {
             Profile profile,
             ContextualSearchSelectionController selectionController,
             ContextualSearchNetworkCommunicator networkCommunicator) {
-        mPreferencesManager = ChromeSharedPreferences.getInstance();
-
         mProfile = profile;
         mSelectionController = selectionController;
         mNetworkCommunicator = networkCommunicator;
@@ -107,7 +102,8 @@ class ContextualSearchPolicy {
      * @return the {@link DisableablePromoTapCounter}.
      */
     DisableablePromoTapCounter getPromoTapCounter() {
-        return DisableablePromoTapCounter.getInstance(mPreferencesManager);
+        // The counter used to be shared with incognito, so keep it in the original profile.
+        return new DisableablePromoTapCounter(UserPrefs.get(mProfile.getOriginalProfile()));
     }
 
     /**

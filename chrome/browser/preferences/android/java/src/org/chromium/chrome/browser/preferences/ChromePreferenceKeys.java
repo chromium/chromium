@@ -130,9 +130,6 @@ public final class ChromePreferenceKeys {
      */
     public static final String CLOUD_MANAGEMENT_DM_TOKEN = "Chrome.Policy.CloudManagementDMToken";
 
-    public static final String CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT =
-            "contextual_search_tap_triggered_promo_count";
-
     public static final String NTP_CUSTOMIZATION_BACKGROUND_ENABLED =
             "Chrome.Policy.NtpCustomBackgroundEnabled";
 
@@ -1157,7 +1154,8 @@ public final class ChromePreferenceKeys {
                 CHROME_DEFAULT_BROWSER,
                 // Migrated 12/2026 to ntp_prefs::kContentSuggestionsShown.
                 "content_suggestions_shown",
-                CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT,
+                // Migrated 12/2026 to prefs::kContextualSearchTapTriggeredPromoCount.
+                "contextual_search_tap_triggered_promo_count",
                 CRASH_UPLOAD_FAILURE_BROWSER,
                 CRASH_UPLOAD_FAILURE_GPU,
                 CRASH_UPLOAD_FAILURE_OTHER,

@@ -6,16 +6,15 @@ package org.chromium.chrome.browser.contextualsearch;
 
 import androidx.annotation.VisibleForTesting;
 
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
-import org.chromium.build.annotations.MonotonicNonNull;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.components.prefs.PrefService;
 
 /**
  * Manages the Contextual Search disable-able promo tap counter for privacy opt-in/out. This counter
  * stores a single persistent integer preference that can indicate both a count and whether it's
- * been disabled (and remembers the count before being disabled). TODO(donnd): remove this class and
- * its usage since the value is no longer clear.
+ * been disabled (and remembers the count before being disabled). The value is stored in the
+ * profile's prefs. TODO(donnd): remove this class and its usage since the value is no longer clear.
  */
 @NullMarked
 class DisableablePromoTapCounter {
@@ -33,32 +32,17 @@ class DisableablePromoTapCounter {
     // Amount to bias a disabled value when making it negative (so 0 can be disabled).
     private static final int PROMO_TAPS_DISABLED_BIAS = -1;
 
-    private static @MonotonicNonNull DisableablePromoTapCounter sInstance;
-
-    private final SharedPreferencesManager mPrefsManager;
+    private final PrefService mPrefService;
     private int mCounter;
 
     /**
-     * Gets the singleton instance used to access the persistent counter.
-     * @param prefsManager The ChromePreferenceManager to get prefs from.
-     * @return the counter.
+     * Creates a counter backed by the given profile prefs.
+     *
+     * @param prefService The {@link PrefService} of the profile that stores the counter.
      */
-    static DisableablePromoTapCounter getInstance(SharedPreferencesManager prefsManager) {
-        if (sInstance == null) {
-            sInstance = new DisableablePromoTapCounter(prefsManager);
-        }
-        return sInstance;
-    }
-
-    /**
-     * Private constructor -- use {@link #getInstance} to get the singleton instance.
-     * @param prefsManager The preferences manager to use.
-     */
-    private DisableablePromoTapCounter(SharedPreferencesManager prefsManager) {
-        mPrefsManager = prefsManager;
-        setRawCounter(
-                prefsManager.readInt(
-                        ChromePreferenceKeys.CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT));
+    DisableablePromoTapCounter(PrefService prefService) {
+        mPrefService = prefService;
+        mCounter = prefService.getInteger(Pref.CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT);
     }
 
     /** Returns whether the counter is currently enabled. */
@@ -101,8 +85,7 @@ class DisableablePromoTapCounter {
 
     /** Writes the current counter's raw value to persistent storage. */
     private void writeRawCounter() {
-        mPrefsManager.writeInt(
-                ChromePreferenceKeys.CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT, mCounter);
+        mPrefService.setInteger(Pref.CONTEXTUAL_SEARCH_TAP_TRIGGERED_PROMO_COUNT, mCounter);
     }
 
     /**
