@@ -322,6 +322,9 @@
 
     <command name="reload" code="CrSuRlod" description="Reload a tab.">
       <direct-parameter description="The tab to execute the command in." type="specifier"/>
+      <parameter name="ignoring cache" code="IgCa" description="Whether to bypass the cache when reloading; default is false." type="boolean" optional="yes">
+        <cocoa key="ignoringCache"/>
+      </parameter>
     </command>
 
     <command name="go back" code="CrSuBack" description="Go Back (If Possible).">

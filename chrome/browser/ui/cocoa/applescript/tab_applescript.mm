@@ -23,6 +23,7 @@
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/reload_type.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_view_host.h"
 #include "content/public/browser/save_page_type.h"
@@ -282,9 +283,14 @@ void ResumeAppleEventAndSendReply(NSAppleEventManagerSuspensionID suspension_id,
     return;
   }
 
+  NSNumber* ignoringCache = base::apple::ObjCCast<NSNumber>(
+      command.evaluatedArguments[@"ignoringCache"]);
+  content::ReloadType reloadType = ignoringCache.boolValue
+                                       ? content::ReloadType::BYPASSING_CACHE
+                                       : content::ReloadType::NORMAL;
+
   NavigationController& navigationController = _webContents->GetController();
-  navigationController.Reload(content::ReloadType::NORMAL,
-                              /*check_for_repost=*/true);
+  navigationController.Reload(reloadType, /*check_for_repost=*/true);
 }
 
 - (void)handlesStopScriptCommand:(NSScriptCommand*)command {

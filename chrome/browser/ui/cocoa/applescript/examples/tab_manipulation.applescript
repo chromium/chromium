@@ -50,6 +50,8 @@ tell application "Chromium"
 
     reload
 
+    reload with ignoring cache
+
     stop
   end tell
 end tell
