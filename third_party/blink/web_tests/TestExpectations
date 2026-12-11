@@ -8855,3 +8855,6 @@ crbug.com/594431295 [ Mac ] virtual/gpu-rasterization/images/yuv-decode-eligible
 # Gardener 2026-12-10
 crbug.com/592334484 [ Linux ] virtual/threaded/external/wpt/css/css-navigation/tentative/navigation-source-nested-navigation.html [ Crash Failure Pass Timeout ]
 crbug.com/592334484 [ Mac ] virtual/threaded/external/wpt/css/css-navigation/tentative/navigation-source-nested-navigation.html [ Crash Failure Pass Timeout ]
+
+# Gardener 2026-12-09
+crbug.com/595204218 [ Debug Linux ] external/wpt/webdriver/tests/classic/fullscreen_window/stress.py [ Failure Pass ]
