@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 
 import org.chromium.base.Callback;
@@ -55,7 +56,8 @@ public class CustomTabHistoryIphControllerUnitTest {
     public ActivityScenarioRule<CustomTabActivity> mActivityScenarioRule =
             new ActivityScenarioRule<>(CustomTabActivity.class);
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private UserEducationHelper mUserEducationHelper;
     @Mock private Profile mMockProfile;
@@ -70,10 +72,7 @@ public class CustomTabHistoryIphControllerUnitTest {
     @Before
     public void setUp() {
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
-        when(mTracker.isInitialized()).thenReturn(true);
-        when(mTracker.wouldTriggerHelpUi(FeatureConstants.CCT_HISTORY_FEATURE)).thenReturn(true);
         TrackerFactory.setTrackerForTests(mTracker);
-        when(mMockProfile.isOffTheRecord()).thenReturn(false);
         var profileSupplier =
                 (NonNullObservableSupplier<Profile>)
                         ObservableSuppliers.createNonNull(mMockProfile);
@@ -90,6 +89,9 @@ public class CustomTabHistoryIphControllerUnitTest {
 
     @Test
     public void testShowsIphOnPageLoad() {
+        when(mTracker.isInitialized()).thenReturn(true);
+        when(mTracker.wouldTriggerHelpUi(FeatureConstants.CCT_HISTORY_FEATURE)).thenReturn(true);
+        when(mMockProfile.isOffTheRecord()).thenReturn(false);
         var tabObserver = mController.getTabObserverForTesting();
         tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
         var captor = ArgumentCaptor.forClass(IphCommand.class);
@@ -106,7 +108,7 @@ public class CustomTabHistoryIphControllerUnitTest {
     public void testNoIPHInOtr() {
         when(mMockProfile.isOffTheRecord()).thenReturn(true);
         var tabObserver = mController.getTabObserverForTesting();
-        tabObserver.onPageLoadStarted(mTab, JUnitTestGURLs.EXAMPLE_URL);
+        tabObserver.onPageLoadFinished(mTab, JUnitTestGURLs.EXAMPLE_URL);
         verifyNoInteractions(mUserEducationHelper);
     }
 

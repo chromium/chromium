@@ -34,6 +34,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -44,6 +45,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.theme.ThemeUtils;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
+import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
 import org.chromium.chrome.browser.ui.theme.BrandedColorScheme;
 import org.chromium.components.browser_ui.desktop_windowing.AppHeaderState;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
@@ -62,7 +64,8 @@ public class CustomTabToolbarColorControllerUnitTest {
             new Rect(LEFT_INSET, 0, SCREEN_WIDTH - RIGHT_INSET, SYS_APP_HEADER_HEIGHT);
     private static final int THEME_COLOR = Color.GREEN;
 
-    @Rule public MockitoRule mockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock public DesktopWindowStateManager mDesktopWindowStateManager;
     @Mock public BrowserServicesThemeColorProvider mBrowserServicesThemeColorProvider;
@@ -77,9 +80,6 @@ public class CustomTabToolbarColorControllerUnitTest {
 
     @Before
     public void setup() {
-        setupThemeProvider(
-                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
-
         mContext =
                 new ContextThemeWrapper(
                         ApplicationProvider.getApplicationContext(),
@@ -143,12 +143,13 @@ public class CustomTabToolbarColorControllerUnitTest {
             @ColorInt int color, ColorStateList tint, @BrandedColorScheme int scheme) {
         when(mBrowserServicesThemeColorProvider.getThemeColor()).thenReturn(color);
         when(mBrowserServicesThemeColorProvider.getTint()).thenReturn(tint);
-        when(mBrowserServicesThemeColorProvider.getActivityFocusTint()).thenReturn(tint);
         when(mBrowserServicesThemeColorProvider.getBrandedColorScheme()).thenReturn(scheme);
     }
 
     @Test
     public void testInitToolbarManagerNotWebApp_SetThemeFromProvider() {
+        setupThemeProvider(
+                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
         setupCustomTab();
         mColorController = createController();
         mColorController.onToolbarInitialized(mToolbarManager);
@@ -169,7 +170,8 @@ public class CustomTabToolbarColorControllerUnitTest {
     @Test
     public void testThemeChange_UpdateToolbarWithNewTheme() {
         // prepare CCT in fullscreen mode
-        setupDesktopWindowing(/* isInDesktopWindow= */ false);
+        setupThemeProvider(
+                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
         setupCustomTab();
         mColorController = createController();
         mColorController.onToolbarInitialized(mToolbarManager);
@@ -197,7 +199,9 @@ public class CustomTabToolbarColorControllerUnitTest {
     @Test
     public void testDesktopWindowingModeStandalone_SetThemeFromProvider() {
         // prepare a web app in standalone mode
-        setupDesktopWindowing(/* isInDesktopWindow= */ true);
+        setupThemeProvider(
+                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
+        AppHeaderUtils.setAppInDesktopWindowForTesting(true);
         setupStandalone();
         mColorController = createController();
 
@@ -247,6 +251,8 @@ public class CustomTabToolbarColorControllerUnitTest {
     @Config(sdk = BaseRobolectricTestRunner.MAX_SDK)
     public void testFullscreenModeMinUi_SetThemeFromProvider() {
         // prepare a web app in min ui mode
+        setupThemeProvider(
+                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
         setupDesktopWindowing(/* isInDesktopWindow= */ false);
         setupMinimalUi();
         mColorController = createController();
@@ -269,13 +275,15 @@ public class CustomTabToolbarColorControllerUnitTest {
     @Test
     public void testDesktopWindowingChangedInCCT_UpdateFromThemeProvider() {
         // prepare CCT in fullscreen mode
-        setupDesktopWindowing(/* isInDesktopWindow= */ false);
+        setupThemeProvider(
+                THEME_COLOR, mThemeColorStateList, BrandedColorScheme.DARK_BRANDED_THEME);
+        AppHeaderUtils.setAppInDesktopWindowForTesting(false);
         setupCustomTab();
         mColorController = createController();
         mColorController.onToolbarInitialized(mToolbarManager);
 
         // enter DW mode
-        setupDesktopWindowing(/* isInDesktopWindow= */ true);
+        AppHeaderUtils.setAppInDesktopWindowForTesting(true);
         mColorController.getAppHeaderObserver().onDesktopWindowingModeChanged(true);
 
         ColorStateList expectedFocusTint =
