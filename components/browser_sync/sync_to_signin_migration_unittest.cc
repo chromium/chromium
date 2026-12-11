@@ -585,7 +585,8 @@ TEST_P(SyncToSigninMigrationTest, SyncActive_KeepsOsTypes) {
                 {syncer::UserSelectableOsType::kOsWifiConfigurations}));
 }
 
-TEST_P(SyncToSigninMigrationTest, SyncDisabledViaDashboard_DisablesOsTypes) {
+TEST_P(SyncToSigninMigrationTest,
+       SyncDisabledViaDashboard_DisablesOsAndBrowserTypes) {
   // The user is signed in and opted in to Sync, but Sync-the-feature was reset
   // via the dashboard (with all browser and OS data types enabled by default).
   sync_service_.MimicDashboardClear();
@@ -599,13 +600,16 @@ TEST_P(SyncToSigninMigrationTest, SyncDisabledViaDashboard_DisablesOsTypes) {
   MaybeMigrateSyncingUserToSignedInWrapper(
       IsBlockingAllowed(), fake_profile_dir_.GetPath(), &pref_service_);
 
-  // The user should have been migrated, with all OS data types turned off while
-  // browser data types remain enabled and `disabled_via_dashboard` stays set.
+  // The user should have been migrated, with both OS and browser data types
+  // turned off (including global browser syncing prefs for rollback safety) and
+  // `disabled_via_dashboard` kept set.
   EXPECT_FALSE(pref_service_.GetBoolean(prefs::kGoogleServicesConsentedToSync));
   EXPECT_TRUE(sync_prefs_->IsSyncFeatureDisabledViaDashboard());
   EXPECT_FALSE(sync_prefs_->IsSyncAllOsTypesEnabled());
   EXPECT_TRUE(sync_prefs_->GetSelectedOsTypes().empty());
-  EXPECT_FALSE(sync_prefs_->GetSelectedTypesForAccount(gaia_id).empty());
+  EXPECT_TRUE(sync_prefs_->GetSelectedTypesForAccount(gaia_id).empty());
+  EXPECT_FALSE(sync_prefs_->HasKeepEverythingSynced());
+  EXPECT_TRUE(sync_prefs_->GetSelectedTypesForSyncingUser().empty());
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

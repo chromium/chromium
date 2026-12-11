@@ -349,12 +349,11 @@ void UndoSyncToSigninMigration(PrefService* pref_service) {
 }
 
 #if BUILDFLAG(IS_CHROMEOS)
-// Turns off all OS data types if `kSyncDisabledViaDashboard` is set. OS data
-// types don't support separate local and account storage, so otherwise, local
-// OS data would get uploaded to the account once Sync-the-transport starts
-// running. Signed-in non-syncing users get the same treatment when this pref is
-// set, see `SyncUserSettingsImpl::SetSyncFeatureDisabledViaDashboard()`.
-void DisableOsTypesIfSyncDisabledViaDashboard(PrefService* pref_service) {
+// Turns off all OS and global browser data type prefs if
+// `kSyncDisabledViaDashboard` is set at the time of migration. Must be called
+// before `SyncPrefs::MigrateGlobalDataTypePrefsToAccount()` so the disabled
+// global browser prefs are propagated to `kSelectedTypesPerAccount`.
+void DisableDataTypesIfSyncDisabledViaDashboard(PrefService* pref_service) {
   syncer::SyncPrefs sync_prefs(pref_service);
   if (!sync_prefs.IsSyncFeatureDisabledViaDashboard()) {
     return;
@@ -363,6 +362,10 @@ void DisableOsTypesIfSyncDisabledViaDashboard(PrefService* pref_service) {
       /*sync_all_os_types=*/false,
       /*registered_types=*/syncer::UserSelectableOsTypeSet::All(),
       /*selected_types=*/syncer::UserSelectableOsTypeSet());
+  sync_prefs.SetSelectedTypesForSyncingUser(
+      /*keep_everything_synced=*/false,
+      /*registered_types=*/syncer::UserSelectableTypeSet::All(),
+      /*selected_types=*/syncer::UserSelectableTypeSet());
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
@@ -703,15 +706,15 @@ void MaybeMigrateSyncingUserToSignedInInternal(
       syncer::prefs::internal::kSyncInitialSyncFeatureSetupComplete);
 #endif
 
+#if BUILDFLAG(IS_CHROMEOS)
+  // Must run before `MigrateGlobalDataTypePrefsToAccount()` so disabled global
+  // browser prefs carry over to per-account prefs.
+  DisableDataTypesIfSyncDisabledViaDashboard(pref_service);
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
   // Migrate the global data type prefs (used for Sync-the-feature) over to the
   // account-specific ones.
   syncer::SyncPrefs::MigrateGlobalDataTypePrefsToAccount(pref_service, gaia_id);
-
-#if BUILDFLAG(IS_CHROMEOS)
-  // The OS data type prefs aren't account-specific, so they carry over as-is,
-  // unless `kSyncDisabledViaDashboard` is set.
-  DisableOsTypesIfSyncDisabledViaDashboard(pref_service);
-#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Ensure the prefs changes are persisted as soon as possible. (They get
   // persisted on shutdown anyway, but better make sure.)
