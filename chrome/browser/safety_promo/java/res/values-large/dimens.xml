@@ -10,6 +10,11 @@ found in the LICENSE file.
     <dimen name="safety_fre_portrait_spacing_horizontal">20dp</dimen>
     <dimen name="safety_fre_portrait_spacing_vertical">40dp</dimen>
 
+    <dimen name="safety_fre_carousel_portrait_icon_margin_top">@dimen/safety_fre_portrait_spacing_vertical</dimen>
+    <dimen name="safety_fre_carousel_portrait_button_margin_bottom">4dp</dimen>
+    <dimen name="safety_fre_carousel_portrait_indicator_margin_top">12dp</dimen>
+    <dimen name="safety_fre_carousel_portrait_content_margin_bottom">24dp</dimen>
+
     <!-- 36dp minus the safety_fre_card_gap below the last card. -->
     <dimen name="safety_fre_cards_portrait_content_margin_bottom">28dp</dimen>
 </resources>

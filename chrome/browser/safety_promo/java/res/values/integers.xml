@@ -9,4 +9,6 @@ found in the LICENSE file.
     <integer name="safety_fre_cards_portrait_outer_space_weight">1</integer>
     <!-- Weight of the space between the title and the cards. -->
     <integer name="safety_fre_cards_portrait_middle_space_weight">0</integer>
+    <!-- Weight of the space above the carousel illustration. -->
+    <integer name="safety_fre_carousel_portrait_illustration_space_weight">0</integer>
 </resources>

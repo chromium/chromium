@@ -7,4 +7,5 @@ found in the LICENSE file.
 <resources>
     <integer name="safety_fre_cards_portrait_outer_space_weight">0</integer>
     <integer name="safety_fre_cards_portrait_middle_space_weight">1</integer>
+    <integer name="safety_fre_carousel_portrait_illustration_space_weight">1</integer>
 </resources>

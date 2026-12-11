@@ -42,6 +42,10 @@ android_library("java") {
 
 android_resources("java_resources") {
   sources = [
+    "java/res/drawable-large/safety_promo_enhanced_safe_browsing_carousel_illustration.xml",
+    "java/res/drawable-large/safety_promo_history_quick_delete_carousel_illustration.xml",
+    "java/res/drawable-large/safety_promo_incognito_carousel_illustration.xml",
+    "java/res/drawable-large/safety_promo_password_manager_carousel_illustration.xml",
     "java/res/drawable/safety_promo_bottom_sheet_instructions_step_number_bg.xml",
     "java/res/drawable/safety_promo_carousel_illustration_bg.xml",
     "java/res/drawable/safety_promo_enhanced_safe_browsing_carousel_illustration.xml",

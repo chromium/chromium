@@ -118,11 +118,13 @@ public class SafetyPromoCarouselFirstRunFragment extends Fragment implements Fir
 
     /**
      * Returns whether the change outdates the resources of inflated views. Of the changes that
-     * {@link FirstRunActivity} handles itself, only density and font scale affect the carousel's
-     * resources.
+     * {@link FirstRunActivity} handles itself, only density, font scale and screen size (which
+     * selects the large-screen dialog resources) affect the carousel's resources.
      */
     private static boolean haveResourcesChanged(Configuration oldConfig, Configuration newConfig) {
         return oldConfig.densityDpi != newConfig.densityDpi
-                || oldConfig.fontScale != newConfig.fontScale;
+                || oldConfig.fontScale != newConfig.fontScale
+                || oldConfig.isLayoutSizeAtLeast(Configuration.SCREENLAYOUT_SIZE_LARGE)
+                        != newConfig.isLayoutSizeAtLeast(Configuration.SCREENLAYOUT_SIZE_LARGE);
     }
 }

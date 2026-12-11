@@ -14,13 +14,16 @@ found in the LICENSE file.
       android:layout_width="match_parent"
       android:layout_height="match_parent"
       android:layout_above="@+id/safety_promo_button_container"
-      android:fillViewport="true">
+      android:fillViewport="true"
+      android:scrollIndicators="bottom">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_horizontal"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal=
+            "@dimen/safety_fre_portrait_spacing_horizontal">
 
       <ImageView
           android:id="@+id/fre_icon"
@@ -35,30 +38,34 @@ found in the LICENSE file.
           android:src="@drawable/fre_product_logo"
           android:importantForAccessibility="no" />
 
-      <TextView
+      <org.chromium.ui.widget.TextViewWithLeading
           android:id="@+id/safety_promo_carousel_title"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:gravity="center"
           android:layout_marginBottom=
               "@dimen/safety_fre_carousel_portrait_title_margin_bottom"
-          android:layout_marginHorizontal="@dimen/fre_spacing"
           android:textAppearance="@style/TextAppearance.HeadlineLargeThick.Primary" />
 
-      <TextView
+      <org.chromium.ui.widget.TextViewWithLeading
           android:id="@+id/safety_promo_carousel_subtitle"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
           android:gravity="center"
           android:layout_marginBottom="@dimen/fre_spacing"
-          android:layout_marginHorizontal="@dimen/fre_spacing"
           android:textAppearance="@style/TextAppearance.TextMedium.Secondary" />
+
+      <Space
+          android:id="@+id/fre_space_above_illustration"
+          android:layout_width="match_parent"
+          android:layout_height="0dp"
+          android:layout_weight=
+              "@integer/safety_fre_carousel_portrait_illustration_space_weight" />
 
       <androidx.recyclerview.widget.RecyclerView
           android:id="@+id/safety_promo_carousel_recycler_view"
           android:layout_width="match_parent"
           android:layout_height="wrap_content"
-          android:layout_marginHorizontal="@dimen/fre_spacing"
           android:background="@drawable/safety_promo_carousel_illustration_bg"
           android:clipToOutline="true"
           android:orientation="horizontal"
@@ -69,7 +76,9 @@ found in the LICENSE file.
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:layout_marginTop=
-              "@dimen/safety_fre_carousel_portrait_indicator_margin_top" />
+              "@dimen/safety_fre_carousel_portrait_indicator_margin_top"
+          android:layout_marginBottom=
+              "@dimen/safety_fre_carousel_portrait_content_margin_bottom" />
     </LinearLayout>
   </ScrollView>
 
@@ -79,8 +88,9 @@ found in the LICENSE file.
       android:layout_height="wrap_content"
       android:orientation="vertical"
       android:layout_alignParentBottom="true"
-      android:layout_marginBottom="@dimen/fre_spacing"
-      android:paddingHorizontal="@dimen/fre_spacing">
+      android:layout_marginBottom="@dimen/safety_fre_portrait_spacing_vertical"
+      android:paddingHorizontal=
+          "@dimen/safety_fre_portrait_spacing_horizontal">
 
     <org.chromium.ui.widget.ButtonCompat
         android:id="@+id/fre_continue_button"
