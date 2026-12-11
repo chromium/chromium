@@ -8,17 +8,12 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-
-import androidx.vectordrawable.graphics.drawable.Animatable2Compat;
-import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat;
 
 import org.chromium.build.annotations.Initializer;
 import org.chromium.build.annotations.NullMarked;
@@ -45,15 +40,11 @@ public class IphDialogView extends LinearLayout {
     private final int mDialogTextTopMarginPortrait;
     private final int mDialogTextTopMarginLandscape;
     private final Context mContext;
-    private final Handler mHandler = new Handler(Looper.getMainLooper());
 
     private @Nullable View mRootView;
 
-    private long mIntervalMs = 1500; // Delay before repeating the animation.
     private ImageView mIphImageView;
-    private Drawable mIphDrawable;
     private Animatable mIphAnimation;
-    private Animatable2Compat.AnimationCallback mAnimationCallback;
     private ViewGroup.MarginLayoutParams mTitleTextMarginParams;
     private ViewGroup.MarginLayoutParams mDescriptionTextMarginParams;
 
@@ -78,18 +69,6 @@ public class IphDialogView extends LinearLayout {
     }
 
     @Override
-    protected void onFinishInflate() {
-        super.onFinishInflate();
-        mAnimationCallback =
-                new Animatable2Compat.AnimationCallback() {
-                    @Override
-                    public void onAnimationEnd(Drawable drawable) {
-                        mHandler.postDelayed(mIphAnimation::start, mIntervalMs);
-                    }
-                };
-    }
-
-    @Override
     protected void onDetachedFromWindow() {
         stopIphAnimation();
         super.onDetachedFromWindow();
@@ -104,7 +83,6 @@ public class IphDialogView extends LinearLayout {
     public void initialize(Drawable drawable, String title, String description) {
         mIphImageView = findViewById(R.id.animation_drawable);
         mIphImageView.setImageDrawable(drawable);
-        mIphDrawable = drawable;
         mIphAnimation = (Animatable) drawable;
 
         TextView iphDialogTitleText = findViewById(R.id.title);
@@ -129,9 +107,7 @@ public class IphDialogView extends LinearLayout {
 
     /** Stops the IPH animation. This is called when the IPH dialog hides. */
     public void stopIphAnimation() {
-        if (mIphDrawable == null) return;
-        mHandler.removeCallbacksAndMessages(/* token= */ null);
-        AnimatedVectorDrawableCompat.unregisterAnimationCallback(mIphDrawable, mAnimationCallback);
+        if (mIphAnimation == null) return;
         mIphAnimation.stop();
     }
 
@@ -141,9 +117,6 @@ public class IphDialogView extends LinearLayout {
      */
     public void startIphAnimation() {
         updateLayout();
-        mHandler.removeCallbacksAndMessages(/* token= */ null);
-        AnimatedVectorDrawableCompat.unregisterAnimationCallback(mIphDrawable, mAnimationCallback);
-        AnimatedVectorDrawableCompat.registerAnimationCallback(mIphDrawable, mAnimationCallback);
         mIphAnimation.start();
     }
 
@@ -167,14 +140,5 @@ public class IphDialogView extends LinearLayout {
         // The IPH view height should be at most (root view height - 2 * top margin).
         int dialogHeight = Math.min(mDialogHeight, rootViewHeight - 2 * mDialogTopMargin);
         setMinimumHeight(dialogHeight);
-    }
-
-    /**
-     * Set the interval between repeating animations.
-     *
-     * @param intervalMs Interval in milliseconds.
-     */
-    public void setIntervalMs(long intervalMs) {
-        mIntervalMs = intervalMs;
     }
 }

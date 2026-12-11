@@ -4,28 +4,18 @@ Copyright 2019 The Chromium Authors
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:ordering="sequentially">
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="5450"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="infinite">
     <!--TODO(crbug.com/40646270): The fillColor animation is not smooth on certain versions. Add real
      color transition animation when figuring out solution.-->
-    <objectAnimator
-        android:propertyName="fillColor"
-        android:duration="1000"
-        android:valueFrom="@color/default_icon_color_light"
-        android:valueTo="@color/default_icon_color_light"/>
-    <objectAnimator
-        android:propertyName="fillColor"
-        android:duration="300"
-        android:valueFrom="@color/google_blue_50"
-        android:valueTo="@color/google_blue_50"/>
-    <objectAnimator
-        android:propertyName="fillColor"
-        android:duration="2350"
-        android:valueFrom="@color/google_blue_50"
-        android:valueTo="@color/google_blue_50"/>
-    <objectAnimator
-        android:propertyName="fillColor"
-        android:duration="300"
-        android:valueFrom="@color/default_icon_color_light"
-        android:valueTo="@color/default_icon_color_light"/>
-</set>
+    <propertyValuesHolder android:propertyName="fillColor" android:valueType="colorType">
+        <keyframe android:fraction="0" android:value="@color/default_icon_color_light"/>
+        <keyframe android:fraction="0.18348" android:value="@color/default_icon_color_light"/>
+        <keyframe android:fraction="0.18348624" android:value="@color/google_blue_50"/>
+        <keyframe android:fraction="0.66972" android:value="@color/google_blue_50"/>
+        <keyframe android:fraction="0.66972477" android:value="@color/default_icon_color_light"/>
+        <keyframe android:fraction="1" android:value="@color/default_icon_color_light"/>
+    </propertyValuesHolder>
+</objectAnimator>

@@ -4,95 +4,48 @@ Copyright 2019 The Chromium Authors
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:ordering="sequentially">
-    <!--Dummy animation to restore the shape.-->
-    <set android:ordering="together">
-        <objectAnimator
-            android:propertyName="scaleX"
-            android:duration="0"
-            android:valueFrom="1"
-            android:valueTo="1"/>
-        <objectAnimator
-            android:propertyName="scaleY"
-            android:duration="0"
-            android:valueFrom="1"
-            android:valueTo="1"/>
-        <objectAnimator
-            android:propertyName="translateX"
-            android:duration="0"
-            android:valueFrom="0"
-            android:valueTo="0"/>
-        <objectAnimator
-            android:propertyName="translateY"
-            android:duration="0"
-            android:valueFrom="0"
-            android:valueTo="0"/>
-    </set>
-    <!--Dummy animation to work as start offset.-->
-    <objectAnimator
-        android:propertyName="translateX"
-        android:duration="1000"
-        android:valueFrom="0"
-        android:valueTo="0"/>
-     <set android:ordering="together">
-        <objectAnimator
-            android:interpolator="@anim/fast_out_slow_in_interpolator"
-            android:propertyName="scaleX"
-            android:duration="300"
-            android:valueFrom="1"
-            android:valueTo="0.7"/>
-        <objectAnimator
-            android:interpolator="@anim/fast_out_slow_in_interpolator"
-            android:propertyName="scaleY"
-            android:duration="300"
-            android:valueFrom="1"
-            android:valueTo="0.7"/>
-    </set>
-    <!--Dummy animation to work as start offset.-->
-    <objectAnimator
-        android:propertyName="translateX"
-        android:duration="1000"
-        android:valueFrom="0"
-        android:valueTo="0" />
-    <set android:ordering="together">
-        <objectAnimator
-            android:propertyName="translateX"
-            android:duration="300"
-            android:valueFrom="0"
-            android:valueTo="-230"/>
-        <objectAnimator
-            android:propertyName="translateY"
-            android:duration="300"
-            android:valueFrom="0"
-            android:valueTo="70"/>
-    </set>
-    <!--Dummy animation to work as start offset.-->
-    <objectAnimator
-        android:propertyName="translateX"
-        android:duration="1050"
-        android:valueFrom="-230"
-        android:valueTo="-230"/>
-    <set android:ordering="together">
-        <objectAnimator
-            android:propertyName="scaleX"
-            android:duration="300"
-            android:valueFrom="0.7"
-            android:valueTo="0.4"/>
-        <objectAnimator
-            android:propertyName="scaleY"
-            android:duration="300"
-            android:valueFrom="0.7"
-            android:valueTo="0.4"/>
-        <objectAnimator
-            android:propertyName="translateX"
-            android:duration="300"
-            android:valueFrom="-230"
-            android:valueTo="-245"/>
-        <objectAnimator
-            android:propertyName="translateY"
-            android:duration="300"
-            android:valueFrom="70"
-            android:valueTo="-60"/>
-    </set>
-</set>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="5450"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="infinite">
+    <propertyValuesHolder android:propertyName="scaleX" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="1"/>
+        <keyframe android:fraction="0.18348624" android:value="1"/>
+        <keyframe android:fraction="0.23853211" android:value="0.7"
+            android:interpolator="@anim/fast_out_slow_in_interpolator"/>
+        <keyframe android:fraction="0.66972477" android:value="0.7"/>
+        <keyframe android:fraction="0.72477064" android:value="0.4"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="1" android:value="0.4"/>
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="scaleY" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="1"/>
+        <keyframe android:fraction="0.18348624" android:value="1"/>
+        <keyframe android:fraction="0.23853211" android:value="0.7"
+            android:interpolator="@anim/fast_out_slow_in_interpolator"/>
+        <keyframe android:fraction="0.66972477" android:value="0.7"/>
+        <keyframe android:fraction="0.72477064" android:value="0.4"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="1" android:value="0.4"/>
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="translateX" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0"/>
+        <keyframe android:fraction="0.42201835" android:value="0"/>
+        <keyframe android:fraction="0.47706422" android:value="-230"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="0.66972477" android:value="-230"/>
+        <keyframe android:fraction="0.72477064" android:value="-245"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="1" android:value="-245"/>
+    </propertyValuesHolder>
+    <propertyValuesHolder android:propertyName="translateY" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0"/>
+        <keyframe android:fraction="0.42201835" android:value="0"/>
+        <keyframe android:fraction="0.47706422" android:value="70"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="0.66972477" android:value="70"/>
+        <keyframe android:fraction="0.72477064" android:value="-60"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="1" android:value="-60"/>
+    </propertyValuesHolder>
+</objectAnimator>

@@ -10,7 +10,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
-import android.graphics.drawable.Animatable2.AnimationCallback;
 import android.graphics.drawable.AnimatedVectorDrawable;
 import android.view.LayoutInflater;
 import android.widget.FrameLayout;
@@ -19,13 +18,8 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
-import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 /** Unit tests for {@link IphDialogView}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -36,7 +30,6 @@ public class IphDialogViewUnitTest {
     private TestAnimatedDrawable mDrawable;
 
     private static class TestAnimatedDrawable extends AnimatedVectorDrawable {
-        private final List<AnimationCallback> mCallbacks = new ArrayList<>();
         private boolean mRunning;
         private int mStartCount;
         private int mStopCount;
@@ -56,28 +49,6 @@ public class IphDialogViewUnitTest {
         @Override
         public boolean isRunning() {
             return mRunning;
-        }
-
-        @Override
-        public void registerAnimationCallback(AnimationCallback callback) {
-            mCallbacks.add(callback);
-        }
-
-        @Override
-        public boolean unregisterAnimationCallback(AnimationCallback callback) {
-            return mCallbacks.remove(callback);
-        }
-
-        @Override
-        public void clearAnimationCallbacks() {
-            mCallbacks.clear();
-        }
-
-        void finishAnimation() {
-            mRunning = false;
-            for (AnimationCallback callback : new ArrayList<>(mCallbacks)) {
-                callback.onAnimationEnd(this);
-            }
         }
     }
 
@@ -102,41 +73,40 @@ public class IphDialogViewUnitTest {
     }
 
     @Test
-    public void testStopIphAnimation_CancelsDelayedRestartCallback() {
-        mIphDialogView.setIntervalMs(1500);
+    public void testStartAndStopIphAnimation() {
         mIphDialogView.startIphAnimation();
         assertTrue(mDrawable.isRunning());
         assertEquals(1, mDrawable.mStartCount);
-        assertEquals(1, mDrawable.mCallbacks.size());
 
-        // Trigger onAnimationEnd, which schedules a delayed restart after 1500ms.
-        mDrawable.finishAnimation();
-        assertFalse(mDrawable.isRunning());
-
-        // Stopping the animation before the 1500ms interval expires must cancel the pending post.
         mIphDialogView.stopIphAnimation();
-        assertEquals(0, mDrawable.mCallbacks.size());
-        assertEquals(1, mDrawable.mStopCount);
-        ShadowLooper.idleMainLooper(2000, TimeUnit.MILLISECONDS);
         assertFalse(mDrawable.isRunning());
-        assertEquals(1, mDrawable.mStartCount);
+        assertEquals(1, mDrawable.mStopCount);
     }
 
     @Test
-    public void testOnDetachedFromWindow_StopsAnimationAndCancelsCallback() {
-        mIphDialogView.setIntervalMs(1500);
+    public void testOnDetachedFromWindow_StopsAnimation() {
         mRootView.addView(mIphDialogView);
         assertNotNull(mIphDialogView.getWindowToken());
 
         mIphDialogView.startIphAnimation();
-        mDrawable.finishAnimation();
+        assertTrue(mDrawable.isRunning());
 
-        // Detaching from window must call stopIphAnimation() and cancel the pending restart.
         mRootView.removeView(mIphDialogView);
-        assertEquals(0, mDrawable.mCallbacks.size());
-        assertEquals(1, mDrawable.mStopCount);
-        ShadowLooper.idleMainLooper(2000, TimeUnit.MILLISECONDS);
         assertFalse(mDrawable.isRunning());
-        assertEquals(1, mDrawable.mStartCount);
+        assertEquals(1, mDrawable.mStopCount);
+    }
+
+    @Test
+    public void testOnDetachedFromWindow_BeforeInitialize_DoesNotThrow() {
+        IphDialogView uninitializedView =
+                (IphDialogView)
+                        LayoutInflater.from(mActivity)
+                                .inflate(
+                                        R.layout.iph_dialog_layout,
+                                        mRootView,
+                                        /* attachToRoot= */ false);
+        mRootView.addView(uninitializedView);
+        assertNotNull(uninitializedView.getWindowToken());
+        mRootView.removeView(uninitializedView);
     }
 }

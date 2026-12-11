@@ -4,27 +4,18 @@ Copyright 2019 The Chromium Authors
 Use of this source code is governed by a BSD-style license that can be
 found in the LICENSE file.
 -->
-<set xmlns:android="http://schemas.android.com/apk/res/android"
-    android:ordering="sequentially">
-    <objectAnimator
-        android:propertyName="fillAlpha"
-        android:duration="900"
-        android:valueFrom="0"
-        android:valueTo="0"/>
-    <objectAnimator
-        android:propertyName="fillAlpha"
-        android:duration="400"
-        android:valueFrom="0"
-        android:valueTo="0.5"/>
-    <!--Dummy animation to work as start offset.-->
-    <objectAnimator
-        android:propertyName="fillAlpha"
-        android:duration="2350"
-        android:valueFrom="0.5"
-        android:valueTo="0.5"/>
-    <objectAnimator
-        android:propertyName="fillAlpha"
-        android:duration="300"
-        android:valueFrom="0.5"
-        android:valueTo="0"/>
-</set>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:duration="5450"
+    android:interpolator="@android:anim/linear_interpolator"
+    android:repeatCount="infinite">
+    <propertyValuesHolder android:propertyName="fillAlpha" android:valueType="floatType">
+        <keyframe android:fraction="0" android:value="0"/>
+        <keyframe android:fraction="0.16513761" android:value="0"/>
+        <keyframe android:fraction="0.23853211" android:value="0.5"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="0.66972477" android:value="0.5"/>
+        <keyframe android:fraction="0.72477064" android:value="0"
+            android:interpolator="@android:anim/accelerate_decelerate_interpolator"/>
+        <keyframe android:fraction="1" android:value="0"/>
+    </propertyValuesHolder>
+</objectAnimator>
