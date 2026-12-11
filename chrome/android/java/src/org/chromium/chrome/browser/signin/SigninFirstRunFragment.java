@@ -430,9 +430,7 @@ public class SigninFirstRunFragment extends Fragment
     /** Implements {@link FullscreenSigninCoordinator.Delegate}. */
     @Override
     public void displayDeviceLockPage(CoreAccountId selectedAccountId) {
-        Profile profile =
-                ProfileProvider.getOrCreateProfile(
-                        assertNonNull(getProfileSupplier().get()), false);
+        final Profile profile = assertNonNull(getProfileSupplier().get()).getOriginalProfile();
 
         mDeviceLockCoordinator =
                 new DeviceLockCoordinator(
@@ -492,9 +490,7 @@ public class SigninFirstRunFragment extends Fragment
             CoreAccountId accountId, ConfirmManagedSyncDataDialogCoordinator.Listener listener) {
         if (!isAdded()) return;
 
-        Profile profile =
-                ProfileProvider.getOrCreateProfile(
-                        assertNonNull(getProfileSupplier().get()), false);
+        final Profile profile = assertNonNull(getProfileSupplier().get()).getOriginalProfile();
         mManagementNoticeListener = listener;
         mManagementNoticeCoordinator =
                 new EnterpriseSignalsDisclaimerCoordinator(
