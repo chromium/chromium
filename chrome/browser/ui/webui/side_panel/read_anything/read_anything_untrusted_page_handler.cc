@@ -1047,7 +1047,7 @@ void ReadAnythingUntrustedPageHandler::OnLinksEnabledChanged(bool enabled) {
 }
 
 void ReadAnythingUntrustedPageHandler::OnTranslationRequested() {
-  if (!features::IsReadAnythingTranslateEntryPointEnabled()) {
+  if (!features::IsReadAnythingTranslationEnabled()) {
     mojo::ReportBadMessage("Translate entry point not enabled");
     return;
   }

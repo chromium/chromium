@@ -282,7 +282,7 @@ class ReadAnythingAppController
   int GetTranslationState() const;
   bool IsImprovedReadAloudEnabled() const;
   bool IsReadAnythingImprovedUiEnabled() const;
-  bool IsReadAnythingTranslateEntryPointEnabled() const;
+  bool IsReadAnythingTranslationEnabled() const;
   bool IsReadAnythingSendFeedbackEnabled() const;
   bool IsTranslatePdfEnabled() const;
   bool IsReadAnythingReadAloudExperimentalPlaybackUiEnabled() const;

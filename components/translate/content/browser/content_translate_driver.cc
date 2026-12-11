@@ -268,7 +268,7 @@ std::vector<mojom::TranslateAgent*> ContentTranslateDriver::GetTranslateAgents(
       (IsPdfTranslation() ||
        (translate_manager_ && translate_manager_->translate_client() &&
         translate_manager_->translate_client()->IsReadingModeOpen() &&
-        features::IsImprovedReadAloudEnabled()))) {
+        features::IsReadAnythingTranslationEnabled()))) {
     agents.push_back(it->second.side_panel_agent.get());
   }
 #endif

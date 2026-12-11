@@ -13830,6 +13830,14 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kNtpOgbServerSideDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(ntp_features::kNtpOgbServerSide)},
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
+    BUILDFLAG(IS_CHROMEOS)
+    {"read-anything-translation",
+     flag_descriptions::kReadAnythingTranslationName,
+     flag_descriptions::kReadAnythingTranslationDescription, kOsDesktop,
+     FEATURE_VALUE_TYPE(features::kReadAnythingTranslation)},
+#endif
+
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum
     // "LoginCustomFlags" in tools/metrics/histograms/enums.xml. See "Flag

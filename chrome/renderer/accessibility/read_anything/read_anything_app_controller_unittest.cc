@@ -575,10 +575,10 @@ class ReadAnythingAppControllerTest : public testing::Test {
     AccessibilityEventReceived({*snapshot}, events);
   }
 
-  void EnableReadAnythingTranslateEntryPoint() {
+  void EnableReadAnythingTranslation() {
     scoped_feature_list_.Reset();
     scoped_feature_list_.InitAndEnableFeature(
-        features::kReadAnythingTranslateEntryPoint);
+        features::kReadAnythingTranslation);
   }
 
   void EnableReadAnythingSendFeedback() {
@@ -3057,7 +3057,7 @@ TEST_F(ReadAnythingAppControllerTest,
 
 TEST_F(ReadAnythingAppControllerTest,
        OnTranslationRequested_ForwardsToPageHandler) {
-  EnableReadAnythingTranslateEntryPoint();
+  EnableReadAnythingTranslation();
   EXPECT_CALL(page_handler_, OnTranslationRequested()).Times(1);
   controller().OnTranslationRequested();
 }

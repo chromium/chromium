@@ -329,9 +329,10 @@ AX_BASE_EXPORT bool IsReadAnythingReadAloudPhraseHighlightingEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingOmniboxChip);
 AX_BASE_EXPORT bool IsReadAnythingOmniboxChipEnabled();
 
-// Enable the translate entrypoint for Read Anything.
-AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingTranslateEntryPoint);
-AX_BASE_EXPORT bool IsReadAnythingTranslateEntryPointEnabled();
+// Enable translating Reading Mode content and the translate entry point in
+// Reading Mode.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingTranslation);
+AX_BASE_EXPORT bool IsReadAnythingTranslationEnabled();
 
 // Enable improved UI layouts and controls in Read Anything.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kReadAnythingImprovedUi);

@@ -15620,6 +15620,7 @@ from previous Chrome versions.
   <int value="151630887" label="WebUIA11yEnhancements:disabled"/>
   <int value="152126026" label="ProjectorExcludeTranscript:enabled"/>
   <int value="152212646" label="PickerCloud:enabled"/>
+  <int value="153252240" label="ReadAnythingTranslation:disabled"/>
   <int value="153347646" label="SmartDimModelV3:disabled"/>
   <int value="154356332" label="Topics:enabled"/>
   <int value="155879687" label="ShimlessRMAEnableStandalone:disabled"/>
@@ -21305,6 +21306,7 @@ from previous Chrome versions.
       label="kFileSystemAccessPersistentPermissionsUpdatedPageInfo:enabled"/>
   <int value="1820445741" label="SwapAndroidShareHubRows:disabled"/>
   <int value="1820451991" label="enable-offline-auto-reload"/>
+  <int value="1821031288" label="ReadAnythingTranslation:enabled"/>
   <int value="1821347358"
       label="OpenAllProfilesFromProfilePickerExperiment:enabled"/>
   <int value="1821723343" label="disable-saml-signin"/>

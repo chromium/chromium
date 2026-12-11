@@ -37,7 +37,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   maxLineWidth: number = 60;
   letterSpacing: LetterSpacing = LetterSpacing.kStandard;
   colorTheme: Colors = Colors.kDefault;
-  translateEntryPointEnabled: boolean = false;
+  translationEnabled: boolean = false;
   experimentalPlaybackUiEnabled: boolean = false;
   imagesEnabled: boolean = true;
   linksEnabled: boolean = true;
@@ -68,7 +68,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'onLineFocusChanged',
       'onFontSizeChanged',
       'onFontSizeReset',
-      'isReadAnythingTranslateEntryPointEnabled',
+      'isReadAnythingTranslationEnabled',
       'onTranslationRequested',
       'togglePresentation',
       'togglePinState',
@@ -248,9 +248,9 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
     this.fontSize = this.defaultFontSize;
   }
 
-  isReadAnythingTranslateEntryPointEnabled(): boolean {
-    this.methodCalled('isReadAnythingTranslateEntryPointEnabled');
-    return this.translateEntryPointEnabled;
+  isReadAnythingTranslationEnabled(): boolean {
+    this.methodCalled('isReadAnythingTranslationEnabled');
+    return this.translationEnabled;
   }
 
   onTranslationRequested(): void {

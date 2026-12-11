@@ -395,11 +395,9 @@ bool IsReadAnythingOmniboxChipEnabled() {
   return base::FeatureList::IsEnabled(::features::kReadAnythingOmniboxChip);
 }
 
-BASE_FEATURE(kReadAnythingTranslateEntryPoint,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-bool IsReadAnythingTranslateEntryPointEnabled() {
-  return base::FeatureList::IsEnabled(
-      ::features::kReadAnythingTranslateEntryPoint);
+BASE_FEATURE(kReadAnythingTranslation, base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsReadAnythingTranslationEnabled() {
+  return base::FeatureList::IsEnabled(::features::kReadAnythingTranslation);
 }
 
 BASE_FEATURE(kHatsReadingModeSurvey, base::FEATURE_DISABLED_BY_DEFAULT);

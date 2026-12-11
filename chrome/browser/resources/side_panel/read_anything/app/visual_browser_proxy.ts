@@ -27,7 +27,7 @@ export interface VisualBrowserProxy {
   // TODO(crbug.com/564944081): Move the translation methods (this and
   // onTranslationRequested()) to ContentBrowserProxy, with the other
   // translation methods.
-  isReadAnythingTranslateEntryPointEnabled(): boolean;
+  isReadAnythingTranslationEnabled(): boolean;
   isImagesEnabled(): boolean;
   isLinksEnabled(): boolean;
   isPdf(): boolean;
@@ -216,8 +216,8 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
     chrome.readingMode.onFontSizeReset();
   }
 
-  isReadAnythingTranslateEntryPointEnabled(): boolean {
-    return chrome.readingMode.isReadAnythingTranslateEntryPointEnabled;
+  isReadAnythingTranslationEnabled(): boolean {
+    return chrome.readingMode.isReadAnythingTranslationEnabled;
   }
 
   onTranslationRequested(): void {

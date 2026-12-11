@@ -360,10 +360,10 @@ class ReadAnythingAppControllerTest : public ChromeRenderViewTest {
     AccessibilityEventReceived({std::move(update)});
   }
 
-  void EnableReadAnythingTranslateEntryPoint() {
+  void EnableReadAnythingTranslation() {
     scoped_feature_list_.Reset();
     scoped_feature_list_.InitAndEnableFeature(
-        features::kReadAnythingTranslateEntryPoint);
+        features::kReadAnythingTranslation);
   }
 
   void StartLineFocusSession() { controller_->StartLineFocusSession(); }

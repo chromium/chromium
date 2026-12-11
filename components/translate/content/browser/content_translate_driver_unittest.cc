@@ -338,7 +338,7 @@ TEST_F(ContentTranslateDriverTest, DestroyWithMultipleObservers) {
 TEST_F(ContentTranslateDriverTest, RegisterPageMainAndSidePanel) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      {translate::kEnableTranslatePdf, features::kImprovedReadAloud}, {});
+      {translate::kEnableTranslatePdf, features::kReadAnythingTranslation}, {});
 
   MockTranslateAgent main_agent;
   MockTranslateAgent side_panel_agent;
@@ -404,7 +404,7 @@ TEST_F(ContentTranslateDriverTest, RegisterPageMainAndSidePanel) {
 TEST_F(ContentTranslateDriverTest, SidePanelDisconnectDoesNotEraseMainAgent) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      {translate::kEnableTranslatePdf, features::kImprovedReadAloud}, {});
+      {translate::kEnableTranslatePdf, features::kReadAnythingTranslation}, {});
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -488,7 +488,7 @@ TEST_F(ContentTranslateDriverTest, SidePanelDisconnectDoesNotEraseMainAgent) {
 TEST_F(ContentTranslateDriverTest,
        MultipleAgentsTranslateCoordinatesResponses) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+  feature_list.InitAndEnableFeature(features::kReadAnythingTranslation);
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -611,14 +611,14 @@ TEST_F(ContentTranslateDriverTest, PageReloadPreservesSidePanelAgent) {
       [&]() { return side_panel_agent.called_translate_; }));
 }
 
-// With kImprovedReadAloud disabled, an open Reading Mode side panel should not
-// receive translations for non-PDF pages, but should still receive them for
-// PDFs.
+// With kReadAnythingTranslation disabled, an open Reading Mode side
+// panel should not receive translations for non-PDF pages, but should still
+// receive them for PDFs.
 TEST_F(ContentTranslateDriverTest,
-       SidePanelNotTranslatedForNonPdfWhenImprovedReadAloudDisabled) {
+       SidePanelNotTranslatedForNonPdfWhenTranslationDisabled) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({translate::kEnableTranslatePdf},
-                                {features::kImprovedReadAloud});
+                                {features::kReadAnythingTranslation});
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -670,7 +670,7 @@ TEST_F(ContentTranslateDriverTest,
        RevertTranslationOnlyRevertsTranslatedAgents) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures({translate::kEnableTranslatePdf},
-                                {features::kImprovedReadAloud});
+                                {features::kReadAnythingTranslation});
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -700,8 +700,8 @@ TEST_F(ContentTranslateDriverTest,
     EXPECT_TRUE(flush_future.Wait());
   };
 
-  // Non-PDF with kImprovedReadAloud disabled: only main_agent is translated,
-  // so RevertTranslation must only revert main_agent.
+  // Non-PDF with kReadAnythingTranslation disabled: only main_agent is
+  // translated, so RevertTranslation must only revert main_agent.
   content::WebContentsTester::For(web_contents())
       ->SetMainFrameMimeType("text/html");
   driver_->TranslatePage(kActiveSeqNo, "script", "en", "fr");
@@ -755,7 +755,7 @@ TEST_F(ContentTranslateDriverTest,
 TEST_F(ContentTranslateDriverTest,
        CrossDocumentNavigationRevertsTranslatedSidePanelAgent) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+  feature_list.InitAndEnableFeature(features::kReadAnythingTranslation);
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -828,7 +828,7 @@ TEST_F(ContentTranslateDriverTest,
 TEST_F(ContentTranslateDriverTest,
        NavigationDoesNotRevertUntranslatedSidePanelAgent) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+  feature_list.InitAndEnableFeature(features::kReadAnythingTranslation);
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -872,7 +872,7 @@ TEST_F(ContentTranslateDriverTest,
 TEST_F(ContentTranslateDriverTest,
        SameDocumentNavigationDoesNotRevertSidePanelAgent) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(features::kImprovedReadAloud);
+  feature_list.InitAndEnableFeature(features::kReadAnythingTranslation);
 
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
@@ -1705,7 +1705,7 @@ TEST_F(ContentTranslateDriverTest,
        RegisterPageValidatesReadingModeOriginAndUrl) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitWithFeatures(
-      {translate::kEnableTranslatePdf, features::kImprovedReadAloud}, {});
+      {translate::kEnableTranslatePdf, features::kReadAnythingTranslation}, {});
   EXPECT_CALL(*mock_translate_client_, IsReadingModeOpen())
       .WillRepeatedly(::testing::Return(true));
 

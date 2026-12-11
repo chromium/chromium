@@ -1405,8 +1405,8 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
       .SetProperty<&ReadAnythingAppController::IsReadAnythingImprovedUiEnabled>(
           "isReadAnythingImprovedUiEnabled")
       .SetProperty<
-          &ReadAnythingAppController::IsReadAnythingTranslateEntryPointEnabled>(
-          "isReadAnythingTranslateEntryPointEnabled")
+          &ReadAnythingAppController::IsReadAnythingTranslationEnabled>(
+          "isReadAnythingTranslationEnabled")
       .SetProperty<
           &ReadAnythingAppController::IsReadAnythingSendFeedbackEnabled>(
           "isReadAnythingSendFeedbackEnabled")
@@ -1981,9 +1981,8 @@ bool ReadAnythingAppController::
   return features::IsReadAnythingReadAloudExperimentalPlaybackUiEnabled();
 }
 
-bool ReadAnythingAppController::IsReadAnythingTranslateEntryPointEnabled()
-    const {
-  return features::IsReadAnythingTranslateEntryPointEnabled();
+bool ReadAnythingAppController::IsReadAnythingTranslationEnabled() const {
+  return features::IsReadAnythingTranslationEnabled();
 }
 
 bool ReadAnythingAppController::IsReadAnythingSendFeedbackEnabled() const {
@@ -2273,7 +2272,7 @@ void ReadAnythingAppController::OnLinksEnabledToggled() {
 }
 
 void ReadAnythingAppController::OnTranslationRequested() {
-  if (!IsReadAnythingTranslateEntryPointEnabled()) {
+  if (!IsReadAnythingTranslationEnabled()) {
     return;
   }
   page_handler_->OnTranslationRequested();

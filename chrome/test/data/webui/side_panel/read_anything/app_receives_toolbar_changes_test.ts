@@ -1264,7 +1264,7 @@ suite('AppReceivesToolbarChanges', () => {
     });
 
     test('translation requested', () => {
-      visualBrowserProxy.translateEntryPointEnabled = true;
+      visualBrowserProxy.translationEnabled = true;
       emitEvent(app, ToolbarEvent.TRANSLATION_REQUESTED);
 
       assertEquals(

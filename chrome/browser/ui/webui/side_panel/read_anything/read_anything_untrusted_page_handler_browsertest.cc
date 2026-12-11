@@ -2634,7 +2634,7 @@ class ReadAnythingUntrustedPageHandlerTranslateEntryPointTest
  public:
   ReadAnythingUntrustedPageHandlerTranslateEntryPointTest()
       : ReadAnythingUntrustedPageHandlerTest(
-            {features::kReadAnythingTranslateEntryPoint}) {}
+            {features::kReadAnythingTranslation}) {}
 };
 
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTranslateEntryPointTest,
@@ -3083,7 +3083,7 @@ class ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest
  public:
   ReadAnythingUntrustedPageHandlerPendingPdfTranslationTest()
       : ReadAnythingUntrustedPageHandlerTest(
-            {features::kReadAnythingTranslateEntryPoint,
+            {features::kReadAnythingTranslation,
              translate::kEnableTranslatePdf}) {}
 
   void TearDownOnMainThread() override {

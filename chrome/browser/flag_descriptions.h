@@ -6865,6 +6865,12 @@ inline constexpr char kReadAnythingSendFeedbackName[] =
 inline constexpr char kReadAnythingSendFeedbackDescription[] =
     "Enables the send feedback entry point in the Reading Mode settings menu.";
 
+inline constexpr char kReadAnythingTranslationName[] =
+    "Reading Mode Translation";
+inline constexpr char kReadAnythingTranslationDescription[] =
+    "Enables translating Reading Mode content and the translate entry point in "
+    "the Reading Mode settings menu.";
+
 inline constexpr char kReauthSkipIdentifierPageName[] =
     "Skip identifier page on reauth";
 inline constexpr char kReauthSkipIdentifierPageDescription[] =

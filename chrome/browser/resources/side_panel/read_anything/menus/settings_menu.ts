@@ -292,7 +292,7 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
     ];
 
     optionIDs.push(SettingsOption.PRESENTATION);
-    if (this.visualBrowserProxy_.isReadAnythingTranslateEntryPointEnabled()) {
+    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
       optionIDs.push(SettingsOption.TRANSLATION_REQUESTED);
     }
     optionIDs.push(SettingsOption.LINKS);
@@ -319,7 +319,7 @@ export class SettingsMenuElement extends SettingsMenuElementBase {
       SettingsOption.LINE_FOCUS,
     ];
 
-    if (this.visualBrowserProxy_.isReadAnythingTranslateEntryPointEnabled()) {
+    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
       optionIDs.push(SettingsOption.TRANSLATION_REQUESTED);
     }
 

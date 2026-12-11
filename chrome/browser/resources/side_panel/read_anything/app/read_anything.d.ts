@@ -94,8 +94,8 @@ declare namespace chrome {
     // Whether the Read Anything Improved UI feature flag is enabled.
     let isReadAnythingImprovedUiEnabled: boolean;
 
-    // Whether the Read Anything Translate Entry Point feature flag is enabled.
-    let isReadAnythingTranslateEntryPointEnabled: boolean;
+    // Whether the Read Anything Translation feature flag is enabled.
+    let isReadAnythingTranslationEnabled: boolean;
 
     // Whether the Read Anything Send Feedback feature flag is enabled.
     let isReadAnythingSendFeedbackEnabled: boolean;

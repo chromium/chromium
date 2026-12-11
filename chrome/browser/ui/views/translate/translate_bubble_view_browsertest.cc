@@ -243,8 +243,7 @@ class TranslateBubbleViewPdfBrowserTest : public TranslateBubbleViewBrowserTest 
  public:
   TranslateBubbleViewPdfBrowserTest() {
     feature_list_.InitWithFeatures(
-        {translate::kEnableTranslatePdf,
-         features::kReadAnythingTranslateEntryPoint},
+        {translate::kEnableTranslatePdf, features::kReadAnythingTranslation},
         {});
   }
 

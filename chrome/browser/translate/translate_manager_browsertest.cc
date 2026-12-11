@@ -2271,7 +2271,7 @@ class TranslateManagerPdfBrowserTest : public TranslateManagerBrowserTest {
  protected:
   void InitFeatures() override {
     scoped_feature_list_.InitWithFeatures(
-        {kEnableTranslatePdf, features::kReadAnythingTranslateEntryPoint}, {});
+        {kEnableTranslatePdf, features::kReadAnythingTranslation}, {});
   }
 };
 

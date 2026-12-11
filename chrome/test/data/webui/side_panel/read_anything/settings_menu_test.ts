@@ -730,7 +730,7 @@ suite('SettingsMenuElement', () => {
   });
 
   test('translate action fires event when clicked', async () => {
-    visualBrowserProxy.translateEntryPointEnabled = true;
+    visualBrowserProxy.translationEnabled = true;
     settingsMenu.remove();
     await createSettingsMenu();
 
@@ -748,7 +748,7 @@ suite('SettingsMenuElement', () => {
   });
 
   test('clicking translate closes open submenu', async () => {
-    visualBrowserProxy.translateEntryPointEnabled = true;
+    visualBrowserProxy.translationEnabled = true;
     settingsMenu.remove();
     await createSettingsMenu();
 

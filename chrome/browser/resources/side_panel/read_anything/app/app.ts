@@ -861,7 +861,7 @@ export class AppElement extends AppElementBase implements SpeechListener,
   }
 
   protected onTranslationRequested_() {
-    if (this.visualBrowserProxy_.isReadAnythingTranslateEntryPointEnabled()) {
+    if (this.visualBrowserProxy_.isReadAnythingTranslationEnabled()) {
       this.visualBrowserProxy_.onTranslationRequested();
     }
   }
