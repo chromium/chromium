@@ -124,6 +124,13 @@ declare_args() {
   # Path to a PrivacyInfo.xcprivacy file to be included in app extensions.
   ios_app_extension_privacy_manifest = ""
 
+  # Enable Apple Enhanced Security v2 runtime hardening entitlements
+  # (hardened-process, enhanced-security-version-string = "2", dyld-ro,
+  # hardened-heap, platform-restrictions-string = "2") on the Chrome app and
+  # EG2 app host bundles. Version "2" without no-guard-objects also enables
+  # Guard Objects on iOS 27+.
+  ios_enable_enhanced_security = false
+
   # Enable hardware memory tagging (MTE) on supported devices via the
   # com.apple.security.hardened-process.checked-allocations entitlement.
   # This tags system allocator memory. To also tag PartitionAlloc memory, set
@@ -134,10 +141,32 @@ declare_args() {
   # Controls whether hardware memory tagging uses soft mode (generates a crash
   # report on tag check faults without terminating the process).
   ios_memory_tagging_soft_mode = false
+
+  # Extend hardware memory tagging to pure-data system allocator allocations
+  # via the checked-allocations.enable-pure-data entitlement. Requires
+  # ios_enable_memory_tagging.
+  ios_memory_tagging_enable_pure_data = false
+
+  # Disallow receiving tagged pointers over Mach/XPC IPC from other processes
+  # via the checked-allocations.no-tagged-receive entitlement. Requires
+  # ios_enable_memory_tagging.
+  ios_memory_tagging_no_tagged_receive = false
 }
 
-assert(!ios_memory_tagging_soft_mode || ios_enable_memory_tagging,
-       "ios_memory_tagging_soft_mode requires ios_enable_memory_tagging")
+# Secondary toolchains (such as app extensions or host toolchains) do not
+# compile the main app entitlements and may override toolchain args
+# independently, so validate cross-arg dependencies only in the default
+# toolchain.
+if (current_toolchain == default_toolchain) {
+  assert(!ios_memory_tagging_soft_mode || ios_enable_memory_tagging,
+         "ios_memory_tagging_soft_mode requires ios_enable_memory_tagging")
+  assert(
+      !ios_memory_tagging_enable_pure_data || ios_enable_memory_tagging,
+      "ios_memory_tagging_enable_pure_data requires ios_enable_memory_tagging")
+  assert(
+      !ios_memory_tagging_no_tagged_receive || ios_enable_memory_tagging,
+      "ios_memory_tagging_no_tagged_receive requires ios_enable_memory_tagging")
+}
 
 if (target_environment == "catalyst") {
   # Some extensions and background modes use APIs that are not available in
@@ -164,6 +193,32 @@ if (ios_chrome_generate_order_file) {
   ios_enable_share_extension = false
   ios_enable_open_extension = false
   ios_enable_intents_extension = false
+}
+
+# Entitlements templates for Apple Enhanced Security and hardware MTE shared by
+# the main Chrome app and EG2 test app host bundles (never .appex extensions).
+ios_chrome_enhanced_security_entitlements_templates = []
+if (ios_enable_enhanced_security) {
+  ios_chrome_enhanced_security_entitlements_templates +=
+      [ "//ios/chrome/app/resources/EnhancedSecurity.entitlements" ]
+}
+if (ios_enable_memory_tagging) {
+  ios_chrome_enhanced_security_entitlements_templates +=
+      [ "//ios/chrome/app/resources/MemoryTagging.entitlements" ]
+  if (ios_memory_tagging_soft_mode) {
+    ios_chrome_enhanced_security_entitlements_templates +=
+        [ "//ios/chrome/app/resources/MemoryTagging+SoftMode.entitlements" ]
+  }
+  if (ios_memory_tagging_enable_pure_data) {
+    ios_chrome_enhanced_security_entitlements_templates += [
+      "//ios/chrome/app/resources/MemoryTagging+EnablePureData.entitlements",
+    ]
+  }
+  if (ios_memory_tagging_no_tagged_receive) {
+    ios_chrome_enhanced_security_entitlements_templates += [
+      "//ios/chrome/app/resources/MemoryTagging+NoTaggedReceive.entitlements",
+    ]
+  }
 }
 
 # Configure is_official_release.

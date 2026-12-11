@@ -25,6 +25,8 @@ template("chrome_ios_eg2_test_app_host") {
       if (ios_egtests_entitlements_additions != []) {
         entitlements_templates += ios_egtests_entitlements_additions
       }
+      entitlements_templates +=
+          ios_chrome_enhanced_security_entitlements_templates
     }
   }
 
