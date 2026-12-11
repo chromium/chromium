@@ -4,6 +4,8 @@
 
 #include "third_party/blink/renderer/core/style/computed_style.h"
 
+#include <optional>
+
 #include "base/memory/values_equivalent.h"
 #include "build/build_config.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -46,6 +48,9 @@
 #include "third_party/blink/renderer/core/testing/color_scheme_helper.h"
 #include "third_party/blink/renderer/core/testing/dummy_page_holder.h"
 #include "third_party/blink/renderer/core/testing/null_execution_context.h"
+#include "third_party/blink/renderer/platform/fonts/font.h"
+#include "third_party/blink/renderer/platform/fonts/font_data_lookup.h"
+#include "third_party/blink/renderer/platform/geometry/layout_unit.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
@@ -3015,6 +3020,39 @@ TEST_F(ComputedStyleTest, BorderShapeRelevantSideFailoverRecomputesVisualOverflo
   const PhysicalRect updated_overflow = box->VisualOverflowRect();
   EXPECT_GE(updated_overflow.Width(), initial_overflow.Width());
   EXPECT_GT(updated_overflow.Height(), LayoutUnit(400));
+}
+
+TEST_F(ComputedStyleTest, ComputedLineHeightAsFixedCachedOnly) {
+  Document& document = GetDocument();
+  document.body()->SetInnerHTMLWithoutTrustedTypes(R"HTML(
+    <div id="normal" style="font-family: serif; font-size: 10px"></div>
+    <div id="explicit"
+         style="font-family: monospace; font-size: 10px; line-height: 150%">
+    </div>
+  )HTML");
+  document.View()->UpdateAllLifecyclePhasesForTest();
+
+  const ComputedStyle& normal_style = StyleForElement("normal");
+  EXPECT_EQ(normal_style.GetFont()->PrimaryFont(FontDataLookup::kCachedOnly),
+            nullptr);
+  EXPECT_EQ(normal_style.ComputedLineHeightAsFixedIfFontCached(), std::nullopt);
+  EXPECT_EQ(normal_style.GetFont()->PrimaryFont(FontDataLookup::kCachedOnly),
+            nullptr);
+
+  const LayoutUnit loaded_line_height =
+      normal_style.ComputedLineHeightAsFixed();
+  EXPECT_NE(normal_style.GetFont()->PrimaryFont(FontDataLookup::kCachedOnly),
+            nullptr);
+  EXPECT_EQ(normal_style.ComputedLineHeightAsFixedIfFontCached(),
+            loaded_line_height);
+
+  const ComputedStyle& explicit_style = StyleForElement("explicit");
+  EXPECT_EQ(explicit_style.GetFont()->PrimaryFont(FontDataLookup::kCachedOnly),
+            nullptr);
+  EXPECT_EQ(explicit_style.ComputedLineHeightAsFixedIfFontCached(),
+            LayoutUnit(15));
+  EXPECT_EQ(explicit_style.GetFont()->PrimaryFont(FontDataLookup::kCachedOnly),
+            nullptr);
 }
 
 }  // namespace blink

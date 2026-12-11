@@ -397,6 +397,13 @@
       name: "AIPageContentAnchoredNonFixedOffscreenNonActionability",
       status: "stable",
     },
+    {
+      // Avoid synchronous FontCache lookup when computing default_line_height_px
+      // for line-height: normal on an <html> element with no cached primary font.
+      // Killswitch M161.
+      name: "AIPageContentAvoidColdFontLoadForLineHeight",
+      status: "stable",
+    },
     // Whether to automatically build an APC content_extraction tree on load.
     {
       name: "AIPageContentBuildOnLoadForTesting",

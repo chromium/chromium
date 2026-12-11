@@ -67,6 +67,7 @@
 #include "third_party/blink/renderer/core/style/style_highlight_data.h"
 #include "third_party/blink/renderer/core/style/style_scrollbar_color.h"
 #include "third_party/blink/renderer/core/style/transform_origin.h"
+#include "third_party/blink/renderer/platform/fonts/font_data_lookup.h"
 #include "third_party/blink/renderer/platform/geometry/length.h"
 #include "third_party/blink/renderer/platform/geometry/length_box.h"
 #include "third_party/blink/renderer/platform/geometry/length_point.h"
@@ -1292,6 +1293,11 @@ class ComputedStyle final : public ComputedStyleBase {
   float ComputedLineHeight() const;
   CORE_EXPORT LayoutUnit ComputedLineHeightAsFixed() const;
   LayoutUnit ComputedLineHeightAsFixed(const Font& font) const;
+
+  // Like ComputedLineHeightAsFixed(), but returns std::nullopt if font data is
+  // required to compute this value and is not already cached.
+  CORE_EXPORT std::optional<LayoutUnit> ComputedLineHeightAsFixedIfFontCached()
+      const;
 
   const Length& LogicalWidth() const {
     return IsHorizontalWritingMode() ? Width() : Height();
@@ -2868,6 +2874,12 @@ class ComputedStyle final : public ComputedStyleBase {
       const gfx::SizeF& reference_box_size) const;
   PointAndTangent CalculatePointAndTangentOnPath(const Path& path,
                                                  float zoom) const;
+
+  // Returns std::nullopt only if `lookup` is kCachedOnly and the font data
+  // needed for `line-height: normal` is not cached.
+  std::optional<LayoutUnit> ComputedLineHeightAsFixedInternal(
+      const Font& font,
+      FontDataLookup lookup) const;
 
   bool DiffNeedsReshape(const ComputedStyle& other, uint64_t field_diff) const;
   bool DiffNeedsFullLayoutAndPaintInvalidation(const ComputedStyle& other,

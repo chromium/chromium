@@ -97,6 +97,12 @@ class PLATFORM_EXPORT FontFallbackList
     }
     return &cached_primary_simple_font_data_with_space_;
   }
+
+  // Returns the cached primary font for space without triggering a FontCache
+  // lookup or font load, or nullptr if not yet cached.
+  const SimpleFontData* CachedPrimarySimpleFontDataWithSpace() const {
+    return cached_primary_simple_font_data_with_space_.simple_font_data;
+  }
   const SimpleFontData* PrimarySimpleFontDataWithSpace(
       const FontDescription& font_description) {
     if (!cached_primary_simple_font_data_with_space_) {

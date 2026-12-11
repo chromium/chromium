@@ -749,6 +749,7 @@ component("platform") {
     "fonts/font_data_cache.h",
     "fonts/font_data_for_range_set.cc",
     "fonts/font_data_for_range_set.h",
+    "fonts/font_data_lookup.h",
     "fonts/font_description.cc",
     "fonts/font_description.h",
     "fonts/font_face_creation_params.h",

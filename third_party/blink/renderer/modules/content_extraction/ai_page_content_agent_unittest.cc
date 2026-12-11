@@ -25,6 +25,7 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/frame/frame_ad_evidence.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
@@ -4675,6 +4676,67 @@ TEST_F(AIPageContentAgentTest,
 
   ASSERT_TRUE(Content()->frame_data);
   EXPECT_EQ(Content()->frame_data->default_line_height_px, 12u);
+}
+
+TEST_F(AIPageContentAgentTest,
+       FrameDefaultLineHeightAvoidsColdFontLoadForNormalLineHeight) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<html style='font-family: Ahem; font-size: 10px; zoom: 2'>"
+      "<body style='font-family: sans-serif'>hello</body></html>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+  LoadAhem();
+
+  GetAIPageContent();
+
+  ASSERT_TRUE(Content()->frame_data);
+  EXPECT_EQ(Content()->frame_data->default_line_height_px, 12u);
+}
+
+TEST_F(AIPageContentAgentTest,
+       FrameDefaultLineHeightLoadsPrimaryFontWhenFeatureDisabled) {
+  ScopedAIPageContentAvoidColdFontLoadForLineHeightForTest disable_feature(
+      false);
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<html style='font-family: Ahem; font-size: 10px'>"
+      "<body style='font-family: sans-serif'>hello</body></html>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+  LoadAhem();
+
+  GetAIPageContent();
+
+  ASSERT_TRUE(Content()->frame_data);
+  EXPECT_EQ(Content()->frame_data->default_line_height_px, 10u);
+}
+
+TEST_F(AIPageContentAgentTest,
+       FrameDefaultLineHeightUsesCachedPrimaryFontWhenLoaded) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<html style='font-family: Ahem; font-size: 10px'><body>hello</body>"
+      "</html>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+  LoadAhem();
+
+  GetAIPageContent();
+
+  ASSERT_TRUE(Content()->frame_data);
+  EXPECT_EQ(Content()->frame_data->default_line_height_px, 10u);
+}
+
+TEST_F(AIPageContentAgentTest,
+       FrameDefaultLineHeightPreservesExplicitLineHeightWithFeatureEnabled) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<html style='font-size: 10px; line-height: 150%; zoom: 2'>"
+      "<body>hello</body></html>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  GetAIPageContent();
+
+  ASSERT_TRUE(Content()->frame_data);
+  EXPECT_EQ(Content()->frame_data->default_line_height_px, 15u);
 }
 
 TEST_F(AIPageContentAgentTest, AriaCheckedDoesNotOverrideNativeCheckbox) {

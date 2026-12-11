@@ -13,6 +13,7 @@
 
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
@@ -2102,12 +2103,25 @@ bool FormControlTypeForAriaRole(ax::mojom::blink::Role role,
   }
 }
 
+LayoutUnit ResolveDefaultLineHeight(const ComputedStyle& style) {
+  if (!RuntimeEnabledFeatures::
+          AIPageContentAvoidColdFontLoadForLineHeightEnabled()) {
+    return style.ComputedLineHeightAsFixed();
+  }
+  // W3C CSS 2.1 section 10.8.1 recommended normal line-height multiplier.
+  constexpr float kNormalLineHeightFactor = 1.2f;
+  return style.ComputedLineHeightAsFixedIfFontCached().value_or(
+      LayoutUnit::FromFloatRound(style.ComputedFontSize() *
+                                 kNormalLineHeightFactor));
+}
+
 uint32_t ComputeDefaultLineHeightPx(const ComputedStyle& style) {
-  const LayoutUnit line_height_px = AdjustForAbsoluteZoom::AdjustLayoutUnit(
-      style.ComputedLineHeightAsFixed(), style);
+  const LayoutUnit adjusted_line_height =
+      AdjustForAbsoluteZoom::AdjustLayoutUnit(ResolveDefaultLineHeight(style),
+                                              style);
   // Consumers use this as a minimum row size, so keep fractional and zero-ish
   // values conservative instead of rounding down to 0.
-  return static_cast<uint32_t>(std::max(1, line_height_px.Ceil()));
+  return static_cast<uint32_t>(std::max(1, adjusted_line_height.Ceil()));
 }
 
 // Used only when there is no styled <html> LayoutObject, e.g. display:none or
