@@ -7,7 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-#import "base/ios/block_types.h"
 #import "ios/chrome/browser/content_suggestions/set_up_list/ui/set_up_list_consumer.h"
 #import "ios/chrome/browser/ntp/ui_bundled/new_tab_page_color_updating.h"
 
@@ -41,10 +40,6 @@ enum class SetUpListItemType;
 // Command handler for this view's events.
 @property(nonatomic, weak) id<ContentSuggestionsViewControllerAudience>
     commandHandler;
-
-// Marks this item as complete with an animation. When the animation is done,
-// `completion` will be called.
-- (void)markCompleteWithCompletion:(ProceduralBlock)completion;
 
 @end
 

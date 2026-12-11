@@ -28,8 +28,6 @@ NSString* const
 
 const CGFloat kMagicStackWideWidth = 430;
 
-const CGFloat kMostVisitedBottomMargin = 13;
-
 const CGFloat kMagicStackFaviconWidth = 28;
 
 const NSUInteger kContentSuggestionsMostVisitedTilesMax = 8;

@@ -17,9 +17,6 @@ extern NSString* const kSafariImportItemID;
 extern NSString* const kBackgroundCustomizationItemID;
 extern NSString* const kAllSetItemID;
 extern NSString* const kAccessibilityID;
-extern NSString* const kExpandButtonID;
-extern NSString* const kMenuButtonID;
-extern NSString* const kAllSetID;
 extern NSString* const kSetUpListContainerID;
 
 }  // namespace set_up_list

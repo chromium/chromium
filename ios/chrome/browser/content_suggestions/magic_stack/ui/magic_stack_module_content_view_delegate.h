@@ -5,9 +5,6 @@
 #ifndef IOS_CHROME_BROWSER_CONTENT_SUGGESTIONS_MAGIC_STACK_UI_MAGIC_STACK_MODULE_CONTENT_VIEW_DELEGATE_H_
 #define IOS_CHROME_BROWSER_CONTENT_SUGGESTIONS_MAGIC_STACK_UI_MAGIC_STACK_MODULE_CONTENT_VIEW_DELEGATE_H_
 
-enum class ContentSuggestionsModuleType;
-@class UIAction;
-
 // Interface for listening to events occurring in MagicStackModuleContainer.
 @protocol MagicStackModuleContentViewDelegate
 
@@ -21,9 +18,6 @@ enum class ContentSuggestionsModuleType;
 // Updates the visibility of the separator line within the Magic Stack
 // Module Container based on `isHidden`.
 - (void)updateSeparatorVisibility:(BOOL)isHidden;
-
-// Returns the context menu elements for the current module.
-- (NSArray<UIMenuElement*>*)contextMenuElementsForCurrentModule;
 
 @end
 

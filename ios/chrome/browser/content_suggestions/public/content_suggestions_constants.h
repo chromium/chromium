@@ -88,9 +88,6 @@ extern NSString* const
 // layout.
 extern const CGFloat kMagicStackWideWidth;
 
-// The bottom margin below the Most Visited section.
-extern const CGFloat kMostVisitedBottomMargin;
-
 // Most Visited Tiles favicon width when kMagicStack is enabled.
 extern const CGFloat kMagicStackFaviconWidth;
 

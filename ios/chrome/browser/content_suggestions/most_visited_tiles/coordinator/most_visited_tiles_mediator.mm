@@ -250,10 +250,6 @@ NSUInteger CountCustomLinksBefore(NSArray<MostVisitedItem*>* items,
 
 #pragma mark - Accessors & Mutators
 
-- (MostVisitedTilesConfig*)mostVisitedTilesConfig {
-  return _mostVisitedConfig;
-}
-
 - (void)setConsumer:(id<ContentSuggestionsConsumer>)consumer {
   _consumer = consumer;
   if (IsNTPRedesignEnabled() && _consumer && _mostVisitedConfig) {

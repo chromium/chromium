@@ -629,25 +629,6 @@ MagicStackCardIntent CardIntentForModuleType(
 
 #pragma mark - Private
 
-// Adds the correct Set Up List module type to the Magic Stack `order`.
-- (void)addSetUpListToMagicStackOrder:(NSMutableArray*)order {
-  if ([_setUpListMediator allItemsComplete]) {
-    [order addObject:@(int(ContentSuggestionsModuleType::kSetUpListAllSet))];
-  } else if (set_up_list_utils::ShouldShowCompactedSetUpListModule()) {
-    [order addObject:@(int(ContentSuggestionsModuleType::kCompactedSetUpList))];
-  } else {
-    for (SetUpListItemViewData* model in _setUpListMediator.setUpListItems) {
-      [order addObject:@(int(SetUpListModuleTypeForSetUpListType(model.type)))];
-    }
-  }
-}
-
-// Adds the Safety Check module to `order` based on the current Safety Check
-// state.
-- (void)addSafetyCheckToMagicStackOrder:(NSMutableArray*)order {
-  [order addObject:@(int(ContentSuggestionsModuleType::kSafetyCheck))];
-}
-
 // Starts a fetch of the ephemeral card to show from Segmentation.
 - (void)fetchEphemeralCardFromSegmentationPlatform {
   segmentation_platform::PredictionOptions options;

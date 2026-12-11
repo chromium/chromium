@@ -5,9 +5,3 @@
 #import "ios/chrome/browser/content_suggestions/price_tracking_promo/public/price_tracking_promo_constants.h"
 
 constexpr NSString* kPriceTrackingPromoViewID = @"price_tracking_promo";
-
-constexpr NSString* kPriceTrackingSettingsAccessibilityID =
-    @"PriceTrackingSettings";
-
-constexpr NSString* kPriceTrackingSnackbarCategory =
-    @"PriceTrackingPromoSnackbarCategory";

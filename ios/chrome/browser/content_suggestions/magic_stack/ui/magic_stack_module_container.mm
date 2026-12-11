@@ -526,10 +526,6 @@ const CGFloat kSeparatorHeight = 0.5;
   _separator.hidden = isHidden;
 }
 
-- (NSArray<UIMenuElement*>*)contextMenuElementsForCurrentModule {
-  return [self.contextMenuInteractionHandler menuElements];
-}
-
 #pragma mark - Helpers
 
 // Handles taps on the "See More" button.

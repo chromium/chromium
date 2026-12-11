@@ -433,23 +433,6 @@ bool HasPriceDropOnTab(TabResumptionConfig* config) {
 }
 
 // Configures and returns the UILabel that contains the session name.
-- (UILabel*)configuredSessionLabel {
-  NSString* sessionString =
-      l10n_util::GetNSStringF(IDS_IOS_TAB_RESUMPTION_TILE_HOST_LABEL,
-                              base::SysNSStringToUTF16(_config.sessionName));
-
-  UILabel* label = [[UILabel alloc] init];
-  label.text = sessionString.uppercaseString;
-  label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption2];
-  label.numberOfLines = 1;
-  label.lineBreakMode = NSLineBreakByTruncatingTail;
-  label.adjustsFontForContentSizeCategory = YES;
-  label.textColor = [UIColor colorNamed:kTextSecondaryColor];
-
-  return label;
-}
-
-// Configures and returns the UILabel that contains the session name.
 - (UILabel*)configuredTabTitleLabel {
   UILabel* label = [[UILabel alloc] init];
   NSString* text = [_config.tabTitle length]

@@ -7,7 +7,6 @@
 
 #import <UIKit/UIKit.h>
 
-extern NSString* const kMostVisitedSectionIdentifier;
 extern NSString* const kMagicStackSectionIdentifier;
 extern NSString* const kMagicStackEditSectionIdentifier;
 

@@ -14,7 +14,6 @@ const CGFloat kContentTopInset = 16.0f;
 
 }  // namespace
 
-NSString* const kMostVisitedSectionIdentifier = @"MostVisitedSectionIdentifier";
 NSString* const kMagicStackSectionIdentifier = @"MagicStackSectionIdentifier";
 NSString* const kMagicStackEditSectionIdentifier =
     @"MagicStackEditSectionIdentifier";

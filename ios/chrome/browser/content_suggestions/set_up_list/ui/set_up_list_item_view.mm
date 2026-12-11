@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/content_suggestions/set_up_list/ui/set_up_list_item_view.h"
 
 #import "base/feature_list.h"
+#import "base/ios/block_types.h"
 #import "base/notreached.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/time/time.h"
@@ -150,8 +151,37 @@ struct ViewConfig {
       stringWithFormat:@"%@, %@", [self titleText], [self descriptionText]];
 }
 
-#pragma mark - Public methods
+#pragma mark - SetUpListConsumer
 
+- (void)setUpListItemDidComplete:(SetUpListItem*)item
+               allItemsCompleted:(BOOL)completed
+                      completion:(ProceduralBlock)completion {
+  if (item.type == _type) {
+    [self markCompleteWithCompletion:completion];
+  }
+}
+
+#pragma mark - NewTabPageColorUpdating
+
+- (void)applyBackgroundColors {
+  NewTabPageColorPalette* colorPalette =
+      [self.traitCollection objectForNewTabPageTrait];
+  if (colorPalette) {
+    _iconContainerView.backgroundColor = IsNewTabPageUICleanupEnabled()
+                                             ? colorPalette.primaryColor
+                                             : colorPalette.tertiaryColor;
+  } else {
+    _iconContainerView.backgroundColor =
+        [UIColor colorNamed:IsNewTabPageUICleanupEnabled()
+                                ? kNTPRedesignTileBackgroundColor
+                                : kGrey100Color];
+  }
+}
+
+#pragma mark - Private methods
+
+// Marks this item as complete with an animation. When the animation is done,
+// `completion` will be called.
 - (void)markCompleteWithCompletion:(ProceduralBlock)completion {
   if (_complete) {
     return;
@@ -191,35 +221,6 @@ struct ViewConfig {
         [weakSelf animationCompletion:finished];
       }];
 }
-
-#pragma mark - SetUpListConsumer
-
-- (void)setUpListItemDidComplete:(SetUpListItem*)item
-               allItemsCompleted:(BOOL)completed
-                      completion:(ProceduralBlock)completion {
-  if (item.type == _type) {
-    [self markCompleteWithCompletion:completion];
-  }
-}
-
-#pragma mark - NewTabPageColorUpdating
-
-- (void)applyBackgroundColors {
-  NewTabPageColorPalette* colorPalette =
-      [self.traitCollection objectForNewTabPageTrait];
-  if (colorPalette) {
-    _iconContainerView.backgroundColor = IsNewTabPageUICleanupEnabled()
-                                             ? colorPalette.primaryColor
-                                             : colorPalette.tertiaryColor;
-  } else {
-    _iconContainerView.backgroundColor =
-        [UIColor colorNamed:IsNewTabPageUICleanupEnabled()
-                                ? kNTPRedesignTileBackgroundColor
-                                : kGrey100Color];
-  }
-}
-
-#pragma mark - Private methods
 
 - (void)handleTap:(UITapGestureRecognizer*)sender {
   if (sender.state == UIGestureRecognizerStateEnded && !self.complete) {
