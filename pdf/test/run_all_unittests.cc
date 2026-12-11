@@ -107,7 +107,6 @@ class PdfTestSuite final : public base::TestSuite {
   void Shutdown() override {
     chrome_pdf::SetBlinkIsolate(nullptr);
     platform_.reset();
-    ui::ResourceBundle::CleanupSharedInstance();
     base::TestSuite::Shutdown();
   }
 
