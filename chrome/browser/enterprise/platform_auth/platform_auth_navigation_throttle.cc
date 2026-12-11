@@ -46,11 +46,10 @@ PlatformAuthNavigationThrottle::WillStartRequest() {
 
 content::NavigationThrottle::ThrottleCheckResult
 PlatformAuthNavigationThrottle::WillRedirectRequest() {
-  for (auto header : attached_headers_) {
+  for (const auto& header : attached_headers_) {
     navigation_handle()->RemoveRequestHeader(header);
   }
 
-  attached_headers_.clear();
   return FetchHeaders();
 }
 
@@ -98,11 +97,9 @@ void PlatformAuthNavigationThrottle::FetchHeadersCallback(
     return;
   }
 
-  CHECK(attached_headers_.empty(), base::NotFatalUntil::M161);
-  attached_headers_.reserve(auth_headers.GetHeaderVector().size());
   net::HttpRequestHeaders::Iterator it(auth_headers);
   while (it.GetNext()) {
-    attached_headers_.push_back(it.name());
+    attached_headers_.insert(it.name());
     navigation_handle()->SetRequestHeader(it.name(), it.value());
   }
   fetch_headers_callback_ran_ = true;

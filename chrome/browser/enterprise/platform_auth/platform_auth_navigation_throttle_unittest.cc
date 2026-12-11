@@ -391,4 +391,80 @@ TEST_F(PlatformAuthNavigationNoOriginFilteringThrottleTest,
             throttle->WillRedirectRequest().action());
 }
 
+// Tests that `WillRedirectRequest()` continues removing all headers previously
+// attached during the navigation even after an intermediate redirect where the
+// provider returned empty headers.
+TEST_F(PlatformAuthNavigationNoOriginFilteringThrottleTest,
+       RemovesPreviouslyAttachedHeadersOnSubsequentRedirects) {
+  constexpr char kCookieValue[] = "cookie-1=cookie-1-data";
+  constexpr char kHeader1Name[] = "header-1";
+  constexpr char kHeader1Value[] = "header-1-data";
+  constexpr char kHeader2Name[] = "header-2";
+  constexpr char kHeader2Value[] = "header-2-data";
+
+  ScopedSetProviderForTesting set_provider(TakeProvider());
+  EXPECT_CALL(*mock_provider(), FetchOrigins(_)).Times(0);
+  EnableManager(manager(), true);
+  EXPECT_TRUE(manager().IsEnabled());
+
+  content::MockNavigationHandle test_handle(GURL("https://www.example.test/"),
+                                            main_frame());
+  std::unique_ptr<content::MockNavigationThrottleRegistry> registry =
+      CreateRegistryWithThrottle(&test_handle);
+  ASSERT_EQ(registry->throttles().size(), 1u);
+  content::NavigationThrottle* throttle = registry->throttles().back().get();
+
+  EXPECT_CALL(test_handle, SetAllowCookiesFromBrowser(true));
+  EXPECT_CALL(test_handle,
+              SetRequestHeader(net::HttpRequestHeaders::kCookie, kCookieValue));
+  EXPECT_CALL(test_handle, SetRequestHeader(kHeader1Name, kHeader1Value));
+  EXPECT_CALL(test_handle, SetRequestHeader(kHeader2Name, kHeader2Value));
+
+  EXPECT_CALL(*mock_provider(), GetData(_, _))
+      .WillOnce([&](const GURL& url,
+                    PlatformAuthProviderManager::GetDataCallback callback) {
+        net::HttpRequestHeaders auth_headers;
+        auth_headers.SetHeader(net::HttpRequestHeaders::kCookie, kCookieValue);
+        auth_headers.SetHeader(kHeader1Name, kHeader1Value);
+        auth_headers.SetHeader(kHeader2Name, kHeader2Value);
+        std::move(callback).Run(std::move(auth_headers));
+      });
+
+  EXPECT_EQ(NavigationThrottle::PROCEED, throttle->WillStartRequest().action());
+  ::testing::Mock::VerifyAndClearExpectations(&test_handle);
+
+  // First redirect: headers are removed and the provider returns empty headers.
+  EXPECT_CALL(test_handle,
+              RemoveRequestHeader(net::HttpRequestHeaders::kCookie));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kHeader1Name));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kHeader2Name));
+  EXPECT_CALL(*mock_provider(), GetData(_, _))
+      .WillOnce([](const GURL& url,
+                   PlatformAuthProviderManager::GetDataCallback callback) {
+        std::move(callback).Run(net::HttpRequestHeaders());
+      });
+
+  test_handle.set_url(GURL("https://www.redirect.test/"));
+  EXPECT_EQ(NavigationThrottle::PROCEED,
+            throttle->WillRedirectRequest().action());
+  ::testing::Mock::VerifyAndClearExpectations(&test_handle);
+
+  // Second redirect (e.g., after a navigation restart where a subsequent
+  // `GetData()` returned empty headers): all previously attached headers are
+  // still removed.
+  EXPECT_CALL(test_handle,
+              RemoveRequestHeader(net::HttpRequestHeaders::kCookie));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kHeader1Name));
+  EXPECT_CALL(test_handle, RemoveRequestHeader(kHeader2Name));
+  EXPECT_CALL(*mock_provider(), GetData(_, _))
+      .WillOnce([](const GURL& url,
+                   PlatformAuthProviderManager::GetDataCallback callback) {
+        std::move(callback).Run(net::HttpRequestHeaders());
+      });
+
+  test_handle.set_url(GURL("https://www.example.test/"));
+  EXPECT_EQ(NavigationThrottle::PROCEED,
+            throttle->WillRedirectRequest().action());
+}
+
 }  // namespace enterprise_auth

@@ -5,6 +5,9 @@
 #ifndef CHROME_BROWSER_ENTERPRISE_PLATFORM_AUTH_PLATFORM_AUTH_NAVIGATION_THROTTLE_H_
 #define CHROME_BROWSER_ENTERPRISE_PLATFORM_AUTH_PLATFORM_AUTH_NAVIGATION_THROTTLE_H_
 
+#include <string>
+
+#include "base/containers/flat_set.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "net/http/http_request_headers.h"
 
@@ -43,9 +46,9 @@ class PlatformAuthNavigationThrottle : public content::NavigationThrottle {
   bool fetch_headers_callback_ran_ = false;
   bool is_deferred_ = false;
 
-  // Track which headers were attached to remove them from the request on
-  // redirects.
-  std::vector<std::string> attached_headers_;
+  // Track all header names attached during this navigation so they are removed
+  // on every redirect, including after navigation restarts.
+  base::flat_set<std::string> attached_headers_;
 
   base::WeakPtrFactory<PlatformAuthNavigationThrottle> weak_ptr_factory_{this};
 };

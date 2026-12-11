@@ -5,9 +5,11 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/functional/callback.h"
 #include "base/run_loop.h"
+#include "base/synchronization/lock.h"
 #include "base/test/bind.h"
 #include "chrome/browser/enterprise/platform_auth/mock_platform_auth_provider.h"
 #include "chrome/browser/enterprise/platform_auth/platform_auth_provider_manager.h"
@@ -26,13 +28,19 @@
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/base/net_errors.h"
 #include "net/cookies/site_for_cookies.h"
+#include "net/dns/mock_host_resolver.h"
 #include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/embedded_test_server.h"
+#include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
 
@@ -41,6 +49,16 @@ using ::testing::_;
 namespace enterprise_auth {
 
 namespace {
+
+constexpr char kAuthHeader1[] = "X-Test-Auth-1";
+constexpr char kAuthHeader2[] = "X-Test-Auth-2";
+
+net::HttpRequestHeaders CreateAuthHeaders() {
+  net::HttpRequestHeaders headers;
+  headers.SetHeader(kAuthHeader1, "auth-value-1");
+  headers.SetHeader(kAuthHeader2, "auth-value-2");
+  return headers;
+}
 
 class ReadyToCommitCallbackRunner : public content::WebContentsObserver {
  public:
@@ -78,9 +96,119 @@ class PlatformAuthNavigationThrottleBrowserTest : public PlatformBrowserTest {
       const PlatformAuthNavigationThrottleBrowserTest&) = delete;
 
  protected:
+  void SetUpOnMainThread() override {
+    PlatformBrowserTest::SetUpOnMainThread();
+    host_resolver()->AddRule("*", "127.0.0.1");
+  }
+
   void SetManagerEnabled(bool enabled, base::OnceClosure on_complete) {
     PlatformAuthProviderManager::GetInstance().SetEnabled(
         enabled, std::move(on_complete));
+  }
+
+  // Navigates `idp.example/start` -> 302 -> `destination.example/destination`
+  // where the destination triggers a `Critical-CH` restart, and verifies auth
+  // headers are never sent to the cross-origin destination.
+  // `refetch_returns_headers` controls whether the provider returns auth
+  // headers or empty headers on the restarted initial hop.
+  void RunCriticalChRestartTest(bool refetch_returns_headers) {
+    static constexpr char kIdpHost[] = "idp.example";
+    static constexpr char kDestinationHost[] = "destination.example";
+    static constexpr char kStartPath[] = "/start";
+    static constexpr char kDestinationPath[] = "/destination";
+    static constexpr char kClientHintHeader[] = "Sec-CH-UA-Full-Version-List";
+
+    base::Lock lock;
+    std::vector<net::test_server::HttpRequest::HeaderMap> idp_headers;
+    std::vector<net::test_server::HttpRequest::HeaderMap> destination_headers;
+    GURL destination_url;
+
+    net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+    https_server.SetCertHostnames({kIdpHost, kDestinationHost});
+    https_server.RegisterRequestHandler(base::BindLambdaForTesting(
+        [&](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.relative_url == kStartPath) {
+            {
+              base::AutoLock auto_lock(lock);
+              idp_headers.push_back(request.headers);
+            }
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(net::HTTP_FOUND);
+            response->AddCustomHeader("Location", destination_url.spec());
+            return response;
+          }
+          if (request.relative_url == kDestinationPath) {
+            {
+              base::AutoLock auto_lock(lock);
+              destination_headers.push_back(request.headers);
+            }
+            auto response =
+                std::make_unique<net::test_server::BasicHttpResponse>();
+            response->set_code(net::HTTP_OK);
+            response->set_content_type("text/html");
+            response->AddCustomHeader("Accept-CH", kClientHintHeader);
+            response->AddCustomHeader("Critical-CH", kClientHintHeader);
+            response->set_content("<html><body>destination</body></html>");
+            return response;
+          }
+          return nullptr;
+        }));
+    ASSERT_TRUE(https_server.Start());
+
+    const GURL idp_url = https_server.GetURL(kIdpHost, kStartPath);
+    destination_url = https_server.GetURL(kDestinationHost, kDestinationPath);
+
+    auto mock_provider =
+        std::make_unique<::testing::StrictMock<MockPlatformAuthProvider>>();
+    EXPECT_CALL(*mock_provider, SupportsOriginFiltering())
+        .WillOnce(::testing::Return(false));
+
+    EXPECT_CALL(*mock_provider, GetData(idp_url, _))
+        .WillOnce([](const GURL& url,
+                     PlatformAuthProviderManager::GetDataCallback callback) {
+          std::move(callback).Run(CreateAuthHeaders());
+        })
+        .WillOnce([refetch_returns_headers](
+                      const GURL& url,
+                      PlatformAuthProviderManager::GetDataCallback callback) {
+          std::move(callback).Run(refetch_returns_headers
+                                      ? CreateAuthHeaders()
+                                      : net::HttpRequestHeaders());
+        });
+    EXPECT_CALL(*mock_provider, GetData(::testing::Ne(idp_url), _))
+        .WillRepeatedly(
+            [](const GURL& url,
+               PlatformAuthProviderManager::GetDataCallback callback) {
+              std::move(callback).Run(net::HttpRequestHeaders());
+            });
+    EXPECT_CALL(*mock_provider, Die());
+
+    ScopedSetProviderForTesting set_provider(std::move(mock_provider));
+    SetManagerEnabled(true, base::OnceClosure());
+
+    content::WebContents* web_contents =
+        chrome_test_utils::GetActiveWebContents(this);
+    ASSERT_TRUE(content::NavigateToURL(web_contents, idp_url, destination_url));
+
+    base::AutoLock auto_lock(lock);
+    ASSERT_EQ(idp_headers.size(), 2u);
+    EXPECT_TRUE(idp_headers[0].contains(kAuthHeader1));
+    EXPECT_TRUE(idp_headers[0].contains(kAuthHeader2));
+    EXPECT_EQ(idp_headers[1].contains(kAuthHeader1), refetch_returns_headers);
+    EXPECT_EQ(idp_headers[1].contains(kAuthHeader2), refetch_returns_headers);
+
+    // Verify the Critical-CH restart occurred and neither request to the
+    // cross-origin destination received the auth headers.
+    ASSERT_EQ(destination_headers.size(), 2u);
+    EXPECT_FALSE(destination_headers[0].contains(kClientHintHeader));
+    EXPECT_TRUE(destination_headers[1].contains(kClientHintHeader));
+
+    EXPECT_FALSE(destination_headers[0].contains(kAuthHeader1));
+    EXPECT_FALSE(destination_headers[0].contains(kAuthHeader2));
+    EXPECT_FALSE(destination_headers[1].contains(kAuthHeader1));
+    EXPECT_FALSE(destination_headers[1].contains(kAuthHeader2));
   }
 };
 
@@ -195,6 +323,23 @@ IN_PROC_BROWSER_TEST_F(PlatformAuthNavigationThrottleBrowserTest,
   // Wait for the error page navigation to finish committing.
   content::WaitForLoadStop(web_contents);
   EXPECT_TRUE(callback_invoked);
+}
+
+// Tests that when a navigation redirects cross-origin to a page that triggers
+// a `Critical-CH` restart, auth headers re-attached on the restarted initial
+// hop are removed before following the subsequent cross-origin redirect.
+IN_PROC_BROWSER_TEST_F(PlatformAuthNavigationThrottleBrowserTest,
+                       RemovesAuthHeadersOnCriticalChRestart) {
+  RunCriticalChRestartTest(/*refetch_returns_headers=*/true);
+}
+
+// Tests that when a `Critical-CH` restart occurs and the provider returns empty
+// headers on the restarted initial hop, auth headers removed on the earlier
+// redirect are not re-sent to the cross-origin destination.
+IN_PROC_BROWSER_TEST_F(
+    PlatformAuthNavigationThrottleBrowserTest,
+    RemovesAuthHeadersOnCriticalChRestartWhenRefetchReturnsEmpty) {
+  RunCriticalChRestartTest(/*refetch_returns_headers=*/false);
 }
 
 }  // namespace enterprise_auth
