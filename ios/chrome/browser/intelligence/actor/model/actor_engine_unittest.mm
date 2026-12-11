@@ -2387,6 +2387,125 @@ TEST_F(ActorEngineOriginGatingTest,
             mojom::ActionResultCode::kUrlBlocked);
 }
 
+// Tests that a page action fails with `kCrossOriginNavigation` if the tab
+// navigates to a different origin while the async pre-execution gating check
+// is in flight, even when the user approves the prompt.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_PageAction_CrossOriginNavigationDuringAsyncGatingFails) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+
+  // Navigate to a different origin before the gating decision returns.
+  tab.web_state->SetCurrentURL(GURL("https://other.com/page"));
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kCrossOriginNavigation);
+}
+
+// Tests that a page action still succeeds if the tab navigates to a different
+// path on the same origin while the async pre-execution gating check is in
+// flight.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_PageAction_SameOriginNavigationDuringAsyncGatingSucceeds) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+
+  tab.web_state->SetCurrentURL(GURL("http://localhost:8080/other"));
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+}
+
+// Tests that a page action fails with `kCrossOriginNavigation` if the tab
+// navigates from a non-blank origin to `about:blank` while the async
+// pre-execution gating check is in flight.
+TEST_F(ActorEngineOriginGatingTest,
+       Act_PageAction_NavigationToAboutBlankDuringAsyncGatingFails) {
+  FakeActorTaskInterventionDelegate* intervention_delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  intervention_delegate.autoConfirmInterventions = NO;
+  task_->SetInterventionDelegate(intervention_delegate);
+
+  ControlledTab tab = AddControlledTab(GURL("http://localhost:8080/page"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([intervention_delegate]() {
+    return intervention_delegate.hasPendingNavigationConfirmation;
+  }));
+
+  tab.web_state->SetCurrentURL(GURL("about:blank"));
+  [intervention_delegate runNavigationConfirmationCompletion:YES];
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_FALSE(results[0].tool_result.IsOk());
+  EXPECT_EQ(results[0].tool_result.code(),
+            mojom::ActionResultCode::kCrossOriginNavigation);
+}
+
+// Tests that a page action on `about:blank` succeeds despite `about:blank`
+// having an opaque origin.
+TEST_F(ActorEngineOriginGatingTest, Act_PageAction_AboutBlankSucceeds) {
+  ControlledTab tab = AddControlledTab(GURL("about:blank"));
+
+  optimization_guide::proto::Action action;
+  action.mutable_activate_tab()->set_tab_id(tab.tab_id);
+
+  std::vector<std::unique_ptr<ActorToolRequest>> actions;
+  actions.push_back(std::make_unique<ActorToolRequest>(action));
+  base::test::TestFuture<PerformActionsResult> future;
+  task_->Act(std::move(actions), "Acting", future.GetCallback());
+
+  const std::vector<ActionResult>& results = future.Get().action_results;
+  ASSERT_EQ(1u, results.size());
+  EXPECT_TRUE(results[0].tool_result.IsOk());
+}
+
 // Tests that approving a localhost page action prompt succeeds and caches the
 // origin under `DecisionSource::kCacheWithUserConfirmation`.
 TEST_F(ActorEngineOriginGatingTest,

@@ -20,6 +20,7 @@
 #import "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #import "url/origin.h"
 
+class GURL;
 class PrefService;
 
 namespace origin_gating {
@@ -218,6 +219,7 @@ class ActorEngine : public ToolDelegate {
   // Callback invoked when the pre-execution origin gating check completes.
   void OnPreExecutionGatingDecision(
       base::WeakPtr<web::WebState> web_state,
+      const GURL& gated_url,
       std::unique_ptr<origin_gating::GatingDecisionContext> context,
       origin_gating::GatingDecision decision);
 

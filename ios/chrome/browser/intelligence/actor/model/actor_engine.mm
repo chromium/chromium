@@ -321,6 +321,17 @@ void MergeActionResult(ActionResult& target, ActionResult followup) {
   }
 }
 
+// Returns whether `current_url` has the same origins as `gated_url`.
+// `about:blank` is handled explicitly because `url::Origin::Create` generates
+// a distinct opaque origin nonce on every call.
+bool HasSameCommittedOrigin(const GURL& gated_url, const GURL& current_url) {
+  if (gated_url.IsAboutBlank() && current_url.IsAboutBlank()) {
+    return true;
+  }
+  return url::Origin::Create(gated_url).IsSameOriginWith(
+      url::Origin::Create(current_url));
+}
+
 }  // namespace
 
 PageActionGatingContext::PageActionGatingContext(
@@ -652,13 +663,14 @@ void ActorEngine::ExecuteNextAction() {
           InternalToolErrorCode::kExecutionMissingDependencies)));
       return;
     }
+    const GURL gated_url = web_state->GetLastCommittedURL();
     checker->ComputeGatingDecision(
         std::make_unique<PageActionGatingContext>(web_state),
         origin_gating::GateableEvent(origin_gating::PageActionEvent{
             .destination = web_state->GetLastCommittedURL(),
             .tool = origin_gating::ClientTool(action->GetToolType())}),
         base::BindOnce(&ActorEngine::OnPreExecutionGatingDecision,
-                       weak_ptr_factory_.GetWeakPtr(), web_state));
+                       weak_ptr_factory_.GetWeakPtr(), web_state, gated_url));
     return;
   }
 
@@ -813,11 +825,18 @@ size_t ActorEngine::GetResultIndexForAction(size_t action_index) const {
 
 void ActorEngine::OnPreExecutionGatingDecision(
     base::WeakPtr<web::WebState> web_state,
+    const GURL& gated_url,
     std::unique_ptr<origin_gating::GatingDecisionContext> context,
     origin_gating::GatingDecision decision) {
   if (!web_state) {
     CompleteActions(ActionResult(
         ToolExecutionResult(mojom::ActionResultCode::kTabWentAway)));
+    return;
+  }
+
+  if (!HasSameCommittedOrigin(gated_url, web_state->GetLastCommittedURL())) {
+    CompleteActions(ActionResult(
+        ToolExecutionResult(mojom::ActionResultCode::kCrossOriginNavigation)));
     return;
   }
 
