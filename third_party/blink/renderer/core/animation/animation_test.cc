@@ -560,6 +560,43 @@ TEST_P(AnimationAnimationTestCompositing, SetCurrentTimeAboveMaxTimeDelta) {
               CompositorAnimations::kEffectHasUnsupportedTimingParameters);
 }
 
+TEST_P(AnimationAnimationTestCompositing, SetStartTimeAboveSupportedRange) {
+  ResetWithCompositedAnimation();
+  EXPECT_EQ(CompositorAnimations::kNoFailure,
+            animation->CheckCanStartAnimationOnCompositor(
+                nullptr, StartOnCompositorReason::kGeneric));
+
+  // A small playback rate keeps currentTime well within bounds even when
+  // startTime exceeds the 52-bit microsecond limit (~4.50e9 s = 4.50e12 ms).
+  animation->setPlaybackRate(1e-4);
+  animation->setStartTime(MakeGarbageCollected<V8CSSNumberish>(-1e13),
+                          ASSERT_NO_EXCEPTION);
+  EXPECT_TRUE(animation->CheckCanStartAnimationOnCompositor(
+                  nullptr, StartOnCompositorReason::kGeneric) &
+              CompositorAnimations::kEffectHasUnsupportedTimingParameters);
+}
+
+TEST_P(AnimationAnimationTestCompositing,
+       UpdatePlaybackRateCheckedForCompositorTiming) {
+  ResetWithCompositedAnimation();
+  OptionalEffectTiming* effect_timing = OptionalEffectTiming::Create();
+  effect_timing->setDuration(
+      MakeGarbageCollected<V8UnionCSSNumericValueOrStringOrUnrestrictedDouble>(
+          1e10));  // 1e7 seconds, valid at playbackRate = 1.
+  animation->effect()->updateTiming(effect_timing);
+  UpdateAllLifecyclePhasesForTest();
+  EXPECT_EQ(CompositorAnimations::kNoFailure,
+            animation->CheckCanStartAnimationOnCompositor(
+                nullptr, StartOnCompositorReason::kGeneric));
+
+  // Pending playback rate makes scaled duration (1e7 / 1e-3 = 1e10 s) exceed
+  // the 52-bit microsecond limit.
+  animation->updatePlaybackRate(1e-3);
+  EXPECT_TRUE(animation->CheckCanStartAnimationOnCompositor(
+                  nullptr, StartOnCompositorReason::kGeneric) &
+              CompositorAnimations::kEffectHasUnsupportedTimingParameters);
+}
+
 TEST_P(AnimationAnimationTestNoCompositing, SetCurrentTimeSetsStartTime) {
   EXPECT_TIME(0, GetStartTimeMs(animation));
   animation->setCurrentTime(MakeGarbageCollected<V8CSSNumberish>(1000),

@@ -49,6 +49,7 @@
 #include "third_party/blink/renderer/core/animation/css/compositor_keyframe_value.h"
 #include "third_party/blink/renderer/core/animation/element_animations.h"
 #include "third_party/blink/renderer/core/animation/keyframe_effect_model.h"
+#include "third_party/blink/renderer/core/animation/timing_calculations.h"
 #include "third_party/blink/renderer/core/css/background_color_paint_image_generator.h"
 #include "third_party/blink/renderer/core/css/clip_path_paint_image_generator.h"
 #include "third_party/blink/renderer/core/css/properties/computed_style_utils.h"
@@ -771,7 +772,7 @@ void CompositorAnimations::CancelIncompatibleAnimationsOnCompositor(
 void CompositorAnimations::StartAnimationOnCompositor(
     const Element& element,
     int group,
-    std::optional<double> start_time,
+    std::optional<base::TimeDelta> start_time,
     std::optional<base::TimeDelta> hold_time,
     const Timing& timing,
     const Timing::NormalizedTiming& normalized_timing,
@@ -837,6 +838,21 @@ void CompositorAnimations::AttachCompositedLayers(
       CompositorElementIdNamespace::kPrimaryEffect));
 }
 
+// static
+bool CompositorAnimations::IsSupportedTimeValue(double time_in_seconds) {
+  // Bound to the 52-bit mantissa of a double in microseconds (2^52 us ~=
+  // 4.50e9 s ~= 142.8 years). Integers exceeding 52 bits are quantized when
+  // converted to double; staying within this bound guarantees that converting
+  // between AnimationTimeDelta (double seconds) and base::TimeDelta
+  // (int64_t microseconds) and back preserves strict equality.
+  constexpr double kMaxCompositorTimeSeconds =
+      static_cast<double>(int64_t{1}
+                          << (std::numeric_limits<double>::digits - 1)) /
+      base::Time::kMicrosecondsPerSecond;
+  return std::isfinite(time_in_seconds) &&
+         std::abs(time_in_seconds) < kMaxCompositorTimeSeconds;
+}
+
 bool CompositorAnimations::ConvertTimingForCompositor(
     const Timing& timing,
     const Timing::NormalizedTiming& normalized_timing,
@@ -847,71 +863,92 @@ bool CompositorAnimations::ConvertTimingForCompositor(
     bool is_boundary_aligned) {
   timing.AssertValid();
 
-  if (animation_playback_rate == 0)
+  if (!std::isfinite(animation_playback_rate) ||
+      TimingCalculations::IsWithinAnimationTimeEpsilon(
+          0, animation_playback_rate)) {
     return false;
+  }
 
   // FIXME: Compositor does not know anything about endDelay.
-  if (!normalized_timing.end_delay.is_zero())
+  if (!normalized_timing.end_delay.is_zero()) {
     return false;
+  }
 
   if (!timing.iteration_count ||
       normalized_timing.iteration_duration.is_zero() ||
-      normalized_timing.iteration_duration.is_max())
-    return false;
-
-  DCHECK(animation_playback_rate);
-  base::TimeDelta delay =
-      base::Seconds(normalized_timing.start_delay.InSecondsF());
-  if (delay.is_max() || delay.is_min()) {
+      normalized_timing.iteration_duration.is_max()) {
     return false;
   }
-  out.start_delay = delay;
 
-  if (hold_time && (hold_time->is_max() || hold_time->is_min())) {
+  const double adjusted_iteration_count =
+      std::isfinite(timing.iteration_count)
+          ? timing.iteration_count
+          : std::numeric_limits<double>::infinity();
+  const double abs_playback_rate = std::abs(animation_playback_rate);
+  if (!std::isfinite(adjusted_iteration_count) &&
+      (animation_playback_rate < 0 ||
+       !IsSupportedTimeValue(abs_playback_rate))) {
     return false;
   }
+
+  // gfx::KeyframeModel::TrimTimeToCurrentIteration() stores the current
+  // iteration index in a 32-bit signed int.
+  const double iteration_start = timing.iteration_start;
+  constexpr double kMaxIterationIndex = std::numeric_limits<int>::max();
+  if (iteration_start > kMaxIterationIndex ||
+      (std::isfinite(adjusted_iteration_count) &&
+       iteration_start + adjusted_iteration_count > kMaxIterationIndex)) {
+    return false;
+  }
+
+  // Compute the full time range [min_time_s, max_time_s] the composited
+  // animation can produce, accounting for start_delay, duration,
+  // iteration_start, and hold_time. Dividing by |playback_rate| < 1 stretches
+  // the range in timeline time; a larger playback rate squeezes it.
+  // TODO(crbug.com/401244300): Consider treating animations with an effectively
+  // infinite iteration duration as static, since they don't require ticking on
+  // the compositor or main.
+  const double start_delay_s = normalized_timing.start_delay.InSecondsF();
+  const double iteration_duration_s =
+      normalized_timing.iteration_duration.InSecondsF();
+  const double duration_s =
+      std::isfinite(adjusted_iteration_count)
+          ? iteration_duration_s * std::max(1.0, adjusted_iteration_count)
+          : iteration_duration_s;
+  const double start_offset_s = iteration_duration_s * iteration_start;
+
+  double min_time_s = std::min(0.0, start_delay_s);
+  double max_time_s = std::max(0.0, start_delay_s) + duration_s;
+  // In cc, `hold_time` is the animation's current time at which the compositor
+  // holds until the animation starts (computed from main-thread currentTime
+  // during eligibility checks), and may lie outside the effect's active range.
+  if (hold_time) {
+    const double hold_time_s = hold_time->InSecondsF();
+    min_time_s = std::min(min_time_s, hold_time_s);
+    max_time_s = std::max(max_time_s, hold_time_s);
+  }
+  max_time_s += start_offset_s;
+
+  if (abs_playback_rate < 1) {
+    min_time_s /= abs_playback_rate;
+    max_time_s /= abs_playback_rate;
+  }
+  if (!IsSupportedTimeValue(min_time_s) || !IsSupportedTimeValue(max_time_s) ||
+      !IsSupportedTimeValue(max_time_s - min_time_s)) {
+    return false;
+  }
+
+  out.start_delay = base::Seconds(start_delay_s);
   out.hold_time = hold_time;
-
-  out.adjusted_iteration_count = std::isfinite(timing.iteration_count)
-                                     ? timing.iteration_count
-                                     : std::numeric_limits<double>::infinity();
+  out.adjusted_iteration_count = adjusted_iteration_count;
   out.scaled_duration = normalized_timing.iteration_duration;
   out.direction = timing.direction;
-
   out.playback_rate = animation_playback_rate;
   out.fill_mode = timing.fill_mode == Timing::FillMode::AUTO
                       ? Timing::FillMode::NONE
                       : timing.fill_mode;
   out.auto_fills_on_finish = is_monotonic_timeline || is_boundary_aligned;
-
-  out.iteration_start = timing.iteration_start;
-
-  // Verify that timing calculations will be correct in gfx::KeyframeModel,
-  // which uses times in base::TimeDelta rather than AnimationTimeDelta.
-  // AnimationTimeDelta is backed by a double or int64 depending on the compile
-  // options. base::TimeDelta is backed by an int64. Thus, base::TimeDelta
-  // saturates at a much lower time delta. The largest quantity worked with
-  // is the active duration or scaled active duration depending on the magnitude
-  // of the playback rate. If this value cannot be expressed in int64, then we
-  // cannot composite the animation.
-  // TODO(crbug.com/401244300): Consider treating animations with an effectively
-  // infinite iteration duration as static, since they don't require ticking on
-  // the compositor or main.
-  AnimationTimeDelta duration_saturation_check = out.scaled_duration;
-  if (animation_playback_rate < 0) {
-    // When the playback rate is positive, we only require that a single
-    // iteration has a finite duration; however, when negative, the entire
-    // active duration must be finite.
-    duration_saturation_check *= out.adjusted_iteration_count;
-  }
-  if (std::abs(animation_playback_rate) < 1) {
-    duration_saturation_check /= std::abs(animation_playback_rate);
-  }
-  // base::TimeDelta ticks are in microseconds.
-  if (duration_saturation_check.InSecondsF() >
-      std::numeric_limits<int64_t>::max() / 1e6) {
-    return false;
-  }
+  out.iteration_start = iteration_start;
 
   DCHECK_GT(out.scaled_duration, AnimationTimeDelta());
   DCHECK(out.adjusted_iteration_count > 0 ||
@@ -1037,7 +1074,7 @@ void CompositorAnimations::GetAnimationOnCompositor(
     const Timing& timing,
     const Timing::NormalizedTiming& normalized_timing,
     int group,
-    std::optional<double> start_time,
+    std::optional<base::TimeDelta> start_time,
     std::optional<base::TimeDelta> hold_time,
     const KeyframeEffectModelBase& effect,
     Vector<std::unique_ptr<cc::KeyframeModel>>& keyframe_models,
@@ -1046,9 +1083,10 @@ void CompositorAnimations::GetAnimationOnCompositor(
     bool is_boundary_aligned) {
   DCHECK(keyframe_models.empty());
   CompositorTiming compositor_timing;
-  [[maybe_unused]] bool timing_valid = ConvertTimingForCompositor(
+  bool timing_valid = ConvertTimingForCompositor(
       timing, normalized_timing, hold_time, compositor_timing,
       animation_playback_rate, is_monotonic_timeline, is_boundary_aligned);
+  CHECK(timing_valid);
 
   auto properties = effect.DynamicProperties();
   DCHECK(!properties.empty());
@@ -1192,8 +1230,8 @@ void CompositorAnimations::GetAnimationOnCompositor(
                                   std::move(target_property_id.value()));
 
     if (start_time) {
-      keyframe_model->set_start_time(base::TimeTicks() +
-                                     base::Seconds(start_time.value()));
+      CHECK(IsSupportedTimeValue(start_time->InSecondsF()));
+      keyframe_model->set_start_time(base::TimeTicks() + start_time.value());
     }
 
     // By default, it is a kInvalidElementId.

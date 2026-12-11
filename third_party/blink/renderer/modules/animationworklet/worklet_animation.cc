@@ -136,7 +136,7 @@ void StartEffectOnCompositor(CompositorAnimation* animation,
       target, target.ComputedStyleRef(), target.ParentComputedStyle());
 
   int group = 0;
-  std::optional<double> start_time = std::nullopt;
+  std::optional<base::TimeDelta> start_time = std::nullopt;
 
   // Normally the playback rate of a blink animation gets translated into
   // equivalent playback rate of cc::KeyframeModels.

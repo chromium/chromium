@@ -460,6 +460,7 @@ class CORE_EXPORT Animation : public EventTarget,
 
   bool IsInDisplayLockedSubtree();
 
+  std::optional<base::TimeDelta> ComputeCompositorStartTime() const;
   std::optional<base::TimeDelta> ComputeCompositorHoldTime() const;
 
   // Updates |animation_missing_compositor_elements_| and marks the
@@ -578,6 +579,17 @@ class CORE_EXPORT Animation : public EventTarget,
   // `compositor_property_animations_have_no_effect_` is true, ensuring its
   // no-visible-change result remains valid.
   bool CalculateAnimationHasNoEffect(const KeyframeEffect*) const;
+
+  // Returns true if the animation should be started on the compositor with an
+  // explicit start time rather than a hold time. An explicit start time is used
+  // for synchronous updates where the compositor start time must align
+  // precisely with the specified time (e.g. after calling setStartTime).
+  // Scroll-driven animations always use this mode even if it causes a
+  // discontinuity in the current time calculation. Asynchronous updates (such
+  // as updating the playback rate) have an associated pending play or pending
+  // pause task and instead preserve the current time via a hold time, even if
+  // start_time_ is set.
+  bool ShouldSetCompositorStartTime() const;
 
   void CheckCanStartAnimationOnCompositorInternal();
   void CreateCompositorAnimation(std::optional<int> replaced_cc_animation_id);

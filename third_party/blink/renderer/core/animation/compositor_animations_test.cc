@@ -1001,6 +1001,129 @@ TEST_P(AnimationCompositorAnimationsTest,
 }
 
 TEST_P(AnimationCompositorAnimationsTest,
+       ConvertTimingForCompositorTimeRangeBounds) {
+  // 2^52 microseconds ~= 4.5036e9 seconds.
+  constexpr double kAboveLimitSeconds = 5e9;
+  constexpr double kHalfOverLimitSeconds = 3e9;
+
+  EXPECT_TRUE(CompositorAnimations::IsSupportedTimeValue(0.0));
+  EXPECT_TRUE(CompositorAnimations::IsSupportedTimeValue(4.5e9));
+  EXPECT_TRUE(CompositorAnimations::IsSupportedTimeValue(-4.5e9));
+  EXPECT_FALSE(CompositorAnimations::IsSupportedTimeValue(kAboveLimitSeconds));
+  EXPECT_FALSE(CompositorAnimations::IsSupportedTimeValue(-kAboveLimitSeconds));
+  EXPECT_FALSE(CompositorAnimations::IsSupportedTimeValue(
+      std::numeric_limits<double>::infinity()));
+  EXPECT_FALSE(CompositorAnimations::IsSupportedTimeValue(
+      std::numeric_limits<double>::quiet_NaN()));
+
+  auto reset_timing = [&]() {
+    timing_ = Timing();
+    timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(10);
+    timing_.iteration_count = 1;
+  };
+
+  // Start delay above 52-bit microsecond limit (even though < INT64_MAX us).
+  reset_timing();
+  timing_.start_delay =
+      Timing::Delay(ANIMATION_TIME_DELTA_FROM_SECONDS(kAboveLimitSeconds));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+  timing_.start_delay =
+      Timing::Delay(ANIMATION_TIME_DELTA_FROM_SECONDS(-kAboveLimitSeconds));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // Start delay divided by small playback rate exceeds limit.
+  reset_timing();
+  timing_.start_delay = Timing::Delay(ANIMATION_TIME_DELTA_FROM_SECONDS(1e7));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1e-3));
+
+  // Iteration duration above 52-bit limit or exceeding limit when scaled.
+  reset_timing();
+  timing_.iteration_duration =
+      ANIMATION_TIME_DELTA_FROM_SECONDS(kAboveLimitSeconds);
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+  timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(1e7);
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1e-3));
+
+  // Finite active duration exceeding limit with positive playback rate.
+  reset_timing();
+  timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(1e6);
+  timing_.iteration_count = 1e4;
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // Infinite iterations with positive playback rate remains supported, while
+  // negative playback rate is rejected.
+  reset_timing();
+  timing_.iteration_count = std::numeric_limits<double>::infinity();
+  EXPECT_TRUE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, -1.0));
+
+  // start_offset = duration * iteration_start exceeding 52-bit limit.
+  reset_timing();
+  timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_SECONDS(1e6);
+  timing_.iteration_start = 1e4;
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // Iteration index exceeding 32-bit int limit even with short duration.
+  reset_timing();
+  timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_MILLISECONDS(1);
+  timing_.iteration_start = 3e9;
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+  reset_timing();
+  timing_.iteration_duration = ANIMATION_TIME_DELTA_FROM_MILLISECONDS(1);
+  timing_.iteration_count = 3e9;
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // active_duration + start_offset exceeding limit when each fits individually.
+  reset_timing();
+  timing_.iteration_duration =
+      ANIMATION_TIME_DELTA_FROM_SECONDS(kHalfOverLimitSeconds);
+  timing_.iteration_count = 1;
+  timing_.iteration_start = 1;
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // end_time = start_delay + active_duration exceeding limit when each fits.
+  reset_timing();
+  timing_.start_delay =
+      Timing::Delay(ANIMATION_TIME_DELTA_FROM_SECONDS(kHalfOverLimitSeconds));
+  timing_.iteration_duration =
+      ANIMATION_TIME_DELTA_FROM_SECONDS(kHalfOverLimitSeconds);
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1.0));
+
+  // Hold time above limit, or exceeding limit when divided by playback rate or
+  // offset by start_delay.
+  reset_timing();
+  EXPECT_FALSE(CompositorAnimations::ConvertTimingForCompositor(
+      timing_, NormalizedTiming(timing_), base::Seconds(kAboveLimitSeconds),
+      compositor_timing_, 1.0));
+  EXPECT_FALSE(CompositorAnimations::ConvertTimingForCompositor(
+      timing_, NormalizedTiming(timing_), base::Seconds(1e7),
+      compositor_timing_, 1e-3));
+  timing_.start_delay =
+      Timing::Delay(ANIMATION_TIME_DELTA_FROM_SECONDS(-kHalfOverLimitSeconds));
+  EXPECT_FALSE(CompositorAnimations::ConvertTimingForCompositor(
+      timing_, NormalizedTiming(timing_), base::Seconds(kHalfOverLimitSeconds),
+      compositor_timing_, 1.0));
+
+  // Zero and sub-epsilon playback rates are rejected.
+  reset_timing();
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 0.0));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_, 1e-120));
+
+  // A large playback rate squeezes the timeline range for finite animations,
+  // but is rejected for infinite animations where ticking overflows local_time.
+  reset_timing();
+  EXPECT_TRUE(ConvertTimingForCompositor(timing_, compositor_timing_,
+                                         kAboveLimitSeconds));
+  EXPECT_TRUE(ConvertTimingForCompositor(timing_, compositor_timing_,
+                                         -kAboveLimitSeconds));
+  timing_.iteration_count = std::numeric_limits<double>::infinity();
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_,
+                                          kAboveLimitSeconds));
+  EXPECT_FALSE(ConvertTimingForCompositor(timing_, compositor_timing_,
+                                          std::numeric_limits<double>::max()));
+}
+
+TEST_P(AnimationCompositorAnimationsTest,
        ConvertTimingForCompositorIterationStart) {
   timing_.iteration_start = 2.2;
   EXPECT_TRUE(ConvertTimingForCompositor(timing_, compositor_timing_));
@@ -3180,7 +3303,7 @@ TEST_P(AnimationCompositorAnimationsTest,
         width: 10px;
         height: 150px;
         background: green;
-        animation: move 1s 2222222200000;
+        animation: move 1s 2000000000;
       }
     </style>
     <div id="target"></div>
@@ -3192,16 +3315,18 @@ TEST_P(AnimationCompositorAnimationsTest,
             animation->CheckCanStartAnimationOnCompositor(
                 GetDocument().View()->GetPaintArtifactCompositor(),
                 StartOnCompositorReason::kGeneric));
-  // Setting a small negative playback rate has the following effects:
-  // The scaled active duration in microseconds now exceeds the max
-  // for an int64. Since the playback rate is negative we need to jump
-  // to the end and play backwards, which triggers problems with math
-  // involving infinity.
+  // Setting a small negative playback rate scales the active duration beyond
+  // the 52-bit double-mantissa microsecond limit (~4.50e9 s). Since the
+  // playback rate is negative we also need to jump to the end and play
+  // backwards, so this must not be composited.
   animation->setPlaybackRate(-0.01);
-  EXPECT_TRUE(CompositorAnimations::kInvalidAnimationOrEffect &
-              animation->CheckCanStartAnimationOnCompositor(
-                  GetDocument().View()->GetPaintArtifactCompositor(),
-                  StartOnCompositorReason::kGeneric));
+  CompositorAnimations::FailureReasons reasons =
+      animation->CheckCanStartAnimationOnCompositor(
+          GetDocument().View()->GetPaintArtifactCompositor(),
+          StartOnCompositorReason::kGeneric);
+  EXPECT_TRUE(CompositorAnimations::kInvalidAnimationOrEffect & reasons);
+  EXPECT_TRUE(CompositorAnimations::kEffectHasUnsupportedTimingParameters &
+              reasons);
 }
 
 class ScopedBackgroundColorPaintImageGenerator {

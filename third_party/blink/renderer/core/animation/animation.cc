@@ -120,17 +120,6 @@ namespace {
 #define VERIFY_PAINT_CLEAN_LOG_ONCE()
 #endif
 
-// Ensure the time is bounded such that it can be resolved to microsecond
-// accuracy. Beyond this limit, we can effectively stall an animation when
-// ticking (i.e. b + delta == b for high enough floating point value of b).
-// Furthermore, we can encounter numeric overflows when converting to a
-// time format that is backed by a 64-bit integer.
-bool SupportedTimeValue(double time_in_ms) {
-  return std::abs(time_in_ms) < std::pow(std::numeric_limits<double>::radix,
-                                         std::numeric_limits<double>::digits) /
-                                    1000;
-}
-
 enum class PseudoPriority {
   kNone,
   kScrollMarkerGroupBefore,
@@ -2530,8 +2519,8 @@ Animation::CheckCanStartAnimationOnCompositor(
     }
     compositing_decision_.disposition |=
         keyframe_effect->CheckCanStartAnimationOnCompositor(
-            paint_artifact_compositor, compositing_decision_, playback_rate_,
-            start_reason);
+            paint_artifact_compositor, compositing_decision_,
+            EffectivePlaybackRate(), start_reason);
   }
   return compositing_decision_.disposition;
 }
@@ -2556,12 +2545,23 @@ void Animation::CheckCanStartAnimationOnCompositorInternal() {
   }
 
   // Animation times with large magnitudes cannot be accurately reflected by
-  // TimeTicks. These animations will stall, be finished next frame, or
-  // stuck in the before phase. In any case, there will be no visible changes
-  // after the initial frame.
+  // TimeTicks / TimeDelta. These animations will stall, be finished next frame,
+  // or be stuck in the before phase. In any case, there will be no visible
+  // changes after the initial frame.
   std::optional<AnimationTimeDelta> current_time = CurrentTimeInternal();
-  if (current_time.has_value() &&
-      !SupportedTimeValue(current_time.value().InMillisecondsF())) {
+  if (current_time.has_value() && !CompositorAnimations::IsSupportedTimeValue(
+                                      current_time.value().InSecondsF())) {
+    compositing_decision_.disposition |=
+        CompositorAnimations::kEffectHasUnsupportedTimingParameters;
+  }
+
+  // Similarly, when starting on the compositor with an explicit start time,
+  // verify that the computed compositor start time fits within the supported
+  // range (including any negative playback rate offset).
+  if (ShouldSetCompositorStartTime() &&
+      !TimingCalculations::IsWithinAnimationTimeEpsilon(
+          0, EffectivePlaybackRate()) &&
+      !ComputeCompositorStartTime().has_value()) {
     compositing_decision_.disposition |=
         CompositorAnimations::kEffectHasUnsupportedTimingParameters;
   }
@@ -2640,6 +2640,29 @@ void Animation::OnActivePhaseStateChange(bool in_active_phase) {
   } else {
     SetCompositorPending(CompositorPendingReason::kPendingCancel);
   }
+}
+
+bool Animation::ShouldSetCompositorStartTime() const {
+  return timeline_ && start_time_ &&
+         (timeline_->IsScrollSnapshotTimeline() || !PendingInternal());
+}
+
+std::optional<base::TimeDelta> Animation::ComputeCompositorStartTime() const {
+  if (!ShouldSetCompositorStartTime()) {
+    return std::nullopt;
+  }
+  double playback_rate = EffectivePlaybackRate();
+  if (TimingCalculations::IsWithinAnimationTimeEpsilon(0, playback_rate)) {
+    return std::nullopt;
+  }
+  AnimationTimeDelta start_time = timeline_->ZeroTime() + start_time_.value();
+  if (playback_rate < 0) {
+    start_time = start_time - (EffectEnd() / std::abs(playback_rate));
+  }
+  if (!CompositorAnimations::IsSupportedTimeValue(start_time.InSecondsF())) {
+    return std::nullopt;
+  }
+  return base::Seconds(start_time.InSecondsF());
 }
 
 std::optional<base::TimeDelta> Animation::ComputeCompositorHoldTime() const {
@@ -2752,38 +2775,19 @@ void Animation::StartAnimationOnCompositor(
   DCHECK(!TimingCalculations::IsWithinAnimationTimeEpsilon(
       0, EffectivePlaybackRate()));
 
-  bool reversed = EffectivePlaybackRate() < 0;
-
-  std::optional<AnimationTimeDelta> start_time;
+  // Start the animation on the compositor with either an explicit start time or
+  // a hold time (see ShouldSetCompositorStartTime()).
+  std::optional<base::TimeDelta> start_time;
   std::optional<base::TimeDelta> hold_time;
-
-  // Start the animation on the compositor with either a start time or a
-  // hold time. The start time is used for synchronous updates where the
-  // compositor start time must be in precise alignment with the specified time
-  // (e.g. after calling setStartTime). Scroll-driven animations always use this
-  // mode even if it causes a discontinuity in the current time calculation.
-
-  // Asynchronous updates such as updating the playback rate preserve current
-  // time for a time-based animation even if the start time is set.
-  // Asynchronous updates have an associated pending play or pending pause
-  // task associated with them.
-  if (start_time_ &&
-      (timeline()->IsScrollSnapshotTimeline() || !PendingInternal())) {
-    start_time = timeline_->ZeroTime() + start_time_.value();
-    if (reversed) {
-      start_time =
-          start_time.value() - (EffectEnd() / fabs(EffectivePlaybackRate()));
-    }
+  if (ShouldSetCompositorStartTime()) {
+    start_time = ComputeCompositorStartTime();
+    CHECK(start_time.has_value());
   } else {
     hold_time = ComputeCompositorHoldTime();
   }
 
   DCHECK_NE(compositor_group_, PendingAnimations::kCompositorGroupAutoAssign);
   DCHECK(To<KeyframeEffect>(content_.Get()));
-  std::optional<double> start_time_s;
-  if (start_time) {
-    start_time_s = start_time.value().InSecondsF();
-  }
 
   const Timing::NormalizedTiming& timing = effect()->NormalizedTiming();
   bool boundary_aligned = EffectivePlaybackRate() >= 0
@@ -2792,7 +2796,7 @@ void Animation::StartAnimationOnCompositor(
 
   To<KeyframeEffect>(content_.Get())
       ->StartAnimationOnCompositor(
-          compositor_group_, start_time_s, hold_time, EffectivePlaybackRate(),
+          compositor_group_, start_time, hold_time, EffectivePlaybackRate(),
           /*compositor_animation=*/nullptr,
           timeline()->IsMonotonicallyIncreasing(), boundary_aligned);
 }
