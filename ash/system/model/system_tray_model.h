@@ -21,7 +21,6 @@ class LocaleModel;
 struct RelaunchNotificationState;
 class SessionLengthLimitModel;
 class SystemTrayClient;
-class TracingModel;
 class TrayNetworkStateModel;
 class UpdateModel;
 class VirtualKeyboardModel;
@@ -50,7 +49,6 @@ class ASH_EXPORT SystemTrayModel : public SystemTray {
       const DeviceEnterpriseInfo& device_enterprise_info) override;
   void SetEnterpriseAccountDomainInfo(
       const std::string& account_domain_manager) override;
-  void SetPerformanceTracingIconVisible(bool visible) override;
   void SetLocaleList(std::vector<LocaleInfo> locale_list,
                      const std::string& current_locale_iso_code) override;
   void ShowUpdateIcon(UpdateSeverity severity,
@@ -82,7 +80,6 @@ class ASH_EXPORT SystemTrayModel : public SystemTray {
   SessionLengthLimitModel* session_length_limit() {
     return session_length_limit_.get();
   }
-  TracingModel* tracing() { return tracing_.get(); }
   UpdateModel* update_model() { return update_model_.get(); }
   VirtualKeyboardModel* virtual_keyboard() { return virtual_keyboard_.get(); }
   TrayNetworkStateModel* network_state_model() {
@@ -103,7 +100,6 @@ class ASH_EXPORT SystemTrayModel : public SystemTray {
   std::unique_ptr<EnterpriseDomainModel> enterprise_domain_;
   std::unique_ptr<LocaleModel> locale_;
   std::unique_ptr<SessionLengthLimitModel> session_length_limit_;
-  std::unique_ptr<TracingModel> tracing_;
   std::unique_ptr<UpdateModel> update_model_;
   std::unique_ptr<VirtualKeyboardModel> virtual_keyboard_;
   std::unique_ptr<TrayNetworkStateModel> network_state_model_;

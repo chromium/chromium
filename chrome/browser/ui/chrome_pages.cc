@@ -80,7 +80,6 @@
 #include "url/url_util.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "ash/constants/webui_url_constants.h"
 #include "ash/webui/settings/public/constants/routes_util.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chrome/browser/ui/settings_window_manager_chromeos.h"
@@ -436,12 +435,6 @@ void ShowChromeEnterpriseReleaseNotes(BrowserWindowInterface* browser) {
 
 void ShowBetaForum(BrowserWindowInterface* browser) {
   ShowSingletonTab(browser, GURL(kChromeBetaForumURL));
-}
-
-void ShowSlow(BrowserWindowInterface* browser) {
-#if BUILDFLAG(IS_CHROMEOS)
-  ShowSingletonTab(browser, GURL(ash::kChromeUISlowURL));
-#endif
 }
 
 GURL GetSettingsUrl(std::string_view sub_page) {

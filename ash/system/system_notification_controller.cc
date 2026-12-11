@@ -22,7 +22,6 @@
 #include "ash/system/privacy/screen_security_controller.h"
 #include "ash/system/privacy_hub/privacy_hub_notification_controller.h"
 #include "ash/system/session/session_limit_notification_controller.h"
-#include "ash/system/tracing_notification_controller.h"
 #include "ash/system/update/update_notification_controller.h"
 #include "ui/message_center/message_center.h"
 
@@ -44,7 +43,6 @@ SystemNotificationController::SystemNotificationController()
       privacy_hub_(std::make_unique<PrivacyHubNotificationController>()),
       screen_security_controller_(std::make_unique<ScreenSecurityController>()),
       session_limit_(std::make_unique<SessionLimitNotificationController>()),
-      tracing_(std::make_unique<TracingNotificationController>()),
       update_(std::make_unique<UpdateNotificationController>()),
       wifi_toggle_(std::make_unique<WifiToggleNotificationController>()) {
   privacy_indicators_controller_ =

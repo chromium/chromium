@@ -70,9 +70,6 @@ class ASH_PUBLIC_EXPORT SystemTrayClient {
   // Show OS smart privacy settings.
   virtual void ShowSmartPrivacySettings() = 0;
 
-  // Shows the page that lets you disable performance tracing.
-  virtual void ShowChromeSlow() = 0;
-
   // Shows settings related to input methods.
   virtual void ShowIMESettings() = 0;
 

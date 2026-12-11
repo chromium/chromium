@@ -67,7 +67,6 @@ class SystemTrayClientImpl : public ash::SystemTrayClient,
   // Wrappers around ash::mojom::SystemTray interface:
   void SetPrimaryTrayEnabled(bool enabled);
   void SetPrimaryTrayVisible(bool visible);
-  void SetPerformanceTracingIconVisible(bool visible);
   void SetLocaleList(std::vector<ash::LocaleInfo> locale_list,
                      const std::string& current_locale_iso_code);
   void SetShowEolNotice(bool show, bool eol_passed_recently);
@@ -89,7 +88,6 @@ class SystemTrayClientImpl : public ash::SystemTrayClient,
   void ShowPrivacyHubSettings() override;
   void ShowSpeakOnMuteDetectionSettings() override;
   void ShowSmartPrivacySettings() override;
-  void ShowChromeSlow() override;
   void ShowIMESettings() override;
   void ShowConnectedDevicesSettings() override;
   void ShowTetherNetworkSettings() override;

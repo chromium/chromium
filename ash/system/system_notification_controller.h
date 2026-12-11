@@ -25,7 +25,6 @@ class PrivacyIndicatorsController;
 class ScreenSecurityController;
 class SessionLimitNotificationController;
 class SessionStateNotificationBlockerTest;
-class TracingNotificationController;
 class UpdateNotificationController;
 class WifiToggleNotificationController;
 
@@ -78,7 +77,6 @@ class SystemNotificationController {
   std::unique_ptr<PrivacyIndicatorsController> privacy_indicators_controller_;
   const std::unique_ptr<ScreenSecurityController> screen_security_controller_;
   const std::unique_ptr<SessionLimitNotificationController> session_limit_;
-  const std::unique_ptr<TracingNotificationController> tracing_;
   const std::unique_ptr<UpdateNotificationController> update_;
   const std::unique_ptr<WifiToggleNotificationController> wifi_toggle_;
 };

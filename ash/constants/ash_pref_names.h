@@ -4082,13 +4082,6 @@ inline constexpr char kCustomizationDefaultWallpaperURL[] =
     "customization.default_wallpaper_url";
 
 //-----------------------------------------------------------------------------
-// Slow UI related Prefs
-//-----------------------------------------------------------------------------
-
-inline constexpr char kPerformanceTracingEnabled[] =
-    "feedback.performance_tracing_enabled";
-
-//-----------------------------------------------------------------------------
 // Apps related Prefs
 //-----------------------------------------------------------------------------
 

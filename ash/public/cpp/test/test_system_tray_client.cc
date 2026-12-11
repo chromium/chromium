@@ -49,8 +49,6 @@ void TestSystemTrayClient::ShowStorageSettings() {}
 
 void TestSystemTrayClient::ShowPowerSettings() {}
 
-void TestSystemTrayClient::ShowChromeSlow() {}
-
 void TestSystemTrayClient::ShowIMESettings() {}
 
 void TestSystemTrayClient::ShowConnectedDevicesSettings() {

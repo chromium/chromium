@@ -21,7 +21,6 @@
 #include "ui/base/ime/ash/input_method_manager.h"
 
 class ApplicationLocaleStorage;
-class ContentTracingManager;
 class PrefRegistrySimple;
 class PrefService;
 
@@ -170,9 +169,7 @@ class Preferences : public sync_preferences::PrefServiceSyncableObserver,
   raw_ptr<sync_preferences::PrefServiceSyncable> prefs_;
 
   raw_ptr<input_method::InputMethodManager> input_method_manager_;
-  std::unique_ptr<ContentTracingManager> tracing_manager_;
 
-  BooleanPrefMember performance_tracing_enabled_;
   BooleanPrefMember tap_to_click_enabled_;
   BooleanPrefMember three_finger_click_enabled_;
   BooleanPrefMember unified_desktop_enabled_by_default_;

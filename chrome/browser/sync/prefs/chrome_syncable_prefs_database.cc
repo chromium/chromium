@@ -224,7 +224,7 @@ enum {
   kNetworkQualities = 100160,
   // kNtpAppPageNames = 100161, (deprecated)
   // kPageColors = 100162, (deprecated)
-  kPerformanceTracingEnabled = 100163,
+  // kPerformanceTracingEnabled = 100163, (deprecated)
   kPluginsAlwaysOpenPdfExternally = 100164,
   // kPrivacySandboxApisEnabled = 100165, (deprecated)
   // kPrivacySandboxRelatedWebsiteSetsEnabled = 100166, (deprecated)
@@ -1871,13 +1871,6 @@ constexpr auto kChromeSyncablePrefsAllowlist = base::MakeFixedFlatMap<
       sync_preferences::PrefSensitivity::kNone,
       sync_preferences::MergeBehavior::kNone,
       sync_preferences::WriteBehavior::kWriteToBoth}},
-#if BUILDFLAG(IS_CHROMEOS)
-    {ash::prefs::kPerformanceTracingEnabled,
-     {syncable_prefs_ids::kPerformanceTracingEnabled, syncer::PREFERENCES,
-      sync_preferences::PrefSensitivity::kNone,
-      sync_preferences::MergeBehavior::kNone,
-      sync_preferences::WriteBehavior::kWriteToBoth}},
-#endif
     {prefs::kPluginsAlwaysOpenPdfExternally,
      {syncable_prefs_ids::kPluginsAlwaysOpenPdfExternally, syncer::PREFERENCES,
       sync_preferences::PrefSensitivity::kNone,

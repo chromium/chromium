@@ -149,9 +149,6 @@ inline constexpr char kChromeUISanitizeAppURL[] = "chrome://sanitize";
 inline constexpr char kChromeUISensorInfoHost[] = "sensor-info";
 inline constexpr char kChromeUISetTimeHost[] = "set-time";
 inline constexpr char kChromeUISetTimeURL[] = "chrome://set-time/";
-inline constexpr char kChromeUISlowHost[] = "slow";
-inline constexpr char kChromeUISlowTraceHost[] = "slow_trace";
-inline constexpr char kChromeUISlowURL[] = "chrome://slow/";
 inline constexpr char kChromeUISmbCredentialsHost[] = "smb-credentials-dialog";
 inline constexpr char kChromeUISmbCredentialsURL[] =
     "chrome://smb-credentials-dialog/";

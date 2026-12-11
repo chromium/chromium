@@ -37,7 +37,6 @@ class ASH_PUBLIC_EXPORT TestSystemTrayClient : public SystemTrayClient {
   void ShowDarkModeSettings() override;
   void ShowStorageSettings() override;
   void ShowPowerSettings() override;
-  void ShowChromeSlow() override;
   void ShowIMESettings() override;
   void ShowConnectedDevicesSettings() override;
   void ShowTetherNetworkSettings() override;

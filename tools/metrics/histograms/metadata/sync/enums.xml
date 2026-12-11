@@ -585,7 +585,7 @@ chromium-metrics-reviews@google.com.
   <int value="100160" label="NetworkQualities"/>
   <int value="100161" label="(obsolete) NtpAppPageNames"/>
   <int value="100162" label="(obsolete, no longer synced) PageColors"/>
-  <int value="100163" label="PerformanceTracingEnabled"/>
+  <int value="100163" label="(obsolete) PerformanceTracingEnabled"/>
   <int value="100164" label="PluginsAlwaysOpenPdfExternally"/>
   <int value="100165" label="(obsolete) PrivacySandboxApisEnabled"/>
   <int value="100166"

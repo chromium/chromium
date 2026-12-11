@@ -57,10 +57,6 @@ class ASH_EXPORT SystemTray {
   virtual void SetEnterpriseAccountDomainInfo(
       const std::string& account_domain_manager) = 0;
 
-  // Shows or hides an item in the system tray indicating that performance
-  // tracing is running.
-  virtual void SetPerformanceTracingIconVisible(bool visible) = 0;
-
   // Sets the list of supported UI locales. |current_locale_iso_code| refers to
   // the locale currently used by the UI.
   virtual void SetLocaleList(std::vector<LocaleInfo> locale_list,

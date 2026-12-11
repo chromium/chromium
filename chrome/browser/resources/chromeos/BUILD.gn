@@ -44,7 +44,6 @@ group("resources") {
     "sensor_info:resources",
     "set_time_dialog:resources",
     "skyvault:resources",
-    "slow:resources",
     "smb_shares:resources",
     "supervision:resources",
     "sys_internals:resources",

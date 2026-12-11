@@ -50,7 +50,6 @@
 #include "chrome/browser/ash/system/input_device_settings.h"
 #include "chrome/browser/ash/system/timezone_resolver_manager.h"
 #include "chrome/browser/ash/system/timezone_util.h"
-#include "chrome/browser/ui/ash/system/system_tray_client_impl.h"
 #include "chromeos/ash/components/dbus/pciguard/pciguard_client.h"
 #include "chromeos/ash/components/dbus/update_engine/update_engine.pb.h"
 #include "chromeos/ash/components/dbus/update_engine/update_engine_client.h"
@@ -67,7 +66,6 @@
 #include "chromeos/components/magic_boost/public/cpp/magic_boost_state.h"
 #include "chromeos/constants/pref_names.h"
 #include "components/application_locale_storage/application_locale_storage.h"
-#include "components/feedback/content/content_tracing_manager.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/policy/proto/chrome_device_policy.pb.h"
 #include "components/pref_registry/pref_registry_syncable.h"
@@ -202,8 +200,6 @@ void Preferences::RegisterProfilePrefs(
   } else {
     hardware_keyboard_id = "xkb:us::eng";  // only for testing.
   }
-
-  registry->RegisterBooleanPref(ash::prefs::kPerformanceTracingEnabled, false);
 
   registry->RegisterBooleanPref(
       prefs::kTapToClickEnabled, true,
@@ -637,8 +633,6 @@ void Preferences::InitUserPrefs(sync_preferences::PrefServiceSyncable* prefs) {
   BooleanPrefMember::NamedChangeCallback callback = base::BindRepeating(
       &Preferences::OnPreferenceChanged, base::Unretained(this));
 
-  performance_tracing_enabled_.Init(ash::prefs::kPerformanceTracingEnabled,
-                                    prefs, callback);
   tap_to_click_enabled_.Init(prefs::kTapToClickEnabled, prefs, callback);
   three_finger_click_enabled_.Init(prefs::kEnableTouchpadThreeFingerClick,
                                    prefs, callback);
@@ -873,17 +867,6 @@ void Preferences::ApplyPreferences(ApplyReason reason,
   system::PointingStickSettings pointing_stick_settings;
   user_manager::KnownUser known_user(&local_state_.get());
 
-  if (user_is_primary_ &&
-      (reason == REASON_INITIALIZATION ||
-       pref_name == ash::prefs::kPerformanceTracingEnabled)) {
-    const bool enabled = performance_tracing_enabled_.GetValue();
-    if (enabled) {
-      tracing_manager_ = ContentTracingManager::Create();
-    } else {
-      tracing_manager_.reset();
-    }
-    SystemTrayClientImpl::Get()->SetPerformanceTracingIconVisible(enabled);
-  }
   if (reason != REASON_PREF_CHANGED ||
       pref_name == ash::prefs::kAudioFocusEnforcementEnabled) {
     const bool enabled = audio_focus_enforcement_enabled_.GetValue();

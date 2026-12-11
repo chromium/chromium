@@ -14,7 +14,6 @@
 #include "ash/system/model/enterprise_domain_model.h"
 #include "ash/system/model/locale_model.h"
 #include "ash/system/model/session_length_limit_model.h"
-#include "ash/system/model/tracing_model.h"
 #include "ash/system/model/update_model.h"
 #include "ash/system/model/virtual_keyboard_model.h"
 #include "ash/system/network/active_network_icon.h"
@@ -36,7 +35,6 @@ SystemTrayModel::SystemTrayModel()
       enterprise_domain_(std::make_unique<EnterpriseDomainModel>()),
       locale_(std::make_unique<LocaleModel>()),
       session_length_limit_(std::make_unique<SessionLengthLimitModel>()),
-      tracing_(std::make_unique<TracingModel>()),
       update_model_(std::make_unique<UpdateModel>()),
       virtual_keyboard_(std::make_unique<VirtualKeyboardModel>()),
       network_state_model_(std::make_unique<TrayNetworkStateModel>()),
@@ -79,10 +77,6 @@ void SystemTrayModel::SetDeviceEnterpriseInfo(
 void SystemTrayModel::SetEnterpriseAccountDomainInfo(
     const std::string& account_domain_manager) {
   enterprise_domain()->SetEnterpriseAccountDomainInfo(account_domain_manager);
-}
-
-void SystemTrayModel::SetPerformanceTracingIconVisible(bool visible) {
-  tracing()->SetIsTracing(visible);
 }
 
 void SystemTrayModel::SetLocaleList(

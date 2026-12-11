@@ -1306,6 +1306,12 @@ constexpr char kGlicWindowLastDismissedTime[] =
 constexpr char kDefaultSearchProviderChoiceInvalidationTimestamp[] =
     "default_search_provider.choice_invalidation_timestamp";
 
+#if BUILDFLAG(IS_CHROMEOS)
+// Deprecated 12/2026.
+inline constexpr char kPerformanceTracingEnabled[] =
+    "feedback.performance_tracing_enabled";
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
 // Register local state used only for migration (clearing or moving to a new
 // key).
 void RegisterLocalStatePrefsForMigration(PrefRegistrySimple* registry) {
@@ -1917,6 +1923,11 @@ void RegisterProfilePrefsForMigration(
   // Deprecated 12/2026.
   registry->RegisterInt64Pref(kDefaultSearchProviderChoiceInvalidationTimestamp,
                               0);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Deprecated 12/2026.
+  registry->RegisterBooleanPref(kPerformanceTracingEnabled, false);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
 }  // namespace
@@ -3509,6 +3520,11 @@ void MigrateObsoleteProfilePrefs(PrefService* profile_prefs,
 
   // Added 12/2026.
   profile_prefs->ClearPref(kDefaultSearchProviderChoiceInvalidationTimestamp);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  // Added 12/2026.
+  profile_prefs->ClearPref(kPerformanceTracingEnabled);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
   // Please don't delete the following line. It is used by PRESUBMIT.py.
   // END_MIGRATE_OBSOLETE_PROFILE_PREFS

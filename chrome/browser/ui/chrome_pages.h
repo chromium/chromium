@@ -93,7 +93,6 @@ void ShowChromeWhatsNew(BrowserWindowInterface* browser);
 void LaunchReleaseNotes(Profile* profile, apps::LaunchSource source);
 void ShowChromeEnterpriseReleaseNotes(BrowserWindowInterface* browser);
 void ShowBetaForum(BrowserWindowInterface* browser);
-void ShowSlow(BrowserWindowInterface* browser);
 
 // Constructs a settings GURL for the specified |sub_page|.
 GURL GetSettingsUrl(std::string_view sub_page);
