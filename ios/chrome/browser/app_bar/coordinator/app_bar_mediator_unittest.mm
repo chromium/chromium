@@ -6,10 +6,12 @@
 
 #import <memory>
 #import <string_view>
+#import <utility>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/base64.h"
+#import "base/feature_list.h"
 #import "base/i18n/language_tag.h"
 #import "base/run_loop.h"
 #import "base/strings/sys_string_conversions.h"
@@ -230,6 +232,10 @@ class AppBarMediatorTest : public PlatformTest,
                            public testing::WithParamInterface<bool> {
  protected:
   AppBarMediatorTest() {
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->SetVariationCountry("us");
+    variation_country_feature_list_.InitWithFeatureList(
+        std::move(feature_list));
     scoped_feature_list_.InitWithFeatures(
         {kChromeNextIa, kFullscreenRefactoring}, {});
     TestProfileIOS::Builder builder;
@@ -647,8 +653,9 @@ class AppBarMediatorTest : public PlatformTest,
         IdentityManagerFactory::GetForProfile(regular_profile_.get()));
   }
 
-  web::WebTaskEnvironment task_environment_;
+  base::test::ScopedFeatureList variation_country_feature_list_;
   base::test::ScopedFeatureList scoped_feature_list_;
+  web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
   TestProfileManagerIOS profile_manager_;
   IOSChromeScopedTestingVariationsService scoped_variations_service_;

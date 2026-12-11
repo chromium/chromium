@@ -5,10 +5,8 @@
 #import "ios/chrome/browser/intelligence/features/features.h"
 
 #import <algorithm>
-#import <array>
 #import <optional>
 #import <string>
-#import <string_view>
 
 #import "base/check.h"
 #import "base/containers/fixed_flat_set.h"
@@ -39,40 +37,206 @@ bool IsEnhancedCalendarEnabled() {
   return base::FeatureList::IsEnabled(kEnhancedCalendar);
 }
 
-// Launched for kDefaultEnabledCountries and kDefaultEnabledLocales, but
-// remains disabled by default for other locales and countries.
-BASE_FEATURE(kPageActionMenu, base::FEATURE_DISABLED_BY_DEFAULT);
+// Launched for Expansion V4 countries and `kDefaultEnabledLocales` /
+// `kDefaultEnabledLocalesiOSOnly`, and disabled by default for other locales
+// and countries.
+BASE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kPageActionMenu,
+                                       base::FEATURE_ENABLED_FOR_COUNTRIES,
+                                       // Phase 1
+                                       "us",
+                                       "ca",
+                                       "nz",
+                                       "in",
+
+                                       // Phase 2
+                                       "as",
+                                       "au",
+                                       "bd",
+                                       "bn",
+                                       "bt",
+                                       "cc",
+                                       "ck",
+                                       "cx",
+                                       "fj",
+                                       "fm",
+                                       "gu",
+                                       "hk",
+                                       "hm",
+                                       "id",
+                                       "kh",
+                                       "ki",
+                                       "kr",
+                                       "la",
+                                       "lk",
+                                       "mh",
+                                       "mm",
+                                       "mn",
+                                       "mo",
+                                       "mp",
+                                       "mv",
+                                       "my",
+                                       "nc",
+                                       "nf",
+                                       "np",
+                                       "nr",
+                                       "nu",
+                                       "pf",
+                                       "pg",
+                                       "ph",
+                                       "pk",
+                                       "pn",
+                                       "pw",
+                                       "sb",
+                                       "sg",
+                                       "th",
+                                       "tk",
+                                       "tl",
+                                       "to",
+                                       "tv",
+                                       "tw",
+                                       "vn",
+                                       "vu",
+                                       "wf",
+                                       "ws",
+
+                                       // Phase 3
+                                       "ag",
+                                       "ar",
+                                       "bb",
+                                       "bo",
+                                       "br",
+                                       "bs",
+                                       "bz",
+                                       "cl",
+                                       "co",
+                                       "cr",
+                                       "dm",
+                                       "do",
+                                       "ec",
+                                       "gd",
+                                       "gt",
+                                       "gy",
+                                       "hn",
+                                       "ht",
+                                       "jm",
+                                       "kn",
+                                       "lc",
+                                       "mx",
+                                       "ni",
+                                       "pa",
+                                       "pe",
+                                       "py",
+                                       "sr",
+                                       "sv",
+                                       "tt",
+                                       "uy",
+                                       "vc",
+                                       "ve",
+                                       "ae",
+                                       "am",
+                                       "ao",
+                                       "aq",
+                                       "az",
+                                       "ba",
+                                       "bf",
+                                       "bh",
+                                       "bi",
+                                       "bj",
+                                       "bw",
+                                       "cd",
+                                       "cf",
+                                       "cg",
+                                       "ci",
+                                       "cm",
+                                       "cv",
+                                       "dj",
+                                       "dz",
+                                       "eg",
+                                       "eh",
+                                       "er",
+                                       "et",
+                                       "ga",
+                                       "ge",
+                                       "gh",
+                                       "gm",
+                                       "gn",
+                                       "gq",
+                                       "gw",
+                                       "il",
+                                       "iq",
+                                       "jo",
+                                       "ke",
+                                       "kg",
+                                       "km",
+                                       "kw",
+                                       "kz",
+                                       "lb",
+                                       "lr",
+                                       "ls",
+                                       "ly",
+                                       "ma",
+                                       "md",
+                                       "me",
+                                       "mg",
+                                       "mk",
+                                       "ml",
+                                       "mr",
+                                       "mu",
+                                       "mw",
+                                       "mz",
+                                       "na",
+                                       "ne",
+                                       "ng",
+                                       "om",
+                                       "pr",
+                                       "ps",
+                                       "qa",
+                                       "rs",
+                                       "rw",
+                                       "sa",
+                                       "sc",
+                                       "sd",
+                                       "sl",
+                                       "sn",
+                                       "so",
+                                       "ss",
+                                       "st",
+                                       "sz",
+                                       "td",
+                                       "tg",
+                                       "tj",
+                                       "tm",
+                                       "tn",
+                                       "tz",
+                                       "ua",
+                                       "ug",
+                                       "um",
+                                       "uz",
+                                       "vi",
+                                       "xk",
+                                       "ye",
+                                       "za",
+                                       "zm",
+                                       "zw",
+
+                                       // Phase 4
+                                       "ai",
+                                       "bm",
+                                       "fk",
+                                       "gb",
+                                       "gg",
+                                       "gi",
+                                       "gs",
+                                       "im",
+                                       "io",
+                                       "je",
+                                       "ky",
+                                       "ms",
+                                       "sh",
+                                       "tc",
+                                       "vg");
 
 BASE_FEATURE(kGeminiKillSwitch, base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Default enabled countries for PageActionMenu in Gemini for Chrome
-// Expansion V4.
-constexpr std::array<std::string_view, 186> kDefaultEnabledCountries = {
-    // Phase 1
-    "us", "ca", "nz", "in",
-
-    // Phase 2
-    "as", "au", "bd", "bn", "bt", "cc", "ck", "cx", "fj", "fm", "gu", "hk",
-    "hm", "id", "kh", "ki", "kr", "la", "lk", "mh", "mm", "mn", "mo", "mp",
-    "mv", "my", "nc", "nf", "np", "nr", "nu", "pf", "pg", "ph", "pk", "pn",
-    "pw", "sb", "sg", "th", "tk", "tl", "to", "tv", "tw", "vn", "vu", "wf",
-    "ws",
-
-    // Phase 3
-    "ag", "ar", "bb", "bo", "br", "bs", "bz", "cl", "co", "cr", "dm", "do",
-    "ec", "gd", "gt", "gy", "hn", "ht", "jm", "kn", "lc", "mx", "ni", "pa",
-    "pe", "py", "sr", "sv", "tt", "uy", "vc", "ve", "ae", "am", "ao", "aq",
-    "az", "ba", "bf", "bh", "bi", "bj", "bw", "cd", "cf", "cg", "ci", "cm",
-    "cv", "dj", "dz", "eg", "eh", "er", "et", "ga", "ge", "gh", "gm", "gn",
-    "gq", "gw", "il", "iq", "jo", "ke", "kg", "km", "kw", "kz", "lb", "lr",
-    "ls", "ly", "ma", "md", "me", "mg", "mk", "ml", "mr", "mu", "mw", "mz",
-    "na", "ne", "ng", "om", "pr", "ps", "qa", "rs", "rw", "sa", "sc", "sd",
-    "sl", "sn", "so", "ss", "st", "sz", "td", "tg", "tj", "tm", "tn", "tz",
-    "ua", "ug", "um", "uz", "vi", "xk", "ye", "za", "zm", "zw",
-
-    // Phase 4
-    "ai", "bm", "fk", "gb", "gg", "gi", "gs", "im", "io", "je", "ky", "ms",
-    "sh", "tc", "vg"};
 
 // Default enabled locales for PageActionMenu. Locales are
 // matching desktop in chrome/browser/glic/public/glic_enabling.cc.
@@ -144,35 +308,33 @@ const char kPageActionMenuDirectEntryPointParam[] =
     "PageActionMenuDirectEntryPoint";
 
 bool IsPageActionMenuEnabled() {
-  // Checks the killswtich, allowing to disable the feature for any user
+  // Checks the killswitch, allowing to disable the feature for any user
   // including those in launched locales.
   if (base::FeatureList::IsEnabled(kGeminiKillSwitch)) {
     return false;
   }
 
-  // Checks if enabled for country and locale.
-  variations::VariationsService* variations_service =
-      GetApplicationContext()->GetVariationsService();
-  std::string country =
-      variations_service
-          ? base::ToLowerASCII(variations_service->GetStoredPermanentCountry())
-          : "";
+  // Allows explicit Finch or chrome://flags overrides (enable or disable) to
+  // take precedence over the default country and locale gates.
+  if (std::optional<bool> overridden =
+          base::FeatureList::GetStateIfOverridden(kPageActionMenu);
+      overridden.has_value()) {
+    return *overridden;
+  }
 
+  // Checks if enabled for locale and startup-frozen variations country.
   ApplicationLocaleStorage* locale_storage =
       GetApplicationContext()->GetApplicationLocaleStorage();
-
-  bool is_launched_country =
-      std::ranges::contains(kDefaultEnabledCountries, country);
   bool is_launched_locale =
       locale_storage &&
       (kDefaultEnabledLocales.contains(locale_storage->GetTag()) ||
        kDefaultEnabledLocalesiOSOnly.contains(locale_storage->GetTag()));
-
-  if (is_launched_country && is_launched_locale) {
-    return true;
+  if (!is_launched_locale) {
+    return false;
   }
 
-  // Allows for the feature to be enabled through Finch or chrome://flags.
+  // Evaluates `FEATURE_ENABLED_FOR_COUNTRIES` against `FeatureList`'s
+  // startup-frozen variation country so the state cannot flip mid-session.
   return base::FeatureList::IsEnabled(kPageActionMenu);
 }
 

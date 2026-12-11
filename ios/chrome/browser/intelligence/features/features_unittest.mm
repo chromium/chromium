@@ -4,6 +4,12 @@
 
 #import "ios/chrome/browser/intelligence/features/features.h"
 
+#import <memory>
+#import <optional>
+#import <string_view>
+#import <utility>
+
+#import "base/feature_list.h"
 #import "base/i18n/language_tag.h"
 #import "base/i18n/tag_converters.h"
 #import "base/ios/ios_util.h"
@@ -25,8 +31,36 @@
 
 class ActorFeaturesTest : public PlatformTest {
  protected:
+  void TearDown() override {
+    if (original_locale_.has_value()) {
+      TestingApplicationContext::GetGlobal()
+          ->GetApplicationLocaleStorage()
+          ->SetTag(*original_locale_);
+    }
+    PlatformTest::TearDown();
+  }
+
+  // Configures `base::FeatureList`'s startup variation country and the
+  // application locale, restoring the original locale in `TearDown()`.
+  void SetVariationCountryAndLocale(std::string_view country,
+                                    base::i18n::LanguageTag locale) {
+    auto feature_list = std::make_unique<base::FeatureList>();
+    feature_list->SetVariationCountry(country);
+    variation_country_feature_list_.InitWithFeatureList(
+        std::move(feature_list));
+
+    ApplicationLocaleStorage* locale_storage =
+        TestingApplicationContext::GetGlobal()->GetApplicationLocaleStorage();
+    if (!original_locale_.has_value()) {
+      original_locale_ = locale_storage->GetTag();
+    }
+    locale_storage->SetTag(locale);
+  }
+
+  base::test::ScopedFeatureList variation_country_feature_list_;
   base::test::TaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  std::optional<base::i18n::LanguageTag> original_locale_;
 };
 
 TEST_F(ActorFeaturesTest, IsActorEnabledDefault) {
@@ -140,34 +174,92 @@ TEST_F(ActorFeaturesTest, IsPageActionMenuEnabled_KillSwitchEnabled) {
   EXPECT_FALSE(IsPageActionMenuEnabled());
 }
 
+// Tests that `IsPageActionMenuEnabled()` returns true for a launched variation
+// country and launched application locale.
 TEST_F(ActorFeaturesTest, IsPageActionMenuEnabled_EnabledLocale) {
-  IOSChromeScopedTestingVariationsService scoped_variations_service;
-  scoped_variations_service.Get()->OverrideStoredPermanentCountry("ca");
-
-  ApplicationLocaleStorage* locale_storage =
-      TestingApplicationContext::GetGlobal()->GetApplicationLocaleStorage();
-  base::i18n::LanguageTag original_locale = locale_storage->GetTag();
-  locale_storage->SetTag(base::i18n::GetKnownLanguageTag("zh-TW"));
-
+  SetVariationCountryAndLocale("ca", base::i18n::GetKnownLanguageTag("zh-TW"));
   EXPECT_TRUE(IsPageActionMenuEnabled());
-
-  // Restore locale.
-  locale_storage->SetTag(original_locale);
 }
 
+// Tests that `IsPageActionMenuEnabled()` returns false for a launched variation
+// country when the application locale is unlaunched.
 TEST_F(ActorFeaturesTest, IsPageActionMenuEnabled_DisabledLocale) {
-  IOSChromeScopedTestingVariationsService scoped_variations_service;
-  scoped_variations_service.Get()->OverrideStoredPermanentCountry("us");
+  SetVariationCountryAndLocale(
+      "us", base::i18n::GetLanguageTagFromString("xx-XX").value());
+  EXPECT_FALSE(IsPageActionMenuEnabled());
+}
 
-  ApplicationLocaleStorage* locale_storage =
-      TestingApplicationContext::GetGlobal()->GetApplicationLocaleStorage();
-  base::i18n::LanguageTag original_locale = locale_storage->GetTag();
-  locale_storage->SetTag(base::i18n::GetLanguageTagFromString("xx-XX").value());
+// Tests that `IsPageActionMenuEnabled()` returns false for an unlaunched
+// variation country even when the application locale is launched.
+TEST_F(ActorFeaturesTest, IsPageActionMenuEnabled_UnlaunchedCountry) {
+  SetVariationCountryAndLocale("fr", base::i18n::GetKnownLanguageTag("en-US"));
+  EXPECT_FALSE(IsPageActionMenuEnabled());
+}
+
+// Tests that explicitly disabling `kPageActionMenu` overrides default
+// enablement for a launched variation country and locale.
+TEST_F(ActorFeaturesTest,
+       IsPageActionMenuEnabled_ExplicitDisableOverridesLaunchedCountry) {
+  SetVariationCountryAndLocale("us", base::i18n::GetKnownLanguageTag("en-US"));
+  ASSERT_TRUE(IsPageActionMenuEnabled());
+
+  base::test::ScopedFeatureList override_feature_list;
+  override_feature_list.InitAndDisableFeature(kPageActionMenu);
 
   EXPECT_FALSE(IsPageActionMenuEnabled());
+}
 
-  // Restore locale.
-  locale_storage->SetTag(original_locale);
+// Tests that explicitly enabling `kPageActionMenu` overrides both an unlaunched
+// variation country and an unlaunched application locale.
+TEST_F(ActorFeaturesTest,
+       IsPageActionMenuEnabled_ExplicitEnableOverridesUnlaunchedCountryLocale) {
+  SetVariationCountryAndLocale(
+      "fr", base::i18n::GetLanguageTagFromString("xx-XX").value());
+  ASSERT_FALSE(IsPageActionMenuEnabled());
+
+  base::test::ScopedFeatureList override_feature_list;
+  override_feature_list.InitAndEnableFeature(kPageActionMenu);
+
+  EXPECT_TRUE(IsPageActionMenuEnabled());
+}
+
+// Tests that enabling `kGeminiKillSwitch` disables `IsPageActionMenuEnabled()`
+// even for a launched variation country and locale.
+TEST_F(ActorFeaturesTest,
+       IsPageActionMenuEnabled_KillSwitchOverridesLaunchedCountry) {
+  SetVariationCountryAndLocale("us", base::i18n::GetKnownLanguageTag("en-US"));
+  ASSERT_TRUE(IsPageActionMenuEnabled());
+
+  base::test::ScopedFeatureList kill_switch_feature_list;
+  kill_switch_feature_list.InitAndEnableFeature(kGeminiKillSwitch);
+
+  EXPECT_FALSE(IsPageActionMenuEnabled());
+}
+
+// Tests that when no variation country is known at startup, a mid-session
+// `VariationsService` update to a launched country does not flip
+// `IsPageActionMenuEnabled()` to true.
+TEST_F(ActorFeaturesTest,
+       IsPageActionMenuEnabled_MidSessionCountryUpdateDoesNotEnable) {
+  SetVariationCountryAndLocale("", base::i18n::GetKnownLanguageTag("en-US"));
+  ASSERT_FALSE(IsPageActionMenuEnabled());
+
+  IOSChromeScopedTestingVariationsService scoped_variations_service;
+  scoped_variations_service.Get()->OverrideStoredPermanentCountry("us");
+  EXPECT_FALSE(IsPageActionMenuEnabled());
+}
+
+// Tests that when a launched variation country is known at startup, a
+// mid-session `VariationsService` update to an unlaunched country does not flip
+// `IsPageActionMenuEnabled()` to false.
+TEST_F(ActorFeaturesTest,
+       IsPageActionMenuEnabled_MidSessionCountryUpdateDoesNotDisable) {
+  SetVariationCountryAndLocale("us", base::i18n::GetKnownLanguageTag("en-US"));
+  ASSERT_TRUE(IsPageActionMenuEnabled());
+
+  IOSChromeScopedTestingVariationsService scoped_variations_service;
+  scoped_variations_service.Get()->OverrideStoredPermanentCountry("fr");
+  EXPECT_TRUE(IsPageActionMenuEnabled());
 }
 
 // Test that zero-state suggestions are disabled by default when PageActionMenu

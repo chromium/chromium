@@ -25,13 +25,14 @@ BASE_DECLARE_FEATURE(kEnhancedCalendar);
 bool IsEnhancedCalendarEnabled();
 
 // Page action menu feature flag, used to roll out and toggle in chrome://flags.
-BASE_DECLARE_FEATURE(kPageActionMenu);
+BASE_DECLARE_FEATURE_WITH_COUNTRY_RESTRICTIONS(kPageActionMenu);
 
 // Gemini killswitch, used to disable the feature in any locale, including
 // launched ones.
 BASE_DECLARE_FEATURE(kGeminiKillSwitch);
 
-// Returns true if the page action menu is enabled.
+// Returns true if the page action menu is enabled. Must be called on the main
+// sequence.
 bool IsPageActionMenuEnabled();
 
 // Feature flag controlling the Ask Gemini auth flow in the Page Action Menu.
