@@ -16,7 +16,6 @@ if (is_chrome_branded) {
       "encrypted.svg",
       "lens.svg",
       "search.svg",
-      "stars.svg",
       "text.svg",
       "translate.svg",
     ]
@@ -29,8 +28,6 @@ build_webui("build_overlay") {
   grd_prefix = "lens_untrusted"
 
   static_files = [
-    "arrow_right.svg",
-    "arrow_right_old.svg",
     "feedback.svg",
     "feedback_old.svg",
     "icon_clear.svg",
@@ -58,7 +55,6 @@ build_webui("build_overlay") {
     "selection_overlay.ts",
     "side_panel/side_panel_app.ts",
     "text_layer.ts",
-    "translate_button.ts",
   ]
 
   ts_files = [
@@ -69,7 +65,6 @@ build_webui("build_overlay") {
     "help_bubble_mixin.ts",
     "hit.ts",
     "i18n_mixin.ts",
-    "language_browser_proxy.ts",
     "metrics_utils.ts",
     "overlay_border_glow.html.ts",
     "overlay_border_glow.ts",
@@ -123,7 +118,6 @@ build_webui("build_overlay") {
 
   ts_definitions = [
     "//tools/typescript/definitions/chrome_event.d.ts",
-    "//tools/typescript/definitions/language_settings_private.d.ts",
     "//tools/typescript/definitions/metrics_private.d.ts",
     "paint_api.d.ts",
   ]

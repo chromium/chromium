@@ -176,9 +176,6 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
   html_source->AddInteger(
       "segmentationMaskCornerRadius",
       lens::features::GetLensOverlaySegmentationMaskCornerRadius());
-  html_source->AddBoolean(
-      "enableOverlayTranslateButton",
-      lens::features::IsLensOverlayTranslateButtonEnabled());
   html_source->AddInteger("textReceivedTimeout", kTextReceivedTimeoutMs);
   html_source->AddInteger("copyTextTimeout", kCopyTextTimeoutMs);
   html_source->AddInteger("translateTextTimeout", kTranslateTextTimeoutMs);

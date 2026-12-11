@@ -35,7 +35,6 @@ import {getTemplate} from './selection_overlay.html.js';
 import {CURSOR_IMG_URL, SelectionOverlayBaseElement} from './selection_overlay_base.js';
 import {DragFeature, GestureState} from './selection_utils.js';
 import type {SimplifiedTextLayerElement} from './simplified_text_layer.js';
-import type {TranslateState} from './translate_button.js';
 import {toPercent} from './values_converter.js';
 
 // Returns true if the event is a keystroke that should not activate a control.
@@ -110,11 +109,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
 
   static override get properties() {
     return {
-      showTranslateContextMenuItem: {
-        type: Boolean,
-        reflectToAttribute: true,
-        value: true,
-      },
       showSelectedTextContextMenu: {
         type: Boolean,
         value: false,
@@ -143,17 +137,10 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
               'ContentAreaContextMenuImage';
         },
       },
-      translateModeEnabled: {
-        type: Boolean,
-        reflectToAttribute: true,
-        value: false,
-      },
       isSearchboxFocused: Boolean,
-      areLanguagePickersOpen: Boolean,
     };
   }
 
-  declare private showTranslateContextMenuItem: boolean;
   declare private showSelectedTextContextMenu: boolean;
   declare private showSelectedRegionContextMenu: boolean;
   declare private showDetectedTextContextMenuOptions: boolean;
@@ -167,9 +154,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
   // Whether the users focus is currently in the overlay searchbox. Passed in
   // from parent.
   declare private isSearchboxFocused: boolean;
-  // Whether any of the language pickers are currently open. Passed in from
-  // parent.
-  declare private areLanguagePickersOpen: boolean;
 
   // The selected region on which the context menu is being displayed. Used as
   // argument for copy as image calls.
@@ -190,11 +174,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
 
   // Whether the region context menu was shown for the current selection.
   private menuWasShownForCurrentSelection = false;
-
-  // Whether or not translate mode is enabled. If true, only text should
-  // be selectable, and it should be selectable from any point in the
-  // overlay.
-  declare private translateModeEnabled: boolean;
 
   protected backgroundImageCanvas(): HTMLCanvasElement {
     return this.$.backgroundImageCanvas;
@@ -233,15 +212,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
       this.browserProxy.callbackRouter.notifyResultsPanelOpened.addListener(
           this.onNotifyResultsPanelOpened.bind(this)),
     ];
-    this.eventTracker_.add(
-        document, 'translate-mode-state-changed',
-        (e: CustomEvent<TranslateState>) => {
-          this.showTranslateContextMenuItem = !e.detail.translateModeEnabled;
-          this.translateModeEnabled = e.detail.translateModeEnabled;
-          // Resetting the cursor will properly set it to text or normal
-          // based on the current translate mode.
-          this.resetCursor();
-        });
     this.eventTracker_.add(
         document, 'show-selected-text-context-menu',
         (e: CustomEvent<SelectedTextContextMenuData>) => {
@@ -361,9 +331,7 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
             bubbles: true,
             composed: true,
             detail: {
-              tooltipType: this.translateModeEnabled ?
-                  CursorTooltipType.TEXT_HIGHLIGHT :
-                  CursorTooltipType.REGION_SEARCH,
+              tooltipType: CursorTooltipType.REGION_SEARCH,
             },
           }));
     }
@@ -404,12 +372,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
   }
 
   protected override resetCursor() {
-    if (this.translateModeEnabled) {
-      // If translate mode is enabled, the default cursor state should be
-      // text.
-      this.setCursorToText();
-      return;
-    }
     document.body.style.cursor = 'unset';
     this.cursorOffsetX = 3;
     this.cursorOffsetY = 6;
@@ -419,9 +381,8 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
 
   protected override pointerDownHandled() {
     // If searchbox is stealing focus, we only want to respond to drag gestures,
-    // so wait to send gesture started until a drag has happened. This is also
-    // the case if the language pickers are currently open.
-    if (!this.isSearchboxFocused && !this.areLanguagePickersOpen) {
+    // so wait to send gesture started until a drag has happened.
+    if (!this.isSearchboxFocused) {
       // If searchbox isn't stealing focus, start the gesture ASAP.
       this.handleGestureStart();
     }
@@ -463,11 +424,9 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
       this.$.textLayer.handleGestureDrag(this.currentGesture);
     } else if (this.draggingRespondent === DragFeature.POST_SELECTION) {
       this.$.postSelectionRenderer.handleGestureDrag(this.currentGesture);
-    } else if (!this.translateModeEnabled) {
+    } else {
       // Let the features respond to the current drag if no other feature
-      // responded first, but only if translate mode is not enabled.
-      // The dragging responding may not be TEXT in translate mode if
-      // there is no selectable text.
+      // responded first.
       this.setCursorToCrosshair();
       this.draggingRespondent = DragFeature.MANUAL_REGION;
       this.$.postSelectionRenderer.clearSelection();
@@ -506,12 +465,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
         // This gesture was a tap. Let the features respond to a tap.
         if (this.draggingRespondent === DragFeature.TEXT) {
           this.$.textLayer.handleGestureEnd();
-          break;
-        }
-        if (this.translateModeEnabled) {
-          // Don't allow clicks to select objects or regions if translate
-          // mode is enabled. The dragging respondent may not be TEXT if
-          // there is no selectable text on the screen at all.
           break;
         }
         if (this.draggingRespondent === DragFeature.NONE &&
@@ -720,9 +673,7 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
           bubbles: true,
           composed: true,
           detail: {
-            tooltipType: this.translateModeEnabled ?
-                CursorTooltipType.TEXT_HIGHLIGHT :
-                CursorTooltipType.REGION_SEARCH,
+            tooltipType: CursorTooltipType.REGION_SEARCH,
           },
         }));
   }
@@ -735,10 +686,8 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
       // the shown context menu options.
       recordContextMenuOptionShown(
           INVOCATION_SOURCE, ContextMenuOption.COPY_TEXT);
-      if (this.showTranslateContextMenuItem) {
-        recordContextMenuOptionShown(
-            INVOCATION_SOURCE, ContextMenuOption.TRANSLATE_TEXT);
-      }
+      recordContextMenuOptionShown(
+          INVOCATION_SOURCE, ContextMenuOption.TRANSLATE_TEXT);
     }
     this.showSelectedTextContextMenu = shouldShow;
   }
@@ -753,10 +702,8 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
         // A copy text in region context menu option is shown.
         recordContextMenuOptionShown(
             INVOCATION_SOURCE, ContextMenuOption.COPY_TEXT_IN_REGION);
-        if (this.showTranslateContextMenuItem) {
-          recordContextMenuOptionShown(
-              INVOCATION_SOURCE, ContextMenuOption.TRANSLATE_TEXT_IN_REGION);
-        }
+        recordContextMenuOptionShown(
+            INVOCATION_SOURCE, ContextMenuOption.TRANSLATE_TEXT_IN_REGION);
       }
       if (!this.suppressCopyAsImage) {
         recordContextMenuOptionShown(
@@ -852,10 +799,6 @@ export class SelectionOverlayElement extends SelectionOverlayBaseElement {
 
   setSearchboxFocusForTesting(isFocused: boolean) {
     this.isSearchboxFocused = isFocused;
-  }
-
-  setLanguagePickersOpenForTesting(open: boolean) {
-    this.areLanguagePickersOpen = open;
   }
 }
 

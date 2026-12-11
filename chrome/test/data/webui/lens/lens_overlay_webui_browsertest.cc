@@ -259,16 +259,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayTest, ReshowOverlay) {
   RunOverlayTest("lens/overlay/reshow_overlay_test.js", "mocha.run()");
 }
 
-#if defined(UNDEFINED_SANITIZER)
-#define MAYBE_TranslateButton DISABLED_TranslateButton
-#else
-#define MAYBE_TranslateButton TranslateButton
-#endif
-// TODO(crbug.com/370882134): flaky on ubsan.
-IN_PROC_BROWSER_TEST_F(LensOverlayTest, MAYBE_TranslateButton) {
-  RunOverlayTest("lens/overlay/translate_button_test.js", "mocha.run()");
-}
-
 IN_PROC_BROWSER_TEST_F(LensOverlayWebUIBrowserTest, HelpBubbleMixin) {
   RunTest("lens/overlay/help_bubble_mixin_test.js", "mocha.run()");
 }

@@ -27,10 +27,6 @@ BASE_DECLARE_FEATURE(kLensOverlayAndroid);
 
 // Enables the Lens overlay translate button.
 COMPONENT_EXPORT(LENS_FEATURES)
-BASE_DECLARE_FEATURE(kLensOverlayTranslateButton);
-
-// Enables the Lens overlay translate button.
-COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlayTranslateLanguages);
 
 // Enables the Lens overlay searchbox.
@@ -612,11 +608,6 @@ extern bool GetLensOverlayEnableInFullscreen();
 // The corner radius in pixels for the vertex corners of the segmentation mask.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern int GetLensOverlaySegmentationMaskCornerRadius();
-
-// Whether to show the translate button in the Lens Overlay to allow translation
-// of the screenshot of the page.
-COMPONENT_EXPORT(LENS_FEATURES)
-extern bool IsLensOverlayTranslateButtonEnabled();
 
 // Whether to enable the "open in new tab" option in the side panel.
 COMPONENT_EXPORT(LENS_FEATURES)

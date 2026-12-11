@@ -173,7 +173,6 @@ ContextualTasksInteractiveTestBase::GetDefaultEnabledFeatures() {
       {lens::features::kLensOverlay, {}},
       {lens::features::kLensOverlayContextualSearchbox,
        {{"use-pdfs-as-context", "true"}, {"auto-focus-searchbox", "false"}}},
-      {lens::features::kLensOverlayTranslateButton, {}},
       {media::kContextMenuSearchForVideoFrame, {}},
   };
 }

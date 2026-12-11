@@ -1,13 +1,5 @@
 <style include="searchbox-shared-style">
   :host {
-    --cr-searchbox-min-width: 250px;
-  }
-
-  :host([is-searchbox-focused]) {
-    --cr-searchbox-min-width: 306px;
-  }
-
-  :host(:not([is-translate-button-enabled])) {
     --cr-searchbox-min-width: 306px;
   }
 
@@ -105,44 +97,6 @@
 
   :host([side-panel-opened]) #optionsButtonContainer {
     inset-inline-end: 24px;
-  }
-
-  #translateButtonContainer {
-    inset-block-start: 28px;
-    inset-inline-end: 135px;
-  }
-
-  :host([side-panel-opened]) #translateButtonContainer {
-    inset-inline-end: 84px;
-  }
-
-  :host([is-lens-overlay-contextual-searchbox-visible]) #translateButtonContainer {
-    inset-inline-end: 84px;
-    inset-block-start: 40px;
-  }
-
-  :host([is-lens-overlay-contextual-searchbox-visible][side-panel-opened]) #translateButtonContainer {
-    inset-inline-end: 24px;
-  }
-
-  :host(:not([is-translate-button-enabled])) #translateButtonContainer {
-    display: none;
-  }
-
-  :host([is-searchbox-focused]) #translateButtonContainer {
-    /*
-      Instead of using visibility: hidden, hide the translate button behind
-      the searchbox. This allows for the corerct tab order, instead of the
-      translate button being skipped over when the searchbox is blurred because
-      it is hidden. Additionally, don't use opacity: 0 because that will cause
-      the button opacity transitions to break.
-    */
-    z-index: -1;
-  }
-
-  #translateButtonContainer.searchbox-unfocused {
-    transition: opacity 50ms linear, visibility 50ms linear;
-    transition-delay: 80ms;
   }
 
   .options-button {
@@ -424,7 +378,7 @@
     pointer-events: none;
     position: absolute;
     inset-block-start: 40px;
-    inset-inline-end: 140px;
+    inset-inline-end: 84px;
   }
 
   #searchboxContainer > * {
@@ -432,16 +386,11 @@
     pointer-events: all;
   }
 
-  :host(:not([is-translate-button-enabled])) #searchboxContainer {
-    inset-inline-end: 84px;
-  }
-
   :host([show-ghost-loader]) #searchboxContainer {
     --color-searchbox-background: var(--color-searchbox-results-background);
   }
 
   :host([is-searchbox-focused]) #searchboxContainer {
-    inset-inline-end: 84px;
     --cr-searchbox-height: 52px;
     inset-block-start: 38px;
   }
@@ -601,7 +550,6 @@
   </template>
   <lens-selection-overlay id="selectionOverlay"
       is-searchbox-focused="[[isSearchboxFocused]]"
-      are-language-pickers-open="[[areLanguagePickersOpen]]"
       on-pointerenter="handlePointerEnterSelectionOverlay"
       on-pointerleave="handlePointerLeaveSelectionOverlay">
   </lens-selection-overlay>
@@ -620,11 +568,6 @@
       page-content-type="[[pageContentType]]"
       suggestion-count="[[searchboxSuggestionCount]]">
     </cr-searchbox-ghost-loader>
-  </div>
-  <div id="translateButtonContainer" class="button-container">
-    <translate-button id="translateButton"
-      is-lens-overlay-contextual-searchbox-enabled="[[isLensOverlayContextualSearchboxEnabled]]">
-    </translate-button>
   </div>
   <div id="optionsButtonContainer" class="button-container">
     <div id="moreOptions">

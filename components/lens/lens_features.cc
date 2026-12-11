@@ -28,8 +28,6 @@ BASE_FEATURE(kLensOverlay,
 
 BASE_FEATURE(kLensOverlayAndroid, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kLensOverlayTranslateButton, base::FEATURE_DISABLED_BY_DEFAULT);
-
 BASE_FEATURE(kLensOverlayTranslateLanguages, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensOverlayContextualSearchbox, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -845,10 +843,6 @@ bool GetLensOverlayEnableInFullscreen() {
 
 int GetLensOverlaySegmentationMaskCornerRadius() {
   return kLensOverlaySegmentationMaskCornerRadius.Get();
-}
-
-bool IsLensOverlayTranslateButtonEnabled() {
-  return base::FeatureList::IsEnabled(kLensOverlayTranslateButton);
 }
 
 bool IsLensOverlaySidePanelOpenInNewTabEnabled() {

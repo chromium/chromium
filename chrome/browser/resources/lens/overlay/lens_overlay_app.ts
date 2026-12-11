@@ -5,7 +5,6 @@
 import './cursor_tooltip.js';
 import './initial_gradient.js';
 import './selection_overlay.js';
-import './translate_button.js';
 import '/lens/shared/searchbox_ghost_loader.js';
 import '/lens/shared/searchbox_shared_style.css.js';
 import '/lens/shared/searchbox/lens_searchbox.js';
@@ -38,7 +37,6 @@ import {PerformanceTracker} from './performance_tracker.js';
 import {handleEscapeSearchbox} from './searchbox_utils.js';
 import type {SelectionOverlayElement} from './selection_overlay.js';
 import {focusShimmerOnRegion, ShimmerControlRequester, unfocusShimmer} from './selection_utils.js';
-import type {TranslateButtonElement} from './translate_button.js';
 
 export let INVOCATION_SOURCE: string = 'Unknown';
 
@@ -57,8 +55,6 @@ export interface LensOverlayAppElement {
     searchboxGhostLoader: SearchboxGhostLoaderElement,
     selectionOverlay: SelectionOverlayElement,
     toast: CrToastElement,
-    translateButton: TranslateButtonElement,
-    translateButtonContainer: HTMLElement,
   };
 }
 
@@ -110,13 +106,12 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
       searchBoxHidden: {
         type: Boolean,
         computed:
-            'computeShouldHideSearchBox(isTranslateModeActive, sidePanelOpened, forceHideSearchBox)',
+            'computeShouldHideSearchBox(sidePanelOpened, forceHideSearchBox)',
         reflectToAttribute: true,
       },
       privacyNoticeHidden: {
         type: Boolean,
-        computed:
-            'computeShouldHidePrivacyNotice(isTranslateModeActive, forceHideSearchBox)',
+        computed: 'computeShouldHidePrivacyNotice(forceHideSearchBox)',
         reflectToAttribute: true,
       },
       isClosing: {
@@ -133,20 +128,9 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         type: Boolean,
         value: false,
       },
-      isTranslateButtonEnabled: {
-        type: Boolean,
-        value: () => loadTimeData.getBoolean('enableOverlayTranslateButton'),
-        readOnly: true,
-        reflectToAttribute: true,
-      },
-      isTranslateModeActive: {
-        type: Boolean,
-        value: false,
-      },
       shouldFadeOutButtons: {
         type: Boolean,
-        computed: 'computeShouldFadeOutButtons(isTranslateModeActive, ' +
-            'isPointerDown)',
+        computed: 'computeShouldFadeOutButtons(isPointerDown)',
         reflectToAttribute: true,
       },
       isLensOverlayContextualSearchboxEnabled: {
@@ -208,10 +192,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         value: false,
         notify: true,
       },
-      areLanguagePickersOpen: {
-        type: Boolean,
-        value: false,
-      },
       toastMessage: {
         type: String,
         value: '',
@@ -267,8 +247,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   declare showErrorState: boolean;
   // Whether this is an in flight request to autocomplete.
   declare private autocompleteRequestStarted: boolean;
-  // Whether the translate button is enabled.
-  declare private isTranslateButtonEnabled: boolean;
   // Whether the image has finished rendering.
   declare private isImageRendered: boolean;
   // Whether the initial flash animation has ended on the selection overlay.
@@ -286,9 +264,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   declare private isClosing: boolean;
   // Whether more options menu should be shown.
   declare private moreOptionsMenuVisible: boolean;
-  // Whether the translate mode on the lens overlay has been activated. Updated
-  // in response to events dispatched from the translate button.
-  declare private isTranslateModeActive: boolean;
   // Whether the user is pressing down on the selection overlay. Updated in
   // response to events dispatched from the selection overlay.
   declare private isPointerDown: boolean;
@@ -324,8 +299,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   declare private showGhostLoader: boolean;
   // What the placeholder text should be.
   declare private placeholderText: string;
-  // Whether the translate language pickers are open.
-  declare private areLanguagePickersOpen: boolean;
   // Whether the overlay is currently being reshown.
   declare private overlayReshowInProgress: boolean;
   // Whether to show the privacy notice.
@@ -409,21 +382,11 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
         document, 'set-cursor-tooltip', (e: CustomEvent<CursorTooltipData>) => {
           this.$.cursorTooltip.setTooltip(e.detail.tooltipType);
         });
-    this.eventTracker_.add(
-        document, 'translate-mode-state-changed', (e: CustomEvent) => {
-          this.isTranslateModeActive = e.detail.translateModeEnabled;
-        });
     this.eventTracker_.add(document, 'text-copied', () => {
       this.showToast(this.i18n('copyToastMessage'));
     });
     this.eventTracker_.add(document, 'copied-as-image', () => {
       this.showToast(this.i18n('copyAsImageToastMessage'));
-    });
-    this.eventTracker_.add(document, 'language-picker-closed', () => {
-      this.handleLanguagePickerClosed();
-    });
-    this.eventTracker_.add(document, 'language-picker-opened', () => {
-      this.handleLanguagePickersOpened();
     });
     this.eventTracker_.add(
         document, 'query-autocomplete',
@@ -492,7 +455,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.suppressGhostLoader = false;
     this.isSearchboxFocused = true;
     this.triggerSearchboxSuggestions();
-    this.$.translateButtonContainer.classList.remove('searchbox-unfocused');
 
     this.focusShimmerOnSearchbox();
 
@@ -573,7 +535,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.isSearchboxFocused = false;
     this.autocompleteRequestStarted = false;
     this.showErrorState = false;
-    this.$.translateButtonContainer.classList.add('searchbox-unfocused');
 
     // Unfocus the shimmer.
     unfocusShimmer(this, ShimmerControlRequester.SEARCHBOX);
@@ -584,14 +545,6 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
 
   private handleEscapeSearchbox(e: CustomEvent) {
     handleEscapeSearchbox(this, this.$.searchbox, e);
-  }
-
-  private handleLanguagePickersOpened() {
-    this.areLanguagePickersOpen = true;
-  }
-
-  private handleLanguagePickerClosed() {
-    this.areLanguagePickersOpen = false;
   }
 
   private onBackgroundScrimClicked() {
@@ -804,16 +757,15 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
   }
 
   private computeShouldFadeOutButtons(): boolean {
-    return !this.isTranslateModeActive && this.isPointerDown;
+    return this.isPointerDown;
   }
 
   private computeShouldHideSearchBox(): boolean {
-    return this.isTranslateModeActive || this.sidePanelOpened ||
-        this.forceHideSearchBox;
+    return this.sidePanelOpened || this.forceHideSearchBox;
   }
 
   private computeShouldHidePrivacyNotice(): boolean {
-    return this.isTranslateModeActive || this.forceHideSearchBox;
+    return this.forceHideSearchBox;
   }
 
   private async showToast(message: string) {

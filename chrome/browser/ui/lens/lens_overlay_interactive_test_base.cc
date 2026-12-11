@@ -165,7 +165,6 @@ void LensOverlayInteractiveTestBase::SetUp() {
 void LensOverlayInteractiveTestBase::SetUpFeatureList() {
   feature_list_.InitWithFeaturesAndParameters(
       /*enabled_features=*/{{lens::features::kLensOverlay, {}},
-                            {lens::features::kLensOverlayTranslateButton, {}},
                             {media::kContextMenuSearchForVideoFrame, {}},
                             {lens::features::kLensOverlayContextualSearchbox,
                              {{"use-pdfs-as-context", "true"},

@@ -112,7 +112,6 @@ class ParameterizedLensOverlayControllerCUJTest
   void SetUpFeatureList() override {
     std::vector<base::test::FeatureRefAndParams> enabled_features = {
         {lens::features::kLensOverlay, {}},
-        {lens::features::kLensOverlayTranslateButton, {}},
         {media::kContextMenuSearchForVideoFrame, {}},
         {lens::features::kLensOverlayContextualSearchbox,
          {{"use-pdfs-as-context", "true"}, {"auto-focus-searchbox", "false"}}}};
@@ -583,7 +582,6 @@ class LensOverlayControllerPromoTest : public LensOverlayControllerCUJTest {
     feature_list_.InitWithFeaturesAndParameters(
         /*enabled_features=*/
         {{lens::features::kLensOverlay, {}},
-         {lens::features::kLensOverlayTranslateButton, {}},
          {media::kContextMenuSearchForVideoFrame, {}},
          {lens::features::kLensOverlayContextualSearchbox,
           {{"use-pdfs-as-context", "true"}, {"auto-focus-searchbox", "false"}}},
