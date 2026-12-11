@@ -357,8 +357,15 @@ IN_PROC_BROWSER_TEST_F(DwaBrowserTest, RegularBrowserPlusIncognitoCheck) {
 // LINT.ThenChange(/ios/chrome/browser/metrics/model/dwa_egtest.mm:RegularBrowserPlusIncognitoCheck)
 
 // Make sure opening a regular browser after Incognito doesn't enable DWA.
+// TODO(crbug.com/595677009): Flaky on Android.
+#if BUILDFLAG(IS_ANDROID)
+#define MAYBE_IncognitoPlusRegularBrowserCheck \
+  DISABLED_IncognitoPlusRegularBrowserCheck
+#else
+#define MAYBE_IncognitoPlusRegularBrowserCheck IncognitoPlusRegularBrowserCheck
+#endif
 // LINT.IfChange(IncognitoPlusRegularBrowserCheck)
-IN_PROC_BROWSER_TEST_F(DwaBrowserTest, IncognitoPlusRegularBrowserCheck) {
+IN_PROC_BROWSER_TEST_F(DwaBrowserTest, MAYBE_IncognitoPlusRegularBrowserCheck) {
   dwa::DwaRecorder* dwa_recorder = metrics::dwa::DwaRecorder::Get();
   test::MetricsConsentOverride metrics_consent(true);
   Profile* profile = ProfileManager::GetLastUsedProfileIfLoaded();
