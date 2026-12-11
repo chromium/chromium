@@ -7,9 +7,10 @@ import 'chrome://resources/cr_elements/cr_chip/cr_chip.js';
 import {assert} from 'chrome://resources/js/assert.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+import type {Time} from 'chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
 
 import type {CalendarEvent} from '../../calendar_data.mojom-webui.js';
-import {I18nMixinLit} from '../../i18n_setup.js';
+import {I18nMixinLit, loadTimeData} from '../../i18n_setup.js';
 import {recordSmallCount} from '../../metrics_utils.js';
 import {WindowProxy} from '../../window_proxy.js';
 
@@ -61,6 +62,8 @@ export class CalendarEventElement extends CalendarEventElementBase {
       index: {type: Number},
       moduleName: {type: String},
       attachmentListClass_: {type: String},
+      conferenceLabel_: {type: String},
+      formattedEndTime_: {type: String},
       formattedStartTime_: {type: String},
       timeStatus_: {type: String},
     };
@@ -82,16 +85,33 @@ export class CalendarEventElement extends CalendarEventElementBase {
   accessor index: number = -1;
   accessor moduleName: string = '';
 
+  protected readonly widgetPlatformEnabled_: boolean =
+      loadTimeData.getBoolean('widgetPlatformEnabled');
   protected accessor attachmentListClass_: string = '';
+  protected accessor conferenceLabel_: string = '';
+  protected accessor formattedEndTime_: string = '';
   protected accessor formattedStartTime_: string = '';
   private intersectionObserver_: IntersectionObserver|null = null;
   protected accessor timeStatus_: string = '';
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.toggleAttribute(
+        'widget-platform-enabled', this.widgetPlatformEnabled_);
+  }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
 
     if (changedProperties.has('event')) {
-      this.formattedStartTime_ = this.computeFormattedStartTime_();
+      this.formattedStartTime_ =
+          this.computeFormattedTime_(this.event.startTime);
+      if (this.widgetPlatformEnabled_) {
+        this.formattedEndTime_ = this.event.endTime.internalValue ?
+            this.computeFormattedTime_(this.event.endTime) :
+            '';
+        this.conferenceLabel_ = this.computeConferenceLabel_();
+      }
     }
 
     if (changedProperties.has('event') || changedProperties.has('expanded')) {
@@ -102,7 +122,8 @@ export class CalendarEventElement extends CalendarEventElementBase {
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
 
-    if ((changedProperties.has('event') || changedProperties.has('expanded')) &&
+    if (!this.widgetPlatformEnabled_ &&
+        (changedProperties.has('event') || changedProperties.has('expanded')) &&
         (this.expanded && this.showAttachments_())) {
       const attachmentList = this.renderRoot.querySelector('#attachmentList');
       if (attachmentList && attachmentList.children.length > 1) {
@@ -122,14 +143,48 @@ export class CalendarEventElement extends CalendarEventElementBase {
     }
   }
 
-  private computeFormattedStartTime_(): string {
-    const offsetDate = toJsTimestamp(this.event.startTime);
+  private computeFormattedTime_(time: Time): string {
+    const offsetDate = toJsTimestamp(time);
     const dateObj = new Date(offsetDate);
-    let timeStr =
-        Intl.DateTimeFormat(undefined, {timeStyle: 'short'}).format(dateObj);
+    const formatter = Intl.DateTimeFormat(undefined, {timeStyle: 'short'});
+    if (this.widgetPlatformEnabled_) {
+      return formatter.formatToParts(dateObj)
+          .filter(part => part.type !== 'dayPeriod')
+          .map(part => part.value)
+          .join('')
+          .trim();
+    }
     // Remove extra spacing and make AM/PM lower case.
-    timeStr = timeStr.replace(' AM', 'am').replace(' PM', 'pm');
-    return timeStr;
+    return formatter.format(dateObj).replace(' AM', 'am').replace(' PM', 'pm');
+  }
+
+  private computeConferenceLabel_(): string {
+    if (!this.event.conferenceUrl) {
+      return '';
+    }
+    try {
+      const hostname = new URL(this.event.conferenceUrl).hostname;
+      if (hostname === 'meet.google.com') {
+        return this.i18n('modulesCalendarConferenceMeet');
+      }
+      if (hostname === 'teams.microsoft.com' || hostname === 'teams.live.com') {
+        return this.i18n('modulesCalendarConferenceTeams');
+      }
+      if (hostname === 'zoom.us' || hostname.endsWith('.zoom.us')) {
+        return this.i18n('modulesCalendarConferenceZoom');
+      }
+    } catch {
+      return '';
+    }
+    return '';
+  }
+
+  protected showRightMeta_(): boolean {
+    return !!(this.event.location || this.conferenceLabel_);
+  }
+
+  protected getEndTimeText_(): string {
+    return this.i18n('modulesCalendarUntilTime', this.formattedEndTime_);
   }
 
   private computeTimeStatus_(): string {

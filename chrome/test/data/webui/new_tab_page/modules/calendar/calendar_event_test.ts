@@ -5,6 +5,7 @@
 import type {CalendarEventElement} from 'chrome://new-tab-page/lazy_load.js';
 import {CalendarAction} from 'chrome://new-tab-page/lazy_load.js';
 import {$$, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -13,7 +14,7 @@ import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test
 
 import {installMock} from '../../test_support.js';
 
-import {createAttachments, createEvent} from './test_support.js';
+import {createAttachments, createEvent, toTime} from './test_support.js';
 
 // Microseconds between windows and unix epoch.
 const kWindowsToUnixEpochOffset: bigint = 11644473600000000n;
@@ -27,6 +28,7 @@ suite('NewTabPageModulesCalendarEventTest', () => {
   setup(async () => {
     windowProxy = installMock(WindowProxy);
     windowProxy.setResultFor('currentTimeMs', startTime);
+    loadTimeData.overrideValues({widgetPlatformEnabled: false});
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     document.body.style.width = '300px';
     element = document.createElement('ntp-calendar-event');
@@ -399,6 +401,211 @@ suite('NewTabPageModulesCalendarEventTest', () => {
           metrics.count(
               `NewTabPage.${moduleName}.UserAction`,
               CalendarAction.CONFERENCE_CALL_CLICKED));
+    });
+  });
+
+  suite('WidgetPlatform', () => {
+    let container: HTMLDivElement;
+
+    setup(async () => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      windowProxy.setResultFor(
+          'currentTimeMs', (new Date('2024-07-01T10:15:00')).valueOf());
+      container = document.createElement('div');
+      container.setAttribute('format', 'narrow');
+      element = document.createElement('ntp-calendar-event');
+      element.event = createEvent(1, {
+        startTime: toTime(new Date('2024-07-01T10:30:00')),
+        endTime: toTime(new Date('2024-07-01T11:00:00')),
+        location: 'Room 4B',
+        conferenceUrl: 'https://meet.google.com/abc-defg-hij',
+      });
+      element.expanded = false;
+      container.append(element);
+      document.body.append(container);
+      await microtasksFinished();
+    });
+
+    test('formats times without am/pm', async () => {
+      assertEquals('10:30', element.$.startTime.textContent.trim());
+
+      element.event = createEvent(2, {
+        startTime: toTime(new Date('2024-07-01T13:30:00')),
+        endTime: toTime(new Date('2024-07-01T14:00:00')),
+      });
+      await microtasksFinished();
+
+      assertEquals('1:30', element.$.startTime.textContent.trim());
+    });
+
+    test('expanded hero card hides legacy info and shows join', async () => {
+      const metrics = fakeMetricsPrivate();
+      const moduleName = 'GoogleCalendar';
+      element.moduleName = moduleName;
+      element.expanded = true;
+      await microtasksFinished();
+
+      assertTrue(element.hasAttribute('widget-platform-enabled'));
+      assertEquals(null, $$(element, '#expandedInfo'));
+      assertEquals(null, $$(element, '#location'));
+      assertEquals(null, $$(element, '#attachments'));
+      assertEquals(null, $$(element, '#conference'));
+
+      assertTrue(isVisible(element.$.title));
+      assertTrue(isVisible(element.$.timeStatus));
+      assertEquals('In 15 min', element.$.timeStatus.textContent.trim());
+
+      const endTime = $$(element, '#endTime');
+      assertTrue(!!endTime);
+      assertTrue(isVisible(endTime));
+      assertEquals('Until 11:00', endTime.textContent.trim());
+      const subtitle = $$<HTMLElement>(element, '#subtitle');
+      assertTrue(!!subtitle);
+      assertEquals(
+          'In 15 min · Until 11:00',
+          subtitle.innerText.replace(/\s+/g, ' ').trim());
+
+      const joinButton = $$<HTMLElement>(element, '#joinButton');
+      assertTrue(!!joinButton);
+      assertTrue(isVisible(joinButton));
+      assertFalse(element.$.header.contains(joinButton));
+      assertEquals('Join', joinButton.textContent.trim());
+      assertEquals(
+          'Join meeting Test Event 1', joinButton.getAttribute('aria-label'));
+
+      let headerClicked = false;
+      element.$.header.addEventListener('click', (e) => {
+        e.preventDefault();
+        headerClicked = true;
+      });
+      const usagePromise = eventToPromise('usage', element);
+      joinButton.click();
+
+      await usagePromise;
+      assertFalse(headerClicked);
+      assertEquals(1, windowProxy.getCallCount('navigate'));
+      assertEquals(
+          'https://meet.google.com/abc-defg-hij',
+          windowProxy.getArgs('navigate')[0]);
+      assertEquals(
+          1,
+          metrics.count(
+              `NewTabPage.${moduleName}.UserAction`,
+              CalendarAction.CONFERENCE_CALL_CLICKED));
+      assertEquals(
+          0,
+          metrics.count(
+              `NewTabPage.${moduleName}.UserAction`,
+              CalendarAction.EXPANDED_EVENT_HEADER_CLICKED));
+    });
+
+    test('expanded hero card hides join button without url', async () => {
+      element.event = createEvent(1, {
+        startTime: toTime(new Date('2024-07-01T10:30:00')),
+        endTime: toTime(new Date('2024-07-01T11:00:00')),
+        conferenceUrl: '',
+      });
+      element.expanded = true;
+      await microtasksFinished();
+
+      assertEquals(null, $$(element, '#joinButton'));
+    });
+
+    test('right meta shows only when format is wide', async () => {
+      const normalizedText = (el: Element) =>
+          el.textContent.replace(/\s+/g, ' ').trim();
+
+      let rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Room 4B · Meet', normalizedText(rightMeta));
+      assertFalse(isVisible(rightMeta));
+
+      container.style.width = '608px';
+      container.setAttribute('format', 'wide');
+      await microtasksFinished();
+      assertTrue(isVisible(rightMeta));
+
+      const locationMeta = $$(element, '#locationMeta');
+      const conferenceMeta = $$(element, '#conferenceMeta');
+      assertTrue(!!locationMeta);
+      assertTrue(!!conferenceMeta);
+      assertEquals('Room 4B', locationMeta.getAttribute('title'));
+      assertEquals('Meet', conferenceMeta.textContent.trim());
+
+      // Conference URL only -> "Meet".
+      element.event = createEvent(1, {
+        location: '',
+        conferenceUrl: 'https://meet.google.com/abc-defg-hij',
+      });
+      await microtasksFinished();
+      rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Meet', normalizedText(rightMeta));
+      assertEquals(null, $$(element, '#locationMeta'));
+
+      // Teams URL + location -> "Room 4B · Teams".
+      element.event = createEvent(1, {
+        location: 'Room 4B',
+        conferenceUrl: 'https://teams.microsoft.com/l/meetup-join/123',
+      });
+      await microtasksFinished();
+      rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Room 4B · Teams', normalizedText(rightMeta));
+
+      // Unrecognized conference URL -> omit conference label.
+      element.event = createEvent(1, {
+        location: 'Room 4B',
+        conferenceUrl: 'https://example.com/call/123',
+      });
+      await microtasksFinished();
+      rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Room 4B', normalizedText(rightMeta));
+      assertEquals(null, $$(element, '#conferenceMeta'));
+
+      // Unrecognized conference URL without location -> omit #rightMeta.
+      element.event = createEvent(1, {
+        location: '',
+        conferenceUrl: 'https://example.com/call/123',
+      });
+      await microtasksFinished();
+      assertEquals(null, $$(element, '#rightMeta'));
+
+      // Invalid conference URL -> omit conference label.
+      element.event = createEvent(1, {
+        location: 'Room 4B',
+        conferenceUrl: 'not-a-url',
+      });
+      await microtasksFinished();
+      rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Room 4B', normalizedText(rightMeta));
+      assertEquals(null, $$(element, '#conferenceMeta'));
+
+      // Zoom URL + location -> "Room 4B · Zoom".
+      element.event = createEvent(1, {
+        location: 'Room 4B',
+        conferenceUrl: 'https://google.zoom.us/j/123456',
+      });
+      await microtasksFinished();
+      rightMeta = $$(element, '#rightMeta');
+      assertTrue(!!rightMeta);
+      assertEquals('Room 4B · Zoom', normalizedText(rightMeta));
+
+      // Moves from #rightMeta into #heroMeta on expanded hero card when wide.
+      element.expanded = true;
+      await microtasksFinished();
+      assertEquals(null, $$(element, '#rightMeta'));
+      const heroMeta = $$(element, '#heroMeta');
+      assertTrue(!!heroMeta);
+      assertTrue(isVisible(heroMeta));
+      assertEquals('· Room 4B · Zoom', normalizedText(heroMeta));
+
+      container.setAttribute('format', 'narrow');
+      await microtasksFinished();
+      assertFalse(isVisible(heroMeta));
     });
   });
 });

@@ -193,3 +193,145 @@
   margin-bottom: 4px;
   margin-top: 8px;
 }
+
+#eventRow,
+#details,
+#subtitle {
+  display: contents;
+}
+
+#heroMeta,
+#rightMeta {
+  display: none;
+}
+
+:host([widget-platform-enabled]) #eventRow {
+  align-items: center;
+  display: flex;
+}
+
+:host([widget-platform-enabled]) #header {
+  align-items: center;
+  box-sizing: border-box;
+  column-gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding-block: 9px;
+  padding-inline: 12px 14px;
+}
+
+:host([widget-platform-enabled][expanded]) #header {
+  align-items: flex-start;
+  font-weight: 400;
+  padding-block: 12px;
+}
+
+:host([widget-platform-enabled]) #startTime {
+  color: var(--color-new-tab-page-secondary-foreground);
+  flex-shrink: 0;
+  font-size: var(--ntp-module-secondary-text-size);
+  line-height: var(--ntp-module-line-height);
+  min-width: 34px;
+  white-space: nowrap;
+  width: auto;
+}
+
+:host([widget-platform-enabled]) #details {
+  align-items: center;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+:host([widget-platform-enabled][expanded]) #details {
+  align-items: stretch;
+  flex-direction: column;
+  gap: 2px;
+}
+
+:host([widget-platform-enabled]) #title {
+  color: var(--color-new-tab-page-primary-foreground);
+  font-size: var(--ntp-module-text-size);
+  line-height: var(--ntp-module-line-height);
+}
+
+:host([widget-platform-enabled][expanded]) #title {
+  flex-grow: 0;
+}
+
+:host([widget-platform-enabled][expanded]) #subtitle {
+  align-items: center;
+  column-gap: 4px;
+  display: flex;
+  font-size: var(--ntp-module-secondary-text-size);
+  line-height: var(--ntp-module-secondary-line-height);
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+:host([widget-platform-enabled][expanded]) #timeStatus {
+  background-color: transparent;
+  border-radius: 0;
+  color: var(--color-new-tab-page-link);
+  flex-shrink: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+
+:host([widget-platform-enabled][expanded]) #endTime {
+  color: var(--color-new-tab-page-secondary-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:host-context([format='wide']):host([widget-platform-enabled][expanded])
+    #endTime {
+  flex-shrink: 0;
+}
+
+:host-context([format='wide']):host([widget-platform-enabled]) #heroMeta {
+  align-items: center;
+  color: var(--color-new-tab-page-secondary-foreground);
+  column-gap: 4px;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+:host([widget-platform-enabled]) #joinButton {
+  --cr-button-height: 36px;
+  border-radius: 100px;
+  flex-shrink: 0;
+  margin-inline: 0 14px;
+  min-width: 0;
+  padding: 0 16px;
+}
+
+:host-context([format='wide']):host([widget-platform-enabled]) #rightMeta {
+  align-items: center;
+  color: var(--color-new-tab-page-secondary-foreground);
+  column-gap: 4px;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: var(--ntp-module-secondary-text-size);
+  line-height: var(--ntp-module-line-height);
+  margin-inline-start: 8px;
+  max-width: 40%;
+  min-width: 0;
+  position: relative;
+}
+
+#locationMeta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-separator,
+#conferenceMeta {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

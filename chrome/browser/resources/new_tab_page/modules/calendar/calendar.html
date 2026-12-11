@@ -5,24 +5,27 @@ ${this.widgetPlatformEnabled_ ? html`
   </ntp-calendar-timeline>
 ` : ''}
 <div id="eventsList">
-  ${this.events.map((item, index) => html`
+  ${this.getVisibleEvents_().map(item => html`
     <ntp-calendar-event
         class="row"
-        ?double-booked="${this.isDoubleBooked_(index)}"
-        ?expanded="${this.isExpanded_(index)}"
-        .event="${item}"
-        .index="${index}"
+        ?double-booked="${this.isDoubleBooked_(item.index)}"
+        ?expanded="${this.isExpanded_(item.index)}"
+        .event="${item.event}"
+        .index="${item.index}"
         .moduleName="${this.moduleName}">
     </ntp-calendar-event>
-    ${this.isExpanded_(index) && this.hasDoubleBooked_() ? html`
+    ${this.isExpanded_(item.index) && this.hasDoubleBooked_() &&
+        !this.widgetPlatformEnabled_ ? html`
       <div class="divider"><hr></hr></div>
     ` : ''}
   `)}
 </div>
 <div id="seeMore" class="row">
   <a href="${this.calendarLink}" @click="${this.onSeeMoreClick_}"
-      aria-label="${this.i18n('modulesCalendarSeeMoreAcc')}">
-    ${this.i18n('modulesCalendarSeeMore')}
+      aria-label="${this.i18n(this.widgetPlatformEnabled_ ?
+          'modulesCalendarOpenCalendar' : 'modulesCalendarSeeMoreAcc')}">
+    ${this.i18n(this.widgetPlatformEnabled_ ?
+        'modulesCalendarOpenCalendar' : 'modulesCalendarSeeMore')}
     <div id="hoverContainer"></div>
   </a>
 </div>

@@ -246,6 +246,50 @@ suite('NewTabPageModulesCalendarTest', () => {
       assertTrue(isVisible(timeline));
       assertEquals(2, timeline.events.length);
       assertEquals(1, timeline.expandedEventIndex);
+
+      // Past events remain on the timeline strip but are omitted from the list.
+      const eventElements =
+          element.shadowRoot.querySelectorAll('ntp-calendar-event');
+      assertEquals(1, eventElements.length);
+      assertEquals('Test Event 1', eventElements[0]!.event.title);
+      assertTrue(eventElements[0]!.expanded);
+
+      const footerLink =
+          element.$.seeMore.querySelector<HTMLAnchorElement>('a');
+      assertTrue(!!footerLink);
+      assertEquals('Open Calendar', footerLink.innerText.trim());
+    });
+
+    test('hides all rows when all events have ended', async () => {
+      document.body.innerHTML = window.trustedTypes!.emptyHTML;
+      loadTimeData.overrideValues({widgetPlatformEnabled: true});
+      windowProxy.setResultFor(
+          'currentTimeMs', (new Date('2024-07-01T12:00:00')).valueOf());
+
+      element = document.createElement('ntp-calendar');
+      document.body.append(element);
+      element.events = [
+        createEvent(0, {
+          startTime: toTime(new Date('2024-07-01T09:00:00')),
+          endTime: toTime(new Date('2024-07-01T09:30:00')),
+        }),
+        createEvent(1, {
+          startTime: toTime(new Date('2024-07-01T10:30:00')),
+          endTime: toTime(new Date('2024-07-01T11:00:00')),
+        }),
+      ];
+      await microtasksFinished();
+
+      assertEquals(
+          0, element.shadowRoot.querySelectorAll('ntp-calendar-event').length);
+      const timeline =
+          element.shadowRoot.querySelector<CalendarTimelineElement>(
+              'ntp-calendar-timeline');
+      assertTrue(!!timeline);
+      assertEquals(2, timeline.events.length);
+      assertEquals(-1, timeline.expandedEventIndex);
+      assertTrue(isVisible(element.$.seeMore));
+      assertEquals('Open Calendar', element.$.seeMore.innerText.trim());
     });
   });
 

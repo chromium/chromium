@@ -8409,6 +8409,10 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CALENDAR_JOIN_MEETING_BUTTON_TEXT" desc="Text shown on button on the NTP Calendar cards for joining a video conference." meaning="Click here to join your video conference meetings.">
         Join Meeting
       </message>
+      <!-- TODO(b/591906204): Remove translateable="false" before launch. -->
+      <message name="IDS_NTP_MODULES_CALENDAR_JOIN_BUTTON_TEXT" translateable="false" desc="Short text shown on a button on the NTP Calendar widget card for joining a video conference." meaning="Click here to join your video conference meeting.">
+        Join
+      </message>
       <message name="IDS_NTP_MODULES_CALENDAR_JOIN_MEETING_BUTTON_ACCNAME" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the Join Meeting button is focused.">
         Join meeting <ph name ="MEETING_TITLE">$1<ex>Leads Sync</ex></ph>
       </message>
@@ -8421,11 +8425,28 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_MODULES_CALENDAR_IN_X_HR" desc="Text displaying that the meeting is in x hours with shortened version of the word 'hours'." meaning="The meeting will start in x hours.">
         In <ph name="NUM_HR">$1<ex>5</ex></ph> hr
       </message>
+      <!-- TODO(b/591906204): Remove translateable="false" before launch. -->
+      <message name="IDS_NTP_MODULES_CALENDAR_UNTIL_TIME" translateable="false" desc="Text displaying the end time of a calendar event on the NTP Calendar widget card." meaning="The meeting runs until the specified time.">
+        Until <ph name="END_TIME">$1<ex>11:00</ex></ph>
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_CONFERENCE_MEET" translateable="false" desc="Short label for Google Meet shown next to a calendar event on the NTP Calendar widget card.">
+        Meet
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_CONFERENCE_TEAMS" translateable="false" desc="Short label for Microsoft Teams shown next to a calendar event on the NTP Calendar widget card.">
+        Teams
+      </message>
+      <message name="IDS_NTP_MODULES_CALENDAR_CONFERENCE_ZOOM" translateable="false" desc="Short label for Zoom shown next to a calendar event on the NTP Calendar widget card.">
+        Zoom
+      </message>
       <message name="IDS_NTP_MODULES_CALENDAR_SEE_MORE" desc="Text for a link to the user's calendar." meaning="Click here to view more of the calendar.">
         See more
       </message>
       <message name="IDS_NTP_MODULES_CALENDAR_SEE_MORE_ACCNAME" is_accessibility_with_no_ui="true" desc="Screen reader announcement when the see more link is focused.">
         See more in Google Calendar
+      </message>
+      <!-- TODO(b/591906204): Remove translateable="false" before launch. -->
+      <message name="IDS_NTP_MODULES_CALENDAR_OPEN_CALENDAR" translateable="false" desc="Text for a footer link on the NTP Calendar widget to open the user's calendar." meaning="Click here to open your calendar.">
+        Open Calendar
       </message>
       <message name="IDS_NTP_MODULES_KALEIDOSCOPE_TITLE" desc="Title shown in the header of the Kaleidoscope module.">
         Top picks for you

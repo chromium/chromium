@@ -1,13 +1,54 @@
-<a id="header" href="${this.event.url}" @click="${this.onHeaderClick_}"
-    title="${this.event.title}">
-  <div id="hoverContainer"></div>
-  <span id="startTime">${this.formattedStartTime_}</span>
-  <span id="title">${this.event.title}</span>
-  <span id="timeStatus" ?hidden="${!this.timeStatus_}">
-    ${this.timeStatus_}
-  </span>
-</a>
-${this.expanded ? html`
+<div id="eventRow">
+  <a id="header" href="${this.event.url}" @click="${this.onHeaderClick_}"
+      title="${this.event.title}">
+    <div id="hoverContainer"></div>
+    <span id="startTime">${this.formattedStartTime_}</span>
+    <div id="details">
+      <span id="title">${this.event.title}</span>
+      <div id="subtitle">
+        <span id="timeStatus" ?hidden="${!this.timeStatus_}">
+          ${this.timeStatus_}
+        </span>
+        ${this.widgetPlatformEnabled_ && this.expanded &&
+            this.formattedEndTime_ ? html`
+          ${this.timeStatus_ ? html`
+            <span class="meta-separator">·</span>
+          ` : ''}
+          <span id="endTime">${this.getEndTimeText_()}</span>
+        ` : ''}
+        ${this.widgetPlatformEnabled_ && this.showRightMeta_() ? html`
+          <span id="${this.expanded ? 'heroMeta' : 'rightMeta'}">
+            ${this.expanded &&
+                (this.timeStatus_ || this.formattedEndTime_) ? html`
+              <span class="meta-separator">·</span>
+            ` : ''}
+            ${this.event.location ? html`
+              <span id="locationMeta" title="${this.event.location}">
+                ${this.event.location}
+              </span>
+            ` : ''}
+            ${this.event.location && this.conferenceLabel_ ? html`
+              <span class="meta-separator">·</span>
+            ` : ''}
+            ${this.conferenceLabel_ ? html`
+              <span id="conferenceMeta">${this.conferenceLabel_}</span>
+            ` : ''}
+          </span>
+        ` : ''}
+      </div>
+    </div>
+  </a>
+  ${this.widgetPlatformEnabled_ && this.expanded &&
+      this.showConferenceButton_() ? html`
+    <cr-button id="joinButton" role="link"
+        @click="${this.onVideoConferenceClick_}"
+        class="action-button"
+        aria-label="${this.getConferenceButtonAriaLabel_()}">
+      ${this.i18n('modulesCalendarJoinButtonText')}
+    </cr-button>
+  ` : ''}
+</div>
+${this.expanded && !this.widgetPlatformEnabled_ ? html`
   <div id="expandedInfo">
     <div id="location" ?hidden="${!this.showLocation_()}">
       <div id="location-icon" class="cr-icon"></div>
