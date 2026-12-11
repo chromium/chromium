@@ -4,9 +4,11 @@
 
 #import "components/autofill/ios/browser/autofill_util.h"
 
+#import <optional>
 #import <utility>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/json/json_reader.h"
@@ -27,9 +29,9 @@
 #import "components/autofill/core/common/signatures.h"
 #import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/javascript_feature_util.h"
+#import "components/security_state/core/security_state.h"
+#import "components/security_state/ios/security_state_utils.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
-#import "ios/web/public/navigation/navigation_item.h"
-#import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/web_state.h"
 #import "url/gurl.h"
@@ -128,25 +130,30 @@ std::vector<FrameTokenWithPredecessor> ExtractChildFrames(
 
 }  // namespace
 
-bool IsContextSecureForWebState(web::WebState* web_state) {
+bool IsContextSecureForWebState(const web::WebState* web_state) {
   // This implementation differs slightly from other platforms. Other platforms'
   // implementations check for the presence of active mixed content, but because
   // the iOS web view blocks active mixed content without an option to run it,
   // there is no need to check for active mixed content here.
-  web::NavigationManager* manager = web_state->GetNavigationManager();
-  const web::NavigationItem* nav_item = manager->GetLastCommittedItem();
-  if (!nav_item) {
+  CHECK(web_state, base::NotFatalUntil::M165);
+  const std::optional<security_state::CommittedSecurityContext> context =
+      security_state::GetCommittedSecurityContextForWebState(web_state);
+  if (!context || context->malicious_content_status !=
+                      security_state::MALICIOUS_CONTENT_STATUS_NONE) {
     return false;
   }
 
-  const GURL& url = nav_item->GetURL();
-  if (net::IsLocalhost(url)) {
+  if (net::IsLocalhost(context->url)) {
     return true;
   }
 
-  const web::SSLStatus& ssl = nav_item->GetSSL();
-  return url.SchemeIsCryptographic() && ssl.certificate &&
-         !net::IsCertStatusError(ssl.cert_status);
+  if (context->security_level == security_state::DANGEROUS) {
+    return false;
+  }
+
+  return context->url.SchemeIsCryptographic() &&
+         context->ssl_status.certificate &&
+         !net::IsCertStatusError(context->ssl_status.cert_status);
 }
 
 std::unique_ptr<base::Value> ParseJson(NSString* json_string) {

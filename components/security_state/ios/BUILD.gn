@@ -7,14 +7,16 @@ component("ios") {
     "security_state_utils.h",
     "security_state_utils.mm",
   ]
+  public_deps = [
+    "//components/security_state/core",
+    "//ios/web/public/security",
+    "//url",
+  ]
   deps = [
     "//base",
-    "//components/autofill/ios/form_util",
     "//components/safe_browsing/ios/browser:allow_list",
-    "//components/security_state/core",
     "//ios/web/common",
     "//ios/web/public",
-    "//ios/web/public/security",
   ]
 }
 

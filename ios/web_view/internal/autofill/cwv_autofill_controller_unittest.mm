@@ -58,9 +58,14 @@
 #import "components/password_manager/ios/shared_password_controller.h"
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/testing_pref_service.h"
+#import "components/security_state/core/security_state.h"
 #import "components/sync/test/test_sync_service.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/security/security_style.h"
+#import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/test/fakes/fake_browser_state.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -89,6 +94,7 @@
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
+#import "url/gurl.h"
 
 using autofill::FieldRendererId;
 using autofill::FormRendererId;
@@ -2756,6 +2762,34 @@ TEST_F(CWVAutofillControllerMandatoryReauthTest,
       CreateClientBridgedToController();
   client->GetPaymentsAutofillClient()->ShowAutofillErrorDialog(
       autofill::AutofillErrorDialogContext());
+}
+
+// Tests that `GetSecurityLevelForUmaHistograms()` uses the committed item
+// rather than the visible item.
+TEST_F(CWVAutofillControllerTestBase,
+       GetSecurityLevelForUmaHistogramsUsesCommittedItem) {
+  auto* client = autofill::WebViewAutofillClientIOS::FromWebState(&web_state_);
+  ASSERT_TRUE(client);
+
+  auto http_item = web::NavigationItem::Create();
+  http_item->SetURL(GURL("http://example.test"));
+  http_item->GetSSL().security_style = web::SECURITY_STYLE_UNAUTHENTICATED;
+  auto blank_item = web::NavigationItem::Create();
+
+  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+  web::FakeNavigationManager* navigation_manager_ptr = navigation_manager.get();
+  web_state_.SetNavigationManager(std::move(navigation_manager));
+
+  navigation_manager_ptr->SetLastCommittedItem(http_item.get());
+  navigation_manager_ptr->SetVisibleItem(blank_item.get());
+  EXPECT_EQ(client->GetSecurityLevelForUmaHistograms(),
+            security_state::WARNING);
+
+  navigation_manager_ptr->SetLastCommittedItem(blank_item.get());
+  navigation_manager_ptr->SetVisibleItem(http_item.get());
+  EXPECT_EQ(client->GetSecurityLevelForUmaHistograms(), security_state::NONE);
+
+  web_state_.SetNavigationManager(nullptr);
 }
 
 }  // namespace

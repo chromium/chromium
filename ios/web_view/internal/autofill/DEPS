@@ -1,0 +1,7 @@
+specific_include_rules = {
+  "cwv_autofill_controller_unittest\\.mm": [
+    # keep-sorted start
+    "+components/security_state/core/security_state.h",
+    # keep-sorted end
+  ],
+}

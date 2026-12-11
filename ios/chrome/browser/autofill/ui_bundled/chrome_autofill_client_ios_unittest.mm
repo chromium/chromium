@@ -47,6 +47,7 @@
 #import "components/infobars/core/infobar_manager.h"
 #import "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #import "components/personal_context/core/mock_personal_context_eligibility_service.h"
+#import "components/security_state/core/security_state.h"
 #import "components/signin/public/identity_manager/account_capabilities_test_mutator.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/identity_test_utils.h"
@@ -84,6 +85,10 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "ios/web/public/navigation/navigation_item.h"
+#import "ios/web/public/security/security_style.h"
+#import "ios/web/public/security/ssl_status.h"
+#import "ios/web/public/test/fakes/fake_navigation_manager.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
@@ -1242,6 +1247,43 @@ TEST_F(ChromeAutofillClientIOSTest,
   client().HideSuggestions(SuggestionHidingReason::kUserAborted,
                            FillingProduct::kAddress);
   EXPECT_FALSE(client().suggestion_controller().is_showing());
+}
+
+// Tests that `GetSecurityLevelForUmaHistograms()` uses the committed item
+// rather than the visible item.
+TEST_F(ChromeAutofillClientIOSTest,
+       GetSecurityLevelForUmaHistogramsUsesCommittedItem) {
+  // Declared before `fake_web_state` so items outlive `FakeNavigationManager`.
+  auto http_item = web::NavigationItem::Create();
+  http_item->SetURL(GURL("http://example.test"));
+  http_item->GetSSL().security_style = web::SECURITY_STYLE_UNAUTHENTICATED;
+  auto blank_item = web::NavigationItem::Create();
+
+  web::FakeWebState fake_web_state;
+  fake_web_state.SetBrowserState(profile());
+  for (auto content_world : {web::ContentWorld::kIsolatedWorld,
+                             web::ContentWorld::kPageContentWorld}) {
+    fake_web_state.SetWebFramesManager(
+        content_world, std::make_unique<web::FakeWebFramesManager>());
+  }
+  auto navigation_manager = std::make_unique<web::FakeNavigationManager>();
+  web::FakeNavigationManager* navigation_manager_ptr = navigation_manager.get();
+  fake_web_state.SetNavigationManager(std::move(navigation_manager));
+  InfoBarManagerImpl::CreateForWebState(&fake_web_state);
+
+  WithFakedFromWebState<ChromeAutofillClientIOS> fake_client(
+      profile(), &fake_web_state,
+      InfoBarManagerImpl::FromWebState(&fake_web_state), /*bridge=*/nil);
+
+  navigation_manager_ptr->SetLastCommittedItem(http_item.get());
+  navigation_manager_ptr->SetVisibleItem(blank_item.get());
+  EXPECT_EQ(fake_client.GetSecurityLevelForUmaHistograms(),
+            security_state::WARNING);
+
+  navigation_manager_ptr->SetLastCommittedItem(blank_item.get());
+  navigation_manager_ptr->SetVisibleItem(http_item.get());
+  EXPECT_EQ(fake_client.GetSecurityLevelForUmaHistograms(),
+            security_state::NONE);
 }
 
 class ChromeAutofillClientIOSPrivatePassRecordTypeTest

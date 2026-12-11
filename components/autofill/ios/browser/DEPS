@@ -3,6 +3,8 @@ include_rules = [
   "+components/password_manager/core/browser/password_ui_utils.h",
   "+components/feature_engagement/public/feature_constants.h",
   "+components/grit/components_resources.h",
+  "+components/security_state/core",
+  "+components/security_state/ios",
   "+components/ukm/ios",
   "+ios/web/common",
   "+ios/web/public",
@@ -14,5 +16,9 @@ include_rules = [
 specific_include_rules = {
   "autofill_driver_ios_unittest\\.mm": [
     "+components/translate/core/common/language_detection_details.h",
+  ],
+  "autofill_util_unittest\\.mm": [
+    "+components/safe_browsing/core/browser/db/sb_protocol_manager_util.h",
+    "+components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h",
   ],
 }

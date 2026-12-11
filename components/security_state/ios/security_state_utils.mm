@@ -5,6 +5,7 @@
 #include "components/security_state/ios/security_state_utils.h"
 
 #include <memory>
+#include <optional>
 
 #import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
 #include "components/security_state/core/security_state.h"
@@ -13,32 +14,45 @@
 #include "ios/web/public/security/security_style.h"
 #include "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/web_state.h"
+#include "url/gurl.h"
 #include "url/origin.h"
+#include "url/url_constants.h"
 
 namespace security_state {
 
-MaliciousContentStatus GetMaliciousContentStatus(
-    const web::WebState* web_state) {
+namespace {
+
+// Returns the URL to evaluate for security state on `item`. Falls back to the
+// virtual URL when the actual URL is empty or file-backed, and uses the actual
+// URL otherwise so rewritten items (e.g. `view-source:`) evaluate the loaded
+// URL.
+const GURL& GetSecurityUrlForItem(const web::NavigationItem& item) {
+  const GURL& url = item.GetURL();
+  return (url.is_empty() || url.SchemeIsFile()) ? item.GetVirtualURL() : url;
+}
+
+MaliciousContentStatus GetMaliciousContentStatusForItem(
+    const web::WebState* web_state,
+    const web::NavigationItem* item) {
   using enum safe_browsing::SBThreatType;
 
-  // There is no known malicious content if there is no allow list or no visible
-  // item.
+  // There is no known malicious content if there is no allow list or no item.
   const SafeBrowsingUrlAllowList* allow_list =
       SafeBrowsingUrlAllowList::FromWebState(web_state);
-  web::NavigationItem* visible_item =
-      web_state->GetNavigationManager()->GetVisibleItem();
-  if (!allow_list || !visible_item)
+  if (!allow_list || !item) {
     return security_state::MALICIOUS_CONTENT_STATUS_NONE;
+  }
 
   // There is no malicious content if there is no allowed unsafe resource and no
   // pending decision.
-  const GURL& visible_url = visible_item->GetVirtualURL();
+  const GURL& url = GetSecurityUrlForItem(*item);
   safe_browsing::SBThreatTypeSet threats;
   bool is_unsafe_resource_allowed_or_pending =
-      allow_list->AreUnsafeNavigationsAllowed(visible_url, &threats) ||
-      allow_list->IsUnsafeNavigationDecisionPending(visible_url, &threats);
-  if (!is_unsafe_resource_allowed_or_pending)
+      allow_list->AreUnsafeNavigationsAllowed(url, &threats) ||
+      allow_list->IsUnsafeNavigationDecisionPending(url, &threats);
+  if (!is_unsafe_resource_allowed_or_pending) {
     return security_state::MALICIOUS_CONTENT_STATUS_NONE;
+  }
 
   // Return the appropriate MaliciousContentStatus from the allowed or pending
   // threat type.
@@ -86,27 +100,64 @@ MaliciousContentStatus GetMaliciousContentStatus(
   return security_state::MALICIOUS_CONTENT_STATUS_NONE;
 }
 
-std::unique_ptr<security_state::VisibleSecurityState>
-GetVisibleSecurityStateForWebState(const web::WebState* web_state) {
-  auto state = std::make_unique<security_state::VisibleSecurityState>();
+security_state::VisibleSecurityState GetSecurityStateForItem(
+    const web::WebState* web_state,
+    const web::NavigationItem* item) {
+  security_state::VisibleSecurityState state;
 
-  state->malicious_content_status = GetMaliciousContentStatus(web_state);
+  state.malicious_content_status =
+      GetMaliciousContentStatusForItem(web_state, item);
 
-  const web::NavigationItem* item =
-      web_state->GetNavigationManager()->GetVisibleItem();
-  if (!item || item->GetSSL().security_style == web::SECURITY_STYLE_UNKNOWN)
+  if (!item || item->GetSSL().security_style == web::SECURITY_STYLE_UNKNOWN) {
     return state;
+  }
 
-  state->connection_info_initialized = true;
-  state->url = item->GetVirtualURL();
+  state.connection_info_initialized = true;
+  state.url = GetSecurityUrlForItem(*item);
+  state.is_view_source = item->GetVirtualURL().SchemeIs(url::kViewSourceScheme);
   const web::SSLStatus& ssl = item->GetSSL();
-  state->certificate = ssl.certificate;
-  state->cert_status = ssl.cert_status;
-  state->displayed_mixed_content =
+  state.certificate = ssl.certificate;
+  state.cert_status = ssl.cert_status;
+  state.displayed_mixed_content =
       (ssl.content_status & web::SSLStatus::DISPLAYED_INSECURE_CONTENT) ? true
                                                                         : false;
 
   return state;
+}
+
+}  // namespace
+
+CommittedSecurityContext::CommittedSecurityContext() = default;
+CommittedSecurityContext::CommittedSecurityContext(
+    const CommittedSecurityContext& other) = default;
+CommittedSecurityContext& CommittedSecurityContext::operator=(
+    const CommittedSecurityContext& other) = default;
+CommittedSecurityContext::CommittedSecurityContext(
+    CommittedSecurityContext&& other) noexcept = default;
+CommittedSecurityContext& CommittedSecurityContext::operator=(
+    CommittedSecurityContext&& other) noexcept = default;
+CommittedSecurityContext::~CommittedSecurityContext() = default;
+
+MaliciousContentStatus GetMaliciousContentStatus(
+    const web::WebState* web_state) {
+  const web::NavigationManager* navigation_manager =
+      web_state ? web_state->GetNavigationManager() : nullptr;
+  if (!navigation_manager) {
+    return security_state::MALICIOUS_CONTENT_STATUS_NONE;
+  }
+  return GetMaliciousContentStatusForItem(web_state,
+                                          navigation_manager->GetVisibleItem());
+}
+
+std::unique_ptr<security_state::VisibleSecurityState>
+GetVisibleSecurityStateForWebState(const web::WebState* web_state) {
+  const web::NavigationManager* navigation_manager =
+      web_state ? web_state->GetNavigationManager() : nullptr;
+  if (!navigation_manager) {
+    return std::make_unique<security_state::VisibleSecurityState>();
+  }
+  return std::make_unique<security_state::VisibleSecurityState>(
+      GetSecurityStateForItem(web_state, navigation_manager->GetVisibleItem()));
 }
 
 security_state::SecurityLevel GetSecurityLevelForWebState(
@@ -116,6 +167,34 @@ security_state::SecurityLevel GetSecurityLevelForWebState(
   }
   return security_state::GetSecurityLevel(
       *GetVisibleSecurityStateForWebState(web_state));
+}
+
+std::optional<CommittedSecurityContext> GetCommittedSecurityContextForWebState(
+    const web::WebState* web_state) {
+  const web::NavigationManager* navigation_manager =
+      web_state ? web_state->GetNavigationManager() : nullptr;
+  if (!navigation_manager) {
+    return std::nullopt;
+  }
+  const web::NavigationItem* item = navigation_manager->GetLastCommittedItem();
+  if (!item) {
+    return std::nullopt;
+  }
+  const security_state::VisibleSecurityState visible_state =
+      GetSecurityStateForItem(web_state, item);
+  CommittedSecurityContext context;
+  context.security_level = security_state::GetSecurityLevel(visible_state);
+  context.malicious_content_status = visible_state.malicious_content_status;
+  context.url = item->GetURL();
+  context.ssl_status = item->GetSSL();
+  return context;
+}
+
+security_state::SecurityLevel GetCommittedSecurityLevelForWebState(
+    const web::WebState* web_state) {
+  const std::optional<CommittedSecurityContext> context =
+      GetCommittedSecurityContextForWebState(web_state);
+  return context ? context->security_level : security_state::NONE;
 }
 
 }  // namespace security_state

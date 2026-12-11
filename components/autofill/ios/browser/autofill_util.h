@@ -66,7 +66,8 @@ enum class ExtractFormDataFailure {
 // LINT.ThenChange(//tools/metrics/histograms/metadata/autofill/enums.xml:InvalidSubmittedFormReasonIOS)
 
 // Checks if current context is secure from an autofill standpoint.
-bool IsContextSecureForWebState(web::WebState* web_state);
+// `web_state` must be non-null.
+bool IsContextSecureForWebState(const web::WebState* web_state);
 
 // Tries to parse a JSON string into base::Value. Returns nullptr if parsing is
 // unsuccessful.
