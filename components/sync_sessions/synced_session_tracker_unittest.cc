@@ -290,6 +290,28 @@ TEST_F(SyncedSessionTrackerTest, LookupAllForeignSessions) {
               ElementsAre(HasSessionTag(kTag2), HasSessionTag(kTag3)));
 }
 
+// Verifies that `IsCurrentOrRecentLocalSession()` matches the active local
+// session tag and recent local cache GUIDs while rejecting empty and foreign
+// tags.
+TEST_F(SyncedSessionTrackerTest, IsCurrentOrRecentLocalSession) {
+  // Before `InitLocalSession()`, an empty tag must still return false even if
+  // `IsRecentLocalCacheGuid("")` returns true.
+  ON_CALL(sessions_client_, IsRecentLocalCacheGuid(""))
+      .WillByDefault(Return(true));
+  EXPECT_FALSE(tracker_.IsCurrentOrRecentLocalSession(""));
+  EXPECT_FALSE(tracker_.IsCurrentOrRecentLocalSession(kTag));
+  EXPECT_FALSE(tracker_.IsCurrentOrRecentLocalSession(kTag2));
+
+  tracker_.InitLocalSession(kTag, kSessionName, kDeviceType, kFormFactor);
+  ON_CALL(sessions_client_, IsRecentLocalCacheGuid(kTag2))
+      .WillByDefault(Return(true));
+
+  EXPECT_FALSE(tracker_.IsCurrentOrRecentLocalSession(""));
+  EXPECT_TRUE(tracker_.IsCurrentOrRecentLocalSession(kTag));
+  EXPECT_TRUE(tracker_.IsCurrentOrRecentLocalSession(kTag2));
+  EXPECT_FALSE(tracker_.IsCurrentOrRecentLocalSession(kTag3));
+}
+
 TEST_F(SyncedSessionTrackerTest, LookupSessionWindows) {
   std::vector<const sessions::SessionWindow*> windows =
       tracker_.LookupSessionWindows(kTag);

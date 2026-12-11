@@ -396,6 +396,74 @@ TEST_F(OpenTabsUIDelegateImplTest,
   EXPECT_THAT(all_sessions, ElementsAre(HasSessionTag(kSessionTag2)));
 }
 
+// Verifies that per-tag foreign lookups exclude both the active local session
+// and recent local cache GUIDs while preserving `GetLocalSession()` and
+// genuine foreign session lookups.
+TEST_F(OpenTabsUIDelegateImplTest,
+       ShouldExcludeLocalAndRecentLocalSessionsFromForeignLookups) {
+  constexpr char kLocalTag[] = "local_tag";
+  constexpr char kRecentLocalTag[] = "recent_local_tag";
+  const base::Time now = base::Time::Now();
+
+  session_tracker_.InitLocalSession(kLocalTag, "Local Device",
+                                    syncer::DeviceInfo::DeviceType::kLinux,
+                                    syncer::DeviceInfo::FormFactor::kDesktop);
+  AddPresentableSession(session_tracker_, kLocalTag, kWindowId1, kTabId1,
+                        "Local Device", now);
+
+  ON_CALL(mock_sync_sessions_client_, IsRecentLocalCacheGuid(kRecentLocalTag))
+      .WillByDefault(Return(true));
+  AddPresentableSession(session_tracker_, kRecentLocalTag, kWindowId2, kTabId2,
+                        "Previous Local Device", now);
+
+  AddPresentableSession(session_tracker_, kSessionTag1, kWindowId3, kTabId3,
+                        "Foreign Device", now);
+
+  const SessionTab* foreign_tab =
+      session_tracker_.GetTab(kSessionTag1, kTabId3);
+  ASSERT_NE(foreign_tab, nullptr);
+
+  // Active local session is excluded from all per-tag foreign lookups, and
+  // `GetForeignTab()` resets any pre-populated out-parameter to nullptr.
+  EXPECT_THAT(delegate_.GetForeignSession(kLocalTag), IsEmpty());
+  const SessionTab* tab = foreign_tab;
+  EXPECT_FALSE(delegate_.GetForeignTab(kLocalTag, kTabId1, &tab));
+  EXPECT_EQ(tab, nullptr);
+  std::vector<const SessionTab*> tabs;
+  EXPECT_FALSE(delegate_.GetForeignSessionTabs(kLocalTag, &tabs));
+  EXPECT_THAT(tabs, IsEmpty());
+
+  // Recent local cache GUIDs are likewise excluded from all foreign lookups.
+  EXPECT_THAT(delegate_.GetForeignSession(kRecentLocalTag), IsEmpty());
+  tab = foreign_tab;
+  EXPECT_FALSE(delegate_.GetForeignTab(kRecentLocalTag, kTabId2, &tab));
+  EXPECT_EQ(tab, nullptr);
+  EXPECT_FALSE(delegate_.GetForeignSessionTabs(kRecentLocalTag, &tabs));
+  EXPECT_THAT(tabs, IsEmpty());
+
+  // Empty tags return empty/false without matching any session.
+  EXPECT_THAT(delegate_.GetForeignSession(""), IsEmpty());
+  tab = foreign_tab;
+  EXPECT_FALSE(delegate_.GetForeignTab("", kTabId1, &tab));
+  EXPECT_EQ(tab, nullptr);
+  EXPECT_FALSE(delegate_.GetForeignSessionTabs("", &tabs));
+  EXPECT_THAT(tabs, IsEmpty());
+
+  // `GetLocalSession()` remains unaffected.
+  const SyncedSession* local_session = nullptr;
+  EXPECT_TRUE(delegate_.GetLocalSession(&local_session));
+  ASSERT_NE(local_session, nullptr);
+  EXPECT_EQ(local_session->GetSessionTag(), kLocalTag);
+
+  // Genuine foreign sessions remain accessible via all foreign lookups.
+  EXPECT_EQ(delegate_.GetForeignSession(kSessionTag1).size(), 1u);
+  tab = nullptr;
+  EXPECT_TRUE(delegate_.GetForeignTab(kSessionTag1, kTabId3, &tab));
+  EXPECT_EQ(tab, foreign_tab);
+  EXPECT_TRUE(delegate_.GetForeignSessionTabs(kSessionTag1, &tabs));
+  EXPECT_THAT(tabs, ElementsAre(foreign_tab));
+}
+
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 // Verifies that `GetAllForeignSessions()` excludes presentable sessions marked
 // `SessionVisibility::kHidden` in `SessionSyncPrefs` when

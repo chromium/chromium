@@ -220,6 +220,18 @@ const std::string& SyncedSessionTracker::GetLocalSessionTag() const {
   return local_session_tag_;
 }
 
+bool SyncedSessionTracker::IsCurrentOrRecentLocalSession(
+    const std::string& session_tag) const {
+  if (session_tag.empty()) {
+    return false;
+  }
+  // Compare against `local_session_tag_` for the currently active sync session
+  // (cache GUID or legacy session tag) and `IsRecentLocalCacheGuid()` for older
+  // values of the local cache GUID.
+  return session_tag == local_session_tag_ ||
+         sessions_client_->IsRecentLocalCacheGuid(session_tag);
+}
+
 std::vector<const SyncedSession*> SyncedSessionTracker::LookupAllSessions(
     SessionLookup lookup) const {
   return LookupSessions(lookup, /*exclude_local_session=*/false);
@@ -385,13 +397,7 @@ std::vector<const SyncedSession*> SyncedSessionTracker::LookupSessions(
     if (!ShouldIncludeSession(sessions_client_, session, lookup)) {
       continue;
     }
-    // The comparison against |local_session_tag_| deals with the currently
-    // active sync session (cache GUID or legacy session tag) but in addition
-    // IsRecentLocalCacheGuid() is used to filter out older values of the
-    // local cache GUID.
-    if (exclude_local_session &&
-        (session_tag == local_session_tag_ ||
-         sessions_client_->IsRecentLocalCacheGuid(session_tag))) {
+    if (exclude_local_session && IsCurrentOrRecentLocalSession(session_tag)) {
       continue;
     }
     sessions.push_back(&session);

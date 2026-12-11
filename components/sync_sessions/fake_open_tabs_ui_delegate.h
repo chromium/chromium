@@ -56,9 +56,6 @@ class FakeOpenTabsUIDelegate : public OpenTabsUIDelegate {
   // the added session.
   SyncedSession* AddForeignSession(std::unique_ptr<SyncedSession> session);
 
-  sessions::SessionTab* AddTabToLocalSession(
-      const GURL& url = GURL(),
-      const SessionID& tab_id = SessionID::NewUnique());
   sessions::SessionTab* AddTabToForeignSession(
       const std::string& session_tag,
       const GURL& url = GURL(),

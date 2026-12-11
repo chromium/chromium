@@ -58,17 +58,9 @@ FakeOpenTabsUIDelegate::GetAllForeignSessionLastModifiedTimes() const {
 bool FakeOpenTabsUIDelegate::GetForeignTab(const std::string& tag,
                                            const SessionID tab_id,
                                            const sessions::SessionTab** tab) {
-  // TODO(crbug.com/512514751): This is a workaround because some tests rely on
-  // the ability to access the local session from this function.
+  *tab = nullptr;
   if (local_session_ && local_session_->GetSessionTag() == tag) {
-    for (const auto& [window_id, window] : local_session_->windows) {
-      for (const auto& t : window->wrapped_window.tabs) {
-        if (t->tab_id == tab_id) {
-          *tab = t.get();
-          return true;
-        }
-      }
-    }
+    return false;
   }
 
   if (SyncedSession* session = FindForeignSession(tag)) {
@@ -93,7 +85,7 @@ void FakeOpenTabsUIDelegate::DeleteForeignSession(const std::string& tag) {
 std::vector<const sessions::SessionWindow*>
 FakeOpenTabsUIDelegate::GetForeignSession(const std::string& tag) {
   if (local_session_ && local_session_->GetSessionTag() == tag) {
-    return GetSessionWindows(*local_session_);
+    return {};
   }
   if (SyncedSession* session = FindForeignSession(tag)) {
     return GetSessionWindows(*session);

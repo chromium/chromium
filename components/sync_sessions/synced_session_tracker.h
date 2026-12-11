@@ -198,6 +198,10 @@ class SyncedSessionTracker {
   // Gets the session tag previously set with InitLocalSession().
   const std::string& GetLocalSessionTag() const;
 
+  // Returns whether `session_tag` identifies the active local session or a
+  // recent local cache GUID.
+  bool IsCurrentOrRecentLocalSession(const std::string& session_tag) const;
+
   // Similar to CleanupSession() but also marks unmapped tabs (i.e. closed ones)
   // as free tab nodes (which can be reused by future tabs) and triggers garbage
   // collection (i.e. deletion) of free tab nodes. It returns the set of locally
