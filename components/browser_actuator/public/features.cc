@@ -17,7 +17,7 @@ namespace {
 
 const base::FeatureParam<std::string> kBrowserActuatorEndpointUrlParam{
     &kBrowserActuator, "BrowserActuatorEndpointUrl",
-    "https://confection.pa.googleapis.com/v1:"};
+    "https://autobrowse.pa.googleapis.com/v1:"};
 
 const base::FeatureParam<std::string> kSendSessionMessagePathParam{
     &kBrowserActuator, "BrowserActuatorSendSessionMessagePath",
