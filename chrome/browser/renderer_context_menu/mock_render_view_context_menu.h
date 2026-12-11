@@ -82,6 +82,7 @@ class MockRenderViewContextMenu : public ui::SimpleMenuModel::Delegate,
   content::RenderFrameHost* GetRenderFrameHost() const override;
   content::BrowserContext* GetBrowserContext() const override;
   content::WebContents* GetWebContents() const override;
+  bool CanSendEditCommandToSourceFrame() const override;
 
   // Attaches a RenderViewContextMenuObserver to be tested.
   void SetObserver(RenderViewContextMenuObserver* observer);
@@ -98,6 +99,11 @@ class MockRenderViewContextMenu : public ui::SimpleMenuModel::Delegate,
   // Sets a WebContents to be returned by GetWebContents().
   void set_web_contents(content::WebContents* web_contents) {
     web_contents_ = web_contents;
+  }
+
+  // Sets the value returned by CanSendEditCommandToSourceFrame().
+  void set_can_send_edit_command(bool can_send_edit_command) {
+    can_send_edit_command_ = can_send_edit_command;
   }
 
  private:
@@ -119,6 +125,8 @@ class MockRenderViewContextMenu : public ui::SimpleMenuModel::Delegate,
   // The WebContents returned by GetWebContents(). This is owned by our owner
   // and the owner is responsible for its lifetime.
   raw_ptr<content::WebContents, DanglingUntriaged> web_contents_ = nullptr;
+
+  bool can_send_edit_command_ = true;
 
   // A list of menu items added.
   std::vector<MockMenuItem> items_;

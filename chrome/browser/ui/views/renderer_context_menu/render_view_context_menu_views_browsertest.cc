@@ -28,8 +28,11 @@
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/context_menu_data/context_menu_data.h"
 #include "third_party/blink/public/mojom/context_menu/context_menu.mojom.h"
@@ -170,6 +173,63 @@ IN_PROC_BROWSER_TEST_F(RenderViewContextMenuViewsBrowserTest,
   EXPECT_FALSE(menu.IsCommandIdEnabled(IDC_WRITING_DIRECTION_DEFAULT));
   EXPECT_FALSE(menu.IsCommandIdEnabled(IDC_WRITING_DIRECTION_LTR));
   EXPECT_FALSE(menu.IsCommandIdEnabled(IDC_WRITING_DIRECTION_RTL));
+}
+
+// A writing direction must only reach the frame the menu was opened on.
+IN_PROC_BROWSER_TEST_F(RenderViewContextMenuViewsBrowserTest,
+                       WritingDirectionDroppedWhenSubframeTakesFocus) {
+  content::WebContents* web_contents = GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, GURL("about:blank")));
+  content::RenderFrameHost* main_frame = &GetPrimaryMainFrame();
+  main_frame->GetRenderWidgetHost()->Focus();
+  // The subframe is in the main frame's widget.
+  ASSERT_TRUE(content::ExecJs(main_frame, R"(
+    new Promise(resolve => {
+      window.textarea = document.createElement('textarea');
+      document.body.appendChild(textarea);
+      const iframe = document.createElement('iframe');
+      iframe.onload = () => resolve();
+      iframe.srcdoc = '<textarea></textarea>';
+      document.body.appendChild(iframe);
+    });
+  )",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  content::RenderFrameHost* subframe = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(subframe);
+
+  ASSERT_TRUE(content::ExecJs(main_frame, "textarea.focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == main_frame; }));
+  content::ContextMenuParams params;
+  params.is_editable = true;
+  TestRenderViewContextMenuViews menu(*main_frame, params);
+  menu.Init();
+
+  ASSERT_TRUE(content::ExecJs(subframe,
+                              "document.querySelector('textarea').focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == subframe; }));
+
+  menu.ExecuteCommand(IDC_WRITING_DIRECTION_RTL, /*event_flags=*/0);
+  content::RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
+  EXPECT_EQ("",
+            content::EvalJs(subframe, "document.querySelector('textarea').dir",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  // The direction applies once the main frame is focused again.
+  ASSERT_TRUE(content::ExecJs(main_frame, "textarea.focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == main_frame; }));
+
+  menu.ExecuteCommand(IDC_WRITING_DIRECTION_RTL, /*event_flags=*/0);
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return content::EvalJs(main_frame, "textarea.dir",
+                           content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+               .ExtractString() == "rtl";
+  }));
 }
 
 IN_PROC_BROWSER_TEST_F(RenderViewContextMenuViewsBrowserTest,

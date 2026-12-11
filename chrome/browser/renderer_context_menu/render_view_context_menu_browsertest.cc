@@ -24,6 +24,7 @@
 #include "base/i18n/test/scoped_rtl_for_testing.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/notreached.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
 #include "base/strings/string_util.h"
@@ -31,6 +32,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/metrics/user_action_tester.h"
 #include "base/test/repeating_test_future.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -198,6 +200,7 @@
 #include "ui/base/ui_base_types.h"
 #include "ui/gfx/codec/jpeg_codec.h"
 #include "ui/gfx/codec/png_codec.h"
+#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/point_conversions.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "url/gurl.h"
@@ -903,9 +906,9 @@ IN_PROC_BROWSER_TEST_F(GlicContextMenuStaleDocumentBrowserTest,
   histogram_tester.ExpectUniqueSample(kTextSelectionHistogram, 1, 1);
 }
 
-// Loads a page with a cross-site subframe, for tests of which frame a paste
-// from the context menu lands in.
-class ContextMenuPasteTargetBrowserTestBase
+// Loads a page with a cross-site subframe, for tests of which frame an editing
+// command from the context menu lands in.
+class ContextMenuCommandTargetBrowserTestBase
     : public ContextMenuBrowserTestBase {
  protected:
   // The id of the iframe that holds the cross-site subframe.
@@ -985,20 +988,20 @@ class ContextMenuPasteTargetBrowserTestBase
 // The context menu must drop its paste commands unless the document it was
 // opened on is still the focused frame. Parameterized on the paste command.
 class ContextMenuPasteTargetBrowserTest
-    : public ContextMenuPasteTargetBrowserTestBase,
+    : public ContextMenuCommandTargetBrowserTestBase,
       public testing::WithParamInterface<int> {
  protected:
   static constexpr char kClipboardText[] = "text copied from another app";
 
   void SetUpOnMainThread() override {
-    ContextMenuPasteTargetBrowserTestBase::SetUpOnMainThread();
+    ContextMenuCommandTargetBrowserTestBase::SetUpOnMainThread();
     clipboard_.emplace();
     clipboard_->SetText(kClipboardText);
   }
 
   void TearDownOnMainThread() override {
     clipboard_.reset();
-    ContextMenuPasteTargetBrowserTestBase::TearDownOnMainThread();
+    ContextMenuCommandTargetBrowserTestBase::TearDownOnMainThread();
   }
 
   int command_id() const { return GetParam(); }
@@ -1121,6 +1124,299 @@ IN_PROC_BROWSER_TEST_P(ContextMenuPasteTargetBrowserTest,
   EXPECT_EQ(kClipboardText, GetPastedText(subframe()));
 }
 
+// Editing commands and "Reload frame" must only act on the frame the context
+// menu was opened on.
+class ContextMenuEditCommandTargetBrowserTest
+    : public ContextMenuCommandTargetBrowserTestBase {
+ protected:
+  static constexpr char kClipboardText[] = "text copied from another app";
+  static constexpr char kMainFrameText[] = "text in the main frame";
+  static constexpr char kSubframeText[] = "text in the subframe";
+
+  // Keeps Cut and Copy away from the system clipboard.
+  void SetUpOnMainThread() override {
+    ContextMenuCommandTargetBrowserTestBase::SetUpOnMainThread();
+    clipboard_.emplace();
+    clipboard_->SetText(kClipboardText);
+  }
+
+  void TearDownOnMainThread() override {
+    clipboard_.reset();
+    ContextMenuCommandTargetBrowserTestBase::TearDownOnMainThread();
+  }
+
+  std::string GetClipboardText() {
+    std::string text;
+    clipboard_->GetText(&text);
+    return text;
+  }
+
+  // Waits for `text` to reach the clipboard.
+  [[nodiscard]] bool WaitForClipboardText(std::string_view text) {
+    return base::test::RunUntil([&] { return GetClipboardText() == text; });
+  }
+
+  // Returns the text selected in `frame` once it has handled pending input.
+  content::EvalJsResult GetSelectedText(content::RenderFrameHost* frame) {
+    content::RunUntilInputProcessed(frame->GetRenderWidgetHost());
+    return content::EvalJs(frame, "getSelection().toString()",
+                           content::EXECUTE_SCRIPT_NO_USER_GESTURE);
+  }
+
+  // Adds selected text that fills `frame`.
+  void AddSelectedText(content::RenderFrameHost* frame, std::string_view text) {
+    ASSERT_TRUE(content::ExecJs(frame,
+                                content::JsReplace(R"(
+      {
+        const div = document.createElement('div');
+        div.textContent = $1;
+        div.style.cssText = 'position:fixed;inset:0';
+        document.body.appendChild(div);
+        getSelection().selectAllChildren(div);
+      }
+    )",
+                                                   text),
+                                content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  }
+
+  // Creates the menu for a misspelled word in `frame`.
+  std::unique_ptr<TestRenderViewContextMenu> CreateMenuForMisspelledWord(
+      content::RenderFrameHost* frame) {
+    content::ContextMenuParams params;
+    params.is_editable = true;
+    params.misspelled_word = u"teh";
+    params.dictionary_suggestions = {u"the"};
+    auto menu = std::make_unique<TestRenderViewContextMenu>(*frame, params);
+    menu->Init();
+    return menu;
+  }
+
+  // Right-clicks `point` and executes `command_id` on the menu that opens.
+  // Returns the frame that was focused when the command was executed.
+  content::RenderFrameHost* RightClickAndExecute(const gfx::Point& point,
+                                                 int command_id) {
+    content::RenderFrameHost* focused_frame = nullptr;
+    ContextMenuWaiter menu_waiter(command_id, base::BindLambdaForTesting([&] {
+                                    focused_frame =
+                                        web_contents()->GetFocusedFrame();
+                                  }));
+    content::SimulateMouseClickAt(web_contents(), /*modifiers=*/0,
+                                  blink::WebMouseEvent::Button::kRight, point);
+    menu_waiter.WaitForMenuOpenAndClose();
+    EXPECT_THAT(menu_waiter.GetCapturedEnabledCommandIds(),
+                testing::Contains(command_id));
+    return focused_frame;
+  }
+
+ private:
+  std::optional<content::BrowserTestClipboardScope> clipboard_;
+};
+
+// A page can focus a cross-site subframe from its contextmenu event. Select
+// All and Copy from that menu must not reach the subframe.
+IN_PROC_BROWSER_TEST_F(
+    ContextMenuEditCommandTargetBrowserTest,
+    SelectAllAndCopyDroppedWhenContextMenuEventFocusesCrossSiteSubframe) {
+  ASSERT_TRUE(content::ExecJs(
+      subframe(),
+      content::JsReplace("document.body.innerText = $1;", kSubframeText),
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  // The editor covers the subframe. Its text and selection enable Select All
+  // and Copy.
+  ASSERT_TRUE(content::ExecJs(main_frame(), R"(
+      const editor = document.createElement('div');
+      editor.contentEditable = 'true';
+      editor.textContent = 'text in the main frame';
+      editor.style.cssText = 'position:fixed;inset:0';
+      document.body.appendChild(editor);
+      editor.addEventListener('contextmenu', () => {
+        getSelection().selectAllChildren(editor);
+        document.querySelector('iframe').contentWindow.focus();
+      });
+    )",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  base::UserActionTester user_actions;
+  ASSERT_EQ(subframe(), RightClickAndExecute(gfx::Point(5, 5),
+                                             IDC_CONTENT_CONTEXT_SELECTALL));
+  EXPECT_EQ(0, user_actions.GetActionCount("SelectAll"));
+  EXPECT_EQ("", GetSelectedText(subframe()));
+
+  // Lets a Copy that reaches the subframe change the clipboard.
+  ASSERT_TRUE(content::ExecJs(
+      subframe(), "getSelection().selectAllChildren(document.body);",
+      content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_EQ(kSubframeText, GetSelectedText(subframe()));
+
+  ASSERT_EQ(subframe(),
+            RightClickAndExecute(gfx::Point(5, 5), IDC_CONTENT_CONTEXT_COPY));
+  EXPECT_EQ(0, user_actions.GetActionCount("Copy"));
+  // Flushes the subframe's input before the clipboard is read.
+  EXPECT_EQ(kSubframeText, GetSelectedText(subframe()));
+  EXPECT_EQ(kClipboardText, GetClipboardText());
+}
+
+// A right click focuses the clicked frame, so Copy is sent.
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       CopiesSelectionAfterRightClickInMainFrame) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  ASSERT_NO_FATAL_FAILURE(AddSelectedText(main_frame(), kMainFrameText));
+
+  // The main frame's text covers the subframe.
+  EXPECT_EQ(main_frame(),
+            RightClickAndExecute(gfx::Point(5, 5), IDC_CONTENT_CONTEXT_COPY));
+  EXPECT_TRUE(WaitForClipboardText(kMainFrameText));
+}
+
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       CopiesSelectionAfterRightClickInCrossSiteSubframe) {
+  ASSERT_NO_FATAL_FAILURE(AddSelectedText(subframe(), kSubframeText));
+  content::WaitForHitTestData(subframe());
+  ASSERT_NE(subframe(), web_contents()->GetFocusedFrame());
+
+  // The text fills the subframe, so the center of the iframe is over it.
+  EXPECT_EQ(
+      subframe(),
+      RightClickAndExecute(
+          gfx::ToFlooredPoint(content::GetCenterCoordinatesOfElementWithId(
+              main_frame(), kSubframeId)),
+          IDC_CONTENT_CONTEXT_COPY));
+  EXPECT_TRUE(WaitForClipboardText(kSubframeText));
+}
+
+// "Reload frame" reloads the menu's frame, not the focused one.
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       ReloadFrameReloadsSourceSubframeWhenParentTakesFocus) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(subframe());
+
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(main_frame()));
+
+  content::TestNavigationObserver reload_observer(web_contents());
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_RELOADFRAME, /*event_flags=*/0);
+  reload_observer.Wait();
+  // A reload removes the frame's textarea.
+  EXPECT_EQ(true, content::EvalJs(main_frame(), "!!window.textarea",
+                                  content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  EXPECT_EQ(false, content::EvalJs(subframe(), "!!window.textarea",
+                                   content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+}
+
+// The frame's new document is not the one the menu was opened on.
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       ReloadFrameDroppedWhenSourceSubframeNavigates) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(subframe());
+
+  ASSERT_TRUE(content::NavigateIframeToURL(
+      web_contents(), kSubframeId,
+      embedded_test_server()->GetURL("c.com", "/title1.html")));
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+
+  ASSERT_FALSE(web_contents()->IsLoading());
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_RELOADFRAME, /*event_flags=*/0);
+  // A reload would have started a navigation.
+  EXPECT_FALSE(web_contents()->IsLoading());
+}
+
+// A password is suggested for whichever frame is focused.
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       SuggestPasswordDroppedWhenCrossSiteSubframeTakesFocus) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(main_frame()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(main_frame());
+
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+
+  base::HistogramTester histograms;
+  menu->ExecuteCommand(
+      IDC_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SUGGEST_PASSWORD,
+      /*event_flags=*/0);
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_GENERATEPASSWORD, /*event_flags=*/0);
+  // Recorded when a password is requested.
+  histograms.ExpectTotalCount("PasswordGeneration.Event", 0);
+}
+
+IN_PROC_BROWSER_TEST_F(ContextMenuEditCommandTargetBrowserTest,
+                       SuggestPasswordSentToFocusedCrossSiteSubframe) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForTextarea(subframe());
+
+  base::HistogramTester histograms;
+  menu->ExecuteCommand(
+      IDC_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SUGGEST_PASSWORD,
+      /*event_flags=*/0);
+  menu->ExecuteCommand(IDC_CONTENT_CONTEXT_GENERATEPASSWORD, /*event_flags=*/0);
+  histograms.ExpectTotalCount("PasswordGeneration.Event", 2);
+}
+
+// Parameterized on the editing command. Executing a command doesn't require
+// the menu to show it, so every test uses the menu for a misspelled word.
+class ContextMenuEditCommandTargetParamBrowserTest
+    : public ContextMenuEditCommandTargetBrowserTest,
+      public testing::WithParamInterface<int> {
+ protected:
+  int command_id() const { return GetParam(); }
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ContextMenuEditCommandTargetParamBrowserTest,
+                         testing::Values(IDC_CONTENT_CONTEXT_UNDO,
+                                         IDC_CONTENT_CONTEXT_REDO,
+                                         IDC_CONTENT_CONTEXT_CUT,
+                                         IDC_CONTENT_CONTEXT_COPY,
+                                         IDC_CONTENT_CONTEXT_DELETE,
+                                         IDC_CONTENT_CONTEXT_SELECTALL,
+                                         IDC_SPELLCHECK_SUGGESTION_0),
+                         [](const testing::TestParamInfo<int>& info)
+                             -> std::string {
+                           switch (info.param) {
+                             case IDC_CONTENT_CONTEXT_UNDO:
+                               return "Undo";
+                             case IDC_CONTENT_CONTEXT_REDO:
+                               return "Redo";
+                             case IDC_CONTENT_CONTEXT_CUT:
+                               return "Cut";
+                             case IDC_CONTENT_CONTEXT_COPY:
+                               return "Copy";
+                             case IDC_CONTENT_CONTEXT_DELETE:
+                               return "Delete";
+                             case IDC_CONTENT_CONTEXT_SELECTALL:
+                               return "SelectAll";
+                             case IDC_SPELLCHECK_SUGGESTION_0:
+                               return "SpellingSuggestion";
+                           }
+                           NOTREACHED();
+                         });
+
+IN_PROC_BROWSER_TEST_P(ContextMenuEditCommandTargetParamBrowserTest,
+                       DroppedWhenCrossSiteSubframeTakesFocusFromMainFrame) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(main_frame()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForMisspelledWord(main_frame());
+
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+
+  ASSERT_FALSE(web_contents()->HasRecentInteraction());
+  menu->ExecuteCommand(command_id(), /*event_flags=*/0);
+  // WebContents records an interaction for each editing command it sends.
+  EXPECT_FALSE(web_contents()->HasRecentInteraction());
+}
+
+IN_PROC_BROWSER_TEST_P(ContextMenuEditCommandTargetParamBrowserTest,
+                       SentToFocusedCrossSiteSubframe) {
+  ASSERT_NO_FATAL_FAILURE(AddFocusedTextarea(subframe()));
+  std::unique_ptr<TestRenderViewContextMenu> menu =
+      CreateMenuForMisspelledWord(subframe());
+
+  ASSERT_FALSE(web_contents()->HasRecentInteraction());
+  menu->ExecuteCommand(command_id(), /*event_flags=*/0);
+  EXPECT_TRUE(web_contents()->HasRecentInteraction());
+}
+
 #if BUILDFLAG(IS_CHROMEOS)
 // On ChromeOS the context menu can also paste an item from clipboard history,
 // either from its "Paste from clipboard" submenu or from the standalone
@@ -1128,14 +1424,14 @@ IN_PROC_BROWSER_TEST_P(ContextMenuPasteTargetBrowserTest,
 // from a posted task, so they must be dropped unless the document the menu was
 // opened on is still the focused frame when the paste is delivered.
 class ContextMenuClipboardHistoryPasteTargetBrowserTest
-    : public ContextMenuPasteTargetBrowserTestBase {
+    : public ContextMenuCommandTargetBrowserTestBase {
  protected:
   static constexpr std::string_view kClipboardText =
       "text copied from another app";
 
   // Adds `kClipboardText` to clipboard history.
   void SetUpOnMainThread() override {
-    ContextMenuPasteTargetBrowserTestBase::SetUpOnMainThread();
+    ContextMenuCommandTargetBrowserTestBase::SetUpOnMainThread();
     ui::ScopedClipboardWriter(ui::ClipboardBuffer::kCopyPaste)
         .WriteText(base::ASCIIToUTF16(kClipboardText));
     ASSERT_TRUE(base::test::RunUntil([] {

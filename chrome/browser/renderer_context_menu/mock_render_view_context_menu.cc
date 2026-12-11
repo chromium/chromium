@@ -248,6 +248,10 @@ content::WebContents* MockRenderViewContextMenu::GetWebContents() const {
   return web_contents_;
 }
 
+bool MockRenderViewContextMenu::CanSendEditCommandToSourceFrame() const {
+  return can_send_edit_command_;
+}
+
 void MockRenderViewContextMenu::SetObserver(
     RenderViewContextMenuObserver* observer) {
   observer_ = observer;

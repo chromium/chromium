@@ -456,9 +456,9 @@ constexpr int IDC_SPELLCHECK_LANGUAGES_LAST =
 
 constexpr int kTabMenuIconSize = 16;
 
-// If enabled, restricts sending of paste commands to the frame the menu was
-// opened on.
-BASE_FEATURE(kContextMenuPasteRequiresFocusedSourceFrame,
+// If enabled, editing commands and "Reload frame" from the context menu only
+// act on the frame the menu was opened on.
+BASE_FEATURE(kContextMenuCommandsTargetSourceFrame,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
 base::OnceCallback<void(RenderViewContextMenu*)>* GetMenuShownCallback() {
@@ -4405,43 +4405,55 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
       break;
 
     case IDC_CONTENT_CONTEXT_RELOADFRAME:
-      source_web_contents_->ReloadFocusedFrame();
+      ExecReloadFrame();
       break;
 
     case IDC_CONTENT_CONTEXT_UNDO:
-      source_web_contents_->Undo();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->Undo();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_REDO:
-      source_web_contents_->Redo();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->Redo();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_CUT:
-      source_web_contents_->Cut();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->Cut();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_COPY:
-      source_web_contents_->Copy();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->Copy();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_PASTE:
-      if (CanPasteIntoSourceFrame()) {
+      if (CanSendEditCommandToSourceFrame()) {
         source_web_contents_->Paste();
       }
       break;
 
     case IDC_CONTENT_CONTEXT_PASTE_AND_MATCH_STYLE:
-      if (CanPasteIntoSourceFrame()) {
+      if (CanSendEditCommandToSourceFrame()) {
         source_web_contents_->PasteAndMatchStyle();
       }
       break;
 
     case IDC_CONTENT_CONTEXT_DELETE:
-      source_web_contents_->Delete();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->Delete();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_SELECTALL:
-      source_web_contents_->SelectAll();
+      if (CanSendEditCommandToSourceFrame()) {
+        source_web_contents_->SelectAll();
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_SEARCHWEBFOR: {
@@ -4519,10 +4531,12 @@ void RenderViewContextMenu::ExecuteCommand(int id, int event_flags) {
       break;
 
     case IDC_CONTENT_CONTEXT_GENERATEPASSWORD:
-      password_manager_util::UserTriggeredManualGenerationFromContextMenu(
-          ChromePasswordManagerClient::FromWebContents(source_web_contents_),
-          autofill::ContentAutofillClient::FromWebContents(
-              source_web_contents_));
+      if (CanSendEditCommandToSourceFrame()) {
+        password_manager_util::UserTriggeredManualGenerationFromContextMenu(
+            ChromePasswordManagerClient::FromWebContents(source_web_contents_),
+            autofill::ContentAutofillClient::FromWebContents(
+                source_web_contents_));
+      }
       break;
 
     case IDC_CONTENT_CONTEXT_SHOWALLSAVEDPASSWORDS:
@@ -4893,9 +4907,8 @@ bool RenderViewContextMenu::IsPasteAndMatchStyleEnabled() const {
   return is_paste_and_match_style_enabled_;
 }
 
-bool RenderViewContextMenu::CanPasteIntoSourceFrame() const {
-  if (!base::FeatureList::IsEnabled(
-          kContextMenuPasteRequiresFocusedSourceFrame)) {
+bool RenderViewContextMenu::CanSendEditCommandToSourceFrame() const {
+  if (!base::FeatureList::IsEnabled(kContextMenuCommandsTargetSourceFrame)) {
     return true;
   }
 
@@ -5133,6 +5146,21 @@ bool RenderViewContextMenu::IsRouteMediaEnabled() const {
   const web_modal::WebContentsModalDialogManager* manager =
       web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
   return !manager || !manager->IsDialogActive();
+}
+
+void RenderViewContextMenu::ExecReloadFrame() {
+  if (!base::FeatureList::IsEnabled(kContextMenuCommandsTargetSourceFrame)) {
+    source_web_contents_->ReloadFocusedFrame();
+    return;
+  }
+
+  // Reload the frame the menu was opened on, as focus can move while the menu
+  // is open.
+  content::RenderFrameHost* source_frame =
+      source_document_at_menu_open_.AsRenderFrameHostIfValid();
+  if (source_frame && source_frame->IsActive()) {
+    source_frame->Reload();
+  }
 }
 
 void RenderViewContextMenu::ExecOpenWebApp() {
@@ -6342,10 +6370,8 @@ void RenderViewContextMenu::PasteClipboardHistoryItem(
 
 base::RepeatingCallback<bool()>
 RenderViewContextMenu::CreateCanPasteCallback() {
-  // With the feature disabled, paste into whichever frame is focused, as
-  // before.
-  if (!base::FeatureList::IsEnabled(
-          kContextMenuPasteRequiresFocusedSourceFrame)) {
+  // Without a check, Ash pastes into whichever frame is focused.
+  if (!base::FeatureList::IsEnabled(kContextMenuCommandsTargetSourceFrame)) {
     return base::RepeatingCallback<bool()>();
   }
 
@@ -6354,7 +6380,7 @@ RenderViewContextMenu::CreateCanPasteCallback() {
   // has focus, so the source frame's view must have focus too.
   return base::BindRepeating(
       [](base::WeakPtr<RenderViewContextMenu> menu) {
-        if (!menu || !menu->CanPasteIntoSourceFrame()) {
+        if (!menu || !menu->CanSendEditCommandToSourceFrame()) {
           return false;
         }
         content::RenderFrameHost* source_frame =

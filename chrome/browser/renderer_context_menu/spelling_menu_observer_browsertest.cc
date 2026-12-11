@@ -14,6 +14,8 @@
 #include "chrome/browser/renderer_context_menu/mock_render_view_context_menu.h"
 #include "chrome/browser/spellchecker/spellcheck_factory.h"
 #include "chrome/browser/spellchecker/spellcheck_service.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/prefs/pref_service.h"
 #include "components/spellcheck/browser/pref_names.h"
@@ -21,6 +23,7 @@
 #include "components/spellcheck/common/spellcheck_features.h"
 #include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -574,4 +577,19 @@ IN_PROC_BROWSER_TEST_F(SpellingMenuObserverTest,
   EXPECT_EQ(-1, item.command_id);
   menu()->GetMenuItem(1, &item);
   EXPECT_EQ(IDC_CONTENT_CONTEXT_SPELLING_SUGGESTION, item.command_id);
+}
+
+// A suggestion from the spelling service must not be applied if the menu
+// can't send an editing command.
+IN_PROC_BROWSER_TEST_F(SpellingMenuObserverTest,
+                       SuggestionDroppedWhenMenuCannotSendEditCommand) {
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  menu()->set_web_contents(web_contents);
+  menu()->set_can_send_edit_command(false);
+
+  ASSERT_FALSE(web_contents->HasRecentInteraction());
+  menu()->ExecuteCommand(IDC_CONTENT_CONTEXT_SPELLING_SUGGESTION, 0);
+  // WebContents records an interaction for a replacement it sends.
+  EXPECT_FALSE(web_contents->HasRecentInteraction());
 }

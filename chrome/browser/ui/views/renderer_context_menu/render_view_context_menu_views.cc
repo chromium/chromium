@@ -485,10 +485,10 @@ void RenderViewContextMenuViews::ExecuteCommand(int command_id,
       // settings changes apply to the correct frame. See crbug.com/40149229
       // for a description of what happens if we use the outermost frame.
       content::RenderFrameHost* rfh = GetRenderFrameHost();
-      // It's possible that the frame drops out from under us while the context
-      // menu is open. In this case, we'll not perform the action, but still
-      // record metrics.
-      if (rfh) {
+      // It's possible that the frame drops out from under us or loses focus
+      // while the context menu is open. In this case, we'll not perform the
+      // action, but still record metrics.
+      if (rfh && CanSendEditCommandToSourceFrame()) {
         base::i18n::TextDirection direction =
             base::i18n::TextDirection::UNKNOWN_DIRECTION;
         if (command_id == IDC_WRITING_DIRECTION_RTL) {

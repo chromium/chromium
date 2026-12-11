@@ -164,6 +164,7 @@ class RenderViewContextMenu
   ui::ImageModel GetIconForCommandId(int command_id) const override;
   void AddSpellCheckServiceItem(bool is_checked) override;
   void AddAccessibilityLabelsServiceItem(bool is_checked) override;
+  bool CanSendEditCommandToSourceFrame() const override;
 
   // Registers a one-time callback that will be called the next time a context
   // menu is shown.
@@ -436,11 +437,8 @@ class RenderViewContextMenu
   bool IsAddANoteEnabled() const;
   bool IsVideoFrameItemEnabled(int id) const;
 
-  // Whether this menu can send a paste command. This will return false if the
-  // document it was opened on is no longer the focused frame, true otherwise.
-  bool CanPasteIntoSourceFrame() const;
-
   // Command execution functions.
+  void ExecReloadFrame();
   void ExecOpenWebApp();
   void ExecProtocolHandler(int event_flags, int handler_index);
   void ExecOpenLinkInProfile(int profile_index);
@@ -566,8 +564,8 @@ class RenderViewContextMenu
 
   // Returns a check that Ash runs right before it delivers a clipboard history
   // paste from this menu, so that the paste is dropped unless
-  // CanPasteIntoSourceFrame() still holds and the source frame's view has
-  // focus.
+  // CanSendEditCommandToSourceFrame() still holds and the source frame's view
+  // has focus.
   base::RepeatingCallback<bool()> CreateCanPasteCallback();
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

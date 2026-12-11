@@ -4,8 +4,10 @@
 
 #include "chrome/browser/ui/cocoa/renderer_context_menu/render_view_context_menu_mac.h"
 
+#include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/spellchecker/spellcheck_factory.h"
@@ -16,6 +18,8 @@
 #include "components/spellcheck/common/spellcheck_features.h"
 #include "components/spellcheck/spellcheck_buildflags.h"
 #include "content/public/browser/context_menu_params.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -141,6 +145,65 @@ IN_PROC_BROWSER_TEST_F(RenderViewContextMenuMacBrowserTest,
   ASSERT_FALSE(menu.GetRenderFrameHost());
 
   menu.ExecuteCommand(IDC_CONTENT_CONTEXT_LOOK_UP, 0);
+}
+
+// A writing direction must only reach the frame the menu was opened on.
+IN_PROC_BROWSER_TEST_F(RenderViewContextMenuMacBrowserTest,
+                       UpdateTextDirectionDroppedWhenSubframeTakesFocus) {
+  content::WebContents* web_contents =
+      browser()->tab_strip_model()->GetActiveWebContents();
+  ASSERT_TRUE(content::NavigateToURL(web_contents, GURL("about:blank")));
+  content::RenderFrameHost* main_frame = web_contents->GetPrimaryMainFrame();
+  main_frame->GetRenderWidgetHost()->Focus();
+  // The subframe is in the main frame's widget.
+  ASSERT_TRUE(content::ExecJs(main_frame, R"(
+    new Promise(resolve => {
+      window.textarea = document.createElement('textarea');
+      document.body.appendChild(textarea);
+      const iframe = document.createElement('iframe');
+      iframe.onload = () => resolve();
+      iframe.srcdoc = '<textarea></textarea>';
+      document.body.appendChild(iframe);
+    });
+  )",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  content::RenderFrameHost* subframe = content::ChildFrameAt(main_frame, 0);
+  ASSERT_TRUE(subframe);
+
+  ASSERT_TRUE(content::ExecJs(main_frame, "textarea.focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == main_frame; }));
+  content::ContextMenuParams params;
+  params.is_editable = true;
+  RenderViewContextMenuMac menu(*main_frame, params, /*is_paste_enabled=*/false,
+                                /*is_paste_and_match_style_enabled=*/false);
+  menu.InitToolkitMenu();
+
+  ASSERT_TRUE(content::ExecJs(subframe,
+                              "document.querySelector('textarea').focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == subframe; }));
+
+  menu.UpdateTextDirection(base::i18n::RIGHT_TO_LEFT);
+  content::RunUntilInputProcessed(main_frame->GetRenderWidgetHost());
+  EXPECT_EQ("",
+            content::EvalJs(subframe, "document.querySelector('textarea').dir",
+                            content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+
+  // The direction applies once the main frame is focused again.
+  ASSERT_TRUE(content::ExecJs(main_frame, "textarea.focus();",
+                              content::EXECUTE_SCRIPT_NO_USER_GESTURE));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return web_contents->GetFocusedFrame() == main_frame; }));
+
+  menu.UpdateTextDirection(base::i18n::RIGHT_TO_LEFT);
+  EXPECT_TRUE(base::test::RunUntil([&] {
+    return content::EvalJs(main_frame, "textarea.dir",
+                           content::EXECUTE_SCRIPT_NO_USER_GESTURE)
+               .ExtractString() == "rtl";
+  }));
 }
 
 // Verifies that the "Remove from dictionary" option is not shown when a word

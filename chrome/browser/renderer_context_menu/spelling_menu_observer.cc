@@ -277,6 +277,11 @@ bool SpellingMenuObserver::IsCommandIdEnabled(int command_id) {
 }
 
 void SpellingMenuObserver::ApplySpellingSuggestion() {
+  // The replacement is made in whichever frame is focused.
+  if (!proxy_->CanSendEditCommandToSourceFrame()) {
+    return;
+  }
+
   // When we choose the suggestion sent from the Spelling service, we replace
   // the misspelled word with the suggestion and add it to our custom-word
   // dictionary so this word is not marked as misspelled any longer.
@@ -361,6 +366,10 @@ void SpellingMenuObserver::ExecuteCommand(int command_id) {
 
   if (command_id >= IDC_SPELLCHECK_SUGGESTION_0 &&
       command_id <= IDC_SPELLCHECK_SUGGESTION_LAST) {
+    // The replacement is made in whichever frame is focused.
+    if (!proxy_->CanSendEditCommandToSourceFrame()) {
+      return;
+    }
     int suggestion_index = command_id - IDC_SPELLCHECK_SUGGESTION_0;
     proxy_->GetWebContents()->ReplaceMisspelling(
         suggestions_[suggestion_index]);

@@ -199,6 +199,10 @@ void AutofillContextMenuManager::ExecuteCommand(int command_id) {
 
   if (command_id ==
       IDC_CONTENT_CONTEXT_AUTOFILL_FALLBACK_PASSWORDS_SUGGEST_PASSWORD) {
+    // The password is generated for whichever frame is focused.
+    if (!delegate_->CanSendEditCommandToSourceFrame()) {
+      return;
+    }
     // This function also records metrics.
     password_manager_util::UserTriggeredManualGenerationFromContextMenu(
         ChromePasswordManagerClient::FromWebContents(web_contents),

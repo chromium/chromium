@@ -121,6 +121,13 @@ class RenderViewContextMenuProxy {
   virtual content::RenderFrameHost* GetRenderFrameHost() const = 0;
   virtual content::WebContents* GetWebContents() const = 0;
   virtual content::BrowserContext* GetBrowserContext() const = 0;
+
+  // Whether the menu can send an editing command.
+  //
+  // Returns true only if the document the menu was opened on is still the
+  // focused frame. Returns false if another frame has taken focus, or if that
+  // document has navigated away or been removed.
+  virtual bool CanSendEditCommandToSourceFrame() const = 0;
 };
 
 #endif  // COMPONENTS_RENDERER_CONTEXT_MENU_RENDER_VIEW_CONTEXT_MENU_PROXY_H_
