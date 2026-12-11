@@ -328,4 +328,35 @@ suite('PasspointSubpage', () => {
     const showDetailEvent = await showDetailPromise;
     assertEquals('wifi1_guid', showDetailEvent.detail.guid);
   });
+
+  test('Removal dialog escapes friendly name', async () => {
+    const friendlyName = '<a href="chrome://flags">Settings</a></b><b>';
+    await init({
+      id: 'sub-id',
+      domains: [],
+      friendlyName,
+      provisioningSource: '',
+      expirationEpochMs: 0n,
+      trustedCa: null,
+    });
+
+    const removeButton = getButton('removeButton');
+    removeButton.click();
+    await waitAfterNextRender(removeButton);
+    const dialog = getRemovalDialog();
+    assertTrue(!!dialog);
+
+    const description = dialog.querySelector('localized-link');
+    assertTrue(!!description);
+    const container = description.shadowRoot!.querySelector('#container');
+    assertTrue(!!container);
+    const links = container.querySelectorAll('a');
+    assertEquals(1, links.length);
+    assertEquals('Learn more', links[0]!.textContent);
+    assertEquals(
+        `${friendlyName} will be removed from this device only. ` +
+            'To make changes to your subscription, contact the ' +
+            'subscription provider. Learn more',
+        container.textContent);
+  });
 });

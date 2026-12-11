@@ -16,6 +16,7 @@ import {MojoInterfaceProviderImpl} from 'chrome://resources/ash/common/network/m
 import {OncMojo} from 'chrome://resources/ash/common/network/onc_mojo.js';
 import type {App, PageHandlerInterface} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
 import {AppType, browserProxyFactory} from 'chrome://resources/cr_components/app_management/app_management.mojom-webui.js';
+import {htmlEscape} from 'chrome://resources/js/util.js';
 import type {CrosNetworkConfigInterface, NetworkCertificate, NetworkStateProperties} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {FilterType, NO_LIMIT} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {NetworkType} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/network_types.mojom-webui.js';
@@ -228,7 +229,7 @@ export class SettingsPasspointSubpageElement extends PasspointListenerMixin
   private getRemovalDialogDescription_(): TrustedHTML {
     return this.i18nAdvanced('passpointRemovalDescription', {
       substitutions: [
-        this.subscription_!.friendlyName,
+        htmlEscape(this.subscription_!.friendlyName),
       ],
     });
   }
