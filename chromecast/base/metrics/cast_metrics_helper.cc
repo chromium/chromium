@@ -64,7 +64,9 @@ bool CastMetricsHelper::DecodeAppInfoFromMetricsName(
   std::vector<std::string_view> tokens = base::SplitStringPiece(
       metrics_name, std::string_view(&kMetricsNameAppInfoDelimiter, 1),
       base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
-  DCHECK_EQ(tokens.size(), 4u);
+  if (tokens.size() != 4u) {
+    return false;
+  }
   // The order of tokens should match EncodeAppInfoIntoMetricsName().
   *action_name = std::string(tokens[0]);
   *app_id = std::string(tokens[1]);

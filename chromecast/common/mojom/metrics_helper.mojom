@@ -4,12 +4,16 @@
 
 module chromecast.metrics.mojom;
 
+// Renderer feature-use events that may be reported to the browser process.
+enum RendererFeatureUse {
+  kActiveInsecureContent,
+  kPassiveInsecureContent,
+  kDisableAutoUpgradeMixedContent,
+};
+
 // This interface is implemented in browser process and is called in renderer
 // process so the metrics in renderer process can be collected and uploaded.
 interface MetricsHelper {
-  // Logs application specific events.
-  RecordApplicationEvent(string app_id,
-                         string session_id,
-                         string sdk_version,
-                         string event);
+  // Logs a renderer feature-use event for the given application.
+  RecordRendererFeatureUse(string app_id, RendererFeatureUse feature);
 };

@@ -36,7 +36,7 @@ class CastContentSettingsClient : public content::RenderFrameObserver,
   bool ShouldAutoupgradeMixedContent() override;
 
   void ReportRendererFeatureUse(const std::string& app_id,
-                                const std::string& feature_name);
+                                metrics::mojom::RendererFeatureUse feature);
 
   const std::string app_id_;
   const bool allow_insecure_content_;

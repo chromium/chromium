@@ -55,5 +55,25 @@ TEST(UmaHashUtilTest, HashAndroidBuildNumber64) {
   EXPECT_EQ(0xffffffffffffffffU, HashAndroidBuildNumber64(""));
 }
 
+TEST(UmaHashUtilTest, HashGUID64) {
+  EXPECT_EQ(0x0123456789abcdefU,
+            HashGUID64("01234567-89ab-cdef-0123-456789abcdef"));
+  EXPECT_EQ(0x0123456789abcdefU,
+            HashGUID64("01234567-89AB-CDEF-0123-456789ABCDEF"));
+  EXPECT_EQ(0x0123456789abcdefU,
+            HashGUID64("0123456789abcdef0123456789abcdef"));
+  EXPECT_EQ(0U, HashGUID64("00000000-0000-0000-0000-000000000000"));
+
+  // Invalid inputs must safely return 0 instead of crashing.
+  EXPECT_EQ(0U, HashGUID64(""));
+  EXPECT_EQ(0U, HashGUID64("not-a-valid-guid"));
+  EXPECT_EQ(0U, HashGUID64("0123456789abcdef"));
+  EXPECT_EQ(0U, HashGUID64("0123456789abcdef0123456789abcdef00"));
+  EXPECT_EQ(0U, HashGUID64("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz"));
+  EXPECT_EQ(0U, HashGUID64("01234567-89ab-cdef-zzzz-zzzzzzzzzzzz"));
+  EXPECT_EQ(0U, HashGUID64("0x234567-89ab-cdef-0123-456789abcdef"));
+  EXPECT_EQ(0U, HashSessionId64("invalid-session-id"));
+}
+
 }  // namespace receiver
 }  // namespace chromecast

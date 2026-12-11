@@ -4,7 +4,6 @@
 
 #include "chromecast/renderer/cast_content_settings_client.h"
 
-#include "base/strings/strcat.h"
 #include "content/public/renderer/render_frame.h"
 #include "content/public/renderer/render_thread.h"
 #include "third_party/blink/public/platform/web_url.h"
@@ -33,28 +32,28 @@ void CastContentSettingsClient::OnDestruct() {
 bool CastContentSettingsClient::AllowRunningInsecureContent(
     bool enabled_per_settings,
     const blink::WebURL& url) {
-  ReportRendererFeatureUse(app_id_, "ActiveInsecureContent");
+  ReportRendererFeatureUse(
+      app_id_, metrics::mojom::RendererFeatureUse::kActiveInsecureContent);
   return allow_insecure_content_;
 }
 
 void CastContentSettingsClient::PassiveInsecureContentFound(
     const blink::WebURL&) {
-  ReportRendererFeatureUse(app_id_, "PassiveInsecureContent");
+  ReportRendererFeatureUse(
+      app_id_, metrics::mojom::RendererFeatureUse::kPassiveInsecureContent);
 }
 
 bool CastContentSettingsClient::ShouldAutoupgradeMixedContent() {
-  ReportRendererFeatureUse(app_id_, "DisableAutoUpgradeMixedContent");
+  ReportRendererFeatureUse(
+      app_id_,
+      metrics::mojom::RendererFeatureUse::kDisableAutoUpgradeMixedContent);
   return !allow_insecure_content_;
 }
 
 void CastContentSettingsClient::ReportRendererFeatureUse(
     const std::string& app_id,
-    const std::string& feature_name) {
-  std::string event =
-      base::StrCat({"Cast.Platform.RendererFeatureUse.", feature_name});
-  metrics_helper_remote_->RecordApplicationEvent(app_id,
-                                                 /*session_id=*/"",
-                                                 /*sdk_version=*/"", event);
+    metrics::mojom::RendererFeatureUse feature) {
+  metrics_helper_remote_->RecordRendererFeatureUse(app_id, feature);
 }
 
 }  // namespace chromecast

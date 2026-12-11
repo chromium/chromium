@@ -41,6 +41,12 @@ constexpr int64_t kInt64DoubleMax = 1LL << DBL_MANT_DIG;
 
 constexpr size_t kCastEventLimit = 1000000;
 
+bool IsValidInt64EventValue(double event_value) {
+  return std::isfinite(event_value) &&
+         event_value == std::nearbyint(event_value) &&
+         std::abs(event_value) <= kInt64DoubleMax;
+}
+
 void PopulateEventBuilder(CastEventBuilder* event_builder,
                           double event_time,
                           const std::string& app_id,
@@ -206,6 +212,14 @@ void CastRuntimeMetricsRecorder::RecordHistogramSparse(const std::string& name,
 void CastRuntimeMetricsRecorder::CastMetricsHelperRecordActionCallback(
     const std::string& action) {
   DVLOG(1) << "Record action via CastMetricsHelper: " << action;
+
+  // Tries to parse and record event string as JSON event first, so JSON
+  // payloads containing '#' delimiters are not misinterpreted as '#'-encoded
+  // actions.
+  if (RecordJsonCastEvent(action)) {
+    return;
+  }
+
   std::string action_name;
   std::string app_id;
   std::string session_id;
@@ -225,16 +239,15 @@ void CastRuntimeMetricsRecorder::CastMetricsHelperRecordActionCallback(
     return;
   }
 
-  // Tries to parse and record event string as JSON event.
-  if (RecordJsonCastEvent(action)) {
-    return;
-  }
-
   // This is normal non-JSON user action event.
   RecordCastEvent(CreateEventBuilder(action));
 }
 
 bool CastRuntimeMetricsRecorder::RecordJsonCastEvent(const std::string& event) {
+  if (!event.starts_with('{')) {
+    return false;
+  }
+
   std::unique_ptr<const base::Value> value(
       JSONStringValueDeserializer(event).Deserialize(nullptr, nullptr));
   if (!value) {
@@ -279,8 +292,10 @@ bool CastRuntimeMetricsRecorder::RecordJsonCastEvent(const std::string& event) {
         value_dict.FindDouble(kEventValue);
     if (maybe_event_value) {
       double event_value = maybe_event_value.value();
-      DCHECK_EQ(event_value, std::nearbyint(event_value));
-      DCHECK_LE(std::abs(event_value), kInt64DoubleMax);
+      if (!IsValidInt64EventValue(event_value)) {
+        LOG(ERROR) << "Invalid event value: " << event_value;
+        return false;
+      }
       event_builder->SetExtraValue(static_cast<int64_t>(event_value));
     }
 
@@ -300,8 +315,10 @@ bool CastRuntimeMetricsRecorder::RecordJsonCastEvent(const std::string& event) {
     }
 
     double event_value = maybe_event_value.value();
-    DCHECK_EQ(event_value, std::nearbyint(event_value));
-    DCHECK_LE(std::abs(event_value), kInt64DoubleMax);
+    if (!IsValidInt64EventValue(event_value)) {
+      LOG(ERROR) << "Invalid event value: " << event_value;
+      continue;
+    }
 
     std::unique_ptr<CastEventBuilder> event_builder(
         CreateEventBuilder(base::StrCat({name, ".", kv.first})));

@@ -5,7 +5,7 @@
 #ifndef CHROMECAST_BROWSER_METRICS_METRICS_HELPER_IMPL_H_
 #define CHROMECAST_BROWSER_METRICS_METRICS_HELPER_IMPL_H_
 
-#include <vector>
+#include <string>
 
 #include "chromecast/common/mojom/metrics_helper.mojom.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
@@ -23,11 +23,9 @@ class MetricsHelperImpl : public mojom::MetricsHelper {
   void AddReceiver(mojo::PendingReceiver<mojom::MetricsHelper> receiver);
 
  private:
-  // chromecast::mojom::MetricsHelper implementation.
-  void RecordApplicationEvent(const std::string& app_id,
-                              const std::string& session_id,
-                              const std::string& sdk_version,
-                              const std::string& event) override;
+  // chromecast::metrics::mojom::MetricsHelper implementation.
+  void RecordRendererFeatureUse(const std::string& app_id,
+                                mojom::RendererFeatureUse feature) override;
 
   mojo::ReceiverSet<mojom::MetricsHelper> receivers_;
 };

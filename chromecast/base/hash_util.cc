@@ -6,6 +6,7 @@
 
 #include <limits.h>
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -14,7 +15,6 @@
 #include "base/compiler_specific.h"
 #include "base/hash/sha1.h"
 #include "base/logging.h"
-#include "base/notreached.h"
 #include "base/numerics/byte_conversions.h"
 #include "base/stl_util.h"
 #include "base/strings/string_number_conversions.h"
@@ -48,12 +48,13 @@ uint32_t HashToUInt32(std::string_view value) {
 uint64_t HashGUID64(std::string_view guid) {
   std::string hex;
   base::RemoveChars(guid, "-", &hex);
-  uint64_t output;
-  DCHECK_EQ(hex.size(), 32u);
-  if (base::HexStringToUInt64(std::string_view(hex).substr(0, 16), &output)) {
+  uint64_t output = 0;
+  if (hex.size() == 32u &&
+      std::ranges::all_of(hex, [](char c) { return base::IsHexDigit(c); }) &&
+      base::HexStringToUInt64(std::string_view(hex).substr(0, 16), &output)) {
     return output;
   }
-  NOTREACHED();
+  return 0;
 }
 
 uint32_t HashAppId32(std::string_view app_id) {

@@ -39,6 +39,8 @@ class CastRuntimeMetricsRecorder final : public MetricsRecorder {
   std::vector<cast::metrics::Event> TakeEvents();
 
  private:
+  friend class CastRuntimeMetricsRecorderTest;
+
   // MetricsRecorder implementation:
   std::unique_ptr<CastEventBuilder> CreateEventBuilder(
       const std::string& name) override;

@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "base/json/json_reader.h"
 #include "base/test/task_environment.h"
@@ -87,6 +88,14 @@ class CastMetricsHelperTest : public ::testing::Test {
         metrics_helper_(task_environment_.GetMainThreadTaskRunner(),
                         task_environment_.GetMockTickClock()) {
     metrics_helper_.SetMetricsSink(&metrics_sink_);
+  }
+
+  static std::string EncodeAppInfo(std::string_view action_name,
+                                   std::string_view app_id,
+                                   std::string_view session_id,
+                                   std::string_view sdk_version) {
+    return CastMetricsHelper::EncodeAppInfoIntoMetricsName(
+        action_name, app_id, session_id, sdk_version);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -184,6 +193,50 @@ TEST_F(CastMetricsHelperTest, MultipleApps) {
               OnAction(AllOf(HasString("app_id", kAppId2),
                              HasString("session_id", kSessionId2))));
   metrics_helper_.RecordApplicationEvent(kEvent);
+}
+
+TEST_F(CastMetricsHelperTest, DecodeAppInfoFromMetricsNameValid) {
+  std::string encoded =
+      EncodeAppInfo("MediaPlay", kAppId1, kSessionId1, kSdkVersion);
+  std::string action_name;
+  std::string app_id;
+  std::string session_id;
+  std::string sdk_version;
+  EXPECT_TRUE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      encoded, &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_EQ(action_name, "MediaPlay");
+  EXPECT_EQ(app_id, kAppId1);
+  EXPECT_EQ(session_id, kSessionId1);
+  EXPECT_EQ(sdk_version, kSdkVersion);
+
+  EXPECT_TRUE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "MediaPlay#app##", &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_EQ(action_name, "MediaPlay");
+  EXPECT_EQ(app_id, "app");
+  EXPECT_EQ(session_id, "");
+  EXPECT_EQ(sdk_version, "");
+}
+
+TEST_F(CastMetricsHelperTest, DecodeAppInfoFromMetricsNameMalformed) {
+  std::string action_name;
+  std::string app_id;
+  std::string session_id;
+  std::string sdk_version;
+
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "", &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "NoDelimiters", &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "One#Delimiter", &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "Two#Delimiters#Here", &action_name, &app_id, &session_id, &sdk_version));
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      "Four#Delimiters#Are#Too#Many", &action_name, &app_id, &session_id,
+      &sdk_version));
+  EXPECT_FALSE(CastMetricsHelper::DecodeAppInfoFromMetricsName(
+      R"({"app_id":"a#b","name":"evt"})", &action_name, &app_id, &session_id,
+      &sdk_version));
 }
 
 }  // namespace metrics

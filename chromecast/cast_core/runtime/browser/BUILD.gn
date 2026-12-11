@@ -152,6 +152,7 @@ cast_source_set("unit_tests") {
 
   sources = [
     "cast_runtime_histogram_flattener_unittest.cc",
+    "cast_runtime_metrics_recorder_unittest.cc",
     "cast_runtime_metrics_test_helpers.cc",
     "cast_runtime_metrics_test_helpers.h",
     "core_streaming_config_manager_unittest.cc",
@@ -165,6 +166,7 @@ cast_source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//chromecast/browser:test_support",
+    "//chromecast/metrics:cast_event_builder_impl",
     "//chromecast/shared:platform_info_serializer",
     "//components/cast_receiver/browser",
     "//components/cast_receiver/common",
