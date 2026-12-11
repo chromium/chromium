@@ -79,6 +79,16 @@ void AbortSpeechRecognitionSessions(content::WebContents* web_contents) {
           std::move(frame_ids)));
 }
 
+// Controls whether `PermissionRequestManager` accepts new permission requests
+// on `web_contents` without dismissing a prompt already in progress.
+void SetPermissionRequestsSupported(content::WebContents* web_contents,
+                                    bool supported) {
+  if (auto* prm = permissions::PermissionRequestManager::FromWebContents(
+          web_contents)) {
+    prm->set_web_contents_supports_permission_requests(supported);
+  }
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 // Maps a toolbar chip identifier and state to its UMA permission chip type, or
 // `std::nullopt` for post-decision confirmation chips (which are neither active
@@ -218,7 +228,8 @@ ContextualTasksPermissionController::~ContextualTasksPermissionController() =
     default;
 
 void ContextualTasksPermissionController::RegisterWebContents(
-    content::WebContents* web_contents) {
+    content::WebContents* web_contents,
+    bool start_inactive) {
   if (!web_contents) {
     return;
   }
@@ -229,14 +240,21 @@ void ContextualTasksPermissionController::RegisterWebContents(
     registered_web_contents_.push_back(web_contents->GetWeakPtr());
   }
 #if !BUILDFLAG(IS_ANDROID)
-  if (!location_bar_) {
-    return;
+  if (location_bar_) {
+    web_contents->RemoveUserData(
+        location_bar::LocationBarOverrideData::UserDataKey());
+    location_bar::LocationBarOverrideData::CreateForWebContents(
+        web_contents, location_bar_.get());
   }
-  web_contents->RemoveUserData(
-      location_bar::LocationBarOverrideData::UserDataKey());
-  location_bar::LocationBarOverrideData::CreateForWebContents(
-      web_contents, location_bar_.get());
 #endif
+  // Newly created cached panel `WebContents` start inactive so they cannot
+  // trigger permission prompts before becoming visible in the side panel.
+  if (start_inactive) {
+    if (active_web_contents_.get() == web_contents) {
+      active_web_contents_.reset();
+    }
+    SetPermissionRequestsSupported(web_contents, /*supported=*/false);
+  }
 }
 
 void ContextualTasksPermissionController::UnregisterWebContents(
@@ -256,6 +274,9 @@ void ContextualTasksPermissionController::UnregisterWebContents(
   web_contents->RemoveUserData(
       location_bar::LocationBarOverrideData::UserDataKey());
 #endif
+  // Restore permission request support when a `WebContents` leaves the side
+  // panel so detached tabs can prompt normally.
+  SetPermissionRequestsSupported(web_contents, /*supported=*/true);
 
   if (auto* prm =
           permissions::PermissionRequestManager::FromWebContents(web_contents);
@@ -277,6 +298,9 @@ void ContextualTasksPermissionController::SetActiveWebContents(
     DeactivateWebContents(prev_active);
   }
   active_web_contents_ = web_contents ? web_contents->GetWeakPtr() : nullptr;
+  if (web_contents) {
+    ActivateWebContents(web_contents);
+  }
 }
 
 void ContextualTasksPermissionController::DeactivateWebContents(
@@ -287,6 +311,10 @@ void ContextualTasksPermissionController::DeactivateWebContents(
   if (active_web_contents_.get() == web_contents) {
     active_web_contents_.reset();
   }
+
+  // Reject new permission requests while hidden while preserving any
+  // already-pending prompt for when the user reopens the panel.
+  SetPermissionRequestsSupported(web_contents, /*supported=*/false);
 
   // Stop active user-media and display capture streams (`kAllScreensMedia` is
   // excluded because `StopMediaCapturing()` rejects it).
@@ -575,6 +603,14 @@ void ContextualTasksPermissionController::CompletePendingCollapseAnimations() {
     indicator_chip->OnCollapseAnimationEnded();
   }
 #endif
+}
+
+void ContextualTasksPermissionController::ActivateWebContents(
+    content::WebContents* web_contents) {
+  if (!web_contents) {
+    return;
+  }
+  SetPermissionRequestsSupported(web_contents, /*supported=*/true);
 }
 
 bool ContextualTasksPermissionController::IsRegisteredWebContents(
