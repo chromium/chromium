@@ -10,7 +10,6 @@
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_error.mojom-blink.h"
 #include "third_party/blink/public/platform/web_content_settings_client.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/workers/worker_global_scope.h"
@@ -43,10 +42,7 @@ void OnGotAccessAllowed(
   }
 
   if (result->status != mojom::blink::FileSystemAccessStatus::kOk) {
-    auto* const isolate = resolver->GetScriptState()->GetIsolate();
-    ScriptState::Scope scope(resolver->GetScriptState());
-    resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-        isolate, DOMExceptionCode::kSecurityError, result->message));
+    resolver->RejectWithSecurityError(result->message, result->message);
     return;
   }
 

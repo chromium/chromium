@@ -20,7 +20,8 @@ namespace {
 constexpr char kInitialUrl[] = "/run_async_code_on_worker.html";
 constexpr char kSuccessMessage[] = "success";
 constexpr char kSecurityErrorMessage[] =
-    "SecurityError: Storage directory access is denied.";
+    "SecurityError: Failed to execute 'createSyncAccessHandle' on "
+    "'FileSystemFileHandle': Storage directory access is denied.";
 
 }  // namespace
 

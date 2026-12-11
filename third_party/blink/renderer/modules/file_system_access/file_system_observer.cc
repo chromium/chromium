@@ -8,7 +8,6 @@
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_observer.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_file_system_change_record.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_file_system_observer_callback.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_file_system_observer_observe_options.h"
@@ -190,10 +189,7 @@ void FileSystemObserver::OnGotStorageAccessStatus(
   }
 
   if (result->status != mojom::blink::FileSystemAccessStatus::kOk) {
-    auto* const isolate = resolver->GetScriptState()->GetIsolate();
-    ScriptState::Scope scope(resolver->GetScriptState());
-    resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-        isolate, DOMExceptionCode::kSecurityError, result->message));
+    resolver->RejectWithSecurityError(result->message, result->message);
     return;
   }
 

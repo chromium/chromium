@@ -38,7 +38,6 @@
 #include "third_party/blink/public/platform/platform.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_image_bitmap_options.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_blob_htmlcanvaselement_htmlimageelement_htmlvideoelement_imagebitmap_imagedata_offscreencanvas_svgimageelement_videoframe.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -321,29 +320,16 @@ ImageBitmapFactories::ImageBitmapLoader::~ImageBitmapLoader() {
 void ImageBitmapFactories::ImageBitmapLoader::RejectPromise(
     ImageBitmapRejectionReason reason) {
   CHECK(resolver_);
-  ScriptState* resolver_script_state = resolver_->GetScriptState();
-  if (!IsInParallelAlgorithmRunnable(resolver_->GetExecutionContext(),
-                                     resolver_script_state)) {
-    if (loader_) {
-      loader_->Cancel();
-      loader_.Clear();
-    }
-    factory_->DidFinishLoading(this);
-    return;
-  }
-  ScriptState::Scope script_state_scope(resolver_script_state);
   switch (reason) {
     case kUndecodableImageBitmapRejectionReason:
-      resolver_->Reject(V8ThrowDOMException::CreateOrEmpty(
-          resolver_script_state->GetIsolate(),
+      resolver_->RejectWithDOMException(
           DOMExceptionCode::kInvalidStateError,
-          "The source image could not be decoded."));
+          "The source image could not be decoded.");
       break;
     case kAllocationFailureImageBitmapRejectionReason:
-      resolver_->Reject(V8ThrowDOMException::CreateOrEmpty(
-          resolver_script_state->GetIsolate(),
+      resolver_->RejectWithDOMException(
           DOMExceptionCode::kInvalidStateError,
-          "The ImageBitmap could not be allocated."));
+          "The ImageBitmap could not be allocated.");
       break;
     default:
       NOTREACHED();

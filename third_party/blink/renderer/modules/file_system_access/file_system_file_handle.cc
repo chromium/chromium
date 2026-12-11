@@ -10,7 +10,6 @@
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_file_writer.mojom-blink.h"
 #include "third_party/blink/public/mojom/file_system_access/file_system_access_transfer_token.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_file_system_create_sync_access_handle_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_file_system_create_writable_options.h"
 #include "third_party/blink/renderer/core/fileapi/file.h"
@@ -402,10 +401,7 @@ void FileSystemFileHandle::OnGotFileSystemStorageAccessStatus(
   }
 
   if (result->status != mojom::blink::FileSystemAccessStatus::kOk) {
-    auto* const isolate = resolver->GetScriptState()->GetIsolate();
-    ScriptState::Scope scope(resolver->GetScriptState());
-    resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-        isolate, DOMExceptionCode::kSecurityError, result->message));
+    resolver->RejectWithSecurityError(result->message, result->message);
     return;
   }
 

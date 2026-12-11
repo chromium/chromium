@@ -31,7 +31,6 @@
 #include "third_party/blink/public/platform/modules/webrtc/webrtc_logging.h"
 #include "third_party/blink/public/platform/web_audio_latency_hint.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_context_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_audio_timestamp.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextlatencycategory_double.h"
@@ -322,16 +321,13 @@ void AudioContext::SetSinkIdResolver::Resolve() {
   resolver_.Release()->Resolve();
 }
 
-void AudioContext::SetSinkIdResolver::Reject(DOMException* exception) {
+void AudioContext::SetSinkIdResolver::RejectWithDOMException(
+    DOMExceptionCode code,
+    const String& message) {
   DCHECK(IsMainThread());
   DCHECK(resolver_);
-  resolver_.Release()->Reject(exception);
-}
-
-void AudioContext::SetSinkIdResolver::Reject(v8::Local<v8::Value> value) {
-  DCHECK(IsMainThread());
-  DCHECK(resolver_);
-  resolver_.Release()->Reject(value);
+  resolver_->RejectWithDOMException(code, message);
+  resolver_ = nullptr;
 }
 
 void AudioContext::SetSinkIdResolver::Detach() {
@@ -354,40 +350,38 @@ void AudioContext::SetSinkIdResolver::HandleOutputDeviceStatus(
       "webaudio", "SetSinkIdResolver::HandleOutputDeviceStatus", "sink_id",
       audio_utilities::GetSinkIdForTracing(sink_descriptor_), "status",
       static_cast<int>(status));
-  ScriptState* script_state = resolver_->GetScriptState();
-  ScriptState::Scope scope(script_state);
   switch (status) {
     case media::OutputDeviceStatus::OUTPUT_DEVICE_STATUS_OK:
       if (audio_context_ && !audio_context_->IsContextCleared()) {
         // Update AudioContext's sink ID, resolve the promise, and queue the
         // 'onsinkchange' event
-        audio_context_->NotifySetSinkIdIsDone(sink_descriptor_, script_state,
-                                              this);
+        audio_context_->NotifySetSinkIdIsDone(
+            sink_descriptor_, resolver_->GetScriptState(), this);
       }
       return;
     case media::OutputDeviceStatus::OUTPUT_DEVICE_STATUS_ERROR_NOT_FOUND:
-      Reject(V8ThrowDOMException::CreateOrEmpty(
-          script_state->GetIsolate(), DOMExceptionCode::kNotFoundError,
+      RejectWithDOMException(
+          DOMExceptionCode::kNotFoundError,
           StrCat({"AudioContext.setSinkId(): failed: the device ",
-                  String(sink_descriptor_.SinkId()), " is not found."})));
+                  String(sink_descriptor_.SinkId()), " is not found."}));
       return;
     case media::OutputDeviceStatus::OUTPUT_DEVICE_STATUS_ERROR_NOT_AUTHORIZED:
-      Reject(V8ThrowDOMException::CreateOrEmpty(
-          script_state->GetIsolate(), DOMExceptionCode::kNotAllowedError,
+      RejectWithDOMException(
+          DOMExceptionCode::kNotAllowedError,
           StrCat({"AudioContext.setSinkId() failed: access to the device ",
-                  String(sink_descriptor_.SinkId()), " is not permitted."})));
+                  String(sink_descriptor_.SinkId()), " is not permitted."}));
       return;
     case media::OutputDeviceStatus::OUTPUT_DEVICE_STATUS_ERROR_TIMED_OUT:
-      Reject(V8ThrowDOMException::CreateOrEmpty(
-          script_state->GetIsolate(), DOMExceptionCode::kTimeoutError,
+      RejectWithDOMException(
+          DOMExceptionCode::kTimeoutError,
           StrCat({"AudioContext.setSinkId() failed: the request for device ",
-                  String(sink_descriptor_.SinkId()), " is timed out."})));
+                  String(sink_descriptor_.SinkId()), " is timed out."}));
       return;
     case media::OutputDeviceStatus::OUTPUT_DEVICE_STATUS_ERROR_INTERNAL:
-      Reject(V8ThrowDOMException::CreateOrEmpty(
-          script_state->GetIsolate(), DOMExceptionCode::kInvalidStateError,
+      RejectWithDOMException(
+          DOMExceptionCode::kInvalidStateError,
           StrCat({"AudioContext.setSinkId() failed: the device ",
-                  String(sink_descriptor_.SinkId()), " is not available."})));
+                  String(sink_descriptor_.SinkId()), " is not available."}));
       return;
   }
   NOTREACHED();
@@ -1235,10 +1229,10 @@ void AudioContext::DidClose() {
   HeapDeque<Member<SetSinkIdResolver>> set_sink_id_resolvers;
   set_sink_id_resolvers.Swap(set_sink_id_resolvers_);
   for (SetSinkIdResolver* set_sink_id_resolver : set_sink_id_resolvers) {
-    set_sink_id_resolver->Reject(MakeGarbageCollected<DOMException>(
+    set_sink_id_resolver->RejectWithDOMException(
         DOMExceptionCode::kInvalidStateError,
         "Cannot resolve pending promise from setSinkId(), AudioContext is "
-        "going away"));
+        "going away");
   }
 
   RejectPendingPromiseResolversWithException("AudioContext is closed.");

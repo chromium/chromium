@@ -9,7 +9,6 @@
 
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_watch_advertisements_options.h"
 #include "third_party/blink/renderer/core/dom/abort_signal.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
@@ -195,10 +194,8 @@ void BluetoothDevice::AbortWatchAdvertisements(AbortSignal* signal) {
   // https://webbluetoothcg.github.io/web-bluetooth/#dom-bluetoothdevice-watchadvertisements
   // 1.2.2. Reject promise with AbortError
   if (watch_advertisements_resolver_) {
-    auto* script_state = watch_advertisements_resolver_->GetScriptState();
-    watch_advertisements_resolver_->Reject(V8ThrowDOMException::CreateOrEmpty(
-        script_state->GetIsolate(), DOMExceptionCode::kAbortError,
-        kAbortErrorMessage));
+    watch_advertisements_resolver_->RejectWithDOMException(
+        DOMExceptionCode::kAbortError, kAbortErrorMessage);
     watch_advertisements_resolver_.Clear();
   }
 

@@ -7,7 +7,6 @@
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -105,14 +104,12 @@ void WindowScreenDetails::OnPermissionInquiryComplete(
   if (!resolver->GetScriptState()->ContextIsValid())
     return;
   if (status->status != mojom::blink::PermissionStatus::GRANTED) {
-    auto* const isolate = resolver->GetScriptState()->GetIsolate();
-    ScriptState::Scope scope(resolver->GetScriptState());
-    resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-        isolate, DOMExceptionCode::kNotAllowedError,
+    resolver->RejectWithDOMException(
+        DOMExceptionCode::kNotAllowedError,
         (status->status == mojom::blink::PermissionStatus::ASK &&
          !permission_requested)
             ? "Transient activation is required to request permission."
-            : "Permission denied."));
+            : "Permission denied.");
     return;
   }
 

@@ -758,7 +758,8 @@ IN_PROC_BROWSER_TEST_P(CookieSettingsTest, BlockCookiesAlsoBlocksFileSystem) {
   const TestOp kTestOps[] = {
       {.name = "navigator.storage.getDirectory()",
        .code = "navigator.storage.getDirectory()",
-       .error = "SecurityError: Storage directory access is denied."},
+       .error = "SecurityError: Failed to execute 'getDirectory' on "
+                "'StorageManager': Storage directory access is denied."},
       {.name = "window.webkitRequestFileSystem()",
        .code = "new Promise((resolve, reject) => { "
                " window.webkitRequestFileSystem(window.TEMPORARY,"

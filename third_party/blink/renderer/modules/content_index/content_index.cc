@@ -9,7 +9,6 @@
 #include "base/task/sequenced_task_runner.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_throw_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_content_icon_definition.h"
 #include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
@@ -309,10 +308,9 @@ void ContentIndex::DidGetDescriptions(
       resolver->Resolve(std::move(blink_descriptions));
       return;
     case mojom::blink::ContentIndexError::STORAGE_ERROR:
-      resolver->Reject(V8ThrowDOMException::CreateOrEmpty(
-          resolver->GetScriptState()->GetIsolate(),
+      resolver->RejectWithDOMException(
           DOMExceptionCode::kAbortError,
-          "Failed to get descriptions due to I/O error."));
+          "Failed to get descriptions due to I/O error.");
       return;
     case mojom::blink::ContentIndexError::INVALID_PARAMETER:
       // The renderer should have been killed.

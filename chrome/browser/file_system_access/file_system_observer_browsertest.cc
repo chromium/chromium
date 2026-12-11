@@ -52,7 +52,8 @@ namespace {
 
 constexpr char kSuccessMessage[] = "success";
 constexpr char kSecurityErrorMessage[] =
-    "SecurityError: Storage directory access is denied.";
+    "SecurityError: Failed to execute 'observe' on 'FileSystemObserver': "
+    "Storage directory access is denied.";
 
 }  // namespace
 

@@ -97,13 +97,9 @@ class MODULES_EXPORT AudioContext final
     // Resolves the promise and sets `resolver_` to nullptr.
     void Resolve();
 
-    // Rejects the promise with a DOMException and sets `resolver_` to nullptr.
-    void Reject(DOMException* exception);
-
-    // Rejects the promise with a v8::Local<v8::Value> and sets `resolver_` to
-    // nullptr. Used when creating an exception with
-    // V8ThrowDOMException::CreateOrEmpty.
-    void Reject(v8::Local<v8::Value>);
+    // Rejects the promise with a DOMException created with the given code and
+    // message, and sets `resolver_` to nullptr.
+    void RejectWithDOMException(DOMExceptionCode, const String& message);
 
     // Detaches the resolver without resolving or rejecting.
     void Detach();
