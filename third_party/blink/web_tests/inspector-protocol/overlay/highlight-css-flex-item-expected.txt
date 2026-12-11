@@ -6,6 +6,21 @@ fixed-flex-basis{
       "baseSize": 20,
       "isHorizontalFlow": true,
       "boxSizing": "content",
+      "baseSizePath": [
+        "M",
+        50,
+        50,
+        "L",
+        70,
+        50,
+        "L",
+        70,
+        200,
+        "L",
+        50,
+        200,
+        "Z"
+      ],
       "flexItemHighlightConfig": {
         "baseSizeBox": {
           "fillColor": "rgba(255, 0, 0, 0)",
@@ -34,6 +49,21 @@ fixed-width{
       "baseSize": 30,
       "isHorizontalFlow": true,
       "boxSizing": "content",
+      "baseSizePath": [
+        "M",
+        50,
+        250,
+        "L",
+        80,
+        250,
+        "L",
+        80,
+        400,
+        "L",
+        50,
+        400,
+        "Z"
+      ],
       "flexItemHighlightConfig": {
         "baseSizeBox": {
           "fillColor": "rgba(255, 0, 0, 0)",
@@ -62,6 +92,135 @@ column-fixed-height{
       "baseSize": 40,
       "isHorizontalFlow": false,
       "boxSizing": "content",
+      "baseSizePath": [
+        "M",
+        50,
+        450,
+        "L",
+        200,
+        450,
+        "L",
+        200,
+        490,
+        "L",
+        50,
+        490,
+        "Z"
+      ],
+      "flexItemHighlightConfig": {
+        "baseSizeBox": {
+          "fillColor": "rgba(255, 0, 0, 0)",
+          "hatchColor": "rgba(255, 0, 0, 0)"
+        },
+        "baseSizeBorder": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        },
+        "flexibilityArrow": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        }
+      }
+    }
+  ]
+}
+scaled-fixed-width{
+  "flexItemInfo": [
+    {
+      "baseSize": 30,
+      "isHorizontalFlow": true,
+      "boxSizing": "content",
+      "baseSizePath": [
+        "M",
+        450,
+        50,
+        "L",
+        510,
+        50,
+        "L",
+        510,
+        350,
+        "L",
+        450,
+        350,
+        "Z"
+      ],
+      "flexItemHighlightConfig": {
+        "baseSizeBox": {
+          "fillColor": "rgba(255, 0, 0, 0)",
+          "hatchColor": "rgba(255, 0, 0, 0)"
+        },
+        "baseSizeBorder": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        },
+        "flexibilityArrow": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        }
+      }
+    }
+  ]
+}
+scaled-content-box-padding{
+  "flexItemInfo": [
+    {
+      "baseSize": 30,
+      "isHorizontalFlow": true,
+      "boxSizing": "content",
+      "baseSizePath": [
+        "M",
+        470,
+        250,
+        "L",
+        530,
+        250,
+        "L",
+        530,
+        550,
+        "L",
+        470,
+        550,
+        "Z"
+      ],
+      "flexItemHighlightConfig": {
+        "baseSizeBox": {
+          "fillColor": "rgba(255, 0, 0, 0)",
+          "hatchColor": "rgba(255, 0, 0, 0)"
+        },
+        "baseSizeBorder": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        },
+        "flexibilityArrow": {
+          "color": "rgba(255, 0, 0, 0)",
+          "pattern": "solid"
+        }
+      }
+    }
+  ]
+}
+scaled-border-box-padding{
+  "flexItemInfo": [
+    {
+      "baseSize": 50,
+      "isHorizontalFlow": true,
+      "boxSizing": "border",
+      "baseSizePath": [
+        "M",
+        650,
+        50,
+        "L",
+        750,
+        50,
+        "L",
+        750,
+        350,
+        "L",
+        650,
+        350,
+        "Z"
+      ],
       "flexItemHighlightConfig": {
         "baseSizeBox": {
           "fillColor": "rgba(255, 0, 0, 0)",

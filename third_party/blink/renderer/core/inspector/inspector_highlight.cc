@@ -1498,12 +1498,32 @@ std::unique_ptr<protocol::DictionaryValue> BuildFlexItemInfo(
 
   // For now, we only care about the cases where we can know the base size.
   if (base_size.IsFixed()) {
+    // TODO(crbug.com/592730641): Remove `baseSize`, which ignores transforms,
+    // once the overlay frontend only reads `baseSizePath`.
     flex_info->setDouble("baseSize", base_size.Pixels() * scale);
     flex_info->setBoolean("isHorizontalFlow", is_horizontal);
-    auto box_sizing = layout_object->Style().BoxSizing();
-    flex_info->setString("boxSizing", box_sizing == EBoxSizing::kBorderBox
-                                          ? "border"
-                                          : "content");
+    const bool is_border_box =
+        layout_object->Style().BoxSizing() == EBoxSizing::kBorderBox;
+    flex_info->setString("boxSizing", is_border_box ? "border" : "content");
+
+    // Map the base size box to the viewport the same way as the item's box
+    // model quads (see InspectorHighlightBase::BuildNodeQuads()), so that both
+    // go through the same transforms.
+    const auto* layout_box = To<LayoutBox>(layout_object);
+    PhysicalRect base_size_rect = is_border_box
+                                      ? layout_box->PhysicalBorderBoxRect()
+                                      : layout_box->PhysicalContentBoxRect();
+    if (is_horizontal) {
+      base_size_rect.size.width = LayoutUnit(base_size.Pixels());
+    } else {
+      base_size_rect.size.height = LayoutUnit(base_size.Pixels());
+    }
+    gfx::QuadF base_size_quad =
+        layout_box->LocalRectToAbsoluteQuad(base_size_rect);
+    FrameQuadToViewport(element->GetDocument().View(), base_size_quad);
+    HighlightPathBuilder base_size_builder;
+    base_size_builder.AppendPath(QuadToPath(base_size_quad), scale);
+    flex_info->setValue("baseSizePath", base_size_builder.Release());
 
     flex_info->setValue(
         "flexItemHighlightConfig",
