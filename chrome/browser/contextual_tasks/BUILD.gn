@@ -972,7 +972,9 @@ source_set("unit_tests") {
     "//ui/webui/tracked_element",
   ]
 
-  if (!is_android) {
+  if (is_android) {
+    deps += [ "//ui/android" ]
+  } else {
     deps += [
       "//chrome/app:branded_strings",
       "//chrome/app:generated_resources",

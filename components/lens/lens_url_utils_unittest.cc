@@ -11,6 +11,7 @@
 #include "components/lens/lens_entrypoints.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
 
 using ::testing::MatchesRegex;
@@ -133,5 +134,40 @@ INSTANTIATE_TEST_SUITE_P(
             lens::LensOverlayInvocationSource::kContextualCue, "ccue"},
         InvocationSourceParamTestCase{
             lens::LensOverlayInvocationSource::kSelectionSuggestion, "ssug"}));
+
+TEST(LensUrlUtilsTest, GetCommonSearchParametersMap_SidePanelWithViewportSize) {
+  auto params = lens::GetCommonSearchParametersMap(
+      "en-US", /*use_dark_mode=*/true, /*is_side_panel=*/true,
+      gfx::Size(440, 720));
+  EXPECT_EQ(params["hl"], "en-US");
+  EXPECT_EQ(params["cs"], "1");
+  EXPECT_EQ(params["gsc"], "2");
+  EXPECT_EQ(params["biw"], "440");
+  EXPECT_EQ(params["bih"], "720");
+}
+
+TEST(LensUrlUtilsTest,
+     GetCommonSearchParametersMap_SidePanelWithEmptyViewportSizeOmitsParams) {
+  auto default_params = lens::GetCommonSearchParametersMap(
+      "en-US", /*use_dark_mode=*/false, /*is_side_panel=*/true);
+  EXPECT_FALSE(default_params.contains("biw"));
+  EXPECT_FALSE(default_params.contains("bih"));
+
+  auto zero_width_params = lens::GetCommonSearchParametersMap(
+      "en-US", /*use_dark_mode=*/false, /*is_side_panel=*/true,
+      gfx::Size(0, 720));
+  EXPECT_FALSE(zero_width_params.contains("biw"));
+  EXPECT_FALSE(zero_width_params.contains("bih"));
+}
+
+TEST(LensUrlUtilsTest,
+     GetCommonSearchParametersMap_TabModeOmitsViewportParams) {
+  auto params = lens::GetCommonSearchParametersMap(
+      "en-US", /*use_dark_mode=*/false, /*is_side_panel=*/false,
+      gfx::Size(440, 720));
+  EXPECT_EQ(params["gsc"], "");
+  EXPECT_FALSE(params.contains("biw"));
+  EXPECT_FALSE(params.contains("bih"));
+}
 
 }  // namespace lens
