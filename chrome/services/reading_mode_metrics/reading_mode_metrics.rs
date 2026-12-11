@@ -2,6 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+chromium::import! {
+    "//base:safe_conversions";
+}
+
+use safe_conversions::FloatCast;
+
 #[cxx::bridge(namespace = "reading_mode")]
 mod ffi {
     struct DistillationMetrics {
@@ -211,8 +217,8 @@ fn parse_distilled_html_internal(html: &str) -> (Vec<TaggedText>, bool) {
             if let Some(stripped) = tag_trimmed.strip_prefix('/') {
                 let name = stripped.trim().to_uppercase();
                 if let Some(pos) = tag_stack.iter().rposition(|x| x == &name) {
-                    // If the closing tag does not match the very top of the stack,
-                    // it means an inner tag was left unclosed.
+                    // If the closing tag does not match the very top of the
+                    // stack, it means an inner tag was left unclosed.
                     if pos != tag_stack.len() - 1 {
                         well_formed = false;
                     }
@@ -265,12 +271,12 @@ fn parse_distilled_html_internal(html: &str) -> (Vec<TaggedText>, bool) {
 fn strip_tags(html: &str) -> String {
     let mut result = String::new();
 
-    // Handler that appends plain text characters and converts HTML tag boundaries
-    // into space separators to prevent word concatenation.
+    // Handler that appends plain text characters and converts HTML tag
+    // boundaries into space separators to prevent word concatenation.
     let strip_tags_on_segment = |segment: HtmlSegment<'_>| match segment {
         HtmlSegment::Tag(_) => {
-            // Add a space to prevent word concatenation, unless the result already ends
-            // with space.
+            // Add a space to prevent word concatenation, unless the result
+            // already ends with space.
             if !result.ends_with(' ') {
                 result.push(' ');
             }
@@ -292,8 +298,8 @@ fn calculate_link_density(html: &str) -> (usize, usize) {
     let mut link_len = 0;
     let mut in_link = false;
 
-    // Handler that tracks active `<A>`/`</A>` link context and records character
-    // counts.
+    // Handler that tracks active `<A>`/`</A>` link context and records
+    // character counts.
     let compute_link_density_on_segment = |segment: HtmlSegment<'_>| match segment {
         HtmlSegment::Tag(tag) => {
             let tag_name = tag.split_whitespace().next().unwrap_or("").to_uppercase();
@@ -321,9 +327,9 @@ fn calculate_link_density(html: &str) -> (usize, usize) {
 // capped at 1.0 to prevent over-scoring if distillation duplicates elements.
 
 fn calculate_rouge_l(original_text: &str, stripped_html: &str) -> (f32, f32, f32, f32) {
-    let lcs = lcs_words(original_text, stripped_html) as f32;
-    let original_words_count = original_text.split_whitespace().count() as f32;
-    let distilled_words_count = stripped_html.split_whitespace().count() as f32;
+    let lcs = lcs_words(original_text, stripped_html).lossy_as::<f32>();
+    let original_words_count = original_text.split_whitespace().count().lossy_as::<f32>();
+    let distilled_words_count = stripped_html.split_whitespace().count().lossy_as::<f32>();
 
     let recall = if original_words_count > 0.0 { lcs / original_words_count } else { 0.0 };
     let precision = if distilled_words_count > 0.0 { lcs / distilled_words_count } else { 0.0 };
@@ -357,8 +363,8 @@ fn calculate_struct_score(
         })
         .collect();
 
-    let mut expected_headings = 0;
-    let mut matched_headings = 0;
+    let mut expected_headings: usize = 0;
+    let mut matched_headings: usize = 0;
     for orig_h in &structure.headings {
         let orig_h_clean = orig_h.trim().to_lowercase();
         if distilled_text_lower.contains(&orig_h_clean) {
@@ -373,7 +379,7 @@ fn calculate_struct_score(
     }
 
     let heading_ratio = if expected_headings > 0 {
-        matched_headings as f32 / expected_headings as f32
+        matched_headings.lossy_as::<f32>() / expected_headings.lossy_as::<f32>()
     } else {
         1.0
     };
@@ -400,7 +406,7 @@ fn calculate_struct_score(
         dist_lists.push(current_list);
     }
 
-    let mut expected_lists = 0;
+    let mut expected_lists: usize = 0;
     let mut total_list_score = 0.0;
     if !structure.lists.is_empty() {
         for orig_list in &structure.lists {
@@ -414,7 +420,7 @@ fn calculate_struct_score(
                 expected_lists += 1;
                 let mut best_list_match = 0.0;
                 for dist_list in &dist_lists {
-                    let mut matched_items = 0;
+                    let mut matched_items: usize = 0;
                     for orig_item in &expected_items {
                         let orig_item_clean = orig_item.trim().to_lowercase();
                         if dist_list.iter().any(|di| {
@@ -425,7 +431,8 @@ fn calculate_struct_score(
                             matched_items += 1;
                         }
                     }
-                    let match_ratio = matched_items as f32 / expected_items.len() as f32;
+                    let match_ratio =
+                        matched_items.lossy_as::<f32>() / expected_items.len().lossy_as::<f32>();
                     if match_ratio > best_list_match {
                         best_list_match = match_ratio;
                     }
@@ -436,7 +443,7 @@ fn calculate_struct_score(
     }
 
     let list_completeness =
-        if expected_lists > 0 { total_list_score / expected_lists as f32 } else { 1.0 };
+        if expected_lists > 0 { total_list_score / expected_lists.lossy_as::<f32>() } else { 1.0 };
 
     (heading_ratio + list_completeness) / 2.0
 }
@@ -480,7 +487,7 @@ fn calculate_format_score(
                 return 1.0;
             }
 
-            let mut matched = 0;
+            let mut matched: usize = 0;
             for orig in &expected_frags {
                 let orig_clean = orig.trim().to_lowercase();
                 if dist_frags.iter().any(|df| {
@@ -490,7 +497,7 @@ fn calculate_format_score(
                     matched += 1;
                 }
             }
-            matched as f32 / expected_frags.len() as f32
+            matched.lossy_as::<f32>() / expected_frags.len().lossy_as::<f32>()
         };
 
     let bold_score =
@@ -515,10 +522,14 @@ fn calculate_link_density_ratio(structure: &ffi::OriginalStructure, distilled_ht
     // Calculate the density reduction of the distilled HTML.
     // 0.0 density implies no reduction, while a 1.0 implies complete reduction.
     let (dist_link_len, dist_total_len) = calculate_link_density(distilled_html);
-    let dist_density =
-        if dist_total_len > 0 { dist_link_len as f32 / dist_total_len as f32 } else { 0.0 };
+    let dist_density = if dist_total_len > 0 {
+        dist_link_len.lossy_as::<f32>() / dist_total_len.lossy_as::<f32>()
+    } else {
+        0.0
+    };
     let orig_density = if structure.original_total_text_len > 0 {
-        structure.original_link_text_len as f32 / structure.original_total_text_len as f32
+        structure.original_link_text_len.lossy_as::<f32>()
+            / structure.original_total_text_len.lossy_as::<f32>()
     } else {
         0.0
     };

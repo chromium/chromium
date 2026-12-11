@@ -10,7 +10,10 @@ rust_static_library("reading_mode_metrics_rust") {
   sources = [ crate_root ]
   cxx_bindings = [ crate_root ]
   allow_unsafe = true
-  deps = [ "//third_party/rust/cxx/v1:lib" ]
+  deps = [
+    "//base:safe_conversions",
+    "//third_party/rust/cxx/v1:lib",
+  ]
 }
 
 source_set("lib") {
