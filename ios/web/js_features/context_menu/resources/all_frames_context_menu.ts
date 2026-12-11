@@ -646,20 +646,35 @@ function extractUrlFromBackgroundImageString(backgroundImageString: string):
 }
 
 /**
- * Processes context menu messages received by the window.
+ * Processes context menu messages received by the window from its direct
+ * parent frame in the capture phase so internal messages are hidden from
+ * normal page-world listeners.
  */
-window.addEventListener('message', function(message) {
-  const payload = message.data;
-  if (!payload || typeof payload !== 'object') {
+window.addEventListener('message', function(message: MessageEvent) {
+  if (!message.isTrusted) {
     return;
   }
-  if (payload.hasOwnProperty('type') &&
-      payload.type === 'org.chromium.contextMenuMessage') {
-    findElementAtPointInPageCoordinates(
-        payload.requestId, payload.x + window.pageXOffset,
-        payload.y + window.pageYOffset);
+  const payload = message.data;
+  if (!payload || typeof payload !== 'object' ||
+      !Object.prototype.hasOwnProperty.call(payload, 'type') ||
+      payload.type !== 'org.chromium.contextMenuMessage') {
+    return;
   }
-});
+  message.stopPropagation();
+  message.stopImmediatePropagation();
+
+  if (window.parent === window || message.source !== window.parent) {
+    return;
+  }
+  if (typeof payload.requestId !== 'string' || payload.requestId.length === 0 ||
+      typeof payload.x !== 'number' || !Number.isFinite(payload.x) ||
+      typeof payload.y !== 'number' || !Number.isFinite(payload.y)) {
+    return;
+  }
+  findElementAtPointInPageCoordinates(
+      payload.requestId, payload.x + window.pageXOffset,
+      payload.y + window.pageYOffset);
+}, /*useCapture=*/ true);
 
 const contextMenuAllFrames = new CrWebApi('contextMenuAllFrames');
 
