@@ -57,7 +57,8 @@ class Page_Internal {
 
 
         @Override
-        public void onSomethingHappened() {
+        public void onSomethingHappened(
+) {
 
             org.chromium.mojo.bindings.EmptyStruct _message = org.chromium.mojo.bindings.EmptyStruct.INSTANCE;
 

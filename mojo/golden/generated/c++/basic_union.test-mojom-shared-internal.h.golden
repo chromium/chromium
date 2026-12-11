@@ -109,9 +109,13 @@ class  BasicUnion_Data {
   // generation once codebase is transitioned to kNullValue, kBoolValue, kIntValue, etc.
   enum class BasicUnion_Tag : uint32_t {
 
+    
     kNumericValue,
+    
     kEnumValue,
+    
     kExtensibleEnumValue,
+    
     kStructValue,
   };
 
@@ -163,7 +167,9 @@ class  TrivialUnion_Data {
   // generation once codebase is transitioned to kNullValue, kBoolValue, kIntValue, etc.
   enum class TrivialUnion_Tag : uint32_t {
 
+    
     kNumericValue,
+    
     kEnumValue,
   };
 

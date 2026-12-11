@@ -28,7 +28,9 @@ public interface IFace extends org.chromium.mojo.bindings.Interface {
 
     Manager<IFace, IFace.Proxy> MANAGER = IFace_Internal.MANAGER;
 
-    void method(boolean param, Method_Response callback);
+    void method(
+boolean param, 
+Method_Response callback);
 
     interface Method_Response {
       public void call(

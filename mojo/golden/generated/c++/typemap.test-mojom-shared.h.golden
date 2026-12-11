@@ -62,12 +62,14 @@ struct Serializer<::golden::TypemappedDataView, MaybeConstUserType> {
     mojo::internal::MessageFragment<
         typename decltype(fragment->optional_container)::BaseType>
         optional_container_fragment(fragment.message());
+    
     mojo::internal::Serialize<mojo::ArrayDataView<std::optional<bool>>>(
       in_optional_container,
       optional_container_fragment,
       &mojo::internal::GetArrayValidator<0, true, nullptr>());
     fragment.SetPointer(16, optional_container_fragment);
 
+    
     MOJO_INTERNAL_CHECK_SERIALIZATION(
       mojo::internal::SendValidation::kDefault,
       !(fragment->optional_container.is_null()),

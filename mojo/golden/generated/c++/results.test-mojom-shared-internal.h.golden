@@ -60,7 +60,9 @@ class  ResultInterface_Method_ResponseParam_Result_Data {
   // generation once codebase is transitioned to kNullValue, kBoolValue, kIntValue, etc.
   enum class ResultInterface_Method_ResponseParam_Result_Tag : uint32_t {
 
+    
     kSuccess,
+    
     kFailure,
   };
 
@@ -110,7 +112,9 @@ class  ResultInterface_SyncMethod_ResponseParam_Result_Data {
   // generation once codebase is transitioned to kNullValue, kBoolValue, kIntValue, etc.
   enum class ResultInterface_SyncMethod_ResponseParam_Result_Tag : uint32_t {
 
+    
     kSuccess,
+    
     kFailure,
   };
 

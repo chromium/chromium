@@ -60,7 +60,9 @@ class ResultInterface_Internal {
 
 
         @Override
-        public void method(boolean a, Method_Response callback) {
+        public void method(
+boolean a, 
+Method_Response callback) {
 
             ResultInterfaceMethodParams _message = new ResultInterfaceMethodParams();
 
@@ -76,7 +78,9 @@ class ResultInterface_Internal {
 
 
         @Override
-        public void syncMethod(boolean a, SyncMethod_Response callback) {
+        public void syncMethod(
+boolean a, 
+SyncMethod_Response callback) {
 
             ResultInterfaceSyncMethodParams _message = new ResultInterfaceSyncMethodParams();
 
@@ -160,6 +164,7 @@ class ResultInterface_Internal {
         }
     }
 
+    
     static final class ResultInterfaceMethodParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;
@@ -209,6 +214,7 @@ class ResultInterface_Internal {
 
 
 
+    
     static final class ResultInterfaceMethodResponseParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 24;
@@ -310,6 +316,7 @@ class ResultInterface_Internal {
         }
     }
 
+    
     static final class ResultInterfaceSyncMethodParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 16;
@@ -359,6 +366,7 @@ class ResultInterface_Internal {
 
 
 
+    
     static final class ResultInterfaceSyncMethodResponseParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 24;

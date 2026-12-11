@@ -99,6 +99,7 @@ class ResultInterface
 
   // Sync method. This signature is used by the client side; the service side
   // should implement the signature with callback below.
+  
   virtual bool SyncMethod(bool a,
 base::expected<
   bool,
@@ -156,11 +157,14 @@ class  ResultInterfaceProxy
   using InterfaceType = ResultInterface;
 
   explicit ResultInterfaceProxy(mojo::MessageReceiverWithResponder* receiver);
+  
   void Method(bool a, MethodCallback callback) final;
+  
   bool SyncMethod(bool a,
 base::expected<
   bool,
   ResultTestErrorPtr>* out_result) final;
+  
   void SyncMethod(bool a, SyncMethodCallback callback) final;
 
  private:

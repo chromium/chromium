@@ -57,7 +57,8 @@ class WebUiPageHandlerFactory_Internal {
 
 
         @Override
-        public void createPageHandler(Page page, org.chromium.mojo.bindings.InterfaceRequest<PageHandler> handler) {
+        public void createPageHandler(
+Page page, org.chromium.mojo.bindings.InterfaceRequest<PageHandler> handler) {
 
             WebUiPageHandlerFactoryCreatePageHandlerParams _message = new WebUiPageHandlerFactoryCreatePageHandlerParams();
 
@@ -102,6 +103,7 @@ class WebUiPageHandlerFactory_Internal {
     }
 
 
+    
     static final class WebUiPageHandlerFactoryCreatePageHandlerParams extends org.chromium.mojo.bindings.Struct {
 
         private static final int STRUCT_SIZE = 24;

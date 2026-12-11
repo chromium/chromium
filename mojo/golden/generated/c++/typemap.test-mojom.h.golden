@@ -93,6 +93,7 @@ class  IFaceWithTypemapProxy
   using InterfaceType = IFaceWithTypemap;
 
   explicit IFaceWithTypemapProxy(mojo::MessageReceiverWithResponder* receiver);
+  
   void Echo(TypemappedPtr param, EchoCallback callback) final;
 
  private:
@@ -268,8 +269,11 @@ class  Typemapped {
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
+  
   uint8_t field;
+  
   std::optional<int32_t> optional;
+  
   std::vector<std::optional<bool>> optional_container;
 
   // Serialise this struct into a trace.

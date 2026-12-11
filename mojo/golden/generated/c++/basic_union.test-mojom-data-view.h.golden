@@ -69,7 +69,9 @@ namespace golden {
 
 
 enum class EnumInUnion : int32_t {
+  
   kThis = 0,
+  
   kThat = 1,
   kMinValue = 0,
   kMaxValue = 1,
@@ -88,7 +90,9 @@ consteval bool HasInfallibleConversion(EnumInUnion) {
 
 
 enum class ExtensibleEnumInUnion : int32_t {
+  
   kThis = 0,
+  
   kThat = 1,
   kMinValue = 0,
   kMaxValue = 1,
@@ -131,6 +135,7 @@ class StructInUnionDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadValue(UserType* output) {
+    
     auto* pointer = data_->value.Get();
     return mojo::internal::Deserialize<mojo::StringDataView>(
         pointer, output, message_);
@@ -196,6 +201,7 @@ class BasicUnionDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadStructValue(UserType* output) const {
+    
     CHECK(is_struct_value());
     return mojo::internal::Deserialize<::golden::StructInUnionDataView>(
         data_->data.f_struct_value.Get(), output, message_);

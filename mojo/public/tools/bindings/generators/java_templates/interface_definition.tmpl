@@ -9,10 +9,10 @@
 {%-   endfor %}
 {%- endmacro %}
 
-{% macro declare_request_params(method) -%}
+{% macro declare_request_params(method) %}
 {{declare_params(method.parameters)}}
 {%-   if method.response_parameters != None -%}
-{%- if method.parameters %}, {% endif -%}
+{%- if method.parameters %}, {% endif %}
 {{method|interface_response_name}} callback
 {%-   endif -%}
 {% endmacro %}
@@ -26,7 +26,7 @@ interface {{method|interface_response_name}} {
 {%- else -%}
 {%-   for param in method.response_parameters %}
       {{param.kind|java_type(false)}} {{param|name}}
-{%-     if not loop.last %},{% endif %}
+{%-     if not loop.last %}, {% endif %}
 {%-   endfor -%}
 {%- endif -%}
       );

@@ -28,7 +28,8 @@ public interface PageHandler extends org.chromium.mojo.bindings.Interface {
 
     Manager<PageHandler, PageHandler.Proxy> MANAGER = PageHandler_Internal.MANAGER;
 
-    void doSomething();
+    void doSomething(
+);
 
 
 }

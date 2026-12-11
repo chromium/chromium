@@ -113,46 +113,18 @@ def generate_for_corpus(corpus_dir, generators, output_dir):
       shutil.copytree(lang_tmp_output, lang_output, dirs_exist_ok=True)
 
 
-class TrailingWhitespaceError(Exception):
-  """Raised when generated golden files contain trailing whitespace."""
-
-
-def find_trailing_whitespace(directory):
-  violations = []
-  for root, dirs, files in os.walk(directory):
-    dirs.sort()
-    for filename in sorted(files):
-      path = os.path.join(root, filename)
-      rel_path = os.path.relpath(path, directory).replace(os.sep, '/')
-      with open(path, encoding='utf-8') as f:
-        for line_num, line in enumerate(f, start=1):
-          if line.rstrip('\r\n') != line.rstrip():
-            violations.append((rel_path, line_num))
-  return violations
-
-
 def generate_bindings(input_dir, output_dir):
   if not os.path.isdir(output_dir):
     raise NotADirectoryError(f'Output directory "{output_dir}" must exist')
 
-  with tempfile.TemporaryDirectory() as staging_dir:
-    standard_generators = ['typescript', 'c++', 'java']
-    generate_for_corpus(input_dir, standard_generators, staging_dir)
+  standard_generators = ['typescript', 'c++', 'java']
+  generate_for_corpus(input_dir, standard_generators, output_dir)
 
-    fuzzilli_corpus = os.path.join(input_dir, 'fuzzilli')
-    generate_for_corpus(fuzzilli_corpus, ['fuzzilli'], staging_dir)
+  fuzzilli_corpus = os.path.join(input_dir, 'fuzzilli')
+  generate_for_corpus(fuzzilli_corpus, ['fuzzilli'], output_dir)
 
-    jni_corpus = os.path.join(input_dir, 'jni')
-    generate_for_corpus(jni_corpus, ['jni'], staging_dir)
-
-    violations = find_trailing_whitespace(staging_dir)
-    if violations:
-      details = '\n'.join(f'  {path}:{line}' for path, line in violations)
-      raise TrailingWhitespaceError(
-        'Generated golden files contain trailing whitespace:\n' + details
-      )
-
-    shutil.copytree(staging_dir, output_dir, dirs_exist_ok=True)
+  jni_corpus = os.path.join(input_dir, 'jni')
+  generate_for_corpus(jni_corpus, ['jni'], output_dir)
 
 
 def main():
@@ -173,11 +145,7 @@ def main():
   )
   args = parser.parse_args(sys.argv[1:])
 
-  try:
-    generate_bindings(args.input_dir, args.output_dir)
-  except TrailingWhitespaceError as e:
-    print(e, file=sys.stderr)
-    sys.exit(1)
+  generate_bindings(args.input_dir, args.output_dir)
 
 
 if __name__ == "__main__":

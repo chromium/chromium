@@ -28,7 +28,9 @@ public interface IFaceWithTypemap extends org.chromium.mojo.bindings.Interface {
 
     Manager<IFaceWithTypemap, IFaceWithTypemap.Proxy> MANAGER = IFaceWithTypemap_Internal.MANAGER;
 
-    void echo(Typemapped param, Echo_Response callback);
+    void echo(
+Typemapped param, 
+Echo_Response callback);
 
     interface Echo_Response {
       public void call(

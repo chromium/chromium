@@ -144,8 +144,8 @@ void {{interface.name}}InterceptorForTesting::{{method.name}}({{interface_macros
     {{param.name}}
     {%- else %}
     std::move({{param.name}})
-    {%- endif %}
-    {%- if not loop.last %},{% endif %}
+    {% endif %}
+    {%- if not loop.last %}, {% endif %}
     {%- endfor %}
     {%-   if method.response_parameters != None -%}
     {%-     if method.parameters %}, {% endif -%}

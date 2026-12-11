@@ -153,6 +153,7 @@ class  ArrayElement {
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
+  
   int32_t value;
 
   // Serialise this struct into a trace.
@@ -314,15 +315,25 @@ StructWithArrays& operator=(const StructWithArrays&) = delete;
         input, input.payload(), input.payload_num_bytes(), output, Validate);
   }
 
+  
   std::vector<ArrayElementPtr> structs;
+  
   std::optional<std::vector<ArrayElementPtr>> nullable_structs;
+  
   std::vector<ArrayElementPtr> nullable_elements;
+  
   std::vector<ArrayElementPtr> fixed_size_structs;
+  
   std::vector<std::vector<ArrayElementPtr>> nested_structs;
+  
   std::optional<std::vector<std::optional<std::vector<ArrayElementPtr>>>> nullable_nested_structs;
+  
   base::flat_map<std::string, ArrayElementPtr> struct_map;
+  
   std::optional<base::flat_map<std::string, ArrayElementPtr>> nullable_struct_map;
+  
   std::vector<std::string> strings;
+  
   std::optional<std::vector<std::optional<std::string>>> nullable_strings;
 
   // Serialise this struct into a trace.

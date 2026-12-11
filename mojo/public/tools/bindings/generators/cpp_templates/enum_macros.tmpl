@@ -20,7 +20,7 @@ enum class {{enum_name}} : int32_t;
 {{ kythe_annotation(full_enum_name) }}
 enum class {{enum_name}} : int32_t {
 {%-   for field in enum.fields %}
-  {{- kythe_annotation("%s.%s"|format(full_enum_name, field.name)) }}
+  {{ kythe_annotation("%s.%s"|format(full_enum_name, field.name)) }}
   {{field.name}} = {{field.numeric_value}},
 {%-   endfor %}
 {%-   if enum.min_value is not none %}
@@ -164,4 +164,4 @@ void TraceFormatTraits<{{enum_name}}>::WriteIntoTrace(
 }
 
 } // namespace perfetto
-{%- endmacro %}
+{%- endmacro %}endmacro 

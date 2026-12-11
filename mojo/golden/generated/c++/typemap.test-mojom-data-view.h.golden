@@ -87,6 +87,7 @@ class TypemappedDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadOptionalContainer(UserType* output) {
+    
     auto* pointer = data_->optional_container.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<std::optional<bool>>>(
         pointer, output, message_);

@@ -28,7 +28,8 @@ public interface Page extends org.chromium.mojo.bindings.Interface {
 
     Manager<Page, Page.Proxy> MANAGER = Page_Internal.MANAGER;
 
-    void onSomethingHappened();
+    void onSomethingHappened(
+);
 
 
 }

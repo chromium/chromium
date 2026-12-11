@@ -386,6 +386,7 @@ void ResultInterfaceProxy::Method(
                         "<value of type bool>");
    });
 #endif
+
   const bool kExpectsResponse = true;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -432,6 +433,7 @@ base::expected<
 #else
   TRACE_EVENT0("mojom", "ResultInterface::SyncMethod");
 #endif
+  
   const bool kExpectsResponse = true;
   const bool kIsSync = true;
   const bool kAllowInterrupt =
@@ -488,6 +490,7 @@ void ResultInterfaceProxy::SyncMethod(
                         "<value of type bool>");
    });
 #endif
+
   const bool kExpectsResponse = true;
   const bool kIsSync = false;
   const bool kAllowInterrupt = true;
@@ -551,6 +554,8 @@ class ResultInterface_Method_ProxyToResponder {
 bool ResultInterface_Method_ForwardToCallback::Accept(
     mojo::Message* message) {
   DCHECK(message->is_serialized());
+  
+
   // Validation for ResultInterface.0
   ResultInterface_Method_ResponseParam_ResultPtr p_result{};
   ResultInterface_Method_ResponseParamsDataView input_data_view(
@@ -601,11 +606,13 @@ void ResultInterface_Method_ProxyToResponder::Run(
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
   result_fragment.ClaimOffset(params, 8);
+  
   mojo::internal::Serialize<::golden::ResultInterface_Method_ResponseParam_ResultDataView>(
     in_result,
     result_fragment,
     true);
 
+  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(params->result.is_null()),
@@ -653,6 +660,8 @@ class ResultInterface_SyncMethod_ProxyToResponder {
 bool ResultInterface_SyncMethod_ForwardToCallback::Accept(
     mojo::Message* message) {
   DCHECK(message->is_serialized());
+  
+
   // Validation for ResultInterface.1
   ResultInterface_SyncMethod_ResponseParam_ResultPtr p_result{};
   ResultInterface_SyncMethod_ResponseParamsDataView input_data_view(
@@ -703,11 +712,13 @@ void ResultInterface_SyncMethod_ProxyToResponder::Run(
   mojo::internal::MessageFragment<decltype(params->result)>
       result_fragment(params.message());
   result_fragment.ClaimOffset(params, 8);
+  
   mojo::internal::Serialize<::golden::ResultInterface_SyncMethod_ResponseParam_ResultDataView>(
     in_result,
     result_fragment,
     true);
 
+  
   MOJO_INTERNAL_CHECK_SERIALIZATION(
     mojo::internal::SendValidation::kDefault,
     !(params->result.is_null()),
@@ -724,6 +735,8 @@ void ResultInterface_SyncMethod_ProxyToResponder::Run(
 bool ResultInterface_SyncMethod_HandleSyncResponse::Accept(
     mojo::Message* message) {
   DCHECK(message->is_serialized());
+  
+
   // Validation for ResultInterface.1
   ResultInterface_SyncMethod_ResponseParam_ResultPtr p_result{};
   ResultInterface_SyncMethod_ResponseParamsDataView input_data_view(
@@ -769,6 +782,8 @@ bool ResultInterfaceStubDispatch::AcceptWithResponder(
   [[maybe_unused]] const uint64_t request_id = message->request_id();
   switch (static_cast<messages::ResultInterface>(message->header()->name)) {
     case messages::ResultInterface::kMethod: {
+      
+
       // Validation for ResultInterface.0
       bool p_a{};
       ResultInterface_Method_ParamsDataView input_data_view(
@@ -782,11 +797,13 @@ bool ResultInterfaceStubDispatch::AcceptWithResponder(
               *message, std::move(responder));
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->Method(
+      impl->Method(        
         std::move(p_a), std::move(callback));
       return true;
     }
     case messages::ResultInterface::kSyncMethod: {
+      
+
       // Validation for ResultInterface.1
       bool p_a{};
       ResultInterface_SyncMethod_ParamsDataView input_data_view(
@@ -800,7 +817,7 @@ bool ResultInterfaceStubDispatch::AcceptWithResponder(
               *message, std::move(responder));
       // A null |impl| means no implementation was bound.
       DCHECK(impl);
-      impl->SyncMethod(
+      impl->SyncMethod(        
         std::move(p_a), std::move(callback));
       return true;
     }
@@ -936,11 +953,13 @@ namespace golden {
 
 void ResultInterfaceInterceptorForTesting::Method(bool a, MethodCallback callback) {
   GetForwardingInterface()->Method(
-    std::move(a), std::move(callback));
+    std::move(a)
+    , std::move(callback));
 }
 void ResultInterfaceInterceptorForTesting::SyncMethod(bool a, SyncMethodCallback callback) {
   GetForwardingInterface()->SyncMethod(
-    std::move(a), std::move(callback));
+    std::move(a)
+    , std::move(callback));
 }
 ResultInterfaceAsyncWaiter::ResultInterfaceAsyncWaiter(
     ResultInterface* proxy) : proxy_(proxy) {}

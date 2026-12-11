@@ -79,6 +79,7 @@ class OptionalPrimitivesDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadUints(UserType* output) {
+    
     auto* pointer = data_->uints.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<std::optional<uint32_t>>>(
         pointer, output, message_);
@@ -88,6 +89,7 @@ class OptionalPrimitivesDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadBoolarray(UserType* output) {
+    
     auto* pointer = data_->boolarray.Get();
     return mojo::internal::Deserialize<mojo::ArrayDataView<std::optional<bool>>>(
         pointer, output, message_);
@@ -97,6 +99,7 @@ class OptionalPrimitivesDataView {
 
   template <typename UserType>
   [[nodiscard]] bool ReadBitmap(UserType* output) {
+    
     auto* pointer = data_->bitmap.Get();
     return mojo::internal::Deserialize<mojo::MapDataView<bool, std::optional<bool>>>(
         pointer, output, message_);

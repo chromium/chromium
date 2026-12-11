@@ -57,7 +57,8 @@ class PageHandler_Internal {
 
 
         @Override
-        public void doSomething() {
+        public void doSomething(
+) {
 
             org.chromium.mojo.bindings.EmptyStruct _message = org.chromium.mojo.bindings.EmptyStruct.INSTANCE;
 
