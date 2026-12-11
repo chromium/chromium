@@ -105,6 +105,13 @@ void* ThreadFunc(void* params) {
         delegate->GetRealtimePeriod());
 #endif
 
+#if BUILDFLAG(IS_ANDROID)
+    // A new thread inherits the CPU affinity of its creator. This must come
+    // before `SetDefaultThreadType()`, which can set the affinity of the thread
+    // based on its type.
+    internal::ResetInheritedCoreAffinityPolicy();
+#endif
+
     // Threads on linux/android may inherit their priority from the thread
     // where they were created. This explicitly sets the priority of all new
     // threads.

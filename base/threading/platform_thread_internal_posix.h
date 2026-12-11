@@ -53,6 +53,19 @@ int GetThreadNiceValue(PlatformThreadId id);
 
 bool SetThreadNiceFromType(PlatformThreadId thread_id, ThreadType thread_type);
 
+#if BUILDFLAG(IS_ANDROID)
+// Must be called on a newly created thread, which inherits the CPU affinity of
+// its creator. Once `CoreAffinityPolicy::kMidAndBigCores` has been requested in
+// this process, resets it to `CoreAffinityPolicy::kAllCores` when the thread
+// inherited a mask restricted to `kMidAndBigCores`, so that this policy does
+// not spread to the threads that a restricted thread creates. Inherited
+// `kLittleAndMidCores` and `kAllCores` masks are left untouched to preserve
+// existing affinity behavior for those policies.
+// TODO(crbug.com/587132733): Always reset the affinity mask when any thread
+// affinity policy has been set in the process.
+void ResetInheritedCoreAffinityPolicy();
+#endif
+
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 void SetThreadTypeLinux(ProcessId process_id,
                         PlatformThreadId thread_id,

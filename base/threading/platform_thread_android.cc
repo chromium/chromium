@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <pthread.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/time.h>
@@ -23,6 +24,7 @@
 #include "base/android/jni_android.h"
 #include "base/check.h"
 #include "base/check_op.h"
+#include "base/containers/span.h"
 #include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/metrics/field_trial_params.h"
@@ -83,6 +85,11 @@ constinit std::atomic<int> g_audio_processing_nice{
 constinit std::atomic<bool> g_restrict_big_core_thread_affinity{false};
 
 std::vector<uint64_t>* g_max_frequency_per_processor_override = nullptr;
+
+// Set once `CoreAffinityPolicy::kMidAndBigCores` is requested in this process.
+// From then on, `internal::ResetInheritedCoreAffinityPolicy()` resets the
+// affinity of new threads that inherit a mask restricted to `kMidAndBigCores`.
+constinit std::atomic<bool> g_mid_and_big_cores_requested{false};
 
 struct SetAffinityMask {
   // Only set when the current CPU configuration is eligible for the requested
@@ -187,6 +194,12 @@ bool ApplyCoreAffinityPolicy(PlatformThreadId thread_id,
     return false;
   }
 
+  if (policy == CoreAffinityPolicy::kMidAndBigCores) {
+    // Set before the affinity changes, as the thread can create other threads
+    // right after that.
+    g_mid_and_big_cores_requested.store(true, std::memory_order_relaxed);
+  }
+
   TRACE_EVENT("base", "SetAffinity", "count", mask.count, "allowed",
               mask.allowed_count);
   // If the call fails, it's not a correctness issue. However we want to catch
@@ -201,6 +214,26 @@ bool ApplyCoreAffinityPolicy(PlatformThreadId thread_id,
   DPCHECK(!retval ||
           (errno == EINVAL && policy == CoreAffinityPolicy::kMidAndBigCores));
   return !retval;
+}
+
+// Returns true if `cpuset` allows at least one CPU and every allowed CPU is
+// present in `allowed_mask`.
+bool AreAllAllowedCpusInMask(const cpu_set_t& cpuset,
+                             const cpu_set_t& allowed_mask) {
+  const auto current_bytes = byte_span_from_ref(cpuset);
+  const auto allowed_bytes = byte_span_from_ref(allowed_mask);
+  bool has_allowed_cpu = false;
+  for (size_t i = 0; i < current_bytes.size(); ++i) {
+    const uint8_t cpus_outside_mask = current_bytes[i] & ~allowed_bytes[i];
+    if (cpus_outside_mask != 0) {
+      // `cpuset` allows a CPU outside of `allowed_mask`.
+      return false;
+    }
+    has_allowed_cpu |= current_bytes[i] != 0;
+  }
+  // Every CPU in `cpuset` is in `allowed_mask`; return true unless `cpuset` is
+  // empty.
+  return has_allowed_cpu;
 }
 
 }  // namespace
@@ -306,6 +339,33 @@ void SetCurrentThreadTypeImpl(ThreadType thread_type,
   if (g_restrict_big_core_thread_affinity.load(std::memory_order_relaxed)) {
     SetCanRunOnBigCore(PlatformThread::CurrentId(),
                        thread_type >= ThreadType::kPresentation);
+  }
+}
+
+void ResetInheritedCoreAffinityPolicy() {
+  if (!g_mid_and_big_cores_requested.load(std::memory_order_relaxed)) {
+    return;
+  }
+
+  const SetAffinityMask mid_and_big_mask =
+      GetCachedAffinityMask(CoreAffinityPolicy::kMidAndBigCores);
+  if (!mid_and_big_mask.mask) {
+    return;
+  }
+
+  cpu_set_t current_cpuset{};
+  if (sched_getaffinity(0, sizeof(current_cpuset), &current_cpuset) != 0) {
+    return;
+  }
+
+  // Only reset when every CPU allowed to this thread belongs to
+  // `kMidAndBigCores`, keeping inherited `kLittleAndMidCores` and `kAllCores`
+  // affinity untouched while avoiding an extra `sched_setaffinity()` syscall.
+  // TODO(crbug.com/587132733): Always reset the affinity mask when any thread
+  // affinity policy has been set in the process.
+  if (AreAllAllowedCpusInMask(current_cpuset, *mid_and_big_mask.mask)) {
+    ApplyCoreAffinityPolicy(PlatformThread::CurrentId(),
+                            CoreAffinityPolicy::kAllCores);
   }
 }
 

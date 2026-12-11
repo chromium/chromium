@@ -475,6 +475,12 @@ BASE_EXPORT bool IsEligibleForCoreAffinityPolicy(CoreAffinityPolicy policy);
 // enabled on an eligible device, as `SetCurrentThreadType()` calls
 // `SetCanRunOnBigCore()` and would silently overwrite the policy set here (and
 // vice versa).
+//
+// Once `kMidAndBigCores` has been requested in a process, newly created
+// `PlatformThread`s that inherit a CPU affinity mask restricted to
+// `kMidAndBigCores` reset their affinity to `kAllCores` when they start (while
+// threads inheriting `kLittleAndMidCores` or `kAllCores` keep their inherited
+// mask). Threads created by other means still inherit it.
 BASE_EXPORT bool SetThreadCoreAffinityPolicy(PlatformThreadId thread_id,
                                              CoreAffinityPolicy policy);
 

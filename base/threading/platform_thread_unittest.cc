@@ -887,6 +887,20 @@ std::vector<int> GetCurrentAllowedCpus() {
   return cpus;
 }
 
+// Returns the allowed CPUs observed on a newly created thread so callers can
+// verify affinity inheritance or reset.
+std::vector<int> AllowedCpusOnNewThread() {
+  class Delegate : public PlatformThread::Delegate {
+   public:
+    void ThreadMain() override { cpus = GetCurrentAllowedCpus(); }
+    std::vector<int> cpus;
+  } delegate;
+  PlatformThreadHandle handle;
+  CHECK(PlatformThread::Create(0, &delegate, &handle));
+  PlatformThread::Join(handle);
+  return delegate.cpus;
+}
+
 // Restores both `g_max_frequency_per_processor_override` and the calling
 // thread's initial kernel CPU affinity mask on scope exit so early `ASSERT_*`
 // returns cannot dangle stack pointers or leak restricted masks across tests.
@@ -902,6 +916,7 @@ class ScopedMaxFrequencyOverride {
       delete;
   ~ScopedMaxFrequencyOverride() {
     SetMaxFrequencyPerProcessorOverrideForTesting(nullptr);
+    PlatformThread::InitializeFeatures();
     if (has_original_cpuset_) {
       sched_setaffinity(0, sizeof(cpu_set_t), &original_cpuset_);
     }
@@ -1086,16 +1101,31 @@ TEST(PlatformThreadCpuAffinity, SetThreadCoreAffinityPolicy) {
   const std::vector<int> little_and_mid(initial_cpus.begin(),
                                         initial_cpus.end() - 1);
 
+  // Keep `SetDefaultThreadType()` from setting the affinity of new threads.
+  test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kRestrictBigCoreThreadAffinity);
+  PlatformThread::InitializeFeatures();
+
   EXPECT_TRUE(
       SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kMidAndBigCores));
+  EXPECT_EQ(mid_and_big, GetCurrentAllowedCpus());
+
+  // Once kMidAndBigCores is requested, a new thread inheriting kMidAndBigCores
+  // starts with kAllCores instead of its creator's affinity, which stays the
+  // same.
+  EXPECT_EQ(initial_cpus, AllowedCpusOnNewThread());
   EXPECT_EQ(mid_and_big, GetCurrentAllowedCpus());
 
   EXPECT_TRUE(
       SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kLittleAndMidCores));
   EXPECT_EQ(little_and_mid, GetCurrentAllowedCpus());
 
+  // New threads continue to inherit kLittleAndMidCores unchanged.
+  EXPECT_EQ(little_and_mid, AllowedCpusOnNewThread());
+
   EXPECT_TRUE(SetThreadCoreAffinityPolicy(tid, CoreAffinityPolicy::kAllCores));
   EXPECT_EQ(initial_cpus, GetCurrentAllowedCpus());
+  EXPECT_EQ(initial_cpus, AllowedCpusOnNewThread());
 }
 
 TEST(PlatformThreadCpuAffinity, SetThreadCoreAffinityPolicyNoopWhenIneligible) {
