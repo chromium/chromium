@@ -465,7 +465,7 @@ TEST_F(ModelBrokerAndroidTest, FailedManifestLoadPreservesCurrentSolution) {
   session->GetSizeInTokens("input", token_count.GetCallback());
   ASSERT_EQ(token_count.Get(), 5u);
   ASSERT_TRUE(original_client);
-  ASSERT_TRUE(subscriber.client().has_value());
+  ASSERT_TRUE(subscriber.client());
   EXPECT_EQ(subscriber.client()->GetWeakPtr().get(), original_client.get());
   EXPECT_EQ(subscriber.client()->token_limits().max_execute_tokens,
             kAndroidMaxExecuteTokens);
@@ -482,6 +482,8 @@ TEST_F(ExampleProtoModelBrokerAndroidTest,
   EXPECT_EQ(builtin_session->GetTokenLimits().max_execute_tokens,
             kAndroidMaxExecuteTokens);
   auto& subscriber = client.GetSubscriber(mojom::OnDeviceFeature::kSummarize);
+  base::WeakPtr<ModelClient> old_client = subscriber.client()->GetWeakPtr();
+  ASSERT_TRUE(old_client);
 
   fake_broker_.UpdateManifest(
       MakeSummarizerManifestAsset(kComponentMaxExecuteTokens));
@@ -489,7 +491,7 @@ TEST_F(ExampleProtoModelBrokerAndroidTest,
   // Wait for the replacement to reach the subscriber through Mojo. Its token
   // limit distinguishes the component config from the previous built-in config.
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return subscriber.client().has_value() &&
+    return !old_client && subscriber.client() &&
            subscriber.client()->token_limits().max_execute_tokens ==
                kComponentMaxExecuteTokens;
   }));
@@ -543,7 +545,7 @@ TEST_F(ModelBrokerAndroidTest,
                            std::move(config));
   fake_broker_.UpdateManifest(std::move(asset));
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    return subscriber.client().has_value() &&
+    return !old_client && subscriber.client() &&
            subscriber.client()->token_limits().max_execute_tokens ==
                kAndroidMaxExecuteTokens;
   }));

@@ -4,10 +4,13 @@
 
 #include "components/optimization_guide/core/model_execution/model_broker_client.h"
 
+#include <cstddef>
 #include <memory>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/extend.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -63,39 +66,75 @@ void RunAll(std::vector<base::OnceClosure> closures) {
 class ModelClient::OnDeviceOptionsClient final
     : public OnDeviceOptions::Client {
  public:
-  explicit OnDeviceOptionsClient(base::WeakPtr<ModelClient> client)
-      : client_(std::move(client)) {}
+  explicit OnDeviceOptionsClient(Lease lease) : lease_(std::move(lease)) {}
   ~OnDeviceOptionsClient() override;
 
   std::unique_ptr<Client> Clone() const override {
-    return std::make_unique<OnDeviceOptionsClient>(client_);
+    return std::make_unique<OnDeviceOptionsClient>(lease_.Clone());
   }
 
-  bool ShouldUse() override { return !!client_; }
+  bool ShouldUse() override { return lease_.client() != nullptr; }
 
   void StartSession(
       mojo::PendingReceiver<on_device_model::mojom::Session> pending,
       on_device_model::mojom::SessionParamsPtr params) override {
-    client_->remote_->CreateSession(std::move(pending), std::move(params));
+    lease_.client()->solution().CreateSession(std::move(pending),
+                                              std::move(params));
   }
 
   void OnResponseCompleted() override {
-    // An execution can finish after its solution has been replaced. Its
-    // ModelClient is then gone, so there is no current solution to notify.
-    if (client_) {
-      client_->remote_->ReportHealthyCompletion();
+    // An execution can finish after `ModelClient` is destroyed by
+    // `Unavailable()` or pipe disconnect. Only report completion if the client
+    // is still alive.
+    if (ModelClient* client = lease_.client()) {
+      client->solution().ReportHealthyCompletion();
     }
   }
 
  private:
-  base::WeakPtr<ModelClient> client_;
+  Lease lease_;
 };
 
 ModelClient::OnDeviceOptionsClient::~OnDeviceOptionsClient() = default;
 
+ModelClient::Lease::Lease() = default;
+
+ModelClient::Lease::Lease(base::WeakPtr<ModelClient> client)
+    : client_(std::move(client)) {
+  if (client_) {
+    client_->AddLease();
+  }
+}
+
+ModelClient::Lease::~Lease() {
+  if (client_) {
+    client_->ReleaseLease();
+  }
+}
+
+ModelClient::Lease::Lease(Lease&& other) noexcept
+    : client_(std::move(other.client_)) {}
+
+ModelClient::Lease& ModelClient::Lease::operator=(Lease&& other) {
+  if (this == &other) {
+    return *this;
+  }
+  base::WeakPtr<ModelClient> next_client = std::move(other.client_);
+  if (client_) {
+    client_->ReleaseLease();
+  }
+  client_ = std::move(next_client);
+  return *this;
+}
+
+ModelClient::Lease ModelClient::Lease::Clone() const {
+  return Lease(client_);
+}
+
 ModelClient::ModelClient(mojo::PendingRemote<mojom::ModelSolution> remote,
                          mojom::ModelSolutionConfigPtr config,
-                         on_device_model::Capabilities device_capabilities)
+                         on_device_model::Capabilities device_capabilities,
+                         base::OnceClosure on_disconnect)
     : remote_(std::move(remote)),
       feature_adapter_(base::MakeRefCounted<OnDeviceModelFeatureAdapter>(
           *config->feature_config
@@ -105,25 +144,56 @@ ModelClient::ModelClient(mojo::PendingRemote<mojom::ModelSolution> remote,
       base_model_(GetBaseModelFromVersions(model_versions_)),
       capabilities_(config->model_capabilities),
       feature_(ToOnDeviceFeature(feature_adapter_->config().feature())
-                   .value_or(mojom::OnDeviceFeature::kTest)) {
+                   .value_or(mojom::OnDeviceFeature::kTest)),
+      on_disconnect_(std::move(on_disconnect)) {
+  // `remote_` is destroyed in `~ModelClient()`, canceling any pending
+  // disconnect notification before `this` is freed.
+  remote_.set_disconnect_handler(base::BindOnce(
+      &ModelClient::OnDisconnect, weak_ptr_factory_.GetWeakPtr()));
   // Tool use is assumed supported since it is gated by RuntimeEnabledFeatures
   // in Blink. TODO(crbug.com/422803232): Expose actual model tool use
   // capability from model metadata instead of assuming support.
   capabilities_.RetainAll(device_capabilities);
   capabilities_.Put(on_device_model::CapabilityFlags::kToolUse);
-
-  remote_.set_disconnect_handler(
-      base::BindOnce(&ModelClient::OnDisconnect, base::Unretained(this)));
 }
 ModelClient::~ModelClient() = default;
+
+ModelClient::Lease ModelClient::AcquireLease() {
+  return Lease(weak_ptr_factory_.GetWeakPtr());
+}
+
+void ModelClient::Drain(base::OnceClosure on_drained) {
+  CHECK(HasLeases());
+  CHECK(!draining_);
+  draining_ = true;
+  on_disconnect_ = std::move(on_drained);
+}
+
+void ModelClient::OnDisconnect() {
+  TRACE_EVENT("optimization_guide", "ModelClient::OnDisconnect");
+  CHECK(on_disconnect_);
+  std::move(on_disconnect_).Run();
+}
+
+void ModelClient::AddLease() {
+  ++lease_count_;
+}
+
+void ModelClient::ReleaseLease() {
+  CHECK_GT(lease_count_, 0u);
+  if (--lease_count_ == 0 && draining_) {
+    CHECK(on_disconnect_);
+    std::move(on_disconnect_).Run();
+  }
+}
 
 std::unique_ptr<OnDeviceSession> ModelClient::CreateSession(
     const SessionConfigParams& config_params,
     base::WeakPtr<OptimizationGuideLogger> logger) {
   TRACE_EVENT("optimization_guide", "ModelClient::CreateSession");
   OnDeviceOptions opts;
-  opts.model_client = std::make_unique<ModelClient::OnDeviceOptionsClient>(
-      weak_ptr_factory_.GetWeakPtr());
+  opts.model_client =
+      std::make_unique<ModelClient::OnDeviceOptionsClient>(AcquireLease());
   opts.model_versions = model_versions_;
   opts.base_model = base_model_;
   opts.adapter = feature_adapter_;
@@ -135,11 +205,6 @@ std::unique_ptr<OnDeviceSession> ModelClient::CreateSession(
         feature_adapter_->GetDefaultSamplingParams();
   }
   return std::make_unique<SessionImpl>(feature_, std::move(opts));
-}
-
-void ModelClient::OnDisconnect() {
-  TRACE_EVENT("optimization_guide", "ModelClient::OnDisconnect");
-  weak_ptr_factory_.InvalidateWeakPtrs();
 }
 
 ModelSubscriberImpl::ModelSubscriberImpl() = default;
@@ -188,6 +253,7 @@ void ModelSubscriberImpl::Unavailable(
   unavailable_reason_ = reason;
   detailed_reason_ = detailed_reason;
   client_.reset();
+  draining_clients_.clear();
   RunAll(FlushAllCallbacks());
 }
 
@@ -198,9 +264,36 @@ void ModelSubscriberImpl::Available(
               perfetto::Flow::FromPointer(this));
   unavailable_reason_ = std::nullopt;
   detailed_reason_ = std::nullopt;
-  client_.emplace(std::move(remote), std::move(config),
-                  capabilities_.value_or(on_device_model::Capabilities()));
+  if (client_) {
+    if (client_->HasLeases()) {
+      client_->Drain(base::BindOnce(&ModelSubscriberImpl::OnDrainingClientDone,
+                                    base::Unretained(this),
+                                    client_->GetWeakPtr()));
+      draining_clients_.insert(std::move(client_));
+    } else {
+      client_.reset();
+    }
+  }
+  client_ = std::make_unique<ModelClient>(
+      std::move(remote), std::move(config),
+      capabilities_.value_or(on_device_model::Capabilities()),
+      base::BindOnce(&ModelSubscriberImpl::OnClientDisconnected,
+                     base::Unretained(this)));
   RunAll(FlushAllCallbacks());
+}
+
+void ModelSubscriberImpl::OnClientDisconnected() {
+  TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::OnClientDisconnected",
+              perfetto::Flow::FromPointer(this));
+  client_.reset();
+}
+
+void ModelSubscriberImpl::OnDrainingClientDone(
+    base::WeakPtr<ModelClient> client) {
+  TRACE_EVENT("optimization_guide", "ModelSubscriberImpl::OnDrainingClientDone",
+              perfetto::Flow::FromPointer(this));
+  size_t erased = draining_clients_.erase(client.get());
+  CHECK_EQ(erased, 1u);
 }
 
 void ModelSubscriberImpl::CapabilitiesUpdated(
@@ -244,7 +337,7 @@ ModelSubscriberImpl::FlushCanCreateSessionCallbacks() {
   // Wait until `CapabilitiesUpdated()` has reported device capabilities and
   // either `Available()` or `Unavailable()` has reported the solution state.
   const bool is_solution_state_known =
-      client_.has_value() || unavailable_reason_.has_value();
+      client_ != nullptr || unavailable_reason_.has_value();
   if (!capabilities_.has_value() || !is_solution_state_known) {
     return closures;
   }
@@ -356,10 +449,8 @@ void ModelBrokerClient::CreateSession(mojom::OnDeviceFeature feature,
 
 void ModelBrokerClient::GetConfig(mojom::OnDeviceFeature feature,
                                   GetConfigCallback callback) {
-  remote_->GetConfig(
-      feature,
-      mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
-                                                  std::nullopt));
+  remote_->GetConfig(feature, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
+                                  std::move(callback), std::nullopt));
 }
 
 void ModelBrokerClient::AddModelDownloadProgressObserver(

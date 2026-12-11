@@ -213,7 +213,7 @@ void ImageCaptionJob::GenerateCaption(SkBitmap bitmap) {
   // `WaitForClient()`: if the model transitioned to `kPendingAssets` while
   // the image was being fetched or resized, `WaitForClient()` would wait
   // indefinitely because `ImageCaptionJob` does not request asset downloads.
-  std::optional<optimization_guide::ModelClient>& subscriber_client =
+  optimization_guide::ModelClient* subscriber_client =
       model_broker_client_->GetSubscriber(use_case_).client();
   model_client_ = subscriber_client ? subscriber_client->GetWeakPtr() : nullptr;
   if (!model_client_ || !model_client_->capabilities().Has(

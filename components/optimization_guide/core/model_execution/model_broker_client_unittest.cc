@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
@@ -14,14 +15,30 @@
 #include "base/test/test_future.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
+#include "components/optimization_guide/core/model_execution/test/feature_config_builder.h"
+#include "components/optimization_guide/core/model_execution/test/response_holder.h"
 #include "components/optimization_guide/core/optimization_guide_logger.h"
+#include "components/optimization_guide/proto/features/example_for_testing.pb.h"
+#include "components/optimization_guide/proto/model_quality_metadata.pb.h"
 #include "components/optimization_guide/public/mojom/model_broker.mojom-shared.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
+namespace {
+
+mojom::ModelSolutionConfigPtr MakeTestSolutionConfig() {
+  auto config = mojom::ModelSolutionConfig::New();
+  config->feature_config = mojo_base::ProtoWrapper(SimpleTestFeatureConfig());
+  config->model_versions =
+      mojo_base::ProtoWrapper(proto::OnDeviceModelVersions{});
+  return config;
+}
+
+}  // namespace
 
 // Verify that a ModelBrokerClient that is not connected fails callbacks.
 TEST(ModelBrokerClientTest, DisconnectedClient) {
@@ -272,6 +289,284 @@ TEST(ModelBrokerClientTest, UnavailableAdaptationRejectsSession) {
   // Session should resolve to unavailable.
   auto session = session_future.Take();
   ASSERT_FALSE(session);
+}
+
+TEST(ModelBrokerClientTest, UnavailableDisconnectsOpenSessionsImmediately) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver =
+      solution_remote.InitWithNewPipeAndPassReceiver();
+
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote));
+  subscriber_remote.FlushForTesting();
+
+  OptimizationGuideLogger logger;
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session);
+
+  // Sending Unavailable must immediately sever existing sessions and invalidate
+  // ModelClient weak pointers.
+  subscriber_remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
+                                 std::nullopt);
+  subscriber_remote.FlushForTesting();
+  EXPECT_FALSE(weak_client);
+  EXPECT_FALSE(subscriber->client());
+
+  proto::ExampleForTestingRequest req;
+  req.set_string_value("after_unavailable");
+  ResponseHolder resp;
+  session->ExecuteModel(req, resp.GetStreamingCallback());
+  EXPECT_FALSE(resp.GetFinalStatus());
+}
+
+TEST(ModelBrokerClientTest, AvailableReplacesClientWhileSessionsDrain) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_1;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_1 =
+      solution_remote_1.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_1));
+  subscriber_remote.FlushForTesting();
+
+  OptimizationGuideLogger logger;
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_1 = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session_1 =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session_1);
+
+  // Replacing the subscriber client routes new requests to client 2 while
+  // keeping client 1 alive for draining sessions.
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_2;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_2 =
+      solution_remote_2.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_2));
+  subscriber_remote.FlushForTesting();
+
+  ASSERT_TRUE(subscriber->client());
+  EXPECT_NE(subscriber->client(), weak_client_1.get());
+  EXPECT_TRUE(weak_client_1);
+  std::unique_ptr<OnDeviceSession> cloned_session_1 = session_1->Clone();
+  ASSERT_TRUE(cloned_session_1);
+
+  // Dropping one session leaves client 1 alive for the clone.
+  session_1.reset();
+  EXPECT_TRUE(weak_client_1);
+
+  // Closing the last draining session drops the final lease on client 1.
+  cloned_session_1.reset();
+  EXPECT_FALSE(weak_client_1);
+}
+
+TEST(ModelBrokerClientTest, DrainingClientDisconnectInvalidatesSessions) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_1;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_1 =
+      solution_remote_1.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_1));
+  subscriber_remote.FlushForTesting();
+
+  OptimizationGuideLogger logger;
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_1 = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session_1 =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session_1);
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_2;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_2 =
+      solution_remote_2.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_2));
+  subscriber_remote.FlushForTesting();
+  ASSERT_TRUE(subscriber->client());
+  ASSERT_TRUE(weak_client_1);
+
+  // Disconnecting the draining solution pipe destroys the draining client even
+  // while its session remains open, failing execution immediately.
+  receiver_1.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_client_1; }));
+  EXPECT_TRUE(subscriber->client());
+
+  proto::ExampleForTestingRequest req;
+  req.set_string_value("after_disconnect");
+  ResponseHolder resp;
+  session_1->ExecuteModel(req, resp.GetStreamingCallback());
+  EXPECT_FALSE(resp.GetFinalStatus());
+}
+
+TEST(ModelBrokerClientTest, ActiveDisconnectKeepsWaitersPendingUntilAvailable) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_1;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_1 =
+      solution_remote_1.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_1));
+  subscriber_remote.FlushForTesting();
+
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_1 = subscriber->client()->GetWeakPtr();
+
+  // Disconnecting the active solution resets `client()` without marking the
+  // subscriber unavailable, so new callers stay pending until the next
+  // `Available()`.
+  receiver_1.reset();
+  ASSERT_TRUE(base::test::RunUntil([&]() { return !weak_client_1; }));
+  EXPECT_FALSE(subscriber->client());
+
+  OptimizationGuideLogger logger;
+  base::test::TestFuture<base::WeakPtr<ModelClient>> wait_future;
+  base::test::TestFuture<std::unique_ptr<OnDeviceSession>> session_future;
+  subscriber->WaitForClient(wait_future.GetCallback());
+  subscriber->CreateSession(SessionConfigParams{}, session_future.GetCallback(),
+                            logger.GetWeakPtr());
+  subscriber_remote.FlushForTesting();
+  EXPECT_FALSE(wait_future.IsReady());
+  EXPECT_FALSE(session_future.IsReady());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_2;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_2 =
+      solution_remote_2.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_2));
+  subscriber_remote.FlushForTesting();
+
+  ASSERT_TRUE(wait_future.IsReady());
+  EXPECT_EQ(wait_future.Take().get(), subscriber->client());
+  ASSERT_TRUE(session_future.IsReady());
+  EXPECT_TRUE(session_future.Take());
+}
+
+TEST(ModelBrokerClientTest,
+     UnavailableDestroysDrainingClientsAndDisconnectsSessions) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_1;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_1 =
+      solution_remote_1.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_1));
+  subscriber_remote.FlushForTesting();
+
+  OptimizationGuideLogger logger;
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_1 = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session_1 =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session_1);
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_2;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_2 =
+      solution_remote_2.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_2));
+  subscriber_remote.FlushForTesting();
+  ASSERT_TRUE(subscriber->client());
+  ASSERT_TRUE(weak_client_1);
+
+  // Sending Unavailable must destroy draining clients alongside the active
+  // client and immediately fail execution on their open sessions.
+  subscriber_remote->Unavailable(mojom::ModelUnavailableReason::kNotSupported,
+                                 std::nullopt);
+  subscriber_remote.FlushForTesting();
+  EXPECT_FALSE(weak_client_1);
+  EXPECT_FALSE(subscriber->client());
+
+  proto::ExampleForTestingRequest req;
+  req.set_string_value("after_unavailable");
+  ResponseHolder resp;
+  session_1->ExecuteModel(req, resp.GetStreamingCallback());
+  EXPECT_FALSE(resp.GetFinalStatus());
+}
+
+TEST(ModelBrokerClientTest, SubscriberDestructionWhileLeasesHeldIsSafe) {
+  base::test::TaskEnvironment task_environment;
+  mojo::Remote<mojom::ModelSubscriber> subscriber_remote;
+  auto subscriber = std::make_unique<ModelSubscriber>(
+      subscriber_remote.BindNewPipeAndPassReceiver());
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_1;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_1 =
+      solution_remote_1.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->CapabilitiesUpdated(on_device_model::Capabilities());
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_1));
+  subscriber_remote.FlushForTesting();
+
+  OptimizationGuideLogger logger;
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_1 = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session_1 =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session_1);
+
+  mojo::PendingRemote<mojom::ModelSolution> solution_remote_2;
+  mojo::PendingReceiver<mojom::ModelSolution> receiver_2 =
+      solution_remote_2.InitWithNewPipeAndPassReceiver();
+  subscriber_remote->Available(MakeTestSolutionConfig(),
+                               std::move(solution_remote_2));
+  subscriber_remote.FlushForTesting();
+
+  ASSERT_TRUE(subscriber->client());
+  base::WeakPtr<ModelClient> weak_client_2 = subscriber->client()->GetWeakPtr();
+  std::unique_ptr<OnDeviceSession> session_2 =
+      subscriber->client()->CreateSession(SessionConfigParams{},
+                                          logger.GetWeakPtr());
+  ASSERT_TRUE(session_2);
+  ASSERT_TRUE(weak_client_1);
+  ASSERT_TRUE(weak_client_2);
+
+  // Destroying the subscriber while both draining and active sessions hold
+  // leases must invalidate client weak pointers and leave subsequent session
+  // destruction safe.
+  subscriber.reset();
+  EXPECT_FALSE(weak_client_1);
+  EXPECT_FALSE(weak_client_2);
+
+  std::unique_ptr<OnDeviceSession> cloned_session_1 = session_1->Clone();
+  std::unique_ptr<OnDeviceSession> cloned_session_2 = session_2->Clone();
+  EXPECT_TRUE(cloned_session_1);
+  EXPECT_TRUE(cloned_session_2);
+
+  cloned_session_1.reset();
+  cloned_session_2.reset();
+  session_1.reset();
+  session_2.reset();
 }
 
 }  // namespace optimization_guide

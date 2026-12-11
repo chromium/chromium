@@ -1535,9 +1535,7 @@ void AIManager::GetLanguageModelParams(
 
   auto& subscriber = model_broker_client_->GetSubscriber(
       optimization_guide::mojom::OnDeviceFeature::kPromptApi);
-  optimization_guide::ModelClient* client =
-      subscriber.client().has_value() ? &subscriber.client().value() : nullptr;
-  std::move(callback).Run(GetLanguageModelParams(client));
+  std::move(callback).Run(GetLanguageModelParams(subscriber.client()));
 }
 
 void AIManager::CanCreateWriter(blink::mojom::AIWriterCreateOptionsPtr options,

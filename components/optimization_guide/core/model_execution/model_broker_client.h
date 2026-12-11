@@ -5,11 +5,16 @@
 #ifndef COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_CLIENT_H_
 #define COMPONENTS_OPTIMIZATION_GUIDE_CORE_MODEL_EXECUTION_MODEL_BROKER_CLIENT_H_
 
+#include <cstddef>
 #include <memory>
 #include <tuple>
 #include <vector>
 
-#include "base/functional/callback_forward.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/unique_ptr_adapters.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "components/optimization_guide/core/model_execution/multimodal_message.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
@@ -28,17 +33,55 @@
 
 namespace optimization_guide {
 
+// Encapsulates a connection to a single `mojom::ModelSolution` along with its
+// parsed feature adapter and metadata. Owned by `ModelSubscriberImpl`, which
+// moves replaced clients into a draining set until all active session leases
+// are released or the underlying solution disconnects.
 class ModelClient final {
  public:
+  // Keeps a draining `ModelClient` alive inside `ModelSubscriberImpl` while
+  // sessions using it are active. Leases become empty if the `ModelClient` is
+  // destroyed on `Unavailable()`, pipe disconnect, or subscriber teardown.
+  class Lease {
+   public:
+    Lease();
+    ~Lease();
+    Lease(const Lease&) = delete;
+    Lease& operator=(const Lease&) = delete;
+    Lease(Lease&& other) noexcept;
+    Lease& operator=(Lease&& other);
+
+    ModelClient* client() { return client_.get(); }
+    const ModelClient* client() const { return client_.get(); }
+    Lease Clone() const;
+
+   private:
+    friend class ModelClient;
+    explicit Lease(base::WeakPtr<ModelClient> client);
+
+    base::WeakPtr<ModelClient> client_;
+  };
+
   ModelClient(mojo::PendingRemote<mojom::ModelSolution> remote,
               mojom::ModelSolutionConfigPtr config,
-              on_device_model::Capabilities device_capabilities);
+              on_device_model::Capabilities device_capabilities,
+              base::OnceClosure on_disconnect = base::DoNothing());
   ~ModelClient();
+
+  ModelClient(const ModelClient&) = delete;
+  ModelClient& operator=(const ModelClient&) = delete;
 
   // Construct a session for this capability.
   std::unique_ptr<OnDeviceSession> CreateSession(
       const SessionConfigParams& config_params,
       base::WeakPtr<OptimizationGuideLogger> logger);
+
+  Lease AcquireLease();
+  bool HasLeases() const { return lease_count_ > 0; }
+  // Transitions this client to draining mode, replacing `on_disconnect` with
+  // `on_drained` to run when all active leases are released or the remote pipe
+  // disconnects. Requires `HasLeases()`.
+  void Drain(base::OnceClosure on_drained);
 
   base::WeakPtr<ModelClient> GetWeakPtr() {
     return weak_ptr_factory_.GetWeakPtr();
@@ -71,10 +114,11 @@ class ModelClient final {
   OnDeviceBaseModel base_model() const { return base_model_; }
 
  private:
-  // Called when the remote disconnects.
-  void OnDisconnect();
-
   class OnDeviceOptionsClient;
+
+  void OnDisconnect();
+  void AddLease();
+  void ReleaseLease();
 
   mojo::Remote<mojom::ModelSolution> remote_;
   scoped_refptr<const OnDeviceModelFeatureAdapter> feature_adapter_;
@@ -82,6 +126,9 @@ class ModelClient final {
   OnDeviceBaseModel base_model_ = OnDeviceBaseModel::kUnknown;
   on_device_model::Capabilities capabilities_;
   mojom::OnDeviceFeature feature_;
+  size_t lease_count_ = 0;
+  bool draining_ = false;
+  base::OnceClosure on_disconnect_;
   base::WeakPtrFactory<ModelClient> weak_ptr_factory_{this};
 };
 
@@ -102,7 +149,7 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
     return unavailable_reason_;
   }
 
-  std::optional<ModelClient>& client() { return client_; }
+  ModelClient* client() { return client_.get(); }
 
   // Creates and returns a session via callback as soon as a model is available.
   // Calls the callback with nullptr if the state become NotSupported.
@@ -142,6 +189,9 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
   // Collect all ready callbacks from both queues.
   [[nodiscard]] std::vector<base::OnceClosure> FlushAllCallbacks();
 
+  void OnClientDisconnected();
+  void OnDrainingClientDone(base::WeakPtr<ModelClient> client);
+
   std::vector<std::pair<ClientCallback, bool>> callbacks_;
   std::optional<mojom::ModelUnavailableReason> unavailable_reason_;
   std::optional<mojom::ModelNotSupportedDetailedReason> detailed_reason_;
@@ -149,7 +199,9 @@ class ModelSubscriberImpl : public mojom::ModelSubscriber {
       std::pair<on_device_model::Capabilities, CanCreateSessionCallback>>
       can_create_session_callbacks_;
   std::optional<on_device_model::Capabilities> capabilities_;
-  std::optional<ModelClient> client_;
+  std::unique_ptr<ModelClient> client_;
+  base::flat_set<std::unique_ptr<ModelClient>, base::UniquePtrComparator>
+      draining_clients_;
 };
 
 class ModelSubscriber final : public ModelSubscriberImpl {
