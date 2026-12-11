@@ -7,6 +7,7 @@
 #include "base/location.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -34,6 +35,8 @@
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
+#include "chrome/browser/ui/lens/lens_overlay_controller.h"
+#include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/features.h"
@@ -69,6 +72,9 @@
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/feature_engagement/public/feature_constants.h"
+#include "components/lens/lens_overlay_dismissal_source.h"
+#include "components/lens/lens_overlay_invocation_source.h"
+#include "components/lens/lens_overlay_permission_utils.h"
 #include "components/omnibox/browser/aim_eligibility_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
@@ -77,6 +83,7 @@
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
+#include "components/user_education/common/user_education_data.h"
 #include "components/user_education/views/help_bubble_view.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/common/content_features.h"
@@ -1082,6 +1089,19 @@ class ContextualTasksEphemeralButtonPinningV2PromoInteractiveTest
       }
     }
   }
+
+  // Checks that the Lens overlay is covering the active tab, or is about to.
+  auto CheckLensOverlayShowingOrInitializing() {
+    return Check(
+        [this]() {
+          LensOverlayController* const overlay_controller =
+              LensSearchController::From(browser()->GetActiveTabInterface())
+                  ->lens_overlay_controller();
+          return overlay_controller->IsOverlayShowing() ||
+                 overlay_controller->IsOverlayInitializing();
+        },
+        "Lens overlay is showing or initializing");
+  }
 };
 
 // Runs Pinning V2 scenarios against the pinned action popped out via
@@ -1351,6 +1371,100 @@ IN_PROC_BROWSER_TEST_F(
           false),
       EnsureNotPresent(
           user_education::HelpBubbleView::kHelpBubbleElementIdForTesting));
+}
+
+// The toast is not shown on top of the Lens overlay: if the overlay starts
+// opening right after the side panel collapses, the pending toast request is
+// dropped. The toast is requested again the next time the side panel collapses
+// without the overlay.
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksEphemeralButtonPinningV2PromoInteractiveTest,
+    EphemeralPromoNotRequestedWhileLensOverlayIsShowing) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      AddInstrumentedTab(kSecondTab, GetTestURL()),
+      SelectTab(kTabStripElementId, 0), CreateTaskForTab(0),
+      SimulateOpeningContextualTaskSidePanel(),
+      WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+      Do([this]() {
+        // Allow the overlay to open without the permission dialog.
+        PrefService* const prefs = browser()->GetProfile()->GetPrefs();
+        prefs->SetBoolean(lens::prefs::kLensSharingPageScreenshotEnabled, true);
+        prefs->SetBoolean(lens::prefs::kLensSharingPageContentEnabled, true);
+        // Collapse the side panel and open the overlay in the same task, so
+        // the overlay is already opening when the toast request runs.
+        contextual_tasks::ContextualTasksPanelController::From(browser())
+            ->Close();
+        ResetPinnedToolbarActionsLayoutIfAnimationsDisabled();
+        LensSearchController::From(browser()->GetActiveTabInterface())
+            ->OpenLensOverlay(lens::LensOverlayInvocationSource::kAppMenu);
+      }),
+      CheckLensOverlayShowingOrInitializing(),
+      // Let the posted toast request run. It was posted before the quit
+      // closure below, so it has run by the time the loop exits.
+      Do([]() {
+        base::RunLoop run_loop(base::RunLoop::Type::kNestableTasksAllowed);
+        base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, run_loop.QuitClosure());
+        run_loop.Run();
+      }),
+      CheckLensOverlayShowingOrInitializing(),
+      EnsurePresent(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+      CheckPromoRequested(
+          feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature,
+          false),
+      EnsureNotPresent(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      // Once the overlay is gone, the next collapse shows the toast.
+      Do([this]() {
+        LensSearchController::From(browser()->GetActiveTabInterface())
+            ->CloseLensSync(
+                lens::LensOverlayDismissalSource::kOverlayCloseButton);
+      }),
+      SimulateOpeningContextualTaskSidePanel(),
+      SimulateClosingContextualTaskSidePanel(),
+      WaitForPromo(feature_engagement::
+                       kIPHContextualTasksEphemeralToolbarButtonFeature));
+}
+
+// If the Lens overlay opens while the toast is already showing, the toast is
+// dismissed so that it does not stay on top of the overlay. The button itself
+// stays in the toolbar.
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksEphemeralButtonPinningV2PromoInteractiveTest,
+    AbortsEphemeralPromoWhenLensOverlayOpens) {
+  RunTestSequence(
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
+      AddInstrumentedTab(kSecondTab, GetTestURL()),
+      SelectTab(kTabStripElementId, 0), CreateTaskForTab(0),
+      SimulateOpeningContextualTaskSidePanel(),
+      SimulateClosingContextualTaskSidePanel(),
+      WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
+      WaitForPromo(
+          feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature),
+      Do([this]() {
+        // Allow the overlay to open without the permission dialog.
+        PrefService* const prefs = browser()->GetProfile()->GetPrefs();
+        prefs->SetBoolean(lens::prefs::kLensSharingPageScreenshotEnabled, true);
+        prefs->SetBoolean(lens::prefs::kLensSharingPageContentEnabled, true);
+        LensSearchController::From(browser()->GetActiveTabInterface())
+            ->OpenLensOverlay(lens::LensOverlayInvocationSource::kAppMenu);
+      }),
+      CheckLensOverlayShowingOrInitializing(),
+      WaitForHide(
+          user_education::HelpBubbleView::kHelpBubbleElementIdForTesting),
+      CheckPromoActive(
+          feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature,
+          false),
+      // The toast was dismissed because the overlay opened, rather than by
+      // timing out on its own.
+      ExpectUniqueSample(
+          base::StrCat(
+              {"UserEducation.MessageAction.",
+               feature_engagement::
+                   kIPHContextualTasksEphemeralToolbarButtonFeature.name}),
+          user_education::FeaturePromoClosedReason::kAbortedByFeature),
+      EnsurePresent(kPinnedToolbarActionShowSidePanelContextualTasksElementId));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksEphemeralButtonInteractiveTest,

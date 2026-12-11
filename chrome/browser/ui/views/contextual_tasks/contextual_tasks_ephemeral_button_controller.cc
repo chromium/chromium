@@ -29,6 +29,8 @@
 #include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/lens/lens_overlay_controller.h"
+#include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/page_action/page_action_controller.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
@@ -73,6 +75,14 @@ constexpr base::TimeDelta kRapidOpenCloseThreshold = base::Seconds(3);
 bool IsContextualTasksPage(const GURL& url) {
   return url.SchemeIs(content::kChromeUIScheme) &&
          url.host() == chrome::kChromeUIContextualTasksHost;
+}
+
+// Returns true if the Lens overlay is covering `tab`, or is about to.
+bool IsLensOverlayShowingOrInitializing(tabs::TabInterface* tab) {
+  LensOverlayController* const overlay_controller =
+      LensOverlayController::From(tab);
+  return overlay_controller && (overlay_controller->IsOverlayShowing() ||
+                                overlay_controller->IsOverlayInitializing());
 }
 }  // namespace
 
@@ -247,6 +257,7 @@ void ContextualTasksEphemeralButtonController::OnWillBeDestroyed() {
   contextual_task_observation_.Reset();
   pinned_toolbar_observation_.Reset();
   tab_discard_subscription_ = base::CallbackListSubscription();
+  lens_overlay_will_open_subscription_ = base::CallbackListSubscription();
   Observe(nullptr);
   UpdatePinnedButtonActiveIndicator();
   UpdatePinButtonTooltip();
@@ -873,9 +884,27 @@ void ContextualTasksEphemeralButtonController::MaybeShowEphemeralButtonPromo() {
   if (!was_ephemeral_button_visible_ || was_ephemeral_panel_open_) {
     return;
   }
+  // The toast teaches the user how to reopen the side panel. Don't show it on
+  // top of the Lens overlay, e.g. when opening the overlay closed the side
+  // panel, since the user has not issued a query from the overlay yet. The
+  // toast is requested again the next time the side panel collapses.
+  if (IsLensOverlayShowingOrInitializing(
+          browser_window_interface_->GetActiveTabInterface())) {
+    return;
+  }
   if (auto* user_education =
           BrowserUserEducationInterface::From(browser_window_interface_)) {
     user_education->MaybeShowFeaturePromo(
+        feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature);
+  }
+}
+
+void ContextualTasksEphemeralButtonController::OnLensOverlayWillOpen() {
+  // `MaybeShowEphemeralButtonPromo()` only keeps the toast from being shown
+  // once the overlay is opening. Dismiss a toast that is already showing.
+  if (auto* user_education =
+          BrowserUserEducationInterface::From(browser_window_interface_)) {
+    user_education->AbortFeaturePromo(
         feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature);
   }
 }
@@ -1117,9 +1146,20 @@ void ContextualTasksEphemeralButtonController::UpdateActiveTabObservation() {
         active_tab->RegisterWillDiscardContents(base::BindRepeating(
             &ContextualTasksEphemeralButtonController::OnTabDiscarded,
             base::Unretained(this)));
+    LensSearchController* const lens_search_controller =
+        LensSearchController::From(active_tab);
+    lens_overlay_will_open_subscription_ =
+        lens_search_controller
+            ? lens_search_controller->RegisterWillOpenCallback(
+                  base::BindRepeating(
+                      &ContextualTasksEphemeralButtonController::
+                          OnLensOverlayWillOpen,
+                      base::Unretained(this)))
+            : base::CallbackListSubscription();
   } else {
     Observe(nullptr);
     tab_discard_subscription_ = base::CallbackListSubscription();
+    lens_overlay_will_open_subscription_ = base::CallbackListSubscription();
   }
 }
 

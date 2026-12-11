@@ -153,6 +153,9 @@ class ContextualTasksEphemeralButtonController
   // collapsed state. Posted from MaybeNotifyVisibilityShouldChange() under the
   // pin button refactor so the popped-out action has been laid out first.
   void MaybeShowEphemeralButtonPromo();
+  // Dismisses the ephemeral button toast when the Lens overlay is about to
+  // open on the active tab, so the toast does not stay on top of the overlay.
+  void OnLensOverlayWillOpen();
   void FlushOpenClickCounts(bool flush_all);
   void UpdatePinnedButtonActiveIndicator();
   void UpdatePinButtonTooltip();
@@ -203,6 +206,7 @@ class ContextualTasksEphemeralButtonController
 
   base::CallbackListSubscription tab_change_subscription_;
   base::CallbackListSubscription tab_discard_subscription_;
+  base::CallbackListSubscription lens_overlay_will_open_subscription_;
   base::CallbackListSubscription aim_eligibility_service_subscription_;
   base::CallbackListSubscription entry_point_eligibility_subscription_;
   ui::ScopedUnownedUserData<ContextualTasksEphemeralButtonController>
