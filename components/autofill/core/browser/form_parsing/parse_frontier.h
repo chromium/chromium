@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_PARSING_PARSE_FRONTIER_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_PARSING_PARSE_FRONTIER_H_
 
+#include <compare>
 #include <cstddef>
 #include <optional>
 #include <vector>
@@ -25,10 +26,15 @@ class FormFieldData;
 // subsequent fields in `AddressFieldParserNG`: hierarchy incompatibilities and
 // plausibility depend only on `contained_types`, while ordering prerequisites
 // only additionally depend on whether the immediately preceding field was
-// `ADDRESS_HOME_LINE2` (for `ADDRESS_HOME_LINE3`).
+// `ADDRESS_HOME_LINE2` (for `ADDRESS_HOME_LINE3`). Any two partial
+// classifications covering the same prefix with the same `ParseStateKey` are
+// therefore prefix-equivalent, so only the highest-scoring one is retained.
 struct ParseStateKey {
   FieldTypeSet contained_types;
   bool prev_was_line2 = false;
+
+  friend bool operator==(const ParseStateKey&, const ParseStateKey&) = default;
+  friend auto operator<=>(const ParseStateKey&, const ParseStateKey&) = default;
 };
 
 // Active forward dynamic-programming state at a field cursor.
@@ -41,14 +47,16 @@ struct ParseState {
 };
 
 // Stack-scoped helper for `AddressFieldParserNG` that advances active
-// `ParseState` layers step-by-step across a form and reconstructs the winning
-// field classification via flat backpointer records.
+// `ParseState` layers step-by-step across a form, deduplicating
+// prefix-equivalent states and reconstructing the winning field classification
+// via flat backpointer records.
 //
 // Per-field lifecycle:
 // - Either call `AdvanceWithSkip()` (when the field matches an exclusive
 //   `UNKNOWN_TYPE` skip), or iterate `states()` calling
 //   `AddAssignmentTransition()` for compatible types and `MaybeUpdateBest()`
-//   for states with no outgoing assignments, followed by `FinishStep()`.
+//   for states with no outgoing assignments, followed by `FinishStep()` to
+//   deduplicate and commit the step's transitions.
 // - Once scanning ends, call `BuildBestClassification()`.
 class ParseFrontier {
   STACK_ALLOCATED();
@@ -102,7 +110,10 @@ class ParseFrontier {
                                const FormFieldData* field,
                                size_t field_index);
 
-  // Commits the current step's staged transitions as the active `states()`.
+  // Deduplicates the current step's staged transitions by `ParseStateKey`,
+  // retaining the highest-score prefix for each key (breaking ties
+  // deterministically toward the first-seen prefix), and promotes the survivors
+  // to the active `states()`.
   void FinishStep();
 
   // Submits surviving end-of-form states to `MaybeUpdateBest()` and
@@ -134,6 +145,8 @@ class ParseFrontier {
   // Scratch buffer staging transitions for the current step until
   // `FinishStep()`.
   std::vector<ParseState> next_states_;
+  // Reusable scratch buffer for `FinishStep()` deduplication indices.
+  std::vector<size_t> dedup_winners_;
   // Append-only backpointer DAG of field assignments across all steps.
   std::vector<AssignmentRecord> records_;
   // Highest-ranked plausible state observed at a dead end or end of form.

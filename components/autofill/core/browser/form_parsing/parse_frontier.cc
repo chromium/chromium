@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/form_parsing/parse_frontier.h"
 
+#include <algorithm>
 #include <cstddef>
+#include <numeric>
 #include <optional>
 #include <tuple>
 #include <utility>
@@ -43,6 +45,68 @@ bool IsClassificationPlausible(const FieldTypeSet& contained_types) {
   return true;
 }
 
+// Returns whether `lhs` is strictly greater than `rhs`, treating scores within
+// `1.0e-5` as equal so IEEE-754 rounding differences (e.g.
+// `(1.0 + 1.05) + 1.05` vs `(1.05 + 1.05) + 1.0`) do not break first-seen DFS
+// tie-breaking. Real score deltas in `AddressFieldParserNG` are multiples of
+// `0.05`, well above this threshold.
+bool IsScoreStrictlyGreater(double lhs, double rhs) {
+  static constexpr double kScoreEpsilon = 1.0e-5;
+  return lhs - rhs >= kScoreEpsilon;
+}
+
+// Collapses states sharing the same `ParseStateKey` down to the single
+// highest-scoring state (breaking score ties toward the earliest element in
+// `states`), while keeping the surviving states in their original relative DFS
+// emission order so tie-breaking remains deterministic on subsequent steps.
+void DeduplicateStatesInDfsOrder(std::vector<ParseState>& states,
+                                 std::vector<size_t>& winners) {
+  if (states.size() <= 1) {
+    return;
+  }
+
+  // 1. Group equivalent prefixes together by sorting indices by `(key, index)`
+  //    without disturbing `states` itself.
+  winners.resize(states.size());
+  std::ranges::iota(winners, size_t{0});
+  std::ranges::sort(winners, [&](size_t i, size_t j) {
+    return std::tie(states[i].key, i) < std::tie(states[j].key, j);
+  });
+
+  // 2. Reduce each contiguous `ParseStateKey` group in `winners` to its
+  //    highest-scoring index (`contained_types.size()` is identical within a
+  //    group, so comparing `score` suffices; `IsScoreStrictlyGreater()` keeps
+  //    the first-seen prefix on ties—including IEEE-754 rounding differences
+  //    within floating-point tolerance—and a strictly higher later duplicate
+  //    keeps its own emission index where DFS first attains that score).
+  size_t num_winners = 0;
+  for (size_t idx : winners) {
+    if (num_winners == 0 ||
+        states[idx].key != states[winners[num_winners - 1]].key) {
+      winners[num_winners++] = idx;
+    } else if (IsScoreStrictlyGreater(states[idx].score,
+                                      states[winners[num_winners - 1]].score)) {
+      winners[num_winners - 1] = idx;
+    }
+  }
+  if (num_winners == states.size()) {
+    return;
+  }
+  winners.resize(num_winners);
+
+  // 3. Re-sort the winning indices into ascending emission order and compact
+  //    `states` in place. Because `winners` is strictly increasing,
+  //    `write_idx <= winners[write_idx]` always holds, so no unread winner is
+  //    ever overwritten.
+  std::ranges::sort(winners);
+  for (size_t write_idx = 0; write_idx < winners.size(); ++write_idx) {
+    if (write_idx != winners[write_idx]) {
+      states[write_idx] = states[winners[write_idx]];
+    }
+  }
+  states.resize(winners.size());
+}
+
 }  // namespace
 
 ParseFrontier::Result::Result() = default;
@@ -77,12 +141,14 @@ void ParseFrontier::MaybeUpdateBest(const ParseState& state) {
 
 void ParseFrontier::AdvanceWithSkip(double skip_score) {
   CHECK(next_states_.empty());
+  bool any_prev_was_line2 = false;
   for (const ParseState& state : states_) {
     // Drop the empty prefix state so a leading `UNKNOWN_TYPE` field bails out
     // in O(1) instead of scanning the rest of the form from cursor 0.
     if (state.key.contained_types.empty()) {
       continue;
     }
+    any_prev_was_line2 |= state.key.prev_was_line2;
     // Skipping an interspersed field preserves `contained_types` and the last
     // real assignment (`last_step_index`), while resetting `prev_was_line2`
     // because the next field no longer directly follows `ADDRESS_HOME_LINE2`.
@@ -93,7 +159,15 @@ void ParseFrontier::AdvanceWithSkip(double skip_score) {
         .last_step_index = state.last_step_index,
     });
   }
-  FinishStep();
+  // `states_` is already deduplicated, so clearing `prev_was_line2` can only
+  // introduce duplicate keys if at least one surviving state had
+  // `prev_was_line2 == true`.
+  if (any_prev_was_line2) {
+    FinishStep();
+  } else {
+    std::swap(states_, next_states_);
+    next_states_.clear();
+  }
 }
 
 void ParseFrontier::AddAssignmentTransition(const ParseState& state,
@@ -131,6 +205,7 @@ void ParseFrontier::AddAssignmentTransition(const ParseState& state,
 }
 
 void ParseFrontier::FinishStep() {
+  DeduplicateStatesInDfsOrder(next_states_, dedup_winners_);
   std::swap(states_, next_states_);
   next_states_.clear();
 }
@@ -163,9 +238,12 @@ bool ParseFrontier::IsBetterThanBest(const ParseState& state) const {
   if (!best_state_.has_value()) {
     return true;
   }
-  return std::tuple(state.key.contained_types.size(), state.score) >
-         std::tuple(best_state_->key.contained_types.size(),
-                    best_state_->score);
+  if (state.key.contained_types.size() !=
+      best_state_->key.contained_types.size()) {
+    return state.key.contained_types.size() >
+           best_state_->key.contained_types.size();
+  }
+  return IsScoreStrictlyGreater(state.score, best_state_->score);
 }
 
 base::flat_map<FieldType, raw_ptr<const FormFieldData>>

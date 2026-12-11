@@ -42,6 +42,384 @@ TEST(ParseFrontierTest, StartsWithSingleEmptyState) {
   EXPECT_EQ(frontier.BuildBestClassification(), std::nullopt);
 }
 
+// Tests that `FinishStep()` deduplicates states with the same `ParseStateKey`,
+// keeping the strictly highest-scoring prefix while breaking ties toward the
+// first-seen prefix, and keeps states with distinct `prev_was_line2` values
+// separate.
+TEST(ParseFrontierTest,
+     DeduplicatesEquivalentPrefixesWithHighestScoreAndFirstSeenTieBreak) {
+  const std::vector<FormFieldData> fields = CreateFields(3);
+
+  // Higher-scoring second permutation should beat lower-scoring first
+  // permutation for {CITY, STATE}.
+  {
+    ParseFrontier frontier;
+    const ParseState initial = frontier.states()[0];
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 2u);
+
+    const ParseState after_city = frontier.states()[0];
+    const ParseState after_state = frontier.states()[1];
+    // Permutation 0: [fields[0]=CITY (1.0), fields[1]=STATE (1.0)] -> 2.0.
+    frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_STATE, 1.0,
+                                     &fields[1], /*field_index=*/1);
+    // Permutation 1: [fields[0]=STATE (1.0), fields[1]=CITY (1.5)] -> 2.5.
+    frontier.AddAssignmentTransition(after_state, ADDRESS_HOME_CITY, 1.5,
+                                     &fields[1], /*field_index=*/1);
+    frontier.FinishStep();
+
+    ASSERT_EQ(frontier.states().size(), 1u);
+    EXPECT_DOUBLE_EQ(frontier.states()[0].score, 2.5);
+    const std::optional<ParseFrontier::Result> result =
+        frontier.BuildBestClassification();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_THAT(result->assignments,
+                UnorderedElementsAre(Pair(ADDRESS_HOME_STATE, &fields[0]),
+                                     Pair(ADDRESS_HOME_CITY, &fields[1])));
+  }
+
+  // Equal-score permutations should keep the first-seen prefix, and distinct
+  // `prev_was_line2` values should not collide.
+  {
+    ParseFrontier frontier;
+    const ParseState initial = frontier.states()[0];
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_LINE1, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_LINE2, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_ZIP, 1.0, &fields[0],
+                                     /*field_index=*/0);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 4u);
+
+    const ParseState after_line1 = frontier.states()[0];
+    const ParseState after_line2 = frontier.states()[1];
+    const ParseState after_city = frontier.states()[2];
+    const ParseState after_zip = frontier.states()[3];
+
+    // Both reach {LINE1, LINE2}, but one has `prev_was_line2 == true` and the
+    // other has `prev_was_line2 == false`, so both must survive.
+    frontier.AddAssignmentTransition(after_line1, ADDRESS_HOME_LINE2, 1.0,
+                                     &fields[1], /*field_index=*/1);
+    frontier.AddAssignmentTransition(after_line2, ADDRESS_HOME_LINE1, 1.0,
+                                     &fields[1], /*field_index=*/1);
+    // Both reach {CITY, ZIP, prev_was_line2=false} with equal score 2.0; the
+    // first-seen ([fields[0]=CITY, fields[1]=ZIP]) must win.
+    frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_ZIP, 1.0,
+                                     &fields[1], /*field_index=*/1);
+    frontier.AddAssignmentTransition(after_zip, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[1], /*field_index=*/1);
+    frontier.FinishStep();
+
+    ASSERT_EQ(frontier.states().size(), 3u);
+    EXPECT_TRUE(frontier.states()[0].key.prev_was_line2);
+    EXPECT_FALSE(frontier.states()[1].key.prev_was_line2);
+    EXPECT_EQ(frontier.states()[2].key.contained_types,
+              FieldTypeSet({ADDRESS_HOME_CITY, ADDRESS_HOME_ZIP}));
+
+    // Extend only {CITY, ZIP} so it wins by field count and verify first-seen
+    // mapping was preserved.
+    const ParseState city_zip_state = frontier.states()[2];
+    frontier.AddAssignmentTransition(city_zip_state, ADDRESS_HOME_COUNTRY, 1.0,
+                                     &fields[2], /*field_index=*/2);
+    frontier.FinishStep();
+    const std::optional<ParseFrontier::Result> result =
+        frontier.BuildBestClassification();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_THAT(result->assignments,
+                UnorderedElementsAre(Pair(ADDRESS_HOME_CITY, &fields[0]),
+                                     Pair(ADDRESS_HOME_ZIP, &fields[1]),
+                                     Pair(ADDRESS_HOME_COUNTRY, &fields[2])));
+  }
+}
+
+// Tests that when a later duplicate wins on score during `FinishStep()`, it
+// stays at its emission index rather than overwriting the earlier slot ahead of
+// intervening states, preserving DFS tie-breaking on subsequent steps.
+TEST(ParseFrontierTest, PreservesDfsOrderWhenLaterDuplicateWinsScore) {
+  const std::vector<FormFieldData> fields = CreateFields(3);
+
+  ParseFrontier frontier;
+  const ParseState initial = frontier.states()[0];
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.FinishStep();
+  ASSERT_EQ(frontier.states().size(), 2u);
+
+  // Step 1 emits:
+  //   idx 0: [CITY, STATE] (score 2.00)
+  //   idx 1: [CITY, ZIP]   (score 2.05)
+  //   idx 2: [STATE, CITY] (score 2.05) -> beats idx 0 on {CITY, STATE}.
+  // Surviving states must remain in DFS emission order: [CITY, ZIP] before
+  // [STATE, CITY].
+  const ParseState after_city = frontier.states()[0];
+  const ParseState after_state = frontier.states()[1];
+  frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_STATE, 1.0,
+                                   &fields[1], /*field_index=*/1);
+  frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_ZIP, 1.05,
+                                   &fields[1], /*field_index=*/1);
+  frontier.AddAssignmentTransition(after_state, ADDRESS_HOME_CITY, 1.05,
+                                   &fields[1], /*field_index=*/1);
+  frontier.FinishStep();
+
+  ASSERT_EQ(frontier.states().size(), 2u);
+  EXPECT_EQ(frontier.states()[0].key.contained_types,
+            FieldTypeSet({ADDRESS_HOME_CITY, ADDRESS_HOME_ZIP}));
+  EXPECT_EQ(frontier.states()[1].key.contained_types,
+            FieldTypeSet({ADDRESS_HOME_CITY, ADDRESS_HOME_STATE}));
+
+  // Step 2 extends both to {CITY, STATE, ZIP} with tied score 3.05; DFS-first
+  // [CITY, ZIP, STATE] must win over [STATE, CITY, ZIP].
+  const ParseState city_zip = frontier.states()[0];
+  const ParseState state_city = frontier.states()[1];
+  frontier.AddAssignmentTransition(city_zip, ADDRESS_HOME_STATE, 1.0,
+                                   &fields[2], /*field_index=*/2);
+  frontier.AddAssignmentTransition(state_city, ADDRESS_HOME_ZIP, 1.0,
+                                   &fields[2], /*field_index=*/2);
+  frontier.FinishStep();
+
+  const std::optional<ParseFrontier::Result> result =
+      frontier.BuildBestClassification();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_DOUBLE_EQ(result->score, 3.05);
+  EXPECT_THAT(result->assignments,
+              UnorderedElementsAre(Pair(ADDRESS_HOME_CITY, &fields[0]),
+                                   Pair(ADDRESS_HOME_ZIP, &fields[1]),
+                                   Pair(ADDRESS_HOME_STATE, &fields[2])));
+}
+
+// Tests that IEEE-754 rounding noise is treated as a score tie in both
+// `FinishStep()` deduplication and `MaybeUpdateBest()`, so first-seen DFS
+// tie-breaking is preserved regardless of addition order.
+TEST(ParseFrontierTest, TreatsFloatingPointRoundingNoiseAsTiedInDfsOrder) {
+  const std::vector<FormFieldData> fields = CreateFields(3);
+
+  // Same `ParseStateKey` (`{CITY, STATE, ZIP}`) reached with equal
+  // mathematical score `3.1`:
+  //   first-seen: `(1.0 + 1.05) + 1.05` (3.0999999999999996 in IEEE-754)
+  //   second:     `(1.05 + 1.05) + 1.0` (3.1 in IEEE-754)
+  {
+    ParseFrontier frontier;
+    const ParseState initial = frontier.states()[0];
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.05,
+                                     &fields[0], /*field_index=*/0);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 2u);
+
+    const ParseState after_city = frontier.states()[0];
+    const ParseState after_state = frontier.states()[1];
+    frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_STATE, 1.05,
+                                     &fields[1], /*field_index=*/1);
+    frontier.AddAssignmentTransition(after_state, ADDRESS_HOME_ZIP, 1.05,
+                                     &fields[1], /*field_index=*/1);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 2u);
+
+    const ParseState city_state = frontier.states()[0];
+    const ParseState state_zip = frontier.states()[1];
+    frontier.AddAssignmentTransition(city_state, ADDRESS_HOME_ZIP, 1.05,
+                                     &fields[2], /*field_index=*/2);
+    frontier.AddAssignmentTransition(state_zip, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[2], /*field_index=*/2);
+    frontier.FinishStep();
+
+    ASSERT_EQ(frontier.states().size(), 1u);
+    const std::optional<ParseFrontier::Result> result =
+        frontier.BuildBestClassification();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_THAT(result->assignments,
+                UnorderedElementsAre(Pair(ADDRESS_HOME_CITY, &fields[0]),
+                                     Pair(ADDRESS_HOME_STATE, &fields[1]),
+                                     Pair(ADDRESS_HOME_ZIP, &fields[2])));
+  }
+
+  // Distinct `ParseStateKey`s of equal size (`{CITY, STATE, ZIP}` vs
+  // `{STATE, ZIP, COUNTRY}`) with the same IEEE-754 ULP discrepancy:
+  // `BuildBestClassification()` must keep the first-seen `{CITY, STATE, ZIP}`.
+  {
+    ParseFrontier frontier;
+    const ParseState initial = frontier.states()[0];
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0,
+                                     &fields[0], /*field_index=*/0);
+    frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.05,
+                                     &fields[0], /*field_index=*/0);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 2u);
+
+    const ParseState after_city = frontier.states()[0];
+    const ParseState after_state = frontier.states()[1];
+    frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_STATE, 1.05,
+                                     &fields[1], /*field_index=*/1);
+    frontier.AddAssignmentTransition(after_state, ADDRESS_HOME_ZIP, 1.05,
+                                     &fields[1], /*field_index=*/1);
+    frontier.FinishStep();
+    ASSERT_EQ(frontier.states().size(), 2u);
+
+    const ParseState city_state = frontier.states()[0];
+    const ParseState state_zip = frontier.states()[1];
+    frontier.AddAssignmentTransition(city_state, ADDRESS_HOME_ZIP, 1.05,
+                                     &fields[2], /*field_index=*/2);
+    frontier.AddAssignmentTransition(state_zip, ADDRESS_HOME_COUNTRY, 1.0,
+                                     &fields[2], /*field_index=*/2);
+    frontier.FinishStep();
+
+    ASSERT_EQ(frontier.states().size(), 2u);
+    ASSERT_LT(frontier.states()[0].score, frontier.states()[1].score);
+    const std::optional<ParseFrontier::Result> result =
+        frontier.BuildBestClassification();
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->contained_types,
+              FieldTypeSet(
+                  {ADDRESS_HOME_CITY, ADDRESS_HOME_STATE, ADDRESS_HOME_ZIP}));
+  }
+}
+
+// Tests that `AdvanceWithSkip()` deduplicates states that previously differed
+// only in `prev_was_line2` once the skip resets `prev_was_line2` to `false`.
+TEST(ParseFrontierTest, DeduplicatesCollidingPrevWasLine2StatesOnSkip) {
+  const std::vector<FormFieldData> fields = CreateFields(2);
+  ParseFrontier frontier;
+  const ParseState initial = frontier.states()[0];
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_LINE1, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_LINE2, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.FinishStep();
+
+  // Both reach `{LINE1, LINE2}` with distinct `prev_was_line2` values and
+  // different scores (`2.0` vs `2.5`).
+  const ParseState after_line1 = frontier.states()[0];
+  const ParseState after_line2 = frontier.states()[1];
+  frontier.AddAssignmentTransition(after_line1, ADDRESS_HOME_LINE2, 1.0,
+                                   &fields[1], /*field_index=*/1);
+  frontier.AddAssignmentTransition(after_line2, ADDRESS_HOME_LINE1, 1.5,
+                                   &fields[1], /*field_index=*/1);
+  frontier.FinishStep();
+  ASSERT_EQ(frontier.states().size(), 2u);
+
+  // Skipping resets `prev_was_line2` on both, so they must collapse to the
+  // single higher-scoring prefix (`12.5`).
+  frontier.AdvanceWithSkip(10.0);
+  ASSERT_EQ(frontier.states().size(), 1u);
+  EXPECT_FALSE(frontier.states()[0].key.prev_was_line2);
+  EXPECT_DOUBLE_EQ(frontier.states()[0].score, 12.5);
+  const std::optional<ParseFrontier::Result> result =
+      frontier.BuildBestClassification();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_THAT(result->assignments,
+              UnorderedElementsAre(Pair(ADDRESS_HOME_LINE2, &fields[0]),
+                                   Pair(ADDRESS_HOME_LINE1, &fields[1])));
+}
+
+// Tests that `AdvanceWithSkip()` preserves multiple distinct non-line2 states
+// in DFS order across consecutive skips while updating scores and keeping
+// `last_step_index` unchanged.
+TEST(ParseFrontierTest, AdvanceWithSkipPreservesDistinctStatesWithoutLine2) {
+  const std::vector<FormFieldData> fields = CreateFields(1);
+  ParseFrontier frontier;
+  const ParseState initial = frontier.states()[0];
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.5, &fields[0],
+                                   /*field_index=*/0);
+  frontier.FinishStep();
+  ASSERT_EQ(frontier.states().size(), 2u);
+  const std::optional<size_t> city_step = frontier.states()[0].last_step_index;
+  const std::optional<size_t> state_step = frontier.states()[1].last_step_index;
+
+  frontier.AdvanceWithSkip(10.0);
+  frontier.AdvanceWithSkip(10.0);
+  ASSERT_EQ(frontier.states().size(), 2u);
+  EXPECT_EQ(frontier.states()[0].key.contained_types,
+            FieldTypeSet({ADDRESS_HOME_CITY}));
+  EXPECT_FALSE(frontier.states()[0].key.prev_was_line2);
+  EXPECT_DOUBLE_EQ(frontier.states()[0].score, 21.0);
+  EXPECT_EQ(frontier.states()[0].last_step_index, city_step);
+
+  EXPECT_EQ(frontier.states()[1].key.contained_types,
+            FieldTypeSet({ADDRESS_HOME_STATE}));
+  EXPECT_FALSE(frontier.states()[1].key.prev_was_line2);
+  EXPECT_DOUBLE_EQ(frontier.states()[1].score, 21.5);
+  EXPECT_EQ(frontier.states()[1].last_step_index, state_step);
+}
+
+// Tests that within a 3-duplicate key group with scores `(2.5, 3.5, 3.5)`
+// interleaved with another key, the second duplicate beats the first, keeps
+// its emission slot, and is not overwritten by the tied third duplicate.
+TEST(ParseFrontierTest, DeduplicatesThreeDuplicateGroupPreservingMiddleWinner) {
+  const std::vector<FormFieldData> fields = CreateFields(3);
+  ParseFrontier frontier;
+  const ParseState initial = frontier.states()[0];
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_CITY, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_STATE, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.AddAssignmentTransition(initial, ADDRESS_HOME_ZIP, 1.0, &fields[0],
+                                   /*field_index=*/0);
+  frontier.FinishStep();
+
+  const ParseState after_city = frontier.states()[0];
+  const ParseState after_state = frontier.states()[1];
+  const ParseState after_zip = frontier.states()[2];
+  frontier.AddAssignmentTransition(after_city, ADDRESS_HOME_STATE, 1.0,
+                                   &fields[1], /*field_index=*/1);
+  frontier.AddAssignmentTransition(after_state, ADDRESS_HOME_ZIP, 1.0,
+                                   &fields[1], /*field_index=*/1);
+  frontier.AddAssignmentTransition(after_zip, ADDRESS_HOME_CITY, 1.0,
+                                   &fields[1], /*field_index=*/1);
+  frontier.FinishStep();
+  ASSERT_EQ(frontier.states().size(), 3u);
+
+  // Step 2 emits 3 duplicates of `{CITY, STATE, ZIP}` at scores 2.5, 3.5, 3.5
+  // interleaved with `{CITY, STATE, COUNTRY}` (score 3.5):
+  //   idx 0: [CITY, STATE, ZIP]     (2.5)
+  //   idx 1: [CITY, STATE, COUNTRY] (3.5)
+  //   idx 2: [STATE, ZIP, CITY]     (3.5) -> beats idx 0
+  //   idx 3: [ZIP, CITY, STATE]     (3.5) -> ties idx 2; must NOT overwrite
+  const ParseState cs = frontier.states()[0];
+  const ParseState sz = frontier.states()[1];
+  const ParseState zc = frontier.states()[2];
+  frontier.AddAssignmentTransition(cs, ADDRESS_HOME_ZIP, 0.5, &fields[2],
+                                   /*field_index=*/2);
+  frontier.AddAssignmentTransition(cs, ADDRESS_HOME_COUNTRY, 1.5, &fields[2],
+                                   /*field_index=*/2);
+  frontier.AddAssignmentTransition(sz, ADDRESS_HOME_CITY, 1.5, &fields[2],
+                                   /*field_index=*/2);
+  frontier.AddAssignmentTransition(zc, ADDRESS_HOME_STATE, 1.5, &fields[2],
+                                   /*field_index=*/2);
+  frontier.FinishStep();
+
+  ASSERT_EQ(frontier.states().size(), 2u);
+  EXPECT_EQ(frontier.states()[0].key.contained_types,
+            FieldTypeSet(
+                {ADDRESS_HOME_CITY, ADDRESS_HOME_STATE, ADDRESS_HOME_COUNTRY}));
+  EXPECT_EQ(
+      frontier.states()[1].key.contained_types,
+      FieldTypeSet({ADDRESS_HOME_CITY, ADDRESS_HOME_STATE, ADDRESS_HOME_ZIP}));
+  // Submit the `{CITY, STATE, ZIP}` survivor directly to verify idx 2
+  // (`[STATE, ZIP, CITY]`) won over both idx 0 and tied idx 3.
+  frontier.MaybeUpdateBest(frontier.states()[1]);
+  frontier.FinishStep();
+  const std::optional<ParseFrontier::Result> result =
+      frontier.BuildBestClassification();
+  ASSERT_TRUE(result.has_value());
+  EXPECT_DOUBLE_EQ(result->score, 3.5);
+  EXPECT_THAT(result->assignments,
+              UnorderedElementsAre(Pair(ADDRESS_HOME_STATE, &fields[0]),
+                                   Pair(ADDRESS_HOME_ZIP, &fields[1]),
+                                   Pair(ADDRESS_HOME_CITY, &fields[2])));
+}
+
 // Tests that `AdvanceWithSkip()` drops the empty prefix state for an O(1)
 // bailout and resets `prev_was_line2` to `false` on non-empty states while
 // preserving `contained_types` and `last_step_index`.
