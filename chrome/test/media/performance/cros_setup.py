@@ -3,10 +3,13 @@
 # found in the LICENSE file.
 """Starts Chrome on a ChromeOS sender through Crossbench."""
 
+import base64
+import json
 import logging
 import re
 import sys
 import time
+import urllib.request
 from unittest.mock import MagicMock
 
 from selenium.common.exceptions import WebDriverException
@@ -25,6 +28,10 @@ _EXCLUDED_FLAGS = [
 ]
 _CROS_CHROME_PATH = "/opt/google/chrome/chrome"
 _PREINSTALLED_CHROMEDRIVER = "/usr/local/chromedriver/chromedriver"
+# Written by Chrome when it starts with --remote-debugging-port=0.
+_DEVTOOLS_PORT_PATH = '/home/chronos/DevToolsActivePort'
+_DEVTOOLS_TIMEOUT_SECS = 60
+_DEVTOOLS_READ_CHUNK_BYTES = 1 << 20
 
 
 def _prepare_crossbench_imports():
@@ -231,3 +238,138 @@ def setup_cros_environment(args, chrome_version, chrome_options_list):
     actual_version = str(browser.version)
     logging.info("Detected remote Chrome version: %s", actual_version)
     return driver, cb_platform, actual_version
+
+
+def _connect_websocket(url):
+    # websocket-client is in Crossbench's vpython spec, which ChromeOS runs
+    # use (see perf_config.reexec_with_crossbench_python).
+    import websocket  # pylint: disable=import-outside-toplevel
+
+    # Chrome rejects DevTools websockets that send an Origin header (403)
+    # unless --remote-allow-origins allows it; websocket-client sends one by
+    # default.
+    return websocket.create_connection(
+        url, timeout=_DEVTOOLS_TIMEOUT_SECS, suppress_origin=True
+    )
+
+
+class DevToolsTrace:
+    """Records a Chrome trace on the ChromeOS DUT over DevTools.
+
+    autologin.py (Telemetry) always launches Chrome with
+    --trace-startup-owner=devtools, so Chrome never writes a
+    --trace-startup-file on ChromeOS. Instead, this forwards the DUT's
+    DevTools port and runs Tracing.start and Tracing.end over CDP.
+    """
+
+    def __init__(self, cb_platform, categories, connect=_connect_websocket):
+        self._platform = cb_platform
+        self._categories = list(categories)
+        self._connect = connect
+        self._local_port = None
+        self._ws = None
+        self._next_id = 0
+        self._events = []
+
+    def start(self):
+        """Starts tracing. Raises on failure after releasing the port."""
+        try:
+            remote_port = int(
+                self._platform.cat(_DEVTOOLS_PORT_PATH).split()[0]
+            )
+            self._local_port = self._platform.ports.forward(0, remote_port)
+            version_url = f'http://127.0.0.1:{self._local_port}/json/version'
+            with urllib.request.urlopen(
+                version_url, timeout=_DEVTOOLS_TIMEOUT_SECS
+            ) as response:
+                browser_url = json.load(response)['webSocketDebuggerUrl']
+            # The URL names the DUT-side port; connect through the forward.
+            self._ws = self._connect(
+                re.sub(
+                    r'^ws://[^/]+',
+                    f'ws://127.0.0.1:{self._local_port}',
+                    browser_url,
+                )
+            )
+            self._call(
+                'Tracing.start',
+                transferMode='ReturnAsStream',
+                streamFormat='proto',
+                traceConfig={
+                    'recordMode': 'recordContinuously',
+                    'includedCategories': self._categories,
+                },
+            )
+        except BaseException:
+            self._close()
+            raise
+        logging.info('Started DevTools trace on ChromeOS.')
+
+    def stop(self, local_path):
+        """Ends tracing and writes the Perfetto trace to `local_path`."""
+        try:
+            self._call('Tracing.end')
+            stream = self._wait_for_stream()
+            size = 0
+            with open(local_path, 'wb') as out_file:
+                while True:
+                    result = self._call(
+                        'IO.read',
+                        handle=stream,
+                        size=_DEVTOOLS_READ_CHUNK_BYTES,
+                    )
+                    data = result.get('data', '')
+                    chunk = (
+                        base64.b64decode(data)
+                        if result.get('base64Encoded')
+                        else data.encode('utf-8')
+                    )
+                    out_file.write(chunk)
+                    size += len(chunk)
+                    if result.get('eof'):
+                        break
+            self._call('IO.close', handle=stream)
+            logging.info(
+                'Wrote %d-byte ChromeOS sender trace to %s.', size, local_path
+            )
+        finally:
+            self._close()
+
+    def _call(self, method, **params):
+        self._next_id += 1
+        call_id = self._next_id
+        self._ws.send(
+            json.dumps({'id': call_id, 'method': method, 'params': params})
+        )
+        while True:
+            message = json.loads(self._ws.recv())
+            if message.get('id') != call_id:
+                self._events.append(message)
+                continue
+            if 'error' in message:
+                raise RuntimeError(f'{method} failed: {message["error"]}')
+            return message.get('result', {})
+
+    def _wait_for_stream(self):
+        deadline = time.monotonic() + _DEVTOOLS_TIMEOUT_SECS
+        while time.monotonic() < deadline:
+            for event in self._events:
+                if event.get('method') == 'Tracing.tracingComplete':
+                    stream = event.get('params', {}).get('stream')
+                    if not stream:
+                        raise RuntimeError('Tracing completed without data.')
+                    return stream
+            self._events.append(json.loads(self._ws.recv()))
+        raise RuntimeError('Timed out waiting for Tracing.tracingComplete.')
+
+    def _close(self):
+        if self._ws is not None:
+            try:
+                self._ws.close()
+            finally:
+                self._ws = None
+        if self._local_port is not None:
+            try:
+                self._platform.ports.stop_forward(self._local_port)
+            finally:
+                self._local_port = None

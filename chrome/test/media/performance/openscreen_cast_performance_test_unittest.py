@@ -509,13 +509,13 @@ class SetupTestEnvironmentTest(unittest.TestCase):
             ),
             mock.patch.object(cast_test, 'enable_tab_mirroring'),
         ):
-            _, _, _, trace_path = cast_test.setup_test_environment(
+            trace_path = cast_test.setup_test_environment(
                 make_args(sender_os='win'),
                 None,
                 ['--v=1'],
                 'VP9',
                 'clip.mp4',
-            )
+            ).trace_file_path
 
         self.assertEqual(
             trace_path, 'C:/cft_temp/VP9_clip.mp4_sender.perfetto-trace'
@@ -557,15 +557,16 @@ class SetupTestEnvironmentTest(unittest.TestCase):
         self.assertIn('--v=1', args)
         self.assertIn('--no-sandbox', args)
 
-    def test_cros_writes_trace_and_log_to_shared_tmp_dir(self):
+    def test_cros_records_trace_over_devtools_and_logs_to_shared_dir(self):
         fake_sender = mock.MagicMock(
             TMP_DIR='/usr/local/tmp', LOG_DIR='/var/log/chrome'
         )
         captured_flags = []
+        cb_platform = mock.MagicMock()
 
         def fake_cros_setup(_args, _cv, opts):
             captured_flags.extend(opts)
-            return mock.MagicMock(), mock.MagicMock(), '144.0.0.1'
+            return mock.MagicMock(), cb_platform, '144.0.0.1'
 
         with (
             mock.patch.object(common, 'make_sender', return_value=fake_sender),
@@ -573,8 +574,9 @@ class SetupTestEnvironmentTest(unittest.TestCase):
                 common, 'setup_cros_environment', side_effect=fake_cros_setup
             ),
             mock.patch.object(cast_test, 'enable_tab_mirroring'),
+            mock.patch.object(cast_test.cros_setup, 'DevToolsTrace') as trace,
         ):
-            _, _, _, trace_path = cast_test.setup_test_environment(
+            session = cast_test.setup_test_environment(
                 make_args(sender_os='cros'),
                 None,
                 ['--v=1'],
@@ -582,29 +584,89 @@ class SetupTestEnvironmentTest(unittest.TestCase):
                 'clip.mp4',
             )
 
-        self.assertEqual(
-            trace_path, '/var/log/chrome/H264_clip.mp4_sender.perfetto-trace'
+        # autologin.py forces --trace-startup-owner=devtools, so startup
+        # trace flags would never produce a file on ChromeOS.
+        self.assertIsNone(session.trace_file_path)
+        self.assertFalse(
+            any(f.startswith('--trace-startup') for f in captured_flags)
         )
-        self.assertIn(
-            f'--trace-startup={cast_test.SENDER_TRACE_CATEGORIES}',
-            captured_flags,
+        trace.assert_called_once_with(
+            cb_platform, cast_test.SENDER_TRACE_CATEGORIES.split(',')
         )
-        self.assertIn(
-            '--trace-startup-file='
-            '/var/log/chrome/H264_clip.mp4_sender.perfetto-trace',
-            captured_flags,
-        )
-        self.assertIn('--trace-startup-duration=55', captured_flags)
+        trace.return_value.start.assert_called_once()
+        self.assertIs(session.devtools_trace, trace.return_value)
         self.assertIn(
             '--log-file=/var/log/chrome/chrome_debug_H264_clip.mp4.log',
             captured_flags,
         )
-        self.assertFalse(
-            any(
-                f.startswith('--trace-startup-categories')
-                for f in captured_flags
-            )
+
+    def test_cros_trace_start_failure_does_not_fail_setup(self):
+        fake_sender = mock.MagicMock(
+            TMP_DIR='/usr/local/tmp', LOG_DIR='/var/log/chrome'
         )
+        with (
+            mock.patch.object(common, 'make_sender', return_value=fake_sender),
+            mock.patch.object(
+                common,
+                'setup_cros_environment',
+                return_value=(mock.MagicMock(), mock.MagicMock(), '144.0'),
+            ),
+            mock.patch.object(cast_test, 'enable_tab_mirroring'),
+            mock.patch.object(cast_test.cros_setup, 'DevToolsTrace') as trace,
+        ):
+            trace.return_value.start.side_effect = OSError('refused')
+            with self.assertLogs(level='WARNING'):
+                session = cast_test.setup_test_environment(
+                    make_args(sender_os='cros'), None, ['--v=1'], 'VP8', 'c'
+                )
+        self.assertIsNone(session.devtools_trace)
+
+    def test_cros_trace_is_saved_before_teardown(self):
+        calls = []
+        devtools_trace = mock.MagicMock()
+        devtools_trace.stop.side_effect = lambda path: calls.append(
+            ('stop', path)
+        )
+        session = cast_test.SenderSession(
+            driver=mock.MagicMock(),
+            tunnel_proc=mock.MagicMock(),
+            chrome_version='144.0',
+            trace_file_path=None,
+            devtools_trace=devtools_trace,
+        )
+        with (
+            mock.patch.object(cast_test, 'run_performance_test'),
+            mock.patch.object(common, 'teardown_recording_process'),
+            mock.patch.object(
+                common,
+                'teardown_test_environment',
+                side_effect=lambda *a: calls.append(('teardown',)),
+            ),
+            mock.patch.object(cast_test, 'collect_sender_trace') as collect,
+        ):
+            cast_test.run_video_case(
+                make_args(sender_os='cros'),
+                session,
+                'VP9',
+                'clip.mp4',
+                mock.MagicMock(),
+            )
+
+        self.assertEqual(
+            calls,
+            [
+                (
+                    'stop',
+                    os.path.join(
+                        common.TRACES_DIR,
+                        'VP9_clip.mp4_sender.perfetto-trace',
+                    ),
+                ),
+                ('teardown',),
+            ],
+        )
+        # No remote trace file to copy on ChromeOS.
+        collect.assert_not_called()
 
 
 if __name__ == '__main__':
