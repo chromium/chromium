@@ -30,7 +30,7 @@ import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninE
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.Phase;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.Phase;
 import org.chromium.components.externalauth.ExternalAuthUtils;
 import org.chromium.components.signin.SigninFeatureMap;
 import org.chromium.components.signin.SigninFeatures;
@@ -50,17 +50,18 @@ import java.util.List;
  * State-machine implementation of {@link FullscreenSigninCoordinator.Mediator}, behind {@link
  * org.chromium.components.signin.SigninFeatures#FULLSCREEN_SIGNIN_MEDIATOR_STATE_MACHINE}.
  *
- * <p>Decisions are made by {@link FullscreenSigninReducer}. This class feeds it events, runs the
- * effects it returns and renders its state into the model.
+ * <p>Decisions are made by {@link FullscreenSigninStateMachine}. This class feeds it events, runs
+ * the effects it returns and renders its state into the model.
  */
 @NullMarked
 class FullscreenSigninMediator
-        implements FullscreenSigninCoordinator.Mediator, FullscreenSigninReducer.ExternalState {
+        implements FullscreenSigninCoordinator.Mediator,
+                FullscreenSigninStateMachine.ExternalState {
     private final Context mContext;
     private final Delegate mDelegate;
     private final @SigninAccessPoint int mAccessPoint;
     private final PropertyModel mModel;
-    private final FullscreenSigninReducer mReducer;
+    private final FullscreenSigninStateMachine mStateMachine;
     private final ProfileDataCache.Observer mProfileDataCacheObserver =
             new ProfileDataCache.Observer() {
                 @Override
@@ -74,7 +75,7 @@ class FullscreenSigninMediator
                 @Override
                 public void onProfileDataUpdated(DisplayableProfileData profileData) {
                     // The selected account's name or avatar can arrive after its account.
-                    CoreAccountId selectedAccountId = mReducer.getSelectedAccountId();
+                    CoreAccountId selectedAccountId = mStateMachine.getSelectedAccountId();
                     if (selectedAccountId != null
                             && selectedAccountId.equals(profileData.getAccountId())) {
                         render();
@@ -115,7 +116,7 @@ class FullscreenSigninMediator
                         mConfig.subtitle,
                         mConfig.dismissText,
                         /* showInitialLoadProgressSpinner= */ true);
-        mReducer = new FullscreenSigninReducer(this);
+        mStateMachine = new FullscreenSigninStateMachine(this);
 
         // If native is ready, creating the cache first lets a screen whose inputs are all ready
         // finish loading synchronously.
@@ -243,7 +244,7 @@ class FullscreenSigninMediator
         // An effect can destroy the mediator, so stop handling effects and events once it is.
         while (!mDestroyed && !mPendingEvents.isEmpty()) {
             mIsHandling = true;
-            List<FullscreenSigninEffect> effects = mReducer.handle(mPendingEvents.remove());
+            List<FullscreenSigninEffect> effects = mStateMachine.handle(mPendingEvents.remove());
             mIsHandling = false;
             // Render before running effects, so the delegate sees the model for the new state (e.g.
             // the FRE swaps its layout when told the initial load completed).
@@ -296,7 +297,7 @@ class FullscreenSigninMediator
     private void render() {
         // An account is only selected once loading has finished. Set before hiding the spinner so
         // the binder sees the selected account when transitioning to the loaded screen.
-        CoreAccountId selectedAccountId = mReducer.getSelectedAccountId();
+        CoreAccountId selectedAccountId = mStateMachine.getSelectedAccountId();
         mModel.set(
                 FullscreenSigninProperties.BOTTOM_GROUP_ACCOUNT_DATA,
                 selectedAccountId == null
@@ -305,14 +306,14 @@ class FullscreenSigninMediator
         // Shown until loading has finished.
         mModel.set(
                 FullscreenSigninProperties.SHOW_INITIAL_LOAD_PROGRESS_SPINNER,
-                mReducer.getPhase() != Phase.READY);
+                mStateMachine.getPhase() != Phase.READY);
     }
 
     private Profile getOriginalProfile() {
         return assertNonNull(mDelegate.getProfileSupplier().get()).getOriginalProfile();
     }
 
-    // FullscreenSigninReducer.ExternalState implementation.
+    // FullscreenSigninStateMachine.ExternalState implementation.
 
     /**
      * Returns the filtered account IDs from {@link ProfileDataCache}, or null until native is

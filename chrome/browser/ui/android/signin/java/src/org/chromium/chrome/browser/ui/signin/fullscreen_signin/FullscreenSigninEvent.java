@@ -6,7 +6,7 @@ package org.chromium.chrome.browser.ui.signin.fullscreen_signin;
 
 import org.chromium.build.annotations.NullMarked;
 
-/** Input events dispatched to {@link FullscreenSigninReducer}. */
+/** Input events dispatched to {@link FullscreenSigninStateMachine}. */
 @NullMarked
 sealed interface FullscreenSigninEvent {
     /** Dispatched when the mediator is created. */

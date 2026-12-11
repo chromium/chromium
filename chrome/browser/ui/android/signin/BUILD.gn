@@ -129,7 +129,7 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninMediator.java",
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninMediatorLegacy.java",
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninProperties.java",
-    "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninReducer.java",
+    "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninStateMachine.java",
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninView.java",
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninViewBinder.java",
     "java/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/UMADialogCoordinator.java",
@@ -261,7 +261,7 @@ robolectric_library("junit") {
     "junit/src/org/chromium/chrome/browser/ui/signin/account_picker/WebSigninAccountPickerDelegateTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FreManagementNoticeDialogHelperTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninMediatorTest.java",
-    "junit/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninReducerTest.java",
+    "junit/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninStateMachineTest.java",
     "junit/src/org/chromium/chrome/browser/ui/signin/fullscreen_signin/FullscreenSigninViewBinderTest.java",
   ]
   deps = [

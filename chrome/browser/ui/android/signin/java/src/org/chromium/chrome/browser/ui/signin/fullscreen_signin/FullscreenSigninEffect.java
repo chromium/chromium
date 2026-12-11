@@ -8,7 +8,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.signin.metrics.SigninFunnelEvent;
 
 /**
- * Side effects returned by {@link FullscreenSigninReducer} for the mediator to run.
+ * Side effects returned by {@link FullscreenSigninStateMachine} for the mediator to run.
  *
  * <p>Effects without data are singletons ({@code INSTANCE}), so they compare by identity.
  */

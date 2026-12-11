@@ -23,29 +23,29 @@ import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninE
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.MediatorCreated;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.NativeReady;
 import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninEvent.PoliciesLoaded;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.ExternalState;
-import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninReducer.Phase;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.ExternalState;
+import org.chromium.chrome.browser.ui.signin.fullscreen_signin.FullscreenSigninStateMachine.Phase;
 
 import java.util.List;
 
 /**
- * Unit tests for {@link FullscreenSigninReducer}.
+ * Unit tests for {@link FullscreenSigninStateMachine}.
  *
  * <p>Behaviour visible outside the screen is tested through {@link FullscreenSigninMediatorTest}.
  * These tests cover only transitions that can't be observed or set up through the mediator.
  */
 @RunWith(BaseRobolectricTestRunner.class)
 @NullMarked
-public class FullscreenSigninReducerTest {
+public class FullscreenSigninStateMachineTest {
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private ExternalState mExternalState;
-    private FullscreenSigninReducer mReducer;
+    private FullscreenSigninStateMachine mStateMachine;
 
     @Before
     public void setUp() {
-        mReducer = new FullscreenSigninReducer(mExternalState);
+        mStateMachine = new FullscreenSigninStateMachine(mExternalState);
     }
 
     @Test
@@ -53,12 +53,12 @@ public class FullscreenSigninReducerTest {
         when(mExternalState.getAccountIdsIfLoaded()).thenReturn(List.of());
         when(mExternalState.isChildAccountStatusLoaded()).thenReturn(true);
         when(mExternalState.arePoliciesLoaded()).thenReturn(true);
-        mReducer.handle(new MediatorCreated());
-        assertEquals(Phase.READY, mReducer.getPhase());
+        mStateMachine.handle(new MediatorCreated());
+        assertEquals(Phase.READY, mStateMachine.getPhase());
 
-        assertTrue(mReducer.handle(new NativeReady()).isEmpty());
-        assertTrue(mReducer.handle(new PoliciesLoaded()).isEmpty());
-        assertTrue(mReducer.handle(new ChildAccountStatusLoaded()).isEmpty());
-        assertEquals(Phase.READY, mReducer.getPhase());
+        assertTrue(mStateMachine.handle(new NativeReady()).isEmpty());
+        assertTrue(mStateMachine.handle(new PoliciesLoaded()).isEmpty());
+        assertTrue(mStateMachine.handle(new ChildAccountStatusLoaded()).isEmpty());
+        assertEquals(Phase.READY, mStateMachine.getPhase());
     }
 }

@@ -31,7 +31,7 @@ import java.util.List;
  * Owns the fullscreen sign-in screen's state and transitions ({@code handle(event) -> effects}).
  */
 @NullMarked
-final class FullscreenSigninReducer {
+final class FullscreenSigninStateMachine {
     @IntDef({Phase.LOADING, Phase.READY})
     @Retention(RetentionPolicy.SOURCE)
     @interface Phase {
@@ -63,7 +63,7 @@ final class FullscreenSigninReducer {
     private @Phase int mPhase = Phase.LOADING;
     private @Nullable CoreAccountId mSelectedAccountId;
 
-    FullscreenSigninReducer(ExternalState externalState) {
+    FullscreenSigninStateMachine(ExternalState externalState) {
         mExternalState = externalState;
     }
 
