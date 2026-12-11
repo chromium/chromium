@@ -179,7 +179,9 @@ class AbusiveNotificationPermissionsManager {
   // has accepted the revocation (via `ClearRevokedPermissionsList()`).
   void RestoreDeletedRevokedPermission(
       const ContentSettingsPattern& primary_pattern,
-      content_settings::ContentSettingConstraints constraints);
+      content_settings::ContentSettingConstraints constraints,
+      safe_browsing::NotificationRevocationSource revocation_source =
+          safe_browsing::NotificationRevocationSource::kUnknown);
 
   // If there's a clock for testing, return that. Otherwise, return an instance
   // of a default clock.

@@ -43,6 +43,7 @@
 #include "components/permissions/permission_util.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "components/prefs/pref_service.h"
+#include "components/safe_browsing/core/browser/metrics_collector/safe_browsing_metrics_collector.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/safety_check/safety_check.h"
 #include "content/public/browser/browser_context.h"
@@ -78,7 +79,9 @@ bool IsUnusedPermissionRevocation(PermissionsRevocationType revocation_type) {
          revocation_type == PermissionsRevocationType::
                                 kUnusedPermissionsAndAbusiveNotifications ||
          revocation_type == PermissionsRevocationType::
-                                kUnusedPermissionsAndDisruptiveNotifications;
+                                kUnusedPermissionsAndDisruptiveNotifications ||
+         revocation_type == PermissionsRevocationType::
+                                kUnusedPermissionsAndSuspiciousNotifications;
 }
 
 bool IsAbusiveNotificationPermissionRevocation(
@@ -86,7 +89,19 @@ bool IsAbusiveNotificationPermissionRevocation(
   return revocation_type ==
              PermissionsRevocationType::kAbusiveNotificationPermissions ||
          revocation_type == PermissionsRevocationType::
-                                kUnusedPermissionsAndAbusiveNotifications;
+                                kUnusedPermissionsAndAbusiveNotifications ||
+         revocation_type ==
+             PermissionsRevocationType::kSuspiciousNotificationPermissions ||
+         revocation_type == PermissionsRevocationType::
+                                kUnusedPermissionsAndSuspiciousNotifications;
+}
+
+bool IsSuspiciousNotificationPermissionRevocation(
+    PermissionsRevocationType revocation_type) {
+  return revocation_type ==
+             PermissionsRevocationType::kSuspiciousNotificationPermissions ||
+         revocation_type == PermissionsRevocationType::
+                                kUnusedPermissionsAndSuspiciousNotifications;
 }
 
 bool IsDisruptiveNotificationPermissionRevocation(
@@ -523,9 +538,15 @@ void RevokedPermissionsService::RestoreDeletedRevokedPermissionsList(
     if (IsAbusiveNotificationAutoRevocationEnabled() &&
         IsAbusiveNotificationPermissionRevocation(
             permissions_data.revocation_type)) {
+      safe_browsing::NotificationRevocationSource revocation_source =
+          IsSuspiciousNotificationPermissionRevocation(
+              permissions_data.revocation_type)
+              ? safe_browsing::NotificationRevocationSource::
+                    kSuspiciousContentAutoRevocation
+              : safe_browsing::NotificationRevocationSource::kUnknown;
       abusive_notification_manager_->RestoreDeletedRevokedPermission(
           permissions_data.primary_pattern,
-          permissions_data.constraints.Clone());
+          permissions_data.constraints.Clone(), revocation_source);
     }
 
     if (disruptive_notification_manager_ &&

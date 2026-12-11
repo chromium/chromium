@@ -1157,6 +1157,69 @@ TEST_P(RevokedPermissionsServiceTest, RestoreClearedRevokedPermissionsList) {
 }
 
 TEST_P(RevokedPermissionsServiceTest,
+       RestoreClearedSuspiciousNotificationRevokedPermissionsList) {
+  if (!ShouldSetupSafeBrowsing() || !ShouldSetupUnusedSites()) {
+    return;
+  }
+
+  // Site 1: suspicious notification revocation only.
+  SetupRevokedAbusiveNotificationSite(
+      url7, safe_browsing::NotificationRevocationSource::
+                kSuspiciousContentAutoRevocation);
+
+  // Site 2: both unused site permissions and suspicious notification
+  // revocation.
+  SetupRevokedAbusiveNotificationSite(
+      url8, safe_browsing::NotificationRevocationSource::
+                kSuspiciousContentAutoRevocation);
+  SetupRevokedUnusedPermissionSite(url8);
+
+  // Verify baseline revoked entries and their revocation types before clearing.
+  std::unique_ptr<RevokedPermissionsResult> initial_result =
+      service()->GetRevokedPermissions();
+  auto initial_list = initial_result->GetRevokedPermissions();
+  ASSERT_EQ(2U, initial_list.size());
+  EXPECT_EQ(
+      GetPermissionsDataByUrl(initial_list, url7).revocation_type,
+      PermissionsRevocationType::kSuspiciousNotificationPermissions);
+  EXPECT_EQ(
+      GetPermissionsDataByUrl(initial_list, url8).revocation_type,
+      PermissionsRevocationType::kUnusedPermissionsAndSuspiciousNotifications);
+
+  std::vector<PermissionsData> revoked_permissions_vector{
+      std::begin(initial_list), std::end(initial_list)};
+
+  // Clear the list and verify all revoked entries are removed.
+  service()->ClearRevokedPermissionsList();
+  EXPECT_EQ(0U, GetRevokedUnusedPermissions(hcsm()).size());
+  ExpectRevokedAbusiveNotificationPermissionSize(0U);
+
+  // Undo clearing and verify both sites and their suspicious revocation source
+  // are restored.
+  service()->RestoreDeletedRevokedPermissionsList(revoked_permissions_vector);
+
+  EXPECT_EQ(1U, GetRevokedUnusedPermissions(hcsm()).size());
+  ExpectRevokedAbusiveNotificationPermissionSize(2U);
+
+  std::unique_ptr<RevokedPermissionsResult> restored_result =
+      service()->GetRevokedPermissions();
+  auto restored_list = restored_result->GetRevokedPermissions();
+  ASSERT_EQ(2U, restored_list.size());
+  EXPECT_EQ(
+      GetPermissionsDataByUrl(restored_list, url7).revocation_type,
+      PermissionsRevocationType::kSuspiciousNotificationPermissions);
+  EXPECT_EQ(
+      GetPermissionsDataByUrl(restored_list, url8).revocation_type,
+      PermissionsRevocationType::kUnusedPermissionsAndSuspiciousNotifications);
+  EXPECT_TRUE(
+      AbusiveNotificationPermissionsManager::IsUrlRevokedDueToSuspiciousContent(
+          hcsm(), GURL(url7)));
+  EXPECT_TRUE(
+      AbusiveNotificationPermissionsManager::IsUrlRevokedDueToSuspiciousContent(
+          hcsm(), GURL(url8)));
+}
+
+TEST_P(RevokedPermissionsServiceTest,
        RemoveSiteFromRevokedPermissionsListOnPermissionChange) {
   if (ShouldSetupSafeBrowsing()) {
     SetupAbusiveNotificationSite(url2, ContentSetting::CONTENT_SETTING_ASK);

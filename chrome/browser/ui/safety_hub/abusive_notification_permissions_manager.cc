@@ -495,10 +495,11 @@ void AbusiveNotificationPermissionsManager::OnPermissionChanged(
 
 void AbusiveNotificationPermissionsManager::RestoreDeletedRevokedPermission(
     const ContentSettingsPattern& primary_pattern,
-    content_settings::ContentSettingConstraints constraints) {
-  SetRevokedAbusiveNotificationPermission(hcsm_.get(),
-                                          primary_pattern.ToRepresentativeUrl(),
-                                          /*is_ignored=*/false, constraints);
+    content_settings::ContentSettingConstraints constraints,
+    safe_browsing::NotificationRevocationSource revocation_source) {
+  SetRevokedAbusiveNotificationPermission(
+      hcsm_.get(), primary_pattern.ToRepresentativeUrl(),
+      /*is_ignored=*/false, revocation_source, constraints);
 }
 
 const base::Clock* AbusiveNotificationPermissionsManager::GetClock() {
