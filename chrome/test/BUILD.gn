@@ -2989,6 +2989,7 @@ test("unit_tests") {
       "//chrome/browser/ui/android/device_dialog:unit_tests",
       "//chrome/browser/ui/android/exclusive_access:unit_tests",
       "//chrome/browser/ui/android/hats:unit_tests",
+      "//chrome/browser/ui/android/logo:unit_tests",
       "//chrome/browser/ui/android/tab_contents:unit_tests",
       "//chrome/browser/ui/android/tab_model:unit_tests",
       "//chrome/browser/ui/android/toolbar:unit_tests",

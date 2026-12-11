@@ -574,7 +574,11 @@ public class LogoMediator implements TemplateUrlServiceObserver {
 
         String impressionLogUrl = getImpressionLogUrl(logo);
         if (impressionLogUrl != null && !impressionLogUrl.equals(mRecordedImpressionUrl)) {
-            mLogoBridge.recordImpression(impressionLogUrl);
+            mLogoBridge.recordImpression(
+                    impressionLogUrl,
+                    (targetUrlParams, interactionLogUrl) -> {
+                        // TODO(crbug.com/184090721): Use click-tracking data on doodle click.
+                    });
             mRecordedImpressionUrl = impressionLogUrl;
         }
     }

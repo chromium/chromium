@@ -7,7 +7,12 @@
 
 #include <jni.h>
 
+#include <optional>
+#include <string>
+#include <string_view>
+
 #include "base/android/scoped_java_ref.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
@@ -42,11 +47,25 @@ class LogoBridge {
   void GetCurrentLogo(JNIEnv* env,
                       const jni_zero::JavaRef<jobject>& j_logo_observer);
 
-  // Fires a fire-and-forget HTTP GET request to the specified |log_url| to
-  // record a Doodle impression on the server.
-  void RecordImpression(std::string_view log_url);
+  // Pings `log_url` to record a doodle impression. Passes returned
+  // click-tracking parameters to `j_callback`.
+  void RecordImpression(JNIEnv* env,
+                        std::string_view log_url,
+                        const jni_zero::JavaRef<jobject>& j_callback);
 
  private:
+  friend class LogoBridgeTest;
+
+  using ImpressionCallback =
+      base::OnceCallback<void(std::optional<std::string> target_url_params,
+                              std::optional<std::string> interaction_log_url)>;
+
+  // Core implementation of `RecordImpression()` without JNI types for C++ unit
+  // testing. Does not run `callback` if `log_url` is invalid or `this` is
+  // destroyed before the request completes.
+  void RecordImpressionInternal(std::string_view log_url,
+                                ImpressionCallback callback);
+
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
   raw_ptr<search_provider_logos::LogoService> logo_service_;
 

@@ -185,7 +185,7 @@ public class LogoMediatorUnitTest {
         mLogoObserverArgumentCaptor.getValue().onLogoAvailable(logo, false);
 
         verify(mDoodleCache).updateCachedDoodle(logo, null);
-        verify(mLogoBridge).recordImpression(TEST_LOG_URL_NETWORK);
+        verify(mLogoBridge).recordImpression(eq(TEST_LOG_URL_NETWORK), any());
     }
 
     @Test
@@ -221,7 +221,7 @@ public class LogoMediatorUnitTest {
         assertEquals(cachedLogo, mLogoModel.get(LogoProperties.LOGO));
         // Animation should be disabled when loading from cache
         Assert.assertFalse(mLogoModel.get(LogoProperties.ANIMATION_ENABLED));
-        verify(mLogoBridge).recordImpression(TEST_LOG_URL);
+        verify(mLogoBridge).recordImpression(eq(TEST_LOG_URL), any());
     }
 
     @Test
@@ -257,7 +257,7 @@ public class LogoMediatorUnitTest {
         assertEquals(cachedLogo, mLogoModel.get(LogoProperties.LOGO));
         // Animation should be disabled when loading from cache
         Assert.assertFalse(mLogoModel.get(LogoProperties.ANIMATION_ENABLED));
-        verify(mLogoBridge).recordImpression(TEST_LOG_URL);
+        verify(mLogoBridge).recordImpression(eq(TEST_LOG_URL), any());
     }
 
     @Test
@@ -516,7 +516,7 @@ public class LogoMediatorUnitTest {
         mLogoObserverArgumentCaptor.getValue().onLogoAvailable(freshLogo, false);
 
         // Should only record impression once
-        verify(mLogoBridge, times(1)).recordImpression(TEST_LOG_URL);
+        verify(mLogoBridge).recordImpression(eq(TEST_LOG_URL), any());
     }
 
     @Test
@@ -684,9 +684,6 @@ public class LogoMediatorUnitTest {
         when(mLogoBridgeJniMock.init(mProfile)).thenReturn(nativePtr);
 
         LogoBridge logoBridge = new LogoBridge(mProfile);
-        logoBridge.recordImpression(null);
-        verify(mLogoBridgeJniMock, never()).recordImpression(any(), any());
-
         LogoMediator logoMediator = createMediatorWithoutNative();
         logoMediator.setLogoBridgeForTesting(logoBridge);
         logoMediator.initWithNative(mProfile);
@@ -709,7 +706,7 @@ public class LogoMediatorUnitTest {
                         /* ctaLogUrl= */ null,
                         /* darkCtaLogUrl= */ null);
         mLogoObserverArgumentCaptor.getValue().onLogoAvailable(logo, /* fromCache= */ true);
-        verify(mLogoBridgeJniMock).recordImpression(nativePtr, TEST_LOG_URL);
+        verify(mLogoBridgeJniMock).recordImpression(eq(nativePtr), eq(TEST_LOG_URL), any());
 
         logoMediator.destroy();
     }

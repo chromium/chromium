@@ -102,6 +102,21 @@ public class LogoBridge {
         void onLogoAvailable(Logo logo, boolean fromCache);
     }
 
+    /** Receives click-tracking data returned when a doodle impression is logged. */
+    interface ImpressionCallback {
+        /**
+         * Called when the impression logging request completes.
+         *
+         * @param targetUrlParams Query parameters (e.g. {@code ved=...}) to append to the
+         *     click-through URL.
+         * @param interactionLogUrl The resolved URL to ping when the doodle is clicked.
+         */
+        @CalledByNative
+        void onImpressionRecorded(
+                @JniType("std::optional<std::string>") @Nullable String targetUrlParams,
+                @JniType("std::optional<std::string>") @Nullable String interactionLogUrl);
+    }
+
     /**
      * Creates a LogoBridge for getting the logo of the default search provider.
      *
@@ -131,14 +146,13 @@ public class LogoBridge {
     }
 
     /**
-     * Records an impression for a doodle.
+     * Records a doodle impression and passes returned click-tracking data to {@code callback}.
      *
      * @param logUrl The URL to ping to record the impression.
+     * @param callback Receives parsed click-tracking data when the request completes.
      */
-    public void recordImpression(@Nullable String logUrl) {
-        if (logUrl != null) {
-            LogoBridgeJni.get().recordImpression(mNativeLogoBridge, logUrl);
-        }
+    void recordImpression(String logUrl, ImpressionCallback callback) {
+        LogoBridgeJni.get().recordImpression(mNativeLogoBridge, logUrl, callback);
     }
 
     @CalledByNative
@@ -172,6 +186,9 @@ public class LogoBridge {
 
         void getCurrentLogo(JniPtr<NativeLogoBridge> self, LogoObserver logoObserver);
 
-        void recordImpression(JniPtr<NativeLogoBridge> self, @JniType("std::string") String logUrl);
+        void recordImpression(
+                JniPtr<NativeLogoBridge> self,
+                @JniType("std::string") String logUrl,
+                ImpressionCallback callback);
     }
 }
