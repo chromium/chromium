@@ -74,6 +74,10 @@ class PageActionContainerView : public views::View {
   void ChildVisibilityChanged(views::View* child) override;
 
  private:
+  // Wraps `FlexLayout` to record which page action views were laid out on
+  // screen without overriding `View::Layout()`.
+  class ContainerLayout;
+
   // Lightweight placeholder for a registered page action whose `PageActionView`
   // has not been created yet. Observes the active `PageActionModel` and
   // triggers materialization when the action first becomes visible.
@@ -100,6 +104,7 @@ class PageActionContainerView : public views::View {
 
   void UpdateBackgroundAndMargins();
 
+  raw_ptr<ContainerLayout> container_layout_ = nullptr;
   raw_ptr<views::FlexLayout> layout_ = nullptr;
   bool is_capsule_active_ = false;
 

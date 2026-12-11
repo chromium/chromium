@@ -4,8 +4,11 @@
 
 #include "chrome/browser/ui/views/page_action/page_action_container_view.h"
 
+#include <initializer_list>
 #include <memory>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -13,6 +16,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/time/time.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/page_action/page_action_model.h"
 #include "chrome/browser/ui/page_action/page_action_model_observer.h"
@@ -23,14 +27,17 @@
 #include "chrome/browser/ui/views/page_action/page_action_view.h"
 #include "chrome/browser/ui/views/page_action/page_action_view_params.h"
 #include "chrome/common/chrome_features.h"
+#include "chrome/test/views/chrome_views_test_base.h"
 #include "components/vector_icons/vector_icons.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/actions/actions.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/font_list.h"
+#include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/controls/label.h"
-#include "ui/views/test/views_test_base.h"
+#include "ui/views/layout/flex_layout.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 
@@ -63,14 +70,14 @@ class MockIconLabelViewDelegate : public IconLabelBubbleView::Delegate {
               (const, override));
 };
 
-class PageActionContainerViewTest : public views::ViewsTestBase {
+class PageActionContainerViewTest : public ChromeViewsTestBase {
  public:
   PageActionContainerViewTest() = default;
 
   ~PageActionContainerViewTest() override = default;
 
   void TearDown() override {
-    views::ViewsTestBase::TearDown();
+    ChromeViewsTestBase::TearDown();
     actions::ActionManager::Get().ResetActions();
   }
 
@@ -83,7 +90,7 @@ class PageActionContainerViewTest : public views::ViewsTestBase {
 
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
-  MockIconLabelViewDelegate icon_label_view_delegate_;
+  testing::NiceMock<MockIconLabelViewDelegate> icon_label_view_delegate_;
 };
 
 TEST_F(PageActionContainerViewTest, GetPageActionView) {
@@ -578,6 +585,221 @@ TEST_F(PageActionContainerViewTest, EagerViewCreationWhenFeatureDisabled) {
     EXPECT_NE(nullptr, container.GetPageActionView(kTestPageActionId));
     EXPECT_FALSE(container.IsPageActionVisible(kTestPageActionId));
   }
+}
+
+class PageActionContainerViewAnimationTest
+    : public PageActionContainerViewTest {
+ public:
+  static constexpr actions::ActionId kId1 = kActionShowZoomBubble;
+  static constexpr actions::ActionId kId2 = kActionSidePanelShowBookmarks;
+
+  static auto PassKey() { return PageActionPassKey::PassKeyForTesting(); }
+
+  void SetUp() override {
+    PageActionContainerViewTest::SetUp();
+    const PageActionPropertiesMap properties{
+        {kId1,
+         {.histogram_name = "TestZoom", .type = PageActionIconType::kZoom}},
+        {kId2,
+         {.histogram_name = "TestBookmark",
+          .type = PageActionIconType::kBookmarkStar}},
+    };
+    actions::ActionItem* item1 = RegisterAction(kId1, u"Zoom");
+    actions::ActionItem* item2 = RegisterAction(kId2, u"Bookmark");
+
+    widget_ = CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    widget_->SetBounds(gfx::Rect(0, 0, 400, 40));
+    auto* host = widget_->SetContentsView(std::make_unique<views::View>());
+    host->SetLayoutManager(std::make_unique<views::FlexLayout>())
+        ->SetMainAxisAlignment(views::LayoutAlignment::kEnd);
+    container_ = host->AddChildView(std::make_unique<PageActionContainerView>(
+        std::vector<actions::ActionItem*>{item1, item2},
+        TestPageActionPropertiesProvider(properties), DefaultViewParams()));
+    widget_->Show();
+
+    view1_ = AttachModel(kId1, model1_, item1);
+    view2_ = AttachModel(kId2, model2_, item2);
+    normal_duration_.emplace(
+        gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  }
+
+  void TearDown() override {
+    normal_duration_.reset();
+    view1_ = nullptr;
+    view2_ = nullptr;
+    container_ = nullptr;
+    widget_.reset();
+    PageActionContainerViewTest::TearDown();
+  }
+
+  static constexpr base::TimeDelta kExtendedDuration = base::Hours(1);
+
+  actions::ActionItem* RegisterAction(actions::ActionId id,
+                                      std::u16string_view text) {
+    const auto icon = ui::ImageModel::FromVectorIcon(
+        vector_icons::kArrowBackIcon, ui::kColorSysPrimary, kDefaultIconSize);
+    return actions::ActionManager::Get().AddAction(
+        actions::ActionItem::Builder()
+            .SetActionId(id)
+            .SetImage(icon)
+            .SetText(std::u16string(text))
+            .Build());
+  }
+
+  PageActionView* AttachModel(actions::ActionId id,
+                              PageActionModel& model,
+                              actions::ActionItem* item) {
+    PageActionView* view = container_->EnsurePageActionView(id);
+    view->SetModel(&model);
+    model.SetActionItemProperties(PassKey(), item);
+    model.SetTabActive(PassKey(), true);
+    return view;
+  }
+
+  void SetShown(PageActionModel& model, bool shown) {
+    model.SetShowRequested(PassKey(), shown);
+  }
+
+  void ShowWithoutAnimating(std::initializer_list<PageActionModel*> models) {
+    gfx::ScopedAnimationDurationScaleMode zero(
+        gfx::ScopedAnimationDurationScaleMode::ZERO_DURATION);
+    for (PageActionModel* model : models) {
+      SetShown(*model, true);
+    }
+    widget_->LayoutRootViewIfNecessary();
+  }
+
+  void StepAnimation(gfx::SlideAnimation& anim, double fraction = 1.0) {
+    gfx::AnimationTestApi api(&anim);
+    const base::TimeTicks now = base::TimeTicks::Now();
+    api.SetStartTime(now);
+    api.Step(now + fraction * kExtendedDuration);
+  }
+
+  void VerifyExitingAnchoredMessagePinned(bool clear_anchored_first) {
+    ShowWithoutAnimating({&model1_, &model2_});
+    auto& anim = view2_->GetVisibilityAnimationForTesting();
+    anim.SetSlideDuration(kExtendedDuration);
+    model2_.SetAnchoredMessageText(PassKey(), u"Test message");
+    model2_.SetShouldShowAnchoredMessage(PassKey(), true);
+    widget_->LayoutRootViewIfNecessary();
+    ASSERT_EQ(0u, container_->GetIndexOf(view2_));
+    ASSERT_EQ(1u, container_->GetIndexOf(view1_));
+
+    if (clear_anchored_first) {
+      model2_.SetShouldShowAnchoredMessage(PassKey(), false);
+    }
+    SetShown(model2_, false);
+    widget_->LayoutRootViewIfNecessary();
+
+    EXPECT_TRUE(anim.is_animating());
+    EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+
+    StepAnimation(anim);
+    EXPECT_FALSE(view2_->GetVisible());
+    EXPECT_EQ(0u, container_->GetIndexOf(view1_));
+    EXPECT_EQ(1u, container_->GetIndexOf(view2_));
+  }
+
+  void StartSpaceConstrainedAnchoredExit() {
+    ShowWithoutAnimating({&model1_, &model2_});
+    const views::FlexSpecification snap_to_zero(
+        views::MinimumFlexSizeRule::kScaleToMinimumSnapToZero,
+        views::MaximumFlexSizeRule::kPreferred);
+    view1_->SetProperty(views::kFlexBehaviorKey, snap_to_zero);
+    view2_->SetProperty(views::kFlexBehaviorKey, snap_to_zero);
+    view2_->GetVisibilityAnimationForTesting().SetSlideDuration(
+        kExtendedDuration);
+
+    model2_.SetAnchoredMessageText(PassKey(), u"Test message");
+    model2_.SetShouldShowAnchoredMessage(PassKey(), true);
+    widget_->LayoutRootViewIfNecessary();
+    ASSERT_EQ(0u, container_->GetIndexOf(view2_));
+
+    SetShown(model2_, false);
+    widget_->LayoutRootViewIfNecessary();
+    ASSERT_EQ(0u, container_->GetIndexOf(view2_));
+  }
+
+ protected:
+  base::test::ScopedFeatureList feature_list_{
+      features::kPageActionsElevatedToolbar};
+  std::optional<gfx::ScopedAnimationDurationScaleMode> normal_duration_;
+  gfx::AnimationTestApi::PrefersReducedMotionResetter reduced_motion_ =
+      gfx::AnimationTestApi::SetPrefersReducedMotionForTesting(false);
+  PageActionModel model1_{kId1};
+  PageActionModel model2_{kId2};
+  std::unique_ptr<views::Widget> widget_;
+  raw_ptr<PageActionContainerView> container_ = nullptr;
+  raw_ptr<PageActionView> view1_ = nullptr;
+  raw_ptr<PageActionView> view2_ = nullptr;
+};
+
+TEST_F(PageActionContainerViewAnimationTest,
+       ExitingAnchoredMessageStaysPinnedInPlace) {
+  VerifyExitingAnchoredMessagePinned(/*clear_anchored_first=*/false);
+}
+
+TEST_F(PageActionContainerViewAnimationTest,
+       HideAnchoredMessageThenHideStaysPinnedInPlace) {
+  VerifyExitingAnchoredMessagePinned(/*clear_anchored_first=*/true);
+}
+
+TEST_F(PageActionContainerViewAnimationTest,
+       ExitingViewStaysPinnedWhenNewLeadingViewEnters) {
+  ShowWithoutAnimating({&model1_});
+  auto& anim = view1_->GetVisibilityAnimationForTesting();
+  anim.SetSlideDuration(kExtendedDuration);
+
+  SetShown(model1_, false);
+  SetShown(model2_, true);
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+  EXPECT_EQ(1u, container_->GetIndexOf(view1_));
+
+  StepAnimation(anim);
+  EXPECT_FALSE(view1_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view1_));
+  EXPECT_EQ(1u, container_->GetIndexOf(view2_));
+}
+
+TEST_F(PageActionContainerViewAnimationTest,
+       SpaceConstrainedUpdateDoesNotUnpinExitingView) {
+  StartSpaceConstrainedAnchoredExit();
+
+  container_->SetBounds(0, 0, 0, 40);
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(view2_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+
+  model1_.SetSuggestionChipConfig(PassKey(), {.should_animate = false});
+  model1_.SetShouldShowSuggestionChip(PassKey(), true);
+  EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+
+  container_->SetBounds(0, 0, 400, 40);
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_TRUE(view2_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+
+  StepAnimation(view2_->GetVisibilityAnimationForTesting());
+  EXPECT_FALSE(view2_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view1_));
+  EXPECT_EQ(1u, container_->GetIndexOf(view2_));
+}
+
+TEST_F(PageActionContainerViewAnimationTest,
+       SpaceConstrainedExitFinishReNormalizesOrder) {
+  StartSpaceConstrainedAnchoredExit();
+
+  container_->SetBounds(0, 0, 0, 40);
+  widget_->LayoutRootViewIfNecessary();
+  EXPECT_FALSE(view2_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view2_));
+
+  StepAnimation(view2_->GetVisibilityAnimationForTesting());
+  EXPECT_FALSE(view2_->GetVisible());
+  EXPECT_EQ(0u, container_->GetIndexOf(view1_));
+  EXPECT_EQ(1u, container_->GetIndexOf(view2_));
 }
 
 }  // namespace

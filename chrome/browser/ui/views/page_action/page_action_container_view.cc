@@ -6,7 +6,9 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
 #include "base/check.h"
@@ -32,6 +34,8 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/views/background.h"
 #include "ui/views/layout/flex_layout.h"
+#include "ui/views/layout/layout_manager_base.h"
+#include "ui/views/layout/proposed_layout.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
 
@@ -121,6 +125,54 @@ class PageActionContainerView::PendingPageAction
   base::CallbackListSubscription action_item_subscription_;
 };
 
+class PageActionContainerView::ContainerLayout
+    : public views::LayoutManagerBase {
+ public:
+  ContainerLayout()
+      : flex_layout_(AddOwnedLayout(std::make_unique<views::FlexLayout>())) {}
+
+  views::FlexLayout* flex_layout() { return flex_layout_; }
+  const std::vector<raw_ptr<PageActionView>>& laid_out_views() const {
+    return laid_out_views_;
+  }
+
+ protected:
+  // views::LayoutManagerBase:
+  views::ProposedLayout CalculateProposedLayout(
+      const views::SizeBounds& size_bounds) const override {
+    return flex_layout_->GetProposedLayout(size_bounds, PassKey());
+  }
+
+  void BeforeApplyLayout(const views::ProposedLayout& layout) override {
+    std::vector<raw_ptr<PageActionView>> next_views;
+    next_views.reserve(layout.child_layouts.size());
+    for (const auto& child_layout : layout.child_layouts) {
+      auto* action_view =
+          views::AsViewClass<PageActionView>(child_layout.child_view.get());
+      if (!action_view || (!action_view->GetDeclaredVisible() &&
+                           !action_view->IsAnimatingOut())) {
+        continue;
+      }
+      // Preserve previously laid-out views temporarily hidden by FlexLayout
+      // space constraints so exiting icons stay pinned if width recovers.
+      if ((child_layout.visible && child_layout.bounds.width() > 0) ||
+          std::ranges::contains(laid_out_views_, action_view)) {
+        next_views.push_back(action_view);
+      }
+    }
+    laid_out_views_ = std::move(next_views);
+  }
+
+  bool OnViewRemoved(views::View* host, views::View* view) override {
+    std::erase(laid_out_views_, view);
+    return views::LayoutManagerBase::OnViewRemoved(host, view);
+  }
+
+ private:
+  const raw_ptr<views::FlexLayout> flex_layout_;
+  std::vector<raw_ptr<PageActionView>> laid_out_views_;
+};
+
 DEFINE_CLASS_ELEMENT_IDENTIFIER_VALUE(PageActionContainerView,
                                       kPageActionContainerViewElementId);
 
@@ -131,7 +183,8 @@ PageActionContainerView::PageActionContainerView(
     : view_params_(params) {
   SetProperty(views::kElementIdentifierKey, kPageActionContainerViewElementId);
 
-  layout_ = SetLayoutManager(std::make_unique<views::FlexLayout>());
+  container_layout_ = SetLayoutManager(std::make_unique<ContainerLayout>());
+  layout_ = container_layout_->flex_layout();
   layout_->SetMainAxisAlignment(views::LayoutAlignment::kEnd);
   layout_->SetCrossAxisAlignment(views::LayoutAlignment::kCenter);
 
@@ -236,6 +289,8 @@ PageActionView* PageActionContainerView::CreatePageActionView(
       view->AddAnchoredMessageVisibilityChangedCallback(on_state_changed));
   page_action_state_changed_callbacks_.push_back(
       view->AddVisibilityChangedCallback(on_state_changed));
+  page_action_state_changed_callbacks_.push_back(
+      view->AddAnimateOutFinishedCallback(on_state_changed));
 
   view->SetProperty(
       views::kFlexBehaviorKey,
@@ -263,9 +318,19 @@ void PageActionContainerView::NormalizePageActionViewOrder() {
   chip_state_views.reserve(page_action_views_.size());
   icon_state_views.reserve(page_action_views_.size());
 
+  std::vector<PageActionView*> laid_out_views;
+  laid_out_views.reserve(container_layout_->laid_out_views().size());
+  for (PageActionView* view : container_layout_->laid_out_views()) {
+    if (view->GetDeclaredVisible() || view->IsAnimatingOut()) {
+      laid_out_views.push_back(view);
+    }
+  }
   for (const auto& [action_id, view] : page_action_views_) {
     const auto it = page_action_view_initial_indices_.find(action_id);
     CHECK(it != page_action_view_initial_indices_.end());
+    if (view->IsAnimatingOut() && std::ranges::contains(laid_out_views, view)) {
+      continue;
+    }
     if (view->IsAnchoredMessageVisible()) {
       anchored_message_state_view = view;
       continue;
@@ -284,19 +349,38 @@ void PageActionContainerView::NormalizePageActionViewOrder() {
   std::sort(chip_state_views.begin(), chip_state_views.end(), by_initial_index);
   std::sort(icon_state_views.begin(), icon_state_views.end(), by_initial_index);
 
-  size_t next_index = 0;
-  // Place the page action with an anchored message (if any) first.
+  std::vector<PageActionView*> ordered_views;
+  ordered_views.reserve(page_action_views_.size());
   if (anchored_message_state_view) {
-    ReorderChildView(anchored_message_state_view.value(), next_index++);
+    ordered_views.push_back(anchored_message_state_view.value());
   }
-  // Place all chips next, in initial-order.
   for (const auto& entry : chip_state_views) {
-    ReorderChildView(entry.second, next_index++);
+    ordered_views.push_back(entry.second);
+  }
+  for (const auto& entry : icon_state_views) {
+    ordered_views.push_back(entry.second);
   }
 
-  // Place the rest, offset by the number of chips.
-  for (const auto& entry : icon_state_views) {
-    ReorderChildView(entry.second, next_index++);
+  // Keep each exiting view ahead of the same number of laid-out views so it
+  // fades out in place in the end-aligned container.
+  for (size_t i = laid_out_views.size(); i-- > 0;) {
+    PageActionView* view = laid_out_views[i];
+    if (!view->IsAnimatingOut()) {
+      continue;
+    }
+    size_t laid_out_after = laid_out_views.size() - 1 - i;
+    auto insert_it = ordered_views.end();
+    while (insert_it != ordered_views.begin() && laid_out_after > 0) {
+      --insert_it;
+      if (std::ranges::contains(laid_out_views, *insert_it)) {
+        --laid_out_after;
+      }
+    }
+    ordered_views.insert(insert_it, view);
+  }
+
+  for (size_t i = 0; i < ordered_views.size(); ++i) {
+    ReorderChildView(ordered_views[i], i);
   }
   UpdateBackgroundAndMargins();
 }

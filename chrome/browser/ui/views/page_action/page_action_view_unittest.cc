@@ -1889,6 +1889,37 @@ TEST_F(PageActionViewVisibilityAnimationTest,
   EXPECT_LT(mid_width, full_width);
 }
 
+TEST_F(PageActionViewVisibilityAnimationTest,
+       AnimateOutFinishedCallbackFiresOncePerExit) {
+  int finish_count = 0;
+  auto sub =
+      page_action_view()->AddAnimateOutFinishedCallback(base::BindRepeating(
+          [](int* count, PageActionView*) { ++*count; }, &finish_count));
+
+  UpdateModelVisibility(/*visible=*/false);
+  EXPECT_EQ(0, finish_count);
+  EXPECT_FALSE(page_action_view()->IsAnimatingOut());
+
+  UpdateModelVisibility(/*visible=*/true);
+  StepVisibilityAnimation(1.0);
+  UpdateModelVisibility(/*visible=*/false);
+  EXPECT_TRUE(page_action_view()->IsAnimatingOut());
+  EXPECT_EQ(0, finish_count);
+
+  StepVisibilityAnimation(1.0);
+  EXPECT_FALSE(page_action_view()->IsAnimatingOut());
+  EXPECT_EQ(1, finish_count);
+
+  UpdateModelVisibility(/*visible=*/false);
+  EXPECT_EQ(1, finish_count);
+
+  UpdateModelVisibility(/*visible=*/true);
+  StepVisibilityAnimation(1.0);
+  UpdateModelVisibility(/*visible=*/false, /*should_animate=*/false);
+  EXPECT_FALSE(page_action_view()->IsAnimatingOut());
+  EXPECT_EQ(2, finish_count);
+}
+
 TEST_F(PageActionViewWithControllerTest, VisibilityAnimatesOncePerShow) {
   base::test::ScopedFeatureList feature_list{
       features::kPageActionsElevatedToolbar};

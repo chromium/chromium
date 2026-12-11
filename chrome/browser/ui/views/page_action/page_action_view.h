@@ -80,6 +80,10 @@ class PageActionView : public IconLabelBubbleView,
   // Returns whether this view is declared visible in its model.
   bool GetDeclaredVisible() const;
 
+  // Returns whether this view is currently playing its visibility exit
+  // animation.
+  bool IsAnimatingOut() const;
+
   // Reports the chip visibility change state at the beginning of the animation.
   using ChipVisibilityChanged = base::RepeatingCallback<void(PageActionView*)>;
   base::CallbackListSubscription AddChipVisibilityChangedCallback(
@@ -96,6 +100,13 @@ class PageActionView : public IconLabelBubbleView,
       base::RepeatingCallback<void(PageActionView*)>;
   base::CallbackListSubscription AddVisibilityChangedCallback(
       VisibilityChangedCallback callback);
+
+  // Reports when a visibility exit completes, or immediately when hidden
+  // without animation.
+  using AnimateOutFinishedCallback =
+      base::RepeatingCallback<void(PageActionView*)>;
+  base::CallbackListSubscription AddAnimateOutFinishedCallback(
+      AnimateOutFinishedCallback callback);
 
   // PageActionController::Delegate:
   // Reports the chip visibility change state at the end of the animation.
@@ -213,6 +224,7 @@ class PageActionView : public IconLabelBubbleView,
   void SetExitInputBlocked(bool blocked);
   void ResetVisibilityAnimation(double value);
   void HideImmediately();
+  void NotifyAnimateOutFinished();
   void HandleSlideAndCrossfadeTransition(const PageActionModelInterface& model);
   void HandleSuggestionChipTransition(const PageActionModelInterface& model);
   void CloseWidgetDeferred(base::WeakPtr<views::Widget> widget_to_close);
@@ -246,6 +258,9 @@ class PageActionView : public IconLabelBubbleView,
   base::RepeatingCallbackList<void(PageActionView*)>
       visibility_changed_callbacks_;
 
+  base::RepeatingCallbackList<void(PageActionView*)>
+      animate_out_finished_callbacks_;
+
   // Used to notify when the chip state changes (expanded/hidden). The state is
   // only reported when there is not an ongoing animation. It's initialized to
   // base::DoNothing() for testing purpose.
@@ -268,6 +283,8 @@ class PageActionView : public IconLabelBubbleView,
   bool chip_shown_metric_recorded_ = false;
   // Logical visibility. GetVisible() can be overridden by layouts/animations.
   bool declared_visible_ = false;
+  // Ensures each hide notifies `animate_out_finished_callbacks_` at most once.
+  bool is_shown_or_exiting_ = false;
   bool suppress_visibility_animation_ = false;
   gfx::SlideAnimation visibility_animation_{this};
 
