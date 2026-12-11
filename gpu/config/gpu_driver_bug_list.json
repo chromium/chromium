@@ -60,19 +60,6 @@
       ]
     },
     {
-      "id": 68,
-      "description": "Disable partial swaps on Mesa drivers (detected with GL_RENDERER)",
-      "cr_bugs": [339493],
-      "os": {
-        "type": "linux"
-      },
-      "gl_type": "angle_gl",
-      "gl_renderer": ".*Mesa.*",
-      "features": [
-        "disable_post_sub_buffers_for_onscreen_surfaces"
-      ]
-    },
-    {
       "id": 70,
       "description": "Disable D3D11 on older nVidia drivers",
       "cr_bugs": [349929],
@@ -448,18 +435,6 @@
       ]
     },
     {
-      "id": 168,
-      "description": "VirtualBox driver doesn't correctly support partial swaps.",
-      "cr_bugs": [613722],
-      "os": {
-        "type": "linux"
-      },
-      "vendor_id": "0x80ee",
-      "features": [
-        "disable_post_sub_buffers_for_onscreen_surfaces"
-      ]
-    },
-    {
       "id": 180,
       "cr_bugs": [579060,632461],
       "description": "eglCreateImageKHR fails for one component textures on PowerVR",
@@ -486,19 +461,6 @@
       "vendor_id": "0x10de",
       "features": [
         "disable_dxgi_zero_copy_video"
-      ]
-    },
-    {
-      "id": 190,
-      "description": "Disable partial swaps on Mesa drivers (detected with GL_VERSION)",
-      "cr_bugs": [339493],
-      "os": {
-        "type": "linux"
-      },
-      "gl_type": "angle_gl",
-      "gl_version_string": ".*Mesa.*",
-      "features": [
-        "disable_post_sub_buffers_for_onscreen_surfaces"
       ]
     },
     {

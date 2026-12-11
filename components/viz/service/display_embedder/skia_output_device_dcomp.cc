@@ -132,7 +132,6 @@ SkiaOutputDeviceDComp::SkiaOutputDeviceDComp(
       shared_image_representation_factory_(shared_image_representation_factory),
       context_state_(context_state),
       presenter_(std::move(presenter)) {
-  DCHECK(!workarounds.disable_post_sub_buffers_for_onscreen_surfaces);
   capabilities_.uses_default_gl_framebuffer = true;
   capabilities_.output_surface_origin = gfx::SurfaceOrigin::kTopLeft;
   capabilities_.number_of_buffers =
