@@ -6,11 +6,16 @@
 
 #include <memory>
 #include <string>
+#include <variant>
 
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/task/sequenced_task_runner.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_time_message_loop_task_runner.h"
 #include "base/time/time.h"
 #include "build/build_config.h"
@@ -20,6 +25,8 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/content_settings/browser/page_specific_content_settings.h"
+#include "components/content_settings/browser/test_page_specific_content_settings_delegate.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/permissions/permission_decision.h"
 #include "components/permissions/permission_decision_auto_blocker.h"
@@ -33,6 +40,8 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/common/content_features.h"
+#include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
@@ -131,6 +140,44 @@ class NotificationPermissionContextTest
             permissions::RequestType::kNotifications,
             /*user_gesture=*/true, requesting_origin, embedding_origin),
         setting, /*is_one_time=*/false);
+  }
+
+  // Creates the `PageSpecificContentSettings` for the test `WebContents`.
+  void CreatePageSpecificContentSettings() {
+    content_settings::PageSpecificContentSettings::CreateForWebContents(
+        web_contents(),
+        std::make_unique<
+            content_settings::TestPageSpecificContentSettingsDelegate>(
+            profile()->GetPrefs(),
+            HostContentSettingsMapFactory::GetForProfile(profile())));
+  }
+
+  // Runs the tasks that are already posted to the current sequence.
+  void RunPostedTasks() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  // Runs the grant step of a permission prompt for the main frame, as
+  // `PermissionContextBase::PermissionDecided()` does for an "Allow" click.
+  void GrantPermissionFromPrompt(NotificationPermissionContext* context,
+                                 const GURL& url) {
+    context->NotifyPermissionSet(
+        permissions::PermissionRequestData(
+            content::PermissionDescriptorUtil::
+                CreatePermissionDescriptorForPermissionType(
+                    blink::PermissionType::NOTIFICATIONS),
+            permissions::PermissionRequestID(
+                main_rfh()->GetGlobalId(),
+                permissions::PermissionRequestID::RequestLocalId()),
+            /*user_gesture=*/true, url, url),
+        base::DoNothing(), /*persist=*/true, /*permission_result=*/nullptr,
+        permissions::PermissionPromptDecision{
+            .overall_decision = PermissionDecision::kAllow,
+            .prompt_options = std::monostate(),
+            .is_final = true});
   }
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
@@ -814,4 +861,189 @@ TEST_F(NotificationPermissionContextTest, SandboxedIFrameCrossOrigin) {
                                        blink::PermissionType::NOTIFICATIONS),
                                sandboxed_child_rfh, cross_origin_url, main_url)
           .status);
+}
+
+// Tests that a status check updates the notification indicator in a separate
+// task, not synchronously.
+TEST_F(NotificationPermissionContextTest, StatusCheckUpdatesIndicatorAsync) {
+  CreatePageSpecificContentSettings();
+  GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  NotificationPermissionContext context(profile());
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      context
+          .GetPermissionStatus(content::PermissionDescriptorUtil::
+                                   CreatePermissionDescriptorForPermissionType(
+                                       blink::PermissionType::NOTIFICATIONS),
+                               main_rfh(), url, url)
+          .status);
+
+  auto* content_settings =
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh());
+  ASSERT_TRUE(content_settings);
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+
+  RunPostedTasks();
+  EXPECT_TRUE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+}
+
+// Tests that the posted indicator update does nothing if the frame is gone
+// before the task runs.
+TEST_F(NotificationPermissionContextTest, StatusCheckIndicatorFrameGone) {
+  CreatePageSpecificContentSettings();
+  GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  child_rfh = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, child_rfh);
+  ASSERT_TRUE(child_rfh);
+
+  NotificationPermissionContext context(profile());
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      context
+          .GetPermissionStatus(content::PermissionDescriptorUtil::
+                                   CreatePermissionDescriptorForPermissionType(
+                                       blink::PermissionType::NOTIFICATIONS),
+                               child_rfh, url, url)
+          .status);
+
+  content::RenderFrameHostTester::For(child_rfh)->Detach();
+  RunPostedTasks();
+
+  auto* content_settings =
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh());
+  ASSERT_TRUE(content_settings);
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+}
+
+// Tests that a status check on a page without content settings does not update
+// the indicator after the content settings are created. This happens when a
+// `DidFinishNavigation()` observer checks the status before the content
+// settings for the new page exist.
+TEST_F(NotificationPermissionContextTest,
+       StatusCheckIndicatorBeforeContentSettingsCreated) {
+  GURL url("https://example.com");
+  NavigateAndCommit(url);
+  ASSERT_FALSE(
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh()));
+
+  NotificationPermissionContext context(profile());
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      context
+          .GetPermissionStatus(content::PermissionDescriptorUtil::
+                                   CreatePermissionDescriptorForPermissionType(
+                                       blink::PermissionType::NOTIFICATIONS),
+                               main_rfh(), url, url)
+          .status);
+
+  // Creates the content settings for the current page.
+  CreatePageSpecificContentSettings();
+  RunPostedTasks();
+
+  auto* content_settings =
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh());
+  ASSERT_TRUE(content_settings);
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+  EXPECT_FALSE(
+      content_settings->IsContentAllowed(ContentSettingsType::NOTIFICATIONS));
+}
+
+// Disables RenderDocument, so that a same-site navigation commits the new
+// document in the same RenderFrameHost.
+class NotificationPermissionContextSameFrameNavigationTest
+    : public NotificationPermissionContextTest {
+ public:
+  NotificationPermissionContextSameFrameNavigationTest() {
+    feature_list_.InitAndDisableFeature(features::kRenderDocument);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// Tests that the posted indicator update does not reach a new document that
+// commits in the same RenderFrameHost before the task runs. This fails if the
+// task finds the frame by its RenderFrameHost id instead of the document.
+TEST_F(NotificationPermissionContextSameFrameNavigationTest,
+       StatusCheckIndicatorNewDocument) {
+  content::DisableBackForwardCacheForTesting(
+      web_contents(), content::BackForwardCache::TEST_REQUIRES_NO_CACHING);
+  CreatePageSpecificContentSettings();
+  GURL url("https://example.com");
+  NavigateAndCommit(url);
+  const content::GlobalRenderFrameHostId old_rfh_id = main_rfh()->GetGlobalId();
+
+  NotificationPermissionContext context(profile());
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      context
+          .GetPermissionStatus(content::PermissionDescriptorUtil::
+                                   CreatePermissionDescriptorForPermissionType(
+                                       blink::PermissionType::NOTIFICATIONS),
+                               main_rfh(), url, url)
+          .status);
+
+  NavigateAndCommit(GURL("https://example.com/2"));
+  // The new document must use the same RenderFrameHost. Otherwise this test
+  // cannot tell a document key from a RenderFrameHost id key.
+  ASSERT_EQ(old_rfh_id, main_rfh()->GetGlobalId());
+  RunPostedTasks();
+
+  auto* content_settings =
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh());
+  ASSERT_TRUE(content_settings);
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+}
+
+// Tests that a prompt grant leaves the indicator "allowed" only. The grant runs
+// a status check while the setting is still ASK, and the indicator update that
+// this check posts must not mark the page "blocked" after the grant.
+TEST_F(NotificationPermissionContextTest, StatusCheckIndicatorAfterGrant) {
+  CreatePageSpecificContentSettings();
+  GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  NotificationPermissionContext context(profile());
+  // The status check before the prompt marks the page "blocked".
+  EXPECT_EQ(
+      PermissionStatus::ASK,
+      context
+          .GetPermissionStatus(content::PermissionDescriptorUtil::
+                                   CreatePermissionDescriptorForPermissionType(
+                                       blink::PermissionType::NOTIFICATIONS),
+                               main_rfh(), url, url)
+          .status);
+  RunPostedTasks();
+  auto* content_settings =
+      content_settings::PageSpecificContentSettings::GetForFrame(main_rfh());
+  ASSERT_TRUE(content_settings);
+  EXPECT_TRUE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+
+  GrantPermissionFromPrompt(&context, url);
+  EXPECT_EQ(
+      CONTENT_SETTING_ALLOW,
+      HostContentSettingsMapFactory::GetForProfile(profile())
+          ->GetContentSetting(url, url, ContentSettingsType::NOTIFICATIONS));
+  EXPECT_TRUE(
+      content_settings->IsContentAllowed(ContentSettingsType::NOTIFICATIONS));
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
+
+  RunPostedTasks();
+  EXPECT_TRUE(
+      content_settings->IsContentAllowed(ContentSettingsType::NOTIFICATIONS));
+  EXPECT_FALSE(
+      content_settings->IsContentBlocked(ContentSettingsType::NOTIFICATIONS));
 }
