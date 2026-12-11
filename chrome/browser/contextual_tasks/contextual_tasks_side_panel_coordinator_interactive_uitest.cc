@@ -4,9 +4,15 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
 
+#include <memory>
+#include <string>
+
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/functional/bind.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "base/test/run_until.h"
@@ -32,6 +38,8 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
 #include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
@@ -91,6 +99,7 @@
 #include "components/tabs/public/tab_interface.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "components/zoom/zoom_controller.h"
+#include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
@@ -99,6 +108,8 @@
 #include "content/public/test/web_contents_tester.h"
 #include "extensions/buildflags/buildflags.h"
 #include "net/dns/mock_host_resolver.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/interaction/element_test_util.h"
@@ -523,6 +534,159 @@ IN_PROC_BROWSER_TEST_F(
       CheckResult([&]() { return indicator_chip->GetVisible(); }, true),
       CheckResult([&]() { return indicator_chip->GetTextForTesting(); },
                   l10n_util::GetStringUTF16(IDS_CAMERA_IN_USE)));
+}
+
+class ContextualTasksSidePanelPermissionDashboardPreservedCloseInteractiveUiTest
+    : public ContextualTasksSidePanelPermissionDashboardInteractiveUiTest {
+ public:
+  ContextualTasksSidePanelPermissionDashboardPreservedCloseInteractiveUiTest() {
+    scoped_feature_list_.Reset();
+    scoped_feature_list_.InitWithFeatures(
+        /*enabled_features=*/{kContextualTasks,
+                              kContextualTasksForceEntryPointEligibility,
+                              kContextualTasksEphemeralBrandedEntryPoint,
+                              kContextualTasksPinningV2,
+                              kContextualTasksEphemeralPinButtonRefactor,
+                              kContextualTasksSidePanelRearchitecture},
+        /*disabled_features=*/{kContextualTasksRearchitecture,
+                               kContextualTasksSidePanelTabState});
+  }
+};
+
+// This tests the following CUJ:
+// 1. User opens the Contextual Tasks side panel and starts microphone capture.
+// 2. User closes the side panel while unsubmitted input preserves the cached
+//    WebContents; active capture stops immediately with no false blocked-mic
+//    state.
+// 3. User reopens the side panel; capture remains stopped and no blocked
+//    indicator chip is shown.
+// 4. User starts microphone capture again and switches to another side panel
+//    entry (Bookmarks); active capture stops immediately and remains stopped
+//    after switching back to Contextual Tasks.
+IN_PROC_BROWSER_TEST_F(
+    ContextualTasksSidePanelPermissionDashboardPreservedCloseInteractiveUiTest,
+    CloseAndReplaceStopActiveCapture) {
+  SetUpTasks();
+  EXPECT_CALL(mock_active_task_context_provider_observer_,
+              OnContextTabsChanged(testing::_))
+      .Times(AtLeast(1));
+
+  ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
+  ContextualTasksLocationBar* location_bar =
+      coordinator->permission_controller()->GetLocationBarForTesting();
+  ASSERT_NE(location_bar, nullptr);
+  WebUIPermissionChip* indicator_chip =
+      location_bar->permission_dashboard()->indicator_chip();
+  ASSERT_NE(indicator_chip, nullptr);
+
+  base::WeakPtr<content::WebContents> panel_wc;
+  bool audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> audio_ui;
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+
+  auto start_audio_capture = [&]() {
+    ASSERT_TRUE(panel_wc);
+    audio_stopped = false;
+    blink::mojom::StreamDevices devices;
+    devices.audio_device = blink::MediaStreamDevice(
+        blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic", "Mic");
+    audio_ui = indicator->RegisterMediaStream(panel_wc.get(), devices);
+    audio_ui->OnStarted(
+        base::BindRepeating(
+            [](bool* flag, std::unique_ptr<content::MediaStreamUI>* ui) {
+              *flag = true;
+              ui->reset();
+            },
+            &audio_stopped, &audio_ui),
+        content::MediaStreamUI::SourceCallback(), /*label=*/std::string(),
+        /*screen_capture_ids=*/{},
+        content::MediaStreamUI::StateChangeCallback());
+  };
+
+  RunTestSequence(
+      // Open side panel on Tab 0. Mark unsubmitted query input so closing the
+      // panel preserves the cached WebContents in the background.
+      Do([&]() {
+        coordinator->Show(
+            false, omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId), Check([&]() {
+        content::WebContents* active_wc = coordinator->GetActiveWebContents();
+        if (!active_wc) {
+          return false;
+        }
+        panel_wc = active_wc->GetWeakPtr();
+        ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+            panel_wc.get())
+            ->set_has_unsubmitted_query(true);
+        return true;
+      }),
+
+      // Start microphone capture, then close the side panel.
+      Do(start_audio_capture),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  true),
+      Do([&]() { coordinator->Close(); }),
+      WaitForHide(kContextualTasksSidePanelWebViewElementId),
+      CheckResult([&]() { return static_cast<bool>(panel_wc); }, true),
+      CheckResult([&]() { return audio_stopped; }, true),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  false),
+      CheckResult(
+          [&]() {
+            auto* pscs =
+                content_settings::PageSpecificContentSettings::GetForFrame(
+                    panel_wc->GetPrimaryMainFrame());
+            return pscs &&
+                   pscs->IsContentBlocked(ContentSettingsType::MEDIASTREAM_MIC);
+          },
+          false),
+
+      // Reopen the side panel and verify capture remains stopped with no
+      // blocked mic indicator.
+      Do([&]() {
+        coordinator->Show(
+            false, omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      CheckResult(
+          [&]() {
+            return coordinator->GetActiveWebContents() == panel_wc.get();
+          },
+          true),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  false),
+      CheckResult(
+          [&]() {
+            return indicator_chip->GetVisible() &&
+                   indicator_chip->GetThemeForTesting() ==
+                       PermissionChipTheme::kBlockedActivityIndicator;
+          },
+          false),
+
+      // Start microphone capture again, then replace the Contextual Tasks side
+      // panel with Bookmarks. Active capture stops immediately.
+      Do(start_audio_capture),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  true),
+      Do([&]() {
+        SidePanelUI::From(browser())->Show(SidePanelEntryId::kBookmarks);
+      }),
+      WaitForHide(kContextualTasksSidePanelWebViewElementId),
+      CheckResult([&]() { return static_cast<bool>(panel_wc); }, true),
+      CheckResult([&]() { return audio_stopped; }, true),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  false),
+
+      // Switching back to Contextual Tasks keeps capture stopped.
+      Do([&]() {
+        SidePanelUI::From(browser())->Show(SidePanelEntryId::kContextualTasks);
+      }),
+      WaitForShow(kContextualTasksSidePanelWebViewElementId),
+      CheckResult([&]() { return indicator->IsCapturingAudio(panel_wc.get()); },
+                  false));
 }
 
 // Enables `kContextualTasksRearchitecture` so the side panel `WebContents` can

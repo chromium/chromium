@@ -354,6 +354,8 @@ class ContextualTasksWebContentsUserData
   void OnManualTabContextAdded(const GURL& url, SessionID tab_session_id);
   std::optional<tabs::TabHandle> GetAutoSuggestedTabHandle() const;
   void RemoveImplicitTabContext();
+  // Clears any pending microphone grant or audio capture submit authorization.
+  void ResetAudioCapture();
   void PreservePreStagedContext();
 
   struct PendingImageContext {

@@ -5,8 +5,17 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
 
 #include <string>
+#include <utility>
+#include <vector>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
 #include "base/scoped_observation.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -15,6 +24,8 @@
 #include "chrome/browser/content_settings/page_specific_content_settings_delegate.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_location_bar.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
+#include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
+#include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/ui/browser_content_setting_bubble_model_delegate.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/content_settings/content_setting_image_model.h"
@@ -39,9 +50,19 @@
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "components/permissions/test/mock_permission_request.h"
 #include "components/vector_icons/vector_icons.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/media_stream_request.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/speech_recognition_manager.h"
+#include "content/public/test/fake_speech_recognition_manager.h"
 #include "content/public/test/navigation_simulator.h"
+#include "content/public/test/test_renderer_host.h"
+#include "media/mojo/mojom/display_media_information.mojom.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/mediastream/media_stream_request.h"
+#include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
@@ -1336,6 +1357,232 @@ TEST_F(ContextualTasksPermissionControllerTest,
   controller()->CompletePendingCollapseAnimations();
   EXPECT_FALSE(request_chip->IsAnimating());
   EXPECT_TRUE(request_chip->IsFullyCollapsed());
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       DeactivatingStopsMediaSpeechAndIsIdempotent) {
+  class RecordingSpeechRecognitionManager
+      : public content::FakeSpeechRecognitionManager {
+   public:
+    void AbortAllSessionsForRenderFrame(
+        content::GlobalRenderFrameHostId global_id) override {
+      aborted_frames_.push_back(global_id);
+      content::FakeSpeechRecognitionManager::AbortAllSessionsForRenderFrame(
+          global_id);
+    }
+
+    const std::vector<content::GlobalRenderFrameHostId>& aborted_frames()
+        const {
+      return aborted_frames_;
+    }
+
+   private:
+    std::vector<content::GlobalRenderFrameHostId> aborted_frames_;
+  };
+
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  content::RenderFrameHost* subframe =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("subframe");
+  content::RenderFrameHostTester::For(subframe)
+      ->InitializeRenderFrameIfNeeded();
+
+  std::unique_ptr<content::WebContents> inner_contents =
+      CreateTestWebContents();
+  content::WebContents* inner_wc = inner_contents.get();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(inner_wc, url);
+  content::RenderFrameHost* guest_anchor =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("guest");
+  web_contents()->AttachInnerWebContents(std::move(inner_contents),
+                                         guest_anchor,
+                                         /*is_full_page=*/false);
+
+  controller()->SetActiveWebContents(web_contents());
+
+  // Register active microphone and display capture streams.
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  blink::mojom::StreamDevices audio_devices;
+  audio_devices.audio_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic", "Mic");
+  bool audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> audio_ui =
+      indicator->RegisterMediaStream(web_contents(), audio_devices);
+  audio_ui->OnStarted(
+      base::BindLambdaForTesting([&audio_stopped]() { audio_stopped = true; }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+
+  blink::mojom::StreamDevices display_devices;
+  display_devices.video_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DISPLAY_VIDEO_CAPTURE, "screen:0:0",
+      "Screen");
+  display_devices.video_device->display_media_info =
+      media::mojom::DisplayMediaInformation::New(
+          media::mojom::DisplayCaptureSurfaceType::MONITOR,
+          /*logical_surface=*/true, media::mojom::CursorCaptureType::NEVER,
+          /*capture_handle=*/nullptr, /*initial_zoom_level=*/100);
+  bool display_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> display_ui =
+      indicator->RegisterMediaStream(web_contents(), display_devices);
+  display_ui->OnStarted(base::BindLambdaForTesting(
+                            [&display_stopped]() { display_stopped = true; }),
+                        content::MediaStreamUI::SourceCallback(),
+                        /*label=*/std::string(), /*screen_capture_ids=*/{},
+                        content::MediaStreamUI::StateChangeCallback());
+
+  RecordingSpeechRecognitionManager speech_manager;
+  content::SpeechRecognitionManager::SetManagerForTesting(&speech_manager);
+  base::ScopedClosureRunner reset_speech_manager(base::BindOnce(
+      &content::SpeechRecognitionManager::SetManagerForTesting, nullptr));
+
+  controller()->SetActiveWebContents(nullptr);
+  base::RunLoop abort_run_loop;
+  content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+      FROM_HERE, base::DoNothing(), abort_run_loop.QuitClosure());
+  abort_run_loop.Run();
+
+  EXPECT_TRUE(audio_stopped);
+  EXPECT_TRUE(display_stopped);
+  EXPECT_THAT(speech_manager.aborted_frames(),
+              testing::IsSupersetOf(
+                  {web_contents()->GetPrimaryMainFrame()->GetGlobalId(),
+                   subframe->GetGlobalId(),
+                   inner_wc->GetPrimaryMainFrame()->GetGlobalId()}));
+
+  // A repeated `SetActiveWebContents(nullptr)` is a no-op and does not repost
+  // speech abort tasks.
+  const size_t abort_count_after_first_close =
+      speech_manager.aborted_frames().size();
+  controller()->SetActiveWebContents(nullptr);
+  base::RunLoop idempotent_run_loop;
+  content::GetIOThreadTaskRunner({})->PostTaskAndReply(
+      FROM_HERE, base::DoNothing(), idempotent_run_loop.QuitClosure());
+  idempotent_run_loop.Run();
+  EXPECT_EQ(speech_manager.aborted_frames().size(),
+            abort_count_after_first_close);
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       UnregisterClearsActiveWebContents) {
+  controller()->SetActiveWebContents(web_contents());
+  controller()->UnregisterWebContents(web_contents());
+
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  blink::mojom::StreamDevices audio_devices;
+  audio_devices.audio_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic", "Mic");
+  bool audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> audio_ui =
+      indicator->RegisterMediaStream(web_contents(), audio_devices);
+  audio_ui->OnStarted(
+      base::BindLambdaForTesting([&audio_stopped]() { audio_stopped = true; }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+
+  controller()->SetActiveWebContents(nullptr);
+  base::RunLoop run_loop;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, run_loop.QuitClosure());
+  run_loop.Run();
+  EXPECT_FALSE(audio_stopped);
+}
+
+TEST_F(ContextualTasksPermissionControllerTest,
+       DeactivatesInactivePanelWhenMidSetupCaptureCompletes) {
+  auto flush_tasks = []() {
+    base::RunLoop run_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  };
+
+  const GURL url("https://example.com");
+  NavigateAndCommit(url);
+
+  std::unique_ptr<content::WebContents> inner_contents =
+      CreateTestWebContents();
+  content::WebContents* inner_wc = inner_contents.get();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(inner_wc, url);
+  content::RenderFrameHost* guest_anchor =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("guest");
+  web_contents()->AttachInnerWebContents(std::move(inner_contents),
+                                         guest_anchor,
+                                         /*is_full_page=*/false);
+
+  std::unique_ptr<content::WebContents> unregistered_contents =
+      CreateTestWebContents();
+  content::NavigationSimulator::NavigateAndCommitFromBrowser(
+      unregistered_contents.get(), url);
+
+  scoped_refptr<MediaStreamCaptureIndicator> indicator =
+      MediaCaptureDevicesDispatcher::GetInstance()
+          ->GetMediaStreamCaptureIndicator();
+  blink::mojom::StreamDevices audio_devices;
+  audio_devices.audio_device = blink::MediaStreamDevice(
+      blink::mojom::MediaStreamType::DEVICE_AUDIO_CAPTURE, "mic", "Mic");
+
+  // Capture completing on an inactive panel `WebContents` is stopped once the
+  // posted deactivation runs.
+  bool panel_audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> panel_audio_ui =
+      indicator->RegisterMediaStream(web_contents(), audio_devices);
+  panel_audio_ui->OnStarted(
+      base::BindLambdaForTesting(
+          [&panel_audio_stopped]() { panel_audio_stopped = true; }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+
+  // Capture completing on an inner guest of an inactive panel `WebContents`
+  // also stops cleanly.
+  bool inner_audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> inner_audio_ui =
+      indicator->RegisterMediaStream(inner_wc, audio_devices);
+  inner_audio_ui->OnStarted(
+      base::BindLambdaForTesting(
+          [&inner_audio_stopped]() { inner_audio_stopped = true; }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+
+  // Capture on an unrelated non-panel `WebContents` is left untouched.
+  bool unregistered_audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> unregistered_audio_ui =
+      indicator->RegisterMediaStream(unregistered_contents.get(),
+                                     audio_devices);
+  unregistered_audio_ui->OnStarted(
+      base::BindLambdaForTesting([&unregistered_audio_stopped]() {
+        unregistered_audio_stopped = true;
+      }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+
+  flush_tasks();
+  EXPECT_TRUE(panel_audio_stopped);
+  EXPECT_TRUE(inner_audio_stopped);
+  EXPECT_FALSE(unregistered_audio_stopped);
+
+  // Capture completing while the panel `WebContents` is active stays running.
+  controller()->SetActiveWebContents(web_contents());
+  bool active_audio_stopped = false;
+  std::unique_ptr<content::MediaStreamUI> active_audio_ui =
+      indicator->RegisterMediaStream(web_contents(), audio_devices);
+  active_audio_ui->OnStarted(
+      base::BindLambdaForTesting(
+          [&active_audio_stopped]() { active_audio_stopped = true; }),
+      content::MediaStreamUI::SourceCallback(),
+      /*label=*/std::string(), /*screen_capture_ids=*/{},
+      content::MediaStreamUI::StateChangeCallback());
+  flush_tasks();
+  EXPECT_FALSE(active_audio_stopped);
 }
 
 }  // namespace contextual_tasks

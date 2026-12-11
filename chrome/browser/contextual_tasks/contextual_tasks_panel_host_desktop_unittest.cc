@@ -251,6 +251,20 @@ TEST_F(ContextualTasksPanelHostDesktopTest, NotifyObserversOnEntryHidden) {
 }
 
 TEST_F(ContextualTasksPanelHostDesktopTest,
+       NotifyObserversOnEntryHideCancelled) {
+  NiceMock<MockContextualTasksPanelHostObserver> observer;
+  panel_host_->AddObserver(&observer);
+
+  EXPECT_CALL(observer,
+              OnSurfaceStateChanged(
+                  ContextualTasksPanelHost::SurfaceState::kVisible,
+                  ContextualTasksPanelHost::StateChangeReason::kUserAction))
+      .Times(1);
+
+  panel_host_->OnEntryHideCancelled(nullptr);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopTest,
        CreateSidePanelViewInitializesWebView) {
   NiceMock<MockContextualTasksPanelHostObserver> observer;
   panel_host_->AddObserver(&observer);
