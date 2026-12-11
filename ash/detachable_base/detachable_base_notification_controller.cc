@@ -87,6 +87,8 @@ void DetachableBaseNotificationController::
 
 void DetachableBaseNotificationController::OnActiveUserSessionChanged(
     const AccountId& account_id) {
+  account_id_ = account_id;
+
   // Remove notification shown for the provious user.
   RemovePairingNotification();
 
@@ -108,17 +110,19 @@ void DetachableBaseNotificationController::ShowPairingNotificationIfNeeded() {
   if (Shell::Get()->session_controller()->IsUserSessionBlocked())
     return;
 
-  const UserSession* active_session =
-      Shell::Get()->session_controller()->GetUserSession(0);
-  if (!active_session)
+  const UserSession* session =
+      Shell::Get()->session_controller()->GetUserSessionByAccountId(
+          account_id_);
+  if (!session) {
     return;
+  }
 
   DetachableBasePairingStatus pairing_status =
       detachable_base_handler_->GetPairingStatus();
   if (pairing_status == DetachableBasePairingStatus::kNone)
     return;
 
-  const UserInfo& user_info = active_session->user_info;
+  const UserInfo& user_info = session->user_info;
   if (pairing_status == DetachableBasePairingStatus::kAuthenticated &&
       detachable_base_handler_->PairedBaseMatchesLastUsedByUser(user_info)) {
     // Set the current base as last used by the user.

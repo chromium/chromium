@@ -11,6 +11,7 @@
 #include "ash/public/cpp/session/session_observer.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
+#include "components/account_id/account_id.h"
 
 namespace ash {
 
@@ -66,6 +67,9 @@ class ASH_EXPORT DetachableBaseNotificationController
   void RemoveUpdateRequiredNotification();
 
   raw_ptr<DetachableBaseHandler> detachable_base_handler_;
+
+  // The user the notification is for.
+  AccountId account_id_;
 
   base::ScopedObservation<DetachableBaseHandler, DetachableBaseObserver>
       detachable_base_observation_{this};
