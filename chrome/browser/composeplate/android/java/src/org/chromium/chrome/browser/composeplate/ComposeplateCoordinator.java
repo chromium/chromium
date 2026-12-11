@@ -129,13 +129,8 @@ public class ComposeplateCoordinator {
      * Sets the visibility of the composeplate.
      *
      * @param visible Whether the composeplate should be visible.
-     * @param isCurrentPage whether the New Tab Page is the current page displayed to the user.
      */
-    public void setVisibility(boolean visible, boolean isCurrentPage) {
-        if (isCurrentPage && visible != mModel.get(ComposeplateProperties.IS_VISIBLE)) {
-            ComposeplateMetricsUtils.recordComposeplateImpression(visible);
-        }
-
+    public void setVisibility(boolean visible) {
         mModel.set(ComposeplateProperties.IS_VISIBLE, visible);
     }
 

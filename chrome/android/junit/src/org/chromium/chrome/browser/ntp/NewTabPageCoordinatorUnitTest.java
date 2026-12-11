@@ -873,7 +873,7 @@ public class NewTabPageCoordinatorUnitTest {
 
         verify(mMockSearchBox).setVoiceSearchButtonVisibility(eq(true));
         verify(mMockSearchBox).setLensButtonVisibility(eq(false));
-        verify(mMockComposeplate).setVisibility(eq(true), anyBoolean());
+        verify(mMockComposeplate).setVisibility(true);
     }
 
     @Test
@@ -1946,7 +1946,7 @@ public class NewTabPageCoordinatorUnitTest {
             verify(mMockComposeplate, never()).updateAiModeButtonUiConfig(any());
         }
         mCoordinator.updateActionButtonVisibility();
-        verify(mMockComposeplate, atLeastOnce()).setVisibility(eq(hasTargetConfig), anyBoolean());
+        verify(mMockComposeplate, atLeastOnce()).setVisibility(hasTargetConfig);
     }
 
     /**
@@ -2037,7 +2037,7 @@ public class NewTabPageCoordinatorUnitTest {
         verify(mMockSearchBox).setSearchBoxTextAppearance(eq(expectedStyle));
         verify(mMockSearchBox).setVoiceSearchButtonVisibility(eq(true));
         verify(mMockSearchBox).setLensButtonVisibility(eq(false));
-        verify(mMockComposeplate).setVisibility(eq(expectedComposeplateVisible), anyBoolean());
+        verify(mMockComposeplate).setVisibility(expectedComposeplateVisible);
     }
 
     @Test

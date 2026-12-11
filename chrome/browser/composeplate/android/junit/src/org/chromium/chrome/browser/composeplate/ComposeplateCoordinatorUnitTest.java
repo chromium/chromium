@@ -112,19 +112,11 @@ public class ComposeplateCoordinatorUnitTest {
 
     @Test
     public void testSetVisibility() {
-        HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        ComposeplateMetricsUtils.HISTOGRAM_COMPOSEPLATE_IMPRESSION, true);
-        mCoordinator.setVisibility(/* visible= */ true, /* isCurrentPage= */ true);
+        mCoordinator.setVisibility(/* visible= */ true);
         assertEquals(View.VISIBLE, mComposeplateView.getVisibility());
-        histogramWatcher.assertExpected();
 
-        histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        ComposeplateMetricsUtils.HISTOGRAM_COMPOSEPLATE_IMPRESSION, false);
-        mCoordinator.setVisibility(/* visible= */ false, /* isCurrentPage= */ true);
+        mCoordinator.setVisibility(/* visible= */ false);
         assertEquals(View.GONE, mComposeplateView.getVisibility());
-        histogramWatcher.assertExpected();
     }
 
     @Test
@@ -179,7 +171,7 @@ public class ComposeplateCoordinatorUnitTest {
         mCoordinator.setOptionalButtonClickListener(
                 mOriginalOnClickListener, ComposeplateViewButtonType.CREATE_IMAGE);
         mCoordinator.setOptionalButtonVisibility(/* visible= */ true);
-        mCoordinator.setVisibility(/* visible= */ false, /* isCurrentPage= */ false);
+        mCoordinator.setVisibility(/* visible= */ false);
 
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newBuilder()
@@ -198,7 +190,7 @@ public class ComposeplateCoordinatorUnitTest {
         ChromeFeatureList.NTP_AURORA_V2 + ":layout_type/" + LayoutType.BESIDE_MVT
     })
     public void testRecordButtonsImpression_besideMvtEnabled() {
-        mCoordinator.setVisibility(/* visible= */ true, /* isCurrentPage= */ false);
+        mCoordinator.setVisibility(/* visible= */ true);
         mCoordinator.setOptionalButtonClickListener(
                 mOriginalOnClickListener, ComposeplateViewButtonType.CREATE_IMAGE);
         mCoordinator.setOptionalButtonVisibility(/* visible= */ true);
@@ -217,7 +209,7 @@ public class ComposeplateCoordinatorUnitTest {
             @ComposeplateViewButtonType int trailingButtonType,
             @ComposeplateViewButtonType int optionalButtonType,
             boolean isOptionalButtonVisible) {
-        mCoordinator.setVisibility(/* visible= */ true, /* isCurrentPage= */ false);
+        mCoordinator.setVisibility(/* visible= */ true);
         mCoordinator.setTrailingButtonClickListener(mOriginalOnClickListener, trailingButtonType);
         mCoordinator.setOptionalButtonClickListener(mOriginalOnClickListener, optionalButtonType);
         mCoordinator.setOptionalButtonVisibility(isOptionalButtonVisible);
@@ -755,7 +747,7 @@ public class ComposeplateCoordinatorUnitTest {
     }
 
     private void verifyDefaultButtonsImpression() {
-        mCoordinator.setVisibility(/* visible= */ true, /* isCurrentPage= */ false);
+        mCoordinator.setVisibility(/* visible= */ true);
         HistogramWatcher histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecords(

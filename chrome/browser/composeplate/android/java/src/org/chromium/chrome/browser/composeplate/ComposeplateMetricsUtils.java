@@ -18,8 +18,6 @@ import java.lang.annotation.RetentionPolicy;
 @NullMarked
 public class ComposeplateMetricsUtils {
 
-    public static final String HISTOGRAM_COMPOSEPLATE_IMPRESSION =
-            "NewTabPage.Composeplate.Impression";
     public static final String HISTOGRAM_NTP_OMNIBOX_IMPRESSION2 =
             "NewTabPage.FakeSearchBox.Impression2";
     public static final String HISTOGRAM_COMPOSEPLATE_BUTTONS_IMPRESSION =
@@ -55,11 +53,6 @@ public class ComposeplateMetricsUtils {
      */
     public static void recordComposeplateClick(@ModuleTypeOnStartAndNtp int sectionType) {
         BrowserUiUtils.recordModuleClickHistogram(sectionType);
-    }
-
-    /** Records that the Composeplate row was displayed on the New Tab Page. */
-    public static void recordComposeplateImpression(boolean visible) {
-        RecordHistogram.recordBooleanHistogram(HISTOGRAM_COMPOSEPLATE_IMPRESSION, visible);
     }
 
     /**

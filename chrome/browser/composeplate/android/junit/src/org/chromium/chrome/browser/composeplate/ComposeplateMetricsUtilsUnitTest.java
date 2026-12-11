@@ -37,18 +37,6 @@ public class ComposeplateMetricsUtilsUnitTest {
     }
 
     @Test
-    public void testRecordComposeplateImpression() {
-        String histogramName = "NewTabPage.Composeplate.Impression";
-        var histogramWatcher = HistogramWatcher.newSingleRecordWatcher(histogramName, true);
-        ComposeplateMetricsUtils.recordComposeplateImpression(/* visible= */ true);
-        histogramWatcher.assertExpected();
-
-        histogramWatcher = HistogramWatcher.newSingleRecordWatcher(histogramName, false);
-        ComposeplateMetricsUtils.recordComposeplateImpression(/* visible= */ false);
-        histogramWatcher.assertExpected();
-    }
-
-    @Test
     public void testRecordFakeSearchBoxImpression() {
         String histogramName = "NewTabPage.FakeSearchBox.Impression2";
         var histogramWatcher = HistogramWatcher.newSingleRecordWatcher(histogramName, true);

@@ -1362,8 +1362,7 @@ public class NewTabPageCoordinator implements ModuleDelegateHost {
         // As long as mComposeplateCoordinator has been initialized, we should update its
         // visibility.
         if (mComposeplateCoordinator != null) {
-            mComposeplateCoordinator.setVisibility(
-                    mCanShowComposeplateButton == TriState.TRUE, mManager.isCurrentPage());
+            mComposeplateCoordinator.setVisibility(mCanShowComposeplateButton == TriState.TRUE);
         }
         updatePreviousButtonVisibilityAndRecordMetrics(
                 shouldShowVoiceSearchButton, shouldShowLensButton);

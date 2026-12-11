@@ -461,16 +461,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="NewTabPage.Composeplate.Impression" enum="BooleanVisible"
-    expires_after="2027-04-18">
-  <owner>hanxi@chromium.org</owner>
-  <owner>xinyiji@chromium.org</owner>
-  <summary>
-    Record whether the composeplate row is displayed on the New Tab Page. The
-    histogram is logged on New tab page and is Android-only.
-  </summary>
-</histogram>
-
 <histogram name="NewTabPage.ConcretePage" enum="NewTabPageConcretePage"
     expires_after="2027-04-11">
   <owner>romanarora@chromium.org</owner>
