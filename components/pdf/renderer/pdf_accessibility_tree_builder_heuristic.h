@@ -304,10 +304,11 @@ class PdfAccessibilityTreeBuilderHeuristic {
   ui::AXNodeData* CreateLineBreakingNode(ax::mojom::Role role,
                                          const std::string& language);
 
-  // Appends a list marker node with `name` and `bounds` to `item_node` and
-  // updates the bounds of `item_node` and the innermost list level.
-  void AddListMarkerToNode(const std::string& name,
-                           const gfx::RectF& bounds,
+  // Appends a list marker node for the run at `text_run_index` to `item_node`,
+  // records the marker characters in `consumed_list_marker_`, and updates
+  // `item_text_x` and bounds on the innermost list level.
+  void AddListMarkerForRun(size_t text_run_index,
+                           const ListMarkerKind& marker_kind,
                            ui::AXNodeData* item_node);
 
   // Appends inline text box and static text nodes for the text run at

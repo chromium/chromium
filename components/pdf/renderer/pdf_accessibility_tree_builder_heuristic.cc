@@ -2126,6 +2126,21 @@ bool StartsIndentedSublist(const TextRunContext& run_context,
   return run_x <= marker_x + max_nest;
 }
 
+// Returns the right edge of the visual line starting at `run_index`, staying
+// within its table cell if one is active.
+float GetLineRightEdgeInScope(const PageLayoutData& layout, size_t run_index) {
+  if (!layout.active_cell_text_run_indices.empty()) {
+    const base::span<const size_t> cell_runs =
+        layout.active_cell_text_run_indices;
+    const auto it = std::ranges::lower_bound(cell_runs, run_index);
+    CHECK(it != cell_runs.end() && *it == run_index);
+    return GetLineRightEdgeForSubset(
+        layout.text_runs,
+        cell_runs.subspan(static_cast<size_t>(it - cell_runs.begin())));
+  }
+  return GetLineRightEdge(layout.text_runs, run_index);
+}
+
 // Checks whether the first line after the marker run at `marker_run_index`
 // that starts with an ordered marker of the same type continues
 // `marker_kind`'s numbering in the same column, within
@@ -2140,22 +2155,28 @@ OrderedListCheck IsOrderedListStartConfirmed(
   const float marker_x = layout.text_runs[marker_run_index].bounds.x();
 
   // Start after the item text run, which follows a standalone marker.
-  const size_t first_run_index =
-      marker_run_index +
-      (marker_kind.form == ListMarkerForm::kStandalone ? 2 : 1);
+  // `GetNeighborRunIndices()` stays within the cell for a table run and stops
+  // at table boundaries for a page run.
+  size_t prev_run_index = marker_run_index;
+  std::optional<size_t> run_index =
+      GetNeighborRunIndices(layout, marker_run_index).next;
+  if (marker_kind.form == ListMarkerForm::kStandalone &&
+      run_index.has_value()) {
+    prev_run_index = *run_index;
+    run_index = GetNeighborRunIndices(layout, *run_index).next;
+  }
   size_t lines_count = 0;
-  for (size_t i = first_run_index; i < layout.text_runs.size(); ++i) {
-    // A table ends the candidate list.
-    if (layout.table_text_run_indices->contains(i)) {
-      return {};
-    }
+  for (; run_index.has_value();
+       prev_run_index = *run_index,
+       run_index = GetNeighborRunIndices(layout, *run_index).next) {
     const chrome_pdf::AccessibilityTextRunInfo& prev_run =
-        layout.text_runs[i - 1];
-    const chrome_pdf::AccessibilityTextRunInfo& run = layout.text_runs[i];
+        layout.text_runs[prev_run_index];
+    const chrome_pdf::AccessibilityTextRunInfo& run =
+        layout.text_runs[*run_index];
     if (AreRunsOnSameLine(prev_run, run)) {
       continue;
     }
-    const TextRunContext run_context = GetTextRunContext(layout, i);
+    const TextRunContext run_context = GetTextRunContext(layout, *run_index);
     // Only a line in the marker's column joins its list, so an indented "(i)"
     // under "(a)" is read as a Roman numeral, not the letter "i".
     const bool is_aligned =
@@ -2174,13 +2195,12 @@ OrderedListCheck IsOrderedListStartConfirmed(
       return {.kind = marker_kind, .lookahead_lines = lines_count};
     }
     // A paragraph gap right after the marker's line suggests a numbered
-    // heading followed by body text (e.g. "1. Introduction").
-    //
-    // A sublist may follow a gap, though, e.g. "81. Notify the board of:"
-    // followed by indented bullets.
+    // heading followed by body text (e.g. "1. Introduction"), except when a
+    // sublist follows the gap (e.g. "81. Notify the board of:" before indented
+    // bullets).
     if (lines_count == 0 &&
         BreakParagraphByLineSpacing(
-            GetTextRunContext(layout, i - 1),
+            GetTextRunContext(layout, prev_run_index),
             page_properties.paragraph_spacing_threshold) &&
         !StartsIndentedSublist(run_context, next_marker_kind, marker_x)) {
       return {};
@@ -2482,13 +2502,15 @@ bool BreakAtListBoundary(
     return true;
   }
   const float next_x = next_run_context.run->bounds.x();
+  const std::optional<size_t> prev_run_index =
+      GetNeighborRunIndices(layout, next_run_index).previous;
+  CHECK(prev_run_index.has_value());
   const chrome_pdf::AccessibilityTextRunInfo& prev_line_run =
-      GetRunSkippingSmallRaisedRun(
-          GetTextRunContext(layout, next_run_index - 1));
+      GetRunSkippingSmallRaisedRun(GetTextRunContext(layout, *prev_run_index));
   const float font_size_px = PointsToPixels(prev_line_run.style.font_size);
   const bool prev_line_ends_short =
       prev_line_run.bounds.right() <
-      GetLineRightEdge(layout.text_runs, next_run_index) -
+      GetLineRightEdgeInScope(layout, next_run_index) -
           kWrapRightEdgeToleranceEm * font_size_px;
   if (next_x >= level.marker_x - kListIndentThreshold) {
     // A line indented past both wrap columns (the marker and the item text)
@@ -3161,6 +3183,20 @@ void PopListLevels(std::vector<ListLevel>& levels,
   levels.resize(levels_to_keep);
 }
 
+// Grows each open list in `list_levels`, and its last item if that isn't
+// `block_node` itself, to include the bounds of `block_node`.
+void UnionListLevelBounds(base::span<const ListLevel> list_levels,
+                          const ui::AXNodeData* block_node) {
+  for (const ListLevel& list_level : list_levels) {
+    list_level.list->relative_bounds.bounds.Union(
+        block_node->relative_bounds.bounds);
+    if (list_level.last_item && list_level.last_item != block_node) {
+      list_level.last_item->relative_bounds.bounds.Union(
+          block_node->relative_bounds.bounds);
+    }
+  }
+}
+
 }  // namespace
 
 // This class is used as part of our heuristic to determine which text runs live
@@ -3489,36 +3525,10 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
     }
 
     if (list_marker_kind.form != ListMarkerForm::kNone) {
-      CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
-      gfx::RectF marker_bounds = text_run.bounds;
-      float item_text_x;
-      size_t item_start_char_index;
-      if (list_marker_kind.form == ListMarkerForm::kCombined) {
-        const ListMarkerPrefix prefix = GetListMarkerPrefix(run_context.chars);
-        consumed_list_marker_ = ConsumedListMarker{
-            .run_index = text_run_index, .chars_to_skip = prefix.char_count};
-        marker_bounds.set_width(prefix.marker_width);
-        item_text_x = text_run.bounds.x() +
-                      GetCharsWidth(run_context.chars.first(prefix.char_count));
-        item_start_char_index =
-            page_layout_.text_run_start_indices[text_run_index] +
-            prefix.char_count;
-      } else {
-        CHECK_EQ(list_marker_kind.form, ListMarkerForm::kStandalone);
-        // Standalone markers are only classified when item text follows in
-        // `next_run`.
-        CHECK(run_context.next_run);
-        consumed_list_marker_ = ConsumedListMarker{
-            .run_index = text_run_index, .chars_to_skip = text_run.len};
-        item_text_x = run_context.next_run->bounds.x();
-        item_start_char_index =
-            page_layout_.text_run_start_indices[text_run_index + 1];
-      }
-      list_levels_.back().item_text_x = item_text_x;
-      list_levels_.back().last_item_start_char_index = item_start_char_index;
-
-      AddListMarkerToNode(GetListMarkerName(run_context, list_marker_kind),
-                          marker_bounds, block_node);
+      AddListMarkerForRun(text_run_index, list_marker_kind, block_node);
+      list_levels_.back().last_item_start_char_index =
+          page_layout_.text_run_start_indices[text_run_index] +
+          consumed_list_marker_->chars_to_skip;
       // Standalone runs consist solely of the marker, so proceed to the next
       // run. Combined runs fall through to process the remaining item text.
       if (list_marker_kind.form == ListMarkerForm::kStandalone) {
@@ -3640,14 +3650,7 @@ void PdfAccessibilityTreeBuilderHeuristic::BuildPageTree() {
     }
 
     if (features::IsPdfAccessibilityHeuristicEnhancementsEnabled()) {
-      for (const ListLevel& list_level : list_levels_) {
-        list_level.list->relative_bounds.bounds.Union(
-            block_node->relative_bounds.bounds);
-        if (list_level.last_item && list_level.last_item != block_node) {
-          list_level.last_item->relative_bounds.bounds.Union(
-              block_node->relative_bounds.bounds);
-        }
-      }
+      UnionListLevelBounds(list_levels_, block_node);
     }
 
     // A figure block stays open across its entire graphic text range and closes
@@ -3953,19 +3956,44 @@ ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::CreateListItemNode(
   return block_node;
 }
 
-void PdfAccessibilityTreeBuilderHeuristic::AddListMarkerToNode(
-    const std::string& name,
-    const gfx::RectF& bounds,
+void PdfAccessibilityTreeBuilderHeuristic::AddListMarkerForRun(
+    size_t text_run_index,
+    const ListMarkerKind& marker_kind,
     ui::AXNodeData* item_node) {
+  CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
   CHECK(!list_levels_.empty());
+  const TextRunContext run_context =
+      GetTextRunContext(page_layout_, text_run_index);
+  gfx::RectF marker_bounds = run_context.run->bounds;
+  float item_text_x;
+  if (marker_kind.form == ListMarkerForm::kCombined) {
+    const ListMarkerPrefix prefix = GetListMarkerPrefix(run_context.chars);
+    consumed_list_marker_ = ConsumedListMarker{
+        .run_index = text_run_index, .chars_to_skip = prefix.char_count};
+    marker_bounds.set_width(prefix.marker_width);
+    item_text_x = run_context.run->bounds.x() +
+                  GetCharsWidth(run_context.chars.first(prefix.char_count));
+  } else {
+    CHECK_EQ(marker_kind.form, ListMarkerForm::kStandalone);
+    // Standalone markers are only classified when item text follows in
+    // `next_run`.
+    CHECK(run_context.next_run);
+    consumed_list_marker_ = ConsumedListMarker{
+        .run_index = text_run_index, .chars_to_skip = run_context.run->len};
+    item_text_x = run_context.next_run->bounds.x();
+  }
+  list_levels_.back().item_text_x = item_text_x;
+
   ui::AXNodeData* marker = builder_->CreateAndAppendNode(
       ax::mojom::Role::kListMarker, ax::mojom::Restriction::kReadOnly);
-  marker->AddStringAttribute(ax::mojom::StringAttribute::kName, name);
+  marker->AddStringAttribute(ax::mojom::StringAttribute::kName,
+                             GetListMarkerName(run_context, marker_kind));
   marker->AddStringAttribute(ax::mojom::StringAttribute::kHtmlTag, "::marker");
   // Text run bounds are relative to the page, so offset them by the page node
   // bounds, matching inline text boxes.
   marker->relative_bounds.bounds =
-      bounds + builder_->page_node()->relative_bounds.bounds.OffsetFromOrigin();
+      marker_bounds +
+      builder_->page_node()->relative_bounds.bounds.OffsetFromOrigin();
   item_node->child_ids.push_back(marker->id);
   item_node->relative_bounds.bounds.Union(marker->relative_bounds.bounds);
   list_levels_.back().list->relative_bounds.bounds.Union(
