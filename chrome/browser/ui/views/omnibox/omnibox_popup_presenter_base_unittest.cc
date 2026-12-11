@@ -18,11 +18,18 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
+#include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_presenter_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h"
+#include "chrome/browser/ui/views/omnibox/test_location_bar.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/test/base/testing_profile.h"
+#include "chrome/test/views/chrome_views_test_base.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
+#include "components/omnibox/common/omnibox_features.h"
+#include "content/public/test/test_web_contents_factory.h"
+#include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/compositor/test/test_utils.h"
 #include "ui/gfx/geometry/rect.h"
@@ -907,4 +914,279 @@ TEST_F(OmniboxPopupPresenterBaseTest,
   RunPostedTasks();
 
   EXPECT_EQ(presenter->create_count(), 0);
+}
+
+// `OmniboxPopupPresenter` subclass that counts WebUI content creation attempts
+// instead of building a real WebContents, exercising the production strategy
+// selection on `omnibox::kOmniboxWebUIPopupDeferCreation`. Requires
+// `kOmniboxWebUIPopupDeferCreation` to be enabled so the base constructor does
+// not call `CreateWebUIContent()` eagerly.
+class TestCountingOmniboxPopupPresenter : public OmniboxPopupPresenter {
+ public:
+  using OmniboxPopupPresenter::OmniboxPopupPresenter;
+
+  int create_count() const { return create_count_; }
+
+ protected:
+  std::unique_ptr<OmniboxPopupWebUIBaseContent> CreateWebUIContent(
+      std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents)
+      override {
+    ++create_count_;
+    return nullptr;
+  }
+
+ private:
+  int create_count_ = 0;
+};
+
+// Base fixture for testing `kOmniboxWebUIPopupDeferUntilFirstTabPaint` and its
+// composition with `kOmniboxWebUIPopupCreateOnFocus` using test `WebContents`.
+class OmniboxPopupPresenterFirstTabPaintTestBase : public ChromeViewsTestBase {
+ public:
+  void SetUp() override {
+    ChromeViewsTestBase::SetUp();
+    profile_ = TestingProfile::Builder().Build();
+    web_contents_factory_ = std::make_unique<content::TestWebContentsFactory>();
+    tab_ = CreateTab();
+    location_bar_.set_profile(profile_.get());
+    location_bar_.set_web_contents(tab_);
+    controller_ = std::make_unique<OmniboxController>(
+        std::make_unique<TestOmniboxClient>());
+  }
+
+  void TearDown() override {
+    controller_.reset();
+    location_bar_.set_web_contents(nullptr);
+    location_bar_.set_profile(nullptr);
+    tab_ = nullptr;
+    web_contents_factory_.reset();
+    profile_.reset();
+    ChromeViewsTestBase::TearDown();
+  }
+
+ protected:
+  // The dummy delegate has no location bar widget, so tests drive
+  // `OnBrowserWindowPresented()` directly.
+  std::unique_ptr<TestCountingOmniboxPopupPresenter> CreatePresenter() {
+    return std::make_unique<TestCountingOmniboxPopupPresenter>(
+        &location_bar_, delegate_, controller_.get());
+  }
+
+  content::WebContents* CreateTab() {
+    return web_contents_factory_->CreateWebContents(profile_.get());
+  }
+
+  void SetActiveTab(content::WebContents* tab) {
+    location_bar_.set_web_contents(tab);
+  }
+
+  void set_location_bar_widget(views::Widget* widget) {
+    delegate_.set_location_bar_widget(widget);
+  }
+
+  void PaintActiveTab() {
+    content::WebContentsTester::For(location_bar_.GetWebContents())
+        ->TestDidFirstVisuallyNonEmptyPaint();
+  }
+
+  void RunPostedTasks() { task_environment()->RunUntilIdle(); }
+
+  Profile* profile() { return profile_.get(); }
+
+ private:
+  std::unique_ptr<TestingProfile> profile_;
+  std::unique_ptr<content::TestWebContentsFactory> web_contents_factory_;
+  raw_ptr<content::WebContents> tab_ = nullptr;
+  TestLocationBar location_bar_;
+  DummyOmniboxPopupPresenterDelegate delegate_;
+  std::unique_ptr<OmniboxController> controller_;
+};
+
+class OmniboxPopupPresenterFirstTabPaintTest
+    : public OmniboxPopupPresenterFirstTabPaintTestBase,
+      public testing::WithParamInterface<bool> {
+ public:
+  OmniboxPopupPresenterFirstTabPaintTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupDeferCreation,
+        {{omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.name,
+          IsDeferUntilFirstTabPaintEnabled() ? "true" : "false"}});
+  }
+
+ protected:
+  static bool IsDeferUntilFirstTabPaintEnabled() { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         OmniboxPopupPresenterFirstTabPaintTest,
+                         testing::Bool());
+
+TEST_P(OmniboxPopupPresenterFirstTabPaintTest,
+       CreatesContentAfterFirstTabPaint) {
+  auto presenter = CreatePresenter();
+  presenter->OnBrowserWindowPresented();
+  // Repeat presentation calls are ignored.
+  presenter->OnBrowserWindowPresented();
+  RunPostedTasks();
+  if (!IsDeferUntilFirstTabPaintEnabled()) {
+    EXPECT_EQ(presenter->create_count(), 1);
+    return;
+  }
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  // Early auto-focus (e.g. NTP startup after window presentation) does not
+  // bypass waiting for the active tab's first paint.
+  presenter->OnOmniboxFocused();
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  PaintActiveTab();
+  EXPECT_EQ(presenter->create_count(), 0);
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 1);
+}
+
+TEST_P(OmniboxPopupPresenterFirstTabPaintTest,
+       CreatesContentWhenTabPaintedBeforeWindow) {
+  auto presenter = CreatePresenter();
+  PaintActiveTab();
+  presenter->OnBrowserWindowPresented();
+  EXPECT_EQ(presenter->create_count(), 0);
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 1);
+}
+
+TEST_P(OmniboxPopupPresenterFirstTabPaintTest,
+       CreatesContentWhenNoTabOrUnpaintedTabDestroyed) {
+  // 1) No active tab at window presentation: prewarms right away.
+  SetActiveTab(nullptr);
+  auto tabless_presenter = CreatePresenter();
+  tabless_presenter->OnBrowserWindowPresented();
+  RunPostedTasks();
+  EXPECT_EQ(tabless_presenter->create_count(), 1);
+
+  // 2) Active tab destroyed before painting: unblocks prewarming.
+  std::unique_ptr<content::WebContents> transient_tab =
+      content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+  SetActiveTab(transient_tab.get());
+  auto presenter = CreatePresenter();
+  presenter->OnBrowserWindowPresented();
+  RunPostedTasks();
+  if (!IsDeferUntilFirstTabPaintEnabled()) {
+    EXPECT_EQ(presenter->create_count(), 1);
+    SetActiveTab(nullptr);
+    return;
+  }
+  EXPECT_EQ(presenter->create_count(), 0);
+
+  SetActiveTab(nullptr);
+  transient_tab.reset();
+  RunPostedTasks();
+  EXPECT_EQ(presenter->create_count(), 1);
+}
+
+TEST_F(OmniboxPopupPresenterFirstTabPaintTestBase, ComposesWithCreateOnFocus) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupDeferCreation,
+      {{omnibox::kOmniboxWebUIPopupCreateOnFocus.name, "true"},
+       {omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.name, "true"}});
+
+  // 1) Unfocused window: never creates a popup even after tab paint, then
+  //    creates immediately once the omnibox is focused.
+  auto unfocused_presenter = CreatePresenter();
+  unfocused_presenter->OnBrowserWindowPresented();
+  PaintActiveTab();
+  RunPostedTasks();
+  EXPECT_EQ(unfocused_presenter->create_count(), 0);
+
+  unfocused_presenter->OnOmniboxFocused();
+  EXPECT_EQ(unfocused_presenter->create_count(), 1);
+
+  // 2) Focused window (e.g. NTP startup): waits for tab paint despite early
+  //    focus, then creates once the tab paints.
+  SetActiveTab(CreateTab());
+  auto focused_presenter = CreatePresenter();
+  focused_presenter->OnOmniboxFocused();
+  focused_presenter->OnBrowserWindowPresented();
+  RunPostedTasks();
+  EXPECT_EQ(focused_presenter->create_count(), 0);
+
+  PaintActiveTab();
+  RunPostedTasks();
+  EXPECT_EQ(focused_presenter->create_count(), 1);
+
+  // 3) Window presents first, then omnibox is focused before the active tab
+  //    paints: `OnOmniboxFocused()` still waits for the tab to paint, then
+  //    creates once the tab paints.
+  SetActiveTab(CreateTab());
+  auto focused_after_presentation_presenter = CreatePresenter();
+  focused_after_presentation_presenter->OnBrowserWindowPresented();
+  focused_after_presentation_presenter->OnOmniboxFocused();
+  EXPECT_EQ(focused_after_presentation_presenter->create_count(), 0);
+  RunPostedTasks();
+  EXPECT_EQ(focused_after_presentation_presenter->create_count(), 0);
+
+  PaintActiveTab();
+  RunPostedTasks();
+  EXPECT_EQ(focused_after_presentation_presenter->create_count(), 1);
+}
+
+// Hiding or closing the browser widget before an unpainted active tab is
+// destroyed (e.g. during window teardown) suppresses the deferred prewarm task.
+TEST_F(OmniboxPopupPresenterFirstTabPaintTestBase,
+       DoesNotCreateContentWhenWidgetHiddenOrClosedBeforeTabDestroyed) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(
+      omnibox::kOmniboxWebUIPopupDeferCreation,
+      {{omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.name, "true"}});
+
+  // 1) Browser widget hidden before the unpainted active tab is destroyed.
+  {
+    std::unique_ptr<views::Widget> hidden_widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    hidden_widget->Show();
+    set_location_bar_widget(hidden_widget.get());
+
+    std::unique_ptr<content::WebContents> transient_tab =
+        content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+    SetActiveTab(transient_tab.get());
+    auto presenter = CreatePresenter();
+    presenter->OnBrowserWindowPresented();
+
+    hidden_widget->Hide();
+    SetActiveTab(nullptr);
+    transient_tab.reset();
+    RunPostedTasks();
+    EXPECT_EQ(presenter->create_count(), 0);
+
+    presenter.reset();
+    set_location_bar_widget(nullptr);
+  }
+
+  // 2) Browser widget closed before the unpainted active tab is destroyed.
+  {
+    std::unique_ptr<views::Widget> closing_widget =
+        CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+    closing_widget->Show();
+    set_location_bar_widget(closing_widget.get());
+
+    std::unique_ptr<content::WebContents> transient_tab =
+        content::WebContentsTester::CreateTestWebContents(profile(), nullptr);
+    SetActiveTab(transient_tab.get());
+    auto presenter = CreatePresenter();
+    presenter->OnBrowserWindowPresented();
+
+    closing_widget->Close();
+    SetActiveTab(nullptr);
+    transient_tab.reset();
+    RunPostedTasks();
+    EXPECT_EQ(presenter->create_count(), 0);
+
+    presenter.reset();
+    set_location_bar_widget(nullptr);
+  }
 }

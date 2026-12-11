@@ -29,6 +29,9 @@ class TestLocationBar : public LocationBar {
 
   void set_omnibox_view(OmniboxViewViews* view) { omnibox_view_ = view; }
   void set_profile(Profile* profile) { profile_ = profile; }
+  void set_web_contents(content::WebContents* web_contents) {
+    web_contents_ = web_contents;
+  }
   void set_bounds(const gfx::Rect& bounds) { bounds_ = bounds; }
   void set_bounds_in_screen(const gfx::Rect& bounds_in_screen) {
     bounds_in_screen_ = bounds_in_screen;
@@ -77,6 +80,7 @@ class TestLocationBar : public LocationBar {
   raw_ptr<LocationBarModel> location_bar_model_ = nullptr;
   raw_ptr<OmniboxViewViews> omnibox_view_ = nullptr;
   raw_ptr<Profile> profile_ = nullptr;
+  raw_ptr<content::WebContents> web_contents_ = nullptr;
   gfx::Rect bounds_{0, 0, 800, 34};
   gfx::Rect bounds_in_screen_{100, 50, 800, 34};
 };

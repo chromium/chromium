@@ -26,9 +26,12 @@ OmniboxPopupPresenter::OmniboxPopupPresenter(
                                 presenter_delegate,
                                 controller,
                                 OmniboxPopupContentConfig::ForClassic()) {
-  // If the content is not created here, it is created once the omnibox is
-  // focused and the window has presented (`kOnOmniboxFocus`), or from `Show()`.
-  // `OmniboxPopupViewWebUI` reads the content only while the popup is shown.
+  // If the content is not created eagerly here, it is prewarmed after the
+  // window presents (`kAfterWindowPresentation`, or once the omnibox is also
+  // focused with `kOnOmniboxFocus`; optionally also waiting for the active
+  // tab's first paint via `kOmniboxWebUIPopupDeferUntilFirstTabPaint`), or
+  // created on demand by `Show()`. `OmniboxPopupViewWebUI` reads the content
+  // only while the popup is shown.
   ApplyWebUIContentCreationStrategy(omnibox::kOmniboxWebUIPopupDeferCreation);
 
   // By initializing `content_height_` to 1, we ensure the widget starts 1px
@@ -63,6 +66,10 @@ OmniboxPopupPresenter::GetDeferredWebUIContentCreationStrategy() const {
   return omnibox::kOmniboxWebUIPopupCreateOnFocus.Get()
              ? WebUIContentCreationStrategy::kOnOmniboxFocus
              : WebUIContentCreationStrategy::kAfterWindowPresentation;
+}
+
+bool OmniboxPopupPresenter::ShouldDeferPrewarmUntilFirstTabPaint() const {
+  return omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.Get();
 }
 
 bool OmniboxPopupPresenter::ShouldHideForInitialLayout() const {

@@ -240,9 +240,11 @@ BASE_FEATURE(kOmniboxAimDeferShowUntilVisualStateReadyWithFullWebUI, DISABLED);
 BASE_FEATURE(kOmniboxAimPopupDeferCreation, enable_if(IS_CHROMEOS));
 // When enabled, the WebUI omnibox popup that shows suggestions does not create
 // its WebUI content (and so its WebContents and renderer) while the browser
-// window is built. It creates it after the browser window's first
-// presentation, or earlier if the popup is shown. See `OmniboxPopupPresenter`
-// and `kOmniboxWebUIPopupCreateOnFocus`.
+// window is built. Instead, it prewarms after the browser window's first
+// presentation (and optionally after the active tab's first paint and/or
+// omnibox focus), or creates the content earlier if the popup is shown. See
+// `OmniboxPopupPresenter`, `kOmniboxWebUIPopupCreateOnFocus`, and
+// `kOmniboxWebUIPopupDeferUntilFirstTabPaint`.
 // Enabled on ChromeOS, like `kOmniboxAimPopupDeferCreation`.
 BASE_FEATURE(kOmniboxWebUIPopupDeferCreation, enable_if(IS_CHROMEOS));
 // When enabled, the Omnibox WebUI popup will defer showing until the WebUI has

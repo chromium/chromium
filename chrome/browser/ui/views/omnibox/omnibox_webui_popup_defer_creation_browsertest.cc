@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_view.h"
 #include "chrome/browser/ui/omnibox/omnibox_popup_webui_creation.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_view.h"
 #include "chrome/browser/ui/views/location_bar/webui_location_bar.h"
@@ -28,8 +29,10 @@
 #include "components/omnibox/browser/autocomplete_input.h"
 #include "components/omnibox/common/omnibox_features.h"
 #include "components/viz/common/frame_timing_details.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
+#include "content/public/common/referrer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
@@ -279,6 +282,198 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_FALSE(new_host->GetWebUIContent());
 
   new_location_bar->SetFocusWithin(true);
+  OmniboxPopupWebUIBaseContent* content = new_host->GetWebUIContent();
+  ASSERT_TRUE(content);
+  EXPECT_FALSE(new_host->IsShown());
+  EXPECT_TRUE(content::WaitForLoadStop(content->GetWrappedWebContents()));
+  CloseBrowserSynchronously(new_browser);
+}
+
+// Tests `omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint`: prewarming waits
+// for both the browser window's first presentation and the active tab's first
+// visually non-empty paint.
+class OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest
+    : public OmniboxWebUIPopupDeferCreationBrowserTest {
+ public:
+  OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest() {
+    defer_until_tab_paint_feature_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupDeferCreation,
+        {{omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.name, "true"}});
+  }
+
+ protected:
+  void VerifyDefersUntilActiveTabFirstPaint() {
+    BrowserWindowInterface* new_browser = CreateBrowserWindow(
+        BrowserWindowCreateParams(browser()->GetProfile(),
+                                  /*from_user_gesture=*/true));
+    std::unique_ptr<content::WebContents> pending_tab =
+        content::WebContents::Create(
+            content::WebContents::CreateParams(browser()->GetProfile()));
+    content::WebContents* raw_tab = pending_tab.get();
+    const GURL url("data:text/html,page");
+    content::TestNavigationManager navigation(raw_tab, url);
+    new_browser->GetTabStripModel()->AppendWebContents(std::move(pending_tab),
+                                                       /*foreground=*/true);
+    raw_tab->GetController().LoadURL(url, content::Referrer(),
+                                     ui::PAGE_TRANSITION_TYPED, std::string());
+    ASSERT_TRUE(navigation.WaitForRequestStart());
+
+    new_browser->GetWindow()->Show();
+    BrowserView* browser_view =
+        BrowserView::GetBrowserViewForBrowser(new_browser);
+    LocationBar* new_location_bar = browser_view->GetLocationBar();
+    ASSERT_TRUE(new_location_bar);
+    OmniboxPopupHost* new_host =
+        new_location_bar->GetOmniboxPopupView()->popup_host();
+    ASSERT_TRUE(new_host);
+    ASSERT_EQ(new_location_bar->GetWebContents(), raw_tab);
+
+    ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+    ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+    EXPECT_FALSE(raw_tab->CompletedFirstVisuallyNonEmptyPaint());
+    EXPECT_FALSE(new_host->GetWebUIContent());
+
+    // Focusing the omnibox before the tab paints (as NTP auto-focus does) still
+    // waits for the active tab's first paint.
+    if (LocationBarView* view = browser_view->GetLocationBarView()) {
+      view->OnOmniboxFocused();
+    } else {
+      static_cast<WebUILocationBar*>(new_location_bar)
+          ->SetFocusWithin(/*focused=*/true);
+    }
+    EXPECT_FALSE(new_host->GetWebUIContent());
+
+    ASSERT_TRUE(navigation.WaitForNavigationFinished());
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return new_host->GetWebUIContent() != nullptr; }));
+    EXPECT_FALSE(new_host->IsShown());
+    EXPECT_TRUE(content::WaitForLoadStop(
+        new_host->GetWebUIContent()->GetWrappedWebContents()));
+    CloseBrowserSynchronously(new_browser);
+  }
+
+ private:
+  base::test::ScopedFeatureList defer_until_tab_paint_feature_;
+};
+
+// Presenting a window while its initial tab navigation has not yet painted, and
+// focusing its omnibox early, does not prewarm the popup; completing the tab's
+// navigation and first visually non-empty paint prewarms it.
+IN_PROC_BROWSER_TEST_F(OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest,
+                       DefersUntilActiveTabFirstPaint) {
+  VerifyDefersUntilActiveTabFirstPaint();
+}
+
+// Opening the popup before the active tab paints creates the content on
+// demand, and the prewarm after the tab paints keeps that content.
+IN_PROC_BROWSER_TEST_F(OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest,
+                       KeepsContentCreatedBeforeFirstTabPaint) {
+  BrowserWindowInterface* new_browser = CreateBrowserWindow(
+      BrowserWindowCreateParams(browser()->GetProfile(),
+                                /*from_user_gesture=*/true));
+  std::unique_ptr<content::WebContents> pending_tab =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(browser()->GetProfile()));
+  content::WebContents* raw_tab = pending_tab.get();
+  const GURL url("data:text/html,page");
+  content::TestNavigationManager navigation(raw_tab, url);
+  new_browser->GetTabStripModel()->AppendWebContents(std::move(pending_tab),
+                                                     /*foreground=*/true);
+  raw_tab->GetController().LoadURL(url, content::Referrer(),
+                                   ui::PAGE_TRANSITION_TYPED, std::string());
+  ASSERT_TRUE(navigation.WaitForRequestStart());
+
+  new_browser->GetWindow()->Show();
+  BrowserView* browser_view =
+      BrowserView::GetBrowserViewForBrowser(new_browser);
+  OmniboxPopupHost* new_host =
+      browser_view->GetLocationBar()->GetOmniboxPopupView()->popup_host();
+  ASSERT_TRUE(new_host);
+  ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+  EXPECT_FALSE(new_host->GetWebUIContent());
+
+  new_host->Show();
+  OmniboxPopupWebUIBaseContent* content = new_host->GetWebUIContent();
+  ASSERT_TRUE(content);
+  new_host->Hide();
+
+  ASSERT_TRUE(navigation.WaitForNavigationFinished());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return raw_tab->CompletedFirstVisuallyNonEmptyPaint(); }));
+  // Let the posted prewarm task run.
+  ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+  EXPECT_EQ(new_host->GetWebUIContent(), content);
+  CloseBrowserSynchronously(new_browser);
+}
+
+// Exercises `kOmniboxWebUIPopupDeferUntilFirstTabPaint` with `WebUILocationBar`
+// (Webium).
+class OmniboxWebUIPopupDeferUntilFirstTabPaintWebUILocationBarBrowserTest
+    : public OmniboxWebUIPopupDeferUntilFirstTabPaintBrowserTest {
+ public:
+  OmniboxWebUIPopupDeferUntilFirstTabPaintWebUILocationBarBrowserTest() {
+    webui_location_bar_features_.InitWithFeatures(
+        {features::kInitialWebUI, features::kWebUILocationBar}, {});
+  }
+
+ private:
+  base::test::ScopedFeatureList webui_location_bar_features_;
+};
+
+IN_PROC_BROWSER_TEST_F(
+    OmniboxWebUIPopupDeferUntilFirstTabPaintWebUILocationBarBrowserTest,
+    DefersUntilActiveTabFirstPaint) {
+  ASSERT_FALSE(
+      BrowserView::GetBrowserViewForBrowser(browser())->GetLocationBarView());
+  VerifyDefersUntilActiveTabFirstPaint();
+}
+
+// Tests combining `kOmniboxWebUIPopupCreateOnFocus` with
+// `kOmniboxWebUIPopupDeferUntilFirstTabPaint`.
+class OmniboxWebUIPopupDeferUntilFirstTabPaintAndFocusBrowserTest
+    : public OmniboxWebUIPopupDeferCreationBrowserTest {
+ public:
+  OmniboxWebUIPopupDeferUntilFirstTabPaintAndFocusBrowserTest() {
+    feature_list_.InitAndEnableFeatureWithParameters(
+        omnibox::kOmniboxWebUIPopupDeferCreation,
+        {{omnibox::kOmniboxWebUIPopupCreateOnFocus.name, "true"},
+         {omnibox::kOmniboxWebUIPopupDeferUntilFirstTabPaint.name, "true"}});
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+// An unfocused window still does not prewarm the popup after its tab paints;
+// focusing the omnibox afterwards creates it immediately.
+IN_PROC_BROWSER_TEST_F(
+    OmniboxWebUIPopupDeferUntilFirstTabPaintAndFocusBrowserTest,
+    CreatesContentOnlyOnceTabPaintedAndOmniboxFocused) {
+  BrowserWindowInterface* new_browser = CreateBrowserWindow(
+      BrowserWindowCreateParams(browser()->GetProfile(),
+                                /*from_user_gesture=*/true));
+  chrome::AddSelectedTabWithURL(new_browser, GURL("data:text/html,page"),
+                                ui::PAGE_TRANSITION_AUTO_TOPLEVEL);
+  new_browser->GetWindow()->Show();
+  BrowserView* browser_view =
+      BrowserView::GetBrowserViewForBrowser(new_browser);
+  LocationBarView* new_location_bar =
+      browser_view->toolbar()->location_bar_view();
+  OmniboxPopupHost* new_host =
+      new_location_bar->GetOmniboxPopupView()->popup_host();
+  ASSERT_TRUE(new_host);
+  content::WebContents* active_tab = new_location_bar->GetWebContents();
+  ASSERT_TRUE(active_tab);
+
+  ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return active_tab->CompletedFirstVisuallyNonEmptyPaint(); }));
+  // Drain the posted prewarm task before checking that unfocused windows skip
+  // creation.
+  ASSERT_TRUE(PaintAndWaitForPresentation(browser_view->GetWidget()));
+  EXPECT_FALSE(new_host->GetWebUIContent());
+
+  new_location_bar->OnOmniboxFocused();
   OmniboxPopupWebUIBaseContent* content = new_host->GetWebUIContent();
   ASSERT_TRUE(content);
   EXPECT_FALSE(new_host->IsShown());
