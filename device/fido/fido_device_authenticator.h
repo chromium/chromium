@@ -228,7 +228,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoDeviceAuthenticator
 
   // Attempts to read large blobs from the credential encrypted with
   // |large_blob_keys|. Returns a map of keys to their blobs.
-  void ReadLargeBlob(const std::vector<LargeBlobKey>& large_blob_keys,
+  void ReadLargeBlob(std::vector<LargeBlobKey> large_blob_keys,
                      LargeBlobReadCallback callback);
 
   void FetchLargeBlobArray(
@@ -288,7 +288,7 @@ class COMPONENT_EXPORT(DEVICE_FIDO) FidoDeviceAuthenticator
       CtapDeviceResponseCode status,
       std::optional<LargeBlobArrayReader> large_blob_array_reader);
   void OnHaveLargeBlobArrayForRead(
-      const std::vector<LargeBlobKey>& large_blob_keys,
+      std::vector<LargeBlobKey> large_blob_keys,
       LargeBlobReadCallback callback,
       CtapDeviceResponseCode status,
       std::optional<LargeBlobArrayReader> large_blob_array_reader);

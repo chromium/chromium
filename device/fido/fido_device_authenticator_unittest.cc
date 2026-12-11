@@ -348,6 +348,63 @@ TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExceedsMaxSize) {
   EXPECT_FALSE(second->large_blob.has_value());
 }
 
+// Tests that duplicate largeBlob array entries matching the same largeBlobKey
+// are ignored after the first match, while subsequent entries for other keys
+// are still read.
+TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobIgnoresDuplicateKeys) {
+  constexpr LargeBlobKey kKey1 = {{1}};
+  constexpr LargeBlobKey kKey2 = {{2}};
+  virtual_device_->mutable_state()->InjectResidentKey(kCredentialId2, kRpId,
+                                                      kUserId2, "luma", "Luma");
+  virtual_device_->mutable_state()
+      ->FindRegistration(kCredentialId2)
+      ->large_blob_key = kKey2;
+
+  // RFC 1951 final stored block containing 'x' (BFINAL=1, BTYPE=00, LEN=1,
+  // NLEN=~1).
+  const std::vector<uint8_t> valid_compressed = {0x01, 0x01, 0x00,
+                                                 0xfe, 0xff, 'x'};
+
+  // First entry for `kKey1` fails to inflate and second entry for `kKey1` is
+  // valid; ignoring duplicates ensures the second entry is never processed,
+  // while the trailing entry for `kKey2` is still read.
+  virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
+      LargeBlobData(kKey1, LargeBlob(/*compressed_data=*/{0xff}, 1)).AsCBOR());
+  virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
+      LargeBlobData(kKey1, LargeBlob(valid_compressed, 1)).AsCBOR());
+  virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
+      LargeBlobData(kKey2, LargeBlob(valid_compressed, 1)).AsCBOR());
+
+  std::vector<AuthenticatorGetAssertionResponse> read =
+      GetAssertionForRead(/*credential_ids=*/{});
+  ASSERT_EQ(read.size(), 2u);
+  auto first = std::ranges::find_if(read, [&](const auto& response) {
+    return response.credential->id == kCredentialId1;
+  });
+  ASSERT_NE(first, read.end());
+  EXPECT_FALSE(first->large_blob.has_value());
+
+  auto second = std::ranges::find_if(read, [&](const auto& response) {
+    return response.credential->id == kCredentialId2;
+  });
+  ASSERT_NE(second, read.end());
+  EXPECT_EQ(second->large_blob, std::vector<uint8_t>{'x'});
+
+  // When multiple duplicate entries for `kKey1` are valid, the first one wins.
+  virtual_device_->mutable_state()->ClearLargeBlobs();
+  const std::vector<uint8_t> other_valid_compressed = {0x01, 0x01, 0x00,
+                                                       0xfe, 0xff, 'y'};
+  virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
+      LargeBlobData(kKey1, LargeBlob(valid_compressed, 1)).AsCBOR());
+  virtual_device_->mutable_state()->InjectOpaqueLargeBlob(
+      LargeBlobData(kKey1, LargeBlob(other_valid_compressed, 1)).AsCBOR());
+
+  std::vector<AuthenticatorGetAssertionResponse> read_single =
+      GetAssertionForRead();
+  ASSERT_EQ(read_single.size(), 1u);
+  EXPECT_EQ(read_single.at(0).large_blob, std::vector<uint8_t>{'x'});
+}
+
 // Tests the `kMaxLargeBlobReadSize` boundary on the single-extension largeBlob
 // path.
 TEST_F(FidoDeviceAuthenticatorTest, TestReadLargeBlobExtensionSizeCap) {

@@ -513,7 +513,7 @@ void FidoDeviceAuthenticator::PerformGetAssertionLargeBlobOperation(
       return;
     }
     ReadLargeBlob(
-        keys,
+        std::move(keys),
         base::BindOnce(&FidoDeviceAuthenticator::OnReadLargeBlobForGetAssertion,
                        weak_factory_.GetWeakPtr(), std::move(responses),
                        std::move(callback)));
@@ -1238,13 +1238,13 @@ void FidoDeviceAuthenticator::OnLargeBlobExtensionUncompressed(
 }
 
 void FidoDeviceAuthenticator::ReadLargeBlob(
-    const std::vector<LargeBlobKey>& large_blob_keys,
+    std::vector<LargeBlobKey> large_blob_keys,
     LargeBlobReadCallback callback) {
   DCHECK(!large_blob_keys.empty());
   FetchLargeBlobArray(
       LargeBlobArrayReader(),
       base::BindOnce(&FidoDeviceAuthenticator::OnHaveLargeBlobArrayForRead,
-                     weak_factory_.GetWeakPtr(), large_blob_keys,
+                     weak_factory_.GetWeakPtr(), std::move(large_blob_keys),
                      std::move(callback)));
 }
 
@@ -1389,7 +1389,7 @@ void FidoDeviceAuthenticator::OnWriteLargeBlobFragment(
 }
 
 void FidoDeviceAuthenticator::OnHaveLargeBlobArrayForRead(
-    const std::vector<LargeBlobKey>& large_blob_keys,
+    std::vector<LargeBlobKey> large_blob_keys,
     LargeBlobReadCallback callback,
     CtapDeviceResponseCode status,
     std::optional<LargeBlobArrayReader> large_blob_array_reader) {
@@ -1406,16 +1406,28 @@ void FidoDeviceAuthenticator::OnHaveLargeBlobArrayForRead(
     return;
   }
 
+  // Deduplicate keys and remove each on first match so duplicate entries for
+  // the same key cannot trigger repeated decryptions and inflations.
+  std::ranges::sort(large_blob_keys);
+  large_blob_keys.erase(std::ranges::unique(large_blob_keys).begin(),
+                        large_blob_keys.end());
   std::vector<std::pair<LargeBlobKey, LargeBlob>> result;
   for (const cbor::Value& blob_cbor : *large_blob_array) {
+    if (large_blob_keys.empty()) {
+      break;
+    }
     std::optional<LargeBlobData> blob = LargeBlobData::Parse(blob_cbor);
     if (!blob.has_value()) {
       continue;
     }
-    for (const LargeBlobKey& key : large_blob_keys) {
-      std::optional<LargeBlob> plaintext = blob->Decrypt(key);
-      if (plaintext) {
-        result.emplace_back(key, std::move(*plaintext));
+    for (LargeBlobKey& key : large_blob_keys) {
+      if (std::optional<LargeBlob> plaintext = blob->Decrypt(key)) {
+        result.emplace_back(key, *std::move(plaintext));
+        // Remove the matched key in O(1) via swap-and-pop since key order no
+        // longer matters (self-assignment is harmless if `key` is last). Break
+        // immediately because `pop_back()` invalidates the loop's iterators.
+        key = large_blob_keys.back();
+        large_blob_keys.pop_back();
         break;
       }
     }
