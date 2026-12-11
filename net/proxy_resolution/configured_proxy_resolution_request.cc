@@ -197,8 +197,7 @@ void ConfiguredProxyResolutionRequest::ResumeOrCompleteSynchronously() {
   if (override_rules_evaluated_) {
     rv = ContinueProxyResolution();
   } else {
-    rv = service_->TryResolveSynchronously(
-        url_, /*bypass_override_rules=*/false, net_log_, results_);
+    rv = service_->TryResolveSynchronously(url_, net_log_, results_);
     if (rv == ERR_IO_PENDING) {
       rv = Start();
     }
@@ -359,21 +358,11 @@ int ConfiguredProxyResolutionRequest::ContinueProxyResolution() {
     return ERR_IO_PENDING;
   }
 
-  // Required in case some override rules needed to run asynchronously, but
-  // ended up not applying, and there are e.g. dynamic routing rules or manual
-  // proxy settings as fallback.
-  int rv = service_->TryResolveSynchronously(
-      url_, /*bypass_override_rules=*/true, net_log_, results_);
-  if (rv != ERR_IO_PENDING) {
-    return rv;
-  }
-
-  if (!service_->ShouldUseSystemProxyResolver(service_->config_->value()) &&
-      service_->ApplyPacBypassRules(url_, results_)) {
+  if (service_->TryResolveDynamicRoutingRules(url_, net_log_, results_)) {
     return OK;
   }
 
-  rv = service_->GetProxyResolver()->GetProxyForURL(
+  int rv = service_->ResolveBaseProxy(
       url_, network_anonymization_key_, results_,
       base::BindOnce(
           &ConfiguredProxyResolutionRequest::OnAsyncResolutionComplete,

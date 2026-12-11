@@ -358,21 +358,50 @@ class NET_EXPORT ConfiguredProxyResolutionService
   // PAC script.
   void OnInitProxyResolverComplete(int result);
 
-  // Returns ERR_IO_PENDING if the request cannot be resolved synchronously.
-  // Otherwise it fills `result` with the proxy information for `url`.
-  // `bypass_override_rules` dictates whether proxy override rules should also
-  // be evaluated or not. Currently used by ConfiguredProxyResolutionRequest to
-  // re-evaluate synchronous rules after having evaluated override rules with
-  // none of them applying.
-  // Resolving synchronously means the service is ready and the proxy can be
-  // determined immediately (e.g. via conditionless override rules, dynamic
-  // routing rules, or static/direct proxy rules) without needing asynchronous
-  // DNS probes for override rules or querying `ProxyResolver`.
-  // `net_log` will be used if an override rule was applied synchronously.
+  // Attempts to resolve `url` synchronously across all layers in priority
+  // order: (1) `ProxyOverrideRules` overlay, (2) `DynamicRoutingConfig`
+  // overlay, and (3) base proxy configuration. `result` must be non-null and is
+  // overwritten when returning `OK`. Returns `ERR_IO_PENDING` if the service is
+  // not ready, an override rule requires asynchronous DNS probes, or base
+  // resolution requires querying `ProxyResolver`.
   int TryResolveSynchronously(const GURL& url,
-                              bool bypass_override_rules,
                               const NetLogWithSource& net_log,
                               ProxyInfo* result);
+
+  // Evaluates the `ProxyOverrideRules` overlay synchronously. `result` must be
+  // non-null and is overwritten when returning `OK`. Returns `OK` if a
+  // conditionless rule matched `url`, `ERR_IO_PENDING` if the first matching
+  // rule requires asynchronous DNS probes, or `std::nullopt` if no override
+  // rule matched `url`.
+  std::optional<int> TryResolveProxyOverrideRulesSynchronously(
+      const GURL& url,
+      const NetLogWithSource& net_log,
+      ProxyInfo* result) const;
+
+  // Evaluates the `DynamicRoutingConfig` overlay (e.g. enterprise Provisioning
+  // Domains). `result` must be non-null and is overwritten when returning true.
+  bool TryResolveDynamicRoutingRules(const GURL& url,
+                                     const NetLogWithSource& net_log,
+                                     ProxyInfo* result) const;
+
+  // Evaluates the base proxy configuration synchronously (system implicit
+  // bypass, permanent PAC fetch errors, PAC runtime backoff fallback, or manual
+  // `ProxyRules`). `result` must be non-null and is overwritten when returning
+  // `OK`. Returns `ERR_IO_PENDING` if `ProxyResolver` must be queried.
+  int TryResolveBaseProxySynchronously(const GURL& url, ProxyInfo* result);
+
+  // Resolves `url` against the base proxy layer after overlay rules did not
+  // match, trying synchronous base rules and PAC implicit bypass before
+  // dispatching an asynchronous query to `GetProxyResolver()`. `results` and
+  // `resolve_job` must be non-null; `results` is overwritten on synchronous
+  // `OK` or before `callback` runs, and `*resolve_job` is populated when
+  // returning `ERR_IO_PENDING`.
+  int ResolveBaseProxy(const GURL& url,
+                       const NetworkAnonymizationKey& network_anonymization_key,
+                       ProxyInfo* results,
+                       CompletionOnceCallback callback,
+                       std::unique_ptr<ProxyResolver::Request>* resolve_job,
+                       const NetLogWithSource& net_log);
 
   // Cancels all of the requests sent to the ProxyResolver. These will be
   // restarted when calling SetPacReadyAndResumePendingRequests().
@@ -382,6 +411,11 @@ class NET_EXPORT ConfiguredProxyResolutionService
   // pending requests which had been stalled waiting for initialization to
   // complete.
   void SetPacReadyAndResumePendingRequests();
+
+  // Ends any active dynamic-routing pause episode and resumes unstarted pending
+  // requests, stopping early if a synchronous callback deletes `this` or resets
+  // readiness.
+  void ResumeReadyPendingRequests();
 
   // Returns true if |pending_requests_| contains |req|.
   bool ContainsPendingRequest(ConfiguredProxyResolutionRequest* req);
