@@ -10,7 +10,10 @@
 #include <optional>
 #include <vector>
 
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/uuid.h"
 #include "chrome/browser/ui/toolbar/app_menu_model.h"
 #include "components/saved_tab_groups/public/features.h"
@@ -19,10 +22,19 @@
 #include "ui/views/controls/button/menu_button_controller.h"
 #include "ui/views/controls/menu/menu_delegate.h"
 #include "ui/views/controls/menu/menu_item_view.h"
+#include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/submenu_view.h"
 
 class BrowserWindowInterface;
 class ExpandOnHoverLock;
+
+namespace gfx {
+class Rect;
+}  // namespace gfx
+
+namespace views {
+class Widget;
+}  // namespace views
 
 namespace tab_groups {
 
@@ -64,6 +76,15 @@ class STGEverythingMenu : public views::MenuDelegate,
 
   // Runs the menu. Only called via pressing the Everything button.
   void RunMenu();
+
+  // Runs the menu anchored at `screen_bounds` on `parent_widget` without
+  // requiring a `BrowserView` or `MenuButtonController`. Records the
+  // vertical/horizontal everything-button user action and updates
+  // `kVerticalTabsEverythingMenuLastPressed` when opened in vertical tabs.
+  // Invokes `on_closed` (if non-null) when the menu closes.
+  void RunMenuAt(views::Widget* parent_widget,
+                 const gfx::Rect& screen_bounds,
+                 base::OnceClosure on_closed = base::NullCallback());
 
   bool IsShowing() { return menu_runner_ && menu_runner_->IsRunning(); }
 
@@ -137,10 +158,12 @@ class STGEverythingMenu : public views::MenuDelegate,
   std::optional<base::Uuid> latest_group_id_;
 
   raw_ptr<BrowserWindowInterface> const browser_;
-  raw_ptr<views::Widget> const widget_;
+  raw_ptr<views::Widget> widget_;
 
   MenuContext menu_context_;
   std::unique_ptr<ExpandOnHoverLock> expand_on_hover_lock_;
+  base::OnceClosure on_menu_closed_callback_;
+  base::WeakPtrFactory<STGEverythingMenu> weak_ptr_factory_{this};
 };
 
 }  // namespace tab_groups

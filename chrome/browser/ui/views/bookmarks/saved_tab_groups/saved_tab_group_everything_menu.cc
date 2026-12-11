@@ -6,11 +6,17 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 
+#include "base/functional/callback.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/user_metrics.h"
+#include "base/metrics/user_metrics_action.h"
+#include "base/time/time.h"
 #include "base/uuid.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/browser_command_controller.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -21,14 +27,24 @@
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/views/bookmarks/saved_tab_groups/saved_tab_group_tabs_menu_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/views/frame/tab_strip_region_view.h"
 #include "chrome/browser/ui/views/toolbar/app_menu.h"
+#include "chrome/common/pref_names.h"
 #include "chrome/grit/generated_resources.h"
+#include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/tab_groups/tab_group_id.h"
+#include "ui/base/accelerators/accelerator.h"
+#include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/color/color_id.h"
+#include "ui/color/color_provider.h"
 #include "ui/gfx/favicon_size.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/views/controls/menu/menu_model_adapter.h"
+#include "ui/views/controls/menu/menu_runner.h"
+#include "ui/views/controls/menu/menu_types.h"
 #include "ui/views/widget/widget.h"
 
 namespace {
@@ -108,8 +124,10 @@ STGEverythingMenu::STGEverythingMenu(views::MenuButtonController* controller,
                                      MenuContext menu_context)
     : menu_button_controller_(controller),
       browser_(browser),
-      widget_(views::Widget::GetWidgetForNativeWindow(
-          browser->GetWindow()->GetNativeWindow())),
+      widget_(browser->GetWindow()
+                  ? views::Widget::GetWidgetForNativeWindow(
+                        browser->GetWindow()->GetNativeWindow())
+                  : nullptr),
       menu_context_(menu_context) {}
 
 int STGEverythingMenu::GenerateTabGroupCommandID(int idx_in_sorted_tab_groups) {
@@ -151,6 +169,11 @@ std::unique_ptr<ui::SimpleMenuModel> STGEverythingMenu::CreateMenuModel(
       menu_model->GetIndexOfCommandId(IDC_CREATE_NEW_TAB_GROUP).value(),
       kCreateNewTabGroup);
 
+  if (!tab_group_service) {
+    sorted_non_empty_tab_groups_.clear();
+    return menu_model;
+  }
+
   if (!tab_group_service->GetAllGroups().empty()) {
     menu_model->AddSeparator(ui::NORMAL_SEPARATOR);
   }
@@ -159,8 +182,13 @@ std::unique_ptr<ui::SimpleMenuModel> STGEverythingMenu::CreateMenuModel(
       TabGroupMenuUtils::GetGroupsForDisplaySortedByCreationTime(
           tab_group_service);
 
-  const auto* const color_provider =
-      BrowserWindow::FromBrowser(browser_)->GetColorProvider();
+  const ui::ColorProvider* color_provider = nullptr;
+  if (BrowserWindow* const browser_window =
+          BrowserWindow::FromBrowser(browser_)) {
+    color_provider = browser_window->GetColorProvider();
+  } else if (widget_) {
+    color_provider = widget_->GetColorProvider();
+  }
   for (size_t i = 0; i < sorted_non_empty_tab_groups_.size(); ++i) {
     const std::optional<SavedTabGroup> tab_group =
         tab_group_service->GetGroup(sorted_non_empty_tab_groups_[i]);
@@ -169,10 +197,16 @@ std::unique_ptr<ui::SimpleMenuModel> STGEverythingMenu::CreateMenuModel(
       continue;
     }
     const auto color_id = GetTabGroupDialogColorId(tab_group->color());
-    const auto group_icon = ui::ImageModel::FromVectorIcon(
-        features::IsRoundedIconsEnabled() ? kCircleFilledIcon
-                                          : kTabGroupOldIcon,
-        color_provider->GetColor(color_id), gfx::kFaviconSize);
+    const auto group_icon =
+        color_provider
+            ? ui::ImageModel::FromVectorIcon(
+                  features::IsRoundedIconsEnabled() ? kCircleFilledIcon
+                                                    : kTabGroupOldIcon,
+                  color_provider->GetColor(color_id), gfx::kFaviconSize)
+            : ui::ImageModel::FromVectorIcon(features::IsRoundedIconsEnabled()
+                                                 ? kCircleFilledIcon
+                                                 : kTabGroupOldIcon,
+                                             color_id, gfx::kFaviconSize);
     auto title = tab_groups::TabGroupMenuUtils::GetMenuTextForGroup(
         tab_group->title(), tab_group->saved_tabs().size());
     // For saved tab group items, use the indice in `sorted_tab_groups_` as the
@@ -296,18 +330,86 @@ void STGEverythingMenu::RunMenu() {
   auto root = std::make_unique<views::MenuItemView>(this);
   PopulateMenu(root.get());
 
-  BrowserView* browser_view = BrowserView::GetBrowserViewForBrowser(browser_);
-  CHECK(browser_view);
-  CHECK(browser_view->tab_strip_view());
-  expand_on_hover_lock_ = browser_view->tab_strip_view()->GetExpandOnHoverLock(
-      ExpandOnHoverLockType::kKeepCurrentState);
+  if (BrowserView* browser_view =
+          BrowserView::GetBrowserViewForBrowser(browser_);
+      browser_view && browser_view->tab_strip_view()) {
+    expand_on_hover_lock_ =
+        browser_view->tab_strip_view()->GetExpandOnHoverLock(
+            ExpandOnHoverLockType::kKeepCurrentState);
+  }
 
   menu_runner_ = std::make_unique<views::MenuRunner>(
       std::move(root), views::MenuRunner::HAS_MNEMONICS);
+  base::WeakPtr<STGEverythingMenu> weak_this = weak_ptr_factory_.GetWeakPtr();
   menu_runner_->RunMenuAt(
       widget_, menu_button_controller_,
       menu_button_controller_->button()->GetAnchorBoundsInScreen(),
       views::MenuAnchorPosition::kTopLeft, ui::mojom::MenuSourceType::kNone);
+  if (weak_this && !IsShowing()) {
+    expand_on_hover_lock_.reset();
+  }
+}
+
+void STGEverythingMenu::RunMenuAt(views::Widget* parent_widget,
+                                  const gfx::Rect& screen_bounds,
+                                  base::OnceClosure on_closed) {
+  views::Widget* const target_widget =
+      parent_widget ? parent_widget : widget_.get();
+  if (IsShowing() || !target_widget) {
+    if (on_closed) {
+      std::move(on_closed).Run();
+    }
+    return;
+  }
+
+  const bool is_vertical = menu_context_ == MenuContext::kVerticalTabStrip;
+  base::RecordAction(base::UserMetricsAction(
+      is_vertical
+          ? "TabGroups_SavedTabGroups_EverythingButtonPressed_Vertical"
+          : "TabGroups_SavedTabGroups_EverythingButtonPressed_Horizontal"));
+  if (is_vertical) {
+    if (PrefService* const prefs = browser_->GetProfile()->GetPrefs()) {
+      prefs->SetTime(prefs::kVerticalTabsEverythingMenuLastPressed,
+                     base::Time::Now());
+    }
+  }
+
+  on_menu_closed_callback_ = std::move(on_closed);
+  widget_ = target_widget;
+
+  // Reset any cached menu models from a previous run so PopulateMenu()
+  // populates the new root MenuItemView with up-to-date saved tab groups.
+  context_menu_runner_.reset();
+  submenu_delegate_.reset();
+  tabs_models_.clear();
+  groups_model_.reset();
+  sorted_non_empty_tab_groups_.clear();
+  latest_tab_group_command_id_ = -1;
+  latest_group_id_.reset();
+
+  auto root = std::make_unique<views::MenuItemView>(this);
+  PopulateMenu(root.get());
+
+  if (BrowserView* browser_view =
+          BrowserView::GetBrowserViewForBrowser(browser_);
+      browser_view && browser_view->tab_strip_view()) {
+    expand_on_hover_lock_ =
+        browser_view->tab_strip_view()->GetExpandOnHoverLock(
+            ExpandOnHoverLockType::kKeepCurrentState);
+  }
+
+  menu_runner_ = std::make_unique<views::MenuRunner>(
+      std::move(root), views::MenuRunner::HAS_MNEMONICS);
+  base::WeakPtr<STGEverythingMenu> weak_this = weak_ptr_factory_.GetWeakPtr();
+  menu_runner_->RunMenuAt(widget_, /*button_controller=*/nullptr, screen_bounds,
+                          views::MenuAnchorPosition::kTopLeft,
+                          ui::mojom::MenuSourceType::kNone);
+  if (weak_this && !IsShowing()) {
+    expand_on_hover_lock_.reset();
+    if (on_menu_closed_callback_) {
+      std::move(on_menu_closed_callback_).Run();
+    }
+  }
 }
 
 bool STGEverythingMenu::ShouldShowSubmenu() {
@@ -415,9 +517,13 @@ bool STGEverythingMenu::ShowContextMenu(views::MenuItemView* source,
 bool STGEverythingMenu::GetAccelerator(int id,
                                        ui::Accelerator* accelerator) const {
   if (id == IDC_CREATE_NEW_TAB_GROUP) {
-    return BrowserWindow::FromBrowser(browser_)
-        ->GetAcceleratorProvider()
-        ->GetAcceleratorForCommandId(id, accelerator);
+    if (BrowserWindow* const browser_window =
+            BrowserWindow::FromBrowser(browser_)) {
+      if (ui::AcceleratorProvider* const provider =
+              browser_window->GetAcceleratorProvider()) {
+        return provider->GetAcceleratorForCommandId(id, accelerator);
+      }
+    }
   }
 
   return false;
@@ -435,6 +541,9 @@ void STGEverythingMenu::WillShowMenu(views::MenuItemView* menu) {
 
 void STGEverythingMenu::OnMenuClosed(views::MenuItemView* menu) {
   expand_on_hover_lock_.reset();
+  if (on_menu_closed_callback_) {
+    std::move(on_menu_closed_callback_).Run();
+  }
 }
 
 STGEverythingMenu::~STGEverythingMenu() = default;

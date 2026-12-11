@@ -50,6 +50,7 @@ source_set("impl") {
     "//chrome/app:command_ids",
     "//chrome/app/vector_icons",
     "//chrome/browser/favicon",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/tab_group_sync",
     "//chrome/browser/tab_group_sync:factories",
     "//chrome/browser/ui:browser_command_controller",
@@ -68,15 +69,50 @@ source_set("impl") {
     "//chrome/browser/ui/views/bookmarks",
     "//chrome/browser/ui/views/frame:browser_view_header",
     "//chrome/browser/ui/views/toolbar",
+    "//chrome/common:constants",
     "//components/favicon/core",
     "//components/feature_engagement/public",
+    "//components/prefs",
     "//components/saved_tab_groups/public",
     "//components/tabs:public",
     "//components/vector_icons",
     "//skia",
     "//ui/accessibility",
+    "//ui/color",
     "//ui/compositor",
     "//ui/gfx/animation",
+  ]
+}
+
+source_set("unit_tests") {
+  testonly = true
+  sources = [ "saved_tab_group_everything_menu_unittest.cc" ]
+  deps = [
+    ":saved_tab_groups",
+    "//base",
+    "//base/test:test_support",
+    "//chrome/browser/tab_group_sync:factories",
+    "//chrome/browser/ui/browser_window",
+    "//chrome/browser/ui/browser_window/test:test_support",
+    "//chrome/browser/ui/views/frame:browser_view_header",
+    "//chrome/common:constants",
+    "//chrome/test/base:testing_profile",
+    "//chrome/test/views",
+    "//components/keyed_service/core",
+    "//components/prefs",
+    "//components/saved_tab_groups/public",
+    "//components/saved_tab_groups/test_support",
+    "//components/tab_groups",
+    "//content/public/browser",
+    "//testing/gmock",
+    "//testing/gtest",
+    "//ui/base",
+    "//ui/base/mojom:ui_base_types",
+    "//ui/gfx/geometry",
+    "//ui/menus",
+    "//ui/views",
+    "//ui/views:test_support",
+    "//url",
   ]
 }
 
