@@ -13,6 +13,7 @@
 #include "base/byte_size.h"
 #include "base/compiler_specific.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/scoped_observation.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
@@ -26,6 +27,7 @@
 #include "components/services/storage/public/mojom/service_worker_storage_control.mojom.h"
 #include "components/services/storage/service_worker/service_worker_database.h"
 #include "components/services/storage/service_worker/service_worker_storage.h"
+#include "content/browser/renderer_host/policy_container_host.h"
 #include "content/browser/service_worker/embedded_worker_test_helper.h"
 #include "content/browser/service_worker/service_worker_client.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -45,6 +47,7 @@
 #include "net/http/http_response_headers.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
+#include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -881,9 +884,26 @@ TEST_F(ServiceWorkerRegistryTest, StoreFindUpdateDeleteRegistration) {
   network::CrossOriginEmbedderPolicy coep_require_corp;
   coep_require_corp.value =
       network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp;
-  auto policy_container_host = base::MakeRefCounted<PolicyContainerHost>();
-  policy_container_host->set_cross_origin_embedder_policy_for_testing(
-      coep_require_corp);
+  network::ConnectionAllowlists expected_allowlists;
+  expected_allowlists.response_url = kResource1;
+  network::ConnectionAllowlist enforced_allowlist;
+  enforced_allowlist.allowlist = {"http://www.example.com/*"};
+  enforced_allowlist.reporting_endpoint = "enforced-ep";
+  enforced_allowlist.redirect_behavior =
+      network::ConnectionAllowlist::RedirectBehavior::kAllow;
+  enforced_allowlist.webrtc_behavior =
+      network::ConnectionAllowlist::WebRtcBehavior::kAllow;
+  expected_allowlists.enforced = std::move(enforced_allowlist);
+  network::ConnectionAllowlist report_only_allowlist;
+  report_only_allowlist.allowlist = {"http://www.example.com/api/*"};
+  report_only_allowlist.reporting_endpoint = "report-ep";
+  expected_allowlists.report_only = std::move(report_only_allowlist);
+
+  PolicyContainerPolicies initial_policies;
+  initial_policies.cross_origin_embedder_policy = coep_require_corp;
+  initial_policies.connection_allowlists = expected_allowlists;
+  auto policy_container_host =
+      base::MakeRefCounted<PolicyContainerHost>(std::move(initial_policies));
   live_version->SetPolicyContainerHost(std::move(policy_container_host));
   live_registration->SetWaitingVersion(live_version);
   live_registration->set_last_update_check(kYesterday);
@@ -994,6 +1014,11 @@ TEST_F(ServiceWorkerRegistryTest, StoreFindUpdateDeleteRegistration) {
   EXPECT_EQ(kYesterday, found_registration->last_update_check());
   EXPECT_EQ(ServiceWorkerVersion::INSTALLED,
             found_registration->waiting_version()->status());
+  ASSERT_TRUE(found_registration->waiting_version()->policy_container_host());
+  EXPECT_EQ(expected_allowlists, found_registration->waiting_version()
+                                     ->policy_container_host()
+                                     ->policies()
+                                     .connection_allowlists);
 
   // Update to active and update the last check time.
   scoped_refptr<ServiceWorkerVersion> temp_version =
@@ -1044,6 +1069,11 @@ TEST_F(ServiceWorkerRegistryTest, StoreFindUpdateDeleteRegistration) {
   EXPECT_EQ(kToday, found_registration->last_update_check());
   EXPECT_EQ(ServiceWorkerVersion::FetchHandlerType::kEmptyFetchHandler,
             found_registration->active_version()->fetch_handler_type());
+  ASSERT_TRUE(found_registration->active_version()->policy_container_host());
+  EXPECT_EQ(expected_allowlists, found_registration->active_version()
+                                     ->policy_container_host()
+                                     ->policies()
+                                     .connection_allowlists);
 
   // Confirm that we only notified a modification once.
   EXPECT_EQ(1, helper()->quota_manager_proxy()->notify_bucket_modified_count());

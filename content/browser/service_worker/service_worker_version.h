@@ -597,7 +597,19 @@ class CONTENT_EXPORT ServiceWorkerVersion
     network_restrictions_id_ = network_restrictions_id;
   }
 
-  void MaybeRegisterNetworkRestrictions(base::OnceClosure callback);
+  // Returns true if this version has Connection-Allowlist policies that still
+  // need to be registered with the Network Service.
+  bool NeedsNetworkRestrictionsRegistration() const;
+
+  // Registers this version's network restrictions (e.g., Connection-Allowlist)
+  // with the Network Service if needed and runs `callback` once ready.
+  // `callback` may be executed synchronously (before this method returns) when
+  // registration is not needed or `this` is already being destroyed.
+  // `callback` receives true if this version is still alive (not in its
+  // destructor) once restrictions have been registered (or if none were
+  // needed), or false if registration was aborted by `~ServiceWorkerVersion()`.
+  void MaybeRegisterNetworkRestrictions(
+      base::OnceCallback<void(bool)> callback);
 
   // Returns the reason the embedded worker failed to start, using internal
   // information that may not be available to the caller. Returns
@@ -1548,10 +1560,11 @@ class CONTENT_EXPORT ServiceWorkerVersion
   // Whether the network restrictions for this worker have been registered with
   // the network service.
   bool network_restrictions_registered_ = false;
-  // Callbacks passed to MaybeRegisterNetworkRestrictions() that are waiting
+  // Callbacks passed to `MaybeRegisterNetworkRestrictions()` that are waiting
   // for the registration, which is in flight iff this is non-empty. Run when
   // the registration is done, or by the destructor.
-  std::vector<base::OnceClosure> pending_network_restrictions_callbacks_;
+  std::vector<base::OnceCallback<void(bool)>>
+      pending_network_restrictions_callbacks_;
 
   base::WeakPtrFactory<ServiceWorkerVersion> weak_factory_{this};
 };

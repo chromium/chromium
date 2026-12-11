@@ -78,8 +78,9 @@ class CONTENT_EXPORT ServiceWorkerFetchDispatcher {
 
   static const char* FetchEventResultToSuffix(FetchEventResult result);
 
-  // If appropriate, starts the navigation preload request and creates
-  // |preload_handle_|. Returns true if it started navigation preload.
+  // If appropriate, sets up navigation preload state synchronously and starts
+  // the preload request once any worker network restrictions are registered.
+  // Returns true if navigation preload was initiated.
   bool MaybeStartNavigationPreload(
       const network::ResourceRequest& original_request,
       scoped_refptr<ServiceWorkerContextWrapper> context_wrapper,

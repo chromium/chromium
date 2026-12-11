@@ -68,10 +68,35 @@ message ServiceWorkerRegistrationData {
   }
 
   message PolicyContainerPolicies {
+    // https://wicg.github.io/connection-allowlists/
+    message ConnectionAllowlist {
+      enum RedirectBehavior {
+        REDIRECT_BLOCK = 0;
+        REDIRECT_ALLOW = 1;
+      }
+      enum WebRtcBehavior {
+        WEBRTC_BLOCK = 0;
+        WEBRTC_ALLOW = 1;
+      }
+
+      repeated string allowlist = 1;
+      optional string reporting_endpoint = 2;
+      optional RedirectBehavior redirect_behavior = 3
+          [default = REDIRECT_BLOCK];
+      optional WebRtcBehavior webrtc_behavior = 4 [default = WEBRTC_BLOCK];
+    }
+
+    message ConnectionAllowlists {
+      optional string response_url = 1;
+      optional ConnectionAllowlist enforced = 2;
+      optional ConnectionAllowlist report_only = 3;
+    }
+
     optional ReferrerPolicyValue referrer_policy = 1 [default = DEFAULT];
     optional int32 sandbox_flags = 2 [default = 0];
     optional IPAddressSpace ip_address_space = 3 [default = UNKNOWN];
     // TODO(crbug.com/40168691): add content security policies
+    optional ConnectionAllowlists connection_allowlists = 4;
   }
 
   message RouterRules {

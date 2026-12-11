@@ -27,6 +27,7 @@
 #include "base/test/test_future.h"
 #include "base/time/time.h"
 #include "base/unguessable_token.h"
+#include "base/values.h"
 #include "content/browser/devtools/protocol/audits.h"
 #include "content/browser/preloading/prefetch/prefetch_key.h"
 #include "content/browser/preloading/prefetch/prefetch_service.h"
@@ -35,14 +36,18 @@
 #include "content/browser/renderer_host/frame_tree_node.h"
 #include "content/browser/renderer_host/navigation_request.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
+#include "content/browser/service_worker/service_worker_context_core.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
+#include "content/browser/service_worker/service_worker_version.h"
 #include "content/browser/storage_partition_impl.h"
 #include "content/browser/webid/fake_identity_request_dialog_controller.h"
 #include "content/browser/webid/request_service.h"
 #include "content/browser/webid/test/webid_test_content_browser_client.h"
 #include "content/browser/webid/webid_utils.h"
 #include "content/common/features.h"
+#include "content/public/browser/back_forward_cache.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -77,6 +82,7 @@
 #include "net/dns/mock_host_resolver.h"
 #include "net/net_buildflags.h"
 #if BUILDFLAG(ENABLE_REPORTING)
+#include "base/test/values_test_util.h"
 #include "net/reporting/reporting_endpoint.h"
 #include "net/reporting/reporting_report.h"
 #include "services/network/public/mojom/reporting_service.mojom.h"
@@ -203,6 +209,17 @@ Matcher<WebContentsConsoleObserver::Message> HasConsoleMessage(
       ResultOf([](const std::u16string& s) { return base::UTF16ToUTF8(s); },
                HasSubstr(expected_substr)));
 }
+
+#if BUILDFLAG(ENABLE_REPORTING)
+Matcher<const base::DictValue&> HasConnectionAllowlistReport(
+    std::string_view expected_connection,
+    std::string_view expected_disposition) {
+  return base::test::DictionaryHasValues(
+      base::DictValue()
+          .Set("connection", expected_connection)
+          .Set("disposition", expected_disposition));
+}
+#endif  // BUILDFLAG(ENABLE_REPORTING)
 
 bool IsPrerender2FallbackPrefetchSpecRulesEnabled() {
   return base::FeatureList::IsEnabled(
@@ -7474,11 +7491,6 @@ IN_PROC_BROWSER_TEST_F(
   // Stopping and restarting the Service Worker while `page_a_url` still holds
   // the registration alive in memory preserves its single network restrictions
   // entry without leaking or duplicating IDs.
-  // TODO(crbug.com/581064649): Persist
-  // `PolicyContainerPolicies::connection_allowlists` in `ServiceWorkerDatabase`
-  // (and verify `MaybeStartNavigationPreload()` vs.
-  // `MaybeRegisterNetworkRestrictions()` ordering on cold start) so evicted
-  // Service Workers still enforce their allowlists after cold restoration.
   {
     base::RunLoop stop_loop;
     wrapper->StopAllServiceWorkers(stop_loop.QuitClosure());
@@ -7709,6 +7721,312 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(
       net::ERR_NETWORK_ACCESS_REVOKED,
       monitor.WaitForRequestCompletion(cross_origin_resource_url).error_code);
+}
+
+// Verifies that a Service Worker's enforced and report-only
+// Connection-Allowlist policies are persisted to `ServiceWorkerDatabase` and
+// remain enforced (without blocking allowlisted origins or dropping
+// report-only reports) after the worker is stopped, evicted from memory, and
+// restored from storage.
+IN_PROC_BROWSER_TEST_F(ConnectionAllowlistTest,
+                       ServiceWorkerConnectionAllowlistPersistedAcrossRestart) {
+  RegisterResponse(
+      "/sw.js",
+      ResponseEntry(
+          "self.addEventListener('install', e => self.skipWaiting());\n"
+          "self.addEventListener('activate', e => "
+          "e.waitUntil(self.clients.claim()));\n"
+          "self.addEventListener('fetch', event => {\n"
+          "  if (event.request.url.includes('cross-origin-resource')) {\n"
+          "    event.respondWith(fetch(event.request));\n"
+          "  }\n"
+          "});",
+          {{"Content-Type", "text/javascript"},
+           {"Connection-Allowlist",
+            "(response-origin \"https://c.test:*/*\"); "
+            "report-to=default"},
+           {"Connection-Allowlist-Report-Only",
+            "(response-origin); report-to=default"}}));
+
+  RegisterResponse(kSameOriginAllowlistedPage,
+                   ResponseEntry("<html><body>Hello</body></html>", {}));
+  RegisterResponse("/cross-origin-resource",
+                   ResponseEntry("allowed-content", {}));
+
+  ASSERT_TRUE(embedded_https_test_server().Start());
+
+  const GURL main_url =
+      embedded_https_test_server().GetURL("a.test", kSameOriginAllowlistedPage);
+  const GURL allowed_cross_origin_url =
+      embedded_https_test_server().GetURL("c.test", "/cross-origin-resource");
+  const GURL blocked_cross_origin_url =
+      embedded_https_test_server().GetURL("b.test", "/cross-origin-resource");
+
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  // Register and activate the Service Worker.
+  ASSERT_EQ(true, EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                         R"(
+            (async () => {
+              const reg = await navigator.serviceWorker.register('/sw.js');
+              await new Promise(resolve => {
+                const worker = reg.installing || reg.waiting || reg.active;
+                if (worker.state === 'activated') {
+                  resolve();
+                } else {
+                  worker.addEventListener('statechange', () => {
+                    if (worker.state === 'activated') {
+                      resolve();
+                    }
+                  });
+                }
+              });
+              return !!navigator.serviceWorker.controller;
+            })();
+          )"));
+
+  auto* partition =
+      static_cast<StoragePartitionImpl*>(shell()
+                                             ->web_contents()
+                                             ->GetBrowserContext()
+                                             ->GetDefaultStoragePartition());
+  scoped_refptr<ServiceWorkerContextWrapper> wrapper =
+      partition->GetServiceWorkerContext();
+  ASSERT_TRUE(wrapper);
+  ASSERT_TRUE(wrapper->context());
+  ASSERT_EQ(wrapper->context()->GetLiveVersions().size(), 1u);
+  const base::UnguessableToken initial_restrictions_id =
+      wrapper->context()
+          ->GetLiveVersions()
+          .begin()
+          ->second->network_restrictions_id();
+
+  // Navigate away, flush `BackForwardCache`, stop all Service Workers, and wait
+  // until all live `ServiceWorkerRegistration` and `ServiceWorkerVersion`
+  // objects are evicted from memory so subsequent navigation must deserialize
+  // the registration from `ServiceWorkerDatabase`.
+  ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+  shell()->web_contents()->GetController().GetBackForwardCache().Flush();
+  {
+    base::RunLoop stop_loop;
+    wrapper->StopAllServiceWorkers(stop_loop.QuitClosure());
+    stop_loop.Run();
+  }
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return wrapper->context()->GetLiveRegistrations().empty() &&
+           wrapper->context()->GetLiveVersions().empty();
+  }));
+
+#if BUILDFLAG(ENABLE_REPORTING)
+  TestReportingApiObserver reporting_observer(partition->GetNetworkContext());
+#endif  // BUILDFLAG(ENABLE_REPORTING)
+  URLLoaderMonitor monitor;
+
+  // Navigate back to the controlled page, restoring the Service Worker from
+  // `ServiceWorkerDatabase` with a newly minted `network_restrictions_id`.
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+  ASSERT_EQ(true, EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                         "!!navigator.serviceWorker.controller"));
+  ASSERT_EQ(wrapper->context()->GetLiveVersions().size(), 1u);
+  EXPECT_NE(initial_restrictions_id, wrapper->context()
+                                         ->GetLiveVersions()
+                                         .begin()
+                                         ->second->network_restrictions_id());
+
+  // Positive check: allowlisted cross-origin fetch routed through the restored
+  // Service Worker succeeds (and queues a report-only violation because
+  // Connection-Allowlist-Report-Only only permits response-origin).
+  EXPECT_EQ("allowed-content",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   JsReplace("fetch($1).then(r => r.text())",
+                             allowed_cross_origin_url)));
+
+  // Negative check: non-allowlisted cross-origin fetch routed through the
+  // restored Service Worker is blocked by the persisted Connection-Allowlist.
+  EXPECT_EQ("error",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   JsReplace("fetch($1).then(() => 'success', () => 'error')",
+                             blocked_cross_origin_url)));
+  EXPECT_EQ(
+      monitor.WaitForRequestCompletion(blocked_cross_origin_url).error_code,
+      net::ERR_NETWORK_ACCESS_REVOKED);
+
+#if BUILDFLAG(ENABLE_REPORTING)
+  // Expect 3 reports: 1 report-only for `allowed_cross_origin_url`, plus
+  // 1 report-only and 1 enforce for `blocked_cross_origin_url`.
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return reporting_observer.report_bodies().size() >= 3u; }));
+  EXPECT_THAT(reporting_observer.report_bodies(),
+              ::testing::UnorderedElementsAre(
+                  HasConnectionAllowlistReport(allowed_cross_origin_url.spec(),
+                                               "report"),
+                  HasConnectionAllowlistReport(blocked_cross_origin_url.spec(),
+                                               "report"),
+                  HasConnectionAllowlistReport(blocked_cross_origin_url.spec(),
+                                               "enforce")));
+#endif  // BUILDFLAG(ENABLE_REPORTING)
+}
+
+// Verifies that Navigation Preload:
+// - Delivers `preloadResponse` without premature abort when a warm worker calls
+//   `respondWith()` immediately while `waitUntil()` awaits
+//   `event.preloadResponse`.
+// - On an evicted Service Worker restored cold from `ServiceWorkerDatabase`,
+//   waits for the restored Connection-Allowlist restrictions to be registered
+//   with the Network Service before starting the preload request, blocking
+//   disallowed preload URLs while permitting allowlisted preload URLs.
+IN_PROC_BROWSER_TEST_F(
+    ConnectionAllowlistTest,
+    ServiceWorkerNavigationPreloadAllowlistPersistedAcrossRestart) {
+  RegisterResponse(
+      "/sw.js",
+      ResponseEntry(
+          "let lastImmediatePreloadPromise = null;\n"
+          "self.addEventListener('install', e => self.skipWaiting());\n"
+          "self.addEventListener('activate', e => {\n"
+          "  e.waitUntil(Promise.all([\n"
+          "    self.registration.navigationPreload.enable(),\n"
+          "    self.clients.claim()\n"
+          "  ]));\n"
+          "});\n"
+          "self.addEventListener('message', async event => {\n"
+          "  if (event.data === 'get-immediate-preload') {\n"
+          "    event.source.postMessage(await lastImmediatePreloadPromise);\n"
+          "  }\n"
+          "});\n"
+          "self.addEventListener('fetch', event => {\n"
+          "  if (event.request.url.includes('immediate-page')) {\n"
+          "    lastImmediatePreloadPromise = event.preloadResponse\n"
+          "        .then(r => r ? r.text() : 'null-preload',\n"
+          "              err => 'preload-error:' + err.name);\n"
+          "    event.waitUntil(lastImmediatePreloadPromise);\n"
+          "    event.respondWith(new Response('immediate-content',\n"
+          "        {headers: {'Content-Type': 'text/html'}}));\n"
+          "  } else if (event.request.url.includes('controlled-page')) {\n"
+          "    event.respondWith((async () => {\n"
+          "      const response = await event.preloadResponse;\n"
+          "      if (response) {\n"
+          "        return response;\n"
+          "      }\n"
+          "      return new Response('no-preload-response');\n"
+          "    })());\n"
+          "  }\n"
+          "});",
+          {{"Content-Type", "text/javascript"},
+           {"Connection-Allowlist",
+            "(\"https://a.test:*/allowed-controlled-page\" "
+            "\"https://a.test:*/immediate-page\")"}}));
+
+  RegisterResponse("/main.html",
+                   ResponseEntry("<html><body>Hello</body></html>", {}));
+  RegisterResponse(
+      "/immediate-page",
+      ResponseEntry("immediate-preload-body", {{"Content-Type", "text/html"}}));
+  RegisterResponse("/allowed-controlled-page",
+                   ResponseEntry("preload-response-content",
+                                 {{"Content-Type", "text/html"}}));
+  RegisterResponse("/blocked-controlled-page",
+                   ResponseEntry("unexpected-preload-content",
+                                 {{"Content-Type", "text/html"}}));
+
+  ASSERT_TRUE(embedded_https_test_server().Start());
+
+  const GURL main_url =
+      embedded_https_test_server().GetURL("a.test", "/main.html");
+  const GURL immediate_url =
+      embedded_https_test_server().GetURL("a.test", "/immediate-page");
+  const GURL allowed_controlled_url =
+      embedded_https_test_server().GetURL("a.test", "/allowed-controlled-page");
+  const GURL blocked_controlled_url =
+      embedded_https_test_server().GetURL("a.test", "/blocked-controlled-page");
+
+  ASSERT_TRUE(NavigateToURL(shell(), main_url));
+
+  ASSERT_EQ(true, EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                         R"(
+            (async () => {
+              const reg = await navigator.serviceWorker.register('/sw.js');
+              await new Promise(resolve => {
+                const worker = reg.installing || reg.waiting || reg.active;
+                if (worker.state === 'activated') {
+                  resolve();
+                } else {
+                  worker.addEventListener('statechange', () => {
+                    if (worker.state === 'activated') {
+                      resolve();
+                    }
+                  });
+                }
+              });
+              return !!navigator.serviceWorker.controller;
+            })();
+          )"));
+
+  // Warm worker responds immediately via `respondWith()` while `waitUntil()`
+  // consumes `event.preloadResponse`; preload must complete without
+  // `ERR_ABORTED`.
+  ASSERT_TRUE(NavigateToURL(shell(), immediate_url));
+  EXPECT_EQ("immediate-content",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   "document.body.innerText"));
+  EXPECT_EQ("immediate-preload-body",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   R"(
+            new Promise(resolve => {
+              navigator.serviceWorker.addEventListener(
+                  'message', e => resolve(e.data), {once: true});
+              navigator.serviceWorker.controller.postMessage(
+                  'get-immediate-preload');
+            })
+          )"));
+
+  auto* partition =
+      static_cast<StoragePartitionImpl*>(shell()
+                                             ->web_contents()
+                                             ->GetBrowserContext()
+                                             ->GetDefaultStoragePartition());
+  scoped_refptr<ServiceWorkerContextWrapper> wrapper =
+      partition->GetServiceWorkerContext();
+  ASSERT_TRUE(wrapper);
+  ASSERT_TRUE(wrapper->context());
+
+  auto evict_service_worker_from_memory = [&]() {
+    ASSERT_TRUE(NavigateToURL(shell(), GURL(url::kAboutBlankURL)));
+    shell()->web_contents()->GetController().GetBackForwardCache().Flush();
+    base::RunLoop stop_loop;
+    wrapper->StopAllServiceWorkers(stop_loop.QuitClosure());
+    stop_loop.Run();
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return wrapper->context()->GetLiveRegistrations().empty() &&
+             wrapper->context()->GetLiveVersions().empty();
+    }));
+  };
+
+  // Evict the Service Worker completely from memory and navigate directly to
+  // the disallowed controlled URL so Navigation Preload runs on a cold restored
+  // `ServiceWorkerVersion`.
+  ASSERT_NO_FATAL_FAILURE(evict_service_worker_from_memory());
+  {
+    URLLoaderMonitor monitor;
+    TestNavigationObserver nav_observer(shell()->web_contents());
+    EXPECT_TRUE(
+        ExecJs(shell()->web_contents(),
+               JsReplace("window.location.href = $1", blocked_controlled_url)));
+    nav_observer.Wait();
+    EXPECT_FALSE(nav_observer.last_navigation_succeeded());
+    EXPECT_EQ(net::ERR_FAILED, nav_observer.last_net_error_code());
+    EXPECT_EQ(
+        monitor.WaitForRequestCompletion(blocked_controlled_url).error_code,
+        net::ERR_NETWORK_ACCESS_REVOKED);
+  }
+
+  // Evict again and navigate directly to the allowlisted controlled URL on a
+  // cold restored `ServiceWorkerVersion`; Navigation Preload must succeed.
+  ASSERT_NO_FATAL_FAILURE(evict_service_worker_from_memory());
+  ASSERT_TRUE(NavigateToURL(shell(), allowed_controlled_url));
+  EXPECT_EQ("preload-response-content",
+            EvalJs(shell()->web_contents()->GetPrimaryMainFrame(),
+                   "document.body.innerText"));
 }
 
 }  // namespace

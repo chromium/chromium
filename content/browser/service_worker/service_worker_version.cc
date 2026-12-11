@@ -368,11 +368,12 @@ ServiceWorkerVersion::~ServiceWorkerVersion() {
 
   // StartWorker() requests waiting for the network restrictions registration
   // are not in `start_callbacks_` yet. Running them here aborts them too.
-  std::vector<base::OnceClosure> pending_network_restrictions_callbacks;
+  std::vector<base::OnceCallback<void(bool)>>
+      pending_network_restrictions_callbacks;
   pending_network_restrictions_callbacks.swap(
       pending_network_restrictions_callbacks_);
   for (auto& callback : pending_network_restrictions_callbacks) {
-    std::move(callback).Run();
+    std::move(callback).Run(/*is_alive=*/false);
   }
 
   if (context_) {
@@ -2796,11 +2797,11 @@ void ServiceWorkerVersion::DidEnsureLiveRegistrationForStartWorker(
         [](base::WeakPtr<ServiceWorkerVersion> self,
            ServiceWorkerMetrics::EventType purpose, Status prestart_status,
            bool is_browser_startup_complete, StatusCallback callback,
-           scoped_refptr<ServiceWorkerRegistration> protect) {
+           scoped_refptr<ServiceWorkerRegistration> protect, bool is_alive) {
           // Abort if the version is being destroyed, as its destructor runs the
           // waiting requests, or if an earlier waiting request destroyed it
           // (see StartWorkerInternal()).
-          if (!self || self->in_dtor_) {
+          if (!is_alive || !self) {
             std::move(callback).Run(
                 blink::ServiceWorkerStatusCode::kErrorAbort);
             return;
@@ -4021,17 +4022,21 @@ ServiceWorkerVersion::GetControllerMode() const {
   }
 }
 
+bool ServiceWorkerVersion::NeedsNetworkRestrictionsRegistration() const {
+  return status() != Status::REDUNDANT && !in_dtor_ &&
+         !network_restrictions_registered_ && context_ && context_->wrapper() &&
+         context_->wrapper()->storage_partition() && policy_container_host_ &&
+         HasActiveConnectionAllowlists(policy_container_host_->policies());
+}
+
 // Registers the network restrictions (e.g., connection allowlists) for this
 // service worker with the network service. This registration allows the
 // network service to enforce these restrictions for all network requests made
 // by this worker.
 void ServiceWorkerVersion::MaybeRegisterNetworkRestrictions(
-    base::OnceClosure callback) {
-  if (status() == Status::REDUNDANT || network_restrictions_registered_ ||
-      !context_ || !context_->wrapper() || !policy_container_host_ ||
-      (!policy_container_host_->policies().connection_allowlists.enforced &&
-       !policy_container_host_->policies().connection_allowlists.report_only)) {
-    std::move(callback).Run();
+    base::OnceCallback<void(bool)> callback) {
+  if (!NeedsNetworkRestrictionsRegistration()) {
+    std::move(callback).Run(!in_dtor_);
     return;
   }
 
@@ -4058,12 +4063,14 @@ void ServiceWorkerVersion::MaybeRegisterNetworkRestrictions(
 
 void ServiceWorkerVersion::OnNetworkRestrictionsRegistered() {
   network_restrictions_registered_ = true;
-  // The callbacks can call MaybeRegisterNetworkRestrictions() again or delete
-  // `this` (see StartWorkerInternal()), so run them from the stack.
-  std::vector<base::OnceClosure> callbacks;
+  // The callbacks can call `MaybeRegisterNetworkRestrictions()` again or delete
+  // `this` (see `StartWorkerInternal()`), so run them from the stack.
+  base::WeakPtr<ServiceWorkerVersion> weak_this = weak_factory_.GetWeakPtr();
+  std::vector<base::OnceCallback<void(bool)>> callbacks;
   callbacks.swap(pending_network_restrictions_callbacks_);
   for (auto& callback : callbacks) {
-    std::move(callback).Run();
+    const bool is_alive = weak_this && !weak_this->in_dtor_;
+    std::move(callback).Run(is_alive);
   }
 }
 

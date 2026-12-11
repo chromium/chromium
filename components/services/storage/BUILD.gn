@@ -123,6 +123,7 @@ source_set("storage") {
     ":filesystem_proxy_factory",
     ":storage_features",
     "//components/services/storage/public/cpp",
+    "//components/url_pattern",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
     "//storage/browser",
@@ -148,6 +149,8 @@ component("storage_features") {
   sources = [
     "dom_storage/features.cc",
     "dom_storage/features.h",
+    "service_worker/service_worker_features.cc",
+    "service_worker/service_worker_features.h",
   ]
   deps = [ "//base" ]
   defines = [ "IS_STORAGE_FEATURES_IMPL" ]
@@ -210,6 +213,7 @@ source_set("tests") {
   deps = [
     ":filesystem_proxy_factory",
     ":storage",
+    ":storage_features",
     ":test_support",
     "//base",
     "//base/test:test_support",
@@ -224,6 +228,8 @@ source_set("tests") {
     "//mojo/public/cpp/test_support:test_utils",
     "//net",
     "//net:test_support",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
     "//sql",
     "//sql:test_support",
     "//storage/browser",

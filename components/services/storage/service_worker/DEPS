@@ -1,4 +1,5 @@
 include_rules = [
+  "+components/url_pattern/simple_url_pattern_matcher.h",
   "+crypto/hash.h",
   "+net/base",
   "+net/disk_cache",

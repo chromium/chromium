@@ -497,6 +497,8 @@ class ServiceWorkerDatabase {
                            RouterRulesLegacyPathname);
   FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest,
                            EnsureNetworkAndFetchHandlerSet);
+  FRIEND_TEST_ALL_PREFIXES(ServiceWorkerDatabaseTest,
+                           CorruptedConnectionAllowlist);
 };
 
 }  // namespace storage

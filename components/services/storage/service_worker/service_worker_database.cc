@@ -13,6 +13,7 @@
 #include "base/command_line.h"
 #include "base/containers/span.h"
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
@@ -26,10 +27,15 @@
 #include "base/strings/string_split.h"
 #include "base/strings/string_util.h"
 #include "base/strings/stringprintf.h"
+#include "base/types/expected.h"
+#include "base/types/expected_macros.h"
 #include "components/services/storage/filesystem_proxy_factory.h"
 #include "components/services/storage/public/mojom/service_worker_database.mojom-forward.h"
 #include "components/services/storage/service_worker/service_worker_database.pb.h"
+#include "components/services/storage/service_worker/service_worker_features.h"
 #include "components/services/storage/service_worker/service_worker_resource_ops.h"
+#include "components/url_pattern/simple_url_pattern_matcher.h"
+#include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/ip_address_space.mojom-shared.h"
@@ -45,6 +51,7 @@
 #include "third_party/leveldatabase/leveldb_chrome.h"
 #include "third_party/leveldatabase/src/include/leveldb/db.h"
 #include "third_party/leveldatabase/src/include/leveldb/write_batch.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 // LevelDB database schema
@@ -1211,6 +1218,138 @@ void WriteConditionToProto(
     ServiceWorkerRegistrationData::RouterRules::RuleV1* out) {
   AddConditionHelper helper(out);
   WriteConditionToProtoWithHelper(condition, helper);
+}
+
+base::expected<network::ConnectionAllowlist, ServiceWorkerDatabase::Status>
+ParseConnectionAllowlistFromProtocolBuffer(
+    const ServiceWorkerRegistrationData::PolicyContainerPolicies::
+        ConnectionAllowlist& proto) {
+  using ProtoAllowlist = ServiceWorkerRegistrationData::
+      PolicyContainerPolicies::ConnectionAllowlist;
+  network::ConnectionAllowlist parsed;
+  parsed.allowlist.reserve(proto.allowlist_size());
+  for (const std::string& pattern : proto.allowlist()) {
+    if (!url_pattern::SimpleUrlPatternMatcher::Create(pattern,
+                                                      /*base_url=*/nullptr)
+             .has_value()) {
+      DLOG(ERROR) << "URL pattern in connection allowlist '" << pattern
+                  << "' is not valid.";
+      return base::unexpected(ServiceWorkerDatabase::Status::kErrorCorrupted);
+    }
+    parsed.allowlist.push_back(pattern);
+  }
+  if (proto.has_reporting_endpoint()) {
+    parsed.reporting_endpoint = proto.reporting_endpoint();
+  }
+  if (proto.has_redirect_behavior()) {
+    if (!ProtoAllowlist::RedirectBehavior_IsValid(proto.redirect_behavior())) {
+      DLOG(ERROR) << "Redirect behavior in connection allowlist '"
+                  << proto.redirect_behavior() << "' is not valid.";
+      return base::unexpected(ServiceWorkerDatabase::Status::kErrorCorrupted);
+    }
+    switch (proto.redirect_behavior()) {
+      case ProtoAllowlist::REDIRECT_ALLOW:
+        parsed.redirect_behavior =
+            network::ConnectionAllowlist::RedirectBehavior::kAllow;
+        break;
+      case ProtoAllowlist::REDIRECT_BLOCK:
+        parsed.redirect_behavior =
+            network::ConnectionAllowlist::RedirectBehavior::kBlock;
+        break;
+    }
+  }
+  if (proto.has_webrtc_behavior()) {
+    if (!ProtoAllowlist::WebRtcBehavior_IsValid(proto.webrtc_behavior())) {
+      DLOG(ERROR) << "WebRTC behavior in connection allowlist '"
+                  << proto.webrtc_behavior() << "' is not valid.";
+      return base::unexpected(ServiceWorkerDatabase::Status::kErrorCorrupted);
+    }
+    switch (proto.webrtc_behavior()) {
+      case ProtoAllowlist::WEBRTC_ALLOW:
+        parsed.webrtc_behavior =
+            network::ConnectionAllowlist::WebRtcBehavior::kAllow;
+        break;
+      case ProtoAllowlist::WEBRTC_BLOCK:
+        parsed.webrtc_behavior =
+            network::ConnectionAllowlist::WebRtcBehavior::kBlock;
+        break;
+    }
+  }
+  return parsed;
+}
+
+base::expected<network::ConnectionAllowlists, ServiceWorkerDatabase::Status>
+ParseConnectionAllowlistsFromProtocolBuffer(
+    const ServiceWorkerRegistrationData::PolicyContainerPolicies::
+        ConnectionAllowlists& proto) {
+  network::ConnectionAllowlists parsed;
+  if (proto.has_response_url()) {
+    GURL response_url(proto.response_url());
+    if (!response_url.is_valid()) {
+      DLOG(ERROR) << "Response URL in connection allowlists '"
+                  << proto.response_url() << "' is not valid.";
+      return base::unexpected(ServiceWorkerDatabase::Status::kErrorCorrupted);
+    }
+    parsed.response_url = std::move(response_url);
+  }
+  if (proto.has_enforced()) {
+    ASSIGN_OR_RETURN(
+        parsed.enforced,
+        ParseConnectionAllowlistFromProtocolBuffer(proto.enforced()));
+  }
+  if (proto.has_report_only()) {
+    ASSIGN_OR_RETURN(
+        parsed.report_only,
+        ParseConnectionAllowlistFromProtocolBuffer(proto.report_only()));
+  }
+  return parsed;
+}
+
+void WriteConnectionAllowlistToProtocolBuffer(
+    const network::ConnectionAllowlist& allowlist,
+    ServiceWorkerRegistrationData::PolicyContainerPolicies::ConnectionAllowlist&
+        proto) {
+  using ProtoAllowlist = ServiceWorkerRegistrationData::
+      PolicyContainerPolicies::ConnectionAllowlist;
+  for (const std::string& pattern : allowlist.allowlist) {
+    proto.add_allowlist(pattern);
+  }
+  if (allowlist.reporting_endpoint.has_value()) {
+    proto.set_reporting_endpoint(*allowlist.reporting_endpoint);
+  }
+  switch (allowlist.redirect_behavior) {
+    case network::ConnectionAllowlist::RedirectBehavior::kAllow:
+      proto.set_redirect_behavior(ProtoAllowlist::REDIRECT_ALLOW);
+      break;
+    case network::ConnectionAllowlist::RedirectBehavior::kBlock:
+      proto.set_redirect_behavior(ProtoAllowlist::REDIRECT_BLOCK);
+      break;
+  }
+  switch (allowlist.webrtc_behavior) {
+    case network::ConnectionAllowlist::WebRtcBehavior::kAllow:
+      proto.set_webrtc_behavior(ProtoAllowlist::WEBRTC_ALLOW);
+      break;
+    case network::ConnectionAllowlist::WebRtcBehavior::kBlock:
+      proto.set_webrtc_behavior(ProtoAllowlist::WEBRTC_BLOCK);
+      break;
+  }
+}
+
+void WriteConnectionAllowlistsToProtocolBuffer(
+    const network::ConnectionAllowlists& allowlists,
+    ServiceWorkerRegistrationData::PolicyContainerPolicies::
+        ConnectionAllowlists& proto) {
+  if (allowlists.response_url.is_valid()) {
+    proto.set_response_url(allowlists.response_url.spec());
+  }
+  if (allowlists.enforced.has_value()) {
+    WriteConnectionAllowlistToProtocolBuffer(*allowlists.enforced,
+                                             *proto.mutable_enforced());
+  }
+  if (allowlists.report_only.has_value()) {
+    WriteConnectionAllowlistToProtocolBuffer(*allowlists.report_only,
+                                             *proto.mutable_report_only());
+  }
 }
 
 }  // namespace
@@ -3146,6 +3285,15 @@ ServiceWorkerDatabase::Status ServiceWorkerDatabase::ParseRegistrationData(
             ConvertIPAddressSpaceFromProtocolBufferToMojom(
                 policies.ip_address_space());
       }
+      if (policies.has_connection_allowlists() &&
+          base::FeatureList::IsEnabled(
+              kServiceWorkerPersistConnectionAllowlists)) {
+        ASSIGN_OR_RETURN(network::ConnectionAllowlists parsed,
+                         ParseConnectionAllowlistsFromProtocolBuffer(
+                             policies.connection_allowlists()));
+        (*out)->policy_container_policies->connection_allowlists =
+            std::move(parsed);
+      }
     }
     if (is_chrome_extension_scope) {
       if ((*out)->policy_container_policies->ip_address_space !=
@@ -3433,6 +3581,16 @@ void ServiceWorkerDatabase::WriteRegistrationDataInBatch(
     policies->set_ip_address_space(
         ConvertIPAddressSpaceFromMojomToProtocolBuffer(
             registration.policy_container_policies->ip_address_space));
+    const network::ConnectionAllowlists& allowlists =
+        registration.policy_container_policies->connection_allowlists;
+    if ((allowlists.enforced.has_value() ||
+         allowlists.report_only.has_value() ||
+         allowlists.response_url.is_valid()) &&
+        base::FeatureList::IsEnabled(
+            kServiceWorkerPersistConnectionAllowlists)) {
+      WriteConnectionAllowlistsToProtocolBuffer(
+          allowlists, *policies->mutable_connection_allowlists());
+    }
   }
 
   if (registration.router_rules) {

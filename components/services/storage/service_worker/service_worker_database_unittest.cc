@@ -8,8 +8,11 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 #include "base/byte_size.h"
 #include "base/files/file_util.h"
@@ -20,14 +23,17 @@
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_mock_clock_override.h"
+#include "base/time/time.h"
 #include "base/unguessable_token.h"
 #include "components/services/storage/service_worker/service_worker_database.pb.h"
+#include "components/services/storage/service_worker/service_worker_features.h"
 #include "net/base/features.h"
 #include "net/http/http_response_headers.h"
 #include "net/http/http_util.h"
 #include "net/ssl/ssl_info.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/test_data_directory.h"
+#include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/referrer_policy.mojom-shared.h"
@@ -38,12 +44,15 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/safe_url_pattern.h"
 #include "third_party/blink/public/common/service_worker/service_worker_router_rule.h"
+#include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/frame/policy_container.mojom.h"
+#include "third_party/blink/public/mojom/service_worker/navigation_preload_state.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_registration.mojom.h"
 #include "third_party/leveldatabase/src/include/leveldb/db.h"
 #include "third_party/leveldatabase/src/include/leveldb/options.h"
 #include "third_party/leveldatabase/src/include/leveldb/write_batch.h"
+#include "url/gurl.h"
 #include "url/origin.h"
 
 namespace storage {
@@ -3475,6 +3484,248 @@ TEST(ServiceWorkerDatabaseTest, PolicyContainerPoliciesStoreRestore) {
       store_and_restore(policies->Clone());
     }
   }
+
+  {
+    // Empty enforced allowlist ("Connection-Allowlist: ()") represents complete
+    // network revocation and must remain distinct from `std::nullopt` on
+    // restore.
+    auto policies = blink::mojom::PolicyContainerPolicies::New();
+    policies->connection_allowlists.response_url =
+        GURL("https://example.com/script.js");
+    policies->connection_allowlists.enforced.emplace();
+    store_and_restore(policies->Clone());
+
+    // Report-only allowlist with default empty `response_url`.
+    policies = blink::mojom::PolicyContainerPolicies::New();
+    policies->connection_allowlists.report_only.emplace();
+    store_and_restore(policies->Clone());
+
+    // Populated enforced and report-only allowlists across redirect/WebRTC
+    // modes and optional reporting endpoints.
+    for (auto redirect_behavior :
+         {network::ConnectionAllowlist::RedirectBehavior::kAllow,
+          network::ConnectionAllowlist::RedirectBehavior::kBlock}) {
+      for (auto webrtc_behavior :
+           {network::ConnectionAllowlist::WebRtcBehavior::kAllow,
+            network::ConnectionAllowlist::WebRtcBehavior::kBlock}) {
+        auto full_policies = blink::mojom::PolicyContainerPolicies::New();
+        full_policies->connection_allowlists.response_url =
+            GURL("https://example.com/script.js");
+
+        network::ConnectionAllowlist enforced;
+        enforced.allowlist = {"https://example.com/*",
+                              "https://cdn.example.com:8443/assets/*"};
+        enforced.reporting_endpoint = "enforced-endpoint";
+        enforced.redirect_behavior = redirect_behavior;
+        enforced.webrtc_behavior = webrtc_behavior;
+        full_policies->connection_allowlists.enforced = std::move(enforced);
+
+        network::ConnectionAllowlist report_only;
+        report_only.allowlist = {"https://example.com/api/*"};
+        report_only.redirect_behavior = redirect_behavior;
+        report_only.webrtc_behavior = webrtc_behavior;
+        full_policies->connection_allowlists.report_only =
+            std::move(report_only);
+
+        store_and_restore(full_policies->Clone());
+      }
+    }
+  }
+}
+
+TEST(ServiceWorkerDatabaseTest, MetadataUpdatesPreserveConnectionAllowlists) {
+  // Verify read-modify-write metadata updates (`UpdateVersionToActive()`,
+  // `UpdateLastCheckTime()`, `UpdateNavigationPreloadEnabled()`) preserve
+  // `connection_allowlists`.
+  GURL origin("https://example.com");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(origin));
+  RegistrationData data;
+  data.registration_id = 789;
+  data.scope = URL(origin, "/bar");
+  data.key = key;
+  data.script = URL(origin, "/script.js");
+  data.version_id = 1011;
+  data.is_active = false;
+  data.resources_total_size = base::ByteSize(100);
+  data.navigation_preload_state = blink::mojom::NavigationPreloadState::New();
+  data.policy_container_policies = blink::mojom::PolicyContainerPolicies::New();
+  data.policy_container_policies->connection_allowlists.response_url =
+      data.script;
+  network::ConnectionAllowlist enforced;
+  enforced.allowlist = {"https://example.com/*"};
+  enforced.reporting_endpoint = "default";
+  data.policy_container_policies->connection_allowlists.enforced =
+      std::move(enforced);
+
+  std::vector<ResourceRecordPtr> resources;
+  resources.push_back(CreateResource(1, data.script, 100));
+
+  std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());
+  ServiceWorkerDatabase::DeletedVersion deleted_version;
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->WriteRegistration(data, resources, &deleted_version));
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->UpdateVersionToActive(data.registration_id, key));
+  data.is_active = true;
+
+  const base::Time check_time =
+      base::Time::FromDeltaSinceWindowsEpoch(base::Microseconds(123456789));
+  ASSERT_EQ(
+      ServiceWorkerDatabase::Status::kOk,
+      database->UpdateLastCheckTime(data.registration_id, key, check_time));
+  data.last_update_check = check_time;
+
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->UpdateNavigationPreloadEnabled(data.registration_id, key,
+                                                     true));
+
+  RegistrationDataPtr restored;
+  std::vector<ResourceRecordPtr> restored_resources;
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->ReadRegistration(data.registration_id, key, &restored,
+                                       &restored_resources));
+  ASSERT_TRUE(restored);
+  ASSERT_TRUE(restored->navigation_preload_state);
+  EXPECT_TRUE(restored->navigation_preload_state->enabled);
+  VerifyRegistrationData(data, *restored);
+}
+
+TEST(ServiceWorkerDatabaseTest, CorruptedConnectionAllowlist) {
+  auto make_base_proto = []() {
+    ServiceWorkerRegistrationData data;
+    data.set_registration_id(1);
+    data.set_scope_url("https://example.com/");
+    data.set_script_url("https://example.com/sw.js");
+    data.set_version_id(1);
+    data.set_is_active(true);
+    data.set_has_fetch_handler(true);
+    data.set_fetch_handler_skippable_type(
+        ServiceWorkerRegistrationData::NOT_SKIPPABLE);
+    data.set_last_update_check_time(
+        base::Time::Now().ToDeltaSinceWindowsEpoch().InMicroseconds());
+    return data;
+  };
+
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFromStringForTesting("https://example.com/");
+
+  auto expect_corrupted = [&](const ServiceWorkerRegistrationData& data) {
+    std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());
+    database->next_avail_registration_id_ = 2;
+    database->next_avail_version_id_ = 2;
+
+    std::string serialized;
+    ASSERT_TRUE(data.SerializeToString(&serialized));
+
+    RegistrationDataPtr registration;
+    EXPECT_EQ(ServiceWorkerDatabase::Status::kErrorCorrupted,
+              database->ParseRegistrationData(serialized, key, &registration));
+  };
+
+  // Invalid URLPattern strings in `enforced` or `report_only` allowlist.
+  for (const char* invalid_pattern :
+       {"*", "/relative", "https://example.com/(\\d+)",
+        "https://example.com/{unclosed"}) {
+    for (bool is_enforced : {true, false}) {
+      ServiceWorkerRegistrationData data = make_base_proto();
+      auto* proto_allowlists = data.mutable_policy_container_policies()
+                                   ->mutable_connection_allowlists();
+      auto* target = is_enforced ? proto_allowlists->mutable_enforced()
+                                 : proto_allowlists->mutable_report_only();
+      target->add_allowlist(invalid_pattern);
+      expect_corrupted(data);
+    }
+  }
+
+  // Invalid or empty `response_url` when explicitly set on wire.
+  for (const char* invalid_url : {"", "not-a-valid-url"}) {
+    ServiceWorkerRegistrationData data = make_base_proto();
+    data.mutable_policy_container_policies()
+        ->mutable_connection_allowlists()
+        ->set_response_url(invalid_url);
+    expect_corrupted(data);
+  }
+}
+
+TEST(ServiceWorkerDatabaseTest, ConnectionAllowlistsFeatureDisabled) {
+  GURL origin("https://example.com");
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFirstParty(url::Origin::Create(origin));
+  RegistrationData data;
+  data.registration_id = 42;
+  data.scope = URL(origin, "/scope");
+  data.key = key;
+  data.script = URL(origin, "/script.js");
+  data.version_id = 84;
+  data.resources_total_size = base::ByteSize(100);
+  data.policy_container_policies = blink::mojom::PolicyContainerPolicies::New();
+  data.policy_container_policies->connection_allowlists.response_url =
+      data.script;
+  data.policy_container_policies->connection_allowlists.enforced.emplace();
+
+  std::vector<ResourceRecordPtr> resources;
+  resources.push_back(CreateResource(1, data.script, 100));
+
+  std::unique_ptr<ServiceWorkerDatabase> database(CreateDatabaseInMemory());
+  ServiceWorkerDatabase::DeletedVersion deleted_version;
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->WriteRegistration(data, resources, &deleted_version));
+
+  RegistrationData disabled_write_data;
+  disabled_write_data.registration_id = 43;
+  disabled_write_data.scope = URL(origin, "/scope2");
+  disabled_write_data.key = key;
+  disabled_write_data.script = URL(origin, "/script2.js");
+  disabled_write_data.version_id = 85;
+  disabled_write_data.resources_total_size = base::ByteSize(100);
+  disabled_write_data.policy_container_policies =
+      blink::mojom::PolicyContainerPolicies::New();
+  disabled_write_data.policy_container_policies->connection_allowlists
+      .response_url = disabled_write_data.script;
+  disabled_write_data.policy_container_policies->connection_allowlists.enforced
+      .emplace();
+
+  std::vector<ResourceRecordPtr> disabled_write_resources;
+  disabled_write_resources.push_back(
+      CreateResource(2, disabled_write_data.script, 100));
+
+  {
+    base::test::ScopedFeatureList disabled_feature;
+    disabled_feature.InitAndDisableFeature(
+        kServiceWorkerPersistConnectionAllowlists);
+
+    // Existing persisted allowlists are ignored when the feature is disabled.
+    RegistrationDataPtr restored;
+    std::vector<ResourceRecordPtr> restored_resources;
+    ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+              database->ReadRegistration(data.registration_id, key, &restored,
+                                         &restored_resources));
+    ASSERT_TRUE(restored);
+    ASSERT_TRUE(restored->policy_container_policies);
+    EXPECT_EQ(network::ConnectionAllowlists(),
+              restored->policy_container_policies->connection_allowlists);
+
+    // Writing while the feature is disabled does not persist allowlists.
+    ASSERT_EQ(
+        ServiceWorkerDatabase::Status::kOk,
+        database->WriteRegistration(
+            disabled_write_data, disabled_write_resources, &deleted_version));
+  }
+
+  // Re-enabling the feature confirms the write performed while disabled did
+  // not persist `connection_allowlists`.
+  RegistrationDataPtr restored_disabled_write;
+  std::vector<ResourceRecordPtr> restored_disabled_write_resources;
+  ASSERT_EQ(ServiceWorkerDatabase::Status::kOk,
+            database->ReadRegistration(disabled_write_data.registration_id, key,
+                                       &restored_disabled_write,
+                                       &restored_disabled_write_resources));
+  ASSERT_TRUE(restored_disabled_write);
+  ASSERT_TRUE(restored_disabled_write->policy_container_policies);
+  EXPECT_EQ(network::ConnectionAllowlists(),
+            restored_disabled_write->policy_container_policies
+                ->connection_allowlists);
 }
 
 // As part of crbug.com/1199077 ServiceWorkerDataBase was refactored to use
