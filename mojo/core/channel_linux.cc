@@ -9,12 +9,14 @@
 #include <linux/memfd.h>
 #include <sys/eventfd.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -307,7 +309,19 @@ class ChannelLinux::SharedBuffer {
 
   static std::unique_ptr<SharedBuffer> Create(const base::ScopedFD& memfd,
                                               size_t size) {
-    if (!memfd.is_valid()) {
+    if (!memfd.is_valid() || size == 0) {
+      return nullptr;
+    }
+
+    // Ensure the memfd has been truncated to the expected size.
+    struct stat st;
+    if (fstat(memfd.get(), &st) < 0) {
+      DPLOG(ERROR) << "Unable to stat memfd";
+      return nullptr;
+    }
+
+    if (st.st_size < 0 || static_cast<uint64_t>(st.st_size) != size) {
+      DVLOG(1) << "Memfd size mismatch: " << st.st_size << " != " << size;
       return nullptr;
     }
 
