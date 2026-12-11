@@ -260,6 +260,8 @@ source_set("audio") {
       "android/aaudio_output.h",
       "android/aaudio_stream_wrapper.cc",
       "android/aaudio_stream_wrapper.h",
+      "android/aaudio_util.cc",
+      "android/aaudio_util.h",
       "android/audio_device.cc",
       "android/audio_device.h",
       "android/audio_device_id.cc",

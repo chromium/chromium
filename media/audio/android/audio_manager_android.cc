@@ -32,6 +32,7 @@
 #include "base/synchronization/lock.h"
 #include "base/system/system_monitor.h"
 #include "base/thread_annotations.h"
+#include "base/trace_event/trace_event.h"
 #include "media/audio/android/aaudio_bluetooth_output.h"
 #include "media/audio/android/aaudio_input.h"
 #include "media/audio/android/aaudio_output.h"
@@ -203,6 +204,8 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
   }
 
   void SetCommunicationAudioModeOn(bool on) override {
+    TRACE_EVENT("audio", "AudioManagerAndroid::SetCommunicationAudioModeOn",
+                "on", on);
     Java_AudioManagerAndroid_setCommunicationAudioModeOn(AttachCurrentThread(),
                                                          j_audio_manager_, on);
   }
@@ -767,6 +770,11 @@ AudioInputStream* AudioManagerAndroid::MakeAudioInputStream(
     const std::string& device_id,
     const LogCallback& log_callback) {
   DCHECK(GetTaskRunner()->BelongsToCurrentThread());
+  TRACE_EVENT("audio", "AudioManagerAndroid::MakeAudioInputStream", "device_id",
+              device_id, "params", params.AsHumanReadableString(),
+              "communication_mode_is_on", communication_mode_is_on_,
+              "per_stream_device_selection",
+              UseAAudioPerStreamDeviceSelection());
   bool has_input_streams = !HasNoAudioInputStreams();
   AudioInputStream* stream = AudioManagerBase::MakeAudioInputStream(
       params, device_id, AudioManager::LogCallback());
@@ -842,6 +850,9 @@ AudioOutputStream* AudioManagerAndroid::MakeLowLatencyOutputStream(
     const std::string& device_id,
     const LogCallback& log_callback) {
   DCHECK_EQ(AudioParameters::AUDIO_PCM_LOW_LATENCY, params.format());
+  TRACE_EVENT("audio", "AudioManagerAndroid::MakeLowLatencyOutputStream",
+              "device_id", device_id, "params", params.AsHumanReadableString(),
+              "communication_mode_is_on", communication_mode_is_on_);
 
   if (UseAAudioOutput()) {
     DLOG_IF(WARNING, !UseAAudioPerStreamDeviceSelection() &&

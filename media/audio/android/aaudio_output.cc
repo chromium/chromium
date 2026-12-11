@@ -10,6 +10,7 @@
 #include "base/numerics/checked_math.h"
 #include "base/synchronization/lock.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/trace_event/trace_event.h"
 #include "media/audio/android/audio_device.h"
 #include "media/audio/android/audio_manager_android.h"
 #include "media/audio/audio_features.h"
@@ -155,6 +156,8 @@ bool AAudioOutputStream::OnAudioDataRequested(base::span<float> audio_data) {
 
   const base::TimeTicks delay_timestamp = base::TimeTicks::Now();
   const base::TimeDelta delay = stream_wrapper_.GetOutputDelay(delay_timestamp);
+  TRACE_EVENT("audio", "AAudioOutputStream::OnAudioDataRequested",
+              "playout_delay (ms)", delay.InMillisecondsF());
 
   if (pull_fifo_) {
     delay_helper_.SetBaseTimestamp(delay);

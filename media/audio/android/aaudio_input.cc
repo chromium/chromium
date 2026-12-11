@@ -9,6 +9,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/task/bind_post_task.h"
+#include "base/trace_event/trace_event.h"
 #include "media/audio/android/audio_device.h"
 #include "media/audio/android/audio_manager_android.h"
 #include "media/audio/audio_features.h"
@@ -39,14 +40,17 @@ class AAudioInputDiscontinuityReporter {
     }
 
     const base::TimeDelta delta = capture_time - *last_capture_time_;
-    const base::TimeDelta discontinuity_size =
-        (delta - buffer_duration_).magnitude();
+    const base::TimeDelta discontinuity = delta - buffer_duration_;
+    const base::TimeDelta discontinuity_size = discontinuity.magnitude();
 
     if (discontinuity_size > discontinuity_threshold_) {
       discontinuity_count_++;
       base::UmaHistogramTimes(
           "Media.Audio.Android.AAudio.InputTimestampDiscontinuitySizeV2",
           discontinuity_size);
+      TRACE_EVENT_INSTANT("audio", "AAudioInputStream timestamp discontinuity",
+                          "discontinuity (ms)",
+                          discontinuity.InMillisecondsF());
     }
 
     last_capture_time_ = capture_time;
@@ -159,6 +163,9 @@ bool AAudioInputStream::RetryStart() {
     return false;
   }
 
+  TRACE_EVENT("audio", "AAudioInputStream::RetryStart", "device_id",
+              device_.GetId().ToAAudioDeviceId());
+
   // On initial creation, the renderer IPC gap between `Open()` and `Start()`
   // gives lower-priority background captures time to re-attach to our Android
   // input and start first, which makes our explicit-device `Start()` fail.
@@ -242,6 +249,9 @@ bool AAudioInputStream::OnAudioDataRequested(base::span<float> audio_data) {
   const base::TimeTicks capture_timestamp =
       os_capture_timestamp -
       AudioTimestampHelper::FramesToTime(num_frames, params_.sample_rate());
+  TRACE_EVENT("audio", "AAudioInputStream::OnAudioDataRequested",
+              "capture_delay (ms)",
+              (base::TimeTicks::Now() - capture_timestamp).InMillisecondsF());
 
   if (push_fifo_) {
     const size_t channels = params_.channels();
@@ -316,6 +326,7 @@ void AAudioInputStream::OnDeviceChange() {
 
 void AAudioInputStream::HandleDeviceChange() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TRACE_EVENT("audio", "AAudioInputStream::HandleDeviceChange");
 
   // We should only receive this call if we already had a stream.
   CHECK(stream_wrapper_);

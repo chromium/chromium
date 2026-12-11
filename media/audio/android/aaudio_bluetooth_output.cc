@@ -6,6 +6,7 @@
 
 #include <aaudio/AAudio.h>
 
+#include "base/trace_event/trace_event.h"
 #include "media/audio/android/aaudio_output.h"
 #include "media/audio/android/audio_device.h"
 #include "media/audio/android/audio_manager_android.h"
@@ -82,6 +83,8 @@ void AAudioBluetoothOutputStream::SetUseSco(bool use_sco) {
     // No state change; do nothing.
     return;
   }
+  TRACE_EVENT("audio", "AAudioBluetoothOutputStream::SetUseSco", "use_sco",
+              use_sco);
 
   if (callback_) {
     GetActiveInnerStream().Stop();

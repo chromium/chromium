@@ -12,8 +12,8 @@
 
 #include "base/android/device_info.h"
 #include "base/feature_list.h"
-#include "base/functional/callback_helpers.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
 #include "base/memory/aligned_memory.h"
 #include "base/memory/raw_ptr.h"
@@ -22,6 +22,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/trace_event/trace_event.h"
+#include "media/audio/android/aaudio_util.h"
 #include "media/audio/android/audio_device.h"
 #include "media/audio/android/audio_device_id.h"
 #include "media/audio/audio_features.h"
@@ -95,26 +96,43 @@ class AAudioGlitchReporter {
   void MaybeLogGlitches(AAudioStream* stream) {
     CHECK(stream);
 
+    const int32_t xrun_count = AAudioStream_getXRunCount(stream);
+    MaybeTraceXRuns(xrun_count);
+
     auto now = base::TimeTicks::Now();
     if (now - last_log_time_ < kLogInterval) {
       return;
     }
 
-    LogGlitches(stream, kInterval);
+    LogGlitches(xrun_count, kInterval);
 
     last_log_time_ = now;
   }
 
-  void LogOnClose(AAudioStream* stream) { LogGlitches(stream, kShort); }
+  void LogOnClose(AAudioStream* stream) {
+    CHECK(stream);
+    LogGlitches(AAudioStream_getXRunCount(stream), kShort);
+  }
 
  private:
-  void LogGlitches(AAudioStream* stream, std::string_view interval_type) {
+  void MaybeTraceXRuns(int32_t xrun_count) {
+    if (xrun_count < 0) {
+      return;
+    }
+    const int32_t new_xruns = xrun_count - last_callback_xrun_count_;
+    if (new_xruns > 0) {
+      TRACE_EVENT_INSTANT("audio", "AAudio XRun", "direction",
+                          stream_direction_, "new_xruns", new_xruns,
+                          "total_xruns", xrun_count);
+    }
+    last_callback_xrun_count_ = xrun_count;
+  }
+  void LogGlitches(int32_t xrun_count, std::string_view interval_type) {
     // A "glitch" according to this API does not necessarily map to a
     // specific duration or number of frames. It is simply one instance of an
     // underrun or overrun detected by the framework. This means that, given the
     // same total glitch duration, the number of glitches reported by two
     // streams might greatly differ.
-    const int32_t xrun_count = AAudioStream_getXRunCount(stream);
     const int32_t new_glitches = xrun_count - last_xrun_count_;
 
     // Assuming a 20ms buffer size, `kLogInterval` accounts for 500 buffers.
@@ -129,7 +147,8 @@ class AAudioGlitchReporter {
   }
 
   const std::string_view stream_direction_;
-  int last_xrun_count_ = 0;
+  int32_t last_xrun_count_ = 0;
+  int32_t last_callback_xrun_count_ = 0;
   base::TimeTicks last_log_time_;
 };
 
@@ -206,6 +225,7 @@ class LOCKABLE AAudioDestructionHelper {
       aaudio_stream_ = nullptr;
     }
     if (stream_to_close) {
+      TRACE_EVENT("audio", "AAudioStream_close");
       AAudioStream_close(stream_to_close);
     }
   }
@@ -431,13 +451,6 @@ AAudioStreamWrapper::AAudioStreamWrapper(DataCallback* callback,
     case AudioLatency::Type::kUnknown:
       performance_mode_ = AAUDIO_PERFORMANCE_MODE_NONE;
   }
-
-  TRACE_EVENT2("audio", "AAudioStreamWrapper::AAudioStreamWrapper",
-               "AAUDIO_PERFORMANCE_MODE_LOW_LATENCY",
-               performance_mode_ == AAUDIO_PERFORMANCE_MODE_LOW_LATENCY
-                   ? "true"
-                   : "false",
-               "frames_per_buffer", params_.frames_per_buffer());
 }
 
 AAudioStreamWrapper::~AAudioStreamWrapper() {
@@ -480,10 +493,21 @@ AAudioStreamWrapper::~AAudioStreamWrapper() {
 bool AAudioStreamWrapper::Open() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_closed_);
+  TRACE_EVENT("audio", "AAudioStreamWrapper::Open", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_), "params",
+              params_.AsHumanReadableString(), "requested_device_type",
+              requested_device_.GetType(), "requested_device_id",
+              requested_device_.GetId().ToAAudioDeviceId(),
+              "requested_performance_mode",
+              PerformanceModeToStringView(performance_mode_), "usage",
+              UsageToStringView(usage_));
 
   AAudioStreamBuilder* builder;
   auto result = AAudio_createStreamBuilder(&builder);
   if (AAUDIO_OK != result) {
+    TRACE_EVENT_INSTANT("audio", "AAudioStreamWrapper::Open failed", "error",
+                        AAudio_convertResultToText(result));
     return false;
   }
 
@@ -542,6 +566,8 @@ bool AAudioStreamWrapper::Open() {
 
   if (AAUDIO_OK != result) {
     CHECK(!aaudio_stream_);
+    TRACE_EVENT_INSTANT("audio", "AAudioStreamWrapper::Open failed", "error",
+                        AAudio_convertResultToText(result));
     return false;
   }
 
@@ -557,6 +583,10 @@ bool AAudioStreamWrapper::Open() {
     bool device_id_matches = expected_device_id == actual_device_id;
     EmitSetDeviceIdResultToHistogram(device_id_matches);
     if (!device_id_matches) {
+      TRACE_EVENT_INSTANT("audio",
+                          "AAudioStreamWrapper::Open device ID mismatch",
+                          "expected_device_id", expected_device_id,
+                          "actual_device_id", actual_device_id);
       DLOG(WARNING) << "Failed to set device ID for AAudio stream. Expected: "
                     << expected_device_id << "; actual: " << actual_device_id;
       AAudioStream_close(aaudio_stream_);
@@ -578,10 +608,6 @@ bool AAudioStreamWrapper::Open() {
   int32_t size_requested = frames_per_burst * (frames_per_burst < 128 ? 3 : 2);
   AAudioStream_setBufferSizeInFrames(aaudio_stream_, size_requested);
 
-  TRACE_EVENT2("audio", "AAudioStreamWrapper::Open", "params",
-               params_.AsHumanReadableString(), "requested buffer size",
-               size_requested);
-
   const int32_t buffer_size =
       AAudioStream_getBufferSizeInFrames(aaudio_stream_);
   LogSparseHistogram(kAAudioBufferSizeInFramesMetricsPrefix, stream_type_,
@@ -595,12 +621,42 @@ bool AAudioStreamWrapper::Open() {
   LogSparseHistogram(kAAudioFramesPerBurstMetricsPrefix, stream_type_,
                      params_.latency_tag(), frames_per_burst);
 
+  TRACE_EVENT_INSTANT(
+      "audio", "AAudioStreamWrapper::Open succeeded",
+      [&](perfetto::EventContext ctx) {
+        ctx.AddDebugAnnotation("this", static_cast<void*>(this));
+        ctx.AddDebugAnnotation("direction",
+                               StreamTypeToStringView(stream_type_));
+        ctx.AddDebugAnnotation("actual_device_id",
+                               AAudioStream_getDeviceId(aaudio_stream_));
+        ctx.AddDebugAnnotation(
+            "actual_performance_mode",
+            PerformanceModeToStringView(
+                AAudioStream_getPerformanceMode(aaudio_stream_)));
+        if (stream_type_ == StreamType::kInput) {
+          ctx.AddDebugAnnotation(
+              "input_preset", InputPresetToStringView(
+                                  AAudioStream_getInputPreset(aaudio_stream_)));
+        }
+        ctx.AddDebugAnnotation("requested_buffer_size", size_requested);
+        ctx.AddDebugAnnotation("actual_buffer_size", buffer_size);
+        ctx.AddDebugAnnotation(
+            "buffer_capacity",
+            AAudioStream_getBufferCapacityInFrames(aaudio_stream_));
+        ctx.AddDebugAnnotation("frames_per_burst", frames_per_burst);
+        ctx.AddDebugAnnotation("frames_per_data_callback",
+                               frames_per_data_callback);
+      });
+
   return true;
 }
 
 void AAudioStreamWrapper::Close() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_closed_);
+  TRACE_EVENT("audio", "AAudioStreamWrapper::Close", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_));
 
   if (aaudio_stream_) {
     LogFramesPerBurstChangesToUma();
@@ -623,9 +679,14 @@ bool AAudioStreamWrapper::Start() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(aaudio_stream_);
   CHECK(!is_closed_);
+  TRACE_EVENT("audio", "AAudioStreamWrapper::Start", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_));
 
   auto result = AAudioStream_requestStart(aaudio_stream_);
   if (result != AAUDIO_OK) {
+    TRACE_EVENT_INSTANT("audio", "AAudioStreamWrapper::Start failed", "error",
+                        AAudio_convertResultToText(result));
     DLOG(ERROR) << "Failed to start audio stream, result: "
                 << AAudio_convertResultToText(result);
   }
@@ -636,6 +697,9 @@ bool AAudioStreamWrapper::Start() {
 bool AAudioStreamWrapper::Stop() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(!is_closed_);
+  TRACE_EVENT("audio", "AAudioStreamWrapper::Stop", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_));
 
   if (!aaudio_stream_) {
     return true;
@@ -646,6 +710,8 @@ bool AAudioStreamWrapper::Stop() {
   auto result = AAudioStream_requestStop(aaudio_stream_);
 
   if (result != AAUDIO_OK) {
+    TRACE_EVENT_INSTANT("audio", "AAudioStreamWrapper::Stop failed", "error",
+                        AAudio_convertResultToText(result));
     DLOG(ERROR) << "Failed to stop audio stream, result: "
                 << AAudio_convertResultToText(result);
     return false;
@@ -658,6 +724,12 @@ bool AAudioStreamWrapper::Stop() {
   constexpr int64_t kTimeoutNanoseconds = 1e8;
   result = AAudioStream_waitForStateChange(aaudio_stream_, current_state,
                                            &next_state, kTimeoutNanoseconds);
+  if (result != AAUDIO_OK || next_state != AAUDIO_STREAM_STATE_STOPPED) {
+    TRACE_EVENT_INSTANT("audio",
+                        "AAudioStream_waitForStateChange failed on Stop",
+                        "result", AAudio_convertResultToText(result), "state",
+                        AAudio_convertStreamStateToText(next_state));
+  }
 
   return true;
 }
@@ -695,6 +767,8 @@ base::TimeDelta AAudioStreamWrapper::GetOutputDelay(
                                 &existing_frame_index, &existing_frame_pts);
 
   if (result != AAUDIO_OK) {
+    TRACE_EVENT_INSTANT("audio", "AAudioStream_getTimestamp failed", "error",
+                        AAudio_convertResultToText(result));
     DLOG(ERROR) << "Failed to get audio latency, result: "
                 << AAudio_convertResultToText(result);
     return base::TimeDelta();
@@ -725,6 +799,8 @@ base::TimeTicks AAudioStreamWrapper::GetCaptureTimestamp() {
                                 &hw_capture_frame_index, &hw_capture_frame_pts);
 
   if (result != AAUDIO_OK) {
+    TRACE_EVENT_INSTANT("audio", "AAudioStream_getTimestamp failed", "error",
+                        AAudio_convertResultToText(result));
     DLOG(ERROR) << "Failed to get audio latency, result: "
                 << AAudio_convertResultToText(result);
     return base::TimeTicks();
@@ -747,6 +823,9 @@ aaudio_data_callback_result_t AAudioStreamWrapper::OnAudioDataRequested(
     void* audio_data,
     int32_t num_frames) {
   CHECK(aaudio_stream_);
+  TRACE_EVENT("audio", "AAudioStreamWrapper::OnAudioDataRequested", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_), "frames", num_frames);
   glitch_reporter_->MaybeLogGlitches(aaudio_stream_);
   callback_stats_reporter_->Update(num_frames);
 
@@ -762,6 +841,10 @@ aaudio_data_callback_result_t AAudioStreamWrapper::OnAudioDataRequested(
 }
 
 void AAudioStreamWrapper::OnStreamError(aaudio_result_t error) {
+  TRACE_EVENT("audio", "AAudioStreamWrapper::OnStreamError", "this",
+              static_cast<void*>(this), "direction",
+              StreamTypeToStringView(stream_type_), "error",
+              AAudio_convertResultToText(error));
   if (error == AAUDIO_ERROR_DISCONNECTED) {
     callback_->OnDeviceChange();
   } else {
