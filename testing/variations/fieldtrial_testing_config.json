@@ -14776,6 +14776,28 @@
             ]
         }
     ],
+    "OhttpGatewayPq": [
+        {
+            "platforms": [
+                "chromeos",
+                "ios",
+                "linux",
+                "mac",
+                "windows"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled_20261210",
+                    "params": {
+                        "SafeBrowsingHashPrefixRealTimeLookupsKeyFetchUrl": "https://www.gstatic.com/ohttp_gateway/hpke_public_keys/v2/sbc_prod"
+                    },
+                    "enable_features": [
+                        "SafeBrowsingHashPrefixRealTimeLookups"
+                    ]
+                }
+            ]
+        }
+    ],
     "OmahaMinSdkVersionAndroid": [
         {
             "platforms": [
