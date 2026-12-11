@@ -1793,6 +1793,7 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     // className flag.
     case ax::mojom::Role::kBanner:
     case ax::mojom::Role::kContentInfo:
+    case ax::mojom::Role::kFooter:
       return features::ShouldDeprecateLandmarkRoleDescriptions()
                  ? std::u16string()
                  : GetLocalizedStringForRoleDescription();
@@ -1800,7 +1801,6 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     // TODO(b/581440709): All roles with a new className mapping should be added
     // below (to fallthrough). This ensures that ATs will not rely on
     // roleDescription to populate role.
-    case ax::mojom::Role::kFooter:
     case ax::mojom::Role::kNote:
     case ax::mojom::Role::kTerm:
       return features::IsAccessibilityMapToNewClassNamesEnabled()

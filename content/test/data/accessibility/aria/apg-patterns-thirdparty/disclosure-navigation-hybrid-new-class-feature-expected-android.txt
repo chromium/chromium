@@ -20,4 +20,4 @@ android.webkit.WebView focusable focused interesting name='Example Disclosure Na
 ++++android.view.View role_description='region' focusable interesting container_title='Home'
 ++++++android.widget.TextView role_description='heading 3' heading interesting name='Home'
 ++++++android.widget.TextView interesting name='Sample content section. Activating a link above will update and navigate to this region.'
-++++android.accessibility.role.ContentInfo interesting name='Mythical University footer information'
+++++android.accessibility.role.ContentInfo role_description='footer' interesting name='Mythical University footer information'
