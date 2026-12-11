@@ -30,6 +30,10 @@ struct AutocompleteMatch;
 /// The endpoint that handles QuickDelete commands.
 @property(nonatomic, weak) id<QuickDeleteCommands> quickDeleteHandler;
 
+/// Whether the omnibox belongs to an incognito browser. Pedals opening a page
+/// in a new tab keep it in the same mode.
+@property(nonatomic, assign, getter=isIncognito) BOOL incognito;
+
 /// Creates a new pedal for the provided match.
 - (OmniboxPedalData*)pedalForMatch:(const AutocompleteMatch&)match;
 

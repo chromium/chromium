@@ -627,12 +627,13 @@ const NSUInteger kMaxSuggestTileTypePosition = 15;
   [self.sceneHandler openURLInNewTab:command];
 }
 
-/// Opens suggestAction in a new tab.
+/// Opens suggestAction in a new tab, in the same mode (regular or incognito)
+/// as the current one.
 - (void)openNewTabWithSuggestAction:(SuggestAction*)suggestAction {
   DCHECK(self.sceneHandler);
   OpenNewTabCommand* command =
       [OpenNewTabCommand commandWithURLFromChrome:suggestAction.actionURI
-                                      inIncognito:NO];
+                                      inIncognito:self.incognito];
   [self.sceneHandler openURLInNewTab:command];
 }
 

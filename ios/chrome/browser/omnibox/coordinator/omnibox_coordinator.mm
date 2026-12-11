@@ -241,6 +241,7 @@
       HandlerForProtocol(dispatcher, BrowserCoordinatorCommands);
   annotator.quickDeleteHandler =
       HandlerForProtocol(dispatcher, QuickDeleteCommands);
+  annotator.incognito = incognito;
 
   AutocompleteResultWrapper* autocompleteResultWrapper =
       [[AutocompleteResultWrapper alloc]

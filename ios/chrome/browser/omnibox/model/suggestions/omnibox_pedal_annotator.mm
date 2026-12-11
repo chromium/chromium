@@ -66,6 +66,7 @@ const CGFloat kSymbolSize = 18;
       NSString* urlStr = [NSString
           stringWithFormat:@"%s://%s", kChromeUIScheme, kChromeUIDinoHost];
       GURL url(base::SysNSStringToUTF8(urlStr));
+      BOOL incognito = self.incognito;
       return [[OmniboxPedalData alloc]
               initWithTitle:hint
                    subtitle:urlStr
@@ -76,9 +77,9 @@ const CGFloat kSymbolSize = 18;
            imageBorderColor:[UIColor colorNamed:kLightOnlyGrey200Color]
                        type:pedalType
                      action:^{
-                       OpenNewTabCommand* command =
-                           [OpenNewTabCommand commandWithURLFromChrome:url
-                                                           inIncognito:NO];
+                       OpenNewTabCommand* command = [OpenNewTabCommand
+                           commandWithURLFromChrome:url
+                                        inIncognito:incognito];
                        [sceneHandler openURLInNewTab:command];
                      }];
     }

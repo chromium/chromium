@@ -5,8 +5,12 @@
 #import "ios/chrome/browser/omnibox/coordinator/popup/omnibox_popup_mediator.h"
 
 #import <memory>
+#import <optional>
+#import <string>
+#import <utility>
 #import <vector>
 
+#import "base/memory/scoped_refptr.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
@@ -43,6 +47,8 @@
 #import "ios/chrome/browser/shared/coordinator/scene/scene_state.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/shared/public/commands/open_new_tab_command.h"
+#import "ios/chrome/browser/shared/public/commands/scene_commands.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
@@ -76,6 +82,19 @@ id<AutocompleteSuggestion> SuggestionWithReviewsAction() {
   suggestion.actionsInSuggest = actions;
 
   return suggestion;
+}
+
+// Returns a suggest action of type `action_type` opening `action_uri`.
+SuggestAction* SuggestActionWithTypeAndURI(
+    omnibox::SuggestTemplateInfo::TemplateAction::ActionType action_type,
+    const std::string& action_uri) {
+  omnibox::SuggestTemplateInfo::TemplateAction template_action;
+  template_action.set_action_type(action_type);
+  template_action.set_action_uri(action_uri);
+  scoped_refptr<OmniboxActionInSuggest> action =
+      base::MakeRefCounted<OmniboxActionInSuggest>(std::move(template_action),
+                                                   std::nullopt);
+  return [SuggestAction actionWithOmniboxActionInSuggest:action.get()];
 }
 
 id<OmniboxPedal> OmniboxPedal(OmniboxPedalId pedalId) {
@@ -125,6 +144,20 @@ class OmniboxPopupMediatorTest : public PlatformTest {
     PlatformTest::TearDown();
   }
 
+  // Sets a strict mock scene handler on the mediator, expecting `url` to be
+  // opened in a new tab, in incognito or not depending on `in_incognito`.
+  void ExpectURLOpenedInNewTab(const GURL& url, BOOL in_incognito) {
+    mock_scene_handler_ = OCMStrictProtocolMock(@protocol(SceneCommands));
+    mediator_.sceneHandler = mock_scene_handler_;
+    GURL expected_url = url;
+    OCMExpect([mock_scene_handler_
+        openURLInNewTab:[OCMArg
+                            checkWithBlock:^BOOL(OpenNewTabCommand* command) {
+                              return command.URL == expected_url &&
+                                     command.inIncognito == in_incognito;
+                            }]]);
+  }
+
   // Message loop for the main test thread.
   base::test::TaskEnvironment environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -133,6 +166,7 @@ class OmniboxPopupMediatorTest : public PlatformTest {
   OmniboxPopupMediator* mediator_;
   OmniboxImageFetcher* omnibox_image_fetcher_;
   id mockResultConsumer_;
+  id mock_scene_handler_;
 };
 
 // Tests the mediator initalisation.
@@ -249,6 +283,48 @@ TEST_F(OmniboxPopupMediatorTest, PedalMetricLogged) {
   [mediator_ selectSuggestion:match2 inRow:1];
 
   histogram_tester.ExpectUniqueSample("Omnibox.PedalShown", 1, 1);
+}
+
+// Tests that selecting a reviews action opens its URL in a regular tab when
+// the mediator is not in incognito.
+TEST_F(OmniboxPopupMediatorTest, ReviewsActionOpensRegularTab) {
+  const GURL url("https://example.com/reviews");
+  SuggestAction* action = SuggestActionWithTypeAndURI(
+      omnibox::SuggestTemplateInfo_TemplateAction_ActionType_REVIEWS,
+      url.spec());
+  mediator_.incognito = NO;
+
+  ExpectURLOpenedInNewTab(url, NO);
+  [mediator_ selectSuggestionAction:action suggestion:nil inRow:0];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+}
+
+// Tests that selecting a reviews action opens its URL in an incognito tab when
+// the mediator is in incognito.
+TEST_F(OmniboxPopupMediatorTest, ReviewsActionOpensIncognitoTabInIncognito) {
+  const GURL url("https://example.com/reviews");
+  SuggestAction* action = SuggestActionWithTypeAndURI(
+      omnibox::SuggestTemplateInfo_TemplateAction_ActionType_REVIEWS,
+      url.spec());
+  mediator_.incognito = YES;
+
+  ExpectURLOpenedInNewTab(url, YES);
+  [mediator_ selectSuggestionAction:action suggestion:nil inRow:0];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
+}
+
+// Tests that selecting a directions action in incognito opens its URL in an
+// incognito tab.
+TEST_F(OmniboxPopupMediatorTest, DirectionsActionOpensIncognitoTabInIncognito) {
+  const GURL url("https://example.com/directions");
+  SuggestAction* action = SuggestActionWithTypeAndURI(
+      omnibox::SuggestTemplateInfo_TemplateAction_ActionType_DIRECTIONS,
+      url.spec());
+  mediator_.incognito = YES;
+
+  ExpectURLOpenedInNewTab(url, YES);
+  [mediator_ selectSuggestionAction:action suggestion:nil inRow:0];
+  EXPECT_OCMOCK_VERIFY(mock_scene_handler_);
 }
 
 // Test that the "Open in New Window" accessibility custom action for a carousel

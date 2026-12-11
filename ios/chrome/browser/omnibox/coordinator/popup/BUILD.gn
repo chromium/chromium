@@ -92,6 +92,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/omnibox/ui/popup/row:icon_retriever",
     "//ios/chrome/browser/shared/coordinator/scene:scene_state_header",
     "//ios/chrome/browser/shared/model/profile/test",
+    "//ios/chrome/browser/shared/public/commands",
     "//ios/chrome/test:test_support",
     "//services/network/public/cpp",
     "//testing/gmock",
