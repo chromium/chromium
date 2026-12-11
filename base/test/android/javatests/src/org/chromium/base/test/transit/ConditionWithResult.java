@@ -24,6 +24,12 @@ public abstract class ConditionWithResult<ResultT> extends Condition
         super(isRunOnUiThread);
     }
 
+    @Override
+    public ConditionWithResult<ResultT> withTimeout(@Nullable Integer timeoutMs) {
+        super.withTimeout(timeoutMs);
+        return this;
+    }
+
     /**
      * @return the result of the Condition (View, Activity, etc.), or null if the Condition is not
      *     fulfilled.

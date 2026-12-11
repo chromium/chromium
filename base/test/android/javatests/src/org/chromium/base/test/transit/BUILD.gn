@@ -34,6 +34,7 @@ android_library("public_transit_java") {
     "ConditionWaiter.java",
     "ConditionWithResult.java",
     "ConditionalState.java",
+    "Conditions.java",
     "DisplayedCondition.java",
     "DisplayedPortion.java",
     "Element.java",
@@ -94,6 +95,7 @@ robolectric_library("public_transit_robolectric_tests_java") {
 
   sources = [
     "ConditionsSummaryUnitTest.java",
+    "ConditionsUnitTest.java",
     "DefaultFacilitiesUnitTest.java",
     "DisplayedConditionUnitTest.java",
     "ElementFactoryUnitTest.java",
