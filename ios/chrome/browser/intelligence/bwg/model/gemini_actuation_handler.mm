@@ -16,13 +16,11 @@
 #import "base/functional/bind.h"
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
-#import "base/location.h"
 #import "base/memory/raw_ptr.h"
-#import "base/memory/scoped_refptr.h"
 #import "base/memory/weak_ptr.h"
 #import "base/notreached.h"
 #import "base/strings/sys_string_conversions.h"
-#import "base/task/sequenced_task_runner.h"
+#import "base/task/bind_post_task.h"
 #import "components/actor/core/task_source_info.h"
 #import "components/actor/public/mojom/actor_types.mojom.h"
 #import "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -54,11 +52,6 @@
 // Returns the `AuthenticationService` if still connected, or nullptr.
 - (AuthenticationService*)authenticationService;
 
-// Forgets `taskID` if `response` says it went away, so that follow-up requests
-// are rejected.
-- (void)forgetTaskIfWentAway:(actor::ActorTaskId)taskID
-                withResponse:(GeminiActuationResponse*)response;
-
 @end
 
 namespace {
@@ -66,6 +59,10 @@ namespace {
 // Completion block of a delegate request.
 template <typename ResponseType>
 using ResponseCompletionBlock = void (^)(ResponseType* response);
+using CreateTaskCompletionBlock =
+    ResponseCompletionBlock<GeminiCreateTaskResponse>;
+using ActuationCompletionBlock =
+    ResponseCompletionBlock<GeminiActuationResponse>;
 
 // The MIME type for PNG screenshots.
 constexpr char kPNGMimeType[] = "image/png";
@@ -264,7 +261,7 @@ bool IsWholeRequestResultCode(actor::mojom::ActionResultCode code) {
 
 // Returns the response for the `result` of an act.
 GeminiActuationResponse* MakePerformActionsResponse(
-    const actor::PerformActionsResult& result) {
+    actor::PerformActionsResult result) {
   optimization_guide::proto::ActionsResult actionsResult;
 
   // Record the first failing action index and error message.
@@ -321,7 +318,7 @@ GeminiActuationResponse* MakePerformActionsResponse(
 
 // Returns the response for the `result` of an interrupt.
 GeminiActuationResponse* MakeInterruptTaskResultResponse(
-    const actor::InterventionResult<actor::InterruptTaskResult>& result) {
+    actor::InterventionResult<actor::InterruptTaskResult> result) {
   if (!result.has_value()) {
     return MakeErrorResponse(result.error());
   }
@@ -410,18 +407,6 @@ ParseActionsFromRequest(GeminiActuationRequest* request,
   return actions;
 }
 
-// Answers `completion_block` with `response`, forgetting the task on `handler`
-// if it went away. Not a method of `handler`, as `handler` is nil when
-// `disconnect` stopped the task: the posted `kTaskWentAway` reply runs after
-// the handler is deallocated. The cleanup is then skipped, but the SDK still
-// gets its answer.
-void AnswerRequest(GeminiActuationHandler* handler,
-                   actor::ActorTaskId task_id,
-                   void (^completion_block)(GeminiActuationResponse*),
-                   GeminiActuationResponse* response) {
-  [handler forgetTaskIfWentAway:task_id withResponse:response];
-  completion_block(response);
-}
 // Parses serialized origin strings from `origin_strings` into valid, non-opaque
 // `url::Origin` instances.
 absl::flat_hash_set<url::Origin> ParseWritableMainframeOrigins(
@@ -471,31 +456,29 @@ void ConfirmNavigationWithProvider(
 }
 
 // Invokes `completion_block` with a `GeminiCreateTaskResponse` if non-nil.
-void AnswerCreateTask(
-    ResponseCompletionBlock<GeminiCreateTaskResponse> completion_block,
-    BOOL success) {
+void AnswerCreateTask(CreateTaskCompletionBlock completion_block,
+                      BOOL success) {
   if (!completion_block) {
     return;
   }
+
   completion_block([[GeminiCreateTaskResponse alloc] initWithSuccess:success]);
 }
 
 // Returns a block that posts `completion_block` to the dispatching sequence, or
 // `nil` if `completion_block` is `nil`. Always dispatches asynchronously so the
 // SDK cannot reenter the handler while the delegate call is on the stack and
-// sees consistent timing across all paths.
+// sees consistent timing across all paths. The returned block is one-shot and
+// must be invoked at most once.
 template <typename ResponseType>
 ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     ResponseCompletionBlock<ResponseType> completion_block) {
   if (!completion_block) {
     return nil;
   }
-  scoped_refptr<base::SequencedTaskRunner> task_runner =
-      base::SequencedTaskRunner::GetCurrentDefault();
-  return ^(ResponseType* response) {
-    task_runner->PostTask(FROM_HERE,
-                          base::BindOnce(completion_block, response));
-  };
+
+  return base::CallbackToBlock(
+      base::BindPostTaskToCurrentDefault(base::BindOnce(completion_block)));
 }
 
 }  // namespace
@@ -626,10 +609,9 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // If the first run consent screen should not be displayed, directly create
-  // the task.
-  if (!IsGeminiActorFREEnabled() ||
-      gemini::DidUserConsentToGeminiActor(_prefService)) {
+  const bool shouldSkipFRE = !IsGeminiActorFREEnabled() ||
+                             gemini::DidUserConsentToGeminiActor(_prefService);
+  if (shouldSkipFRE) {
     [self handleCreateTaskRequest:request completionBlock:completionBlock];
     return;
   }
@@ -640,18 +622,16 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  // Present first run consent screen.
-  void (^completion)(GeminiCreateTaskResponse*) = [completionBlock copy];
   __weak __typeof(self) weakSelf = self;
   [geminiHandler startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
-    __strong __typeof(weakSelf) strongSelf = weakSelf;
-    if (strongSelf && granted) {
-      [strongSelf handleCreateTaskRequest:request completionBlock:completion];
-      return;
-    }
     // Make sure that when the handler is deallocated, the task creation request
     // would still be answered.
-    AnswerCreateTask(completion, NO);
+    if (!weakSelf || !granted) {
+      AnswerCreateTask(completionBlock, NO);
+      return;
+    }
+
+    [weakSelf handleCreateTaskRequest:request completionBlock:completionBlock];
   }];
 }
 
@@ -751,8 +731,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // Creates a task for `request`, replacing any existing task for the same
 // conversation, without presenting the FRE consent screen.
 - (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
-                completionBlock:(void (^)(GeminiCreateTaskResponse* response))
-                                    completionBlock {
+                completionBlock:(CreateTaskCompletionBlock)completionBlock {
   if (!_webStateList || !_actorService) {
     AnswerCreateTask(completionBlock, NO);
     return;
@@ -766,6 +745,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
             completionBlock:completionBlock];
     return;
   }
+
   AnswerCreateTask(completionBlock, [self createTaskForRequest:request]);
 }
 
@@ -821,14 +801,19 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // enqueued.
 - (void)replaceTaskWithID:(actor::ActorTaskId)priorTaskID
                forRequest:(GeminiCreateTaskRequest*)request
-          completionBlock:(void (^)(GeminiCreateTaskResponse*))completionBlock {
-  __weak GeminiActuationHandler* weakSelf = self;
+          completionBlock:(CreateTaskCompletionBlock)completionBlock {
+  __weak __typeof(self) weakSelf = self;
+  base::OnceClosure onStopped =
+      base::BindOnce(
+          [](__typeof(self) strongSelf,
+             GeminiCreateTaskRequest* createRequest) -> BOOL {
+            return [strongSelf createTaskForRequest:createRequest];
+          },
+          weakSelf, request)
+          .Then(base::BindOnce(&AnswerCreateTask, completionBlock));
   [self stopTaskWithID:priorTaskID
                 reason:actor::ActorTaskStoppedReason::kModelError
-             onStopped:base::BindOnce(^{
-               AnswerCreateTask(completionBlock,
-                                [weakSelf createTaskForRequest:request]);
-             })];
+             onStopped:std::move(onStopped)];
 }
 
 // Returns the active task ID mapped to `conversationID`, or a null ID.
@@ -853,7 +838,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)handlePerformActionsWithTaskID:(actor::ActorTaskId)taskID
                                request:(GeminiActuationRequest*)request
                        completionBlock:
-                           (void (^)(GeminiActuationResponse*))completionBlock {
+                           (ActuationCompletionBlock)completionBlock {
   auto it = _taskToWebStateIDMap.find(taskID);
   CHECK(it != _taskToWebStateIDMap.end());
   web::WebStateID webStateID = it->second;
@@ -869,11 +854,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
     return;
   }
 
-  __weak GeminiActuationHandler* weakSelf = self;
-  auto actionsCallback = base::BindOnce(^(actor::PerformActionsResult result) {
-    AnswerRequest(weakSelf, taskID, completionBlock,
-                  MakePerformActionsResponse(result));
-  });
+  actor::PerformActionsCallback actionsCallback =
+      base::BindOnce(&MakePerformActionsResponse)
+          .Then([self responseCallbackForTaskID:taskID
+                                completionBlock:completionBlock]);
 
   _actorService->PerformActions(
       taskID, std::move(*actions), base::SysNSStringToUTF8(request.taskUpdate),
@@ -885,8 +869,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // choice.
 - (void)handleConfirmationYieldWithTaskID:(actor::ActorTaskId)taskID
                               yieldAction:(GeminiYieldAction*)yieldAction
-                          completionBlock:(void (^)(GeminiActuationResponse*))
-                                              completionBlock {
+                          completionBlock:
+                              (ActuationCompletionBlock)completionBlock {
   CHECK(yieldAction);
   // A missing or blank `messageToUser` is considered malformed for an
   // intervention.
@@ -912,8 +896,8 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // TODO(crbug.com/571143843): Offer `yieldAction.suggestedResponses`.
 - (void)handleClarificationYieldWithTaskID:(actor::ActorTaskId)taskID
                                yieldAction:(GeminiYieldAction*)yieldAction
-                           completionBlock:(void (^)(GeminiActuationResponse*))
-                                               completionBlock {
+                           completionBlock:
+                               (ActuationCompletionBlock)completionBlock {
   CHECK(yieldAction);
   // A missing or blank `messageToUser` is considered malformed for an
   // intervention.
@@ -937,8 +921,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)handleUserTakeoverYieldWithTaskID:(actor::ActorTaskId)taskID
                               yieldAction:(GeminiYieldAction*)yieldAction
                           completionBlock:
-                              (ResponseCompletionBlock<GeminiActuationResponse>)
-                                  completionBlock {
+                              (ActuationCompletionBlock)completionBlock {
   CHECK(yieldAction);
   // A missing or blank `messageToUser` is considered malformed for an
   // intervention.
@@ -960,18 +943,36 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // Interrupts `taskID` with `request` and answers with the user's reply.
 - (void)interruptTaskWithID:(actor::ActorTaskId)taskID
                     request:(actor::InterruptRequest)request
-            completionBlock:
-                (void (^)(GeminiActuationResponse*))completionBlock {
-  __weak GeminiActuationHandler* weakSelf = self;
-  _actorService->InterruptTask(
-      taskID, std::move(request),
-      base::BindOnce(
-          ^(actor::InterventionResult<actor::InterruptTaskResult> result) {
-            AnswerRequest(weakSelf, taskID, completionBlock,
-                          MakeInterruptTaskResultResponse(result));
-          }));
+            completionBlock:(ActuationCompletionBlock)completionBlock {
+  actor::InterventionResultCallback<actor::InterruptTaskResult>
+      interruptCallback =
+          base::BindOnce(&MakeInterruptTaskResultResponse)
+              .Then([self responseCallbackForTaskID:taskID
+                                    completionBlock:completionBlock]);
+  _actorService->InterruptTask(taskID, std::move(request),
+                               std::move(interruptCallback));
 }
 
+// Returns a callback that forgets `taskID` if the response says it went away
+// and then answers `completionBlock`, even if `self` was deallocated.
+// Assumes `completionBlock` is non-nil.
+- (base::OnceCallback<void(GeminiActuationResponse*)>)
+    responseCallbackForTaskID:(actor::ActorTaskId)taskID
+              completionBlock:(ActuationCompletionBlock)completionBlock {
+  CHECK(completionBlock);
+  __weak __typeof(self) weakSelf = self;
+  return base::BindOnce(
+             [](__typeof(self) strongSelf, actor::ActorTaskId task_id,
+                GeminiActuationResponse* response) {
+               [strongSelf forgetTaskIfWentAway:task_id withResponse:response];
+               return response;
+             },
+             weakSelf, taskID)
+      .Then(base::BindOnce(completionBlock));
+}
+
+// Forgets `taskID` if `response` says it went away, so that follow-up requests
+// are rejected.
 - (void)forgetTaskIfWentAway:(actor::ActorTaskId)taskID
                 withResponse:(GeminiActuationResponse*)response {
   if (response.resultCode == actor::mojom::ActionResultCode::kTaskWentAway) {
@@ -1007,8 +1008,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // Stops the task and invokes `completionBlock`.
 - (void)handleStopTaskWithID:(actor::ActorTaskId)taskID
                       reason:(actor::ActorTaskStoppedReason)reason
-             completionBlock:
-                 (void (^)(GeminiActuationResponse*))completionBlock {
+             completionBlock:(ActuationCompletionBlock)completionBlock {
   [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
   completionBlock([[GeminiActuationResponse alloc]
            initWithResultCode:actor::mojom::ActionResultCode::kOk
