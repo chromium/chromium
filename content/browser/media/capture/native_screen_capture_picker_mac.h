@@ -20,7 +20,9 @@ static_assert(BUILDFLAG(IS_MAC));
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/timer/elapsed_timer.h"
@@ -155,14 +157,16 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   CreateRetainedSession(DesktopMediaID::Id session_id,
                         base::TimeDelta idle_timeout);
 
-  // Captures a single screenshot for `session_id`. The first screenshot on a
-  // session waits `kPickerFadeOutDelay` so the system picker UI finishes fading
-  // out; repeat screenshots on a retained session capture immediately. May
-  // invoke `callback` synchronously if `session_id` is not capturable or stream
-  // setup fails on the immediate path (production callers via
-  // `CaptureScreenshotFromMacNativePicker()` and
-  // `CreateMacRetainedNativeScreenCaptureSession()` always receive `callback`
-  // asynchronously).
+  // Captures a single screenshot for `session_id`. The first screenshot waits
+  // `kPickerFadeOutDelay` for the picker UI to fade out; repeat screenshots on
+  // a retained session start immediately. Concurrent calls on the same session
+  // coalesce into one capture, and evicting the session mid-capture resolves
+  // all pending callbacks with an empty bitmap.
+  //
+  // May invoke `callback` synchronously if `session_id` is not capturable or
+  // immediate stream setup fails; `CaptureScreenshotFromMacNativePicker()` and
+  // `CreateMacRetainedNativeScreenCaptureSession()` always invoke `callback`
+  // asynchronously.
   void CaptureScreenshot(DesktopMediaID::Id session_id,
                          base::OnceCallback<void(const SkBitmap&)> callback);
 
@@ -186,6 +190,7 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
 
  private:
   friend class NativeScreenCapturePickerMacTest;
+  using ScreenshotCallback = base::OnceCallback<void(const SkBitmap&)>;
 
   struct CaptureSession {
     CaptureSession();
@@ -208,6 +213,10 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
     // Timer to cleanup the session state, either after the device is closed or
     // once a retained session has been idle for `idle_timeout`.
     base::OneShotTimer cleanup_timer;
+    // Callbacks coalesced into an in-flight screenshot on this session.
+    // Non-empty from `CaptureScreenshot()` (including `kPickerFadeOutDelay`)
+    // until completion or session eviction.
+    std::vector<ScreenshotCallback> pending_screenshot_callbacks;
 
     std::optional<desktop_capture::ApplicationAudioCaptureId>
         primary_audio_capture_id;
@@ -241,6 +250,13 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
                                    SCContentFilter* filter);
 
   void ScheduleCleanup(DesktopMediaID::Id id);
+  // Removes session state without invoking callbacks. Callers must run the
+  // returned callbacks after updating picker state (e.g.
+  // `MaybeDeactivatePicker()`).
+  [[nodiscard]] std::vector<ScreenshotCallback>
+  TakePendingCallbacksAndEraseSession(DesktopMediaID::Id id);
+  [[nodiscard]] std::vector<ScreenshotCallback>
+  TakeAllPendingCallbacksAndEraseSessions();
   void CleanupContentFilter(DesktopMediaID::Id id);
   void OnRetainedSessionIdleTimeout(DesktopMediaID::Id id);
   void StartRetainedSessionIdleTimer(DesktopMediaID::Id session_id,
@@ -262,11 +278,8 @@ class API_AVAILABLE(macos(14.0)) CONTENT_EXPORT NativeScreenCapturePickerMac
   void EraseDevicesForSession(DesktopMediaID::Id id);
   bool HasActiveDevice(DesktopMediaID::Id id) const;
 
-  void CaptureScreenshotInternal(
-      DesktopMediaID::Id session_id,
-      base::OnceCallback<void(const SkBitmap&)> callback);
+  void CaptureScreenshotInternal(DesktopMediaID::Id session_id);
   void OnScreenshotCaptured(DesktopMediaID::Id session_id,
-                            base::OnceCallback<void(const SkBitmap&)> callback,
                             const SkBitmap& bitmap);
 
   void MaybeDeactivatePicker();

@@ -14,8 +14,10 @@
 #include <string_view>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
+#include "base/containers/extend.h"
 #include "base/containers/span.h"
 #include "base/features.h"
 #include "base/functional/bind.h"
@@ -271,6 +273,8 @@ API_AVAILABLE(macos(14.0))
     if (bitmap.tryAllocPixels(info)) {
       SkPixmap src_pixmap(info, src, bytes_per_row);
       bitmap.writePixels(src_pixmap);
+      // Mark immutable so coalesced callbacks safely share the pixel buffer.
+      bitmap.setImmutable();
     }
   }
   CVPixelBufferUnlockBaseAddress(pixelBuffer, kCVPixelBufferLock_ReadOnly);
@@ -534,6 +538,16 @@ class API_AVAILABLE(macos(14.0)) MacRetainedNativeScreenCaptureSession
   const DesktopMediaID::Id session_id_;
   THREAD_CHECKER(thread_checker_);
 };
+
+void ResolveScreenshotCallbacks(
+    std::vector<base::OnceCallback<void(const SkBitmap&)>> callbacks,
+    const SkBitmap& bitmap) {
+  for (auto& callback : callbacks) {
+    if (callback) {
+      std::move(callback).Run(bitmap);
+    }
+  }
+}
 }  // namespace
 
 // static
@@ -570,7 +584,13 @@ NativeScreenCapturePickerMac::~NativeScreenCapturePickerMac() {
   if (ScreenlockMonitor* monitor = ScreenlockMonitor::Get()) {
     monitor->RemoveObserver(this);
   }
+  std::vector<ScreenshotCallback> pending_callbacks =
+      TakeAllPendingCallbacksAndEraseSessions();
   g_instance.store(nullptr);
+  // Invalidate weak pointers before running callbacks so none can reach this
+  // dying picker instance.
+  weak_ptr_factory_.InvalidateWeakPtrs();
+  ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
 }
 
 void NativeScreenCapturePickerMac::Open(
@@ -959,18 +979,20 @@ void NativeScreenCapturePickerMac::Close(DesktopMediaID device_id) {
     // follows shortly after. The teardown then finds nothing left to do.
     EraseStreamsForSession(device_id.id);
     EraseDevicesForSession(device_id.id);
+    std::vector<ScreenshotCallback> pending_callbacks;
     if (auto it = sessions_.find(device_id.id);
         it != sessions_.end() && it->second->is_retained_for_screenshots) {
       // Retained sessions are for repeated screenshots only and never restart a
       // live capture device (e.g., on `applyConstraints()`), so release the
       // content filter immediately rather than keeping the 60-second grace
       // period.
-      CleanupContentFilter(device_id.id);
+      pending_callbacks = TakePendingCallbacksAndEraseSession(device_id.id);
     } else {
       ScheduleCleanup(device_id.id);
     }
     MaybeDeactivatePicker();
     VLOG(1) << "NSCPM::Close: for source id = " << device_id.id;
+    ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
   } else {
     NOTREACHED();
   }
@@ -991,13 +1013,13 @@ void NativeScreenCapturePickerMac::OnScreenLocked() {
     picker_callback_.Reset();
     error_callback_.Reset();
     base::OnceClosure cancel_callback = std::move(cancel_callback_);
-    sessions_.clear();
-    stream_to_id_map_.clear();
-    active_devices_.clear();
+    std::vector<ScreenshotCallback> pending_callbacks =
+        TakeAllPendingCallbacksAndEraseSessions();
     MaybeDeactivatePicker();
-    // Run the cancel callback last. It may call back into this object (for
-    // example, to Open() a new picker), and that new state must not be wiped
-    // by the clearing above.
+    // Run pending screenshot and cancel callbacks last. They may call back into
+    // this object (for example, to Open() a new picker), and that new state
+    // must not be wiped by the clearing above.
+    ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
     if (cancel_callback) {
       std::move(cancel_callback).Run();
     }
@@ -1092,22 +1114,51 @@ void NativeScreenCapturePickerMac::ScheduleCleanup(DesktopMediaID::Id id) {
           base::Unretained(this), id));
 }
 
+std::vector<NativeScreenCapturePickerMac::ScreenshotCallback>
+NativeScreenCapturePickerMac::TakePendingCallbacksAndEraseSession(
+    DesktopMediaID::Id id) {
+  CHECK(device_task_runner_->RunsTasksInCurrentSequence(),
+        base::NotFatalUntil::M160);
+  std::vector<ScreenshotCallback> pending_callbacks;
+  if (auto it = sessions_.find(id); it != sessions_.end()) {
+    pending_callbacks = std::move(it->second->pending_screenshot_callbacks);
+    sessions_.erase(it);
+  }
+  EraseStreamsForSession(id);
+
+  VLOG(1) << "NSCPM::TakePendingCallbacksAndEraseSession: source id = " << id
+          << ", sessions_.count = " << sessions_.size()
+          << ", stream_to_id_map_.count = " << stream_to_id_map_.size();
+  return pending_callbacks;
+}
+
+std::vector<NativeScreenCapturePickerMac::ScreenshotCallback>
+NativeScreenCapturePickerMac::TakeAllPendingCallbacksAndEraseSessions() {
+  std::vector<ScreenshotCallback> pending_callbacks;
+  for (auto& [session_id, session] : sessions_) {
+    base::Extend(pending_callbacks,
+                 std::move(session->pending_screenshot_callbacks));
+  }
+  sessions_.clear();
+  stream_to_id_map_.clear();
+  active_devices_.clear();
+  return pending_callbacks;
+}
+
 void NativeScreenCapturePickerMac::CleanupContentFilter(DesktopMediaID::Id id) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence(),
         base::NotFatalUntil::M160);
-  sessions_.erase(id);
-  EraseStreamsForSession(id);
-
-  VLOG(1) << "NSCPM::CleanupContentFilter: source id = " << id
-          << ", sessions_.count = " << sessions_.size()
-          << ", stream_to_id_map_.count = " << stream_to_id_map_.size();
+  ResolveScreenshotCallbacks(TakePendingCallbacksAndEraseSession(id),
+                             SkBitmap());
 }
 
 void NativeScreenCapturePickerMac::OnRetainedSessionIdleTimeout(
     DesktopMediaID::Id id) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
-  CleanupContentFilter(id);
+  std::vector<ScreenshotCallback> pending_callbacks =
+      TakePendingCallbacksAndEraseSession(id);
   MaybeDeactivatePicker();
+  ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
 }
 
 void NativeScreenCapturePickerMac::StartRetainedSessionIdleTimer(
@@ -1183,9 +1234,11 @@ void NativeScreenCapturePickerMac::ReleaseRetainedSession(
   if (it == sessions_.end() || !it->second->is_retained_for_screenshots) {
     return;
   }
-  CleanupContentFilter(session_id);
+  std::vector<ScreenshotCallback> pending_callbacks =
+      TakePendingCallbacksAndEraseSession(session_id);
   MaybeDeactivatePicker();
   VLOG(1) << "NSCPM::ReleaseRetainedSession: for source id = " << session_id;
+  ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
 }
 
 std::unique_ptr<desktop_capture::RetainedNativeScreenCaptureSession>
@@ -1204,23 +1257,30 @@ void NativeScreenCapturePickerMac::CaptureScreenshot(
     DesktopMediaID::Id session_id,
     base::OnceCallback<void(const SkBitmap&)> callback) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
+  CHECK(callback);
   auto it = sessions_.find(session_id);
   if (it == sessions_.end() || !it->second->filter) {
     MaybeDeactivatePicker();
     std::move(callback).Run(SkBitmap());
     return;
   }
-  // Restart the idle timer when a screenshot is requested so the session does
-  // not expire during `kPickerFadeOutDelay` or while waiting for
-  // ScreenCaptureKit to deliver a frame. If the capture fails,
-  // `OnScreenshotCaptured()` releases the session immediately.
-  if (it->second->is_retained_for_screenshots) {
-    StartRetainedSessionIdleTimer(session_id, *it->second);
+  CaptureSession& session = *it->second;
+  if (session.is_retained_for_screenshots) {
+    // Restart the idle timer so the session does not expire during
+    // `kPickerFadeOutDelay` or while ScreenCaptureKit produces a frame.
+    StartRetainedSessionIdleTimer(session_id, session);
+  }
+  // Coalesce concurrent requests on the same session so only one ephemeral
+  // `SCStream` runs at a time.
+  const bool already_in_flight = !session.pending_screenshot_callbacks.empty();
+  session.pending_screenshot_callbacks.push_back(std::move(callback));
+  if (already_in_flight) {
+    return;
   }
   // Once a screenshot has completed on this session, the system picker UI has
   // already faded out, so repeat captures can start immediately.
-  if (it->second->has_captured_screenshot) {
-    CaptureScreenshotInternal(session_id, std::move(callback));
+  if (session.has_captured_screenshot) {
+    CaptureScreenshotInternal(session_id);
     return;
   }
   // The system picker requires a short delay to fully close and fade out,
@@ -1228,14 +1288,12 @@ void NativeScreenCapturePickerMac::CaptureScreenshot(
   device_task_runner_->PostDelayedTask(
       FROM_HERE,
       base::BindOnce(&NativeScreenCapturePickerMac::CaptureScreenshotInternal,
-                     weak_ptr_factory_.GetWeakPtr(), session_id,
-                     std::move(callback)),
+                     weak_ptr_factory_.GetWeakPtr(), session_id),
       kPickerFadeOutDelay);
 }
 
 void NativeScreenCapturePickerMac::CaptureScreenshotInternal(
-    DesktopMediaID::Id session_id,
-    base::OnceCallback<void(const SkBitmap&)> callback) {
+    DesktopMediaID::Id session_id) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
 
   auto it = sessions_.find(session_id);
@@ -1243,8 +1301,13 @@ void NativeScreenCapturePickerMac::CaptureScreenshotInternal(
   // (e.g., if the user cancelled the picker or the window became invalid),
   // we cannot take a screenshot. Return a null bitmap.
   if (it == sessions_.end() || !it->second->filter) {
+    std::vector<ScreenshotCallback> pending_callbacks;
+    if (it != sessions_.end()) {
+      pending_callbacks =
+          std::exchange(it->second->pending_screenshot_callbacks, {});
+    }
     MaybeDeactivatePicker();
-    std::move(callback).Run(SkBitmap());
+    ResolveScreenshotCallbacks(std::move(pending_callbacks), SkBitmap());
     return;
   }
 
@@ -1290,36 +1353,37 @@ void NativeScreenCapturePickerMac::CaptureScreenshotInternal(
   EphemeralFrameGrabber* grabber = [[EphemeralFrameGrabber alloc]
       initWithCallback:base::BindOnce(
                            &NativeScreenCapturePickerMac::OnScreenshotCaptured,
-                           weak_ptr_factory_.GetWeakPtr(), session_id,
-                           std::move(callback))];
+                           weak_ptr_factory_.GetWeakPtr(), session_id)];
   [grabber startWithFilter:filter configuration:config];
 }
 
 void NativeScreenCapturePickerMac::OnScreenshotCaptured(
     DesktopMediaID::Id session_id,
-    base::OnceCallback<void(const SkBitmap&)> callback,
     const SkBitmap& bitmap) {
   CHECK(device_task_runner_->RunsTasksInCurrentSequence());
   auto it = sessions_.find(session_id);
   if (it == sessions_.end()) {
     // Closed, expired, or dropped by a screen lock while the capture ran.
+    // Pending callbacks were already resolved when the session was removed.
     MaybeDeactivatePicker();
-    std::move(callback).Run(SkBitmap());
     return;
   }
+  std::vector<ScreenshotCallback> pending_callbacks;
   if (it->second->is_retained_for_screenshots && !bitmap.drawsNothing()) {
     // A retained session keeps its content filter for the next screenshot, and
     // its idle timeout is counted from when this one completes.
+    pending_callbacks =
+        std::exchange(it->second->pending_screenshot_callbacks, {});
     it->second->has_captured_screenshot = true;
     StartRetainedSessionIdleTimer(session_id, *it->second);
   } else {
     // A session that is not retained is only good for one screenshot. A
     // retained session that failed to produce a frame is released as well, so
     // that its next screenshot goes through the picker again.
-    CleanupContentFilter(session_id);
+    pending_callbacks = TakePendingCallbacksAndEraseSession(session_id);
   }
   MaybeDeactivatePicker();
-  std::move(callback).Run(bitmap);
+  ResolveScreenshotCallbacks(std::move(pending_callbacks), bitmap);
 }
 
 void NativeScreenCapturePickerMac::MaybeDeactivatePicker() {
