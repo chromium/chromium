@@ -9,6 +9,7 @@
 #include "base/containers/fixed_flat_map.h"
 #include "base/notreached.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
 #include "ui/events/keycodes/dom/dom_keyboard_layout.h"
 #include "ui/events/keycodes/dom/dom_keyboard_layout_manager.h"
@@ -307,6 +308,57 @@ TEST(DomKeyboardLayoutMapTest, MapGenerationWithTwoValidLayouts) {
 
   auto map_2 = test_keyboard_layout_map_2.Generate();
   EXPECT_EQ(kKeyboardLayoutWithAllValidAlphaKeysCount, map_2.size());
+}
+
+TEST(DomKeyboardLayoutTest, PreservesNonBmpCodePoints) {
+  DomKeyboardLayout layout;
+  // U+10061 has low 16 bits matching 'a' (0x0061) and must not be treated as
+  // ASCII-capable.
+  layout.AddKeyMapping(DomCode::US_A, 0x10061);
+  // U+10570 (Vithkuqi) exercises a standard supplementary-plane character.
+  layout.AddKeyMapping(DomCode::US_B, 0x10570);
+  // U+10330 (Gothic) has low 16 bits in the combining accent range
+  // 0x0300..0x036f.
+  layout.AddKeyMapping(DomCode::US_C, 0x10330);
+  // U+189D2 has low 16 bits matching kHankakuZenkakuPlaceholder (0x89D2).
+  layout.AddKeyMapping(DomCode::US_D, 0x189D2);
+  // U+10000 has low 16 bits equal to 0.
+  layout.AddKeyMapping(DomCode::US_E, 0x10000);
+
+  EXPECT_FALSE(layout.IsAsciiCapable());
+
+  const auto map = layout.GetMap();
+  EXPECT_EQ(5u, map.size());
+  EXPECT_EQ("\U00010061", map.at("KeyA"));
+  EXPECT_EQ("\U00010570", map.at("KeyB"));
+  EXPECT_EQ("\U00010330", map.at("KeyC"));
+  EXPECT_EQ("\U000189D2", map.at("KeyD"));
+  EXPECT_EQ("\U00010000", map.at("KeyE"));
+}
+
+TEST(DomKeyboardLayoutTest, SkipsInvalidCodePoints) {
+  DomKeyboardLayout layout;
+  layout.AddKeyMapping(DomCode::US_A, 0xD800);
+  layout.AddKeyMapping(DomCode::US_B, 0xDFFF);
+  layout.AddKeyMapping(DomCode::US_C, 0x110000);
+  layout.AddKeyMapping(DomCode::US_D, 0x80000061);
+
+  EXPECT_FALSE(layout.IsAsciiCapable());
+  EXPECT_TRUE(layout.GetMap().empty());
+}
+
+TEST(DomKeyboardLayoutTest, ReadsDoNotMutateLayout) {
+  DomKeyboardLayout layout;
+  EXPECT_FALSE(layout.IsAsciiCapable());
+  EXPECT_TRUE(layout.GetMap().empty());
+
+  // Reading absent entries must not insert zero placeholders that block later
+  // AddKeyMapping() calls.
+  layout.AddKeyMapping(DomCode::US_A, 'a');
+  EXPECT_TRUE(layout.IsAsciiCapable());
+  const auto map = layout.GetMap();
+  ASSERT_EQ(1u, map.size());
+  EXPECT_EQ("a", map.at("KeyA"));
 }
 
 }  // namespace ui

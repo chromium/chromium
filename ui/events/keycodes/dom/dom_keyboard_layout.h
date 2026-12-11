@@ -8,7 +8,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <string>
 
 #include "base/containers/flat_map.h"
@@ -39,12 +38,12 @@ class DomKeyboardLayout final {
   // Only unshifted (shift level = 0) values should be recorded.
   void AddKeyMapping(DomCode code, uint32_t unicode);
 
-  // Return a dom code string -> dom key string mapping table.
-  base::flat_map<std::string, std::string> GetMap();
+  // Returns a DomCode string -> DomKey string mapping table.
+  base::flat_map<std::string, std::string> GetMap() const;
 
-  // Return true if this layout can generate all the lowercase ASCII
-  // characters using only unshifted key presses.
-  bool IsAsciiCapable();
+  // Returns true if this layout appears ASCII-capable (heuristically checked
+  // via DomCode::US_A producing a lowercase ASCII letter).
+  bool IsAsciiCapable() const;
 
  private:
   // Mapping from DomCode -> Unicode character.
