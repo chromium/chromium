@@ -190,6 +190,7 @@
     "ToTWin64(dll)": "ci/ToTWin64(dll)/gn-args.json",
     "ToTWin64PGO": "ci/ToTWin64PGO/gn-args.json",
     "ToTWinASanLibfuzzer": "ci/ToTWinASanLibfuzzer/gn-args.json",
+    "ToTWinArm64": "ci/ToTWinArm64/gn-args.json",
     "ToTWinArm64PGO": "ci/ToTWinArm64PGO/gn-args.json",
     "ToTWindowsCoverage": "ci/ToTWindowsCoverage/gn-args.json",
     "ToTiOS": "ci/ToTiOS/gn-args.json",

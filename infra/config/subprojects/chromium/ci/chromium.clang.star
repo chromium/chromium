@@ -95,10 +95,11 @@ consoles.console_view(
         "ToT Android": consoles.ordering(short_names = ["rel", "dbg", "x64"]),
         "ToT Mac": consoles.ordering(short_names = ["rel", "ofi", "dbg"]),
         "ToT Windows": consoles.ordering(
-            categories = ["x64"],
+            categories = ["x64", "arm64"],
             short_names = ["rel", "ofi"],
         ),
         "ToT Windows|x64": consoles.ordering(short_names = ["rel"]),
+        "ToT Windows|arm64": consoles.ordering(short_names = ["rel"]),
         "CFI|Win": consoles.ordering(short_names = ["x86", "x64"]),
         "iOS": ["public"],
         "iOS|public": consoles.ordering(short_names = ["sim", "dev"]),
@@ -1679,6 +1680,51 @@ _clang_builder(
 )
 
 _clang_builder(
+    name = "ToTWinArm64",
+    description_html = "Builds Chromium with Tip-of-Tree Clang on Windows ARM64 release.",
+    builder_spec = builder_config.builder_spec(
+        gclient_config = builder_config.gclient_config(
+            config = "chromium",
+            apply_configs = ["clang_tot"],
+        ),
+        chromium_config = builder_config.chromium_config(
+            config = "chromium_win_clang_tot",
+            apply_configs = ["mb"],
+            build_config = builder_config.build_config.RELEASE,
+            target_arch = builder_config.target_arch.ARM,
+            target_bits = 64,
+            target_platform = builder_config.target_platform.WIN,
+        ),
+    ),
+    gn_args = gn_args.config(
+        configs = [
+            "clang_tot_gn",
+            "no_treat_warnings_as_errors",
+            "minimal_symbols",
+            "release_builder",
+            "arm64",
+            "win",
+        ],
+    ),
+    targets = targets.bundle(
+        # TODO: Add tests (e.g. clang_tot_gtests with the "win-arm64" mixin)
+        # once ready to run on Windows ARM64 test hardware.
+        additional_compile_targets = [
+            "all",
+        ],
+    ),
+    cores = "64",
+    os = os.WINDOWS_DEFAULT,
+    free_space = builders.free_space.high,
+    gardener_rotations = args.ignore_default(None),
+    console_view_entry = consoles.console_view_entry(
+        category = "ToT Windows|arm64",
+        short_name = "rel",
+    ),
+    contact_team_email = "lexan@google.com",
+)
+
+_clang_builder(
     name = "ToTWinArm64PGO",
     description_html = "Builds Chromium with Tip-of-Tree Clang and Profile-Guided Optimization (PGO) on Windows ARM64.",
     builder_spec = builder_config.builder_spec(
@@ -1724,8 +1770,8 @@ _clang_builder(
     free_space = builders.free_space.high,
     gardener_rotations = args.ignore_default(None),
     console_view_entry = consoles.console_view_entry(
-        category = "ToT Windows",
-        short_name = "pgo-arm",
+        category = "ToT Windows|arm64",
+        short_name = "pgo",
     ),
     contact_team_email = "lexan@google.com",
 )
