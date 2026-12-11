@@ -24,6 +24,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowPopupWindow;
 
@@ -52,7 +53,8 @@ import org.chromium.url.JUnitTestGURLs;
 @Config(shadows = ShadowPopupWindow.class)
 public class ContextMenuManagerUnitTest {
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Rule
     public ActivityScenarioRule<TestActivity> mActivityScenario =
