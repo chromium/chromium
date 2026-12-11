@@ -289,6 +289,10 @@ void PaymentMethodAccessoryControllerImpl::OnFillingTriggered(
   if (!rfh) {
     return;  // Without focused frame, driver and manager will be undefined.
   }
+  if (focused_field_id.frame_token !=
+      LocalFrameToken(rfh->GetFrameToken().value())) {
+    return;  // The field's frame lost focus. Fill only into the focused frame.
+  }
   if (!GetDriver() || !GetAutofillManager()) {
     // Even with a valid frame, driver or manager might be invalid. Log these
     // cases to check how we can recover and fail gracefully so users can retry.
@@ -309,8 +313,7 @@ void PaymentMethodAccessoryControllerImpl::OnFillingTriggered(
     return;
   }
 
-  if (!focused_field_id || focused_field_id.frame_token !=
-                               LocalFrameToken(rfh->GetFrameToken().value())) {
+  if (!focused_field_id) {
     return;
   }
 

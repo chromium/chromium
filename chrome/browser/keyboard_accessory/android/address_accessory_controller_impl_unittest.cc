@@ -17,6 +17,8 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/keyboard_accessory/android/accessory_controller.h"
+#include "chrome/browser/keyboard_accessory/android/accessory_sheet_data.h"
+#include "chrome/browser/keyboard_accessory/android/accessory_sheet_enums.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/autofill/content/browser/test_autofill_client_injector.h"
@@ -27,9 +29,13 @@
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
 #include "components/autofill/core/common/autofill_test_util.h"
+#include "components/autofill/core/common/mojom/autofill_types.mojom.h"
+#include "components/autofill/core/common/unique_ids.h"
 #include "components/prefs/pref_service.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -264,7 +270,41 @@ TEST_F(AddressAccessoryControllerTest, TriggersRefreshWhenDataChanges) {
           .Build());
 }
 
+TEST_F(AddressAccessoryControllerTest, FillsFieldOfFocusedFrame) {
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*main_rfh()->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
 
+  EXPECT_CALL(main_frame_autofill_driver(),
+              ApplyFieldAction(mojom::FieldActionType::kReplaceAll,
+                               mojom::ActionPersistence::kFill, field_id,
+                               std::u16string(u"Main Street 1")));
+  controller()->OnFillingTriggered(
+      field_id, AccessorySheetField::Builder()
+                    .SetSuggestionType(AccessorySuggestionType::kAddressLine1)
+                    .SetDisplayText(u"Main Street 1")
+                    .SetSelectable(true)
+                    .Build());
+}
 
+// The field id handed to the controller can name a frame that lost focus in
+// the meantime. Address data must not go there.
+TEST_F(AddressAccessoryControllerTest, DoesNotFillFieldOfUnfocusedFrame) {
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*child->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  EXPECT_CALL(main_frame_autofill_driver(), ApplyFieldAction).Times(0);
+  controller()->OnFillingTriggered(
+      field_id, AccessorySheetField::Builder()
+                    .SetSuggestionType(AccessorySuggestionType::kAddressLine1)
+                    .SetDisplayText(u"Main Street 1")
+                    .SetSelectable(true)
+                    .Build());
+}
 
 }  // namespace autofill

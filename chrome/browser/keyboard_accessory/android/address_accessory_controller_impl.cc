@@ -26,6 +26,7 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/url_formatter/elide_url.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/base/l10n/l10n_util.h"
 
@@ -184,9 +185,12 @@ void AddressAccessoryControllerImpl::FillValueIntoField(
     FieldGlobalId focused_field_id,
     const std::u16string& value) {
   // Since the data we fill is scoped to the profile and not to a frame, we can
-  // fill the focused frame - we basically behave like a keyboard here.
+  // fill the focused frame - we basically behave like a keyboard here. The
+  // driver routes the value to the frame of `focused_field_id`, so that frame
+  // must still be the focused one.
   content::RenderFrameHost* rfh = GetWebContents().GetFocusedFrame();
-  if (!rfh) {
+  if (!rfh || focused_field_id.frame_token !=
+                  LocalFrameToken(rfh->GetFrameToken().value())) {
     return;
   }
   autofill::ContentAutofillDriver* driver =

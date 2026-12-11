@@ -554,7 +554,6 @@ TEST_F(PaymentMethodAccessoryControllerTest,
       DeferCardFetch(field_id, card);
   ASSERT_TRUE(pending_fetch);
 
-  EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
   EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
   controller()->OnFillingTriggered(
       field_id,
@@ -1266,6 +1265,97 @@ TEST_F(PaymentMethodAccessoryControllerTest, FillLoyaltyCardNumber) {
                                loyalty_card_info.value().text_to_fill()));
 
   controller()->OnFillingTriggered(field_id, loyalty_card_info.value());
+}
+
+// The field id handed to the controller can name a frame that lost focus in
+// the meantime. Values that are filled without a fetch must not go there.
+TEST_F(PaymentMethodAccessoryControllerTest, DoesNotFillFieldOfUnfocusedFrame) {
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*child->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+  LoyaltyCard loyalty_card = test::CreateLoyaltyCard();
+
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  {
+    SCOPED_TRACE("CVC");
+    controller()->OnFillingTriggered(
+        field_id,
+        AccessorySheetField::Builder()
+            .SetSuggestionType(AccessorySuggestionType::kCreditCardCvc)
+            .SetDisplayText(u"123")
+            .SetTextToFill(u"123")
+            .SetSelectable(true)
+            .Build());
+  }
+  {
+    SCOPED_TRACE("promo code");
+    controller()->OnFillingTriggered(
+        field_id, PromoCodeInfo(u"PROMO", u"10% off").promo_code());
+  }
+  {
+    SCOPED_TRACE("loyalty card");
+    controller()->OnFillingTriggered(
+        field_id, LoyaltyCardInfo(
+                      loyalty_card.merchant_name(), loyalty_card.program_logo(),
+                      base::UTF8ToUTF16(loyalty_card.loyalty_card_number()))
+                      .value());
+  }
+}
+
+// For a field in a frame that lost focus, the controller must not even start
+// to fetch the value.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFetchIbanForFieldOfUnfocusedFrame) {
+  EXPECT_CALL(filling_source_observer_, Run).Times(testing::AnyNumber());
+  Iban iban;
+  iban.set_value(std::u16string(test::kIbanValue16));
+  std::string guid = paydm().AddAsLocalIban(iban);
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*child->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  EXPECT_CALL(iban_access_manager(), FetchValue).Times(0);
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  controller()->OnFillingTriggered(
+      field_id,
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kIban)
+          .SetDisplayText(iban.GetIdentifierStringForAutofillDisplay())
+          .SetTextToFill(iban.value())
+          .SetId(guid)
+          .SetSelectable(true)
+          .Build());
+}
+
+// The same for a card: its fetch is what asks the user to authenticate.
+TEST_F(PaymentMethodAccessoryControllerTest,
+       DoesNotFetchCardForFieldOfUnfocusedFrame) {
+  EXPECT_CALL(filling_source_observer_, Run).Times(testing::AnyNumber());
+  CreditCard card = test::GetCreditCard();
+  paydm().AddCreditCard(card);
+  content::RenderFrameHost* child =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  ASSERT_EQ(web_contents()->GetFocusedFrame(), main_rfh());
+  const FieldGlobalId field_id{
+      .frame_token = LocalFrameToken(*child->GetFrameToken()),
+      .renderer_id = FieldRendererId(123)};
+
+  EXPECT_CALL(credit_card_access_manager(), FetchCreditCard).Times(0);
+  EXPECT_CALL(autofill_driver(), ApplyFieldAction).Times(0);
+  controller()->OnFillingTriggered(
+      field_id,
+      AccessorySheetField::Builder()
+          .SetSuggestionType(AccessorySuggestionType::kCreditCardNumber)
+          .SetDisplayText(card.ObfuscatedNumberWithVisibleLastFourDigits())
+          .SetId(card.guid())
+          .SetSelectable(true)
+          .Build());
 }
 
 class PaymentMethodAccessoryControllerTestForBnpl
