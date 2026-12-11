@@ -98,8 +98,9 @@ void MojoBlobReader::NotifyCompletedAndDeleteIfNeeded(int result) {
 
   // If data are being written, wait for it to complete.
   if (writable_handle_watcher_.IsWatching() &&
-      (pending_write_ || response_body_stream_.is_valid()))
+      (pending_write_ || response_body_stream_.is_valid())) {
     return;
+  }
 
   delete this;
 }
@@ -151,8 +152,9 @@ void MojoBlobReader::StartReading() {
         base::BindOnce(
             [](base::WeakPtr<MojoBlobReader> reader, uint64_t num_bytes,
                int result) {
-              if (!reader)
+              if (!reader) {
                 return;
+              }
               // `net_error()` is not set on `BlobReader` in the optimized path
               // to read a single data item; pass on `result` directly.
               DCHECK_LE(result, 0);
@@ -215,6 +217,10 @@ void MojoBlobReader::ReadMore() {
   BlobReader::Status read_status = blob_reader_->Read(
       buf.get(), static_cast<int>(num_bytes), &bytes_read,
       base::BindOnce(&MojoBlobReader::DidRead, base::Unretained(this), false));
+  // Release the local IOBuffer reference before synchronously invoking
+  // `DidRead()` so this stack frame does not extend `pending_write_`'s lifetime
+  // past completion.
+  buf.reset();
   switch (read_status) {
     case BlobReader::Status::NET_ERROR:
       DidRead(true, blob_reader_->net_error());
@@ -235,8 +241,16 @@ void MojoBlobReader::DidRead(bool completed_synchronously, int num_bytes) {
     TRACE_EVENT_END("Blob", /*"BlobReader::ReadMore"*/ GetTracingTrack(this),
                     "result", "error", "net_error", num_bytes);
     writable_handle_watcher_.Cancel();
-    pending_write_->Complete(0);
-    pending_write_ = nullptr;  // This closes the data pipe.
+    // Cancelling the watcher before letting the handle be closed (from
+    // releasing pending_write_ and blob_reader_), otherwise it'd receive
+    // unnecessary `MOJO_RESULT_CANCELLED` during teardown.
+    peer_closed_handle_watcher_.Cancel();
+    // Do not call pending_write_->Complete(0) on error. In unstaged mode,
+    // doing so would end the write and unmap the pipe's shared-memory buffer
+    // even if an async reader still holds a NetToMojoIOBuffer reference.
+    // Once all buffer references are released, `~NetToMojoPendingBuffer()`
+    // will close the producer handle.
+    pending_write_ = nullptr;
     NotifyCompletedAndDeleteIfNeeded(num_bytes);
     return;
   }
