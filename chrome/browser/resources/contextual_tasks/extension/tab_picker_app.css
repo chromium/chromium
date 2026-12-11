@@ -4,11 +4,12 @@
 
 /* #css_wrapper_metadata_start
  * #type=style-lit
+ * #import=./debug_ui_borders.css.js
  * #import=chrome://resources/cr_elements/cr_icons_lit.css.js
  * #import=chrome://resources/cr_elements/cr_shared_vars.css.js
  * #import=chrome://resources/cr_elements/mwb_shared_vars.css.js
  * #scheme=chrome
- * #include=cr-icons-lit
+ * #include=cr-icons-lit debug-ui-borders
  * #css_wrapper_metadata_end */
 
 :host {
@@ -241,6 +242,11 @@ composebox-favicon-group {
   padding: 8px 0;
   scroll-padding-block: 16px;
   width: 320px;
+}
+
+:host-context([debug-ui-borders]) #tabMenu::part(dialog) {
+  outline: 2px dashed red;
+  outline-offset: -2px;
 }
 
 #tabMenu .dropdown-item {

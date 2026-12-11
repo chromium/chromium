@@ -254,4 +254,28 @@ suite('LensButtonTest', () => {
       window.history.replaceState({}, '', originalUrl);
     }
   });
+
+  test('Renders debug UI border overlay when root attribute is set', () => {
+    assertEquals('none', getComputedStyle(app, '::after').content);
+
+    try {
+      document.documentElement.setAttribute('debug-ui-borders', '');
+      document.documentElement.style.setProperty(
+          '--debug-ui-border-radius', '50%');
+      document.documentElement.style.setProperty(
+          '--debug-ui-border-top', '4px');
+      const afterStyle = getComputedStyle(app, '::after');
+      assertEquals('2px', afterStyle.borderTopWidth);
+      assertEquals('dashed', afterStyle.borderTopStyle);
+      assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
+      assertEquals('50%', afterStyle.borderRadius);
+      assertEquals('4px', afterStyle.top);
+      assertEquals('none', afterStyle.pointerEvents);
+      assertEquals('fixed', afterStyle.position);
+    } finally {
+      document.documentElement.removeAttribute('debug-ui-borders');
+      document.documentElement.style.removeProperty('--debug-ui-border-radius');
+      document.documentElement.style.removeProperty('--debug-ui-border-top');
+    }
+  });
 });

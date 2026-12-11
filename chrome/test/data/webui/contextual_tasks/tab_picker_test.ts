@@ -2609,4 +2609,32 @@ suite('TabPickerTest', () => {
           assertEquals(app.$.shareTabsTrigger, app.shadowRoot.activeElement);
         });
   });
+
+  test(
+      'Renders debug UI border on host and flyout dialog when root ' +
+          'attribute is set',
+      () => {
+        assertEquals('none', getComputedStyle(app, '::after').content);
+        assertEquals(
+            'none', getComputedStyle(app.$.tabMenu.getDialog()).outlineStyle);
+
+        try {
+          document.documentElement.setAttribute('debug-ui-borders', '');
+          const afterStyle = getComputedStyle(app, '::after');
+          assertEquals('2px', afterStyle.borderTopWidth);
+          assertEquals('dashed', afterStyle.borderTopStyle);
+          assertEquals('rgb(255, 0, 0)', afterStyle.borderTopColor);
+          assertEquals('0px', afterStyle.borderRadius);
+          assertEquals('none', afterStyle.pointerEvents);
+          assertEquals('fixed', afterStyle.position);
+
+          const dialogStyle = getComputedStyle(app.$.tabMenu.getDialog());
+          assertEquals('2px', dialogStyle.outlineWidth);
+          assertEquals('dashed', dialogStyle.outlineStyle);
+          assertEquals('rgb(255, 0, 0)', dialogStyle.outlineColor);
+          assertEquals('-2px', dialogStyle.outlineOffset);
+        } finally {
+          document.documentElement.removeAttribute('debug-ui-borders');
+        }
+      });
 });

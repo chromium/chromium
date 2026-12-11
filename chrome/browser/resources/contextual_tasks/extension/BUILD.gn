@@ -251,6 +251,7 @@ build_webui("build") {
 
   css_files = [
     "context_library.css",
+    "debug_ui_borders.css",
     "lens_button_app.css",
     "lens_chip_app.css",
     "tab_picker_app.css",
