@@ -1514,6 +1514,8 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
                                                             second_gaia_id);
   signin_prefs().SetAccountSwitchingSwitchBackWindowStartTime(
       gaia_id, second_gaia_id, now);
+  signin_prefs().IncrementAccountSwitchingSwitchBackCount(gaia_id,
+                                                          second_gaia_id);
 
   // CrossDevicePromoPrefs prefs via typed SigninPrefs accessors, for every
   // surface.
@@ -1629,6 +1631,9 @@ TEST_F(SigninPrefsTest, AllWrittenPrefsAreRegisteredWithMatchingType) {
   EXPECT_EQ(signin_prefs().GetAccountSwitchingSwitchBackWindowStartTime(
                 second_gaia_id, gaia_id),
             now);
+  EXPECT_EQ(signin_prefs().GetAccountSwitchingSwitchBackCount(second_gaia_id,
+                                                              gaia_id),
+            1);
 
   for (SigninPrefs::CrossDevicePromoSurface surface :
        kAllCrossDevicePromoSurfaces) {
@@ -2469,12 +2474,16 @@ TEST_F(SigninPrefsTest, AccountSwitchingSwitchBackWindowStartTime) {
       account_a, account_b, start_time);
   signin_prefs().SetAccountSwitchingSwitchBackWindowStartTime(
       account_c, account_b, later_time);
+  signin_prefs().IncrementAccountSwitchingSwitchBackCount(account_a, account_b);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingSwitchBackWindowStartTime(
                 account_a, account_b),
             start_time);
   EXPECT_EQ(signin_prefs().GetAccountSwitchingSwitchBackWindowStartTime(
                 account_b, account_c),
             later_time);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingSwitchBackCount(account_a, account_b),
+      1);
   EXPECT_EQ(pref_service().GetList(kMultipleAccountsMetadataList).size(), 2u);
 
   signin_prefs().ClearAllAccountSwitchingSwitchBackWindows();
@@ -2484,6 +2493,9 @@ TEST_F(SigninPrefsTest, AccountSwitchingSwitchBackWindowStartTime) {
   EXPECT_EQ(signin_prefs().GetAccountSwitchingSwitchBackWindowStartTime(
                 account_b, account_c),
             std::nullopt);
+  EXPECT_EQ(
+      signin_prefs().GetAccountSwitchingSwitchBackCount(account_a, account_b),
+      0);
   // `{B, C}` had no other prefs so its entry was removed; `{A, B}` remains for
   // `SuppressedBySwitch`.
   EXPECT_EQ(pref_service().GetList(kMultipleAccountsMetadataList).size(), 1u);

@@ -791,9 +791,27 @@ SigninPrefs::GetAccountSwitchingSwitchBackWindowStartTime(
       signin::internal::kAccountSwitchingSwitchBackWindowStartTime);
 }
 
+int SigninPrefs::IncrementAccountSwitchingSwitchBackCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) {
+  return accessor_.IncrementMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingSwitchBackCount);
+}
+
+int SigninPrefs::GetAccountSwitchingSwitchBackCount(
+    const GaiaId& gaia_id_1,
+    const GaiaId& gaia_id_2) const {
+  return accessor_.GetMultipleAccountsIntPref(
+      {gaia_id_1, gaia_id_2},
+      signin::internal::kAccountSwitchingSwitchBackCount);
+}
+
 void SigninPrefs::ClearAllAccountSwitchingSwitchBackWindows() {
   accessor_.ClearMultipleAccountsPrefForAllEntries(
       signin::internal::kAccountSwitchingSwitchBackWindowStartTime);
+  accessor_.ClearMultipleAccountsPrefForAllEntries(
+      signin::internal::kAccountSwitchingSwitchBackCount);
 }
 
 void SigninPrefs::SetDeprecatedPrefForTesting(const GaiaId& gaia_id) {

@@ -438,6 +438,10 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    kAccountPreviewSwitchingAccountStartupDelay,
                    &kEnableAccountPreviewSwitchingAccount,
                    base::Seconds(4));
+BASE_FEATURE_PARAM(int,
+                   kAccountPreviewSwitchingAccountMaxSwitchBackCount,
+                   &kEnableAccountPreviewSwitchingAccount,
+                   -1);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)

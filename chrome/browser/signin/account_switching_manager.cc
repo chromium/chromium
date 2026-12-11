@@ -55,6 +55,7 @@
 #include "components/signin/public/identity_manager/tribool.h"
 #include "components/sync/base/data_type.h"
 #include "google_apis/gaia/core_account_id.h"
+#include "google_apis/gaia/gaia_id.h"
 
 namespace signin {
 
@@ -69,6 +70,15 @@ base::TimeDelta GetStartupEvaluationDelay() {
       base::TimeDelta(),
       g_startup_evaluation_delay_for_testing.value_or(
           switches::kAccountPreviewSwitchingAccountStartupDelay.Get()));
+}
+
+std::optional<int> GetMaxSwitchBackCount() {
+  const int max_count =
+      switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.Get();
+  if (max_count < 0) {
+    return std::nullopt;
+  }
+  return max_count;
 }
 
 // Schema of the profile dictionary preference
@@ -258,6 +268,10 @@ bool AccountSwitchingManager::SwitchBackAccount() {
     return false;
   }
 
+  const GaiaId current_primary_gaia_id =
+      identity_manager_->GetPrimaryAccountInfo(ConsentLevel::kSignin).gaia;
+  const GaiaId target_gaia_id = target_account->GetGaiaId();
+
   bool success = false;
   {
     base::AutoReset<bool> switching_back(&is_switching_back_, true);
@@ -270,8 +284,14 @@ bool AccountSwitchingManager::SwitchBackAccount() {
         signin_util::SwitchPrimaryAccountWithinProfileResult::kSuccess;
   }
 
+  if (success) {
+    SigninPrefs(*prefs_).IncrementAccountSwitchingSwitchBackCount(
+        current_primary_gaia_id, target_gaia_id);
+  }
+
   // Re-validate immediately after toggling (e.g. if `SetPrimaryAccount` failed
-  // after clearing the previous primary account).
+  // after clearing the previous primary account, or if the switch-back limit
+  // has now been reached).
   ValidateOrClearSwitchBackWindow();
   return success;
 }
@@ -619,14 +639,22 @@ AccountSwitchingManager::FindSwitchBackWindow() const {
         .pair = {.primary_gaia_id = primary_account.gaia,
                  .target_gaia_id = account.gaia},
         .start_time = *start_time,
+        .switch_back_count = signin_prefs.GetAccountSwitchingSwitchBackCount(
+            primary_account.gaia, account.gaia),
     };
   }
   return match;
 }
 
 bool AccountSwitchingManager::IsSwitchBackWindowActive() const {
+  const std::optional<int> max_switch_backs = GetMaxSwitchBackCount();
+  if (max_switch_backs.has_value() && *max_switch_backs <= 0) {
+    return false;
+  }
   std::optional<SwitchBackWindow> window = FindSwitchBackWindow();
-  return window.has_value() &&
+  return window.has_value() && window->switch_back_count >= 0 &&
+         (!max_switch_backs.has_value() ||
+          window->switch_back_count < *max_switch_backs) &&
          IsTimeWithinDuration(window->start_time, base::Time::Now(),
                               kSwitchBackWindowDuration) &&
          !signin_client_->IsAccountSignedInOnOtherProfile(
@@ -643,6 +671,10 @@ void AccountSwitchingManager::ActivateSwitchBackWindow(const AccountPair& pair,
 
   SigninPrefs signin_prefs(*prefs_);
   signin_prefs.ClearAllAccountSwitchingSwitchBackWindows();
+  const std::optional<int> max_switch_backs = GetMaxSwitchBackCount();
+  if (max_switch_backs.has_value() && *max_switch_backs <= 0) {
+    return;
+  }
   signin_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
       pair.primary_gaia_id, pair.target_gaia_id, start_time);
 }

@@ -285,6 +285,8 @@ inline constexpr std::string_view kAccountSwitchingPromoSuppressedBySwitch =
     "AccountSwitchingPromoSuppressedBySwitch";
 inline constexpr std::string_view kAccountSwitchingSwitchBackWindowStartTime =
     "AccountSwitchingSwitchBackWindowStartTime";
+inline constexpr std::string_view kAccountSwitchingSwitchBackCount =
+    "AccountSwitchingSwitchBackCount";
 // LINT.ThenChange(//components/signin/public/base/signin_prefs_registry.cc:MultipleAccountsSigninPrefsKeys)
 
 // -----------------------------------------------------------------------------

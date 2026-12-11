@@ -432,6 +432,16 @@ BASE_DECLARE_FEATURE_PARAM(AccountPreviewSwitchingAccountDesktopArm,
 COMPONENT_EXPORT(SIGNIN_SWITCHES)
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta,
                            kAccountPreviewSwitchingAccountStartupDelay);
+// Maximum number of times the user can switch back via the Arm 1 Profile Menu
+// switch-back row during a switch-back window. Only applicable on
+// `AccountPreviewSwitchingAccountDesktopArm::kInProfileSwitch` (no-op on
+// `kNewProfile`). Negative values (the default) mean unlimited switch-backs
+// within the 7-day window (while still counting completed switch-backs in
+// `SigninPrefs`); 0 disables switch-back; positive values cap switch-backs to
+// that count.
+COMPONENT_EXPORT(SIGNIN_SWITCHES)
+BASE_DECLARE_FEATURE_PARAM(int,
+                           kAccountPreviewSwitchingAccountMaxSwitchBackCount);
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(IS_ANDROID)

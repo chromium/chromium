@@ -145,15 +145,21 @@ class AccountSwitchingManager : public KeyedService,
   void Shutdown() override;
 
   // Returns the target account for the active 7-day Arm 1 Profile Menu
-  // switch-back row, or `std::nullopt` if no valid window is active or the
-  // target account cannot currently be switched to. Permanently clears expired
-  // or invalidated switch-back state from `SigninPrefs`.
+  // switch-back row, or `std::nullopt` if no valid window is active (including
+  // when switch-back is disabled or the switch-back limit has been reached) or
+  // the target account cannot currently be switched to. Permanently clears
+  // expired or invalidated switch-back state from `SigninPrefs`.
   std::optional<AccountInfo> GetSwitchBackTargetAccount();
   // Executes an in-profile primary-account switch to the other account in the
   // active 7-day Arm 1 switch-back pair using
   // `signin_metrics::AccessPoint::kProfileMenuSwitchAccount`, keeping the
   // original 7-day window start timestamp so the user can toggle `A <-> B`
-  // until expiration. Returns true if the switch succeeded.
+  // until expiration or (when
+  // `switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount` is
+  // non-negative) until that many switch-backs have completed, at which point
+  // the window is permanently cleared. Always records the completed
+  // switch-back count in `SigninPrefs` even when switch-backs are unlimited.
+  // Returns true if the switch succeeded.
   bool SwitchBackAccount();
 
   bool CanShowPromoForTesting() const;
@@ -178,6 +184,7 @@ class AccountSwitchingManager : public KeyedService,
   struct SwitchBackWindow {
     AccountPair pair;
     base::Time start_time;
+    int switch_back_count = 0;
   };
 
   // IdentityManager::Observer:

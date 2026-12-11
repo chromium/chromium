@@ -255,6 +255,8 @@ constexpr PrefDescriptor kRegisteredMultipleAccountsSigninPrefs[] = {
     {.key = signin::internal::kAccountSwitchingSwitchBackWindowStartTime,
      .type = base::Value::Type::STRING,
      .is_timestamp = true},
+    {.key = signin::internal::kAccountSwitchingSwitchBackCount,
+     .type = base::Value::Type::INTEGER},
 };
 // LINT.ThenChange(//components/signin/public/base/signin_prefs_keys.h:MultipleAccountsSigninPrefsKeys)
 

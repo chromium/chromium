@@ -26,6 +26,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
+#include "base/values.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/cookie_settings_factory.h"
 #include "chrome/browser/metrics/profile_metrics_service_factory.h"
@@ -1108,6 +1109,8 @@ TEST_F(AccountSwitchingManagerTest,
               original_gaia_id, target_gaia_id);
           pre_build_prefs.SetAccountSwitchingSwitchBackWindowStartTime(
               original_gaia_id, target_gaia_id, switch_time);
+          pre_build_prefs.IncrementAccountSwitchingSwitchBackCount(
+              original_gaia_id, target_gaia_id);
           ASSERT_EQ(pre_build_prefs.GetAccountSwitchingTag(target_gaia_id),
                     SigninPrefs::AccountSwitchingTag::kSwitchedTo);
           ASSERT_EQ(pre_build_prefs.FindAccountSwitchedFrom(
@@ -1117,6 +1120,9 @@ TEST_F(AccountSwitchingManagerTest,
               pre_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
                   original_gaia_id, target_gaia_id),
               switch_time);
+          ASSERT_EQ(pre_build_prefs.GetAccountSwitchingSwitchBackCount(
+                        original_gaia_id, target_gaia_id),
+                    1);
         }
 
         TestingProfile::Builder builder;
@@ -1137,6 +1143,9 @@ TEST_F(AccountSwitchingManagerTest,
         EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackWindowStartTime(
                       original_gaia_id, target_gaia_id),
                   std::nullopt);
+        EXPECT_EQ(post_build_prefs.GetAccountSwitchingSwitchBackCount(
+                      original_gaia_id, target_gaia_id),
+                  0);
         EXPECT_TRUE(post_build_prefs.IsAccountSwitchingPromoSuppressedBySwitch(
             original_gaia_id, target_gaia_id));
       };
@@ -1553,6 +1562,388 @@ TEST_F(AccountSwitchingManagerTest,
   manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
   ShowAcceptAndCompleteSwitch(/*success=*/true);
   EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackUnlimitedByDefaultAndNegativeValuesStillCount) {
+  ASSERT_EQ(switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.Get(),
+            -1);
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  for (int i = 1; i <= 6; ++i) {
+    EXPECT_TRUE(manager_->SwitchBackAccount());
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                                secondary_account_.GetGaiaId()),
+        i);
+    EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  }
+
+  // Count persists across restarts and any negative value remains unlimited
+  // while continuing to record the count in `SigninPrefs`.
+  manager_->Shutdown();
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+  std::unique_ptr<AccountSwitchingManager> restarted_manager =
+      CreateStandaloneManager(profile_);
+  identity_test_env()->ReloadAccountsFromDisk();
+  ASSERT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      6);
+
+  {
+    base::test::ScopedFeatureList negative_cap_list;
+    negative_cap_list.InitWithFeaturesAndParameters(
+        {{switches::kEnableAccountPreviewData, {}},
+         {switches::kEnableAccountPreviewSwitchingAccount,
+          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+            "in_profile_switch"},
+           {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+            "-5"}}}},
+        {});
+    for (int i = 7; i <= 12; ++i) {
+      EXPECT_TRUE(restarted_manager->SwitchBackAccount());
+      EXPECT_EQ(
+          SigninPrefs(*profile_->GetPrefs())
+              .GetAccountSwitchingSwitchBackCount(
+                  primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+          i);
+      EXPECT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+      EXPECT_TRUE(restarted_manager->GetSwitchBackTargetAccount().has_value());
+    }
+  }
+
+  // Setting a positive cap later respects the already-recorded count (12 >= 10)
+  // and permanently clears the switch-back window.
+  {
+    base::test::ScopedFeatureList limited_list;
+    limited_list.InitWithFeaturesAndParameters(
+        {{switches::kEnableAccountPreviewData, {}},
+         {switches::kEnableAccountPreviewSwitchingAccount,
+          {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+            "in_profile_switch"},
+           {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+            "10"}}}},
+        {});
+    EXPECT_FALSE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+    EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingSwitchBackWindowStartTime(
+                primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+        std::nullopt);
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                                secondary_account_.GetGaiaId()),
+        0);
+  }
+
+  restarted_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackPositiveMaxCountEnforcedAndPersistsAcrossRestart) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "5"}}}},
+      {});
+  ASSERT_EQ(switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.Get(),
+            5);
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  // Perform the first 2 toggles before restarting the manager.
+  for (int i = 1; i <= 2; ++i) {
+    EXPECT_TRUE(manager_->SwitchBackAccount());
+    const CoreAccountId expected_primary =
+        (i % 2 == 1) ? primary_account_.GetAccountId()
+                     : secondary_account_.GetAccountId();
+    EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                  ConsentLevel::kSignin),
+              expected_primary);
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                                secondary_account_.GetGaiaId()),
+        i);
+    EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  }
+
+  // Simulate profile restart and verify the persisted count carries over.
+  manager_->Shutdown();
+  identity_test_env()->ResetToAccountsNotYetLoadedFromDiskState();
+  std::unique_ptr<AccountSwitchingManager> restarted_manager =
+      CreateStandaloneManager(profile_);
+  identity_test_env()->ReloadAccountsFromDisk();
+  ASSERT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      2);
+
+  // Perform toggles 3..4: window stays active until the 5th switch-back.
+  for (int i = 3; i <= 4; ++i) {
+    EXPECT_TRUE(restarted_manager->SwitchBackAccount());
+    EXPECT_EQ(
+        SigninPrefs(*profile_->GetPrefs())
+            .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                                secondary_account_.GetGaiaId()),
+        i);
+    EXPECT_TRUE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+    EXPECT_TRUE(restarted_manager->GetSwitchBackTargetAccount().has_value());
+  }
+
+  // The 5th switch-back succeeds and permanently clears the window while
+  // keeping `SuppressedBySwitch` intact.
+  EXPECT_TRUE(restarted_manager->SwitchBackAccount());
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                ConsentLevel::kSignin),
+            primary_account_.GetAccountId());
+  EXPECT_FALSE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(restarted_manager->SwitchBackAccount());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      0);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+
+  restarted_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackMaxCountOneAllowsOnlySingleSwitchBack) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "1"}}}},
+      {});
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+  std::optional<AccountInfo> target = manager_->GetSwitchBackTargetAccount();
+  ASSERT_TRUE(target.has_value());
+  EXPECT_EQ(target->GetGaiaId(), primary_account_.GetGaiaId());
+
+  // The single allowed switch-back returns to the original account, records
+  // switch-back metrics/tag, and permanently clears the switch-back window.
+  task_environment_.AdvanceClock(base::Days(2));
+  {
+    base::HistogramTester histogram_tester;
+    EXPECT_TRUE(manager_->SwitchBackAccount());
+    histogram_tester.ExpectUniqueSample(
+        "Signin.AccountSwitching.DaysBeforeSwitchBack.ProfileMenu", 2, 1);
+  }
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                ConsentLevel::kSignin),
+            primary_account_.GetAccountId());
+  EXPECT_EQ(SigninPrefs(*profile_->GetPrefs())
+                .GetAccountSwitchingTag(primary_account_.GetGaiaId()),
+            SigninPrefs::AccountSwitchingTag::kSwitchedBack);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      0);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+
+  // Stays cleared after a restart.
+  manager_->Shutdown();
+  std::unique_ptr<AccountSwitchingManager> restarted_manager =
+      CreateStandaloneManager(profile_);
+  EXPECT_FALSE(restarted_manager->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(restarted_manager->GetSwitchBackTargetAccount(), std::nullopt);
+  restarted_manager->Shutdown();
+}
+
+TEST_F(AccountSwitchingManagerTest, SwitchBackMaxCountZeroDisablesSwitchBack) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "0"}}}},
+      {});
+
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                ConsentLevel::kSignin),
+            secondary_account_.GetAccountId());
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_FALSE(manager_->SwitchBackAccount());
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowClearedWhenLimitLoweredBelowRecordedCount) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->SwitchBackAccount());
+  ASSERT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      1);
+
+  base::test::ScopedFeatureList lowered_cap_list;
+  lowered_cap_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "1"}}}},
+      {});
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      0);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackFailureDoesNotIncrementSwitchBackCount) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  {
+    signin_util::ScopedForceSigninSetterForTesting force_signin(true);
+    EXPECT_FALSE(manager_->SwitchBackAccount());
+  }
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      0);
+  EXPECT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackWindowClearedWhenLimitLoweredToZero) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  base::test::ScopedFeatureList zero_cap_list;
+  zero_cap_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "in_profile_switch"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "0"}}}},
+      {});
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+}
+
+TEST_F(AccountSwitchingManagerTest,
+       SwitchBackCorruptedNegativeCountClearsWindow) {
+  ShowAndResolvePromo(AccountSwitchingPromoResult::kAccepted);
+  ASSERT_TRUE(manager_->IsSwitchBackWindowActiveForTesting());
+
+  {
+    ScopedListPrefUpdate update(profile_->GetPrefs(),
+                                "signin.multiple_accounts_metadata_list");
+    for (base::Value& entry : *update) {
+      base::DictValue* prefs_dict = entry.GetDict().FindDict("prefs");
+      if (prefs_dict &&
+          prefs_dict->contains("AccountSwitchingSwitchBackWindowStartTime")) {
+        prefs_dict->Set("AccountSwitchingSwitchBackCount", -1);
+      }
+    }
+  }
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackWindowStartTime(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()),
+      std::nullopt);
+  EXPECT_EQ(
+      SigninPrefs(*profile_->GetPrefs())
+          .GetAccountSwitchingSwitchBackCount(primary_account_.GetGaiaId(),
+                                              secondary_account_.GetGaiaId()),
+      0);
+  EXPECT_TRUE(
+      SigninPrefs(*profile_->GetPrefs())
+          .IsAccountSwitchingPromoSuppressedBySwitch(
+              primary_account_.GetGaiaId(), secondary_account_.GetGaiaId()));
+}
+
+TEST_F(AccountSwitchingManagerTest, SwitchBackMaxCountParamIsNoOpOnArm2) {
+  base::test::ScopedFeatureList arm2_list;
+  arm2_list.InitWithFeaturesAndParameters(
+      {{switches::kEnableAccountPreviewData, {}},
+       {switches::kEnableAccountPreviewSwitchingAccount,
+        {{switches::kAccountPreviewSwitchingAccountDesktopArm.name,
+          "new_profile"},
+         {switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name,
+          "1"}}}},
+      {});
+  manager_->SetNewProfileCreationCallbackForTesting(base::DoNothing());
+  ShowAcceptAndCompleteSwitch(/*success=*/true);
+  EXPECT_FALSE(manager_->IsSwitchBackWindowActiveForTesting());
+  EXPECT_EQ(manager_->GetSwitchBackTargetAccount(), std::nullopt);
 }
 
 TEST_F(AccountSwitchingManagerTest,

@@ -8,12 +8,14 @@
 
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "base/callback_list.h"
 #include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
 #include "base/strings/escape.h"
@@ -3225,10 +3227,19 @@ class ProfileMenuViewSwitchAccountBrowserTest : public ProfileMenuViewTestBase,
                                                 public SigninBrowserTestBase {
  public:
   ProfileMenuViewSwitchAccountBrowserTest()
+      : ProfileMenuViewSwitchAccountBrowserTest(std::nullopt) {}
+
+  explicit ProfileMenuViewSwitchAccountBrowserTest(
+      std::optional<int> max_switch_back_count)
       : ProfileMenuViewTestBase(/*override_testing_factories=*/false) {
-    feature_list_.InitWithFeatures(
-        {switches::kEnableAccountPreviewData,
-         switches::kEnableAccountPreviewSwitchingAccount},
+    base::FieldTrialParams params;
+    if (max_switch_back_count.has_value()) {
+      params[switches::kAccountPreviewSwitchingAccountMaxSwitchBackCount.name] =
+          base::NumberToString(*max_switch_back_count);
+    }
+    feature_list_.InitWithFeaturesAndParameters(
+        {{switches::kEnableAccountPreviewData, {}},
+         {switches::kEnableAccountPreviewSwitchingAccount, std::move(params)}},
         {});
   }
 
@@ -3313,6 +3324,10 @@ IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
   histogram_tester.ExpectUniqueSample(
       "Signin.SignIn.Completed",
       signin_metrics::AccessPoint::kProfileMenuSwitchAccount, 2);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackCount(account_a.GetGaiaId(),
+                                                    account_b.GetGaiaId()),
+            2);
 }
 
 IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountBrowserTest,
@@ -3388,6 +3403,55 @@ IN_PROC_BROWSER_TEST_F(
                 .GetAccountSwitchingSwitchBackWindowStartTime(
                     account_a.GetGaiaId(), account_b.GetGaiaId()),
             std::nullopt);
+  CloseProfileMenu();
+}
+
+class ProfileMenuViewSwitchAccountMaxCountOneBrowserTest
+    : public ProfileMenuViewSwitchAccountBrowserTest {
+ public:
+  ProfileMenuViewSwitchAccountMaxCountOneBrowserTest()
+      : ProfileMenuViewSwitchAccountBrowserTest(/*max_switch_back_count=*/1) {}
+};
+
+IN_PROC_BROWSER_TEST_F(ProfileMenuViewSwitchAccountMaxCountOneBrowserTest,
+                       HidesRowAfterSingleSwitchBack) {
+  AccountInfo account_a =
+      identity_test_env()->MakeAccountAvailable("account.a@gmail.com");
+  AccountInfo account_b = identity_test_env()->MakePrimaryAccountAvailable(
+      "account.b@gmail.com", signin::ConsentLevel::kSignin);
+  SetSwitchBackWindow(account_a, account_b);
+
+  const std::u16string label_a =
+      signin::GetAccountSwitchingProfileMenuButtonLabel("account.a@gmail.com");
+  const std::u16string label_b =
+      signin::GetAccountSwitchingProfileMenuButtonLabel("account.b@gmail.com");
+
+  // First click switches B -> A and exhausts the single allowed switch-back.
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  HoverButton* switch_button =
+      FindHoverButtonWithTitle(profile_menu_view(), label_a);
+  ASSERT_NE(switch_button, nullptr);
+  {
+    views::test::WidgetDestroyedWaiter waiter(profile_menu_view()->GetWidget());
+    Click(switch_button);
+    waiter.Wait();
+  }
+  EXPECT_EQ(identity_test_env()->identity_manager()->GetPrimaryAccountId(
+                signin::ConsentLevel::kSignin),
+            account_a.GetAccountId());
+
+  // Reopening the Profile Menu no longer shows a switch-back row.
+  ASSERT_NO_FATAL_FAILURE(OpenProfileMenu());
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_a), nullptr);
+  EXPECT_EQ(FindHoverButtonWithTitle(profile_menu_view(), label_b), nullptr);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackWindowStartTime(
+                    account_a.GetGaiaId(), account_b.GetGaiaId()),
+            std::nullopt);
+  EXPECT_EQ(SigninPrefs(*browser()->GetProfile()->GetPrefs())
+                .GetAccountSwitchingSwitchBackCount(account_a.GetGaiaId(),
+                                                    account_b.GetGaiaId()),
+            0);
   CloseProfileMenu();
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
