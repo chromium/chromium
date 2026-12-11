@@ -144,8 +144,8 @@ gen_config_files linux/generic "-DAOM_TARGET_CPU=generic ${all_platforms}"
 # Strip .pl files from gni
 sed -i.bak '/\.pl",$/d' libaom_srcs.gni
 rm libaom_srcs.gni.bak
-# libaom_test_srcs.gni, usage_exit.c, and aom_version.h are shared across all
-# platforms. libaom_srcs.gni is shared across all platforms except x64.
+# libaom_srcs.gni, libaom_test_srcs.gni, usage_exit.c
+# and aom_version.h are shared.
 cp libaom_srcs.gni "${BASE}"
 cp libaom_test_srcs.gni "${BASE}"
 cp gen_src/usage_exit.c "${BASE}/source/gen_src"
@@ -158,11 +158,7 @@ gen_config_files linux/ia32 "${toolchain}/i686-linux-gcc.cmake \
   ${x86_flags}"
 
 reset_dirs linux/x64
-gen_config_files linux/x64 "${all_platforms} -DCONFIG_HIGHWAY=1 ${x86_flags}"
-# Strip .pl files from gni
-sed -i.bak '/\.pl",$/d' libaom_srcs.gni
-rm libaom_srcs.gni.bak
-cp libaom_srcs.gni "${BASE}/libaom_srcs_x64.gni"
+gen_config_files linux/x64 "${all_platforms} ${x86_flags}"
 
 # Copy linux configurations and modify for Windows.
 reset_dirs win/ia32
