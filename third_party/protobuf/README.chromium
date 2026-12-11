@@ -3,9 +3,9 @@ Short Name: protobuf
 URL: https://github.com/google/protobuf
 License: BSD-3-Clause
 License File: LICENSE
-Version: 36.2
-CPEPrefix: cpe:/a:google:protobuf:36.2
-Revision: 2c74169b34066ceb8ddb6b882fcb3fb32d737a55
+Version: 37.0
+CPEPrefix: cpe:/a:google:protobuf:37.0
+Revision: 0ff1aa5eaf4fca1b1c1c6c857182328d02c475b3
 Update Mechanism: Manual
 Security Critical: yes
 Shipped: yes
@@ -325,12 +325,6 @@ Description of the patches:
   https://crbug.com/332939935 and https://crbug.com/567654677 for options to
   eliminate or simplify this patch.
 
-- 0042-fix-undefined-protobuf-custom-vtable.patch
-
-  Fixes the build when PROTOBUF_CUSTOM_VTABLE is not defined. Obsoleted upstream
-  by
-  https://github.com/protocolbuffers/protobuf/commit/25e2bb7ca37cc35099a79921221b8196ed625849.
-
 - 0044-trim-protoc-main.patch
 
   Remove parts of protoc's main.cc that aren't necessary for Chromium (languages
@@ -346,11 +340,6 @@ Description of the patches:
   Replaces usage of absl internal string routines with std::string::resize().
   Upstreaming a variant is tracked in https://crbug.com/567567472.
 
-- 0051-export-template-define.patch
-
-  Adds some missing export defines to fix Windows component build. Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/68259eecb51b3523acea8338d322b1d43df0123b.
-
 - 0052-remove-dynamic-annotations.patch
 
   This removes dynamic annotations (for containers; an ASAN tool). The use of
@@ -360,42 +349,6 @@ Description of the patches:
   false positive out-of-bounds reads. See
   https://github.com/google/sanitizers/wiki/AddressSanitizerContainerOverflow.
   Upstreaming is tracked in https://crbug.com/567566785.
-
-- 0058-fix-messagelite-clear-declaration.patch
-
-  Fixes an incomplete type compilation error for the member pointer parameter
-  `clear` in the `ClassData` constructor when `MessageLite` is only forward
-  declared. Obsoleted upstream by
-  https://github.com/protocolbuffers/protobuf/commit/25e2bb7ca37cc35099a79921221b8196ed625849.
-
-- 0060-export-any.patch
-
-  Add PROTOBUF_EXPORT macros to functions used by any.proto.
-
-  The OSS version of protobuf bundles generated .pb.{cc,h} files for full
-  versions of well-known types (including any.proto) and assumes they are
-  built together with protobuf. Chrome does not use protobuf_full in
-  production, and thus does not use the bundled WKTs, instead generating lite
-  versions. These versions can reside in a different component, and that's why
-  those symbols need to be exported. Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/4fa81d0204609137eefbba7b88cccec4c90ee228.
-
-- 0061-fix-invalid-enum-class-export.patch
-
-  Removes invalid PROTOBUF_EXPORTs on enum classes in text_format.h.
-  Under C++ / MSVC, dllexport attributes cannot be applied to enum classes,
-  which triggers -Wignored-attributes under Clang on Windows component builds.
-  Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/05ce295e1381a448bbd11a6309c8de2d716f4f74.
-
-- 0062-fix-dllexport-explicit-instantiation-decl.patch
-
-  Fixes -Wdllexport-explicit-instantiation-decl compiler warning in map_field.h
-  and map_field.cc by replacing the unconditional PROTOBUF_EXPORT with
-  PROTOBUF_EXPORT_TEMPLATE_DECLARE (which resolves to empty) and
-  PROTOBUF_EXPORT_TEMPLATE_DEFINE (which resolves to dllexport/dllimport) to
-  correctly declare and export explicit template instantiations. Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/31d1cbab9f7312fd97d54d520cc599efa804b4ad.
 
 - 0064-time-util-no-export.patch
 
@@ -450,14 +403,8 @@ Description of the patches:
   callers (fuzztest, tflite, ink). Options for simplifying or eliminating this
   patch are tracked in https://crbug.com/567655036.
 
-- 0071-remove-log-include-from-descriptor-h.patch
+- 0073-noinline-find-helper-msan.patch
 
-  Removes `absl/log/log.h` include from `descriptor.h` to avoid macro clashes
-  with Chromium's `base/logging.h` (LOG, PLOG, DLOG, VLOG, etc.). Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/9a59883bc21943f3bec2c7e2743294446193dd4d.
-
-- 0072-remove-version-stamp.patch
-
-  Scrubs out the non-OSS `kVersionStampBuildHasHardeningProtobuf` version
-  stamp block from `port.cc`. Upstreamed in
-  https://github.com/protocolbuffers/protobuf/commit/fa52ce297c1bd24af9c7785de2d29744edbca485.
+  Marks KeyMapBase::FindHelper as PROTOBUF_NOINLINE under
+  ABSL_HAVE_MEMORY_SANITIZER to work around MSan failures (tracked in
+  https://crbug.com/596061122).

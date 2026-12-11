@@ -6,7 +6,7 @@
 #define COMPONENTS_METRICS_STRUCTURED_LIB_EVENT_STORAGE_H_
 
 #include "base/functional/callback.h"
-#include "third_party/protobuf/src/google/protobuf/message_lite.h"
+#include "third_party/protobuf/src/google/protobuf/repeated_ptr_field.h"
 
 namespace metrics {
 class StructuredEventProto;

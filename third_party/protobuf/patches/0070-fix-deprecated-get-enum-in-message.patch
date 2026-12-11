@@ -1,8 +1,8 @@
 diff --git a/src/google/protobuf/message.h b/src/google/protobuf/message.h
-index e0dc16e425fdb..f77bebf2908e2 100644
+index 47f67b3..4bd65c0 100644
 --- a/src/google/protobuf/message.h
 +++ b/src/google/protobuf/message.h
-@@ -633,9 +633,7 @@ class PROTOBUF_EXPORT Reflection final {
+@@ -640,9 +640,7 @@ class PROTOBUF_EXPORT Reflection final {
                               const FieldDescriptor* field) const;
    [[nodiscard]] std::string GetString(const Message& message,
                                        const FieldDescriptor* field) const;
@@ -13,7 +13,7 @@ index e0dc16e425fdb..f77bebf2908e2 100644
    GetEnum(const Message& message, const FieldDescriptor* field) const;
  
    // GetEnumValue() returns an enum field's value as an integer rather than
-@@ -820,9 +818,7 @@ class PROTOBUF_EXPORT Reflection final {
+@@ -827,9 +825,7 @@ class PROTOBUF_EXPORT Reflection final {
    [[nodiscard]] std::string GetRepeatedString(const Message& message,
                                                const FieldDescriptor* field,
                                                int index) const;

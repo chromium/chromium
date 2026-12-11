@@ -1,43 +1,43 @@
 diff --git a/src/google/protobuf/compiler/cpp/enum.cc b/src/google/protobuf/compiler/cpp/enum.cc
-index 39ea5cf797a5e..0a6ac0e87366e 100644
+index 3155a7b..6e6af9d 100644
 --- a/src/google/protobuf/compiler/cpp/enum.cc
 +++ b/src/google/protobuf/compiler/cpp/enum.cc
-@@ -62,7 +62,7 @@ absl::flat_hash_map<absl::string_view, std::string> EnumVars(
+@@ -64,7 +64,7 @@ absl::flat_hash_map<absl::string_view, std::string> EnumVars(
                            ? "::absl::string_view"
                            : "const ::std::string&"},
        // TODO: Enable this everywhere.
 -      {"nodiscard", options.opensource_runtime ? "[[nodiscard]]" : ""},
 +      {"nodiscard", ""},
-   };
- }
- 
+       {"IGNORE_DEPRECATION_START",
+        is_deprecated ? "PROTOBUF_IGNORE_DEPRECATION_START\n" : ""},
+       {"IGNORE_DEPRECATION_STOP",
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/cord_field.cc b/src/google/protobuf/compiler/cpp/field_generators/cord_field.cc
-index 861bd85fc3077..5dcfa5e33c112 100644
+index ca91f9c..b312b27 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/cord_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/cord_field.cc
-@@ -170,7 +170,7 @@ void CordFieldGenerator::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -169,7 +169,7 @@ void CordFieldGenerator::GenerateAccessorDeclarations(io::Printer* p) const {
        p->WithVars(AnnotatedAccessors(field_, {"mutable_"}, Semantic::kAlias));
  
    p->Emit(R"cc(
 -    [[nodiscard]] $DEPRECATED$ const ::absl::Cord& $name$() const;
 +    $DEPRECATED$ const ::absl::Cord& $name$() const;
-     $DEPRECATED$void $set_name$(const ::absl::Cord& value);
+     $DEPRECATED$void $set_name$(::absl::Cord value);
      $DEPRECATED$void $set_name$(::absl::string_view value);
- 
+   )cc");
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/enum_field.cc b/src/google/protobuf/compiler/cpp/field_generators/enum_field.cc
-index 1a5ca6e1f9577..e30d75c2d1ede 100644
+index f9c4023..da4791c 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/enum_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/enum_field.cc
 @@ -155,7 +155,7 @@ void SingularEnum::GenerateAccessorDeclarations(io::Printer* p) const {
-       AnnotatedAccessors(field_, {"", "_internal_", "_internal_set_"}));
+   auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
    auto vs = p->WithVars(AnnotatedAccessors(field_, {"set_"}, Semantic::kSet));
    p->Emit(R"cc(
 -    [[nodiscard]] $DEPRECATED$ $Enum$ $name$() const;
 +    $DEPRECATED$ $Enum$ $name$() const;
      $DEPRECATED$ void $set_name$($Enum$ value);
- 
-     private:
-@@ -392,16 +392,16 @@ void RepeatedEnum::GenerateAccessorDeclarations(io::Printer* p) const {
+   )cc");
+ }
+@@ -395,23 +395,23 @@ void RepeatedEnum::GenerateAccessorDeclarations(io::Printer* p) const {
      switch (cpp_repeated_type_) {
        case FieldDescriptor::CppRepeatedType::kRepeated:
          p->Emit(R"cc(
@@ -58,20 +58,19 @@ index 1a5ca6e1f9577..e30d75c2d1ede 100644
          )cc");
          break;
      }
-@@ -409,7 +409,7 @@ void RepeatedEnum::GenerateAccessorDeclarations(io::Printer* p) const {
+   };
  
    p->Emit({{"decl_field_accessors", decl_field_accessors}}, R"cc(
-     public:
 -    [[nodiscard]] $DEPRECATED$ $Enum$ $name$(int index) const;
 +    $DEPRECATED$ $Enum$ $name$(int index) const;
      $DEPRECATED$ void $set_name$(int index, $Enum$ value);
      $DEPRECATED$ void $add_name$($Enum$ value);
      $decl_field_accessors$;
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/map_field.cc b/src/google/protobuf/compiler/cpp/field_generators/map_field.cc
-index 753da708d8435..1ec67e995ce0b 100644
+index 3d6e866..f98165d 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/map_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/map_field.cc
-@@ -204,8 +204,8 @@ void Map::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -203,8 +203,8 @@ void Map::GenerateAccessorDeclarations(io::Printer* p) const {
    auto v2 = p->WithVars(AnnotatedAccessors(field_, {"mutable_"},
                                             io::AnnotationCollector::kAlias));
    p->Emit(R"cc(
@@ -79,14 +78,14 @@ index 753da708d8435..1ec67e995ce0b 100644
 -    [[nodiscard]] $DEPRECATED$ $Map$* $nonnull$ $mutable_name$();
 +    $DEPRECATED$ const $Map$& $name$() const;
 +    $DEPRECATED$ $Map$* $nonnull$ $mutable_name$();
+   )cc");
+ }
  
-     private:
-     const $Map$& $_internal_name$() const;
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/message_field.cc b/src/google/protobuf/compiler/cpp/field_generators/message_field.cc
-index e182d8c13462f..fb94c5ba209bf 100644
+index 834cc40..bc5096b 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/message_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/message_field.cc
-@@ -160,8 +160,8 @@ void SingularMessage::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -159,8 +159,8 @@ void SingularMessage::GenerateAccessorDeclarations(io::Printer* p) const {
        AnnotatedAccessors(field_, {"mutable_"}, AnnotationCollector::kAlias));
  
    p->Emit(R"cc(
@@ -97,9 +96,31 @@ index e182d8c13462f..fb94c5ba209bf 100644
      $DEPRECATED$ $Submsg$* $nonnull$ $mutable_name$();
      $DEPRECATED$ void $set_allocated_name$($Submsg$* $nullable$ value);
      $DEPRECATED$ void $unsafe_arena_set_allocated_name$($Submsg$* $nullable$ value);
-@@ -793,8 +793,8 @@ void RepeatedMessage::GenerateAccessorDeclarations(io::Printer* p) const {
-   p->Emit({{"decl_field_accessors", decl_field_accessors},
-            {"maybe_weak_internal_accessors", maybe_weak_internal_accessors}},
+@@ -767,17 +767,17 @@ void RepeatedMessage::GenerateAccessorDeclarations(io::Printer* p) const {
+     switch (cpp_repeated_type_) {
+       case FieldDescriptor::CppRepeatedType::kRepeated:
+         p->Emit(R"cc(
+-          [[nodiscard]] $DEPRECATED$ const $pb$::RepeatedPtrField<$Submsg$>&
++          $DEPRECATED$ const $pb$::RepeatedPtrField<$Submsg$>&
+           $name$() const;
+-          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedPtrField<$Submsg$>* $nonnull$
++          $DEPRECATED$ $pb$::RepeatedPtrField<$Submsg$>* $nonnull$
+           $mutable_name$();
+         )cc");
+         break;
+       case FieldDescriptor::CppRepeatedType::kProxy:
+         p->Emit(R"cc(
+-          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedFieldProxy<const $Submsg$>
++          $DEPRECATED$ $pb$::RepeatedFieldProxy<const $Submsg$>
+           $name$() const;
+-          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedFieldProxy<$Submsg$> $mutable_name$();
++          $DEPRECATED$ $pb$::RepeatedFieldProxy<$Submsg$> $mutable_name$();
+         )cc");
+         break;
+     }
+@@ -785,8 +785,8 @@ void RepeatedMessage::GenerateAccessorDeclarations(io::Printer* p) const {
+ 
+   p->Emit({{"decl_field_accessors", decl_field_accessors}},
            R"cc(
 -            [[nodiscard]] $DEPRECATED$ const $Submsg$& $name$(int index) const;
 -            [[nodiscard]] $DEPRECATED$ $Submsg$* $nonnull$ $mutable_name$(int index);
@@ -107,21 +128,21 @@ index e182d8c13462f..fb94c5ba209bf 100644
 +            $DEPRECATED$ $Submsg$* $nonnull$ $mutable_name$(int index);
              $DEPRECATED$ $Submsg$* $nonnull$ $add_name$();
              $decl_field_accessors$;
- 
+           )cc");
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc b/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc
-index 0f5127163b2d8..795784a175db4 100644
+index d92df4a..0b9db6a 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/primitive_field.cc
 @@ -172,7 +172,7 @@ void SingularPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
-       AnnotatedAccessors(field_, {"", "_internal_", "_internal_set_"}));
+   auto v = p->WithVars(AnnotatedAccessors(field_, {""}));
    auto vs = p->WithVars(AnnotatedAccessors(field_, {"set_"}, Semantic::kSet));
    p->Emit(R"cc(
 -    [[nodiscard]] $DEPRECATED$ $Type$ $name$() const;
 +    $DEPRECATED$ $Type$ $name$() const;
      $DEPRECATED$ void $set_name$($Type$ value);
- 
-     private:
-@@ -466,16 +466,16 @@ void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
+   )cc");
+ }
+@@ -470,16 +470,16 @@ void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
      switch (cpp_repeated_type_) {
        case FieldDescriptor::CppRepeatedType::kRepeated:
          p->Emit(R"cc(
@@ -141,7 +162,7 @@ index 0f5127163b2d8..795784a175db4 100644
          )cc");
          break;
      }
-@@ -483,7 +483,7 @@ void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -487,7 +487,7 @@ void RepeatedPrimitive::GenerateAccessorDeclarations(io::Printer* p) const {
  
    p->Emit({{"decl_field_accessors", decl_field_accessors}},
            R"cc(
@@ -151,10 +172,10 @@ index 0f5127163b2d8..795784a175db4 100644
              $DEPRECATED$ void $add_name$($Type$ value);
              $decl_field_accessors$;
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/string_field.cc b/src/google/protobuf/compiler/cpp/field_generators/string_field.cc
-index d6f53de9ee9a1..f7ba1b07f9473 100644
+index b11829a..94a5a08 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/string_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/string_field.cc
-@@ -234,7 +234,7 @@ void SingularString::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -214,7 +214,7 @@ void SingularString::GenerateAccessorDeclarationsImpl(io::Printer* p) const {
        AnnotatedAccessors(field_, {"mutable_"}, AnnotationCollector::kAlias));
  
    p->Emit(R"cc(
@@ -163,16 +184,16 @@ index d6f53de9ee9a1..f7ba1b07f9473 100644
      //~ Using `Arg_ = const std::string&` will make the type of `arg`
      //~ default to `const std::string&`, due to reference collapse. This
      //~ is necessary because there are a handful of users that rely on
-@@ -242,7 +242,7 @@ void SingularString::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -222,7 +222,7 @@ void SingularString::GenerateAccessorDeclarationsImpl(io::Printer* p) const {
      template <typename Arg_ = const ::std::string&, typename... Args_>
      $DEPRECATED$ void $set_name$(Arg_&& arg, Args_... args);
      $DEPRECATED$ ::std::string* $nonnull$ $mutable_name$();
 -    $DEPRECATED$ [[nodiscard]] ::std::string* $nullable$ $release_name$();
 +    $DEPRECATED$ ::std::string* $nullable$ $release_name$();
      $DEPRECATED$ void $set_allocated_name$(::std::string* $nullable$ value);
- 
-     private:
-@@ -780,10 +780,10 @@ void RepeatedString::GenerateAccessorDeclarations(io::Printer* p) const {
+   )cc");
+ }
+@@ -788,20 +788,20 @@ void RepeatedString::GenerateAccessorDeclarationsImpl(io::Printer* p) const {
      switch (cpp_repeated_type_) {
        case FieldDescriptor::CppRepeatedType::kRepeated:
          p->Emit(R"cc(
@@ -185,7 +206,19 @@ index d6f53de9ee9a1..f7ba1b07f9473 100644
                $nonnull$
                $mutable_name$();
          )cc");
-@@ -801,7 +801,7 @@ void RepeatedString::GenerateAccessorDeclarations(io::Printer* p) const {
+         break;
+       case FieldDescriptor::CppRepeatedType::kProxy:
+         p->Emit(R"cc(
+-          [[nodiscard]] $DEPRECATED$
++          $DEPRECATED$
+               $pb$::RepeatedFieldProxy<const ::std::string>
+               $name$() const;
+-          [[nodiscard]] $DEPRECATED$ $pb$::RepeatedFieldProxy<::std::string>
++          $DEPRECATED$ $pb$::RepeatedFieldProxy<::std::string>
+           $mutable_name$();
+         )cc");
+         break;
+@@ -809,7 +809,7 @@ void RepeatedString::GenerateAccessorDeclarationsImpl(io::Printer* p) const {
    };
  
    p->Emit({{"decl_field_accessors", decl_field_accessors}}, R"cc(
@@ -195,10 +228,10 @@ index d6f53de9ee9a1..f7ba1b07f9473 100644
      template <typename Arg_ = const ::std::string&, typename... Args_>
      $DEPRECATED$ void set_$name$(int index, Arg_&& value, Args_... args);
 diff --git a/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc b/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc
-index 4cf233c5933db..63ed3b401ac3b 100644
+index 36aad88..af82563 100644
 --- a/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc
 +++ b/src/google/protobuf/compiler/cpp/field_generators/string_view_field.cc
-@@ -234,7 +234,7 @@ void SingularStringView::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -235,7 +235,7 @@ void SingularStringView::GenerateAccessorDeclarations(io::Printer* p) const {
        AnnotatedAccessors(field_, {"set_"}, AnnotationCollector::kSet));
  
    p->Emit(R"cc(
@@ -206,8 +239,8 @@ index 4cf233c5933db..63ed3b401ac3b 100644
 +    $DEPRECATED$ ::absl::string_view $name$() const;
      template <typename Arg_ = ::std::string&&>
      $DEPRECATED$ void $set_name$(Arg_&& arg);
- 
-@@ -667,20 +667,20 @@ void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
+   )cc");
+@@ -671,20 +671,20 @@ void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
      switch (cpp_repeated_type_) {
        case FieldDescriptor::CppRepeatedType::kRepeated:
          p->Emit(R"cc(
@@ -232,7 +265,7 @@ index 4cf233c5933db..63ed3b401ac3b 100644
                $pb$::RepeatedFieldProxy<::absl::string_view>
                $mutable_name$();
          )cc");
-@@ -689,7 +689,7 @@ void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
+@@ -693,7 +693,7 @@ void RepeatedStringView::GenerateAccessorDeclarations(io::Printer* p) const {
    };
  
    p->Emit({{"decl_field_accessors", decl_field_accessors}}, R"cc(
@@ -242,10 +275,10 @@ index 4cf233c5933db..63ed3b401ac3b 100644
      $DEPRECATED$ void set_$name$(int index, Arg_&& value);
      template <typename Arg_ = ::std::string&&>
 diff --git a/src/google/protobuf/compiler/cpp/message.cc b/src/google/protobuf/compiler/cpp/message.cc
-index 03628a8f6ec22..04ef37135c7a5 100644
+index 1e22c88..fa66012 100644
 --- a/src/google/protobuf/compiler/cpp/message.cc
 +++ b/src/google/protobuf/compiler/cpp/message.cc
-@@ -593,7 +593,7 @@ std::vector<Sub> ClassVars(const Descriptor* desc, Options opts) {
+@@ -639,7 +639,7 @@ std::vector<Sub> ClassVars(const Descriptor* desc, Options opts) {
        {"classtype", QualifiedClassName(desc, opts)},
        {"full_name", desc->full_name()},
        // TODO: Enable this everywhere.
@@ -254,16 +287,16 @@ index 03628a8f6ec22..04ef37135c7a5 100644
        {"unused",
         opts.opensource_runtime ? "PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED" : ""},
        {"globals", MsgGlobalsInstanceName(desc, opts)},
-@@ -744,7 +744,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
+@@ -790,7 +790,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
                      {Sub("name_size", absl::StrCat(name, "_size"))
                           .AnnotatedAs(field)},
                      R"cc(
 -                      [[nodiscard]] $DEPRECATED $int $name_size$() $const_impl$;
 +                      $DEPRECATED $int $name_size$() $const_impl$;
                      )cc");
- 
-                 p->Emit({Sub("_internal_name_size",
-@@ -764,7 +764,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
+               }},
+              {"hazzer",
+@@ -800,7 +800,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
                      {Sub("has_name", absl::StrCat("has_", name))
                           .AnnotatedAs(field)},
                      R"cc(
@@ -271,8 +304,8 @@ index 03628a8f6ec22..04ef37135c7a5 100644
 +                      $DEPRECATED $bool $has_name$() $const_impl$;
                      )cc");
                }},
-              {"internal_hazzer",
-@@ -925,7 +925,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
+              {"clearer",
+@@ -944,7 +944,7 @@ void MessageGenerator::GenerateFieldAccessorDeclarations(io::Printer* p) {
        }
        template <typename _proto_TypeTraits, $pbi$::FieldType _field_type,
                  bool _is_packed>
@@ -281,7 +314,7 @@ index 03628a8f6ec22..04ef37135c7a5 100644
        ReleaseExtension(const $pbi$::ExtensionIdentifier<
                         $Msg$, _proto_TypeTraits, _field_type, _is_packed>& id) {
          $WeakDescriptorSelfPin$;
-@@ -2109,7 +2109,7 @@ void MessageGenerator::GenerateClassDefinition(io::Printer* p) {
+@@ -2157,7 +2157,7 @@ void MessageGenerator::GenerateClassDefinition(io::Printer* p) {
            // Generate oneof function declarations
            for (auto oneof : OneOfRange(descriptor_)) {
              p->Emit({{"oneof_name", oneof->name()}}, R"cc(
@@ -291,7 +324,7 @@ index 03628a8f6ec22..04ef37135c7a5 100644
              )cc");
            }
 diff --git a/src/google/protobuf/port_def.inc b/src/google/protobuf/port_def.inc
-index f5c801d9430e3..3c12ce08eca92 100644
+index 718f3d9..173a220 100644
 --- a/src/google/protobuf/port_def.inc
 +++ b/src/google/protobuf/port_def.inc
 @@ -138,7 +138,7 @@

@@ -18,10 +18,12 @@
 #include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/strings/str_cat.h"
+#include "google/protobuf/class_data.h"
 #include "google/protobuf/descriptor.h"
 #include "google/protobuf/descriptor.pb.h"
 #include "google/protobuf/map_field.h"
 #include "google/protobuf/message_lite.h"
+#include "google/protobuf/message_traits.h"
 #include "google/protobuf/port.h"
 #include "google/protobuf/unknown_field_set.h"
 
@@ -100,7 +102,7 @@ void ReflectionOps::Merge(const Message& from, Message* to) {
           HANDLE_TYPE(DOUBLE, Double);
           HANDLE_TYPE(BOOL, Bool);
           HANDLE_TYPE(STRING, String);
-          HANDLE_TYPE(ENUM, Enum);
+          HANDLE_TYPE(ENUM, EnumValue);
 #undef HANDLE_TYPE
 
           case FieldDescriptor::CPPTYPE_MESSAGE:
@@ -133,7 +135,7 @@ void ReflectionOps::Merge(const Message& from, Message* to) {
         HANDLE_TYPE(DOUBLE, Double);
         HANDLE_TYPE(BOOL, Bool);
         HANDLE_TYPE(STRING, String);
-        HANDLE_TYPE(ENUM, Enum);
+        HANDLE_TYPE(ENUM, EnumValue);
 #undef HANDLE_TYPE
 
         case FieldDescriptor::CPPTYPE_MESSAGE:
@@ -238,7 +240,7 @@ bool ReflectionOps::IsInitialized(const Message& message, bool check_fields,
     // referenced.
     const Message* extendee =
         MessageFactory::generated_factory()->GetPrototype(descriptor);
-    if (!reflection->GetExtensionSet(message).IsInitialized(message.GetArena(),
+    if (!reflection->GetExtensionSet(message).IsInitialized(message,
                                                             extendee)) {
       return false;
     }
@@ -424,7 +426,7 @@ void ReflectionOps::FindInitializationErrors(const Message& message,
 void GenericSwap(Message* lhs, Message* rhs) {
   if (!internal::DebugHardenForceCopyInSwap()) {
     ABSL_DCHECK(lhs->GetArena() != rhs->GetArena());
-    ABSL_DCHECK(lhs->GetArena() != nullptr || rhs->GetArena() != nullptr);
+    ABSL_DCHECK(internal::HasArena(*lhs) || internal::HasArena(*rhs));
   }
   // At least one of these must have an arena, so make `rhs` point to it.
   Arena* arena = rhs->GetArena();
@@ -435,13 +437,14 @@ void GenericSwap(Message* lhs, Message* rhs) {
 
   // Improve efficiency by placing the temporary on an arena so that messages
   // are copied twice rather than three times.
-  Message* tmp = rhs->New(arena);
-  tmp->CheckTypeAndMergeFrom(*lhs);
+  const ClassData* class_data = GetClassData(*lhs);
+  Message* tmp = static_cast<Message*>(class_data->New(arena));
+  class_data->MergeToFrom(*tmp, *lhs);
   lhs->Clear();
-  lhs->CheckTypeAndMergeFrom(*rhs);
+  class_data->MergeToFrom(*lhs, *rhs);
   if (internal::DebugHardenForceCopyInSwap()) {
     rhs->Clear();
-    rhs->CheckTypeAndMergeFrom(*tmp);
+    class_data->MergeToFrom(*rhs, *tmp);
     if (arena == nullptr) delete tmp;
   } else {
     rhs->GetReflection()->Swap(tmp, rhs);

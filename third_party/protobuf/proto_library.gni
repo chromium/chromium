@@ -924,7 +924,11 @@ template("protoc_convert") {
       rebase_path(invoker.output_pattern, root_build_dir),
     ]
 
-    if (treat_warnings_as_errors) {
+    # Fuzzer seed corpora (e.g., MojoLPM) intentionally encode partial proto2
+    # messages that omit required fields; protoc v37+ treats that warning as
+    # fatal under --fatal_warnings. Match proto_library's fuzzer exclusion
+    # (crbug.com/409484308).
+    if (treat_warnings_as_errors && !fuzzing_engine_supports_custom_main) {
       args += [ "--fatal_warnings" ]
     }
 

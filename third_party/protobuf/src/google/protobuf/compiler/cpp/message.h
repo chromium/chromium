@@ -90,8 +90,11 @@ class MessageGenerator {
   using GeneratorFunction = FieldGeneratorBase::GeneratorFunction;
   enum class InitType { kConstexpr, kArena, kArenaCopy };
 
+  std::vector<const FieldDescriptor*> AllFields() const;
+
   // Generate declarations and definitions of accessors for fields.
   void GenerateFieldAccessorDeclarations(io::Printer* p);
+  void GenerateFieldAccessorPrivateHelpers(io::Printer* p);
   void GenerateFieldAccessorDefinitions(io::Printer* p);
 
   // Generate constructors and destructor.
@@ -228,7 +231,6 @@ class MessageGenerator {
   std::vector<const EnumGenerator*> enum_generators_;
   std::vector<const ExtensionGenerator*> extension_generators_;
   int num_required_fields_ = 0;
-  int num_weak_fields_ = 0;
 
   FieldLayout field_layout_;
 

@@ -1,8 +1,8 @@
 diff --git a/src/google/protobuf/descriptor.cc b/src/google/protobuf/descriptor.cc
-index b6e391ea94031..8d3eae28a7d74 100644
+index cd678d8..964bdb7 100644
 --- a/src/google/protobuf/descriptor.cc
 +++ b/src/google/protobuf/descriptor.cc
-@@ -355,22 +355,16 @@ class FlatAllocation {
+@@ -307,22 +307,16 @@ class FlatAllocation {
      return ends_.template Get<U>();
    }
  
@@ -30,10 +30,10 @@ index b6e391ea94031..8d3eae28a7d74 100644
  
    template <typename U>
 diff --git a/src/google/protobuf/map.h b/src/google/protobuf/map.h
-index e08d297f91d53..d99acb105ac19 100644
+index f8090bd..a2c9f6c 100644
 --- a/src/google/protobuf/map.h
 +++ b/src/google/protobuf/map.h
-@@ -319,6 +319,7 @@ class PROTOBUF_EXPORT UntypedMapBase {
+@@ -315,6 +315,7 @@ class PROTOBUF_EXPORT UntypedMapBase {
    UntypedMapBase& operator=(const UntypedMapBase&) = delete;
  
    template <typename T>
@@ -41,7 +41,7 @@ index e08d297f91d53..d99acb105ac19 100644
    T* GetKey(NodeBase* node) const {
      // Debug check that `T` matches what we expect from the type info.
      ABSL_DCHECK_EQ(static_cast<int>(StaticTypeKind<T>()),
-@@ -331,6 +332,7 @@ class PROTOBUF_EXPORT UntypedMapBase {
+@@ -327,6 +328,7 @@ class PROTOBUF_EXPORT UntypedMapBase {
    }
  
    template <typename T>
@@ -50,10 +50,10 @@ index e08d297f91d53..d99acb105ac19 100644
      // Debug check that `T` matches what we expect from the type info.
      ABSL_DCHECK_EQ(static_cast<int>(StaticTypeKind<T>()),
 diff --git a/src/google/protobuf/port_def.inc b/src/google/protobuf/port_def.inc
-index 6452caa22dd73..f5c801d9430e3 100644
+index 6e21f69..718f3d9 100644
 --- a/src/google/protobuf/port_def.inc
 +++ b/src/google/protobuf/port_def.inc
-@@ -588,6 +588,16 @@
+@@ -583,6 +583,16 @@
  #define PROTOBUF_PREFETCH_WITH_OFFSET(base, offset)
  #endif
  

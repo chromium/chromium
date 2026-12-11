@@ -64,10 +64,16 @@ import java.io.Reader;
 import java.io.StringReader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -326,6 +332,50 @@ public class JsonFormatTest {
         .hasMessageThat()
         .contains(
             "Cannot find field: extensionInt32 in message json_test_proto2.TestAllTypesProto2");
+  }
+
+  @Test
+  @SuppressWarnings("deprecation") // Need to test deprecated method.
+  public void testExtensionFields_printingDeprecatedNonConformantShortExtensionNames_logsWarning()
+      throws Exception {
+    TypeRegistry registry =
+        TypeRegistry.newBuilder().add(TestAllTypesProto2.getDescriptor()).build();
+    JsonFormat.Printer printer =
+        JsonFormat.printer()
+            .usingTypeRegistry(registry)
+            .printingDeprecatedNonConformantShortExtensionNames();
+    TestAllTypesProto2 message =
+        TestAllTypesProto2.newBuilder().setExtension(JsonTestProto2.extensionInt32, 123).build();
+
+    List<LogRecord> records = new ArrayList<>();
+    Handler handler =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            records.add(record);
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+
+    Logger logger = Logger.getLogger(JsonFormat.class.getName());
+    logger.addHandler(handler);
+    try {
+      String json = printer.print(message);
+      assertThat(json).isEqualTo("{\n  \"extensionInt32\": 123\n}");
+
+      assertThat(records).hasSize(1);
+      assertThat(records.get(0).getLevel()).isEqualTo(Level.WARNING);
+      assertThat(records.get(0).getMessage())
+          .contains(
+              "Extension json_test_proto2.extension_int32 is being printed with its short name");
+    } finally {
+      logger.removeHandler(handler);
+    }
   }
 
   /**
@@ -813,7 +863,7 @@ public class JsonFormatTest {
       TestAllTypes.Builder builder = TestAllTypes.newBuilder();
       try {
         mergeFromJson("{\"" + field + "\":\"" + longNumber + "\"}", builder);
-        assertWithMessage("Exception expected for " + field + " with long numeric string").fail();
+        assertWithMessage("Exception expected for %s with long numeric string", field).fail();
       } catch (InvalidProtocolBufferException expected) {
         // Expected: rejected before expensive BigDecimal construction.
       }
@@ -1916,6 +1966,25 @@ public class JsonFormatTest {
   }
 
   @Test
+  public void testParserIgnoringUnknownEnumsUnknownNumber() throws Exception {
+    // Unknown integer enum value for an open enum creates an unknown EnumValueDescriptor
+    // rather than being ignored as an unknown field.
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    String json = "{\n  \"optionalNestedEnum\": 99999\n}";
+    JsonFormat.parser().ignoringUnknownFields().merge(json, builder);
+    assertThat(builder.getOptionalNestedEnumValue()).isEqualTo(99999);
+  }
+
+  @Test
+  public void testParserIgnoringUnknownEnumsBoolean() throws Exception {
+    // Boolean enum value when ignoring unknown fields is ignored (value remains default 0).
+    TestAllTypes.Builder builder = TestAllTypes.newBuilder();
+    String json = "{\n  \"optionalNestedEnum\": true\n}";
+    JsonFormat.parser().ignoringUnknownFields().merge(json, builder);
+    assertThat(builder.getOptionalNestedEnumValue()).isEqualTo(0);
+  }
+
+  @Test
   public void testParserSupportAliasEnums() throws Exception {
     TestAllTypes.Builder builder = TestAllTypes.newBuilder();
     String json = "{\n" + "  \"optionalAliasedEnum\": \"QUX\"\n" + "}";
@@ -1961,6 +2030,26 @@ public class JsonFormatTest {
   public void testParserIntegerEnumValue() throws Exception {
     TestAllTypes.Builder actualBuilder = TestAllTypes.newBuilder();
     mergeFromJson("{\"optionalNestedEnum\": 2}", actualBuilder);
+
+    TestAllTypes expected = TestAllTypes.newBuilder().setOptionalNestedEnum(NestedEnum.BAZ).build();
+    assertThat(actualBuilder.build()).isEqualTo(expected);
+  }
+
+  // TODO: b/534418787 - Investigate this behavior further, especially in conformance tests.
+  @Test
+  public void testParserSingleElementArrayForNonRepeatedEnum() throws Exception {
+    TestAllTypes.Builder actualBuilder = TestAllTypes.newBuilder();
+    mergeFromJson("{\"optionalNestedEnum\": [\"FOO\"]}", actualBuilder);
+
+    TestAllTypes expected = TestAllTypes.newBuilder().setOptionalNestedEnum(NestedEnum.FOO).build();
+    assertThat(actualBuilder.build()).isEqualTo(expected);
+  }
+
+  // TODO: b/534418787 - Investigate this behavior further, especially in conformance tests.
+  @Test
+  public void testParserSingleElementArrayForNonRepeatedIntegerEnum() throws Exception {
+    TestAllTypes.Builder actualBuilder = TestAllTypes.newBuilder();
+    mergeFromJson("{\"optionalNestedEnum\": [2]}", actualBuilder);
 
     TestAllTypes expected = TestAllTypes.newBuilder().setOptionalNestedEnum(NestedEnum.BAZ).build();
     assertThat(actualBuilder.build()).isEqualTo(expected);
@@ -2298,14 +2387,9 @@ public class JsonFormatTest {
         }
 
         assertWithMessage(
-                "Consistency failed for limit="
-                    + limit
-                    + ", depth="
-                    + depth
-                    + ". Concrete failed: "
-                    + concreteFailed
-                    + ", Reflective failed: "
-                    + reflectiveFailed)
+                "Consistency failed for limit=%s, depth=%s. Concrete failed: %s, Reflective failed:"
+                    + " %s",
+                limit, depth, concreteFailed, reflectiveFailed)
             .that(concreteFailed)
             .isEqualTo(reflectiveFailed);
       }

@@ -4,11 +4,11 @@ This is currently a beta release: the API is subject to change, and there may be
 some rough edges, including missing documentation and features.
 
 An example for how to use this crate can be found in the
-[protobuf_example crate](http://crates.io/crates/protobuf_example)
+[google-protobuf-example crate](http://crates.io/crates/google-protobuf-example)
 
 # Ownership and implementation change
 
-This crate is officially supported by the Protobuf team at Google. 
+This crate is officially supported by the Protobuf team at Google.
 
 This is a completely new implementation with a different API, as well as a
 fundamentally different approach than prior versions of the `protobuf` crate. It

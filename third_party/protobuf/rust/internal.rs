@@ -55,6 +55,7 @@ impl<T: SealedInternal> SealedInternal for &mut T {}
 /// A trait used by the proto_eq() gtest macro.
 pub trait MatcherEq: SealedInternal + Debug {
     fn matches(&self, o: &Self) -> bool;
+    fn matches_partially(&self, expected: &Self) -> bool;
 }
 
 /// Used by the proto! macro to get a default value for a repeated field.
@@ -99,8 +100,7 @@ const fn split_version(version: &str) -> (u32, u32, u32, u32) {
 
 // Indicates whether the given gencode and runtime versions are compatible with
 // each other. Generally they are compatible if the gencode is no newer than the
-// runtime, but the exception is that we consider gencode at 4.33 and older to
-// be incompatible no matter what.
+// runtime.
 #[cfg(not(bzl))]
 const fn are_versions_compatible(gencode: &str, runtime: &str) -> bool {
     let gencode = split_version(gencode);

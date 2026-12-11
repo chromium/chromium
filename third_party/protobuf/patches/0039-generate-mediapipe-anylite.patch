@@ -1,5 +1,5 @@
 diff --git a/src/google/protobuf/compiler/cpp/helpers.cc b/src/google/protobuf/compiler/cpp/helpers.cc
-index 095d1cede6e56..9b2489cbdde67 100644
+index a3d0e80..80b5719 100644
 --- a/src/google/protobuf/compiler/cpp/helpers.cc
 +++ b/src/google/protobuf/compiler/cpp/helpers.cc
 @@ -123,6 +123,14 @@ MessageKnownNonNullaryMethodsSnakeCase() {
@@ -17,7 +17,7 @@ index 095d1cede6e56..9b2489cbdde67 100644
  static const char* const kKeywordList[] = {
      // clang-format off
      "NULL",
-@@ -1403,11 +1411,13 @@ bool IsRepeatedPtrField(const FieldDescriptor* field) {
+@@ -1394,11 +1402,13 @@ bool IsRepeatedPtrField(const FieldDescriptor* field) {
  }
  
  bool IsAnyMessage(const FileDescriptor* descriptor) {
@@ -34,10 +34,10 @@ index 095d1cede6e56..9b2489cbdde67 100644
  }
  
 diff --git a/src/google/protobuf/compiler/cpp/message.cc b/src/google/protobuf/compiler/cpp/message.cc
-index 6149be7182870..03628a8f6ec22 100644
+index 1f5eec4..1e22c88 100644
 --- a/src/google/protobuf/compiler/cpp/message.cc
 +++ b/src/google/protobuf/compiler/cpp/message.cc
-@@ -2368,30 +2368,34 @@ void MessageGenerator::GenerateClassMethods(io::Printer* p) {
+@@ -2406,30 +2406,34 @@ void MessageGenerator::GenerateClassMethods(io::Printer* p) {
      return;
    }
    if (IsAnyMessage(descriptor_)) {

@@ -4198,6 +4198,69 @@ class BannedTypeCheckTest(unittest.TestCase):
         for excluded in ("foo/bar.cc", "third_party/foo/test/bar.cc"):
             self.assertTrue(all(excluded not in r.message for r in results))
 
+    def testBannedUserDefinedLiterals(self):
+        input_api = MockInputApi()
+        input_api.files = [
+            MockFile(
+                "base/foo.cc",
+                [
+                    'using std::literals::operator""sv;',
+                    'using std::string_view_literals::operator""sv;',
+                ],
+            ),
+            MockFile(
+                "third_party/blink/renderer/foo.cc",
+                ['using std::string_literals::operator""s;'],
+            ),
+            MockFile(
+                "components/foo/third_party/bar.cc",
+                ['using std::string_view_literals::operator""sv;'],
+            ),
+            MockFile(
+                "base/strings/string_util_unittest.cc",
+                ['using std::string_view_literals::operator""sv;'],
+            ),
+            MockFile(
+                "third_party/blink/renderer/modules/webcodecs/test_helpers.cc",
+                ['using std::string_view_literals::operator""sv;'],
+            ),
+            MockFile(
+                "third_party/protobuf/upb/wire/decode_fast/test_unknown.cc",
+                ['using std::string_view_literals::operator""sv;'],
+            ),
+            MockFile(
+                r"third_party\protobuf\upb\wire\decode_fast\test_unknown.cc",
+                ['using std::string_view_literals::operator""sv;'],
+            ),
+            MockFile(
+                "ios/third_party/foo/bar.cc",
+                ['using std::literals::operator""sv;'],
+            ),
+        ]
+
+        results = PRESUBMIT.CheckNoBannedPatterns(input_api, MockOutputApi())
+
+        self.assertEqual(4, len(results))
+        self.assertIn("base/foo.cc:1:", results[0].message)
+        self.assertIn("base/foo.cc:2:", results[1].message)
+        self.assertIn(
+            "third_party/blink/renderer/foo.cc:1:", results[2].message
+        )
+        self.assertIn(
+            "components/foo/third_party/bar.cc:1:", results[3].message
+        )
+        for result in results:
+            self.assertEqual("error", result.type)
+            self.assertIn("User-defined literals", result.message)
+        for excluded in (
+            "base/strings/string_util_unittest.cc",
+            "third_party/blink/renderer/modules/webcodecs/test_helpers.cc",
+            "third_party/protobuf/",
+            r"third_party\protobuf",
+            "ios/third_party/",
+        ):
+            self.assertTrue(all(excluded not in r.message for r in results))
+
 
 
 class NoProductionCodeUsingTestOnlyFunctionsTest(unittest.TestCase):

@@ -19,16 +19,17 @@
 #include <type_traits>
 
 #include "absl/log/absl_check.h"
-
 #include "google/protobuf/arenastring.h"
+#include "google/protobuf/class_data.h"
 #include "google/protobuf/extension_set.h"
 #include "google/protobuf/io/coded_stream.h"
 #include "google/protobuf/io/zero_copy_stream_impl_lite.h"
 #include "google/protobuf/message_lite.h"
+#include "google/protobuf/message_traits.h"
 #include "google/protobuf/metadata_lite.h"
 #include "google/protobuf/port.h"
-#include "google/protobuf/repeated_field.h"
 #include "google/protobuf/wire_format_lite.h"
+
 
 // Must be included last
 #include "google/protobuf/port_def.inc"
@@ -382,12 +383,13 @@ MessageLite* DuplicateIfNonNullInternal(MessageLite* message) {
 }
 
 void GenericSwap(MessageLite* lhs, MessageLite* rhs) {
-  std::unique_ptr<MessageLite> tmp(lhs->New());
-  tmp->CheckTypeAndMergeFrom(*lhs);
+  const ClassData* class_data = GetClassData(*lhs);
+  std::unique_ptr<MessageLite> tmp(class_data->New(nullptr));
+  class_data->MergeToFrom(*tmp, *lhs);
   lhs->Clear();
-  lhs->CheckTypeAndMergeFrom(*rhs);
+  class_data->MergeToFrom(*lhs, *rhs);
   rhs->Clear();
-  rhs->CheckTypeAndMergeFrom(*tmp);
+  class_data->MergeToFrom(*rhs, *tmp);
 }
 
 // Returns a message owned by this Arena.  This may require Own()ing or
@@ -406,19 +408,6 @@ MessageLite* GetOwnedMessageInternal(Arena* message_arena,
     ret->CheckTypeAndMergeFrom(*submessage);
     return ret;
   }
-}
-
-internal::ExtensionSet* PrivateAccess::GetExtensionSet(MessageLite* msg) {
-  return const_cast<internal::ExtensionSet*>(
-      GetExtensionSet(static_cast<const MessageLite*>(msg)));
-}
-
-const internal::ExtensionSet* PrivateAccess::GetExtensionSet(
-    const MessageLite* msg) {
-  auto* tc_table = msg->GetTcParseTable();
-  if (tc_table->extension_offset == 0) return nullptr;
-  return reinterpret_cast<const internal::ExtensionSet*>(
-      reinterpret_cast<const char*>(msg) + tc_table->extension_offset);
 }
 
 }  // namespace internal

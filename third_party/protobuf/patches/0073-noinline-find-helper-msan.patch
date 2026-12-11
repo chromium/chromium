@@ -1,0 +1,15 @@
+diff --git a/src/google/protobuf/map.h b/src/google/protobuf/map.h
+--- a/src/google/protobuf/map.h
++++ b/src/google/protobuf/map.h
+@@ -783,6 +783,11 @@ class KeyMapBase : public UntypedMapBase {
+     return 0;
+   }
+ 
++#if defined(ABSL_HAVE_MEMORY_SANITIZER)
++  // TODO(https://crbug.com/596061122): Figure out what's going on here and
++  // remove this workaround.
++  PROTOBUF_NOINLINE
++#endif
+   NodeAndBucket FindHelper(typename TS::ViewType k) const {
+     AssertLoadFactor();
+     map_index_t b = BucketNumber(k);

@@ -26,6 +26,7 @@
 #include "google/protobuf/descriptor.h"
 #include "google/protobuf/generated_enum_reflection.h"
 #include "google/protobuf/has_bits.h"
+#include "google/protobuf/message_lite.h"
 #include "google/protobuf/unknown_field_set.h"
 
 // Must be included last.
@@ -45,7 +46,8 @@ struct Metadata;
 
 namespace io {
 class CodedOutputStream;
-}
+}  // namespace io
+
 }  // namespace protobuf
 }  // namespace google
 
@@ -54,14 +56,9 @@ namespace protobuf {
 namespace internal {
 class DefaultEmptyOneof;
 struct MessageGlobalsBase;
+struct ClassData;
 // Defined in other files.
 class ExtensionSet;  // extension_set.h
-class WeakFieldMap;  // weak_field_map.h
-
-// Tag used on offsets for fields that don't have a real offset.
-// For example, weak message fields go into the WeakFieldMap and not in an
-// actual field.
-inline constexpr uint32_t kInvalidFieldOffsetTag = 0x10000000u;
 
 // Tags used in field offsets to indicate extra information about the field.
 // This information can't be derived from the descriptor.
@@ -134,8 +131,7 @@ class ReflectionSchema {
   ReflectionSchema(const Message* default_instance, const uint32_t* offsets,
                    const uint32_t* has_bit_indices, int has_bits_offset,
                    int extensions_offset, int oneof_case_offset,
-                   int object_size, int weak_field_map_offset, int split_offset,
-                   int sizeof_split);
+                   int object_size, int split_offset, int sizeof_split);
 
   // Helper function to transform migration schema into reflection schema.
   static ReflectionSchema MigrationToReflectionSchema(
@@ -207,10 +203,6 @@ class ReflectionSchema {
     return static_cast<uint32_t>(extensions_offset_);
   }
 
-  // The off set of WeakFieldMap when the message contains weak fields.
-  // The default is 0 for now.
-  int GetWeakFieldMapOffset() const { return weak_field_map_offset_; }
-
   bool IsDefaultInstance(const Message& message) const {
     return &message == default_instance_;
   }
@@ -248,7 +240,6 @@ class ReflectionSchema {
   }
 
 
-  bool HasWeakFields() const { return weak_field_map_offset_ > 0; }
 
  private:
   ReflectionSchema() = default;
@@ -281,7 +272,7 @@ class ReflectionSchema {
   int extensions_offset_;
   int oneof_case_offset_;
   int object_size_;
-  int weak_field_map_offset_;
+
   int split_offset_;
   int sizeof_split_;
 };
@@ -331,14 +322,15 @@ struct PROTOBUF_EXPORT AddDescriptorsRunner {
   explicit AddDescriptorsRunner(const DescriptorTable* table);
 };
 
-// Retrieves the existing prototype out of a descriptor table.
+// Retrieves the existing ClassData out of a descriptor table.
 // If it doesn't exist:
 //  - If force_build is true, asks the generated message factory for one.
 //  - Otherwise, return null
-const Message* GetPrototypeForWeakDescriptor(const DescriptorTable* table,
-                                             int index, bool force_build);
+const ClassData* GetClassDataForWeakDescriptor(const DescriptorTable* table,
+                                               int index, bool force_build);
 
 struct DenseEnumCacheInfo {
+  absl::once_flag loaded;
   std::atomic<const std::string**> cache;
   int min_val;
   int max_val;
@@ -355,11 +347,11 @@ PROTOBUF_EXPORT const std::string& NameOfDenseEnumSlow(int v,
 template <const EnumDescriptor* (*descriptor_fn)(), int min_val, int max_val>
 const std::string& NameOfDenseEnum(int v) {
   static_assert(max_val - min_val >= 0, "Too many enums between min and max.");
-  static DenseEnumCacheInfo deci = {/* atomic ptr */ {}, min_val, max_val,
-                                    descriptor_fn};
-  const std::string** cache = deci.cache.load(std::memory_order_acquire);
-  if (ABSL_PREDICT_TRUE(cache != nullptr)) {
-    if (ABSL_PREDICT_TRUE(v >= min_val && v <= max_val)) {
+  static DenseEnumCacheInfo deci = {/* once_flag */ {}, /* atomic ptr */ {},
+                                    min_val, max_val, descriptor_fn};
+  if (ABSL_PREDICT_TRUE(v >= min_val && v <= max_val)) {
+    const std::string** cache = deci.cache.load(std::memory_order_acquire);
+    if (ABSL_PREDICT_TRUE(cache != nullptr)) {
       return *cache[v - min_val];
     }
   }

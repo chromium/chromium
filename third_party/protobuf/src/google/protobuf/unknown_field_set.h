@@ -162,8 +162,8 @@ class PROTOBUF_EXPORT UnknownFieldSet {
   // Merge the contents an UnknownFieldSet with the UnknownFieldSet in
   // *metadata, if there is one.  If *metadata doesn't have an UnknownFieldSet
   // then add one to it and make it be a copy of the first arg.
-  static void MergeToInternalMetadata(const UnknownFieldSet& other,
-                                      internal::InternalMetadata* metadata);
+  static void MergeToInternalMetadata(MessageLite& message,
+                                      const UnknownFieldSet& other);
 
   // Swaps the contents of some other UnknownFieldSet with this one.
   void Swap(UnknownFieldSet* x);
@@ -229,7 +229,7 @@ class PROTOBUF_EXPORT UnknownFieldSet {
   PROTOBUF_FUTURE_ADD_EARLY_NODISCARD bool ParseFromArray(const void* data,
                                                           int size);
   PROTOBUF_FUTURE_ADD_EARLY_NODISCARD bool ParseFromString(
-      const absl::string_view data);
+      absl::string_view data);
 
   // Merges this message's unknown field data (if any).  This works whether
   // the message is a lite or full proto (for legacy reasons, lite and full
@@ -441,6 +441,7 @@ struct InternalMetadata::Container<UnknownFieldSet>
   using DestructorSkippable_ = void;
 };
 }  // namespace internal
+
 
 }  // namespace protobuf
 }  // namespace google
