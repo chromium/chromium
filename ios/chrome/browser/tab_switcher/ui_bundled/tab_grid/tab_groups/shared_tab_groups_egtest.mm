@@ -1409,6 +1409,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
 // Tests that the badge on the tab switcher appears when a shared group is
 // updated and disappears when a user visits the updated page.
 - (void)testTabSwitcherBadge {
+  // The vertical sidebar (iPhone Duo folded) doesn't show the shared tab group
+  // activity blue dot, as Shared Tab Groups isn't launched.
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    EARL_GREY_TEST_SKIPPED(@"No activity blue dot in the vertical sidebar.");
+  }
   AddSharedGroup(/*owner=*/YES, self.testServer);
   [ChromeEarlGrey waitForMainTabCount:1];
 
@@ -1474,6 +1479,11 @@ std::unique_ptr<net::test_server::HttpResponse> HandleAttackerPage(
 // Tests that the activity indicators (blue dot and notification dot) on the
 // toolbar are updated when a shared group is updated.
 - (void)testActivityIndicatorsOnToolbar {
+  // The vertical sidebar (iPhone Duo folded) doesn't show the shared tab group
+  // activity blue dot, as Shared Tab Groups isn't launched.
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    EARL_GREY_TEST_SKIPPED(@"No activity blue dot in the vertical sidebar.");
+  }
   AddSharedGroup(/*owner=*/YES, self.testServer);
   [ChromeEarlGrey waitForMainTabCount:1];
 

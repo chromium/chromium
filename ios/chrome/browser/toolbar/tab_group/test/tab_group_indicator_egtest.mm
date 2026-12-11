@@ -63,28 +63,33 @@ id<GREYMatcher> TabGroupIndicatorViewMatcher() {
 // Matcher for the Tab Grid button in its kNormal style with the given tab
 // count text.
 id<GREYMatcher> TabGridButtonInNormalStyle(NSString* tabCountText) {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
+  if ([ChromeEarlGrey isAppBarLayout]) {
     return grey_allOf(grey_accessibilityID(kAppBarTabGridButtonIdentifier),
                       ButtonWithAccessibilityLabelId(IDS_IOS_APP_BAR_ALL_TABS),
                       grey_accessibilityValue(tabCountText), nil);
   } else {
+    // `grey_sufficientlyVisible()` disambiguates the vertical sidebar's button
+    // from the hidden toolbar one in the iPhone Duo folded layout.
     return grey_allOf(ButtonWithAccessibilityLabelId(IDS_IOS_TOOLBAR_SHOW_TABS),
-                      grey_accessibilityValue(tabCountText), nil);
+                      grey_accessibilityValue(tabCountText),
+                      grey_sufficientlyVisible(), nil);
   }
 }
 
 // Matcher for the Tab Grid button in its kTabGroup style with the given tab
 // count text.
 id<GREYMatcher> TabGridButtonInTabGroupStyle(NSString* tabCountText) {
-  if ([ChromeEarlGrey isChromeNextEnabled]) {
+  if ([ChromeEarlGrey isAppBarLayout]) {
     return grey_allOf(
         grey_accessibilityID(kAppBarTabGridButtonIdentifier),
         ButtonWithAccessibilityLabelId(IDS_IOS_TOOLBAR_SHOW_TAB_GROUP),
         grey_accessibilityValue(tabCountText), nil);
   } else {
+    // `grey_sufficientlyVisible()` disambiguates the vertical sidebar's button
+    // from the hidden toolbar one in the iPhone Duo folded layout.
     return grey_allOf(
         ButtonWithAccessibilityLabelId(IDS_IOS_TOOLBAR_SHOW_TAB_GROUP),
-        grey_accessibilityValue(tabCountText), nil);
+        grey_accessibilityValue(tabCountText), grey_sufficientlyVisible(), nil);
   }
 }
 

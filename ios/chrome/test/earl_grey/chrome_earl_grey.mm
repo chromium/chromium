@@ -909,11 +909,7 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
 }
 
 - (void)hideTabSwitcher {
-  if ([ChromeEarlGrey isChromeNextEnabled] && ![ChromeEarlGrey isIPadIdiom]) {
-    [ChromeEarlGrey waitForAndTapButton:chrome_test_util::ShowTabsButton()];
-  } else {
-    [ChromeEarlGrey waitForAndTapButton:chrome_test_util::TabGridDoneButton()];
-  }
+  [ChromeEarlGrey waitForAndTapButton:chrome_test_util::TabGridDoneButton()];
 }
 
 #pragma mark - Cookie Utilities (EG2)

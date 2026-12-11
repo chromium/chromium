@@ -894,8 +894,10 @@ id<GREYMatcher> GetMatcherForUserEducationSettingsButton() {
 // Checks that the bottom bar is positioned above the App Bar in portrait mode
 // when ChromeNextIA is enabled.
 - (void)testBottomBarLayoutWithChromeNextIA {
-  if ([ChromeEarlGrey isIPadIdiom]) {
-    EARL_GREY_TEST_SKIPPED(@"Test not applicable for iPad.");
+  if ([ChromeEarlGrey isIPadIdiom] ||
+      [ChromeEarlGrey isRegularXRegularSizeClass] ||
+      [ChromeEarlGrey isDuoFoldedLayout]) {
+    EARL_GREY_TEST_SKIPPED(@"Test only applies to the App Bar layout.");
   }
 
   // Create tabs before relaunching with test mode.
