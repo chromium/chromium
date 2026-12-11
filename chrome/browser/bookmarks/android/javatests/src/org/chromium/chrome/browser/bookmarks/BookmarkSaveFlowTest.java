@@ -98,7 +98,6 @@ public class BookmarkSaveFlowTest {
     private ChromeTabbedActivity mActivity;
     private BookmarkSaveFlowCoordinator mBookmarkSaveFlowCoordinator;
     private BottomSheetController mBottomSheetController;
-    private BottomSheetTestSupport mBottomSheetTestSupport;
     private BookmarkModel mBookmarkModel;
 
     @Before
@@ -115,7 +114,6 @@ public class BookmarkSaveFlowTest {
                 () -> {
                     mBottomSheetController =
                             mActivity.getRootUiCoordinatorForTesting().getBottomSheetController();
-                    mBottomSheetTestSupport = new BottomSheetTestSupport(mBottomSheetController);
                     mBookmarkModel = mActivity.getBookmarkModelForTesting();
                     mBookmarkSaveFlowCoordinator =
                             new BookmarkSaveFlowCoordinator(

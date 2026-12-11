@@ -108,20 +108,7 @@ public class BookmarkPersonalizedSigninPromoDismissTest {
 
     @Test
     @MediumTest
-    public void testPromoNotShownAfterBeingDismissed() {
-        mBookmarkTestRule.showBookmarkManager(mCtaTestRule.getActivity());
-        onActiveViewId(R.id.signin_promo_view_container).check(matches(isDisplayed()));
-        onActiveViewId(R.id.signin_promo_dismiss_button).perform(click());
-        onActiveViewId(R.id.signin_promo_view_container).check(doesNotExist());
-
-        closeBookmarkManager();
-        mBookmarkTestRule.showBookmarkManager(mCtaTestRule.getActivity());
-        onActiveViewId(R.id.signin_promo_view_container).check(doesNotExist());
-    }
-
-    @Test
-    @MediumTest
-    public void testPromoDismissedHistogramRecordedAfterBeingDismissed() {
+    public void testPromoNotShownAndHistogramRecordedAfterBeingDismissed() {
         var histogramWatcher =
                 HistogramWatcher.newBuilder()
                         .expectAnyRecord("Signin.SyncPromo.Dismissed.Count.Bookmarks")
