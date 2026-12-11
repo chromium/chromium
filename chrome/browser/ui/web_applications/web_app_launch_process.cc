@@ -8,7 +8,6 @@
 #include "base/files/file_path.h"
 #include "base/memory/values_equivalent.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/histogram_functions.h"
 #include "build/build_config.h"
 #include "chrome/browser/apps/app_service/launch_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -45,7 +44,6 @@
 #include "url/origin.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
-#include "chrome/browser/ash/system_web_apps/system_web_app_manager.h"
 #include "chrome/browser/ui/ash/system_web_apps/system_web_app_ui_utils.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #endif
@@ -154,17 +152,6 @@ std::optional<GURL> GetProtocolHandlingTranslatedUrl(
   return translated_url;
 }
 
-// These values are persisted to logs. Entries should not be renumbered and
-// numeric values should never be reused.
-// LINT.IfChange
-enum class LaunchUrlInScopeResult {
-  kInScope = 0,
-  kNotInScope = 1,
-  kInScopeMissingTrainingSlash = 2,
-  kMaxValue = kInScopeMissingTrainingSlash
-};
-// LINT.ThenChange(tools/metrics/histograms/metadata/webapps/enums.xml)
-
 }  // namespace
 
 // static
@@ -228,50 +215,6 @@ content::WebContents* WebAppLaunchProcess::Run() {
   const apps::ShareTarget* share_target = MaybeGetShareTarget();
   auto [launch_url, is_file_handling] = GetLaunchUrl(share_target);
 
-  auto web_app_scope = registrar_->GetEffectiveScope(params_->app_id);
-  CHECK(web_app_scope);
-  // File handling action URLs (`launch_url`) must be within the app's primary
-  // scope rather than `scope_extensions`.
-  LaunchUrlInScopeResult in_scope_result =
-      web_app_scope->GetScopeScore(
-          launch_url, {.exclude_scope_extensions = is_file_handling}) > 0
-          ? LaunchUrlInScopeResult::kInScope
-          : LaunchUrlInScopeResult::kNotInScope;
-#if BUILDFLAG(IS_CHROMEOS)
-  bool is_url_in_system_web_app_scope =
-      ash::GetSystemWebAppTypeForAppId(&*profile_, params_->app_id) &&
-      ash::SystemWebAppManager::Get(&*profile_)
-          ->GetSystemApp(
-              *ash::GetSystemWebAppTypeForAppId(&*profile_, params_->app_id)) &&
-      ash::SystemWebAppManager::Get(&*profile_)
-          ->GetSystemApp(
-              *ash::GetSystemWebAppTypeForAppId(&*profile_, params_->app_id))
-          ->IsUrlInSystemAppScope(launch_url);
-  if (is_url_in_system_web_app_scope) {
-    in_scope_result = LaunchUrlInScopeResult::kInScope;
-  }
-#endif
-
-  if (in_scope_result == LaunchUrlInScopeResult::kNotInScope) {
-    if (web_app_scope->scope().spec().back() == '/') {
-      // Special case to allow urls at the root of the scope to match even if
-      // they are missing the trailing slash. This allows
-      // http://example.com/scope/ to contain http://example.com/scope?query
-      // even though it doesn't pass a StartsWith() check.
-      GURL::Replacements replacements;
-      replacements.ClearQuery();
-      replacements.ClearRef();
-      auto launch_url_without_params_and_query =
-          launch_url.ReplaceComponents(replacements).spec();
-      launch_url_without_params_and_query.push_back('/');
-      if (web_app_scope->scope().spec() ==
-          launch_url_without_params_and_query) {
-        in_scope_result = LaunchUrlInScopeResult::kInScopeMissingTrainingSlash;
-      }
-    }
-  }
-  base::UmaHistogramEnumeration("WebApp.LaunchUrlIsInScope", in_scope_result);
-
 #if BUILDFLAG(IS_CHROMEOS)
   // System Web Apps have their own launch code path.
   std::optional<ash::SystemWebAppType> system_app_type =
@@ -283,12 +226,20 @@ content::WebContents* WebAppLaunchProcess::Run() {
   }
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
+  auto web_app_scope = registrar_->GetEffectiveScope(params_->app_id);
+  CHECK(web_app_scope);
+  // File handling action URLs (`launch_url`) must be within the app's primary
+  // scope rather than `scope_extensions`.
+  bool is_in_scope =
+      web_app_scope->GetScopeScore(
+          launch_url, {.exclude_scope_extensions = is_file_handling}) > 0;
+
   // During install, shortcut urls are required to be in-scope. But some users &
   // admins create custom shortcuts to launch weirdly configured apps with
   // out-of-scope but same-origin urls. So specifically also allow same-origin
   // urls to be launched here, even if they are not in scope, except for file
   // handling launches whose action URL must be in the primary scope.
-  if (in_scope_result == LaunchUrlInScopeResult::kNotInScope &&
+  if (!is_in_scope &&
       (is_file_handling ||
        !url::IsSameOriginWith(launch_url, web_app_scope->scope()))) {
     launch_url = registrar_->GetAppStartUrl(params_->app_id);
