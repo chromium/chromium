@@ -21,7 +21,6 @@ include_rules = [
   "+chrome/browser/ui/browser_window/public/global_browser_collection.h",
   "+chrome/browser/ui/chrome_pages.h",
   "+chrome/browser/ui/scoped_tabbed_browser_displayer.h",
-  "+chrome/browser/ui/webui/chrome_web_contents_handler.h",
 ]
 
 specific_include_rules = {
