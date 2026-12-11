@@ -309,8 +309,13 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
             @OverscrollAction int type, @BackGestureEventSwipeEdge int initiatingEdge) {
         mSwipeType = type;
         if (type == OverscrollAction.PULL_TO_REFRESH) {
-            if (shouldSuppressPullToRefresh()) {
+            @ControlsPosition Integer suppressedPosition = getSuppressedControlsPosition();
+            if (suppressedPosition != null) {
                 mSwipeType = OverscrollAction.NONE;
+                if (suppressedPosition == ControlsPosition.BOTTOM) {
+                    TabBrowserControlsConstraintsHelper.update(
+                            mTab, BrowserControlsState.SHOWN, /* animate= */ true);
+                }
                 return OverscrollStartResult.SUPPRESSED;
             }
             if (mSwipeRefreshLayout == null) initSwipeRefreshLayout(mTab.getContext());
@@ -342,39 +347,55 @@ public class SwipeRefreshHandler extends TabWebContentsUserData
     }
 
     /**
-     * Returns whether pull-to-refresh should be suppressed so the first downward pull reveals the
-     * Omnibox instead of reloading.
+     * Returns the {@link ControlsPosition} if pull-to-refresh should be suppressed so the first
+     * downward pull reveals the Omnibox instead of reloading, or {@code null} otherwise.
      *
      * <p>Stays in sync with {@link
      * TabStateBrowserControlsVisibilityDelegate#canKeepOmniboxHiddenInTab(Tab)} so non-eligible
-     * tabs keep single-step pull-to-refresh. Relies on {@code BrowserControlsScrollSnapAnimation}
-     * emitting overscroll before the controls finish revealing so native {@code OverscrollRefresh}
-     * suppresses pull-to-refresh and passive glow for the rest of the first pull.
+     * tabs keep single-step pull-to-refresh. For top controls, relies on {@code
+     * BrowserControlsScrollSnapAnimation} emitting overscroll before the controls finish revealing
+     * so native {@code OverscrollRefresh} suppresses pull-to-refresh and passive glow for the rest
+     * of the first pull. For bottom controls, downward overscroll does not scroll the toolbar back
+     * into view on its own, so {@link #start} triggers an unlocked reveal animation when this
+     * returns {@link ControlsPosition#BOTTOM}.
      */
-    private boolean shouldSuppressPullToRefresh() {
-        if (!BrowserControlsUtils.shouldSuppressPullToRefreshOnOmniboxReveal()) return false;
+    private @Nullable @ControlsPosition Integer getSuppressedControlsPosition() {
+        if (!BrowserControlsUtils.shouldSuppressPullToRefreshOnOmniboxReveal()) return null;
         if (!TabStateBrowserControlsVisibilityDelegate.canKeepOmniboxHiddenInTab(mTab)) {
-            return false;
+            return null;
         }
         // Not cached: the provider belongs to the activity, and the tab can change windows.
         BrowserControlsStateProvider provider =
                 BrowserControlsStateProviderSupplier.getValueOrNullFrom(mTab.getWindowAndroid());
-        // Bottom-toolbar pull-to-refresh suppression is tracked separately (crbug.com/590564291).
-        if (provider == null || provider.getControlsPosition() != ControlsPosition.TOP) {
-            return false;
-        }
+        if (provider == null) return null;
         // Fullscreen video forces HIDDEN so the Omnibox cannot scroll into view; keep single-step
         // pull-to-refresh available.
         if (TabBrowserControlsConstraintsHelper.getConstraints(mTab)
                 == BrowserControlsState.HIDDEN) {
-            return false;
+            return null;
         }
-        // Top controls that cannot scroll (e.g. locked on large tablets where minHeight == height,
-        // or zero height) can briefly report a negative offset before the renderer syncs.
-        if (provider.getTopControlsHeight() <= provider.getTopControlsMinHeight()) return false;
-        // Only a negative offset means part of the toolbar is scrolled off; a height animation can
-        // produce a positive offset, whereas hidden ratio uses abs().
-        return provider.getTopControlOffset() < 0;
+        @ControlsPosition int controlsPosition = provider.getControlsPosition();
+        if (controlsPosition == ControlsPosition.TOP) {
+            // Top controls that cannot scroll (e.g. locked on large tablets where minHeight ==
+            // height, or zero height) can briefly report a negative offset before the renderer
+            // syncs.
+            if (provider.getTopControlsHeight() <= provider.getTopControlsMinHeight()) return null;
+            // Only a negative offset means part of the toolbar is scrolled off; a height animation
+            // can produce a positive offset, whereas hidden ratio uses abs().
+            return provider.getTopControlOffset() < 0 ? controlsPosition : null;
+        }
+        if (controlsPosition == ControlsPosition.BOTTOM) {
+            // Bottom controls that cannot scroll (e.g. pinned by Read Aloud where minHeight ==
+            // height, or zero height) can briefly report a positive offset before the renderer
+            // syncs.
+            if (provider.getBottomControlsHeight() <= provider.getBottomControlsMinHeight()) {
+                return null;
+            }
+            // Only a positive offset means part of the toolbar is scrolled off; a height-shrink
+            // animation can produce a negative offset, whereas hidden ratio uses abs().
+            return provider.getBottomControlOffset() > 0 ? controlsPosition : null;
+        }
+        return null;
     }
 
     /** Sets {@link HistoryNavigationCoordinator} object. */
