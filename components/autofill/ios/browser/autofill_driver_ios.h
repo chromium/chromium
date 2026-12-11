@@ -204,6 +204,8 @@ class AutofillDriverIOS final : public AutofillDriver,
   void TextFieldValueChanged(const FormData& form,
                              const FieldGlobalId& field_id,
                              base::TimeTicks timestamp);
+  void SelectControlSelectionChanged(const FormData& form,
+                                     const FieldGlobalId& field_id);
 
   // AutofillDriverIOS:
 

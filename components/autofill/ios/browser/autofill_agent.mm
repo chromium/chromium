@@ -188,6 +188,17 @@ bool ShouldReportInputEvents(
   NOTREACHED();
 }
 
+// Returns whether `params` is the user picking a <select> option.
+bool ShouldReportSelectionChange(const autofill::FormActivityParams& params) {
+  // 'input' and 'change' fire in the same task, and only the last is sent.
+  // Untrusted events come from scripts, e.g. Autofill filling the field.
+  return params.type == ActivityType::kChange &&
+         params.field_type ==
+             autofill::FormActivityParams::FieldType::kSelectOne &&
+         params.has_user_gesture &&
+         base::FeatureList::IsEnabled(kAutofillSubmissionDetectionIframesIos);
+}
+
 autofill::AutofillSuggestionTriggerSource GetSuggestionTriggerSource(
     ActivityType type,
     const FormFieldData& field) {
@@ -872,11 +883,10 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
 
-  // Only 'input' events in some field types are reported, for metrics and to
-  // track the last form that the user edited, which form submission detection
-  // relies on.
-  if (params.type != ActivityType::kInput ||
-      !ShouldReportInputEvents(params.field_type)) {
+  // Only text field input and <select> changes update the last edited form.
+  const bool isTextFieldInput = params.type == ActivityType::kInput &&
+                                ShouldReportInputEvents(params.field_type);
+  if (!isTextFieldInput && !ShouldReportSelectionChange(params)) {
     return;
   }
 
@@ -1154,11 +1164,18 @@ bool HasGuid(const Suggestion::Payload& payload) {
     return;
   }
   const FormData& form = forms[0];
-  if (!FindFocusableField(form, fieldIdentifier)) {
+  // The field may have been removed or hidden during extraction.
+  const FormFieldData* field = FindFocusableField(form, fieldIdentifier);
+  if (!field) {
     return;
   }
-  driver->TextFieldValueChanged(form, {form.host_frame(), fieldIdentifier},
-                                base::TimeTicks::Now());
+  // The extracted field type tells text input and <select> changes apart.
+  const FieldGlobalId fieldId = {form.host_frame(), fieldIdentifier};
+  if (field->IsSelectElement()) {
+    driver->SelectControlSelectionChanged(form, fieldId);
+  } else {
+    driver->TextFieldValueChanged(form, fieldId, base::TimeTicks::Now());
+  }
 }
 
 // Returns the autofill manager associated with a web::WebState instance.

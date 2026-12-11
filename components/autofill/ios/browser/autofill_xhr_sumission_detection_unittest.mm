@@ -23,6 +23,7 @@
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/autofill/ios/browser/test_autofill_manager_injector.h"
+#import "components/autofill/ios/common/features.h"
 #import "components/autofill/ios/common/field_data_manager_factory_ios.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
@@ -32,6 +33,7 @@
 
 using ::autofill::test::FormDataEq;
 using ::autofill::test::WithoutValues;
+using ::testing::AllOf;
 using ::testing::ElementsAre;
 using ::testing::Property;
 
@@ -239,6 +241,84 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
       /*expected_bucket_count=*/1);
 }
 
+// Tests that removing a form after a <select> change detects a submission.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SubmissionDetectedAfterFormWithSelectionChangeRemoved) {
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  FormData form_data;
+  form_data.set_renderer_id(FormRendererId(1));
+  form_data.set_host_frame(autofill_driver->GetFrameToken());
+  FormFieldData select_field;
+  select_field.set_form_control_type(FormControlType::kSelectOne);
+  select_field.set_renderer_id(FieldRendererId(2));
+  select_field.set_host_form_id(form_data.renderer_id());
+  select_field.set_host_frame(autofill_driver->GetFrameToken());
+  select_field.set_value(u"selected_option");
+  form_data.set_fields({select_field});
+
+  // Simulate the user changing the selection.
+  autofill_driver->SelectControlSelectionChanged(form_data,
+                                                 select_field.global_id());
+
+  // Simulate form removal.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{form_data.renderer_id()},
+                                /*removed_unowned_fields=*/{});
+
+  // Validate that the form was submitted with the selected value.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"selected_option")));
+
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+}
+
+// Tests that removing a formless <select> after a change detects a submission.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SubmissionDetectedAfterFormlessSelectFieldRemoved) {
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  FormData form_data;
+  form_data.set_host_frame(autofill_driver->GetFrameToken());
+  // Explicitly setting "formless form" renderer id for clarity.
+  form_data.set_renderer_id(FormRendererId(0));
+  FormFieldData select_field;
+  select_field.set_form_control_type(FormControlType::kSelectOne);
+  select_field.set_renderer_id(FieldRendererId(1));
+  select_field.set_host_form_id(form_data.renderer_id());
+  select_field.set_host_frame(autofill_driver->GetFrameToken());
+  select_field.set_value(u"selected_option");
+  form_data.set_fields({select_field});
+
+  // Simulate the user changing the selection.
+  autofill_driver->SelectControlSelectionChanged(form_data,
+                                                 select_field.global_id());
+
+  // Simulate the removal of the formless field.
+  autofill_driver->FormsRemoved(
+      /*removed_forms=*/{},
+      /*removed_unowned_fields=*/{select_field.renderer_id()});
+
+  // Validate that the formless form was submitted with the selected value.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(WithoutVersion(*autofill_manager.submitted_form()),
+              FormDataEq(form_data));
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(Property(&FormFieldData::value, u"selected_option")));
+
+  histogram_tester_->ExpectUniqueSample(
+      /*name=*/kAutofillSubmissionDetectionSourceHistogram,
+      /*sample=*/mojom::SubmissionSource::XHR_SUCCEEDED,
+      /*expected_bucket_count=*/1);
+}
+
 // Tests that typing values in formless fields and then removing the last
 // interacted one triggers a submission detection.
 TEST_F(AutofillXHRSubmissionDetectionTest,
@@ -399,6 +479,47 @@ TEST_F(AutofillXHRSubmissionDetectionTest,
               FormDataEq(WithoutValues(form_data)));
   EXPECT_THAT(autofill_manager.submitted_form()->fields(),
               ElementsAre(Property(&FormFieldData::value, u"value2")));
+}
+
+// Tests that a submitted form keeps the user's <select> pick over Autofill's.
+TEST_F(AutofillXHRSubmissionDetectionTest,
+       SubmittedFormKeepsPickedOptionOverFieldDataManager) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  auto* autofill_driver = main_frame_driver();
+  ASSERT_TRUE(autofill_driver);
+  FormData form_data;
+  form_data.set_renderer_id(FormRendererId(1));
+  form_data.set_host_frame(autofill_driver->GetFrameToken());
+  FormFieldData select_field;
+  select_field.set_form_control_type(FormControlType::kSelectOne);
+  select_field.set_renderer_id(FieldRendererId(2));
+  select_field.set_host_form_id(form_data.renderer_id());
+  select_field.set_host_frame(autofill_driver->GetFrameToken());
+  select_field.set_value(u"picked_option");
+  form_data.set_fields({select_field});
+
+  // Simulate Autofill filling the field with another option.
+  FieldDataManagerFactoryIOS::FromWebFrame(main_frame())
+      ->UpdateFieldDataMap(select_field.renderer_id(), u"autofilled_option",
+                           FieldPropertiesFlags::kAutofilledOnUserTrigger);
+
+  // Simulate the user picking an option.
+  autofill_driver->SelectControlSelectionChanged(form_data,
+                                                 select_field.global_id());
+
+  // Simulate form removal.
+  autofill_driver->FormsRemoved(/*removed_forms=*/{form_data.renderer_id()},
+                                /*removed_unowned_fields=*/{});
+
+  // Validate the picked option, still marked as filled by Autofill.
+  auto& autofill_manager = main_frame_manager();
+  ASSERT_TRUE(autofill_manager.submitted_form());
+  EXPECT_THAT(autofill_manager.submitted_form()->fields(),
+              ElementsAre(AllOf(
+                  Property(&FormFieldData::value, u"picked_option"),
+                  Property(&FormFieldData::properties_mask,
+                           FieldPropertiesFlags::kAutofilledOnUserTrigger))));
 }
 
 }  // namespace autofill

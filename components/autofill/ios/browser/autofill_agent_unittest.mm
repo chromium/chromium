@@ -120,6 +120,12 @@ class MockAutofillManager : public autofill::BrowserAutofillManager {
                base::TimeTicks timestamp,
                autofill::AutofillManager::RendererEventPassKey pass_key),
               (override));
+  MOCK_METHOD(void,
+              OnSelectControlSelectionChanged,
+              (const autofill::FormData& form,
+               const autofill::FieldGlobalId& field_id,
+               autofill::AutofillManager::RendererEventPassKey pass_key),
+              (override));
 };
 
 constexpr char kTestFrameId[] = "11111111111111111111111111111111";
@@ -2802,7 +2808,8 @@ class AutofillAgentFormActivityTest : public AutofillAgentTest {
   // which form extraction in the main frame then returns.
   void RegisterFormActivity(ActivityType type,
                             FieldType field_type,
-                            std::string_view form_control_type) {
+                            std::string_view form_control_type,
+                            bool has_user_gesture) {
     extracted_forms_ =
         base::Value(ExtractedFormWithFieldJson(form_control_type));
     fake_main_frame_->AddJsResultForFunctionCall(&extracted_forms_,
@@ -2816,7 +2823,7 @@ class AutofillAgentFormActivityTest : public AutofillAgentTest {
     params.field_renderer_id = FieldRendererId(kTestFieldRendererId);
     params.field_type = field_type;
     params.type = type;
-    params.has_user_gesture = true;
+    params.has_user_gesture = has_user_gesture;
     autofill::TestFormActivityTabHelper(&fake_web_state_)
         .FormActivityRegistered(fake_main_frame_, params);
   }
@@ -2837,7 +2844,8 @@ TEST_F(AutofillAgentFormActivityTest, ChangeInTextFieldNotReported) {
       kAutofillSubmissionDetectionIframesIos);
   EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
 
-  RegisterFormActivity(ActivityType::kChange, FieldType::kText, "text");
+  RegisterFormActivity(ActivityType::kChange, FieldType::kText, "text",
+                       /*has_user_gesture=*/true);
   web::test::WaitForBackgroundTasks();
 }
 
@@ -2848,7 +2856,63 @@ TEST_F(AutofillAgentFormActivityTest, InputInDateFieldNotReported) {
       kAutofillSubmissionDetectionIframesIos);
   EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
 
-  RegisterFormActivity(ActivityType::kInput, FieldType::kDate, "date");
+  RegisterFormActivity(ActivityType::kInput, FieldType::kDate, "date",
+                       /*has_user_gesture=*/true);
+  web::test::WaitForBackgroundTasks();
+}
+
+// Tests that 'input' events in <select> fields are not reported.
+TEST_F(AutofillAgentFormActivityTest, InputInSelectFieldNotReported) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+  EXPECT_CALL(main_frame_manager(), OnSelectControlSelectionChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kInput, FieldType::kSelectOne,
+                       "select-one", /*has_user_gesture=*/true);
+  web::test::WaitForBackgroundTasks();
+}
+
+// Tests that <select> changes are reported if the feature is enabled.
+TEST_F(AutofillAgentFormActivityTest,
+       SelectionChangeReportedWithFeatureEnabled) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  base::test::TestFuture<void> selection_changed;
+  EXPECT_CALL(main_frame_manager(), OnSelectControlSelectionChanged(
+                                        testing::_, field_id(), testing::_))
+      .WillOnce(base::test::RunOnceClosure(selection_changed.GetCallback()));
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kChange, FieldType::kSelectOne,
+                       "select-one", /*has_user_gesture=*/true);
+
+  EXPECT_TRUE(selection_changed.Wait());
+}
+
+// Tests that <select> changes are not reported if the feature is disabled.
+TEST_F(AutofillAgentFormActivityTest,
+       SelectionChangeNotReportedWithFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+  EXPECT_CALL(main_frame_manager(), OnSelectControlSelectionChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kChange, FieldType::kSelectOne,
+                       "select-one", /*has_user_gesture=*/true);
+  web::test::WaitForBackgroundTasks();
+}
+
+// Tests that <select> changes without a user gesture are not reported.
+TEST_F(AutofillAgentFormActivityTest,
+       SelectionChangeWithoutUserGestureNotReported) {
+  base::test::ScopedFeatureList feature_list(
+      kAutofillSubmissionDetectionIframesIos);
+  EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
+  EXPECT_CALL(main_frame_manager(), OnSelectControlSelectionChanged).Times(0);
+
+  RegisterFormActivity(ActivityType::kChange, FieldType::kSelectOne,
+                       "select-one", /*has_user_gesture=*/false);
   web::test::WaitForBackgroundTasks();
 }
 
@@ -2871,7 +2935,8 @@ TEST_P(AutofillAgentTextFieldInputTest, ReportedWithFeatureDisabled) {
           base::test::RunOnceClosure(text_field_value_changed.GetCallback()));
 
   RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
-                       GetParam().form_control_type);
+                       GetParam().form_control_type,
+                       /*has_user_gesture=*/true);
 
   EXPECT_TRUE(text_field_value_changed.Wait());
 }
@@ -2903,7 +2968,8 @@ TEST_P(AutofillAgentOtherTextFieldInputTest, ReportedWithFeatureEnabled) {
           base::test::RunOnceClosure(text_field_value_changed.GetCallback()));
 
   RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
-                       GetParam().form_control_type);
+                       GetParam().form_control_type,
+                       /*has_user_gesture=*/true);
 
   EXPECT_TRUE(text_field_value_changed.Wait());
 }
@@ -2917,7 +2983,8 @@ TEST_P(AutofillAgentOtherTextFieldInputTest, NotReportedWithFeatureDisabled) {
   EXPECT_CALL(main_frame_manager(), OnTextFieldValueChanged).Times(0);
 
   RegisterFormActivity(ActivityType::kInput, GetParam().field_type,
-                       GetParam().form_control_type);
+                       GetParam().form_control_type,
+                       /*has_user_gesture=*/true);
   web::test::WaitForBackgroundTasks();
 }
 

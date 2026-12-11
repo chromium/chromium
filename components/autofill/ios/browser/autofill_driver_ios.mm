@@ -755,6 +755,23 @@ void AutofillDriverIOS::TextFieldValueChanged(const FormData& form,
   router_->TextFieldValueChanged(callback, *this, form, field_id, timestamp);
 }
 
+void AutofillDriverIOS::SelectControlSelectionChanged(
+    const FormData& form,
+    const FieldGlobalId& field_id) {
+  // Update locally before routing for XHR detection on form removal.
+  UpdateLastInteractedForm(
+      /*form_data=*/form,
+      /*formless_field=*/form.renderer_id() ? FieldRendererId()
+                                            : field_id.renderer_id);
+  auto callback = [](AutofillDriver& driver, const FormData& form,
+                     const FieldGlobalId& field_global_id) {
+    driver.GetAutofillManager().OnSelectControlSelectionChanged(
+        WithNewVersion(form), field_global_id, /*pass_key=*/{});
+  };
+
+  router_->SelectControlSelectionChanged(callback, *this, form, field_id);
+}
+
 void AutofillDriverIOS::SetParent(base::WeakPtr<AutofillDriverIOS> parent) {
   if (unregistered_) {
     // Do not set parent if the driver was unregistered to avoid any risk
@@ -931,7 +948,12 @@ void AutofillDriverIOS::UpdateLastInteractedFormFromFieldDataManager() {
     if (!field_data_manager->HasFieldData(field_id)) {
       continue;
     }
-    field.set_value(field_data_manager->GetUserInput(field_id));
+    // `FieldDataManager` only has Autofill's value for a <select> field, which
+    // is stale once the user picks another option. The snapshot is current.
+    if (!field.IsSelectElement() ||
+        !base::FeatureList::IsEnabled(kAutofillSubmissionDetectionIframesIos)) {
+      field.set_value(field_data_manager->GetUserInput(field_id));
+    }
     field.set_properties_mask(
         field_data_manager->GetFieldPropertiesMask(field_id));
   }
