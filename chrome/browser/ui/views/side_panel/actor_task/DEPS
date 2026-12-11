@@ -1,0 +1,6 @@
+specific_include_rules = {
+  r"actor_task_side_panel_ui_browsertest\.cc": [
+    "+components/actor/transport/proto/actuation_transport.pb.h",
+    "+components/stream_transport/public",
+  ],
+}

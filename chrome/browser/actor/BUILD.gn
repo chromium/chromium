@@ -598,6 +598,25 @@ source_set("test_support") {
   ]
 }
 
+source_set("transport_test_support") {
+  testonly = true
+  sources = [
+    "transport/test_support/fake_transport_session.cc",
+    "transport/test_support/fake_transport_session.h",
+  ]
+
+  deps = [
+    "//testing/gtest",
+    "//third_party/protobuf:protobuf_lite",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/actor/transport/proto:actuation_transport_proto",
+    "//components/stream_transport/public",
+  ]
+}
+
 source_set("unit_tests") {
   testonly = true
   sources = [
@@ -669,6 +688,7 @@ source_set("unit_tests") {
     ":impl_test_support",
     ":test_support",
     ":tools_test_support",
+    ":transport_test_support",
     ":variants",
     "ui:event_dispatcher",
     "ui:test_support",

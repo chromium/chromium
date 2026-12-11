@@ -27,6 +27,7 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/task_ui/actor_task_ui_model.h"
 #include "chrome/browser/actor/transport/chrome_actuation_transport_handler_factory.h"
+#include "chrome/browser/actor/transport/test_support/fake_transport_session.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/base/testing_profile_manager.h"
@@ -34,10 +35,8 @@
 #include "components/actor/transport/proto/actuation_transport.pb.h"
 #include "components/stream_transport/public/common.h"
 #include "components/stream_transport/public/transport_handler.h"
-#include "components/stream_transport/public/transport_session.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/protobuf/src/google/protobuf/message_lite.h"
 
 namespace actor {
 namespace {
@@ -46,54 +45,6 @@ using Control = ActorTaskUiModel::Control;
 using Lifecycle = ActorTaskUiModel::Lifecycle;
 using TaskView = ActorTaskUiModel::TaskView;
 using UserRequest = ActorTaskUiModel::UserRequest;
-
-// Records the upstream messages that the handler sends to the server.
-class FakeTransportSession : public stream_transport::TransportSession {
- public:
-  FakeTransportSession() = default;
-  ~FakeTransportSession() override = default;
-
-  // stream_transport::TransportSession:
-  std::string_view GetSessionId() const override { return "session"; }
-  base::expected<void, stream_transport::SendUpstreamMessageError>
-  SendUpstreamMessage(stream_transport::PayloadType payload_type,
-                      const google::protobuf::MessageLite& message) override {
-    EXPECT_EQ(payload_type, stream_transport::PayloadType::kActuation);
-    proto::BrowserToServerPayload upstream;
-    EXPECT_TRUE(upstream.ParseFromString(message.SerializeAsString()));
-    sent_messages_.push_back(std::move(upstream));
-    if (quit_when_sent_ && sent_messages_.size() >= wait_count_) {
-      std::move(quit_when_sent_).Run();
-    }
-    return {};
-  }
-  void OnWakeMessage(stream_transport::PayloadType payload_type,
-                     std::string_view serialized_payload) override {}
-  void Close() override {}
-
-  // Every message sent upstream, oldest first.
-  const std::vector<proto::BrowserToServerPayload>& sent_messages() const {
-    return sent_messages_;
-  }
-
-  // Returns once `count` messages have been sent upstream in total, running
-  // the current sequence's tasks until then.
-  void WaitForSentMessages(size_t count) {
-    if (sent_messages_.size() >= count) {
-      return;
-    }
-    base::RunLoop run_loop;
-    wait_count_ = count;
-    quit_when_sent_ = run_loop.QuitClosure();
-    run_loop.Run();
-  }
-
- private:
-  std::vector<proto::BrowserToServerPayload> sent_messages_;
-  // Set while `WaitForSentMessages()` waits for `wait_count_` messages.
-  size_t wait_count_ = 0;
-  base::OnceClosure quit_when_sent_;
-};
 
 // Records the lifecycle of each `TaskView` the model reports, oldest first.
 class TaskViewRecorder : public ActorTaskUiModel::Observer {
