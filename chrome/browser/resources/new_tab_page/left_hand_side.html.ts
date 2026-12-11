@@ -29,7 +29,7 @@ ${this.enableThreadsRailBrandmarkOverlay_ ? html`
     @pointerleave="${this.onFoldedPointerleave_}"
     @focusin="${this.onFoldedFocusin_}" @focusout="${this.onFoldedFocusout_}">
 </cr-threads-rail>
-${this.isExpanded_ ? html`
+${this.isExpanded_ && !this.loadError_ ? html`
   <!-- Setting tabindex="-1" on <ntp-lhs-ghost-loader> would remove its close
        button from the tab order, so put it on a wrapper div instead. -->
   <div id="ghostLoader" role="region" aria-label="${this.lhsLabel_}"
@@ -38,9 +38,19 @@ ${this.isExpanded_ ? html`
       style="width: ${this.expandedWidth_}px;">
     <ntp-lhs-ghost-loader
         ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
-        ?is-dark="${!!this.isDark}"
-        @close-rail="${this.onGhostLoaderCloseRail_}">
+        ?is-dark="${!!this.isDark}" @close-rail="${this.onCloseRail_}">
     </ntp-lhs-ghost-loader>
+  </div>
+` : ''}
+${this.isExpanded_ && this.loadError_ ? html`
+  <!-- Setting tabindex="-1" on <ntp-lhs-error-view> would remove its buttons
+       from the tab order, so put it on a wrapper div instead. -->
+  <div id="errorView" role="region" aria-label="${this.lhsLabel_}" tabindex="-1"
+      ?inert="${this.view_ !== LhsView.ERROR}"
+      style="width: ${this.expandedWidth_}px;">
+    <ntp-lhs-error-view @close-rail="${this.onCloseRail_}"
+        @retry-load="${this.onRetryLoad_}">
+    </ntp-lhs-error-view>
   </div>
 ` : ''}
 ${this.preloadStartTime_ !== null ? html`

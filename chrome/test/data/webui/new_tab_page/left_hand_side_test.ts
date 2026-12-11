@@ -9,10 +9,10 @@ import 'chrome://new-tab-page/lazy_load.js';
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
 import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
 import type {Doodle, LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
-import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
+import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, EXPANDED_LHS_LOAD_TIMEOUT_MS, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import type {TestMock} from 'chrome://webui-test/test_mock.js';
@@ -71,6 +71,33 @@ suite('NewTabPageLeftHandSideTest', () => {
     return header;
   }
 
+  function getErrorView(): HTMLElement|null {
+    return leftHandSide.shadowRoot.querySelector<HTMLElement>('#errorView');
+  }
+
+  // The error view is only in the DOM while the rail is expanded after a load
+  // error, so a missing error view is not visible.
+  function isErrorViewVisible(): boolean {
+    const errorView = getErrorView();
+    return !!errorView && getComputedStyle(errorView).visibility === 'visible';
+  }
+
+  function getErrorViewShadowRoot(): ShadowRoot {
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    const element = errorView.querySelector<HTMLElement>('ntp-lhs-error-view');
+    assertTrue(!!element);
+    assertTrue(!!element.shadowRoot);
+    return element.shadowRoot;
+  }
+
+  function getErrorViewHeader(): LhsExpandedHeaderElement {
+    const header =
+        getErrorViewShadowRoot().querySelector<LhsExpandedHeaderElement>(
+            'ntp-lhs-expanded-header');
+    assertTrue(!!header);
+    return header;
+  }
   function getExpandedIframeWindow(): Window {
     const iframeElement = getExpandedIframe();
     assertTrue(!!iframeElement);
@@ -112,6 +139,8 @@ suite('NewTabPageLeftHandSideTest', () => {
     });
     metrics = fakeMetricsPrivate();
     windowProxy = installMock(WindowProxy);
+    // TestMock returns undefined for unmocked getters, which reads as offline.
+    windowProxy.setResultFor('onLine', true);
     // Prevents the iframe from actually loading the LHS page.
     windowProxy.setResultFor('createIframeSrc', '');
   });
@@ -929,6 +958,445 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(folded.inert);
         assertEquals(collapsedWidth, getHostWidthProperty());
       });
+
+  test('shows error view immediately when offline on expand', async () => {
+    windowProxy.setResultFor('onLine', false);
+    await createLeftHandSide();
+
+    const folded = leftHandSide.$.folded;
+    await expandLeftHandSide();
+
+    assertFalse(!!getGhostLoader());
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    assertTrue(isErrorViewVisible());
+    assertTrue(folded.inert);
+    assertEquals('261px', getHostWidthProperty());
+    assertEquals('region', errorView.getAttribute('role'));
+    assertEquals(
+        loadTimeData.getString('aimThreadsHistoryLabel'),
+        errorView.getAttribute('aria-label'));
+    assertEquals('261px', errorView.style.width);
+
+    assertEquals(0, windowProxy.getCallCount('setTimeout'));
+    assertEquals(0, windowProxy.getCallCount('ensureLazyLoaded'));
+    assertFalse(!!getExpandedIframe());
+  });
+
+  test('shows error view after load timeout', async () => {
+    windowProxy.setResultFor('setTimeout', 7);
+    windowProxy.setResultFor('now', 100);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    assertTrue(isGhostLoaderVisible());
+    assertEquals(1, windowProxy.getCallCount('setTimeout'));
+    const [callback, duration] = windowProxy.getArgs('setTimeout')[0];
+    assertEquals(EXPANDED_LHS_LOAD_TIMEOUT_MS, duration);
+
+    windowProxy.setResultFor('now', 30100);
+    callback();
+    await microtasksFinished();
+
+    assertFalse(!!getGhostLoader());
+    assertTrue(isErrorViewVisible());
+    const expanded = getExpandedIframe();
+    assertTrue(!!expanded);
+    assertTrue(expanded.hidden);
+    assertEquals(
+        1,
+        metrics.count(
+            'NewTabPage.ThreadsRail.GhostLoaderShownDuration',
+            EXPANDED_LHS_LOAD_TIMEOUT_MS));
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
+  });
+
+  test('cancels load timeout when iframe is ready', async () => {
+    windowProxy.setResultFor('setTimeout', 7);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY});
+    await microtasksFinished();
+
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
+    const expanded = getExpandedIframe();
+    assertTrue(!!expanded);
+    assertFalse(expanded.hidden);
+    assertFalse(expanded.inert);
+    assertFalse(!!getErrorView());
+  });
+
+  test('cancels load timeout when collapsed from ghost loader', async () => {
+    windowProxy.setResultFor('setTimeout', 7);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    const closeButton = getGhostLoaderHeader().$.closeButton;
+    closeButton.click();
+    await microtasksFinished();
+
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
+    assertFalse(!!getErrorView());
+  });
+
+  test('cancels load timeout when disconnected', async () => {
+    windowProxy.setResultFor('setTimeout', 7);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    leftHandSide.remove();
+
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(7, windowProxy.getArgs('clearTimeout')[0]);
+  });
+
+  test(
+      'ignores stale NTP_LHS_READY from discarded iframe after retry',
+      async () => {
+        windowProxy.setResultFor('setTimeout', 7);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        const oldIframe = getExpandedIframe();
+        const oldIframeWindow = getExpandedIframeWindow();
+        assertTrue(!!oldIframe);
+        const [callback] = windowProxy.getArgs('setTimeout')[0];
+        callback();
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+
+        const lazyLoadResolver = new PromiseResolver<void>();
+        windowProxy.setResultFor('ensureLazyLoaded', lazyLoadResolver.promise);
+        const retryButton =
+            getErrorViewShadowRoot().querySelector<HTMLElement>('#retryButton');
+        assertTrue(!!retryButton);
+        retryButton.click();
+        await leftHandSide.updateComplete;
+        assertFalse(!!getExpandedIframe());
+
+        postLhsMessage(
+            {type: NtpLhsMessageType.NTP_LHS_READY}, EXPANDED_LHS_ORIGIN,
+            oldIframeWindow);
+        lazyLoadResolver.resolve();
+        await microtasksFinished();
+
+        assertTrue(isGhostLoaderVisible());
+        const newIframe = getExpandedIframe();
+        assertTrue(!!newIframe);
+        assertNotEquals(oldIframe, newIframe);
+        assertTrue(newIframe.hidden);
+      });
+
+  test('reloads expanded iframe on retry when back online', async () => {
+    windowProxy.setResultFor('onLine', false);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    assertTrue(isErrorViewVisible());
+    assertFalse(!!getExpandedIframe());
+    const ensureLazyLoadedCalls = windowProxy.getCallCount('ensureLazyLoaded');
+
+    windowProxy.setResultFor('onLine', true);
+    windowProxy.setResultFor('setTimeout', 7);
+    const retryButton =
+        getErrorViewShadowRoot().querySelector<HTMLElement>('#retryButton');
+    assertTrue(!!retryButton);
+    retryButton.click();
+    await microtasksFinished();
+
+    assertFalse(!!getErrorView());
+    assertTrue(isGhostLoaderVisible());
+    assertEquals(
+        ensureLazyLoadedCalls + 1,
+        windowProxy.getCallCount('ensureLazyLoaded'));
+    const newIframe = getExpandedIframe();
+    assertTrue(!!newIframe);
+    assertEquals(1, windowProxy.getCallCount('setTimeout'));
+    assertEquals(
+        EXPANDED_LHS_LOAD_TIMEOUT_MS, windowProxy.getArgs('setTimeout')[0][1]);
+
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
+    await microtasksFinished();
+    assertFalse(newIframe.hidden);
+    assertFalse(newIframe.inert);
+    assertFalse(isGhostLoaderVisible());
+    assertEquals('320px', getHostWidthProperty());
+  });
+
+  test('replaces failed iframe on retry after load timeout', async () => {
+    windowProxy.setResultFor('setTimeout', 7);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    const oldIframe = getExpandedIframe();
+    assertTrue(!!oldIframe);
+    const [callback] = windowProxy.getArgs('setTimeout')[0];
+    callback();
+    await microtasksFinished();
+
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    assertTrue(isErrorViewVisible());
+
+    const retryButton =
+        getErrorViewShadowRoot().querySelector<HTMLElement>('#retryButton');
+    assertTrue(!!retryButton);
+    retryButton.click();
+    await microtasksFinished();
+
+    assertFalse(!!getErrorView());
+    assertTrue(isGhostLoaderVisible());
+    const newIframe = getExpandedIframe();
+    assertTrue(!!newIframe);
+    assertNotEquals(oldIframe, newIframe);
+
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
+    await microtasksFinished();
+    assertFalse(newIframe.hidden);
+    assertFalse(newIframe.inert);
+  });
+
+  test('stays on error view when retrying while offline', async () => {
+    windowProxy.setResultFor('onLine', false);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    assertFalse(!!getExpandedIframe());
+    const ensureLazyLoadedCalls = windowProxy.getCallCount('ensureLazyLoaded');
+
+    const retryButton =
+        getErrorViewShadowRoot().querySelector<HTMLElement>('#retryButton');
+    assertTrue(!!retryButton);
+    retryButton.click();
+    await microtasksFinished();
+
+    assertTrue(isErrorViewVisible());
+    assertFalse(!!getExpandedIframe());
+    assertEquals(
+        ensureLazyLoadedCalls, windowProxy.getCallCount('ensureLazyLoaded'));
+  });
+
+  test(
+      'closes rail from error view close button and reloads on re-expand',
+      async () => {
+        windowProxy.setResultFor('onLine', false);
+        await createLeftHandSide();
+
+        const folded = leftHandSide.$.folded;
+        const collapsedWidth = `${folded.offsetWidth}px`;
+        await expandLeftHandSide();
+
+        assertFalse(!!getExpandedIframe());
+        const errorView = getErrorView();
+        assertTrue(!!errorView);
+        assertTrue(isErrorViewVisible());
+        const closeButton = getErrorViewHeader().$.closeButton;
+
+        closeButton.click();
+        await microtasksFinished();
+        assertFalse(folded.inert);
+        assertEquals('visible', getComputedStyle(folded).visibility);
+        assertFalse(!!getErrorView());
+        assertEquals(collapsedWidth, getHostWidthProperty());
+
+        windowProxy.setResultFor('onLine', true);
+        await expandLeftHandSide();
+        assertTrue(isGhostLoaderVisible());
+        assertFalse(!!getErrorView());
+        const newIframe = getExpandedIframe();
+        assertTrue(!!newIframe);
+      });
+
+  test(
+      'clears error state and failed iframe when error view closes',
+      async () => {
+        windowProxy.setResultFor('setTimeout', 7);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        const oldIframe = getExpandedIframe();
+        assertTrue(!!oldIframe);
+        const [callback] = windowProxy.getArgs('setTimeout')[0];
+        callback();
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+
+        getErrorViewHeader().$.closeButton.click();
+        await microtasksFinished();
+        assertFalse(!!getErrorView());
+        assertFalse(!!getExpandedIframe());
+
+        await expandLeftHandSide();
+        assertTrue(isGhostLoaderVisible());
+        const newIframe = getExpandedIframe();
+        assertTrue(!!newIframe);
+        assertNotEquals(oldIframe, newIframe);
+      });
+
+  test('keeps error view on re-expand while still offline', async () => {
+    windowProxy.setResultFor('onLine', false);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    assertFalse(!!getExpandedIframe());
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    const closeButton = getErrorViewHeader().$.closeButton;
+
+    closeButton.click();
+    await microtasksFinished();
+    assertFalse(!!getErrorView());
+
+    await expandLeftHandSide();
+    assertTrue(isErrorViewVisible());
+    assertFalse(!!getGhostLoader());
+    assertFalse(!!getExpandedIframe());
+  });
+
+  test(
+      'does not preload iframe while offline and loads normally once online',
+      async () => {
+        windowProxy.setResultFor('onLine', false);
+        await createLeftHandSide();
+
+        const folded = leftHandSide.$.folded;
+        folded.dispatchEvent(new Event('pointerenter'));
+        await microtasksFinished();
+        assertFalse(!!getExpandedIframe());
+        assertEquals(0, windowProxy.getCallCount('ensureLazyLoaded'));
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+
+        windowProxy.setResultFor('onLine', true);
+        await expandLeftHandSide();
+        assertTrue(isGhostLoaderVisible());
+        assertFalse(!!getErrorView());
+        const expanded = getExpandedIframe();
+        assertTrue(!!expanded);
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
+        await microtasksFinished();
+        assertFalse(expanded.hidden);
+        assertFalse(expanded.inert);
+      });
+
+  test(
+      'keeps loading after timeout and shows ready iframe on retry',
+      async () => {
+        windowProxy.setResultFor('setTimeout', 7);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        const oldIframe = getExpandedIframe();
+        assertTrue(!!oldIframe);
+        const [callback] = windowProxy.getArgs('setTimeout')[0];
+        callback();
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+        assertEquals(oldIframe, getExpandedIframe());
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+        assertFalse(getErrorView()!.inert);
+        assertTrue(oldIframe.classList.contains('ready'));
+        assertTrue(oldIframe.inert);
+        assertEquals('hidden', getComputedStyle(oldIframe).visibility);
+        assertEquals(
+            1,
+            metrics.count('NewTabPage.ThreadsRail.ExpandedIframeLoaded', true));
+        assertEquals(0, metrics.count('NewTabPage.ThreadsRail.ExpandedShown'));
+
+        const ensureLazyLoadedCalls =
+            windowProxy.getCallCount('ensureLazyLoaded');
+        const setTimeoutCalls = windowProxy.getCallCount('setTimeout');
+        const retryButton =
+            getErrorViewShadowRoot().querySelector<HTMLElement>('#retryButton');
+        assertTrue(!!retryButton);
+        retryButton.click();
+        await microtasksFinished();
+
+        assertFalse(!!getErrorView());
+        assertFalse(isGhostLoaderVisible());
+        assertEquals(oldIframe, getExpandedIframe());
+        assertFalse(oldIframe.hidden);
+        assertFalse(oldIframe.inert);
+        assertEquals('visible', getComputedStyle(oldIframe).visibility);
+        assertEquals('320px', getHostWidthProperty());
+        assertEquals(
+            1, metrics.count('NewTabPage.ThreadsRail.ExpandedShown', true));
+        assertEquals(
+            ensureLazyLoadedCalls,
+            windowProxy.getCallCount('ensureLazyLoaded'));
+        assertEquals(setTimeoutCalls, windowProxy.getCallCount('setTimeout'));
+      });
+
+  test(
+      'preserves background-loaded iframe when closing error view',
+      async () => {
+        windowProxy.setResultFor('setTimeout', 7);
+        await createLeftHandSide();
+        await expandLeftHandSide();
+
+        const oldIframe = getExpandedIframe();
+        assertTrue(!!oldIframe);
+        const [callback] = windowProxy.getArgs('setTimeout')[0];
+        callback();
+        await microtasksFinished();
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 320});
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+
+        getErrorViewHeader().$.closeButton.click();
+        await microtasksFinished();
+        assertFalse(!!getErrorView());
+        assertEquals(oldIframe, getExpandedIframe());
+        assertTrue(oldIframe.inert);
+
+        await expandLeftHandSide();
+        assertFalse(isGhostLoaderVisible());
+        assertFalse(!!getErrorView());
+        assertEquals(oldIframe, getExpandedIframe());
+        assertFalse(oldIframe.inert);
+        assertEquals('320px', getHostWidthProperty());
+      });
+
+  test('positions error view close tooltip and labels', async () => {
+    document.documentElement.dir = 'rtl';
+    windowProxy.setResultFor('onLine', false);
+    await createLeftHandSide();
+    await expandLeftHandSide();
+
+    const errorView = getErrorView();
+    assertTrue(!!errorView);
+    const header = getErrorViewHeader();
+    const closeButton = header.$.closeButton;
+    const closeTooltip = header.$.closeTooltip;
+    assertEquals('closeButton', closeTooltip.for);
+    assertEquals(TooltipPosition.LEFT, closeTooltip.position);
+    assertEquals(
+        loadTimeData.getString('aimThreadsCloseSidebarLabel'),
+        closeTooltip.textContent.trim());
+
+    closeTooltip.show();
+    const closeButtonRect = closeButton.getBoundingClientRect();
+    const tooltipRect = closeTooltip.$.tooltip.getBoundingClientRect();
+    const errorViewRect = errorView.getBoundingClientRect();
+    assertNear(
+        closeButtonRect.left - 16, tooltipRect.right, LAYOUT_TOLERANCE_PX);
+    // The close button sits 12px from the rail's edge (matching
+    // lhs_ghost_loader.css) and the tooltip 16px from the button, so in RTL
+    // the tooltip ends outside of the error view.
+    assertTrue(tooltipRect.right < errorViewRect.left);
+  });
 
   test('toggles folded and expanded visibility on open and close', async () => {
     await createLeftHandSide();
@@ -1929,6 +2397,64 @@ suite('NewTabPageLeftHandSideTest', () => {
         await microtasksFinished();
         assertEquals(folded, leftHandSide.shadowRoot.activeElement);
         assertEquals(expandButton, folded.shadowRoot.activeElement);
+      });
+  test(
+      'focuses error view on offline load and restores focus on close',
+      async () => {
+        loadTimeData.overrideValues({lhsRailConfig: EXPAND_RAIL_CONFIG});
+        windowProxy.setResultFor('onLine', false);
+        await createLeftHandSide();
+
+        const folded = leftHandSide.$.folded;
+        const expandButton =
+            folded.shadowRoot.querySelector<HTMLElement>('[data-index="0"]')!;
+
+        // Expanding while offline focuses the error view container rather than
+        // its buttons, and closing from #closeButton restores focus to Open
+        // sidebar.
+        expandButton.focus();
+        expandButton.click();
+        await microtasksFinished();
+
+        const errorView = getErrorView()!;
+        assertEquals('-1', errorView.getAttribute('tabindex'));
+        assertEquals('none', getComputedStyle(errorView).outlineStyle);
+        assertEquals(errorView, leftHandSide.shadowRoot.activeElement);
+
+        const closeButton = getErrorViewHeader().$.closeButton;
+        closeButton.focus();
+        closeButton.click();
+        await microtasksFinished();
+        assertEquals(folded, leftHandSide.shadowRoot.activeElement);
+        assertEquals(expandButton, folded.shadowRoot.activeElement);
+
+        // Timing out while the ghost loader has focus transfers focus to the
+        // error view.
+        windowProxy.setResultFor('onLine', true);
+        windowProxy.setResultFor('setTimeout', 7);
+        expandButton.click();
+        await microtasksFinished();
+        assertEquals(
+            getGhostLoader()!.querySelector('ntp-lhs-ghost-loader'),
+            leftHandSide.shadowRoot.activeElement);
+
+        windowProxy.getArgs('setTimeout')[0][0]();
+        await microtasksFinished();
+        assertEquals(getErrorView(), leftHandSide.shadowRoot.activeElement);
+
+        // Timing out while focus is external does not steal focus.
+        const externalButton = document.createElement('button');
+        document.body.appendChild(externalButton);
+        getErrorViewHeader().$.closeButton.click();
+        await microtasksFinished();
+        expandButton.click();
+        await microtasksFinished();
+        externalButton.focus();
+        windowProxy.getArgs('setTimeout')[1][0]();
+        await microtasksFinished();
+        assertTrue(isErrorViewVisible());
+        assertEquals(externalButton, document.activeElement);
+        assertEquals(null, leftHandSide.shadowRoot.activeElement);
       });
 
   function getBrandmark(): LhsBrandmarkElement {

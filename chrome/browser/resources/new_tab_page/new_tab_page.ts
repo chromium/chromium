@@ -33,7 +33,7 @@ export {BackgroundManager} from './background_manager.js';
 export {CustomizeDialogPage} from './customize_dialog_types.js';
 export {C2PA_MARKER, hasC2paMetadata, MAX_C2PA_PIXELS, MAX_C2PA_SEARCH_BYTES, processFile, SUPPORTED_C2PA_FILE_TYPES} from './image_processor.js';
 export type {ProcessedFile} from './image_processor.js';
-export {LeftHandSideElement, NtpLhsMessageType} from './left_hand_side.js';
+export {EXPANDED_LHS_LOAD_TIMEOUT_MS, LeftHandSideElement, NtpLhsMessageType} from './left_hand_side.js';
 export {LhsBrandmarkElement} from './lhs_brandmark.js';
 export {LhsErrorViewElement} from './lhs_error_view.js';
 export {LhsExpandedHeaderElement} from './lhs_expanded_header.js';

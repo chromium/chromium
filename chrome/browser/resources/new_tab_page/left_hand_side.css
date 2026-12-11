@@ -6,11 +6,11 @@
  * #type=style-lit
  * #css_wrapper_metadata_end */
 
-/* Stack #folded, #ghostLoader, #expanded, and #brandmark in a single grid cell
- * (without setting position: relative on :host, which would clip cr-tooltip's
- * absolute positioning inside #ghostLoader) so #folded, #ghostLoader, and
- * #expanded can cross-fade over the rail background while #brandmark animates
- * continuously above them. */
+/* Stack #folded, #ghostLoader, #errorView, #expanded, and #brandmark in a
+ * single grid cell (without setting position: relative on :host, which would
+ * clip cr-tooltip's absolute positioning inside #ghostLoader and #errorView) so
+ * #folded, #ghostLoader, #errorView, and #expanded can cross-fade over the rail
+ * background while #brandmark animates continuously above them. */
 :host {
   --lhs-folded-rail-width: 64px;
   background-color: var(--color-new-tab-page-threads-rail-background);
@@ -41,6 +41,7 @@
 
 /* Stack the views in one grid cell and hide each unless it is active. Uses CSS
  * rather than the hidden attribute so the views can cross-fade. */
+#errorView,
 #expanded,
 #folded,
 #ghostLoader {
@@ -83,17 +84,20 @@
   pointer-events: auto;
 }
 
-:host([view_=ghostLoader]) #ghostLoader {
+:host([view_=ghostLoader]) #ghostLoader,
+:host([view_=error]) #errorView {
   opacity: 1;
-  /* Lets the user click the ghost loader's close button. */
+  /* Lets the user click the ghost loader's and the error view's buttons. */
   pointer-events: auto;
   visibility: visible;
 }
 
+#errorView,
 #ghostLoader {
   outline: none;
 }
 
+ntp-lhs-error-view,
 ntp-lhs-ghost-loader {
   height: 100%;
 }
@@ -146,7 +150,8 @@ ntp-lhs-ghost-loader {
     transition: opacity 225ms ease 225ms, visibility 0s 450ms;
   }
 
-  :host([view_=ghostLoader]) #ghostLoader {
+  :host([view_=ghostLoader]) #ghostLoader,
+  :host([view_=error]) #errorView {
     /* Show immediately on expand, since #folded is hidden immediately too.
      * Without this, the fade-out transition above would also apply here and
      * delay the ghost loader by 450ms. */

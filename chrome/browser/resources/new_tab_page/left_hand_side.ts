@@ -4,6 +4,7 @@
 
 import 'chrome://resources/cr_components/composebox/threads_rail.js';
 import './lhs_brandmark.js';
+import './lhs_error_view.js';
 import './lhs_ghost_loader.js';
 
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
@@ -23,6 +24,9 @@ import type {Doodle} from './new_tab_page.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
+
+// Expanding while already offline shows the error view immediately instead.
+export const EXPANDED_LHS_LOAD_TIMEOUT_MS = 30000;
 
 type NtpLhsThemeKey = keyof NtpLhsThemePalette;
 
@@ -130,6 +134,8 @@ export enum LhsView {
   FOLDED = 'folded',
   // The ghost loader shown while the expanded iframe loads.
   GHOST_LOADER = 'ghostLoader',
+  // The error view shown when the expanded iframe failed to load.
+  ERROR = 'error',
   // The expanded LHS iframe.
   EXPANDED = 'expanded',
 }
@@ -167,6 +173,7 @@ export class LeftHandSideElement extends CrLitElement {
         reflect: true,
       },
       isExpandedReady_: {type: Boolean},
+      loadError_: {type: Boolean},
       preloadStartTime_: {type: Number},
       suppressFoldedPointerHover_: {
         type: Boolean,
@@ -187,6 +194,10 @@ export class LeftHandSideElement extends CrLitElement {
   protected accessor expandedWidth_: number = DEFAULT_EXPANDED_LHS_WIDTH_PX;
   protected accessor isExpanded_: boolean = false;
   protected accessor isExpandedReady_: boolean = false;
+  // Whether the expanded iframe failed to load (offline or timeout), in
+  // which case the error view replaces the ghost loader until the user retries
+  // or closes the error view.
+  protected accessor loadError_: boolean = false;
   // Time at which <ntp-iframe id="expanded"> was stamped into the DOM so that
   // it starts loading expandedLhsUrl_, or null while it is not stamped. Set
   // once ensureLazyLoaded() resolves on hover, focus, or expand.
@@ -211,6 +222,9 @@ export class LeftHandSideElement extends CrLitElement {
   // Width of the folded rail, measured once it has rendered.
   private collapsedWidth_: number = 0;
   private preloadTimerId_: number|null = null;
+  // Times out the ghost loader, see EXPANDED_LHS_LOAD_TIMEOUT_MS. Running
+  // only while the ghost loader is the primary view.
+  private loadTimeoutId_: number|null = null;
   private isFoldedHovered_: boolean = false;
   private isFoldedFocused_: boolean = false;
   private hoverStartTime_: number|null = null;
@@ -244,6 +258,7 @@ export class LeftHandSideElement extends CrLitElement {
     this.eventTracker_.removeAll();
     this.suppressFoldedPointerHover_ = false;
     this.cancelPreloadTimer_();
+    this.cancelLoadTimeout_();
   }
 
   override willUpdate(changedProperties: PropertyValues<this>) {
@@ -268,6 +283,14 @@ export class LeftHandSideElement extends CrLitElement {
       }
     }
     this.view_ = this.getVisibleView_();
+    if (changedPrivateProperties.get('view_') === LhsView.ERROR &&
+        this.view_ !== LhsView.ERROR) {
+      this.loadError_ = false;
+      if (!this.isExpandedReady_) {
+        // Discard the failed iframe so that the next load starts fresh.
+        this.preloadStartTime_ = null;
+      }
+    }
     this.hadFocusBeforeUpdate_ = this.shadowRoot.activeElement !== null;
   }
 
@@ -286,13 +309,18 @@ export class LeftHandSideElement extends CrLitElement {
       }
       if (this.view_ === LhsView.GHOST_LOADER) {
         this.ghostLoaderShownTime_ = WindowProxy.getInstance().now();
-      } else if (this.ghostLoaderShownTime_ !== null) {
-        // Record how long the ghost loader was shown, until the expanded
-        // iframe replaced it or the LHS was collapsed.
-        this.recordLatency_(
-            'NewTabPage.ThreadsRail.GhostLoaderShownDuration',
-            this.ghostLoaderShownTime_, WindowProxy.getInstance().now());
-        this.ghostLoaderShownTime_ = null;
+        this.startLoadTimeout_();
+        this.preloadExpanded_();
+      } else {
+        this.cancelLoadTimeout_();
+        if (this.ghostLoaderShownTime_ !== null) {
+          // Record how long the ghost loader was shown, until the expanded
+          // iframe or the error view replaced it or the LHS was collapsed.
+          this.recordLatency_(
+              'NewTabPage.ThreadsRail.GhostLoaderShownDuration',
+              this.ghostLoaderShownTime_, WindowProxy.getInstance().now());
+          this.ghostLoaderShownTime_ = null;
+        }
       }
     }
     if (changedPrivateProperties.has('isExpanded_') ||
@@ -315,6 +343,9 @@ export class LeftHandSideElement extends CrLitElement {
   private getVisibleView_(): LhsView {
     if (!this.isExpanded_) {
       return LhsView.FOLDED;
+    }
+    if (this.loadError_) {
+      return LhsView.ERROR;
     }
     return this.isExpandedReady_ ? LhsView.EXPANDED : LhsView.GHOST_LOADER;
   }
@@ -343,6 +374,9 @@ export class LeftHandSideElement extends CrLitElement {
         this.shadowRoot.querySelector<HTMLElement>(selector)?.focus();
         break;
       }
+      case LhsView.ERROR:
+        this.shadowRoot.querySelector<HTMLElement>('#errorView')?.focus();
+        break;
       case LhsView.EXPANDED: {
         const expanded = this.getExpandedIframe_();
         expanded?.focus();
@@ -447,20 +481,50 @@ export class LeftHandSideElement extends CrLitElement {
         WindowProxy.getInstance().now() - this.hoverStartTime_);
   }
 
-  protected async onFoldedClick_() {
-    await this.expand_(false);
+  protected onFoldedClick_() {
+    this.expand_(false);
   }
 
-  protected async onExpandRail_(e: CustomEvent<MouseEvent>) {
+  protected onExpandRail_(e: CustomEvent<MouseEvent>) {
     // Check `sourceCapabilities` rather than `detail === 0` since Blink sets
     // `detail = 1` on accessibility actions (`kFromAccessibility`).
-    await this.expand_(e.detail.sourceCapabilities === null);
+    this.expand_(e.detail.sourceCapabilities === null);
   }
 
   // Lets the user close the rail from the ghost loader, e.g. when the expanded
   // LHS iframe does not load.
-  protected onGhostLoaderCloseRail_() {
+  protected onCloseRail_() {
     this.isExpanded_ = false;
+  }
+
+  // Shows the expanded LHS iframe if it finished loading while the error view
+  // was up; otherwise reloads it when the user clicks "Try again" while online.
+  protected onRetryLoad_() {
+    this.updateLoadError_();
+  }
+
+  // Updates `loadError_` based on connectivity: shows the error view instead
+  // of the ghost loader when the expanded iframe is not ready and the browser
+  // is offline, and clears it otherwise.
+  private updateLoadError_() {
+    this.loadError_ =
+        !this.isExpandedReady_ && !WindowProxy.getInstance().onLine;
+  }
+
+  private startLoadTimeout_() {
+    this.cancelLoadTimeout_();
+    this.loadTimeoutId_ = WindowProxy.getInstance().setTimeout(() => {
+      // Any in-flight iframe stays mounted so it can finish loading in the
+      // background and appear immediately when the user retries.
+      this.loadError_ = true;
+    }, EXPANDED_LHS_LOAD_TIMEOUT_MS);
+  }
+
+  private cancelLoadTimeout_() {
+    if (this.loadTimeoutId_ !== null) {
+      WindowProxy.getInstance().clearTimeout(this.loadTimeoutId_);
+      this.loadTimeoutId_ = null;
+    }
   }
 
   private schedulePreloadExpanded_() {
@@ -468,6 +532,9 @@ export class LeftHandSideElement extends CrLitElement {
       return;
     }
     if (this.preloadTimerId_ !== null) {
+      return;
+    }
+    if (!WindowProxy.getInstance().onLine) {
       return;
     }
     if (this.threadsRailPreloadDebounceMs_ <= 0) {
@@ -494,7 +561,7 @@ export class LeftHandSideElement extends CrLitElement {
   };
 
   private async preloadExpanded_() {
-    if (this.preloadStartTime_ !== null) {
+    if (this.preloadStartTime_ !== null || !WindowProxy.getInstance().onLine) {
       return;
     }
     // <ntp-iframe> is defined in the lazily loaded bundle, which may not have
@@ -508,7 +575,7 @@ export class LeftHandSideElement extends CrLitElement {
     }
   }
 
-  private async expand_(focusCloseButton: boolean) {
+  private expand_(focusCloseButton: boolean) {
     if (!this.hasExpanded_) {
       this.hasExpanded_ = true;
       // Record whether the expanded iframe was already preloaded and ready at
@@ -526,7 +593,7 @@ export class LeftHandSideElement extends CrLitElement {
       }
     }
     this.cancelPreloadTimer_();
-    await this.preloadExpanded_();
+    this.updateLoadError_();
     this.focusCloseOnExpand_ = focusCloseButton;
     this.isExpanded_ = true;
   }
