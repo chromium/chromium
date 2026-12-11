@@ -17,13 +17,17 @@
 #include "components/download/public/common/download_features.h"
 #include "components/prefs/pref_service.h"
 #include "components/prefs/scoped_user_pref_update.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/safe_browsing/core/common/features.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/test/browser_task_environment.h"
 #include "google_apis/gaia/gaia_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+#endif
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ash_features.h"
@@ -50,7 +54,9 @@
 #include "chrome/browser/flags/android/chrome_feature_list.h"
 #endif
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 using safe_browsing::FileTypePolicies;
+#endif
 
 namespace {
 
@@ -67,6 +73,7 @@ base::FilePath GetFallbackDownloadDirectory(Profile* profile) {
 #endif
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST(DownloadPrefsTest, Prerequisites) {
   // Most of the tests below are based on the assumption that .swf files are not
   // allowed to open automatically, and that .txt files are allowed. If this
@@ -76,6 +83,7 @@ TEST(DownloadPrefsTest, Prerequisites) {
   ASSERT_TRUE(FileTypePolicies::GetInstance()->IsAllowedToOpenAutomatically(
       base::FilePath(FILE_PATH_LITERAL("a.txt"))));
 }
+#endif
 
 // Verifies prefs are registered correctly.
 TEST(DownloadPrefsTest, RegisterPrefs) {
@@ -94,6 +102,7 @@ TEST(DownloadPrefsTest, RegisterPrefs) {
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST(DownloadPrefsTest, NoAutoOpenByUserForDisallowedFileTypes) {
   const base::FilePath kDangerousFilePath(FILE_PATH_LITERAL("/b/very-bad.swf"));
   const GURL kURL("http://basic.com");
@@ -105,6 +114,7 @@ TEST(DownloadPrefsTest, NoAutoOpenByUserForDisallowedFileTypes) {
   EXPECT_FALSE(prefs.EnableAutoOpenByUserBasedOnExtension(kDangerousFilePath));
   EXPECT_FALSE(prefs.IsAutoOpenEnabled(kURL, kDangerousFilePath));
 }
+#endif
 
 TEST(DownloadPrefsTest, NoAutoOpenByUserForFilesWithNoExtension) {
   const base::FilePath kFileWithNoExtension(FILE_PATH_LITERAL("abcd"));
@@ -135,6 +145,7 @@ TEST(DownloadPrefsTest, AutoOpenForSafeFiles) {
   EXPECT_TRUE(prefs.IsAutoOpenEnabled(kURL, kAnotherSafeFilePath));
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST(DownloadPrefsTest, AutoOpenPrefSkipsDangerousFileTypesInPrefs) {
   const base::FilePath kDangerousFilePath(FILE_PATH_LITERAL("/b/very-bad.swf"));
   const base::FilePath kSafeFilePath(
@@ -150,6 +161,7 @@ TEST(DownloadPrefsTest, AutoOpenPrefSkipsDangerousFileTypesInPrefs) {
   EXPECT_FALSE(prefs.IsAutoOpenEnabled(kURL, kDangerousFilePath));
   EXPECT_TRUE(prefs.IsAutoOpenEnabled(kURL, kSafeFilePath));
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 TEST(DownloadPrefsTest, PrefsInitializationSkipsInvalidFileTypes) {
   const GURL kURL("http://basic.com");
@@ -162,19 +174,23 @@ TEST(DownloadPrefsTest, PrefsInitializationSkipsInvalidFileTypes) {
   prefs.DisableAutoOpenByUserBasedOnExtension(
       base::FilePath(FILE_PATH_LITERAL("x.baz")));
 
-  EXPECT_FALSE(prefs.IsAutoOpenEnabled(
-      kURL, base::FilePath(FILE_PATH_LITERAL("x.swf"))));
+  // Which file types may open automatically is decided by Safe Browsing's
+  // file type policies, so .swf is only skipped when those are available.
+  const bool swf_skipped = BUILDFLAG(SAFE_BROWSING_AVAILABLE);
+  EXPECT_NE(swf_skipped, prefs.IsAutoOpenEnabled(
+                             kURL, base::FilePath(FILE_PATH_LITERAL("x.swf"))));
   EXPECT_TRUE(prefs.IsAutoOpenEnabled(
       kURL, base::FilePath(FILE_PATH_LITERAL("x.txt"))));
   EXPECT_FALSE(prefs.IsAutoOpenEnabled(
       kURL, base::FilePath(FILE_PATH_LITERAL("x.foo"))));
 
-  // .swf is skipped because it's not an allowed auto-open file type.
+  // .swf may be skipped because it's not an allowed auto-open file type.
   // The empty entry and .foo are skipped because they are malformed.
   // "baz" is removed by the DisableAutoOpenByUserBasedOnExtension() call.
-  // The only entry that should be remaining is 'txt'.
+  // The only entry that should be remaining is 'txt', next to 'swf' if it
+  // wasn't skipped.
   EXPECT_STREQ(
-      "txt",
+      swf_skipped ? "txt" : "swf:txt",
       profile.GetPrefs()->GetString(prefs::kDownloadExtensionsToOpen).c_str());
 }
 
@@ -234,6 +250,7 @@ TEST(DownloadPrefsTest, IsAutoOpenByPolicy) {
   EXPECT_TRUE(prefs.IsAutoOpenByPolicy(kURL, kFilePathType2));
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST(DownloadPrefsTest, AutoOpenSetByPolicyDangerousType) {
   const base::FilePath kDangerousFilePath(
       FILE_PATH_LITERAL("/good/dangerout-type.swf"));
@@ -252,6 +269,7 @@ TEST(DownloadPrefsTest, AutoOpenSetByPolicyDangerousType) {
   EXPECT_TRUE(prefs.IsAutoOpenEnabled(kURL, kDangerousFilePath));
   EXPECT_TRUE(prefs.IsAutoOpenByPolicy(kURL, kDangerousFilePath));
 }
+#endif
 
 TEST(DownloadPrefsTest, AutoOpenSetByPolicyDynamicUpdates) {
   const base::FilePath kDangerousFilePath(

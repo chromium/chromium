@@ -59,7 +59,6 @@
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
 #include "components/safe_search_api/safe_search_util.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/download_item_utils.h"
@@ -77,6 +76,10 @@
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/origin.h"
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
+#endif
+
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 #include "chrome/browser/enterprise/connectors/common.h"
 #include "chrome/browser/enterprise/connectors/test/deep_scanning_test_utils.h"
@@ -84,7 +87,6 @@
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_util.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
-#include "components/enterprise/obfuscation/core/utils.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #endif
@@ -103,6 +105,11 @@
 #include "ash/constants/ash_features.h"
 #include "ash/constants/ash_pref_names.h"
 #include "chrome/browser/ash/policy/skyvault/policy_utils.h"
+#endif
+
+#if BUILDFLAG(ENTERPRISE_CONTENT_ANALYSIS) || BUILDFLAG(IS_ANDROID)
+#include "components/enterprise/obfuscation/core/download_obfuscator.h"
+#include "components/enterprise/obfuscation/core/utils.h"
 #endif
 
 using download::DownloadItem;
@@ -661,6 +668,7 @@ TEST_F(ChromeDownloadManagerDelegateTest, ConflictAction) {
   VerifyAndClearExpectations();
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST_F(ChromeDownloadManagerDelegateTest, MaybeDangerousContent) {
 #if BUILDFLAG(ENABLE_PLUGINS)
   content::PluginService::GetInstance()->Init();
@@ -749,6 +757,7 @@ TEST_F(ChromeDownloadManagerDelegateTest, DragAndDropDangerous) {
   EXPECT_EQ(DownloadFileType::DANGEROUS,
             DownloadItemModel(download_item.get()).GetDangerLevel());
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 TEST_F(ChromeDownloadManagerDelegateTest, BlockedByPolicy) {
   const GURL kUrl("http://example.com/foo");
@@ -3424,18 +3433,21 @@ TEST_F(ChromeDownloadManagerDelegateTest, DeobfuscationBeforeCompletion) {
   EXPECT_CALL(*download_item, RequireSafetyChecks())
       .WillRepeatedly(Return(true));
 
-  // Set up obfuscation data and safebrowsing state, as user validation should
-  // happen after these are set.
+  // Set up obfuscation data, as user validation should happen after it is set.
   auto obfuscation_data =
       std::make_unique<enterprise_obfuscation::DownloadObfuscationData>(true);
   download_item->SetUserData(
       enterprise_obfuscation::DownloadObfuscationData::kUserDataKey,
       std::move(obfuscation_data));
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+  // Avoid starting a new Safe Browsing check when completion resumes after
+  // deobfuscation.
   auto sb_state =
       std::make_unique<ChromeDownloadManagerDelegate::SafeBrowsingState>();
   download_item->SetUserData(&ChromeDownloadManagerDelegate::SafeBrowsingState::
                                  kSafeBrowsingUserDataKey,
                              std::move(sb_state));
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
   base::RunLoop run_loop;
   EXPECT_FALSE(delegate()->ShouldCompleteDownload(download_item.get(),

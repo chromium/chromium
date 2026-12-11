@@ -51,6 +51,7 @@
 #include "components/history/core/browser/download_row.h"
 #include "components/prefs/pref_member.h"
 #include "components/prefs/pref_service.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/security_state/core/security_state.h"
 #include "components/services/quarantine/test_support.h"
 #include "content/public/browser/download_manager.h"
@@ -907,6 +908,7 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest,
 // If a save-page-complete operation results in creating subresources that would
 // otherwise be considered dangerous, such files should get a .download
 // extension appended so that they won't be accidentally executed by the user.
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, DangerousSubresources) {
   GURL url =
       embedded_test_server()->GetURL("/save_page/dubious-subresources.html");
@@ -921,6 +923,7 @@ IN_PROC_BROWSER_TEST_F(SavePageBrowserTest, DangerousSubresources) {
   EXPECT_TRUE(base::PathExists(full_file_name));
   EXPECT_TRUE(base::PathExists(dir.AppendASCII("not-a-crx.crx.download")));
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test that we don't crash when the page contains an iframe that
 // was handled as a download (http://crbug.com/41136499).

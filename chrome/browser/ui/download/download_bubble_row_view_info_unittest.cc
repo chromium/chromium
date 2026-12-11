@@ -9,7 +9,6 @@
 #include "chrome/browser/download/download_item_model.h"
 #include "chrome/browser/download/download_ui_model.h"
 #include "chrome/browser/download/offline_item_utils.h"
-#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/test/base/testing_profile.h"
@@ -17,9 +16,7 @@
 #include "components/download/public/common/mock_download_item.h"
 #include "components/offline_items_collection/core/offline_item.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/proto/csd.pb.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/safe_browsing/buildflags.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/vector_icons/vector_icons.h"
@@ -29,6 +26,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/views/vector_icons.h"
+
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+#include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
+#include "components/safe_browsing/core/common/proto/csd.pb.h"
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 namespace {
 
@@ -45,7 +47,7 @@ using ::testing::UnorderedElementsAre;
 
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
-#endif
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 class DownloadBubbleRowViewInfoTest : public testing::Test,
                                       public DownloadBubbleRowViewInfoObserver {
@@ -90,6 +92,7 @@ class DownloadBubbleRowViewInfoTest : public testing::Test,
     on_download_destroyed_ = std::move(callback);
   }
 
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
   void SetupTailoredWarningForItem(
       download::DownloadDangerType danger_type,
       TailoredVerdict::TailoredVerdictType tailored_verdict_type,
@@ -105,6 +108,7 @@ class DownloadBubbleRowViewInfoTest : public testing::Test,
         safe_browsing::ClientDownloadResponse::SAFE,  // placeholder
         tailored_verdict);
   }
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
  private:
   // DownloadBubbleRowViewInfoObserver implementation:
@@ -363,6 +367,7 @@ TEST_F(DownloadBubbleRowViewInfoTest, InterruptedInfo) {
   }
 }
 
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 TEST_F(DownloadBubbleRowViewInfoTest, GetInfoForTailoredWarning_CookieTheft) {
   SetupTailoredWarningForItem(
       download::DOWNLOAD_DANGER_TYPE_DANGEROUS_ACCOUNT_COMPROMISE,
@@ -413,6 +418,7 @@ TEST_F(DownloadBubbleRowViewInfoTest,
   EXPECT_FALSE(info().primary_button_command().has_value());
   EXPECT_TRUE(info().has_subpage());
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 TEST_F(DownloadBubbleRowViewInfoTest, InsecurePrimaryButtonCommand) {
   for (const auto& insecure_download_status :

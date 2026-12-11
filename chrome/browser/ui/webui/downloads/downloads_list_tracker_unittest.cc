@@ -23,6 +23,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_rename_handler.h"
 #include "components/download/public/common/mock_download_item.h"
+#include "components/safe_browsing/buildflags.h"
 #include "content/public/browser/download_item_utils.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/mock_download_manager.h"
@@ -45,7 +46,9 @@ using DownloadVector = std::vector<raw_ptr<DownloadItem, DanglingUntriaged>>;
 using testing::_;
 using testing::Return;
 using testing::ReturnRefOfCopy;
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 using TailoredVerdict = safe_browsing::ClientDownloadResponse::TailoredVerdict;
+#endif
 
 namespace {
 

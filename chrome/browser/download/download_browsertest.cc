@@ -90,6 +90,7 @@
 #include "components/download/public/common/download_item.h"
 #include "components/download/public/common/download_item_impl.h"
 #include "components/download/public/common/in_progress_download_manager.h"
+#include "components/download/public/common/simple_download_manager_coordinator.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/history/content/browser/download_conversions.h"
 #include "components/history/core/browser/download_constants.h"
@@ -103,9 +104,6 @@
 #include "components/permissions/permission_request_manager.h"
 #include "components/prefs/pref_service.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
-#include "components/safe_browsing/content/common/file_type_policies/proto/download_file_types.pb.h"
 #include "components/safe_browsing/core/common/proto/csd.pb.h"
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/security_state/core/security_state.h"
@@ -175,10 +173,16 @@
 #include "chrome/browser/ui/download/download_display.h"
 #endif
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
+#include "components/safe_browsing/content/common/file_type_policies/proto/download_file_types.pb.h"
+#endif
+
 #if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 #include "chrome/browser/safe_browsing/download_protection/download_feedback_service.h"
 #include "chrome/browser/safe_browsing/download_protection/download_protection_service.h"
 #include "chrome/browser/safe_browsing/test_safe_browsing_service.h"
+#include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"  // nogncheck crbug.com/40147906
 #endif
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -644,6 +648,8 @@ class PrerenderDownloadTest : public MPArchDownloadTest {
 
 namespace {
 
+#if BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+
 class FakeDownloadProtectionService
     : public safe_browsing::DownloadProtectionService {
  public:
@@ -735,6 +741,8 @@ class DownloadTestWithFakeSafeBrowsing : public DownloadTestBase {
  protected:
   std::unique_ptr<TestSafeBrowsingServiceFactory> test_safe_browsing_factory_;
 };
+
+#endif  // BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
 
 class DownloadWakeLockTest : public DownloadTestBase {
  public:
@@ -1735,7 +1743,9 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadHistoryCheck) {
   ASSERT_EQ(2u, row1.url_chain.size());
   EXPECT_EQ(redirect_url.spec(), row1.url_chain[0].spec());
   EXPECT_EQ(download_url.spec(), row1.url_chain[1].spec());
-  EXPECT_EQ(history::DownloadDangerType::MAYBE_DANGEROUS_CONTENT,
+  EXPECT_EQ(BUILDFLAG(SAFE_BROWSING_DOWNLOAD_PROTECTION)
+                ? history::DownloadDangerType::MAYBE_DANGEROUS_CONTENT
+                : history::DownloadDangerType::NOT_DANGEROUS,
             row1.danger_type);
   EXPECT_LE(start, row1.start_time);
   EXPECT_GE(end, row1.end_time);
@@ -1752,6 +1762,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_DownloadHistoryCheck) {
 }
 
 // Make sure a dangerous file shows up properly in the history.
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadHistoryDangerCheck) {
   // Disable SafeBrowsing so that danger will be determined by downloads system.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kSafeBrowsingEnabled,
@@ -1804,6 +1815,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadHistoryDangerCheck) {
   // because for source control simplicity it's actually a text file, and
   // there are CRLF transformations for those files.
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test for crbug.com/40915332. This tests that chrome:// urls are still
 // functional after download of a file while viewing another chrome://.
@@ -1935,6 +1947,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DISABLED_AutoOpenByUser) {
 
 // Download an extension. Expect a dangerous download warning.
 // Deny the download.
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 IN_PROC_BROWSER_TEST_F(DownloadTest, CrxDenyInstall) {
   std::unique_ptr<base::AutoReset<bool>> allow_offstore_install =
       download_crx_util::OverrideOffstoreInstallAllowedForTesting(true);
@@ -1963,6 +1976,7 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxDenyInstall) {
       extensions::ExtensionRegistry::Get(browser()->GetProfile());
   ASSERT_FALSE(extension_registry->enabled_extensions().Contains(kGoodCrxId));
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Download an extension.  Expect a dangerous download warning.
 // Allow the download, deny the install.
@@ -1988,7 +2002,11 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallDenysPermissions) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  // The dangerous download warning comes from Safe Browsing's file type
+  // policies.
   EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
   content::DownloadManager::DownloadVector downloads;
   DownloadManagerForBrowser(browser())->GetAllDownloads(&downloads);
@@ -2032,7 +2050,11 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxInstallAcceptPermissions) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  // The dangerous download warning comes from Safe Browsing's file type
+  // policies.
   EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
   // Download shelf should close from auto-open.
   content::DownloadManager::DownloadVector downloads;
@@ -2100,7 +2122,11 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, CrxLargeTheme) {
   observer->WaitForFinished();
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   CheckDownloadStates(1, DownloadItem::COMPLETE);
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+  // The dangerous download warning comes from Safe Browsing's file type
+  // policies.
   EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
   // Download shelf should close from auto-open.
   content::DownloadManager::DownloadVector downloads;
@@ -3396,6 +3422,8 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadErrorReadonlyFolder) {
   DownloadFilesToReadonlyFolder(download_info);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+
 // Test that we show a dangerous downloads warning for a dangerous file
 // downloaded through a blob: URL.
 IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadDangerousBlobData) {
@@ -3424,6 +3452,8 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, DownloadDangerousBlobData) {
   EXPECT_EQ(1u, observer->NumDownloadsSeenInState(DownloadItem::COMPLETE));
   EXPECT_EQ(1u, observer->NumDangerousDownloadsSeen());
 }
+
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 IN_PROC_BROWSER_TEST_F(DownloadTest, OverrideLocalFileUrlAsNotDangerous) {
   // We must override the mime type logic to a consistent, platform-independent

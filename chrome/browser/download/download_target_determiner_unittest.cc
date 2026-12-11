@@ -55,11 +55,8 @@
 #include "components/history/core/browser/history_types.h"
 #include "components/policy/core/common/policy_pref_names.h"
 #include "components/prefs/pref_service.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_prefs.h"
-#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
-#include "components/safe_browsing/core/common/features.h"
-#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#include "components/safe_browsing/buildflags.h"
+#include "components/safe_browsing/content/common/file_type_policies/proto/download_file_types.pb.h"
 #include "components/supervised_user/core/browser/supervised_user_test_environment.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "components/user_manager/scoped_user_manager.h"
@@ -81,6 +78,14 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 #include "url/origin.h"
+
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies.h"
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_prefs.h"
+#include "components/safe_browsing/content/common/file_type_policies/file_type_policies_test_util.h"
+#include "components/safe_browsing/core/common/features.h"
+#include "components/safe_browsing/core/common/safe_browsing_prefs.h"
+#endif
 
 #if BUILDFLAG(ENABLE_PLUGINS)
 #include "content/public/browser/plugin_service.h"
@@ -118,7 +123,6 @@ using ::testing::Truly;
 using ::testing::WithArg;
 using ConflictAction = DownloadPathReservationTracker::FilenameConflictAction;
 using safe_browsing::DownloadFileType;
-using safe_browsing::FileTypePolicies;
 
 namespace {
 
@@ -423,14 +427,18 @@ class DownloadTargetDeterminerTest : public ChromeRenderViewHostTestHarness {
   }
 
  private:
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   void SetUpFileTypePolicies();
+#endif
 
   base::FilePath test_download_dir_;
   std::unique_ptr<DownloadPrefs> download_prefs_;
   ::testing::NiceMock<MockDownloadTargetDeterminerDelegate> delegate_;
   NullWebContentsDelegate web_contents_delegate_;
   base::FilePath test_virtual_dir_;
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   safe_browsing::FileTypePoliciesTestOverlay file_type_configuration_;
+#endif
 };
 
 void DownloadTargetDeterminerTest::SetUp() {
@@ -445,7 +453,9 @@ void DownloadTargetDeterminerTest::SetUp() {
   web_contents()->SetDelegate(&web_contents_delegate_);
   test_virtual_dir_ = test_download_dir().Append(FILE_PATH_LITERAL("virtual"));
   delegate_.SetupDefaults();
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   SetUpFileTypePolicies();
+#endif
 #if BUILDFLAG(IS_ANDROID)
   profile()->GetTestingPrefService()->SetInteger(
       prefs::kPromptForDownloadAndroid,
@@ -637,6 +647,7 @@ void DownloadTargetDeterminerTest::VerifyDownloadTarget(
   }
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 void DownloadTargetDeterminerTest::SetUpFileTypePolicies() {
   std::unique_ptr<safe_browsing::DownloadFileTypeConfig> fake_file_type_config =
       std::make_unique<safe_browsing::DownloadFileTypeConfig>();
@@ -663,6 +674,7 @@ void DownloadTargetDeterminerTest::SetUpFileTypePolicies() {
 
   file_type_configuration_.SwapConfig(fake_file_type_config);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // static
 void MockDownloadTargetDeterminerDelegate::NullPromptUser(
@@ -704,6 +716,7 @@ void NotifyExtensionsOverridePath(
   std::move(callback).Run(new_path, DownloadPathReservationTracker::UNIQUIFY);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST_F(DownloadTargetDeterminerTest, Basic) {
   const DownloadTestCase kBasicTestCases[] = {
       {// Automatic Safe
@@ -927,6 +940,7 @@ TEST_F(DownloadTargetDeterminerTest,
 
   RunTestCasesWithActiveItem(kNoSBManagedTestCases);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 TEST_F(DownloadTargetDeterminerTest, CancelSaveAs) {
   const DownloadTestCase kCancelSaveAsTestCases[] = {
@@ -1013,6 +1027,7 @@ TEST_F(DownloadTargetDeterminerTest, DangerousUrl) {
   RunTestCasesWithActiveItem(kSafeBrowsingTestCases);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // The SafeBrowsing check is performed early. Make sure that a download item
 // that has been marked as MAYBE_DANGEROUS_CONTENT behaves correctly.
 TEST_F(DownloadTargetDeterminerTest, MaybeDangerousContent) {
@@ -1215,6 +1230,7 @@ TEST_F(DownloadTargetDeterminerTest,
     RunTestCasesWithActiveItem(kDownloadRestrictionsTestCases);
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test whether the last saved directory is used for 'Save As' downloads.
 #if BUILDFLAG(IS_DESKTOP_ANDROID)
@@ -1677,6 +1693,7 @@ TEST_F(DownloadTargetDeterminerTest, LocalPathFailed) {
   RunTestCasesWithActiveItem(kLocalPathFailedCases);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Downloads that have a danger level of ALLOW_ON_USER_GESTURE should be marked
 // as safe depending on whether there was a user gesture associated with the
 // download and whether the referrer was visited prior to today.
@@ -1870,6 +1887,7 @@ TEST_F(DownloadTargetDeterminerTest, TransitionType) {
     RunTestCase(download_test_case, base::FilePath(), item.get());
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // These test cases are run with "Prompt for download" user preference set to
 // true.
@@ -1960,6 +1978,7 @@ TEST_F(DownloadTargetDeterminerTest, PromptAlways_AutoOpen) {
   RunTestCasesWithActiveItem(base::span_from_ref(kAutoOpen));
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // If an embedder responds to a RequestConfirmation with a new path and a
 // CONTINUE_WITHOUT_CONFIRMATION, then we shouldn't consider the file as safe.
 TEST_F(DownloadTargetDeterminerTest, ContinueWithoutConfirmation_SaveAs) {
@@ -1985,6 +2004,7 @@ TEST_F(DownloadTargetDeterminerTest, ContinueWithoutConfirmation_SaveAs) {
               GetPathInDownloadDir(FILE_PATH_LITERAL("foo.kindabad"))))));
   RunTestCasesWithActiveItem(base::span_from_ref(kTestCase));
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Same as ContinueWithoutConfirmation_SaveAs, but the embedder response
 // indicates that the user confirmed the path. Hence the danger level of the
@@ -2224,6 +2244,7 @@ TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsSafe) {
 
        EXPECT_CRDOWNLOAD},
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
       {// 2: Automatic Dangerous
        AUTOMATIC, download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
        DownloadFileType::ALLOW_ON_USER_GESTURE,
@@ -2233,6 +2254,7 @@ TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsSafe) {
        DownloadItem::TARGET_DISPOSITION_OVERWRITE,
 
        EXPECT_UNCONFIRMED},
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
       {// 3: Forced Safe
        FORCED, download::DOWNLOAD_DANGER_TYPE_NOT_DANGEROUS,
@@ -2261,6 +2283,7 @@ TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsSafe) {
   RunTestCasesWithActiveItem(kNotifyExtensionsTestCases);
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Test that filenames provided by extensions are passed into SafeBrowsing
 // checks and dangerous download checks.
 TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsUnsafe) {
@@ -2299,6 +2322,7 @@ TEST_F(DownloadTargetDeterminerTest, NotifyExtensionsUnsafe) {
           download::DOWNLOAD_DANGER_TYPE_MAYBE_DANGEROUS_CONTENT)));
   RunTestCasesWithActiveItem(base::span_from_ref(kHandledBySafeBrowsing));
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test that conflict actions set by extensions are passed correctly into
 // ReserveVirtualPath.
@@ -2646,6 +2670,7 @@ TEST_F(DownloadTargetDeterminerTest, InitialVirtualPathUnsafe) {
   RunTestCase(test_case, GetPathInDownloadDir(kInitialPath), item.get());
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Prompting behavior for resumed downloads is based on the last interrupt
 // reason. If the reason indicates that the target path may not be suitable for
 // the download (ACCESS_DENIED, NO_SPACE, etc..), then the user should be
@@ -2729,6 +2754,7 @@ TEST_F(DownloadTargetDeterminerTest, ResumedNoPrompt) {
     RunTestCase(test_case, GetPathInDownloadDir(kInitialPath), item.get());
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test that a forced download doesn't prompt, even if the interrupt reason
 // suggests that the target path may not be suitable for downloads.
@@ -2765,6 +2791,7 @@ TEST_F(DownloadTargetDeterminerTest, ResumedForcedDownload) {
   RunTestCase(test_case, GetPathInDownloadDir(kInitialPath), item.get());
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Prompting behavior for resumed downloads is based on the last interrupt
 // reason. If the reason indicates that the target path may not be suitable for
 // the download (ACCESS_DENIED, NO_SPACE, etc..), then the user should be
@@ -2964,6 +2991,7 @@ TEST_F(DownloadTargetDeterminerTest, IntermediateNameForResumed) {
       EXPECT_EQ(expected_intermediate_path, info.target_info.intermediate_path);
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test MIME type determination based on the target filename.
 TEST_F(DownloadTargetDeterminerTest, MIMETypeDetermination) {
@@ -3058,6 +3086,7 @@ TEST_F(DownloadTargetDeterminerTest, MIMETypeDetermination) {
   }
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 // Test that the mime type given by the server may determine the target file
 // extension.
 // The file extension is generated through mime type when:
@@ -3151,6 +3180,7 @@ TEST_F(DownloadTargetDeterminerTest, MimeTypeFileExtension) {
     RunTestCase(kTestCases[i].general, base::FilePath(), item.get());
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 // Test that a user validated download won't be treated as dangerous.
 TEST_F(DownloadTargetDeterminerTest, ResumedWithUserValidatedDownload) {
@@ -3674,6 +3704,7 @@ TEST_F(DownloadTargetDeterminerTest, DetermineLocalPathReturnsContentUri) {
   EXPECT_EQ(info.target_info.target_path.value(), "content://media/123");
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST_F(DownloadTargetDeterminerTest,
        ContentUri_PreservesDisplayNameAndDangerLevel) {
   const DownloadTestCase kSaveAsTestCase = {
@@ -3735,6 +3766,7 @@ TEST_F(DownloadTargetDeterminerTest,
               info.target_info.danger_type);
   }
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 
 TEST_F(DownloadTargetDeterminerTest,
        ContentUri_BypassesDownloadPrefsSaveFilePath) {
@@ -3768,6 +3800,7 @@ TEST_F(DownloadTargetDeterminerTest,
   EXPECT_EQ(initial_save_dir, download_prefs()->SaveFilePath());
 }
 
+#if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 TEST_F(DownloadTargetDeterminerTest,
        ContentUri_EmptyDisplayNameFallsBackToGenerateFileName) {
   profile()->GetTestingPrefService()->SetInteger(
@@ -3806,6 +3839,7 @@ TEST_F(DownloadTargetDeterminerTest,
   EXPECT_EQ(download::DOWNLOAD_DANGER_TYPE_DANGEROUS_FILE,
             info.target_info.danger_type);
 }
+#endif  // BUILDFLAG(SAFE_BROWSING_AVAILABLE)
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_CHROMEOS)

@@ -405,7 +405,8 @@ source_set("impl") {
     ]
   }
 
-  if (safe_browsing_mode != 0 && enterprise_cloud_content_analysis) {
+  if (enterprise_cloud_content_analysis &&
+      (safe_browsing_mode != 0 || enable_extensions_core)) {
     deps += [ "//chrome/browser/enterprise/connectors/reporting" ]
   }
 }
@@ -514,6 +515,7 @@ source_set("unit_tests") {
     "//components/policy/core/browser:test_support",
     "//components/policy/core/common",
     "//components/prefs",
+    "//components/safe_browsing:buildflags",
     "//components/safe_browsing/core/common",
     "//components/supervised_user/core/browser:test_support",
     "//components/sync_preferences",
@@ -612,9 +614,7 @@ if (!is_android) {
       "//components/infobars/content",
       "//components/lookalikes/core:safety_tips",
       "//components/page_load_metrics/browser:test_support",
-      "//components/safe_browsing/content/browser:safe_browsing_service",
-      "//components/safe_browsing/content/common/file_type_policies",
-      "//components/safe_browsing/content/common/file_type_policies:file_type_policies_test_support",
+      "//components/safe_browsing:buildflags",
       "//components/services/quarantine:test_support",
       "//content/public/browser",
       "//content/test:test_support",
@@ -622,6 +622,14 @@ if (!is_android) {
       "//testing/gtest",
       "//ui/shell_dialogs:test_support",
     ]
+
+    if (safe_browsing_mode != 0) {
+      deps += [
+        "//components/safe_browsing/content/browser:safe_browsing_service",
+        "//components/safe_browsing/content/common/file_type_policies",
+        "//components/safe_browsing/content/common/file_type_policies:file_type_policies_test_support",
+      ]
+    }
 
     if (is_chromeos) {
       sources += [ "notification/download_notification_browsertest.cc" ]

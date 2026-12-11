@@ -114,6 +114,7 @@ if (!is_android) {
       "//chrome/test:test_support",
       "//chrome/test/base:testing_browser_process",
       "//components/download/public/common:public",
+      "//components/safe_browsing:buildflags",
       "//content/test:test_support",
       "//testing/gmock",
       "//testing/gtest",
