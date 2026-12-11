@@ -22,7 +22,7 @@
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/selection/inline_cue_blocklist_utils.h"
-#include "chrome/browser/glic/selection/selection_context.h"
+#include "chrome/browser/glic/selection/selection_attachment.h"
 #include "chrome/browser/glic/selection/selection_overlay.mojom.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/platform_util.h"
@@ -78,10 +78,7 @@ void InvokeGlicFromSelectionAffordance(
   // The selected text flow doesn't support live mode, so leave a live
   // conversation alone rather than pulling it into the side panel.
   options.target.live_mode_behavior = LiveModeBehavior::kFail;
-  options.additional_context = AdditionalTabContext(
-      CreateTextSelectionContext(&web_contents, selected_text,
-                                 SelectionTextLength::kElided),
-      content::GlobalRenderFrameHostId(), PolicyCheck::kNone);
+  AttachSelectedText(options, *tab_interface, selected_text);
   const GlicSelectionInlineCueFeatureParams params =
       GetGlicProviderSpec(profile).GetSelectionInlineCueFeatureParams();
   if (params.auto_send_prompt) {
@@ -130,6 +127,13 @@ void GlicSelectionWidgetController::OnAskGemini() {
   const std::u16string selected_text = delegate_->GetSelectedText();
   Profile* profile =
       Profile::FromBrowserContext(web_contents()->GetBrowserContext());
+  const bool small_chip = GetGlicProviderSpec(profile).SupportsFeature(
+      GlicFeature::kSelectionSmallChip);
+  // The selection can clear before a queued click runs. Without the small
+  // chip, such a click does nothing, so don't record it.
+  if (!small_chip && selected_text.empty()) {
+    return;
+  }
   const char* histogram_suffix =
       GlicEnabling::HasConsentedForProfile(profile) ? ".PostFre" : ".PreFre";
   metric_reporter_.RecordEnumeration(
@@ -144,8 +148,7 @@ void GlicSelectionWidgetController::OnAskGemini() {
           {"Selection.WidgetClicked.SelectionWordCount", histogram_suffix}),
       CountWords(selected_text));
 
-  if (GetGlicProviderSpec(profile).SupportsFeature(
-          GlicFeature::kSelectionSmallChip)) {
+  if (small_chip) {
     ShowSelectionOverlay();
     Dismiss(DismissReason::kActionTaken);
     return;

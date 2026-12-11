@@ -10,8 +10,6 @@
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_passkeys.h"
-#include "chrome/browser/glic/public/glic_provider_spec.h"
-#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "chrome/grit/generated_resources.h"
@@ -24,6 +22,9 @@
 
 #if !BUILDFLAG(IS_ANDROID)
 #include "chrome/browser/glic/glic_selection_observer.h"
+#include "chrome/browser/glic/public/glic_provider_spec.h"
+#include "chrome/browser/glic/selection/selection_attachment.h"
+#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/selection/selection_overlay_controller.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "content/public/browser/render_widget_host_view.h"
@@ -52,18 +53,18 @@ void GlicContextMenuInvocationHelper::HandleContextualMenuClick(
   if (glic_service) {
     std::u16string_view trimmed_selection =
         base::TrimWhitespace(selection_text, base::TRIM_ALL);
+#if !BUILDFLAG(IS_ANDROID)
     bool is_page_eligible = false;
     if (glic::GlicEnabling::IsTextSelectionContextMenuEnabled(profile) &&
         !trimmed_selection.empty()) {
-#if !BUILDFLAG(IS_ANDROID)
       tabs::PageContextEligibilityHelper* helper =
-          tab ? tabs::PageContextEligibilityHelper::From(tab) : nullptr;
+          tabs::PageContextEligibilityHelper::From(tab);
       is_page_eligible =
           helper &&
           helper->IsPageContextEligible() ==
               optimization_guide::PageContextEligibilityStatus::kEligible;
-#endif
     }
+#endif
 
     // Desktop has no link-specific item, so clicks without a selection report
     // Page, even on a link.
@@ -73,27 +74,25 @@ void GlicContextMenuInvocationHelper::HandleContextualMenuClick(
             ? mojom::InvocationSource::kWebContentsContextMenuPage
             : mojom::InvocationSource::kWebContentsContextMenuTextSelection);
 
+#if !BUILDFLAG(IS_ANDROID)
     if (is_page_eligible) {
       const auto selection_params =
           glic::GetGlicProviderSpec(profile)
               .GetTextSelectionContextMenuFeatureParams();
-      options.additional_context = glic::AdditionalTabContext(
-          CreateTextSelectionContext(tab->GetContents(),
-                                     std::u16string(trimmed_selection),
-                                     SelectionTextLength::kFull),
-          rfh_id, glic::PolicyCheck::kClipboard);
       options.fre_override = selection_params.message_first_fre
                                  ? glic::mojom::FreOverride::kTrustFirstInline
                                  : glic::mojom::FreOverride::kTrustFirstClick;
 
-#if !BUILDFLAG(IS_ANDROID)
+      glic::AttachSelectedText(options, *tab, std::u16string(trimmed_selection),
+                               {.text_length = SelectionTextLength::kFull,
+                                .rfh_id = rfh_id,
+                                .policy_check = glic::PolicyCheck::kClipboard});
       if (auto* observer = GlicSelectionObserver::From(tab)) {
         observer->UpdateSelectionStateFromContextMenu(
             content::RenderFrameHost::FromID(rfh_id),
             std::u16string(trimmed_selection),
             GlicSelectionObserver::SelectionSource::kContextMenu);
       }
-#endif
 
       if (selection_params.auto_submit) {
         // The selection itself is sent as additional context, so the prompt
@@ -108,6 +107,7 @@ void GlicContextMenuInvocationHelper::HandleContextualMenuClick(
       }
       return;
     }
+#endif
 
     std::string arm = features::kGlicContextMenuArm.Get();
     if (arm == "arm3") {

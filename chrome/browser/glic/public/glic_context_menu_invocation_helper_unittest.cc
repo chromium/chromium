@@ -30,6 +30,8 @@
 #include "ui/base/l10n/l10n_util.h"
 
 #if !BUILDFLAG(IS_ANDROID)
+#include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #endif
 
@@ -319,6 +321,43 @@ TEST_F(GlicContextMenuInvocationHelperUnittest,
       .Times(1);
   GlicContextMenuInvocationHelper::HandleContextualMenuClick(
       &mock_tab, u"Selected text to ask Gemini");
+}
+
+// The context menu attaches the trimmed selection in full, with a clipboard
+// policy check against the frame it came from.
+TEST_F(GlicContextMenuInvocationHelperUnittest,
+       HandleClickWithTextSelectionAttachesFullText) {
+  feature_list_.InitWithFeatures({features::kGlic, features::kGlicContextMenu,
+                                  features::kGlicTextSelectionContextMenu},
+                                 {});
+
+  tabs::MockTabInterface mock_tab;
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContents::Create(
+          content::WebContents::CreateParams(profile_.get()));
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents.get()));
+
+  FakePageContextEligibilityHelper fake_helper(
+      mock_tab, optimization_guide::PageContextEligibilityStatus::kEligible);
+
+  const std::u16string long_text(200, u'a');
+  const content::GlobalRenderFrameHostId rfh_id(1, 2);
+  std::optional<AdditionalTabContext> attached;
+  EXPECT_CALL(*mock_service_, Invoke)
+      .WillOnce([&attached](GlicInvokeOptions options) {
+        attached = std::move(options.additional_context);
+        return GlicInvocationHandle();
+      });
+  GlicContextMenuInvocationHelper::HandleContextualMenuClick(
+      &mock_tab, u"  " + long_text + u"\n", rfh_id);
+
+  ASSERT_TRUE(attached.has_value());
+  EXPECT_EQ(attached->policy_check, PolicyCheck::kClipboard);
+  EXPECT_EQ(attached->source_rfh_id, rfh_id);
+  EXPECT_EQ(attached->context->source,
+            mojom::AdditionalContextSource::kTextSelection);
+  EXPECT_EQ(ExtractSelectedText(*attached->context), long_text);
 }
 
 TEST_F(GlicContextMenuInvocationHelperUnittest,

@@ -16,12 +16,14 @@
 #include "chrome/browser/glic/browser_ui/glic_selection_widget_controller_delegate.h"
 #include "chrome/browser/glic/glic_profile_manager.h"
 #include "chrome/browser/glic/glic_selection_observer.h"
+#include "chrome/browser/glic/host/glic.mojom.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/provider_features.h"
+#include "chrome/browser/glic/selection/selection_context.h"
 #include "chrome/browser/glic/suggestions/contextual_cueing_service_factory.h"
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/profiles/profile.h"
@@ -256,6 +258,8 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       {});
 
   tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
   MockBrowserWindowInterface mock_bwi;
   tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
                                                        &mock_tab);
@@ -285,6 +289,8 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       {});
 
   tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
   MockBrowserWindowInterface mock_bwi;
   tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
                                                        &mock_tab);
@@ -312,6 +318,8 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       {});
 
   tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
   MockBrowserWindowInterface mock_bwi;
   tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
                                                        &mock_tab);
@@ -337,6 +345,8 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       {});
 
   tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
   MockBrowserWindowInterface mock_bwi;
   tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
                                                        &mock_tab);
@@ -350,6 +360,78 @@ TEST_F(GlicSelectionWidgetControllerPromptTest,
       .Times(1);
 
   CallOnAskGemini(u"Sample selected text");
+}
+
+// The inline cue attaches the selection elided, without a policy check.
+TEST_F(GlicSelectionWidgetControllerPromptTest,
+       InvokeGlicFromSelectionAffordanceAttachesElidedText) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeaturesAndParameters(
+      {{features::kGlicSelectionPrompt,
+        {{features::kGlicSelectionAutoSendPromptParam, "false"}}}},
+      {});
+
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
+  MockBrowserWindowInterface mock_bwi;
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                       &mock_tab);
+  EXPECT_CALL(mock_tab, GetBrowserWindowInterface())
+      .WillRepeatedly(testing::Return(&mock_bwi));
+
+  const std::u16string long_text(200, u'a');
+  std::optional<AdditionalTabContext> attached;
+  EXPECT_CALL(*mock_glic_service(), Invoke)
+      .WillOnce([&attached](GlicInvokeOptions options) {
+        attached = std::move(options.additional_context);
+        return GlicInvocationHandle();
+      });
+
+  CallOnAskGemini(long_text);
+  ASSERT_TRUE(attached.has_value());
+  EXPECT_EQ(attached->policy_check, PolicyCheck::kNone);
+  EXPECT_EQ(attached->context->source,
+            mojom::AdditionalContextSource::kTextSelection);
+  EXPECT_EQ(ExtractSelectedText(*attached->context),
+            ElideSelectedText(long_text));
+}
+
+// A click that comes after the selection cleared doesn't invoke or record.
+TEST_F(GlicSelectionWidgetControllerPromptTest,
+       AskGeminiIgnoresEmptySelection) {
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents())
+      .WillByDefault(testing::Return(web_contents()));
+  MockBrowserWindowInterface mock_bwi;
+  tabs::TabLookupFromWebContents::CreateForWebContents(web_contents(),
+                                                       &mock_tab);
+  ON_CALL(mock_tab, GetBrowserWindowInterface())
+      .WillByDefault(testing::Return(&mock_bwi));
+
+  EXPECT_CALL(*mock_glic_service(), Invoke).Times(0);
+  EXPECT_CALL(*mock_glic_service(),
+              InvokeWithAutoSubmit(testing::_, testing::_))
+      .Times(0);
+  base::HistogramTester histogram_tester;
+  CallOnAskGemini(u"");
+  histogram_tester.ExpectTotalCount("Glic.Selection.Action.PreFre", 0);
+  histogram_tester.ExpectTotalCount("Glic.Selection.Action.PostFre", 0);
+}
+
+// With the small chip, a click without a selection still records and opens
+// the overlay.
+TEST_F(GlicSelectionWidgetControllerTest,
+       AskGeminiWithSmallChipAndEmptySelectionShowsOverlay) {
+  base::test::ScopedFeatureList feature_list(features::kGlicSelectionSmallChip);
+  TestGlicSelectionWidgetController* controller = GetController();
+  ASSERT_TRUE(controller);
+
+  base::HistogramTester histogram_tester;
+  CallOnAskGemini(u"");
+  EXPECT_TRUE(controller->show_selection_overlay_called());
+  histogram_tester.ExpectUniqueSample("Glic.Selection.Action.PreFre",
+                                      GlicSelectionAction::kWidgetClicked, 1);
 }
 
 TEST_F(GlicSelectionWidgetControllerTest,
