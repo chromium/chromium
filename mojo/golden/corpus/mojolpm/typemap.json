@@ -1,0 +1,17 @@
+{
+  "c++": {
+    "golden.NonDefaultConstructibleStruct": {
+      "typename": "::golden::NonDefaultConstructibleType",
+      "forward_declaration": null,
+      "public_headers": ["non_default_constructible.h"],
+      "traits_headers": [],
+      "copyable_pass_by_value": false,
+      "default_constructible": false,
+      "hashable": false,
+      "move_only": false,
+      "non_const_ref": false,
+      "nullable_is_same_type": false,
+      "non_copyable_non_movable": false
+    }
+  }
+}

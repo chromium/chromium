@@ -89,10 +89,10 @@ class {{interface.name}}Impl : public {{mojom_type}} {
               [](const {{kind|cpp_wrapper_type(add_same_module_namespaces=true)}}&) {
                 return ::base::ok();
               }).value();
-{{ util.add_instance(kind, 'mojolpm_value', False)|indent(4, True) }}
+{{- util.add_instance(kind, 'mojolpm_value', False)|indent(4) }}
     }
 {%-       else %}
-{{ util.add_instance(kind, 'param_' ~ name, False)|indent(2, True) }}
+{{- util.add_instance(kind, 'param_' ~ name, False)|indent(2) }}
 {%-       endif %}
 {%-     endfor %}
     mojolpmdbg("{{interface.name}}Impl.{{method.name}}\n");
