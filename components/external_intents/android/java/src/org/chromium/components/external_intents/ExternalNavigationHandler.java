@@ -2380,9 +2380,8 @@ public class ExternalNavigationHandler implements ExternalNavigationHelper {
             if (debug()) Log.i(TAG, "Incognito intent to Play Store.");
             return OverrideUrlLoadingResult.forAsyncAction();
         } else {
-            startActivity(intent, params);
             if (debug()) Log.i(TAG, "Intent to Play Store.");
-            return OverrideUrlLoadingResult.forExternalIntent();
+            return startActivity(intent, params);
         }
     }
 
