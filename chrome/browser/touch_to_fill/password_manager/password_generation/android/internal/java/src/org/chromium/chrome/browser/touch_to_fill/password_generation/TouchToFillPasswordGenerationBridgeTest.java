@@ -5,8 +5,11 @@
 package org.chromium.chrome.browser.touch_to_fill.password_generation;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -26,6 +29,7 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.TestActivity;
@@ -101,11 +105,41 @@ public class TouchToFillPasswordGenerationBridgeTest {
     }
 
     @Test
-    public void testShowFailureReleasesNativeBridgeAndIgnoresSubsequentOnDismissed() {
+    public void testShowSuccessReturnsTrueAndKeepsNativeBridge() {
         when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(mActivity));
-        when(mBottomSheetController.requestShowContent(any(), anyBoolean())).thenReturn(false);
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.SHOWN);
+
+        assertTrue(mBridge.show("password", "test@email.com"));
+        verify(mBottomSheetController).requestShowContentWithResult(any(), eq(true));
+        verify(mTestNativePointer, never()).release();
+    }
+
+    @Test
+    public void testShowQueuedRetractsContentReleasesNativeBridgeAndIgnoresSubsequentOnDismissed() {
+        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(mActivity));
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.QUEUED);
 
         assertFalse(mBridge.show("password", "test@email.com"));
+        verify(mBottomSheetController).requestShowContentWithResult(any(), eq(true));
+        verify(mBottomSheetController).hideContent(any(), eq(false));
+        verify(mTestNativePointer).release();
+
+        mBridge.onDismissed(/* passwordAccepted= */ false);
+        verify(mBridgeJniMock, never()).onDismissed(any(), anyBoolean());
+    }
+
+    @Test
+    public void testShowFailureReleasesNativeBridgeAndIgnoresSubsequentOnDismissed() {
+        when(mWindowAndroid.getContext()).thenReturn(new WeakReference<>(mActivity));
+        when(mBottomSheetController.requestShowContentWithResult(any(), anyBoolean()))
+                .thenReturn(ShowContentResult.FAILED);
+
+        assertFalse(mBridge.show("password", "test@email.com"));
+        verify(mBottomSheetController).requestShowContentWithResult(any(), eq(true));
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean());
+        verify(mBottomSheetController, never()).hideContent(any(), anyBoolean(), anyInt());
         verify(mTestNativePointer).release();
 
         mBridge.onDismissed(/* passwordAccepted= */ false);

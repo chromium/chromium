@@ -21,6 +21,7 @@ import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.ShowContentResult;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.components.prefs.PrefService;
@@ -149,12 +150,18 @@ class TouchToFillPasswordGenerationCoordinator {
         setUpModelChangeProcessors(model, mTouchToFillPasswordGenerationView);
 
         mBottomSheetController.addObserver(mBottomSheetObserver);
-        if (mBottomSheetController.requestShowContent(mTouchToFillPasswordGenerationView, true)) {
+        @ShowContentResult
+        int result =
+                mBottomSheetController.requestShowContentWithResult(
+                        mTouchToFillPasswordGenerationView, /* animate= */ true);
+        if (result == ShowContentResult.SHOWN) {
             hideKeyboard();
             return true;
         }
         TouchToFillPasswordGenerationView view = detachView();
-        if (view != null) {
+        if (result == ShowContentResult.QUEUED && view != null) {
+            // Retract the queued sheet so it does not remain in the controller's queue after
+            // aborting show().
             mBottomSheetController.hideContent(view, /* animate= */ false);
         }
         return false;
