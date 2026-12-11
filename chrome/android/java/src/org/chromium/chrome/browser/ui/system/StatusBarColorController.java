@@ -5,12 +5,10 @@
 package org.chromium.chrome.browser.ui.system;
 
 import android.app.Activity;
-import android.app.ActivityManager;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.os.Build;
-import android.view.View;
 import android.view.Window;
 
 import androidx.annotation.ColorInt;
@@ -57,13 +55,10 @@ import org.chromium.chrome.browser.ui.theme.ChromeSemanticColorUtils;
 import org.chromium.components.browser_ui.desktop_windowing.DesktopWindowStateManager;
 import org.chromium.components.browser_ui.styles.ChromeColors;
 import org.chromium.components.browser_ui.widget.scrim.ScrimProperties;
-import org.chromium.ui.UiUtils;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeSystemBarColorHelper;
+import org.chromium.ui.edge_to_edge.StatusBarColorUtils;
 import org.chromium.ui.util.ColorUtils;
-
-import java.util.Map;
-import java.util.WeakHashMap;
 
 /**
  * Maintains the status bar color for a {@link Window}.
@@ -80,31 +75,6 @@ public class StatusBarColorController
                 TopResumedActivityChangedObserver {
     public static final @ColorInt int UNDEFINED_STATUS_BAR_COLOR = Color.TRANSPARENT;
     public static final @ColorInt int DEFAULT_STATUS_BAR_COLOR = Color.argb(0x01, 0, 0, 0);
-
-    private static final class TaskDescriptionColors {
-        final @ColorInt int mPrimaryColor;
-        final @ColorInt int mBackgroundColor;
-
-        TaskDescriptionColors(@ColorInt int primaryColor, @ColorInt int backgroundColor) {
-            mPrimaryColor = primaryColor;
-            mBackgroundColor = backgroundColor;
-        }
-
-        @Override
-        public boolean equals(@Nullable Object obj) {
-            return obj instanceof TaskDescriptionColors other
-                    && mPrimaryColor == other.mPrimaryColor
-                    && mBackgroundColor == other.mBackgroundColor;
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * mPrimaryColor + mBackgroundColor;
-        }
-    }
-
-    private static final Map<Activity, TaskDescriptionColors> sTaskDescriptionColors =
-            new WeakHashMap<>();
 
     /** Provides the base status bar color. */
     public interface StatusBarColorProvider {
@@ -674,16 +644,7 @@ public class StatusBarColorController
             @Nullable EdgeToEdgeSystemBarColorHelper edgeToEdgeSystemBarColorHelper,
             Activity activity,
             @ColorInt int color) {
-        TaskDescriptionColors currentColors = sTaskDescriptionColors.get(activity);
-        @ColorInt
-        int backgroundColor =
-                currentColors != null ? currentColors.mBackgroundColor : Color.TRANSPARENT;
-        setStatusBarColor(
-                edgeToEdgeSystemBarColorHelper,
-                activity,
-                color,
-                /* forceLightIconColor= */ false,
-                backgroundColor);
+        StatusBarColorUtils.setStatusBarColor(edgeToEdgeSystemBarColorHelper, activity, color);
     }
 
     /**
@@ -695,8 +656,8 @@ public class StatusBarColorController
      * @param activity The current Activity.
      * @param color The color that the status bar should be set to.
      * @param forceLightIconColor Force to use light icon color.
-     * @param taskDescriptionBackgroundColor The background color for {@link
-     *     ActivityManager.TaskDescription} on Android T+ (or {@link Color#TRANSPARENT} if unset).
+     * @param taskDescriptionBackgroundColor The background color for the task description on
+     *     Android T+ (or {@link Color#TRANSPARENT} if unset).
      */
     static void setStatusBarColor(
             @Nullable EdgeToEdgeSystemBarColorHelper edgeToEdgeSystemBarColorHelper,
@@ -704,39 +665,12 @@ public class StatusBarColorController
             @ColorInt int color,
             boolean forceLightIconColor,
             @ColorInt int taskDescriptionBackgroundColor) {
-        Window window = activity.getWindow();
-        final View root = window.getDecorView().getRootView();
-        boolean needsDarkStatusBarIcons = !ColorUtils.shouldUseLightForegroundOnBackground(color);
-        // The helper is the single source of truth whenever it is allowed to color the status
-        // bar. Otherwise fall back to writing the window directly, matching legacy Tabbed Chrome.
-        if (edgeToEdgeSystemBarColorHelper != null
-                && edgeToEdgeSystemBarColorHelper.canSetStatusBarColor()) {
-            edgeToEdgeSystemBarColorHelper.setStatusBarColor(color, forceLightIconColor);
-        } else {
-            UiUtils.setStatusBarIconColor(root, needsDarkStatusBarIcons);
-            UiUtils.setStatusBarColor(window, color);
-        }
-
-        @ColorInt int opaqueColor = ColorUtils.getOpaqueColor(color);
-        TaskDescriptionColors newColors =
-                new TaskDescriptionColors(opaqueColor, taskDescriptionBackgroundColor);
-
-        if (!newColors.equals(sTaskDescriptionColors.get(activity))) {
-            sTaskDescriptionColors.put(activity, newColors);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ActivityManager.TaskDescription.Builder builder =
-                        new ActivityManager.TaskDescription.Builder()
-                                .setPrimaryColor(opaqueColor)
-                                .setStatusBarColor(opaqueColor);
-                if (taskDescriptionBackgroundColor != Color.TRANSPARENT) {
-                    builder.setBackgroundColor(taskDescriptionBackgroundColor);
-                }
-                activity.setTaskDescription(builder.build());
-            } else {
-                activity.setTaskDescription(
-                        new ActivityManager.TaskDescription(null, null, opaqueColor));
-            }
-        }
+        StatusBarColorUtils.setStatusBarColor(
+                edgeToEdgeSystemBarColorHelper,
+                activity,
+                color,
+                forceLightIconColor,
+                taskDescriptionBackgroundColor);
     }
 
     /**
