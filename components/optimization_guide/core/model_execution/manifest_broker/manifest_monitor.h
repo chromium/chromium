@@ -21,6 +21,7 @@
 #include "base/task/updateable_sequenced_task_runner.h"
 #include "base/thread_annotations.h"
 #include "base/time/time.h"
+#include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/optimization_guide/core/model_execution/performance_class.h"
@@ -35,14 +36,33 @@ namespace optimization_guide {
 // Notifies an observer when the manifest changes.
 class ManifestMonitor {
  public:
+  using ManifestCallback = base::RepeatingCallback<void(
+      base::expected<Manifest, Manifest::ParseError>)>;
+
+  // Outcome of loading and validating the on-device model manifest file.
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  // LINT.IfChange(OnDeviceModelManifestLoadOutcome)
+  enum class LoadOutcome {
+    kSuccess = 0,
+    kFileNotFound = 1,
+    kProtoParseError = 2,
+    kDuplicateIdentifier = 3,
+    kMissingIdentifier = 4,
+    kConflictingComponent = 5,
+    kInvalidUiMetadata = 6,
+    kMaxValue = kInvalidUiMetadata,
+  };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:OnDeviceModelManifestLoadOutcome)
+
   ManifestMonitor(PrefService& local_state,
                   PerformanceClassifier& performance_classifier,
                   ManifestMonitorDelegate& delegate);
   ~ManifestMonitor();
 
-  // Sets the callback to be called when the manifest changes.
+  // Sets the callback to be called when the manifest or load error changes.
   // This is called once the ManifestBrokerState is fully constructed.
-  void SetCallback(base::RepeatingClosure on_manifest_changed);
+  void SetCallback(ManifestCallback on_manifest_changed);
 
   // Increases the task priority for loading the manifest.
   void RaiseLoadPriority();
@@ -84,7 +104,7 @@ class ManifestMonitor {
 
   // Outputs:
   std::optional<Manifest> manifest_;
-  base::RepeatingClosure on_manifest_changed_;
+  ManifestCallback on_manifest_changed_;
 
   scoped_refptr<base::UpdateableSequencedTaskRunner> load_task_runner_;
 

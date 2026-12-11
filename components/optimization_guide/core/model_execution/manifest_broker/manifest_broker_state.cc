@@ -22,6 +22,7 @@
 #include "base/strings/to_string.h"
 #include "base/task/thread_pool.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_solution_factory.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_validation.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
@@ -267,20 +268,32 @@ void ManifestBrokerState::EnsureConsumerInitialization(
   broker_init_.QueueConsumerTask(std::move(callback));
 }
 
-void ManifestBrokerState::OnManifestUpdated() {
+void ManifestBrokerState::OnManifestUpdated(
+    base::expected<Manifest, Manifest::ParseError> manifest) {
   TRACE_EVENT("optimization_guide", "ManifestBrokerState::OnManifestUpdated");
-  CHECK(manifest_monitor_.manifest().has_value());
   manifest_initialization_complete_ = false;
+  if (!manifest.has_value()) {
+    // Errors only arrive before any manifest is selected, so finish init with
+    // features unavailable and leave installed models alone.
+    CHECK(!asset_manager_);
+    model_broker_impl_.SetFeatureConfigs({});
+    for (mojom::OnDeviceFeature feature : OnDeviceFeatureSet::All()) {
+      model_broker_impl_.GetSolutionProvider(feature).Update(base::unexpected(
+          OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled));
+    }
+    FinishManifestInitialization();
+    NotifyObserversOfBrokerStateChange();
+    return;
+  }
 
-  model_broker_impl_.SetFeatureConfigs(
-      GetFeatureConfigs(*manifest_monitor_.manifest()));
+  model_broker_impl_.SetFeatureConfigs(GetFeatureConfigs(*manifest));
 
   // Init will complete the first time we finish loading all available assets
   // for a manifest.
-  const bool has_assets = manifest_monitor_.manifest()->HasAssets();
+  const bool has_assets = manifest->HasAssets();
   auto factory = std::make_unique<ManifestSolutionFactory>(
-      *manifest_monitor_.manifest(), model_broker_impl_, usage_tracker_,
-      service_client_, access_controller_, performance_classifier_,
+      std::move(*manifest), model_broker_impl_, usage_tracker_, service_client_,
+      access_controller_, performance_classifier_,
       base::BindOnce(&ManifestBrokerState::OnSolutionFactoryInit,
                      weak_ptr_factory_.GetWeakPtr(), has_assets),
       base::BindRepeating(
@@ -296,13 +309,17 @@ void ManifestBrokerState::OnManifestUpdated() {
   NotifyObserversOfBrokerStateChange();
 }
 
-void ManifestBrokerState::OnSolutionFactoryInit(bool has_assets) {
-  TRACE_EVENT("optimization_guide",
-              "ManifestBrokerState::OnSolutionFactoryInit");
+void ManifestBrokerState::FinishManifestInitialization() {
   manifest_initialization_complete_ = true;
   delegate_->SetDiskSpaceCheckPriority(
       ManifestMonitorDelegate::DiskSpaceCheckReason::kInitialization,
       /*user_visible=*/false);
+  broker_init_.Complete(GetPossibleOnDeviceCapabilities());
+}
+
+void ManifestBrokerState::OnSolutionFactoryInit(bool has_assets) {
+  TRACE_EVENT("optimization_guide",
+              "ManifestBrokerState::OnSolutionFactoryInit");
   if (!broker_init_.is_complete()) {
     base::UmaHistogramLongTimes100(
         base::StrCat(
@@ -310,7 +327,7 @@ void ManifestBrokerState::OnSolutionFactoryInit(bool has_assets) {
              has_assets ? "ActiveManifest" : "UninstallManifest"}),
         construction_timer_.Elapsed());
   }
-  broker_init_.Complete(GetPossibleOnDeviceCapabilities());
+  FinishManifestInitialization();
 
   if (manifest_monitor_.manifest().has_value()) {
     const auto& manifest = *manifest_monitor_.manifest();
@@ -325,8 +342,7 @@ void ManifestBrokerState::OnSolutionFactoryInit(bool has_assets) {
 
 on_device_model::Capabilities
 ManifestBrokerState::GetPossibleOnDeviceCapabilities() const {
-  CHECK(manifest_monitor_.manifest().has_value());
-  // `ManifestMonitor` only selects a manifest after perf class is available.
+  // `ManifestMonitor` only notifies after perf class is available.
   CHECK(performance_classifier_.IsPerformanceClassAvailable());
   return performance_classifier_.GetPossibleOnDeviceCapabilities();
 }

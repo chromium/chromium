@@ -69,7 +69,7 @@ class Manifest final {
     kInsufficientDisk = 1,
     kDisallowedByPolicy = 2,
     kDeviceNotCapable = 3,
-    kParseError = 4,
+    // kParseError = 4,  // Obsolete: load errors no longer uninstall assets.
     kDisallowedByUser = 5,
     kObsolete = 6,
     kEvicted = 7,

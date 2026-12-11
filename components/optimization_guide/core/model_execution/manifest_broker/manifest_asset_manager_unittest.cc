@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -23,16 +24,19 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
+#include "base/time/time.h"
 #include "base/version.h"
 #include "components/optimization_guide/core/model_execution/configs/manifest_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_broker_state.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/fake_manifest_broker.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/manifest_component_directory.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/scenario_builder.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/test/test_manifest_asset_manager_component_state.h"
+#include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_model_names.h"
 #include "components/optimization_guide/core/model_execution/on_device_prefs.h"
 #include "components/optimization_guide/core/model_execution/test/mock_download_progress_observer.h"
@@ -173,6 +177,22 @@ class ManifestAssetManagerTest : public testing::Test {
  public:
   void UpdateManifest(const DummyManifest& manifest) {
     component_state_.UpdateManifest(manifest.BuildAsset());
+  }
+
+  void UpdateCorruptManifest() {
+    std::unique_ptr<ManifestComponentDirectory> manifest_dir =
+        DummyManifest().BuildAsset();
+    ASSERT_TRUE(base::WriteFile(manifest_dir->path().Append(kManifestFileName),
+                                "corrupt"));
+    component_state_.UpdateManifest(std::move(manifest_dir));
+  }
+
+  OnDeviceModelEligibilityReason WaitForEligibility(
+      mojom::OnDeviceFeature feature) {
+    base::test::TestFuture<OnDeviceModelEligibilityReason> future;
+    manifest_broker_state_->GetOnDeviceModelEligibilityAsync(
+        feature, {}, future.GetCallback());
+    return future.Get();
   }
 
   void MakeAssetInstallable(const DummyAsset& asset) {
@@ -744,6 +764,92 @@ TEST_F(ManifestAssetManagerTest, UninstallsWhenRunningOutOfDiskSpace) {
   histogram_tester.ExpectUniqueSample(
       "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
       Manifest::UninstallReason::kInsufficientDisk, 1);
+}
+
+TEST_F(ManifestAssetManagerTest, DoesNotUninstallOnManifestParseError) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  SimulateShutdown();
+
+  base::HistogramTester histogram_tester;
+  UpdateCorruptManifest();
+  Startup();
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
+  task_environment_.FastForwardBy(base::Seconds(11));
+  EXPECT_FALSE(component_state_.WasUninstallRequested(asset.public_key));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+      ManifestMonitor::LoadOutcome::kProtoParseError, 1);
+
+  // Disabling the setting still uninstalls after the parse error.
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
+  histogram_tester.ExpectUniqueSample(
+      "OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.Unknown",
+      Manifest::UninstallReason::kDisallowedByUser, 1);
+}
+
+TEST_F(ManifestAssetManagerTest,
+       MidSessionManifestParseErrorPreservesValidManifest) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  base::WeakPtr<ModelClient> client =
+      WaitForClient(mojom::OnDeviceFeature::kCompose);
+  ASSERT_TRUE(client);
+
+  base::HistogramTester histogram_tester;
+  UpdateCorruptManifest();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return histogram_tester.GetBucketCount(
+               "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+               ManifestMonitor::LoadOutcome::kProtoParseError) == 1;
+  }));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  EXPECT_TRUE(client);
+  EXPECT_EQ(manifest_broker_state_->GetOnDeviceModelEligibility(
+                mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kSuccess);
+  EXPECT_FALSE(component_state_.WasUninstallRequested(asset.public_key));
+}
+
+TEST_F(ManifestAssetManagerTest,
+       RecoversFromManifestParseErrorWhenValidManifestArrives) {
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  Startup();
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  SimulateShutdown();
+
+  base::HistogramTester histogram_tester;
+  UpdateCorruptManifest();
+  Startup();
+  EXPECT_EQ(WaitForEligibility(mojom::OnDeviceFeature::kCompose),
+            OnDeviceModelEligibilityReason::kFeatureExecutionNotEnabled);
+
+  UpdateManifest(DummyManifest().Add(asset));
+  EXPECT_TRUE(component_state_.WaitForRegistration(asset.ToInstallTarget()));
+  EXPECT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  // The kept model is reused without uninstalling or downloading it again.
+  EXPECT_FALSE(component_state_.WasUninstallRequested(asset.public_key));
+  EXPECT_FALSE(component_state_.WasOnDemandUpdateRequested(asset.public_key));
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+      ManifestMonitor::LoadOutcome::kProtoParseError, 1);
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+      ManifestMonitor::LoadOutcome::kSuccess, 1);
 }
 
 TEST_F(ManifestAssetManagerTest, DoesNotInstallWhenFeatureNotEnabled) {

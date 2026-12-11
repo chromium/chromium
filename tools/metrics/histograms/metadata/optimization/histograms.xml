@@ -2088,6 +2088,17 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="OptimizationGuide.OnDeviceModel.ManifestLoadOutcome"
+    enum="OnDeviceModelManifestLoadOutcome" expires_after="2027-06-10">
+  <owner>msw@chromium.org</owner>
+  <owner>wittman@chromium.org</owner>
+  <summary>
+    Records the outcome of reading, parsing, and validating the on-device model
+    manifest file. Recorded once per manifest load attempt when
+    `ManifestMonitor::OnManifestLoaded()` runs.
+  </summary>
+</histogram>
+
 <histogram name="OptimizationGuide.OnDeviceModel.MidSessionLowDiskDrop"
     enum="OnDeviceModelMidSessionLowDiskDrop" expires_after="2027-06-01">
   <owner>zekunjiang@google.com</owner>

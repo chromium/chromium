@@ -10,12 +10,14 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/task_traits.h"
 #include "base/task/thread_pool.h"
 #include "base/task/updateable_sequenced_task_runner.h"
 #include "base/trace_event/trace_event.h"
+#include "base/types/expected.h"
 #include "build/branding_buildflags.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/disk_space_status.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
@@ -72,6 +74,28 @@ bool IsAllowedByUserSetting(const PrefService& local_state) {
       model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled);
 }
 
+ManifestMonitor::LoadOutcome ToLoadOutcome(
+    const base::expected<Manifest, Manifest::ParseError>& manifest) {
+  if (manifest.has_value()) {
+    return ManifestMonitor::LoadOutcome::kSuccess;
+  }
+  switch (manifest.error()) {
+    case Manifest::ParseError::kFileNotFound:
+      return ManifestMonitor::LoadOutcome::kFileNotFound;
+    case Manifest::ParseError::kProtoParseError:
+      return ManifestMonitor::LoadOutcome::kProtoParseError;
+    case Manifest::ParseError::kDuplicateIdentifier:
+      return ManifestMonitor::LoadOutcome::kDuplicateIdentifier;
+    case Manifest::ParseError::kMissingIdentifier:
+      return ManifestMonitor::LoadOutcome::kMissingIdentifier;
+    case Manifest::ParseError::kConflictingComponent:
+      return ManifestMonitor::LoadOutcome::kConflictingComponent;
+    case Manifest::ParseError::kInvalidUiMetadata:
+      return ManifestMonitor::LoadOutcome::kInvalidUiMetadata;
+  }
+  NOTREACHED();
+}
+
 }  // namespace
 
 ManifestMonitor::ManifestMonitor(PrefService& local_state,
@@ -111,7 +135,7 @@ ManifestMonitor::~ManifestMonitor() {
               perfetto::TerminatingFlow::FromPointer(this));
 }
 
-void ManifestMonitor::SetCallback(base::RepeatingClosure on_manifest_changed) {
+void ManifestMonitor::SetCallback(ManifestCallback on_manifest_changed) {
   on_manifest_changed_ = std::move(on_manifest_changed);
   OnInputsChanged();
 }
@@ -191,17 +215,16 @@ void ManifestMonitor::UseUninstallManifest(Manifest::UninstallReason reason) {
               perfetto::Flow::FromPointer(this));
   if (!manifest_ || manifest_->HasAssets()) {
     manifest_.emplace(reason);
-    on_manifest_changed_.Run();
+    on_manifest_changed_.Run(*manifest_);
   }
 }
 
 void ManifestMonitor::OnManifestLoaded(
     base::expected<Manifest, Manifest::ParseError> manifest) {
   TRACE_EVENT("optimization_guide", "ManifestMonitor::OnManifestLoaded");
-  if (!manifest.has_value()) {
-    UseUninstallManifest(Manifest::UninstallReason::kParseError);
-    return;
-  }
+  base::UmaHistogramEnumeration(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome",
+      ToLoadOutcome(manifest));
   if (!IsAllowedByPolicy(*local_state_)) {
     UseUninstallManifest(Manifest::UninstallReason::kDisallowedByPolicy);
     return;
@@ -210,8 +233,19 @@ void ManifestMonitor::OnManifestLoaded(
     UseUninstallManifest(Manifest::UninstallReason::kDisallowedByUser);
     return;
   }
+  if (!manifest.has_value()) {
+    // Report load failures only before any manifest is selected, so a loaded
+    // valid or uninstall manifest stays active.
+    // TODO(crbug.com/590201016): Reject invalid manifests at install time so
+    // the last valid manifest stays on disk and features also work after
+    // restarts.
+    if (!manifest_) {
+      on_manifest_changed_.Run(base::unexpected(manifest.error()));
+    }
+    return;
+  }
   manifest_.emplace(std::move(manifest.value()));
-  on_manifest_changed_.Run();
+  on_manifest_changed_.Run(*manifest_);
 }
 
 std::vector<mojom::BrokerPropertyInfoPtr> ManifestMonitor::GetBrokerProperties()

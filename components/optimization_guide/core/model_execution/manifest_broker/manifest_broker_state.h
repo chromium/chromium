@@ -10,14 +10,15 @@
 #include <utility>
 #include <vector>
 
-#include "base/functional/callback_forward.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/timer/elapsed_timer.h"
+#include "base/types/expected.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_validation.h"
@@ -118,8 +119,11 @@ class ManifestBrokerState final : public OnDeviceCapability,
   // Refreshes stale disk-space status and runs `callback` once updated (or
   // immediately if `asset_manager_` is not yet created or status is fresh).
   void EnsureDiskSpaceEvaluated(base::OnceClosure callback);
-  // Called by ManifestMonitor whenever the Manifest is updated.
-  void OnManifestUpdated();
+  // Called by ManifestMonitor whenever the manifest or load error is updated.
+  void OnManifestUpdated(
+      base::expected<Manifest, Manifest::ParseError> manifest);
+  // Clears initialization disk-check priority and resolves queued init tasks.
+  void FinishManifestInitialization();
   // Called whenever a ManifestSolutionFactory finishes loading its initial
   // asset states and solution configs.
   void OnSolutionFactoryInit(bool has_assets);
