@@ -5,7 +5,7 @@ Version: 1.4
 Revision: 99623ef7097352da7993ba614161fd6a311e046e
 Update Mechanism: Manual
 License: Zlib, Info-ZIP
-License File: src/MiniZip64_info.txt, src/LICENSE.Info-Zip
+License File: LICENSE, src/LICENSE.Info-Zip
 Shipped: yes
 Security Critical: yes
 CPEPrefix: cpe:/a:minizip_project:minizip
@@ -37,3 +37,6 @@ Update commit hashes in crowbar.txtpb, then run from this directory:
 crowbar build --no-dry-run ./
 copy.bara.sky lists every file it imports. If the new upstream version adds a
 file Chromium needs, add it there and to the minizip targets in BUILD.gn.
+LICENSE contains the copyright notice and Zlib license section extracted from
+src/MiniZip64_info.txt (without the README/changelog/credits prose); refresh it
+if the copyright or license section of src/MiniZip64_info.txt changes.
