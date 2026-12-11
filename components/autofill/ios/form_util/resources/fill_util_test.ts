@@ -26,6 +26,7 @@ fillApi.addFunction(
     'getCanonicalActionForForm', fillUtil.getCanonicalActionForForm);
 fillApi.addFunction(
     'getOptionStringsFromElement', fillUtil.getOptionStringsFromElement);
+fillApi.addFunction('getRootEditableElement', fillUtil.getRootEditableElement);
 fillApi.addFunction('getUniqueID', fillUtil.getUniqueID);
 fillApi.addFunction('hasTagName', inferenceUtil.hasTagName);
 fillApi.addFunction(

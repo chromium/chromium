@@ -1399,8 +1399,8 @@ TEST_P(FormContentEditableTest, FocusContentEditable) {
 }
 
 // Tests that focusing a child element inside a contenteditable container
-// correctly delivers a focus form activity event when enabled, and no event
-// when disabled.
+// normalizes the activity to the outermost editing host when enabled, and
+// delivers no event when disabled.
 TEST_P(FormContentEditableTest, FocusContentEditableChildElement) {
   LoadHtml(@"<div contenteditable='true' id='editable'>"
            @"Hello <b id='child'>world</b></div>");
@@ -1421,7 +1421,52 @@ TEST_P(FormContentEditableTest, FocusContentEditableChildElement) {
               info->form_activity.type);
     EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
               info->form_activity.field_type);
-    EXPECT_EQ("world", info->form_activity.value);
+    EXPECT_EQ("editable", info->form_activity.field_identifier);
+    EXPECT_EQ("Hello world", info->form_activity.value);
+  } else {
+    // Use 50ms to reduce waiting time for expected timeout.
+    EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{
+      return block_observer->form_activity_info() != nullptr;
+    }));
+  }
+}
+
+// Tests that non-form `contenteditable` hosts with native `.type` or `.value`
+// DOM properties (such as `<button>` or `<ol type='a'>`) still report
+// `kContentEditable` and `textContent` rather than leaking `.type`/`.value`.
+TEST_P(FormContentEditableTest,
+       FocusNonFormContentEditableIgnoresNativeTypeAndValue) {
+  LoadHtml(@"<button contenteditable='true' id='btn'>Button text</button>"
+           @"<ol contenteditable='true' id='list' type='a'>List text</ol>");
+  ASSERT_FALSE(observer_->form_activity_info());
+  ExecuteJavaScript(@"var btn = document.getElementById('btn');"
+                    @"btn.focus();"
+                    @"btn.dispatchEvent(new Event('focus', {bubbles: true}));");
+  TestFormActivityObserver* block_observer = observer_.get();
+  if (IsParamFeatureEnabled()) {
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      return block_observer->form_activity_info() != nullptr;
+    }));
+    TestFormActivityInfo* info = observer_->form_activity_info();
+    ASSERT_TRUE(info);
+    EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
+              info->form_activity.field_type);
+    EXPECT_EQ("btn", info->form_activity.field_identifier);
+    EXPECT_EQ("Button text", info->form_activity.value);
+
+    ExecuteJavaScript(
+        @"var list = document.getElementById('list');"
+        @"list.focus();"
+        @"list.dispatchEvent(new Event('focus', {bubbles: true}));");
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, ^{
+      return block_observer->form_activity_info() != nullptr &&
+             block_observer->form_activity_info()
+                     ->form_activity.field_identifier == "list";
+    }));
+    info = observer_->form_activity_info();
+    EXPECT_EQ(FormActivityParams::FieldType::kContentEditable,
+              info->form_activity.field_type);
+    EXPECT_EQ("List text", info->form_activity.value);
   } else {
     // Use 50ms to reduce waiting time for expected timeout.
     EXPECT_FALSE(WaitUntilConditionOrTimeout(base::Milliseconds(50), ^{

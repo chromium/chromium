@@ -175,20 +175,6 @@ function isAutofillTrackFormMutationsOptimizationEnabled(): boolean {
   return (window as any).gCrWebPlaceholderTrackFormMutationsOptimization;
 }
 
-
-
-/**
- * Returns true if element1 and element2 have an ancestor/descendant
- * (parent-child) relationship directly or indirectly.
- */
-function areElementsRelated(
-    element1: Element|null, element2: Element|null): boolean {
-  if (!element1 || !element2) {
-    return false;
-  }
-  return element1.contains(element2) || element2.contains(element1);
-}
-
 /**
  * Schedule `mesg` to be sent on next runloop.
  * If called multiple times on the same runloop, only the last message is really
@@ -247,6 +233,14 @@ function formActivity(evt: Event): void {
       return;
     }
   }
+  const isTargetEditable = fillUtil.isContentEditable(target);
+  const isNonFormEditable = isTargetEditable && !FORM_TAGS.has(target.tagName);
+  // Normalize `contenteditable` descendants to their outermost editing host so
+  // every event in an editing session carries the same `fieldRendererID`
+  // (`b/584819808`).
+  if (isNonFormEditable) {
+    target = fillUtil.getRootEditableElement(target)!;
+  }
   if (evt.type !== 'blur') {
     lastFocusedElement = document.activeElement;
   }
@@ -254,9 +248,10 @@ function formActivity(evt: Event): void {
     wasEditedByUser.set(target, evt.isTrusted);
   }
 
-  const isTargetEditable = fillUtil.isContentEditable(target);
-  if (evt.target !== lastFocusedElement &&
-      (!isTargetEditable || !areElementsRelated(lastFocusedElement, target))) {
+  const isRelatedEditable = isNonFormEditable && lastFocusedElement !== null &&
+      !FORM_TAGS.has(lastFocusedElement.tagName) &&
+      fillUtil.getRootEditableElement(lastFocusedElement) === target;
+  if (evt.target !== lastFocusedElement && !isRelatedEditable) {
     return;
   }
   const form =
@@ -266,11 +261,15 @@ function formActivity(evt: Event): void {
   const formRendererID = fillUtil.getUniqueID(form);
   const fieldRendererID = fillUtil.getUniqueID(field);
 
-  let fieldType = 'type' in target ? target.type : '';
+  let fieldType = !isNonFormEditable && 'type' in target &&
+          typeof target.type === 'string' ?
+      target.type :
+      '';
   if (!fieldType && isTargetEditable) {
     fieldType = 'contenteditable';
   }
-  const fieldValue = 'value' in target ?
+  const fieldValue = !isNonFormEditable && 'value' in target &&
+          typeof target.value === 'string' ?
       target.value :
       (isTargetEditable ? (target.textContent ?? '') : '');
 

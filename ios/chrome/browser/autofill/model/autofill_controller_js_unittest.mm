@@ -11,6 +11,7 @@
 #import "base/strings/sys_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/with_feature_override.h"
 #import "components/autofill/core/common/autofill_constants.h"
 #import "components/autofill/core/common/autofill_features.h"
 #import "components/autofill/ios/browser/autofill_java_script_feature.h"
@@ -1956,6 +1957,69 @@ TEST_F(AutofillControllerJsTest, FillActiveFormField) {
                            newValue]))
       << "A non-form element's value should changed.";
 }
+
+class AutofillControllerContentEditableJsTest
+    : public base::test::WithFeatureOverride,
+      public AutofillControllerJsTest {
+ public:
+  AutofillControllerContentEditableJsTest()
+      : base::test::WithFeatureOverride(kAutofillSupportContentEditableIos) {}
+};
+
+// Tests that `fillActiveFormField` resolves the outermost `contenteditable`
+// editing host when a nested `contenteditable` descendant is focused (without
+// stamping a throwaway renderer ID onto the inner descendant), and rejects the
+// fill when `kAutofillSupportContentEditableIos` is disabled.
+TEST_P(AutofillControllerContentEditableJsTest,
+       FillActiveFormFieldNestedContentEditable) {
+  web::test::LoadHtml(
+      @"<html><body>"
+       "<div id='outer' contenteditable='true'>Outer "
+       "  <div id='inner' contenteditable='true' tabindex='0'>Inner</div>"
+       "</div>"
+       "</body></html>",
+      web_state());
+  ASSERT_TRUE(WaitForMainFrame());
+
+  // Inject `fill_util_test` into the isolated content world so `outer` can be
+  // assigned a renderer ID even when `kAutofillSupportContentEditableIos` is
+  // disabled (when `form_handlers.ts` skips `contenteditable` focus events).
+  ExecuteJavaScript(web::test::GetPageScript(@"fill_util_test"));
+  ExecuteJavaScript(@"const outer = document.getElementById('outer');"
+                    @"__gCrWeb.getRegisteredApi('fill_test_api')."
+                    @"    getFunction('setUniqueIDIfNeeded')(outer);"
+                    @"window.__inner = document.getElementById('inner');"
+                    @"window.__inner.focus();");
+  ASSERT_NSEQ(@"inner", ExecuteJavaScript(@"document.activeElement.id"));
+
+  id filled =
+      ExecuteJavaScript(@"const outerId = document.getElementById('outer')."
+                        @"    getAttribute('__gCrUniqueID');"
+                        @"const data = {"
+                        @"  'value': 'Filled',"
+                        @"  'renderer_id': outerId,"
+                        @"  'should_insert_at_cursor': false,"
+                        @"};"
+                        @"__gCrWeb.getRegisteredApi('autofill')."
+                        @"    getFunction('fillActiveFormField')(data);");
+  EXPECT_NSEQ(
+      [NSNull null],
+      ExecuteJavaScript(@"window.__inner.getAttribute('__gCrUniqueID')"));
+  if (IsParamFeatureEnabled()) {
+    EXPECT_NSEQ(@YES, filled);
+    EXPECT_NSEQ(
+        @"Filled",
+        ExecuteJavaScript(@"document.getElementById('outer').textContent"));
+  } else {
+    EXPECT_NSEQ(@NO, filled);
+    EXPECT_NSEQ(
+        @"Outer   Inner",
+        ExecuteJavaScript(@"document.getElementById('outer').textContent"));
+  }
+}
+
+INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(
+    AutofillControllerContentEditableJsTest);
 
 TEST_F(AutofillControllerJsTest, FillSpecificFormField) {
   web::test::LoadHtml(kHTMLForTestingElements, web_state());

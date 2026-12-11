@@ -738,6 +738,89 @@ TEST_P(FillContentEditableJsTest, FillContentEditableReplaceContent) {
   }
 }
 
+// Tests that `getRootEditableElement` returns the outermost `contenteditable`
+// ancestor, respecting `contenteditable='false'` boundaries.
+TEST_P(FillContentEditableJsTest, GetRootEditableElement) {
+  LoadHtml(@"<div id='plain'>Plain</div>"
+           @"<div id='outer' contenteditable='true'>"
+           @"  <div id='inner' contenteditable='true'>"
+           @"    <b id='child'>Bold</b>"
+           @"  </div>"
+           @"  <div contenteditable='false'>"
+           @"    <div id='isolated' contenteditable='true'>"
+           @"      <span id='isolated_child'>Text</span>"
+           @"    </div>"
+           @"  </div>"
+           @"</div>");
+
+  id plain_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')(document.getElementById('plain'))"
+      @"?.id ?? null;");
+  id child_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')(document.getElementById('child'))"
+      @"?.id ?? null;");
+  id inner_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')(document.getElementById('inner'))"
+      @"?.id ?? null;");
+  id isolated_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')("
+      @"document.getElementById('isolated_child'))?.id ?? null;");
+
+  EXPECT_NSEQ(plain_root, [NSNull null]);
+  if (IsParamFeatureEnabled()) {
+    EXPECT_NSEQ(child_root, @"outer");
+    EXPECT_NSEQ(inner_root, @"outer");
+    EXPECT_NSEQ(isolated_root, @"isolated");
+  } else {
+    EXPECT_NSEQ(child_root, [NSNull null]);
+    EXPECT_NSEQ(inner_root, [NSNull null]);
+    EXPECT_NSEQ(isolated_root, [NSNull null]);
+  }
+}
+
+// Tests that `getRootEditableElement` and `isContentEditable` are resilient to
+// `HTMLFormElement` DOM clobbering via named `parentElement` and
+// `isContentEditable` descendants.
+TEST_P(FillContentEditableJsTest, GetRootEditableElementDomClobbering) {
+  LoadHtml(@"<div id='outer' contenteditable='true'>"
+           @"  <form id='clobbered_parent'>"
+           @"    <fieldset id='child_fieldset' name='parentElement'></fieldset>"
+           @"  </form>"
+           @"</div>"
+           @"<form id='clobbered_editable'>"
+           @"  <input name='isContentEditable'/>"
+           @"  <div id='inner_editable' contenteditable='true'>"
+           @"    <span id='inner_child'>Text</span>"
+           @"  </div>"
+           @"</form>");
+
+  id clobbered_parent_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')("
+      @"document.getElementById('child_fieldset'))?.id ?? null;");
+  id clobbered_form_editable =
+      ExecuteJavaScript(@"__gCrWeb.getRegisteredApi('fill_test_api')."
+                        @"getFunction('isContentEditable')("
+                        @"document.getElementById('clobbered_editable'));");
+  id inner_child_root = ExecuteJavaScript(
+      @"__gCrWeb.getRegisteredApi('fill_test_api')."
+      @"getFunction('getRootEditableElement')("
+      @"document.getElementById('inner_child'))?.id ?? null;");
+
+  EXPECT_NSEQ(clobbered_form_editable, @NO);
+  if (IsParamFeatureEnabled()) {
+    EXPECT_NSEQ(clobbered_parent_root, @"outer");
+    EXPECT_NSEQ(inner_child_root, @"inner_editable");
+  } else {
+    EXPECT_NSEQ(clobbered_parent_root, [NSNull null]);
+    EXPECT_NSEQ(inner_child_root, [NSNull null]);
+  }
+}
+
 INSTANTIATE_FEATURE_OVERRIDE_TEST_SUITE(FillContentEditableJsTest);
 
 // Sets the feature before WebState setup initializes JavaScript placeholders.

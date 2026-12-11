@@ -155,8 +155,8 @@ function extractForms(restrictUnownedFieldsToFormlessCheckout) {
 }
 
 /**
- * Resolves the target element matching `fieldID`, checking activeElement,
- * closest contenteditable container, or looking up by renderer ID.
+ * Resolves the target element matching `fieldID`, checking `activeElement` or
+ * its outermost `contenteditable` container.
  *
  * @param {number|string} fieldID Renderer ID of the target element.
  * @return {Element|null} The resolved target element, or null if not found.
@@ -167,17 +167,14 @@ function resolveActiveFieldOrEditableContainer(fieldID) {
   }
 
   const activeElement = document.activeElement;
-  if (activeElement &&
-      fieldID.toString() === fillUtil.getUniqueID(activeElement)) {
-    return activeElement;
+  const target = getElementByUniqueID(Number(fieldID));
+  if (!activeElement || !target) {
+    return null;
   }
 
-  // If activeElement is a child node inside a contenteditable host, resolve the
-  // parent contenteditable container matching fieldID.
-  const container = activeElement?.closest?.('[contenteditable]');
-  if (container && fillUtil.isContentEditable(container) &&
-      fieldID.toString() === fillUtil.getUniqueID(container)) {
-    return container;
+  if (target === activeElement ||
+      target === fillUtil.getRootEditableElement(activeElement)) {
+    return target;
   }
 
   return null;
