@@ -43,6 +43,13 @@ namespace optimization_guide {
 BASE_DECLARE_FEATURE(kOnDeviceModelIdleTimeout);
 extern const base::FeatureParam<base::TimeDelta> kOnDeviceModelIdleTimeoutParam;
 
+// Feature and parameter controlling deletion of a model's compiled caches when
+// none of the use cases that need the model were used within the period. The
+// model weights are kept; the caches are rebuilt on the next load.
+BASE_DECLARE_FEATURE(kOnDeviceModelCacheEviction);
+extern const base::FeatureParam<base::TimeDelta>
+    kOnDeviceModelCacheEvictionUnusedPeriod;
+
 // Returns the fingerprint used to validate weight caches for a model recipe
 // with `backend_type`. Weight cache files are shared across backends, so this
 // makes sure a cache written by one backend is invalidated before another
@@ -76,7 +83,7 @@ class ManifestSolutionFactory {
 
     mojo::Remote<on_device_model::mojom::OnDeviceModel> remote_;
     mojo::Remote<on_device_model::mojom::DecisionModel> decision_remote_;
-    bool has_caches = false;
+    std::optional<bool> has_caches;
   };
 
   struct AdaptationState {
@@ -213,6 +220,9 @@ class ManifestSolutionFactory {
       const proto::BaseModelRecipe& recipe) const;
   void CheckCachesExist(const std::string& asset_id,
                         base::OnceClosure on_complete);
+  // Returns whether the caches built from `asset_id` should be deleted because
+  // no use case requiring it was used recently.
+  bool ShouldEvictCaches(const std::string& asset_id) const;
   void OnCachesExistChecked(const std::string& model_id,
                             base::OnceClosure on_complete,
                             bool caches_exist);

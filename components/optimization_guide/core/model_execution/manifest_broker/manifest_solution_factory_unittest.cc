@@ -9,7 +9,9 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/json/values_util.h"
 #include "base/memory/weak_ptr.h"
+#include "base/run_loop.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
@@ -40,6 +42,8 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "services/on_device_model/public/cpp/features.h"
 #include "services/on_device_model/public/cpp/test_support/fake_service.h"
+#include "services/preferences/public/cpp/dictionary_value_update.h"
+#include "services/preferences/public/cpp/scoped_pref_update.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace optimization_guide {
@@ -326,6 +330,94 @@ TEST_F(ExampleProtoManifestSolutionFactoryTest,
        "hello max:1024"
        "TopK: 64, Temp: 1");
   EXPECT_EQ(*response.value(), expected_response);
+}
+
+// Starts the broker with a GPU model that has caches, records the "test" use
+// case as last used `time_since_last_use` ago, restarts the broker and returns
+// the response from executing the model.
+namespace {
+std::string ExecuteGpuCacheModelLastUsedAgo(
+    FakeManifestBroker& fake,
+    base::TimeDelta time_since_last_use) {
+  ScenarioBuilder(fake.component_state())
+      .AddBaseModel(
+          "gpu_model_A",
+          BaseModelRecipeArgs(
+              proto::BaseModelRecipe::BACKEND_TYPE_GPU,
+              proto::BaseModelRecipe::PERFORMANCE_HINT_FASTEST_INFERENCE,
+              /* supported_ranks= */ {},
+              /* max_tokens= */ 100),
+          FakeBaseModelAsset::Content{
+              .cache_weight = 1015,
+              .shader_cache_data = "0xcafebabe",
+          },
+          "1.0.0.1")
+      .AddUnsafeSolution("test", "gpu_model_A")
+      .Finish();
+  // Initialize the broker once so it is ready on the next startup, then
+  // backdate the last use and restart.
+  fake.Startup();
+  if (!fake.CreateSession()) {
+    ADD_FAILURE() << "Failed to create warmup session";
+    return "";
+  }
+  fake.SimulateShutdown();
+  ::prefs::ScopedDictionaryPrefUpdate(
+      &fake.local_state(),
+      model_execution::prefs::localstate::kLastUsageByFeature)
+      ->Set("test", base::TimeToValue(base::Time::Now() - time_since_last_use));
+  fake.Startup();
+  base::RunLoop().RunUntilIdle();
+
+  base::test::TestFuture<ModelBrokerClient::CreateSessionResult> session_future;
+  fake.client().CreateSession(mojom::OnDeviceFeature::kTest,
+                              SessionConfigParams{},
+                              session_future.GetCallback());
+  auto session = session_future.Take();
+  if (!session) {
+    ADD_FAILURE() << "Failed to create session";
+    return "";
+  }
+
+  proto::ExampleForTestingRequest request;
+  request.set_string_value("hello");
+  ResponseHolder response;
+  session->ExecuteModel(request, response.GetStreamingCallback());
+  EXPECT_TRUE(response.GetFinalStatus());
+  return *response.value();
+}
+}  // namespace
+
+// Test that caches are deleted when the model was not used within the cache
+// eviction period.
+TEST_F(ManifestSolutionFactoryTest, EvictsCachesOfUnusedModel) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {on_device_model::features::kOnDeviceModelGpuProgramCache,
+       on_device_model::features::kOnDeviceModelGpuWeightCache,
+       kOnDeviceModelCacheEviction},
+      {});
+  EXPECT_EQ(ExecuteGpuCacheModelLastUsedAgo(fake_, base::Days(31)),
+            "Fastest inference"
+            "hello max:1024"
+            "TopK: 64, Temp: 1");
+}
+
+// Test that caches are kept when the model was used within the cache eviction
+// period.
+TEST_F(ManifestSolutionFactoryTest, KeepsCachesOfRecentlyUsedModel) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {on_device_model::features::kOnDeviceModelGpuProgramCache,
+       on_device_model::features::kOnDeviceModelGpuWeightCache,
+       kOnDeviceModelCacheEviction},
+      {});
+  EXPECT_EQ(ExecuteGpuCacheModelLastUsedAgo(fake_, base::Days(29)),
+            "Fastest inference"
+            "Cache weight: 1015"
+            "Shader cache data: 0xcafebabe"
+            "hello max:1024"
+            "TopK: 64, Temp: 1");
 }
 
 // Test that a simple feature can be executed successfully.

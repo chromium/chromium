@@ -82,6 +82,10 @@ class UsageTracker {
   // Returns true if `use_case_name` has a recorded usage timestamp in prefs.
   bool HasUseCaseUsage(const std::string& use_case_name) const;
 
+  // Returns true if `use_case_name` was last used within `period`.
+  bool WasUseCaseUsedWithin(const std::string& use_case_name,
+                            base::TimeDelta period) const;
+
   // Returns true if `use_case_name` has an active uninstall request.
   bool IsUninstallRequested(const std::string& use_case_name) const;
 
@@ -106,8 +110,6 @@ class UsageTracker {
   void RecordUseCaseUsage(const std::string& use_case_name);
   std::optional<base::Time> GetLastUseTime(
       const std::string& use_case_name) const;
-  bool WasUseCaseUsedWithin(const std::string& use_case_name,
-                            base::TimeDelta period) const;
 
   SEQUENCE_CHECKER(sequence_checker_);
 
