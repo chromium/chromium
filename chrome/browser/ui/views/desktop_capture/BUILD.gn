@@ -176,4 +176,12 @@ source_set("browser_tests") {
     "//ui/views",
     "//ui/views:test_support",
   ]
+
+  if (use_aura) {
+    deps += [
+      "//ui/aura",
+      "//ui/compositor",
+      "//ui/wm",
+    ]
+  }
 }

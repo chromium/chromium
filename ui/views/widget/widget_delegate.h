@@ -185,7 +185,6 @@ namespace native_app_window {
 class NativeAppWindowViews;
 }
 
-
 namespace remoting {
 class MessageBoxCore;
 }
@@ -213,7 +212,6 @@ FORWARD_DECLARE_TEST(NativeWidgetAuraTest, TestPropertiesWhenAddedToLayout);
 FORWARD_DECLARE_TEST(NativeWidgetAuraTest, TransientChildModalWindowVisibility);
 FORWARD_DECLARE_TEST(NativeViewHostAuraTest,
                      FocusManagerUpdatedDuringDestruction);
-
 
 namespace test {
 FORWARD_DECLARE_TEST(DesktopWidgetTest, LockPaintAsActiveAndCloseParent);
@@ -718,8 +716,18 @@ class VIEWS_EXPORT WidgetDelegate {
   void set_use_desktop_widget_override(bool use_desktop_widget_override) {
     params_.use_desktop_widget_override = use_desktop_widget_override;
   }
+  // Note: `force_top_level_for_child_modal` implies this override, so calling
+  // `set_use_desktop_widget_override(false)` does not override it.
   bool use_desktop_widget_override() const {
-    return params_.use_desktop_widget_override;
+    return params_.use_desktop_widget_override ||
+           params_.force_top_level_for_child_modal;
+  }
+
+  void set_force_top_level_for_child_modal(bool force_top_level) {
+    params_.force_top_level_for_child_modal = force_top_level;
+  }
+  bool force_top_level_for_child_modal() const {
+    return params_.force_top_level_for_child_modal;
   }
 
   void set_desired_bounds_delegate(
@@ -807,6 +815,13 @@ class VIEWS_EXPORT WidgetDelegate {
     // when they need to be rendered beyond their parent window's boundary.
     // This setting has no effect on other platforms (e.g. ChromeOS or macOS).
     bool use_desktop_widget_override = false;
+
+    // If set to true, forces a child-modal dialog
+    // (ui::mojom::ModalType::kChild) to be created as a top-level widget
+    // (DesktopNativeWidgetAura on Windows/Linux, sibling top-level
+    // NativeWidgetAura on ChromeOS) instead of a child widget inside the parent
+    // window's Aura/layer tree.
+    bool force_top_level_for_child_modal = false;
   };
 
   // We're using a vector of OnceClosures instead of a OnceCallbackList because

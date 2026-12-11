@@ -30,11 +30,23 @@
 #include "components/enterprise/buildflags/buildflags.h"
 #include "components/enterprise/data_controls/core/browser/test_utils.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/web_modal/web_contents_modal_dialog_manager.h"
+#include "content/public/browser/desktop_media_id.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
+#include "ui/base/window_open_disposition.h"
 #include "ui/views/controls/button/md_text_button.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/window/dialog_delegate.h"
+
+#if defined(USE_AURA)
+#include "ui/aura/window.h"
+#include "ui/aura/window_tree_host.h"
+#include "ui/compositor/layer.h"
+#include "ui/wm/core/window_util.h"
+#endif
 
 namespace {
 
@@ -53,6 +65,68 @@ void AddSources(FakeDesktopMediaList* source_list,
     source_list->AddSource(i);
     source_list->SetSourceName(i, names[i]);
   }
+}
+
+void ExpectPickerHostedOutsideBrowser(views::Widget* picker_widget,
+                                      BrowserWindowInterface* browser) {
+#if defined(USE_AURA)
+  aura::Window* browser_window = browser->GetWindow()->GetNativeWindow();
+  aura::Window* picker_window = picker_widget->GetNativeWindow();
+  ASSERT_TRUE(browser_window);
+  ASSERT_TRUE(picker_window);
+  EXPECT_TRUE(picker_widget->is_top_level());
+
+#if BUILDFLAG(IS_CHROMEOS)
+  aura::Window* browser_tree = browser_window;
+  EXPECT_EQ(wm::GetTransientParent(picker_window), browser_window);
+  EXPECT_EQ(picker_window->parent(), browser_window->parent());
+#else
+  aura::Window* browser_tree = browser_window->GetRootWindow();
+  EXPECT_TRUE(picker_widget->GetIsDesktopWidget());
+  EXPECT_NE(picker_window->GetRootWindow(), browser_tree);
+  EXPECT_NE(picker_window->GetHost()->GetAcceleratedWidget(),
+            browser_window->GetHost()->GetAcceleratedWidget());
+#endif
+
+  EXPECT_FALSE(browser_tree->Contains(picker_window));
+  ASSERT_TRUE(browser_tree->layer());
+  ASSERT_TRUE(picker_window->layer());
+  EXPECT_FALSE(browser_tree->layer()->Contains(picker_window->layer()));
+#endif  // defined(USE_AURA)
+}
+
+void ExpectPickerExcludedFromWindowList(const FakeDesktopMediaList* window_list,
+                                        views::Widget* picker_widget,
+                                        BrowserWindowInterface* browser) {
+#if defined(USE_AURA)
+  aura::Window* picker_window = picker_widget->GetNativeWindow();
+  ASSERT_TRUE(picker_window);
+  EXPECT_EQ(window_list->view_dialog_id().type,
+            content::DesktopMediaID::TYPE_WINDOW);
+
+#if BUILDFLAG(IS_CHROMEOS)
+  EXPECT_EQ(window_list->view_dialog_id().window_id,
+            content::DesktopMediaID::RegisterNativeWindow(
+                content::DesktopMediaID::TYPE_WINDOW, picker_window)
+                .window_id);
+  EXPECT_NE(window_list->view_dialog_id().window_id,
+            content::DesktopMediaID::RegisterNativeWindow(
+                content::DesktopMediaID::TYPE_WINDOW,
+                browser->GetWindow()->GetNativeWindow())
+                .window_id);
+#else
+  EXPECT_NE(window_list->view_dialog_id().id, content::DesktopMediaID::kNullId);
+  gfx::AcceleratedWidget picker_accel =
+      picker_window->GetHost()->GetAcceleratedWidget();
+#if BUILDFLAG(IS_WIN)
+  EXPECT_EQ(window_list->view_dialog_id().id,
+            reinterpret_cast<content::DesktopMediaID::Id>(picker_accel));
+#else
+  EXPECT_EQ(window_list->view_dialog_id().id,
+            static_cast<content::DesktopMediaID::Id>(picker_accel));
+#endif
+#endif  // BUILDFLAG(IS_CHROMEOS)
+#endif  // defined(USE_AURA)
 }
 
 }  // namespace
@@ -103,6 +177,30 @@ class DesktopMediaPickerViewsBrowserTest : public DialogBrowserTest {
     return CreateSourceLists({DesktopMediaList::Type::kScreen,
                               DesktopMediaList::Type::kWindow,
                               DesktopMediaList::Type::kWebContents});
+  }
+
+  void OpenBlankForegroundTab() {
+    ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
+        browser(), GURL("about:blank"),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui_test_utils::BROWSER_TEST_WAIT_FOR_TAB |
+            ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
+  }
+
+  views::Widget* ShowAndGetActivePickerWidget() {
+    content::WebContents* web_contents =
+        browser()->GetTabStripModel()->GetActiveWebContents();
+    ShowUi(std::string());
+
+    auto* manager =
+        web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
+    EXPECT_TRUE(manager);
+    if (!manager) {
+      return nullptr;
+    }
+    EXPECT_TRUE(manager->IsDialogActive());
+
+    return picker_->GetDialogViewForTesting()->GetWidget();
   }
 
   std::unique_ptr<DesktopMediaPickerImpl> picker_;
@@ -398,3 +496,66 @@ IN_PROC_BROWSER_TEST_F(ShareThisTabDialogViewsProtectionBrowserTest,
   EXPECT_TRUE(picker_done_);
 }
 #endif  // BUILDFLAG(ENTERPRISE_SCREENSHOT_PROTECTION)
+
+IN_PROC_BROWSER_TEST_F(DesktopMediaPickerViewsBrowserTest,
+                       HostedOutsideBrowserWindowTree) {
+  auto owned_window_list =
+      std::make_unique<FakeDesktopMediaList>(DesktopMediaList::Type::kWindow);
+  FakeDesktopMediaList* window_list = owned_window_list.get();
+  override_source_lists_.push_back(std::move(owned_window_list));
+
+  views::Widget* picker_widget = ShowAndGetActivePickerWidget();
+  ASSERT_TRUE(picker_widget);
+
+  ExpectPickerHostedOutsideBrowser(picker_widget, browser());
+  ExpectPickerExcludedFromWindowList(window_list, picker_widget, browser());
+
+  // Verify tab-modality still hides and shows the picker on tab switches.
+  EXPECT_TRUE(picker_widget->IsVisible());
+  OpenBlankForegroundTab();
+  RunScheduledLayouts();
+  EXPECT_FALSE(picker_widget->IsVisible());
+
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+  RunScheduledLayouts();
+  EXPECT_TRUE(picker_widget->IsVisible());
+
+  picker_.reset();
+}
+
+IN_PROC_BROWSER_TEST_F(DesktopMediaPickerViewsBrowserTest,
+                       ReparentsOutsideBrowserWindowTreeOnTabMove) {
+  // Ensure `browser()` keeps an open tab when tab 0 is moved to another window.
+  OpenBlankForegroundTab();
+  browser()->GetTabStripModel()->ActivateTabAt(0);
+
+  content::WebContents* web_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  views::Widget* picker_widget = ShowAndGetActivePickerWidget();
+  ASSERT_TRUE(picker_widget);
+
+  auto* manager =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents);
+  ASSERT_TRUE(manager);
+
+  BrowserWindowInterface* second_browser =
+      CreateBrowser(browser()->GetProfile());
+  ASSERT_TRUE(second_browser);
+
+  std::unique_ptr<content::WebContents> detached_contents =
+      browser()->GetTabStripModel()->DetachWebContentsAtForInsertion(0);
+  second_browser->GetTabStripModel()->AppendWebContents(
+      std::move(detached_contents), /*foreground=*/true);
+  RunScheduledLayouts();
+
+  EXPECT_TRUE(manager->IsDialogActive());
+  views::Widget* second_browser_widget =
+      views::Widget::GetWidgetForNativeWindow(
+          second_browser->GetWindow()->GetNativeWindow());
+  ASSERT_TRUE(second_browser_widget);
+  EXPECT_EQ(picker_widget->parent(), second_browser_widget);
+
+  ExpectPickerHostedOutsideBrowser(picker_widget, second_browser);
+
+  picker_.reset();
+}

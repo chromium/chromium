@@ -15,6 +15,7 @@
 #include "ui/base/hit_test.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
 #include "ui/base/mojom/window_show_state.mojom.h"
+#include "ui/base/ui_base_types.h"
 #include "ui/events/event_processor.h"
 #include "ui/gfx/native_ui_types.h"
 #include "ui/views/bubble/bubble_border.h"
@@ -507,6 +508,69 @@ TEST_F(DialogTest, CanOverrideShouldAllowKeyEventsDuringInputProtection) {
 
   dialog()->set_should_allow_key_events_during_input_protection(false);
   EXPECT_FALSE(dialog()->ShouldAllowKeyEventsDuringInputProtection());
+}
+
+TEST_F(DialogTest, ForceTopLevelForChildModalClearsChildParam) {
+  auto delegate = std::make_unique<DialogDelegate>();
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+  EXPECT_FALSE(delegate->force_top_level_for_child_modal());
+  EXPECT_FALSE(delegate->use_desktop_widget_override());
+#if !BUILDFLAG(IS_APPLE)
+  Widget::InitParams default_params = DialogDelegate::GetDialogWidgetInitParams(
+      delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+      gfx::Rect());
+  EXPECT_TRUE(default_params.child);
+#endif
+
+  delegate->set_force_top_level_for_child_modal(true);
+  EXPECT_TRUE(delegate->force_top_level_for_child_modal());
+  EXPECT_TRUE(delegate->use_desktop_widget_override());
+#if !BUILDFLAG(IS_APPLE)
+  Widget::InitParams top_level_params =
+      DialogDelegate::GetDialogWidgetInitParams(
+          delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+          gfx::Rect());
+  EXPECT_FALSE(top_level_params.child);
+#endif
+}
+
+TEST_F(DialogTest, ForceTopLevelForChildModalInheritsParentZOrder) {
+  auto delegate = std::make_unique<DialogDelegate>();
+  delegate->SetModalType(ui::mojom::ModalType::kChild);
+  delegate->set_force_top_level_for_child_modal(true);
+
+  Widget::InitParams normal_params = DialogDelegate::GetDialogWidgetInitParams(
+      delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+      gfx::Rect());
+  EXPECT_EQ(normal_params.EffectiveZOrderLevel(), ui::ZOrderLevel::kNormal);
+
+  parent_widget()->SetZOrderLevel(ui::ZOrderLevel::kFloatingWindow);
+#if !BUILDFLAG(IS_APPLE)
+  delegate->set_force_top_level_for_child_modal(false);
+  Widget::InitParams child_params = DialogDelegate::GetDialogWidgetInitParams(
+      delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+      gfx::Rect());
+  EXPECT_TRUE(child_params.child);
+  EXPECT_EQ(child_params.EffectiveZOrderLevel(), ui::ZOrderLevel::kNormal);
+
+  delegate->set_force_top_level_for_child_modal(true);
+  Widget::InitParams floating_params =
+      DialogDelegate::GetDialogWidgetInitParams(
+          delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+          gfx::Rect());
+  EXPECT_FALSE(floating_params.child);
+  EXPECT_EQ(floating_params.EffectiveZOrderLevel(),
+            ui::ZOrderLevel::kFloatingWindow);
+
+  delegate->SetModalType(ui::mojom::ModalType::kNone);
+  Widget::InitParams non_child_modal_params =
+      DialogDelegate::GetDialogWidgetInitParams(
+          delegate.get(), gfx::NativeWindow(), parent_widget()->GetNativeView(),
+          gfx::Rect());
+  EXPECT_FALSE(non_child_modal_params.child);
+  EXPECT_EQ(non_child_modal_params.EffectiveZOrderLevel(),
+            ui::ZOrderLevel::kNormal);
+#endif
 }
 
 using DialogDelegateCloseTest = ViewsTestBase;

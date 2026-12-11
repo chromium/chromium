@@ -590,6 +590,22 @@ TEST_F(DesktopMediaPickerViewsTest, DoneCallbackCalledWhenWindowClosed) {
       base::unexpected(MediaStreamRequestResult::PERMISSION_DENIED_BY_USER));
 }
 
+TEST_F(DesktopMediaPickerViewsTest, MinimumSizeDoesNotExceedMaximumSize) {
+  const gfx::Size min_size =
+      GetPickerDialogView()->GetWidget()->GetMinimumSize();
+  const gfx::Size max_size =
+      GetPickerDialogView()->GetWidget()->GetMaximumSize();
+  if (max_size.width() > 0) {
+    EXPECT_LE(min_size.width(), max_size.width());
+  }
+  if (max_size.height() > 0) {
+    EXPECT_LE(min_size.height(), max_size.height());
+  }
+  const gfx::Size preferred_size =
+      GetPickerDialogView()->GetWidget()->GetRootView()->GetPreferredSize({});
+  EXPECT_LT(min_size.height(), preferred_size.height());
+}
+
 TEST_F(DesktopMediaPickerViewsTest, DoneCallbackCalledOnOkButtonPressed) {
   const DesktopMediaID kFakeId(DesktopMediaID::TYPE_WINDOW, 222);
 

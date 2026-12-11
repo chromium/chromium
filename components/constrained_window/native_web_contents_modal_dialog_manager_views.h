@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_CONSTRAINED_WINDOW_NATIVE_WEB_CONTENTS_MODAL_DIALOG_MANAGER_VIEWS_H_
 #define COMPONENTS_CONSTRAINED_WINDOW_NATIVE_WEB_CONTENTS_MODAL_DIALOG_MANAGER_VIEWS_H_
 
+#include <memory>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
@@ -69,10 +71,18 @@ class NativeWebContentsModalDialogManagerViews final
 
  private:
   void WidgetClosing(views::Widget* widget);
+#if defined(USE_AURA)
+  class TransientParentVisibilityObserver;
+  void OnTransientParentVisibilityChanged(bool visible);
+#endif
 
   raw_ptr<web_modal::SingleWebContentsDialogManagerDelegate> native_delegate_;
   gfx::NativeWindow dialog_;
   bool host_destroying_ = false;
+#if defined(USE_AURA)
+  bool should_be_visible_ = false;
+  std::unique_ptr<TransientParentVisibilityObserver> transient_parent_observer_;
+#endif
   base::ScopedObservation<views::Widget, views::WidgetObserver>
       widget_observation_{this};
   base::ScopedObservation<web_modal::WebContentsModalDialogHost,

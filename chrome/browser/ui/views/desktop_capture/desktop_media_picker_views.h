@@ -34,6 +34,8 @@ class MdTextButton;
 
 class DesktopMediaPickerImpl;
 
+BASE_DECLARE_FEATURE(kDesktopMediaPickerTopLevelWidget);
+
 const DesktopMediaSourceViewStyle& GetGenericScreenStyle();
 const DesktopMediaSourceViewStyle& GetSingleScreenStyle();
 
@@ -72,6 +74,7 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   // views::DialogDelegateView:
   gfx::Size CalculatePreferredSize(
       const views::SizeBounds& /*available_size*/) const override;
+  gfx::Size GetMinimumSize() const override;
   void AddedToWidget() override;
   std::u16string GetWindowTitle() const override;
   bool IsDialogButtonEnabled(ui::mojom::DialogButton button) const override;

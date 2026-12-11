@@ -26,6 +26,7 @@
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/task_environment.h"
+#include "base/thread_annotations.h"
 #include "base/threading/thread.h"
 #include "build/build_config.h"
 #include "chrome/browser/media/webrtc/desktop_media_list.h"
@@ -36,6 +37,7 @@
 #include "third_party/webrtc/modules/desktop_capture/desktop_capture_options.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_frame.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/widget/unique_widget_ptr.h"
 #include "ui/views/widget/widget.h"
 
@@ -904,10 +906,34 @@ TEST_F(NativeDesktopMediaListTest, ProtectedBrowserWindow) {
 }
 #endif  // BUILDFLAG(IS_MAC)
 
+// Fake ThumbnailCapturer with a delegated source list. `SelectSources()` is
+// invoked on the capturer worker sequence while `GetSelectedSourceIds()` may
+// be read from the UI/test thread, so `selected_source_ids_` is guarded by
+// `selected_source_ids_lock_`.
 class DelegatedFakeScreenCapturer
     : public FakeScreenCapturer,
       public webrtc::DelegatedSourceListController {
  public:
+  explicit DelegatedFakeScreenCapturer(
+      FrameDeliveryMethod frame_delivery_method =
+          FrameDeliveryMethod::kOnRequest)
+      : frame_delivery_method_(frame_delivery_method) {}
+
+  FrameDeliveryMethod GetFrameDeliveryMethod() const override {
+    return frame_delivery_method_;
+  }
+
+  void SelectSources(const std::vector<SourceId>& ids,
+                     gfx::Size thumbnail_size) override {
+    base::AutoLock lock(selected_source_ids_lock_);
+    selected_source_ids_ = ids;
+  }
+
+  std::vector<SourceId> GetSelectedSourceIds() const {
+    base::AutoLock lock(selected_source_ids_lock_);
+    return selected_source_ids_;
+  }
+
   webrtc::DelegatedSourceListController* GetDelegatedSourceListController()
       override {
     return this;
@@ -943,6 +969,10 @@ class DelegatedFakeScreenCapturer
   int ensure_hidden_call_count() const { return ensure_hidden_call_count_; }
 
  private:
+  const FrameDeliveryMethod frame_delivery_method_;
+  mutable base::Lock selected_source_ids_lock_;
+  std::vector<SourceId> selected_source_ids_
+      GUARDED_BY(selected_source_ids_lock_);
   raw_ptr<webrtc::DelegatedSourceListController::Observer> observer_ = nullptr;
   int ensure_visible_call_count_ = 0;
   int ensure_hidden_call_count_ = 0;
@@ -1202,7 +1232,6 @@ TEST_F(NativeDesktopMediaListDelegatedOnRequestTest, NoSourceBeforeSelection) {
   EXPECT_EQ(kPlaceholderId, model_->GetSource(0).id.id);
 }
 
-#if BUILDFLAG(IS_MAC)
 class NativeDesktopMediaListDelegatedWindowTest : public ChromeViewsTestBase {
  public:
   NativeDesktopMediaListDelegatedWindowTest() {
@@ -1213,6 +1242,15 @@ class NativeDesktopMediaListDelegatedWindowTest : public ChromeViewsTestBase {
   }
 
   ~NativeDesktopMediaListDelegatedWindowTest() override = default;
+
+  void ResetModel(ThumbnailCapturer::FrameDeliveryMethod delivery_method) {
+    capturer_ = nullptr;
+    auto capturer =
+        std::make_unique<DelegatedFakeScreenCapturer>(delivery_method);
+    capturer_ = capturer.get();
+    model_ = std::make_unique<NativeDesktopMediaList>(
+        DesktopMediaList::Type::kWindow, std::move(capturer));
+  }
 
   void UpdateModel() {
     base::RunLoop run_loop;
@@ -1228,6 +1266,46 @@ class NativeDesktopMediaListDelegatedWindowTest : public ChromeViewsTestBase {
   raw_ptr<DelegatedFakeScreenCapturer> capturer_;
 };
 
+TEST_F(NativeDesktopMediaListDelegatedWindowTest,
+       DelegatedWindowDoesNotExcludeMatchingDialogId) {
+  constexpr DesktopMediaID::Id kCollidingId = 2;
+  model_->SetViewDialogWindowId(
+      DesktopMediaID(DesktopMediaID::TYPE_WINDOW, kCollidingId));
+
+  webrtc::DesktopCapturer::Source source;
+  source.id = kCollidingId;
+  source.title = "PipeWire Window";
+  capturer_->SetSourceList({source});
+
+  UpdateModel();
+
+  ASSERT_EQ(1, model_->GetSourceCount());
+  EXPECT_EQ(kCollidingId, model_->GetSource(0).id.id);
+  EXPECT_EQ(DesktopMediaID::IdType::kNativePickerSession,
+            model_->GetSource(0).id.id_type);
+}
+
+TEST_F(NativeDesktopMediaListDelegatedWindowTest,
+       DelegatedRecurrentWindowDoesNotExcludeMatchingDialogId) {
+  ResetModel(ThumbnailCapturer::FrameDeliveryMethod::kMultipleSourcesRecurrent);
+  constexpr DesktopMediaID::Id kCollidingId = 2;
+  model_->SetViewDialogWindowId(
+      DesktopMediaID(DesktopMediaID::TYPE_WINDOW, kCollidingId));
+
+  webrtc::DesktopCapturer::Source source;
+  source.id = kCollidingId;
+  source.title = "PipeWire Window";
+  capturer_->SetSourceList({source});
+
+  UpdateModel();
+
+  ASSERT_EQ(1, model_->GetSourceCount());
+  EXPECT_EQ(kCollidingId, model_->GetSource(0).id.id);
+  EXPECT_THAT(capturer_->GetSelectedSourceIds(),
+              testing::ElementsAre(kCollidingId));
+}
+
+#if BUILDFLAG(IS_MAC)
 TEST_F(NativeDesktopMediaListDelegatedWindowTest,
        DelegatedScopedCGWindowIDCollision) {
   constexpr int kTargetWindowId = 12345;

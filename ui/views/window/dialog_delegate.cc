@@ -4,6 +4,7 @@
 
 #include "ui/views/window/dialog_delegate.h"
 
+#include <algorithm>
 #include <utility>
 #include <variant>
 
@@ -73,9 +74,9 @@ bool HasCallback(
 }
 
 #if !BUILDFLAG(IS_APPLE)
-bool UseDesktopWidgetOverride(WidgetDelegate* delegate) {
+bool UseTopLevelWidgetForChildModal(const WidgetDelegate* delegate) {
 #if BUILDFLAG(IS_CHROMEOS)
-  return false;
+  return delegate->force_top_level_for_child_modal();
 #else
   return delegate->use_desktop_widget_override();
 #endif
@@ -175,7 +176,21 @@ Widget::InitParams DialogDelegate::GetDialogWidgetInitParams(
   // simultaneously.
   params.child = parent &&
                  (delegate->GetModalType() == ui::mojom::ModalType::kChild) &&
-                 !UseDesktopWidgetOverride(delegate);
+                 !UseTopLevelWidgetForChildModal(delegate);
+
+  // When a child-modal dialog is hosted as a separate top-level widget (for
+  // example outside a floating Document Picture-in-Picture browser window),
+  // match the parent widget's z-order so the dialog is not obscured by a
+  // floating parent window (matching NativeWidgetMac::InitNativeWidget).
+  if (!params.child && parent &&
+      delegate->GetModalType() == ui::mojom::ModalType::kChild &&
+      delegate->force_top_level_for_child_modal()) {
+    if (Widget* parent_widget =
+            Widget::GetTopLevelWidgetForNativeView(parent)) {
+      params.z_order = std::max(params.EffectiveZOrderLevel(),
+                                parent_widget->GetZOrderLevel());
+    }
+  }
 #endif
 
   if (BubbleDialogDelegate* bubble = delegate->AsBubbleDialogDelegate()) {
