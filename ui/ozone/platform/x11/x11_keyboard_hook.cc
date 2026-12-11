@@ -77,7 +77,9 @@ void X11KeyboardHook::RegisterHook(
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   // Only one instance of this class can be registered at a time.
-  CHECK(!g_instance, base::NotFatalUntil::M163);
+  // TODO(crbug.com/595090163): CHECK-exclusion: Convert to a CHECK once we are
+  // confident it won't be triggered.
+  DCHECK(!g_instance);
   g_instance = this;
 
   if (dom_codes.has_value()) {
