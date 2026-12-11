@@ -37,9 +37,4 @@ void VrTestSuite::Initialize() {
       pak_path.AppendASCII("vr_test.pak"));
 }
 
-void VrTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::TestSuite::Shutdown();
-}
-
 }  // namespace vr

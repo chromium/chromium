@@ -24,7 +24,6 @@ class VrTestSuite : public base::TestSuite {
 
  protected:
   void Initialize() override;
-  void Shutdown() override;
 
  private:
   std::unique_ptr<content::BrowserTaskEnvironment> task_environment_;
