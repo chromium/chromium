@@ -4,6 +4,7 @@
 # found in the LICENSE file.
 """Unit tests for the common.py wrappers used by the perf test scripts."""
 
+import os
 import subprocess
 import unittest
 from unittest import mock
@@ -404,14 +405,49 @@ class MediaMetricsTest(unittest.TestCase):
                 with self.assertRaisesRegex(OSError, '503'):
                     media_metrics.finalize_results('120.0.1.2')
 
-    def test_ffmpeg_timeout_is_logged(self):
-        with mock.patch(
-            'subprocess.run',
-            side_effect=subprocess.TimeoutExpired('ffmpeg', 120),
+    def test_ffmpeg_timeout_is_logged_and_records_nothing(self):
+        with (
+            mock.patch(
+                'video_quality.measure',
+                side_effect=subprocess.TimeoutExpired('ffmpeg', 300),
+            ),
+            mock.patch('media_metrics.measures') as mock_measures,
         ):
             with self.assertLogs(level='ERROR') as logs:
                 media_metrics.calculate_psnr_ssim('v', 'rec.mp4', 'orig.mp4')
-        self.assertEqual(len(logs.output), 2)
+        self.assertEqual(len(logs.output), 1)
+        mock_measures.average.assert_not_called()
+
+    def test_psnr_ssim_uses_analyzer_stats_next_to_recording(self):
+        with (
+            mock.patch(
+                'video_quality.measure',
+                return_value={
+                    'psnr': 32.5,
+                    'ssim': 0.94,
+                    'frames': 60,
+                    'crop': '1432:806:12:312',
+                },
+            ) as measure,
+            mock.patch('media_metrics.measures') as mock_measures,
+        ):
+            with self.assertLogs(level='INFO'):
+                media_metrics.calculate_psnr_ssim(
+                    'v', '/rec/clip.mp4', 'orig.mp4'
+                )
+        measure.assert_called_once_with(
+            '/rec/clip.mp4',
+            'orig.mp4',
+            os.path.join(media_metrics.video_analyzer.LOG_DIR, 'clip.mp4'),
+        )
+        self.assertEqual(
+            [c.args for c in mock_measures.average.call_args_list],
+            [('v', 'video_perf', 'psnr'), ('v', 'video_perf', 'ssim')],
+        )
+        record = mock_measures.average.return_value.record
+        self.assertEqual(
+            [c.args[0] for c in record.call_args_list], [32.5, 0.94]
+        )
 
     def test_bad_monitoring_log_is_logged(self):
         with (

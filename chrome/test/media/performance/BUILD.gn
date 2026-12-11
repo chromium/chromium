@@ -16,6 +16,7 @@ python_library("common") {
     "remote_transport.py",
     "senders.py",
     "test_results.py",
+    "video_quality.py",
   ]
 }
 

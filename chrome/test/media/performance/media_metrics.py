@@ -10,86 +10,44 @@ import re
 import subprocess
 
 import perf_config
+import video_quality
 
-# perf_config puts build/util (home of lib/) on sys.path.
+# perf_config puts build/util (home of lib/) and fuchsia_web/av_testing on
+# sys.path.
 from lib.proto import measures
 from lib.results import result_sink
+import video_analyzer
 
 
 def calculate_psnr_ssim(
     video_file: str, recorded_path: str, original_path: str
 ):
-    """Calculates PSNR and SSIM via FFmpeg and records them."""
-    logging.info("Calculating PSNR and SSIM via FFmpeg...")
+    """Records frame-aligned PSNR and SSIM of a capture against its reference.
 
-    # PSNR command to compare the recorded video against the original reference.
-    # Args:
-    # - '-i': Input files (recorded_path, original_path).
-    # - '-lavfi': Libavfilter graph.
-    # - '[0:v][1:v]scale2ref[rec][orig]': Scale the recorded video (0:v) to
-    #   match the reference video (1:v) resolution.
-    # - '[rec][orig]psnr': Calculate PSNR on the scaled videos.
-    # - '-f null -': Force null output (don't save a file, just output stats).
-    psnr_cmd = [
-        'ffmpeg',
-        '-i',
-        recorded_path,
-        '-i',
-        original_path,
-        '-lavfi',
-        '[0:v][1:v]scale2ref[rec][orig];[rec][orig]psnr',
-        '-f',
-        'null',
-        '-',
-    ]
+    Uses the barcode stats that video_analyzer.from_original_video() wrote
+    for `recorded_path`, so call it first. Records nothing if the frames
+    cannot be aligned, rather than a misleading value.
+    """
+    logging.info("Calculating frame-aligned PSNR and SSIM...")
+    stats_dir = os.path.join(
+        video_analyzer.LOG_DIR, os.path.basename(recorded_path)
+    )
     try:
-        psnr_result = subprocess.run(
-            psnr_cmd, capture_output=True, text=True, timeout=120, check=False
-        )
-        psnr_match = re.search(r'average:(\d+\.\d+|inf)', psnr_result.stderr)
-        if psnr_match:
-            val = psnr_match.group(1)
-            psnr_val = 100.0 if val == 'inf' else float(val)
-            measures.average(video_file, 'video_perf', 'psnr').record(psnr_val)
-            logging.info("PSNR: %s", val)
-        else:
-            logging.warning(
-                "Failed to parse PSNR from FFmpeg output. Stderr: %s",
-                psnr_result.stderr,
-            )
-    except (subprocess.SubprocessError, OSError) as e:
-        logging.error("Failed to calculate PSNR: %s", e)
-
-    # SSIM command. Arguments are identical to PSNR above, but calculates
-    # Structural Similarity (SSIM) instead.
-    ssim_cmd = [
-        'ffmpeg',
-        '-i',
-        recorded_path,
-        '-i',
-        original_path,
-        '-lavfi',
-        '[0:v][1:v]scale2ref[rec][orig];[rec][orig]ssim',
-        '-f',
-        'null',
-        '-',
-    ]
-    try:
-        ssim_result = subprocess.run(
-            ssim_cmd, capture_output=True, text=True, timeout=120, check=False
-        )
-        ssim_match = re.search(r'All:(\d+\.\d+)', ssim_result.stderr)
-        if ssim_match:
-            ssim_val = float(ssim_match.group(1))
-            measures.average(video_file, 'video_perf', 'ssim').record(ssim_val)
-            logging.info("SSIM: %f", ssim_val)
-        else:
-            logging.warning(
-                "Failed to parse SSIM from FFmpeg output. Stderr: %s",
-                ssim_result.stderr,
-            )
-    except (subprocess.SubprocessError, OSError) as e:
-        logging.error("Failed to calculate SSIM: %s", e)
+        quality = video_quality.measure(recorded_path, original_path, stats_dir)
+    except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+        logging.error("Failed to calculate PSNR and SSIM: %s", e)
+        return
+    if not quality:
+        return
+    measures.average(video_file, 'video_perf', 'psnr').record(quality['psnr'])
+    measures.average(video_file, 'video_perf', 'ssim').record(quality['ssim'])
+    logging.info(
+        "PSNR: %.2f dB, SSIM: %.4f over %d frame pairs (video area %s)",
+        quality['psnr'],
+        quality['ssim'],
+        quality['frames'],
+        quality['crop'],
+    )
 
 
 def finalize_results(chrome_version=None):
