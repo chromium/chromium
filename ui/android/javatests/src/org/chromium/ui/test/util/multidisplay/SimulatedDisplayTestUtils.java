@@ -22,6 +22,7 @@ import androidx.annotation.VisibleForTesting;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ContextUtils;
+import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.StrictModeContext;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CriteriaHelper;
@@ -32,8 +33,10 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.ui.display.DisplayUtil;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,6 +49,29 @@ import java.util.regex.Pattern;
  */
 @NullMarked
 public final class SimulatedDisplayTestUtils {
+    /**
+     * Opens a new window of a given type. The embedder implements it, annotates the implementation
+     * with {@code @ServiceImpl(SimulatedDisplayTestUtils.WindowLauncher.class)}, and it is found at
+     * run time through {@link ServiceLoaderUtil}. In Chrome, this is {@code
+     * ChromeMultiDisplayTestUtils}.
+     */
+    public interface WindowLauncher {
+        /**
+         * Starts opening a new window and returns without waiting for it to appear.
+         *
+         * <p>Called on the test (instrumentation) thread, so that an implementation can wait for
+         * the app to be ready before it opens the window. Work that needs the UI thread must be
+         * posted there.
+         *
+         * @param windowType The embedder's window type. In Chrome, a {@code BrowserWindowType}.
+         * @param sourceActivity The activity the new window is opened from.
+         * @param displayId The display to open the window on.
+         * @param bounds The window bounds to request, in the target display's pixels.
+         * @throws IllegalArgumentException if {@code windowType} is not supported.
+         */
+        void launchWindow(int windowType, Activity sourceActivity, int displayId, Rect bounds);
+    }
+
     /** Unscaled timeout of every wait. One move in the spike took 11.5 s. */
     private static final long WAIT_TIMEOUT_MS = 15000;
 
@@ -69,6 +95,45 @@ public final class SimulatedDisplayTestUtils {
             Pattern.compile("mWindowingMode=([a-z_-]+)");
 
     private SimulatedDisplayTestUtils() {}
+
+    /**
+     * Opens a new freeform window of {@code windowType} on {@code displayId} and returns its
+     * activity once that activity:
+     *
+     * <ul>
+     *   <li>is resumed
+     *   <li>reports the display
+     *   <li>is in multi-window mode
+     *   <li>is still that activity after the main thread has run what was queued on it
+     * </ul>
+     *
+     * <p>The window is opened by the registered {@link WindowLauncher}, which asks for the
+     * display's default bounds. Asking for bounds is how a window is requested as freeform. If the
+     * new window ends up on another display or not freeform, this fails. It does not move or resize
+     * the window to correct it.
+     *
+     * @param windowType The embedder's window type. In Chrome, a {@code BrowserWindowType}.
+     * @param sourceActivity The activity the new window is opened from.
+     * @param displayId The display to open the window on.
+     * @throws IllegalStateException if no {@link WindowLauncher} is registered in this APK.
+     */
+    public static Activity launchOnDisplay(int windowType, Activity sourceActivity, int displayId) {
+        WindowLauncher launcher = ServiceLoaderUtil.maybeCreate(WindowLauncher.class);
+        if (launcher == null) {
+            throw new IllegalStateException(
+                    "launchOnDisplay needs a SimulatedDisplayTestUtils.WindowLauncher, and none is"
+                            + " registered in this APK. Chrome registers one"
+                            + " (ChromeMultiDisplayTestUtils) in chrome_public_test_apk; other"
+                            + " APKs must depend on an implementation annotated with"
+                            + " @ServiceImpl(SimulatedDisplayTestUtils.WindowLauncher.class).");
+        }
+        Set<Activity> preExistingActivities =
+                new HashSet<>(ApplicationStatus.getRunningActivities());
+        launcher.launchWindow(
+                windowType, sourceActivity, displayId, getDefaultBoundsInPx(displayId));
+        return waitForStableActivity(
+                () -> findNewActivityOnDisplay(preExistingActivities, displayId));
+    }
 
     /**
      * Moves the activity's task to {@code displayId} with the display's default bounds. See {@link
@@ -282,6 +347,22 @@ public final class SimulatedDisplayTestUtils {
                         + displayId
                         + ". Found: "
                         + seen);
+    }
+
+    /**
+     * Finds an activity that is not in {@code preExistingActivities} and is resumed on {@code
+     * displayId} in multi-window mode.
+     */
+    private static Activity findNewActivityOnDisplay(
+            Set<Activity> preExistingActivities, int displayId) {
+        for (Activity activity : ApplicationStatus.getRunningActivities()) {
+            if (preExistingActivities.contains(activity)) continue;
+            if (isResumedOnDisplay(activity, displayId) && activity.isInMultiWindowMode()) {
+                return activity;
+            }
+        }
+        throw new CriteriaNotSatisfiedException(
+                "No new activity is resumed in multi-window mode on display " + displayId);
     }
 
     /**

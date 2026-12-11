@@ -1022,10 +1022,12 @@ android_library("chrome_test_java_org.chromium.chrome.browser.multidisplay") {
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleScopeTest.java",
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleTest.java",
     "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplayRuleTestUtils.java",
+    "src/org/chromium/chrome/browser/multidisplay/SimulatedDisplaySmokeTest.java",
   ]
 
   deps = [
     ":chrome_test_java_helper",
+    "//chrome/browser/ui/browser_window/public/android:java",
     "//ui/android:multidisplay_test_support_java",
   ]
 }

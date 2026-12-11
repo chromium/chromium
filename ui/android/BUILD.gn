@@ -781,6 +781,7 @@ android_library("multidisplay_test_support_java") {
     ":ui_java_test_support",
     "//base:base_java",
     "//base:base_java_test_support",
+    "//base:service_loader_java",
     "//build/android:build_java",
     "//third_party/androidx:androidx_annotation_annotation_java",
     "//third_party/androidx:androidx_test_monitor_java",

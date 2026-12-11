@@ -5,17 +5,37 @@
 package org.chromium.ui.test.util.multidisplay;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
+import android.app.Activity;
 import android.graphics.Rect;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
 /** Unit tests for {@link SimulatedDisplayTestUtils}. */
 @RunWith(BaseRobolectricTestRunner.class)
 public class SimulatedDisplayTestUtilsTest {
+    @Test
+    public void launchOnDisplay_withoutLauncher_throwsClearError() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+
+        IllegalStateException error =
+                assertThrows(
+                        IllegalStateException.class,
+                        () -> SimulatedDisplayTestUtils.launchOnDisplay(0, activity, 2));
+
+        assertTrue(error.getMessage(), error.getMessage().contains("WindowLauncher"));
+        assertTrue(
+                error.getMessage(),
+                error.getMessage()
+                        .contains("@ServiceImpl(SimulatedDisplayTestUtils.WindowLauncher.class)"));
+    }
+
     @Test
     public void computeDefaultBoundsInPx_insetsByAnEighth() {
         assertEquals(
