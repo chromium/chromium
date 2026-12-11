@@ -3,6 +3,7 @@
 # found in the LICENSE file.
 
 import("//build/config/cast.gni")
+import("//build/config/chrome_build.gni")
 import("//build/config/features.gni")
 
 declare_args() {
@@ -18,6 +19,12 @@ declare_args() {
   # Enables building a separate renderer binary. Defaults to true on Windows.
   enable_separate_renderer_binary = is_win
 }
+
+# Enables the memory coordinator diagnostic APIs (e.g. for inspecting
+# consumers and limits from debug UIs like chrome://discards). Only enabled on
+# desktop platforms where those debug UIs are available.
+enable_memory_coordinator_internals =
+    is_win || is_linux || is_mac || is_chromeos || is_desktop_android
 
 # Screen capture is enabled on most platforms. Currently, screen capture
 # is only enabled for desktop Android, but should be enabled on all Android

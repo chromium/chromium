@@ -11,8 +11,8 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "content/browser/memory_coordinator/child_memory_consumer_registry_host.h"
-#include "content/common/buildflags.h"
 #include "content/common/memory_coordinator/mojom/memory_coordinator.mojom.h"
+#include "content/public/common/buildflags.h"
 
 namespace content {
 
