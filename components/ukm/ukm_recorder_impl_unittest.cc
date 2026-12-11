@@ -4,6 +4,7 @@
 
 #include "components/ukm/ukm_recorder_impl.h"
 
+#include <iterator>
 #include <string_view>
 
 #include "base/functional/bind.h"
@@ -1385,5 +1386,126 @@ TEST(UkmRecorderImplTest, RecordNavigationDisabledRecordsDroppedOnce) {
   histogram_tester.ExpectUniqueSample(
       "UKM.Sources.Dropped",
       static_cast<int>(DroppedDataReason::RECORDING_DISABLED), 1);
+}
+
+TEST(UkmRecorderImplTest, AppSchemeAllowedOnlyForValidAppIdSources) {
+  TestUkmRecorderImpl impl;
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB, APPS});
+
+  struct ValidAppCase {
+    const char* input_url;
+    const char* expected_url;
+  };
+  constexpr ValidAppCase kValidAppCases[] = {
+      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/",
+       "app://play/abcdefghijklmnopqrstuvwxyzabcdef/"},
+      {"app://com.google.android.apps.docs?code=secret#frag",
+       "app://com.google.android.apps.docs"},
+      {"app://user:pass@com.example.app/path?token=secret#frag",
+       "app://com.example.app/path"},
+      {"app://borealis/12345", "app://borealis/12345"},
+      {"app://CrostiniTerminal/Terminal", "app://CrostiniTerminal/Terminal"},
+      {"app://snap-handle-link/Handler for snap:// URIs",
+       "app://snap-handle-link/Handler%20for%20snap://%20URIs"},
+      {"APP://com.example.App", "app://com.example.App"},
+  };
+
+  int64_t next_id = 1;
+  {
+    base::HistogramTester histogram_tester;
+    for (const ValidAppCase& test_case : kValidAppCases) {
+      SCOPED_TRACE(test_case.input_url);
+      SourceId app_source_id =
+          ConvertToSourceId(next_id++, SourceIdType::APP_ID);
+      impl.UpdateSourceURL(app_source_id, GURL(test_case.input_url));
+      ASSERT_TRUE(impl.sources_for_testing().contains(app_source_id));
+      EXPECT_EQ(GURL(test_case.expected_url),
+                impl.sources_for_testing().at(app_source_id)->url());
+    }
+    histogram_tester.ExpectTotalCount("UKM.Sources.Dropped", 0);
+  }
+
+  constexpr const char* kMalformedAppUrls[] = {
+      "app://",      "app:///", "app:///path", "app://?code=secret",
+      "app://#frag", "app:foo", "app:/foo",
+  };
+  {
+    base::HistogramTester histogram_tester;
+    for (const char* malformed_url : kMalformedAppUrls) {
+      SCOPED_TRACE(malformed_url);
+      SourceId app_source_id =
+          ConvertToSourceId(next_id++, SourceIdType::APP_ID);
+      impl.UpdateSourceURL(app_source_id, GURL(malformed_url));
+      EXPECT_FALSE(impl.sources_for_testing().contains(app_source_id));
+    }
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped",
+        static_cast<int>(DroppedDataReason::UNSUPPORTED_URL_SCHEME),
+        std::size(kMalformedAppUrls));
+  }
+
+  constexpr SourceIdType kDisallowedTypes[] = {
+      SourceIdType::DEFAULT,
+      SourceIdType::NAVIGATION_ID,
+      SourceIdType::REDIRECT_ID,
+  };
+  {
+    base::HistogramTester histogram_tester;
+    for (SourceIdType source_type : kDisallowedTypes) {
+      SourceId source_id = ConvertToSourceId(next_id++, source_type);
+      impl.UpdateSourceURL(
+          source_id, GURL("app://example-app/oauth-callback?code=secret#frag"));
+      EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+    }
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped",
+        static_cast<int>(DroppedDataReason::UNSUPPORTED_URL_SCHEME),
+        std::size(kDisallowedTypes));
+  }
+}
+
+TEST(UkmRecorderImplTest, RecordNavigationDropsAppSchemeRedirect) {
+  base::test::TaskEnvironment task_environment;
+  TestUkmRecorderImpl impl;
+  TestUkmObserver observer(&impl);
+  impl.EnableRecording();
+  impl.UpdateRecording({MSBB, APPS});
+
+  {
+    base::HistogramTester histogram_tester;
+    SourceId source_id = ConvertToSourceId(1, SourceIdType::NAVIGATION_ID);
+    UkmSource::NavigationData data;
+    data.urls = {GURL("https://idp.example.com/auth"),
+                 GURL("app://example-app/oauth-callback?code=secret#frag")};
+
+    impl.RecordNavigation(source_id, data);
+    observer.WaitUpdateSourceURLCallback(
+        source_id, {GURL("https://idp.example.com/auth"),
+                    GURL("app://example-app/oauth-callback")});
+
+    EXPECT_FALSE(impl.sources_for_testing().contains(source_id));
+    histogram_tester.ExpectUniqueSample(
+        "UKM.Sources.Dropped",
+        static_cast<int>(DroppedDataReason::UNSUPPORTED_URL_SCHEME), 1);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    SourceId source_id = ConvertToSourceId(2, SourceIdType::NAVIGATION_ID);
+    GURL final_url("https://www.example.com/");
+    UkmSource::NavigationData data;
+    data.urls = {GURL("app://example-app/oauth-callback?code=secret#frag"),
+                 final_url};
+
+    impl.RecordNavigation(source_id, data);
+    observer.WaitUpdateSourceURLCallback(
+        source_id, {GURL("app://example-app/oauth-callback"), final_url});
+
+    ASSERT_TRUE(impl.sources_for_testing().contains(source_id));
+    EXPECT_THAT(impl.sources_for_testing().at(source_id)->urls(),
+                testing::ElementsAre(final_url));
+    histogram_tester.ExpectTotalCount("UKM.Sources.Dropped", 0);
+  }
 }
 }  // namespace ukm

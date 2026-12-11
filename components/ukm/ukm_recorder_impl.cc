@@ -78,12 +78,18 @@ bool IsAllowlistedSourceId(SourceId source_id) {
   }
 }
 
-// Returns whether |url| has one of the schemes supported for logging to UKM.
-// URLs with other schemes will not be logged.
-bool HasSupportedScheme(const GURL& url) {
+// Returns whether `url` is a valid app:// URL with a non-empty host.
+bool IsValidAppUrl(const GURL& url) {
+  return url.is_valid() && url.SchemeIs(kAppScheme) && url.has_host();
+}
+
+// Returns whether `url` has one of the schemes supported for logging to UKM for
+// `source_id_type`. URLs with other schemes will not be logged.
+bool HasSupportedScheme(const GURL& url, SourceIdType source_id_type) {
   return url.SchemeIsHTTPOrHTTPS() || url.SchemeIs(url::kAboutScheme) ||
          url.SchemeIs(kChromeUIScheme) || url.SchemeIs(kExtensionScheme) ||
-         url.SchemeIs(kAppScheme) || url.SchemeIs(kIsolatedAppScheme);
+         url.SchemeIs(kIsolatedAppScheme) ||
+         (source_id_type == SourceIdType::APP_ID && IsValidAppUrl(url));
 }
 
 void RecordDroppedSource(DroppedDataReason reason) {
@@ -136,6 +142,10 @@ GURL SanitizeURL(const GURL& url) {
   }
   if (url.SchemeIs(kExtensionScheme)) {
     remove_params.ClearPath();
+    remove_params.ClearQuery();
+    remove_params.ClearRef();
+  }
+  if (url.SchemeIs(kAppScheme)) {
     remove_params.ClearQuery();
     remove_params.ClearRef();
   }
@@ -984,7 +994,7 @@ bool UkmRecorderImpl::ShouldRecordUrl(SourceId source_id,
     return false;
   }
 
-  if (!HasSupportedScheme(sanitized_url)) {
+  if (!HasSupportedScheme(sanitized_url, GetSourceIdType(source_id))) {
     MaybeRecordDroppedSource(record_dropped_reason,
                              DroppedDataReason::UNSUPPORTED_URL_SCHEME);
     DVLOG(DebuggingLogLevel::Medium)

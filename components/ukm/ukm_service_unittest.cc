@@ -1664,7 +1664,8 @@ TEST_F(UkmServiceTest, SupportedSchemes) {
       {"https://google.ca/", true},
       {"about:blank", true},
       {"chrome://version/", true},
-      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", true},
+      // app:// URLs are only supported for APP_ID sources.
+      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", false},
       {"isolated-app://"
        "pl2ctdpnkf7ltse22mpjdb376etd3ydo7s72lgspuopgzcwl5tkqaaic/",
        true},
@@ -1727,7 +1728,8 @@ TEST_F(UkmServiceTest, SupportedSchemesNoExtensions) {
       {"https://google.ca/", true},
       {"about:blank", true},
       {"chrome://version/", true},
-      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", true},
+      // app:// URLs are only supported for APP_ID sources.
+      {"app://play/abcdefghijklmnopqrstuvwxyzabcdef/", false},
       {"chrome-extension://bhcnanendmgjjeghamaccjnochlnhcgj/", false},
       {"chrome-extension://abcdefghijklmnopqrstuvwxyzabcdef/", false},
       {"ftp://google.ca/", false},
