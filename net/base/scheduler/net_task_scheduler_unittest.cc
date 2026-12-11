@@ -53,7 +53,7 @@ class TestNetTaskEnvironment : public base::test::TaskEnvironment {
       base::test::TaskEnvironment&& scoped_task_environment)
       : base::test::TaskEnvironment(std::move(scoped_task_environment)) {
     scheduler_ = NetTaskScheduler::CreateForTesting(sequence_manager());
-    DeferredInitFromSubclass();
+    DeferredInitFromSubclass(scheduler_->GetDefaultTaskQueue());
   }
 
   std::unique_ptr<NetTaskScheduler> scheduler_;

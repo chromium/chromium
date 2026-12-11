@@ -33,9 +33,6 @@ class ScopedMockTimeMessageLoopTaskRunner {
   ScopedMockTimeMessageLoopTaskRunner& operator=(
       const ScopedMockTimeMessageLoopTaskRunner&) = delete;
 
-  // Tests must ensure no concurrent calls to
-  // `SingleThreadTaskRunner::TryGetMainThreadDefault()` occur during
-  // destruction.
   ~ScopedMockTimeMessageLoopTaskRunner();
 
   TestMockTimeTaskRunner* task_runner() { return task_runner_.get(); }

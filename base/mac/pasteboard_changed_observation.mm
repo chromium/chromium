@@ -131,12 +131,10 @@ bool SwizzleInternalClass() {
 
 CallbackListSubscription RegisterPasteboardChangedCallback(
     RepeatingClosure callback) {
-  auto main_thread_task_runner =
-      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(main_thread_task_runner &&
-        main_thread_task_runner->BelongsToCurrentThread());
+  CHECK(base::SingleThreadTaskRunner::GetMainThreadDefault()
+            ->BelongsToCurrentThread());
 
-  SetMainThreadTaskRunner(std::move(main_thread_task_runner));
+  SetMainThreadTaskRunner(SingleThreadTaskRunner::GetMainThreadDefault());
 
   static bool swizzle_internal_class [[maybe_unused]] = SwizzleInternalClass();
   // Intentionally DCHECK so that in the field it doesn't rely on that specific

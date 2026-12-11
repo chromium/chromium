@@ -74,8 +74,10 @@ void MemoryPressureSource::IncreaseNotificationSuppressionCount() {
   // MemoryPressureSuppressionToken) run on the in-process renderer thread, not
   // the process main thread. Marshal the mutation to the main thread so that
   // all state changes happen on its owning thread.
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
+  auto* main_thread_task_runner =
+      SingleThreadTaskRunner::HasMainThreadDefault()
+          ? SingleThreadTaskRunner::GetMainThreadDefault().get()
+          : nullptr;
   if (main_thread_task_runner &&
       !main_thread_task_runner->BelongsToCurrentThread()) {
     main_thread_task_runner->PostTask(
@@ -96,8 +98,10 @@ void MemoryPressureSource::DecreaseNotificationSuppressionCount() {
   // thread (as happens in the single-process model) races with concurrent
   // subscription/notification and can dereference a freed subscriber pointer,
   // so marshal to the main thread first.
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
+  auto* main_thread_task_runner =
+      SingleThreadTaskRunner::HasMainThreadDefault()
+          ? SingleThreadTaskRunner::GetMainThreadDefault().get()
+          : nullptr;
   if (main_thread_task_runner &&
       !main_thread_task_runner->BelongsToCurrentThread()) {
     main_thread_task_runner->PostTask(
@@ -113,10 +117,9 @@ void MemoryPressureSource::DecreaseNotificationSuppressionCount() {
 void MemoryPressureSource::SetMemoryPressureLevel(
     MemoryPressureLevel memory_pressure_level) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(!main_thread_task_runner ||
-        main_thread_task_runner->BelongsToCurrentThread());
+  CHECK(
+      !SingleThreadTaskRunner::HasMainThreadDefault() ||
+      SingleThreadTaskRunner::GetMainThreadDefault()->BelongsToCurrentThread());
 
   // Don't repeat MEMORY_PRESSURE_LEVEL_NONE notifications.
   // TODO(464120006): Turn into a CHECK when this can no longer happen.
@@ -150,10 +153,9 @@ void MemoryPressureSource::SetMemoryPressureLevel(
 void MemoryPressureSource::SendMemoryPressureNotification(
     MemoryPressureLevel memory_pressure_level) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(!main_thread_task_runner ||
-        main_thread_task_runner->BelongsToCurrentThread());
+  CHECK(
+      !SingleThreadTaskRunner::HasMainThreadDefault() ||
+      SingleThreadTaskRunner::GetMainThreadDefault()->BelongsToCurrentThread());
 
   callbacks_.Notify(memory_pressure_level);
 }
@@ -212,10 +214,9 @@ void MemoryPressureSource::SimulatePressureNotificationImpl(
 // Free functions --------------------------------------------------------------
 
 void SetMemoryPressureLevel(MemoryPressureLevel memory_pressure_level) {
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(!main_thread_task_runner ||
-        main_thread_task_runner->BelongsToCurrentThread());
+  CHECK(
+      !SingleThreadTaskRunner::HasMainThreadDefault() ||
+      SingleThreadTaskRunner::GetMainThreadDefault()->BelongsToCurrentThread());
   if (auto* source = MemoryPressureSource::MaybeGet()) {
     source->SetMemoryPressureLevel(memory_pressure_level);
   }
@@ -223,8 +224,10 @@ void SetMemoryPressureLevel(MemoryPressureLevel memory_pressure_level) {
 
 void SetMemoryPressureLevelFromAnyThread(
     MemoryPressureLevel memory_pressure_level) {
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
+  auto* main_thread_task_runner =
+      SingleThreadTaskRunner::HasMainThreadDefault()
+          ? SingleThreadTaskRunner::GetMainThreadDefault().get()
+          : nullptr;
   if (main_thread_task_runner &&
       !main_thread_task_runner->BelongsToCurrentThread()) {
     main_thread_task_runner->PostTask(

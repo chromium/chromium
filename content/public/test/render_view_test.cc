@@ -291,7 +291,7 @@ void RenderViewTest::CustomTaskEnvironment::SetUp(
       std::make_unique<RendererBlinkPlatformImplTestOverrideImpl>(
           main_thread_scheduler_.get(), std::move(io_thread_task_runner));
 
-  DeferredInitFromSubclass();
+  DeferredInitFromSubclass(nullptr);
 }
 
 void RenderViewTest::CustomTaskEnvironment::TearDown() {

@@ -4,7 +4,6 @@
 
 #include "base/task/single_thread_task_runner.h"
 
-#include <atomic>
 #include <memory>
 #include <utility>
 
@@ -14,7 +13,6 @@
 #include "base/dcheck_is_on.h"
 #include "base/functional/bind.h"
 #include "base/lazy_instance.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/task/sequence_manager/sequence_manager_impl.h"
 #include "base/types/pass_key.h"
@@ -28,15 +26,8 @@ using SequenceManagerImpl = sequence_manager::internal::SequenceManagerImpl;
 constinit thread_local SingleThreadTaskRunner::CurrentDefaultHandle*
     current_default_handle = nullptr;
 
-constinit std::atomic<SingleThreadTaskRunner*> main_thread_default_task_runner{
-    nullptr};
-
-// Holds the reference intentionally leaked by `~MainThreadDefaultHandle()` so
-// LSan doesn't report it as a leak and at most one task runner can be leaked
-// per process. Tests release it via `ReleaseLeakedForTesting()` so test task
-// runners are destroyed cleanly.
-constinit SingleThreadTaskRunner* leaked_main_thread_default_task_runner =
-    nullptr;
+constinit SingleThreadTaskRunner::MainThreadDefaultHandle*
+    main_thread_default_handle = nullptr;
 
 // This function can be removed, and the calls below replaced with direct
 // variable accesses, once the MSAN workaround is not necessary.
@@ -80,10 +71,21 @@ bool SingleThreadTaskRunner::HasCurrentDefault() {
 }
 
 // static
-scoped_refptr<SingleThreadTaskRunner>
-SingleThreadTaskRunner::TryGetMainThreadDefault() {
-  return WrapRefCounted(
-      main_thread_default_task_runner.load(std::memory_order_acquire));
+const scoped_refptr<SingleThreadTaskRunner>&
+SingleThreadTaskRunner::GetMainThreadDefault() {
+  const auto* const handle = main_thread_default_handle;
+  CHECK(handle && handle->task_runner_)
+      << "Error: The main thread's handle is not initialized yet. This "
+         "probably means that you're calling this function too early in the "
+         "process's lifetime. If you're in a test, you can use "
+         "base::test::TaskEnvironment";
+  return handle->task_runner_;
+}
+
+// static
+bool SingleThreadTaskRunner::HasMainThreadDefault() {
+  return !!main_thread_default_handle &&
+         !!main_thread_default_handle->task_runner_;
 }
 
 SingleThreadTaskRunner::CurrentDefaultHandle::CurrentDefaultHandle(
@@ -125,39 +127,20 @@ SingleThreadTaskRunner::CurrentHandleOverrideForTesting::
 SingleThreadTaskRunner::MainThreadDefaultHandle::MainThreadDefaultHandle(
     scoped_refptr<SingleThreadTaskRunner> task_runner)
     : MainThreadDefaultHandle(std::move(task_runner), MayAlreadyExist{}) {
-  CHECK(!previous_task_runner_);
+  CHECK(!previous_handle_);
 }
 
 SingleThreadTaskRunner::MainThreadDefaultHandle::MainThreadDefaultHandle(
     scoped_refptr<SingleThreadTaskRunner> task_runner,
     MayAlreadyExist)
     : task_runner_(std::move(task_runner)),
-      previous_task_runner_(main_thread_default_task_runner.exchange(
-          task_runner_.get(),
-          std::memory_order_release)) {}
-
-SingleThreadTaskRunner::MainThreadDefaultHandle::~MainThreadDefaultHandle() {
-  SingleThreadTaskRunner* current = main_thread_default_task_runner.exchange(
-      previous_task_runner_, std::memory_order_release);
-  DCHECK_EQ(current, task_runner_.get());
-  previous_task_runner_ = nullptr;
-
-  // Intentionally leak a reference to `task_runner_` so that concurrent
-  // lock-free readers on other threads that loaded the pointer before the
-  // exchange above can still safely call AddRef().
-  if (task_runner_) {
-    CHECK(!leaked_main_thread_default_task_runner);
-    leaked_main_thread_default_task_runner = task_runner_.release();
-  }
+      previous_handle_(main_thread_default_handle) {
+  main_thread_default_handle = this;
 }
 
-// static
-void SingleThreadTaskRunner::MainThreadDefaultHandle::
-    ReleaseLeakedForTesting() {
-  if (SingleThreadTaskRunner* leaked =
-          std::exchange(leaked_main_thread_default_task_runner, nullptr)) {
-    leaked->Release();
-  }
+SingleThreadTaskRunner::MainThreadDefaultHandle::~MainThreadDefaultHandle() {
+  DCHECK_EQ(main_thread_default_handle, this);
+  main_thread_default_handle = previous_handle_;
 }
 
 }  // namespace base

@@ -11,7 +11,6 @@
 #include <utility>
 
 #include "base/callback_list.h"
-#include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/mac/pasteboard_changed_observation.h"
@@ -30,7 +29,7 @@ namespace remoting {
 
 class ClipboardMac : public Clipboard {
  public:
-  ClipboardMac();
+  ClipboardMac() = default;
 
   ClipboardMac(const ClipboardMac&) = delete;
   ClipboardMac& operator=(const ClipboardMac&) = delete;
@@ -62,17 +61,11 @@ class ClipboardMac : public Clipboard {
   void OnClipboardChanged(const protocol::ClipboardEvent& event);
 
   std::unique_ptr<protocol::ClipboardStub> client_clipboard_;
-  base::SequenceBound<Core> core_;
+  base::SequenceBound<Core> core_{
+      base::SingleThreadTaskRunner::GetMainThreadDefault()};
 
   base::WeakPtrFactory<ClipboardMac> weak_ptr_factory_{this};
 };
-
-ClipboardMac::ClipboardMac() {
-  auto main_thread_task_runner =
-      base::SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(main_thread_task_runner);
-  core_.emplace(std::move(main_thread_task_runner));
-}
 
 ClipboardMac::~ClipboardMac() = default;
 

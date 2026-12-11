@@ -72,10 +72,7 @@ void TestMemoryConsumerRegistry::NotifyUpdateMemoryLimitAndRelease(
 void TestMemoryConsumerRegistry::NotifyUpdateMemoryLimitAsync(
     MemoryLimit memory_limit,
     OnceClosure on_notification_sent_callback) {
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(main_thread_task_runner);
-  main_thread_task_runner->PostTaskAndReply(
+  SingleThreadTaskRunner::GetMainThreadDefault()->PostTaskAndReply(
       FROM_HERE,
       BindOnce(&TestMemoryConsumerRegistry::NotifyUpdateMemoryLimit,
                weak_ptr_factory_.GetWeakPtr(), memory_limit),
@@ -84,10 +81,7 @@ void TestMemoryConsumerRegistry::NotifyUpdateMemoryLimitAsync(
 
 void TestMemoryConsumerRegistry::NotifyReleaseMemoryAsync(
     OnceClosure on_notification_sent_callback) {
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(main_thread_task_runner);
-  main_thread_task_runner->PostTaskAndReply(
+  SingleThreadTaskRunner::GetMainThreadDefault()->PostTaskAndReply(
       FROM_HERE,
       BindOnce(&TestMemoryConsumerRegistry::NotifyReleaseMemory,
                weak_ptr_factory_.GetWeakPtr()),
@@ -97,10 +91,7 @@ void TestMemoryConsumerRegistry::NotifyReleaseMemoryAsync(
 void TestMemoryConsumerRegistry::NotifyUpdateMemoryLimitAndReleaseAsync(
     MemoryLimit memory_limit,
     OnceClosure on_notification_sent_callback) {
-  auto main_thread_task_runner =
-      SingleThreadTaskRunner::TryGetMainThreadDefault();
-  CHECK(main_thread_task_runner);
-  main_thread_task_runner->PostTaskAndReply(
+  SingleThreadTaskRunner::GetMainThreadDefault()->PostTaskAndReply(
       FROM_HERE,
       BindOnce(&TestMemoryConsumerRegistry::NotifyUpdateMemoryLimitAndRelease,
                weak_ptr_factory_.GetWeakPtr(), memory_limit),
