@@ -37,6 +37,7 @@
 #include "net/base/test_completion_callback.h"
 #include "storage/browser/file_system/file_stream_reader_test.h"
 #include "storage/browser/file_system/file_stream_test_utils.h"
+#include "storage/browser/file_system/file_system_url.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -307,5 +308,53 @@ TEST_F(LocalFileStreamReaderTest, DeleteWithPendingInlineDeniedRead) {
   reader.reset();
   base::RunLoop().RunUntilIdle();
 }
+
+TEST_F(LocalFileStreamReaderTest, ReadWithValidRootScope) {
+  WriteTestFile();
+  auto reader = FileStreamReader::CreateForLocalFile(
+      file_task_runner(), test_dir().AppendASCII(kTestFileName), 0,
+      test_file_modification_time(), base::NullCallback(),
+      LocalRootScope(test_dir()));
+
+  auto len = GetLengthFromReader(reader.get());
+  ASSERT_TRUE(len.has_value());
+  EXPECT_EQ(static_cast<int64_t>(kTestData.size()), *len);
+  auto data = ReadFromReader(*reader, kTestData.size());
+  ASSERT_TRUE(data.has_value());
+  EXPECT_EQ(kTestData, *data);
+}
+
+TEST_F(LocalFileStreamReaderTest, ReadRejectsPathOutsideRootScope) {
+  WriteTestFile();
+  base::FilePath granted_dir = test_dir().AppendASCII("granted");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+
+  auto reader = FileStreamReader::CreateForLocalFile(
+      file_task_runner(), test_dir().AppendASCII(kTestFileName), 0,
+      base::Time(), base::NullCallback(), LocalRootScope(granted_dir));
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND, GetLengthFromReader(reader.get()).error());
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND,
+            ReadFromReader(*reader, kTestData.size()).error());
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(LocalFileStreamReaderTest, ReadRejectsSymlinkedAncestorInRootScope) {
+  base::FilePath granted_dir = test_dir().AppendASCII("granted");
+  base::FilePath outside_dir = test_dir().AppendASCII("outside");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+  ASSERT_TRUE(base::CreateDirectory(outside_dir));
+  ASSERT_TRUE(
+      base::WriteFile(outside_dir.AppendASCII("secret.dat"), kTestData));
+  base::FilePath link_dir = granted_dir.AppendASCII("link");
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, link_dir));
+
+  auto reader = FileStreamReader::CreateForLocalFile(
+      file_task_runner(), link_dir.AppendASCII("secret.dat"), 0, base::Time(),
+      base::NullCallback(), LocalRootScope(granted_dir));
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND, GetLengthFromReader(reader.get()).error());
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND,
+            ReadFromReader(*reader, kTestData.size()).error());
+}
+#endif  // BUILDFLAG(IS_POSIX)
 
 }  // namespace storage

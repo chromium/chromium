@@ -623,6 +623,24 @@ FileSystemURL FileSystemContext::CreateCrackedFileSystemURL(
   return CrackFileSystemURL(FileSystemURL(storage_key, type, path));
 }
 
+FileSystemURL FileSystemContext::CreateCrackedFileSystemURL(
+    const FileSystemURL& base_url,
+    const base::FilePath& virtual_path) const {
+  if (!base_url.is_valid()) {
+    return FileSystemURL();
+  }
+  FileSystemURL url = CreateCrackedFileSystemURL(
+      base_url.storage_key(), base_url.mount_type(), virtual_path);
+  if (!url.is_valid()) {
+    return url;
+  }
+  if (base_url.bucket().has_value()) {
+    url.SetBucket(base_url.bucket().value());
+  }
+  url.SetLocalRootScope(base_url.local_root_scope());
+  return url;
+}
+
 bool FileSystemContext::CanServeURLRequest(const FileSystemURL& url) const {
   // We never support accessing files in isolated filesystems via an URL.
   if (url.mount_type() == kFileSystemTypeIsolated)

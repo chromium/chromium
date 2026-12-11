@@ -2,24 +2,32 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include "storage/browser/file_system/local_file_util.h"
+
 #include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "storage/browser/file_system/async_file_util_adapter.h"
 #include "storage/browser/file_system/file_system_context.h"
+#include "storage/browser/file_system/file_system_features.h"
 #include "storage/browser/file_system/file_system_file_util.h"
 #include "storage/browser/file_system/file_system_operation_context.h"
+#include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/file_system/isolated_context.h"
-#include "storage/browser/file_system/local_file_util.h"
 #include "storage/browser/file_system/native_file_util.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
 #include "storage/browser/test/async_file_test_helper.h"
@@ -629,6 +637,183 @@ TEST_F(LocalFileUtilTest, FileEnumeratorError) {
     ASSERT_EQ(error_have, error_want);
   }
 }
+
+TEST_F(LocalFileUtilTest,
+       IsValidLocalPathForRootRejectsRootAndAncestorSymlinks) {
+  base::FilePath real_ancestor = LocalPath("real_ancestor");
+  base::FilePath link_ancestor = LocalPath("link_ancestor");
+  base::FilePath real_parent = link_ancestor.AppendASCII("real_parent");
+  base::FilePath granted_dir = real_parent.AppendASCII("granted");
+  base::FilePath nested_file = granted_dir.AppendASCII("nested/secret.txt");
+  base::FilePath outside_dir = LocalPath("outside");
+  ASSERT_TRUE(base::CreateDirectory(
+      real_ancestor.AppendASCII("real_parent/granted/nested")));
+  ASSERT_TRUE(base::CreateSymbolicLink(real_ancestor, link_ancestor));
+  ASSERT_TRUE(base::CreateDirectory(outside_dir));
+  ASSERT_TRUE(base::WriteFile(nested_file, "ok"));
+  ASSERT_TRUE(
+      base::WriteFile(outside_dir.AppendASCII("outside_secret.txt"), "nope"));
+
+  base::FilePath canonical_parent;
+  ASSERT_TRUE(base::NormalizeFilePath(real_parent, &canonical_parent));
+  const LocalRootScope scope(granted_dir, canonical_parent);
+
+  // Symlinked ancestors above `root_parent` and redundant internal `//`
+  // separators beneath `granted_dir` are allowed.
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(nested_file, scope));
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(
+      base::FilePath(granted_dir.value() +
+                     FILE_PATH_LITERAL("//nested//secret.txt")),
+      scope));
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(
+      base::FilePath(link_ancestor.value() +
+                     FILE_PATH_LITERAL("//real_parent/granted")),
+      scope));
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(
+      base::FilePath(
+          link_ancestor.value() +
+          FILE_PATH_LITERAL("//real_parent/granted/nested/secret.txt")),
+      scope));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(outside_dir, scope));
+
+  base::FilePath inner_link = granted_dir.AppendASCII("inner_link");
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, inner_link));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(
+      inner_link.AppendASCII("escape.txt"), scope));
+
+  // Recursive enumeration under a scoped URL does not traverse or yield
+  // symlinked subdirectories (including an unreadable outside target that would
+  // trigger `FILE_ERROR_ACCESS_DENIED` if descended without `SHOW_SYM_LINKS`).
+  base::FilePath outside_unreadable = LocalPath("outside_unreadable");
+  ASSERT_TRUE(base::CreateDirectory(outside_unreadable));
+  ASSERT_TRUE(base::SetPosixFilePermissions(outside_unreadable, 0));
+  base::ScopedClosureRunner restore_permissions(base::BindOnce(
+      [](const base::FilePath& dir) {
+        base::SetPosixFilePermissions(dir, 0755);
+      },
+      outside_unreadable));
+  base::FilePath unreadable_link = granted_dir.AppendASCII("unreadable_link");
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_unreadable, unreadable_link));
+
+  std::unique_ptr<FileSystemOperationContext> context = NewContext();
+  LocalFileUtil local_file_util;
+  FileSystemURL root_url = file_system_context()->CreateCrackedFileSystemURL(
+      blink::StorageKey::CreateFromStringForTesting("http://foo/"),
+      kFileSystemTypeLocal, granted_dir);
+  root_url.SetLocalRootScope(scope);
+  std::unique_ptr<FileSystemFileUtil::AbstractFileEnumerator> enumerator =
+      local_file_util.CreateFileEnumerator(context.get(), root_url,
+                                           /*recursive=*/true);
+  std::vector<base::FilePath> enumerated;
+  for (base::FilePath next = enumerator->Next(); !next.empty();
+       next = enumerator->Next()) {
+    enumerated.push_back(next);
+  }
+  EXPECT_EQ(base::File::FILE_OK, enumerator->GetError());
+  EXPECT_TRUE(std::ranges::contains(enumerated, nested_file));
+  EXPECT_FALSE(std::ranges::contains(enumerated, inner_link));
+  EXPECT_FALSE(std::ranges::contains(enumerated, unreadable_link));
+  EXPECT_FALSE(std::ranges::contains(
+      enumerated, inner_link.AppendASCII("outside_secret.txt")));
+
+  base::FilePath replaced_root = real_parent.AppendASCII("replaced_root");
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, replaced_root));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(
+      replaced_root.AppendASCII("escape.txt"),
+      LocalRootScope(replaced_root, canonical_parent)));
+
+  ASSERT_TRUE(base::DeletePathRecursively(real_parent));
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, real_parent));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(nested_file, scope));
+}
 #endif  // BUILDFLAG(IS_POSIX)
+
+TEST_F(LocalFileUtilTest, LocalRootScopeContainment) {
+  base::FilePath granted_dir = LocalPath("granted");
+  base::FilePath nested_file = granted_dir.AppendASCII("nested.txt");
+  base::FilePath outside_file = LocalPath("outside.txt");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+  ASSERT_TRUE(base::WriteFile(nested_file, "ok"));
+  ASSERT_TRUE(base::WriteFile(outside_file, "nope"));
+
+  base::FilePath canonical_parent;
+  ASSERT_TRUE(
+      base::NormalizeFilePath(granted_dir.DirName(), &canonical_parent));
+  const LocalRootScope dir_scope(granted_dir, canonical_parent);
+
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(granted_dir, dir_scope));
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(nested_file, dir_scope));
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(
+      granted_dir.AppendASCII("new_dir").AppendASCII("new.txt"), dir_scope));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(outside_file, dir_scope));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(
+      granted_dir.AppendASCII("..").AppendASCII("outside.txt"), dir_scope));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(
+      granted_dir.Append(base::FilePath::kCurrentDirectory), dir_scope));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPathForRoot(
+      nested_file,
+      LocalRootScope(granted_dir.Append(base::FilePath::kCurrentDirectory),
+                     canonical_parent)));
+
+  std::unique_ptr<FileSystemOperationContext> context = NewContext();
+  LocalFileUtil local_file_util;
+  base::FilePath resolved_path;
+  const blink::StorageKey key =
+      blink::StorageKey::CreateFromStringForTesting("http://foo/");
+
+  FileSystemURL escaped_url = file_system_context()->CreateCrackedFileSystemURL(
+      key, kFileSystemTypeLocal, outside_file);
+  escaped_url.SetLocalRootScope(dir_scope);
+  EXPECT_EQ(base::File::FILE_ERROR_NOT_FOUND,
+            local_file_util.GetLocalFilePath(context.get(), escaped_url,
+                                             &resolved_path));
+  EXPECT_FALSE(LocalFileUtil::IsValidLocalPath(escaped_url));
+}
+
+namespace {
+
+class DisableRootSymlinkCheckFeature {
+ protected:
+  DisableRootSymlinkCheckFeature() {
+    feature_list_.InitAndDisableFeature(
+        features::kFileSystemAccessLocalRootSymlinkCheck);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+}  // namespace
+
+class LocalFileUtilKillSwitchDisabledTest
+    : private DisableRootSymlinkCheckFeature,
+      public LocalFileUtilTest {};
+
+TEST_F(LocalFileUtilKillSwitchDisabledTest, AllowsOutOfRootWhenDisabled) {
+  base::FilePath granted_dir = LocalPath("granted");
+  base::FilePath outside_file = LocalPath("outside.txt");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+  ASSERT_TRUE(base::WriteFile(outside_file, "ok"));
+
+  base::FilePath canonical_parent;
+  ASSERT_TRUE(
+      base::NormalizeFilePath(granted_dir.DirName(), &canonical_parent));
+  const LocalRootScope dir_scope(granted_dir, canonical_parent);
+
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPathForRoot(outside_file, dir_scope));
+
+  FileSystemURL escaped_url = file_system_context()->CreateCrackedFileSystemURL(
+      blink::StorageKey::CreateFromStringForTesting("http://foo/"),
+      kFileSystemTypeLocal, outside_file);
+  escaped_url.SetLocalRootScope(dir_scope);
+  EXPECT_TRUE(LocalFileUtil::IsValidLocalPath(escaped_url));
+
+  std::unique_ptr<FileSystemOperationContext> context = NewContext();
+  LocalFileUtil local_file_util;
+  base::FilePath resolved_path;
+  EXPECT_EQ(base::File::FILE_OK,
+            local_file_util.GetLocalFilePath(context.get(), escaped_url,
+                                             &resolved_path));
+}
 
 }  // namespace storage

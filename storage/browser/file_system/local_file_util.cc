@@ -7,13 +7,17 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
+#include "base/feature_list.h"
 #include "base/files/file_enumerator.h"
 #include "base/files/file_util.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "build/build_config.h"
 #include "storage/browser/file_system/async_file_util_adapter.h"
 #include "storage/browser/file_system/file_system_context.h"
+#include "storage/browser/file_system/file_system_features.h"
 #include "storage/browser/file_system/file_system_operation_context.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/file_system/native_file_util.h"
@@ -128,6 +132,52 @@ base::FilePath LocalFileUtil::GetRootPathForURL(const FileSystemURL& url) {
   return root_path;
 }
 
+// static
+bool LocalFileUtil::IsValidLocalPath(const FileSystemURL& url) {
+  if (!url.local_root_scope().has_value()) {
+    return true;
+  }
+  return IsValidLocalPathForRoot(url.path(), *url.local_root_scope());
+}
+
+// static
+bool LocalFileUtil::IsValidLocalPathForRoot(const base::FilePath& file_path,
+                                            const LocalRootScope& root_scope) {
+  // TODO(crbug.com/590841472): Consider migrating callers to handle-relative
+  // file operations where supported.
+  if (!base::FeatureList::IsEnabled(
+          features::kFileSystemAccessLocalRootSymlinkCheck)) {
+    return true;
+  }
+
+  std::optional<base::FilePath> relative_path =
+      root_scope.GetRelativePath(file_path);
+  if (!relative_path.has_value()) {
+    return false;
+  }
+
+  if (!root_scope.canonical_root_parent().empty()) {
+    base::FilePath current_parent;
+    if (!base::NormalizeFilePath(root_scope.root_path().DirName(),
+                                 &current_parent) ||
+        !root_scope.MatchesCanonicalRootParent(current_parent)) {
+      return false;
+    }
+  }
+
+  base::FilePath current = root_scope.root_path();
+  if (base::IsLink(current)) {
+    return false;
+  }
+  for (const auto& component : relative_path->GetComponents()) {
+    current = current.Append(component);
+    if (base::IsLink(current)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 base::File LocalFileUtil::CreateOrOpen(FileSystemOperationContext* context,
                                        const FileSystemURL& url,
                                        int file_flags) {
@@ -186,9 +236,17 @@ LocalFileUtil::CreateFileEnumerator(FileSystemOperationContext* context,
   if (GetLocalFilePath(context, root_url, &file_path) != base::File::FILE_OK) {
     return std::make_unique<EmptyFileEnumerator>();
   }
-  return std::make_unique<LocalFileEnumerator>(
-      this, file_path, root_url.path(), recursive,
-      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES);
+  int file_type =
+      base::FileEnumerator::FILES | base::FileEnumerator::DIRECTORIES;
+#if BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
+  if (root_url.local_root_scope().has_value() &&
+      base::FeatureList::IsEnabled(
+          features::kFileSystemAccessLocalRootSymlinkCheck)) {
+    file_type |= base::FileEnumerator::SHOW_SYM_LINKS;
+  }
+#endif
+  return std::make_unique<LocalFileEnumerator>(this, file_path, root_url.path(),
+                                               recursive, file_type);
 }
 
 base::File::Error LocalFileUtil::GetLocalFilePath(
@@ -202,6 +260,9 @@ base::File::Error LocalFileUtil::GetLocalFilePath(
     return base::File::FILE_ERROR_ACCESS_DENIED;
   }
   *local_file_path = url.path();
+  if (!IsValidLocalPath(url)) {
+    return base::File::FILE_ERROR_NOT_FOUND;
+  }
   if (IsHiddenItemUnderRoot(*local_file_path, GetRootPathForURL(url))) {
     return base::File::FILE_ERROR_NOT_FOUND;
   }

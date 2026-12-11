@@ -129,7 +129,8 @@ IsolatedFileSystemBackend::CreateFileStreamReader(
         file_access) const {
   return FileStreamReader::CreateForLocalFile(
       context->default_file_task_runner(), url.path(), offset,
-      expected_modification_time, std::move(file_access));
+      expected_modification_time, std::move(file_access),
+      url.local_root_scope());
 }
 
 std::unique_ptr<FileStreamWriter>
@@ -139,7 +140,7 @@ IsolatedFileSystemBackend::CreateFileStreamWriter(
     FileSystemContext* context) const {
   return FileStreamWriter::CreateForLocalFile(
       context->default_file_task_runner(), url.path(), offset,
-      FileStreamWriter::OPEN_EXISTING_FILE);
+      FileStreamWriter::OPEN_EXISTING_FILE, url.local_root_scope());
 }
 
 FileSystemQuotaUtil* IsolatedFileSystemBackend::GetQuotaUtil() {

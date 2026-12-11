@@ -28,6 +28,7 @@
 #include "net/base/file_stream.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
+#include "storage/browser/file_system/local_file_util.h"
 
 namespace storage {
 
@@ -36,7 +37,13 @@ namespace {
 const int kOpenFlagsForRead =
     base::File::FLAG_OPEN | base::File::FLAG_READ | base::File::FLAG_ASYNC;
 
-base::FileErrorOr<base::File::Info> DoGetFileInfo(const base::FilePath& path) {
+base::FileErrorOr<base::File::Info> DoGetFileInfo(
+    const base::FilePath& path,
+    const std::optional<LocalRootScope>& root_scope) {
+  if (root_scope.has_value() &&
+      !LocalFileUtil::IsValidLocalPathForRoot(path, *root_scope)) {
+    return base::unexpected(base::File::FILE_ERROR_NOT_FOUND);
+  }
   if (!base::PathExists(path))
     return base::unexpected(base::File::FILE_ERROR_NOT_FOUND);
 
@@ -55,11 +62,12 @@ std::unique_ptr<FileStreamReader> FileStreamReader::CreateForLocalFile(
     int64_t initial_offset,
     const base::Time& expected_modification_time,
     file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-        file_access) {
+        file_access,
+    std::optional<LocalRootScope> root_scope) {
   return std::make_unique<LocalFileStreamReader>(
       std::move(task_runner), file_path, initial_offset,
       expected_modification_time, base::PassKey<FileStreamReader>(),
-      std::move(file_access));
+      std::move(file_access), std::move(root_scope));
 }
 
 LocalFileStreamReader::~LocalFileStreamReader() = default;
@@ -92,7 +100,7 @@ int LocalFileStreamReader::Read(scoped_refptr<net::IOBuffer> buf,
 
 int64_t LocalFileStreamReader::GetLength(GetLengthCallback callback) {
   bool posted = task_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE, base::BindOnce(&DoGetFileInfo, file_path_),
+      FROM_HERE, base::BindOnce(&DoGetFileInfo, file_path_, root_scope_),
       base::BindOnce(&LocalFileStreamReader::DidGetFileInfoForGetLength,
                      weak_factory_.GetWeakPtr(), std::move(callback)));
   DCHECK(posted);
@@ -106,9 +114,11 @@ LocalFileStreamReader::LocalFileStreamReader(
     const base::Time& expected_modification_time,
     base::PassKey<FileStreamReader> /*pass_key*/,
     file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-        file_access)
+        file_access,
+    std::optional<LocalRootScope> root_scope)
     : task_runner_(std::move(task_runner)),
       file_path_(file_path),
+      root_scope_(std::move(root_scope)),
       initial_offset_(initial_offset),
       expected_modification_time_(expected_modification_time),
       file_access_(std::move(file_access)) {}

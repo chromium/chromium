@@ -4,15 +4,18 @@
 
 #include "storage/browser/file_system/file_system_url.h"
 
+#include <algorithm>
 #include <compare>
 #include <sstream>
 
 #include "base/check.h"
+#include "base/containers/span.h"
 #include "base/files/safe_base_name.h"
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "base/strings/escape.h"
 #include "base/strings/string_util.h"
+#include "build/build_config.h"
 #include "storage/common/file_system/file_system_types.h"
 #include "storage/common/file_system/file_system_util.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -22,6 +25,34 @@
 namespace storage {
 
 namespace {
+
+base::FilePath NormalizeAndStrip(const base::FilePath& path) {
+  return path.NormalizePathSeparators().StripTrailingSeparators();
+}
+
+bool AreComponentsEqual(const base::FilePath::StringType& a,
+                        const base::FilePath::StringType& b) {
+#if BUILDFLAG(IS_WIN)
+  return base::FilePath::CompareEqualIgnoreCase(a, b);
+#else
+  return a == b;
+#endif
+}
+
+bool ArePathsEqual(const base::FilePath& a, const base::FilePath& b) {
+  const auto a_components = a.GetComponents();
+  const auto b_components = b.GetComponents();
+  return !a_components.empty() &&
+         std::ranges::equal(a_components, b_components, &AreComponentsEqual);
+}
+
+bool HasRelativeComponent(
+    base::span<const base::FilePath::StringType> components) {
+  return std::ranges::any_of(components, [](const auto& component) {
+    return component == base::FilePath::kParentDirectory ||
+           component == base::FilePath::kCurrentDirectory;
+  });
+}
 
 bool AreSameStorageKey(const FileSystemURL& a, const FileSystemURL& b) {
   // TODO(crbug.com/40249324): Make the `storage_key_` member optional.
@@ -39,6 +70,47 @@ bool AreSameStorageKey(const FileSystemURL& a, const FileSystemURL& b) {
 }
 
 }  // namespace
+
+LocalRootScope::LocalRootScope(base::FilePath root_path,
+                               base::FilePath canonical_root_parent)
+    : root_path_(NormalizeAndStrip(root_path)),
+      canonical_root_parent_(NormalizeAndStrip(canonical_root_parent)) {}
+
+bool LocalRootScope::IsRootedAt(const base::FilePath& path) const {
+  return ArePathsEqual(root_path_, NormalizeAndStrip(path));
+}
+
+std::optional<base::FilePath> LocalRootScope::GetRelativePath(
+    const base::FilePath& path) const {
+  const base::FilePath stripped = NormalizeAndStrip(path);
+  if (stripped.empty() || root_path_.empty() ||
+      root_path_.IsAbsolute() != stripped.IsAbsolute()) {
+    return std::nullopt;
+  }
+  const auto root_components = root_path_.GetComponents();
+  const auto path_components = stripped.GetComponents();
+  if (root_components.empty() ||
+      path_components.size() < root_components.size() ||
+      HasRelativeComponent(root_components) ||
+      HasRelativeComponent(path_components) ||
+      !std::ranges::equal(
+          root_components,
+          base::span(path_components).first(root_components.size()),
+          &AreComponentsEqual)) {
+    return std::nullopt;
+  }
+  base::FilePath relative_path;
+  for (const auto& component :
+       base::span(path_components).subspan(root_components.size())) {
+    relative_path = relative_path.Append(component);
+  }
+  return relative_path;
+}
+
+bool LocalRootScope::MatchesCanonicalRootParent(
+    const base::FilePath& parent_path) const {
+  return ArePathsEqual(NormalizeAndStrip(parent_path), canonical_root_parent_);
+}
 
 FileSystemURL::FileSystemURL()
     : is_null_(true),
@@ -80,6 +152,10 @@ FileSystemURL FileSystemURL::CreateSibling(
       VirtualPath::DirName(virtual_path_).Append(new_base_name);
   if (!path_.empty()) {
     sibling.path_ = path_.DirName().Append(new_base_name);
+    if (local_root_scope_ && local_root_scope_->IsRootedAt(path_)) {
+      sibling.SetLocalRootScope(LocalRootScope(
+          sibling.path_, local_root_scope_->canonical_root_parent()));
+    }
   }
   return sibling;
 }

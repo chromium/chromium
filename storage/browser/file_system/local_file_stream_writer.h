@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -20,6 +21,7 @@
 #include "base/types/pass_key.h"
 #include "net/base/net_errors.h"
 #include "storage/browser/file_system/file_stream_writer.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 namespace net {
 class FileStream;
@@ -31,11 +33,13 @@ namespace storage {
 class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileStreamWriter
     : public FileStreamWriter {
  public:
-  LocalFileStreamWriter(base::TaskRunner* task_runner,
-                        const base::FilePath& file_path,
-                        int64_t initial_offset,
-                        OpenOrCreate open_or_create,
-                        base::PassKey<FileStreamWriter> pass_key);
+  LocalFileStreamWriter(
+      base::TaskRunner* task_runner,
+      const base::FilePath& file_path,
+      int64_t initial_offset,
+      OpenOrCreate open_or_create,
+      base::PassKey<FileStreamWriter> pass_key,
+      std::optional<LocalRootScope> root_scope = std::nullopt);
   LocalFileStreamWriter(const LocalFileStreamWriter&) = delete;
   LocalFileStreamWriter& operator=(const LocalFileStreamWriter&) = delete;
 
@@ -50,9 +54,15 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileStreamWriter
             net::CompletionOnceCallback callback) override;
 
  private:
-  // Opens |file_path_| and if it succeeds, proceeds to InitiateSeek().
-  // If failed, the error code is returned by calling |error_callback|.
+  // Verifies `root_scope_` (if set), opens `file_path_`, and if it succeeds,
+  // proceeds to InitiateSeek(). If failed, the error code is returned by
+  // calling `write_callback_`.
   int InitiateOpen(base::OnceClosure main_operation);
+  // Continues opening the stream after root-scope verification when `valid`
+  // is true, or fails the pending write with `net::ERR_FILE_NOT_FOUND`.
+  void DidVerifyRootScope(base::OnceClosure main_operation, bool valid);
+  // Opens the underlying `net::FileStream` for `file_path_`.
+  int OpenStream(base::OnceClosure main_operation);
   void DidOpen(base::OnceClosure main_operation, net::Error result);
 
   // Seeks to |initial_offset_| and proceeds to |main_operation| if it succeeds.
@@ -78,6 +88,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileStreamWriter
 
   // Initialization parameters.
   const base::FilePath file_path_;
+  const std::optional<LocalRootScope> root_scope_;
   OpenOrCreate open_or_create_;
   const int64_t initial_offset_;
   scoped_refptr<base::TaskRunner> task_runner_;

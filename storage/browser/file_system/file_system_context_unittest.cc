@@ -21,6 +21,7 @@
 #include "components/services/storage/public/cpp/quota_error_or.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "storage/browser/file_system/file_system_backend.h"
+#include "storage/browser/file_system/file_system_url.h"
 #include "storage/browser/file_system/isolated_context.h"
 #include "storage/browser/file_system/open_file_system_mode.h"
 #include "storage/browser/quota/quota_manager_proxy.h"
@@ -444,6 +445,33 @@ TEST_F(FileSystemContextTest, IsolatedFileSystemsTypesHandled) {
   EXPECT_TRUE(file_system_context->GetFileSystemBackend(kFileSystemTypeLocal));
   EXPECT_TRUE(file_system_context->GetFileSystemBackend(
       kFileSystemTypeLocalForPlatformApp));
+}
+
+TEST_F(FileSystemContextTest,
+       CreateCrackedFileSystemURLPreservesLocalRootScope) {
+  scoped_refptr<ExternalMountPoints> mount_points =
+      ExternalMountPoints::CreateRefCounted();
+  const base::FilePath root_path(DRIVE FPL("/test/sys"));
+  ASSERT_TRUE(mount_points->RegisterFileSystem(
+      "ext", kFileSystemTypeLocal, FileSystemMountOption(), root_path));
+  scoped_refptr<FileSystemContext> context =
+      CreateFileSystemContextForTest(std::move(mount_points));
+
+  FileSystemURL base_url = context->CrackURLInFirstPartyContext(
+      CreateRawFileSystemURL("external", "ext"));
+  ASSERT_TRUE(base_url.is_valid());
+  const LocalRootScope scope(root_path, base::FilePath(DRIVE FPL("/test")));
+  base_url.SetLocalRootScope(scope);
+
+  FileSystemURL derived = context->CreateCrackedFileSystemURL(
+      base_url, base::FilePath(FPL("ext/other")));
+  EXPECT_TRUE(derived.is_valid());
+  EXPECT_EQ(derived.local_root_scope(), scope);
+
+  EXPECT_FALSE(context
+                   ->CreateCrackedFileSystemURL(
+                       FileSystemURL(), base::FilePath(FPL("ext/other")))
+                   .is_valid());
 }
 
 }  // namespace

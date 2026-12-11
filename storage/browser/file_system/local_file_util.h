@@ -13,6 +13,7 @@
 #include "base/component_export.h"
 #include "base/files/file_path.h"
 #include "storage/browser/file_system/file_system_file_util.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 namespace base {
 class Time;
@@ -21,7 +22,6 @@ class Time;
 namespace storage {
 
 class FileSystemOperationContext;
-class FileSystemURL;
 
 // An instance of this class is created and owned by *FileSystemBackend.
 class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileUtil
@@ -35,6 +35,15 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileUtil
   ~LocalFileUtil() override;
 
   static base::FilePath GetRootPathForURL(const FileSystemURL& url);
+  // Blocking I/O: validates `url.path()` against `url.local_root_scope()`.
+  // Returns true when no scope applies or when the kill-switch is disabled.
+  static bool IsValidLocalPath(const FileSystemURL& url);
+  // Blocking I/O: verifies `file_path` is contained within `root_scope` with
+  // no symlink components from `root_scope.root_path()` downward and an
+  // unchanged canonical root parent. Returns true when the kill-switch is
+  // disabled.
+  static bool IsValidLocalPathForRoot(const base::FilePath& file_path,
+                                      const LocalRootScope& root_scope);
 
   base::File CreateOrOpen(FileSystemOperationContext* context,
                           const FileSystemURL& url,

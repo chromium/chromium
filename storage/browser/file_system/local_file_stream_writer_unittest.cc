@@ -13,8 +13,11 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
+#include "net/base/net_errors.h"
 #include "storage/browser/file_system/file_stream_writer.h"
 #include "storage/browser/file_system/file_stream_writer_test.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/test/android/content_uri_test_utils.h"
@@ -164,5 +167,71 @@ TEST_F(ContentUriLocalFileStreamWriterTest, VirtualDocumentPathCreateModes) {
   EXPECT_EQ("hello", content);
 }
 #endif
+
+TEST_F(LocalFileStreamWriterTest, WriteWithValidRootScope) {
+  ASSERT_TRUE(CreateFileWithContent(std::string(kTestFileName), "foobar"));
+  const base::FilePath file_path = Path(std::string(kTestFileName));
+  auto writer = FileStreamWriter::CreateForLocalFile(
+      file_task_runner(), file_path, 0, FileStreamWriter::OPEN_EXISTING_FILE,
+      LocalRootScope(file_path.DirName()));
+
+  EXPECT_EQ(net::OK, WriteStringToWriter(writer.get(), "baz"));
+  EXPECT_EQ("bazbar", GetFileContent(std::string(kTestFileName)));
+}
+
+TEST_F(LocalFileStreamWriterTest, WriteRejectsPathOutsideRootScope) {
+  ASSERT_TRUE(CreateFileWithContent(std::string(kTestFileName), "foobar"));
+  base::FilePath granted_dir = Path("granted");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+
+  auto writer = FileStreamWriter::CreateForLocalFile(
+      file_task_runner(), Path(std::string(kTestFileName)), 0,
+      FileStreamWriter::OPEN_EXISTING_FILE, LocalRootScope(granted_dir));
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND,
+            WriteStringToWriter(writer.get(), "pwned"));
+  EXPECT_EQ("foobar", GetFileContent(std::string(kTestFileName)));
+}
+
+#if BUILDFLAG(IS_POSIX)
+TEST_F(LocalFileStreamWriterTest, WriteRejectsSymlinkedAncestorInRootScope) {
+  base::FilePath granted_dir = Path("granted");
+  base::FilePath outside_dir = Path("outside");
+  base::FilePath outside_file = outside_dir.AppendASCII("secret.txt");
+  ASSERT_TRUE(base::CreateDirectory(granted_dir));
+  ASSERT_TRUE(base::CreateDirectory(outside_dir));
+  ASSERT_TRUE(base::WriteFile(outside_file, "intact"));
+
+  base::FilePath link_dir = granted_dir.AppendASCII("link");
+  ASSERT_TRUE(base::CreateSymbolicLink(outside_dir, link_dir));
+
+  auto writer = FileStreamWriter::CreateForLocalFile(
+      file_task_runner(), link_dir.AppendASCII("secret.txt"), 0,
+      FileStreamWriter::OPEN_EXISTING_FILE, LocalRootScope(granted_dir));
+  EXPECT_EQ(net::ERR_FILE_NOT_FOUND,
+            WriteStringToWriter(writer.get(), "pwned"));
+
+  std::string content;
+  ASSERT_TRUE(base::ReadFileToString(outside_file, &content));
+  EXPECT_EQ("intact", content);
+}
+#endif  // BUILDFLAG(IS_POSIX)
+
+TEST_F(LocalFileStreamWriterTest, CancelDuringRootScopeVerification) {
+  const base::FilePath file_path = Path(std::string(kTestFileName));
+  ASSERT_FALSE(FilePathExists(std::string(kTestFileName)));
+  auto writer = FileStreamWriter::CreateForLocalFile(
+      file_task_runner(), file_path, 0, FileStreamWriter::CREATE_NEW_FILE,
+      LocalRootScope(file_path.DirName()));
+
+  auto buffer = base::MakeRefCounted<net::StringIOBuffer>("xxx");
+  ASSERT_EQ(net::ERR_IO_PENDING,
+            writer->Write(buffer.get(), buffer->size(),
+                          base::BindOnce(&FileStreamWriterTest::NeverCalled)));
+
+  net::TestCompletionCallback callback;
+  int cancel_result = writer->Cancel(callback.callback());
+  EXPECT_EQ(net::OK, callback.GetResult(cancel_result));
+  EXPECT_FALSE(FilePathExists(std::string(kTestFileName)));
+}
 
 }  // namespace storage

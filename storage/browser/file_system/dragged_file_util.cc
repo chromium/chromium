@@ -99,14 +99,7 @@ base::File::Error DraggedFileUtil::GetFileInfo(
     file_info->size = 0;
     return base::File::FILE_OK;
   }
-  base::File::Error error = NativeFileUtil::GetFileInfo(url.path(), file_info);
-  if (IsHiddenItemUnderRoot(url.path(), GetRootPathForURL(url))) {
-    // Don't follow symlinks unless it's the one that are selected by the user.
-    return base::File::FILE_ERROR_NOT_FOUND;
-  }
-  if (error == base::File::FILE_OK)
-    *platform_path = url.path();
-  return error;
+  return LocalFileUtil::GetFileInfo(context, url, file_info, platform_path);
 }
 
 std::unique_ptr<FileSystemFileUtil::AbstractFileEnumerator>

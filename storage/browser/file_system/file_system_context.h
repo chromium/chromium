@@ -322,6 +322,11 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemContext
   FileSystemURL CreateCrackedFileSystemURL(const blink::StorageKey& storage_key,
                                            FileSystemType type,
                                            const base::FilePath& path) const;
+  // Same as above, preserving `base_url`'s storage key, mount type, bucket,
+  // and local root scope.
+  FileSystemURL CreateCrackedFileSystemURL(
+      const FileSystemURL& base_url,
+      const base::FilePath& virtual_path) const;
 
   SandboxFileSystemBackendDelegate* sandbox_delegate() {
     return sandbox_delegate_.get();

@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/byte_size.h"
 #include "base/component_export.h"
@@ -24,6 +25,7 @@
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
 #include "storage/browser/file_system/file_stream_reader.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 namespace base {
 class TaskRunner;
@@ -47,7 +49,8 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileStreamReader
       const base::Time& expected_modification_time,
       base::PassKey<FileStreamReader> pass_key,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-          file_access);
+          file_access,
+      std::optional<LocalRootScope> root_scope = std::nullopt);
   ~LocalFileStreamReader() override;
 
   // FileStreamReader overrides.
@@ -82,6 +85,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) LocalFileStreamReader
   scoped_refptr<base::TaskRunner> task_runner_;
   std::unique_ptr<net::FileStream> stream_impl_;
   const base::FilePath file_path_;
+  const std::optional<LocalRootScope> root_scope_;
   const int64_t initial_offset_;
   const base::Time expected_modification_time_;
   bool has_pending_open_ = false;

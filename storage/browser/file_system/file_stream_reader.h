@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/compiler_specific.h"
 #include "base/component_export.h"
@@ -21,6 +22,7 @@
 #include "components/services/storage/public/cpp/filesystem/filesystem_proxy.h"
 #include "net/base/completion_once_callback.h"
 #include "net/base/net_errors.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 namespace base {
 class FilePath;
@@ -50,6 +52,8 @@ class FileStreamReader {
   // actual modification time to see if the file has been modified, and if
   // it does any succeeding read operations should fail with
   // ERR_UPLOAD_FILE_CHANGED error.
+  // `root_scope`, when provided, constrains reads to `root_scope` without
+  // traversing symlinks or junctions.
   COMPONENT_EXPORT(STORAGE_BROWSER)
   static std::unique_ptr<FileStreamReader> CreateForLocalFile(
       scoped_refptr<base::TaskRunner> task_runner,
@@ -57,7 +61,8 @@ class FileStreamReader {
       int64_t initial_offset,
       const base::Time& expected_modification_time,
       file_access::ScopedFileAccessDelegate::RequestFilesAccessIOCallback
-          file_access = base::NullCallback());
+          file_access = base::NullCallback(),
+      std::optional<LocalRootScope> root_scope = std::nullopt);
 
   // Verify if the underlying file has not been modified.
   COMPONENT_EXPORT(STORAGE_BROWSER)

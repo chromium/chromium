@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "base/component_export.h"
 #include "base/files/file_path.h"
@@ -18,6 +19,34 @@
 #include "url/gurl.h"
 
 namespace storage {
+
+// Granted local root path (and optional canonical parent directory at grant
+// time) used to constrain local file operations against symlink traversal.
+// Both paths are separator-normalized with trailing separators stripped; an
+// empty `canonical_root_parent()` skips the ancestor-replacement check.
+class COMPONENT_EXPORT(STORAGE_BROWSER) LocalRootScope {
+ public:
+  explicit LocalRootScope(base::FilePath root_path,
+                          base::FilePath canonical_root_parent = {});
+  bool operator==(const LocalRootScope&) const = default;
+
+  const base::FilePath& root_path() const { return root_path_; }
+  const base::FilePath& canonical_root_parent() const {
+    return canonical_root_parent_;
+  }
+
+  // Lexical check only (no I/O).
+  bool IsRootedAt(const base::FilePath& path) const;
+  // Returns `path` relative to `root_path_` (empty for the root itself), or
+  // `std::nullopt` if invalid, contains `.`/`..`, or is outside `root_path_`.
+  std::optional<base::FilePath> GetRelativePath(
+      const base::FilePath& path) const;
+  bool MatchesCanonicalRootParent(const base::FilePath& parent_path) const;
+
+ private:
+  base::FilePath root_path_;
+  base::FilePath canonical_root_parent_;
+};
 
 // The equivalent of a file path, but for the virtual file systems that this
 // C++ API serves. `storage::FileSystemContext::CreateFileStreamReader` takes a
@@ -67,8 +96,8 @@ namespace storage {
 //
 // This extra data isn't part of the string form. Creating a `FileSystemURL`
 // (from a factory method) and then optionally calling its setter methods
-// (`SetBucket`) fills in these other fields. Converting such a `FileSystemURL`
-// back to string form can lose information.
+// (`SetBucket`, `SetLocalRootScope`) fills in these other fields. Converting
+// such a `FileSystemURL` back to string form can lose information.
 //
 //
 // # Current Usage
@@ -181,8 +210,12 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemURL {
   //
   // Its `virtual_path()` and `path()` are derived from this `FileSystemURL`'s
   // `virtual_path()` and `path()`, with the base names changed over. The
-  // `path()` is unchanged if empty. All other fields (whether parsed from the
-  // URL string form or obtained from cracking) are copied from this.
+  // `path()` is unchanged if empty. If `local_root_scope_` is rooted at
+  // `path_` itself (single-file grant or directory root), the sibling's
+  // `local_root_scope_` is re-rooted to the sibling path with the same
+  // `canonical_root_parent()`, so callers must still enforce permissions on the
+  // sibling. All other fields (whether parsed from the URL string form or
+  // obtained from cracking) are copied from this.
   //
   // It returns an invalid `FileSystemURL` if `!is_valid()` or if `path()` is
   // non-empty and its base name does not match the `virtual_path()` base name.
@@ -254,6 +287,14 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemURL {
   // bucket for `storage_key_`.
   BucketLocator GetBucket() const;
 
+  // Optional granted local root scope, excluded from equality and ordering.
+  const std::optional<LocalRootScope>& local_root_scope() const {
+    return local_root_scope_;
+  }
+  void SetLocalRootScope(std::optional<LocalRootScope> root_scope) {
+    local_root_scope_ = std::move(root_scope);
+  }
+
   // Returns the formatted URL of this instance.
   GURL ToGURL() const;
 
@@ -317,6 +358,7 @@ class COMPONENT_EXPORT(STORAGE_BROWSER) FileSystemURL {
 
   // Fields that must be explicitly set separately.
   std::optional<BucketLocator> bucket_;
+  std::optional<LocalRootScope> local_root_scope_;
 };
 
 using FileSystemURLSet = std::set<FileSystemURL, FileSystemURL::Comparator>;

@@ -7,15 +7,19 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "base/byte_size.h"
 #include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "net/base/file_stream.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_errors.h"
+#include "storage/browser/file_system/local_file_util.h"
 
 namespace storage {
 
@@ -41,10 +45,11 @@ std::unique_ptr<FileStreamWriter> FileStreamWriter::CreateForLocalFile(
     base::TaskRunner* task_runner,
     const base::FilePath& file_path,
     int64_t initial_offset,
-    OpenOrCreate open_or_create) {
+    OpenOrCreate open_or_create,
+    std::optional<LocalRootScope> root_scope) {
   return std::make_unique<LocalFileStreamWriter>(
       task_runner, file_path, initial_offset, open_or_create,
-      base::PassKey<FileStreamWriter>());
+      base::PassKey<FileStreamWriter>(), std::move(root_scope));
 }
 
 LocalFileStreamWriter::~LocalFileStreamWriter() {
@@ -107,14 +112,48 @@ LocalFileStreamWriter::LocalFileStreamWriter(
     const base::FilePath& file_path,
     int64_t initial_offset,
     OpenOrCreate open_or_create,
-    base::PassKey<FileStreamWriter> /*pass_key*/)
+    base::PassKey<FileStreamWriter> /*pass_key*/,
+    std::optional<LocalRootScope> root_scope)
     : file_path_(file_path),
+      root_scope_(std::move(root_scope)),
       open_or_create_(open_or_create),
       initial_offset_(initial_offset),
       task_runner_(task_runner),
       has_pending_operation_(false) {}
 
 int LocalFileStreamWriter::InitiateOpen(base::OnceClosure main_operation) {
+  DCHECK(has_pending_operation_);
+  DCHECK(!stream_impl_.get());
+
+  if (root_scope_.has_value()) {
+    const bool posted = task_runner_->PostTaskAndReplyWithResult(
+        FROM_HERE,
+        base::BindOnce(&LocalFileUtil::IsValidLocalPathForRoot, file_path_,
+                       *root_scope_),
+        base::BindOnce(&LocalFileStreamWriter::DidVerifyRootScope,
+                       weak_factory_.GetWeakPtr(), std::move(main_operation)));
+    DCHECK(posted);
+    return net::ERR_IO_PENDING;
+  }
+  return OpenStream(std::move(main_operation));
+}
+
+void LocalFileStreamWriter::DidVerifyRootScope(base::OnceClosure main_operation,
+                                               bool valid) {
+  DCHECK(has_pending_operation_);
+  if (CancelIfRequested()) {
+    return;
+  }
+  const int result =
+      valid ? OpenStream(std::move(main_operation)) : net::ERR_FILE_NOT_FOUND;
+  if (result != net::ERR_IO_PENDING) {
+    has_pending_operation_ = false;
+    stream_impl_.reset();
+    std::move(write_callback_).Run(result);
+  }
+}
+
+int LocalFileStreamWriter::OpenStream(base::OnceClosure main_operation) {
   DCHECK(has_pending_operation_);
   DCHECK(!stream_impl_.get());
 

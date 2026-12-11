@@ -8,12 +8,15 @@
 #include <stddef.h>
 
 #include <array>
+#include <compare>
+#include <optional>
 #include <utility>
 
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/safe_base_name.h"
 #include "base/strings/string_number_conversions.h"
+#include "build/build_config.h"
 #include "storage/browser/file_system/file_system_features.h"
 #include "storage/common/file_system/file_system_types.h"
 #include "storage/common/file_system/file_system_util.h"
@@ -513,6 +516,68 @@ TEST(FileSystemURLTest, ValidAfterMoves) {
     EXPECT_TRUE(new_url.is_valid());
     EXPECT_TRUE(original.is_valid());
   }
+}
+
+TEST(FileSystemURLTest, LocalRootScope) {
+  const blink::StorageKey storage_key =
+      blink::StorageKey::CreateFromStringForTesting("http://foo");
+  const base::FilePath dir_path(DRIVE FPL("dir"));
+  const base::FilePath file_path = dir_path.Append(FPL("brother"));
+  const base::FilePath canonical_parent(DRIVE FPL("canonical_parent"));
+
+  FileSystemURL url = FileSystemURL::CreateForTest(
+      storage_key, kFileSystemTypeLocal, base::FilePath(FPL("mount/brother")),
+      "mount", kFileSystemTypeLocal, file_path, "mount",
+      FileSystemMountOption());
+  FileSystemURL unscoped = url;
+  const LocalRootScope file_scope(file_path, canonical_parent);
+  url.SetLocalRootScope(file_scope);
+  EXPECT_EQ(url.local_root_scope(), file_scope);
+  EXPECT_EQ(url, unscoped);
+  EXPECT_EQ(url <=> unscoped, std::weak_ordering::equivalent);
+  EXPECT_TRUE(url.IsInSameFileSystem(unscoped));
+
+  unscoped.SetLocalRootScope(url.local_root_scope());
+  EXPECT_EQ(unscoped.local_root_scope(), file_scope);
+  unscoped.SetLocalRootScope(std::nullopt);
+  EXPECT_FALSE(unscoped.local_root_scope().has_value());
+
+  // CreateSibling re-roots single-file grants but keeps directory grants.
+  const base::SafeBaseName sister = *base::SafeBaseName::Create(FPL("sister"));
+  FileSystemURL sibling = url.CreateSibling(sister);
+  ASSERT_TRUE(sibling.local_root_scope().has_value());
+  EXPECT_EQ(sibling.local_root_scope()->root_path(),
+            sibling.path().NormalizePathSeparators().StripTrailingSeparators());
+  EXPECT_EQ(sibling.local_root_scope()->canonical_root_parent(),
+            file_scope.canonical_root_parent());
+
+  EXPECT_TRUE(file_scope.IsRootedAt(file_path.AsEndingWithSeparator()));
+#if BUILDFLAG(IS_WIN)
+  EXPECT_TRUE(file_scope.IsRootedAt(
+      base::FilePath(DRIVE FPL("DIR")).Append(FPL("BROTHER"))));
+#endif
+
+  const LocalRootScope dir_scope(dir_path, canonical_parent);
+  url.SetLocalRootScope(dir_scope);
+  EXPECT_EQ(url.CreateSibling(sister).local_root_scope(), dir_scope);
+  EXPECT_EQ(dir_scope.GetRelativePath(
+                dir_path.Append(FPL("sub")).Append(FPL("file.txt"))),
+            base::FilePath(FPL("sub")).Append(FPL("file.txt")));
+  EXPECT_EQ(dir_scope.GetRelativePath(dir_path), base::FilePath());
+#if BUILDFLAG(IS_WIN)
+  const LocalRootScope win_dir_scope(base::FilePath(FPL("C:\\dir")));
+  EXPECT_EQ(win_dir_scope.GetRelativePath(
+                base::FilePath(FPL("c:\\DIR\\Sub\\file.txt"))),
+            base::FilePath(FPL("Sub")).Append(FPL("file.txt")));
+  EXPECT_EQ(win_dir_scope.GetRelativePath(base::FilePath(FPL("c:\\DIR"))),
+            base::FilePath());
+  EXPECT_EQ(
+      win_dir_scope.GetRelativePath(base::FilePath(FPL("c:\\OTHER\\file.txt"))),
+      std::nullopt);
+  EXPECT_EQ(LocalRootScope(base::FilePath(FPL("C:")))
+                .GetRelativePath(base::FilePath(FPL("C:\\dir"))),
+            std::nullopt);
+#endif
 }
 
 }  // namespace storage

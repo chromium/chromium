@@ -8,9 +8,11 @@
 #include <stdint.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/component_export.h"
 #include "net/base/completion_once_callback.h"
+#include "storage/browser/file_system/file_system_url.h"
 
 namespace base {
 class FilePath;
@@ -40,12 +42,15 @@ class FileStreamWriter {
 
   // Creates a writer for the existing file in the path |file_path| starting
   // from |initial_offset|. Uses |task_runner| for async file operations.
+  // `root_scope`, when provided, constrains opens to `root_scope` without
+  // traversing symlinks or junctions.
   COMPONENT_EXPORT(STORAGE_BROWSER)
   static std::unique_ptr<FileStreamWriter> CreateForLocalFile(
       base::TaskRunner* task_runner,
       const base::FilePath& file_path,
       int64_t initial_offset,
-      OpenOrCreate open_or_create);
+      OpenOrCreate open_or_create,
+      std::optional<LocalRootScope> root_scope = std::nullopt);
 
   FileStreamWriter(const FileStreamWriter&) = delete;
   FileStreamWriter& operator=(const FileStreamWriter&) = delete;

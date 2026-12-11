@@ -17,4 +17,10 @@ BASE_FEATURE(kIncognitoFileSystemContextForTesting,
 BASE_FEATURE(kInMemoryFileRegistryIgnoreMemoryCoordinator,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// TODO(crbug.com/590841472): Remove kill-switch once rollout stabilizes.
+// When enabled, local FileSystemURLs enforce symlink and containment checks
+// against their granted root scope.
+BASE_FEATURE(kFileSystemAccessLocalRootSymlinkCheck,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 }  // namespace storage::features
