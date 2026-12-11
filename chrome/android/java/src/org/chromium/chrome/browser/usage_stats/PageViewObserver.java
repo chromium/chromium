@@ -137,9 +137,7 @@ public class PageViewObserver implements TabObserver {
     /** Notify PageViewObserver that {@code fqdn} was just suspended or un-suspended. */
     public void notifySiteSuspensionChanged(String fqdn, boolean isSuspended) {
         if (mCurrentTab == null || !mCurrentTab.isInitialized()) return;
-        // mTabContentManagerSupplier is only nulled in destroy(), which also nulls mCurrentTab.
-        SuspendedTab suspendedTab =
-                SuspendedTab.from(mCurrentTab, assertNonNull(mTabContentManagerSupplier));
+        SuspendedTab suspendedTab = SuspendedTab.from(mCurrentTab);
         if (fqdn.equals(mLastFqdn) || fqdn.equals(suspendedTab.getFqdn())) {
             if (checkSuspendedTabState(isSuspended, fqdn)) {
                 reportStop();
@@ -192,9 +190,7 @@ public class PageViewObserver implements TabObserver {
      */
     private boolean checkSuspendedTabState(boolean isNewlySuspended, String fqdn) {
         if (mCurrentTab == null) return false;
-        // mTabContentManagerSupplier is only nulled in destroy(), which also nulls mCurrentTab.
-        SuspendedTab suspendedTab =
-                SuspendedTab.from(mCurrentTab, assertNonNull(mTabContentManagerSupplier));
+        SuspendedTab suspendedTab = SuspendedTab.from(mCurrentTab);
         // We don't need to do anything in situations where the current state matches the desired;
         // i.e. either the suspended tab is already showing with the correct fqdn, or the suspended
         // tab is hidden and should be hidden.
@@ -202,7 +198,8 @@ public class PageViewObserver implements TabObserver {
         if (!isNewlySuspended && !suspendedTab.isShowing()) return false;
 
         if (isNewlySuspended) {
-            suspendedTab.show(fqdn);
+            // mTabContentManagerSupplier is only nulled in destroy(), which also nulls mCurrentTab.
+            suspendedTab.show(fqdn, assertNonNull(mTabContentManagerSupplier).get());
             return true;
         } else {
             suspendedTab.removeIfPresent();

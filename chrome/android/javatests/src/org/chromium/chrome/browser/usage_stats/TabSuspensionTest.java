@@ -458,8 +458,7 @@ public class TabSuspensionTest {
     private void assertSuspendedTabState(Tab tab, boolean showing, String fqdn) {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    SuspendedTab suspendedTab =
-                            SuspendedTab.from(tab, mActivity.getTabContentManagerSupplier());
+                    SuspendedTab suspendedTab = SuspendedTab.from(tab);
                     assertEquals(suspendedTab.isShowing(), showing);
                     assertEquals(suspendedTab.isViewAttached(), showing);
                     assertTrue(
@@ -485,8 +484,7 @@ public class TabSuspensionTest {
     private void waitForSuspendedTabToShow(Tab tab, String fqdn) {
         CriteriaHelper.pollUiThread(
                 () -> {
-                    return SuspendedTab.from(tab, mActivity.getTabContentManagerSupplier())
-                            .isShowing();
+                    return SuspendedTab.from(tab).isShowing();
                 },
                 "Suspended tab should be showing",
                 10000,
@@ -497,7 +495,7 @@ public class TabSuspensionTest {
 
     private void waitForSuspendedTabToHide(Tab tab) {
         CriteriaHelper.pollUiThread(
-                () -> !SuspendedTab.from(tab, mActivity.getTabContentManagerSupplier()).isShowing(),
+                () -> !SuspendedTab.from(tab).isShowing(),
                 "Suspended tab should be hidden",
                 10000,
                 50);

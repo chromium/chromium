@@ -37,8 +37,6 @@ import org.chromium.content_public.browser.Visibility;
 import org.chromium.content_public.browser.WebContents;
 import org.chromium.ui.base.WindowAndroid;
 
-import java.util.function.Supplier;
-
 /**
  * Represents the suspension page presented when a user tries to visit a site whose fully-qualified
  * domain name (FQDN) has been suspended via Digital Wellbeing.
@@ -60,18 +58,13 @@ public class SuspendedTab implements TabObserver, UserData, TabViewProvider {
 
     /**
      * @return The SuspendedTab instance for the given Tab object. This can never return null, but
-     *         is not safe to call if the tab has been destroyed.
+     *     is not safe to call if the tab has been destroyed.
      */
-    public static SuspendedTab from(
-            Tab tab, Supplier<TabContentManager> tabContentManagerSupplier) {
+    public static SuspendedTab from(Tab tab) {
         assert tab.isInitialized();
         SuspendedTab suspendedTab = get(tab);
         if (suspendedTab == null) {
-            suspendedTab =
-                    tab.getUserDataHost()
-                            .setUserData(
-                                    USER_DATA_KEY,
-                                    new SuspendedTab(tab, tabContentManagerSupplier));
+            suspendedTab = tab.getUserDataHost().setUserData(USER_DATA_KEY, new SuspendedTab(tab));
         }
         return suspendedTab;
     }
@@ -86,13 +79,11 @@ public class SuspendedTab implements TabObserver, UserData, TabViewProvider {
     }
 
     private final Tab mTab;
-    private final Supplier<TabContentManager> mTabContentManagerSupplier;
     private @Nullable View mView;
     private @Nullable String mFqdn;
 
-    private SuspendedTab(Tab tab, Supplier<TabContentManager> tabContentManagerSupplier) {
+    private SuspendedTab(Tab tab) {
         mTab = tab;
-        mTabContentManagerSupplier = tabContentManagerSupplier;
     }
 
     /**
@@ -100,7 +91,7 @@ public class SuspendedTab implements TabObserver, UserData, TabViewProvider {
      * of mTab so that the page is not also rendered. If the suspended tab is already showing, this
      * will update its fqdn to the given one.
      */
-    public void show(String fqdn) {
+    public void show(String fqdn, @Nullable TabContentManager tabContentManager) {
         mFqdn = fqdn;
         mTab.addObserver(this);
         // This is called from onDidStartNavigationInPrimaryMainFrame, so the navigation cannot be
@@ -122,7 +113,6 @@ public class SuspendedTab implements TabObserver, UserData, TabViewProvider {
             attachView();
         }
 
-        TabContentManager tabContentManager = mTabContentManagerSupplier.get();
         if (tabContentManager != null) {
             // We have to wait for the view to layout to cache a new thumbnail for it; otherwise,
             // its width and height won't be available yet.

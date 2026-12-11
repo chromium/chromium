@@ -11,6 +11,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -210,7 +211,7 @@ public final class PageViewObserverTest {
         doReturn(STARTING_URL).when(mTab).getUrl();
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
-        assertTrue(SuspendedTab.from(mTab, mTabContentManagerSupplier).isShowing());
+        assertTrue(SuspendedTab.from(mTab).isShowing());
         reset(mEventTracker);
 
         onHidden(mTab, TabHidingType.ACTIVITY_HIDDEN, observer);
@@ -276,7 +277,7 @@ public final class PageViewObserverTest {
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
         changeTab(mTab2);
 
-        assertEquals(STARTING_FQDN, SuspendedTab.from(mTab2, mTabContentManagerSupplier).getFqdn());
+        assertEquals(STARTING_FQDN, SuspendedTab.from(mTab2).getFqdn());
     }
 
     // TODO(pnoland): add test for platform reporting once the System API is available in Q.
@@ -302,7 +303,7 @@ public final class PageViewObserverTest {
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(DIFFERENT_FQDN);
         updateUrl(mTab, DIFFERENT_URL, observer);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertEquals(DIFFERENT_FQDN, suspendedTab.getFqdn());
     }
 
@@ -315,7 +316,7 @@ public final class PageViewObserverTest {
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(DIFFERENT_FQDN);
         updateUrl(mTab, DIFFERENT_URL, observer);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertTrue(suspendedTab.isShowing());
 
         updateUrl(mTab, STARTING_URL, observer);
@@ -329,11 +330,11 @@ public final class PageViewObserverTest {
 
         doReturn(STARTING_URL).when(mTab).getUrl();
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
-        assertTrue(SuspendedTab.from(mTab, mTabContentManagerSupplier).isShowing());
+        assertTrue(SuspendedTab.from(mTab).isShowing());
 
         // Trying to suspend the site again shouldn't have an effect.
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
-        assertTrue(SuspendedTab.from(mTab, mTabContentManagerSupplier).isShowing());
+        assertTrue(SuspendedTab.from(mTab).isShowing());
     }
 
     @Test
@@ -344,7 +345,7 @@ public final class PageViewObserverTest {
         doReturn(STARTING_URL).when(mTab).getUrl();
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertEquals(STARTING_FQDN, suspendedTab.getFqdn());
 
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(DIFFERENT_FQDN);
@@ -361,7 +362,7 @@ public final class PageViewObserverTest {
         doReturn(STARTING_URL).when(mTab).getUrl();
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertTrue(suspendedTab.isShowing());
 
         doReturn(false).when(mSuspensionTracker).isWebsiteSuspended(STARTING_FQDN);
@@ -377,7 +378,7 @@ public final class PageViewObserverTest {
         doReturn(STARTING_URL).when(mTab).getUrl();
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertTrue(suspendedTab.isShowing());
 
         observer.notifySiteSuspensionChanged(STARTING_FQDN, false);
@@ -396,7 +397,7 @@ public final class PageViewObserverTest {
         doReturn(STARTING_URL).when(mTab).getUrl();
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
 
-        SuspendedTab suspendedTab = SuspendedTab.from(mTab, mTabContentManagerSupplier);
+        SuspendedTab suspendedTab = SuspendedTab.from(mTab);
         assertTrue(suspendedTab.isShowing());
 
         doReturn(true).when(mSuspensionTracker).isWebsiteSuspended(DIFFERENT_FQDN);
@@ -414,7 +415,7 @@ public final class PageViewObserverTest {
         updateUrl(mTab, STARTING_URL, observer);
 
         observer.notifySiteSuspensionChanged(STARTING_FQDN, false);
-        assertFalse(SuspendedTab.from(mTab, mTabContentManagerSupplier).isShowing());
+        assertFalse(SuspendedTab.from(mTab).isShowing());
     }
 
     @Test
@@ -469,6 +470,40 @@ public final class PageViewObserverTest {
 
         changeTab(null);
         observer.notifySiteSuspensionChanged(STARTING_FQDN, true);
+    }
+
+    @Test
+    public void suspendTabAfterObserverDestroyed_usesNewSupplier() {
+        @SuppressWarnings("unchecked")
+        Supplier<TabContentManager> supplier1 = mock(Supplier.class);
+        @SuppressWarnings("unchecked")
+        Supplier<TabContentManager> supplier2 = mock(Supplier.class);
+
+        PageViewObserver observer1 =
+                new PageViewObserver(
+                        mActivity,
+                        mTabSupplier,
+                        mEventTracker,
+                        mTokenTracker,
+                        mSuspensionTracker,
+                        supplier1);
+        updateUrl(mTab, STARTING_URL, observer1);
+        observer1.notifySiteSuspensionChanged(STARTING_FQDN, true);
+        verify(supplier1, times(1)).get();
+        observer1.destroy();
+
+        PageViewObserver observer2 =
+                new PageViewObserver(
+                        mActivity,
+                        mTabSupplier,
+                        mEventTracker,
+                        mTokenTracker,
+                        mSuspensionTracker,
+                        supplier2);
+        updateUrl(mTab, DIFFERENT_URL, observer2);
+        observer2.notifySiteSuspensionChanged(DIFFERENT_FQDN, true);
+        verify(supplier2, times(1)).get();
+        verify(supplier1, times(1)).get();
     }
 
     @SuppressWarnings("DirectInvocationOnMock")
