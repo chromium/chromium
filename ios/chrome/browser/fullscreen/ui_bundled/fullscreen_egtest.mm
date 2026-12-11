@@ -49,9 +49,6 @@ namespace {
 // The page height of test pages. This must be big enough to triger fullscreen.
 const int kPageHeightEM = 400;
 
-// Tolerance for width increase check.
-const CGFloat kViewportFitCoverTolerance = 5.0;
-
 // Rounding tolerance (in points) when comparing `window.visualViewport` bounds
 // against the secondary toolbar frame in window coordinates.
 constexpr CGFloat kVisualViewportToolbarTolerance = 2.0;
@@ -178,10 +175,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 - (AppLaunchConfiguration)appConfigurationForTestCase {
   AppLaunchConfiguration config;
   config.features_disabled.push_back(web::features::kSmoothScrollingDefault);
-  config.features_disabled.push_back(kFullscreenRefactoring);
-  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
-  // `IsFullscreenRefactoringEnabled()` to return true.
-  config.features_disabled.push_back(kChromeNextIa);
+  config.features_enabled.push_back(kChromeNextIa);
   config.features_enabled.push_back(kHideToolbar);
   return config;
 }
@@ -231,7 +225,9 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Verifies that the content offset of the web view is set up at the correct
 // initial value when initially displaying a PDF.
-- (void)testLongPDFInitialState {
+// TODO(crbug.com/499969010): Re-enable once PDFs display properly with the
+// `FullscreenBrowserAgent` implementation.
+- (void)DISABLED_testLongPDFInitialState {
   GURL URL = self.testServer->GetURL("/two_pages.pdf");
   [ChromeEarlGrey loadURL:URL];
   WaitforPDFExtensionView();
@@ -271,7 +267,9 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Verifies that the toolbar properly appears/disappears when scrolling up/down
 // on a PDF that is long in length and wide in width.
-- (void)testLongPDFScroll {
+// TODO(crbug.com/499969010): Re-enable once PDFs display properly with the
+// `FullscreenBrowserAgent` implementation.
+- (void)DISABLED_testLongPDFScroll {
   GURL URL = self.testServer->GetURL("/two_pages.pdf");
   [ChromeEarlGrey loadURL:URL];
   WaitforPDFExtensionView();
@@ -383,12 +381,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
 // Tests that fullscreen timing histograms are logged as expected.
 - (void)testFullscreenTimingHistograms {
-  if ([ChromeEarlGrey isDuoFoldedLayout] &&
-      ![FullscreenAppInterface isFullscreenRefactoringEnabled]) {
-    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
-    EARL_GREY_TEST_SKIPPED(@"Legacy fullscreen doesn't reach the bottom of "
-                           @"the page in the iPhone Duo folded layout.");
-  }
   GREYAssertNil([MetricsAppInterface setupHistogramTester],
                 @"Failed to set up histogram tester.");
 
@@ -533,14 +525,9 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                 @"Failed to release histogram tester.");
 }
 
-// Tests that scrolling to the bottom of the page twice triggers kBottomReached.
+// Tests that scrolling to the bottom of the page twice triggers
+// `kBottomReached` and keeps the bottom of the page above the expanded App Bar.
 - (void)testExitFullscreenOnBottomReached {
-  if ([ChromeEarlGrey isDuoFoldedLayout] &&
-      ![FullscreenAppInterface isFullscreenRefactoringEnabled]) {
-    // TODO(crbug.com/585252907): Run in the iPhone Duo folded layout.
-    EARL_GREY_TEST_SKIPPED(@"Legacy fullscreen doesn't reach the bottom of "
-                           @"the page in the iPhone Duo folded layout.");
-  }
   _responses["/tallpage"] =
       base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
 
@@ -599,6 +586,9 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 
   GREYAssertNil([MetricsAppInterface releaseHistogramTester],
                 @"Failed to release histogram tester.");
+
+  GREYAssertTrue([FullscreenAppInterface isScrolledToBottom],
+                 @"Bottom of page should remain above the expanded App Bar.");
 }
 
 // Tests that reloading of a page shows the header even if it was not shown
@@ -1009,118 +999,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
                 @"Failed to release histogram tester.");
 }
 
-// Tests that viewport-fit=cover works as intended in landscape mode.
-// The test loads a page with a lime green content div and a button to toggle
-// the viewport-fit meta tag.
-// 1. In landscape, without viewport-fit=cover, the side gutters (safe area)
-//    should be white (background color).
-// 2. Tapping the button adds viewport-fit=cover to the viewport meta tag.
-// 3. The content should then expand into the safe area, making the gutters
-//    lime green.
-- (void)testViewportFitCover {
-  if ([ChromeEarlGrey isFullscreenSmoothScrollingSupported]) {
-    EARL_GREY_TEST_SKIPPED(@"Smooth scrolling not supported.");
-  }
-
-  _responses["/viewport-fit"] =
-      "<!DOCTYPE html>"
-      "<html>"
-      "<head>"
-      "  <meta id='viewport' name='viewport' "
-      "content='width=device-width, initial-scale=1.0'>"
-      "  <style>"
-      "    html { background-color: white; }"
-      "    body { background-color: white; margin: 0; }"
-      "    #content { "
-      "      background-color: lime; "
-      "      position: absolute; "
-      "      top: 0; left: 0; right: 0; bottom: 0; "
-      "    }"
-      "    #toggle { "
-      "              position: absolute; top: 50%; left: 50%; "
-      "              transform: translate(-50%, -50%); "
-      "              width: 200px; height: 100px; font-size: 20px; "
-      "z-index: 100; "
-      "              background-color: black; color: white; border: "
-      "none; }"
-      "  </style>"
-      "  <script>"
-      "    function toggle() {"
-      "      var oldMeta = document.getElementById('viewport');"
-      "      var newMeta = document.createElement('meta');"
-      "      newMeta.id = 'viewport';"
-      "      newMeta.name = 'viewport';"
-      "      if "
-      "(oldMeta.getAttribute('content').includes('viewport-fit=cover'))"
-      " {"
-      "        newMeta.setAttribute('content', 'width=device-width, "
-      "initial-scale=1.0');"
-      "        document.getElementById('toggle').innerText = 'Toggle "
-      "(now auto)';"
-      "      } else {"
-      "        newMeta.setAttribute('content', 'width=device-width, "
-      "initial-scale=1.0, viewport-fit=cover');"
-      "        document.getElementById('toggle').innerText = 'Toggle "
-      "(now cover)';"
-      "      }"
-      "      oldMeta.parentNode.replaceChild(newMeta, oldMeta);"
-      "    }"
-      "  </script>"
-      "</head>"
-      "<body>"
-      "  <div id='content'>"
-      "    <button id='toggle' onclick='toggle()'>Toggle (now "
-      "auto)</button>"
-      "  </div>"
-      "</body>"
-      "</html>";
-
-  GURL URL = self.testServer->GetURL("/viewport-fit");
-  [ChromeEarlGrey loadURL:URL];
-  [ChromeEarlGrey waitForWebStateContainingText:"Toggle (now auto)"];
-
-  // Rotate to landscape.
-  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationLandscapeLeft
-                                   error:nil];
-
-  UIEdgeInsets safeArea = [FullscreenAppInterface currentWindowSafeArea];
-  CGFloat inset = safeArea.left + safeArea.right;
-
-  // Read the width of the content area before toggling.
-  int widthBefore = GetWidth([ChromeEarlGrey
-      evaluateJavaScript:@"document.getElementById('content').offsetWidth"]);
-
-  // Toggle viewport-fit=cover.
-  [ChromeEarlGrey tapWebStateElementWithID:@"toggle"];
-
-  if (inset > 0) {
-    // Wait for the width to increase.
-    ConditionBlock condition = ^{
-      base::Value widthValue = [ChromeEarlGrey
-          evaluateJavaScript:@"document.getElementById('content').offsetWidth"];
-      int widthAfter = GetWidth(widthValue);
-      // Check that the increase is roughly similar to the safe area insets.
-      return widthAfter - widthBefore >= inset - kViewportFitCoverTolerance;
-    };
-    GREYAssert(
-        WaitUntilConditionOrTimeout(kWaitForJSCompletionTimeout, condition),
-        @"Width did not increase after enabling viewport-fit=cover");
-  } else {
-    // If no insets, wait for the text to update to confirm action completed.
-    [ChromeEarlGrey waitForWebStateContainingText:"Toggle (now cover)"
-                                          timeout:kWaitForJSCompletionTimeout];
-
-    int widthAfter = GetWidth([ChromeEarlGrey
-        evaluateJavaScript:@"document.getElementById('content').offsetWidth"]);
-    GREYAssertEqual(widthBefore, widthAfter,
-                    @"Width changed even without safe area insets");
-  }
-
-  // Rotate back to portrait.
-  [EarlGrey rotateInterfaceToOrientation:UIInterfaceOrientationPortrait
-                                   error:nil];
-}
-
 - (void)testFixedElementBottom {
   _responses["/fixed-bottom"] = GetFixedBottomHtml();
 
@@ -1134,15 +1012,9 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   int screenHeight =
       [ChromeEarlGrey screenPositionOfScreenWithNumber:0].size.height;
   UIEdgeInsets insets = [FullscreenAppInterface currentViewportInsets];
-  UIEdgeInsets safeArea = [FullscreenAppInterface currentWindowSafeArea];
 
-  BOOL usesFullBounds =
-      [FullscreenAppInterface isFullscreenRefactoringEnabled] ||
-      [ChromeEarlGrey isFullscreenSmoothScrollingSupported];
   int screenBottom = insets.top + elementBottom;
-  int expectedScreenBottom =
-      screenHeight -
-      (usesFullBounds ? insets.bottom : MAX(insets.bottom, safeArea.bottom));
+  int expectedScreenBottom = screenHeight - insets.bottom;
 
   GREYAssertEqual(screenBottom, expectedScreenBottom,
                   @"Fixed element bottom should be on top of the bottom "
@@ -1346,8 +1218,7 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   CGFloat expectedYOffset = 0;
   BOOL usesContentInset = [ChromeEarlGrey isFullscreenSmoothScrollingSupported];
   if (@available(iOS 26, *)) {
-    usesContentInset = usesContentInset ||
-                       [FullscreenAppInterface isFullscreenRefactoringEnabled];
+    usesContentInset = YES;
   }
   if (usesContentInset) {
     expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
@@ -1442,196 +1313,6 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
       offsetAfterScrubDown, offsetAfterScrubUp);
 }
 
-@end
-
-#pragma mark - Smooth scrolling enabled Tests
-
-// Fullscreens tests for Chrome.
-@interface FullscreenSmoothScrollingTestCase : ZZZFullscreenTestCase
-@end
-
-@implementation FullscreenSmoothScrollingTestCase
-
-- (AppLaunchConfiguration)appConfigurationForTestCase {
-  AppLaunchConfiguration config;
-  config.features_enabled.push_back(web::features::kSmoothScrollingDefault);
-  config.features_enabled.push_back(kHideToolbar);
-  config.features_disabled.push_back(
-      web::features::kSmoothScrollingUseDelegate);
-  config.features_disabled.push_back(kFullscreenRefactoring);
-  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
-  // `IsFullscreenRefactoringEnabled()` to return true.
-  config.features_disabled.push_back(kChromeNextIa);
-  return config;
-}
-
-// This is currently needed to prevent this test case from being ignored.
-- (void)testEmpty {
-}
-
-// Override this tests as when smooth scrolling is enabled, PDF resizing
-// strategy is using content inset so the offset initial values are different.
-- (void)testLongPDFInitialState {
-  if (![ChromeEarlGrey isFullscreenSmoothScrollingSupported]) {
-    EARL_GREY_TEST_SKIPPED(@"Smooth scrolling not supported.");
-  }
-  GURL URL = self.testServer->GetURL("/two_pages.pdf");
-  [ChromeEarlGrey loadURL:URL];
-  WaitforPDFExtensionView();
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-
-  // Initial y scroll positions are set to make room for the toolbar.
-  CGFloat expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
-  DCHECK_LT(expectedYOffset, 0);
-  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
-      assertWithMatcher:grey_scrollViewContentOffset(
-                            CGPointMake(0, expectedYOffset))];
-}
-
-// Smooth scrolling cannot be tested in EarlGrey for halfway scroll snaps due
-// to a KVO loopback during the snap animation:
-// - `DragWithoutDeceleration` stops at an intermediate progress without
-//   momentum and initiates a code snap via `AnimateWithStyle`.
-// - In smooth scrolling, `FullscreenWebViewResizer` observes `WKWebView.frame`
-//   via KVO. When the frame animates, it updates `scrollView.contentOffset`
-//   to compensate for the frame inset.
-// - That `contentOffset` change is picked up by `ChromeBroadcaster` via KVO,
-//   which forwards the offset update to `FullscreenModel::SetProgress(0.0)`.
-// - `FullscreenModel` interprets this as a user scroll to 0.0 and logs
-//   `kUserControlled`.
-// The code-snap transition trigger for smooth scrolling is verified via unit
-// tests (`FullscreenMetricsTest.RecordsEnterUserInitiatedFinishedByCode`).
-- (void)testHalfwayScrollFinishedByCode {
-  EARL_GREY_TEST_SKIPPED(
-      @"Smooth scrolling is not supported for halfway scroll test.");
-}
-
-// `kBottomReached` is not recorded when smooth scrolling is enabled because
-// `LegacyFullscreenMediator::FullscreenModelScrollEventEnded` returns early
-// before checking `is_scrolled_to_bottom()`.
-- (void)testExitFullscreenOnBottomReached {
-  EARL_GREY_TEST_SKIPPED(
-      @"kBottomReached is only supported when smooth scrolling is disabled.");
-}
-
-@end
-
-#pragma mark - Bottom omnibox Tests
-
-// Fullscreens tests for Chrome with bottom omnibox enabled by default.
-@interface FullscreenBottomOmniboxTestCase : ZZZFullscreenTestCase
-@end
-
-@implementation FullscreenBottomOmniboxTestCase
-
-- (void)setUp {
-  [super setUp];
-  [ChromeEarlGrey setBoolValue:YES
-             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
-}
-
-// This is currently needed to prevent this test case from being ignored.
-- (void)testEmpty {
-}
-
-- (void)testLongPDFScroll {
-  [super testLongPDFScroll];
-}
-
-@end
-
-#pragma mark - No broadcaster tests
-
-// Fullscreens tests for Smooth scrolling implementation listenning to
-// UIScrollViewDelegate instead of using broadcaster.
-@interface FullscreenNoBroadcasterTestCase : ZZZFullscreenTestCase
-@end
-
-@implementation FullscreenNoBroadcasterTestCase
-
-- (AppLaunchConfiguration)appConfigurationForTestCase {
-  AppLaunchConfiguration config;
-  config.features_enabled.push_back(web::features::kSmoothScrollingDefault);
-  config.features_enabled.push_back(web::features::kSmoothScrollingUseDelegate);
-  config.features_enabled.push_back(kHideToolbar);
-  config.features_disabled.push_back(kFullscreenRefactoring);
-  // Legacy fullscreen tests must disable `kChromeNextIa` because it forces
-  // `IsFullscreenRefactoringEnabled()` to return true.
-  config.features_disabled.push_back(kChromeNextIa);
-  return config;
-}
-
-// This is currently needed to prevent this test case from being ignored.
-- (void)testEmpty {
-}
-
-// Override this tests as when smooth scrolling is enabled, PDF resizing
-// strategy is using content inset so the offset initial values are different.
-- (void)testLongPDFInitialState {
-  if (![ChromeEarlGrey isFullscreenSmoothScrollingSupported]) {
-    EARL_GREY_TEST_SKIPPED(@"Smooth scrolling not supported.");
-  }
-  GURL URL = self.testServer->GetURL("/two_pages.pdf");
-  [ChromeEarlGrey loadURL:URL];
-  WaitforPDFExtensionView();
-  [ChromeEarlGreyUI waitForToolbarVisible:YES];
-
-  // Initial y scroll positions are set to make room for the toolbar.
-  CGFloat expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
-  DCHECK_LT(expectedYOffset, 0);
-  [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
-      assertWithMatcher:grey_scrollViewContentOffset(
-                            CGPointMake(0, expectedYOffset))];
-}
-
-// Smooth scrolling cannot be tested in EarlGrey for halfway scroll snaps due
-// to a KVO loopback on `WKWebView.frame` during the snap animation, which
-// updates `scrollView.contentOffset` and triggers the scroll view delegate to
-// set `FullscreenModel::SetProgress(0.0)` (`kUserControlled`).
-- (void)testHalfwayScrollFinishedByCode {
-  EARL_GREY_TEST_SKIPPED(
-      @"Smooth scrolling is not supported for halfway scroll test.");
-}
-
-// `kBottomReached` is not recorded when smooth scrolling is enabled because
-// `LegacyFullscreenMediator::FullscreenModelScrollEventEnded` returns early
-// before checking `is_scrolled_to_bottom()`.
-- (void)testExitFullscreenOnBottomReached {
-  EARL_GREY_TEST_SKIPPED(
-      @"kBottomReached is only supported when smooth scrolling is disabled.");
-}
-
-@end
-
-#pragma mark - FullscreenRefactoring tests
-
-// Fullscreens tests for FullscreenRefactoring implementation.
-@interface FullscreenRefactoringTestCase : ZZZFullscreenTestCase
-@end
-
-@implementation FullscreenRefactoringTestCase
-
-- (AppLaunchConfiguration)appConfigurationForTestCase {
-  AppLaunchConfiguration config;
-  config.features_enabled.push_back(kFullscreenRefactoring);
-  config.features_enabled.push_back(kHideToolbar);
-  config.features_disabled.push_back(web::features::kSmoothScrollingDefault);
-  config.features_enabled.push_back(kChromeNextIa);
-  return config;
-}
-
-// This is currently needed to prevent this test case from being ignored.
-- (void)testEmpty {
-}
-
-// Tests that exiting fullscreen on bottom reached also keeps the page scrolled
-// to the bottom so the bottom of the page rests above the expanded App Bar.
-- (void)testExitFullscreenOnBottomReached {
-  [super testExitFullscreenOnBottomReached];
-  GREYAssertTrue([FullscreenAppInterface isScrolledToBottom],
-                 @"Bottom of page should remain above the expanded App Bar.");
-}
-
 // Tests that starting the app in landscape mode does not cause a crash.
 - (void)testStartInLandscape {
   // Load a webpage first, so that it is restored on relaunch.
@@ -1655,21 +1336,24 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey waitForWebStateVisible];
 }
 
-// TODO(crbug.com/499969010): Ensure PDFs display properly with new Fullscreen
-// implementation.
-- (void)testLongPDFInitialState {
-  EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
+@end
+
+#pragma mark - Bottom omnibox Tests
+
+// Fullscreen tests for Chrome with bottom omnibox enabled by default.
+@interface FullscreenBottomOmniboxTestCase : ZZZFullscreenTestCase
+@end
+
+@implementation FullscreenBottomOmniboxTestCase
+
+- (void)setUp {
+  [super setUp];
+  [ChromeEarlGrey setBoolValue:YES
+             forLocalStatePref:omnibox::kIsOmniboxInBottomPosition];
 }
 
-// TODO(crbug.com/499969010): Ensure PDFs display properly with new Fullscreen
-// implementation.
-- (void)testLongPDFScroll {
-  EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
-}
-
-// Viewport-fit=cover is not supported for FullscreenRefactoring.
-- (void)testViewportFitCover {
-  EARL_GREY_TEST_SKIPPED(@"Skipped for FullscreenRefactoringTestCase.");
+// This is currently needed to prevent this test case from being ignored.
+- (void)testEmpty {
 }
 
 @end
