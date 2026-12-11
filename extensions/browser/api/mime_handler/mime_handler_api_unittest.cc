@@ -107,19 +107,8 @@ ClaimedStreamSetup CreateAndSetUpClaimedStream(
     std::unique_ptr<MimeHandlerStreamDelegate> delegate) {
   ClaimedStreamSetup result;
   result.original_url = GURL(kOriginalUrl);
-  const GURL& original_url = result.original_url;
   result.web_contents = content::WebContentsTester::CreateTestWebContents(
       browser_context, content::SiteInstance::Create(browser_context));
-  content::WebContentsTester::For(result.web_contents.get())
-      ->NavigateAndCommit(original_url);
-  result.embedder = result.web_contents->GetPrimaryMainFrame();
-  result.extension_rfh =
-      AppendChildFrame(result.web_contents.get(), "extension");
-
-  mime_handler::MimeHandlerStreamManager::Create(result.web_contents.get());
-  result.manager = mime_handler::MimeHandlerStreamManager::FromWebContents(
-      result.web_contents.get());
-
   auto transferrable_loader = blink::mojom::TransferrableURLLoader::New();
   transferrable_loader->url = GURL(kStreamUrl);
   transferrable_loader->head = std::move(response_head);
@@ -127,11 +116,17 @@ ClaimedStreamSetup CreateAndSetUpClaimedStream(
       kTabId, /*embedded=*/true,
       Extension::GetResourceURL(
           Extension::GetBaseURLFromExtensionId(extension_id), kHandlerPage),
-      extension_id, std::move(transferrable_loader), original_url);
-  result.manager->AddStreamContainer(
-      result.embedder->GetFrameTreeNodeId(), "internal_id", std::move(stream),
-      std::move(delegate), mime_handler::kFakeNavigationId);
-  result.manager->ClaimStreamInfoForTesting(result.embedder);
+      extension_id, std::move(transferrable_loader), result.original_url);
+  result.embedder = mime_handler::LoadAndClaimStreamGetEmbedderHost(
+      result.web_contents->GetPrimaryMainFrame(), std::move(stream),
+      std::move(delegate));
+  if (!result.embedder) {
+    return result;
+  }
+  result.manager = mime_handler::MimeHandlerStreamManager::FromWebContents(
+      result.web_contents.get());
+  result.extension_rfh =
+      AppendChildFrame(result.web_contents.get(), "extension");
   return result;
 }
 
@@ -181,6 +176,7 @@ TEST_F(MimeHandlerApiTest, GetStreamInfoSuccess) {
           {{kCustomHeaderName, kCustomHeaderValue}}),
       std::make_unique<
           testing::NiceMock<mime_handler::MockMimeHandlerStreamDelegate>>());
+  ASSERT_TRUE(setup.embedder);
 
   auto function = base::MakeRefCounted<MimeHandlerGetStreamInfoFunction>();
   function->set_extension(extension());
@@ -214,6 +210,7 @@ TEST_F(MimeHandlerApiTest, GetStreamInfoFiltersHeadersForGenericHandler) {
            {kContentDispositionHeaderName, kContentDispositionHeaderValue},
            {kAcceptRangesHeaderName, kAcceptRangesHeaderValue}}),
       std::make_unique<mime_handler::GenericMimeHandlerStreamDelegate>());
+  ASSERT_TRUE(setup.embedder);
 
   auto function = base::MakeRefCounted<MimeHandlerGetStreamInfoFunction>();
   function->set_extension(extension());
@@ -287,6 +284,7 @@ TEST_F(MimeHandlerApiTest, AbortAndFallbackFailsForOtherExtension) {
           {{kCoepHeaderName, kCoepHeaderValue}}),
       std::make_unique<
           testing::NiceMock<mime_handler::MockMimeHandlerStreamDelegate>>());
+  ASSERT_TRUE(setup.embedder);
 
   auto function = base::MakeRefCounted<
       MimeHandlerAbortAndFallbackToNativeHandlerFunction>();
@@ -306,6 +304,7 @@ TEST_F(MimeHandlerApiTest, AbortAndFallbackSuccess) {
           {{kCoepHeaderName, kCoepHeaderValue}}),
       std::make_unique<
           testing::NiceMock<mime_handler::MockMimeHandlerStreamDelegate>>());
+  ASSERT_TRUE(setup.embedder);
 
   // `AbortAndFallbackToNativeHandler` CHECKs that the extension frame
   // has finished navigating before the abort lands.

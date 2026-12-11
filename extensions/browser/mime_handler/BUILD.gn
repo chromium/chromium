@@ -123,6 +123,8 @@ source_set("test_helpers") {
   deps = [
     ":stream_container",
     "//base",
+    "//content/public/browser",
+    "//content/test:test_support",
     "//net",
     "//services/network/public/mojom",
     "//url",

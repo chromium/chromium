@@ -13,7 +13,12 @@
 #include "base/containers/span.h"
 #include "mojo/public/cpp/system/data_pipe_drainer.h"
 
+namespace content {
+class RenderFrameHost;
+}  // namespace content
+
 namespace extensions {
+class MimeHandlerStreamDelegate;
 class StreamContainer;
 }  // namespace extensions
 
@@ -24,6 +29,18 @@ namespace extensions::mime_handler {
 // navigation is expected to carry it.
 inline constexpr int64_t kFakeNavigationId =
     std::numeric_limits<int64_t>::max();
+
+// Loads `stream` in `embedder_host` the way production does, so that
+// `MimeHandlerStreamManager` claims it. Starts a renderer-initiated
+// navigation to `stream->original_url()`, adds the stream when the
+// navigation starts, in place of response interception, and commits.
+// Creates the manager for the embedder's WebContents if it does not exist.
+// Returns the final embedder host, which may differ from `embedder_host`, or
+// null if the navigation failed or the manager did not claim `stream`.
+[[nodiscard]] content::RenderFrameHost* LoadAndClaimStreamGetEmbedderHost(
+    content::RenderFrameHost* embedder_host,
+    std::unique_ptr<StreamContainer> stream,
+    std::unique_ptr<MimeHandlerStreamDelegate> delegate);
 
 // Generates a sample `extensions::StreamContainer` for unit tests.
 // `container_number` is used as the tab ID and appended to the extension ID

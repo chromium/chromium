@@ -10,7 +10,15 @@
 
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/unguessable_token.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/test/navigation_simulator.h"
+#include "extensions/browser/mime_handler/mime_handler_stream_delegate.h"
+#include "extensions/browser/mime_handler/mime_handler_stream_manager.h"
 #include "extensions/browser/mime_handler/stream_container.h"
 #include "net/http/http_response_headers.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -18,6 +26,39 @@
 #include "url/gurl.h"
 
 namespace extensions::mime_handler {
+
+content::RenderFrameHost* LoadAndClaimStreamGetEmbedderHost(
+    content::RenderFrameHost* embedder_host,
+    std::unique_ptr<StreamContainer> stream,
+    std::unique_ptr<MimeHandlerStreamDelegate> delegate) {
+  const base::WeakPtr<StreamContainer> expected_stream = stream->GetWeakPtr();
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      stream->original_url(), embedder_host);
+  navigation->Start();
+  if (navigation->HasFailed()) {
+    return nullptr;
+  }
+
+  auto* contents = content::WebContents::FromRenderFrameHost(embedder_host);
+  MimeHandlerStreamManager::Create(contents);
+  MimeHandlerStreamManager::FromWebContents(contents)->AddStreamContainer(
+      embedder_host->GetFrameTreeNodeId(),
+      base::UnguessableToken::Create().ToString(), std::move(stream),
+      std::move(delegate),
+      navigation->GetNavigationHandle()->GetNavigationId());
+
+  navigation->Commit();
+  if (navigation->HasFailed()) {
+    return nullptr;
+  }
+  content::RenderFrameHost* host = navigation->GetFinalRenderFrameHost();
+  auto* manager = MimeHandlerStreamManager::FromWebContents(contents);
+  if (!manager || !expected_stream ||
+      manager->GetStreamContainer(host).get() != expected_stream.get()) {
+    return nullptr;
+  }
+  return host;
+}
 
 std::unique_ptr<extensions::StreamContainer> GenerateSampleStreamContainer(
     int container_number,
