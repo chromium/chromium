@@ -5085,6 +5085,39 @@ TEST_P(SchedulerTest, AddObserverToUnpausedBeginFrameSourcePreservesRedraw) {
   EXPECT_ACTIONS("ScheduledActionDrawIfPossible");
 }
 
+TEST_P(SchedulerTest, NotifyInputEventProcessesScheduledActionsWhenThrottled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeatureWithParameters(
+      features::kThrottleRepeatedNoDamageFrames,
+      {{"repeated_no_damage_frame_throttling_threshold1", "1"},
+       {"repeated_no_damage_frame_throttling_factor1", "4"}});
+  SetUpScheduler(EXTERNAL_BFS);
+
+  // Trigger consecutive no-damage throttling with a single no-update frame.
+  scheduler_->SetNeedsBeginMainFrame();
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("AddObserver(this)", "WillBeginImplFrame",
+                 "ScheduledActionSendBeginMainFrame");
+  client_->Reset();
+
+  scheduler_->NotifyBeginMainFrameStarted(task_runner_->NowTicks());
+  scheduler_->BeginMainFrameAborted(CommitEarlyOutReason::kFinishedNoUpdates);
+  scheduler_->SetNeedsBeginMainFrame();
+  task_runner_->RunTasksWhile(client_->InsideBeginImplFrame(true));
+  client_->Reset();
+
+  // Next BeginMainFrame is suppressed inside the impl frame due to throttling.
+  EXPECT_SCOPED(AdvanceFrame());
+  EXPECT_ACTIONS("WillBeginImplFrame");
+  EXPECT_TRUE(scheduler_->state_machine().ShouldThrottleSendBeginMainFrame());
+  client_->Reset();
+
+  // Input must unthrottle and immediately send the suppressed BeginMainFrame.
+  scheduler_->NotifyInputEvent();
+  EXPECT_FALSE(scheduler_->state_machine().ShouldThrottleSendBeginMainFrame());
+  EXPECT_ACTIONS("ScheduledActionSendBeginMainFrame");
+}
+
 INSTANTIATE_TEST_SUITE_P(, SchedulerTest, Bool(), &SchedulerTest::GetTestName);
 
 }  // namespace

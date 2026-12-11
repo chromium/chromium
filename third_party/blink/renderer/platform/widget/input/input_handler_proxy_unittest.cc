@@ -5080,5 +5080,64 @@ TEST_F(InputHandlerProxyEventMetricsTest, ScrollEndRequiresMainThreadRepaint) {
   EXPECT_TRUE(saved_metrics[0]->requires_main_thread_update());
 }
 
+namespace {
+
+// Ideally, we would mock `NotifyInputEvent` on `cc::MockInputHandler` instead.
+// However, that would cause existing tests using
+// `testing::StrictMock<cc::MockInputHandler>` to fail.
+class MockInputHandlerWithNotifyInputEvent : public cc::MockInputHandler {
+ public:
+  MOCK_METHOD(void, NotifyInputEvent, (bool is_fling), (override));
+};
+
+}  // namespace
+
+TEST(InputHandlerProxyNotifyInputEventTest,
+     NotifyInputEventCalledAfterDispositionCallback) {
+  enum class Call { kDispositionCallback, kNotifyInputEvent };
+  base::test::SingleThreadTaskEnvironment task_environment;
+
+  auto verify_notify_after_dispatch = [](const WebInputEvent& input_event,
+                                         bool expected_is_fling) {
+    NiceMock<MockInputHandlerWithNotifyInputEvent> mock_input_handler;
+    NiceMock<MockInputHandlerProxyClient> mock_client;
+    InputHandlerProxy input_handler_proxy(mock_input_handler, &mock_client);
+
+    std::vector<Call> call_order;
+    EXPECT_CALL(mock_input_handler, NotifyInputEvent(expected_is_fling))
+        .WillOnce([&](bool) { call_order.push_back(Call::kNotifyInputEvent); });
+
+    input_handler_proxy.HandleInputEventWithLatencyInfo(
+        std::make_unique<WebCoalescedInputEvent>(input_event.Clone(),
+                                                 ui::LatencyInfo()),
+        /*metrics=*/nullptr,
+        base::BindLambdaForTesting(
+            [&](InputHandlerProxy::EventDisposition disposition,
+                std::unique_ptr<blink::WebCoalescedInputEvent> event,
+                std::unique_ptr<InputHandlerProxy::DidOverscrollParams> params,
+                const WebInputEventAttribution& attribution,
+                std::unique_ptr<cc::EventMetrics> metrics) {
+              call_order.push_back(Call::kDispositionCallback);
+            }));
+
+    EXPECT_THAT(call_order, testing::ElementsAre(Call::kDispositionCallback,
+                                                 Call::kNotifyInputEvent));
+  };
+
+  WebKeyboardEvent key_event(WebInputEvent::Type::kRawKeyDown,
+                             WebInputEvent::kNoModifiers,
+                             WebInputEvent::GetStaticTimeStampForTests());
+  verify_notify_after_dispatch(key_event, /*expected_is_fling=*/false);
+
+  WebGestureEvent fling_update(WebInputEvent::Type::kGestureScrollUpdate,
+                               WebInputEvent::kNoModifiers,
+                               WebInputEvent::GetStaticTimeStampForTests(),
+                               WebGestureDevice::kTouchscreen);
+  fling_update.data.scroll_update.delta_y = -10.0f;
+  fling_update.data.scroll_update.inertial_phase =
+      WebGestureEvent::InertialPhaseState::kMomentum;
+  verify_notify_after_dispatch(fling_update, /*expected_is_fling=*/true);
+}
+
 }  // namespace test
 }  // namespace blink

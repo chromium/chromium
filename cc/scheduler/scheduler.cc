@@ -180,9 +180,15 @@ void Scheduler::SetNeedsBeginMainFrame(bool now, bool unthrottled) {
 }
 
 void Scheduler::NotifyInputEvent() {
+  const bool was_throttled = state_machine_->ShouldThrottleSendBeginMainFrame();
   state_machine_->NotifyInputEvent();
-  // This is called before we process the input event, so we do not need to
-  // call |ProcessScheduledActions()| here.
+  // Only process scheduled actions when this event actually unthrottled a
+  // suppressed BeginMainFrame, avoiding hot-path overhead and premature frame
+  // actions on unthrottled input events. Callers must invoke NotifyInputEvent()
+  // only after servicing or queuing the input event.
+  if (was_throttled && !state_machine_->ShouldThrottleSendBeginMainFrame()) {
+    ProcessScheduledActions();
+  }
 }
 
 void Scheduler::SetNeedsOneBeginImplFrame() {

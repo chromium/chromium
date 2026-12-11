@@ -268,7 +268,9 @@ class CC_EXPORT Scheduler : public viz::BeginFrameObserverBase {
   void SetWaitingForScrollEvent(bool waiting_for_scroll_event);
 
   // When we receive an input event, we may want to back off of throttling, so
-  // we pass this information down to |SchedulerStateMachine|.
+  // we pass this information down to |SchedulerStateMachine|. Callers must
+  // invoke this only after servicing or queuing the input event, since
+  // unthrottling may immediately trigger |ProcessScheduledActions()|.
   void NotifyInputEvent();
 
   const viz::BeginFrameSource* begin_frame_source() const {

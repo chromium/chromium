@@ -33,6 +33,7 @@
 #include "cc/trees/latency_info_swap_promise_monitor.h"
 #include "components/input/features.h"
 #include "services/tracing/public/cpp/perfetto/macros.h"
+#include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_input_event_attribution.h"
@@ -366,7 +367,7 @@ void InputHandlerProxy::HandleInputEventWithLatencyInfo(
                     ChromeLatencyInfo2::Step::STEP_HANDLE_INPUT_EVENT_IMPL);
               });
 
-  bool is_fling =
+  const bool is_fling =
       (WebInputEvent::Type::kGestureScrollUpdate == event->Event().GetType() &&
        static_cast<const WebGestureEvent&>(event->Event())
                .data.scroll_update.inertial_phase ==
@@ -376,7 +377,14 @@ void InputHandlerProxy::HandleInputEventWithLatencyInfo(
                .data.scroll_end.inertial_phase ==
            WebGestureEvent::InertialPhaseState::kMomentum);
   DCHECK(input_handler_);
-  input_handler_->NotifyInputEvent(is_fling);
+  // Notify the compositor after dispatching or queuing the input event so that
+  // any BeginMainFrame immediately triggered by unthrottling cannot race ahead
+  // of the main-thread input task or miss a newly queued rAF-aligned event.
+  absl::Cleanup notify_input = [this, is_fling] {
+    if (input_handler_) {
+      input_handler_->NotifyInputEvent(is_fling);
+    }
+  };
 
   // Prevent the events to be counted into INP metrics if there is an active
   // scroll.
