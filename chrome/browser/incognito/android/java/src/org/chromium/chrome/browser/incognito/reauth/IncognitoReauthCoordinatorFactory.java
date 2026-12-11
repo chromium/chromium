@@ -27,6 +27,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherCustomViewManager;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
 import org.chromium.chrome.browser.tabmodel.TabClosureParams;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -168,7 +169,8 @@ public class IncognitoReauthCoordinatorFactory {
                     return;
                 }
                 if (!TabSwitcherUtils.isGridTabSwitcherDisabled()) {
-                    mLayoutManager.showLayout(LayoutType.HUB, /* animate= */ false);
+                    TabSwitcherUtils.showHubLayout(
+                            mLayoutManager, /* animate= */ false, HubShowReason.INCOGNITO_REAUTH);
                 }
             };
         } else {

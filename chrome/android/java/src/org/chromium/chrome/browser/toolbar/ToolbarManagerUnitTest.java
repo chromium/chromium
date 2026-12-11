@@ -20,7 +20,6 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -153,6 +152,7 @@ import org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetManager;
 import org.chromium.chrome.browser.tab_bottom_sheet.TabBottomSheetUtils;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabModelDotInfo;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
@@ -270,7 +270,7 @@ public class ToolbarManagerUnitTest {
     @Mock private ComposeboxQueryControllerBridge.Natives mComposeboxBridgeJni;
     @Mock private PaintPreviewTabServiceFactory.Natives mPaintPreviewTabServiceFactoryNatives;
     @Mock private PictureInPictureWindowManagerBridge.Natives mPictureInPictureBridgeNatives;
-    @Mock private Runnable mOpenGridTabSwitcherHandler;
+    @Mock private Callback<@HubShowReason Integer> mOpenGridTabSwitcherHandler;
     @Mock private Tracker mTracker;
     @Mock private TopToolbarSceneLayer.Natives mTopToolbarSceneLayerNatives;
     @Mock private ResourceFactory.Natives mResourceFactoryJni;
@@ -2101,13 +2101,13 @@ public class ToolbarManagerUnitTest {
                 .onResult(new View(mActivityController.get()));
 
         assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.TabSwitcher"));
-        verify(mOpenGridTabSwitcherHandler).run();
+        verify(mOpenGridTabSwitcherHandler).onResult(HubShowReason.BOTTOM_BAR_BUTTON);
 
         View tabSwitcherButton = mActivityController.get().findViewById(R.id.tab_switcher_button);
         assertNotNull(tabSwitcherButton);
         tabSwitcherButton.performClick();
 
-        verify(mOpenGridTabSwitcherHandler, times(2)).run();
+        verify(mOpenGridTabSwitcherHandler).onResult(HubShowReason.TOOLBAR_BUTTON);
         assertEquals(1, mUserActionTester.getActionCount("Android.BottomBar.TabSwitcher"));
     }
 }

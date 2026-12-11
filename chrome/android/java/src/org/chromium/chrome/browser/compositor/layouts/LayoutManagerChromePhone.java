@@ -21,6 +21,8 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabSwitcher;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.theme.ToolbarThemeColorProvider;
@@ -155,6 +157,9 @@ public class LayoutManagerChromePhone extends LayoutManagerChrome {
             // Since there will be no 'next' tab to display, switch to
             // overview mode when the animation is finished.
             if (getActiveLayoutType() == LayoutType.SIMPLE_ANIMATION) {
+                if (mHubLayout != null) {
+                    TabSwitcherUtils.recordHubShowReason(this, HubShowReason.TAB_CLOSED);
+                }
                 setNextLayout(getLayoutForType(LayoutType.HUB), true);
             } else {
                 super.tabClosed(id, nextId, incognito, tabRemoved);

@@ -1874,6 +1874,29 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/hub/internal/android/java/src/org/chromium/chrome/browser/hub/HubToolbarMediator.java:HubSearchEntrypoint) -->
 
+<!-- LINT.IfChange(HubShowReason) -->
+
+<enum name="HubShowReason">
+  <int value="0" label="ToolbarButton"/>
+  <int value="1" label="BottomBarButton"/>
+  <int value="2" label="ToolbarSwipe"/>
+  <int value="3" label="TabClosed"/>
+  <int value="4" label="TabsAllClosing"/>
+  <int value="5" label="EmptyTabModelSwitch"/>
+  <int value="6" label="IncognitoReauth"/>
+  <int value="7" label="QuickDelete"/>
+  <int value="8" label="EducationalTip"/>
+  <int value="9" label="TipsNotification"/>
+  <int value="10" label="HubSearchTabGroup"/>
+  <int value="11" label="DataSharing"/>
+  <int value="12" label="SendTabToSelf"/>
+  <int value="13" label="ActivityRecreation"/>
+  <int value="14" label="OmniboxUrl"/>
+  <int value="15" label="Intent"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/tab_ui/android/java/src/org/chromium/chrome/browser/tab_ui/TabSwitcherUtils.java:HubShowReason) -->
+
 <!-- LINT.IfChange(ImmersiveModeEntryMethod) -->
 
 <enum name="ImmersiveModeEntryMethod">

@@ -303,6 +303,7 @@ import org.chromium.chrome.browser.tab_ui.ActionConfirmationManager;
 import org.chromium.chrome.browser.tab_ui.TabGridIphDialogCoordinator;
 import org.chromium.chrome.browser.tab_ui.TabSwitcher;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tab_ui.close_all_tabs.CloseAllTabsDialog;
 import org.chromium.chrome.browser.tab_ui.close_all_tabs.CloseAllTabsHelper;
 import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.TabUndoBarController;
@@ -1532,7 +1533,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
     }
 
-    private void onTabSwitcherClicked() {
+    private void onTabSwitcherClicked(@HubShowReason int reason) {
         assert !TabSwitcherUtils.isGridTabSwitcherDisabled()
                 : "Tab switcher button clicked when GTS is disabled.";
 
@@ -1564,7 +1565,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         if (isExit) {
             hideOverview(/* animate= */ true);
         } else {
-            showOverview();
+            showOverview(reason);
         }
     }
 
@@ -2052,7 +2053,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 // On Desktop Android, selecting the regular model displays the desktop tab strip
                 // and active tab in LayoutType.BROWSING; opening LayoutType.HUB is suppressed.
                 if (!TabSwitcherUtils.isGridTabSwitcherDisabled()) {
-                    assumeNonNull(mLayoutManager).showLayout(LayoutType.HUB, /* animate= */ false);
+                    TabSwitcherUtils.showHubLayout(
+                            assumeNonNull(mLayoutManager),
+                            /* animate= */ false,
+                            HubShowReason.INTENT);
                 }
             }
             // Launch history on an already running instance of Chrome.
@@ -2160,7 +2164,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                             });
                 };
         // Navigate to the tab switcher while waiting for the layout and tab model to be available.
-        doRunnableOnTabSwitcher(openTabGroupRunnable);
+        doRunnableOnTabSwitcher(openTabGroupRunnable, HubShowReason.HUB_SEARCH_TAB_GROUP);
         RecordUserAction.record("TabGroups.HubSearchTabGroupSuggestionClicked");
     }
 
@@ -3880,7 +3884,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 // Opens the tab switcher and displays a specific pane.
                 HubShowPaneHelper hubShowPaneHelper = mHubProvider.getHubShowPaneHelper();
                 hubShowPaneHelper.setPaneToShow(paneId);
-                mLayoutManager.showLayout(LayoutType.HUB, false);
+                TabSwitcherUtils.showHubLayout(
+                        mLayoutManager, /* animate= */ false, HubShowReason.EDUCATIONAL_TIP);
             }
 
             @Override
@@ -3893,7 +3898,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                                 ChromeTabbedActivity.this, modalDialogManager);
                 tabGridIphDialogCoordinator.setParentView(mCompositorViewHolder);
 
-                assumeNonNull(mLayoutManager).showLayout(LayoutType.HUB, false);
+                TabSwitcherUtils.showHubLayout(
+                        assumeNonNull(mLayoutManager),
+                        /* animate= */ false,
+                        HubShowReason.EDUCATIONAL_TIP);
                 tabGridIphDialogCoordinator.showIph();
             }
 
@@ -5666,9 +5674,10 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
     }
 
-    private void showOverview() {
+    private void showOverview(@HubShowReason int reason) {
         if (mLayoutManager == null || TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
 
+        LayoutManagerChrome layoutManager = mLayoutManager;
         if (isInOverviewMode()) {
             if (didFinishNativeInitialization()) {
                 assumeNonNull(getCompositorViewHolderSupplier().get())
@@ -5677,14 +5686,18 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
 
         Tab currentTab = getActivityTab();
-        @LayoutType int layoutTypeToShow = LayoutType.HUB;
 
         // If we don't have a current tab, show the overview mode.
         if (currentTab == null) {
-            mLayoutManager.showLayout(layoutTypeToShow, false);
+            TabSwitcherUtils.showHubLayout(layoutManager, /* animate= */ false, reason);
         } else {
             assumeNonNull(getCompositorViewHolderSupplier().get())
-                    .hideKeyboard(() -> mLayoutManager.showLayout(layoutTypeToShow, true));
+                    .hideKeyboard(
+                            () -> {
+                                if (isActivityFinishingOrDestroyed()) return;
+                                TabSwitcherUtils.showHubLayout(
+                                        layoutManager, /* animate= */ true, reason);
+                            });
         }
     }
 
@@ -6271,7 +6284,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
             DataSharingTabManager dataSharingTabManager =
                     assumeNonNull(mRootUiCoordinator.getDataSharingTabManager());
-            dataSharingTabManager.initiateJoinFlow(url, this::doRunnableOnTabSwitcher);
+            dataSharingTabManager.initiateJoinFlow(
+                    url, r -> doRunnableOnTabSwitcher(r, HubShowReason.DATA_SHARING));
         } else if (IntentUtils.safeHasExtra(
                 intent, DataSharingIntentUtils.TAB_GROUP_SYNC_ID_EXTRA)) {
             String syncId =
@@ -6291,17 +6305,19 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         dataSharingTabManager.displayTabGroupAnywhere(
                                 syncGroup.collaborationId, /* isFromInviteFlow= */ false);
                     };
-            doRunnableOnTabSwitcher(openTabGroupDialogRunnable);
+            doRunnableOnTabSwitcher(openTabGroupDialogRunnable, HubShowReason.DATA_SHARING);
         }
     }
 
-    private void doRunnableOnTabSwitcher(Runnable runnable) {
+    private void doRunnableOnTabSwitcher(Runnable runnable, @HubShowReason int reason) {
         OneshotSupplier<TabModelSelector> wrappedSelector =
                 TabModelUtils.onInitializedTabModelSelector(getTabModelSelectorSupplier());
         SupplierUtils.waitForAll(
-                () ->
-                        TabSwitcherUtils.navigateToTabSwitcher(
-                                assumeNonNull(mLayoutManager), /* animate= */ false, runnable),
+                () -> {
+                    if (isActivityFinishingOrDestroyed()) return;
+                    TabSwitcherUtils.navigateToTabSwitcher(
+                            assumeNonNull(mLayoutManager), /* animate= */ false, reason, runnable);
+                },
                 wrappedSelector,
                 mLayoutStateProviderSupplier);
     }

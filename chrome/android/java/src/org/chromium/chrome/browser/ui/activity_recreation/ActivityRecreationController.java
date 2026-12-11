@@ -26,6 +26,7 @@ import org.chromium.chrome.browser.layouts.LayoutType;
 import org.chromium.chrome.browser.omnibox.FuseboxSessionState;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.toolbar.ToolbarManager;
 import org.chromium.chrome.browser.ui.ExclusiveAccessManager;
 import org.chromium.components.omnibox.AutocompleteInput;
@@ -355,7 +356,8 @@ public class ActivityRecreationController {
     private static void restoreTabSwitcherState(
             boolean isTabSwitcherShown, LayoutManager layoutManager) {
         if (!isTabSwitcherShown || TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
-        layoutManager.showLayout(LayoutType.HUB, false);
+        TabSwitcherUtils.showHubLayout(
+                layoutManager, /* animate= */ false, HubShowReason.ACTIVITY_RECREATION);
     }
 
     private static void restoreSidePanelFocus(

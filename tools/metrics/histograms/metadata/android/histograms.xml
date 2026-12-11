@@ -3040,6 +3040,30 @@ chromium-metrics-reviews@google.com.
   <token key="Direction" variants="HubSwipeDirection"/>
 </histogram>
 
+<histogram name="Android.Hub.ShowReason" enum="HubShowReason"
+    expires_after="2027-06-08">
+  <owner>ckitagawa@chromium.org</owner>
+  <owner>clank-hub-dev@google.com</owner>
+  <summary>
+    Records the reason or entrypoint that caused the Hub (tab switcher) to be
+    shown when transitioning into the Hub layout from a non-Hub state. The
+    ToolbarButton bucket covers clicks on the omnibox toolbar tab switcher
+    button on phone and tablet regardless of top or bottom anchor position. The
+    BottomBarButton bucket covers clicks on the bottom bar tab switcher button.
+    The ToolbarSwipe bucket covers vertical toolbar swipe gestures (downward
+    when top-anchored, upward when bottom-anchored). The Intent bucket covers
+    EXTRA_OPEN_REGULAR_OVERVIEW_MODE intents (such as leaving Incognito reauth
+    from non-tabbed activities), where selecting the regular model via
+    selectModel(false) records the EmptyTabModelSwitch bucket instead of the
+    Intent bucket when the regular tab model is empty. Similarly, when leaving
+    Incognito reauth in tabbed mode with an empty regular tab model, selecting
+    the regular model synchronously queues Hub via the EmptyTabModelSwitch
+    bucket, so EmptyTabModelSwitch is recorded once without double-recording the
+    IncognitoReauth bucket. MobileToolbarShowStackView remains the legacy
+    universal user action recorded whenever the Hub is shown.
+  </summary>
+</histogram>
+
 <histogram name="Android.Hub.ToolbarPresentOnAnimation" enum="Boolean"
     expires_after="2025-01-06">
   <owner>skym@chromium.org</owner>

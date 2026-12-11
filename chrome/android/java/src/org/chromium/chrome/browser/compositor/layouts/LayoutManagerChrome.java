@@ -42,6 +42,7 @@ import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabContentManager.ThumbnailChangeListener;
 import org.chromium.chrome.browser.tab_ui.TabSwitcher;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tabmodel.TabCreatorManager;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
@@ -342,7 +343,7 @@ public class LayoutManagerChrome extends LayoutManagerImpl implements Accessibil
             boolean showOverview = nextId == Tab.INVALID_TAB_ID;
             if (shouldShowHubOnTabClosed(showOverview)) {
                 boolean animate = !tabRemoved && animationsEnabled();
-                showLayout(LayoutType.HUB, animate);
+                TabSwitcherUtils.showHubLayout(this, animate, HubShowReason.TAB_CLOSED);
             }
         }
         super.tabClosed(id, nextId, incognito, tabRemoved);
@@ -370,7 +371,8 @@ public class LayoutManagerChrome extends LayoutManagerImpl implements Accessibil
     public void tabsAllClosing(boolean incognito) {
         if (!isActivityFinishingOrDestroyed()) {
             if (getActiveLayout() == mStaticLayout && !incognito && isHubEnabled()) {
-                showLayout(LayoutType.HUB, /* animate= */ false);
+                TabSwitcherUtils.showHubLayout(
+                        this, /* animate= */ false, HubShowReason.TABS_ALL_CLOSING);
             }
         }
         super.tabsAllClosing(incognito);
@@ -389,13 +391,17 @@ public class LayoutManagerChrome extends LayoutManagerImpl implements Accessibil
         TabModelUtils.runOnTabStateInitialized(
                 selector,
                 (tabModelSelector) -> {
+                    if (mDestroyChecker.isDestroyed() || isActivityFinishingOrDestroyed()) {
+                        return;
+                    }
                     boolean incognitoActive = tabModelSelector.isIncognitoBrandedModelSelected();
 
                     if (getActiveLayout() == mStaticLayout
                             && !incognitoActive
                             && tabModelSelector.getModel(false).getCount() == 0
                             && getNextLayoutType() != LayoutType.HUB) {
-                        showLayout(LayoutType.HUB, /* animate= */ false);
+                        TabSwitcherUtils.showHubLayout(
+                                this, /* animate= */ false, HubShowReason.EMPTY_TAB_MODEL_SWITCH);
                     }
                 });
     }
@@ -624,7 +630,8 @@ public class LayoutManagerChrome extends LayoutManagerImpl implements Accessibil
         /** Opens the tab switcher in response to a toolbar swipe. */
         private void showTabSwitcherFromSwipe() {
             RecordUserAction.record("MobileToolbarSwipeOpenStackView");
-            showLayout(LayoutType.HUB, /* animate= */ true);
+            TabSwitcherUtils.showHubLayout(
+                    LayoutManagerChrome.this, /* animate= */ true, HubShowReason.TOOLBAR_SWIPE);
         }
 
         private boolean canSwipeToHideControls(

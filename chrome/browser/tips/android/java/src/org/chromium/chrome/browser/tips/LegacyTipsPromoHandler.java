@@ -19,6 +19,7 @@ import org.chromium.chrome.browser.safe_browsing.settings.SafeBrowsingSettingsFr
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.tab.TabLaunchType;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tabmodel.TabCreator;
 import org.chromium.chrome.browser.tips.TipsPromoProperties.FeatureTipPromoData;
 import org.chromium.chrome.browser.toolbar.settings.AddressBarSettingsFragment;
@@ -134,6 +135,7 @@ class LegacyTipsPromoHandler implements TipsPromoHandler {
                 TabSwitcherUtils.navigateToTabSwitcher(
                         mLayoutManagerSupplier.get(),
                         /* animate= */ true,
+                        HubShowReason.TIPS_NOTIFICATION,
                         /* onNavigationFinished= */ null);
                 break;
             case TipsNotificationsFeatureType.CUSTOMIZE_MVT:

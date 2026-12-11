@@ -172,6 +172,7 @@ import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
 import org.chromium.chrome.browser.tab_ui.TabModelDotInfo;
 import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils;
+import org.chromium.chrome.browser.tab_ui.TabSwitcherUtils.HubShowReason;
 import org.chromium.chrome.browser.tab_ui.undo_tab_close_snackbar.UndoBarThrottle;
 import org.chromium.chrome.browser.tabmodel.IncognitoStateProvider;
 import org.chromium.chrome.browser.tabmodel.IncognitoTabHostUtils;
@@ -2742,7 +2743,8 @@ public class ToolbarManager
      * @param layoutManager A {@link LayoutManagerImpl} instance used to watch for scene changes.
      * @param stripLayoutHelperManager {@link StripLayoutHelperManager} instance used to manage the
      *     tab strip.
-     * @param openGridTabSwitcherHandler The {@link Runnable} for the grid tab switcher.
+     * @param openGridTabSwitcherHandler The {@link Callback} for the grid tab switcher, accepting a
+     *     {@link HubShowReason}.
      * @param bookmarkClickHandler The {@link OnClickListener} for the bookmark button.
      * @param customTabsBackClickHandler The {@link OnClickListener} for the custom tabs back
      *     button.
@@ -2755,7 +2757,7 @@ public class ToolbarManager
     public void initializeWithNative(
             LayoutManagerImpl layoutManager,
             @Nullable StripLayoutHelperManager stripLayoutHelperManager,
-            @Nullable Runnable openGridTabSwitcherHandler,
+            @Nullable Callback<@HubShowReason Integer> openGridTabSwitcherHandler,
             @Nullable OnClickListener bookmarkClickHandler,
             @Nullable OnClickListener customTabsBackClickHandler,
             @Nullable NonNullObservableSupplier<Integer> archivedTabCountSupplier,
@@ -2801,7 +2803,10 @@ public class ToolbarManager
         Profile profile = tabModelSelector.getModel(false).getProfile();
         assert profile != null;
 
-        mOverrideUrlLoadingDelegate.setOpenGridTabSwitcherCallback(openGridTabSwitcherHandler);
+        mOverrideUrlLoadingDelegate.setOpenGridTabSwitcherCallback(
+                openGridTabSwitcherHandler != null
+                        ? openGridTabSwitcherHandler.bind(HubShowReason.OMNIBOX_URL)
+                        : null);
 
         ViewStub extensionsToolbarStub =
                 mControlContainer.findViewById(R.id.extensions_toolbar_container_stub);
@@ -2859,7 +2864,9 @@ public class ToolbarManager
             OnLongClickListener tabSwitcherLongClickListener =
                     createTabSwitcherLongClickListener(profile, openGridTabSwitcherHandler);
             mTabSwitcherButtonCoordinator.initializeWithNative(
-                    v -> openGridTabSwitcherHandler.run(),
+                    _ ->
+                            assumeNonNull(openGridTabSwitcherHandler)
+                                    .onResult(HubShowReason.TOOLBAR_BUTTON),
                     tabSwitcherLongClickListener,
                     mOverridableTabCount.getObservable(),
                     archivedTabCountSupplier,
@@ -2887,8 +2894,8 @@ public class ToolbarManager
                                 // TODO(crbug.com/493273525): ActionRegistry is bottom-bar-only;
                                 // gate if top toolbar migrates.
                                 RecordUserAction.record("Android.BottomBar.TabSwitcher");
-                                assumeNonNull(openGridTabSwitcherHandler);
-                                openGridTabSwitcherHandler.run();
+                                assumeNonNull(openGridTabSwitcherHandler)
+                                        .onResult(HubShowReason.BOTTOM_BAR_BUTTON);
                             },
                             v -> {
                                 if (tabSwitcherLongClickListener != null) {
@@ -4276,7 +4283,8 @@ public class ToolbarManager
     }
 
     private @Nullable OnLongClickListener createTabSwitcherLongClickListener(
-            Profile profile, Runnable openGridTabSwitcherHandler) {
+            Profile profile,
+            @Nullable Callback<@HubShowReason Integer> openGridTabSwitcherHandler) {
         if (TabSwitcherUtils.isGridTabSwitcherDisabled()) {
             return null;
         }
