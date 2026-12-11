@@ -179,13 +179,10 @@ source_set("actor_task_store") {
     ":actuation_worklog_builders",
     "//base",
     "//components/actor/core",
-    "//components/autofill/core/browser",
-    "//components/autofill/ios/browser",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/intelligence/actor/model",
-    "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",
     "//ios/chrome/browser/intelligence/actor/ui",
-    "//ios/chrome/browser/shared/ui/symbols",
+    "//ios/chrome/browser/intelligence/bwg/coordinator/intervention",
     "//ui/base",
   ]
 }

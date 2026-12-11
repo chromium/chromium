@@ -1,0 +1,35 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+source_set("intervention") {
+  sources = [
+    "gemini_action_intervention.h",
+    "gemini_action_intervention.mm",
+    "gemini_clarification_intervention.h",
+    "gemini_clarification_intervention.mm",
+    "gemini_intervention.h",
+    "gemini_intervention.mm",
+    "gemini_suggestions_intervention.h",
+    "gemini_suggestions_intervention.mm",
+    "gemini_takeover_intervention.h",
+    "gemini_takeover_intervention.mm",
+  ]
+
+  # Subclasses are implementation details, created through the class
+  # constructors of `GeminiIntervention`.
+  public = [ "gemini_intervention.h" ]
+  public_deps = [
+    "//base",
+    "//ios/chrome/browser/intelligence/actor/public:actor_task_ui_protocols",
+  ]
+  deps = [
+    "//components/autofill/core/browser",
+    "//components/autofill/ios/browser",
+    "//ios/chrome/app/strings",
+    "//ios/chrome/browser/intelligence/actor/tools/model:actor_tool_interface",
+    "//ios/chrome/browser/intelligence/actor/ui",
+    "//ios/chrome/browser/shared/ui/symbols",
+    "//ui/base",
+  ]
+}
