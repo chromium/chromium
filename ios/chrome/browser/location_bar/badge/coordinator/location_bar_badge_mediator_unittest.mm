@@ -5,6 +5,7 @@
 #import "ios/chrome/browser/location_bar/badge/coordinator/location_bar_badge_mediator.h"
 
 #import <memory>
+#import <string>
 #import <vector>
 
 #import "base/test/metrics/histogram_tester.h"
@@ -300,16 +301,40 @@ class LocationBarBadgeMediatorTest : public PlatformTest {
   }
 
   // Sets a contextual cue with `prompt` on the `ContextualCueingTabHelper` of
-  // the active `WebState` and returns the tab helper.
+  // the active `WebState` and returns the tab helper, or `nullptr` if
+  // unavailable.
   contextual_cueing::ContextualCueingTabHelper* SetContextualCuePrompt(
       const std::string& prompt) {
-    auto* tab_helper =
-        contextual_cueing::ContextualCueingTabHelper::FromWebState(
-            web_state_list_->GetActiveWebState());
+    web::WebState* active_web_state = web_state_list_->GetActiveWebState();
+    contextual_cueing::ContextualCueingTabHelper* tab_helper =
+        active_web_state
+            ? contextual_cueing::ContextualCueingTabHelper::FromWebState(
+                  active_web_state)
+            : nullptr;
+    if (!tab_helper) {
+      return nullptr;
+    }
     optimization_guide::proto::ContextualCue cue;
     cue.mutable_gemini_in_chrome_surface()->set_prompt(prompt);
     tab_helper->SetContextualCueForTesting(std::move(cue));
     return tab_helper;
+  }
+
+  // Sets a contextual cue with `prompt` on the active `WebState` and begins cue
+  // presentation on the Feature Engagement Tracker. Returns the tab helper on
+  // success, or `nullptr` if unavailable or presentation fails.
+  contextual_cueing::ContextualCueingTabHelper* BeginContextualCuePresentation(
+      const std::string& prompt) {
+    contextual_cueing::ContextualCueingTabHelper* tab_helper =
+        SetContextualCuePrompt(prompt);
+    if (!tab_helper) {
+      return nullptr;
+    }
+    EXPECT_CALL(*tracker_,
+                ShouldTriggerHelpUI(testing::Ref(
+                    feature_engagement::kIPHiOSGeminiContextualCueChip)))
+        .WillOnce(testing::Return(true));
+    return tab_helper->BeginCuePresentation() ? tab_helper : nullptr;
   }
 
   // Creates a badge configuration for `badge_type` and passes it to
@@ -514,14 +539,9 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiContextualChipTimestampUpdated) {
 // records the cue as clicked.
 TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipTapped) {
   const base::HistogramTester histogram_tester;
-  auto* tab_helper = SetContextualCuePrompt("Summarize this page");
+  ASSERT_TRUE(BeginContextualCuePresentation("Summarize this page"));
   GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
   ASSERT_TRUE(tab_gemini);
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   LocationBarBadgeConfiguration* config = CreateBadgeConfiguration(
       LocationBarBadgeType::kGeminiServerContextualCueChip);
@@ -582,14 +602,11 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiServerContextualCueChipShown) {
 // for the contextual cue presented on the same page.
 TEST_F(LocationBarBadgeMediatorTest, TestAskGeminiChipTapped) {
   const base::HistogramTester histogram_tester;
-  auto* tab_helper = SetContextualCuePrompt("Summarize this page");
+  contextual_cueing::ContextualCueingTabHelper* tab_helper =
+      BeginContextualCuePresentation("Summarize this page");
+  ASSERT_TRUE(tab_helper);
   GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
   ASSERT_TRUE(tab_gemini);
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->BeginCuePresentation());
 
   LocationBarBadgeConfiguration* config = ShowAskGeminiCue();
   ASSERT_TRUE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
@@ -704,19 +721,13 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiChipNotShownIfFloatyInvoked) {
 TEST_F(LocationBarBadgeMediatorTest,
        TestGeminiContextualCueChipCollapsedDismissed) {
   const base::HistogramTester histogram_tester;
-  auto* tab_helper = SetContextualCuePrompt("Summarize this page");
-
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->BeginCuePresentation());
+  contextual_cueing::ContextualCueingTabHelper* tab_helper =
+      BeginContextualCuePresentation("Summarize this page");
+  ASSERT_TRUE(tab_helper);
   ShowServerContextualCueChip();
   ExpandActiveChip();
 
-  EXPECT_CALL(*tracker_,
-              Dismissed(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)));
+  ExpectGeminiCueDismissed();
 
   [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
                                               kGeminiServerContextualCueChip];
@@ -734,12 +745,9 @@ TEST_F(LocationBarBadgeMediatorTest, TestAskGeminiChipCollapseKeepsCue) {
   [mediator_ updateBadgeConfig:CreateAskGeminiCueConfig()];
   ExpandActiveChip();
 
-  auto* tab_helper = SetContextualCuePrompt("Summarize this page");
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->BeginCuePresentation());
+  contextual_cueing::ContextualCueingTabHelper* tab_helper =
+      BeginContextualCuePresentation("Summarize this page");
+  ASSERT_TRUE(tab_helper);
 
   [mediator_ handleBadgeContainerCollapse:LocationBarBadgeType::
                                               kGeminiContextualCueChip];
@@ -1436,13 +1444,9 @@ TEST_F(LocationBarBadgeMediatorTest,
   const base::HistogramTester histogram_tester;
   web::WebState* active_web_state = web_state_list_->GetActiveWebState();
   ASSERT_TRUE(active_web_state);
-  auto* tab_helper = SetContextualCuePrompt("Summarize this page");
-
-  EXPECT_CALL(*tracker_,
-              ShouldTriggerHelpUI(testing::Ref(
-                  feature_engagement::kIPHiOSGeminiContextualCueChip)))
-      .WillOnce(testing::Return(true));
-  ASSERT_TRUE(tab_helper->BeginCuePresentation());
+  contextual_cueing::ContextualCueingTabHelper* tab_helper =
+      BeginContextualCuePresentation("Summarize this page");
+  ASSERT_TRUE(tab_helper);
   ShowServerContextualCueChip();
 
   ExpectGeminiCueDismissed();
