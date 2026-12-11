@@ -4,13 +4,10 @@
 
 #include "device/gamepad/gamepad_service.h"
 
-#include <string.h>
-
 #include <memory>
 #include <optional>
 
 #include "base/barrier_closure.h"
-#include "base/compiler_specific.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -64,8 +61,6 @@ class GamepadServiceTest : public testing::Test {
 
  protected:
   GamepadServiceTest() {
-    UNSAFE_TODO(memset(&test_data_, 0, sizeof(test_data_)));
-
     // Configure the pad to have one button. We need our mock gamepad
     // to have at least one input so we can simulate a user gesture.
     test_data_.items[0].buttons_length = 1;
@@ -133,7 +128,7 @@ class GamepadServiceTest : public testing::Test {
   raw_ptr<MockGamepadDataFetcher> fetcher_ = nullptr;
   raw_ptr<GamepadService> service_ = nullptr;
   std::vector<std::unique_ptr<MockGamepadConsumer>> consumers_;
-  Gamepads test_data_;
+  Gamepads test_data_ = Gamepads();
 };
 
 TEST_F(GamepadServiceTest, ConnectionsTest) {
