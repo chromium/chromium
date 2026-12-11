@@ -141,6 +141,7 @@ FullscreenModeTransitionTrigger TriggerForForcedFeature(
     case ForceFullscreenFeature::kHideToolbars:
       return FullscreenModeTransitionTrigger::kForcedByHideToolbars;
     case ForceFullscreenFeature::kFindInPage:
+      return FullscreenModeTransitionTrigger::kForcedByFindInPage;
     case ForceFullscreenFeature::kLensOverlay:
     case ForceFullscreenFeature::kAssistant:
     case ForceFullscreenFeature::kKeyboard:
@@ -275,7 +276,7 @@ void FullscreenBrowserAgent::ExitFullscreenInternal(
     base::UmaHistogramEnumeration(kExitFullscreenModeTransitionTriggerHistogram,
                                   trigger);
   }
-  if (trigger == FullscreenModeTransitionTrigger::kForcedByCode) {
+  if (IsForcedByCodeTransitionTrigger(trigger)) {
     time_entered_fullscreen_ = std::nullopt;
     time_exited_fullscreen_ = base::TimeTicks::Now();
   } else if (was_collapsed) {
@@ -705,8 +706,11 @@ void FullscreenBrowserAgent::ForceFullscreen(PassKey pass_key,
     if (!IsEnabled() || was_collapsed) {
       return;
     }
-    ExitFullscreen(pass_key, FullscreenModeTransitionTrigger::kForcedByCode,
-                   /*animated=*/true);
+    FullscreenModeTransitionTrigger exit_trigger =
+        feature == ForceFullscreenFeature::kHideToolbars
+            ? FullscreenModeTransitionTrigger::kForcedByCode
+            : trigger;
+    ExitFullscreen(pass_key, exit_trigger, /*animated=*/true);
   }
 }
 

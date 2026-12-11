@@ -640,8 +640,8 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
 }
 
 // Tests that opening and closing Find in Page forces fullscreen and records
-// kForcedByCode on enter and exit.
-- (void)testEnterForcedByCodeFindInPage {
+// kForcedByFindInPage on enter and exit.
+- (void)testEnterForcedByFindInPage {
   _responses["/tallpage"] =
       base::StringPrintf("<p style='height:%dem'>a</p><p>b</p>", kPageHeightEM);
 
@@ -671,16 +671,18 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
       onElementWithMatcher:tableViewMatcher] performAction:grey_tap()];
 
   [ChromeEarlGrey
-      waitForUIElementToAppearWithMatcher:grey_accessibilityID(
-                                              @(kFindInPageDoneButtonID))
+      waitForUIElementToAppearWithMatcher:grey_allOf(
+                                              grey_accessibilityID(
+                                                  @(kFindInPageDoneButtonID)),
+                                              grey_sufficientlyVisible(), nil)
                                   timeout:kWaitForPageLoadTimeout];
   [ChromeEarlGreyUI waitForAppToIdle];
 
-  // Entering Find in Page forces fullscreen, logging kForcedByCode.
+  // Entering Find in Page forces fullscreen, logging kForcedByFindInPage.
   NSError* enterError = [MetricsAppInterface
        expectCount:1
          forBucket:static_cast<int>(
-                       FullscreenModeTransitionTrigger::kForcedByCode)
+                       FullscreenModeTransitionTrigger::kForcedByFindInPage)
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Enter"];
   GREYAssertNil(enterError, @"Histogram error: %@", enterError);
 
@@ -694,11 +696,11 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   [ChromeEarlGrey waitForKeyboardToDisappear];
   [ChromeEarlGreyUI waitForToolbarVisible:YES];
 
-  // Closing Find in Page exits forced fullscreen, logging kForcedByCode.
+  // Closing Find in Page exits forced fullscreen, logging kForcedByFindInPage.
   NSError* exitError = [MetricsAppInterface
        expectCount:1
          forBucket:static_cast<int>(
-                       FullscreenModeTransitionTrigger::kForcedByCode)
+                       FullscreenModeTransitionTrigger::kForcedByFindInPage)
       forHistogram:@"IOS.Fullscreen.TransitionTrigger.Exit"];
   GREYAssertNil(exitError, @"Histogram error: %@", exitError);
 

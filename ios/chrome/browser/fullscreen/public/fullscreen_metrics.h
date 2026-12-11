@@ -121,4 +121,9 @@ void RecordFullscreenUnexpectedScrollOffsetJumpRestoredCount(
 // state (0.0 for enter, 1.0 for exit).
 void RecordFullscreenSnapProgress(double progress, bool is_enter);
 
+// Returns true if `trigger` represents a code-forced fullscreen transition
+// (which discards accumulated `TimeInFullscreen` duration rather than logging a
+// user-driven session duration).
+bool IsForcedByCodeTransitionTrigger(FullscreenModeTransitionTrigger trigger);
+
 #endif  // IOS_CHROME_BROWSER_FULLSCREEN_PUBLIC_FULLSCREEN_METRICS_H_

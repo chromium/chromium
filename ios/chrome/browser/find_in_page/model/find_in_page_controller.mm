@@ -130,7 +130,7 @@ NSString* gSearchTerm;
   if (!IsFullscreenRefactoringEnabled()) {
     CHECK(self.fullscreenController);
     self.fullscreenController->ExitForceFullscreenMode(
-        FullscreenModeTransitionTrigger::kForcedByCode);
+        FullscreenModeTransitionTrigger::kForcedByFindInPage);
   }
 }
 

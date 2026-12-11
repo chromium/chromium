@@ -2028,7 +2028,7 @@ constexpr CGFloat kSnackbarFloatingBottomMargin = 10.0;
     if (!IsFullscreenRefactoringEnabled()) {
       _fullscreenController->EnterForceFullscreenMode(
           /*insets_update_enabled=*/true,
-          FullscreenModeTransitionTrigger::kForcedByCode);
+          FullscreenModeTransitionTrigger::kForcedByFindInPage);
     }
     helper->SetFindUIActive(true);
   }

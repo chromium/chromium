@@ -655,3 +655,24 @@ TEST_F(FullscreenMetricsTest, RecordFullscreenSnapProgress) {
   histogram_tester.ExpectUniqueSample(kFullscreenSnapProgressExitHistogram, 60,
                                       1);
 }
+
+// Tests that `IsForcedByCodeTransitionTrigger()` classifies code-forced
+// triggers as true and user-driven triggers as false.
+TEST_F(FullscreenMetricsTest, IsForcedByCodeTransitionTriggerClassification) {
+  EXPECT_TRUE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kForcedByCode));
+  EXPECT_TRUE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kNavigation));
+  EXPECT_TRUE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kForcedByFindInPage));
+  EXPECT_TRUE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kDisabledByOverlay));
+  EXPECT_FALSE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kUserControlled));
+  EXPECT_FALSE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kForcedByHideToolbars));
+  EXPECT_FALSE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kUserTappedCollapsedToolbar));
+  EXPECT_FALSE(IsForcedByCodeTransitionTrigger(
+      FullscreenModeTransitionTrigger::kUserTappedStatusBar));
+}
