@@ -10,7 +10,6 @@
 #include "ash/ash_export.h"
 #include "ash/public/cpp/metrics_util.h"
 #include "ash/public/cpp/shelf_types.h"
-#include "ash/shelf/desk_button_widget.h"
 #include "ash/shelf/shelf_layout_manager_observer.h"
 #include "ash/shelf/shelf_locking_manager.h"
 #include "base/memory/raw_ptr.h"
@@ -35,6 +34,7 @@ class ScrollEvent;
 namespace ash {
 
 enum class AnimationChangeType;
+class DeskButtonWidget;
 class HotseatWidget;
 class HotseatWidgetAnimationMetricsReporter;
 class NavigationWidgetAnimationMetricsReporter;

@@ -5,6 +5,7 @@
 #include "ash/wm/desks/desk_bar_view.h"
 
 #include "ash/public/cpp/shelf_types.h"
+#include "ash/shelf/desk_button_widget.h"
 #include "ash/shelf/shelf.h"
 #include "ash/wm/desks/desk_bar_controller.h"
 #include "ash/wm/desks/desks_constants.h"
