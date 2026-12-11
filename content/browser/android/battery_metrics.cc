@@ -5,6 +5,8 @@
 #include "content/browser/android/battery_metrics.h"
 
 #include "base/android/application_status_listener.h"
+#include "base/check_is_test.h"
+#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -308,9 +310,13 @@ AndroidBatteryMetrics::AndroidBatteryMetrics()
   content::ProcessPriorityTracker::GetInstance()->AddObserver(this);
 }
 
+AndroidBatteryMetrics::AndroidBatteryMetrics(ForTesting) {
+  CHECK_IS_TEST();
+}
+
 AndroidBatteryMetrics::~AndroidBatteryMetrics() {
-  // Never called, this is a no-destruct singleton.
-  NOTREACHED();
+  // Never called in production; this is a no-destruct singleton.
+  CHECK_IS_TEST();
 }
 
 void AndroidBatteryMetrics::InitializeOnSequence() {
@@ -411,13 +417,8 @@ void AndroidBatteryMetrics::UpdateMetricsEnabled() {
 
   if (should_be_enabled && !metrics_timer_.IsRunning()) {
     // Capture first capacity measurement and enable the repeating timer.
-    last_remaining_capacity_uah_ = base::android::GetRemainingBatteryCapacity();
-    energy_consumed_tracker_.UpdatePowerMonitorReadings(
-        base::android::GetTotalEnergyConsumed());
-
-    skipped_timers_ = 0;
-    observed_capacity_drops_ = 0;
-    performance_scenario_tracker_.UseLatestScenarios();
+    ResetMetrics(base::android::GetRemainingBatteryCapacity(),
+                 base::android::GetTotalEnergyConsumed());
 
     metrics_timer_.Start(
         FROM_HERE, kMetricsInterval,
@@ -431,9 +432,34 @@ void AndroidBatteryMetrics::UpdateMetricsEnabled() {
   }
 }
 
+void AndroidBatteryMetrics::ResetMetrics(
+    int initial_remaining_capacity_uah,
+    const std::vector<base::android::PowerMonitorReading>&
+        initial_power_monitor_readings) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_GE(initial_remaining_capacity_uah, 0);
+  last_remaining_capacity_uah_ = initial_remaining_capacity_uah;
+  energy_consumed_tracker_.UpdatePowerMonitorReadings(
+      initial_power_monitor_readings);
+
+  skipped_timers_ = 0;
+  observed_capacity_drops_ = 0;
+  performance_scenario_tracker_.UseLatestScenarios();
+}
+
 void AndroidBatteryMetrics::CaptureAndReportMetrics(bool disabling) {
-  int remaining_capacity_uah = base::android::GetRemainingBatteryCapacity();
-  const auto power_monitor_readings = base::android::GetTotalEnergyConsumed();
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  UpdateAndReportMetrics(base::android::GetRemainingBatteryCapacity(),
+                         base::android::GetTotalEnergyConsumed(), disabling);
+}
+
+void AndroidBatteryMetrics::UpdateAndReportMetrics(
+    int remaining_capacity_uah,
+    const std::vector<base::android::PowerMonitorReading>&
+        power_monitor_readings,
+    bool disabling) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK_GE(remaining_capacity_uah, 0);
   std::vector<EnergyConsumedTracker::Delta> energy_deltas;
   // The underlying API has throttling (in which case the old value is reported
   // again, but no errors), so if we call this method because the battery state
@@ -447,12 +473,14 @@ void AndroidBatteryMetrics::CaptureAndReportMetrics(bool disabling) {
   const std::string scenario = performance_scenario_tracker_.GetMetricSuffix();
   performance_scenario_tracker_.UseLatestScenarios();
 
-
-  if (remaining_capacity_uah >= last_remaining_capacity_uah_) {
-    // No change in battery capacity, or it increased. The latter could happen
-    // if we detected the switch off battery power to a charger late, or if the
-    // device reports bogus values. We don't change last_remaining_capacity_uah_
-    // here to avoid overreporting in case of fluctuating values.
+  if (remaining_capacity_uah == 0 || last_remaining_capacity_uah_ == 0 ||
+      remaining_capacity_uah >= last_remaining_capacity_uah_) {
+    // No change in battery capacity, it increased, or a reading was
+    // unavailable (0, e.g. on error). An increase could happen if we detected
+    // the switch off battery power to a charger late, or if the device reports
+    // bogus values. We don't update last_remaining_capacity_uah_ in those cases
+    // to avoid overreporting in case of fluctuating values, except when we had
+    // no valid initial baseline yet.
     skipped_timers_++;
     Report30SecondDrain(0, energy_deltas, IsMeasuringDrainExclusively(),
                         scenario);
@@ -468,11 +496,18 @@ void AndroidBatteryMetrics::CaptureAndReportMetrics(bool disabling) {
                           skipped_timers_);
     }
 
+    if (last_remaining_capacity_uah_ == 0 && remaining_capacity_uah > 0) {
+      last_remaining_capacity_uah_ = remaining_capacity_uah;
+      skipped_timers_ = 0;
+    }
+
     return;
   }
   observed_capacity_drops_++;
 
-  // Report the consumed capacity delta over the last 30 seconds.
+  // Report the consumed capacity delta over the last 30 seconds. Both readings
+  // are strictly positive with remaining_capacity_uah <
+  // last_remaining_capacity_uah_, so the subtraction cannot overflow.
   int capacity_consumed = last_remaining_capacity_uah_ - remaining_capacity_uah;
   Report30SecondDrain(capacity_consumed, energy_deltas,
                       IsMeasuringDrainExclusively(), scenario);

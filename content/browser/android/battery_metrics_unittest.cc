@@ -4,6 +4,10 @@
 
 #include "content/browser/android/battery_metrics.h"
 
+#include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "content/public/browser/browser_thread.h"
+#include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -182,4 +186,128 @@ TEST(EnergyConsumedTracker, TreatsZerosAsErrors) {
 }
 
 }  // namespace
+
+class AndroidBatteryMetricsTest : public testing::Test {
+ protected:
+  void ResetMetrics(int initial_remaining_capacity_uah) {
+    metrics_.ResetMetrics(initial_remaining_capacity_uah, {});
+  }
+
+  void UpdateAndReportMetrics(int remaining_capacity_uah, bool disabling) {
+    metrics_.UpdateAndReportMetrics(remaining_capacity_uah, {}, disabling);
+    base::RunLoop run_loop;
+    GetUIThreadTaskRunner({base::TaskPriority::BEST_EFFORT})
+        ->PostTask(FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
+  }
+
+  BrowserTaskEnvironment task_environment_;
+  AndroidBatteryMetrics metrics_{AndroidBatteryMetrics::ForTesting{}};
+};
+
+TEST_F(AndroidBatteryMetricsTest, NormalCapacityDrops) {
+  base::HistogramTester histogram_tester;
+  ResetMetrics(4'000'000);
+
+  // First drop: reported to non-exclusive histograms only.
+  UpdateAndReportMetrics(3'990'000, /*disabling=*/false);
+  histogram_tester.ExpectUniqueSample("Power.ForegroundBatteryDrain.30Seconds",
+                                      10'000, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 10'000, 1);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain", 1, 100);
+  histogram_tester.ExpectTotalCount(
+      "Power.ForegroundBatteryDrain.30Seconds.Exclusive", 0);
+  histogram_tester.ExpectTotalCount(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2.Exclusive", 0);
+  histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain.Exclusive",
+                                    0);
+
+  // Second drop: also reported to exclusive histograms.
+  UpdateAndReportMetrics(3'970'000, /*disabling=*/false);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain.30Seconds",
+                                     20'000, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Power.ForegroundBatteryDrain.30Seconds.Exclusive", 20'000, 1);
+  histogram_tester.ExpectBucketCount(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 20'000, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2.Exclusive", 20'000, 1);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain", 1, 300);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain.Exclusive",
+                                     1, 200);
+}
+
+TEST_F(AndroidBatteryMetricsTest, IgnoresZeroReadingMidSession) {
+  base::HistogramTester histogram_tester;
+  ResetMetrics(4'000'000);
+
+  // An unavailable (0) reading must neither report a bogus full-battery drain
+  // nor clobber the previous valid baseline.
+  UpdateAndReportMetrics(0, /*disabling=*/false);
+  histogram_tester.ExpectUniqueSample("Power.ForegroundBatteryDrain.30Seconds",
+                                      0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 0);
+  histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain", 0);
+
+  // Subsequent valid reading computes the drop against the preserved baseline
+  // and averages it across the two 30-second intervals.
+  UpdateAndReportMetrics(3'980'000, /*disabling=*/false);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain.30Seconds",
+                                     20'000, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 10'000, 2);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain", 1, 200);
+}
+
+TEST_F(AndroidBatteryMetricsTest, RecoversFromUnavailableInitialReading) {
+  base::HistogramTester histogram_tester;
+  ResetMetrics(0);
+
+  // First valid reading establishes the baseline without emitting a bogus drop.
+  UpdateAndReportMetrics(4'000'000, /*disabling=*/false);
+  histogram_tester.ExpectUniqueSample("Power.ForegroundBatteryDrain.30Seconds",
+                                      0, 1);
+  histogram_tester.ExpectTotalCount(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 0);
+  histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain", 0);
+
+  // Next drop is reported over 1 interval (not diluted by the failed startup).
+  UpdateAndReportMetrics(3'990'000, /*disabling=*/false);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain.30Seconds",
+                                     10'000, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Power.ForegroundBatteryDrain.30SecondsAvg2", 10'000, 1);
+  histogram_tester.ExpectBucketCount("Power.ForegroundBatteryDrain", 1, 100);
+}
+
+TEST_F(AndroidBatteryMetricsTest, DisablingWithUnavailableReadings) {
+  {
+    base::HistogramTester histogram_tester;
+    ResetMetrics(0);
+    UpdateAndReportMetrics(0, /*disabling=*/false);
+    UpdateAndReportMetrics(0, /*disabling=*/true);
+    histogram_tester.ExpectUniqueSample(
+        "Power.ForegroundBatteryDrain.30Seconds", 0, 2);
+    histogram_tester.ExpectUniqueSample(
+        "Power.ForegroundBatteryDrain.30SecondsAvg2", 0, 2);
+    histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain", 0);
+    histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain.Exclusive",
+                                      0);
+  }
+  {
+    base::HistogramTester histogram_tester;
+    ResetMetrics(0);
+    // Disabling on the first valid reading after an unavailable initial reading
+    // must not divide by zero.
+    UpdateAndReportMetrics(4'000'000, /*disabling=*/true);
+    histogram_tester.ExpectUniqueSample(
+        "Power.ForegroundBatteryDrain.30Seconds", 0, 1);
+    histogram_tester.ExpectUniqueSample(
+        "Power.ForegroundBatteryDrain.30SecondsAvg2", 0, 1);
+    histogram_tester.ExpectTotalCount("Power.ForegroundBatteryDrain", 0);
+  }
+}
+
 }  // namespace content

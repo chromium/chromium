@@ -24,7 +24,7 @@ namespace content {
 // Records metrics around battery usage on Android. The metrics are only tracked
 // while the device is not charging and the app is visible. This class is not
 // thread-safe.
-class AndroidBatteryMetrics
+class CONTENT_EXPORT AndroidBatteryMetrics
     : public base::PowerStateObserver,
       public base::PowerThermalObserver,
       public ProcessPriorityTracker::ProcessPriorityObserver,
@@ -91,8 +91,13 @@ class AndroidBatteryMetrics
   AndroidBatteryMetrics& operator=(const AndroidBatteryMetrics&) = delete;
 
  private:
+  friend class AndroidBatteryMetricsTest;
   friend class base::NoDestructor<AndroidBatteryMetrics>;
+
+  struct ForTesting {};
+
   AndroidBatteryMetrics();
+  explicit AndroidBatteryMetrics(ForTesting);
   ~AndroidBatteryMetrics() override;
 
   void InitializeOnSequence();
@@ -125,7 +130,15 @@ class AndroidBatteryMetrics
   void OnSpeedLimitChange(int speed_limit) override;
 
   void UpdateMetricsEnabled();
+  void ResetMetrics(int initial_remaining_capacity_uah,
+                    const std::vector<base::android::PowerMonitorReading>&
+                        initial_power_monitor_readings);
   void CaptureAndReportMetrics(bool disabling);
+  void UpdateAndReportMetrics(
+      int remaining_capacity_uah,
+      const std::vector<base::android::PowerMonitorReading>&
+          power_monitor_readings,
+      bool disabling);
 
   // Whether or not we've seen at least two consecutive capacity drops while
   // the embedding app was visible. Battery drain reported prior to this could

@@ -22,7 +22,7 @@ namespace android {
 // Read and return the current remaining battery capacity (microampere-hours).
 // Only supported with a device power source (i.e. not in child processes in
 // Chrome) and on devices with Android >= Lollipop as well as a power supply
-// that supports this counter. Returns 0 if unsupported.
+// that supports this counter. Returns 0 if unsupported or on error.
 int BASE_EXPORT GetRemainingBatteryCapacity();
 
 // Total energy consumed in microwatt-seconds for a subsystem. The exact list of

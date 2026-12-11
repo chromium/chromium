@@ -17,6 +17,8 @@ import android.os.PowerManager;
 import android.os.PowerMonitorReadings;
 import android.os.health.SystemHealthManager;
 
+import androidx.annotation.VisibleForTesting;
+
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
@@ -281,13 +283,17 @@ public class PowerMonitor {
         return getRemainingBatteryCapacityImpl();
     }
 
-    private static int getRemainingBatteryCapacityImpl() {
+    @VisibleForTesting
+    static int getRemainingBatteryCapacityImpl() {
         BatteryManager batteryManager =
                 ContextUtils.getApplicationContext().getSystemService(BatteryManager.class);
         // getSystemService() may return null, e.g. if the app's SELinux domain is not allowed to
         // look up the battery services. Report 0 in that case.
         if (batteryManager == null) return 0;
-        return batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+        int capacity =
+                batteryManager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+        // getIntProperty() returns Integer.MIN_VALUE if unsupported or on error.
+        return capacity < 0 ? 0 : capacity;
     }
 
     @CalledByNative
