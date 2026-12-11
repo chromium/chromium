@@ -52,11 +52,13 @@ class TestSelectFileDialogListener : public ui::SelectFileDialog::Listener {
   bool canceled_ = false;
 };
 
-void OpenFileDialog(ui::SelectFileDialog::Listener* listener) {
+void OpenFileDialog(
+    ui::SelectFileDialog::Listener* listener,
+    ui::SelectFileDialog::Type type = ui::SelectFileDialog::SELECT_OPEN_FILE) {
   scoped_refptr<ui::SelectFileDialog> dialog =
       ui::SelectFileDialog::Create(listener, nullptr);
   if (dialog) {
-    dialog->SelectFile(ui::SelectFileDialog::SELECT_OPEN_FILE,
+    dialog->SelectFile(type,
                        /*title=*/std::u16string(),
                        /*default_path=*/base::FilePath(),
                        /*file_types=*/nullptr,
@@ -122,6 +124,39 @@ TEST(ScopedSelectFileDialogFactoryTest, CancellingWhenNoFilesConfigured) {
   ScopedSelectFileDialogFactory factory;
 
   OpenFileDialog(&listener);
+  EXPECT_TRUE(listener.canceled());
+  EXPECT_THAT(listener.selected_files(), testing::IsEmpty());
+}
+
+TEST(ScopedSelectFileDialogFactoryTest,
+     MultipleFilesSelectedOnlyForMultiFileDialog) {
+  base::FilePath file1(FILE_PATH_LITERAL("/test/path/file1.txt"));
+  base::FilePath file2(FILE_PATH_LITERAL("/test/path/file2.txt"));
+  ScopedSelectFileDialogFactory factory(
+      std::vector<base::FilePath>{file1, file2});
+
+  TestSelectFileDialogListener listener;
+  OpenFileDialog(&listener, ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE);
+  EXPECT_FALSE(listener.canceled());
+  EXPECT_THAT(listener.selected_files(), testing::ElementsAre(file1, file2));
+
+  for (ui::SelectFileDialog::Type single_type :
+       {ui::SelectFileDialog::SELECT_OPEN_FILE,
+        ui::SelectFileDialog::SELECT_FOLDER,
+        ui::SelectFileDialog::SELECT_UPLOAD_FOLDER,
+        ui::SelectFileDialog::SELECT_SAVEAS_FILE}) {
+    listener.Reset();
+    OpenFileDialog(&listener, single_type);
+    EXPECT_TRUE(listener.canceled());
+    EXPECT_THAT(listener.selected_files(), testing::IsEmpty());
+  }
+}
+
+TEST(ScopedSelectFileDialogFactoryTest, CancellingWhenEmptyFilesConfigured) {
+  ScopedSelectFileDialogFactory factory(std::vector<base::FilePath>{});
+
+  TestSelectFileDialogListener listener;
+  OpenFileDialog(&listener, ui::SelectFileDialog::SELECT_OPEN_MULTI_FILE);
   EXPECT_TRUE(listener.canceled());
   EXPECT_THAT(listener.selected_files(), testing::IsEmpty());
 }

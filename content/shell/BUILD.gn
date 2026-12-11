@@ -200,6 +200,8 @@ static_library("content_shell_lib") {
     "browser/shell_devtools_manager_delegate.h",
     "browser/shell_download_manager_delegate.cc",
     "browser/shell_download_manager_delegate.h",
+    "browser/shell_file_select_helper.cc",
+    "browser/shell_file_select_helper.h",
     "browser/shell_javascript_dialog.h",
     "browser/shell_javascript_dialog_manager.cc",
     "browser/shell_javascript_dialog_manager.h",
@@ -278,8 +280,6 @@ static_library("content_shell_lib") {
       "browser/color_chooser/shell_color_chooser_ios.h",
       "browser/color_chooser/shell_color_chooser_ios.mm",
       "browser/shell_browser_main_parts_ios.mm",
-      "browser/shell_file_select_helper.cc",
-      "browser/shell_file_select_helper.h",
       "browser/shell_platform_delegate_ios.mm",
       "browser/shell_web_contents_view_delegate_ios.mm",
     ]
@@ -376,6 +376,7 @@ static_library("content_shell_lib") {
     "//ui/gfx",
     "//ui/gfx/geometry",
     "//ui/platform_window",
+    "//ui/shell_dialogs",
     "//ui/strings:auto_image_annotation_strings",
     "//url",
     "//v8",
@@ -429,7 +430,6 @@ static_library("content_shell_lib") {
       "//services/tracing/public/cpp",
       "//services/tracing/public/mojom",
       "//ui/accessibility:ax_base",
-      "//ui/shell_dialogs",
     ]
   }
 

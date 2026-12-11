@@ -4,15 +4,18 @@
 
 #include "content/shell/browser/shell_file_select_helper.h"
 
+#include <utility>
+
+#include "base/check.h"
+#include "base/memory/ptr_util.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
-#include "net/base/filename_util.h"
 #include "net/base/mime_util.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
-#include "ui/base/l10n/l10n_util.h"
 #include "ui/shell_dialogs/select_file_policy.h"
 #include "ui/shell_dialogs/selected_file_info.h"
 
@@ -151,25 +154,32 @@ void ShellFileSelectHelper::RunFileChooser(
       NOTREACHED();
   }
 
+  // Because this class returns notifications asynchronously via
+  // `FileSelectListener`, it is difficult for callers to know how long to keep
+  // a reference to this instance. `AddRef()` before calling `SelectFile()`
+  // (which may invoke listener callbacks synchronously, e.g., when a fake
+  // dialog factory is installed) to keep this instance alive until
+  // `RunFileChooserEnd()` calls `Release()`.
+  AddRef();
+
   gfx::NativeWindow owning_window = web_contents_->GetTopLevelNativeWindow();
   select_file_dialog_->SelectFile(dialog_type_, std::u16string(),
                                   base::FilePath(), select_file_types_.get(),
                                   file_type_index, base::FilePath::StringType(),
                                   owning_window, nullptr);
-
-  // Because this class returns notifications to the RenderViewHost, it is
-  // difficult for callers to know how long to keep a reference to this
-  // instance. We AddRef() here to keep the instance alive after we return
-  // to the caller, until the last callback is received from the file dialog.
-  // At that point, we must call RunFileChooserEnd().
-  AddRef();
 }
 
 void ShellFileSelectHelper::RunFileChooserEnd() {
   if (listener_) {
     listener_->FileSelectionCanceled();
+    listener_.reset();
   }
 
+  // Destroy `directory_enumeration_` (and its `net::DirectoryLister` holding a
+  // `raw_ptr` to `this`) before `Release()` may delete `this`.
+  directory_enumeration_.reset();
+
+  CHECK(select_file_dialog_);
   select_file_dialog_->ListenerDestroyed();
   select_file_dialog_.reset();
   Release();
@@ -177,6 +187,10 @@ void ShellFileSelectHelper::RunFileChooserEnd() {
 
 void ShellFileSelectHelper::FileSelected(const ui::SelectedFileInfo& file,
                                          int index) {
+  if (!web_contents_) {
+    RunFileChooserEnd();
+    return;
+  }
   if (dialog_type_ == ui::SelectFileDialog::SELECT_UPLOAD_FOLDER) {
     StartNewEnumeration(file.local_path);
     return;
@@ -221,19 +235,13 @@ void ShellFileSelectHelper::OnListDone(int error) {
     return;
   }
 
-  // This entry needs to be cleaned up when this function is done.
-  std::unique_ptr<ActiveDirectoryEnumeration> entry =
-      std::move(directory_enumeration_);
   if (error) {
     FileSelectionCanceled();
     return;
   }
 
-  std::vector<ui::SelectedFileInfo> selected_files =
-      ui::FilePathListToSelectedFileInfoList(entry->results_);
-
   std::vector<blink::mojom::FileChooserFileInfoPtr> chooser_files;
-  for (const auto& file_path : entry->results_) {
+  for (const auto& file_path : directory_enumeration_->results_) {
     chooser_files.push_back(blink::mojom::FileChooserFileInfo::NewNativeFile(
         blink::mojom::NativeFileInfo::New(file_path, std::u16string(),
                                           std::vector<std::u16string>())));

@@ -57,8 +57,9 @@ class CancellingSelectFileDialogFactory : public ui::SelectFileDialogFactory {
   raw_ptr<SelectFileDialogParams> out_params_;
 };
 
-// A fake ui::SelectFileDialog, which will select one or more pre-determined
-// files.
+// A fake ui::SelectFileDialog, which selects one or more pre-determined files.
+// Cancels the request instead if `result` is empty or has more than one file
+// for a dialog type other than `SELECT_OPEN_MULTI_FILE`.
 class FakeSelectFileDialogFactory : public ui::SelectFileDialogFactory {
  public:
   explicit FakeSelectFileDialogFactory(
@@ -80,9 +81,10 @@ class FakeSelectFileDialogFactory : public ui::SelectFileDialogFactory {
 
 // Sets ui::SelectFileDialogFactory for the duration of this object's lifetime.
 // The configured `result` applies to every file dialog request made during
-// that lifetime: the given files are selected each time, and passing
-// std::nullopt cancels every request. Preserves and restores any previously
-// active factory configuration across nested scopes.
+// that lifetime: the given files are selected each time, while passing
+// std::nullopt, an empty list, or more than one file for a dialog type other
+// than `SELECT_OPEN_MULTI_FILE` cancels the request. Preserves and restores any
+// previously active factory configuration across nested scopes.
 class ScopedSelectFileDialogFactory {
  public:
   explicit ScopedSelectFileDialogFactory(

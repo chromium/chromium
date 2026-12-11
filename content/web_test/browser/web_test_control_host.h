@@ -482,7 +482,10 @@ class WebTestControlHost
 
   base::ScopedTempDir writable_directory_for_tests_;
 
-  std::optional<ScopedSelectFileDialogFactory> fake_file_dialog_factory_;
+  // Defaults to a cancel-all factory so file dialogs never open real OS UI
+  // during web tests unless a test configures a result.
+  std::optional<ScopedSelectFileDialogFactory> fake_file_dialog_factory_{
+      std::in_place};
 
   std::optional<WebTestTracingController> tracing_controller_;
 

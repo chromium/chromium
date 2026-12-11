@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>&lt;input type="file"&gt; automation tests via window.internals</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/testdriver.js"></script>
+<script src="/resources/testdriver-vendor.js"></script>
+
+<script>
+const testFile1 = String.raw`{{fs_path(resources/upload-dir/testfile.txt)}}`;
+const testFile2 = String.raw`{{fs_path(resources/upload-dir/testfile2.txt)}}`;
+const testDir = String.raw`{{fs_path(resources/upload-dir)}}`;
+
+async function triggerFileInput(t, paths, attrs = {}) {
+  assert_implements(window.internals, 'window.internals is required');
+  t.add_cleanup(() => internals.setSelectFileDialogResult(null));
+  await internals.setSelectFileDialogResult(paths);
+
+  const input = document.createElement('input');
+  input.type = 'file';
+  Object.assign(input, attrs);
+  document.body.appendChild(input);
+  t.add_cleanup(() => input.remove());
+
+  const eventPromise = new Promise(resolve => {
+    input.addEventListener('change', () => resolve({
+      event: 'change',
+      files: Array.from(input.files),
+    }), {once: true});
+    input.addEventListener('cancel', () => resolve({
+      event: 'cancel',
+      files: Array.from(input.files),
+    }), {once: true});
+  });
+
+  await test_driver.bless('open file input', () => input.click());
+  return eventPromise;
+}
+
+promise_test(async t => {
+  const {event, files} = await triggerFileInput(t, [testFile1]);
+  assert_equals(event, 'change');
+  assert_equals(files.length, 1);
+  assert_equals(files[0].name, 'testfile.txt');
+  assert_equals(await files[0].text(), 'Hello World!\n');
+}, '<input type="file"> selects a single file');
+
+promise_test(async t => {
+  const {event, files} =
+      await triggerFileInput(t, [testFile1, testFile2], {multiple: true});
+  assert_equals(event, 'change');
+  assert_equals(files.length, 2);
+  assert_equals(files[0].name, 'testfile.txt');
+  assert_equals(await files[0].text(), 'Hello World!\n');
+  assert_equals(files[1].name, 'testfile2.txt');
+  assert_equals(await files[1].text(), 'File to upload\n');
+}, '<input type="file" multiple> selects multiple files');
+
+promise_test(async t => {
+  const {event, files} =
+      await triggerFileInput(t, [testDir], {webkitdirectory: true});
+  assert_equals(event, 'change');
+  const sorted = files.slice().sort((a, b) => a.name.localeCompare(b.name));
+  assert_array_equals(
+      sorted.map(f => f.name), ['testfile.txt', 'testfile2.txt']);
+  assert_array_equals(
+      sorted.map(f => f.webkitRelativePath),
+      ['upload-dir/testfile.txt', 'upload-dir/testfile2.txt']);
+  assert_equals(await sorted[0].text(), 'Hello World!\n');
+  assert_equals(await sorted[1].text(), 'File to upload\n');
+}, '<input type="file" webkitdirectory> enumerates a selected directory');
+
+promise_test(async t => {
+  const {event, files} =
+      await triggerFileInput(t, [testFile1], {webkitdirectory: true});
+  assert_equals(event, 'cancel');
+  assert_equals(files.length, 0);
+}, '<input type="file" webkitdirectory> cancels when a regular file path is configured');
+
+promise_test(async t => {
+  // Verify selection works first so canceling with null is non-vacuous.
+  const accepted = await triggerFileInput(t, [testFile1]);
+  assert_equals(accepted.event, 'change');
+  assert_equals(accepted.files.length, 1);
+
+  const canceled = await triggerFileInput(t, null);
+  assert_equals(canceled.event, 'cancel');
+  assert_equals(canceled.files.length, 0);
+}, '<input type="file"> fires cancel when setSelectFileDialogResult(null) is set');
+
+for (const [label, attrs] of [
+  ['<input type="file"> cancels when multiple paths are configured for single-select', {}],
+  ['<input type="file" webkitdirectory> cancels when multiple paths are configured',
+   {webkitdirectory: true}],
+]) {
+  promise_test(async t => {
+    const {event, files} =
+        await triggerFileInput(t, [testFile1, testFile2], attrs);
+    assert_equals(event, 'cancel');
+    assert_equals(files.length, 0);
+  }, label);
+}
+</script>

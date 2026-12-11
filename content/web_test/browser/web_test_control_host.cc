@@ -795,7 +795,7 @@ void WebTestControlHost::ResetBrowserAfterWebTest() {
   }
 
   select_file_dialog_automation_receivers_.Clear();
-  fake_file_dialog_factory_.reset();
+  fake_file_dialog_factory_.emplace();
   {
     base::ScopedAllowBlockingForTesting allow_blocking;
     if (writable_directory_for_tests_.IsValid()) {

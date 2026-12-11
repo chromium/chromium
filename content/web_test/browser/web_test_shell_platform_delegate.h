@@ -6,6 +6,7 @@
 #define CONTENT_WEB_TEST_BROWSER_WEB_TEST_SHELL_PLATFORM_DELEGATE_H_
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "build/build_config.h"
 #include "content/shell/browser/shell_platform_delegate.h"
 
@@ -39,6 +40,9 @@ class WebTestShellPlatformDelegate : public ShellPlatformDelegate {
                                 bool user_gesture,
                                 bool last_unlocked_by_target) override;
   bool ShouldAllowRunningInsecureContent(Shell* shell) override;
+  void RunFileChooser(RenderFrameHost* render_frame_host,
+                      scoped_refptr<FileSelectListener> listener,
+                      const blink::mojom::FileChooserParams& params) override;
   bool DestroyShell(Shell* shell) override;
   void ResizeWebContent(Shell* shell, const gfx::Size& content_size) override;
 #if BUILDFLAG(IS_MAC)

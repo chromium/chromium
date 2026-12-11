@@ -125,10 +125,14 @@ class FakeSelectFileDialog : public ui::SelectFileDialog {
     // outlive the dialog if it is immediately deleted by the listener.
     std::vector<ui::SelectedFileInfo> result = std::move(result_);
     result_.clear();
-    if (result.size() == 1) {
+    if (result.empty()) {
+      listener_->FileSelectionCanceled();
+    } else if (result.size() == 1) {
       listener_->FileSelected(result[0], 0);
-    } else {
+    } else if (type == SELECT_OPEN_MULTI_FILE) {
       listener_->MultiFilesSelected(result);
+    } else {
+      listener_->FileSelectionCanceled();
     }
   }
 

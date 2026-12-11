@@ -4,11 +4,17 @@
 
 #include "content/web_test/browser/web_test_shell_platform_delegate.h"
 
+#include <utility>
+
 #include "base/command_line.h"
+#include "base/memory/scoped_refptr.h"
+#include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/web_contents.h"
+#include "content/shell/browser/shell_file_select_helper.h"
 #include "content/web_test/browser/web_test_control_host.h"
 #include "content/web_test/browser/web_test_javascript_dialog_manager.h"
 #include "content/web_test/common/web_test_switches.h"
+#include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
 #include "third_party/blink/public/mojom/input/pointer_lock_result.mojom.h"
 
 namespace content {
@@ -62,6 +68,14 @@ bool WebTestShellPlatformDelegate::ShouldAllowRunningInsecureContent(
   WebTestControlHost* control_host = WebTestControlHost::Get();
   return control_host->web_test_runtime_flags()
       .running_insecure_content_allowed();
+}
+
+void WebTestShellPlatformDelegate::RunFileChooser(
+    RenderFrameHost* render_frame_host,
+    scoped_refptr<FileSelectListener> listener,
+    const blink::mojom::FileChooserParams& params) {
+  ShellFileSelectHelper::RunFileChooser(render_frame_host, std::move(listener),
+                                        params);
 }
 
 }  // namespace content
