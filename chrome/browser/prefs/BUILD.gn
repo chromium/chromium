@@ -83,6 +83,7 @@ source_set("impl") {
     "//chrome/browser/glic/suggestions",
     "//chrome/browser/gpu",
     "//chrome/browser/hid",
+    "//chrome/browser/launchpad:prefs",
     "//chrome/browser/lifetime",
     "//chrome/browser/media",
     "//chrome/browser/media/prefs",

@@ -38,6 +38,10 @@ LaunchpadServiceFactory::LaunchpadServiceFactory()
 
 LaunchpadServiceFactory::~LaunchpadServiceFactory() = default;
 
+bool LaunchpadServiceFactory::ServiceIsCreatedAfterStartup() const {
+  return launchpad::features::IsBackgroundTaskGenerationEnabled();
+}
+
 std::unique_ptr<KeyedService>
 LaunchpadServiceFactory::BuildServiceInstanceForBrowserContext(
     content::BrowserContext* context) const {

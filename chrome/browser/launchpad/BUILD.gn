@@ -14,6 +14,18 @@ source_set("types") {
   deps = [ "//third_party/abseil-cpp:absl" ]
 }
 
+source_set("prefs") {
+  sources = [
+    "prefs.cc",
+    "prefs.h",
+  ]
+
+  deps = [
+    "//base",
+    "//components/prefs",
+  ]
+}
+
 source_set("launchpad") {
   sources = [
     "features.cc",
@@ -35,12 +47,15 @@ source_set("launchpad") {
   ]
 
   deps = [
+    ":prefs",
     "//chrome/browser/glic",
     "//chrome/browser/glic/actor",
     "//chrome/browser/personal_context",
     "//chrome/common:chrome_features",
     "//components/personal_context/core",
     "//components/personal_context/proto:personal_context_proto",
+    "//components/prefs",
+    "//components/signin/public/base",
     "//url",
   ]
 }
@@ -55,6 +70,7 @@ source_set("unit_tests") {
   ]
   deps = [
     ":launchpad",
+    ":prefs",
     "//base/test:test_support",
     "//chrome/browser/actor",
     "//chrome/browser/glic",
@@ -66,9 +82,11 @@ source_set("unit_tests") {
     "//chrome/common:chrome_features",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//components/keyed_service/content",
     "//components/personal_context/core",
     "//components/personal_context/core:test_support",
     "//components/personal_context/proto:personal_context_proto",
+    "//components/prefs",
     "//content/test:test_support",
     "//testing/gmock",
     "//testing/gtest",

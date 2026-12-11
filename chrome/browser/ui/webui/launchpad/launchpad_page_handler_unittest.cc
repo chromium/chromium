@@ -130,7 +130,11 @@ class LaunchpadPageHandlerTest : public ChromeRenderViewHostTestHarness {
       : ChromeRenderViewHostTestHarness(time_source) {}
 
   virtual void InitFeatures() {
-    feature_list_.InitAndEnableFeature(launchpad::features::kLaunchpad);
+    // Disable client-side background generation so it does not issue
+    // `FetchContext()` calls on `LaunchpadService` creation.
+    feature_list_.InitAndEnableFeatureWithParameters(
+        launchpad::features::kLaunchpad,
+        {{launchpad::features::kBackgroundTaskGeneration.name, "false"}});
   }
   void SetUp() override {
     InitFeatures();
@@ -257,7 +261,8 @@ class LaunchpadPageHandlerCooldownEnabledTest
   void InitFeatures() override {
     feature_list_.InitAndEnableFeatureWithParameters(
         launchpad::features::kLaunchpad,
-        {{launchpad::features::kEnableFetchTasksCooldown.name, "true"}});
+        {{launchpad::features::kEnableFetchTasksCooldown.name, "true"},
+         {launchpad::features::kBackgroundTaskGeneration.name, "false"}});
   }
 };
 

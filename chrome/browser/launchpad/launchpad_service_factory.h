@@ -31,6 +31,7 @@ class LaunchpadServiceFactory : public ProfileKeyedServiceFactory {
   ~LaunchpadServiceFactory() override;
 
   // BrowserContextKeyedServiceFactory:
+  bool ServiceIsCreatedAfterStartup() const override;
   std::unique_ptr<KeyedService> BuildServiceInstanceForBrowserContext(
       content::BrowserContext* context) const override;
 };

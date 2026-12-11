@@ -23,6 +23,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/power_monitor_test.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -38,6 +39,7 @@
 #include "chrome/browser/glic/test_support/mock_glic_keyed_service.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/launchpad/launchpad_task.h"
+#include "chrome/browser/launchpad/prefs.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -52,6 +54,7 @@
 #include "components/personal_context/proto/context_memory_service.pb.h"
 #include "components/personal_context/proto/features/auto_todos.pb.h"
 #include "components/personal_context/proto/features/common_data.pb.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -180,6 +183,13 @@ personal_context::FetchContextResult MakeErrorResult() {
   return personal_context::FetchContextResult(base::unexpected(GenericError()));
 }
 
+personal_context::FetchContextResult MakeNonRetryableErrorResult() {
+  return personal_context::FetchContextResult(
+      base::unexpected(personal_context::ContextMemoryError::FromExecutionError(
+          personal_context::ContextMemoryError::ExecutionError::
+              kNonRetryableError)));
+}
+
 template <typename... Args>
 base::OnceCallback<void(Args...)> MakeLifetimeTrackingCallback(
     bool* invoked,
@@ -198,8 +208,13 @@ base::test::ScopedFeatureList MakeLaunchpadFeatureList(
     const base::FieldTrialParams& params) {
   base::test::ScopedFeatureList feature_list;
   if (enable_launchpad) {
+    // Disable client-side background generation by default so it does not
+    // issue `FetchContext()` calls on `LaunchpadService` creation.
+    base::FieldTrialParams params_with_defaults = params;
+    params_with_defaults.try_emplace(features::kBackgroundTaskGeneration.name,
+                                     "false");
     feature_list.InitAndEnableFeatureWithParameters(features::kLaunchpad,
-                                                    params);
+                                                    params_with_defaults);
   } else {
     feature_list.InitAndDisableFeature(features::kLaunchpad);
   }
@@ -326,6 +341,29 @@ class LaunchpadServiceCustomCooldownTest : public LaunchpadServiceTest {
             /*enable_launchpad=*/true,
             {{features::kEnableFetchTasksCooldown.name, "true"},
              {features::kFetchTasksCooldown.name, "10s"}}) {}
+};
+
+class LaunchpadServiceBackgroundTest : public testing::Test {
+ protected:
+  LaunchpadServiceBackgroundTest() {
+    scoped_feature_list_.InitAndEnableFeatureWithParameters(
+        features::kLaunchpad,
+        {{features::kEnableFetchTasksCooldown.name, "true"}});
+  }
+
+  auto& ExpectFetch(personal_context::MockPersonalContextService&
+                        mock_personal_context_service,
+                    personal_context::proto::AutoTodosRequest::FetchMode mode) {
+    return EXPECT_CALL(
+        mock_personal_context_service,
+        FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                     HasAutoTodosFetchMode(mode), _, _));
+  }
+
+  base::test::ScopedFeatureList scoped_feature_list_;
+  content::BrowserTaskEnvironment task_environment_{
+      base::test::TaskEnvironment::TimeSource::MOCK_TIME};
+  TestingProfile profile_;
 };
 
 TEST_F(LaunchpadServiceTest, GenerateTasks_ServiceSuccess) {
@@ -4842,5 +4880,952 @@ TEST_F(LaunchpadServiceTest,
 
   EXPECT_TRUE(service_.SetTaskFeedback("task_1", true));
 }
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_TriggersOnStartupWhenEligible) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(
+          RunOnceCallback<3>(MakeTasksResult("bg_task_1", base::Time::Now())));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_TRUE(service.GetGenerationMetadata().last_generation_time.has_value());
+  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+
+  // Within cooldown, GetAllTasks() returns the background-generated tasks
+  // from cache without hitting PersonalContextService again.
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service.GetAllTasks(get_future.GetCallback());
+  EXPECT_THAT(get_future.Take(),
+              ElementsAre(Field(&LaunchpadTask::id, "bg_task_1")));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_DoesNotTriggerWhenLaunchpadDisabled) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndDisableFeature(features::kLaunchpad);
+
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_TRUE(profile_.GetPrefs()
+                  ->GetTime(prefs::kLaunchpadLastBackgroundGenerationTime)
+                  .is_null());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_DoesNotTriggerWhenFeatureParamDisabled) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kBackgroundTaskGeneration.name, "false"}});
+
+  base::test::ScopedPowerMonitorTestSource power_monitor_source;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+
+  task_environment_.FastForwardBy(base::Days(2));
+  power_monitor_source.GenerateSuspendEvent();
+  task_environment_.AdvanceClock(base::Days(2));
+  power_monitor_source.GenerateResumeEvent();
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_PeriodicTimer_TriggersAfterIntervalElapsed) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // Triggers once on startup and completes.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // 12 hours later: should not trigger yet.
+  task_environment_.FastForwardBy(base::Hours(12));
+
+  // Next 12 hours (total 24h interval): should trigger again.
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE);
+  task_environment_.FastForwardBy(base::Hours(12));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ManualGenerationResetsPeriodicTimer) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // Triggers once on startup and completes.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // Advance to 2 hours before the 24-hour periodic timer would trigger (22
+  // hours after startup).
+  task_environment_.FastForwardBy(base::Hours(22));
+
+  // Trigger manual generation.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_2")));
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service.GenerateTasks(future.GetCallback());
+  ASSERT_TRUE(future.Get().has_value());
+
+  // Fast-forward 2 hours (24 hours after startup). Because manual generation
+  // reset the periodic timer, the timer should NOT trigger here.
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+  task_environment_.FastForwardBy(base::Hours(2));
+
+  // Fast-forward another 22 hours (24 hours after manual generation). The
+  // periodic timer should now trigger.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _));
+  task_environment_.FastForwardBy(base::Hours(22));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_PowerResume_TriggersWhenIntervalElapsed) {
+  base::test::ScopedPowerMonitorTestSource power_monitor_source;
+
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // Triggers once on startup and completes.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // 10 hours of uptime.
+  task_environment_.FastForwardBy(base::Hours(10));
+
+  // Machine suspends and sleeps for 15 hours (25 hours total wall-clock time).
+  power_monitor_source.GenerateSuspendEvent();
+  task_environment_.AdvanceClock(base::Hours(15));
+
+  // Machine resumes. Since >= 24 hours have elapsed, generation should trigger.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_2")));
+
+  power_monitor_source.GenerateResumeEvent();
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_PowerResume_AdjustsTimerWhenIntervalNotElapsed) {
+  base::test::ScopedPowerMonitorTestSource power_monitor_source;
+
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // Triggers once on startup and completes.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_1")));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // 6 hours of uptime.
+  task_environment_.FastForwardBy(base::Hours(6));
+
+  // Machine suspends and sleeps for 10 hours (16 hours total wall-clock time).
+  power_monitor_source.GenerateSuspendEvent();
+  task_environment_.AdvanceClock(base::Hours(10));
+
+  // Machine resumes. Since < 24 hours have elapsed, it should NOT trigger
+  // immediately, but adjust the timer to fire in 8 hours (24 - 16).
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+  power_monitor_source.GenerateResumeEvent();
+
+  // Fast forward 7 hours (23 hours total wall-clock time). Still shouldn't
+  // trigger.
+  task_environment_.FastForwardBy(base::Hours(7));
+
+  // Fast forward 1 more hour (24 hours total wall-clock time). Timer fires.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("task_2")));
+  task_environment_.FastForwardBy(base::Hours(1));
+
+  // Verify that after successful generation, the timer is restored to the full
+  // 24-hour interval rather than repeating the shortened 8-hour delay.
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+  task_environment_.FastForwardBy(base::Hours(8));
+
+  // At +24 hours after generation (8h + 16h), the timer fires again.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _));
+  task_environment_.FastForwardBy(base::Hours(16));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_PacingPersistsAcrossServiceRestarts) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          MakeTasksResult("initial_task", base::Time::Now())));
+
+  {
+    LaunchpadService service(&profile_, &mock_personal_context_service);
+    task_environment_.FastForwardBy(base::TimeDelta());
+    EXPECT_FALSE(profile_.GetPrefs()
+                     ->GetTime(prefs::kLaunchpadLastBackgroundGenerationTime)
+                     .is_null());
+  }
+
+  // Restart 10 hours later (< 24h interval): startup does not trigger another
+  // regeneration.
+  task_environment_.FastForwardBy(base::Hours(10));
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+
+  LaunchpadService restarted_service(&profile_, &mock_personal_context_service);
+
+  // Fast-forward 13h (< 24h since initial generation): still nothing.
+  task_environment_.FastForwardBy(base::Hours(13));
+
+  // Fast-forward remaining 1h (24h total): scheduled one-shot timer fires.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          MakeTasksResult("refreshed_task", base::Time::Now())));
+  task_environment_.FastForwardBy(base::Hours(1));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_PowerResume_FailureAfterShortRemainingNoLoop) {
+  base::test::ScopedPowerMonitorTestSource power_monitor_source;
+
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(
+          RunOnceCallback<3>(MakeTasksResult("task_1", base::Time::Now())));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  // 10h uptime + 13h59m55s suspend -> 5s remaining before interval elapses.
+  task_environment_.FastForwardBy(base::Hours(10));
+  power_monitor_source.GenerateSuspendEvent();
+  task_environment_.AdvanceClock(base::Hours(14) - base::Seconds(5));
+
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+  power_monitor_source.GenerateResumeEvent();
+
+  // At 5s remaining, timer triggers and fails.
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(MakeNonRetryableErrorResult()));
+  task_environment_.FastForwardBy(base::Seconds(5));
+
+  // Verify the timer was rescheduled for the full 24h interval rather than
+  // repeating every 5 seconds.
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+  task_environment_.FastForwardBy(base::Hours(23));
+
+  EXPECT_CALL(
+      mock_personal_context_service,
+      FetchContext(personal_context::proto::CONTEXT_MEMORY_FEATURE_AUTO_TODOS,
+                   _, _, _))
+      .WillOnce(RunOnceCallback<3>(
+          MakeTasksResult("task_after_interval", base::Time::Now())));
+  task_environment_.FastForwardBy(base::Hours(1));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ReadsServeCacheAndDoNotSetUserVisibleError) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(
+          [&](personal_context::proto::ContextMemoryFeature,
+              const google::protobuf::MessageLite&,
+              const personal_context::ContextMemoryRequestOptions& options,
+              personal_context::FetchContextCallback callback) {
+            EXPECT_EQ(options.request_timeout,
+                      features::kTaskGenerationTimeout.Get());
+            bg_callback = std::move(callback);
+          });
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .Times(0);
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  EXPECT_TRUE(service.IsGeneratingTasks());
+  EXPECT_TRUE(service.GetGenerationMetadata().is_generating);
+
+  // Opening a surface while background FORCE_REGENERATE is in flight serves
+  // cached tasks without issuing a read that would cancel the background
+  // request in PersonalContextManager.
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service.GetAllTasks(get_future.GetCallback());
+  EXPECT_THAT(get_future.Take(), IsEmpty());
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+  EXPECT_TRUE(service.GetGenerationMetadata().is_generating);
+
+  // Background failure must not surface as user-visible `has_error` and does
+  // not reschedule another run.
+  std::move(bg_callback).Run(MakeNonRetryableErrorResult());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ManualGenerateDuringInFlightPromotesAndFails) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // Only the background request is issued; manual generation attaches to it.
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+
+  // Manual GenerateTasks() while the background request is in flight promotes
+  // it to a manual request instead of issuing a duplicate fetch.
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  service.GenerateTasks(manual_future.GetCallback());
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+  EXPECT_TRUE(service.IsGeneratingTasks());
+  EXPECT_FALSE(manual_future.IsReady());
+
+  // Failure of the promoted request completes with manual semantics.
+  std::move(bg_callback).Run(MakeErrorResult());
+  EXPECT_FALSE(manual_future.Get().has_value());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_TRUE(service.GetGenerationMetadata().has_error);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ManualGenerateDuringInFlightPromotesAndSucceeds) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  const base::Time startup_run_time = profile_.GetPrefs()->GetTime(
+      prefs::kLaunchpadLastBackgroundGenerationTime);
+
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  service.GenerateTasks(manual_future.GetCallback());
+
+  task_environment_.FastForwardBy(base::Minutes(1));
+  std::move(bg_callback).Run(MakeTasksResult("manual_task"));
+  ASSERT_TRUE(manual_future.Get().has_value());
+  EXPECT_THAT(*manual_future.Get(),
+              ElementsAre(Field(&LaunchpadTask::id, "manual_task")));
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+
+  // Manual success resets the pacing timer and does not schedule a redundant
+  // background run.
+  EXPECT_GT(profile_.GetPrefs()->GetTime(
+                prefs::kLaunchpadLastBackgroundGenerationTime),
+            startup_run_time);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ManualGenerateDuringInFlightClearsPriorError) {
+  // A recent background generation keeps startup from triggering, so the
+  // first fetch is a failing manual generation.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeErrorResult()))
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      failed_future;
+  service.GenerateTasks(failed_future.GetCallback());
+  ASSERT_FALSE(failed_future.Get().has_value());
+  ASSERT_TRUE(service.GetGenerationMetadata().has_error);
+
+  // Background generation keeps the earlier `has_error` while in flight.
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get());
+  ASSERT_TRUE(bg_callback);
+  ASSERT_TRUE(service.GetGenerationMetadata().has_error);
+
+  // Promoting it to a manual request clears `has_error` and notifies.
+  testing::StrictMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  EXPECT_CALL(observer,
+              OnTasksGenerationStateChanged(
+                  AllOf(Field(&TasksGenerationMetadata::is_generating, true),
+                        Field(&TasksGenerationMetadata::has_error, false))));
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  service.GenerateTasks(manual_future.GetCallback());
+  testing::Mock::VerifyAndClearExpectations(&observer);
+  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+
+  EXPECT_CALL(observer, OnTasksChanged(_));
+  EXPECT_CALL(observer, OnTasksGenerationStateChanged(Field(
+                            &TasksGenerationMetadata::is_generating, false)));
+  std::move(bg_callback).Run(MakeTasksResult("manual_task"));
+  ASSERT_TRUE(manual_future.Get().has_value());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ReentrantGenerateTasksOnStartDispatchesFetch) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  // An observer that calls `GenerateTasks()` when background generation starts
+  // promotes the run before its fetch is dispatched.
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  bool generate_called = false;
+  ON_CALL(observer, OnTasksGenerationStateChanged(_))
+      .WillByDefault([&](const TasksGenerationMetadata& metadata) {
+        if (metadata.is_generating && !generate_called) {
+          generate_called = true;
+          service.GenerateTasks(manual_future.GetCallback());
+        }
+      });
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(generate_called);
+  // The fetch is still dispatched, so the service is not wedged.
+  ASSERT_TRUE(bg_callback);
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+  EXPECT_TRUE(service.IsGeneratingTasks());
+
+  std::move(bg_callback).Run(MakeTasksResult("manual_task"));
+  ASSERT_TRUE(manual_future.Get().has_value());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       ManualGenerateTasks_UsesTaskGenerationTimeout) {
+  // A recent background generation keeps startup from triggering.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce([](personal_context::proto::ContextMemoryFeature,
+                   const google::protobuf::MessageLite&,
+                   const personal_context::ContextMemoryRequestOptions& options,
+                   personal_context::FetchContextCallback callback) {
+        EXPECT_EQ(options.request_timeout,
+                  features::kTaskGenerationTimeout.Get());
+        std::move(callback).Run(MakeTasksResult("manual_task"));
+      });
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service.GenerateTasks(future.GetCallback());
+  EXPECT_TRUE(future.Get().has_value());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_TimerDuringManualSuccessDoesNotRerun) {
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::FetchContextCallback manual_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&manual_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get() - base::Minutes(1));
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service.GenerateTasks(future.GetCallback());
+  ASSERT_TRUE(manual_callback);
+
+  // The timer fires while manual generation is in flight and is deferred.
+  task_environment_.FastForwardBy(base::Minutes(1));
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+
+  // Manual success resets the timer and clears the deferred run.
+  std::move(manual_callback).Run(MakeTasksResult("manual_task"));
+  ASSERT_TRUE(future.Get().has_value());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_TimerDuringManualFailureRunsDeferred) {
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::FetchContextCallback manual_callback;
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&manual_callback))
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get() - base::Minutes(1));
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      future;
+  service.GenerateTasks(future.GetCallback());
+  ASSERT_TRUE(manual_callback);
+
+  // The timer fires while manual generation is in flight and is deferred.
+  task_environment_.FastForwardBy(base::Minutes(1));
+  EXPECT_FALSE(bg_callback);
+
+  // Manual failure dispatches the deferred background run once idle.
+  std::move(manual_callback).Run(MakeNonRetryableErrorResult());
+  ASSERT_FALSE(future.Get().has_value());
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+  std::move(bg_callback).Run(MakeTasksResult("bg_task"));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       GetAllTasks_ServiceDestroyedInFailedFetchCallbackDoesNotCrash) {
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeErrorResult()));
+
+  auto service = std::make_unique<LaunchpadService>(
+      &profile_, &mock_personal_context_service);
+  // Resolving the failed fetch from cache runs the callback synchronously,
+  // which destroys the service.
+  service->GetAllTasks(base::BindLambdaForTesting(
+      [&](std::vector<LaunchpadTask>) { service.reset(); }));
+  EXPECT_FALSE(service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_TimerWhileInFlightIsIgnored) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  ASSERT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+
+  // Advancing past the interval while still in flight must not queue or start
+  // a duplicate background run.
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get());
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+
+  std::move(bg_callback).Run(MakeTasksResult("bg_task"));
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_StalePostedStartDoesNotRunDuplicate) {
+  // A recent background generation keeps startup from triggering.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  personal_context::FetchContextCallback read_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&read_callback))
+      .WillOnce(RunOnceCallback<3>(MakeErrorResult()));
+  // Only one background run starts even though two starts are posted.
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("bg_task")));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get() - base::Minutes(1));
+
+  // The timer fires during a read and defers the background run.
+  base::test::TestFuture<std::vector<LaunchpadTask>> first_read;
+  service.GetAllTasks(first_read.GetCallback());
+  ASSERT_TRUE(read_callback);
+  task_environment_.FastForwardBy(base::Minutes(1));
+
+  // The failed read posts a start; a second failed read posts another before
+  // either runs.
+  std::move(read_callback).Run(MakeErrorResult());
+  ASSERT_TRUE(first_read.Wait());
+  base::test::TestFuture<std::vector<LaunchpadTask>> second_read;
+  service.GetAllTasks(second_read.GetCallback());
+  ASSERT_TRUE(second_read.Wait());
+
+  // The first posted start runs and completes; the stale second one is a no-op.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ShutdownDuringInFlightIgnoresLateReply) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  ASSERT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+
+  service.Shutdown();
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+
+  // A late reply is ignored and the timer does not re-trigger generation.
+  testing::StrictMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  std::move(bg_callback).Run(MakeTasksResult("late_task"));
+  task_environment_.FastForwardBy(
+      2 * features::kBackgroundTaskGenerationInterval.Get());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_DroppedReplyCallbackReturnsToIdle) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce([](personal_context::proto::ContextMemoryFeature,
+                   const google::protobuf::MessageLite&,
+                   const personal_context::ContextMemoryRequestOptions&,
+                   personal_context::FetchContextCallback callback) {
+        // Drop the reply callback without running it.
+      });
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  std::vector<TasksGenerationMetadata> states;
+  ON_CALL(observer, OnTasksGenerationStateChanged(_))
+      .WillByDefault([&](const TasksGenerationMetadata& metadata) {
+        states.push_back(metadata);
+      });
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  EXPECT_FALSE(service.GetGenerationMetadata().has_error);
+  ASSERT_EQ(states.size(), 2u);
+  EXPECT_TRUE(states[0].is_generating);
+  EXPECT_FALSE(states[1].is_generating);
+  EXPECT_FALSE(states[1].has_error);
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_DefersWhenReadFetchInFlight) {
+  // Mark a recent background generation so startup does not trigger one.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+
+  personal_context::FetchContextCallback read_callback;
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_CACHE_OR_GENERATE)
+      .WillOnce(MoveArg<3>(&read_callback));
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .Times(0);
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get() - base::Hours(1));
+
+  // Start an in-flight read fetch.
+  base::test::TestFuture<std::vector<LaunchpadTask>> get_future;
+  service.GetAllTasks(get_future.GetCallback());
+  ASSERT_TRUE(read_callback);
+
+  // The periodic timer firing while kFetching defers background
+  // FORCE_REGENERATE rather than cancelling the read fetch in
+  // PersonalContextManager.
+  task_environment_.FastForwardBy(base::Hours(1));
+  EXPECT_FALSE(service.IsBackgroundGenerationInFlightForTesting());
+  testing::Mock::VerifyAndClearExpectations(&mock_personal_context_service);
+
+  // Once the read completes, the deferred background generation runs.
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&bg_callback));
+  std::move(read_callback).Run(MakeTasksResult("read_task"));
+  EXPECT_THAT(get_future.Take(),
+              ElementsAre(Field(&LaunchpadTask::id, "read_task")));
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(bg_callback);
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+  std::move(bg_callback).Run(MakeTasksResult("bg_task"));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_UpdateTaskStatusRejectedWhileInFlight) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  personal_context::FetchContextCallback initial_bg_callback;
+  personal_context::FetchContextCallback second_bg_callback;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(MoveArg<3>(&initial_bg_callback))
+      .WillOnce(MoveArg<3>(&second_bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::TimeDelta());
+  ASSERT_TRUE(initial_bg_callback);
+  std::move(initial_bg_callback).Run(MakeTasksResult("task_1"));
+
+  // Trigger a second background generation and verify UpdateTaskStatus rejects
+  // mutations while background generation is in flight.
+  task_environment_.FastForwardBy(base::Hours(24));
+  ASSERT_TRUE(second_bg_callback);
+  EXPECT_TRUE(service.IsBackgroundGenerationInFlightForTesting());
+
+  base::test::TestFuture<bool> update_future;
+  service.UpdateTaskStatus("task_1", LaunchpadTask::Status::kCompleted,
+                           update_future.GetCallback());
+  EXPECT_FALSE(update_future.Take());
+
+  std::move(second_bg_callback).Run(MakeTasksResult("task_2"));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_NonPositiveIntervalDoesNotTrigger) {
+  scoped_feature_list_.Reset();
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kBackgroundTaskGenerationInterval.name, "0s"}});
+
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  EXPECT_CALL(mock_personal_context_service, FetchContext(_, _, _, _)).Times(0);
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  task_environment_.FastForwardBy(base::Days(2));
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_ReentrantDestroyInObserverDoesNotCrash) {
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeTasksResult("bg_task")));
+
+  auto service = std::make_unique<LaunchpadService>(
+      &profile_, &mock_personal_context_service);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(service.get());
+  EXPECT_CALL(observer, OnTasksChanged(_)).WillOnce([&]() {
+    observation.Reset();
+    service.reset();
+  });
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(service);
+}
+
+TEST_F(
+    LaunchpadServiceBackgroundTest,
+    BackgroundGeneration_SuccessNotifiesGeneratingTransitionsAndClearsError) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // A recent background generation keeps startup from triggering, so the
+  // first fetch is a failing manual generation.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeNonRetryableErrorResult()))
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  service.GenerateTasks(manual_future.GetCallback());
+  ASSERT_FALSE(manual_future.Get().has_value());
+  ASSERT_TRUE(service.GetGenerationMetadata().has_error);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  std::vector<TasksGenerationMetadata> states;
+  ON_CALL(observer, OnTasksGenerationStateChanged(_))
+      .WillByDefault([&](const TasksGenerationMetadata& metadata) {
+        states.push_back(metadata);
+      });
+
+  // The periodic timer starts background generation, which is user-visible.
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get());
+  ASSERT_TRUE(bg_callback);
+  EXPECT_TRUE(service.IsGeneratingTasks());
+  ASSERT_EQ(states.size(), 1u);
+  EXPECT_TRUE(states[0].is_generating);
+
+  // A successful background run clears `is_generating` and the stale manual
+  // `has_error`.
+  const base::Time generation_time = base::Time::Now();
+  std::move(bg_callback).Run(MakeTasksResult("bg_task", generation_time));
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  ASSERT_EQ(states.size(), 2u);
+  EXPECT_FALSE(states[1].is_generating);
+  EXPECT_FALSE(states[1].has_error);
+  EXPECT_EQ(states[1].last_generation_time, generation_time);
+}
+
+TEST_F(LaunchpadServiceBackgroundTest,
+       BackgroundGeneration_FailureNotifiesGeneratingTransitionsKeepsError) {
+  personal_context::FetchContextCallback bg_callback;
+  personal_context::MockPersonalContextService mock_personal_context_service;
+  // A recent background generation keeps startup from triggering, so the
+  // first fetch is a failing manual generation.
+  profile_.GetPrefs()->SetTime(prefs::kLaunchpadLastBackgroundGenerationTime,
+                               base::Time::Now());
+  ExpectFetch(
+      mock_personal_context_service,
+      personal_context::proto::AutoTodosRequest::FETCH_MODE_FORCE_REGENERATE)
+      .WillOnce(RunOnceCallback<3>(MakeNonRetryableErrorResult()))
+      .WillOnce(MoveArg<3>(&bg_callback));
+
+  LaunchpadService service(&profile_, &mock_personal_context_service);
+  base::test::TestFuture<const std::optional<std::vector<LaunchpadTask>>&>
+      manual_future;
+  service.GenerateTasks(manual_future.GetCallback());
+  ASSERT_FALSE(manual_future.Get().has_value());
+  ASSERT_TRUE(service.GetGenerationMetadata().has_error);
+
+  testing::NiceMock<MockLaunchpadServiceObserver> observer;
+  base::ScopedObservation<LaunchpadService, LaunchpadService::Observer>
+      observation(&observer);
+  observation.Observe(&service);
+  std::vector<TasksGenerationMetadata> states;
+  ON_CALL(observer, OnTasksGenerationStateChanged(_))
+      .WillByDefault([&](const TasksGenerationMetadata& metadata) {
+        states.push_back(metadata);
+      });
+
+  task_environment_.FastForwardBy(
+      features::kBackgroundTaskGenerationInterval.Get());
+  ASSERT_TRUE(bg_callback);
+  ASSERT_EQ(states.size(), 1u);
+  EXPECT_TRUE(states[0].is_generating);
+
+  // A failed background run clears `is_generating` but keeps the earlier
+  // manual `has_error`.
+  std::move(bg_callback).Run(MakeNonRetryableErrorResult());
+  EXPECT_FALSE(service.IsGeneratingTasks());
+  ASSERT_EQ(states.size(), 2u);
+  EXPECT_FALSE(states[1].is_generating);
+  EXPECT_TRUE(states[1].has_error);
+}
+
 }  // namespace
 }  // namespace launchpad

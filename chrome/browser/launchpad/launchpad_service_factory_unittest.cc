@@ -6,11 +6,13 @@
 
 #include <memory>
 
+#include "base/functional/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/launchpad/features.h"
 #include "chrome/browser/launchpad/launchpad_service.h"
 #include "chrome/browser/personal_context/personal_context_service_factory.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "content/public/test/browser_task_environment.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -27,6 +29,24 @@ class LaunchpadServiceFactoryTest : public testing::Test {
     builder.AddTestingFactory(
         PersonalContextServiceFactory::GetInstance(),
         PersonalContextServiceFactory::GetDefaultFactory());
+    return builder.Build();
+  }
+
+  std::unique_ptr<TestingProfile> BuildProfileWithStubFactory(
+      bool* factory_called) {
+    TestingProfile::Builder builder;
+    builder.AddTestingFactory(
+        PersonalContextServiceFactory::GetInstance(),
+        PersonalContextServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(
+        LaunchpadServiceFactory::GetInstance(),
+        base::BindRepeating(
+            [](bool* called,
+               content::BrowserContext*) -> std::unique_ptr<KeyedService> {
+              *called = true;
+              return nullptr;
+            },
+            factory_called));
     return builder.Build();
   }
 
@@ -60,6 +80,43 @@ TEST_F(LaunchpadServiceFactoryTest,
   Profile* otr_profile = profile->GetOffTheRecordProfile(
       Profile::OTRProfileID::PrimaryID(), /*create_if_needed=*/true);
   EXPECT_EQ(nullptr, LaunchpadServiceFactory::GetForProfile(otr_profile));
+}
+
+TEST_F(LaunchpadServiceFactoryTest,
+       CreatedAfterStartupWhenBackgroundGenerationEnabled) {
+  scoped_feature_list_.InitAndEnableFeature(features::kLaunchpad);
+  bool factory_called = false;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfileWithStubFactory(&factory_called);
+  // Not created synchronously with the `BrowserContext`.
+  EXPECT_FALSE(factory_called);
+  BrowserContextDependencyManager::GetInstance()
+      ->CreateBrowserContextServicesAfterStartup(profile.get());
+  EXPECT_TRUE(factory_called);
+}
+
+TEST_F(LaunchpadServiceFactoryTest,
+       NotCreatedAfterStartupWhenBackgroundGenerationDisabled) {
+  scoped_feature_list_.InitAndEnableFeatureWithParameters(
+      features::kLaunchpad,
+      {{features::kBackgroundTaskGeneration.name, "false"}});
+  bool factory_called = false;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfileWithStubFactory(&factory_called);
+  BrowserContextDependencyManager::GetInstance()
+      ->CreateBrowserContextServicesAfterStartup(profile.get());
+  EXPECT_FALSE(factory_called);
+}
+
+TEST_F(LaunchpadServiceFactoryTest,
+       NotCreatedAfterStartupWhenLaunchpadDisabled) {
+  scoped_feature_list_.InitAndDisableFeature(features::kLaunchpad);
+  bool factory_called = false;
+  std::unique_ptr<TestingProfile> profile =
+      BuildProfileWithStubFactory(&factory_called);
+  BrowserContextDependencyManager::GetInstance()
+      ->CreateBrowserContextServicesAfterStartup(profile.get());
+  EXPECT_FALSE(factory_called);
 }
 
 }  // namespace launchpad
