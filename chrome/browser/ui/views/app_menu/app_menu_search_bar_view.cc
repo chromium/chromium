@@ -14,8 +14,10 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/fuzzy_search/fuzzy_finder.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -30,6 +32,7 @@
 #include "ui/color/color_id.h"
 #include "ui/events/event.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/gfx/range/range.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_host.h"
@@ -87,6 +90,7 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   // views::TextfieldController:
   void ContentsChanged(views::Textfield* sender,
                        const std::u16string& new_contents) override;
+  void OnAfterUserAction(views::Textfield* sender) override;
   bool HandleKeyEvent(views::Textfield* sender,
                       const ui::KeyEvent& key_event) override;
 
@@ -126,6 +130,9 @@ class AppMenuSearchBarView::SearchField : public views::Textfield,
   // composition unchanged, is not a change of the query.
   void NotifyIfQueryChanged(
       std::optional<WrenchMenuSearchClearMethod> clear_method = std::nullopt);
+
+  // Enforces `kMaxQueryLength` without splitting a UTF-16 surrogate pair.
+  void TruncateIfNeeded();
 
   // Tracks clear and refinement metrics against committed text only, ignoring
   // uncommitted IME compositions.
@@ -283,23 +290,37 @@ void AppMenuSearchBarView::SearchField::OnBlur() {
 
 bool AppMenuSearchBarView::SearchField::HandleAccessibleAction(
     const ui::AXActionData& action_data) {
-  const bool handled = views::Textfield::HandleAccessibleAction(action_data);
-  // kSetValue sets the text programmatically, which ContentsChanged() does
-  // not report.
-  if (handled && action_data.action == ax::mojom::Action::kSetValue) {
-    NotifyIfQueryChanged();
+  if (action_data.action == ax::mojom::Action::kSetValue && !GetReadOnly()) {
+    // Handle kSetValue up front so we truncate before setting text (avoiding
+    // shaping or announcing an untruncated string) and notify query callbacks,
+    // which SetText() alone does not trigger.
+    SetQuery(base::UTF8ToUTF16(action_data.value));
+    ClearSelection();
+    return true;
   }
-  return handled;
+  return views::Textfield::HandleAccessibleAction(action_data);
 }
 
 void AppMenuSearchBarView::SearchField::ContentsChanged(
     views::Textfield* sender,
     const std::u16string& new_contents) {
+  TruncateIfNeeded();
+  NotifyIfQueryChanged();
+}
+
+void AppMenuSearchBarView::SearchField::OnAfterUserAction(
+    views::Textfield* sender) {
+  // Mouse clicks can confirm an active IME composition via
+  // OnBeforePointerAction() without firing ContentsChanged().
+  if (HasCompositionText() || GetText().size() <= kMaxQueryLength) {
+    return;
+  }
+  TruncateIfNeeded();
   NotifyIfQueryChanged();
 }
 
 void AppMenuSearchBarView::SearchField::SetQuery(std::u16string_view text) {
-  SetText(text);
+  SetText(base::i18n::TruncateUTF16ToCodeUnitSize(text, kMaxQueryLength));
   NotifyIfQueryChanged();
 }
 
@@ -339,6 +360,25 @@ void AppMenuSearchBarView::SearchField::NotifyIfQueryChanged(
   notified_query_ = std::u16string(current_text);
   UpdateClearButtonVisibility();
   query_changed_callbacks_.Notify();
+}
+
+void AppMenuSearchBarView::SearchField::TruncateIfNeeded() {
+  // Do not interrupt an active IME composition; AppMenuSearchController still
+  // caps queries during live composition, and truncation will run once the
+  // composition is confirmed.
+  if (HasCompositionText()) {
+    return;
+  }
+  const std::u16string_view text = GetText();
+  if (text.size() <= kMaxQueryLength) {
+    return;
+  }
+  const std::u16string truncated(
+      base::i18n::TruncateUTF16ToCodeUnitSize(text, kMaxQueryLength));
+  const size_t cursor_position =
+      std::min(GetCursorPosition(), truncated.size());
+  SetTextWithoutCaretBoundsChangeNotification(truncated, cursor_position);
+  SetSelectedRange(gfx::Range(cursor_position));
 }
 
 void AppMenuSearchBarView::SearchField::UpdateMetricsForCommittedText(

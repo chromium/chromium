@@ -297,6 +297,45 @@ TEST_F(AppMenuSearchControllerTest,
   histogram_tester.ExpectTotalCount("WrenchMenu.Search.QueryLatency", 0);
 }
 
+TEST_F(AppMenuSearchControllerTest, SearchTruncatesQueryAtMaxLength) {
+  constexpr size_t kMax = AppMenuSearchBarView::kMaxQueryLength;
+  const std::u16string title(kMax, u'a');
+  menu_root_->AddChild(actions::ActionItem::Builder()
+                           .SetActionId(kActionNewTab)
+                           .SetText(title)
+                           .Build());
+  controller_->InitializeSearchIndex();
+
+  // A query longer than kMaxQueryLength is truncated to kMaxQueryLength before
+  // matching and passing to the settings search fallback.
+  const std::unique_ptr<actions::ActionItem> results =
+      controller_->Search(title + u"extra");
+  ASSERT_NE(results, nullptr);
+  const auto& children = results->GetChildren().children();
+  ASSERT_EQ(children.size(), 1u + kSettingsSearchRowCount);
+  EXPECT_EQ(children[0]->GetActionItem()->GetText(), title);
+
+  EXPECT_CALL(delegate_, OpenSettingsSearch(std::u16string_view(title)));
+  children.back()->GetActionItem()->InvokeAction();
+
+  // Truncation does not split a UTF-16 surrogate pair at the boundary.
+  const std::u16string prefix(kMax - 1, u'b');
+  const std::unique_ptr<actions::ActionItem> emoji_results =
+      controller_->Search(prefix + u"\U0001F600");
+  ASSERT_NE(emoji_results, nullptr);
+  EXPECT_CALL(delegate_, OpenSettingsSearch(std::u16string_view(prefix)));
+  emoji_results->GetChildren()
+      .children()
+      .back()
+      ->GetActionItem()
+      ->InvokeAction();
+
+  // Trailing whitespace exposed by truncation is trimmed before checking the
+  // minimum query length.
+  EXPECT_EQ(controller_->Search(u"a" + std::u16string(kMax, u' ') + u"z"),
+            nullptr);
+}
+
 TEST_F(AppMenuSearchControllerTest,
        SettledQueryMetricsEmittedOnceOnSelectionWithoutPrefixSpam) {
   AddAction(kActionNewTab, u"New Tab");

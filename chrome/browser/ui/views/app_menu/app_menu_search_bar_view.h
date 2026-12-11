@@ -42,6 +42,8 @@ class AppMenuSearchBarView : public views::BoxLayoutView {
   METADATA_HEADER(AppMenuSearchBarView, views::BoxLayoutView)
 
  public:
+  static constexpr size_t kMaxQueryLength = 256;
+
   static constexpr ui::ElementIdentifier kSearchFieldElementId =
       kAppMenuSearchFieldElementId;
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kSearchIconElementId);

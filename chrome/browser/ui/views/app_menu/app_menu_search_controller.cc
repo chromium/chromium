@@ -15,6 +15,7 @@
 #include "base/check.h"
 #include "base/command_line.h"
 #include "base/functional/bind.h"
+#include "base/i18n/unicode_string_util.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/strings/strcat.h"
@@ -293,8 +294,10 @@ std::unique_ptr<actions::ActionItem> AppMenuSearchController::Search(
     std::u16string_view query) {
   CHECK(fuzzy_finder_);
 
-  const std::u16string_view trimmed_query =
-      base::TrimWhitespace(query, base::TRIM_ALL);
+  std::u16string_view trimmed_query = base::i18n::TruncateUTF16ToCodeUnitSize(
+      base::TrimWhitespace(query, base::TRIM_LEADING),
+      AppMenuSearchBarView::kMaxQueryLength);
+  trimmed_query = base::TrimWhitespace(trimmed_query, base::TRIM_TRAILING);
   if (!FuzzyFinder::HasMinQueryLength(trimmed_query)) {
     return nullptr;
   }
