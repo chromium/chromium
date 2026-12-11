@@ -4,6 +4,8 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../../setting_id.mojom-webui.js';
+
 import {SafeBrowsingSetting} from './safe_browsing_types.js';
 import {HttpsFirstModeSetting} from './security_page.js';
 import type {SettingsSecurityPageElement} from './security_page.js';
@@ -16,6 +18,7 @@ export function getHtml(this: SettingsSecurityPageElement) {
   <div id="safeBrowsingSection">
     <h2 class="cr-title-text">$i18n{safeBrowsingSectionLabel}</h2>
     <settings-radio-group id="safeBrowsingRadioGroup" no-set-pref
+        data-setting-id="${SettingId.kSafeBrowsing}"
         pref-key="generated.safe_browsing"
         selectable-elements="cr-radio-button, settings-collapse-radio-button"
         @change="${this.onSafeBrowsingRadioChange_}">
@@ -132,6 +135,7 @@ export function getHtml(this: SettingsSecurityPageElement) {
     <div id="secureConnectionsSection">
       <h2 class="cr-title-text">$i18n{secureConnectionsSectionTitle}</h2>
       <settings-toggle-button id="httpsFirstModeToggle" class="cr-row first"
+          data-setting-id="${SettingId.kAlwaysUseSecureConnections}"
           pref-key="generated.https_first_mode_enabled"
           label="$i18n{httpsOnlyModeTitle}"
           sub-label="${this.getHttpsFirstModeSubLabel_()}"
@@ -167,12 +171,14 @@ export function getHtml(this: SettingsSecurityPageElement) {
     <h2 class="cr-title-text">$i18n{advancedPageTitle}</h2>
   </div>
   <settings-toggle-button id="passwordsLeakToggle"
+      data-setting-id="${SettingId.kPasswordLeakDetection}"
       label="$i18n{passwordsLeakDetectionLabel}"
       pref-key="generated.password_leak_detection"
       sub-label="${this.getPasswordsLeakToggleSubLabel_()}">
   </settings-toggle-button>
   ${!this.enableHttpsFirstModeNewSettings_ ? html`
     <settings-toggle-button id="httpsOnlyModeToggle"
+        data-setting-id="${SettingId.kAlwaysUseSecureConnections}"
         pref-key="generated.https_first_mode_enabled"
         label="$i18n{httpsOnlyModeTitle}"
         sub-label="${this.getHttpsFirstModeSubLabel_()}"
@@ -194,12 +200,14 @@ export function getHtml(this: SettingsSecurityPageElement) {
 <if expr="is_chromeos">
   ${this.showSecureDnsSettingLink_ ? html`
     <cr-link-row id="openChromeOSSecureDnsSettings"
+        data-setting-id="${SettingId.kOpenChromeOsSecureDnsSettings}"
         @click="${this.onOpenChromeOsSecureDnsSettingsClick_}"
         label="$i18n{openChromeOSSecureDnsSettingsLabel}" external>
     </cr-link-row>
   ` : ''}
 </if>
   <cr-link-row id="javascriptOptimizerSettingLink" class="hr"
+      data-setting-id="${SettingId.kSiteSettingsJavascriptOptimizer}"
       @click="${this.onJavascriptOptimizerSettingsClick_}"
       label="$i18n{securityJavascriptOptimizerLinkTitle}"
       sub-label="${this.javascriptOptimizerSubLabel_}"
@@ -214,6 +222,7 @@ export function getHtml(this: SettingsSecurityPageElement) {
   ` : ''}
 
   <cr-link-row id="manageCertificatesLinkRow" class="hr"
+      data-setting-id="${SettingId.kManageCertificates}"
       role-description="$i18n{subpageArrowRoleDescription}"
       label="$i18n{manageCertificates}"
       sub-label="$i18n{manageCertificatesDescription}"
@@ -221,6 +230,7 @@ export function getHtml(this: SettingsSecurityPageElement) {
   </cr-link-row>
 
   <cr-link-row id="advancedProtectionProgramLink" class="hr"
+      data-setting-id="${SettingId.kAdvancedProtectionProgram}"
       label="$i18n{advancedProtectionProgramTitle}"
       sub-label="$i18n{advancedProtectionProgramDesc}"
       @click="${this.onAdvancedProtectionProgramLinkClick_}" external>

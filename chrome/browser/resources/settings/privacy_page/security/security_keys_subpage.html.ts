@@ -4,6 +4,8 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../../setting_id.mojom-webui.js';
+
 import type {SecurityKeysSubpageElement} from './security_keys_subpage.js';
 
 export function getHtml(this: SecurityKeysSubpageElement) {
@@ -11,21 +13,25 @@ export function getHtml(this: SecurityKeysSubpageElement) {
 <settings-subpage page-title="$i18n{securityKeysTitle}"
     route-path="${this.routePath}">
   <cr-link-row id="setPINButton" class="hr" label="$i18n{securityKeysSetPIN}"
+      data-setting-id="${SettingId.kSecurityKeysPin}"
       sub-label="$i18n{securityKeysSetPINDesc}" @click="${this.onSetPinClick_}">
   </cr-link-row>
   <cr-link-row id="credentialManagementButton" class="hr"
+      data-setting-id="${SettingId.kSecurityKeysSignInData}"
       label="$i18n{securityKeysCredentialManagementLabel}"
       sub-label="$i18n{securityKeysCredentialManagementDesc}"
       @click="${this.onCredentialManagementClick_}">
   </cr-link-row>
   ${this.enableBioEnrollment_ ? html`
     <cr-link-row id="bioEnrollButton" class="hr"
+        data-setting-id="${SettingId.kSecurityKeysFingerprints}"
         label="$i18n{securityKeysBioEnrollmentSubpageLabel}"
         sub-label="$i18n{securityKeysBioEnrollmentSubpageDescription}"
         @click="${this.onBioEnrollClick_}">
     </cr-link-row>
   ` : ''}
   <cr-link-row id="resetButton" class="hr" label="$i18n{securityKeysReset}"
+      data-setting-id="${SettingId.kSecurityKeysReset}"
       sub-label="$i18n{securityKeysResetDesc}" @click="${this.onResetClick_}">
   </cr-link-row>
 

@@ -4,6 +4,7 @@
 
 import {html} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
 import {ContentSetting, ContentSettingsTypes} from '../site_settings/constants.js';
 import {ThirdPartyCookieBlockingSetting} from '../site_settings/site_settings_browser_proxy.js';
 
@@ -25,6 +26,7 @@ export function getHtml(this: SettingsCookiesPageElement) {
   </div>
   <div id="generalControls">
     <settings-radio-group id="thirdPartyCookieBlockingSettingGroup" no-set-pref
+        data-setting-id="${SettingId.kThirdPartyCookies}"
         pref-key="generated.third_party_cookie_blocking_setting"
         selectable-elements="cr-radio-button, settings-collapse-radio-button"
         @change="${this.onThirdPartyCookieBlockingSettingGroupChange_}">
@@ -95,6 +97,7 @@ export function getHtml(this: SettingsCookiesPageElement) {
   <settings-do-not-track-toggle id="doNotTrack"></settings-do-not-track-toggle>
   ${this.showUniversalOptOutSettings_ ? html`
     <settings-toggle-button id="universalOptOutToggle" class="toggle"
+        data-setting-id="${SettingId.kUniversalOptOut}"
         label="$i18n{universalOptOutLabel}" pref-key="universal_optout.enabled"
         @settings-boolean-control-change="${
             this.onUniversalOptOutToggleSettingsBooleanControlChange_}"

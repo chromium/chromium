@@ -4,6 +4,8 @@
 
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SettingId} from '../setting_id.mojom-webui.js';
+
 import type {SettingsAppearancePageV2Element} from './appearance_page_v2.js';
 
 export function getHtml(this: SettingsAppearancePageV2Element) {
@@ -13,6 +15,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
     <div class="settings-row first" id="themeRow"
         ?hidden="${!this.pageVisibility_.setTheme}">
       <cr-link-row id="openTheme" class="first"
+          data-setting-id="${SettingId.kThemes}"
           ?hidden="${!this.pageVisibility_.setTheme}" label="$i18n{themes}"
           sub-label="${this.themeSublabel_}" @click="${this.onThemeClick_}"
           external>
@@ -50,6 +53,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
     </div>
     <div id="toolbarRow" class="settings-row">
       <cr-link-row id="customizeToolbar" label="$i18n{customizeToolbar}"
+          data-setting-id="${SettingId.kCustomizeToolbar}"
           @click="${this.onCustomizeToolbarClick_}" external>
       </cr-link-row>
       ${this.showResetPinnedActionsButton_ ? html`
@@ -68,6 +72,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
         $i18n{colorSchemeMode}
       </div>
       <select id="colorSchemeModeSelect" class="md-select"
+          data-setting-id="${SettingId.kColorSchemeMode}"
           @change="${this.onColorSchemeModeChange_}"
           aria-labelledby="colorSchemeModeLabel">
         ${this.colorSchemeModeOptions_.map(item => html`
@@ -84,6 +89,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
     </div>
     ${!this.ntpSimplificationBookmarksBarEnabled_ ? html`
       <settings-toggle-button id="showBookmarksBar"
+          data-setting-id="${SettingId.kShowBookmarksBar}"
           ?hidden="${!this.pageVisibility_.bookmarksBar}"
           pref-key="bookmark_bar.show_on_all_tabs"
           label="$i18n{showBookmarksBar}">
@@ -95,6 +101,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
           $i18n{bookmarksBar}
         </div>
         <settings-dropdown-menu id="bookmarksBarVisibilityDropdown"
+            data-setting-id="${SettingId.kShowBookmarksBar}"
             label="$i18n{bookmarksBar}" pref-key="bookmark_bar.visibility_state"
             .menuOptions="${this.bookmarksBarOptions_}"
             @settings-control-change="${
@@ -125,6 +132,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
         $i18n{tabStripPosition}
       </div>
       <settings-dropdown-menu id="tabStripPosition"
+          data-setting-id="${SettingId.kTabStripPosition}"
           label="$i18n{tabStripPosition}" pref-key="vertical_tabs.enabled"
           .menuOptions="${this.tabStripOptions_}" @settings-control-change="${
               this.onTabStripPositionSettingsControlChange_}">
@@ -160,12 +168,14 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
 
     ${this.showOrganizerPanelEnabled_ ? html`
       <settings-toggle-button id="showOrganizerPanelButton"
+          data-setting-id="${SettingId.kShowTabSearchButton}"
           pref-key="tab_search.pinned_to_tabstrip"
           label="$i18n{showTabSearchButton}"
           @change="${this.onShowOrganizerPanelButtonChange_}">
       </settings-toggle-button>
     ` : html`
       <settings-toggle-button id="showTabSearchButton" class="hr"
+          data-setting-id="${SettingId.kShowTabSearchButton}"
           pref-key="tab_search.pinned_to_tabstrip"
           label="$i18n{showTabSearchButton}"
           @change="${this.onShowTabSearchButtonChange_}">
@@ -174,12 +184,14 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
 
 
     <settings-toggle-button class="hr" id="showSavedTabGroups"
+        data-setting-id="${SettingId.kShowSavedTabGroups}"
         pref-key="bookmark_bar.show_tab_groups"
         label="$i18n{showTabGroupsInBookmarksBar}"
         ?hidden="${this.showOrganizerPanelEnabled_}">
     </settings-toggle-button>
 
     <settings-toggle-button class="hr" id="autoPinNewTabGroups"
+        data-setting-id="${SettingId.kAutoPinNewTabGroups}"
         pref-key="auto_pin_new_tab_groups" label="$i18n{autoPinNewTabGroups}"
         ?hidden="${this.showOrganizerPanelEnabled_}">
     </settings-toggle-button>
@@ -190,7 +202,9 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
       </settings-toggle-button>
     ` : ''}
 
-    <div class="cr-row">$i18n{sidePanelPosition}</div>
+    <div class="cr-row" data-setting-id="${SettingId.kSidePanelPosition}">
+      $i18n{sidePanelPosition}
+    </div>
     <div class="list-frame indented-rows">
       ${this.configurableSidePanels_.map(item => html`
         <div class="cr-row continuation">
@@ -228,6 +242,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
 <if expr="is_linux">
     <div class="hr" ?hidden="${!this.pageVisibility_.bookmarksBar}"></div>
     <settings-toggle-button ?hidden="${!this.showCustomChromeFrame_}"
+        data-setting-id="${SettingId.kShowWindowDecorations}"
         pref-key="browser.custom_chrome_frame"
         label="$i18n{showWindowDecorations}" inverted>
     </settings-toggle-button>
@@ -242,6 +257,7 @@ export function getHtml(this: SettingsAppearancePageV2Element) {
 </if>
   </div>
   <settings-toggle-button class="hr" id="splitViewDragAndDrop"
+      data-setting-id="${SettingId.kSplitViewDragAndDrop}"
       pref-key="browser.split_view_drag_and_drop_enabled"
       label="$i18n{allowSplitViewDragAndDrop}">
   </settings-toggle-button>
