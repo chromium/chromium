@@ -29,11 +29,14 @@ It is especially important that we are respectful of each other's time.
 As a general rule, while it is acceptable to use AI for Chromium development
 (code authoring, bug finding, etc), you should not "delegate" discussing
 something with another human to an AI. If you file an AI-generated bug or
-upload an AI-authored CL and a human replies on it, you should reply to their
-comment yourself, not have your AI do so. Remember that at all times you are
-responsible for actions taken under your account in Chromium spaces, and if
-an agent using your account is disrespectful or unkind, the consequences of
-that as outlined below will apply to your account.
+upload an AI-authored CL and a human replies on it, you must engage with their
+feedback yourself rather than letting an AI agent reply autonomously. Using AI
+to help draft, translate, or polish a response is acceptable as long as you
+personally read the feedback, review the response to ensure it is accurate and
+reflects your own judgment, and explicitly approve sending it. Remember that at
+all times you are responsible for actions taken under your account in Chromium
+spaces, and if an agent using your account is disrespectful or unkind, the
+consequences of that as outlined below will apply to your account.
 
 ## Speak up if you see or hear something.
 
