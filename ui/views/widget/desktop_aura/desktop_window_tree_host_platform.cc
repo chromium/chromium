@@ -857,7 +857,9 @@ void DesktopWindowTreeHostPlatform::SetFullscreen(bool fullscreen,
   if (!base::FeatureList::IsEnabled(features::kAsyncFullscreenWindowState)) {
     // The state must change synchronously to let media react on fullscreen
     // changes.
-    CHECK_EQ(fullscreen, IsFullscreen(), base::NotFatalUntil::M163);
+    // TODO(crbug.com/595650868): CHECK-exclusion: Convert to a CHECK once we
+    // are confident it won't be triggered.
+    DCHECK_EQ(fullscreen, IsFullscreen());
 
     if (IsFullscreen() == fullscreen) {
       ScheduleRelayout();
