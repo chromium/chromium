@@ -18,13 +18,13 @@ import android.content.Intent;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.Shadows;
 
@@ -61,7 +61,9 @@ public class SearchActivityClientImplUnitTest {
     private static final ComponentName COMPONENT_TRUSTED =
             new ComponentName(ContextUtils.getApplicationContext(), SearchActivity.class);
 
-    public @Rule MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule
+    public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
     private @Mock ResourceRequestBody.Natives mResourceRequestBodyJni;
     private @Mock ProfileResolver.Natives mProfileResolverJni;
     private @Mock Profile mProfile;
@@ -69,14 +71,6 @@ public class SearchActivityClientImplUnitTest {
     private final Activity mActivity = Robolectric.buildActivity(TestActivity.class).setup().get();
     private final SearchActivityClientImpl mClient =
             new SearchActivityClientImpl(mActivity, IntentOrigin.HUB);
-
-    @Before
-    public void setUp() {
-        ResourceRequestBody.setNativesForTesting(mResourceRequestBodyJni);
-        doAnswer(i -> i.getArgument(0))
-                .when(mResourceRequestBodyJni)
-                .createResourceRequestBodyFromBytes(any());
-    }
 
     private OmniboxLoadUrlParams.Builder getLoadUrlParamsBuilder() {
         return new OmniboxLoadUrlParams.Builder("https://abc.xyz", PageTransition.TYPED);
@@ -455,6 +449,11 @@ public class SearchActivityClientImplUnitTest {
 
     @Test
     public void getOmniboxResult_successfulResolution_withCompletePostData() {
+        ResourceRequestBody.setNativesForTesting(mResourceRequestBodyJni);
+        doAnswer(i -> i.getArgument(0))
+                .when(mResourceRequestBodyJni)
+                .createResourceRequestBodyFromBytes(any());
+
         var activity = Shadows.shadowOf(mActivity);
         activity.setCallingActivity(
                 new ComponentName(ContextUtils.getApplicationContext(), TestActivity.class));
