@@ -565,26 +565,23 @@ void GapGeometry::BuildMainIntersectionList(
 }
 
 void GapGeometry::GenerateMainIntersectionListForGridAndMulticol(
-    GridTrackSizingDirection direction,
     GapSegmentStateCursor& cursor,
     Vector<GapIntersection>& intersections) const {
-  intersections.reserve(GetCrossGaps().size() + 2);
-
-  LayoutUnit content_start =
-      direction == kForColumns ? content_block_start_ : content_inline_start_;
-  intersections.emplace_back(content_start, cursor.GetNextGapSegmentState());
-
   // Grid tracks and multicol columns align, so every main gap intersects every
   // cross gap.
   CHECK_EQ(GetMainDirection(), kForRows);
+  intersections.reserve(GetCrossGaps().size() + 2);
+
+  intersections.emplace_back(content_inline_start_,
+                             cursor.GetNextGapSegmentState());
+
   for (const auto& cross_gap : GetCrossGaps()) {
     intersections.emplace_back(cross_gap.GetGapOffset().inline_offset,
                                cursor.GetNextGapSegmentState());
   }
 
-  LayoutUnit content_end =
-      direction == kForColumns ? content_block_end_ : content_inline_end_;
-  intersections.emplace_back(content_end, cursor.GetNextGapSegmentState());
+  intersections.emplace_back(content_inline_end_,
+                             cursor.GetNextGapSegmentState());
 }
 
 void GapGeometry::BuildCrossIntersectionList(

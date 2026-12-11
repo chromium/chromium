@@ -45,14 +45,6 @@ class CORE_EXPORT BlockedStatus {
   }
   inline void SetBlockedStatus(BlockStatusId status) { status_ |= status; }
 
-  inline bool operator&(BlockStatusId status) const {
-    return HasBlockedStatus(status);
-  }
-  inline BlockedStatus& operator|=(BlockStatusId status) {
-    SetBlockedStatus(status);
-    return *this;
-  }
-
  private:
   wtf_size_t status_{kNone};
 };
@@ -536,7 +528,6 @@ class CORE_EXPORT GapGeometry : public GarbageCollected<GapGeometry> {
   // Fills `intersections` for a grid or multicol main gap.
   // Kept in the base class because both containers have identical behavior.
   void GenerateMainIntersectionListForGridAndMulticol(
-      GridTrackSizingDirection direction,
       GapSegmentStateCursor& cursor,
       Vector<GapIntersection>& intersections) const;
 

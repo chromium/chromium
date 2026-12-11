@@ -98,7 +98,6 @@ class CORE_EXPORT CrossGap {
 
   LogicalOffset GetGapOffset() const { return gap_logical_offset_; }
   Type GetType() const { return type_; }
-  void SetType(Type type) { type_ = type; }
   bool IsArtificial() const { return type_ != Type::kGutter; }
 
   LayoutUnit GetGapOffset(GridTrackSizingDirection direction) const {

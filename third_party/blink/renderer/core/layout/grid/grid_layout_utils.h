@@ -40,13 +40,8 @@ struct LogicalSize;
 struct LogicalStaticPosition;
 struct MinMaxSizesResult;
 
-struct GridTrackGap {
-  wtf_size_t line_index;
-  LayoutUnit center_offset;
-};
-
 struct GridTrackGapData {
-  Vector<GridTrackGap> gaps;
+  Vector<wtf_size_t> gap_line_indices;
   LayoutUnit content_start;
   LayoutUnit content_end;
   // Expanded track count, including collapsed tracks, used by Grid's existing

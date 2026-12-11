@@ -127,11 +127,6 @@ GapGeometry::GapIndexRange GridLanesGapGeometry::PaintableCrossGapRangeForOwner(
   return cross_gap_decoration_ranges_[owner_index];
 }
 
-const Vector<TrackOpeningCoordinates>&
-GridLanesGapGeometry::EmptyOpeningsForLane(wtf_size_t lane_index) const {
-  return empty_openings_[lane_index];
-}
-
 void GridLanesGapGeometry::MarkEmptySegments(
     GridTrackSizingDirection direction,
     wtf_size_t gap_index,
@@ -395,19 +390,15 @@ void GridLanesGapGeometry::GenerateMainIntersectionList(
   // kept in the pair, so spanner states remain aligned with the segments.
   while (auto segment = walker.Next()) {
     const GapSegmentState outgoing_state = cursor.GetNextGapSegmentState();
-    GapIntersectionKind kind = GapIntersectionKind::kNormal;
-    if (segment->end_type == CrossGap::Type::kSpannerBoundary) {
-      kind = GapIntersectionKind::kSpannerBoundary;
-    } else if (segment->end_type == CrossGap::Type::kItemStart ||
-               segment->end_type == CrossGap::Type::kItemEnd) {
-      if (!needs_item_occupancy) {
-        continue;
-      }
-      kind = GapIntersectionKind::kItemBoundary;
+    if (!needs_item_occupancy &&
+        (segment->end_type == CrossGap::Type::kItemStart ||
+         segment->end_type == CrossGap::Type::kItemEnd)) {
+      continue;
     }
+    const bool is_artificial = segment->end_type != CrossGap::Type::kGutter;
     if (!segment->continues_overlap_window) {
       intersections.emplace_back(segment->end_offset, outgoing_state,
-                                 OverlapWindowState::kNone, kind);
+                                 OverlapWindowState::kNone, is_artificial);
       continue;
     }
 

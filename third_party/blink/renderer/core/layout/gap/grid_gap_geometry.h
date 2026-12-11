@@ -62,8 +62,7 @@ class CORE_EXPORT GridGapGeometry final : public GapGeometry {
       RuleVisibilityItems rule_visibility,
       GapSegmentStateCursor& cursor,
       Vector<GapIntersection>& intersections) const override {
-    GenerateMainIntersectionListForGridAndMulticol(direction, cursor,
-                                                   intersections);
+    GenerateMainIntersectionListForGridAndMulticol(cursor, intersections);
   }
 
   // Fills `intersections` for a grid cross gap, which includes:

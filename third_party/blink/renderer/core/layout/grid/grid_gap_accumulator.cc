@@ -135,9 +135,9 @@ void GridGapAccumulator::FinalizeMainGapRanges(
     const GridLayoutTrackCollection& rows) {
   CHECK_EQ(rows.Direction(), kForRows);
   wtf_size_t gap_index = 0;
-  for (const auto& gap : row_gap_data_.gaps) {
+  for (const wtf_size_t line_index : row_gap_data_.gap_line_indices) {
     main_gaps_aggregator_.FinalizeGapSegmentStateRangesFor(
-        gap_geometry_->MainGapAt(gap_index), gap.line_index - 1);
+        gap_geometry_->MainGapAt(gap_index), line_index - 1);
     ++gap_index;
   }
   CHECK_EQ(gap_index, gap_geometry_->MainGapCount());
@@ -147,9 +147,9 @@ void GridGapAccumulator::FinalizeCrossGapRanges(
     const GridLayoutTrackCollection& columns) {
   CHECK_EQ(columns.Direction(), kForColumns);
   wtf_size_t gap_index = 0;
-  for (const auto& gap : column_gap_data_.gaps) {
+  for (const wtf_size_t line_index : column_gap_data_.gap_line_indices) {
     cross_gaps_aggregator_.FinalizeGapSegmentStateRangesFor(
-        gap_geometry_->CrossGapAt(gap_index), gap.line_index - 1);
+        gap_geometry_->CrossGapAt(gap_index), line_index - 1);
     ++gap_index;
   }
   CHECK_EQ(gap_index, gap_geometry_->CrossGapCount());

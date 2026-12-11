@@ -56,7 +56,6 @@ GapSegmentStateAggregator::FinalizeGapSegmentStateRangesFor(
       ComputeGapMask(current_cells[0], next_cells[0]);
   wtf_size_t current_index = 0;
 
-  GapSegmentStateRanges gap_segment_state_ranges;
   for (wtf_size_t i = 1; i < current_cells.size(); ++i) {
     GapSegmentState candidate_state =
         ComputeGapMask(current_cells[i], next_cells[i]);

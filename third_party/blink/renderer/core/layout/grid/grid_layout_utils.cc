@@ -47,7 +47,7 @@ GridTrackGapData BuildGridTrackGapData(
   // Interior lines are an upper bound because collapsed ranges emit no gaps.
   const wtf_size_t reserve_hint =
       gap_data.track_count > 1 ? gap_data.track_count - 1 : 0;
-  gap_data.gaps.ReserveInitialCapacity(reserve_hint);
+  gap_data.gap_line_indices.ReserveInitialCapacity(reserve_hint);
   if (gap_type == GridTrackGapType::kMain) {
     gap_geometry.ReserveMainGaps(reserve_hint);
   } else {
@@ -85,7 +85,7 @@ GridTrackGapData BuildGridTrackGapData(
     for (; line_index < end_line; ++line_index) {
       const LayoutUnit center_offset = LayoutUnit(
           line_positions[line_index] - gutter_size / kMidpointDivisor);
-      gap_data.gaps.emplace_back(GridTrackGap{line_index, center_offset});
+      gap_data.gap_line_indices.push_back(line_index);
       if (gap_type == GridTrackGapType::kMain) {
         gap_geometry.AddMainGap(center_offset);
       } else {
@@ -93,9 +93,9 @@ GridTrackGapData BuildGridTrackGapData(
       }
     }
   }
-  CHECK_EQ(gap_data.gaps.size(), gap_type == GridTrackGapType::kMain
-                                     ? gap_geometry.MainGapCount()
-                                     : gap_geometry.CrossGapCount());
+  CHECK_EQ(gap_data.gap_line_indices.size(),
+           gap_type == GridTrackGapType::kMain ? gap_geometry.MainGapCount()
+                                               : gap_geometry.CrossGapCount());
   return gap_data;
 }
 

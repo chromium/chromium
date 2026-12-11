@@ -19,7 +19,6 @@ namespace blink {
 class BoxFragmentBuilder;
 class FlexGapGeometry;
 struct LogicalOffset;
-struct FlexLine;
 
 // We build and populate the gap intersections within the flex container in an
 // item by item basis. The intersections that correspond to each item are
@@ -221,8 +220,7 @@ class CORE_EXPORT FlexGapAccumulator {
       wtf_size_t fragment_relative_line_index,
       wtf_size_t cross_gap_index);
 
-  void PopulateCrossGapForCurrentItem(const FlexLine& flex_line,
-                                      wtf_size_t global_line_index,
+  void PopulateCrossGapForCurrentItem(wtf_size_t global_line_index,
                                       wtf_size_t fragment_relative_line_index,
                                       bool is_first_line,
                                       bool is_last_line,

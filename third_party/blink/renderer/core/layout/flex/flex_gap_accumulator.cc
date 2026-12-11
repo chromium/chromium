@@ -215,7 +215,7 @@ void FlexGapAccumulator::BuildGapsForCurrentItem(
       main_offset - (flex_line.effective_gap_between_items / 2);
 
   PopulateCrossGapForCurrentItem(
-      flex_line, global_line_index, fragment_relative_line_index, is_first_line,
+      global_line_index, fragment_relative_line_index, is_first_line,
       is_last_line, single_line, main_intersection_offset, line_cross_start);
   // Store this `CrossGap`'s index in the full gap-decoration value list.
   const GridTrackSizingDirection cross_direction =
@@ -299,7 +299,6 @@ void FlexGapAccumulator::HandleCrossGapRangesForCurrentItem(
 }
 
 void FlexGapAccumulator::PopulateCrossGapForCurrentItem(
-    const FlexLine& flex_line,
     wtf_size_t global_line_index,
     wtf_size_t fragment_relative_line_index,
     bool is_first_line,

@@ -180,11 +180,6 @@ class CORE_EXPORT GridLanesGapGeometry final : public GapGeometry {
   // order. Artificial boundaries do not consume slots.
   void AddCrossGapDecorationSlots(wtf_size_t gap_count);
 
-  // Returns the empty openings of a lane, as offsets along the stacking axis.
-  // `lane_index` counts only non-collapsed lanes.
-  const Vector<TrackOpeningCoordinates>& EmptyOpeningsForLane(
-      wtf_size_t lane_index) const;
-
   // A lane boundary separates adjacent non-collapsed tracks. Maps a lane
   // boundary to its grid-axis offset:
   //   lane boundary 0            -> grid-axis content start
