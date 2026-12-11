@@ -302,9 +302,9 @@ import java.util.Map;
         for (var windowList : List.of(mNonVisibleWindows, mVisibleWindows)) {
             for (CrashRecoveryWindowInfo windowInfo : windowList) {
                 int windowId = windowInfo.windowId;
-                // Skip any window that was already reopened into a live activity while the
-                // recovery dialog remained open.
-                if (MultiWindowUtils.getActivityById(windowId) != null) continue;
+                // Skip any window that was already reopened into a live activity, closed, or
+                // deleted while the recovery dialog remained open.
+                if (shouldSkipWindow(windowId)) continue;
                 int taskId = ChromeMultiInstancePersistentStore.readTaskId(windowId);
                 restoreWindow(
                         hostActivity,
@@ -338,10 +338,9 @@ import java.util.Map;
                                 for (CrashRecoveryWindowInfo windowInfo : windowList) {
                                     int windowId = windowInfo.windowId;
                                     // Skip any window that was already reopened into a live
-                                    // activity while the recovery dialog remained open.
-                                    if (MultiWindowUtils.getActivityById(windowId) != null) {
-                                        continue;
-                                    }
+                                    // activity, closed, or deleted while the recovery dialog
+                                    // remained open.
+                                    if (shouldSkipWindow(windowId)) continue;
                                     int taskId =
                                             ChromeMultiInstancePersistentStore.readTaskId(windowId);
                                     cleanUpWindow(windowId, appTasks.get(taskId));
@@ -402,6 +401,11 @@ import java.util.Map;
 
         RecordUserAction.record("Android.MultiWindow.CrashRecoveryDialogShown");
         modalDialogManager.showDialog(model, ModalDialogManager.ModalDialogType.APP);
+    }
+
+    private static boolean shouldSkipWindow(int windowId) {
+        return !ChromeMultiInstancePersistentStore.readIsRecoverable(windowId)
+                || MultiWindowUtils.getActivityById(windowId) != null;
     }
 
     private void resetStateExceptIdsPendingRestoration() {

@@ -680,6 +680,32 @@ public class TabbedCrashRecoveryDelegateUnitTest {
     }
 
     @Test
+    public void testRestoreWindows_skipsWindowClosedOrDeletedWhileDialogOpen() {
+        Shadows.shadowOf(mHostActivity).setInMultiWindowMode(true);
+        setupOtherCrashedWindows(
+                /* numNonVisibleWindows= */ 2,
+                /* numDefaultDisplayWindows= */ 1,
+                /* numNonDefaultDisplayWindows= */ 0);
+        setupPreRecoveryAppTasks(HOST_WINDOW_ID, 1);
+        AppTask closedTask1 = mPreRecoveryAppTasks.get(1);
+        setupAndShowCrashRecoveryDialog();
+
+        // Simulate window 1 being closed and window 2 being deleted while the dialog is open.
+        ChromeMultiInstancePersistentStore.writeIsRecoverable(1, false);
+        ChromeMultiInstancePersistentStore.deleteInstanceState(2);
+
+        mDelegate.restoreWindows(mHostActivity);
+
+        verify(closedTask1, never()).finishAndRemoveTask();
+        assertFalse(ChromeMultiInstancePersistentStore.readIsRecoverable(1));
+        assertFalse(ChromeMultiInstancePersistentStore.hasInstance(2));
+        assertFalse(ChromeMultiInstancePersistentStore.readIsRecoverable(3));
+        assertRestoredWindowIntents(3);
+        assertEquals(1, mDelegate.getWindowIdsPendingRestorationForTesting().size());
+        assertTrue(mDelegate.getWindowIdsPendingRestorationForTesting().contains(3));
+    }
+
+    @Test
     public void testInitiateAndRegisterRestoration_recordsMetrics() {
         // Setup.
         setupOtherCrashedWindows(
@@ -1003,6 +1029,42 @@ public class TabbedCrashRecoveryDelegateUnitTest {
         verify(mRecentlyClosedTracker).onInstancesClosed(mClosedWindowsCaptor.capture(), eq(false));
         assertEquals(1, mClosedWindowsCaptor.getValue().size());
         assertEquals(2, mClosedWindowsCaptor.getValue().get(0).instanceId);
+        assertStateReset();
+    }
+
+    @Test
+    public void
+            testShowRecoveryDialog_dismissalCleanup_skipsWindowClosedOrDeletedWhileDialogOpen() {
+        setupOtherCrashedWindows(
+                /* numNonVisibleWindows= */ 2,
+                /* numDefaultDisplayWindows= */ 1,
+                /* numNonDefaultDisplayWindows= */ 0);
+        setupPreRecoveryAppTasks(HOST_WINDOW_ID, 1);
+        AppTask closedTask1 = mPreRecoveryAppTasks.get(1);
+        setupAndShowCrashRecoveryDialog();
+
+        // Simulate window 1 being closed and window 2 being deleted while the dialog is open.
+        ChromeMultiInstancePersistentStore.writeIsRecoverable(1, false);
+        ChromeMultiInstancePersistentStore.writeClosureTime(1);
+        long priorClosureTime = ChromeMultiInstancePersistentStore.readClosureTime(1);
+        ChromeMultiInstancePersistentStore.deleteInstanceState(2);
+        mFakeTimeTestRule.advanceMillis(1000);
+
+        ArgumentCaptor<PropertyModel> modelCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mModalDialogManager).showDialog(modelCaptor.capture(), anyInt());
+        PropertyModel model = modelCaptor.getValue();
+        model.get(ModalDialogProperties.CONTROLLER)
+                .onDismiss(model, DialogDismissalCause.NAVIGATE_BACK_OR_TOUCH_OUTSIDE);
+
+        verify(closedTask1, never()).finishAndRemoveTask();
+        assertFalse(ChromeMultiInstancePersistentStore.readIsRecoverable(1));
+        assertEquals(priorClosureTime, ChromeMultiInstancePersistentStore.readClosureTime(1));
+        assertFalse(ChromeMultiInstancePersistentStore.hasInstance(2));
+        assertFalse(ChromeMultiInstancePersistentStore.readIsRecoverable(3));
+        assertTrue(ChromeMultiInstancePersistentStore.readClosureTime(3) > priorClosureTime);
+        verify(mRecentlyClosedTracker).onInstancesClosed(mClosedWindowsCaptor.capture(), eq(false));
+        assertEquals(1, mClosedWindowsCaptor.getValue().size());
+        assertEquals(3, mClosedWindowsCaptor.getValue().get(0).instanceId);
         assertStateReset();
     }
 
