@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "base/cancelable_callback.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
@@ -241,6 +242,12 @@ class ProfileAttributesStorage {
                            NothingToDownloadHighResAvatarTest);
   FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
                            MigrateLegacyProfileNamesAndRecomputeIfNeeded);
+  FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
+                           RemoveProfileClearsCachedGAIAPicture);
+  FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
+                           RemoveProfileCancelsInFlightGAIAPictureLoad);
+  FRIEND_TEST_ALL_PREFIXES(ProfileAttributesStorageTest,
+                           RemoveProfileCancelsInFlightGAIAPictureSave);
 
   // Starts downloading the high res avatar at index |icon_index| for profile
   // with path |profile_path|.
@@ -345,9 +352,20 @@ class ProfileAttributesStorage {
   // lazily so it needs to be mutable.
   mutable absl::flat_hash_map<std::string, gfx::Image> cached_avatar_images_;
 
-  // Marks a profile picture as loading from disk. This prevents a picture from
-  // loading multiple times.
-  mutable absl::flat_hash_map<std::string, bool> cached_avatar_images_loading_;
+  // Tracks avatar pictures currently being loaded from disk, mapping cache key
+  // to a cancelable reply callback so duplicate loads are avoided and in-flight
+  // loads can be cancelled on profile removal or GAIA picture update/deletion.
+  mutable absl::flat_hash_map<
+      std::string,
+      std::unique_ptr<base::CancelableOnceCallback<void(gfx::Image)>>>
+      cached_avatar_images_loading_;
+
+  // Tracks the latest in-flight avatar picture save per cache key so superseded
+  // or removed saves are cancelled before running their completion callbacks.
+  mutable absl::flat_hash_map<
+      std::string,
+      std::unique_ptr<base::CancelableOnceCallback<void(bool)>>>
+      pending_avatar_picture_saves_;
 
   // Hash table of profile pictures currently being downloaded from the remote
   // location and the ProfileAvatarDownloader instances downloading them.

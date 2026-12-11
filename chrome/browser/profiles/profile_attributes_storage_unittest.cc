@@ -66,6 +66,11 @@
 #include "ui/native_theme/native_theme.h"
 #endif
 
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+#include "base/memory/ref_counted_memory.h"
+#include "base/memory/scoped_refptr.h"
+#endif
+
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/ash/settings/scoped_cros_settings_test_helper.h"
 #endif
@@ -1932,6 +1937,176 @@ TEST_F(ProfileAttributesStorageTest, PersistGAIAPicture) {
   content::RunAllTasksUntilIdle();
 
   EXPECT_TRUE(gfx::test::AreImagesEqual(gaia_image, *entry->GetGAIAPicture()));
+}
+
+TEST_F(ProfileAttributesStorageTest, RemoveProfileClearsCachedGAIAPicture) {
+  const base::FilePath path_0 = AddTestingProfile();
+  const base::FilePath path_1 = AddTestingProfile();
+  const std::string key_0 = storage()->StorageKeyFromProfilePath(path_0);
+  const std::string key_1 = storage()->StorageKeyFromProfilePath(path_1);
+  ProfileAttributesEntry* entry_0 =
+      storage()->GetProfileAttributesWithPath(path_0);
+  ProfileAttributesEntry* entry_1 =
+      storage()->GetProfileAttributesWithPath(path_1);
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+  // Populate the shared high-res default avatar cache entry for `path_0`.
+  const size_t icon_index = entry_0->GetAvatarIconIndex();
+  const std::string icon_filename =
+      profiles::GetDefaultAvatarIconFileNameAtIndex(icon_index);
+  const base::FilePath icon_path =
+      profiles::GetPathOfHighResAvatarAtIndex(icon_index);
+  ASSERT_TRUE(base::CreateDirectory(icon_path.DirName()));
+  ASSERT_TRUE(
+      base::WriteFile(icon_path, *gfx::test::CreateImage(2, 2).As1xPNGBytes()));
+
+  storage()->set_disable_avatar_download_for_testing(false);
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path_0)).Times(1);
+  entry_0->GetAvatarIcon();
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+  ASSERT_TRUE(storage()->cached_avatar_images_.contains(icon_filename));
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+
+  gfx::Image gaia_image_0(gfx::test::CreateImage(100, 50));
+  gfx::Image gaia_image_1(gfx::test::CreateImage(80, 40));
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_0)).Times(1);
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path_0)).Times(1);
+  entry_0->SetGAIAPicture("GAIA_IMAGE_URL_0", gaia_image_0);
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_1)).Times(1);
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path_1)).Times(1);
+  entry_1->SetGAIAPicture("GAIA_IMAGE_URL_1", gaia_image_1);
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+
+  ASSERT_TRUE(storage()->IsGAIAPictureLoaded(key_0));
+  ASSERT_TRUE(storage()->IsGAIAPictureLoaded(key_1));
+
+  AddCallExpectationsForRemoveProfile(0);
+  storage()->RemoveProfile(path_0);
+  VerifyAndResetCallExpectations();
+
+  EXPECT_FALSE(storage()->IsGAIAPictureLoaded(key_0));
+  // Other profiles' GAIA pictures and shared default avatars remain cached.
+  EXPECT_TRUE(storage()->IsGAIAPictureLoaded(key_1));
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(gaia_image_1, *entry_1->GetGAIAPicture()));
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+  EXPECT_TRUE(storage()->cached_avatar_images_.contains(icon_filename));
+  EXPECT_FALSE(storage()->cached_avatar_images_[icon_filename].IsEmpty());
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
+}
+
+TEST_F(ProfileAttributesStorageTest,
+       RemoveProfileCancelsInFlightGAIAPictureLoad) {
+  const base::FilePath path_0 = AddTestingProfile();
+  const base::FilePath path_1 = AddTestingProfile();
+  const base::FilePath path_2 = AddTestingProfile();
+  const std::string key_0 = storage()->StorageKeyFromProfilePath(path_0);
+  const std::string key_1 = storage()->StorageKeyFromProfilePath(path_1);
+  const std::string key_2 = storage()->StorageKeyFromProfilePath(path_2);
+
+  gfx::Image gaia_image(gfx::test::CreateImage(100, 50));
+  for (const base::FilePath& path : {path_0, path_1, path_2}) {
+    EXPECT_CALL(observer(), OnProfileAvatarChanged(path)).Times(1);
+    EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path)).Times(1);
+    storage()->GetProfileAttributesWithPath(path)->SetGAIAPicture(
+        "GAIA_IMAGE_URL", gaia_image);
+  }
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+
+  ResetProfileAttributesStorage();
+  ProfileAttributesEntry* entry_0 =
+      storage()->GetProfileAttributesWithPath(path_0);
+  ProfileAttributesEntry* entry_1 =
+      storage()->GetProfileAttributesWithPath(path_1);
+  ProfileAttributesEntry* entry_2 =
+      storage()->GetProfileAttributesWithPath(path_2);
+
+  // Trigger asynchronous disk loads for all three profiles.
+  for (ProfileAttributesEntry* entry : {entry_0, entry_1, entry_2}) {
+    EXPECT_EQ(nullptr, entry->GetGAIAPicture());
+  }
+  ASSERT_EQ(storage()->cached_avatar_images_loading_.size(), 3u);
+
+  // Cancel in-flight loads via profile removal, deletion, and replacement.
+  AddCallExpectationsForRemoveProfile(0);
+  storage()->RemoveProfile(path_0);
+
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_1)).Times(1);
+  entry_1->SetGAIAPicture(std::string(), gfx::Image());
+
+  gfx::Image replacement_image(gfx::test::CreateImage(64, 64));
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_2)).Times(1);
+  entry_2->SetGAIAPicture("GAIA_IMAGE_URL_NEW", replacement_image);
+  VerifyAndResetCallExpectations();
+  EXPECT_FALSE(storage()->cached_avatar_images_loading_.contains(key_2));
+
+  // Only `path_2`'s replacement save should complete and notify observers.
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path_2)).Times(1);
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+
+  EXPECT_FALSE(storage()->IsGAIAPictureLoaded(key_0));
+  EXPECT_FALSE(storage()->IsGAIAPictureLoaded(key_1));
+  EXPECT_TRUE(storage()->cached_avatar_images_loading_.empty());
+  EXPECT_TRUE(storage()->pending_avatar_picture_saves_.empty());
+  EXPECT_EQ(entry_2->GetLastDownloadedGAIAPictureUrlWithSize(),
+            "GAIA_IMAGE_URL_NEW");
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(replacement_image, *entry_2->GetGAIAPicture()));
+}
+
+TEST_F(ProfileAttributesStorageTest,
+       RemoveProfileCancelsInFlightGAIAPictureSave) {
+  const base::FilePath path_0 = AddTestingProfile();
+  const base::FilePath path_1 = AddTestingProfile();
+  const base::FilePath path_2 = AddTestingProfile();
+  const std::string key_0 = storage()->StorageKeyFromProfilePath(path_0);
+  const std::string key_1 = storage()->StorageKeyFromProfilePath(path_1);
+
+  gfx::Image gaia_image(gfx::test::CreateImage(100, 50));
+  for (const base::FilePath& path : {path_0, path_1, path_2}) {
+    EXPECT_CALL(observer(), OnProfileAvatarChanged(path)).Times(1);
+    storage()->GetProfileAttributesWithPath(path)->SetGAIAPicture(
+        "GAIA_IMAGE_URL", gaia_image);
+  }
+  VerifyAndResetCallExpectations();
+  ASSERT_EQ(storage()->pending_avatar_picture_saves_.size(), 3u);
+
+  // Cancel in-flight saves via profile removal, deletion, and replacement.
+  AddCallExpectationsForRemoveProfile(0);
+  storage()->RemoveProfile(path_0);
+
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_1)).Times(1);
+  storage()->GetProfileAttributesWithPath(path_1)->SetGAIAPicture(std::string(),
+                                                                  gfx::Image());
+
+  gfx::Image replacement_image(gfx::test::CreateImage(64, 64));
+  EXPECT_CALL(observer(), OnProfileAvatarChanged(path_2)).Times(1);
+  storage()->GetProfileAttributesWithPath(path_2)->SetGAIAPicture(
+      "GAIA_IMAGE_URL_NEW", replacement_image);
+  VerifyAndResetCallExpectations();
+
+  // Only `path_2`'s newer save should complete and notify observers.
+  EXPECT_CALL(observer(), OnProfileHighResAvatarLoaded(path_2)).Times(1);
+  content::RunAllTasksUntilIdle();
+  VerifyAndResetCallExpectations();
+
+  EXPECT_FALSE(storage()->IsGAIAPictureLoaded(key_0));
+  EXPECT_FALSE(storage()->IsGAIAPictureLoaded(key_1));
+  EXPECT_TRUE(storage()->pending_avatar_picture_saves_.empty());
+  EXPECT_TRUE(storage()
+                  ->GetProfileAttributesWithPath(path_1)
+                  ->GetLastDownloadedGAIAPictureUrlWithSize()
+                  .empty());
+  ProfileAttributesEntry* entry_2 =
+      storage()->GetProfileAttributesWithPath(path_2);
+  EXPECT_EQ(entry_2->GetLastDownloadedGAIAPictureUrlWithSize(),
+            "GAIA_IMAGE_URL_NEW");
+  EXPECT_TRUE(
+      gfx::test::AreImagesEqual(replacement_image, *entry_2->GetGAIAPicture()));
 }
 
 TEST_F(ProfileAttributesStorageTest, EmptyGAIAInfo) {
