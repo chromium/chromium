@@ -118,9 +118,8 @@ public class ChromeTabUtils {
      * Waits for the NTP owned by the passed in tab to be fully loaded.
      *
      * @param tab The tab to be monitored for NTP loading.
-     * @deprecated Use {@code NewTabPageTestUtils#waitForNtpLoaded(Tab)}, which hops on Public
-     *     Transit at the NTP Station, or start at the NTP with an entry point such as {@code
-     *     startOnNtp()}.
+     * @deprecated Travel to the NTP Station from the current Station, or start at the NTP with an
+     *     entry point such as {@code startOnNtp()}.
      */
     // TODO(crbug.com/586569481): Remove once legacy tests that start on the NTP or open NTPs via
     // the *FromMenu() helpers use a Public Transit entry point or hop on.
