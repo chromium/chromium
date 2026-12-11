@@ -27,6 +27,10 @@ namespace content {
 class WebContents;
 }  // namespace content
 
+namespace gfx {
+class Size;
+}  // namespace gfx
+
 namespace contextual_tasks {
 class ContextualTask;
 class ContextualTasksPermissionController;
@@ -240,6 +244,10 @@ class ContextualTasksPanelController {
 
   // Announces `text` as an accessibility alert on the panel's toolbar view.
   virtual void AnnounceAlert(const std::u16string& text) = 0;
+
+  // Returns the content viewport size in DIPs (excluding the side panel border
+  // and top toolbar), or an empty size if unavailable.
+  virtual gfx::Size GetContentViewportSize() const;
 
   // Records the time to handshake complete metric for the given WebContents.
   virtual void RecordTimeToHandshakeComplete(

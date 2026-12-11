@@ -213,7 +213,7 @@ class ContextualTasksWebView::ToolbarPaneView
  public:
   ToolbarPaneView() {
     SetLayoutManager(std::make_unique<views::FillLayout>());
-    SetPreferredSize(gfx::Size(0, 46));
+    SetPreferredSize(gfx::Size(0, ContextualTasksWebView::kToolbarHeight));
   }
   ToolbarPaneView(const ToolbarPaneView&) = delete;
   ToolbarPaneView& operator=(const ToolbarPaneView&) = delete;

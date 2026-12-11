@@ -30,6 +30,8 @@
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
@@ -419,6 +421,46 @@ TEST_F(ContextualTasksPanelHostDesktopTest,
     EXPECT_EQ(counter.GetCount(ax::mojom::Event::kAlert), 1);
   }
 #endif
+
+  widget.reset();
+}
+
+TEST_F(ContextualTasksPanelHostDesktopTest,
+       GetContentViewportSizeReturnsEmptyWithoutWidgetOrBrowserView) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kContextualTasksSidePanelRearchitecture);
+
+  EXPECT_EQ(panel_host_->GetContentViewportSize(), gfx::Size());
+
+  std::unique_ptr<views::View> view =
+      panel_host_->CreateSidePanelView(*side_panel_registry_);
+  EXPECT_EQ(panel_host_->GetContentViewportSize(), gfx::Size());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopTest,
+       GetContentViewportSizeReturnsLaidOutContentSize) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kContextualTasksSidePanelRearchitecture);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 440, 700));
+  std::unique_ptr<views::View> view =
+      panel_host_->CreateSidePanelView(*side_panel_registry_);
+  views::View* container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  views::View* panel_view = container->AddChildView(std::move(view));
+  panel_view->SetBoundsRect(gfx::Rect(0, 0, 440, 700));
+  widget->LayoutRootViewIfNecessary();
+
+  EXPECT_EQ(panel_host_->GetContentViewportSize(),
+            gfx::Size(440, 700 - ContextualTasksWebView::kToolbarHeight));
+
+  // Detaching the view off-widget (e.g. when cached in `SidePanelEntry`) drops
+  // the laid-out view size so callers fall back to live window metrics.
+  std::unique_ptr<views::View> detached_view =
+      container->RemoveChildViewT(panel_view);
+  EXPECT_EQ(panel_host_->GetContentViewportSize(), gfx::Size());
 
   widget.reset();
 }

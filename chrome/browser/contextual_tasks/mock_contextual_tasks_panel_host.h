@@ -10,6 +10,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/gfx/geometry/size.h"
 
 namespace contextual_tasks {
 
@@ -39,6 +40,7 @@ class MockContextualTasksPanelHost : public ContextualTasksPanelHost {
   void SetErrorPageVisible(bool visible) override;
   bool IsErrorPageVisible() const override;
   MOCK_METHOD(void, AnnounceAlert, (const std::u16string& text), (override));
+  MOCK_METHOD(gfx::Size, GetContentViewportSize, (), (const, override));
 
  private:
   base::WeakPtr<content::WebContents> web_contents_ = nullptr;
