@@ -457,6 +457,12 @@ const FeatureEntry::FeatureParam kUniversalOptOutForceEligible[] = {
 const FeatureEntry::FeatureVariation kUniversalOptOutVariations[] = {
     {"with forced eligibility", kUniversalOptOutForceEligible, nullptr}};
 
+const FeatureEntry::FeatureParam kBlockWebGLOnGpuBlocklistOnly[] = {
+    {"blocklist_only", "true"}};
+
+const FeatureEntry::FeatureVariation kBlockWebGLVariations[] = {
+    {"on blocklisted GPUs only", kBlockWebGLOnGpuBlocklistOnly, nullptr}};
+
 #if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_CHROMEOS)
 const FeatureEntry::FeatureParam
     kDefaultBrowserStickyModal_WithSettingsIllustration[] = {
@@ -13807,7 +13813,9 @@ const FeatureEntry kFeatureEntries[] = {
 
     {"block-webgl", flag_descriptions::kBlockWebGLName,
      flag_descriptions::kBlockWebGLDescription, kOsAll,
-     FEATURE_VALUE_TYPE(features::kBlockWebGL)},
+     FEATURE_WITH_PARAMS_VALUE_TYPE(features::kBlockWebGL,
+                                    kBlockWebGLVariations,
+                                    "BlockWebGL")},
 
     {"contextual-cueing-v2-ucb-control-arm",
      flag_descriptions::kContextualCueingV2UcbControlArmName,

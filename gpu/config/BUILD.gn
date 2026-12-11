@@ -130,6 +130,8 @@ component("config") {
     "gpu_util.h",
     "skia_limits.cc",
     "skia_limits.h",
+    "webgl_renderer_block_policy.cc",
+    "webgl_renderer_block_policy.h",
     "webgpu_blocklist_impl.cc",
     "webgpu_blocklist_impl.h",
   ]

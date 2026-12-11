@@ -52,6 +52,7 @@
 #include "gpu/config/gpu_mode.h"
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/config/gpu_switches.h"
+#include "gpu/config/webgl_renderer_block_policy.h"
 #include "gpu/vulkan/buildflags.h"
 #include "services/webnn/public/mojom/features.mojom-features.h"
 #include "skia/buildflags.h"
@@ -193,10 +194,11 @@ GpuFeatureStatus GetGpuRasterizationFeatureStatus(
 
 GpuFeatureStatus GetWebGLFeatureStatus(
     const std::set<int>& blocklisted_features,
-    bool use_swift_shader) {
+    bool use_swift_shader,
+    bool is_webgl_blocked) {
   if (use_swift_shader)
     return kGpuFeatureStatusEnabled;
-  if (base::FeatureList::IsEnabled(features::kBlockWebGL)) {
+  if (is_webgl_blocked) {
     return kGpuFeatureStatusDisabled;
   }
   if (blocklisted_features.count(GPU_FEATURE_TYPE_ACCELERATED_WEBGL))
@@ -206,10 +208,11 @@ GpuFeatureStatus GetWebGLFeatureStatus(
 
 GpuFeatureStatus GetWebGL2FeatureStatus(
     const std::set<int>& blocklisted_features,
-    bool use_swift_shader) {
+    bool use_swift_shader,
+    bool is_webgl_blocked) {
   if (use_swift_shader)
     return kGpuFeatureStatusEnabled;
-  if (base::FeatureList::IsEnabled(features::kBlockWebGL)) {
+  if (is_webgl_blocked) {
     return kGpuFeatureStatusDisabled;
   }
   if (blocklisted_features.count(GPU_FEATURE_TYPE_ACCELERATED_WEBGL2))
@@ -677,10 +680,13 @@ GpuFeatureInfo ComputeGpuFeatureInfo(const GPUInfo& gpu_info,
       GetGpuRasterizationFeatureStatus(blocklisted_features, *command_line,
                                        /*use_software_gl=*/false);
 #endif
+  const bool is_webgl_blocked = !use_software_gl && IsWebGLBlocked(gpu_info);
   gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] =
-      GetWebGLFeatureStatus(blocklisted_features, use_software_gl);
+      GetWebGLFeatureStatus(blocklisted_features, use_software_gl,
+                            is_webgl_blocked);
   gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2] =
-      GetWebGL2FeatureStatus(blocklisted_features, use_software_gl);
+      GetWebGL2FeatureStatus(blocklisted_features, use_software_gl,
+                             is_webgl_blocked);
   gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGPU] =
       GetWebGPUFeatureStatus(blocklisted_features, gpu_preferences,
                              use_software_gl);
@@ -966,12 +972,13 @@ gl::GLDisplay* InitializeGLThreadSafe(base::CommandLine* command_line,
 
 bool NeedsSoftwareGLFallback(const GpuFeatureInfo& gpu_feature_info) {
   // Falling back to software GL (SwiftShader or WARP) moves the whole GPU
-  // process to software and disables GPU compositing. WebGL disabled by
-  // `features::kBlockWebGL` must not trigger that; WebGL is blocked instead.
-  const bool webgl_needs_software =
-      gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] !=
-          kGpuFeatureStatusEnabled &&
-      !base::FeatureList::IsEnabled(features::kBlockWebGL);
+  // process to software and disables GPU compositing. WebGL explicitly disabled
+  // (e.g. by `features::kBlockWebGL`) must not trigger that; WebGL is blocked
+  // instead.
+  const GpuFeatureStatus webgl_status =
+      gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL];
+  const bool webgl_needs_software = webgl_status != kGpuFeatureStatusEnabled &&
+                                    webgl_status != kGpuFeatureStatusDisabled;
   return webgl_needs_software ||
          gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_GL] !=
              kGpuFeatureStatusEnabled;

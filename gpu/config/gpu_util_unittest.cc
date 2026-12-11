@@ -364,14 +364,75 @@ TEST(GpuUtilTest, BlockWebGLDoesNotFallBackToSoftwareGL) {
     EXPECT_TRUE(NeedsSoftwareGLFallback(no_gl_feature_info));
   }
   {
-    // Without `kBlockWebGL`, WebGL that isn't enabled still falls back.
-    EXPECT_TRUE(NeedsSoftwareGLFallback(gpu_feature_info));
+    // Blocklisted WebGL (from `software_rendering_list.json`) still falls back.
+    GpuFeatureInfo blocklisted_feature_info = gpu_feature_info;
+    blocklisted_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] =
+        kGpuFeatureStatusBlocklisted;
+    EXPECT_TRUE(NeedsSoftwareGLFallback(blocklisted_feature_info));
 #if BUILDFLAG(ENABLE_SWIFTSHADER)
     base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
-    EXPECT_TRUE(EnableSwiftShaderIfNeeded(&command_line, gpu_feature_info,
+    EXPECT_TRUE(EnableSwiftShaderIfNeeded(&command_line,
+                                          blocklisted_feature_info,
                                           /*disable_software_rasterizer=*/false,
                                           /*blocklist_needs_more_info=*/false));
 #endif  // BUILDFLAG(ENABLE_SWIFTSHADER)
+  }
+}
+
+TEST(GpuUtilTest, BlockWebGLOnGpuBlocklistOnlyDisablesMatchingGpus) {
+  GPUInfo powervr_info;
+  powervr_info.gl_vendor = "Imagination Technologies";
+  powervr_info.gl_renderer = "PowerVR Rogue GE8320";
+  GPUInfo other_info;
+  other_info.gl_vendor = "ARM";
+  other_info.gl_renderer = "Mali-G78";
+  // Isolate from platform-specific `software_rendering_list.json` entries (e.g.
+  // Android rules that already blocklist WebGL for PowerVR or empty driver
+  // versions).
+  GpuPreferences gpu_preferences;
+  gpu_preferences.ignore_gpu_blocklist = true;
+  base::CommandLine command_line(base::CommandLine::NO_PROGRAM);
+  {
+    GpuFeatureInfo gpu_feature_info = ComputeGpuFeatureInfo(
+        powervr_info, gpu_preferences, &command_line, nullptr);
+    EXPECT_EQ(
+        gpu_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusEnabled);
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeatureWithParameters(
+        features::kBlockWebGL, {{"blocklist_only", "true"}});
+    GpuFeatureInfo powervr_feature_info = ComputeGpuFeatureInfo(
+        powervr_info, gpu_preferences, &command_line, nullptr);
+    EXPECT_EQ(
+        powervr_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusDisabled);
+    EXPECT_EQ(
+        powervr_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusDisabled);
+
+    // Blocking WebGL on the blocklist must not fall back to software GL.
+    EXPECT_FALSE(NeedsSoftwareGLFallback(powervr_feature_info));
+    EXPECT_FALSE(
+        EnableSwiftShaderIfNeeded(&command_line, powervr_feature_info,
+                                  /*disable_software_rasterizer=*/false,
+                                  /*blocklist_needs_more_info=*/false));
+
+    // Non-matching GPUs remain enabled, and if blocklisted by
+    // `software_rendering_list.json` still fall back to software GL.
+    GpuFeatureInfo other_feature_info = ComputeGpuFeatureInfo(
+        other_info, gpu_preferences, &command_line, nullptr);
+    EXPECT_EQ(
+        other_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL],
+        kGpuFeatureStatusEnabled);
+    EXPECT_EQ(
+        other_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL2],
+        kGpuFeatureStatusEnabled);
+
+    other_feature_info.status_values[GPU_FEATURE_TYPE_ACCELERATED_WEBGL] =
+        kGpuFeatureStatusBlocklisted;
+    EXPECT_TRUE(NeedsSoftwareGLFallback(other_feature_info));
   }
 }
 

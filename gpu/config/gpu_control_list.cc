@@ -855,8 +855,10 @@ GpuControlList::GLType GpuControlList::ProcessANGLEGLRenderer(
     std::string* vendor,
     std::string* renderer,
     std::string* version) {
+  if (gl_renderer.empty()) {
+    return kGLTypeNone;
+  }
   std::array<std::string, 3> parts;
-  DCHECK(!gl_renderer.empty());
   bool is_angle = RE2::FullMatch(gl_renderer, "ANGLE \\((.*), (.*), (.*)\\)",
                                  &(parts[0]), &(parts[1]), &(parts[2]));
   if (!is_angle) {

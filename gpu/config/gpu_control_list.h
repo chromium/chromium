@@ -327,20 +327,23 @@ class GPU_CONFIG_EXPORT GpuControlList {
     control_list_logging_name_ = control_list_logging_name;
   }
 
+  // Inspects `gl_renderer` and classifies its GL backend:
+  // - Returns `kGLTypeNone` if `gl_renderer` is empty.
+  // - Returns `kGLTypeGLES` if `gl_renderer` isn't in the format of
+  //   ANGLE(_,_,_).
+  // - Otherwise extracts vendor/renderer/version if non-null and returns
+  //   `kGLTypeANGLE_VULKAN`, `kGLTypeANGLE_GLES`, or `kGLTypeANGLE_GL`.
+  static GLType ProcessANGLEGLRenderer(std::string_view gl_renderer,
+                                       std::string* vendor = nullptr,
+                                       std::string* renderer = nullptr,
+                                       std::string* version = nullptr);
+
  protected:
   // Return false if an entry index goes beyond |total_entries|.
   static bool AreEntryIndicesValid(base::span<const uint32_t> entry_indices,
                                    size_t total_entries);
 
  private:
-  // Returns kGLTypeNone if gl_renderer is empty.
-  // Returns kGLTypeGLES if gl_renderer isn't in the format of ANGLE(_,_,_).
-  // Returns kGLTypeANGLE_VULKAN or kGLTypeANGLE_GLES otherwise.
-  static GLType ProcessANGLEGLRenderer(std::string_view gl_renderer,
-                                       std::string* vendor = nullptr,
-                                       std::string* renderer = nullptr,
-                                       std::string* version = nullptr);
-
   friend class GpuControlListEntryTest;
   friend class VersionInfoTest;
   friend class GpuControlListTest;
