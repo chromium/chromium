@@ -1033,8 +1033,8 @@ source_set("profiles_extra_parts_impl") {
   if (enable_screen_ai_service) {
     deps += [
       "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
+      "//components/accessibility/ocr",
       "//components/accessibility/screen_ai:library_provider",
     ]
   }

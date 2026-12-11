@@ -244,11 +244,11 @@ if (!is_android) {
       deps += [
         "//chrome/browser/download:test_support",
         "//chrome/browser/permissions",
-        "//chrome/browser/screen_ai:ocr_service_handler",
         "//chrome/browser/screen_ai:screen_ai_install_state",
         "//chrome/browser/ui:browser_manager_service",
         "//chrome/common/extensions/api",
         "//chrome/test/base:chrome_test_path_utils",
+        "//components/accessibility/ocr",
         "//extensions/browser:test_support",
         "//extensions/common",
         "//services/screen_ai/public/cpp:utilities",

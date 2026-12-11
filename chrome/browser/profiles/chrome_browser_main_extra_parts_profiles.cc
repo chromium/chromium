@@ -602,8 +602,8 @@
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 #include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
-#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_library_provider_impl.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 #endif
 

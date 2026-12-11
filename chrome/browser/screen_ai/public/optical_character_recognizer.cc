@@ -12,8 +12,8 @@
 #include "base/logging.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/time/time.h"
-#include "chrome/browser/screen_ai/ocr_service_handler.h"
-#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
+#include "components/accessibility/ocr/ocr_service_handler.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "content/public/browser/browser_thread.h"
 
 namespace {

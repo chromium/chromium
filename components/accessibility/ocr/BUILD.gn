@@ -1,0 +1,30 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//services/screen_ai/buildflags/features.gni")
+
+assert(enable_screen_ai_service)
+
+source_set("ocr") {
+  sources = [
+    "ocr_service_handler.cc",
+    "ocr_service_handler.h",
+    "ocr_service_handler_factory.cc",
+    "ocr_service_handler_factory.h",
+  ]
+
+  public_deps = [
+    "//base",
+    "//components/accessibility/screen_ai",
+    "//components/keyed_service/content",
+    "//mojo/public/cpp/bindings",
+    "//services/screen_ai/public/mojom",
+  ]
+
+  deps = [
+    "//components/accessibility/screen_ai:library_provider",
+    "//content/public/browser",
+    "//ui/accessibility:ax_base",
+  ]
+}

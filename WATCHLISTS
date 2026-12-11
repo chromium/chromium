@@ -2228,7 +2228,7 @@
                   '|chrome/android/modules/stack_unwinder/',
     },
     'screen_ai': {
-      'filepath': 'screen_ai',
+      'filepath': 'screen_ai|components/accessibility/ocr/',
     },
     'search_engine_choice_screen': {
       'filepath': 'chrome/browser/ui/search_engine_choice/'\

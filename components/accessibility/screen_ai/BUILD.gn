@@ -16,7 +16,7 @@ source_set("screen_ai") {
   visibility = [
     ":unit_tests",
     "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-    "//chrome/browser/screen_ai:ocr_service_handler",
+    "//components/accessibility/ocr",
   ]
 
   sources = [
@@ -51,9 +51,9 @@ source_set("library_provider") {
     ":unit_tests",
     "//chrome/browser/profiles:profiles_extra_parts_impl",
     "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-    "//chrome/browser/screen_ai:ocr_service_handler",
     "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
     "//chrome/browser/screen_ai:unit_tests",
+    "//components/accessibility/ocr",
   ]
 
   sources = [

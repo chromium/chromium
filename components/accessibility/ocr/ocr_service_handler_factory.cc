@@ -2,13 +2,13 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 
 #include <memory>
 
 #include "base/no_destructor.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/screen_ai/screen_ai_library_provider.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "content/public/browser/browser_context.h"

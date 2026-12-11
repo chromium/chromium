@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/ocr_service_handler.h"
+#include "components/accessibility/ocr/ocr_service_handler.h"
 
 #include <utility>
 

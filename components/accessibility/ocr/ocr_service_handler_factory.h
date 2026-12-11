@@ -2,8 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_
-#define CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_
+#ifndef COMPONENTS_ACCESSIBILITY_OCR_OCR_SERVICE_HANDLER_FACTORY_H_
+#define COMPONENTS_ACCESSIBILITY_OCR_OCR_SERVICE_HANDLER_FACTORY_H_
 
 #include <memory>
 
@@ -48,4 +48,4 @@ class OcrServiceHandlerFactory : public BrowserContextKeyedServiceFactory {
 
 }  // namespace screen_ai
 
-#endif  // CHROME_BROWSER_SCREEN_AI_OCR_SERVICE_HANDLER_FACTORY_H_
+#endif  // COMPONENTS_ACCESSIBILITY_OCR_OCR_SERVICE_HANDLER_FACTORY_H_

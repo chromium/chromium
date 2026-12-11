@@ -1,0 +1,7 @@
+include_rules = [
+  "+components/accessibility/screen_ai",
+  "+components/keyed_service/content",
+  "+mojo/public",
+  "+services/screen_ai/public",
+  "+ui/accessibility",
+]

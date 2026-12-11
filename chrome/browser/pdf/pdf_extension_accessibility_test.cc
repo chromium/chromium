@@ -86,9 +86,9 @@
 
 #if defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
 #include "base/scoped_observation.h"
-#include "chrome/browser/screen_ai/ocr_service_handler.h"
-#include "chrome/browser/screen_ai/ocr_service_handler_factory.h"
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
+#include "components/accessibility/ocr/ocr_service_handler.h"
+#include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "services/screen_ai/public/cpp/utilities.h"
 #endif  // defined(PDF_SEARCHIFY_INTEGRATION_TEST_ENABLED)
 

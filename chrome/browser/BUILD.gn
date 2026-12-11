@@ -2084,10 +2084,10 @@ source_set("core") {
   if (enable_screen_ai_service) {
     deps += [
       "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-      "//chrome/browser/screen_ai:ocr_service_handler",
       "//chrome/browser/screen_ai:screen_ai_downloader",
       "//chrome/browser/screen_ai:screen_ai_install_state",
       "//chrome/browser/text_detection",
+      "//components/accessibility/ocr",
       "//services/shape_detection/public/mojom",
     ]
   }
@@ -3377,7 +3377,7 @@ source_set("browser") {
   if (enable_screen_ai_service) {
     deps += [
       "//chrome/browser/screen_ai:main_content_extraction_service_handler",
-      "//chrome/browser/screen_ai:ocr_service_handler",
+      "//components/accessibility/ocr",
     ]
   }
   if (!is_android || enable_webui_ntp) {
