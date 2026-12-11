@@ -9099,3 +9099,4 @@ crbug.com/595621576 [ Win10.20h2 ] external/wpt/FileAPI/blob/Blob-constructor-la
 crbug.com/596089913 [ Linux ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
 crbug.com/596089913 [ Mac ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
 crbug.com/596089913 [ Win ] external/wpt/navigation-api/navigate-event/navigate-history-traversal-during-onnavigate.html [ Failure Pass ]
+crbug.com/590031659 [ Linux ] external/wpt/webrtc/protocol/handover-torture.html [ Crash Failure Pass Timeout ]
