@@ -62,6 +62,7 @@
 #import "ios/chrome/common/credential_provider/archivable_credential.h"
 #import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
 #import "ios/chrome/common/credential_provider/constants.h"
+#import "ios/chrome/common/credential_provider/credential_store.h"
 #import "ios/chrome/common/credential_provider/user_defaults_credential_store.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
@@ -222,21 +223,39 @@ class CredentialProviderMigratorAppAgentTest : public PlatformTest {
     return raw_web_state;
   }
 
-  // Writes `credentials` to the shared App Group temporal credential store and
-  // waits until persistence completes.
-  void SaveCredentialsToTemporalStore(
-      NSArray<ArchivableCredential*>* credentials) {
+  // Returns a new store reading the shared temporal credential storage.
+  id<MutableCredentialStore> CreateTemporalStore() {
     NSString* key = AppGroupUserDefaultsCredentialProviderNewCredentials();
-    UserDefaultsCredentialStore* store = [[UserDefaultsCredentialStore alloc]
+    return [[UserDefaultsCredentialStore alloc]
         initWithUserDefaults:app_group::GetGroupUserDefaults()
                          key:key];
+  }
+
+  // Writes `credentials` to `store` and waits until persistence completes.
+  [[nodiscard]] testing::AssertionResult SaveCredentialsToStore(
+      NSArray<ArchivableCredential*>* credentials,
+      id<MutableCredentialStore> store) {
+    if (!store) {
+      return testing::AssertionFailure() << "store is nil";
+    }
     for (ArchivableCredential* credential in credentials) {
       [store addCredential:credential];
     }
     base::test::TestFuture<NSError*> save_future;
     [store saveDataWithCompletion:base::CallbackToBlock(
                                       save_future.GetCallback())];
-    ASSERT_FALSE(save_future.Get());
+    if (NSError* error = save_future.Get()) {
+      return testing::AssertionFailure()
+             << base::SysNSStringToUTF8(error.localizedDescription);
+    }
+    return testing::AssertionSuccess();
+  }
+
+  // Writes `credentials` to the shared temporal credential store and waits
+  // until persistence completes.
+  [[nodiscard]] testing::AssertionResult SaveCredentialsToTemporalStore(
+      NSArray<ArchivableCredential*>* credentials) {
+    return SaveCredentialsToStore(credentials, CreateTemporalStore());
   }
 
   // Creates a passkey `ArchivableCredential` whose `creation_time` defaults to
@@ -292,7 +311,7 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
 
   ArchivableCredential* credential = FreshPasskeyCredential(
       {.gaia = identity_.gaiaId.ToNSString(), .username = @"alice"});
-  SaveCredentialsToTemporalStore(@[ credential ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(@[ credential ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
@@ -350,7 +369,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .credential_id = TestDataFromString("credIdNewer_0016"),
       .creation_time = (now - base::Seconds(1)).InMillisecondsSinceUnixEpoch(),
   });
-  SaveCredentialsToTemporalStore(@[ older_credential, newer_credential ]);
+  ASSERT_TRUE(
+      SaveCredentialsToTemporalStore(@[ older_credential, newer_credential ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
@@ -386,8 +406,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* active_infobar_manager =
       InfoBarManagerImpl::FromWebState(active_web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   // Stage both scene activation levels while `app_state_` is below `kFinal` so
   // `SceneObservingAppAgent` does not fire `appDidEnterForeground` prematurely
@@ -422,8 +442,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* inactive_infobar_manager =
       InfoBarManagerImpl::FromWebState(visible_inactive_web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   [app_state_ updateInitStage:AppInitStage::kStart];
   active_scene.activationLevel = SceneActivationLevelForegroundActive;
@@ -450,8 +470,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* infobar_manager =
       InfoBarManagerImpl::FromWebState(incognito_web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
@@ -499,18 +519,13 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .username = @"managed_user",
       .credential_id = TestDataFromString("credIdManaged016"),
   });
-  SaveCredentialsToTemporalStore(
-      @[ updated_credential, managed_new_credential ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ updated_credential, managed_new_credential ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
-  NSString* key = AppGroupUserDefaultsCredentialProviderNewCredentials();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    UserDefaultsCredentialStore* store = [[UserDefaultsCredentialStore alloc]
-        initWithUserDefaults:app_group::GetGroupUserDefaults()
-                         key:key];
-    return store.credentials.count == 1u;
-  }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return CreateTemporalStore().credentials.count == 1u; }));
 
   TestProfileIOS* managed_profile =
       profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
@@ -562,8 +577,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* infobar_manager =
       InfoBarManagerImpl::FromWebState(web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
@@ -606,8 +621,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* ready_infobar_manager =
       InfoBarManagerImpl::FromWebState(ready_web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   [app_state_ updateInitStage:AppInitStage::kStart];
   unready_active_scene.activationLevel = SceneActivationLevelForegroundActive;
@@ -647,7 +662,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .sync_id = TestDataFromString("syncIdManaged016"),
       .credential_id = TestDataFromString("credIdManaged016"),
   });
-  SaveCredentialsToTemporalStore(@[ personal_credential, managed_credential ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ personal_credential, managed_credential ]));
 
   // Start `profile_` migration synchronously (`passkey_model_` receives the
   // passkey and `saveDataWithCompletion:` runs asynchronously), then sign out
@@ -721,18 +737,13 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .sync_id = TestDataFromString("syncIdManaged016"),
       .credential_id = TestDataFromString("credIdManaged016"),
   });
-  SaveCredentialsToTemporalStore(
-      @[ stale_credential, managed_fresh_credential ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ stale_credential, managed_fresh_credential ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
 
-  NSString* key = AppGroupUserDefaultsCredentialProviderNewCredentials();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    UserDefaultsCredentialStore* store = [[UserDefaultsCredentialStore alloc]
-        initWithUserDefaults:app_group::GetGroupUserDefaults()
-                         key:key];
-    return store.credentials.count == 1u;
-  }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return CreateTemporalStore().credentials.count == 1u; }));
 
   TestProfileIOS* managed_profile =
       profile_manager_.AddManagedProfileForGaiaIDWithBuilder(
@@ -832,8 +843,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .username = @"managed_user",
       .credential_id = TestDataFromString("credIdManaged016"),
   });
-  SaveCredentialsToTemporalStore(
-      @[ personal_password, personal_passkey, managed_passkey ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ personal_password, personal_passkey, managed_passkey ]));
 
   [app_state_ updateInitStage:AppInitStage::kStart];
   scene.activationLevel = SceneActivationLevelForegroundActive;
@@ -846,13 +857,9 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   // is migrated immediately to the account password store. Wait for both
   // profiles' serialized `NSUserDefaults` saves to finish regardless of random
   // profile UUID iteration order.
-  NSString* key = AppGroupUserDefaultsCredentialProviderNewCredentials();
   ASSERT_TRUE(base::test::RunUntil([&]() {
-    UserDefaultsCredentialStore* store = [[UserDefaultsCredentialStore alloc]
-        initWithUserDefaults:app_group::GetGroupUserDefaults()
-                         key:key];
     return managed_infobar_manager->infobars().size() == 1u &&
-           store.credentials.count == 1u;
+           CreateTemporalStore().credentials.count == 1u;
   }));
   EXPECT_TRUE(infobar_manager->infobars().empty());
 
@@ -873,9 +880,6 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   // Add a second password while `profile_` is still awaiting `passkey_model_`
   // readiness and verify re-foregrounding migrates it via
   // `-checkForNewCredentials`.
-  UserDefaultsCredentialStore* cpe_store = [[UserDefaultsCredentialStore alloc]
-      initWithUserDefaults:app_group::GetGroupUserDefaults()
-                       key:key];
   ArchivableCredential* followup_password = [[ArchivableCredential alloc]
                initWithFavicon:nil
                           gaia:identity_.gaiaId.ToNSString()
@@ -888,23 +892,15 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
                       username:@"alice_pw_2"
                           note:nil
                   lastUsedTime:0];
-  [cpe_store addCredential:followup_password];
-  base::test::TestFuture<NSError*> cpe_save_future;
-  [cpe_store saveDataWithCompletion:base::CallbackToBlock(
-                                        cpe_save_future.GetCallback())];
-  ASSERT_FALSE(cpe_save_future.Get());
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(@[ followup_password ]));
 
   [app_agent_ appDidEnterForeground];
 
   // Wait for the follow-up password removal to finish persisting to
   // `NSUserDefaults` across both profiles' serialized store passes before
   // inspecting logins or signalling `PasskeyModel` initialization failure.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    UserDefaultsCredentialStore* store = [[UserDefaultsCredentialStore alloc]
-        initWithUserDefaults:app_group::GetGroupUserDefaults()
-                         key:key];
-    return store.credentials.count == 1u;
-  }));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return CreateTemporalStore().credentials.count == 1u; }));
 
   stored_logins =
       password_manager::GetAllLoginsSync(personal_account_store.get());
@@ -918,10 +914,7 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   passkey_model_->SetReady(false);
   EXPECT_TRUE(infobar_manager->infobars().empty());
 
-  UserDefaultsCredentialStore* remaining_store =
-      [[UserDefaultsCredentialStore alloc]
-          initWithUserDefaults:app_group::GetGroupUserDefaults()
-                           key:key];
+  id<MutableCredentialStore> remaining_store = CreateTemporalStore();
   ASSERT_EQ(1u, remaining_store.credentials.count);
   EXPECT_NSEQ(@"personal_passkey_record",
               remaining_store.credentials[0].recordIdentifier);
@@ -958,8 +951,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
   InfoBarManagerImpl* infobar_manager =
       InfoBarManagerImpl::FromWebState(web_state);
 
-  SaveCredentialsToTemporalStore(
-      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ FreshPasskeyCredential({.gaia = identity_.gaiaId.ToNSString()}) ]));
 
   scene.activationLevel = SceneActivationLevelForegroundActive;
   EXPECT_TRUE(infobar_manager->infobars().empty());
@@ -1013,7 +1006,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .username = @"second_user",
       .credential_id = TestDataFromString("credIdSecond0016"),
   });
-  SaveCredentialsToTemporalStore(@[ first_credential, second_credential ]);
+  ASSERT_TRUE(
+      SaveCredentialsToTemporalStore(@[ first_credential, second_credential ]));
 
   // Start `identity_`'s migration synchronously (`saveDataWithCompletion:` is
   // now in flight in `kSaving`), then switch `profile_` to `second_identity`
@@ -1075,7 +1069,8 @@ TEST_F(CredentialProviderMigratorAppAgentTest,
       .gaia = identity_.gaiaId.ToNSString(),
       .record_identifier = @"bounce_passkey_record",
   });
-  SaveCredentialsToTemporalStore(@[ password_credential, deferred_passkey ]);
+  ASSERT_TRUE(SaveCredentialsToTemporalStore(
+      @[ password_credential, deferred_passkey ]));
 
   // Foregrounding migrates `password_credential` immediately and enters
   // `kSaving` while `deferred_passkey` remains in `NSUserDefaults`. Bounce

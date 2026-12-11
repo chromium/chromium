@@ -6,6 +6,7 @@
 
 #import <memory>
 #import <optional>
+#import <utility>
 
 #import "base/functional/callback_helpers.h"
 #import "base/strings/sys_string_conversions.h"
@@ -20,8 +21,10 @@
 #import "ios/chrome/browser/credential_provider/model/archivable_credential+password_form.h"
 #import "ios/chrome/common/credential_provider/archivable_credential+passkey.h"
 #import "ios/chrome/common/credential_provider/archivable_credential_test_util.h"
+#import "ios/chrome/common/credential_provider/credential_store.h"
 #import "ios/chrome/common/credential_provider/user_defaults_credential_store.h"
 #import "testing/gmock/include/gmock/gmock.h"
+#import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "url/gurl.h"
@@ -63,6 +66,42 @@ class CredentialProviderMigratorTest : public PlatformTest {
   void SetUp() override { [user_defaults_ removeObjectForKey:store_key_]; }
   void TearDown() override { [user_defaults_ removeObjectForKey:store_key_]; }
 
+  // Returns a new store reading the temporal storage.
+  id<MutableCredentialStore> CreateStore() {
+    return
+        [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
+                                                              key:store_key_];
+  }
+
+  // Persists `store` and waits until the save completes.
+  [[nodiscard]] testing::AssertionResult SaveStore(
+      id<MutableCredentialStore> store) {
+    if (!store) {
+      return testing::AssertionFailure() << "store is nil";
+    }
+    base::test::TestFuture<NSError*> save_future;
+    [store saveDataWithCompletion:base::CallbackToBlock(
+                                      save_future.GetCallback())];
+    if (NSError* error = save_future.Get()) {
+      return testing::AssertionFailure()
+             << SysNSStringToUTF8(error.localizedDescription);
+    }
+    return testing::AssertionSuccess();
+  }
+
+  // Returns a migrator reading the temporal storage.
+  CredentialProviderMigrator* CreateMigrator(
+      NSString* gaia,
+      scoped_refptr<password_manager::PasswordStoreInterface> password_store,
+      webauthn::PasskeyModel* passkey_store) {
+    return [[CredentialProviderMigrator alloc]
+        initWithUserDefaults:user_defaults_
+                         key:store_key_
+                        gaia:gaia
+               passwordStore:std::move(password_store)
+                passkeyStore:passkey_store];
+  }
+
   NSUserDefaults* user_defaults_ = [NSUserDefaults standardUserDefaults];
   NSString* store_key_ = @"store_key";
   scoped_refptr<MockPasswordStoreInterface> mock_store_ =
@@ -81,24 +120,15 @@ class CredentialProviderMigratorTest : public PlatformTest {
 // Tests basic migration for 1 password credential.
 TEST_F(CredentialProviderMigratorTest, Migration) {
   // Create temp store and add 1 credential.
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasswordCredential();
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator to be tested.
   CredentialProviderMigrator* migrator =
-      [[CredentialProviderMigrator alloc] initWithUserDefaults:user_defaults_
-                                                           key:store_key_
-                                                          gaia:nil
-                                                 passwordStore:mock_store_
-                                                  passkeyStore:nil];
+      CreateMigrator(/*gaia=*/nil, mock_store_, /*passkey_store=*/nullptr);
   ASSERT_TRUE(migrator);
 
   // Start migration.
@@ -112,9 +142,7 @@ TEST_F(CredentialProviderMigratorTest, Migration) {
   EXPECT_THAT(*result, IsEmpty());
 
   // Reload temp store.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   // Verify credentials are empty.
   EXPECT_EQ(store.credentials.count, 0u);
 }
@@ -122,24 +150,15 @@ TEST_F(CredentialProviderMigratorTest, Migration) {
 // Tests basic migration for 1 passkey credential.
 TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
   // Create temp store and add 1 credential.
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasskeyCredential();
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator to be tested.
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   ASSERT_TRUE(migrator);
 
   histogram_tester_.ExpectBucketCount(
@@ -163,9 +182,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
       "Passkeys.IOSMigration", PasskeysMigrationStatus::kPasskeyCreated, 1);
 
   // Reload temp store.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   // Verify credentials are empty.
   EXPECT_EQ(store.credentials.count, 0u);
 
@@ -186,10 +203,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
   // Try to only update the last used time.
   credential.lastUsedTime = kDefaultLastUsedTime + 10;
   [store updateCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   histogram_tester_.ExpectBucketCount(
@@ -197,12 +211,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
 
   base::test::TestFuture<CredentialMigrationResult> update_future;
 
-  migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  migrator = CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
 
   [migrator startMigrationWithCompletion:update_future.GetCallback()];
   CredentialMigrationResult update_result = update_future.Take();
@@ -214,9 +223,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
       "Passkeys.IOSMigration", PasskeysMigrationStatus::kPasskeyUpdated, 1);
 
   // Reload temp store.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   // Verify credentials are empty.
   EXPECT_EQ(store.credentials.count, 0u);
 
@@ -232,26 +239,17 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigration) {
 // Tests basic migration for 1 passkey credential.
 TEST_F(CredentialProviderMigratorTest, InvalidPasskeyMigration) {
   // Create temp store and add 1 credential.
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   id<Credential> invalidCredential =
       TestPasskeyCredential(TestPasskeyCredentialOverrides{.rp_id = nil});
 
   [store addCredential:invalidCredential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator to be tested.
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   ASSERT_TRUE(migrator);
 
   histogram_tester_.ExpectBucketCount(
@@ -269,9 +267,7 @@ TEST_F(CredentialProviderMigratorTest, InvalidPasskeyMigration) {
       "Passkeys.IOSMigration", PasskeysMigrationStatus::kInvalidPasskey, 1);
 
   // Reload temp store.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   // Verify credentials are empty.
   EXPECT_EQ(store.credentials.count, 0u);
 
@@ -282,26 +278,17 @@ TEST_F(CredentialProviderMigratorTest, InvalidPasskeyMigration) {
 }
 
 TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesHidden) {
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
 
   // `TestPasskeyCredential()` is created with hidden = NO.
   ArchivableCredential* credential = TestPasskeyCredential();
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator.
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   ASSERT_TRUE(migrator);
 
   histogram_tester_.ExpectBucketCount(
@@ -324,30 +311,20 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesHidden) {
   EXPECT_FALSE(passkeys[0].has_hidden_time());
 
   // Verify temporal store is empty.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 
   // Add the same credential back to the store, but this time set `hidden: YES`.
   credential.hidden = YES;
   credential.hiddenTime = kDefaultLastUsedTime;
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Start migration again.
   base::test::TestFuture<CredentialMigrationResult> update_future;
 
-  migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  migrator = CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
 
   [migrator startMigrationWithCompletion:update_future.GetCallback()];
   CredentialMigrationResult update_result = update_future.Take();
@@ -356,9 +333,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesHidden) {
   EXPECT_THAT(*update_result, IsEmpty());
 
   // Verify temporal store is empty again.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 
   // Verify we still have only 1 passkey, but it's hidden now.
@@ -389,24 +364,15 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationRestoresHiddenPasskey) {
   ASSERT_TRUE(passkeys[0].hidden());
 
   // Add the credential to the store with `hidden: NO`.
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   credential.hidden = NO;
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator.
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   ASSERT_TRUE(migrator);
 
   histogram_tester_.ExpectBucketCount(
@@ -422,9 +388,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationRestoresHiddenPasskey) {
   EXPECT_THAT(*result, IsEmpty());
 
   // Verify temporal store is empty.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 
   // Verify passkey is restored (not hidden).
@@ -439,24 +403,15 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationRestoresHiddenPasskey) {
 }
 
 TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   ArchivableCredential* credential = TestPasskeyCredential();
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Create the migrator and start the initial migration.
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   ASSERT_TRUE(migrator);
 
   histogram_tester_.ExpectBucketCount(
@@ -479,29 +434,19 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
             SysNSStringToUTF8(kDefaultUserDisplayName));
 
   // Verify temporal store is empty.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 
   // Add the same credential with a new username.
   credential.username = @"newUsername";
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil)
-        << SysNSStringToUTF8([error localizedDescription]);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   // Start migration again.
   base::test::TestFuture<CredentialMigrationResult> update_future;
 
-  migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  migrator = CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
 
   [migrator startMigrationWithCompletion:update_future.GetCallback()];
   CredentialMigrationResult update_result = update_future.Take();
@@ -510,9 +455,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
   EXPECT_THAT(*update_result, IsEmpty());
 
   // Verify temporal store is empty again.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 
   // Verify there is still 1 passkey, but with an updated username and the same
@@ -532,9 +475,7 @@ TEST_F(CredentialProviderMigratorTest, PasskeyMigrationUpdatesUsername) {
 // Tests that credentials with a mismatching GAIA ID are ignored.
 TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
   // Create temp store and add 2 credentials: 1 matching, 1 mismatching.
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   id<Credential> matchingCredential = TestPasswordCredential(kDefaultGaia);
   // Use unique identifiers for the mismatching credential.
   id<Credential> mismatchingCredential = [[ArchivableCredential alloc]
@@ -551,18 +492,12 @@ TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
                   lastUsedTime:0];
   [store addCredential:matchingCredential];
   [store addCredential:mismatchingCredential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 2u);
 
   // Create the migrator with the matching GAIA ID.
   CredentialProviderMigrator* migrator =
-      [[CredentialProviderMigrator alloc] initWithUserDefaults:user_defaults_
-                                                           key:store_key_
-                                                          gaia:kDefaultGaia
-                                                 passwordStore:mock_store_
-                                                  passkeyStore:nil];
+      CreateMigrator(kDefaultGaia, mock_store_, /*passkey_store=*/nullptr);
 
   // Start migration. Only the matching one should be migrated.
   PasswordForm expected = PasswordFormFromCredential(matchingCredential);
@@ -574,9 +509,7 @@ TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
   EXPECT_THAT(*result, IsEmpty());
 
   // Reload temp store.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   // Verify only 1 credential remains (the mismatching one).
   EXPECT_EQ(store.credentials.count, 1u);
   EXPECT_NSEQ(store.credentials[0].gaia, kMismatchingGaia);
@@ -585,22 +518,14 @@ TEST_F(CredentialProviderMigratorTest, MigrationFiltersByGaiaID) {
 // Tests that credentials with a nil GAIA ID are migrated if the migrator's
 // GAIA ID is also nil.
 TEST_F(CredentialProviderMigratorTest, MigrationAllowsNilGaiaID) {
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   id<Credential> credential = TestPasswordCredential(nil);
   [store addCredential:credential];
-  [store saveDataWithCompletion:^(NSError* error) {
-    EXPECT_TRUE(error == nil);
-  }];
+  ASSERT_TRUE(SaveStore(store));
   EXPECT_EQ(store.credentials.count, 1u);
 
   CredentialProviderMigrator* migrator =
-      [[CredentialProviderMigrator alloc] initWithUserDefaults:user_defaults_
-                                                           key:store_key_
-                                                          gaia:nil
-                                                 passwordStore:mock_store_
-                                                  passkeyStore:nil];
+      CreateMigrator(/*gaia=*/nil, mock_store_, /*passkey_store=*/nullptr);
 
   PasswordForm expected = PasswordFormFromCredential(credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected), _));
@@ -610,9 +535,7 @@ TEST_F(CredentialProviderMigratorTest, MigrationAllowsNilGaiaID) {
   ASSERT_TRUE(result.has_value());
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(store.credentials.count, 0u);
 }
 
@@ -620,11 +543,7 @@ TEST_F(CredentialProviderMigratorTest, MigrationAllowsNilGaiaID) {
 // returns `kCredentialProviderMigratorErrorAlreadyRunning`.
 TEST_F(CredentialProviderMigratorTest, AlreadyRunningReturnsError) {
   CredentialProviderMigrator* migrator =
-      [[CredentialProviderMigrator alloc] initWithUserDefaults:user_defaults_
-                                                           key:store_key_
-                                                          gaia:nil
-                                                 passwordStore:mock_store_
-                                                  passkeyStore:nil];
+      CreateMigrator(/*gaia=*/nil, mock_store_, /*passkey_store=*/nullptr);
 
   base::test::TestFuture<CredentialMigrationResult> first_future;
   [migrator startMigrationWithCompletion:first_future.GetCallback()];
@@ -679,29 +598,20 @@ TEST_F(CredentialProviderMigratorTest,
   ArchivableCredential* password_credential =
       TestPasswordCredential(kDefaultGaia);
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:existing_passkey];
   [store addCredential:created_passkey_1];
   [store addCredential:invalid_passkey];
   [store addCredential:password_credential];
   [store addCredential:created_passkey_2];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(password_credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected_password), _));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   CredentialMigrationResult result = migration_future.Take();
@@ -724,26 +634,17 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:password_credential];
   [store addCredential:passkey_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(password_credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected_password), _));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -768,9 +669,7 @@ TEST_F(CredentialProviderMigratorTest,
   histogram_tester_.ExpectUniqueSample(
       "Passkeys.IOSMigration", PasskeysMigrationStatus::kPasskeyCreated, 1);
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(0u, store.credentials.count);
 }
 
@@ -787,26 +686,17 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"other_passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:password_credential];
   [store addCredential:other_account_passkey];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(password_credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected_password), _));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -815,9 +705,7 @@ TEST_F(CredentialProviderMigratorTest,
       << SysNSStringToUTF8(result.error().localizedDescription);
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_NSEQ(kMismatchingGaia, store.credentials[0].gaia);
 }
@@ -835,26 +723,17 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:password_credential];
   [store addCredential:passkey_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(password_credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected_password), _));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -872,9 +751,7 @@ TEST_F(CredentialProviderMigratorTest,
       IsEmpty());
   histogram_tester_.ExpectTotalCount("Passkeys.IOSMigration", 0);
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_TRUE([store.credentials[0] isPasskey]);
   EXPECT_NSEQ(@"passkey_record", store.credentials[0].recordIdentifier);
@@ -894,26 +771,17 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:password_credential];
   [store addCredential:passkey_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(password_credential);
   EXPECT_CALL(*mock_store_, AddLogin(EqStoredCredential(expected_password), _));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:passkey_model.get()];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, passkey_model.get());
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -927,9 +795,7 @@ TEST_F(CredentialProviderMigratorTest,
       << SysNSStringToUTF8(result.error().localizedDescription);
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_TRUE([store.credentials[0] isPasskey]);
 }
@@ -946,21 +812,12 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:passkey_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:passkey_model.get()];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, passkey_model.get());
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -972,9 +829,7 @@ TEST_F(CredentialProviderMigratorTest,
       << SysNSStringToUTF8(result.error().localizedDescription);
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_NSEQ(@"passkey_record", store.credentials[0].recordIdentifier);
 }
@@ -985,28 +840,19 @@ TEST_F(CredentialProviderMigratorTest,
 TEST_F(CredentialProviderMigratorTest,
        RestartAfterPasskeyModelShutdownBetweenMigrationsCompletesCleanly) {
   auto passkey_model = std::make_unique<webauthn::TestPasskeyModel>();
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:passkey_model.get()];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, passkey_model.get());
   base::test::TestFuture<CredentialMigrationResult> first_future;
   [migrator startMigrationWithCompletion:first_future.GetCallback()];
   ASSERT_TRUE(first_future.Take().has_value());
 
   passkey_model.reset();
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:TestPasskeyCredential({
                            .record_identifier = @"passkey_record",
                        })];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   base::test::TestFuture<CredentialMigrationResult> second_future;
   [migrator startMigrationWithCompletion:second_future.GetCallback()];
@@ -1015,9 +861,7 @@ TEST_F(CredentialProviderMigratorTest,
       << SysNSStringToUTF8(result.error().localizedDescription);
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_NSEQ(@"passkey_record", store.credentials[0].recordIdentifier);
 }
@@ -1034,21 +878,12 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"initial_passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:initial_passkey];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   ASSERT_FALSE(migration_future.IsReady());
@@ -1061,15 +896,10 @@ TEST_F(CredentialProviderMigratorTest,
       .gaia = kMismatchingGaia,
       .record_identifier = @"other_account_passkey_record",
   });
-  UserDefaultsCredentialStore* cpe_store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> cpe_store = CreateStore();
   [cpe_store addCredential:concurrent_password];
   [cpe_store addCredential:other_account_passkey];
-  base::test::TestFuture<NSError*> cpe_save_future;
-  [cpe_store saveDataWithCompletion:base::CallbackToBlock(
-                                        cpe_save_future.GetCallback())];
-  ASSERT_FALSE(cpe_save_future.Get());
+  ASSERT_TRUE(SaveStore(cpe_store));
 
   PasswordForm expected_password =
       PasswordFormFromCredential(concurrent_password);
@@ -1089,9 +919,7 @@ TEST_F(CredentialProviderMigratorTest,
       << SysNSStringToUTF8(result.error().localizedDescription);
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(2u, store.credentials.count);
   EXPECT_TRUE([store credentialWithRecordIdentifier:@"initial_passkey_record"]);
   EXPECT_TRUE(
@@ -1152,18 +980,13 @@ TEST_F(CredentialProviderMigratorTest,
       .credential_id = TestDataFromString("credIdAccount316"),
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:passkey_1];
   [store addCredential:password_2];
   [store addCredential:passkey_2];
   [store addCredential:password_3];
   [store addCredential:passkey_3];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   webauthn::TestPasskeyModel passkey_model_1;
   auto passkey_model_2 = std::make_unique<webauthn::TestPasskeyModel>();
@@ -1181,24 +1004,12 @@ TEST_F(CredentialProviderMigratorTest,
   EXPECT_CALL(*mock_store_3,
               AddLogin(EqStoredCredential(expected_password_3), _));
 
-  CredentialProviderMigrator* migrator_1 = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:gaia_1
-             passwordStore:mock_store_
-              passkeyStore:&passkey_model_1];
-  CredentialProviderMigrator* migrator_2 = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:gaia_2
-             passwordStore:mock_store_2
-              passkeyStore:passkey_model_2.get()];
-  CredentialProviderMigrator* migrator_3 = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:gaia_3
-             passwordStore:mock_store_3
-              passkeyStore:&passkey_model_3];
+  CredentialProviderMigrator* migrator_1 =
+      CreateMigrator(gaia_1, mock_store_, &passkey_model_1);
+  CredentialProviderMigrator* migrator_2 =
+      CreateMigrator(gaia_2, mock_store_2, passkey_model_2.get());
+  CredentialProviderMigrator* migrator_3 =
+      CreateMigrator(gaia_3, mock_store_3, &passkey_model_3);
 
   base::test::TestFuture<CredentialMigrationResult> future_1;
   base::test::TestFuture<CredentialMigrationResult> future_2;
@@ -1229,9 +1040,7 @@ TEST_F(CredentialProviderMigratorTest,
 
   // `passkey_1` and `password_3` were migrated and removed, while `password_2`,
   // `passkey_2`, and `passkey_3` remain preserved in `NSUserDefaults`.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(3u, store.credentials.count);
   EXPECT_TRUE([store credentialWithRecordIdentifier:@"password_2"]);
   EXPECT_TRUE([store credentialWithRecordIdentifier:@"passkey_2"]);
@@ -1250,21 +1059,12 @@ TEST_F(CredentialProviderMigratorTest,
       .credential_id = TestDataFromString("credIdCreated116"),
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:passkey_1];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
 
@@ -1286,22 +1086,12 @@ TEST_F(CredentialProviderMigratorTest,
       .sync_id = TestDataFromString("syncIdDeferred16"),
       .credential_id = TestDataFromString("credIdDeferred16"),
   });
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   [store addCredential:deferred_passkey];
-  base::test::TestFuture<NSError*> deferred_save_future;
-  [store saveDataWithCompletion:base::CallbackToBlock(
-                                    deferred_save_future.GetCallback())];
-  ASSERT_FALSE(deferred_save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
   CredentialProviderMigrator* deferred_migrator =
-      [[CredentialProviderMigrator alloc]
-          initWithUserDefaults:user_defaults_
-                           key:store_key_
-                          gaia:kDefaultGaia
-                 passwordStore:mock_store_
-                  passkeyStore:&test_passkey_model_];
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> deferred_future;
   [deferred_migrator
       startMigrationWithCompletion:deferred_future.GetCallback()];
@@ -1312,9 +1102,7 @@ TEST_F(CredentialProviderMigratorTest,
   ASSERT_TRUE(cancelled_result.has_value());
   EXPECT_THAT(*cancelled_result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   ASSERT_EQ(1u, store.credentials.count);
   EXPECT_NSEQ(@"deferred_passkey", store.credentials[0].recordIdentifier);
 }
@@ -1361,21 +1149,12 @@ TEST_F(CredentialProviderMigratorTest,
   shadowed_credential.username = @"updated_shadowed_user";
   shadowed_credential.lastUsedTime = kDefaultLastUsedTime + 100;
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:shadowed_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   CredentialMigrationResult result = migration_future.Take();
@@ -1384,9 +1163,7 @@ TEST_F(CredentialProviderMigratorTest,
   EXPECT_THAT(*result, IsEmpty());
 
   // The stale shadowed update was evicted from `NSUserDefaults`.
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(0u, store.credentials.count);
 
   // Neither the shadowed passkey nor the active passkey was mutated or
@@ -1456,23 +1233,14 @@ TEST_F(CredentialProviderMigratorTest,
       .creation_time = 2000,
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:existing_credential];
   [store addCredential:created_newer];
   [store addCredential:created_older];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   CredentialMigrationResult result = migration_future.Take();
@@ -1481,9 +1249,7 @@ TEST_F(CredentialProviderMigratorTest,
   EXPECT_EQ("created_older_user", (*result)[0].user_name());
   EXPECT_EQ("created_newer_user", (*result)[1].user_name());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(0u, store.credentials.count);
 
   // Only `created_newer` remains active after chronological import, and
@@ -1526,30 +1292,19 @@ TEST_F(CredentialProviderMigratorTest,
   test_passkey_model_.AddNewPasskeyForTesting(stored_passkey);
 
   credential.username = @"signal_api_username";
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   CredentialMigrationResult result = migration_future.Take();
   ASSERT_TRUE(result.has_value());
   EXPECT_THAT(*result, IsEmpty());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(0u, store.credentials.count);
 
   std::optional<sync_pb::WebauthnCredentialSpecifics> after_passkey =
@@ -1585,22 +1340,13 @@ TEST_F(CredentialProviderMigratorTest,
       .creation_time = 2000,
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:second_entry];
   [store addCredential:first_entry];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   base::test::TestFuture<CredentialMigrationResult> migration_future;
   [migrator startMigrationWithCompletion:migration_future.GetCallback()];
   CredentialMigrationResult result = migration_future.Take();
@@ -1608,9 +1354,7 @@ TEST_F(CredentialProviderMigratorTest,
   ASSERT_THAT(*result, SizeIs(1));
   EXPECT_EQ("initial_dup_user", (*result)[0].user_name());
 
-  store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  store = CreateStore();
   EXPECT_EQ(0u, store.credentials.count);
 
   std::vector<sync_pb::WebauthnCredentialSpecifics> stored_passkeys =
@@ -1633,21 +1377,12 @@ TEST_F(CredentialProviderMigratorTest,
       .record_identifier = @"passkey_record",
   });
 
-  UserDefaultsCredentialStore* store =
-      [[UserDefaultsCredentialStore alloc] initWithUserDefaults:user_defaults_
-                                                            key:store_key_];
+  id<MutableCredentialStore> store = CreateStore();
   [store addCredential:passkey_credential];
-  base::test::TestFuture<NSError*> save_future;
-  [store
-      saveDataWithCompletion:base::CallbackToBlock(save_future.GetCallback())];
-  ASSERT_FALSE(save_future.Get());
+  ASSERT_TRUE(SaveStore(store));
 
-  CredentialProviderMigrator* migrator = [[CredentialProviderMigrator alloc]
-      initWithUserDefaults:user_defaults_
-                       key:store_key_
-                      gaia:kDefaultGaia
-             passwordStore:mock_store_
-              passkeyStore:&test_passkey_model_];
+  CredentialProviderMigrator* migrator =
+      CreateMigrator(kDefaultGaia, mock_store_, &test_passkey_model_);
   EXPECT_FALSE([migrator checkForNewCredentials]);
 
   base::test::TestFuture<CredentialMigrationResult> migration_future;
