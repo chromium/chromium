@@ -121,7 +121,7 @@ class ReloadButton : public ToolbarButton, public ReloadControl {
   const std::unique_ptr<WaapUIMetricsRecorder> metrics_recorder_;
 
   // This may be NULL when testing.
-  raw_ptr<CommandUpdater, DanglingUntriaged> command_updater_;
+  raw_ptr<CommandUpdater> command_updater_;
 
   // Vector icons to use for both modes.
   base::raw_ref<const gfx::VectorIcon> reload_icon_;

@@ -153,6 +153,15 @@ SimpleWebViewDialog::~SimpleWebViewDialog() {
       }
     }
   }
+
+  // Destroy child views (including ReloadButton and LocationBarView) before
+  // `command_updater_` and `location_bar_model_` are destroyed.
+  back_ = nullptr;
+  forward_ = nullptr;
+  reload_ = nullptr;
+  location_bar_ = nullptr;
+  web_view_ = nullptr;
+  RemoveAllChildViews();
 }
 
 // views::View:
