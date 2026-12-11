@@ -148,7 +148,8 @@ class CONTENT_EXPORT BrowsingDataRemoverImpl
     kPrefetchCache = 18,
     kPrerenderCache = 19,
     kDownloads = 20,
-    kMaxValue = kDownloads,
+    kClientCertCache = 21,
+    kMaxValue = kClientCertCache,
   };
   // LINT.ThenChange(//tools/metrics/histograms/metadata/history/enums.xml:BrowsingDataRemoverTasks)
 

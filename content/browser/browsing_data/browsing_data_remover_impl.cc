@@ -723,6 +723,22 @@ void BrowsingDataRemoverImpl::RemoveImpl(
         delete_end_.is_null() ? base::Time::Max() : delete_end_,
         filter_builder->BuildNetworkServiceFilter(),
         CreateTaskCompletionClosureForMojo(TracingDataType::kAuthCache));
+
+    // Also clear cached client certificate decisions, which a site could probe
+    // to re-identify the user. Like cookies, they aren't separated between
+    // UNPROTECTED_WEB and other origin types, and they aren't partitioned, so
+    // they are only cleared when unpartitioned UNPROTECTED_WEB cookies are.
+    if ((origin_type_mask_ & ORIGIN_TYPE_UNPROTECTED_WEB) &&
+        !filter_builder->PartitionedCookiesOnly() &&
+        base::FeatureList::IsEnabled(
+            features::kClearClientCertCacheWithCookies)) {
+      storage_partition->GetNetworkContext()->ClearClientCertCache(
+          delete_begin_.is_null() ? base::Time::Min() : delete_begin_,
+          delete_end_.is_null() ? base::Time::Max() : delete_end_,
+          filter_builder->BuildNetworkServiceFilter(),
+          CreateTaskCompletionClosureForMojo(
+              TracingDataType::kClientCertCache));
+    }
   }
 
   //////////////////////////////////////////////////////////////////////////////
@@ -988,6 +1004,8 @@ const char* BrowsingDataRemoverImpl::GetHistogramSuffix(TracingDataType task) {
       return "PrerenderCache";
     case TracingDataType::kDownloads:
       return "Downloads";
+    case TracingDataType::kClientCertCache:
+      return "ClientCertCache";
   }
 }
 

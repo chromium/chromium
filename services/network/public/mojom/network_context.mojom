@@ -2046,6 +2046,22 @@ interface NetworkContext {
   // selection policy changes (e.g., AutoSelectCertificateForUrls).
   FlushClientCertCache();
 
+  // Clears cached client certificate decisions, including decisions to send no
+  // certificate, that were made between `start_time` (inclusive) and
+  // `end_time` (exclusive) for servers matching `filter`. Servers are matched
+  // as https://host:port URLs. If `filter` is null, decisions for all servers
+  // are cleared. Used when clearing browsing data, so that the selected time
+  // range and sites (e.g. for Clear-Site-Data) are honored, like
+  // `ClearHttpAuthCache()`.
+  //
+  // Like `FlushClientCertCache()`, this also flushes the TLS sessions of the
+  // affected servers and refreshes their connection pools; with an unbounded
+  // time range and a null `filter`, it has the same effect. Unlike
+  // `FlushClientCertCache()`, it replies once the decisions are cleared.
+  ClearClientCertCache(mojo_base.mojom.Time start_time,
+                       mojo_base.mojom.Time end_time,
+                       ClearDataFilter? filter) => ();
+
   // Clients should restrict network access for IDs using
   // `StoragePartitionImpl::RestrictNetworkForIdsInNetworkContext` instead of
   // this function. This is because `RestrictNetworkForIdsInNetworkContext`

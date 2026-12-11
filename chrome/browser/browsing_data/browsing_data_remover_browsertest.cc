@@ -1033,11 +1033,11 @@ const char kImplHistogramPrefix[] = "History.ClearBrowsingData.Duration.Task.";
 // Add data types here that support filtering and only delete data that matches
 // the BrowsingDataFilterBuilder.
 const std::vector<std::string> kSupportsOriginFilteringImpl{
-    "AuthCache",        "Downloads",           "EmbedderData",
-    "HttpCache",        "NetworkErrorLogging", "PrefetchCache",
-    "PreflightCache",   "PrerenderCache",      "ReportingCache",
-    "SharedDictionary", "StoragePartition",    "Synchronous",
-    "TrustTokens",
+    "AuthCache",      "ClientCertCache",  "Downloads",
+    "EmbedderData",   "HttpCache",        "NetworkErrorLogging",
+    "PrefetchCache",  "PreflightCache",   "PrerenderCache",
+    "ReportingCache", "SharedDictionary", "StoragePartition",
+    "Synchronous",    "TrustTokens",
 };
 const std::vector<std::string> kSupportsOriginFilteringDelegate{
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_WIN)

@@ -432,6 +432,10 @@ class TestNetworkContext : public mojom::NetworkContext {
   void FlushMatchingCachedClientCert(
       const scoped_refptr<net::X509Certificate>& certificate) override {}
   void FlushClientCertCache() override {}
+  void ClearClientCertCache(base::Time start_time,
+                            base::Time end_time,
+                            mojom::ClearDataFilterPtr filter,
+                            ClearClientCertCacheCallback callback) override {}
   void RestrictNetworkForIds(
       std::vector<mojom::IdAndAllowlistedPatternsPtr> ids_to_patternss,
       RestrictNetworkForIdsCallback callback) override {}

@@ -4,10 +4,12 @@
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
@@ -29,6 +31,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browsing_data_filter_builder.h"
 #include "content/public/browser/browsing_data_remover.h"
+#include "content/public/browser/client_certificate_delegate.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_client.h"
@@ -48,11 +51,15 @@
 #include "gpu/ipc/common/gpu_disk_cache_type.h"
 #include "net/base/features.h"
 #include "net/base/net_errors.h"
+#include "net/cert/x509_certificate.h"
 #include "net/cookies/cookie_base.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/cookie_partition_key_collection.h"
 #include "net/cookies/cookie_util.h"
 #include "net/dns/mock_host_resolver.h"
+#include "net/ssl/client_cert_identity.h"
+#include "net/ssl/ssl_private_key.h"
+#include "net/ssl/ssl_server_config.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
@@ -341,6 +348,102 @@ IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverImplBrowserTest,
 
   RemoveAndWait(BrowsingDataRemover::DATA_TYPE_COOKIES);
   EXPECT_FALSE(IsHttpAuthCacheSet());
+}
+
+// Tests clearing the client certificate decisions that the network service
+// caches for each server.
+class BrowsingDataRemoverImplClientCertBrowserTest
+    : public BrowsingDataRemoverImplBrowserTest {
+ public:
+  BrowsingDataRemoverImplClientCertBrowserTest()
+      : client_cert_server_(net::EmbeddedTestServer::TYPE_HTTPS) {
+    // The server asks for a client certificate but doesn't require one, so
+    // continuing without a certificate succeeds.
+    net::SSLServerConfig ssl_config;
+    ssl_config.client_cert_type =
+        net::SSLServerConfig::ClientCertType::OPTIONAL_CLIENT_CERT;
+    client_cert_server_.SetSSLConfig(net::EmbeddedTestServer::CERT_OK,
+                                     ssl_config);
+    client_cert_server_.AddDefaultHandlers(GetTestDataFilePath());
+    EXPECT_TRUE(client_cert_server_.Start());
+  }
+
+  // Navigates to the server, and returns whether the browser was asked to
+  // select a client certificate. If it was asked, it continues without a
+  // certificate, and the network service caches that decision for the server.
+  bool NavigateAndCheckClientCertRequested() {
+    // Close idle connections, so that the navigation makes a new connection,
+    // which only asks for a certificate if no decision is cached.
+    base::RunLoop run_loop;
+    network_context()->CloseAllConnections(run_loop.QuitClosure());
+    run_loop.Run();
+
+    bool requested = false;
+    ShellContentBrowserClient::Get()->set_select_client_certificate_callback(
+        base::BindLambdaForTesting(
+            [&](WebContents* web_contents,
+                net::SSLCertRequestInfo* cert_request_info,
+                net::ClientCertIdentityList client_certs,
+                std::unique_ptr<ClientCertificateDelegate> delegate) {
+              requested = true;
+              delegate->ContinueWithCertificate(nullptr, nullptr);
+              return base::OnceClosure();
+            }));
+    EXPECT_TRUE(
+        NavigateToURL(shell(), client_cert_server_.GetURL("/title1.html")));
+    // Don't leave behind a callback that refers to `requested`.
+    ShellContentBrowserClient::Get()->set_select_client_certificate_callback(
+        ShellContentBrowserClient::SelectClientCertificateCallback());
+    return requested;
+  }
+
+  // The server's host, which is an IP address. Like Clear-Site-Data, filters
+  // for cookies scope an IP address host as its own registrable domain.
+  std::string client_cert_server_host() const {
+    return std::string(client_cert_server_.base_url().host());
+  }
+
+ private:
+  net::EmbeddedTestServer client_cert_server_;
+};
+
+IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverImplClientCertBrowserTest,
+                       ClearClientCertCache) {
+  ASSERT_TRUE(NavigateAndCheckClientCertRequested());
+  // The decision is cached, so the browser isn't asked again.
+  ASSERT_FALSE(NavigateAndCheckClientCertRequested());
+
+  RemoveAndWait(BrowsingDataRemover::DATA_TYPE_COOKIES);
+  EXPECT_TRUE(NavigateAndCheckClientCertRequested());
+}
+
+IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverImplClientCertBrowserTest,
+                       PreserveClientCertCache) {
+  ASSERT_TRUE(NavigateAndCheckClientCertRequested());
+
+  RemoveAndWait(BrowsingDataRemover::DATA_TYPE_DOWNLOADS);
+  EXPECT_FALSE(NavigateAndCheckClientCertRequested());
+}
+
+// Site-scoped deletions, such as Clear-Site-Data, only clear the decisions for
+// the matching servers.
+IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverImplClientCertBrowserTest,
+                       ClearClientCertCacheWithFilter) {
+  ASSERT_TRUE(NavigateAndCheckClientCertRequested());
+
+  auto other_site_filter = BrowsingDataFilterBuilder::Create(
+      BrowsingDataFilterBuilder::Mode::kDelete);
+  other_site_filter->AddRegisterableDomain("example.com");
+  RemoveWithFilterAndWait(BrowsingDataRemover::DATA_TYPE_COOKIES,
+                          std::move(other_site_filter));
+  EXPECT_FALSE(NavigateAndCheckClientCertRequested());
+
+  auto server_filter = BrowsingDataFilterBuilder::Create(
+      BrowsingDataFilterBuilder::Mode::kDelete);
+  server_filter->AddRegisterableDomain(client_cert_server_host());
+  RemoveWithFilterAndWait(BrowsingDataRemover::DATA_TYPE_COOKIES,
+                          std::move(server_filter));
+  EXPECT_TRUE(NavigateAndCheckClientCertRequested());
 }
 
 IN_PROC_BROWSER_TEST_F(BrowsingDataRemoverImplBrowserTest,

@@ -193,6 +193,11 @@ BASE_FEATURE(kClampPopupBounds, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kClankStartupOptimizations, base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_ANDROID)
 
+// Kill switch for clearing cached client certificate decisions when cookies
+// are cleared.
+BASE_FEATURE(kClearClientCertCacheWithCookies,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Killswitch for treating a visually non-empty CompositorFrame in an initial
 // empty document as an access to that document, which stops the omnibox from
 // showing a renderer-initiated pending URL. See https://crbug.com/40055319.

@@ -356,6 +356,7 @@ chromium-metrics-reviews@google.com.
   <token key="Task">
     <variant name="AuthCache" summary="AuthCache"/>
     <variant name="ChannelIds" summary="ChannelIds"/>
+    <variant name="ClientCertCache" summary="ClientCertCache"/>
     <variant name="CodeCaches" summary="CodeCaches"/>
     <variant name="Downloads" summary="Downloads"/>
     <variant name="EmbedderData" summary="EmbedderData"/>

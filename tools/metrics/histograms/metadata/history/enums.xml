@@ -66,6 +66,7 @@ chromium-metrics-reviews@google.com.
   <int value="18" label="kPrefetchCache"/>
   <int value="19" label="kPrerenderCache"/>
   <int value="20" label="kDownloads"/>
+  <int value="21" label="kClientCertCache"/>
 </enum>
 
 <!-- LINT.ThenChange(//tools/metrics/histograms/metadata/history/histograms.xml:History.ClearBrowsingData.Duration.Task.Task) -->
