@@ -43,6 +43,12 @@ class TestClientCertSamlIdpMixin final : public InProcessBrowserTestMixin {
   // (fake) Gaia as the redirect endpoint for the tested users.
   GURL GetSamlPageUrl() const;
 
+  // When set to a non-empty string, the client-cert SAML response page also
+  // delivers this password via the Chrome Credentials Passing API.
+  void set_deliver_password(const std::string& password) {
+    deliver_password_ = password;
+  }
+
   // InProcessBrowserTestMixin:
   void SetUpOnMainThread() override;
 
@@ -59,6 +65,7 @@ class TestClientCertSamlIdpMixin final : public InProcessBrowserTestMixin {
   net::EmbeddedTestServer saml_server_{net::EmbeddedTestServer::TYPE_HTTPS};
   net::EmbeddedTestServer saml_with_client_certs_server_{
       net::EmbeddedTestServer::TYPE_HTTPS};
+  std::string deliver_password_;
 };
 
 }  // namespace ash

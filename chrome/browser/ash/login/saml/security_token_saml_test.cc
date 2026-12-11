@@ -159,6 +159,16 @@ std::string SecurityTokenSamlTest::GetCorrectPin() const {
   return kCorrectPin;
 }
 
+// static
+std::string SecurityTokenSamlTest::GetCertificateSpki() {
+  return TestCertificateProviderExtension::GetCertificateSpki();
+}
+
+// static
+std::string SecurityTokenSamlTest::GetCertificateProviderExtensionId() {
+  return TestCertificateProviderExtension::extension_id();
+}
+
 // Configures and installs the test certificate provider extension.
 void SecurityTokenSamlTest::PrepareCertProviderExtension() {
   extension_force_install_mixin_.InitWithMockPolicyProvider(

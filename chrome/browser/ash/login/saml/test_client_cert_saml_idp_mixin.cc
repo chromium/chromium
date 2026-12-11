@@ -42,9 +42,59 @@ constexpr char kSamlPageUrlPath[] = "saml-page";
 constexpr char kSamlWithClientCertsPageUrlPath[] = "saml-client-cert-page";
 
 // Returns the HTML page that sends a POST request to the Gaia URL with the SAML
-// RelayState.
+// RelayState, optionally delivering a password via the Credentials Passing API.
 std::string GetHtmlFormSendingToGaia(const GURL& gaia_url,
-                                     const std::string& saml_relay_state) {
+                                     const std::string& saml_relay_state,
+                                     const std::string& deliver_password) {
+  if (!deliver_password.empty()) {
+    return base::ReplaceStringPlaceholders(
+        R"(<html>
+             <head>
+               <script type="text/javascript">
+                 function send_and_submit() {
+                   var form = document.forms[0];
+                   var token = form.elements['RelayState'].value;
+                   window.addEventListener('message', function(event) {
+                     if (!event.data ||
+                         event.data.type != 'gaia_saml_api_reply' ||
+                         event.data.response.result != 'initialized') {
+                       return;
+                     }
+                     window.postMessage({
+                       type: 'gaia_saml_api',
+                       call: {
+                         method: 'add',
+                         token: token,
+                         user: 'fake_user',
+                         passwordBytes: '$3',
+                         keyType: 'KEY_TYPE_PASSWORD_PLAIN'
+                       }
+                     }, '/');
+                     window.postMessage({
+                       type: 'gaia_saml_api',
+                       call: {method: 'confirm', token: token}
+                     }, '/');
+                     window.setTimeout(function() { form.submit(); }, 0);
+                   });
+                   window.setTimeout(function() {
+                     window.postMessage({
+                       type: 'gaia_saml_api',
+                       call: {method: 'initialize', requestedVersion: 1}
+                     }, '/');
+                   }, 0);
+                 }
+               </script>
+             </head>
+             <body onload="send_and_submit();">
+               <form method=post action="$1">
+                 <input type=hidden name=SAMLResponse value="fake_response"/>
+                 <input type=hidden name=RelayState value="$2">
+               </form>
+             </body>
+           </html>)",
+        {gaia_url.spec(), saml_relay_state, deliver_password},
+        /*offsets=*/nullptr);
+  }
   std::string html;
   {
     base::ScopedAllowBlockingForTesting allow_io;
@@ -159,8 +209,8 @@ TestClientCertSamlIdpMixin::HandleSamlWithClientCertsServerRequest(
   GURL gaia_assertion_url = gaia_mixin_->GetFakeGaiaURL("/SSO");
   auto response = std::make_unique<net::test_server::BasicHttpResponse>();
   response->set_code(net::HTTP_OK);
-  response->set_content(
-      GetHtmlFormSendingToGaia(gaia_assertion_url, saml_relay_state));
+  response->set_content(GetHtmlFormSendingToGaia(
+      gaia_assertion_url, saml_relay_state, deliver_password_));
   response->set_content_type("text/html");
   return response;
 }

@@ -90,6 +90,12 @@ class SecurityTokenSamlTest : public OobeBaseTest {
     return &policy_provider_;
   }
 
+  TestClientCertSamlIdpMixin& saml_idp_mixin() { return saml_idp_mixin_; }
+
+  static std::string GetCertificateSpki();
+
+  static std::string GetCertificateProviderExtensionId();
+
   int pin_dialog_shown_count() const { return pin_dialog_shown_count_; }
 
  private:
