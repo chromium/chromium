@@ -175,6 +175,10 @@ class CriticalUserJourney {
     explicit Builder(const base::Feature* feature);
     ~Builder();
 
+    // Adds a step to the journey. Prefer `StepType::kShown` on the opened
+    // surface over `StepType::kActivated` on a toggle button for the first
+    // step; toggle buttons also fire `kActivated` when closing the surface,
+    // which would start a phantom session.
     Builder& AddStep(
         std::variant<ui::ElementIdentifier, ui::CustomElementEventType> event,
         ui::InteractionSequence::StepType type,

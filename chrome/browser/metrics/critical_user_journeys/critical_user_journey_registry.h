@@ -28,9 +28,11 @@ enum class ChroMenuSearchJourneySteps {
 // numeric values should never be reused.
 // LINT.IfChange(PinExtensionJourneySteps)
 enum class PinExtensionJourneySteps {
-  kExtensionsMenuButtonClicked = 1,
+  // kExtensionsMenuButtonClicked = 1,  // Obsolete.
   kPinExtensionsViaMenuItem = 2,
   kPinExtensionsViaSidePanelPinButton = 3,
+  // Value 4 is reserved for an in-flight dismissal step (crrev.com/c/8665332).
+  kExtensionsMenuShown = 5,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:PinExtensionJourneySteps)
 
@@ -130,7 +132,7 @@ enum class SplitViewJourneySteps {
 // numeric values should never be reused.
 // LINT.IfChange(TabSearchJourneySteps)
 enum class TabSearchJourneySteps {
-  kOpenTabSearch = 1,
+  // kOpenTabSearch = 1,  // Obsolete.
   kTabSearchBubbleShown = 2,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/critical_user_journeys/enums.xml:TabSearchJourneySteps)

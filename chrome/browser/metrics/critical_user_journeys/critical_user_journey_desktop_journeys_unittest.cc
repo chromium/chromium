@@ -154,6 +154,69 @@ TEST_F(CriticalUserJourneyProductionJourneysTest,
 }
 
 TEST_F(CriticalUserJourneyProductionJourneysTest,
+       TabSearchJourneyStartsOnBubbleShownAndIgnoresToggleButton) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement button(kTabSearchButtonElementId, kTestContext);
+  button.Show();
+
+  // Clicking the toggle button alone (e.g., to close Tab Search) must not
+  // start a phantom journey.
+  button.Activate();
+  task_environment_.FastForwardBy(base::Milliseconds(10));
+  histograms.ExpectTotalCount("CriticalUserJourney.TabSearchJourney.Result", 0);
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.TabSearchJourney.StepReached", 0);
+
+  // Showing the Tab Search bubble directly starts and completes the journey.
+  ui::test::TestElement bubble(kTabSearchBubbleElementId, kTestContext);
+  bubble.Show();
+  task_environment_.FastForwardBy(base::Milliseconds(10));
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TabSearchJourney.StepReached",
+      static_cast<int>(TabSearchJourneySteps::kTabSearchBubbleShown), 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TabSearchJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
+       PinExtensionJourneyStartsOnMenuShownAndIgnoresToggleButton) {
+  ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
+
+  base::HistogramTester histograms;
+  ui::test::TestElement button(kExtensionsMenuButtonElementId, kTestContext);
+  button.Show();
+
+  // Clicking the toggle button alone (e.g., to close the menu) must not start
+  // a phantom journey.
+  button.Activate();
+  task_environment_.FastForwardBy(base::Milliseconds(10));
+  histograms.ExpectTotalCount(
+      "CriticalUserJourney.PinExtensionJourney.StepReached", 0);
+
+  // Showing the extensions menu bubble starts the journey, and pinning an
+  // extension completes it.
+  ui::test::TestElement bubble(kExtensionsMenuBubbleElementId, kTestContext);
+  bubble.Show();
+  ui::ElementTracker::GetFrameworkDelegate()->NotifyCustomEvent(
+      &bubble, kExtensionsMenuPinExtensionsEventId);
+  task_environment_.FastForwardBy(base::Milliseconds(10));
+
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PinExtensionJourney.StepReached",
+      static_cast<int>(PinExtensionJourneySteps::kExtensionsMenuShown), 1);
+  histograms.ExpectBucketCount(
+      "CriticalUserJourney.PinExtensionJourney.StepReached",
+      static_cast<int>(PinExtensionJourneySteps::kPinExtensionsViaMenuItem), 1);
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.PinExtensionJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kCompleted, 1);
+}
+
+TEST_F(CriticalUserJourneyProductionJourneysTest,
        SplitViewJourneyOutcomesAndHatsEntryPoints) {
   ASSERT_TRUE(CriticalUserJourneyServiceFactory::GetForProfile(&profile_));
   auto* mock_hats = static_cast<MockHatsService*>(

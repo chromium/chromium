@@ -8,6 +8,7 @@
 
 #include "base/check_deref.h"
 #include "base/feature_list.h"
+#include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extensions_menu_view_model.h"
 #include "chrome/browser/ui/views/chrome_layout_provider.h"
@@ -18,6 +19,7 @@
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/layout/layout_provider.h"
 #include "ui/views/metadata/view_factory.h"
+#include "ui/views/view_class_properties.h"
 #include "ui/views/view_tracker.h"
 #include "ui/views/widget/widget.h"
 
@@ -132,7 +134,11 @@ ExtensionsMenuCoordinator::CreateExtensionsMenuBubbleDialogDelegate(
   bubble_delegate->SetEnableArrowKeyTraversal(true);
 
   auto* bubble_contents = bubble_delegate->SetContentsView(
-      views::Builder<views::View>().SetUseDefaultFillLayout(true).Build());
+      views::Builder<views::View>()
+          .SetProperty(views::kElementIdentifierKey,
+                       kExtensionsMenuBubbleElementId)
+          .SetUseDefaultFillLayout(true)
+          .Build());
   bubble_view_observation_.Observe(bubble_contents);
   bubble_tracker_.SetView(bubble_contents);
 

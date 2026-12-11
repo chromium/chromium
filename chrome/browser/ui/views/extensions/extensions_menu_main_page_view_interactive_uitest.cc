@@ -13,6 +13,7 @@
 #include "chrome/browser/extensions/extension_browsertest.h"
 #include "chrome/browser/extensions/extension_context_menu_model.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_session.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/profiles/profile.h"
@@ -1503,22 +1504,69 @@ IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewInteractiveTest,
   const extensions::Extension* const extension =
       LoadExtension(test_data_dir_.AppendASCII("simple_with_icon"));
 
-  histograms.ExpectBucketCount(step_reached, 1, 0);
-  histograms.ExpectBucketCount(step_reached, 2, 0);
+  constexpr int kMenuShownStep =
+      static_cast<int>(metrics::PinExtensionJourneySteps::kExtensionsMenuShown);
+  constexpr int kPinViaMenuStep = static_cast<int>(
+      metrics::PinExtensionJourneySteps::kPinExtensionsViaMenuItem);
+
+  histograms.ExpectBucketCount(step_reached, kMenuShownStep, 0);
+  histograms.ExpectBucketCount(step_reached, kPinViaMenuStep, 0);
 
   RunTestSequence(
       OpenExtensionsMenu(),
       OpenContextMenu(extension->id(), kExtensionsMenuEntryViewElementId),
       Do([&]() {
-        histograms.ExpectBucketCount(step_reached, 1, 1);
-        histograms.ExpectBucketCount(step_reached, 2, 0);
+        histograms.ExpectBucketCount(step_reached, kMenuShownStep, 1);
+        histograms.ExpectBucketCount(step_reached, kPinViaMenuStep, 0);
       }),
       SelectMenuItem(
           extensions::ExtensionContextMenuModel::kToggleVisibilityMenuItem),
       WaitForEvent(kBrowserViewElementId, kExtensionsMenuPinExtensionsEventId),
-      Do([&]() { histograms.ExpectBucketCount(step_reached, 2, 1); }));
+      Do([&]() {
+        histograms.ExpectBucketCount(step_reached, kPinViaMenuStep, 1);
+      }));
 
   histograms.ExpectUniqueSample(
       result, metrics::CriticalUserJourneySession::JourneyResult::kCompleted,
       1);
+}
+
+IN_PROC_BROWSER_TEST_F(ExtensionsMenuMainPageViewInteractiveTest,
+                       PinExtensionJourneyNotDoubleCountedOnSubpageNavigation) {
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kTab);
+  base::HistogramTester histograms;
+  const std::string step_reached =
+      base::StrCat({"CriticalUserJourney.", metrics::kPinExtensionJourney.name,
+                    ".StepReached"});
+  constexpr int kMenuShownStep =
+      static_cast<int>(metrics::PinExtensionJourneySteps::kExtensionsMenuShown);
+
+  auto extension =
+      InstallExtensionWithHostPermissions("All Urls Extension", "<all_urls>");
+
+  RunTestSequence(
+      InstrumentTab(kTab),
+      NavigateWebContents(
+          kTab, embedded_test_server()->GetURL("example.com", "/title1.html")),
+      OpenExtensionsMenu(), Do([&]() {
+        histograms.ExpectBucketCount(step_reached, kMenuShownStep, 1);
+      }),
+      // Navigating to the Site Permissions subpage and back destroys and
+      // recreates `ExtensionsMenuMainPageView`, but the bubble container stays
+      // shown so `kExtensionsMenuShown` must not fire a second time.
+      Do([&]() {
+        extensions_container()
+            ->GetExtensionsMenuCoordinatorForTesting()
+            ->GetDelegateForTesting()
+            ->OpenSitePermissionsPage(extension->id());
+      }),
+      WaitForHide(kExtensionsMenuMainPageElementId), Do([&]() {
+        extensions_container()
+            ->GetExtensionsMenuCoordinatorForTesting()
+            ->GetDelegateForTesting()
+            ->OpenMainPage();
+      }),
+      WaitForShow(kExtensionsMenuMainPageElementId), Do([&]() {
+        histograms.ExpectBucketCount(step_reached, kMenuShownStep, 1);
+      }));
 }

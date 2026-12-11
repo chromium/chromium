@@ -97,9 +97,9 @@ void CriticalUserJourneyRegistry::AddJourneys() {
 
   AddJourney(
       metrics::CriticalUserJourney::Builder(&kPinExtensionJourney)
-          .AddStep(kExtensionsMenuButtonElementId,
-                   ui::InteractionSequence::StepType::kActivated,
-                   PinExtensionJourneySteps::kExtensionsMenuButtonClicked)
+          .AddStep(kExtensionsMenuBubbleElementId,
+                   ui::InteractionSequence::StepType::kShown,
+                   PinExtensionJourneySteps::kExtensionsMenuShown)
           .AddAnyOf(
               {Branch(kExtensionsMenuPinExtensionsEventId,
                       PinExtensionJourneySteps::kPinExtensionsViaMenuItem),
@@ -227,9 +227,6 @@ void CriticalUserJourneyRegistry::AddJourneys() {
   // Tab Search
   AddJourney(
       CriticalUserJourney::Builder(&kTabSearchJourney)
-          .AddStep(kTabSearchButtonElementId,
-                   ui::InteractionSequence::StepType::kActivated,
-                   TabSearchJourneySteps::kOpenTabSearch)
           .AddStep(kTabSearchBubbleElementId,
                    ui::InteractionSequence::StepType::kShown,
                    TabSearchJourneySteps::kTabSearchBubbleShown)

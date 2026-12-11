@@ -12,6 +12,7 @@
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
@@ -313,6 +314,41 @@ TEST_F(CriticalUserJourneyServiceTest,
       "CriticalUserJourney.TestJourney.Result",
       CriticalUserJourneySession::JourneyResult::kCompleted, 1);
   histograms.ExpectBucketCount("CriticalUserJourney.TestJourney.StepReached", 2,
+                               1);
+}
+
+TEST_F(CriticalUserJourneyServiceTest,
+       ShownTriggerWithExitBranchIgnoresToggleButtonCloseActivation) {
+  base::HistogramTester histograms;
+
+  // Show the surface (starts the journey) and the exit element.
+  ui::test::TestElement surface(kTestElementId1, kTestContext);
+  surface.Show();
+  ui::test::TestElement exit_el(kTestElementId3, kTestContext);
+  exit_el.Show();
+
+  // Simulating a toggle button firing `kActivated` to close the surface before
+  // the exit event fires must not preempt the active session or start a
+  // phantom one.
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kToggleButtonId);
+  ui::test::TestElement toggle_button(kToggleButtonId, kTestContext);
+  toggle_button.Show();
+  toggle_button.Activate();
+
+  // Closing the surface fires the exit branch cleanly.
+  exit_el.Hide();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(
+               "CriticalUserJourney.TestJourney.Result",
+               CriticalUserJourneySession::JourneyResult::kAbandoned) == 1;
+  }));
+
+  histograms.ExpectUniqueSample(
+      "CriticalUserJourney.TestJourney.Result",
+      CriticalUserJourneySession::JourneyResult::kAbandoned, 1);
+  histograms.ExpectBucketCount("CriticalUserJourney.TestJourney.StepReached", 1,
+                               1);
+  histograms.ExpectBucketCount("CriticalUserJourney.TestJourney.StepReached", 3,
                                1);
 }
 

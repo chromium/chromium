@@ -25,6 +25,7 @@
 #include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/extension_util.h"
 #include "chrome/browser/extensions/extension_view_host_factory.h"
+#include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_registry.h"
 #include "chrome/browser/metrics/critical_user_journeys/critical_user_journey_session.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
 #include "chrome/browser/ui/browser_actions.h"
@@ -2627,8 +2628,14 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelViewsToolbarBrowserTest,
                     ".StepReached"});
   const std::string result = base::StrCat(
       {"CriticalUserJourney.", metrics::kPinExtensionJourney.name, ".Result"});
-  histograms.ExpectBucketCount(step_reached, 1, 0);
-  histograms.ExpectBucketCount(step_reached, 3, 0);
+  constexpr int kMenuShownStep =
+      static_cast<int>(metrics::PinExtensionJourneySteps::kExtensionsMenuShown);
+  constexpr int kPinViaMenuStep = static_cast<int>(
+      metrics::PinExtensionJourneySteps::kPinExtensionsViaMenuItem);
+  constexpr int kPinViaSidePanelStep = static_cast<int>(
+      metrics::PinExtensionJourneySteps::kPinExtensionsViaSidePanelPinButton);
+  histograms.ExpectBucketCount(step_reached, kMenuShownStep, 0);
+  histograms.ExpectBucketCount(step_reached, kPinViaSidePanelStep, 0);
 
   BrowserView* const browser_view =
       BrowserView::GetBrowserViewForBrowser(browser());
@@ -2637,12 +2644,13 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelViewsToolbarBrowserTest,
       browser_view->toolbar()->GetExtensionsButton();
   ASSERT_TRUE(extensions_button);
 
-  // Start the pin extension journey by clicking the extensions toolbar button.
+  // Start the pin extension journey by opening the extensions menu.
   views::test::InteractionTestUtilSimulatorViews::PressButton(
       extensions_button, ui::test::InteractionTestUtil::InputType::kMouse);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return histograms.GetBucketCount(step_reached, 1) > 0; }));
-  histograms.ExpectBucketCount(step_reached, 2, 0);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(step_reached, kMenuShownStep) > 0;
+  }));
+  histograms.ExpectBucketCount(step_reached, kPinViaMenuStep, 0);
 
   // Open the extensions side panel
   RunSetOptions(*side_panel_extension, /*tab_id=*/std::nullopt,
@@ -2663,9 +2671,10 @@ IN_PROC_BROWSER_TEST_F(ExtensionOpenSidePanelViewsToolbarBrowserTest,
   EXPECT_TRUE(pin_button->GetVisible());
   views::test::InteractionTestUtilSimulatorViews::PressButton(
       pin_button, ui::test::InteractionTestUtil::InputType::kMouse);
-  histograms.ExpectBucketCount(step_reached, 1, 1);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return histograms.GetBucketCount(step_reached, 3) > 0; }));
+  histograms.ExpectBucketCount(step_reached, kMenuShownStep, 1);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return histograms.GetBucketCount(step_reached, kPinViaSidePanelStep) > 0;
+  }));
   histograms.ExpectUniqueSample(
       result, metrics::CriticalUserJourneySession::JourneyResult::kCompleted,
       1);
