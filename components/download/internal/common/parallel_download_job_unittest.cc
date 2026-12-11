@@ -4,13 +4,16 @@
 
 #include "components/download/internal/common/parallel_download_job.h"
 
+#include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "components/download/internal/common/parallel_download_utils.h"
@@ -20,8 +23,19 @@
 #include "components/download/public/common/download_task_runner.h"
 #include "components/download/public/common/mock_download_item.h"
 #include "components/download/public/common/mock_input_stream.h"
+#include "components/download/public/common/url_loader_factory_provider.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/isolation_info.h"
+#include "net/cookies/site_for_cookies.h"
+#include "net/traffic_annotation/network_traffic_annotation.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
+#include "url/origin.h"
 
 using ::testing::_;
 using ::testing::NiceMock;
@@ -47,6 +61,40 @@ class MockDownloadDestinationObserver : public DownloadDestinationObserver {
       int64_t total_bytes,
       std::optional<crypto::hash::Hasher> hash_state) override {}
   MOCK_METHOD2(CurrentUpdateStatus, void(int64_t, int64_t));
+};
+
+class CapturingSharedURLLoaderFactory : public network::SharedURLLoaderFactory {
+ public:
+  void CreateLoaderAndStart(
+      mojo::PendingReceiver<network::mojom::URLLoader>,
+      int32_t,
+      uint32_t,
+      const network::ResourceRequest& request,
+      mojo::PendingRemote<network::mojom::URLLoaderClient>,
+      const net::MutableNetworkTrafficAnnotationTag&) override {
+    last_request_ = request;
+    if (on_request_) {
+      std::move(on_request_).Run();
+    }
+  }
+  void Clone(mojo::PendingReceiver<network::mojom::URLLoaderFactory>) override {
+  }
+  std::unique_ptr<network::PendingSharedURLLoaderFactory> Clone() override {
+    return nullptr;
+  }
+
+  void set_on_request(base::OnceClosure on_request) {
+    on_request_ = std::move(on_request);
+  }
+  const std::optional<network::ResourceRequest>& last_request() const {
+    return last_request_;
+  }
+
+ private:
+  ~CapturingSharedURLLoaderFactory() override = default;
+
+  base::OnceClosure on_request_;
+  std::optional<network::ResourceRequest> last_request_;
 };
 
 }  // namespace
@@ -148,6 +196,10 @@ class ParallelDownloadJobTest : public testing::Test {
   }
 
   void BuildParallelRequests() { job_->BuildParallelRequests(); }
+
+  void CreateRequest(ParallelDownloadJob* job, int64_t offset) {
+    job->CreateRequest(offset);
+  }
 
   void set_received_slices(const DownloadItem::ReceivedSlices& slices) {
     received_slices_ = slices;
@@ -482,6 +534,72 @@ TEST_F(ParallelDownloadJobTest,
   EXPECT_EQ(0u, job_->workers().size());
 
   DestroyParallelJob();
+}
+
+TEST_F(ParallelDownloadJobTest, CreateRequestPreservesRequestSecurityContext) {
+  const auto task_runner = base::SingleThreadTaskRunner::GetCurrentDefault();
+  ScopedIOTaskRunnerForTesting scoped_io_task_runner(task_runner);
+
+  const GURL kDownloadUrl("https://victim.example/export.bin");
+  const GURL kReferrerUrl("https://attacker.example/page");
+  const base::FilePath kFullPath(FILE_PATH_LITERAL("/tmp/export.bin"));
+  const std::string kLastModified = "Wed, 21 Oct 2026 07:28:00 GMT";
+  const std::string kEtag = "\"anon-1\"";
+  const url::Origin kInitiator =
+      url::Origin::Create(GURL("https://attacker.example"));
+  const std::optional<url::Origin> kOptionalInitiator = kInitiator;
+  const std::optional<net::IsolationInfo> kIsolationInfo =
+      net::IsolationInfo::Create(net::IsolationInfo::RequestType::kOther,
+                                 kInitiator, kInitiator,
+                                 net::SiteForCookies::FromOrigin(kInitiator));
+  const DownloadItem::ReceivedSlices kEmptySlices;
+
+  NiceMock<MockDownloadItem> item;
+  ON_CALL(item, GetURL()).WillByDefault(ReturnRef(kDownloadUrl));
+  ON_CALL(item, GetReferrerUrl()).WillByDefault(ReturnRef(kReferrerUrl));
+  ON_CALL(item, GetFullPath()).WillByDefault(ReturnRef(kFullPath));
+  ON_CALL(item, GetLastModifiedTime()).WillByDefault(ReturnRef(kLastModified));
+  ON_CALL(item, GetETag()).WillByDefault(ReturnRef(kEtag));
+  ON_CALL(item, GetReceivedSlices()).WillByDefault(ReturnRef(kEmptySlices));
+  ON_CALL(item, GetFetchRequestMode())
+      .WillByDefault(Return(network::mojom::RequestMode::kCors));
+  ON_CALL(item, GetCredentialsMode())
+      .WillByDefault(Return(network::mojom::CredentialsMode::kOmit));
+  ON_CALL(item, GetRequestInitiator())
+      .WillByDefault(ReturnRef(kOptionalInitiator));
+  ON_CALL(item, GetIsolationInfo()).WillByDefault(ReturnRef(kIsolationInfo));
+
+  auto factory = base::MakeRefCounted<CapturingSharedURLLoaderFactory>();
+  base::RunLoop run_loop;
+  factory->set_on_request(run_loop.QuitClosure());
+
+  URLLoaderFactoryProvider::URLLoaderFactoryProviderPtr provider(
+      new URLLoaderFactoryProvider(factory),
+      base::OnTaskRunnerDeleter(task_runner));
+  DownloadCreateInfo info;
+  info.offset = 0;
+  info.total_bytes = 200;
+
+  {
+    ParallelDownloadJob job(
+        &item, base::DoNothing(), info, std::move(provider),
+        base::BindRepeating(
+            [](mojo::PendingReceiver<device::mojom::WakeLockProvider>) {}));
+    CreateRequest(&job, /*offset=*/100);
+    run_loop.Run();
+  }
+  task_environment_.RunUntilIdle();
+
+  ASSERT_TRUE(factory->last_request().has_value());
+  const network::ResourceRequest& request = *factory->last_request();
+  EXPECT_EQ(request.mode, network::mojom::RequestMode::kCors);
+  EXPECT_EQ(request.credentials_mode, network::mojom::CredentialsMode::kOmit);
+  EXPECT_EQ(request.request_initiator, kOptionalInitiator);
+  ASSERT_TRUE(request.trusted_params.has_value());
+  EXPECT_TRUE(request.trusted_params->isolation_info.IsEqualForTesting(
+      *kIsolationInfo));
+  EXPECT_TRUE(request.site_for_cookies.IsEquivalent(
+      kIsolationInfo->site_for_cookies()));
 }
 
 }  // namespace download

@@ -5,6 +5,7 @@
 #include "components/download/internal/common/parallel_download_job.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "base/functional/bind.h"
 #include "base/time/time.h"
@@ -12,6 +13,7 @@
 #include "components/download/public/common/download_create_info.h"
 #include "components/download/public/common/download_stats.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "net/base/isolation_info.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/referrer_policy.h"
 
@@ -266,6 +268,15 @@ void ParallelDownloadJob::CreateRequest(int64_t offset) {
   download_params->set_last_modified(download_item_->GetLastModifiedTime());
   download_params->set_etag(download_item_->GetETag());
   download_params->set_offset(offset);
+  download_params->set_fetch_request_mode(
+      download_item_->GetFetchRequestMode());
+  download_params->set_credentials_mode(download_item_->GetCredentialsMode());
+  download_params->set_initiator(download_item_->GetRequestInitiator());
+  if (const std::optional<net::IsolationInfo>& isolation_info =
+          download_item_->GetIsolationInfo();
+      isolation_info.has_value()) {
+    download_params->set_isolation_info(*isolation_info);
+  }
 
   // Subsequent range requests don't need the "If-Range" header.
   download_params->set_use_if_range(false);

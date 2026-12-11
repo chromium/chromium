@@ -4,6 +4,8 @@
 
 #include "components/download/public/common/download_task_runner.h"
 
+#include <utility>
+
 #include "base/lazy_instance.h"
 #include "base/no_destructor.h"
 #include "base/synchronization/lock.h"
@@ -61,6 +63,18 @@ void SetIOTaskRunner(
 scoped_refptr<base::SingleThreadTaskRunner> GetIOTaskRunner() {
   base::AutoLock auto_lock(GetIOTaskRunnerLock());
   return g_io_task_runner.Get();
+}
+
+ScopedIOTaskRunnerForTesting::ScopedIOTaskRunnerForTesting(
+    scoped_refptr<base::SingleThreadTaskRunner> task_runner) {
+  base::AutoLock auto_lock(GetIOTaskRunnerLock());
+  previous_task_runner_ =
+      std::exchange(g_io_task_runner.Get(), std::move(task_runner));
+}
+
+ScopedIOTaskRunnerForTesting::~ScopedIOTaskRunnerForTesting() {
+  base::AutoLock auto_lock(GetIOTaskRunnerLock());
+  g_io_task_runner.Get() = std::move(previous_task_runner_);
 }
 
 void SetDownloadDBTaskRunnerForTesting(
