@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
+#include "components/accessibility/main_content_extraction/main_content_extraction_service_handler.h"
 
 #include <utility>
 

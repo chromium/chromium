@@ -15,7 +15,7 @@ source_set("screen_ai") {
   # base class, and that it needs `:library_provider`, which is not exported.
   visibility = [
     ":unit_tests",
-    "//chrome/browser/screen_ai:main_content_extraction_service_handler",
+    "//components/accessibility/main_content_extraction",
     "//components/accessibility/ocr",
   ]
 
@@ -50,9 +50,9 @@ source_set("library_provider") {
     ":screen_ai",
     ":unit_tests",
     "//chrome/browser/profiles:profiles_extra_parts_impl",
-    "//chrome/browser/screen_ai:main_content_extraction_service_handler",
     "//chrome/browser/screen_ai:screen_ai_library_provider_impl",
     "//chrome/browser/screen_ai:unit_tests",
+    "//components/accessibility/main_content_extraction",
     "//components/accessibility/ocr",
   ]
 

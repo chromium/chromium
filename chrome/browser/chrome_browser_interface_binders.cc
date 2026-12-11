@@ -108,9 +108,9 @@
 #endif
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-#include "chrome/browser/screen_ai/main_content_extraction_service_handler.h"
-#include "chrome/browser/screen_ai/main_content_extraction_service_handler_factory.h"
 #include "chrome/browser/text_detection/text_detection_impl.h"
+#include "components/accessibility/main_content_extraction/main_content_extraction_service_handler.h"
+#include "components/accessibility/main_content_extraction/main_content_extraction_service_handler_factory.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
 #include "services/shape_detection/public/mojom/textdetection.mojom.h"

@@ -78,29 +78,6 @@ source_set("screen_ai_install_state") {
   ]
 }
 
-source_set("main_content_extraction_service_handler") {
-  sources = [
-    "main_content_extraction_service_handler.cc",
-    "main_content_extraction_service_handler.h",
-    "main_content_extraction_service_handler_factory.cc",
-    "main_content_extraction_service_handler_factory.h",
-  ]
-
-  public_deps = [
-    "//base",
-    "//components/accessibility/screen_ai",
-    "//components/keyed_service/content",
-    "//mojo/public/cpp/bindings",
-    "//services/screen_ai/public/mojom",
-  ]
-
-  deps = [
-    "//components/accessibility/screen_ai:library_provider",
-    "//content/public/browser",
-    "//ui/accessibility:ax_base",
-  ]
-}
-
 # Provides the library to the service handlers, from the install state.
 source_set("screen_ai_library_provider_impl") {
   visibility = [
@@ -144,7 +121,6 @@ source_set("unit_tests") {
     "screen_ai_library_provider_impl_unittest.cc",
   ]
   deps = [
-    ":main_content_extraction_service_handler",
     ":screen_ai_install_state",
     ":screen_ai_library_provider_impl",
     "//base",
@@ -154,6 +130,7 @@ source_set("unit_tests") {
     "//chrome/browser/ui/webui/top_chrome",
     "//chrome/test:test_support",
     "//chrome/test/base:testing_browser_process",
+    "//components/accessibility/main_content_extraction",
     "//components/accessibility/ocr",
     "//components/accessibility/screen_ai:library_provider",
     "//content/test:test_support",
@@ -186,7 +163,6 @@ source_set("browser_tests") {
   ]
 
   deps = [
-    ":main_content_extraction_service_handler",
     ":prefs",
     ":screen_ai_install_state",
     "//base",
@@ -195,6 +171,7 @@ source_set("browser_tests") {
     "//chrome/browser/screen_ai/public:optical_character_recognizer",
     "//chrome/browser/ui/browser_window",
     "//chrome/test/base:in_process_browser_test",
+    "//components/accessibility/main_content_extraction",
     "//components/accessibility/ocr",
     "//components/metrics:content",
     "//components/prefs",

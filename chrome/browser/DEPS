@@ -33,6 +33,7 @@ include_rules = [
   "+chrome/updater/updater_scope.h",
   "+chromeos",
   "+components/access_code_cast",
+  "+components/accessibility/main_content_extraction",
   "+components/accessibility/ocr",
   "+components/account_id",
   "+components/account_manager_core",
