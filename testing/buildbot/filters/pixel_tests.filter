@@ -9,6 +9,7 @@
 AccessCodeCastDialogBrowserTest.*
 AccountSettingsPagePixelBrowserTest.*
 AccountSwitchingBubbleUIPixelTest.*
+AccountSwitchingConfirmationBubbleUIPixelTest.*
 ActorUiDomNodeGeometryBrowserTest.*
 ActorUiHandoffButtonControllerPixelTest.*
 *AutofillAiLocalSaveNotificationViewBrowsertest.*

@@ -898,6 +898,7 @@ if (is_win || is_mac || is_linux) {
     defines = [ "HAS_OUT_OF_PROC_TEST_RUNNER" ]
     configs += [ "//build/config/compiler:no_exit_time_destructors" ]
     sources = [
+      "account_switching_confirmation_bubble_interactive_uitest.cc",
       "device_signals_disclaimer_interactive_uitest.cc",
       "first_run_interactive_uitest.cc",
       "profile_bubble_interactive_uitest.cc",
@@ -911,12 +912,14 @@ if (is_win || is_mac || is_linux) {
       ":first_run_flow_controller",
       ":managed_user_profile_notice_test_utils",
       ":profile_management_flow_controller",
+      ":profile_menu_coordinator",
       ":profile_menu_view",
       ":profile_menu_view_base",
       ":profile_picker_test_base",
       ":profile_picker_toolbar",
       ":profile_picker_view",
       ":profile_picker_view_test_utils",
+      "//chrome/app:generated_resources",
       "//chrome/browser/policy:test_support",
       "//chrome/browser/prefs",
       "//chrome/browser/signin:signin_browser_test_base",
@@ -926,18 +929,28 @@ if (is_win || is_mac || is_linux) {
       "//chrome/browser/ui/startup",
       "//chrome/browser/ui/startup:test_support_ui",
       "//chrome/browser/ui/views/frame:browser_view_header",
+      "//chrome/browser/ui/views/frame:toolbar_button_provider",
       "//chrome/browser/ui/views/profiles/feature_showcase:metrics",
+      "//chrome/browser/ui/views/toolbar",
       "//chrome/browser/ui/views/toolbar:test_support",
       "//chrome/browser/ui/webui/intro",
       "//chrome/browser/ui/webui/signin:signin_ui_error",
       "//chrome/browser/ui/webui/whats_new",
       "//chrome/test:test_support",
       "//chrome/test/user_education",
+      "//components/signin/public/base",
+      "//components/signin/public/base:signin_switches",
+      "//components/signin/public/identity_manager:test_support",
       "//content/test:test_support",
       "//services/audio/public/cpp",
       "//testing/gmock",
       "//testing/gtest",
+      "//ui/base",
+      "//ui/events:events_base",
       "//ui/gfx:gfx_switches",
+      "//ui/gfx:test_support",
+      "//ui/views",
+      "//ui/views:test_support",
     ]
   }
 }
@@ -1506,6 +1519,7 @@ source_set("browser_tests") {
       "account_switching_bubble_browsertest.cc",
       "account_switching_bubble_ui_browsertest.cc",
       "account_switching_confirmation_bubble_browsertest.cc",
+      "account_switching_confirmation_bubble_ui_browsertest.cc",
       "cross_device_signin_qr_bubble_ui_browsertest.cc",
     ]
     deps += [
