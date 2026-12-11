@@ -843,6 +843,7 @@ if (is_chromeos) {
       "//ash/webui/scanning",
       "//ash/webui/scanning/mojom",
       "//ash/webui/shimless_rma",
+      "//ash/webui/shimless_rma/mojom",
       "//ash/webui/shortcut_customization_ui",
       "//ash/webui/shortcut_customization_ui/mojom",
       "//ash/webui/status_area_internals",
