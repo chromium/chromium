@@ -73,6 +73,8 @@
 #endif
 
 #if BUILDFLAG(IS_LINUX)
+#include "base/types/expected.h"
+#include "chrome/browser/web_applications/os_integration/dynamic_launcher_portal.h"
 #include "chrome/browser/web_applications/os_integration/web_app_shortcut_linux.h"
 #endif  // BUILDFLAG(IS_LINUX)
 
@@ -356,16 +358,22 @@ bool FinalizeInstallOrUpdateJob::ShouldRunPortalPreflight(
 }
 
 void FinalizeInstallOrUpdateJob::OnPortalPreflightCompleted(
-    std::optional<std::string> token) {
-  if (!token.has_value()) {
-    LOG(ERROR)
-        << "Portal PrepareInstall returned nullopt (user cancelled prompt)";
-    RunCallbackAndResetLock(webapps::AppId(),
-                            webapps::InstallResultCode::kUserInstallDeclined);
+    base::expected<std::string, PrepareInstallError> result) {
+  if (result.has_value()) {
+    portal_token_ = std::move(*result);
+    ContinueStartAfterPreflight();
     return;
   }
-  portal_token_ = token.value();
-  ContinueStartAfterPreflight();
+  switch (result.error()) {
+    case PrepareInstallError::kUserCancelled:
+      RunCallbackAndResetLock(webapps::AppId(),
+                              webapps::InstallResultCode::kUserInstallDeclined);
+      return;
+    case PrepareInstallError::kUnavailable:
+    case PrepareInstallError::kFailed:
+      ContinueStartAfterPreflight();
+      return;
+  }
 }
 #endif  // BUILDFLAG(IS_LINUX)
 

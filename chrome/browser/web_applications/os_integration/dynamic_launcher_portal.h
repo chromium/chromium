@@ -6,12 +6,12 @@
 #define CHROME_BROWSER_WEB_APPLICATIONS_OS_INTEGRATION_DYNAMIC_LAUNCHER_PORTAL_H_
 
 #include <cstdint>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/types/expected.h"
 #include "dbus/bus.h"
 #include "url/gurl.h"
 
@@ -20,14 +20,24 @@ namespace web_app {
 inline constexpr char kDynamicLauncherInterfaceName[] =
     "org.freedesktop.portal.DynamicLauncher";
 
+enum class PrepareInstallError {
+  // The user cancelled or dismissed the portal confirmation dialog.
+  kUserCancelled,
+  // The portal is disabled, unsupported, or not reachable on D-Bus.
+  kUnavailable,
+  // The request could not be sent or the portal returned an error or
+  // an invalid response.
+  kFailed,
+};
+
 // Helper class to communicate with the org.freedesktop.portal.DynamicLauncher
 // interface, allowing sandboxed applications to dynamically create and
 // remove desktop launcher shortcuts.
 class DynamicLauncherPortal {
  public:
   using InstallCallback = base::OnceCallback<void(bool success)>;
-  using PrepareInstallCallback =
-      base::OnceCallback<void(std::optional<std::string> token)>;
+  using PrepareInstallCallback = base::OnceCallback<void(
+      base::expected<std::string, PrepareInstallError> result)>;
   using UninstallCallback = base::OnceCallback<void(bool success)>;
 
   explicit DynamicLauncherPortal(scoped_refptr<dbus::Bus> bus = nullptr);
@@ -40,7 +50,9 @@ class DynamicLauncherPortal {
   void IsAvailable(base::OnceCallback<void(bool)> callback);
 
   // Asynchronously requests permission to install a dynamic launcher shortcut.
-  // Returns an installation token via `callback` on success.
+  // Runs `callback` with a non-empty installation token on success, or a
+  // PrepareInstallError if the user cancelled or the portal was unavailable
+  // or failed.
   void PrepareInstall(const std::string& name,
                       const std::vector<uint8_t>& icon_bytes,
                       const GURL& target_url,

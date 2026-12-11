@@ -46,6 +46,7 @@
 #include "base/task/task_runner.h"
 #include "base/task/thread_pool.h"
 #include "base/threading/scoped_blocking_call.h"
+#include "base/types/expected.h"
 #include "base/version_info/nix/version_extra_utils.h"
 #include "build/config/linux/dbus/buildflags.h"
 #include "chrome/browser/shell_integration.h"
@@ -713,11 +714,13 @@ void PreparePortalInstallOnUIThread(
     std::string display_name,
     std::vector<uint8_t> icon_bytes,
     GURL target_url,
-    base::OnceCallback<void(std::optional<std::string> token)> callback) {
+    base::OnceCallback<void(base::expected<std::string, PrepareInstallError>)>
+        callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   if (GetInstalledLaunchXdgUtilityForTesting() ||
       !ShouldUseDynamicLauncherPortal()) {
-    std::move(callback).Run("");
+    std::move(callback).Run(
+        base::unexpected(PrepareInstallError::kUnavailable));
     return;
   }
   auto portal = std::make_unique<DynamicLauncherPortal>();
@@ -726,10 +729,11 @@ void PreparePortalInstallOnUIThread(
       [](std::unique_ptr<DynamicLauncherPortal> portal,
          std::string display_name, std::vector<uint8_t> icon_bytes,
          GURL target_url,
-         base::OnceCallback<void(std::optional<std::string> token)> callback,
+         DynamicLauncherPortal::PrepareInstallCallback callback,
          bool available) {
         if (!available) {
-          std::move(callback).Run("");
+          std::move(callback).Run(
+              base::unexpected(PrepareInstallError::kUnavailable));
           return;
         }
         auto* portal_ptr = portal.get();
@@ -737,10 +741,9 @@ void PreparePortalInstallOnUIThread(
             display_name, icon_bytes, target_url,
             base::BindOnce(
                 [](std::unique_ptr<DynamicLauncherPortal> portal,
-                   base::OnceCallback<void(std::optional<std::string> token)>
-                       callback,
-                   std::optional<std::string> token) {
-                  std::move(callback).Run(token);
+                   DynamicLauncherPortal::PrepareInstallCallback callback,
+                   base::expected<std::string, PrepareInstallError> result) {
+                  std::move(callback).Run(std::move(result));
                 },
                 std::move(portal), std::move(callback)));
       },

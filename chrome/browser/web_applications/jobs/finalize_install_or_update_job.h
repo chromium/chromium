@@ -30,6 +30,10 @@
 #include "chromeos/ash/experiences/system_web_apps/types/system_web_app_data.h"
 #endif
 
+#if BUILDFLAG(IS_LINUX)
+#include "base/types/expected.h"
+#endif
+
 class Profile;
 
 namespace webapps {
@@ -52,6 +56,9 @@ class WebAppTranslationManager;
 class OsIntegrationManager;
 class WebAppOriginAssociationManager;
 struct OriginAssociations;
+#if BUILDFLAG(IS_LINUX)
+enum class PrepareInstallError;
+#endif
 
 using InstallFinalizedCallback =
     base::OnceCallback<void(const webapps::AppId& app_id,
@@ -200,7 +207,8 @@ class FinalizeInstallOrUpdateJob {
                                webapps::InstallResultCode code);
 
 #if BUILDFLAG(IS_LINUX)
-  void OnPortalPreflightCompleted(std::optional<std::string> token);
+  void OnPortalPreflightCompleted(
+      base::expected<std::string, PrepareInstallError> result);
 #endif  // BUILDFLAG(IS_LINUX)
 
   void ContinueStartAfterPreflight();

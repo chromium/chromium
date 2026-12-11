@@ -4,10 +4,12 @@
 
 #include "chrome/browser/web_applications/os_integration/dynamic_launcher_portal.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -18,6 +20,10 @@
 #include "base/logging.h"
 #include "base/memory/ref_counted.h"
 #include "base/no_destructor.h"
+#include "base/strings/string_util.h"
+#include "base/strings/utf_string_conversion_utils.h"
+#include "base/third_party/icu/icu_utf.h"
+#include "base/types/expected.h"
 #include "components/dbus/thread_linux/dbus_thread_linux.h"
 #include "components/dbus/utils/call_method.h"
 #include "components/dbus/utils/variant.h"
@@ -28,6 +34,7 @@
 #include "dbus/bus.h"
 #include "dbus/message.h"
 #include "dbus/object_proxy.h"
+#include "url/origin.h"
 
 namespace web_app {
 
@@ -67,25 +74,56 @@ void CompleteAvailabilityCheck(bool is_custom_bus,
   }
 }
 
+// Returns whether `input` can be passed to dbus::MessageWriter::AppendString(),
+// which CHECKs for valid UTF-8 without noncharacters and truncates at NUL.
+bool IsValidDBusString(std::string_view input) {
+  return base::IsStringUTF8(input) &&
+         input.find('\0') == std::string_view::npos;
+}
+
+// Returns `input` without invalid UTF-8, noncharacters, NUL bytes (which
+// dbus::MessageWriter::AppendString() truncates at), or line breaks.
+std::string SanitizeLauncherName(std::string_view input) {
+  std::string output;
+  for (size_t index = 0; index < input.size(); ++index) {
+    base_icu::UChar32 code_point = 0;
+    if (base::ReadUnicodeCharacter(input, &index, &code_point) &&
+        base::IsValidCharacter(code_point) && code_point != '\0' &&
+        code_point != '\r' && code_point != '\n') {
+      base::WriteUnicodeCharacter(code_point, &output);
+    }
+  }
+  return output;
+}
+
 // Callback for the PrepareInstall D-Bus portal request.
 void OnPrepareInstallResponse(
     std::unique_ptr<dbus_xdg::Request> request,
     DynamicLauncherPortal::PrepareInstallCallback callback,
     dbus_xdg::Results results) {
   if (!results.has_value()) {
-    LOG(ERROR) << "DynamicLauncher portal PrepareInstall failed or was denied";
-    std::move(callback).Run(std::nullopt);
+    if (results.error() == dbus_xdg::ResponseError::kRequestCancelledByUser) {
+      std::move(callback).Run(
+          base::unexpected(PrepareInstallError::kUserCancelled));
+      return;
+    }
+    LOG(ERROR) << "DynamicLauncher portal PrepareInstall failed";
+    std::move(callback).Run(base::unexpected(PrepareInstallError::kFailed));
     return;
   }
 
   auto it = results->find("token");
-  if (it == results->end()) {
-    std::move(callback).Run(std::nullopt);
+  std::optional<std::string> token;
+  if (it != results->end()) {
+    token = std::move(it->second).Take<std::string>();
+  }
+  if (!token || token->empty()) {
+    DVLOG(1) << "DynamicLauncher portal PrepareInstall returned missing or "
+                "invalid token";
+    std::move(callback).Run(base::unexpected(PrepareInstallError::kFailed));
     return;
   }
-
-  std::optional<std::string> token = std::move(it->second).Take<std::string>();
-  std::move(callback).Run(token);
+  std::move(callback).Run(std::move(*token));
 }
 
 // Callback for querying the SupportedLauncherTypes property of the portal.
@@ -190,14 +228,27 @@ void DynamicLauncherPortal::PrepareInstall(
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   }
 
-  if (icon_bytes.empty()) {
-    std::move(callback).Run(std::nullopt);
+  if (!bus_) {
+    std::move(callback).Run(
+        base::unexpected(PrepareInstallError::kUnavailable));
     return;
   }
 
-  if (!bus_) {
-    std::move(callback).Run(std::nullopt);
+  if (icon_bytes.empty()) {
+    std::move(callback).Run(base::unexpected(PrepareInstallError::kFailed));
     return;
+  }
+
+  // Only show the origin, like Chrome's own install dialog. This drops
+  // userinfo, which could spoof the host, and the path, query and fragment.
+  url::Origin origin = url::Origin::Create(target_url);
+  std::string sanitized_name = SanitizeLauncherName(name);
+  if (sanitized_name.empty()) {
+    if (origin.opaque()) {
+      std::move(callback).Run(base::unexpected(PrepareInstallError::kFailed));
+      return;
+    }
+    sanitized_name = origin.Serialize();
   }
 
   dbus::ObjectProxy* proxy =
@@ -205,8 +256,8 @@ void DynamicLauncherPortal::PrepareInstall(
                            dbus::ObjectPath(dbus_xdg::kPortalObjectPath));
 
   dbus_xdg::Dictionary options;
-  if (target_url.is_valid()) {
-    options["target"] = dbus_utils::Variant::Wrap<"s">(target_url.spec());
+  if (!origin.opaque()) {
+    options["target"] = dbus_utils::Variant::Wrap<"s">(origin.Serialize());
   }
   options["launcher_type"] =
       dbus_utils::Variant::Wrap<"u">(kLauncherTypeWebapp);
@@ -222,7 +273,8 @@ void DynamicLauncherPortal::PrepareInstall(
 
   auto request = std::make_unique<dbus_xdg::Request>(
       bus_.get(), proxy, kDynamicLauncherInterfaceName, "PrepareInstall",
-      std::move(options), /*parent_window=*/std::string(), name, icon_variant);
+      std::move(options), /*parent_window=*/std::string(), sanitized_name,
+      icon_variant);
   auto* request_ptr = request.get();
   request_ptr->SetCallback(base::BindOnce(
       &OnPrepareInstallResponse, std::move(request), std::move(callback)));
@@ -236,7 +288,9 @@ void DynamicLauncherPortal::Install(const std::string& token,
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   }
 
-  if (!bus_) {
+  if (!bus_ || !IsValidDBusString(token) ||
+      !IsValidDBusString(desktop_file_id) ||
+      !IsValidDBusString(desktop_entry)) {
     std::move(callback).Run(false);
     return;
   }
@@ -268,7 +322,7 @@ void DynamicLauncherPortal::Uninstall(const std::string& desktop_file_id,
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M162);
   }
 
-  if (!bus_) {
+  if (!bus_ || !IsValidDBusString(desktop_file_id)) {
     std::move(callback).Run(false);
     return;
   }

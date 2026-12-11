@@ -183,8 +183,9 @@ The portal flow has two steps:
    committed to the web app database (see `ShouldRunPortalPreflight()` and
    `PreparePortalInstallOnUIThread()`). This preflight runs only for user
    installs that get OS integration. If the user cancels, the install fails with
-   `kUserInstallDeclined` and nothing is written. If the portal is unavailable,
-   the token is empty and the legacy path is used.
+   `kUserInstallDeclined` and nothing is written. If the portal is unavailable
+   or the request fails (for example, a reply without a token), the token is
+   empty and the legacy path is used.
 2. **`Install`**: The token is passed through `SynchronizeOsOptions` and
    `ShortcutInfo` to `CreateShortcutInApplicationsMenu()`, which calls the
    portal's `Install` with it. The desktop file ID is the shortcut filename
