@@ -7,12 +7,16 @@
 #include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/location.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/ref_counted_memory.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/metrics_hashes.h"
+#include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/token.h"
 #include "base/trace_event/trace_event.h"
 #include "base/tracing/trace_time.h"
@@ -305,10 +309,44 @@ void TracingScenario::Enable() {
 void TracingScenario::Abort() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
-  TracingScenarioBase::Disable();
-  DisableNestedScenarios();
-  SetState(State::kStopping);
-  tracing_session_->Stop();
+  switch (current_state_) {
+    case State::kDisabled:
+    case State::kEnabled:
+      // Abort() is only valid for active scenarios.
+      NOTREACHED();
+    case State::kStopping:
+    case State::kFinalizing:
+      // `tracing_session_->Stop()` was already called. Uninstall any remaining
+      // rules (such as `upload_rules_` left active by `OnStopTrigger()`) and
+      // transition to `kStopping` so `OnTracingStop()` discards the trace
+      // without double-stopping the session.
+      TracingScenarioBase::Disable();
+      SetState(State::kStopping);
+      return;
+    case State::kSetup:
+      // `SetOnStopCallback()` is not registered until `OnStartTrigger()`, so
+      // `tracing_session_->Stop()` would leave the scenario stuck in
+      // `kStopping`. Post `OnTracingStop()` asynchronously so callers that
+      // immediately destroy the scenario do not get a synchronous
+      // `OnScenarioIdle()` callback.
+      TracingScenarioBase::Disable();
+      DisableNestedScenarios();
+      SetState(State::kStopping);
+      task_runner_->PostTask(
+          FROM_HERE,
+          base::BindOnce(&TracingScenario::OnTracingStop, GetWeakPtr()));
+      return;
+    case State::kStarting:
+    case State::kRecording:
+    case State::kCloning:
+      // Stop the active session and discard its trace once `OnTracingStop()`
+      // runs.
+      TracingScenarioBase::Disable();
+      DisableNestedScenarios();
+      SetState(State::kStopping);
+      tracing_session_->Stop();
+      return;
+  }
 }
 
 void TracingScenario::GenerateMetadataProto(

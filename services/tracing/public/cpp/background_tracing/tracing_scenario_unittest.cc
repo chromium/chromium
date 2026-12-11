@@ -10,6 +10,7 @@
 #include "base/memory/raw_ref.h"
 #include "base/notimplemented.h"
 #include "base/path_service.h"
+#include "base/run_loop.h"
 #include "base/task/thread_pool.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/gmock_callback_support.h"
@@ -661,6 +662,87 @@ TEST_F(TracingScenarioTest, Abort) {
   EXPECT_EQ(TracingScenario::State::kDisabled,
             tracing_scenario.current_state());
   EXPECT_FALSE(base::trace_event::EmitNamedTrigger("stop_trigger"));
+}
+
+TEST_F(TracingScenarioTest, AbortInSetupState) {
+  TracingScenarioForTesting tracing_scenario(
+      ParseScenarioConfigFromText(kDefaultConfig), &delegate);
+
+  tracing_scenario.Enable();
+  EXPECT_CALL(delegate, OnScenarioActive(&tracing_scenario))
+      .WillOnce(testing::Return(true));
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("setup_trigger"));
+  EXPECT_EQ(TracingScenario::State::kSetup, tracing_scenario.current_state());
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(delegate, OnScenarioIdle(&tracing_scenario))
+      .WillOnce([&run_loop]() {
+        run_loop.Quit();
+        return true;
+      });
+
+  tracing_scenario.Abort();
+  EXPECT_EQ(TracingScenario::State::kStopping,
+            tracing_scenario.current_state());
+  // A repeated Abort() while stopping is a no-op.
+  tracing_scenario.Abort();
+  run_loop.Run();
+  EXPECT_EQ(TracingScenario::State::kDisabled,
+            tracing_scenario.current_state());
+  EXPECT_FALSE(base::trace_event::EmitNamedTrigger("start_trigger"));
+}
+
+TEST_F(TracingScenarioTest, AbortInSetupStateDestroyedBeforeIdle) {
+  auto tracing_scenario = std::make_unique<TracingScenarioForTesting>(
+      ParseScenarioConfigFromText(kDefaultConfig), &delegate);
+
+  tracing_scenario->Enable();
+  EXPECT_CALL(delegate, OnScenarioActive(tracing_scenario.get()))
+      .WillOnce(testing::Return(true));
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("setup_trigger"));
+  EXPECT_EQ(TracingScenario::State::kSetup, tracing_scenario->current_state());
+
+  // Destroying the scenario right after Abort() (as AddPresetScenariosImpl does
+  // on overwrite) must not synchronously re-enable it or invoke OnScenarioIdle.
+  EXPECT_CALL(delegate, OnScenarioIdle(_)).Times(0);
+  tracing_scenario->Abort();
+  tracing_scenario.reset();
+  task_environment.RunUntilIdle();
+}
+
+TEST_F(TracingScenarioTest, AbortInFinalizingState) {
+  TracingScenarioForTesting tracing_scenario(
+      ParseScenarioConfigFromText(kDefaultConfig), &delegate);
+
+  tracing_scenario.Enable();
+  EXPECT_CALL(delegate, OnScenarioActive(&tracing_scenario))
+      .WillOnce(testing::Return(true));
+  {
+    base::RunLoop run_loop;
+    EXPECT_CALL(delegate, OnScenarioRecording(&tracing_scenario))
+        .WillOnce(base::test::RunOnceClosure(run_loop.QuitClosure()));
+    EXPECT_TRUE(base::trace_event::EmitNamedTrigger("start_trigger"));
+    run_loop.Run();
+  }
+
+  EXPECT_TRUE(base::trace_event::EmitNamedTrigger("upload_trigger"));
+  EXPECT_EQ(TracingScenario::State::kFinalizing,
+            tracing_scenario.current_state());
+
+  base::RunLoop run_loop;
+  EXPECT_CALL(delegate, SaveTrace(_, _, _, _)).Times(0);
+  EXPECT_CALL(delegate, OnScenarioIdle(&tracing_scenario))
+      .WillOnce([&run_loop]() {
+        run_loop.Quit();
+        return true;
+      });
+
+  tracing_scenario.Abort();
+  EXPECT_EQ(TracingScenario::State::kStopping,
+            tracing_scenario.current_state());
+  run_loop.Run();
+  EXPECT_EQ(TracingScenario::State::kDisabled,
+            tracing_scenario.current_state());
 }
 
 TEST_F(TracingScenarioTest, Upload) {
