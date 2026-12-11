@@ -639,12 +639,6 @@ inline constexpr char kDisableAutofillStrikeSystemDescription[] =
     "When enabled, the Autofill strike system will not block a feature from "
     "being offered.";
 
-inline constexpr char kDisableComposeboxFromAIMNTPName[] =
-    "DisableComposeboxFromAIMNTP";
-inline constexpr char kDisableComposeboxFromAIMNTPDescription[] =
-    "When enabled, the NTP entrypoint will always lead to the AIM webpage even "
-    "when composebox is enabled.";
-
 inline constexpr char kDisableFeedbackForIneligibleUsersName[] =
     "Disable Feedback For Ineligible Users";
 inline constexpr char kDisableFeedbackForIneligibleUsersDescription[] =

@@ -650,12 +650,6 @@ BASE_DECLARE_FEATURE(kDisplayTracing);
 // Returns true if the DisplayTracing feature is enabled.
 bool IsDisplayTracingEnabled();
 
-// Enables the DisableComposeboxFromAIMNTP feature.
-BASE_DECLARE_FEATURE(kDisableComposeboxFromAIMNTP);
-
-// Returns true if the DisableComposeboxFromAIMNTP feature is enabled.
-bool IsDisableComposeboxFromAIMNTPEnabled();
-
 // Enables recording the number of recent days with active sessions.
 BASE_DECLARE_FEATURE(kRecordRecentActiveDays);
 

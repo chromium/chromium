@@ -846,12 +846,6 @@ bool IsDisplayTracingEnabled() {
   return base::FeatureList::IsEnabled(kDisplayTracing);
 }
 
-BASE_FEATURE(kDisableComposeboxFromAIMNTP, base::FEATURE_ENABLED_BY_DEFAULT);
-
-bool IsDisableComposeboxFromAIMNTPEnabled() {
-  return base::FeatureList::IsEnabled(kDisableComposeboxFromAIMNTP);
-}
-
 BASE_FEATURE(kRecordRecentActiveDays, base::FEATURE_ENABLED_BY_DEFAULT);
 
 bool IsRecordRecentActiveDaysEnabled() {

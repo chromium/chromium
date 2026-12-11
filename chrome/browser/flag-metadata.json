@@ -3105,11 +3105,6 @@
     "expiry_milestone": 176
   },
   {
-    "name": "disable-composebox-from-aimntp",
-    "owners": [ "christianxu@google.com", "bling-search@google.com" ],
-    "expiry_milestone": 151
-  },
-  {
     "name": "disable-explicit-dma-fences",
     "owners": [ "chromeos-gfx@google.com" ],
     // This flag is used for QA & debugging on ChromeOS, which has no way to
