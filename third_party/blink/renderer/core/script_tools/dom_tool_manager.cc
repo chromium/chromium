@@ -4,9 +4,7 @@
 
 #include "third_party/blink/renderer/core/script_tools/dom_tool_manager.h"
 
-#include "third_party/blink/renderer/bindings/core/v8/v8_natural_language_properties.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_tool_manager_register_tool_options.h"
-#include "third_party/blink/renderer/bindings/core/v8/v8_tool_manager_tool.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/event_target_names.h"
 
@@ -19,28 +17,9 @@ ScriptPromise<IDLUndefined> DOMToolManager::registerTool(
     ScriptState* script_state,
     ToolManagerTool* tool,
     ToolManagerRegisterToolOptions* options) {
-  const Vector<String>& exposed_to = options->exposedTo();
-  AbortSignal* signal = options->hasSignal() ? options->signal() : nullptr;
-
-  if (!tool->hasNaturalLanguageProperties()) {
-    return model_context_->RegisterTool(script_state, tool->name(),
-                                        /*natural_language_properties=*/nullptr,
-                                        tool->execute(), exposed_to, signal);
-  }
-
-  const NaturalLanguageProperties* properties =
-      tool->naturalLanguageProperties();
-  const ModelContext::NaturalLanguageProperties natural_language_properties{
-      .title = properties->hasTitle() ? properties->title() : String(),
-      .description = properties->description(),
-      .input_schema = properties->inputSchema(),
-      .output_schema = properties->outputSchema(),
-      .annotations =
-          properties->hasAnnotations() ? properties->annotations() : nullptr,
-  };
-  return model_context_->RegisterTool(script_state, tool->name(),
-                                      &natural_language_properties,
-                                      tool->execute(), exposed_to, signal);
+  return model_context_->RegisterTool(
+      script_state, tool, options->exposedTo(),
+      options->hasSignal() ? options->signal() : nullptr);
 }
 
 ScriptPromise<IDLUndefined> DOMToolManager::resumeTool(

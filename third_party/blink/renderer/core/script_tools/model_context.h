@@ -29,6 +29,7 @@
 
 namespace blink {
 class AbortController;
+class DOMException;
 class Document;
 class Element;
 class ExceptionState;
@@ -36,9 +37,10 @@ class ExecuteToolOptions;
 class SourceLocation;
 class ModelContext;
 class ModelContextGetToolOptions;
+class ModelContextTool;
 class ModelContextToolInvocation;
 class Tool;
-class ToolAnnotations;
+class ToolManagerTool;
 class V8ToolExecuteCallback;
 
 class DeclarativeWebMCPTool : public GarbageCollectedMixin {
@@ -148,26 +150,15 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   void ForEachScriptTool(
       base::FunctionRef<void(const mojom::blink::ScriptTool&)>) const;
 
-  struct NaturalLanguageProperties {
-    STACK_ALLOCATED();
-
-   public:
-    String title;
-    String description;
-    // These are only optional for tools registered through the legacy
-    // `document.modelContext.registerTool()`. `ToolManager` requires them.
-    ScriptObject input_schema;
-    ScriptObject output_schema;
-    const ToolAnnotations* annotations = nullptr;
-  };
-
-  // See DomModelContext/DomToolManager for the web APIs managing tool
-  // registration.
-  ScriptPromise<IDLUndefined> RegisterTool(
+  // Used by the `window.toolManager` web API.
+  ScriptPromise<IDLUndefined> RegisterTool(ScriptState* script_state,
+                                           ToolManagerTool* tool,
+                                           const Vector<String>& exposed_to,
+                                           AbortSignal* signal);
+  // Used by the `document.modelContext` web API.
+  ScriptPromise<IDLUndefined> LegacyRegisterTool(
       ScriptState* script_state,
-      const String& name,
-      const NaturalLanguageProperties* natural_language_properties,
-      V8ToolExecuteCallback* execute,
+      ModelContextTool* tool,
       const Vector<String>& exposed_to,
       AbortSignal* signal);
   // Used by the `document.modelContext` web API.
@@ -259,6 +250,27 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   class PendingWaitForToolsPromise;
 
   ExecutionContext* GetExecutionContext() const;
+
+  // Shared by `RegisterTool()` and `LegacyRegisterTool()`:
+  //
+  // Returns the exception that registering a tool named `name` must reject
+  // with, or null if registration can proceed.
+  DOMException* CheckCanRegisterTool(const String& name) const;
+  // Serializing a tool's schemas can run script (e.g., a `toJSON()` method).
+  // Returns the exception that registration must reject with if that script
+  // made the document inactive or registered a tool named `name`, or null
+  // otherwise.
+  DOMException* RecheckCanRegisterTool(const String& name) const;
+  // Registers a tool that passed the checks above, and returns the promise that
+  // `registerTool()` returns. `natural_language_properties` is null if the tool
+  // has none.
+  ScriptPromise<IDLUndefined> FinishRegisteringTool(
+      ScriptState* script_state,
+      const String& name,
+      mojom::blink::NaturalLanguagePropertiesPtr natural_language_properties,
+      V8ToolExecuteCallback* execute,
+      const Vector<String>& exposed_to,
+      AbortSignal* signal);
 
   // mojom::blink::ModelContext implementation:
   void NotifyToolChange() override;
