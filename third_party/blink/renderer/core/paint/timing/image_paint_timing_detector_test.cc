@@ -12,11 +12,15 @@
 #include "build/build_config.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "third_party/blink/public/mojom/frame/viewport_intersection_state.mojom-blink.h"
 #include "third_party/blink/public/web/web_frame_widget.h"
+#include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/dom_high_res_time_stamp.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/exported/web_view_impl.h"
+#include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
+#include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/loader/resource/image_resource.h"
@@ -35,6 +39,7 @@
 #include "third_party/blink/renderer/core/timing/dom_window_performance.h"
 #include "third_party/blink/renderer/core/timing/window_performance.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/testing/paint_test_configurations.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
@@ -2015,11 +2020,46 @@ TEST_P(ImagePaintTimingDetectorAnimatedImageTest,
                 : String("http://test.com/video"));
 }
 
+// Setup for LCP image paint timing SimTests that simulate presentation
+// feedback.
+class ImagePaintTimingDetectorSimTest : public SimTest, public LcpTestSupport {
+ public:
+  void TearDown() override {
+    if (mock_callback_manager_) {
+      mock_callback_manager_->Shutdown();
+    }
+    SimTest::TearDown();
+  }
+
+ protected:
+  // Sets up mock presentation callbacks and LCP reporting for `document`.
+  void InitializeDocument(Document& document) {
+    mock_callback_manager_ =
+        MakeGarbageCollected<MockPaintTimingCallbackManager>();
+    PaintTiming::From(document).SetCallbackManagerForTest(
+        mock_callback_manager_);
+    DOMWindowPerformance::performance(*document.domWindow())
+        ->SetCrossOriginIsolatedCapabilityForTesting(true);
+    AttachTo(document);
+  }
+
+  // Simulates the compositor finishing and presenting the current frame.
+  void SimulatePresentation() {
+    mock_callback_manager_->OnAnimationFrameComplete();
+    mock_callback_manager_->OnAnimationFramePresented(base::TimeTicks::Now() +
+                                                      base::Milliseconds(10));
+    mock_callback_manager_->InvokeCallbacksForNextAnimationFrame();
+  }
+
+ private:
+  Persistent<MockPaintTimingCallbackManager> mock_callback_manager_;
+};
+
 // Tests that LCP image sizes are consistent at fractional device scale
 // factors, where converting between Blink space and DIPs produces fractional
 // viewport and image rects. See https://crbug.com/1484431.
-class ImagePaintTimingDetectorFractionalDsfTest : public SimTest,
-                                                  public LcpTestSupport {
+class ImagePaintTimingDetectorFractionalDsfTest
+    : public ImagePaintTimingDetectorSimTest {
  protected:
   void RunViewportImageTest(bool enable_upscaling, const char* img_width) {
     ScopedLcpImageUpscalingForTest upscaling_feature(enable_upscaling);
@@ -2035,13 +2075,7 @@ class ImagePaintTimingDetectorFractionalDsfTest : public SimTest,
                 "<img id=\"target\" width=\"",
                 img_width, "\" height=\"603\" style=\"display: block\">"}));
 
-    auto* mock_callback_manager =
-        MakeGarbageCollected<MockPaintTimingCallbackManager>();
-    PaintTiming::From(GetDocument())
-        .SetCallbackManagerForTest(mock_callback_manager);
-    DOMWindowPerformance::performance(*GetDocument().domWindow())
-        ->SetCrossOriginIsolatedCapabilityForTesting(true);
-    AttachTo(GetDocument());
+    InitializeDocument(GetDocument());
 
     To<HTMLImageElement>(GetElementById("target"))
         ->SetImageForTest(PaintTimingTestBase::CreateImageForTest(1004, 754));
@@ -2050,11 +2084,7 @@ class ImagePaintTimingDetectorFractionalDsfTest : public SimTest,
     EXPECT_EQ(GetDocument().GetPage()->GetVisualViewport().VisibleContentRect(
                   kExcludeScrollbars),
               gfx::Rect(0, 0, 1004, 754));
-    mock_callback_manager->OnAnimationFrameComplete();
-    mock_callback_manager->OnAnimationFramePresented(base::TimeTicks::Now() +
-                                                     base::Milliseconds(10));
-    mock_callback_manager->InvokeCallbacksForNextAnimationFrame();
-    mock_callback_manager->Shutdown();
+    SimulatePresentation();
   }
 };
 
@@ -2081,6 +2111,54 @@ TEST_F(ImagePaintTimingDetectorFractionalDsfTest,
   RunViewportImageTest(/*enable_upscaling=*/true, /*img_width=*/"803");
   EXPECT_EQ(LcpCandidateCount(), 0u);
   EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 0u);
+}
+
+// Tests that the LCP intersection rect of an image in a local frame embedded
+// in a remote frame is clipped by the remote viewport, while the client
+// content rect used for the upscaling adjustment is not clipped. See
+// PaintTimingDetector::CalculateVisualRect() / CalculateTransformedRect().
+TEST_F(ImagePaintTimingDetectorSimTest, ImageClippedByRemoteViewport) {
+  InitializeRemote();
+  // `ResizeView()` requires a local main frame; resize the WebView directly,
+  // which handles a remote main frame.
+  WebView().Resize(gfx::Size(800, 600));
+
+  SimRequest main_resource("https://example.com/test.html", "text/html");
+  LoadURL("https://example.com/test.html");
+  main_resource.Complete(
+      "<!DOCTYPE html><style>body { margin: 0; }</style>"
+      "<img id='target' width=200 height=200>");
+
+  LocalFrame* local_root = LocalFrameRoot().GetFrame();
+  ASSERT_TRUE(local_root);
+  Document* document = local_root->GetDocument();
+  ASSERT_TRUE(document);
+
+  // The local frame is 500x500, but only its top-left 100x100 is visible in
+  // the remote main frame's viewport.
+  LocalFrameRoot().FrameWidget()->Resize(gfx::Size(500, 500));
+  mojom::blink::ViewportIntersectionState intersection_state;
+  intersection_state.viewport_intersection = gfx::Rect(0, 0, 100, 100);
+  intersection_state.main_frame_intersection = gfx::Rect(0, 0, 100, 100);
+  intersection_state.outermost_main_frame_size = gfx::Size(800, 600);
+  local_root->SetViewportIntersectionFromParent(intersection_state);
+
+  InitializeDocument(*document);
+
+  auto* image = document->getElementById(AtomicString("target"));
+  ASSERT_TRUE(image);
+  // The 100x100 image is displayed at 200x200, so it is upscaled.
+  To<HTMLImageElement>(image)->SetImageForTest(
+      PaintTimingTestBase::CreateImageForTest(100, 100));
+
+  Compositor().BeginFrame();
+  SimulatePresentation();
+
+  EXPECT_EQ(LcpCandidateCount(), 1u);
+  // The visible intersection is 100x100, and the client content rect is the
+  // unclipped 200x200. The effective visual size is
+  // 100*100 * (100*100) / (200*200) = 2500.
+  EXPECT_EQ(LcpDetailsForReporting().image_paint_size, 2500u);
 }
 
 }  // namespace blink
