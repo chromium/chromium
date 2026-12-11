@@ -57,6 +57,8 @@ message UMAMetrics {
         [(unit) = "count_smallerIsBetter"];
     repeated int64 missed_vsyncs_sum_per_scroll = 6
         [(unit) = "count_smallerIsBetter"];
+    repeated double delayed_frames_percentage4_per_scroll = 7
+        [(unit) = "n%_smallerIsBetter"];
   }
 
   message GraphicsSmoothness {

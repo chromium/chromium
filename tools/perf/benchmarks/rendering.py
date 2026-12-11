@@ -26,6 +26,7 @@ RENDERING_BENCHMARK_UMA = [
   'Memory.GPU.PeakMemoryUsage2.PageLoad',
   'Event.ScrollJank.DelayedFramesPercentage.FixedWindow',
   'Event.ScrollJank.DelayedFramesPercentage.PerScroll',
+  'Event.ScrollJank.DelayedFramesPercentage4.PerScroll',
 ]
 
 

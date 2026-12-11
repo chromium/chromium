@@ -75,6 +75,11 @@ SELECT UMAMetrics(
       SELECT RepeatedField(sample)
       FROM histogram_samples
       WHERE histogram_name = 'Event.ScrollJank.MissedVsyncsSum.PerScroll'
+    ),
+    'delayed_frames_percentage4_per_scroll', (
+      SELECT RepeatedField(sample / 100.0)
+      FROM histogram_samples
+      WHERE histogram_name = 'Event.ScrollJank.DelayedFramesPercentage4.PerScroll'
     )
   ),
   'event_latency', UMAMetrics_EventLatency(
