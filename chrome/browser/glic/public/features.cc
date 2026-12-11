@@ -347,7 +347,10 @@ BASE_FEATURE(kGlicAndroidTablet, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicCameraSetting, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kGlicVoice, base::FEATURE_DISABLED_BY_DEFAULT);
+// Default-enabled platforms: all (only read on Android, where
+// GlicGlobalEnabling::IsGlicVoiceEnabled() keeps voice off on desktop, TV,
+// automotive, and XR form factors at runtime).
+BASE_FEATURE(kGlicVoice, base::FEATURE_ENABLED_BY_DEFAULT);
 
 BASE_FEATURE(kGlicWebActuationDisclosureCountryVariant,
              base::FEATURE_DISABLED_BY_DEFAULT);
