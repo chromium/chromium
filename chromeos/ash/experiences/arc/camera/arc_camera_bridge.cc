@@ -131,11 +131,9 @@ void ArcCameraBridge::StartCameraService(StartCameraServiceCallback callback) {
       invitation.AttachMessagePipe(token);
 
   // Run the callback after verifying the connection to the service process.
-  auto pending_result = std::make_unique<PendingStartCameraServiceResult>(
-      this, std::move(server_pipe), std::move(callback));
-  auto* pending_result_ptr = pending_result.get();
-  pending_start_camera_service_results_[pending_result_ptr] =
-      std::move(pending_result);
+  pending_start_camera_service_results_.insert(
+      std::make_unique<PendingStartCameraServiceResult>(
+          this, std::move(server_pipe), std::move(callback)));
 
   if (!mojo::core::GetConfiguration().is_broker_process) {
     invitation.set_extra_flags(MOJO_SEND_INVITATION_FLAG_SHARE_BROKER);
