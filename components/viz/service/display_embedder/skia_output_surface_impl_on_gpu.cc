@@ -55,7 +55,6 @@
 #include "gpu/command_buffer/common/swap_buffers_complete_params.h"
 #include "gpu/command_buffer/common/sync_token.h"
 #include "gpu/command_buffer/service/display_compositor_memory_and_task_controller_on_gpu.h"
-#include "gpu/command_buffer/service/feature_info.h"
 #include "gpu/command_buffer/service/gr_shader_cache.h"
 #include "gpu/command_buffer/service/graphite_shared_context.h"
 #include "gpu/command_buffer/service/memory_tracking.h"
@@ -292,9 +291,8 @@ std::unique_ptr<SkiaOutputSurfaceImplOnGpu> SkiaOutputSurfaceImplOnGpu::Create(
   }
 
   auto impl_on_gpu = std::make_unique<SkiaOutputSurfaceImplOnGpu>(
-      base::PassKey<SkiaOutputSurfaceImplOnGpu>(), deps,
-      context_state->feature_info(), renderer_settings, shared_gpu_deps,
-      std::move(did_swap_buffer_complete_callback),
+      base::PassKey<SkiaOutputSurfaceImplOnGpu>(), deps, renderer_settings,
+      shared_gpu_deps, std::move(did_swap_buffer_complete_callback),
       std::move(buffer_presented_callback), std::move(context_lost_callback),
       std::move(schedule_gpu_task),
       std::move(add_child_window_to_browser_callback),
@@ -309,7 +307,6 @@ std::unique_ptr<SkiaOutputSurfaceImplOnGpu> SkiaOutputSurfaceImplOnGpu::Create(
 SkiaOutputSurfaceImplOnGpu::SkiaOutputSurfaceImplOnGpu(
     base::PassKey<SkiaOutputSurfaceImplOnGpu> /* pass_key */,
     SkiaOutputSurfaceDependency* deps,
-    scoped_refptr<gpu::gles2::FeatureInfo> feature_info,
     const RendererSettings& renderer_settings,
     gpu::DisplayCompositorMemoryAndTaskControllerOnGpu* shared_gpu_deps,
     DidSwapBufferCompleteCallback did_swap_buffer_complete_callback,
@@ -320,7 +317,6 @@ SkiaOutputSurfaceImplOnGpu::SkiaOutputSurfaceImplOnGpu(
     SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback)
     : dependency_(std::move(deps)),
       shared_gpu_deps_(shared_gpu_deps),
-      feature_info_(std::move(feature_info)),
       shared_image_factory_(
           CreateSharedImageFactory(dependency_,
                                    shared_gpu_deps_->memory_tracker())),
@@ -2102,8 +2098,7 @@ bool SkiaOutputSurfaceImplOnGpu::InitializeForGL() {
         AddChildWindowToBrowser(presenter_->GetWindow());
         output_device_ = std::make_unique<SkiaOutputDeviceDComp>(
             shared_image_representation_factory_.get(), context_state_.get(),
-            std::move(presenter), feature_info_->workarounds(),
-            shared_gpu_deps_->memory_tracker(),
+            std::move(presenter), shared_gpu_deps_->memory_tracker(),
             GetDidSwapBuffersCompleteCallback());
 #endif  // BUILDFLAG(IS_WIN)
       } else {
@@ -2115,7 +2110,7 @@ bool SkiaOutputSurfaceImplOnGpu::InitializeForGL() {
         } else {
           // Used by Android, Linux, and Windows (when DComp has been disabled).
           output_device_ = std::make_unique<SkiaOutputDeviceGL>(
-              context_state_.get(), gl_surface_, feature_info_,
+              context_state_.get(), gl_surface_,
               shared_gpu_deps_->memory_tracker(),
               GetDidSwapBuffersCompleteCallback());
         }
@@ -2256,8 +2251,7 @@ bool SkiaOutputSurfaceImplOnGpu::InitializeForDawn() {
     AddChildWindowToBrowser(presenter_->GetWindow());
     output_device_ = std::make_unique<SkiaOutputDeviceDComp>(
         shared_image_representation_factory_.get(), context_state_.get(),
-        std::move(presenter), feature_info_->workarounds(),
-        shared_gpu_deps_->memory_tracker(),
+        std::move(presenter), shared_gpu_deps_->memory_tracker(),
         GetDidSwapBuffersCompleteCallback());
   } else {
     auto output_device = SkiaOutputDeviceDawn::Create(
@@ -2525,11 +2519,6 @@ void SkiaOutputSurfaceImplOnGpu::AddChildWindowToBrowser(
       base::BindOnce(add_child_window_to_browser_callback_, child_window));
 }
 #endif
-
-const gpu::gles2::FeatureInfo* SkiaOutputSurfaceImplOnGpu::GetFeatureInfo()
-    const {
-  return feature_info_.get();
-}
 
 void SkiaOutputSurfaceImplOnGpu::DidSwapBuffersCompleteInternal(
     gpu::SwapBuffersCompleteParams params,

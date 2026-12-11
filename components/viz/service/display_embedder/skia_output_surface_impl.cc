@@ -1174,7 +1174,13 @@ void SkiaOutputSurfaceImpl::InitializeOnGpuThread(
   }
 
   auto shared_context_state = dependency_->GetSharedContextState();
+
   gr_context_type_ = shared_context_state->gr_context_type();
+
+  if (gr_context_type_ == gpu::GrContextType::kGL) {
+    gl_format_caps_ = shared_context_state->GetGLFormatCaps();
+  }
+
   if (auto* gr_context = shared_context_state->gr_context()) {
     gr_context_thread_safe_ = gr_context->threadSafeProxy();
   }
@@ -1523,10 +1529,10 @@ GrBackendFormat SkiaOutputSurfaceImpl::GetGrBackendFormatForTexture(
 #endif  // BUILDFLAG(ENABLE_VULKAN)
     CHECK_EQ(gr_context_type_, gpu::GrContextType::kGL);
     // Convert internal format from GLES2 to platform GL.
-    gpu::GLFormatCaps caps(impl_on_gpu_->GetFeatureInfo());
-    auto gl_format_desc = si_format.PrefersExternalSampler()
-                              ? caps.ToGLFormatDescExternalSampler(si_format)
-                              : caps.ToGLFormatDesc(si_format, plane_index);
+    auto gl_format_desc =
+        si_format.PrefersExternalSampler()
+            ? gl_format_caps_.ToGLFormatDescExternalSampler(si_format)
+            : gl_format_caps_.ToGLFormatDesc(si_format, plane_index);
     auto gl_storage_internal_format = gl_format_desc.storage_internal_format;
     unsigned int texture_storage_format = gpu::GetGrGLBackendTextureFormat(
         gl_storage_internal_format, gr_context_thread_safe_);

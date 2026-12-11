@@ -122,7 +122,6 @@ SkiaOutputDeviceDComp::SkiaOutputDeviceDComp(
     gpu::SharedImageRepresentationFactory* shared_image_representation_factory,
     gpu::SharedContextState* context_state,
     scoped_refptr<gl::Presenter> presenter,
-    const gpu::GpuDriverBugWorkarounds& workarounds,
     gpu::MemoryTracker* memory_tracker,
     DidSwapBufferCompleteCallback did_swap_buffer_complete_callback)
     : SkiaOutputDevice(context_state->gr_context(),
@@ -143,7 +142,7 @@ SkiaOutputDeviceDComp::SkiaOutputDeviceDComp(
     // when the feature |DCompTripleBufferRootSwapChain| is enabled.
     capabilities_.number_of_buffers = 2;
   }
-  if (workarounds.supports_two_yuv_hardware_overlays) {
+  if (context_state->workarounds().supports_two_yuv_hardware_overlays) {
     capabilities_.allowed_yuv_overlay_count = 2;
   }
   if (base::FeatureList::IsEnabled(

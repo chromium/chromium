@@ -24,12 +24,14 @@
 #include "gpu/command_buffer/common/constants.h"
 #include "gpu/command_buffer/common/gl2_types.h"
 #include "gpu/command_buffer/common/skia_utils.h"
+#include "gpu/command_buffer/service/feature_info.h"
 #include "gpu/command_buffer/service/gl_context_virtual_delegate.h"
 #include "gpu/command_buffer/service/gpu_persistent_cache.h"
 #include "gpu/command_buffer/service/gr_shader_cache.h"
 #include "gpu/command_buffer/service/memory_tracking.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
+#include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/gpu_gles2_export.h"
 #include "gpu/ipc/common/command_buffer_id.h"
@@ -61,7 +63,6 @@ class Recorder;
 namespace gpu {
 class DawnContextProvider;
 class ExternalSemaphorePool;
-class GpuDriverBugWorkarounds;
 class GpuProcessShmCount;
 class ServiceTransferCache;
 class GraphiteSharedContext;
@@ -69,7 +70,6 @@ class VulkanContextProvider;
 struct GpuFeatureInfo;
 
 namespace gles2 {
-class FeatureInfo;
 struct ContextState;
 }  // namespace gles2
 
@@ -201,6 +201,7 @@ class GPU_GLES2_EXPORT SharedContextState
       int32_t client_id) const;
 
   GLFormatCaps GetGLFormatCaps() { return GLFormatCaps(feature_info()); }
+  const GpuDriverBugWorkarounds& workarounds() const { return workarounds_; }
 
   gl::GLShareGroup* share_group() const;
   gl::GLContext* context() const { return context_.get(); }
@@ -415,6 +416,7 @@ class GPU_GLES2_EXPORT SharedContextState
   raw_ptr<gl::GLSurface, DanglingUntriaged> last_current_surface_ = nullptr;
 
   scoped_refptr<gles2::FeatureInfo> feature_info_;
+  GpuDriverBugWorkarounds workarounds_;
 
   // raster decoders and display compositor share this context_state_.
   std::unique_ptr<gles2::ContextState> context_state_;

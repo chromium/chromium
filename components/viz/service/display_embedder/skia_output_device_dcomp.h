@@ -22,7 +22,6 @@ class DCLayerOverlayImage;
 namespace gpu {
 class SharedContextState;
 class SharedImageRepresentationFactory;
-class GpuDriverBugWorkarounds;
 }  // namespace gpu
 
 namespace viz {
@@ -35,7 +34,6 @@ class VIZ_SERVICE_EXPORT SkiaOutputDeviceDComp : public SkiaOutputDevice {
           shared_image_representation_factory,
       gpu::SharedContextState* context_state,
       scoped_refptr<gl::Presenter> presenter,
-      const gpu::GpuDriverBugWorkarounds& workarounds,
       gpu::MemoryTracker* memory_tracker,
       DidSwapBufferCompleteCallback did_swap_buffer_complete_callback);
 

@@ -20,11 +20,7 @@ class GLSurface;
 
 namespace gpu {
 class SharedContextState;
-
-namespace gles2 {
-class FeatureInfo;
-}  // namespace gles2
-}  // namespace gpu
+}
 
 namespace viz {
 
@@ -33,7 +29,6 @@ class SkiaOutputDeviceGL final : public SkiaOutputDevice {
   SkiaOutputDeviceGL(
       gpu::SharedContextState* context_state,
       scoped_refptr<gl::GLSurface> gl_surface,
-      scoped_refptr<gpu::gles2::FeatureInfo> feature_info,
       scoped_refptr<gpu::MemoryTracker> memory_tracker,
       DidSwapBufferCompleteCallback did_swap_buffer_complete_callback);
 

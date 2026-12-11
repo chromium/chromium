@@ -13,7 +13,6 @@
 #include "base/memory/scoped_refptr.h"
 #include "components/viz/service/display/overlay_candidate.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
-#include "gpu/config/gpu_driver_bug_workarounds.h"
 #include "gpu/config/gpu_finch_features.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -66,7 +65,6 @@ class TestSkiaOutputDeviceDComp : public SkiaOutputDeviceDComp {
             /*shared_image_representation_factory=*/nullptr,
             context_state,
             std::move(presenter),
-            /*workarounds=*/gpu::GpuDriverBugWorkarounds(),
             /*memory_tracker=*/nullptr,
             /*did_swap_buffer_complete_callback=*/base::DoNothing()) {}
 

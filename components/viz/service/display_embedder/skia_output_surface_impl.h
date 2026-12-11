@@ -29,6 +29,7 @@
 #include "components/viz/service/viz_service_export.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
 #include "gpu/command_buffer/common/sync_token.h"
+#include "gpu/command_buffer/service/shared_image/shared_image_format_service_utils.h"
 #include "gpu/command_buffer/service/task_graph.h"
 #include "gpu/config/gpu_preferences.h"
 #include "gpu/vulkan/vulkan_ycbcr_info.h"
@@ -400,6 +401,7 @@ class VIZ_SERVICE_EXPORT SkiaOutputSurfaceImpl : public SkiaOutputSurface {
   // it's safe to use base::Unretained for posting tasks during life time of
   // SkiaOutputSurfaceImpl.
   std::unique_ptr<SkiaOutputSurfaceImplOnGpu> impl_on_gpu_;
+  gpu::GLFormatCaps gl_format_caps_;
 
   gpu::ScopedSyncPointClientState sync_point_client_state_;
 

@@ -508,6 +508,7 @@ bool SharedContextState::InitializeSkia(
     scoped_refptr<GpuPersistentCache> persistent_cache,
     GpuProcessShmCount* use_shader_cache_shm_count,
     gl::ProgressReporter* progress_reporter) {
+  workarounds_ = workarounds;
   if (gr_context_type_ == GrContextType::kNone) {
     // SharedContextState only exists to hold a GL context for WebGL fallback
     // if context type is set to none. We don't need to initialization Skia
@@ -751,6 +752,7 @@ bool SharedContextState::InitializeGL(
     const GpuPreferences& gpu_preferences,
     const GpuDriverBugWorkarounds& gpu_driver_bug_workarounds,
     const GpuFeatureInfo& gpu_feature_info) {
+  workarounds_ = gpu_driver_bug_workarounds;
   auto feature_info = base::MakeRefCounted<gpu::gles2::FeatureInfo>(
       gpu_driver_bug_workarounds, gpu_feature_info);
 
