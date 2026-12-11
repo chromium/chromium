@@ -1,0 +1,542 @@
+--- a/CommonLib/Interposer/GREYDispatchQueueInterposer.m
++++ b/CommonLib/Interposer/GREYDispatchQueueInterposer.m
+@@ -17,7 +17,14 @@
+ #import "GREYDispatchQueueInterposer.h"
+ 
+ #import <Block.h>
++#import <TargetConditionals.h>
++#import <execinfo.h>
++#import <mach-o/dyld.h>
++#import <mach-o/loader.h>
++#import <stdbool.h>
++#import <stdint.h>
+ #import <stdlib.h>
++#import <string.h>
+ 
+ #import "stdatomic.h"  // IWYU pragma: keep
+ #import "GREYConfigKey.h"
+@@ -42,6 +49,12 @@
+ //     table of raw pointers) instead of an NSMapTable.
+ //   * Tracking state is a reference-counted C struct, and the work to run is wrapped in a malloc'd
+ //     C struct that is run with the dispatch_*_f functions, instead of an Objective-C block.
++//   * On physical iOS devices (!TARGET_OS_SIMULATOR), calls originating from system and developer
++//     frameworks (dyld shared cache, /System, /usr, /Developer, /Library/Developer,
++//     /Library/Apple, /Applications, and /private/preboot images) are forwarded directly without
++//     tracking using a lock-free table of app __TEXT ranges. This matches fishhook's historical
++//     device scope and avoids stalls on OS-internal timers (such as accessibility bundles and
++//     BrowserEngineKit) while preserving existing simulator synchronization behavior.
+ // Objective-C is only used when a queue starts being tracked, from the GREYDispatchQueueInterposer
+ // class, and when dispatch_after(_f) targets a tracked queue (to read the max trackable delay).
+ 
+@@ -99,6 +112,416 @@
+  */
+ static id gConfiguration;
+ 
++#pragma mark - Caller image filtering
++
++#ifndef MH_DYLIB_IN_CACHE
++#define MH_DYLIB_IN_CACHE 0x80000000u
++#endif
++
++#if defined(__has_feature)
++#if __has_feature(ptrauth_calls)
++#include <ptrauth.h>
++#define GREY_STRIP_FUNCTION_PTR(ptr) \
++  ((uintptr_t)ptrauth_strip((void *)(ptr), ptrauth_key_function_pointer))
++#else
++#define GREY_STRIP_FUNCTION_PTR(ptr) ((uintptr_t)(ptr))
++#endif
++#else
++#define GREY_STRIP_FUNCTION_PTR(ptr) ((uintptr_t)(ptr))
++#endif
++
++/**
++ * Maximum number of non-system Mach-O image __TEXT ranges recorded for caller filtering. If
++ * exceeded, caller filtering fails open and tracks all callers rather than dropping app work.
++ */
++#define GREY_MAX_APP_IMAGE_RANGES 256
++
++/** Maximum number of Swift dispatch trampoline images (e.g., libswiftDispatch.dylib). */
++#define GREY_MAX_TRAMPOLINE_IMAGE_RANGES 8
++
++/** Maximum number of sanitizer runtime images (e.g., libclang_rt.asan/tsan). */
++#define GREY_MAX_SANITIZER_IMAGE_RANGES 8
++
++/** Half-open [start, end) virtual address range of an image's __TEXT segment. */
++typedef struct {
++  uintptr_t start;
++  uintptr_t end;
++} GREYImageTextRange;
++
++#if !TARGET_OS_SIMULATOR
++#define GREY_FILTER_SYSTEM_CALLERS_DEFAULT true
++#else
++#define GREY_FILTER_SYSTEM_CALLERS_DEFAULT false
++#endif
++
++/**
++ * Whether system/developer framework callers are skipped. Enabled by default on physical iOS
++ * devices (matching fishhook's device scope) and disabled by default on iOS simulators (preserving
++ * existing simulator synchronization behavior); tests can toggle this via
++ * +grey_setFilterSystemCallersForTesting:.
++ */
++static atomic_bool gFilterSystemCallers = GREY_FILTER_SYSTEM_CALLERS_DEFAULT;
++
++/**
++ * Append-only table of __TEXT ranges for non-system images (app executable, embedded frameworks,
++ * and test bundles). Entries are written by RegisterLoadedImage and published with a release store
++ * to gAppImageTextRangeCount.
++ */
++static GREYImageTextRange gAppImageTextRanges[GREY_MAX_APP_IMAGE_RANGES];
++static atomic_int gAppImageTextRangeCount;
++static atomic_bool gAppImageTextRangesOverflowed;
++static atomic_bool gAppImageTextRangesInitialized;
++static atomic_flag gAppImageRangesWriteLock = ATOMIC_FLAG_INIT;
++
++/** __TEXT range of the image containing this interposer (excluded from app ranges). */
++static _Atomic(uintptr_t) gSelfImageTextStart;
++static _Atomic(uintptr_t) gSelfImageTextEnd;
++
++/**
++ * Append-only table of __TEXT ranges for Swift runtime trampoline dylibs (libswiftDispatch.dylib
++ * and libswift_Concurrency.dylib) that sit between the real caller and libdispatch. When a
++ * dispatch_* call returns into one of these images, ShouldTrackDispatch unwinds past this
++ * interposer and trampoline frames to inspect the true direct caller.
++ */
++static GREYImageTextRange gTrampolineImageRanges[GREY_MAX_TRAMPOLINE_IMAGE_RANGES];
++static atomic_int gTrampolineImageRangeCount;
++
++/**
++ * Append-only table of __TEXT ranges for sanitizer runtime dylibs (libclang_rt.*). Sanitizer
++ * dispatch interceptors (such as ASan's wrap_dispatch_after and TSan's dispatch_callback_wrap) run
++ * ahead of Interposer.dylib and replace the caller's block/work pointer with their own wrapper,
++ * hiding both the original work pointer and any tail-called app stack frame. Calls returning into
++ * these runtimes fail open so tracked app work is never dropped under sanitizers.
++ */
++static GREYImageTextRange gSanitizerImageRanges[GREY_MAX_SANITIZER_IMAGE_RANGES];
++static atomic_int gSanitizerImageRangeCount;
++
++/** @return @c YES if C string @c str starts with string literal @c prefix. */
++#define GREY_HAS_PREFIX(str, prefix) (strncmp((str), (prefix), sizeof(prefix) - 1) == 0)
++
++/** @return @c YES if @c path is a sanitizer runtime dylib (libclang_rt.*). */
++static BOOL IsSanitizerRuntimeDylibPath(const char *path) {
++  if (!path) {
++    return NO;
++  }
++  return strstr(path, "/libclang_rt.") != NULL || GREY_HAS_PREFIX(path, "libclang_rt.");
++}
++
++/** @return @c YES if @c path ends with @c suffix. */
++static BOOL PathHasSuffix(const char *path, const char *suffix, size_t suffixLen) {
++  const size_t pathLen = strlen(path);
++  return pathLen >= suffixLen && strcmp(path + pathLen - suffixLen, suffix) == 0;
++}
++
++/**
++ * @return @c YES if @c path is a Swift dispatch/concurrency trampoline dylib
++ *         (libswiftDispatch.dylib or libswift_Concurrency.dylib).
++ */
++static BOOL IsSwiftTrampolineDylibPath(const char *path) {
++  if (!path) {
++    return NO;
++  }
++  static const char kSwiftDispatchSuffix[] = "/libswiftDispatch.dylib";
++  static const char kSwiftConcurrencySuffix[] = "/libswift_Concurrency.dylib";
++  return PathHasSuffix(path, kSwiftDispatchSuffix, sizeof(kSwiftDispatchSuffix) - 1) ||
++         PathHasSuffix(path, kSwiftConcurrencySuffix, sizeof(kSwiftConcurrencySuffix) - 1);
++}
++
++/** @return @c YES if @c path is a system or developer image outside the app/test bundle. */
++static BOOL IsSystemImagePath(const char *path) {
++  if (!path) {
++    return NO;
++  }
++  return GREY_HAS_PREFIX(path, "/System/") || GREY_HAS_PREFIX(path, "/usr/") ||
++         GREY_HAS_PREFIX(path, "/Developer/") || GREY_HAS_PREFIX(path, "/Library/Developer/") ||
++         GREY_HAS_PREFIX(path, "/Library/Apple/") || GREY_HAS_PREFIX(path, "/Applications/") ||
++         GREY_HAS_PREFIX(path, "/private/preboot/");
++}
++
++/**
++ * @return @c YES if an @c LC_ID_DYLIB @c path is a non-cache @rpath Xcode/XCTest/Swift-Testing or
++ *         diagnostics dylib injected into test hosts.
++ */
++static BOOL IsDeveloperTestingDylibPath(const char *path) {
++  if (!path || !GREY_HAS_PREFIX(path, "@rpath/")) {
++    return NO;
++  }
++  const char *rel = path + sizeof("@rpath/") - 1;
++  return GREY_HAS_PREFIX(rel, "XCTest.framework/") ||
++         GREY_HAS_PREFIX(rel, "XCTestCore.framework/") ||
++         GREY_HAS_PREFIX(rel, "XCTestSupport.framework/") ||
++         GREY_HAS_PREFIX(rel, "XCTAutomationSupport.framework/") ||
++         GREY_HAS_PREFIX(rel, "XCUIAutomation.framework/") ||
++         GREY_HAS_PREFIX(rel, "Testing.framework/") || GREY_HAS_PREFIX(rel, "_Testing_") ||
++         GREY_HAS_PREFIX(rel, "libXCTest") || GREY_HAS_PREFIX(rel, "lib_Testing") ||
++         GREY_HAS_PREFIX(rel, "libMainThreadChecker") ||
++         GREY_HAS_PREFIX(rel, "libViewDebuggerSupport") ||
++         GREY_HAS_PREFIX(rel, "AppIntentsTesting.framework/") ||
++         GREY_HAS_PREFIX(rel, "Evaluations.framework/") || GREY_HAS_PREFIX(rel, "Developer/");
++}
++
++/**
++ * @return @c YES if an @c LC_LOAD_DYLIB dependency @c path is an Apple private accessibility
++ *         framework linked by system @c .axbundle plugins (which are on-disk @c MH_BUNDLE images
++ *         without @c MH_DYLIB_IN_CACHE or @c LC_ID_DYLIB).
++ */
++static BOOL IsPrivateAccessibilityDependencyPath(const char *path) {
++  if (!path) {
++    return NO;
++  }
++  return GREY_HAS_PREFIX(path, "/System/Library/PrivateFrameworks/AX") ||
++         GREY_HAS_PREFIX(path, "/System/Library/PrivateFrameworks/Accessibility") ||
++         GREY_HAS_PREFIX(path, "/System/Library/PrivateFrameworks/UIAccessibility") ||
++         strcmp(path, "/usr/lib/libAccessibility.dylib") == 0;
++}
++
++/** @return The NUL-terminated dylib path from a @c dylib_command, or @c NULL if malformed. */
++static const char *DylibCommandName(const struct load_command *cmd) {
++  if (cmd->cmdsize < sizeof(struct dylib_command)) {
++    return NULL;
++  }
++  const struct dylib_command *dylibCmd = (const struct dylib_command *)cmd;
++  if (dylibCmd->dylib.name.offset >= cmd->cmdsize) {
++    return NULL;
++  }
++  const char *name = (const char *)cmd + dylibCmd->dylib.name.offset;
++  const size_t maxLen = cmd->cmdsize - dylibCmd->dylib.name.offset;
++  return memchr(name, '\0', maxLen) != NULL ? name : NULL;
++}
++
++/** Appends a Swift dispatch trampoline image's __TEXT range under the table write lock. */
++static void RecordTrampolineImageRange(uintptr_t textStart, uintptr_t textEnd) {
++  while (atomic_flag_test_and_set_explicit(&gAppImageRangesWriteLock, memory_order_acquire)) {
++  }
++  int index = atomic_load_explicit(&gTrampolineImageRangeCount, memory_order_relaxed);
++  if (index < GREY_MAX_TRAMPOLINE_IMAGE_RANGES) {
++    gTrampolineImageRanges[index].start = textStart;
++    gTrampolineImageRanges[index].end = textEnd;
++    atomic_store_explicit(&gTrampolineImageRangeCount, index + 1, memory_order_release);
++  } else {
++    atomic_store_explicit(&gAppImageTextRangesOverflowed, true, memory_order_release);
++  }
++  atomic_flag_clear_explicit(&gAppImageRangesWriteLock, memory_order_release);
++}
++
++/** Appends a sanitizer runtime image's __TEXT range under the table write lock. */
++static void RecordSanitizerImageRange(uintptr_t textStart, uintptr_t textEnd) {
++  while (atomic_flag_test_and_set_explicit(&gAppImageRangesWriteLock, memory_order_acquire)) {
++  }
++  int index = atomic_load_explicit(&gSanitizerImageRangeCount, memory_order_relaxed);
++  if (index < GREY_MAX_SANITIZER_IMAGE_RANGES) {
++    gSanitizerImageRanges[index].start = textStart;
++    gSanitizerImageRanges[index].end = textEnd;
++    atomic_store_explicit(&gSanitizerImageRangeCount, index + 1, memory_order_release);
++  } else {
++    atomic_store_explicit(&gAppImageTextRangesOverflowed, true, memory_order_release);
++  }
++  atomic_flag_clear_explicit(&gAppImageRangesWriteLock, memory_order_release);
++}
++
++/**
++ * dyld add-image callback that records __TEXT ranges for non-system images, this interposer image,
++ * and dispatch trampoline runtimes. Must remain pure C, inspect only immutable Mach-O load
++ * commands, and never re-enter dyld (e.g., via dladdr) or touch the Objective-C runtime.
++ */
++static void RegisterLoadedImage(const struct mach_header *mh, intptr_t slide) {
++  if (!mh || mh->magic != MH_MAGIC_64) {
++    return;
++  }
++
++  const struct mach_header_64 *mh64 = (const struct mach_header_64 *)mh;
++  uintptr_t textStart = 0;
++  uintptr_t textEnd = 0;
++  const char *dylibName = NULL;
++  BOOL linksPrivateAccessibilityFramework = NO;
++  const uint8_t *ptr = (const uint8_t *)(mh64 + 1);
++  const uint8_t *cmdsEnd = ptr + mh64->sizeofcmds;
++  for (uint32_t i = 0; i < mh64->ncmds; i++) {
++    const size_t remaining = (size_t)(cmdsEnd - ptr);
++    if (remaining < sizeof(struct load_command)) {
++      break;
++    }
++    const struct load_command *cmd = (const struct load_command *)ptr;
++    if (cmd->cmdsize < sizeof(struct load_command) || cmd->cmdsize > remaining) {
++      break;
++    }
++    if (cmd->cmd == LC_SEGMENT_64 && cmd->cmdsize >= sizeof(struct segment_command_64)) {
++      const struct segment_command_64 *seg = (const struct segment_command_64 *)cmd;
++      if (strncmp(seg->segname, SEG_TEXT, sizeof(seg->segname)) == 0 && seg->vmsize > 0) {
++        textStart = (uintptr_t)seg->vmaddr + (uintptr_t)slide;
++        textEnd = textStart + (uintptr_t)seg->vmsize;
++      }
++    } else if (cmd->cmd == LC_ID_DYLIB) {
++      dylibName = DylibCommandName(cmd);
++    } else if (mh->filetype == MH_BUNDLE && !linksPrivateAccessibilityFramework &&
++               (cmd->cmd == LC_LOAD_DYLIB || cmd->cmd == LC_LOAD_WEAK_DYLIB)) {
++      if (IsPrivateAccessibilityDependencyPath(DylibCommandName(cmd))) {
++        linksPrivateAccessibilityFramework = YES;
++      }
++    }
++    ptr += cmd->cmdsize;
++  }
++
++  if (textStart == 0 || textEnd <= textStart) {
++    return;
++  }
++
++  // Record this interposer's own image separately so it is never treated as an app caller and can
++  // be skipped during trampoline stack unwinding.
++  const uintptr_t selfAddr = GREY_STRIP_FUNCTION_PTR(&RegisterLoadedImage);
++  if (selfAddr >= textStart && selfAddr < textEnd) {
++    atomic_store_explicit(&gSelfImageTextEnd, textEnd, memory_order_relaxed);
++    atomic_store_explicit(&gSelfImageTextStart, textStart, memory_order_release);
++    return;
++  }
++
++  if (IsSanitizerRuntimeDylibPath(dylibName)) {
++    RecordSanitizerImageRange(textStart, textEnd);
++    return;
++  }
++
++  if (IsSwiftTrampolineDylibPath(dylibName)) {
++    RecordTrampolineImageRange(textStart, textEnd);
++    return;
++  }
++
++  if ((mh->flags & MH_DYLIB_IN_CACHE) != 0 || IsSystemImagePath(dylibName) ||
++      IsDeveloperTestingDylibPath(dylibName) ||
++      (mh->filetype == MH_BUNDLE && linksPrivateAccessibilityFramework)) {
++    return;
++  }
++
++  while (atomic_flag_test_and_set_explicit(&gAppImageRangesWriteLock, memory_order_acquire)) {
++  }
++  int index = atomic_load_explicit(&gAppImageTextRangeCount, memory_order_relaxed);
++  if (index < GREY_MAX_APP_IMAGE_RANGES) {
++    gAppImageTextRanges[index].start = textStart;
++    gAppImageTextRanges[index].end = textEnd;
++    atomic_store_explicit(&gAppImageTextRangeCount, index + 1, memory_order_release);
++  } else {
++    atomic_store_explicit(&gAppImageTextRangesOverflowed, true, memory_order_release);
++  }
++  atomic_flag_clear_explicit(&gAppImageRangesWriteLock, memory_order_release);
++}
++
++static void EnsureAppImageTextRangesInitialized(void) {
++  static dispatch_once_t onceToken;
++  dispatch_once(&onceToken, ^{
++    _dyld_register_func_for_add_image(RegisterLoadedImage);
++    atomic_store_explicit(&gAppImageTextRangesInitialized, true, memory_order_release);
++  });
++}
++
++#if !TARGET_OS_SIMULATOR
++__attribute__((constructor)) static void InitAppImageTextRanges(void) {
++  EnsureAppImageTextRangesInitialized();
++}
++#endif
++
++/** @return @c YES if @c addr falls within a recorded non-system image's __TEXT segment. */
++static BOOL IsAddressInAppImage(uintptr_t addr) {
++  int count = atomic_load_explicit(&gAppImageTextRangeCount, memory_order_acquire);
++  for (int i = 0; i < count; i++) {
++    if (addr >= gAppImageTextRanges[i].start && addr < gAppImageTextRanges[i].end) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
++/** @return @c YES if @c addr falls within a recorded Swift dispatch trampoline image. */
++static BOOL IsAddressInTrampolineImage(uintptr_t addr) {
++  int count = atomic_load_explicit(&gTrampolineImageRangeCount, memory_order_acquire);
++  for (int i = 0; i < count; i++) {
++    if (addr >= gTrampolineImageRanges[i].start && addr < gTrampolineImageRanges[i].end) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
++/** @return @c YES if @c addr falls within a recorded sanitizer runtime image. */
++static BOOL IsAddressInSanitizerImage(uintptr_t addr) {
++  int count = atomic_load_explicit(&gSanitizerImageRangeCount, memory_order_acquire);
++  for (int i = 0; i < count; i++) {
++    if (addr >= gSanitizerImageRanges[i].start && addr < gSanitizerImageRanges[i].end) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
++/** @return @c YES if @c addr falls within this interposer's own image. */
++static BOOL IsAddressInSelfImage(uintptr_t addr) {
++  uintptr_t start = atomic_load_explicit(&gSelfImageTextStart, memory_order_acquire);
++  uintptr_t end = atomic_load_explicit(&gSelfImageTextEnd, memory_order_relaxed);
++  return start != 0 && addr >= start && addr < end;
++}
++
++/**
++ * Prefix of Clang's Block ABI layout (https://clang.llvm.org/docs/Block-ABI-Apple.html). Used to
++ * read a block's @c invoke pointer without sending Objective-C messages or taking locks, so
++ * tail-called app dispatches (where @c __builtin_return_address(0) points into CoreFoundation or
++ * libdispatch) are still attributed to the app image.
++ */
++typedef struct {
++  void *isa;
++  int32_t flags;
++  int32_t reserved;
++  void *invoke;
++} GREYBlockLayout;
++
++/** @return The stripped address of function pointer @c ptr, or 0 if @c ptr is @c NULL. */
++static uintptr_t FunctionPointerAddress(const void *ptr) {
++  return ptr ? GREY_STRIP_FUNCTION_PTR(ptr) : 0;
++}
++
++/** @return The stripped @c invoke address of @c block, or 0 if @c block is @c nil. */
++static uintptr_t BlockInvokeAddress(__unsafe_unretained dispatch_block_t block) {
++  if (!block) {
++    return 0;
++  }
++  const GREYBlockLayout *layout = (const GREYBlockLayout *)(__bridge const void *)block;
++  return FunctionPointerAddress(layout->invoke);
++}
++
++/**
++ * @return @c YES if a dispatch_* call returning to @c returnAddress or executing @c workAddress
++ *         originates from an app or test image (including tail-called app dispatches, calls
++ *         trampolining through libswiftDispatch or libswift_Concurrency, and sanitizer-wrapped
++ *         calls which fail open).
++ */
++static BOOL ShouldTrackDispatch(void *returnAddress, uintptr_t workAddress) {
++  if (!atomic_load_explicit(&gAppImageTextRangesInitialized, memory_order_acquire) ||
++      atomic_load_explicit(&gAppImageTextRangesOverflowed, memory_order_acquire)) {
++    return YES;
++  }
++  uintptr_t callerAddr = GREY_STRIP_FUNCTION_PTR(returnAddress);
++  if (IsAddressInAppImage(callerAddr) || (workAddress != 0 && IsAddressInAppImage(workAddress)) ||
++      IsAddressInSanitizerImage(callerAddr)) {
++    return YES;
++  }
++  if (IsAddressInTrampolineImage(callerAddr)) {
++    void *frames[16];
++    int frameCount = backtrace(frames, 16);
++    for (int i = 1; i < frameCount; i++) {
++      uintptr_t frameAddr = GREY_STRIP_FUNCTION_PTR(frames[i]);
++      if (IsAddressInSelfImage(frameAddr) || IsAddressInTrampolineImage(frameAddr)) {
++        continue;
++      }
++      // Inspect only the first real caller frame above any interposer/trampoline frames so a
++      // system framework invoked by app code (e.g., Foundation or BrowserEngineKit) is not
++      // misclassified as an app dispatch.
++      return IsAddressInAppImage(frameAddr);
++    }
++    // Fail open if the unwind buffer filled exclusively with interposer/trampoline frames.
++    if (frameCount == (int)(sizeof(frames) / sizeof(frames[0]))) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
+ static GREYQueueTrackingState *RetainTrackingState(GREYQueueTrackingState *state) {
+   atomic_fetch_add_explicit(&state->referenceCount, 1, memory_order_relaxed);
+   return state;
+@@ -284,7 +707,10 @@
+ __unused static void DispatchAfter(dispatch_time_t when, __unsafe_unretained dispatch_queue_t queue,
+                                    __unsafe_unretained dispatch_block_t block) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state && IsTrackableDispatchAfterTime(when)) {
++  if (state &&
++      (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++       ShouldTrackDispatch(__builtin_return_address(0), BlockInvokeAddress(block))) &&
++      IsTrackableDispatchAfterTime(when)) {
+     dispatch_after_f(when, queue, NewAsyncTrackedBlockCall(state, block), RunAsyncTrackedCall);
+   } else {
+     dispatch_after(when, queue, block);
+@@ -294,7 +720,8 @@
+ __unused static void DispatchAsync(__unsafe_unretained dispatch_queue_t queue,
+                                    __unsafe_unretained dispatch_block_t block) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state) {
++  if (state && (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++                ShouldTrackDispatch(__builtin_return_address(0), BlockInvokeAddress(block)))) {
+     dispatch_async_f(queue, NewAsyncTrackedBlockCall(state, block), RunAsyncTrackedCall);
+   } else {
+     dispatch_async(queue, block);
+@@ -304,7 +731,8 @@
+ __unused static void DispatchSync(__unsafe_unretained dispatch_queue_t queue,
+                                   __unsafe_unretained dispatch_block_t block) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state) {
++  if (state && (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++                ShouldTrackDispatch(__builtin_return_address(0), BlockInvokeAddress(block)))) {
+     // dispatch_sync doesn't return until the block has run, so it doesn't need to be copied.
+     GREYTrackedCall call = {
+         .state = BeginTrackedCall(state),
+@@ -325,7 +753,11 @@
+                                     __unsafe_unretained dispatch_queue_t queue, void *context,
+                                     dispatch_function_t work) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state && IsTrackableDispatchAfterTime(when)) {
++  if (state &&
++      (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++       ShouldTrackDispatch(__builtin_return_address(0),
++                           FunctionPointerAddress((const void *)work))) &&
++      IsTrackableDispatchAfterTime(when)) {
+     dispatch_after_f(when, queue, NewAsyncTrackedFunctionCall(state, work, context),
+                      RunAsyncTrackedCall);
+   } else {
+@@ -336,7 +768,9 @@
+ __unused static void DispatchAsyncF(__unsafe_unretained dispatch_queue_t queue, void *context,
+                                     dispatch_function_t work) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state) {
++  if (state && (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++                ShouldTrackDispatch(__builtin_return_address(0),
++                                    FunctionPointerAddress((const void *)work)))) {
+     dispatch_async_f(queue, NewAsyncTrackedFunctionCall(state, work, context), RunAsyncTrackedCall);
+   } else {
+     dispatch_async_f(queue, context, work);
+@@ -346,7 +780,9 @@
+ __unused static void DispatchSyncF(__unsafe_unretained dispatch_queue_t queue, void *context,
+                                    dispatch_function_t work) {
+   GREYQueueTrackingState *state = TrackingStateForQueue(queue);
+-  if (state) {
++  if (state && (!atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire) ||
++                ShouldTrackDispatch(__builtin_return_address(0),
++                                    FunctionPointerAddress((const void *)work)))) {
+     GREYTrackedCall call = {
+         .state = BeginTrackedCall(state),
+         .work = work,
+@@ -446,4 +882,27 @@
+   return _interposedQueue != nil;
+ }
+ 
+++ (BOOL)grey_shouldTrackCallerAddress:(uintptr_t)callerAddress workAddress:(uintptr_t)workAddress {
++  EnsureAppImageTextRangesInitialized();
++  return ShouldTrackDispatch((void *)GREY_STRIP_FUNCTION_PTR(callerAddress),
++                             workAddress ? GREY_STRIP_FUNCTION_PTR((const void *)workAddress) : 0);
++}
++
+++ (BOOL)grey_shouldTrackCallerAddress:(uintptr_t)callerAddress block:(dispatch_block_t)block {
++  EnsureAppImageTextRangesInitialized();
++  return ShouldTrackDispatch((void *)GREY_STRIP_FUNCTION_PTR(callerAddress),
++                             BlockInvokeAddress(block));
++}
++
+++ (BOOL)grey_filterSystemCallersForTesting {
++  return atomic_load_explicit(&gFilterSystemCallers, memory_order_acquire);
++}
++
+++ (void)grey_setFilterSystemCallersForTesting:(BOOL)enabled {
++  if (enabled) {
++    EnsureAppImageTextRangesInitialized();
++  }
++  atomic_store_explicit(&gFilterSystemCallers, (bool)enabled, memory_order_release);
++}
++
+ @end

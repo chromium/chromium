@@ -5,6 +5,40 @@
 import("//build/config/ios/ios_sdk.gni")
 import("//build/config/ios/rules.gni")
 
+template("patch_file") {
+  assert(defined(invoker.patch_path),
+         "patch_path must be defined for $target_name")
+  assert(defined(invoker.source_file),
+         "source_file must be defined for $target_name")
+
+  action(target_name) {
+    forward_variables_from(invoker,
+                           [
+                             "testonly",
+                             "visibility",
+                           ])
+
+    script = "patch.py"
+    sources = [
+      invoker.patch_path,
+      invoker.source_file,
+    ]
+    outputs = [ "$target_gen_dir/" + invoker.source_file ]
+
+    args = rebase_path(sources, root_build_dir) +
+           rebase_path(outputs, root_build_dir)
+  }
+}
+
+# TODO(crbug.com/594445508): Remove once upstream EarlGrey2 includes
+# caller-image filtering in GREYDispatchQueueInterposer.m.
+patch_file("patch_GREYDispatchQueueInterposer_m") {
+  testonly = true
+  visibility = [ ":*" ]
+  patch_path = "patches/GREYDispatchQueueInterposer.m.diff"
+  source_file = "src/CommonLib/Interposer/GREYDispatchQueueInterposer.m"
+}
+
 config("config") {
   include_dirs = [
     "//ios/third_party/earl_grey2/src",
@@ -419,19 +453,20 @@ ios_framework_bundle("app_framework") {
     "src/AppFramework/Synchronization/GREYUIThreadExecutor.m",
     "src/AppFramework/Synchronization/UIApplication+ActiveRunLoopMode.h",
     "src/AppFramework/Synchronization/UIApplication+ActiveRunLoopMode.m",
-
-    # Always compile the DYLD_INTERPOSE dispatch queue interposer into
-    # AppFramework.framework instead of relying on fishhook runtime GOT
-    # rebinding, which fails silently under Apple Enhanced Security's `dyld-ro`
-    # entitlement (read-only `__DATA_CONST,__got`) and recurses under
-    # sanitizers. Placed in `app_framework` (a launch-linked dynamic framework)
-    # rather than `common_lib` so `__DATA,__interpose` is only emitted in the
-    # app host dylib and not in the XCTest test bundle (`test_lib`).
-    "src/CommonLib/Interposer/GREYDispatchQueueInterposer.m",
   ]
+
+  # Always compile the DYLD_INTERPOSE dispatch queue interposer into
+  # AppFramework.framework instead of relying on fishhook runtime GOT
+  # rebinding, which fails silently under Apple Enhanced Security's `dyld-ro`
+  # entitlement (read-only `__DATA_CONST,__got`) and recurses under
+  # sanitizers. Placed in `app_framework` (a launch-linked dynamic framework)
+  # rather than `common_lib` so `__DATA,__interpose` is only emitted in the
+  # app host dylib and not in the XCTest test bundle (`test_lib`).
+  sources += get_target_outputs(":patch_GREYDispatchQueueInterposer_m")
 
   deps = [
     ":common_lib",
+    ":patch_GREYDispatchQueueInterposer_m",
     ":test_lib_shared_headers",
     ":ui_lib",
     "//build/config/ios:xctest",
