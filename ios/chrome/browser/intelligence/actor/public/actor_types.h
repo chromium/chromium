@@ -289,6 +289,12 @@ using UserConfirmationDialogCallback = base::RepeatingCallback<void(
     const url::Origin& navigation_origin,
     UserConfirmationDialogDecisionCallback callback)>;
 
+// Receives the outcome of `ActorService::CreateTask()`. `task_id` is the
+// pre-allocated task ID; `success` is true iff the task was created and stays
+// active until the reply runs.
+using CreateTaskCallback =
+    base::OnceCallback<void(ActorTaskId task_id, bool success)>;
+
 }  // namespace actor
 
 #endif  // IOS_CHROME_BROWSER_INTELLIGENCE_ACTOR_PUBLIC_ACTOR_TYPES_H_

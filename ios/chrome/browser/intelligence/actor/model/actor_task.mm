@@ -376,6 +376,9 @@ void ActorTask::Stop(ActorTaskStoppedReason stop_reason) {
   navigation_confirmation_callback_.Reset();
   // `SetState` also transitions the web states to `kInactive` control state.
   SetState(TerminalStateForStopReason(stop_reason));
+  // Detach controlled tabs on stop; deferred destruction only cleans up tasks
+  // torn down without `Stop()`.
+  controlled_web_states_.clear();
 
   const bool success = stop_reason == ActorTaskStoppedReason::kTaskComplete ||
                        stop_reason == ActorTaskStoppedReason::kStoppedByUser;

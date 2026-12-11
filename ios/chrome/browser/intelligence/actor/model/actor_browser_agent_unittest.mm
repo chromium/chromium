@@ -277,7 +277,7 @@ class ActorBrowserAgentTaskTest : public ActorBrowserAgentTest {
   }
 
  public:
-  // Appends a `WebState` controlled by a new task.
+  // Appends a `WebState` controlled by a new task and waits until attached.
   web::FakeWebState* AppendControlledWebState() {
     web::FakeWebState* web_state = AppendActiveWebState();
     const actor::ActorTaskId task_id =
@@ -287,6 +287,10 @@ class ActorBrowserAgentTaskTest : public ActorBrowserAgentTest {
                                   /*id=*/std::nullopt),
             policy_checker_.GetWeakPtr()));
     actor_service_->AddControlledWebState(task_id, web_state);
+    EXPECT_TRUE(base::test::RunUntil([&]() {
+      return ActorTabHelper::FromWebState(web_state)->GetControlState() ==
+             ActorControlState::kActorControlled;
+    }));
     return web_state;
   }
 

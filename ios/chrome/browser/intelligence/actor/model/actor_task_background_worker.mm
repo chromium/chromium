@@ -179,6 +179,7 @@ void ActorTaskBackgroundWorker::OnWillExecuteTool() {
 
 void ActorTaskBackgroundWorker::OnStopped(bool success) {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  web_state_observations_.RemoveAllObservations();
   heartbeat_timer_.Stop();
   FinalizeBackgroundTask(success ? ActorBackgroundTaskEndReason::kSucceeded
                                  : ActorBackgroundTaskEndReason::kFailed);

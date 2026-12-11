@@ -13,6 +13,7 @@
 #import <vector>
 
 #import "base/functional/bind.h"
+#import "base/functional/callback_helpers.h"
 #import "base/functional/function_ref.h"
 #import "base/memory/raw_ptr.h"
 #import "base/memory/weak_ptr.h"
@@ -39,9 +40,11 @@
 #import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "ios/chrome/app/background_task/features.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_service_factory.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_tab_helper.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_entry.h"
+#import "ios/chrome/browser/intelligence/actor/public/actor_control_state.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_intervention_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_lifecycle_observer.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_task_options.h"
@@ -79,13 +82,17 @@
 #import "url/gurl.h"
 #import "url/origin.h"
 
+using TaskStateObserverBlock = void (^)(actor::ActorTaskState);
+using TaskLifecycleObserverBlock = void (^)(actor::ActorTaskId taskID);
+
 // TODO(crbug.com/556276928): Centralize fake observer across unit tests.
 @interface FakeActorServiceTaskUpdatesObserver
     : NSObject <ActorTaskUpdatesObserver>
 @property(nonatomic, assign) NSInteger registeredCount;
 @property(nonatomic, assign) NSInteger stateChangeCount;
 @property(nonatomic, copy) NSString* taskTitle;
-@property(nonatomic, copy) void (^onStateChange)(actor::ActorTaskState);
+@property(nonatomic, copy) TaskStateObserverBlock onRegister;
+@property(nonatomic, copy) TaskStateObserverBlock onStateChange;
 // Returns the new states of the received transitions, in delivery order.
 - (const std::vector<actor::ActorTaskState>&)states;
 @end
@@ -103,17 +110,22 @@
                             taskUpdate:(NSString*)taskUpdate
                           currentState:(actor::ActorTaskState)state
                              webStates:(NSArray<NSNumber*>*)webStatesIDs {
-  _registeredCount++;
-  _taskTitle = [taskTitle copy];
+  self.registeredCount++;
+  self.taskTitle = taskTitle;
+  TaskStateObserverBlock onRegister = self.onRegister;
+  if (onRegister) {
+    onRegister(state);
+  }
 }
 
 - (void)actorTaskWithID:(actor::ActorTaskId)taskID
          didChangeState:(actor::ActorTaskState)newState
               fromState:(actor::ActorTaskState)oldState {
-  _stateChangeCount++;
+  self.stateChangeCount++;
   _states.push_back(newState);
-  if (_onStateChange) {
-    _onStateChange(newState);
+  TaskStateObserverBlock onStateChange = self.onStateChange;
+  if (onStateChange) {
+    onStateChange(newState);
   }
 }
 
@@ -133,7 +145,9 @@
 @property(nonatomic, assign) actor::ActorTaskState lastFinalState;
 // Called during each start notification, immediately before sampling
 // `stoppedCountAfterStart`.
-@property(nonatomic, copy) void (^onStart)(actor::ActorTaskId taskID);
+@property(nonatomic, copy) TaskLifecycleObserverBlock onStart;
+// Called during each stop notification.
+@property(nonatomic, copy) TaskLifecycleObserverBlock onStop;
 @end
 
 @implementation FakeActorTaskLifecycleObserver
@@ -141,23 +155,28 @@
 - (void)actorServiceDidStartTaskWithID:(actor::ActorTaskId)taskID
                             sourceInfo:
                                 (const actor::TaskSourceInfo&)sourceInfo {
-  _startedCount++;
-  _lastTaskID = taskID;
-  _lastSourceType = sourceInfo.type;
-  if (_onStart) {
-    _onStart(taskID);
+  self.startedCount++;
+  self.lastTaskID = taskID;
+  self.lastSourceType = sourceInfo.type;
+  TaskLifecycleObserverBlock onStart = self.onStart;
+  if (onStart) {
+    onStart(taskID);
   }
-  _stoppedCountAfterStart = _stoppedCount;
+  self.stoppedCountAfterStart = self.stoppedCount;
 }
 
 - (void)actorServiceDidStopTaskWithID:(actor::ActorTaskId)taskID
                            sourceInfo:(const actor::TaskSourceInfo&)sourceInfo
                            finalState:(actor::ActorTaskState)finalState {
-  _stoppedCount++;
-  _startedCountAtStop = _startedCount;
-  _lastTaskID = taskID;
-  _lastSourceType = sourceInfo.type;
-  _lastFinalState = finalState;
+  self.stoppedCount++;
+  self.startedCountAtStop = self.startedCount;
+  self.lastTaskID = taskID;
+  self.lastSourceType = sourceInfo.type;
+  self.lastFinalState = finalState;
+  TaskLifecycleObserverBlock onStop = self.onStop;
+  if (onStop) {
+    onStop(taskID);
+  }
 }
 
 @end
@@ -315,6 +334,21 @@ class MockActorTask : public ActorTask {
   raw_ptr<std::optional<ActorTaskStoppedReason>> stop_reason_;
 };
 
+// Records observer registration into `events` after checking `kInit`.
+void RecordRegistrationEvent(ActorTaskState state,
+                             NSMutableArray<NSString*>* events) {
+  EXPECT_EQ(ActorTaskState::kInit, state);
+  [events addObject:@"register"];
+}
+
+// Records `kActing` state transitions into `events`.
+void RecordActingStateEvent(ActorTaskState state,
+                            NSMutableArray<NSString*>* events) {
+  if (state == ActorTaskState::kActing) {
+    [events addObject:@"acting"];
+  }
+}
+
 }  // namespace
 
 class ActorServiceTest : public PlatformTest {
@@ -354,14 +388,32 @@ class ActorServiceTest : public PlatformTest {
   }
 
  protected:
+  // Enqueues creating a non-incognito task attributed to `TestSource()` using
+  // `policy_checker` without waiting for creation to complete.
+  ActorTaskId EnqueueCreateTaskWithPolicyChecker(
+      ActorService* service,
+      base::WeakPtr<EnterprisePolicyChecker> policy_checker,
+      std::string title = "Test Task",
+      CreateTaskCallback callback = {}) {
+    return service->CreateTask(ActorTaskOptions(std::move(title), TestSource(),
+                                                std::move(policy_checker)),
+                               std::move(callback));
+  }
+
   // Creates a non-incognito task attributed to `TestSource()` using
-  // `policy_checker`.
+  // `policy_checker` and waits until it is active.
   ActorTaskId CreateTaskWithPolicyChecker(
       ActorService* service,
       base::WeakPtr<EnterprisePolicyChecker> policy_checker,
-      const std::string& title = "Test Task") {
-    return service->CreateTask(
-        ActorTaskOptions(title, TestSource(), std::move(policy_checker)));
+      std::string title = "Test Task") {
+    base::test::TestFuture<ActorTaskId, bool> future;
+    ActorTaskId task_id = EnqueueCreateTaskWithPolicyChecker(
+        service, std::move(policy_checker), std::move(title),
+        future.GetCallback());
+    auto [created_id, success] = future.Take();
+    EXPECT_EQ(task_id, created_id);
+    EXPECT_TRUE(success);
+    return task_id;
   }
 
   signin::IdentityManager* GetIdentityManager() {
@@ -390,11 +442,33 @@ class ActorServiceTest : public PlatformTest {
     service->RemoveTaskLifecycleObserver(lifecycle_observer);
   }
 
-  // Creates a non-incognito task attributed to `TestSource()`.
+  // Enqueues creating a non-incognito task attributed to `TestSource()`
+  // without waiting for creation to complete.
+  ActorTaskId EnqueueCreateTask(ActorService* service,
+                                std::string title = "Test Task",
+                                CreateTaskCallback callback = {}) {
+    return EnqueueCreateTaskWithPolicyChecker(
+        service, null_policy_checker_.GetWeakPtr(), std::move(title),
+        std::move(callback));
+  }
+
+  // Creates a non-incognito task attributed to `TestSource()` and waits until
+  // it is active.
   ActorTaskId CreateTask(ActorService* service,
-                         const std::string& title = "Test Task") {
+                         std::string title = "Test Task") {
     return CreateTaskWithPolicyChecker(
-        service, null_policy_checker_.GetWeakPtr(), title);
+        service, null_policy_checker_.GetWeakPtr(), std::move(title));
+  }
+
+  // Adds `web_state` to `task_id` and waits until the task controls it.
+  void AddControlledWebState(ActorService* service,
+                             ActorTaskId task_id,
+                             web::WebState* web_state) {
+    service->AddControlledWebState(task_id, web_state);
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      ActorTask* task = GetTask(service, task_id);
+      return task && task->IsControllingWebState(web_state);
+    }));
   }
 
   PerformActionsResult PerformActions(
@@ -426,8 +500,7 @@ class ActorServiceTest : public PlatformTest {
   void SwapTask(ActorService* service,
                 ActorTaskId task_id,
                 std::unique_ptr<ActorTask> task) {
-    service->active_tasks_.insert_or_assign(task_id,
-                                            ActorTaskEntry(std::move(task)));
+    service->tasks_.insert_or_assign(task_id, ActorTaskEntry(std::move(task)));
   }
 
   // Returns the hook `ActorService::CreateTask` gives to the task `task_id`.
@@ -440,13 +513,13 @@ class ActorServiceTest : public PlatformTest {
   // Returns whether the service still owns the task, whether active or
   // pending deletion.
   bool HasTask(ActorService* service, ActorTaskId task_id) {
-    return service->active_tasks_.contains(task_id) ||
+    return service->tasks_.contains(task_id) ||
            service->pending_delete_tasks_.contains(task_id);
   }
 
   ActorTask* GetTask(ActorService* service, ActorTaskId task_id) {
-    auto it = service->active_tasks_.find(task_id);
-    return it != service->active_tasks_.end() ? it->second.task() : nullptr;
+    auto it = service->tasks_.find(task_id);
+    return it != service->tasks_.end() ? it->second.task() : nullptr;
   }
 
   AggregatedJournal* GetJournal(ActorService* service) {
@@ -478,8 +551,8 @@ class ActorServiceTest : public PlatformTest {
 
   // Returns whether any active task has a tab observation in progress.
   bool HasPendingObservation(ActorService* service) {
-    for (const auto& [task_id, entry] : service->active_tasks_) {
-      if (entry.task()->HasPendingObservation()) {
+    for (const auto& [task_id, entry] : service->tasks_) {
+      if (entry.task() && entry.task()->HasPendingObservation()) {
         return true;
       }
     }
@@ -703,8 +776,8 @@ TEST_F(ActorServiceTest, PerformActionsAddsControlledWebState) {
   browser_list->RemoveBrowser(test_browser.get());
 }
 
-// Tests that `AddControlledWebState` registers a WebState on the task
-// immediately before any actions are performed.
+// Tests that `AddControlledWebState` enqueues registering a WebState on the
+// task.
 TEST_F(ActorServiceTest, AddControlledWebState) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -725,8 +798,9 @@ TEST_F(ActorServiceTest, AddControlledWebState) {
   ASSERT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
 
   service->AddControlledWebState(task_id, fake_web_state_ptr);
-
-  EXPECT_TRUE(task->IsControllingWebState(fake_web_state_ptr));
+  EXPECT_FALSE(task->IsControllingWebState(fake_web_state_ptr));
+  EXPECT_TRUE(base::test::RunUntil(
+      [&]() { return task->IsControllingWebState(fake_web_state_ptr); }));
 
   browser_list->RemoveBrowser(test_browser.get());
 }
@@ -1156,9 +1230,9 @@ TEST_F(ActorServiceTest, StopTaskControllingWebState) {
   test_browser->GetWebStateList()->InsertWebState(std::move(other_web_state));
 
   ActorTaskId controlling_task_id = CreateTask(service);
-  service->AddControlledWebState(controlling_task_id, controlled_web_state_ptr);
+  AddControlledWebState(service, controlling_task_id, controlled_web_state_ptr);
   ActorTaskId other_task_id = CreateTask(service);
-  service->AddControlledWebState(other_task_id, other_web_state_ptr);
+  AddControlledWebState(service, other_task_id, other_web_state_ptr);
   ASSERT_EQ(2u, service->GetWeakTaskBackgroundWorkers().size());
 
   base::test::TestFuture<PerformActionsResult> act_future;
@@ -1215,8 +1289,8 @@ TEST_F(ActorServiceTest, StopTaskControllingWebState_MultipleTasks) {
       };
   swap_with_recording_task(first_task_id, &first_stop_reason);
   swap_with_recording_task(second_task_id, &second_stop_reason);
-  service->AddControlledWebState(first_task_id, fake_web_state_ptr);
-  service->AddControlledWebState(second_task_id, fake_web_state_ptr);
+  AddControlledWebState(service, first_task_id, fake_web_state_ptr);
+  AddControlledWebState(service, second_task_id, fake_web_state_ptr);
 
   service->StopTaskControllingWebState(fake_web_state_ptr,
                                        ActorTaskStoppedReason::kTabDetached);
@@ -1246,7 +1320,7 @@ TEST_F(ActorServiceTest, StopTaskControllingWebState_WebStateClosedFirst) {
   test_browser->GetWebStateList()->InsertWebState(std::move(fake_web_state));
 
   ActorTaskId task_id = CreateTask(service);
-  service->AddControlledWebState(task_id, fake_web_state_ptr);
+  AddControlledWebState(service, task_id, fake_web_state_ptr);
 
   service->StopTaskControllingWebState(fake_web_state_ptr,
                                        ActorTaskStoppedReason::kStoppedByUser);
@@ -1349,7 +1423,7 @@ TEST_F(ActorServiceTest, TaskLifecycleObserverNotifiedOnStartAndStop) {
   // notification itself.
   FlushCurrentSequence();
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = EnqueueCreateTask(service);
   EXPECT_EQ(0, observer.startedCount);
   FlushCurrentSequence();
   EXPECT_EQ(1, observer.startedCount);
@@ -1377,7 +1451,10 @@ TEST_F(ActorServiceTest, LateAddedTaskLifecycleObserverNotReplayed) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  ActorTaskId task_id = CreateTask(service, "Active Task");
+  ActorTaskId task_id = EnqueueCreateTask(service, "Active Task");
+  // Run `DoCreateTask()` so the task is active and its start notification is
+  // queued, not yet delivered.
+  RunAlreadyPostedTasks();
 
   FakeActorTaskLifecycleObserver* observer =
       [[FakeActorTaskLifecycleObserver alloc] init];
@@ -1459,7 +1536,10 @@ TEST_F(ActorServiceTest,
   // notification rather than a pending registration.
   FlushCurrentSequence();
 
-  CreateTask(service);
+  EnqueueCreateTask(service);
+  // Run creation so the start notification is queued before removing the
+  // observer.
+  RunAlreadyPostedTasks();
   service->RemoveTaskLifecycleObserver(observer);
   FlushCurrentSequence();
   EXPECT_EQ(0, observer.startedCount);
@@ -1482,7 +1562,11 @@ TEST_F(ActorServiceTest, TaskLifecycleObserverStopsTaskFromStart) {
   // notification itself.
   FlushCurrentSequence();
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = EnqueueCreateTask(service);
+  EXPECT_EQ(0, observer.startedCount);
+
+  // Run `DoCreateTask()`, which posts the start notification.
+  RunAlreadyPostedTasks();
   EXPECT_EQ(0, observer.startedCount);
 
   // Delivers the start, from which the observer stops the task, posting the
@@ -1501,9 +1585,9 @@ TEST_F(ActorServiceTest, TaskLifecycleObserverStopsTaskFromStart) {
   service->RemoveTaskLifecycleObserver(observer);
 }
 
-// Tests that a task stopped right after its creation is reported as started
-// before it is reported as stopped, and rejects adding task-scoped observers
-// once stopping.
+// Tests that a task stopped after creation ran, but before its start
+// notification is delivered, is reported as started before it is reported as
+// stopped, and rejects adding task-scoped observers once stopping.
 TEST_F(ActorServiceTest, TaskLifecycleStartDeliveredBeforeStop) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -1520,7 +1604,10 @@ TEST_F(ActorServiceTest, TaskLifecycleStartDeliveredBeforeStop) {
         service->AddTaskUpdatesObserver(started_task_id, updates_observer);
   };
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = EnqueueCreateTask(service);
+  // Run `DoCreateTask()` so the task is active and its start notification is
+  // queued, not yet delivered.
+  RunAlreadyPostedTasks();
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
   FlushCurrentSequence();
   EXPECT_EQ(1, observer.stoppedCount);
@@ -2032,8 +2119,7 @@ TEST_F(ActorServiceTest, ShutdownDropsCancelledRepliesAfterStop) {
   EXPECT_FALSE(future.IsReady());
 }
 
-// Tests that a stop still queued when the service shuts down never runs, nor
-// its callback.
+// Tests that a stop still queued when the service shuts down never runs.
 TEST_F(ActorServiceTest, ShutdownDropsQueuedStop) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
@@ -2048,15 +2134,12 @@ TEST_F(ActorServiceTest, ShutdownDropsQueuedStop) {
                BrowserListFactory::GetForProfile(profile_.get()),
                MakeOnStoppedCallback(service, task_id), &stop_called));
 
-  base::test::TestFuture<void> stop_future;
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
-                    stop_future.GetCallback());
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
   service->Shutdown();
   // Drain the sequence: dropped work has no observable effect to wait on.
   FlushCurrentSequence();
 
   EXPECT_FALSE(stop_called);
-  EXPECT_FALSE(stop_future.IsReady());
 }
 
 // Tests that an interrupt still queued when the service shuts down never asks
@@ -2175,7 +2258,7 @@ TEST_F(ActorServiceTest, CreateTaskAfterShutdownCrashes) {
   ASSERT_NE(nullptr, service);
 
   service->Shutdown();
-  EXPECT_DEATH_IF_SUPPORTED(CreateTask(service), "");
+  EXPECT_DEATH_IF_SUPPORTED(EnqueueCreateTask(service), "");
 }
 
 // Tests that `GetWeakPtr()` is null after `Shutdown()`, for both pointers
@@ -2203,7 +2286,9 @@ TEST_F(ActorServiceTest, ShutdownDropsPendingLifecycleNotifications) {
   service->AddTaskLifecycleObserver(observer);
   FlushCurrentSequence();
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = EnqueueCreateTask(service);
+  // Run `DoCreateTask()` so the start notification is queued, not delivered.
+  RunAlreadyPostedTasks();
   service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
   service->Shutdown();
   FlushCurrentSequence();
@@ -2584,7 +2669,7 @@ TEST_F(ActorServiceTest,
     service->SetTaskInterventionDelegate(started_task_id, delegate);
   };
 
-  ActorTaskId task_id = CreateTask(service);
+  ActorTaskId task_id = EnqueueCreateTask(service);
   InterruptFuture future;
   RequestConfirmation(service, task_id, "Please confirm", future);
   ASSERT_TRUE(base::test::RunUntil(
@@ -3115,29 +3200,65 @@ TEST_F(ActorServiceTest, ObserversRemovedBeforeStopDeliveryAreNotNotified) {
   EXPECT_EQ(0, scoped_observer.stateChangeCount);
 }
 
-// Tests that `CreateTask()` returns a null ID and creates no task when passed a
-// null policy checker weak pointer.
+// Tests that `CreateTask()` replies with failure, creates no task, and fails
+// same-turn queued commands with `kTaskWentAway` when passed a null policy
+// checker weak pointer.
 TEST_F(ActorServiceTest, CreateTaskRejectedWhenPolicyCheckerIsNull) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
-  ActorTaskId task_id = CreateTaskWithPolicyChecker(service, nullptr);
-  EXPECT_TRUE(task_id.is_null());
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id = EnqueueCreateTaskWithPolicyChecker(
+      service, nullptr, "Test Task", create_future.GetCallback());
+  EXPECT_FALSE(task_id.is_null());
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_FALSE(success);
+  EXPECT_FALSE(HasTask(service, task_id));
   EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
 }
 
-// Tests that `CreateTask()` returns a null ID and creates no task when its
-// policy checker reports that acting on the web is disallowed.
+// Tests that `CreateTask()` replies with failure, creates no task, and fails
+// same-turn queued commands with `kTaskWentAway` when its policy checker
+// reports that acting on the web is disallowed.
 TEST_F(ActorServiceTest,
        CreateTaskRejectedWhenPolicyCheckerDisallowsActuation) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
   FakeEnterprisePolicyChecker policy_checker(/*can_act_on_web=*/false);
-  ActorTaskId task_id =
-      CreateTaskWithPolicyChecker(service, policy_checker.GetWeakPtr());
-  EXPECT_TRUE(task_id.is_null());
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id = EnqueueCreateTaskWithPolicyChecker(
+      service, policy_checker.GetWeakPtr(), "Test Task",
+      create_future.GetCallback());
+  EXPECT_FALSE(task_id.is_null());
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_FALSE(success);
+  EXPECT_FALSE(HasTask(service, task_id));
   EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+
+  PerformActionsResult result = act_future.Take();
+  ASSERT_EQ(1u, result.action_results.size());
+  EXPECT_EQ(mojom::ActionResultCode::kTaskWentAway,
+            result.action_results[0].tool_result.code());
 }
 
 // Tests that a policy checker flipping to disabled stops only the task bound to
@@ -3404,47 +3525,506 @@ TEST_F(ActorServiceTest, PerformActions_GrantsWritableMainframeOrigins) {
   EXPECT_TRUE(blocked_future.Get().ShouldCancelNavigation());
 }
 
-// Tests that `StopTask()` invokes its completion callback after stopping and
-// destroying an active task, including when a prior stop is already queued,
-// and also invokes it when the task is already gone.
-TEST_F(ActorServiceTest, StopTask_InvokesCallbackAfterStopping) {
+// Tests that `CreateTask()` enqueues creation, keeps getters unpopulated until
+// creation runs, and invokes its callback asynchronously after lifecycle start.
+TEST_F(ActorServiceTest, CreateTask_EnqueuedAndInvokesCallback) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  observer.onStart = ^(ActorTaskId) {
+    [events addObject:@"start"];
+  };
+  service->AddTaskLifecycleObserver(observer);
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id = EnqueueCreateTask(
+      service, "Test Task",
+      base::BindLambdaForTesting([&](ActorTaskId created_id, bool success) {
+        [events addObject:@"callback"];
+        create_future.SetValue(created_id, success);
+      }));
+  EXPECT_FALSE(task_id.is_null());
+  EXPECT_FALSE(create_future.IsReady());
+  EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+  EXPECT_TRUE(service->GetWeakTaskBackgroundWorkers().empty());
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_TRUE(success);
+  EXPECT_EQ(ActorTaskState::kInit, service->GetActiveTaskState());
+  EXPECT_NSEQ((@[ @"start", @"callback" ]), events);
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that `AddControlledWebState()` called while creation is pending buffers
+// and runs before a same-turn `PerformActions()`.
+TEST_F(ActorServiceTest,
+       AddControlledWebState_WhileCreating_AppliesBeforeBufferedActions) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  web::FakeWebState web_state;
+  ActorTaskId task_id = EnqueueCreateTask(service, "Test Task");
+  service->AddControlledWebState(task_id, &web_state);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+
+  const PerformActionsResult& result = act_future.Get();
+  ASSERT_EQ(1u, result.page_contexts.size());
+  ASSERT_NE(nullptr, result.page_contexts[0]);
+  EXPECT_EQ(web_state.GetUniqueIdentifier(), result.page_contexts[0]->tab_id);
+  ActorTask* task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, task);
+  EXPECT_TRUE(task->IsControllingWebState(&web_state));
+}
+
+// Tests that `AddControlledWebState()` is a no-op if the WebState is destroyed
+// before the enqueued command runs.
+TEST_F(ActorServiceTest, AddControlledWebState_DestroyedBeforeExecutionIsNoOp) {
   ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
   ASSERT_NE(nullptr, service);
 
   ActorTaskId task_id = CreateTask(service);
-  ASSERT_NE(nullptr, GetTask(service, task_id));
+  auto web_state = std::make_unique<web::FakeWebState>();
+  service->AddControlledWebState(task_id, web_state.get());
+  web_state.reset();
 
-  base::test::TestFuture<void> stop_future;
-  bool task_destroyed_before_callback = false;
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
-                    base::BindLambdaForTesting([&]() {
-                      task_destroyed_before_callback =
-                          !HasTask(service, task_id);
-                      stop_future.SetValue();
-                    }));
-  ASSERT_TRUE(stop_future.Wait());
-  EXPECT_TRUE(task_destroyed_before_callback);
+  const PerformActionsResult result = PerformActions(service, task_id);
+  EXPECT_TRUE(result.page_contexts.empty());
+}
 
-  // A callback passed while a prior stop is queued runs once the task is
-  // destroyed.
-  ActorTaskId queued_task_id = CreateTask(service);
-  service->StopTask(queued_task_id, ActorTaskStoppedReason::kStoppedByUser);
-  base::test::TestFuture<void> queued_future;
-  bool queued_task_destroyed_before_callback = false;
-  service->StopTask(queued_task_id, ActorTaskStoppedReason::kStoppedByUser,
-                    base::BindLambdaForTesting([&]() {
-                      queued_task_destroyed_before_callback =
-                          !HasTask(service, queued_task_id);
-                      queued_future.SetValue();
-                    }));
-  ASSERT_TRUE(queued_future.Wait());
-  EXPECT_TRUE(queued_task_destroyed_before_callback);
+// Tests that `StopTask()` drops a queued `AddControlledWebState()` without
+// taking control of the tab.
+TEST_F(ActorServiceTest, StopTask_DropsQueuedAddControlledWebState) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
 
-  // Stopping a task that is already gone still runs the callback.
-  base::test::TestFuture<void> already_gone_future;
-  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser,
-                    already_gone_future.GetCallback());
-  EXPECT_TRUE(already_gone_future.Wait());
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+
+  ActorTaskId task_id = CreateTask(service);
+  service->AddControlledWebState(task_id, &web_state);
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
+}
+
+// Tests that `StopTaskControllingWebState()` cancels a pending creation whose
+// `AddControlledWebState()` is buffered, without starting the task.
+TEST_F(ActorServiceTest,
+       StopTaskControllingWebState_CancelsPendingCreateWithQueuedWebState) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  service->AddTaskLifecycleObserver(observer);
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id =
+      EnqueueCreateTask(service, "Pending", create_future.GetCallback());
+  service->AddControlledWebState(task_id, &web_state);
+  service->StopTaskControllingWebState(&web_state,
+                                       ActorTaskStoppedReason::kStoppedByUser);
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_FALSE(success);
+  // Drain to verify no stray lifecycle notifications arrive.
+  FlushCurrentSequence();
+  EXPECT_FALSE(HasTask(service, task_id));
+  EXPECT_EQ(0, observer.startedCount);
+  EXPECT_EQ(0, observer.stoppedCount);
+  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that `StopTaskControllingWebState()` stops an active task whose
+// `AddControlledWebState()` is still queued, preserving the stop reason.
+TEST_F(ActorServiceTest,
+       StopTaskControllingWebState_StopsActiveTaskWithQueuedWebState) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+
+  ActorTaskId task_id = CreateTask(service, "Active");
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  service->AddTaskLifecycleObserver(observer);
+
+  service->AddControlledWebState(task_id, &web_state);
+  service->StopTaskControllingWebState(&web_state,
+                                       ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_EQ(std::nullopt, service->GetActiveTaskState());
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return !HasTask(service, task_id) && observer.stoppedCount == 1;
+  }));
+  EXPECT_EQ(ActorTaskState::kCancelled, observer.lastFinalState);
+  EXPECT_EQ(ActorControlState::kInactive, tab_helper->GetControlState());
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that stopping a task and attaching the same tab to another active task
+// in the same turn releases the tab before the other task acquires it.
+TEST_F(ActorServiceTest,
+       StopTask_ThenSameTurnAddControlledWebState_KeepsControlState) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+
+  ActorTaskId first_id = CreateTask(service, "First");
+  AddControlledWebState(service, first_id, &web_state);
+  ASSERT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+
+  ActorTaskId second_id = CreateTask(service, "Second");
+
+  service->StopTask(first_id, ActorTaskStoppedReason::kModelError);
+  service->AddControlledWebState(second_id, &web_state);
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    ActorTask* second_task = GetTask(service, second_id);
+    return !HasTask(service, first_id) && second_task &&
+           second_task->IsControllingWebState(&web_state);
+  }));
+  EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+}
+
+// Tests that `StopTask()` on a pending creation cancels it without starting or
+// notifying lifecycle/task observers, replies false to the creation callback,
+// and replies `kTaskWentAway` to queued commands in FIFO order.
+TEST_F(ActorServiceTest, StopTask_CancelsPendingCreateWithoutLifecycleEvents) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  FakeActorTaskLifecycleObserver* lifecycle_observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  service->AddTaskLifecycleObserver(lifecycle_observer);
+
+  ReplyOrderRecorder recorder(/*expected_count=*/3);
+  base::RepeatingCallback<void(std::string)> record = recorder.Callback();
+
+  ActorTaskId task_id = EnqueueCreateTask(
+      service, "Pending Task",
+      base::BindLambdaForTesting([&](ActorTaskId created_id, bool success) {
+        record.Run("create");
+        EXPECT_EQ(task_id, created_id);
+        EXPECT_FALSE(success);
+      }));
+
+  FakeActorServiceTaskUpdatesObserver* updates_observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  EXPECT_TRUE(service->AddTaskUpdatesObserver(task_id, updates_observer));
+
+  service->PerformActions(task_id, {}, "BeforeStop",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "before_stop"));
+
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+  EXPECT_FALSE(service->AddTaskUpdatesObserver(task_id, updates_observer));
+
+  service->PerformActions(task_id, {}, "AfterStop",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "after_stop"));
+
+  ASSERT_TRUE(recorder.Wait());
+  // Drain to verify no stray lifecycle or update notifications arrive.
+  FlushCurrentSequence();
+  EXPECT_EQ((std::vector<std::string>{"create", "before_stop", "after_stop"}),
+            recorder.order());
+  EXPECT_FALSE(HasTask(service, task_id));
+  EXPECT_EQ(0, lifecycle_observer.startedCount);
+  EXPECT_EQ(0, lifecycle_observer.stoppedCount);
+  EXPECT_EQ(0, updates_observer.registeredCount);
+  EXPECT_TRUE(HasJournalEntryWithDetail(*GetJournal(service),
+                                        "ActorService::StopTask", "reason",
+                                        "StoppedByUser"));
+
+  service->RemoveTaskLifecycleObserver(lifecycle_observer);
+}
+
+// Tests that `Shutdown()` drops a pending creation and its callback.
+TEST_F(ActorServiceTest, ShutdownDropsPendingCreateTask) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  EnqueueCreateTask(service, "Pending Task", create_future.GetCallback());
+
+  service->Shutdown();
+  // Drain the sequence to verify the dropped creation callback never runs.
+  FlushCurrentSequence();
+  EXPECT_FALSE(create_future.IsReady());
+}
+
+// Tests that stopping a task and creating a replacement on the same tab in the
+// same turn stops the prior task first and leaves the tab controlled by the new
+// task even after the prior task is destroyed.
+TEST_F(ActorServiceTest,
+       StopTask_ThenSameTurnCreateTask_ReusesTabWithoutClobberingControlState) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  web::FakeWebState web_state;
+  ActorTabHelper::CreateForWebState(&web_state);
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(&web_state);
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  observer.onStart = ^(ActorTaskId) {
+    [events addObject:@"start"];
+  };
+  observer.onStop = ^(ActorTaskId) {
+    [events addObject:@"stop"];
+  };
+  service->AddTaskLifecycleObserver(observer);
+
+  ActorTaskId first_id = CreateTask(service, "First");
+  AddControlledWebState(service, first_id, &web_state);
+  ASSERT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+
+  service->StopTask(first_id, ActorTaskStoppedReason::kModelError);
+  base::test::TestFuture<ActorTaskId, bool> second_future;
+  ActorTaskId second_id =
+      EnqueueCreateTask(service, "Second", second_future.GetCallback());
+  service->AddControlledWebState(second_id, &web_state);
+
+  ASSERT_TRUE(std::get<1>(second_future.Take()));
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    ActorTask* second_task = GetTask(service, second_id);
+    return !HasTask(service, first_id) && second_task &&
+           second_task->IsControllingWebState(&web_state);
+  }));
+  EXPECT_NSEQ((@[ @"start", @"stop", @"start" ]), events);
+  EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that an observer added while creation is pending receives its
+// registration snapshot after lifecycle start and before the creation callback
+// and buffered commands run, and that removing it while pending prevents
+// notification.
+TEST_F(ActorServiceTest,
+       PendingObserverAddedWhileCreatingReceivesRegistrationBeforeActions) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  NSMutableArray<NSString*>* events = [NSMutableArray array];
+  FakeActorTaskLifecycleObserver* lifecycle_observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  lifecycle_observer.onStart = ^(ActorTaskId) {
+    [events addObject:@"start"];
+  };
+  service->AddTaskLifecycleObserver(lifecycle_observer);
+
+  ActorTaskId task_id = EnqueueCreateTask(
+      service, "Test Task",
+      base::BindLambdaForTesting([&](ActorTaskId, bool success) {
+        EXPECT_TRUE(success);
+        [events addObject:@"callback"];
+      }));
+
+  FakeActorServiceTaskUpdatesObserver* kept_observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  FakeActorServiceTaskUpdatesObserver* removed_observer =
+      [[FakeActorServiceTaskUpdatesObserver alloc] init];
+  kept_observer.onRegister = ^(ActorTaskState state) {
+    RecordRegistrationEvent(state, events);
+  };
+  kept_observer.onStateChange = ^(ActorTaskState state) {
+    RecordActingStateEvent(state, events);
+  };
+
+  EXPECT_TRUE(service->AddTaskUpdatesObserver(task_id, kept_observer));
+  EXPECT_TRUE(service->AddTaskUpdatesObserver(task_id, removed_observer));
+  service->RemoveTaskUpdatesObserver(task_id, removed_observer);
+
+  base::test::TestFuture<PerformActionsResult> act_future;
+  service->PerformActions(task_id, {}, "Update",
+                          /*added_writable_mainframe_origins=*/{},
+                          act_future.GetCallback());
+
+  ASSERT_TRUE(act_future.Wait());
+  EXPECT_NSEQ((@[ @"start", @"register", @"callback", @"acting" ]), events);
+  EXPECT_EQ(1, kept_observer.registeredCount);
+  EXPECT_EQ(0, removed_observer.registeredCount);
+
+  service->RemoveTaskUpdatesObserver(task_id, kept_observer);
+  service->RemoveTaskLifecycleObserver(lifecycle_observer);
+}
+
+// Tests that setting the intervention delegate and navigation confirmation
+// callback while creation is pending applies them once the task is created.
+TEST_F(ActorServiceTest,
+       SetDelegateAndNavigationCallbackWhileCreatingAppliesOnCreation) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  ActorTaskId task_id = EnqueueCreateTask(service);
+
+  FakeActorTaskInterventionDelegate* delegate =
+      [[FakeActorTaskInterventionDelegate alloc] init];
+  service->SetTaskInterventionDelegate(task_id, delegate);
+
+  bool confirmation_called = false;
+  service->SetNavigationConfirmationCallback(
+      task_id,
+      base::BindLambdaForTesting(
+          [&](const url::Origin&,
+              NavigationConfirmationDecisionCallback decision_callback) {
+            confirmation_called = true;
+            std::move(decision_callback).Run(true);
+          }));
+
+  InterruptFuture interrupt_future;
+  RequestConfirmation(service, task_id, "Confirm", interrupt_future);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return delegate.requestConfirmationCalled; }));
+  [delegate runUserInterventionCompletion];
+  ASSERT_TRUE(interrupt_future.Get().has_value());
+
+  ActorTask* raw_task = GetTask(service, task_id);
+  ASSERT_NE(nullptr, raw_task);
+  base::test::TestFuture<bool> navigation_decision;
+  raw_task->ConfirmNavigationToOrigin(
+      url::Origin::Create(GURL("https://example.com")),
+      navigation_decision.GetCallback());
+  EXPECT_TRUE(navigation_decision.Get());
+  EXPECT_TRUE(confirmation_called);
+}
+
+// Tests that stopping a task after creation runs but before the posted creation
+// reply executes reports failure (`false`) to the creation callback.
+TEST_F(ActorServiceTest, StopTask_AfterDoCreateTaskBeforeReply_ReportsFailure) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id =
+      EnqueueCreateTask(service, "Test Task", create_future.GetCallback());
+  // Run `DoCreateTask()`, leaving the posted creation reply queued.
+  RunAlreadyPostedTasks();
+  ASSERT_FALSE(create_future.IsReady());
+
+  service->StopTask(task_id, ActorTaskStoppedReason::kStoppedByUser);
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_FALSE(success);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+}
+
+// Tests that stopping a task from `actorServiceDidStartTaskWithID:sourceInfo:`
+// beats the creation reply posted right after it and reports failure (`false`).
+TEST_F(ActorServiceTest,
+       StopTask_FromLifecycleStartObserver_ReportsCreateFailure) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  FakeActorTaskLifecycleObserver* observer =
+      [[FakeActorTaskLifecycleObserver alloc] init];
+  observer.onStart = base::CallbackToBlock(base::BindOnce(
+      [](base::WeakPtr<ActorService> weak_service, ActorTaskId started_id) {
+        if (weak_service) {
+          weak_service->StopTask(started_id,
+                                 ActorTaskStoppedReason::kStoppedByUser);
+        }
+      },
+      service->GetWeakPtr()));
+  service->AddTaskLifecycleObserver(observer);
+
+  base::test::TestFuture<ActorTaskId, bool> create_future;
+  ActorTaskId task_id =
+      EnqueueCreateTask(service, "Test Task", create_future.GetCallback());
+
+  auto [created_id, success] = create_future.Take();
+  EXPECT_EQ(task_id, created_id);
+  EXPECT_FALSE(success);
+  ASSERT_TRUE(
+      base::test::RunUntil([&]() { return !HasTask(service, task_id); }));
+  EXPECT_EQ(1, observer.startedCount);
+  EXPECT_EQ(1, observer.stoppedCount);
+
+  service->RemoveTaskLifecycleObserver(observer);
+}
+
+// Tests that stopping a task with an in-flight observation and queued follow-up
+// request and creating a replacement task on the same tab in the same turn
+// cancels the observation immediately, delivers `kTaskWentAway` replies in FIFO
+// order, and keeps the tab controlled by the replacement task.
+TEST_F(ActorServiceMockTimeTest,
+       StopTask_ThenSameTurnCreateTask_DuringInFlightObservation) {
+  ActorService* service = ActorServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, service);
+
+  std::unique_ptr<web::FakeWebState> web_state =
+      CreateWebStateWithHangingExtraction(profile_.get());
+  ActorTabHelper::CreateForWebState(web_state.get());
+  ActorTabHelper* tab_helper = ActorTabHelper::FromWebState(web_state.get());
+
+  ActorTaskId first_id = CreateTask(service, "First");
+  AddControlledWebState(service, first_id, web_state.get());
+
+  ReplyOrderRecorder recorder(/*expected_count=*/2);
+  base::RepeatingCallback<void(std::string)> record = recorder.Callback();
+
+  // Start an empty act so its hanging observation begins inline.
+  service->PerformActions(first_id, {}, "InFlight",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "in_flight"));
+  RunAlreadyPostedTasks();
+  ASSERT_TRUE(HasPendingObservation(service));
+
+  // Queue a follow-up act, then stop and replace on the same turn.
+  const base::TimeTicks stop_time = task_environment_.NowTicks();
+  service->PerformActions(first_id, {}, "Queued",
+                          /*added_writable_mainframe_origins=*/{},
+                          MakeTaskWentAwayActCallback(record, "queued"));
+  service->StopTask(first_id, ActorTaskStoppedReason::kModelError);
+
+  base::test::TestFuture<ActorTaskId, bool> second_create_future;
+  ActorTaskId second_id =
+      EnqueueCreateTask(service, "Second", second_create_future.GetCallback());
+  service->AddControlledWebState(second_id, web_state.get());
+
+  ASSERT_TRUE(recorder.Wait());
+  EXPECT_EQ((std::vector<std::string>{"in_flight", "queued"}),
+            recorder.order());
+  ASSERT_TRUE(std::get<1>(second_create_future.Take()));
+  // Run the buffered `AddControlledWebState()` without advancing `MOCK_TIME`.
+  FlushCurrentSequence();
+  EXPECT_EQ(stop_time, task_environment_.NowTicks());
+  EXPECT_FALSE(HasPendingObservation(service));
+  EXPECT_FALSE(HasTask(service, first_id));
+  ASSERT_NE(nullptr, GetTask(service, second_id));
+  EXPECT_TRUE(
+      GetTask(service, second_id)->IsControllingWebState(web_state.get()));
+  EXPECT_EQ(ActorControlState::kActorControlled, tab_helper->GetControlState());
 }
 
 }  // namespace actor

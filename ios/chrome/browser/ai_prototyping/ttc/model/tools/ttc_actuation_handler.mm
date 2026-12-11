@@ -415,11 +415,7 @@ void TtcActuationHandler::DispatchActuationRequest(
     actions.push_back(std::move(action));
   }
 
-  if (!EnsureTaskCreated()) {
-    FailWithError(std::move(callback),
-                  actor::mojom::ActionResultCode::kTaskWentAway);
-    return;
-  }
+  EnsureTaskCreated();
 
   active_callback_ = std::move(callback);
   active_async_entry_ = BeginActuationAsyncEntry(actions);
@@ -450,24 +446,22 @@ void TtcActuationHandler::StopTask(actor::ActorTaskStoppedReason reason) {
 
 #pragma mark - Private
 
-bool TtcActuationHandler::EnsureTaskCreated() {
+void TtcActuationHandler::EnsureTaskCreated(
+    actor::CreateTaskCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (!actor_service_) {
-    return false;
+  CHECK(actor_service_);
+  CHECK(!callback || task_id_.is_null());
+  if (!task_id_.is_null()) {
+    return;
   }
-  if (task_id_.is_null()) {
-    task_id_ = actor_service_->CreateTask(actor::ActorTaskOptions(
-        kTtcTaskTitle,
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc,
-                              /*id=*/std::nullopt),
-        policy_checker_.GetWeakPtr()));
-    if (task_id_.is_null()) {
-      return false;
-    }
-    actor_service_->SetTaskInterventionDelegate(task_id_,
-                                                intervention_delegate_);
-  }
-  return true;
+  actor::ActorTaskOptions options(
+      kTtcTaskTitle,
+      actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTtc,
+                            /*id=*/std::nullopt),
+      policy_checker_.GetWeakPtr());
+  task_id_ =
+      actor_service_->CreateTask(std::move(options), std::move(callback));
+  actor_service_->SetTaskInterventionDelegate(task_id_, intervention_delegate_);
 }
 
 void TtcActuationHandler::CloseSession(ActuationCallback callback) {
@@ -544,10 +538,17 @@ void TtcActuationHandler::OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
     return;
   }
 
-  if (!EnsureTaskCreated()) {
-    FailWithError(std::move(callback),
-                  actor::mojom::ActionResultCode::kTaskWentAway);
-    return;
+  std::optional<std::string_view> url_string =
+      tool_request.arguments.FindStr(kUrlKey);
+  GURL url(url_string.value_or(""));
+
+  const bool creation_pending = task_id_.is_null();
+  if (creation_pending) {
+    active_callback_ = std::move(callback);
+    EnsureTaskCreated(base::BindOnce(
+        &TtcActuationHandler::OnOpenUrlTaskCreated,
+        weak_ptr_factory_.GetWeakPtr(), resolved_browser->AsWeakPtr(),
+        target_web_state ? target_web_state->GetWeakPtr() : nullptr, url));
   }
 
   std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry;
@@ -560,12 +561,64 @@ void TtcActuationHandler::OpenUrlInNewTab(const ttc::ToolRequest& tool_request,
             .Build());
   }
 
-  const std::string* url_string = tool_request.arguments.FindString(kUrlKey);
-  web::NavigationManager::WebLoadParams load_params(
-      GURL(url_string ? *url_string : std::string()));
+  if (creation_pending) {
+    active_async_entry_ = std::move(async_entry);
+    return;
+  }
+
+  FinishOpenUrlInNewTab(resolved_browser, target_web_state, url,
+                        std::move(callback), std::move(async_entry));
+}
+
+void TtcActuationHandler::OnOpenUrlTaskCreated(
+    base::WeakPtr<Browser> browser,
+    base::WeakPtr<web::WebState> parent_web_state,
+    const GURL& url,
+    actor::ActorTaskId task_id,
+    bool created) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (task_id != task_id_ || !active_callback_) {
+    return;
+  }
+  CHECK(actor_service_);
+  ActuationCallback callback = std::move(active_callback_);
+  std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry =
+      std::move(active_async_entry_);
+  if (!created) {
+    task_id_ = actor::ActorTaskId();
+    EndActuationAsyncEntry(std::move(async_entry),
+                           actor::mojom::ActionResultCode::kTaskWentAway,
+                           /*error_message=*/{});
+    std::move(callback).Run(ttc::ToolResponse::Error(
+        actor::mojom::ActionResultCode::kTaskWentAway));
+    return;
+  }
+  FinishOpenUrlInNewTab(browser.get(), parent_web_state.get(), url,
+                        std::move(callback), std::move(async_entry));
+}
+
+void TtcActuationHandler::FinishOpenUrlInNewTab(
+    Browser* browser,
+    web::WebState* parent_web_state,
+    const GURL& url,
+    ActuationCallback callback,
+    std::unique_ptr<TTCJournal::PendingAsyncEntry> async_entry) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  TabInsertionBrowserAgent* insertion_agent =
+      browser ? TabInsertionBrowserAgent::FromBrowser(browser) : nullptr;
+  if (!insertion_agent) {
+    EndActuationAsyncEntry(std::move(async_entry),
+                           actor::mojom::ActionResultCode::kWindowWentAway,
+                           /*error_message=*/{});
+    std::move(callback).Run(ttc::ToolResponse::Error(
+        actor::mojom::ActionResultCode::kWindowWentAway));
+    return;
+  }
+
+  web::NavigationManager::WebLoadParams load_params(url);
   TabInsertion::Params insertion_params;
   insertion_params.in_background = false;
-  insertion_params.parent = target_web_state;
+  insertion_params.parent = parent_web_state;
   web::WebState* new_web_state =
       insertion_agent->InsertWebState(load_params, insertion_params);
   if (!new_web_state) {

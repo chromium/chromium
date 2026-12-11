@@ -1372,6 +1372,14 @@ TEST_F(ActorTaskTest, StopSetsControlStateToInactive) {
 
   task_->Stop(ActorTaskStoppedReason::kTaskComplete);
   EXPECT_EQ(helper->GetControlState(), actor::ActorControlState::kInactive);
+  EXPECT_TRUE(GetControlledWebStates().empty());
+
+  // Destroying the stopped task must not reset a tab later reclaimed by
+  // another task.
+  helper->SetControlState(actor::ActorControlState::kActorControlled);
+  task_.reset();
+  EXPECT_EQ(helper->GetControlState(),
+            actor::ActorControlState::kActorControlled);
 }
 
 // Test that adding a controlled `WebState` with `ActorTabHelper` sets control

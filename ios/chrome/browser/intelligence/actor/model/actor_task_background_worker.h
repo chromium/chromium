@@ -88,7 +88,7 @@ class ActorTaskBackgroundWorker : public web::WebStateObserver {
   void SetContext(BackgroundContinuedProcessingTaskContext* context);
 
   // Called when `web_state` is added to the task's controlled WebStates. The
-  // worker observes it until it is destroyed.
+  // worker observes it until it is destroyed or the task stops.
   void OnWebStateAdded(web::WebState* web_state);
 
   // Sets whether every scene of the profile is foreground active.

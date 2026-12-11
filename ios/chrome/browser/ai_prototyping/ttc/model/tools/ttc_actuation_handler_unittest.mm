@@ -622,16 +622,49 @@ TEST_F(TtcActuationHandlerTest,
   ASSERT_NE(pending_item, nullptr);
   EXPECT_EQ(pending_item->GetURL(), GURL("https://example.com/new"));
   EXPECT_TRUE(actor_service->GetActiveTaskState().has_value());
-  EXPECT_TRUE(actor::HasJournalEntryWithDetail(
-      *actor_service->GetJournal(), "ActorTask::AddControlledWebState",
-      "web_state_id",
-      base::NumberToString(
-          GetActiveWebState()->GetUniqueIdentifier().identifier())));
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return actor::HasJournalEntryWithDetail(
+        *actor_service->GetJournal(), "ActorTask::AddControlledWebState",
+        "web_state_id",
+        base::NumberToString(
+            GetActiveWebState()->GetUniqueIdentifier().identifier()));
+  }));
   ASSERT_EQ(journal.entries().size(), 2u);
   EXPECT_EQ(journal.entries()[0].type, TTCJournalEntryType::kBegin);
   EXPECT_EQ(journal.entries()[0].summary, "Tool started: open_url");
   EXPECT_EQ(journal.entries()[1].type, TTCJournalEntryType::kEnd);
   EXPECT_EQ(journal.entries()[1].summary, "Tool finished: ok");
+  handler->Disconnect();
+}
+
+// Tests that `ProcessToolCall` for `open_url` with `new_tab: true` does not
+// open a tab when task creation fails.
+TEST_F(TtcActuationHandlerTest,
+       ProcessToolCallOpenUrlInNewTabDoesNotOpenTabWhenCreationFails) {
+  actor::ActorService* actor_service = GetActorService();
+  ASSERT_TRUE(actor_service);
+  std::unique_ptr<TtcActuationHandler> handler = CreateHandler();
+  ASSERT_EQ(browser_->GetWebStateList()->count(), 1);
+
+  base::DictValue args = CreateUrlArgs("https://example.com/new");
+  args.Set("new_tab", true);
+  base::test::TestFuture<ttc::ToolResponse> future;
+
+  handler->ProcessToolCall(ttc::ToolRequest{ttc::kToolOpenUrl, std::move(args)},
+                           GetActiveWebState(), browser_.get(),
+                           future.GetCallback());
+  EXPECT_EQ(browser_->GetWebStateList()->count(), 1);
+  ASSERT_FALSE(handler->task_id_for_testing().is_null());
+
+  actor_service->StopTask(handler->task_id_for_testing(),
+                          actor::ActorTaskStoppedReason::kStoppedByUser);
+
+  const ttc::ToolResponse& response = future.Get();
+  ASSERT_FALSE(response.Ok());
+  EXPECT_EQ(response.error().code,
+            actor::mojom::ActionResultCode::kTaskWentAway);
+  EXPECT_EQ(browser_->GetWebStateList()->count(), 1);
+  EXPECT_TRUE(handler->task_id_for_testing().is_null());
   handler->Disconnect();
 }
 

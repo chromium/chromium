@@ -5,11 +5,13 @@
 #import "ios/chrome/browser/intelligence/actor/model/actor_service.h"
 
 #import <optional>
+#import <string_view>
 #import <utility>
 
 #import "base/check.h"
 #import "base/functional/bind.h"
 #import "base/location.h"
+#import "base/notreached.h"
 #import "base/task/sequenced_task_runner.h"
 #import "base/types/expected.h"
 #import "components/actor/core/aggregated_journal.h"
@@ -47,6 +49,32 @@
 namespace actor {
 
 namespace {
+
+// Returns whether `policy_checker` is live and permits web actuation.
+bool CanActOnWeb(const base::WeakPtr<EnterprisePolicyChecker>& policy_checker) {
+  return policy_checker && policy_checker->CanActOnWeb();
+}
+
+// Returns the string representation of `reason`.
+std::string_view StoppedReasonToString(ActorTaskStoppedReason reason) {
+  switch (reason) {
+    case ActorTaskStoppedReason::kStoppedByUser:
+      return "StoppedByUser";
+    case ActorTaskStoppedReason::kTaskComplete:
+      return "TaskComplete";
+    case ActorTaskStoppedReason::kModelError:
+      return "ModelError";
+    case ActorTaskStoppedReason::kBrowserFailure:
+      return "BrowserFailure";
+    case ActorTaskStoppedReason::kTabDetached:
+      return "TabDetached";
+    case ActorTaskStoppedReason::kShutdown:
+      return "Shutdown";
+    case ActorTaskStoppedReason::kUserStartedNewChat:
+      return "UserStartedNewChat";
+  }
+  NOTREACHED();
+}
 
 // Returns the `kTaskWentAway` reply for an `ActorTask` operation result type.
 template <typename ResultT>
@@ -133,48 +161,25 @@ void ActorService::Shutdown() {
   task_policy_subscriptions_.clear();
   identity_manager_observation_.Reset();
   [lifecycle_observers_ removeAllObservers];
-  active_tasks_.clear();
+  tasks_.clear();
   pending_delete_tasks_.clear();
   profile_context_resolver_.reset();
 }
 
-ActorTaskId ActorService::CreateTask(ActorTaskOptions options) {
+ActorTaskId ActorService::CreateTask(ActorTaskOptions options,
+                                     CreateTaskCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
   CHECK(!IsShutDown());
-  const bool can_act_on_web =
-      options.policy_checker && options.policy_checker->CanActOnWeb();
-  if (!can_act_on_web) {
-    journal_->Log(GURL(), ActorTaskId(), "ActorService::CreateTask",
-                  JournalDetailsBuilder()
-                      .AddError("Blocked by enterprise policy")
-                      .Build());
-    // TODO(crbug.com/567036075): Signal task creation failure to callers and
-    // handle tasks not created properly at the caller level.
-    return ActorTaskId();
-  }
+  // TODO(crbug.com/504704411): Allow incognito WebStates.
+  CHECK(!options.allow_incognito_web_states);
 
   const ActorTaskId task_id = next_task_id_.GenerateNextId();
-  base::CallbackListSubscription policy_subscription =
-      options.policy_checker->AddCanActOnWebChangedCallback(base::BindRepeating(
-          &ActorService::OnTaskCanActOnWebChanged, weak_this_, task_id));
-  BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
-  auto task = std::make_unique<ActorTask>(
-      task_id, options.title, options.source_info,
-      options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
-      profile_context_resolver_.get(), browser_list,
-      std::move(options.policy_checker),
-      base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
-
-  active_tasks_.emplace(task_id, ActorTaskEntry(std::move(task)));
-  task_policy_subscriptions_[task_id] = std::move(policy_subscription);
-  // Extracted so the posted block captures only `TaskSourceInfo` instead of
-  // the full `options` struct.
-  const TaskSourceInfo source = std::move(options.source_info);
-  [lifecycle_observers_
-      postNotification:^(id<ActorTaskLifecycleObserver> observers) {
-        [observers actorServiceDidStartTaskWithID:task_id sourceInfo:source];
-      }];
+  tasks_.emplace(task_id,
+                 ActorTaskEntry(std::move(options), std::move(callback)));
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ActorService::DoCreateTask, weak_this_, task_id));
   return task_id;
 }
 
@@ -211,11 +216,8 @@ void ActorService::SetTaskInterventionDelegate(
     ActorTaskId task_id,
     id<ActorTaskInterventionDelegate> delegate) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Allow clearing while stopping so teardown detaches; ignore new delegates.
-  const TaskFilter filter =
-      delegate ? TaskFilter::kActiveOnly : TaskFilter::kIncludeStopping;
-  if (ActorTask* task = FindTask(task_id, filter)) {
-    task->SetInterventionDelegate(delegate);
+  if (auto it = tasks_.find(task_id); it != tasks_.end()) {
+    it->second.SetInterventionDelegate(delegate);
   }
 }
 
@@ -223,11 +225,8 @@ void ActorService::SetNavigationConfirmationCallback(
     ActorTaskId task_id,
     NavigationConfirmationCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Allow clearing while stopping so teardown detaches; ignore new callbacks.
-  const TaskFilter filter =
-      callback ? TaskFilter::kActiveOnly : TaskFilter::kIncludeStopping;
-  if (ActorTask* task = FindTask(task_id, filter)) {
-    task->SetNavigationConfirmationCallback(std::move(callback));
+  if (auto it = tasks_.find(task_id); it != tasks_.end()) {
+    it->second.SetNavigationConfirmationCallback(std::move(callback));
   }
 }
 
@@ -243,17 +242,26 @@ void ActorService::InterruptTask(
 }
 
 void ActorService::StopTask(ActorTaskId task_id,
-                            ActorTaskStoppedReason reason,
-                            base::OnceClosure callback) {
+                            ActorTaskStoppedReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = active_tasks_.find(task_id);
-  if (it == active_tasks_.end()) {
-    if (callback) {
-      PostReply(std::move(callback));
-    }
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end()) {
     return;
   }
-  CancelAndStopTask(task_id, it->second, reason, std::move(callback));
+  if (it->second.is_creating()) {
+    journal_->Log(GURL(), task_id, "ActorService::StopTask",
+                  JournalDetailsBuilder()
+                      .Add("reason", StoppedReasonToString(reason))
+                      .Build());
+    FailPendingTaskCreation(task_id);
+    return;
+  }
+  if (!it->second.MarkStopping()) {
+    return;
+  }
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&ActorService::DoStopTask, weak_this_, task_id, reason));
 }
 
 void ActorService::StopTaskControllingWebState(web::WebState* web_state,
@@ -263,14 +271,18 @@ void ActorService::StopTaskControllingWebState(web::WebState* web_state,
     return;
   }
   // A WebState is meant to be controlled by a single task, but this is not
-  // enforced yet: until then, every task controlling it is stopped.
+  // enforced yet: until then, every non-stopping task controlling (or queued to
+  // control) it is stopped. Collect IDs first because `StopTask()` erases
+  // pending creations from `tasks_`.
   // TODO(crbug.com/592706874): Stop at the first task once it is enforced.
-  for (auto& [task_id, entry] : active_tasks_) {
-    if (entry.is_stopping() ||
-        !entry.task()->IsControllingWebState(web_state)) {
-      continue;
+  std::vector<ActorTaskId> task_ids_to_stop;
+  for (const auto& [task_id, entry] : tasks_) {
+    if (entry.ControlsOrWillControlWebState(web_state)) {
+      task_ids_to_stop.push_back(task_id);
     }
-    CancelAndStopTask(task_id, entry, reason, base::OnceClosure());
+  }
+  for (ActorTaskId task_id : task_ids_to_stop) {
+    StopTask(task_id, reason);
   }
 }
 
@@ -279,22 +291,19 @@ bool ActorService::AddTaskUpdatesObserver(
     id<ActorTaskUpdatesObserver> observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(observer);
-  ActorTask* task = FindTask(task_id);
-  if (!task) {
-    return false;
-  }
-  task->AddObserver(observer);
-  return true;
+  auto it = tasks_.find(task_id);
+  return it != tasks_.end() && it->second.AddObserver(observer);
 }
 
 void ActorService::RemoveTaskUpdatesObserver(
     ActorTaskId task_id,
     id<ActorTaskUpdatesObserver> observer) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  // Include stopping and pending-delete tasks so queued notifications stop.
-  for (auto* tasks : {&active_tasks_, &pending_delete_tasks_}) {
+  // Include creating, stopping, and pending-delete tasks so pending
+  // registrations and queued notifications stop.
+  for (auto* tasks : {&tasks_, &pending_delete_tasks_}) {
     if (auto it = tasks->find(task_id); it != tasks->end()) {
-      it->second.task()->RemoveObserver(observer);
+      it->second.RemoveObserver(observer);
     }
   }
 }
@@ -314,8 +323,8 @@ void ActorService::RemoveTaskLifecycleObserver(
 
 std::optional<ActorTaskState> ActorService::GetActiveTaskState() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  for (auto it = active_tasks_.rbegin(); it != active_tasks_.rend(); ++it) {
-    if (!it->second.is_stopping()) {
+  for (auto it = tasks_.rbegin(); it != tasks_.rend(); ++it) {
+    if (it->second.is_active()) {
       return it->second.task()->GetState();
     }
   }
@@ -326,19 +335,28 @@ void ActorService::AddControlledWebState(ActorTaskId task_id,
                                          web::WebState* web_state) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(IsActorEnabled());
-
-  if (ActorTask* task = FindTask(task_id)) {
-    task->AddControlledWebState(web_state);
+  if (!web_state) {
+    return;
   }
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end() || it->second.is_stopping()) {
+    return;
+  }
+  const web::WebStateID web_state_id = web_state->GetUniqueIdentifier();
+  it->second.AddPendingControlledWebState(web_state_id);
+  EnqueueActiveCommand(
+      task_id,
+      base::BindOnce(&ActorService::DoAddControlledWebState, weak_this_,
+                     task_id, web_state_id, web_state->GetWeakPtr()));
 }
 
 std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
 ActorService::GetWeakTaskBackgroundWorkers() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>> workers;
-  workers.reserve(active_tasks_.size());
-  for (auto& [task_id, entry] : active_tasks_) {
-    if (!entry.is_stopping()) {
+  workers.reserve(tasks_.size());
+  for (auto& [task_id, entry] : tasks_) {
+    if (entry.is_active()) {
       workers.push_back(entry.task()->background_worker()->GetWeakPtr());
     }
   }
@@ -351,9 +369,8 @@ void ActorService::EnqueueActiveCommand(ActorTaskId task_id,
                                         base::OnceClosure command,
                                         const base::Location& location) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = active_tasks_.find(task_id);
-  if (it == active_tasks_.end() ||
-      !it->second.EnqueueActive(std::move(command))) {
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end() || !it->second.EnqueueActive(std::move(command))) {
     return;
   }
   PostRunNextCommand(task_id, location);
@@ -363,15 +380,15 @@ void ActorService::EnqueueReplyCommand(ActorTaskId task_id,
                                        ActorTaskEntry::ReplyCommand command,
                                        const base::Location& location) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = active_tasks_.find(task_id);
-  if (it == active_tasks_.end()) {
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end()) {
     PostReply(base::BindOnce(std::move(command),
                              ActorTaskEntry::CommandStatus::kCancelled),
               location);
     return;
   }
   if (!it->second.EnqueueReply(std::move(command))) {
-    // Stored as cancelled while stopping; flushed in `OnTaskStopped()`.
+    // Buffered while creating, or stored as cancelled while stopping.
     return;
   }
   PostRunNextCommand(task_id, location);
@@ -387,7 +404,7 @@ void ActorService::PostRunNextCommand(ActorTaskId task_id,
 
 void ActorService::RunNextCommand(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (auto it = active_tasks_.find(task_id); it != active_tasks_.end()) {
+  if (auto it = tasks_.find(task_id); it != tasks_.end()) {
     it->second.RunNextCommand();
   }
 }
@@ -405,16 +422,99 @@ void ActorService::RunReply(base::OnceClosure reply) {
   std::move(reply).Run();
 }
 
-ActorTask* ActorService::FindTask(ActorTaskId task_id, TaskFilter filter) {
+ActorTask* ActorService::FindTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  auto it = active_tasks_.find(task_id);
-  if (it == active_tasks_.end()) {
-    return nullptr;
-  }
-  if (filter == TaskFilter::kActiveOnly && it->second.is_stopping()) {
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end() || !it->second.is_active()) {
     return nullptr;
   }
   return it->second.task();
+}
+
+void ActorService::DoCreateTask(ActorTaskId task_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(task_id);
+  if (it == tasks_.end()) {
+    // Stopped before creation ran.
+    return;
+  }
+  ActorTaskOptions options = it->second.TakeCreateOptions();
+
+  if (!CanActOnWeb(options.policy_checker)) {
+    journal_->Log(GURL(), task_id, "ActorService::CreateTask",
+                  JournalDetailsBuilder()
+                      .AddError("Blocked by enterprise policy")
+                      .Build());
+    FailPendingTaskCreation(task_id);
+    return;
+  }
+
+  ActivateTask(it->second, BuildTask(task_id, std::move(options)));
+}
+
+std::unique_ptr<ActorTask> ActorService::BuildTask(ActorTaskId task_id,
+                                                   ActorTaskOptions options) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(options.policy_checker);
+  task_policy_subscriptions_[task_id] =
+      options.policy_checker->AddCanActOnWebChangedCallback(base::BindRepeating(
+          &ActorService::OnTaskCanActOnWebChanged, weak_this_, task_id));
+  BrowserList* browser_list = profile_context_resolver_->GetBrowserList();
+  return std::make_unique<ActorTask>(
+      task_id, options.title, options.source_info,
+      options.allow_incognito_web_states, journal_.get(), tool_factory_.get(),
+      profile_context_resolver_.get(), browser_list,
+      std::move(options.policy_checker),
+      base::BindOnce(&ActorService::OnTaskStopped, weak_this_, task_id));
+}
+
+void ActorService::ActivateTask(ActorTaskEntry& entry,
+                                std::unique_ptr<ActorTask> task) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  const ActorTaskId task_id = task->task_id();
+  CreateTaskCallback on_created = entry.TakeCreateCallback();
+  // Post lifecycle start before `Activate()` (registration snapshots) and
+  // `on_created` so start observers run before update snapshots and the
+  // creation callback.
+  NotifyTaskStarted(*task);
+  const size_t buffered_commands = entry.Activate(std::move(task));
+
+  PostCreateTaskReply(task_id, std::move(on_created));
+
+  // Schedule buffered commands after `NotifyTaskStarted()` and `on_created` so
+  // start observers attach their delegates first.
+  for (size_t i = 0; i < buffered_commands; ++i) {
+    PostRunNextCommand(task_id, FROM_HERE);
+  }
+}
+
+void ActorService::FailPendingTaskCreation(ActorTaskId task_id) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto node = tasks_.extract(task_id);
+  CHECK(!node.empty());
+  ActorTaskEntry& entry = node.mapped();
+  // Post the create reply before cancelled commands to preserve FIFO order.
+  PostCreateTaskReply(task_id, entry.TakeCreateCallback());
+  CancelQueuedReplies(entry);
+}
+
+void ActorService::CancelQueuedReplies(ActorTaskEntry& entry) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  entry.MarkStopping();
+  for (ActorTaskEntry::ReplyCommand& command : entry.TakeCancelledReplies()) {
+    PostReply(base::BindOnce(std::move(command),
+                             ActorTaskEntry::CommandStatus::kCancelled));
+  }
+}
+
+void ActorService::PostCreateTaskReply(ActorTaskId task_id,
+                                       CreateTaskCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!callback) {
+    return;
+  }
+  PostReply(base::BindOnce(&ActorService::OnCreateTaskCompleted, weak_this_,
+                           task_id, std::move(callback)));
 }
 
 void ActorService::DoPerformActions(
@@ -438,10 +538,7 @@ void ActorService::DoPerformActions(
   LogActionsProto(journal_.get(), task_id, actions,
                   added_writable_mainframe_origins);
 
-  const base::WeakPtr<EnterprisePolicyChecker>& policy_checker =
-      task->policy_checker();
-  const bool can_act_on_web = policy_checker && policy_checker->CanActOnWeb();
-  if (!can_act_on_web) {
+  if (!CanActOnWeb(task->policy_checker())) {
     constexpr mojom::ActionResultCode kRejectionCode =
         mojom::ActionResultCode::kActionsBlockedByEnterprisePolicy;
     LogActRejection(*journal_, task_id, "ActorService::PerformActions",
@@ -507,6 +604,13 @@ void ActorService::DoInterruptTask(
                                  weak_this_, task_id, std::move(callback)));
 }
 
+void ActorService::OnCreateTaskCompleted(ActorTaskId task_id,
+                                         CreateTaskCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Check the task first so a stop beats a posted creation reply.
+  std::move(callback).Run(task_id, FindTask(task_id) != nullptr);
+}
+
 template <typename ResultT>
 void ActorService::DeliverTaskReply(ActorTaskId task_id,
                                     base::OnceCallback<void(ResultT)> callback,
@@ -526,6 +630,20 @@ template void ActorService::DeliverTaskReply<PerformActionsResult>(
     PerformActionsCallback callback,
     PerformActionsResult result);
 
+void ActorService::DoAddControlledWebState(
+    ActorTaskId task_id,
+    web::WebStateID web_state_id,
+    base::WeakPtr<web::WebState> web_state) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  auto it = tasks_.find(task_id);
+  CHECK(it != tasks_.end());
+  CHECK(it->second.is_active());
+  it->second.RemovePendingControlledWebState(web_state_id);
+  if (web_state) {
+    it->second.task()->AddControlledWebState(web_state.get());
+  }
+}
+
 void ActorService::DoPauseTask(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   ActorTask* task = FindTask(task_id);
@@ -541,36 +659,22 @@ void ActorService::DoResumeTask(ActorTaskId task_id) {
 }
 
 void ActorService::DoStopTask(ActorTaskId task_id,
-                              ActorTaskStoppedReason reason,
-                              base::OnceClosure callback) {
+                              ActorTaskStoppedReason reason) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (ActorTask* task = FindTask(task_id, TaskFilter::kIncludeStopping)) {
-    task->Stop(reason);
-  }
-  if (callback) {
-    PostReply(std::move(callback));
+  if (auto it = tasks_.find(task_id); it != tasks_.end()) {
+    CHECK(it->second.is_stopping());
+    it->second.task()->Stop(reason);
   }
 }
 
-void ActorService::CancelAndStopTask(ActorTaskId task_id,
-                                     ActorTaskEntry& entry,
-                                     ActorTaskStoppedReason reason,
-                                     base::OnceClosure callback) {
+void ActorService::NotifyTaskStarted(const ActorTask& task) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  const bool newly_stopping = entry.MarkStopping();
-  if (!newly_stopping) {
-    if (callback) {
-      // Defer `PostReply()` by one turn so `callback` queues behind the
-      // pending stop's destruction and reply.
-      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-          FROM_HERE, base::BindOnce(&ActorService::PostReply, weak_this_,
-                                    std::move(callback), FROM_HERE));
-    }
-    return;
-  }
-  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(&ActorService::DoStopTask, weak_this_, task_id,
-                                reason, std::move(callback)));
+  const ActorTaskId task_id = task.task_id();
+  const TaskSourceInfo source = task.source_info();
+  [lifecycle_observers_
+      postNotification:^(id<ActorTaskLifecycleObserver> observers) {
+        [observers actorServiceDidStartTaskWithID:task_id sourceInfo:source];
+      }];
 }
 
 void ActorService::NotifyTaskStopped(const ActorTask& task) {
@@ -589,15 +693,11 @@ void ActorService::NotifyTaskStopped(const ActorTask& task) {
 void ActorService::OnTaskStopped(ActorTaskId task_id) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   task_policy_subscriptions_.erase(task_id);
-  auto node = active_tasks_.extract(task_id);
+  auto node = tasks_.extract(task_id);
   CHECK(!node.empty());
   ActorTaskEntry& entry = node.mapped();
   // Cancel queued replies if the task stopped on its own.
-  entry.MarkStopping();
-  for (ActorTaskEntry::ReplyCommand& command : entry.TakeCancelledReplies()) {
-    PostReply(base::BindOnce(std::move(command),
-                             ActorTaskEntry::CommandStatus::kCancelled));
-  }
+  CancelQueuedReplies(entry);
   const ActorTask& task = *entry.task();
   NotifyTaskStopped(task);
   pending_delete_tasks_.insert(std::move(node));
@@ -659,7 +759,14 @@ void ActorService::OnPrimaryAccountChanged(
 
   // Switching accounts signs out then in, so this runs twice. The second
   // call is harmless: tasks from the first are already stopping or gone.
-  for (const auto& [task_id, task] : active_tasks_) {
+  // Collect IDs first because `StopTask()` erases pending creations from
+  // `tasks_`.
+  std::vector<ActorTaskId> task_ids_to_stop;
+  task_ids_to_stop.reserve(tasks_.size());
+  for (const auto& [task_id, entry] : tasks_) {
+    task_ids_to_stop.push_back(task_id);
+  }
+  for (ActorTaskId task_id : task_ids_to_stop) {
     StopTask(task_id, ActorTaskStoppedReason::kBrowserFailure);
   }
 }

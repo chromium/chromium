@@ -2827,8 +2827,8 @@ TEST_F(GeminiActuationHandlerTest,
   [handler disconnect];
 }
 
-// Tests that disconnecting while a task replacement is waiting for the prior
-// task to stop invokes the pending completion block with NO.
+// Tests that disconnecting while a replacement task creation is queued invokes
+// the pending completion block with NO.
 TEST_F(
     GeminiActuationHandlerTest,
     DispatchCreateTaskRequest_DisconnectDuringReplacementInvokesCompletionWithNo) {
@@ -2854,8 +2854,8 @@ TEST_F(
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that deallocating the handler while a task replacement is waiting for
-// the prior task to stop invokes the pending completion block with NO.
+// Tests that deallocating the handler while a task replacement is queued stops
+// the orphaned task and invokes the pending completion block with NO.
 TEST_F(
     GeminiActuationHandlerTest,
     DispatchCreateTaskRequest_HandlerDeallocatedDuringReplacementInvokesCompletionWithNo) {
@@ -2883,9 +2883,164 @@ TEST_F(
   EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
 }
 
-// Tests that shutting down `ActorService` while a task replacement is waiting
-// for the prior task to stop drops the pending completion block, like other
-// pending replies.
+// Tests that closing the prompted tab while task creation is queued cancels
+// creation without starting the task and answers the create request with NO.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_TabClosedBeforeCreationStopsTaskAndAnswersNo) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  NSMutableArray<NSString*>* lifecycle_events = [NSMutableArray array];
+  observer.onStart = ^(actor::ActorTaskId, const actor::TaskSourceInfo&) {
+    [lifecycle_events addObject:@"start"];
+  };
+  observer.onStop = ^(actor::ActorTaskId) {
+    [lifecycle_events addObject:@"stop"];
+  };
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiCreateTaskResponse*> create_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(create_future)];
+
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->CloseWebStateAt(
+      0, WebStateList::ClosingReason::kUserAction);
+
+  GeminiCreateTaskResponse* response = create_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_FALSE(response.success);
+  // Drain to verify no stray lifecycle notifications arrive.
+  actor::FlushCurrentSequence();
+  EXPECT_EQ(0u, lifecycle_events.count);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+
+  [handler disconnect];
+}
+
+// Tests that replacing the prompted tab without a closing detach while creation
+// is queued stops the created task and answers the create request with NO.
+TEST_F(
+    GeminiActuationHandlerTest,
+    DispatchCreateTaskRequest_TabReplacedBeforeCreationStopsTaskAndAnswersNo) {
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  TestActorTaskLifecycleObserver* observer =
+      [[TestActorTaskLifecycleObserver alloc] init];
+  base::test::TestFuture<actor::ActorTaskId> stop_future;
+  observer.onStop = base::CallbackToBlock(stop_future.GetCallback());
+  base::ScopedClosureRunner remove_observer =
+      AddTaskLifecycleObserver(observer);
+
+  GeminiCreateTaskRequest* create_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:kTestTaskTitle
+                                      conversationID:kTestConversationID];
+  base::test::TestFuture<GeminiCreateTaskResponse*> create_future;
+  [handler
+      dispatchCreateTaskRequest:create_request
+                completionBlock:GetCreateTaskCompletionBlock(create_future)];
+
+  fake_web_state_ = nullptr;
+  browser_->GetWebStateList()->ReplaceWebStateAt(
+      0, std::make_unique<web::FakeWebState>());
+
+  GeminiCreateTaskResponse* response = create_future.Get();
+  ASSERT_NE(nil, response);
+  EXPECT_FALSE(response.success);
+  ASSERT_TRUE(stop_future.Wait());
+  EXPECT_EQ(actor::ActorTaskState::kCancelled, observer.finalState);
+  EXPECT_EQ(std::nullopt, actor_service_->GetActiveTaskState());
+
+  [handler disconnect];
+}
+
+// Tests that a second same-turn create for the same conversation cancels the
+// first pending create with NO and creates only the replacement task.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_SameTurnDoubleCreateSupersedesFirst) {
+  ActorTabHelper::CreateForWebState(fake_web_state_);
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  GeminiCreateTaskRequest* first_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:@"First"
+                                      conversationID:kTestConversationID];
+  GeminiCreateTaskRequest* second_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:@"Second"
+                                      conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> first_future;
+  base::test::TestFuture<GeminiCreateTaskResponse*> second_future;
+  [handler
+      dispatchCreateTaskRequest:first_request
+                completionBlock:GetCreateTaskCompletionBlock(first_future)];
+  [handler
+      dispatchCreateTaskRequest:second_request
+                completionBlock:GetCreateTaskCompletionBlock(second_future)];
+
+  ASSERT_NE(nil, first_future.Get());
+  EXPECT_FALSE(first_future.Get().success);
+  ASSERT_NE(nil, second_future.Get());
+  EXPECT_TRUE(second_future.Get().success);
+  EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
+  EXPECT_EQ(actor::ActorControlState::kActorControlled,
+            ActorTabHelper::FromWebState(fake_web_state_)->GetControlState());
+
+  [handler disconnect];
+}
+
+// Tests that a second create arriving after the first task's creation ran but
+// before its posted creation reply executes still answers the first request
+// with NO and leaves only the replacement task active.
+TEST_F(GeminiActuationHandlerTest,
+       DispatchCreateTaskRequest_SupersededBeforeCreateReplyCancelsFirst) {
+  ActorTabHelper::CreateForWebState(fake_web_state_);
+  GeminiActuationHandler* handler = CreateHandler();
+  SendChatMessage(handler);
+
+  GeminiCreateTaskRequest* first_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:@"First"
+                                      conversationID:kTestConversationID];
+  GeminiCreateTaskRequest* second_request =
+      [[GeminiCreateTaskRequest alloc] initWithTitle:@"Second"
+                                      conversationID:kTestConversationID];
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> first_future;
+  [handler
+      dispatchCreateTaskRequest:first_request
+                completionBlock:GetCreateTaskCompletionBlock(first_future)];
+  // Run `DoCreateTask()` while leaving the posted creation reply queued.
+  actor::RunAlreadyPostedTasks();
+  ASSERT_FALSE(first_future.IsReady());
+
+  base::test::TestFuture<GeminiCreateTaskResponse*> second_future;
+  [handler
+      dispatchCreateTaskRequest:second_request
+                completionBlock:GetCreateTaskCompletionBlock(second_future)];
+
+  GeminiCreateTaskResponse* first_response = first_future.Get();
+  ASSERT_NE(nil, first_response);
+  EXPECT_FALSE(first_response.success);
+  GeminiCreateTaskResponse* second_response = second_future.Get();
+  ASSERT_NE(nil, second_response);
+  EXPECT_TRUE(second_response.success);
+  EXPECT_EQ(actor::ActorTaskState::kInit, actor_service_->GetActiveTaskState());
+  EXPECT_EQ(actor::ActorControlState::kActorControlled,
+            ActorTabHelper::FromWebState(fake_web_state_)->GetControlState());
+
+  [handler disconnect];
+}
+
+// Tests that shutting down `ActorService` while a replacement task creation is
+// queued drops the pending completion block, like other pending replies.
 TEST_F(GeminiActuationHandlerTest,
        DispatchCreateTaskRequest_ShutdownDuringReplacementDropsCompletion) {
   GeminiActuationHandler* handler = CreateHandler();
@@ -2904,7 +3059,7 @@ TEST_F(GeminiActuationHandlerTest,
   EXPECT_FALSE(replacement_future.IsReady());
 
   actor_service_->Shutdown();
-  // Drains the dropped stop command, which has no other observable consumer.
+  // Drain the sequence to verify the dropped creation callback never runs.
   actor::FlushCurrentSequence();
   EXPECT_FALSE(replacement_future.IsReady());
   [handler disconnect];

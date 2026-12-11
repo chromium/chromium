@@ -47,13 +47,6 @@
 #import "url/gurl.h"
 #import "url/origin.h"
 
-@interface GeminiActuationHandler () <ActorTaskLifecycleObserver>
-
-// Returns the `AuthenticationService` if still connected, or nullptr.
-- (AuthenticationService*)authenticationService;
-
-@end
-
 namespace {
 
 // Completion block of a delegate request.
@@ -63,6 +56,25 @@ using CreateTaskCompletionBlock =
     ResponseCompletionBlock<GeminiCreateTaskResponse>;
 using ActuationCompletionBlock =
     ResponseCompletionBlock<GeminiActuationResponse>;
+
+}  // namespace
+
+@interface GeminiActuationHandler () <ActorTaskLifecycleObserver>
+
+// Returns the `AuthenticationService` if still connected, or nullptr.
+- (AuthenticationService*)authenticationService;
+
+// Completes task creation for `taskID`, stopping the task if `targetWebState`
+// went away without preempting creation, or cleaning up and answering NO on
+// failure.
+- (void)finishCreateTaskWithID:(actor::ActorTaskId)taskID
+                       success:(BOOL)success
+                targetWebState:(web::WebState*)targetWebState
+               completionBlock:(CreateTaskCompletionBlock)completionBlock;
+
+@end
+
+namespace {
 
 // The MIME type for PNG screenshots.
 constexpr char kPNGMimeType[] = "image/png";
@@ -465,6 +477,28 @@ void AnswerCreateTask(CreateTaskCompletionBlock completion_block,
   completion_block([[GeminiCreateTaskResponse alloc] initWithSuccess:success]);
 }
 
+// Completes task creation on `handler`, or stops the orphaned task and answers
+// NO if `handler` was deallocated before creation finished.
+void FinishCreateTask(GeminiActuationHandler* handler,
+                      base::WeakPtr<actor::ActorService> actor_service,
+                      base::WeakPtr<web::WebState> target_web_state,
+                      CreateTaskCompletionBlock completion_block,
+                      actor::ActorTaskId task_id,
+                      bool success) {
+  if (!handler) {
+    if (success && actor_service) {
+      actor_service->StopTask(task_id,
+                              actor::ActorTaskStoppedReason::kShutdown);
+    }
+    AnswerCreateTask(completion_block, NO);
+    return;
+  }
+  [handler finishCreateTaskWithID:task_id
+                          success:success
+                   targetWebState:target_web_state.get()
+                  completionBlock:completion_block];
+}
+
 // Returns a block that posts `completion_block` to the dispatching sequence, or
 // `nil` if `completion_block` is `nil`. Always dispatches asynchronously so the
 // SDK cannot reenter the handler while the delegate call is on the stack and
@@ -732,7 +766,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // conversation, without presenting the FRE consent screen.
 - (void)handleCreateTaskRequest:(GeminiCreateTaskRequest*)request
                 completionBlock:(CreateTaskCompletionBlock)completionBlock {
-  if (!_webStateList || !_actorService) {
+  if (!_webStateList || !_actorService || !_policyChecker) {
     AnswerCreateTask(completionBlock, NO);
     return;
   }
@@ -740,23 +774,26 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   actor::ActorTaskId priorTaskID =
       [self taskIDForConversationID:request.conversationID];
   if (!priorTaskID.is_null()) {
-    [self replaceTaskWithID:priorTaskID
-                 forRequest:request
-            completionBlock:completionBlock];
-    return;
+    [self stopTaskWithID:priorTaskID
+                  reason:actor::ActorTaskStoppedReason::kModelError];
   }
 
-  AnswerCreateTask(completionBlock, [self createTaskForRequest:request]);
+  [self createTaskForRequest:request completionBlock:completionBlock];
 }
 
 // Creates an actor task for `request`, attaching the target WebState, and
-// returns whether it succeeded.
-- (BOOL)createTaskForRequest:(GeminiCreateTaskRequest*)request {
-  const bool canCreateTask = _webStateList && _actorService && _policyChecker &&
-                             _lastPromptedWebStateID.valid() &&
-                             request.conversationID.length > 0;
-  if (!canCreateTask) {
-    return NO;
+// invokes `completionBlock` with whether creation succeeded.
+- (void)createTaskForRequest:(GeminiCreateTaskRequest*)request
+             completionBlock:(CreateTaskCompletionBlock)completionBlock {
+  CHECK(_webStateList);
+  CHECK(_actorService);
+  CHECK(_policyChecker);
+  NSString* conversationID = [request.conversationID copy];
+  CHECK(conversationID.length > 0);
+  if (!_lastPromptedWebStateID.valid()) {
+    // No chat message was intercepted, so there is no tab to act on.
+    AnswerCreateTask(completionBlock, NO);
+    return;
   }
 
   // TODO(crbug.com/579485200): Resolve the tab across all Browser windows on
@@ -768,52 +805,49 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   if (!targetWebState) {
     // The remembered tab was closed before the server created the task: the
     // task is not created on another tab.
-    return NO;
+    AnswerCreateTask(completionBlock, NO);
+    return;
   }
 
-  std::string sourceID = base::SysNSStringToUTF8(request.conversationID);
-  actor::ActorTaskId taskID = _actorService->CreateTask(actor::ActorTaskOptions(
+  std::string sourceID = base::SysNSStringToUTF8(conversationID);
+  actor::ActorTaskOptions options(
       base::SysNSStringToUTF8(request.title),
       actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic, sourceID),
-      _policyChecker));
-  if (taskID.is_null()) {
-    return NO;
-  }
-  _actorService->AddControlledWebState(taskID, targetWebState);
-  _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
+      _policyChecker);
   __weak GeminiActuationHandler* weakSelf = self;
+  actor::ActorTaskId taskID = _actorService->CreateTask(
+      std::move(options),
+      base::BindOnce(&FinishCreateTask, weakSelf, _actorService->GetWeakPtr(),
+                     targetWebState->GetWeakPtr(), completionBlock));
+  _actorService->AddControlledWebState(taskID, targetWebState);
   _actorService->SetNavigationConfirmationCallback(
       taskID, base::BindRepeating(&ConfirmNavigationWithProvider, weakSelf,
-                                  base::SysUTF8ToNSString(sourceID)));
+                                  conversationID));
+  _taskToWebStateIDMap[taskID] = targetWebState->GetUniqueIdentifier();
   _conversationToTaskIDMap[std::move(sourceID)] = taskID;
-  return YES;
+}
+
+- (void)finishCreateTaskWithID:(actor::ActorTaskId)taskID
+                       success:(BOOL)success
+                targetWebState:(web::WebState*)targetWebState
+               completionBlock:(CreateTaskCompletionBlock)completionBlock {
+  if (!success) {
+    [self forgetTask:taskID];
+    AnswerCreateTask(completionBlock, NO);
+    return;
+  }
+  CHECK(_actorService);
+  if (!targetWebState) {
+    [self stopTaskWithID:taskID
+                  reason:actor::ActorTaskStoppedReason::kTabDetached];
+    AnswerCreateTask(completionBlock, NO);
+    return;
+  }
+  AnswerCreateTask(completionBlock, YES);
 }
 
 - (AuthenticationService*)authenticationService {
   return _authenticationService.get();
-}
-
-// Stops `priorTaskID` and creates the task for `request` once the prior task
-// is destroyed, so that its teardown does not reset the new task's
-// `ActorTabHelper` control state. `completionBlock` gets NO if the handler is
-// deallocated or disconnected first.
-// TODO(crbug.com/593608788): Remove once `ActorService::CreateTask()` is
-// enqueued.
-- (void)replaceTaskWithID:(actor::ActorTaskId)priorTaskID
-               forRequest:(GeminiCreateTaskRequest*)request
-          completionBlock:(CreateTaskCompletionBlock)completionBlock {
-  __weak __typeof(self) weakSelf = self;
-  base::OnceClosure onStopped =
-      base::BindOnce(
-          [](__typeof(self) strongSelf,
-             GeminiCreateTaskRequest* createRequest) -> BOOL {
-            return [strongSelf createTaskForRequest:createRequest];
-          },
-          weakSelf, request)
-          .Then(base::BindOnce(&AnswerCreateTask, completionBlock));
-  [self stopTaskWithID:priorTaskID
-                reason:actor::ActorTaskStoppedReason::kModelError
-             onStopped:std::move(onStopped)];
 }
 
 // Returns the active task ID mapped to `conversationID`, or a null ID.
@@ -984,11 +1018,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 // follow-up requests are rejected immediately, and enqueues a stop on
 // `ActorService`.
 - (void)stopTaskWithID:(actor::ActorTaskId)taskID
-                reason:(actor::ActorTaskStoppedReason)reason
-             onStopped:(base::OnceClosure)onStopped {
+                reason:(actor::ActorTaskStoppedReason)reason {
   _actorService->SetNavigationConfirmationCallback(taskID, {});
   [self forgetTask:taskID];
-  _actorService->StopTask(taskID, reason, std::move(onStopped));
+  _actorService->StopTask(taskID, reason);
 }
 
 // Stops every task created by this handler with `reason`. The tasks are
@@ -998,10 +1031,10 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
   if (!_actorService) {
     return;
   }
-  // `stopTaskWithID:reason:onStopped:` erases from the maps.
+  // `stopTaskWithID:reason:` erases from the maps.
   auto conversations = std::exchange(_conversationToTaskIDMap, {});
   for (const auto& [_, taskID] : conversations) {
-    [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
+    [self stopTaskWithID:taskID reason:reason];
   }
 }
 
@@ -1009,7 +1042,7 @@ ResponseCompletionBlock<ResponseType> MakeAsyncCompletion(
 - (void)handleStopTaskWithID:(actor::ActorTaskId)taskID
                       reason:(actor::ActorTaskStoppedReason)reason
              completionBlock:(ActuationCompletionBlock)completionBlock {
-  [self stopTaskWithID:taskID reason:reason onStopped:base::OnceClosure()];
+  [self stopTaskWithID:taskID reason:reason];
   completionBlock([[GeminiActuationResponse alloc]
            initWithResultCode:actor::mojom::ActionResultCode::kOk
                  userResponse:nil

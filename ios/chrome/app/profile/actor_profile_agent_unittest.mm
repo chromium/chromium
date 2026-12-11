@@ -15,6 +15,7 @@
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "base/time/time.h"
 #import "components/actor/core/task_source_info.h"
 #import "ios/chrome/app/application_delegate/app_state.h"
@@ -116,13 +117,21 @@ class ActorProfileAgentTest : public PlatformTest {
     return actor::ActorServiceFactory::GetForProfile(profile_.get());
   }
 
-  // Creates a task titled `title` in the profile's actor service.
+  // Creates a task titled `title` in the profile's actor service and waits
+  // until it is active.
   actor::ActorTaskId CreateTask(const std::string& title) {
-    return service()->CreateTask(actor::ActorTaskOptions(
-        title,
-        actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
-                              /*id=*/std::nullopt),
-        policy_checker_.GetWeakPtr()));
+    base::test::TestFuture<actor::ActorTaskId, bool> future;
+    actor::ActorTaskId task_id = service()->CreateTask(
+        actor::ActorTaskOptions(
+            title,
+            actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kTest,
+                                  /*id=*/std::nullopt),
+            policy_checker_.GetWeakPtr()),
+        future.GetCallback());
+    auto [created_id, success] = future.Take();
+    EXPECT_EQ(task_id, created_id);
+    EXPECT_TRUE(success);
+    return task_id;
   }
 
   // Interrupts the task identified by `task_id` so that it waits on the user,

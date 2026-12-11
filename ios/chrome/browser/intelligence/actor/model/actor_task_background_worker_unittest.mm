@@ -944,6 +944,10 @@ TEST_F(ActorTaskBackgroundWorkerBackgroundingTest, HeartbeatStopsOnStopped) {
   worker_->OnStopped(/*success=*/true);
   EXPECT_FALSE(IsHeartbeatTimerRunning());
 
+  // Visibility changes on previously controlled tabs must not restart it.
+  web_state->WasHidden();
+  EXPECT_FALSE(IsHeartbeatTimerRunning());
+
   // Verify no further pings occur after stopping.
   task_environment_.FastForwardBy(base::Milliseconds(800));
   EXPECT_EQ(1u, main_frame->GetJavaScriptCallHistory().size());
