@@ -1120,14 +1120,23 @@ UIImage* SendButtonImage(BOOL highlighted,
     return;
   }
 
-  if (_state.activeTool == ComposeboxMode::kAIM ||
-      _state.activeTool == ComposeboxMode::kImageGeneration ||
-      _state.activeTool == ComposeboxMode::kCanvas ||
-      _state.activeTool == ComposeboxMode::kPTM) {
+  if ([self shouldStartGlow]) {
     // When turning on, ensure the glow is started. The view's state machine
     // will prevent it from restarting if it's already active.
     [_glowEffectView startGlow];
   }
+}
+
+/// Whether the glow starts for the active tool. With dynamic AIM fulfillment,
+/// it only starts when the query goes to AI Mode.
+- (BOOL)shouldStartGlow {
+  if (IsDynamicAimFulfillmentEnabled(_entrypoint)) {
+    return _state.willFulfillInAIM;
+  }
+  return _state.activeTool == ComposeboxMode::kAIM ||
+         _state.activeTool == ComposeboxMode::kImageGeneration ||
+         _state.activeTool == ComposeboxMode::kCanvas ||
+         _state.activeTool == ComposeboxMode::kPTM;
 }
 
 /// Responds to changes in the user interface style (e.g.: dark/light mode).
