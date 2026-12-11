@@ -172,11 +172,20 @@ _KNOWN_TARGET_DENIALS: dict[str, frozenset[RuleType]] = {
         (
             "/",
             "/Library/Preferences/Logging/com.apple.diagnosticd.filter.plist",
+            "/Library/Preferences/com.apple.TimeMachine.plist",
             "/Library/Preferences/com.apple.networkd.plist",
             "/Library/Preferences/com.apple.security.plist",
+            "/System/Library/Filesystems/NetFSPlugins",
             ("/System/Library/Keychains/SystemTrustSettings.plist", "gpu.sb"),
             "/System/Library/xpc/extensions.plist",
+            "/Volumes/Google Chrome*",
             f"{_HOME_DIR}/Desktop",
+        )
+    ),
+    "file-read-xattr": frozenset(
+        (
+            "/Volumes",
+            "/Volumes/Google Chrome*",
         )
     ),
     "file-write-create": frozenset(
@@ -192,6 +201,10 @@ _KNOWN_TARGET_DENIALS: dict[str, frozenset[RuleType]] = {
         (
             "com.apple.CoreServices.coreservicesd",
             "com.apple.DiskArbitration.diskarbitrationd",
+            (
+                "com.apple.PerfPowerTelemetryClientRegistrationService",
+                "gpu.sb",
+            ),
             "com.apple.UsageTrackingAgent",
             "com.apple.analyticsd",
             ("com.apple.audio.SandboxHelper", "gpu.sb"),
@@ -203,6 +216,7 @@ _KNOWN_TARGET_DENIALS: dict[str, frozenset[RuleType]] = {
             "com.apple.ctkd.token-client",
             "com.apple.diagnosticd",
             "com.apple.distributed_notifications@Uv3",
+            ("com.apple.filesystems.netfs.PlugInLibraryService", "gpu.sb"),
             "com.apple.lsd.mapdb",
             "com.apple.lsd.modifydb",
             ("com.apple.security.syspolicy", "gpu.sb"),
@@ -216,6 +230,17 @@ _KNOWN_TARGET_DENIALS: dict[str, frozenset[RuleType]] = {
     "syscall-mig": frozenset(
         (
             ("341", "gpu.sb"),  # mach_voucher_debug_info, used by MTLCompiler
+        )
+    ),
+    "syscall-unix": frozenset(
+        (
+            ("345", "gpu.sb"),  # statfs64, used by MTLCompiler
+        )
+    ),
+    "system-fsctl": frozenset(
+        (
+            # dyld shared-cache verification
+            ('(_IO "J" 67)', "on_device_model_execution.sb"),
         )
     ),
     "system-info": frozenset(
