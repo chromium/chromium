@@ -9,6 +9,7 @@
 #include "base/check_deref.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "cc/base/features.h"
 #include "cc/debug/debug_colors.h"
@@ -19,6 +20,7 @@
 #include "components/viz/common/quads/debug_border_draw_quad.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/tile_draw_quad.h"
+#include "components/viz/common/resources/resource_id.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "ui/gfx/geometry/rect.h"
@@ -632,7 +634,8 @@ TEST_F(TileDisplayLayerImplTest, OomTileResultsInSolidColorQuad) {
 
 // Verifies that the layer appends quads from the highest-resolution tiling
 // when multiple tilings are available.
-TEST_F(TileDisplayLayerImplTest, AppendsQuadsFromHighestResolutionTilingByDefault) {
+TEST_F(TileDisplayLayerImplTest,
+       AppendsQuadsFromHighestResolutionTilingByDefault) {
   constexpr gfx::Size kLayerBounds(1300, 1900);
   constexpr gfx::Rect kLayerRect(kLayerBounds);
   constexpr float kOpacity = 1.0;
@@ -974,6 +977,75 @@ TEST_F(TileDisplayLayerImplTest,
       TileDisplayLayerNoContents{mojom::MissingTileReason::kTileDeleted},
       /*update_damage=*/false);
   EXPECT_EQ(tiling.TileAt(kTileIndex), nullptr);
+}
+
+// Verifies that replacing or deleting a resource tile via `SetTileContents()`
+// discards the previous tile's imported resource, and that destroying a tiling
+// discards resources for remaining tiles.
+TEST_F(TileDisplayLayerImplTest, SetTileContentsDiscardsReplacedResource) {
+  auto layer = std::make_unique<TileDisplayLayerImpl>(
+      CHECK_DEREF(host_impl()->active_tree()), /*id=*/42);
+  auto* raw_layer = layer.get();
+  host_impl()->active_tree()->AddLayer(std::move(layer));
+
+  auto& tiling = raw_layer->GetOrCreateTilingFromScaleKey(1.0);
+  const TileIndex kTileIndex{0, 0};
+
+  bool first_released = false;
+  viz::ResourceId first_resource_id =
+      host_impl()->resource_provider()->ImportResource(
+          viz::TransferableResource::Make(
+              gpu::ClientSharedImage::CreateForTesting(),
+              viz::TransferableResource::ResourceSource::kTest,
+              gpu::SyncToken()),
+          base::BindLambdaForTesting(
+              [&](const gpu::SyncToken&, bool) { first_released = true; }));
+  tiling.SetTileContents(
+      kTileIndex, TileDisplayLayerTileResource(first_resource_id, {10, 10}),
+      /*update_damage=*/false);
+  EXPECT_FALSE(first_released);
+
+  // Overwriting the tile with a new resource discards the previous resource.
+  bool second_released = false;
+  viz::ResourceId second_resource_id =
+      host_impl()->resource_provider()->ImportResource(
+          viz::TransferableResource::Make(
+              gpu::ClientSharedImage::CreateForTesting(),
+              viz::TransferableResource::ResourceSource::kTest,
+              gpu::SyncToken()),
+          base::BindLambdaForTesting(
+              [&](const gpu::SyncToken&, bool) { second_released = true; }));
+  tiling.SetTileContents(
+      kTileIndex, TileDisplayLayerTileResource(second_resource_id, {10, 10}),
+      /*update_damage=*/false);
+  EXPECT_TRUE(first_released);
+  EXPECT_FALSE(second_released);
+
+  // Deleting the tile via `kTileDeleted` removes it and discards its resource.
+  tiling.SetTileContents(
+      kTileIndex,
+      TileDisplayLayerNoContents{mojom::MissingTileReason::kTileDeleted},
+      /*update_damage=*/false);
+  EXPECT_EQ(tiling.TileAt(kTileIndex), nullptr);
+  EXPECT_TRUE(second_released);
+
+  // Destroying the tiling discards resources held by remaining tiles.
+  bool third_released = false;
+  viz::ResourceId third_resource_id =
+      host_impl()->resource_provider()->ImportResource(
+          viz::TransferableResource::Make(
+              gpu::ClientSharedImage::CreateForTesting(),
+              viz::TransferableResource::ResourceSource::kTest,
+              gpu::SyncToken()),
+          base::BindLambdaForTesting(
+              [&](const gpu::SyncToken&, bool) { third_released = true; }));
+  tiling.SetTileContents(
+      kTileIndex, TileDisplayLayerTileResource(third_resource_id, {10, 10}),
+      /*update_damage=*/false);
+  EXPECT_FALSE(third_released);
+
+  raw_layer->RemoveTiling(1.0);
+  EXPECT_TRUE(third_released);
 }
 
 // Verifies that when Tiling::SetTileContents is called with NoContents and a
@@ -1474,15 +1546,10 @@ TEST_F(TileDisplayLayerImplTest,
 }
 
 TEST_F(TileDisplayLayerImplTest, TileResourceIsOOM) {
-  auto layer = std::make_unique<TileDisplayLayerImpl>(
-      CHECK_DEREF(host_impl()->active_tree()), /*id=*/42);
-  auto* raw_layer = layer.get();
-  host_impl()->active_tree()->AddLayer(std::move(layer));
-
   // Missing tile due to OOM.
   TileDisplayLayerImpl::TileContents oom_contents{
       TileDisplayLayerNoContents(mojom::MissingTileReason::kOutOfMemory)};
-  TileDisplayLayerTile oom_tile(*raw_layer, oom_contents);
+  TileDisplayLayerTile oom_tile(oom_contents);
   EXPECT_TRUE(oom_tile.IsOOM());
 
   // OOM tiles should be regarded as ready to draw.
@@ -1491,7 +1558,7 @@ TEST_F(TileDisplayLayerImplTest, TileResourceIsOOM) {
   // Missing tile due to resource not being ready.
   TileDisplayLayerImpl::TileContents resource_not_ready_contents{
       TileDisplayLayerNoContents(mojom::MissingTileReason::kResourceNotReady)};
-  TileDisplayLayerTile not_oom_tile(*raw_layer, resource_not_ready_contents);
+  TileDisplayLayerTile not_oom_tile(resource_not_ready_contents);
   EXPECT_FALSE(not_oom_tile.IsOOM());
 
   // Non-OOM missing tiles should not be regarded as ready to draw.
@@ -1499,7 +1566,7 @@ TEST_F(TileDisplayLayerImplTest, TileResourceIsOOM) {
 
   // Solid color tile.
   TileDisplayLayerImpl::TileContents color_contents(SkColors::kRed);
-  TileDisplayLayerTile color_tile(*raw_layer, color_contents);
+  TileDisplayLayerTile color_tile(color_contents);
   EXPECT_FALSE(color_tile.IsOOM());
   EXPECT_TRUE(color_tile.IsReadyToDraw());
 
@@ -1511,9 +1578,10 @@ TEST_F(TileDisplayLayerImplTest, TileResourceIsOOM) {
       base::DoNothing());
   TileDisplayLayerImpl::TileContents resource_contents =
       TileDisplayLayerTileResource(resource_id, gfx::Size(1, 1));
-  TileDisplayLayerTile resource_tile(*raw_layer, resource_contents);
+  TileDisplayLayerTile resource_tile(resource_contents);
   EXPECT_FALSE(resource_tile.IsOOM());
   EXPECT_TRUE(resource_tile.IsReadyToDraw());
+  host_impl()->resource_provider()->RemoveImportedResource(resource_id);
 }
 
 }  // namespace cc

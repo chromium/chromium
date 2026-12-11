@@ -51,8 +51,7 @@ using TileDisplayLayerTileContents = std::variant<TileDisplayLayerNoContents,
 
 class CC_EXPORT TileDisplayLayerTile {
  public:
-  explicit TileDisplayLayerTile(TileDisplayLayerImpl& layer,
-                                const TileDisplayLayerTileContents& contents);
+  explicit TileDisplayLayerTile(const TileDisplayLayerTileContents& contents);
   ~TileDisplayLayerTile();
   TileDisplayLayerTile(TileDisplayLayerTile&&);
 
@@ -112,7 +111,6 @@ class CC_EXPORT TileDisplayLayerTile {
   }
 
  private:
-  const raw_ref<TileDisplayLayerImpl> layer_;
   TileDisplayLayerTileContents contents_;
 };
 

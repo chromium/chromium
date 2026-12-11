@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -18,6 +19,7 @@
 #include "components/viz/client/client_resource_provider.h"
 #include "components/viz/common/quads/solid_color_draw_quad.h"
 #include "components/viz/common/quads/tile_draw_quad.h"
+#include "components/viz/common/resources/resource_id.h"
 
 namespace cc {
 
@@ -34,23 +36,24 @@ class TilingOrder {
 }  // namespace
 
 TileDisplayLayerTile::TileDisplayLayerTile(
-    TileDisplayLayerImpl& layer,
     const TileDisplayLayerTileContents& contents)
-    : layer_(layer), contents_(contents) {}
+    : contents_(contents) {}
 
 TileDisplayLayerTile::TileDisplayLayerTile(TileDisplayLayerTile&&) = default;
 
-TileDisplayLayerTile::~TileDisplayLayerTile() {
-  if (auto* resource = std::get_if<TileDisplayLayerTileResource>(&contents_)) {
-    layer_->DiscardResource(resource->resource_id);
-  }
-}
+TileDisplayLayerTile::~TileDisplayLayerTile() = default;
 
 TileDisplayLayerTiling::TileDisplayLayerTiling(TileDisplayLayerImpl& layer,
                                                float scale_key)
     : layer_(layer), scale_key_(scale_key) {}
 
-TileDisplayLayerTiling::~TileDisplayLayerTiling() = default;
+TileDisplayLayerTiling::~TileDisplayLayerTiling() {
+  for (const auto& [index, tile] : tiles_) {
+    if (std::optional<viz::ResourceId> resource_id = tile->GetResourceId()) {
+      layer_->DiscardResource(*resource_id);
+    }
+  }
+}
 
 TileDisplayLayerTile* TileDisplayLayerTiling::TileAt(
     const TileIndex& index) const {
@@ -102,14 +105,21 @@ void TileDisplayLayerTiling::SetTileContents(
   if (std::holds_alternative<TileDisplayLayerNoContents>(contents)) {
     const auto& no_contents = std::get<TileDisplayLayerNoContents>(contents);
     if (no_contents.reason == mojom::MissingTileReason::kTileDeleted) {
-      tiles_.erase(key);
+      if (auto it = tiles_.find(key); it != tiles_.end()) {
+        old_tile = std::move(it->second);
+        tiles_.erase(it);
+      }
     } else {
-      old_tile =
-          std::exchange(tiles_[key], std::make_unique<Tile>(*layer_, contents));
+      old_tile = std::exchange(tiles_[key], std::make_unique<Tile>(contents));
     }
   } else {
-    old_tile =
-        std::exchange(tiles_[key], std::make_unique<Tile>(*layer_, contents));
+    old_tile = std::exchange(tiles_[key], std::make_unique<Tile>(contents));
+  }
+  if (old_tile) {
+    if (std::optional<viz::ResourceId> resource_id =
+            old_tile->GetResourceId()) {
+      layer_->DiscardResource(*resource_id);
+    }
   }
 }
 
